@@ -27,6 +27,7 @@ using namespace seventhslide::test::rundown_adds;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using namespace seventhslide::test::facade;
+using seventhslide::test::cell;
 using seventhslide::test::role_values;
 using seventhslide::test::row_with;
 using seventhslide::test::save_picture;
@@ -686,12 +687,11 @@ TEST_CASE("Media added to the service keeps only its file name", "[app][media]")
     // Each row names its file and kind, for what it shows of a file not here.
     auto* rows = facade.library_show().rundown()->items();
     REQUIRE(rows->rowCount() == 3);
-    const auto at = [rows](int row, int role) { return rows->data(rows->index(row, 0), role); };
-    CHECK(at(0, ServiceItemModel::MediaFileRole).toString() == QStringLiteral("slide.png"));
-    CHECK(at(0, ServiceItemModel::MediaKindRole).toInt() == MediaKindQml::Image);
-    CHECK(at(1, ServiceItemModel::MediaFileRole).toString() == QStringLiteral("clip.mp4"));
-    CHECK(at(1, ServiceItemModel::MediaKindRole).toInt() == MediaKindQml::Video);
-    CHECK(at(2, ServiceItemModel::MediaKindRole).toInt() == MediaKindQml::Audio);
+    CHECK(cell(*rows, 0, ServiceItemModel::MediaFileRole).toString() == QStringLiteral("slide.png"));
+    CHECK(cell(*rows, 0, ServiceItemModel::MediaKindRole).toInt() == MediaKindQml::Image);
+    CHECK(cell(*rows, 1, ServiceItemModel::MediaFileRole).toString() == QStringLiteral("clip.mp4"));
+    CHECK(cell(*rows, 1, ServiceItemModel::MediaKindRole).toInt() == MediaKindQml::Video);
+    CHECK(cell(*rows, 2, ServiceItemModel::MediaKindRole).toInt() == MediaKindQml::Audio);
 }
 
 TEST_CASE("A media file not here says what sync knows of it", "[app][media]")

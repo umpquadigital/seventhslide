@@ -35,6 +35,7 @@ using seventhslide::app::MediaBrowserModel;
 using seventhslide::db::MediaKind;
 using seventhslide::db::name_collator_for;
 using seventhslide::db::SearchQuery;
+using seventhslide::test::cell;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::role_values;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
@@ -85,9 +86,8 @@ QStringList listed(FolderLibrary& library)
     QStringList out;
     const MediaBrowserModel& model = *library.browser();
     for (int row = 0; row < model.rowCount(); ++row) {
-        const auto index = model.index(row);
-        if (model.data(index, MediaBrowserModel::KindRole).toString() == QStringLiteral("file")) {
-            out << model.data(index, MediaBrowserModel::NameRole).toString();
+        if (cell(model, row, MediaBrowserModel::KindRole).toString() == QStringLiteral("file")) {
+            out << cell(model, row, MediaBrowserModel::NameRole).toString();
         }
     }
     return out;

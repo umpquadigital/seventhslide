@@ -35,6 +35,7 @@
 
 using seventhslide::app::LineMapModel;
 using seventhslide::app::ServiceItemModel;
+using seventhslide::test::cell;
 using seventhslide::test::facade::demo_song;
 using seventhslide::test::facade::MainFacade;
 using seventhslide::test::memory_rows;
@@ -51,11 +52,6 @@ ServiceItem make_song_item(std::string title)
 ServiceItem make_divider(std::string title)
 {
     return {.item_type = "divider", .data = {{"title", std::move(title)}}};
-}
-
-bool role_bool(const LineMapModel& model, int row, int role)
-{
-    return model.data(model.index(row), role).toBool();
 }
 
 /// Open ``items`` as service 1 of the library show; the rundown's list of them.
@@ -136,11 +132,11 @@ TEST_CASE("LineMapModel: isVisible marks other lines on the live slide", "[app][
     const auto visible = [map] { return role_values<std::vector<bool>>(*map, LineMapModel::IsVisibleRole); };
 
     // The cursor's own row is current, and so not marked visible.
-    CHECK(role_bool(*map, 0, LineMapModel::IsCurrentRole));
+    CHECK(cell(*map, 0, LineMapModel::IsCurrentRole).toBool());
     CHECK(visible() == std::vector<bool>{false, true, false, false});
 
     REQUIRE(facade.library_show().program()->nextSlide());
-    CHECK(role_bool(*map, 2, LineMapModel::IsCurrentRole));
+    CHECK(cell(*map, 2, LineMapModel::IsCurrentRole).toBool());
     CHECK(visible() == std::vector<bool>{false, false, false, true});
 }
 
@@ -164,7 +160,7 @@ TEST_CASE("LineMapModel: isNext marks at most one row, never the cursor", "[app]
         } else {
             REQUIRE(marks.count(true) == 0);
         }
-        REQUIRE_FALSE(role_bool(*map, player.line_cursor(), LineMapModel::IsNextRole));
+        REQUIRE_FALSE(cell(*map, player.line_cursor(), LineMapModel::IsNextRole).toBool());
     };
 
     check();
@@ -190,7 +186,7 @@ TEST_CASE("LineMapModel: a section starts at each verse-order entry's first line
 
     for (int row = 0; row < 8; ++row) {
         INFO("row " << row);
-        CHECK(role_bool(*map, row, LineMapModel::SectionStartRole) == (row % 2 == 0));
+        CHECK(cell(*map, row, LineMapModel::SectionStartRole).toBool() == (row % 2 == 0));
     }
 }
 
@@ -213,13 +209,13 @@ TEST_CASE("LineMapModel: a line split into parts stays in its section", "[app][l
     REQUIRE(rows > 4);
 
     CHECK(role_values<QList<bool>>(*map, LineMapModel::SectionStartRole).count(true) == 2);
-    CHECK(role_bool(*map, 0, LineMapModel::SectionStartRole));
-    CHECK(role_bool(*map, rows - 1, LineMapModel::SectionStartRole));
+    CHECK(cell(*map, 0, LineMapModel::SectionStartRole).toBool());
+    CHECK(cell(*map, rows - 1, LineMapModel::SectionStartRole).toBool());
 
     // A label over five characters is cut to three and two dots, so the
     // label gutter cannot widen.
-    CHECK(map->data(map->index(0), LineMapModel::LabelRole).toString() == QStringLiteral("v1"));
-    CHECK(map->data(map->index(1), LineMapModel::LabelRole).toString() == QStringLiteral("v1 .."));
+    CHECK(cell(*map, 0, LineMapModel::LabelRole).toString() == QStringLiteral("v1"));
+    CHECK(cell(*map, 1, LineMapModel::LabelRole).toString() == QStringLiteral("v1 .."));
 }
 
 TEST_CASE("LineMapModel: rows show markup as text, never as raw tags or entities", "[app][line_map]")
@@ -265,25 +261,22 @@ TEST_CASE("LineMapModel: image mode numbers the playlist", "[app][line_map]")
     REQUIRE(map->rowCount() == 3);
 
     // Text is the filename; the label is a 1-based position, not a verse code.
-    REQUIRE(map->data(map->index(0), LineMapModel::TextRole).toString()
-            == QStringLiteral("one.png"));
-    REQUIRE(map->data(map->index(0), LineMapModel::LabelRole).toString()
-            == QStringLiteral("1"));
-    REQUIRE(map->data(map->index(2), LineMapModel::LabelRole).toString()
-            == QStringLiteral("3"));
+    REQUIRE(cell(*map, 0, LineMapModel::TextRole).toString() == QStringLiteral("one.png"));
+    REQUIRE(cell(*map, 0, LineMapModel::LabelRole).toString() == QStringLiteral("1"));
+    REQUIRE(cell(*map, 2, LineMapModel::LabelRole).toString() == QStringLiteral("3"));
 
     // Current follows the playlist index.
-    REQUIRE_FALSE(role_bool(*map, 0, LineMapModel::IsCurrentRole));
-    REQUIRE(role_bool(*map, 1, LineMapModel::IsCurrentRole));
+    REQUIRE_FALSE(cell(*map, 0, LineMapModel::IsCurrentRole).toBool());
+    REQUIRE(cell(*map, 1, LineMapModel::IsCurrentRole).toBool());
 
     // Pictures are numbered, not grouped: none starts a section. Only one is on
     // screen at a time, so nothing is ever "also visible", and none is marked
     // next.
     for (int row = 0; row < map->rowCount(); ++row) {
         INFO("row " << row);
-        CHECK_FALSE(role_bool(*map, row, LineMapModel::SectionStartRole));
-        REQUIRE_FALSE(role_bool(*map, row, LineMapModel::IsVisibleRole));
-        REQUIRE_FALSE(role_bool(*map, row, LineMapModel::IsNextRole));
+        CHECK_FALSE(cell(*map, row, LineMapModel::SectionStartRole).toBool());
+        REQUIRE_FALSE(cell(*map, row, LineMapModel::IsVisibleRole).toBool());
+        REQUIRE_FALSE(cell(*map, row, LineMapModel::IsNextRole).toBool());
     }
 }
 
@@ -293,8 +286,7 @@ TEST_CASE("LineMapModel: an out-of-range row yields nothing", "[app][line_map]")
     facade.library_show().live()->play_song(demo_song());
 
     auto* map = facade.library_show().program()->lines();
-    REQUIRE_FALSE(map->data(map->index(map->rowCount() + 5), LineMapModel::TextRole)
-                      .isValid());
+    REQUIRE_FALSE(cell(*map, map->rowCount() + 5, LineMapModel::TextRole).isValid());
     REQUIRE_FALSE(map->data(QModelIndex(), LineMapModel::TextRole).isValid());
     // A child index has no rows beneath it - this is a flat list.
     REQUIRE(map->rowCount(map->index(0)) == 0);
@@ -340,7 +332,7 @@ TEST_CASE("ServiceItemModel: a take re-reads only what follows the stacks, an ed
             CHECK(ServiceItemModel::k_stack_roles.contains(role));
         }
     }
-    CHECK(model->data(model->index(1), ServiceItemModel::SelectedRole).toBool());
+    CHECK(cell(*model, 1, ServiceItemModel::SelectedRole).toBool());
 
     // The same rows with the middle one retitled: that row is read again in
     // full, the others for the stacks alone.
@@ -356,8 +348,7 @@ TEST_CASE("ServiceItemModel: a take re-reads only what follows the stacks, an ed
         }
     }
     CHECK(full == std::vector<int>{1});
-    CHECK(model->data(model->index(1), ServiceItemModel::TitleRole).toString()
-          == QStringLiteral("Second, again"));
+    CHECK(cell(*model, 1, ServiceItemModel::TitleRole).toString() == QStringLiteral("Second, again"));
 
     // Another rundown's rows reset the list. A reset rebuilds every delegate
     // and can jump the operator's scroll position, so it is kept for that.
@@ -378,17 +369,14 @@ TEST_CASE("ServiceItemModel: stackIcon follows the type default", "[app][service
     REQUIRE(lobby != QStringLiteral("main"));
 
     auto* model = open_rows(facade, {make_song_item("First")});
-    REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
-            == QStringLiteral("display"));
+    REQUIRE(cell(*model, 0, ServiceItemModel::StackIconRole).toString() == QStringLiteral("display"));
 
     REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("song"), lobby).isEmpty());
     model->reload();
-    REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
-            == QStringLiteral("info"));
+    REQUIRE(cell(*model, 0, ServiceItemModel::StackIconRole).toString() == QStringLiteral("info"));
 
     // Still no per-item pin - the icon moved without the row being touched.
-    REQUIRE(model->data(model->index(0), ServiceItemModel::StackIdRole).toString()
-            == QString());
+    REQUIRE(cell(*model, 0, ServiceItemModel::StackIdRole).toString() == QString());
 }
 
 TEST_CASE("ServiceItemModel: a pinned stack wins over the type default", "[app][service_items]")
@@ -402,16 +390,12 @@ TEST_CASE("ServiceItemModel: a pinned stack wins over the type default", "[app][
     pinned.data["stack_id"] = lower.toStdString();
 
     auto* model = open_rows(facade, {pinned, make_song_item("Unpinned")});
-    REQUIRE(model->data(model->index(0), ServiceItemModel::StackIdRole).toString()
-            == lower);
-    REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
-            == QStringLiteral("titles"));
+    REQUIRE(cell(*model, 0, ServiceItemModel::StackIdRole).toString() == lower);
+    REQUIRE(cell(*model, 0, ServiceItemModel::StackIconRole).toString() == QStringLiteral("titles"));
 
     // The neighbouring row is unaffected.
-    REQUIRE(model->data(model->index(1), ServiceItemModel::StackIdRole).toString()
-            == QString());
-    REQUIRE(model->data(model->index(1), ServiceItemModel::StackIconRole).toString()
-            == QStringLiteral("display"));
+    REQUIRE(cell(*model, 1, ServiceItemModel::StackIdRole).toString() == QString());
+    REQUIRE(cell(*model, 1, ServiceItemModel::StackIconRole).toString() == QStringLiteral("display"));
 }
 
 TEST_CASE("ServiceItemModel: a pin at a deleted stack falls back", "[app][service_items]")
@@ -425,11 +409,9 @@ TEST_CASE("ServiceItemModel: a pin at a deleted stack falls back", "[app][servic
     orphan.data["stack_id"] = "deleted-stack-id";
 
     auto* model = open_rows(facade, {orphan});
-    REQUIRE(model->data(model->index(0), ServiceItemModel::StackIdRole).toString()
-            == QStringLiteral("deleted-stack-id"));
+    REQUIRE(cell(*model, 0, ServiceItemModel::StackIdRole).toString() == QStringLiteral("deleted-stack-id"));
 
-    const QString icon =
-        model->data(model->index(0), ServiceItemModel::StackIconRole).toString();
+    const QString icon = cell(*model, 0, ServiceItemModel::StackIconRole).toString();
     REQUIRE_FALSE(icon.isEmpty());
     REQUIRE(std::ranges::find(seventhslide::model::k_stack_icons, icon.toStdString())
             != std::end(seventhslide::model::k_stack_icons));
@@ -442,13 +424,11 @@ TEST_CASE("ServiceItemModel: armed send-to does not change rundown icons", "[app
     const QString lobby = new_stack(facade, "Lobby", "info");
 
     auto* model = open_rows(facade, {make_song_item("First")});
-    REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
-            == QStringLiteral("display"));
+    REQUIRE(cell(*model, 0, ServiceItemModel::StackIconRole).toString() == QStringLiteral("display"));
 
     facade.library_show().stacks()->armSendTo(lobby);
     model->reload();
-    REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
-            == QStringLiteral("display"));
+    REQUIRE(cell(*model, 0, ServiceItemModel::StackIconRole).toString() == QStringLiteral("display"));
     REQUIRE(facade.library_show().session().resolve_target_stack("song") == lobby.toStdString());
     REQUIRE(facade.library_show().live()->resolvePlannedStack(QStringLiteral("song")) != lobby);
 }
@@ -468,9 +448,9 @@ TEST_CASE("ServiceItemModel: a row with actions says so", "[app][service_items]"
     facade.library_show().rundown()->open_rundown(1, memory_rows({hymn, welcome, idle}));
 
     const auto* model = facade.library_show().rundown()->items();
-    CHECK(model->data(model->index(0), ServiceItemModel::HasActionsRole).toBool());
-    CHECK_FALSE(model->data(model->index(1), ServiceItemModel::HasActionsRole).toBool());
-    CHECK_FALSE(model->data(model->index(2), ServiceItemModel::HasActionsRole).toBool());
+    CHECK(cell(*model, 0, ServiceItemModel::HasActionsRole).toBool());
+    CHECK_FALSE(cell(*model, 1, ServiceItemModel::HasActionsRole).toBool());
+    CHECK_FALSE(cell(*model, 2, ServiceItemModel::HasActionsRole).toBool());
 }
 
 TEST_CASE("ServiceItemModel: display numbers skip dividers", "[app][service_items]")
@@ -484,7 +464,7 @@ TEST_CASE("ServiceItemModel: display numbers skip dividers", "[app][service_item
     REQUIRE(model->rowCount() == 5);
 
     const auto number = [&](int row) {
-        return model->data(model->index(row), ServiceItemModel::DisplayNumberRole).toInt();
+        return cell(*model, row, ServiceItemModel::DisplayNumberRole).toInt();
     };
     REQUIRE(number(0) == 0);  // divider
     REQUIRE(number(1) == 1);

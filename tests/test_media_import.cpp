@@ -45,6 +45,7 @@ using seventhslide::app::MediaController;
 using seventhslide::app::MediaImporter;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
+using seventhslide::test::cell;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::row_with;
@@ -146,8 +147,7 @@ TEST_CASE("Importing a video returns before the file reaches the library", "[app
     REQUIRE(fs::file_size(root / "videos" / names.front().toStdString()) == k_size);
     REQUIRE(media.browser(MediaKind::Video)->rowCount() == 1);
     // Listed by the name it came in with.
-    const auto* videos = media.browser(MediaKind::Video);
-    REQUIRE(videos->data(videos->index(0), MediaBrowserModel::NameRole) == QStringLiteral("clip.mp4"));
+    REQUIRE(cell(*media.browser(MediaKind::Video), 0, MediaBrowserModel::NameRole) == QStringLiteral("clip.mp4"));
     REQUIRE_FALSE(media.importing());
     REQUIRE(staging_files(root).empty());
 

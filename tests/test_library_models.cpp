@@ -25,6 +25,7 @@ using seventhslide::app::MediaBrowserModel;
 using seventhslide::app::MixerChannelModel;
 using seventhslide::app::Reordered;
 using seventhslide::app::RowSteps;
+using seventhslide::test::cell;
 using seventhslide::test::RowSignals;
 
 namespace {
@@ -76,8 +77,7 @@ TEST_CASE("MediaBrowserModel rename does not reset the model", "[app][library-mo
     model.set_entries({make_file(1, "a.jpg", "Alpha renamed"), make_file(2, "b.jpg", "Beta")});
     REQUIRE(seen.resets == 1);
     REQUIRE(seen.changes >= 1);
-    REQUIRE(model.data(model.index(0), MediaBrowserModel::NameRole).toString()
-            == QStringLiteral("Alpha renamed"));
+    REQUIRE(cell(model, 0, MediaBrowserModel::NameRole).toString() == QStringLiteral("Alpha renamed"));
 
     // One gone, and one come: those rows alone.
     RowSignals edited(model);
@@ -87,7 +87,7 @@ TEST_CASE("MediaBrowserModel rename does not reset the model", "[app][library-mo
     model.set_entries({make_file(3, "0.jpg", "First"), make_file(1, "a.jpg", "Alpha renamed")});
     REQUIRE(seen.resets == 1);
     REQUIRE(edited.inserts == 1);
-    REQUIRE(model.data(model.index(0), MediaBrowserModel::NameRole).toString() == QStringLiteral("First"));
+    REQUIRE(cell(model, 0, MediaBrowserModel::NameRole).toString() == QStringLiteral("First"));
 
     // Another folder, or a search, starts over though a row is in both.
     model.set_entries({make_file(3, "0.jpg", "First")}, QStringLiteral("7/"));
@@ -159,9 +159,9 @@ TEST_CASE("MediaBrowserModel freeform-shaped entries keep id and thumb", "[app][
     e.thumb_url = "image://freeformthumb/42?k=abc&t=1";
     model.set_entries({e});
     REQUIRE(model.rowCount() == 1);
-    REQUIRE(model.data(model.index(0), MediaBrowserModel::IdRole).toLongLong() == 42);
-    REQUIRE(model.data(model.index(0), MediaBrowserModel::FilenameRole).toString().isEmpty());
-    REQUIRE(model.data(model.index(0), MediaBrowserModel::ThumbUrlRole).toString()
+    REQUIRE(cell(model, 0, MediaBrowserModel::IdRole).toLongLong() == 42);
+    REQUIRE(cell(model, 0, MediaBrowserModel::FilenameRole).toString().isEmpty());
+    REQUIRE(cell(model, 0, MediaBrowserModel::ThumbUrlRole).toString()
                 .startsWith(QStringLiteral("image://freeformthumb/42")));
     REQUIRE(model.entryIds(QStringLiteral("file")).size() == 1);
 }

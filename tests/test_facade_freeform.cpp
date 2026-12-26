@@ -30,6 +30,7 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using namespace seventhslide::test::facade;
 using seventhslide::app::finish_preview;
+using seventhslide::test::cell;
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::linked_doc;
 using seventhslide::test::load_json;
@@ -546,10 +547,9 @@ TEST_CASE("Freeform editor: deck slide and cue changes reload the lists and obje
     const auto selected_slide = [&edit]() {
         const auto* m = edit.slides()->list();
         for (int r = 0; r < m->rowCount(); ++r) {
-            const auto ix = m->index(r);
-            if (m->data(ix, FreeformSlideListModel::KindRole).toString() == QLatin1String("slide")
-                && m->data(ix, FreeformSlideListModel::SelectedRole).toBool()) {
-                return m->data(ix, FreeformSlideListModel::IndexRole).toInt();
+            if (cell(*m, r, FreeformSlideListModel::KindRole).toString() == QLatin1String("slide")
+                && cell(*m, r, FreeformSlideListModel::SelectedRole).toBool()) {
+                return cell(*m, r, FreeformSlideListModel::IndexRole).toInt();
             }
         }
         return -1;

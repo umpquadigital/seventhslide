@@ -40,7 +40,9 @@ namespace {
 
 using seventhslide::app::BibleLibraryController;
 using seventhslide::app::LibraryController;
+using seventhslide::app::ServiceListModel;
 using seventhslide::app::SongListModel;
+using seventhslide::test::cell;
 using seventhslide::test::role_values;
 using seventhslide::test::row_with;
 using seventhslide::test::RowSignals;
@@ -72,7 +74,7 @@ QStringList song_list(const SongListModel& songs)
     for (int row = 0; row < songs.rowCount(); ++row) {
         QStringList shown;
         for (const auto role : songs.roleNames().keys()) {
-            shown.push_back(songs.index(row).data(role).toString());
+            shown.push_back(cell(songs, row, role).toString());
         }
         out.push_back(shown.join(QLatin1Char('|')));
     }
@@ -190,10 +192,7 @@ TEST_CASE("SessionFacade service dividers add / rename / numbering", "[app][divi
 
     REQUIRE(facade.library_show().live()->selectServiceItem(1));
     REQUIRE(facade.library_show().session().focused_stack().program.service_item_id().has_value());
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(1),
-                       seventhslide::app::ServiceItemModel::SelectedRole)
-                .toBool());
+    REQUIRE(rundown_row(facade, 1, ServiceItemModel::SelectedRole).toBool());
 }
 
 TEST_CASE("SessionFacade resolveBibleRef + rename/delete", "[app][bible]")
@@ -424,8 +423,7 @@ TEST_CASE("The rundown opens a service and names the one open", "[app][library][
         CHECK(live.count() == 1);
         // The library's list of services marks it as the one open.
         const auto* services = library.services();
-        CHECK(services->data(services->index(0), seventhslide::app::ServiceListModel::IsOpenRole)
-                  .toBool());
+        CHECK(cell(*services, 0, ServiceListModel::IsOpenRole).toBool());
     }
 
     SECTION("the open service's name is announced whenever it changes, and only then")
@@ -584,8 +582,7 @@ TEST_CASE("A song saved here, or changed by sync, is read again alone", "[app][l
     two_songs.add("songs", first_text(facade, QStringLiteral("SELECT uid FROM songs WHERE title = 'All Creatures'")));
     facade.reload_after_sync(two_songs);
     REQUIRE(songs->rowCount() == 3);
-    CHECK(songs->data(songs->index(0), seventhslide::app::SongListModel::TitleRole).toString()
-          == QStringLiteral("All Creatures"));
+    CHECK(cell(*songs, 0, SongListModel::TitleRole).toString() == QStringLiteral("All Creatures"));
     songs->setFilter(QStringLiteral("crowns upon"));
     CHECK(songs->rowCount() == 1);
     songs->setFilter({});
@@ -639,8 +636,7 @@ TEST_CASE("Sync reads again only the lists that show what it changed", "[app][li
     auto* tiles = facade.freeformLibrary()->browser();
     REQUIRE(tiles->rowCount() == 1);
     const auto tile = [tiles] {
-        return tiles->data(tiles->index(0), seventhslide::app::MediaBrowserModel::ThumbUrlRole)
-            .toString();
+        return cell(*tiles, 0, seventhslide::app::MediaBrowserModel::ThumbUrlRole).toString();
     };
     const QString drawn = tile();
     auto priority = facade.open_library().settings().theme_priority;
@@ -1387,17 +1383,17 @@ TEST_CASE("SessionFacade services: rename, tags, date and delete", "[app][servic
     auto* library = facade.library();
     auto* list = library->services();
     const auto role = [list](qint64 id, int r) {
-        return row_with(*list, seventhslide::app::ServiceListModel::ServiceIdRole, id).data(r);
+        return row_with(*list, ServiceListModel::ServiceIdRole, id).data(r);
     };
 
     const auto sid = library->createService(QStringLiteral("Worship"));
     REQUIRE(sid > 0);
     REQUIRE(facade.library_show().rundown()->serviceId() == sid);
-    CHECK(role(sid, seventhslide::app::ServiceListModel::ServiceAtRole).toString()
-          == role(sid, seventhslide::app::ServiceListModel::CreatedAtRole).toString());
+    CHECK(role(sid, ServiceListModel::ServiceAtRole).toString()
+          == role(sid, ServiceListModel::CreatedAtRole).toString());
 
     REQUIRE(library->updateService(sid, {{QStringLiteral("name"), QStringLiteral("Worship AM")}}).isEmpty());
-    CHECK(role(sid, seventhslide::app::ServiceListModel::NameRole).toString()
+    CHECK(role(sid, ServiceListModel::NameRole).toString()
           == QStringLiteral("Worship AM"));
 
     REQUIRE(library
@@ -1406,15 +1402,15 @@ TEST_CASE("SessionFacade services: rename, tags, date and delete", "[app][servic
                                                    QStringLiteral(" communion "),
                                                    QStringLiteral("Youth")}}})
                 .isEmpty());
-    CHECK(role(sid, seventhslide::app::ServiceListModel::TagsRole).toStringList()
+    CHECK(role(sid, ServiceListModel::TagsRole).toStringList()
           == QStringList({QStringLiteral("Communion"), QStringLiteral("Youth")}));
 
     REQUIRE(library->updateService(sid, {{QStringLiteral("at"), QStringLiteral("2026-08-17T09:30:00")}}).isEmpty());
-    CHECK(role(sid, seventhslide::app::ServiceListModel::ServiceAtRole).toString()
+    CHECK(role(sid, ServiceListModel::ServiceAtRole).toString()
           == QStringLiteral("2026-08-17T09:30:00"));
     REQUIRE_FALSE(library->updateService(sid, {{QStringLiteral("at"), QStringLiteral("nope")}}).isEmpty());
     REQUIRE(library->updateService(sid, {{QStringLiteral("at"), QString()}}).isEmpty());
-    CHECK(role(sid, seventhslide::app::ServiceListModel::ServiceAtRole).toString().isEmpty());
+    CHECK(role(sid, ServiceListModel::ServiceAtRole).toString().isEmpty());
 
     REQUIRE(library->deleteService(sid).isEmpty());
     CHECK(facade.library_show().rundown()->serviceId() < 0);

@@ -34,6 +34,7 @@ using seventhslide::app::MixerChannelModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::library::AudioMixStore;
 using seventhslide::library::ChannelMix;
+using seventhslide::test::cell;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::new_stack;
@@ -258,10 +259,8 @@ TEST_CASE("The Audio Mixer's entry points say what they refuse", "[app][audio]")
     REQUIRE(mixer.setGainDb(QStringLiteral("stack"), QStringLiteral("main"), -200.0).isEmpty());
     const auto silent = model_strip(*mixer.stacks(), "main").gain_db;
     REQUIRE((std::isinf(silent) && silent < 0.0));
-    const auto row = mixer.stacks()->index(0);
-    REQUIRE(mixer.stacks()->data(row, MixerChannelModel::GainTextRole).toString()
-            == QStringLiteral("−∞ dB"));
-    REQUIRE(mixer.stacks()->data(row, MixerChannelModel::FaderPositionRole).toDouble() == 0.0);
+    REQUIRE(cell(*mixer.stacks(), 0, MixerChannelModel::GainTextRole).toString() == QStringLiteral("−∞ dB"));
+    REQUIRE(cell(*mixer.stacks(), 0, MixerChannelModel::FaderPositionRole).toDouble() == 0.0);
 
     // The fader's taper for the view, back from the position a row gives.
     REQUIRE(mixer.faderDb(1.0) == 0.0);

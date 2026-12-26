@@ -18,6 +18,7 @@
 using seventhslide::app::ServiceBrowser;
 using seventhslide::app::ServiceListModel;
 using seventhslide::model::Service;
+using seventhslide::test::cell;
 using seventhslide::test::role_values;
 
 namespace {
@@ -26,12 +27,6 @@ Service service(std::int64_t id, const char* name, const char* at,
                 std::vector<std::string> tags = {})
 {
     return {.id = id, .name = name, .tags = std::move(tags), .service_at = at};
-}
-
-/// What row ``row`` holds for ``role``.
-QVariant at(const ServiceBrowser& b, int row, ServiceBrowser::Roles role)
-{
-    return b.data(b.index(row), role);
 }
 
 QStringList names(const ServiceBrowser& b)
@@ -69,15 +64,14 @@ TEST_CASE("Service browser lists services by date, with each one's day and time"
                                             "Vespers", "Prayer Meeting", "Song Service"});
     using R = ServiceBrowser;
     const auto& b = f.browser;
-    CHECK(at(b, 1, R::DateLabelRole).toString()
+    CHECK(cell(b, 1, R::DateLabelRole).toString()
           == QLocale().toString(QDate(2026, 3, 7), QStringLiteral("ddd, MMM d, yyyy")));
-    CHECK(at(b, 5, R::DateLabelRole).toString().isEmpty());
-    CHECK(at(b, 5, R::TimeLabelRole).toString().isEmpty());
+    CHECK(cell(b, 5, R::DateLabelRole).toString().isEmpty());
+    CHECK(cell(b, 5, R::TimeLabelRole).toString().isEmpty());
 
-    CHECK(at(b, 2, R::TimeLabelRole).toString()
-          == QLocale().toString(QTime(11, 0), QLocale::ShortFormat));
-    CHECK(at(b, 2, R::IsOpenRole).toBool());
-    CHECK_FALSE(at(b, 1, R::IsOpenRole).toBool());
+    CHECK(cell(b, 2, R::TimeLabelRole).toString() == QLocale().toString(QTime(11, 0), QLocale::ShortFormat));
+    CHECK(cell(b, 2, R::IsOpenRole).toBool());
+    CHECK_FALSE(cell(b, 1, R::IsOpenRole).toBool());
 }
 
 TEST_CASE("Service browser sorts by name or by date, either way", "[app][services]")

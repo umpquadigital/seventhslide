@@ -40,6 +40,12 @@ struct RowSignals {
     int changes = 0;
 };
 
+/// What row ``row`` gives for ``role``; empty when there is no such row.
+[[nodiscard]] inline QVariant cell(const QAbstractItemModel& model, int row, int role)
+{
+    return model.data(model.index(row, 0), role);
+}
+
 /// What every row gives for ``role``, in order, each as the type ``List``
 /// holds, which has to be one a QVariant converts to: a QString unless said.
 template <class List = QStringList>
@@ -47,7 +53,7 @@ template <class List = QStringList>
 {
     List out;
     for (int row = 0; row < model.rowCount(); ++row) {
-        out.push_back(model.index(row, 0).data(role).template value<typename List::value_type>());
+        out.push_back(cell(model, row, role).template value<typename List::value_type>());
     }
     return out;
 }
