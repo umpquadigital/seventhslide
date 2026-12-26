@@ -56,10 +56,11 @@ void paint_scene_object(QPainter& painter,
                         std::optional<double> builds_at_ms = std::nullopt);
 
 /// The object ``step`` of a change from ``outgoing`` to ``incoming``
-/// (``scene::paint_order`` with objects shared by id) through it, clipped to
-/// the canvas. An object both have changes by the incoming one's transition,
-/// one leaving by its own or else ``fallback``; one that builds plays its
-/// build.
+/// (``scene::paint_order`` with objects shared by id) ``progress`` of the way
+/// through it, each side's context its own frame's. An object both have
+/// changes by the incoming one's transition, one leaving by its own or else
+/// the slide's; one that builds plays its build. The painter is left clipped
+/// to the canvas.
 void paint_object_step(QPainter& painter,
                        const scene::PaintStep& step,
                        const scene::SceneFrame& outgoing,
@@ -67,13 +68,12 @@ void paint_object_step(QPainter& painter,
                        const scene::SceneFrame& incoming,
                        const PaintContext& in_ctx,
                        double progress,
-                       const model::Transition& fallback,
                        double elapsed_ms);
-
-[[nodiscard]] bool scene_objects_have_ids(const scene::SceneFrame& frame);
 
 /// The ``share`` (0 to 1) of ``whole`` that a wipe from the ``from`` side has
 /// uncovered.
 [[nodiscard]] QRectF wiped_part(const QRectF& whole, model::TransitionDirection from, double share);
+
+[[nodiscard]] bool scene_objects_have_ids(const scene::SceneFrame& frame);
 
 } // namespace seventhslide::render

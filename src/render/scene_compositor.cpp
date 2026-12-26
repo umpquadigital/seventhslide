@@ -608,8 +608,7 @@ void paint_dissolving(QPainter& painter,
         // what is under it and under what is over it.
         in_canvas(painter, fit, [&] {
             paint_object_step(painter, step, outgoing, out.ctx, current, in.ctx,
-                              layer.content_progress, current.content_transition,
-                              layer.elapsed_ms);
+                              layer.content_progress, layer.elapsed_ms);
         });
     }
 }
