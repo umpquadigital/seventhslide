@@ -72,7 +72,7 @@ ModalWindow {
     }
 
     function hasChanges() {
-        return songEditState.hasChanges()
+        return songEditState.dirty
     }
 
     /// The theme picker over it, or a drag; with none, the field being
@@ -229,7 +229,7 @@ ModalWindow {
         root.clearFieldFocus()
         songEditState.cancelVerseOrderDrag()
         songEditState.cancelChipOrderDrag()
-        songEditState.closeAuthor()
+        songEditState.authorModel.letGo()
         songEditState.tab = id
     }
 }

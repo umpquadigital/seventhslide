@@ -239,7 +239,7 @@ GroupList {
                                         anchors.fill: parent
                                         anchors.margins: -4
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: group.dialog.removeOrderChip(chip.index)
+                                        onClicked: group.dialog.playOrder.remove(chip.index)
                                     }
                                 }
                             }
