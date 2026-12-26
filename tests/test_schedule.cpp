@@ -57,17 +57,13 @@ namespace {
 /// A library with something of every kind (``fill_sample_library``), and a
 /// program, Lobby, open and shown beside it.
 struct ProgramOpen {
-    struct QtApp {
-        QtApp() { seventhslide::test::ensure_qt_application(); }
-    } qt_app;
     seventhslide::test::TempDir dir;
-    SessionFacade facade;
+    DiskFacade facade{dir.path};
     seventhslide::test::SampleLibrary lib;
     qint64 program_id = -1;
 
     ProgramOpen()
     {
-        REQUIRE(facade.open_database(dir.path / "library.db"));
         lib = seventhslide::test::fill_sample_library(facade);
         const auto made = facade.programs()->createProgram(QStringLiteral("Lobby"));
         REQUIRE(made.contains(QStringLiteral("id")));

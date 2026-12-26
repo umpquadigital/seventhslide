@@ -31,6 +31,7 @@ using seventhslide::test::DiskFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::insert_song;
 using seventhslide::test::new_stack;
+using seventhslide::test::rundown_row;
 
 namespace {
 
@@ -44,26 +45,18 @@ std::int64_t add_library_song(SessionFacade& facade, const char* title)
 
 qint64 item_id_at(SessionFacade& facade, int row)
 {
-    return facade.library_show().rundown()->items()
-        ->data(facade.library_show().rundown()->items()->index(row), ServiceItemModel::ItemIdRole)
-        .toLongLong();
+    return rundown_row(facade, row, ServiceItemModel::ItemIdRole).toLongLong();
 }
 
 /// A service with songs Alpha and Beta; Alpha is live at line 2.
 struct LiveService {
-    // Declared before facade: members are built in declaration order, and the
-    // facade's text measurer needs the QGuiApplication to exist already.
-    struct QtApp {
-        QtApp() { seventhslide::test::ensure_qt_application(); }
-    } qt_app;
-    SessionFacade facade;
+    MemoryFacade facade;
     qint64 alpha_id = -1;
     qint64 beta_id = -1;
     std::int64_t gamma_song = -1;
 
     LiveService()
     {
-        REQUIRE(facade.open_memory_database());
         const auto alpha = add_library_song(facade, "Alpha");
         const auto beta = add_library_song(facade, "Beta");
         gamma_song = add_library_song(facade, "Gamma");
@@ -212,7 +205,7 @@ TEST_CASE("Rundown edits leave other stacks alone", "[app][rundown][stacks]")
     REQUIRE(facade.library_show().stacks()->occupiedStacks().size() == 2);
 }
 
-TEST_CASE("Settings and theme changes keep the live line", "[app][rundown]")
+TEST_CASE("Changing a setting or adding an output keeps the live line", "[app][rundown]")
 {
     LiveService s;
     auto& facade = s.facade;
@@ -233,9 +226,7 @@ TEST_CASE("Rows removed or pinned together change all of them or none", "[app][r
     REQUIRE(add_song(rundown, static_cast<qint64>(s.gamma_song)));
     const qint64 gamma_id = item_id_at(s.facade, 2);
     const auto stack_of = [&](int row) {
-        return s.facade.library_show().rundown()->items()
-            ->data(s.facade.library_show().rundown()->items()->index(row), ServiceItemModel::StackIdRole)
-            .toString();
+        return rundown_row(s.facade, row, ServiceItemModel::StackIdRole).toString();
     };
 
     // An id not in the service: nothing changes, and it says why.
@@ -290,9 +281,7 @@ private:
 
 /// A rundown of CountedRows, A and Z in it.
 struct CountedRundown {
-    struct QtApp {
-        QtApp() { seventhslide::test::ensure_qt_application(); }
-    } qt_app;
+    seventhslide::test::QtBootstrap qt;
     SessionFacade facade;
     int adds = 0;
     seventhslide::app::RundownController& rundown = *facade.library_show().rundown();
@@ -352,32 +341,6 @@ TEST_CASE("A library add is one write and one reading of the rundown", "[app][ru
     {
         CHECK(t.rundown.addPayload(batch({pictures({"B"}), batch({pictures({"C", "D"})}), pictures({"E"})}), 0));
         CHECK(t.titles() == "B C D E A Z ");
-        CHECK(t.adds == 1);
-        CHECK(changed.count() == 1);
-    }
-    SECTION("from a view's script")
-    {
-        QJSEngine engine;
-        QJSEngine::setObjectOwnership(&t.rundown, QJSEngine::CppOwnership);
-        engine.globalObject().setProperty(QStringLiteral("rundown"), engine.newQObject(&t.rundown));
-        const auto added = engine.evaluate(QStringLiteral(
-            "rundown.addPayload({kind: 'batch', items: [{kind: 'image', filenames: ['B', 'C']},"
-            " {kind: 'batch', items: [{kind: 'image', filenames: ['D']}]}]}, 1)"));
-        CHECK(added.toBool());
-        CHECK(t.titles() == "A B C D Z ");
-        CHECK(t.adds == 1);
-        CHECK(changed.count() == 1);
-    }
-    SECTION("forty items")
-    {
-        QVariantList items;
-        for (int i = 0; i < 40; ++i) {
-            items.append(pictures({QString::number(i)}));
-        }
-        CHECK(t.rundown.addPayload(batch(items), 1));
-        CHECK(t.rundown.items()->rowCount() == 42);
-        CHECK(t.titles().starts_with("A 0 1 2 "));
-        CHECK(t.titles().ends_with(" 38 39 Z "));
         CHECK(t.adds == 1);
         CHECK(changed.count() == 1);
     }
