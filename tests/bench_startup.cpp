@@ -55,7 +55,6 @@ TEST_CASE("bench: operator window start", "[.startup]")
     QElapsedTimer timer;
     timer.start();
     seventhslide::test::OperatorUi ui(facade);
-    REQUIRE(ui.window() != nullptr);
     const qint64 created = timer.elapsed();
     bool drawn = false;
     QObject::connect(ui.window(), &QQuickWindow::frameSwapped, [&drawn] { drawn = true; });

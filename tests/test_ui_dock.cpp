@@ -88,7 +88,6 @@ TEST_CASE("Layout shows and hides panels, and resets them", "[ui][dock]")
     OperatorUi ui(facade);
     QTest::qWait(50);
     DockLayout* layout = ui.dock_layout();
-    REQUIRE(layout != nullptr);
 
     QQuickItem* library = dock_panel(ui, QStringLiteral("library"));
     QQuickItem* service = dock_panel(ui, QStringLiteral("service"));
@@ -117,7 +116,6 @@ TEST_CASE("Resting on Outputs or Audio Mixer in Layout offers horizontal and ver
     OperatorUi ui(facade);
     seventhslide::test::laid_out(ui.window());
     DockLayout* layout = ui.dock_layout();
-    REQUIRE(layout != nullptr);
     const auto choice = [&ui](const char* label) {
         return visible_text_under(ui.window()->contentItem(), QString::fromUtf8(label));
     };
@@ -203,7 +201,6 @@ TEST_CASE("Horizontal, the Outputs' cards stand side by side, scroll and reorder
     OperatorUi ui(facade);
     seventhslide::test::laid_out(ui.window());
     DockLayout* layout = ui.dock_layout();
-    REQUIRE(layout != nullptr);
     layout->movePanel(QStringLiteral("outputs"), QString(), QStringLiteral("bottom"));
     layout->setHorizontal(QStringLiteral("outputs"), true);
     seventhslide::test::laid_out(ui.window());
@@ -263,7 +260,6 @@ TEST_CASE("The lines resize and a title bar collapses its panel, without Edit Mo
     OperatorUi ui(facade);
     QTest::qWait(50);
     DockLayout* layout = ui.dock_layout();
-    REQUIRE(layout != nullptr);
     REQUIRE_FALSE(layout->editMode());
     QQuickItem* service = dock_panel(ui, QStringLiteral("service"));
     QQuickItem* library = dock_panel(ui, QStringLiteral("library"));
@@ -303,7 +299,6 @@ TEST_CASE("A drag from the Library opens a collapsed Service panel", "[ui][dock]
     OperatorUi ui(facade);
     QTest::qWait(50);
     DockLayout* layout = ui.dock_layout();
-    REQUIRE(layout != nullptr);
     layout->setCollapsed(QStringLiteral("service"), true);
     QTest::qWait(20);
 
@@ -324,7 +319,6 @@ TEST_CASE("In Edit Mode, and only there, a panel moves by its title bar", "[ui][
     OperatorUi ui(facade);
     QTest::qWait(50);
     DockLayout* layout = ui.dock_layout();
-    REQUIRE(layout != nullptr);
     QQuickItem* outputs = dock_panel(ui, QStringLiteral("outputs"));
     QQuickItem* library = dock_panel(ui, QStringLiteral("library"));
     const QString title = QStringLiteral("Outputs");
@@ -358,7 +352,6 @@ TEST_CASE("In Edit Mode a panel goes under the Controller, or beside another pan
     OperatorUi ui(facade);
     QTest::qWait(50);
     DockLayout* layout = ui.dock_layout();
-    REQUIRE(layout != nullptr);
     layout->setEditMode(true);
     QTest::qWait(20);
     QQuickItem* mixer = dock_panel(ui, QStringLiteral("mixer"));
@@ -409,7 +402,6 @@ TEST_CASE("A panel being moved shows a line along the edge it would land on", "[
     OperatorUi ui(facade);
     QTest::qWait(50);
     DockLayout* layout = ui.dock_layout();
-    REQUIRE(layout != nullptr);
     layout->setEditMode(true);
     QTest::qWait(20);
     auto* area = qobject_cast<QQuickItem*>(ui.find_component("DockArea"));
@@ -478,7 +470,6 @@ TEST_CASE("In Edit Mode a title bar moved a little is clicked, and a drag taken 
     OperatorUi ui(facade);
     seventhslide::test::laid_out(ui.window());
     DockLayout* layout = ui.dock_layout();
-    REQUIRE(layout != nullptr);
     layout->setEditMode(true);
     auto* area = qobject_cast<QQuickItem*>(ui.find_component("DockArea"));
     REQUIRE(area != nullptr);

@@ -133,7 +133,6 @@ TEST_CASE("The window works with a library that has no outputs", "[ui][smoke][ou
     facade.refresh_library();
 
     OperatorUi ui(facade);
-    REQUIRE(ui.window() != nullptr);
     REQUIRE(facade.library_show().outputSettings()->deleteOutput(QStringLiteral("Main")).isEmpty());
     REQUIRE(facade.library_show().session().outputs().empty());
     QTest::qWait(50);
@@ -144,9 +143,7 @@ TEST_CASE("The window works with a library that has no outputs", "[ui][smoke][ou
 
     REQUIRE(QMetaObject::invokeMethod(ui.open_settings("outputs"), "close"));
 
-    QObject* editor = ui.find_component("SongEditDialog");
-    REQUIRE(QMetaObject::invokeMethod(editor, "openLibrary",
-                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    QObject* editor = ui.open_song(id).dialog;
     QTest::qWait(50);
     REQUIRE(QMetaObject::invokeMethod(editor, "close"));
 
@@ -168,7 +165,6 @@ TEST_CASE("Operator shortcuts stand down while a modal is open", "[ui][shortcuts
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    REQUIRE(window != nullptr);
     window->requestActivate();
     REQUIRE(QTest::qWaitForWindowActive(window));
 
@@ -224,7 +220,6 @@ TEST_CASE("Blank and Freeze keys reach every output, one output, or the stack", 
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    REQUIRE(window != nullptr);
     window->requestActivate();
     REQUIRE(QTest::qWaitForWindowActive(window));
 

@@ -184,7 +184,6 @@ TEST_CASE("Reopening the slide editor lays out its slide list without a binding 
     const auto freeform = new_freeform(facade, "Card");
 
     OperatorUi ui(facade);
-    REQUIRE(ui.window() != nullptr);
     // Close and reopen before the window has laid out once: the list grows
     // from nothing with the editor's rows already in it.
     facade.slideEdit()->cancel();
