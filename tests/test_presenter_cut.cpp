@@ -403,7 +403,7 @@ TEST_CASE("a sink showing a part sends it at the part's size", "[render][destina
     RecordingSink sink;
     sink.set_view(quarters()[3].view);
     REQUIRE(sink.start(QStringLiteral("test"), QSize(1920, 1080)));
-    sink.set_source_frames({{"content 1", {pattern(1920, 1080), {}}}});
+    sink.presenter().set_source_frames({{"content 1", {pattern(1920, 1080), {}}}});
     sink.present(video_frame(1920, 1080));
     const auto sends = [&](QSize size, const OutputView& view) {
         return seventhslide::test::wait_until([&] {
@@ -444,7 +444,7 @@ TEST_CASE("a sink showing half of an odd-sized output still copies it",
     const OutputView left = part(0.0, 0.0, 0.5, 1.0);
     sink.set_view(left);
     REQUIRE(sink.start(QStringLiteral("test"), QSize(1366, 768)));
-    sink.set_source_frames({{"content 1", {pattern(1366, 768), {}}}});
+    sink.presenter().set_source_frames({{"content 1", {pattern(1366, 768), {}}}});
     sink.present(video_frame(1366, 768));
     const auto shows = [&](const QImage& whole) {
         return seventhslide::test::wait_until([&] {
@@ -458,7 +458,7 @@ TEST_CASE("a sink showing half of an odd-sized output still copies it",
     // A new picture: one composite, the output's at its own size, serves
     // both the sink and the whole output.
     const auto before = sink.presenter().composites_painted_for_test();
-    sink.set_source_frames({{"content 1", {pattern(1366, 768, 3), {}}}});
+    sink.presenter().set_source_frames({{"content 1", {pattern(1366, 768, 3), {}}}});
     REQUIRE(shows(sink.presenter().surface(QSize(1366, 768), Qt::black)));
     CHECK(sink.presenter().composites_painted_for_test() == before + 1);
 }
@@ -472,7 +472,7 @@ TEST_CASE("a transport of a fixed size shows the part inside its raster",
     const OutputView middle = part(0.25, 0.0, 0.75, 1.0);
     sink.set_view(middle);
     REQUIRE(sink.start(QStringLiteral("test"), QSize(1920, 1080)));
-    sink.set_source_frames({{"content 1", {pattern(1920, 1080), {}}}});
+    sink.presenter().set_source_frames({{"content 1", {pattern(1920, 1080), {}}}});
     sink.present(video_frame(1920, 1080));
     const auto last = [&]() -> const QImage& { return sink.pictures.back(); };
     REQUIRE(seventhslide::test::wait_until([&] {
@@ -493,13 +493,13 @@ TEST_CASE("a picture asked for before a sink's view changed is not sent",
     LoggingSink sink;
     sink.set_view(quarters()[0].view);
     REQUIRE(sink.start(QStringLiteral("test"), QSize(1920, 1080)));
-    sink.set_source_frames({{"content 1", {pattern(1920, 1080), {}}}});
+    sink.presenter().set_source_frames({{"content 1", {pattern(1920, 1080), {}}}});
     sink.present(video_frame(1920, 1080));
     REQUIRE(seventhslide::test::wait_until([&] { return !sink.pictures.empty(); }));
 
     // A new picture is asked for under the first view, and the view changes
     // (to one of the same size) before it comes.
-    sink.set_source_frames({{"content 1", {pattern(1920, 1080, 7), {}}}});
+    sink.presenter().set_source_frames({{"content 1", {pattern(1920, 1080, 7), {}}}});
     sink.present(video_frame(1920, 1080));
     REQUIRE(sink.delivering());
     const std::size_t before = sink.pictures.size();

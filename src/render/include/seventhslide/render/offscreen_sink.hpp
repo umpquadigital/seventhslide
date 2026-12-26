@@ -80,14 +80,9 @@ public:
     /// The presenter was given a new frame by its owner (a shared presenter):
     /// follow its canvas size and deliver.
     void presentation_changed();
-    /// The sources' latest pictures: videos, pages, live sources (see
-    /// ScenePresenter::set_source_frames).
-    void set_source_frames(const SourceFrames& frames);
     /// For tests: freeze the fade clocks and drive progress directly, so a
     /// transition can be inspected without waiting on the wall clock.
     void set_fade_progress_for_test(double t);
-
-    [[nodiscard]] bool is_fading() const noexcept { return presenter_->is_fading(); }
 
     /// What the destination list shows about a running sink. A transport
     /// leaves the fields it has nothing to say about at their defaults.
