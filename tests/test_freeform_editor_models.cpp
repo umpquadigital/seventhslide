@@ -25,6 +25,7 @@ using seventhslide::app::CanvasObjectModel;
 using seventhslide::app::FreeformFieldListModel;
 using seventhslide::app::FreeformSlideListModel;
 using seventhslide::freeform::make_document;
+using seventhslide::test::cell;
 using seventhslide::test::editor_of;
 using seventhslide::test::role_values;
 using seventhslide::test::RowSignals;
@@ -144,8 +145,8 @@ TEST_CASE("FreeformSlideListModel selection change does not rebuild rows", "[fre
     REQUIRE(spy.removes == 0);
     REQUIRE(spy.inserts == 0);
     REQUIRE(spy.moves == 0);
-    REQUIRE(model.data(model.index(0), FreeformSlideListModel::SelectedRole).toBool());
-    REQUIRE_FALSE(model.data(model.index(1), FreeformSlideListModel::SelectedRole).toBool());
+    REQUIRE(cell(model, 0, FreeformSlideListModel::SelectedRole).toBool());
+    REQUIRE_FALSE(cell(model, 1, FreeformSlideListModel::SelectedRole).toBool());
 }
 
 TEST_CASE("FreeformSlideListModel exposes cue verse indicators", "[freeform][editor][models]")
@@ -158,9 +159,8 @@ TEST_CASE("FreeformSlideListModel exposes cue verse indicators", "[freeform][edi
     FreeformSlideListModel model;
     model.reload(ed);
     REQUIRE(model.rowCount() == 2);
-    const auto cue = model.index(0);
-    REQUIRE(model.data(cue, FreeformSlideListModel::KindRole).toString() == QStringLiteral("cue"));
-    REQUIRE(model.data(cue, FreeformSlideListModel::CueIndicatorRole).toString() == QStringLiteral("V1"));
+    REQUIRE(cell(model, 0, FreeformSlideListModel::KindRole).toString() == QStringLiteral("cue"));
+    REQUIRE(cell(model, 0, FreeformSlideListModel::CueIndicatorRole).toString() == QStringLiteral("V1"));
 }
 
 TEST_CASE("FreeformSlideListModel gives a cue's words, and its chords only when it has none",
@@ -180,10 +180,9 @@ TEST_CASE("FreeformSlideListModel gives a cue's words, and its chords only when 
     REQUIRE(model.rowCount() == 4);
     std::vector<std::pair<QString, QString>> cues;
     for (int i = 0; i < 3; ++i) {
-        const auto idx = model.index(i);
-        REQUIRE(model.data(idx, FreeformSlideListModel::KindRole).toString() == QStringLiteral("cue"));
-        cues.emplace_back(model.data(idx, FreeformSlideListModel::CueTextRole).toString().trimmed(),
-                          model.data(idx, FreeformSlideListModel::CueChordsRole).toString());
+        REQUIRE(cell(model, i, FreeformSlideListModel::KindRole).toString() == QStringLiteral("cue"));
+        cues.emplace_back(cell(model, i, FreeformSlideListModel::CueTextRole).toString().trimmed(),
+                          cell(model, i, FreeformSlideListModel::CueChordsRole).toString());
     }
     CHECK(cues == std::vector<std::pair<QString, QString>>{
               {QStringLiteral("<b>Amazing</b> grace"), QString()},
@@ -273,8 +272,7 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
     model.reload(ed);
     REQUIRE(spy.resets == 0);
     REQUIRE(spy.changes == 1);
-    REQUIRE(model.data(model.index(0), FreeformFieldListModel::ValueRole).toString()
-            == QStringLiteral("Sunday"));
+    REQUIRE(cell(model, 0, FreeformFieldListModel::ValueRole).toString() == QStringLiteral("Sunday"));
 
     // A new field is a row inserted.
     REQUIRE(ed.add_field("speaker"));
@@ -282,8 +280,7 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
     REQUIRE(spy.resets == 0);
     REQUIRE(spy.inserts == 1);
     REQUIRE(model.rowCount() == 3);
-    REQUIRE(model.data(model.index(2), FreeformFieldListModel::NameRole).toString()
-            == QStringLiteral("speaker"));
+    REQUIRE(cell(model, 2, FreeformFieldListModel::NameRole).toString() == QStringLiteral("speaker"));
 
     // Using it in a text box, after the others, leaves the rows as they are.
     RowSignals used(model);
@@ -311,8 +308,7 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
     // there, and the rows it passed are left as they are.
     REQUIRE(ed.add_field("date"));
     model.reload(ed);
-    REQUIRE(model.data(model.index(3), FreeformFieldListModel::NameRole).toString()
-            == QStringLiteral("date"));
+    REQUIRE(cell(model, 3, FreeformFieldListModel::NameRole).toString() == QStringLiteral("date"));
     RowSignals moved(model);
     REQUIRE(ed.set_text(ed.selected_id(), "{date}\n{title}\n{-subtitle}\n{host}", false, false, false));
     model.reload(ed);
@@ -321,10 +317,8 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
     CHECK(moved.inserts == 1);
     CHECK(moved.changes == 0);
     REQUIRE(model.rowCount() == 4);
-    CHECK(model.data(model.index(0), FreeformFieldListModel::NameRole).toString()
-          == QStringLiteral("date"));
-    CHECK(model.data(model.index(1), FreeformFieldListModel::NameRole).toString()
-          == QStringLiteral("title"));
+    CHECK(cell(model, 0, FreeformFieldListModel::NameRole).toString() == QStringLiteral("date"));
+    CHECK(cell(model, 1, FreeformFieldListModel::NameRole).toString() == QStringLiteral("title"));
 }
 
 TEST_CASE("CanvasObjectModel changes by row and moves a row that moved", "[freeform][editor][models]")

@@ -2,6 +2,7 @@
 
 #include "fixture_files.hpp"
 #include "refusals.hpp"
+#include "row_signals.hpp"
 #include "rundown_adds.hpp"
 #include "scene_object_helpers.hpp"
 #include "session_facade_fixture.hpp"
@@ -54,8 +55,11 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 namespace refusal = seventhslide::app::refusal;
 
 using namespace seventhslide::test::facade;
+using seventhslide::app::LineMapModel;
+using seventhslide::app::OutputListModel;
 using seventhslide::audio::StripKind;
 using seventhslide::session::StackSide;
+using seventhslide::test::cell;
 using seventhslide::test::centre;
 using seventhslide::test::copy_video;
 
@@ -143,11 +147,7 @@ TEST_CASE("SessionFacade live row follows the focused stack", "[app][stacks][act
 
     std::vector<ServiceItem> items{song, notice, other};
     facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
-    auto* model = facade.library_show().rundown()->items();
-    const auto selected = [&](int row) {
-        return model->data(model->index(row), seventhslide::app::ServiceItemModel::SelectedRole)
-            .toBool();
-    };
+    const auto selected = [&](int row) { return rundown_row(facade, row, ServiceItemModel::SelectedRole).toBool(); };
 
     // The song's action plays the notice, but only the row on the focused
     // stack shows as live.
@@ -166,22 +166,15 @@ TEST_CASE("SessionFacade blank toggles refresh output roles", "[app]")
     MainFacade facade;
     facade.library_show().live()->play_song(demo_song());
 
-    const auto idx = facade.library_show().outputs()->index(0);
-    REQUIRE_FALSE(
-        facade.library_show().outputs()
-            ->data(idx, seventhslide::app::OutputListModel::IsBlankRole)
-            .toBool());
+    const auto* outputs = facade.library_show().outputs();
+    REQUIRE_FALSE(cell(*outputs, 0, OutputListModel::IsBlankRole).toBool());
 
     facade.library_show().live()->toggleGlobalBlank();
     REQUIRE(facade.library_show().live()->global_blank());
-    REQUIRE(facade.library_show().outputs()
-                ->data(idx, seventhslide::app::OutputListModel::IsBlankRole)
-                .toBool());
+    REQUIRE(cell(*outputs, 0, OutputListModel::IsBlankRole).toBool());
 
     REQUIRE(facade.library_show().live()->toggleOutputFreeze(QStringLiteral("out-main")));
-    REQUIRE(facade.library_show().outputs()
-                ->data(idx, seventhslide::app::OutputListModel::IsFrozenRole)
-                .toBool());
+    REQUIRE(cell(*outputs, 0, OutputListModel::IsFrozenRole).toBool());
 }
 
 // The output cards and the remote's Blank and Freeze show the outputs' state,
@@ -197,9 +190,9 @@ TEST_CASE("SessionFacade shows output blank and freeze whichever stack has focus
     facade.library_show().stacks()->setFocusedStackId(lobby);
     REQUIRE(facade.library_show().stacks()->focusedStackId() == lobby);
 
-    const auto idx = facade.library_show().outputs()->index(0);
-    CHECK(facade.library_show().outputs()->data(idx, seventhslide::app::OutputListModel::IsBlankRole).toBool());
-    CHECK(facade.library_show().outputs()->data(idx, seventhslide::app::OutputListModel::IsFrozenRole).toBool());
+    const auto* outputs = facade.library_show().outputs();
+    CHECK(cell(*outputs, 0, OutputListModel::IsBlankRole).toBool());
+    CHECK(cell(*outputs, 0, OutputListModel::IsFrozenRole).toBool());
     CHECK(facade.library_show().live()->global_blank());
     CHECK(facade.library_show().live()->global_freeze());
 }
@@ -213,21 +206,16 @@ TEST_CASE("SessionFacade line map + jumpToLine", "[app]")
     REQUIRE(map->rowCount() == facade.library_show().program()->totalLines());
     REQUIRE(map->rowCount() > 1);
 
-    REQUIRE(map->data(map->index(0), seventhslide::app::LineMapModel::IsCurrentRole)
-                .toBool());
-    REQUIRE_FALSE(
-        map->data(map->index(1), seventhslide::app::LineMapModel::IsCurrentRole).toBool());
+    REQUIRE(cell(*map, 0, LineMapModel::IsCurrentRole).toBool());
+    REQUIRE_FALSE(cell(*map, 1, LineMapModel::IsCurrentRole).toBool());
 
-    const auto text0 = map->data(map->index(0), seventhslide::app::LineMapModel::TextRole)
-                           .toString();
+    const auto text0 = cell(*map, 0, LineMapModel::TextRole).toString();
     REQUIRE_FALSE(text0.isEmpty());
-    REQUIRE(map->data(map->index(0), seventhslide::app::LineMapModel::LabelRole)
-                .isValid());
+    REQUIRE(cell(*map, 0, LineMapModel::LabelRole).isValid());
 
     REQUIRE(facade.library_show().program()->jumpToLine(1));
     REQUIRE(facade.library_show().program()->lineCursor() == 1);
-    REQUIRE(map->data(map->index(1), seventhslide::app::LineMapModel::IsCurrentRole)
-                .toBool());
+    REQUIRE(cell(*map, 1, LineMapModel::IsCurrentRole).toBool());
 }
 
 // Each control has one target, however many stacks are live: global blank
@@ -350,10 +338,8 @@ TEST_CASE("SessionFacade playBible standalone", "[app]")
     // Line controller: verse ref lives in the label, not duplicated in text.
     auto* map = facade.library_show().program()->lines();
     REQUIRE(map->rowCount() >= 1);
-    const auto label0 =
-        map->data(map->index(0), seventhslide::app::LineMapModel::LabelRole).toString();
-    const auto text0 =
-        map->data(map->index(0), seventhslide::app::LineMapModel::TextRole).toString();
+    const auto label0 = cell(*map, 0, LineMapModel::LabelRole).toString();
+    const auto text0 = cell(*map, 0, LineMapModel::TextRole).toString();
     REQUIRE(label0 == QStringLiteral("3:16"));
     REQUIRE_FALSE(text0.startsWith(QStringLiteral("3:16")));
     REQUIRE(text0.contains(QStringLiteral("For God so loved")));
@@ -723,9 +709,7 @@ TEST_CASE("SessionFacade playSong standalone from library", "[app]")
     facade.library()->refresh_songs();
 
     REQUIRE(facade.library()->songs()->rowCount() == 1);
-    REQUIRE(facade.library()->songs()
-                ->data(facade.library()->songs()->index(0), seventhslide::app::SongListModel::AuthorsRole)
-                .toString()
+    REQUIRE(cell(*facade.library()->songs(), 0, seventhslide::app::SongListModel::AuthorsRole).toString()
             == QStringLiteral("Ada Habershon"));
 
     REQUIRE(facade.library_show().live()->playSong(static_cast<qint64>(song_id)));
@@ -873,10 +857,8 @@ TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
     REQUIRE(kept.value(QStringLiteral("icon")).toString() == QStringLiteral("projector"));
     // The list shows it too.
     const auto* outputs = facade.library_show().outputs();
-    CHECK(outputs->data(outputs->index(1), seventhslide::app::OutputListModel::NameRole).toString()
-          == QStringLiteral("Stage"));
-    CHECK(outputs->data(outputs->index(1), seventhslide::app::OutputListModel::IconRole).toString()
-          == QStringLiteral("projector"));
+    CHECK(cell(*outputs, 1, OutputListModel::NameRole).toString() == QStringLiteral("Stage"));
+    CHECK(cell(*outputs, 1, OutputListModel::IconRole).toString() == QStringLiteral("projector"));
 
     // The stacks it shows are kept as chosen, in the order given.
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
@@ -936,9 +918,7 @@ TEST_CASE("Renaming an output keeps its open window on air", "[app][outputs][des
     QCoreApplication::processEvents();
     REQUIRE(host.window(QStringLiteral("out-main")) == win);
     CHECK(win->title().contains(QStringLiteral("Stage")));
-    CHECK(facade.library_show().outputs()
-              ->data(facade.library_show().outputs()->index(0), seventhslide::app::OutputListModel::IsOpenRole)
-              .toBool());
+    CHECK(cell(*facade.library_show().outputs(), 0, OutputListModel::IsOpenRole).toBool());
     CHECK(facade.library_show().destinations()->list(QStringLiteral("out-main")).size() == 1);
 
     REQUIRE(facade.library_show().program()->nextSlide());
@@ -954,7 +934,7 @@ TEST_CASE("An output is listed as open while its host has it open", "[app][desti
     MainFacade facade;
     const auto* outputs = facade.library_show().outputs();
     const auto open = [outputs] {
-        return outputs->data(outputs->index(0), seventhslide::app::OutputListModel::IsOpenRole).toBool();
+        return cell(*outputs, 0, OutputListModel::IsOpenRole).toBool();
     };
     CHECK_FALSE(open());
     QSignalSpy told(outputs, &QAbstractItemModel::dataChanged);
@@ -990,7 +970,7 @@ TEST_CASE("Each change to a destination is told once", "[app][destinations]")
     auto& destinations = *facade.library_show().destinations();
     const auto open = [&facade] {
         const auto* outputs = facade.library_show().outputs();
-        return outputs->data(outputs->index(0), seventhslide::app::OutputListModel::IsOpenRole).toBool();
+        return cell(*outputs, 0, OutputListModel::IsOpenRole).toBool();
     };
     const auto id =
         destinations.add(QStringLiteral("out-main"), QStringLiteral("display")).value(QStringLiteral("id")).toString();
@@ -1088,9 +1068,7 @@ TEST_CASE("SessionFacade output destinations add enable steal", "[app][destinati
 
     REQUIRE(facade.library_show().destinations()->setEnabled(id, true).isEmpty());
     REQUIRE(host.is_open(QStringLiteral("out-main")));
-    REQUIRE(facade.library_show().outputs()
-                ->data(facade.library_show().outputs()->index(0), seventhslide::app::OutputListModel::IsOpenRole)
-                .toBool());
+    REQUIRE(cell(*facade.library_show().outputs(), 0, OutputListModel::IsOpenRole).toBool());
 
     const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Foldback"));
     REQUIRE_FALSE(created.contains(QStringLiteral("error")));

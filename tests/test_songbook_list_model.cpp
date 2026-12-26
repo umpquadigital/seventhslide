@@ -7,6 +7,7 @@
 #include <QVariantMap>
 
 using seventhslide::app::SongbookListModel;
+using seventhslide::test::cell;
 using seventhslide::test::role_values;
 
 namespace {
@@ -33,11 +34,11 @@ TEST_CASE("SongbookListModel loads a song's songbooks as the editor shows them",
                 book(QString(), QStringLiteral("12"))});
 
     REQUIRE(model.count() == 2);
-    CHECK(model.data(model.index(0), SongbookListModel::NameRole).toString() == QStringLiteral("Hymnal"));
-    CHECK(model.data(model.index(0), SongbookListModel::EntryRole).toString() == QStringLiteral("45"));
-    CHECK(model.data(model.index(0), SongbookListModel::TuneRole).toString() == QStringLiteral("Slane"));
-    CHECK(model.data(model.index(1), SongbookListModel::EntryRole).toString() == QStringLiteral("12"));
-    CHECK_FALSE(model.data(model.index(4), SongbookListModel::NameRole).isValid());
+    CHECK(cell(model, 0, SongbookListModel::NameRole).toString() == QStringLiteral("Hymnal"));
+    CHECK(cell(model, 0, SongbookListModel::EntryRole).toString() == QStringLiteral("45"));
+    CHECK(cell(model, 0, SongbookListModel::TuneRole).toString() == QStringLiteral("Slane"));
+    CHECK(cell(model, 1, SongbookListModel::EntryRole).toString() == QStringLiteral("12"));
+    CHECK_FALSE(cell(model, 4, SongbookListModel::NameRole).isValid());
 }
 
 TEST_CASE("SongbookListModel edits a row a field at a time", "[app][songbooks]")

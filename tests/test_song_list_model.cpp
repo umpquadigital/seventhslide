@@ -19,6 +19,7 @@
 
 using seventhslide::app::SongListModel;
 using seventhslide::model::Song;
+using seventhslide::test::cell;
 using seventhslide::test::role_values;
 
 namespace {
@@ -59,7 +60,7 @@ TEST_CASE("SongListModel filter exposes only matching rows", "[app][songs]")
 
     CHECK(found(model, "grace") == QStringList{"Amazing Grace", "Holy Holy Holy"});
     REQUIRE(found(model, "HINE") == QStringList{"How Great Thou Art"});
-    CHECK(model.data(model.index(0), SongListModel::SongIdRole).toLongLong() == 2);
+    CHECK(cell(model, 0, SongListModel::SongIdRole).toLongLong() == 2);
     // A songbook's number finds its song, though the list shows only authors.
     CHECK(found(model, "#45") == QStringList{"Amazing Grace"});
     CHECK(found(model, "   ").size() == 3);
@@ -112,7 +113,7 @@ TEST_CASE("SongListModel rename does not reset the model", "[app][songs]")
     REQUIRE(seen.changes >= 1);
     // The model sorts by title itself.
     REQUIRE(titles(model) == QStringList{"Amazing Grace", "Holy Holy Holy", "How Great Thou Art (live)"});
-    REQUIRE(model.data(model.index(2), SongListModel::SongIdRole).toLongLong() == 2);
+    REQUIRE(cell(model, 2, SongListModel::SongIdRole).toLongLong() == 2);
 
     // Same identities in a new order still keep the view, in title order.
     const int changes_before_sort = seen.changes;
@@ -230,7 +231,7 @@ Song with(Song s, std::string lyrics, std::vector<std::string> topics = {}, std:
 
 QString line_at(const SongListModel& model, int row)
 {
-    return model.data(model.index(row), SongListModel::MatchedLineRole).toString();
+    return cell(model, row, SongListModel::MatchedLineRole).toString();
 }
 
 } // namespace
