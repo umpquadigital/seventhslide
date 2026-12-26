@@ -30,7 +30,7 @@ LibraryRowPress {
         if (area.kind === "parent")
             area.browser.selectParent()
         else if (mode !== "toggle" && mode !== "range")
-            area.browser.beginDragFrom(area.kind, area.entryId, area.filename, area.index)
+            area.browser.beginDragFrom(area.index)
     }
     onActivated: function (live) {
         area.browser.activateEntry(area.kind, area.entryId, area.filename, live)

@@ -20,11 +20,13 @@ MediaBrowserActions {
     /// "kind:id:before" or "kind:id:after".
     property var dropHighlightId: null
     property string dropInsertKey: ""
-    /// What a press may drag: ``{files, folders, fileIds, name}``, ``name``
-    /// the pressed entry's; null with no press.
+    /// What a press may drag: ``{files, folders, fileIds}``; null with no
+    /// press.
     property var pendingMove: null
     /// An entry is being dragged (the row press's ``libDragging``).
     readonly property bool dragging: root.libDragging
+    /// What the ghost says is dragged: the pressed entry's name, or how many
+    /// entries are.
     property string dragGhostLabel: ""
     /// Edge auto-scroll while dragging (list + icon grid).
     readonly property real dragScrollEdge: 36
@@ -45,7 +47,7 @@ MediaBrowserActions {
     // An entry's press (MediaBrowserEntryArea): its drag moves entries here,
     // or carries them out. ``item`` is the entry's press.
     function rowDragMoved(item, mx, my) {
-        root.updateDragAt(item, mx, my, root.pendingMove ? root.pendingMove.name : "")
+        root.updateDragAt(item, mx, my)
     }
     function rowCanceled() {
         root.clearDrag()
@@ -60,43 +62,20 @@ MediaBrowserActions {
         root.entryList.currentIndex = root.iconsMode ? -1 : row
     }
 
-    /// A press on the entry at ``row`` that may become a drag.
-    function beginDragFrom(kind, entryId, filename, row) {
-        const name = row >= 0 ? String(MultiSelect.modelValue(root.browserModel, row,
-                                                              MediaBrowserModel.NameRole) || "")
-                              : ""
+    /// A press on the entry at ``row``, selected by now, that may become a
+    /// drag of all that is selected.
+    function beginDragFrom(row) {
         root.holdRow(row)
-        root.dragGhostLabel = ""
         root.setDrop(null, "")
-        if (kind === "file") {
-            if (root.isItemLibrary) {
-                if (!root.isSelected("file", entryId, ""))
-                    root.selectItem(entryId, false)
-            } else if (!root.isSelected("file", -1, filename)) {
-                root.selectFile(filename, false)
-            }
-        } else if (kind === "folder") {
-            if (!root.isSelected("folder", entryId, ""))
-                root.selectFolder(entryId, false)
-        }
-        const folders = root.selectedFolderIds
-        if (root.isItemLibrary) {
-            const ids = root.selectedItemIds
-            root.pendingMove = {
-                files: [],
-                folders: folders.slice(),
-                fileIds: ids.length ? ids : (kind === "file" ? [entryId] : []),
-                name: name
-            }
-        } else {
-            const files = root.selectedFilenames
-            const list = files.length ? files : (kind === "file" && filename ? [filename] : [])
-            root.pendingMove = {
-                files: list,
-                folders: folders.length ? folders : (kind === "folder" ? [entryId] : []),
-                fileIds: root.fileIdsForFilenames(list),
-                name: name
-            }
+        const n = root.selectedEntryCount
+        root.dragGhostLabel = n > 1 ? qsTr("%n item(s)", "", n)
+                                    : String(MultiSelect.modelValue(root.browserModel, row,
+                                                                    MediaBrowserModel.NameRole) || "")
+        const files = root.selectedFilenames
+        root.pendingMove = {
+            files: files,
+            folders: root.selectedFolderIds,
+            fileIds: root.isItemLibrary ? root.selectedItemIds : root.fileIdsForFilenames(files)
         }
     }
 
@@ -246,14 +225,10 @@ MediaBrowserActions {
         return root.entryAt(view.contentItem.children, mapItem.mapToItem(view.contentItem, mx, my))
     }
 
-    function updateDragAt(mapItem, mx, my, label) {
+    function updateDragAt(mapItem, mx, my) {
         if (!root.pendingMove)
             return
         root.libDragging = true
-        if (!root.dragGhostLabel.length) {
-            const n = root.selectedEntryCount
-            root.dragGhostLabel = n > 1 ? qsTr("%n item(s)", "", n) : label
-        }
         const g = mapItem.mapToItem(root, mx, my)
         root.dragPointerRootX = g.x
         root.dragPointerRootY = g.y

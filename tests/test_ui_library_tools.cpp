@@ -2400,13 +2400,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     REQUIRE(QMetaObject::invokeMethod(browser, "selectItem", Q_ARG(QVariant, QVariant(second)),
                                       Q_ARG(QVariant, true)));
     // Not pressed in the view: no row of it is held (-1).
-    REQUIRE(QMetaObject::invokeMethod(browser, "beginDragFrom", Q_ARG(QVariant, QStringLiteral("file")),
-                                      Q_ARG(QVariant, QVariant(id)), Q_ARG(QVariant, QString()),
-                                      Q_ARG(QVariant, -1)));
-    REQUIRE(QMetaObject::invokeMethod(browser, "updateDragAt",
-                                      Q_ARG(QVariant, QVariant::fromValue<QObject*>(browser)),
-                                      Q_ARG(QVariant, 20), Q_ARG(QVariant, 20),
-                                      Q_ARG(QVariant, QStringLiteral("Countdown"))));
+    REQUIRE(QMetaObject::invokeMethod(browser, "beginDragFrom", Q_ARG(QVariant, -1)));
     CHECK(browser->property("dragGhostLabel").toString() == QStringLiteral("2 items"));
     REQUIRE(QMetaObject::invokeMethod(browser, "clearDrag"));
     // Duplicated and deleted from the tab.
