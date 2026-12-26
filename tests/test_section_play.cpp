@@ -6,6 +6,7 @@
 
 #include "counting_player.hpp"
 #include "session_stacks.hpp"
+#include "verse_helpers.hpp"
 
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/action.hpp>
@@ -52,12 +53,10 @@ ServiceItem divider(std::int64_t id, Section section = {})
 
 ServiceItem song(std::int64_t id, int slides)
 {
-    std::string lyrics = "---[Verse:1]---\n";
-    for (int i = 0; i < slides; ++i) {
-        lyrics += "Line " + std::to_string(i + 1) + "\n[---][---]\n";
-    }
     return {.item_id = id, .item_type = "song",
-            .data = {{"title", "Song " + std::to_string(id)}, {"lyrics", lyrics}, {"verse_order", "v1"}}};
+            .data = {{"title", "Song " + std::to_string(id)},
+                     {"lyrics", seventhslide::test::numbered_verse(slides)},
+                     {"verse_order", "v1"}}};
 }
 
 ServiceItem picture(std::int64_t id)

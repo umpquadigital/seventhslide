@@ -10,6 +10,7 @@
 #include "show_events.hpp"
 #include "test_wait.hpp"
 #include "rundown_adds.hpp"
+#include "verse_helpers.hpp"
 
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_config.hpp>
@@ -285,14 +286,9 @@ namespace {
 /// ``slides`` slides of one line each.
 Song song(const char* title, int slides)
 {
-    Song out;
-    out.title = title;
-    out.lyrics = "---[Verse:1]---\n";
-    for (int i = 0; i < slides; ++i) {
-        out.lyrics += std::string(title) + " line " + std::to_string(i + 1) + "\n[---][---]\n";
-    }
-    out.verse_order = "v1";
-    return out;
+    return {.title = title,
+            .lyrics = seventhslide::test::numbered_verse(slides, std::string(title) + " line "),
+            .verse_order = "v1"};
 }
 
 /// What the feed's listener was told.

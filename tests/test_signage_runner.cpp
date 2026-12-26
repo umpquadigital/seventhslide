@@ -7,6 +7,7 @@
 #include "counting_player.hpp"
 #include "session_stacks.hpp"
 #include "theme_test_helpers.hpp"
+#include "verse_helpers.hpp"
 
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/content.hpp>
@@ -46,11 +47,9 @@ constexpr Instant k_day = 24 * k_hour;
 /// A song of ``cues`` cues: ``cues`` steps.
 json song_data(int cues)
 {
-    std::string lyrics = "---[Verse:1]---\n";
-    for (int i = 0; i < cues; ++i) {
-        lyrics += "Line " + std::to_string(i + 1) + "\n[---][---]\n";
-    }
-    return {{"title", "Notices"}, {"lyrics", lyrics}, {"verse_order", "v1"}};
+    return {{"title", "Notices"},
+            {"lyrics", seventhslide::test::numbered_verse(cues)},
+            {"verse_order", "v1"}};
 }
 
 /// One entry of the schedule, with its times as instants.

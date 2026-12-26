@@ -2,6 +2,7 @@
 
 #include "counting_player.hpp"
 #include "session_stacks.hpp"
+#include "verse_helpers.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -56,12 +57,9 @@ struct PreviewSession {
 
 [[nodiscard]] Song song(const char* title, int lines)
 {
-    Song out{.title = title, .lyrics = "---[Verse:1]---\n"};
-    for (int i = 0; i < lines; ++i) {
-        out.lyrics += std::string(title) + " line " + std::to_string(i + 1) + "\n[---][---]\n";
-    }
-    out.verse_order = "v1";
-    return out;
+    return {.title = title,
+            .lyrics = seventhslide::test::numbered_verse(lines, std::string(title) + " line "),
+            .verse_order = "v1"};
 }
 
 [[nodiscard]] ServiceItem song_item(std::int64_t id, const char* title, json extra = json::object())
