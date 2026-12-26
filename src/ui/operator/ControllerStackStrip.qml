@@ -206,11 +206,8 @@ Item {
                 // Click focuses; Shift+click or middle-click clears the tab
                 // (clearTab: what is live, then what is cued). Not Alt: most
                 // Linux window managers grab Alt+drag.
-                MouseArea {
+                ClickArea {
                     id: tabPress
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
                     acceptedButtons: Qt.LeftButton | Qt.MiddleButton
 
                     onClicked: function (mouse) {
@@ -284,11 +281,8 @@ Item {
                 face: moreBtn.lit ? Style.btnNeutralTop : Style.panelBg
             }
 
-            MouseArea {
+            ClickArea {
                 id: morePress
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
 
                 onClicked: {
                     stripWrap.column.interacted()

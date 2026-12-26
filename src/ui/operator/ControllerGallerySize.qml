@@ -44,11 +44,8 @@ Row {
             color: endArea.containsMouse ? Style.textBright : Style.textCaption
             font.pixelSize: Style.fontTitle
         }
-        MouseArea {
+        ClickArea {
             id: endArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
             onPressed: size.interacted()
             onClicked: end.stepped()
         }

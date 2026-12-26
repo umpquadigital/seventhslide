@@ -49,11 +49,8 @@ Item {
         height: 2
         color: tabCell.active ? Style.accent : "transparent"
     }
-    MouseArea {
+    ClickArea {
         id: hover
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
         onClicked: tabCell.clicked()
     }
 }

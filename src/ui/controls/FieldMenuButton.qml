@@ -77,11 +77,8 @@ Rectangle {
             source: Icons.url("caret", button._ink)
         }
     }
-    MouseArea {
+    ClickArea {
         id: area
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
         onPressed: button.pressed()
         onClicked: button.clicked()
     }

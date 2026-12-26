@@ -34,12 +34,9 @@ Rectangle {
         Accessible.name: qsTr("Remove %1").arg(chip.text)
         Accessible.focusable: false
         Accessible.onPressAction: chip.removeClicked()
-        MouseArea {
+        ClickArea {
             id: removeArea
-            anchors.fill: parent
             anchors.margins: -3
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
             onClicked: chip.removeClicked()
         }
     }

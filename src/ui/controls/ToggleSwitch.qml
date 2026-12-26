@@ -57,10 +57,7 @@ Item {
             color: Style.knob
         }
     }
-    MouseArea {
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+    ClickArea {
         onClicked: sw.toggled()
     }
 }

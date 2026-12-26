@@ -161,11 +161,8 @@ Rectangle {
             side: 12
             source: Icons.url(arrow.glyph, arrowHover.containsMouse ? Style.text : Style.textMuted, 2)
         }
-        MouseArea {
+        ClickArea {
             id: arrowHover
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
             onClicked: arrow.clicked()
         }
     }

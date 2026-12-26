@@ -120,12 +120,9 @@ Row {
             color: Style.chevronInk
             font.pixelSize: Style.fontMicro
         }
-        MouseArea {
+        ClickArea {
             id: area
-            anchors.fill: parent
-            hoverEnabled: true
             enabled: button.enabled
-            cursorShape: Qt.PointingHandCursor
             onClicked: button.stepped()
         }
     }

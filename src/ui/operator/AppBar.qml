@@ -628,11 +628,8 @@ Rectangle {
             side: 9
             source: Icons.url("chevronDown", button.on ? Style.onGlyph : Style.textCaption, 2.5)
         }
-        MouseArea {
+        ClickArea {
             id: buttonArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
             onPressed: bar.interacted()
             onClicked: button.clicked()
         }
@@ -719,11 +716,8 @@ Rectangle {
                 source: Icons.url("close", stopArea.containsMouse ? Style.text : Style.textCaption,
                                   2.5)
             }
-            MouseArea {
+            ClickArea {
                 id: stopArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
                 onClicked: job.stopRequested(job.modelData.id)
             }
         }

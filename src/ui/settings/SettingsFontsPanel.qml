@@ -208,11 +208,8 @@ Item {
                             font.italic: faceRow.modelData.loaded && faceRow.modelData.italic
                             font.pixelSize: faceRow.modelData.loaded ? 20 : Style.fontBody
                         }
-                        MouseArea {
+                        ClickArea {
                             id: facePress
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
                             onPressed: function (mouse) {
                                 faceRow.press(mouse.modifiers)
                             }

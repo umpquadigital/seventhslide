@@ -253,8 +253,8 @@ Item {
                                 readonly property bool isInherit: !!modelData.inherit
                                 readonly property string themeId: String(modelData.id || "")
                                 readonly property bool selected: card.themeId === view.selectedId
-                                // A HoverHandler, not the MouseArea's containsMouse:
-                                // a chip's MouseArea takes the hover from the card's,
+                                // A HoverHandler, not the ClickArea's containsMouse:
+                                // a chip's ClickArea takes the hover from the card's,
                                 // which hid the chip, gave the hover back, and so on.
                                 readonly property bool hovered: cardHover.hovered
 
@@ -281,10 +281,7 @@ Item {
                                     id: cardHover
                                 }
 
-                                MouseArea {
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
+                                ClickArea {
                                     onClicked: view.picked(card.themeId)
                                     onDoubleClicked: view.activated(card.themeId)
                                 }
@@ -353,12 +350,9 @@ Item {
                                             visible: chip.held || (view.editable && card.hovered)
                                             tone: chip.held || chipArea.containsMouse ? "accent" : "ghost"
                                             text: chip.modelData.label
-                                            MouseArea {
+                                            ClickArea {
                                                 id: chipArea
-                                                anchors.fill: parent
                                                 enabled: view.editable && !chip.held
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
                                                 onClicked: view.defaultToggled(chip.modelData.category,
                                                                                chip.modelData.field,
                                                                                card.themeId)

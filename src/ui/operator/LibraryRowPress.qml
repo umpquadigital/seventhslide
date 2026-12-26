@@ -11,7 +11,7 @@ import "../js/MultiSelect.js" as MultiSelect
 // (MediaBrowserEntryArea). The press state is the tab's (``pressX``,
 // ``libDragging``), so one drag runs at a time. A press gives the tab the
 // keys.
-MouseArea {
+ClickArea {
     id: press
     required property LibraryTab libraryTab
     readonly property ListSelection selection: press.libraryTab.marqueeSelection
@@ -29,9 +29,6 @@ MouseArea {
     signal dragStarted(real x, real y)
     signal activated(bool live)
 
-    anchors.fill: parent
-    hoverEnabled: true
-    cursorShape: Qt.PointingHandCursor
     preventStealing: true
 
     onPressed: function (mouse) {

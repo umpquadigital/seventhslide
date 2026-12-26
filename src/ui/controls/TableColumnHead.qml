@@ -58,12 +58,9 @@ Item {
             source: Icons.url("chevronDown", head.ink, 2.5)
         }
     }
-    MouseArea {
+    ClickArea {
         id: headArea
-        anchors.fill: parent
         enabled: head.sortable
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
         // Takes the focus from a cell open for editing, which keeps its edit.
         onPressed: headArea.forceActiveFocus()
         onClicked: head.clicked()
