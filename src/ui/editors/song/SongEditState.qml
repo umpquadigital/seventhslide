@@ -775,8 +775,17 @@ QtObject {
         state.verseShown(state.selectedVerse)
     }
 
+    /// Take the selected verse out. The one that comes to its place is picked,
+    /// or the last one.
     function removeSelectedVerse() {
-        state.removeVerse(state.selectedVerse)
+        if (!state.hasVerseSelection)
+            return
+        const verses = state.verses.filter((verse, i) => i !== state.selectedVerse)
+        state.verses = verses
+        state.selectedVerse = Math.min(state.selectedVerse, verses.length - 1)
+        state.draftContent = verses.length ? verses[state.selectedVerse].content || "" : ""
+        state.verseEditorReloadRequested()
+        state.pickVerseInOrder(state.selectedVerse)
     }
 
     /// A copy of the selected verse after it, as the next free number of its
@@ -810,31 +819,6 @@ QtObject {
                                        && SongText.verseTypeName(verse.label).toLowerCase() === type)
                            .map(verse => SongText.verseNumber(verse.label))
                            .sort((a, b) => a - b)
-    }
-
-    function removeVerse(index) {
-        if (index < 0 || index >= state.verses.length)
-            return
-        state.commitDraft()
-        const wasSelected = state.selectedVerse === index
-        const next = state.verses.slice()
-        next.splice(index, 1)
-        state.verses = next
-        if (next.length === 0) {
-            state.selectedVerse = -1
-            state.draftContent = ""
-        } else if (state.selectedVerse >= next.length) {
-            state.selectedVerse = next.length - 1
-            state.draftContent = next[state.selectedVerse].content || ""
-        } else if (state.selectedVerse === index) {
-            state.draftContent = next[state.selectedVerse].content || ""
-        } else if (state.selectedVerse > index) {
-            state.selectedVerse -= 1
-        }
-        if (wasSelected) {
-            state.verseEditorReloadRequested()
-            state.pickVerseInOrder(state.selectedVerse)
-        }
     }
 
     function moveVerse(from, insertBefore) {
