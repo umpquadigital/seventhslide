@@ -48,6 +48,7 @@ using seventhslide::model::ThemeEntry;
 using seventhslide::build::BuildKind;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
+using seventhslide::model::TransitionType;
 
 namespace {
 
@@ -470,7 +471,6 @@ TEST_CASE("compile and SlideBuilder honor per-slide backgrounds", "[freeform][co
 
 TEST_CASE("compile content clock is max dissolving object", "[freeform][compile][transition]")
 {
-    using seventhslide::model::TransitionType;
     auto doc = make_document("t", {"out-main"});
 
     // The longest is neither the first nor the last.
@@ -1105,7 +1105,6 @@ TEST_CASE("A Freeform takes nothing of a theme's: its own transitions, or cuts",
           "[freeform][compile][transition][bg]")
 {
     using seventhslide::model::Transition;
-    using seventhslide::model::TransitionType;
     auto doc = make_document("Deck", {"out-main"});
     REQUIRE(insert_slide(doc, 1));
     REQUIRE(insert_slide(doc, 2));

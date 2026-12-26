@@ -43,6 +43,7 @@
 #include <string>
 #include <utility>
 
+using Backend = seventhslide::audio::AudioEngine::Backend;
 using seventhslide::render::OutputWindowHost;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
@@ -73,7 +74,6 @@ protected:
 struct SoundHost {
     SoundHost()
     {
-        using Backend = seventhslide::audio::AudioEngine::Backend;
         const auto devices = seventhslide::audio::playback_devices(Backend::Null);
         REQUIRE_FALSE(devices.empty());
         device = QString::fromStdString(devices.front().id);
@@ -897,7 +897,6 @@ TEST_CASE("A display's sound devices list the likeliest first", "[render][audio]
 TEST_CASE("A sound device destination plays its output's sound, and again once its device is back",
           "[render][audio][destinations]")
 {
-    using Backend = seventhslide::audio::AudioEngine::Backend;
     using seventhslide::test::wait_until;
     const auto devices = seventhslide::audio::playback_devices(Backend::Null);
     REQUIRE_FALSE(devices.empty());

@@ -20,6 +20,9 @@ using seventhslide::model::Song;
 using seventhslide::model::BiblePassage;
 using seventhslide::scene::bible_ref_token_values;
 using seventhslide::scene::format_wall_clock_hms;
+using seventhslide::scene::indicator_line;
+using seventhslide::scene::IndicatorItem;
+using seventhslide::scene::resolve_indicator_items;
 using seventhslide::scene::SceneExtras;
 using seventhslide::test::order_indicator;
 using seventhslide::test::song_extras;
@@ -187,8 +190,6 @@ TEST_CASE("indicator skips empty verse codes", "[scene]")
 
 TEST_CASE("resolve_indicator_items follows the current line to its section", "[scene][indicator]")
 {
-    using seventhslide::scene::resolve_indicator_items;
-
     // Freeform cues V3 V3 | V3 V3 (two sections), one cue a slide.
     const std::vector<std::string> codes{"v3", "v3"};
     const std::vector<int> sections{0, 0, 1, 1};
@@ -205,8 +206,6 @@ TEST_CASE("resolve_indicator_items follows the current line to its section", "[s
 
 TEST_CASE("resolve_indicator_items uses slide numbers when unlabeled", "[scene]")
 {
-    using seventhslide::scene::resolve_indicator_items;
-
     const std::vector<std::string> codes{"v1", "", "c1"};
     const std::vector<int> sections{0, 1, 2};
     const std::vector<int> map{0, 0, 1};
@@ -234,7 +233,6 @@ TEST_CASE("An indicator shows the sections it is set to", "[scene][indicator]")
     using seventhslide::canvas::IndicatorLabel;
     using seventhslide::canvas::IndicatorLook;
     using seventhslide::canvas::IndicatorShows;
-    using seventhslide::scene::resolve_indicator_items;
     const std::vector<std::string> codes{"v1", "c1", "v2", ""};
     const std::vector<int> sections{0, 1, 2, 3};
     const std::vector<int> map{0, 1, 2, 3};
@@ -300,8 +298,6 @@ TEST_CASE("The next section on a slide shown whole is after all it shows", "[sce
 
 TEST_CASE("indicator_line keeps one label-styled space at the default gap", "[scene][indicator]")
 {
-    using seventhslide::scene::indicator_line;
-    using seventhslide::scene::IndicatorItem;
     const std::vector<IndicatorItem> items{{"V1", false}, {"C1", true}, {"B1", false}};
     const auto line = indicator_line(items);
     REQUIRE(line.size() == 3);
@@ -316,8 +312,6 @@ TEST_CASE("indicator_line keeps one label-styled space at the default gap", "[sc
 TEST_CASE("indicator_line sets labels apart by the gap in spaces", "[scene][indicator]")
 {
     using seventhslide::model::RichLine;
-    using seventhslide::scene::indicator_line;
-    using seventhslide::scene::IndicatorItem;
     const std::vector<IndicatorItem> items{{"V1", true}, {"C1", false}};
 
     // Plain separators between the labels; nothing after the last one.
@@ -349,8 +343,6 @@ TEST_CASE("format_indicator_markup carries the gap through markup", "[scene][ind
 {
     using seventhslide::model::parse_inline_markup;
     using seventhslide::scene::format_indicator_markup;
-    using seventhslide::scene::indicator_line;
-    using seventhslide::scene::IndicatorItem;
     const std::vector<IndicatorItem> items{{"V1", true}, {"C1", false}, {"B1", false}};
     // The Freeform canvas reads the markup back; it has to arrive as built.
     for (const double gap : {0.4, 2.5}) {

@@ -53,6 +53,7 @@ using seventhslide::freeform::sanitize_field_name;
 using seventhslide::freeform::set_cue_verse;
 using seventhslide::freeform::set_line_control;
 using seventhslide::test::validate;
+namespace cv = seventhslide::canvas;
 
 TEST_CASE("field names: lowercase, no spaces, max 28", "[freeform][tokens]")
 {
@@ -173,7 +174,6 @@ TEST_CASE("every file field in the object table is one to_json writes", "[freefo
 
 TEST_CASE("A fill that is not a picture stores, reads and names no picture", "[freeform][document][media]")
 {
-    namespace cv = seventhslide::canvas;
     const auto named = [](auto& obj) {
         int n = 0;
         seventhslide::freeform::visit_media(obj, [&n](auto&, cv::MediaRefKind) { ++n; });
@@ -226,7 +226,6 @@ TEST_CASE("A fill that is not a picture stores, reads and names no picture", "[f
 
 TEST_CASE("an object's parts round-trip and are stored only when set", "[freeform][document][parts]")
 {
-    namespace cv = seventhslide::canvas;
     seventhslide::freeform::Object text;
     text.type = ObjectType::Text;
     text.id = "o1";

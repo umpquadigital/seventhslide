@@ -26,6 +26,7 @@
 #include <utility>
 
 using Catch::Approx;
+using seventhslide::canvas::FillKind;
 using seventhslide::geom::ShapeAdjust;
 using seventhslide::geom::ShapeKind;
 using seventhslide::geom::build_shape_path;
@@ -294,7 +295,6 @@ TEST_CASE("A fill of kind none paints only the line, and a dashed line leaves ga
           "[render][shape][fill][line]")
 {
     using seventhslide::canvas::Fill;
-    using seventhslide::canvas::FillKind;
     using seventhslide::canvas::Line;
     using seventhslide::canvas::LineDash;
 
@@ -389,7 +389,6 @@ TEST_CASE("FreeformShapeItem paints the selected kind", "[app][shape]")
 
 TEST_CASE("FreeformShapeItem paints every part of a shape as an output does", "[app][shape]")
 {
-    using seventhslide::canvas::FillKind;
     using seventhslide::canvas::GradientKind;
 
     auto obj = shape(ShapeKind::Drawn, "#0000ff");

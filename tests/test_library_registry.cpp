@@ -12,6 +12,7 @@
 
 namespace fs = std::filesystem;
 
+using seventhslide::library::is_local_only;
 using seventhslide::library::LibraryRegistry;
 using seventhslide::library::database_file;
 using seventhslide::library::k_default_library_id;
@@ -45,7 +46,6 @@ TEST_CASE("Library layout has one spelling", "[library]")
 
 TEST_CASE("A staging name is one the sweep and sync both know", "[library]")
 {
-    using seventhslide::library::is_local_only;
     using seventhslide::library::is_staging_name;
     using seventhslide::library::staging_path;
     const fs::path dir{"/srv/worship/media/images"};
@@ -453,8 +453,6 @@ TEST_CASE("A library list held by another running copy is read and never written
 
 TEST_CASE("is_local_only names what stays on this computer", "[library][sync]")
 {
-    using seventhslide::library::is_local_only;
-
     // SQLite's working files.
     CHECK(is_local_only("seventhslide.db-wal"));
     CHECK(is_local_only("seventhslide.db-shm"));

@@ -27,6 +27,11 @@ using seventhslide::freeform::box_cue_markup;
 using seventhslide::freeform::effective_cue_markup;
 using seventhslide::freeform::make_document;
 using seventhslide::freeform::normalize;
+using seventhslide::freeform::SlideBackgroundKind;
+using seventhslide::freeform::ZOrderOp;
+using seventhslide::geom::ShapeKind;
+using seventhslide::model::Transition;
+using seventhslide::model::TransitionType;
 using seventhslide::test::editor_of;
 using seventhslide::test::linked_doc;
 using seventhslide::test::load_doc;
@@ -115,8 +120,6 @@ TEST_CASE("Editor add clock is a live object", "[freeform][editor]")
 
 TEST_CASE("Editor adds a shape of the requested kind", "[freeform][editor]")
 {
-    using seventhslide::geom::ShapeKind;
-
     auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_shape(ShapeKind::Star));
     REQUIRE(ed.current_slide()->objects.size() == 1);
@@ -154,8 +157,6 @@ TEST_CASE("Undo brings back the picture a fill let go", "[freeform][editor][fill
 
 TEST_CASE("Editor clamps shape adjustments to the kind's window", "[freeform][editor]")
 {
-    using seventhslide::geom::ShapeKind;
-
     auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_shape(ShapeKind::DoubleArrow));
 
@@ -817,8 +818,6 @@ TEST_CASE("A whole-box style rewrites a Freeform box's words", "[freeform][edito
 
 TEST_CASE("Editor object transitions default Cut", "[freeform][editor][transition]")
 {
-    using seventhslide::model::Transition;
-    using seventhslide::model::TransitionType;
     auto ed = editor_of(make_document("t", {"out-main"}));
     REQUIRE(ed.add_text());
     REQUIRE(ed.selected_item());
@@ -850,7 +849,6 @@ std::vector<std::string> stack_ids(const Editor& ed)
 
 TEST_CASE("Editor stacking moves the selection through the slide", "[freeform][editor][zorder]")
 {
-    using seventhslide::freeform::ZOrderOp;
     auto ed = editor_of(make_document("z", {"out-main"}));
     REQUIRE(ed.add_text());
     REQUIRE(ed.add_text());
@@ -886,7 +884,6 @@ TEST_CASE("Editor stacking moves the selection through the slide", "[freeform][e
 
 TEST_CASE("Editor stacking keeps a multi-selection together", "[freeform][editor][zorder]")
 {
-    using seventhslide::freeform::ZOrderOp;
     auto ed = editor_of(make_document("z", {"out-main"}));
     for (int i = 0; i < 4; ++i) {
         REQUIRE(ed.add_text());
@@ -910,7 +907,6 @@ TEST_CASE("Editor stacking keeps a multi-selection together", "[freeform][editor
 
 TEST_CASE("normalize repairs duplicate object z", "[freeform][edit][zorder]")
 {
-    using seventhslide::freeform::ZOrderOp;
     auto doc = make_document("z", {"out-main"});
     auto& slide = doc.decks[0].slides[0];
     for (int i = 0; i < 3; ++i) {
@@ -934,9 +930,6 @@ TEST_CASE("normalize repairs duplicate object z", "[freeform][edit][zorder]")
 TEST_CASE("Editor copies a background in and sets slide transitions", "[freeform][editor][bg]")
 {
     using seventhslide::freeform::SlideBackground;
-    using seventhslide::freeform::SlideBackgroundKind;
-    using seventhslide::model::Transition;
-    using seventhslide::model::TransitionType;
     auto doc = make_document("Deck", {"out-main"});
     REQUIRE(seventhslide::freeform::insert_slide(doc, 1));
     auto ed = editor_of(doc);
@@ -974,9 +967,7 @@ TEST_CASE("Editor copies a background in and sets slide transitions", "[freeform
 
 TEST_CASE("A background theme gives a slide its colour, file and fade", "[freeform][bg]")
 {
-    using seventhslide::freeform::SlideBackgroundKind;
     using seventhslide::freeform::background_copy_of;
-    using seventhslide::model::TransitionType;
 
     const auto colour = background_copy_of(
         {{"background_type", "color"}, {"background_color", "#112233"},

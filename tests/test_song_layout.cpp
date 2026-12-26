@@ -24,6 +24,7 @@ using seventhslide::layout::SlideGroup;
 using seventhslide::layout::SlideGrouper;
 using seventhslide::layout::build_line_to_slide;
 using seventhslide::build::compute_song_layout;
+using seventhslide::build::upcoming_lines;
 using seventhslide::test::resolved_from_flat;
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
@@ -262,7 +263,6 @@ TEST_CASE("verse_gap_px separates verses only when fluid slides ask for it", "[l
 namespace {
 
 using seventhslide::build::LayoutResult;
-using seventhslide::layout::SlideGroup;
 using seventhslide::theme::UpcomingShows;
 
 /// A layout of ``texts`` (``"T"`` a title line) grouped as ``groups``.
@@ -291,7 +291,6 @@ using Lines = std::vector<std::string>;
 
 TEST_CASE("An upcoming lines box shows the next slide's own lines", "[layout][song][upcoming]")
 {
-    using seventhslide::build::upcoming_lines;
     // Paging: two slides of two lines.
     const auto paged = layout_of({"a", "b", "c", "d"}, {group({0, 1}, 2), group({2, 3}, 2)});
     CHECK(upcoming_lines(paged, 0, UpcomingShows::NextSlide, 2) == Lines{"c", "d"});
@@ -330,7 +329,6 @@ TEST_CASE("An upcoming lines box shows the next slide's own lines", "[layout][so
 
 TEST_CASE("An upcoming lines box counts the lines after the slide's own", "[layout][song][upcoming]")
 {
-    using seventhslide::build::upcoming_lines;
     // Two sections, the second's lines on slides of their own. A blank line
     // (chords alone, where they are shown) is passed over and not counted;
     // the parts of a split line each count; inline styles are kept.
@@ -348,7 +346,6 @@ TEST_CASE("An upcoming lines box counts the lines after the slide's own", "[layo
 TEST_CASE("An upcoming lines box shows a laid-out song's lines without chords",
           "[layout][song][upcoming]")
 {
-    using seventhslide::build::upcoming_lines;
     ApproxTextMeasurer m;
     // A box that shows chords; a line of chords alone is a blank line in it.
     auto theme = resolved_from_flat(nlohmann::json{{"font_size", 40}});

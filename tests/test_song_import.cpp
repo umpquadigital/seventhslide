@@ -23,6 +23,7 @@
 using seventhslide::model::Author;
 using seventhslide::model::AuthorRole;
 using seventhslide::model::Song;
+using seventhslide::parse::detect_song_format;
 using seventhslide::parse::ImportedSong;
 using seventhslide::parse::SectionHeading;
 using seventhslide::parse::SongFile;
@@ -211,7 +212,6 @@ TEST_CASE("split_names splits writers' names", "[parse][song_import]")
 
 TEST_CASE("detect_song_format goes by content first", "[parse][song_import]")
 {
-    using seventhslide::parse::detect_song_format;
     CHECK(detect_song_format("a.xml", R"(<song xmlns="http://openlyrics.info/namespace/2009/song">)")
           == SongFormat::OpenLyrics);
     CHECK(detect_song_format("a.xml", R"(<song xmlns="http://openlyrics.info/namespace/2009/song" createdIn="SeventhSlide 1.0">)")
@@ -228,7 +228,6 @@ TEST_CASE("detect_song_format goes by content first", "[parse][song_import]")
 TEST_CASE("A line in braces makes a song ChordPro only when nothing else writes it",
           "[parse][song_import]")
 {
-    using seventhslide::parse::detect_song_format;
     for (const auto* line :
          {"{title: T}", "{Title:T}", "{title Amazing Grace}", "{title-guitar: T}", "{soc}",
           "{start_of_bridge}", "{start_of_verse Verse 2}", "{start_of_verse\tVerse 2}", "{eoc}", "{new_song}",

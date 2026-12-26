@@ -20,6 +20,7 @@ using seventhslide::parse::parse_verses;
 using seventhslide::parse::same_verse_sections;
 using seventhslide::parse::validate_no_blank_lines_in_verse;
 using seventhslide::parse::validate_verse_order;
+namespace parse = seventhslide::parse;
 
 TEST_CASE("label_to_code maps OpenLyrics labels", "[parse][lyrics]")
 {
@@ -281,7 +282,6 @@ TEST_CASE("validate_verse_order and blank lines", "[parse][lyrics]")
 
 TEST_CASE("verse type table drives codes and labels", "[parse][lyrics]")
 {
-    namespace parse = seventhslide::parse;
     for (const auto& type : parse::k_verse_types) {
         REQUIRE(parse::verse_type_for_code(type.code) == &type);
         const auto code = parse::verse_code_from_label(type.name, 3);
@@ -381,7 +381,6 @@ TEST_CASE("join_labelled_verses writes what labelled_verses reads", "[parse][lyr
 // The song editor's label grammar.
 TEST_CASE("Verse labels read the way the song editor reads them", "[parse][lyrics][labels]")
 {
-    namespace parse = seventhslide::parse;
     CHECK(parse::verse_display_name("Verse:2") == "Verse 2");
     CHECK(parse::verse_display_name("Verse:12b") == "Verse 12");
     CHECK(parse::verse_display_name("a:1:2") == "a:1 2");
@@ -408,7 +407,6 @@ TEST_CASE("Verse labels read the way the song editor reads them", "[parse][lyric
 
 TEST_CASE("Verse labels find a verse and the next free number", "[parse][lyrics][labels]")
 {
-    namespace parse = seventhslide::parse;
     const std::vector<std::string> labels{"verse:1a", "VERSE:1b", "Verse:3", "Chorus:1"};
     CHECK(parse::find_verse_label(labels, "Verse", 1) == 0);
     CHECK(parse::find_verse_label(labels, "Verse", 1, 0) == 1);
@@ -435,7 +433,6 @@ TEST_CASE("Verse labels find a verse and the next free number", "[parse][lyrics]
 
 TEST_CASE("A typed verse order splits into upper-cased codes", "[parse][lyrics][labels]")
 {
-    namespace parse = seventhslide::parse;
     CHECK(parse::verse_order_tokens("  v1\tc1\nv2  ") == std::vector<std::string>{"V1", "C1", "V2"});
     CHECK(parse::verse_order_tokens("th1 T1 v1a") == std::vector<std::string>{"TH1", "T1", "V1A"});
     CHECK(parse::verse_order_tokens("").empty());

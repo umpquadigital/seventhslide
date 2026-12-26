@@ -28,14 +28,17 @@
 
 using nlohmann::json;
 using seventhslide::layout::ApproxTextMeasurer;
+using seventhslide::model::ClearAction;
 using seventhslide::model::ContentKind;
 using seventhslide::model::OutputConfig;
+using seventhslide::model::PlayAction;
 using seventhslide::model::ServiceItem;
 using seventhslide::model::ThemeEntry;
 using seventhslide::session::LiveFreeformContent;
 using seventhslide::session::LiveMediaContent;
 using seventhslide::model::Song;
 using seventhslide::session::Session;
+using seventhslide::session::StackSide;
 using seventhslide::test::element_text;
 using seventhslide::test::load_json;
 using seventhslide::test::oc_from_oracle;
@@ -819,7 +822,6 @@ TEST_CASE("Session composites two occupied stacks back to front", "[session][sta
 TEST_CASE("Session reaches one side of a stack by its slot", "[session][stacks]")
 {
     using seventhslide::session::Slot;
-    using seventhslide::session::StackSide;
 
     Session session(g_measurer);
     const auto added = add_stack(session, "Lower thirds", "titles");
@@ -838,8 +840,6 @@ TEST_CASE("Session reaches one side of a stack by its slot", "[session][stacks]"
 TEST_CASE("Session gives the stacks named a Preview, and takes it from the rest",
           "[session][stacks][preview]")
 {
-    using seventhslide::session::StackSide;
-
     Session session(g_measurer);
     session.set_outputs({main_output()});
     const auto lower = add_stack(session, "Lower thirds", "titles");
@@ -1136,7 +1136,6 @@ TEST_CASE("Session sends a rundown row to a stack once, and the rundown keeps it
           "[session][stacks]")
 {
     using seventhslide::session::Land;
-    using seventhslide::session::StackSide;
 
     Session session(g_measurer);
     session.set_outputs({main_output()});
@@ -1540,8 +1539,6 @@ ServiceItem audio_row(std::int64_t id, const std::vector<seventhslide::model::Ac
 
 TEST_CASE("An item's actions run as it goes live, and those of what they play do not", "[session][actions]")
 {
-    using seventhslide::model::ClearAction;
-    using seventhslide::model::PlayAction;
     AudioSession t;
     auto& session = t.session;
     const auto& main = *session.runtime({main_id});
@@ -1572,8 +1569,6 @@ TEST_CASE("An item's actions run as it goes live, and those of what they play do
 
 TEST_CASE("An action on the item's own stack is not to be had, and does nothing", "[session][actions]")
 {
-    using seventhslide::model::ClearAction;
-    using seventhslide::model::PlayAction;
     AudioSession t;
     auto& session = t.session;
     ServiceItem divider{.item_id = 4, .item_type = "divider", .data = {{"title", "Welcome"}}};

@@ -28,6 +28,9 @@
 #endif
 
 namespace fs = std::filesystem;
+using seventhslide::util::detail::Placement;
+using seventhslide::util::FileAccess;
+using seventhslide::util::NewFile;
 using seventhslide::util::write_file_atomically;
 
 using seventhslide::test::TempDir;
@@ -87,7 +90,6 @@ TEST_CASE("write_file_atomically replaces the file and leaves no temp", "[util][
 
 TEST_CASE("A new file is written once, and one already there is left alone", "[util][atomic_file]")
 {
-    using seventhslide::util::NewFile;
     using seventhslide::util::write_new_file_atomically;
     TempDir dir;
     const auto file = dir.path / "0000000001.json";
@@ -101,7 +103,6 @@ TEST_CASE("A new file is written once, and one already there is left alone", "[u
 
 TEST_CASE("Many new files are each written once, and one already there is left alone", "[util][atomic_file]")
 {
-    using seventhslide::util::NewFile;
     using seventhslide::util::write_one_of_many_files;
     TempDir dir;
     CHECK(write_one_of_many_files(dir.path / "one.xml", "one") == NewFile::Written);
@@ -180,7 +181,6 @@ TEST_CASE("write_file_atomically survives several writers of one file", "[util][
 #ifndef _WIN32
 TEST_CASE("An owner-only file is never readable by others, whatever the umask", "[util][atomic_file]")
 {
-    using seventhslide::util::FileAccess;
     TempDir dir;
     const auto file = dir.path / "computer_key.pem";
     const auto mode = [](const fs::path& p) {
@@ -204,7 +204,6 @@ TEST_CASE("An owner-only file is never readable by others, whatever the umask", 
 TEST_CASE("A link at a temp file's name is never written through", "[util][atomic_file]")
 {
     namespace detail = seventhslide::util::detail;
-    using seventhslide::util::FileAccess;
     TempDir dir;
     const auto file = dir.path / "library.json";
     const auto elsewhere = dir.path / "elsewhere.txt";
@@ -257,7 +256,6 @@ TEST_CASE("write_cache_file survives several writers of one file", "[util][atomi
 TEST_CASE("write_new_file_atomically puts one of several writers' files in place",
           "[util][atomic_file]")
 {
-    using seventhslide::util::NewFile;
     TempDir dir;
     const auto file = dir.path / "0000000001.json";
     for (int round = 0; round < 20; ++round) {
@@ -297,8 +295,6 @@ TEST_CASE("write_new_file_atomically puts one of several writers' files in place
 #ifndef _WIN32
 TEST_CASE("A new file is put in place by each way a filesystem may have", "[util][atomic_file]")
 {
-    using seventhslide::util::NewFile;
-    using seventhslide::util::detail::Placement;
     using seventhslide::util::detail::place_new_file;
     for (const auto how : {Placement::Best, Placement::Link, Placement::LookThenRename}) {
         INFO("way " << static_cast<int>(how));
@@ -322,8 +318,6 @@ TEST_CASE("A link refused as there already, though it was made, is a new file wr
 {
     // NFSv3 sends a request again when its answer is slow: the second finds
     // the link the first made.
-    using seventhslide::util::NewFile;
-    using seventhslide::util::detail::Placement;
     TempDir dir;
     const auto file = dir.path / "1.json";
     const auto temp = dir.path / "1.json.1-0.tmp";
@@ -338,7 +332,6 @@ TEST_CASE("A link refused as there already, though it was made, is a new file wr
 TEST_CASE("A file moved to a new name never replaces one there", "[util][atomic_file]")
 {
     using seventhslide::util::move_new_file_durably;
-    using seventhslide::util::NewFile;
     TempDir dir;
     const auto staged = dir.path / ".staged";
     const auto file = dir.path / "song.xml";

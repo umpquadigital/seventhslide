@@ -44,6 +44,8 @@ using seventhslide::canvas::AnimationEffect;
 using seventhslide::canvas::AnimationTrigger;
 using seventhslide::freeform::ObjectAnimations;
 using seventhslide::freeform::plan_steps;
+using seventhslide::model::Transition;
+using seventhslide::model::TransitionType;
 using seventhslide::test::plain_frame;
 using seventhslide::test::solid_image;
 
@@ -234,8 +236,6 @@ TEST_CASE("Next walks a slide's steps; previous walks them back", "[builds][sess
 
 TEST_CASE("A blank goes and comes by the slide's transition, its builds as built", "[builds][session]")
 {
-    using seventhslide::model::Transition;
-    using seventhslide::model::TransitionType;
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
     seventhslide::model::OutputConfig main{.id = "out-main", .name = "Main"};
@@ -297,8 +297,6 @@ TEST_CASE("A blank goes and comes by the slide's transition, its builds as built
 TEST_CASE("How a frame comes in is what its frame says, read without building it",
           "[builds][session]")
 {
-    using seventhslide::model::Transition;
-    using seventhslide::model::TransitionType;
     using seventhslide::scene::SceneMode;
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);

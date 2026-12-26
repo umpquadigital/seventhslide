@@ -49,10 +49,10 @@ extern "C" {
 
 using seventhslide::app::FfmpegLiveInput;
 using seventhslide::test::wait_until;
+namespace audio = seventhslide::audio;
 
 TEST_CASE("A live input's picture and sound arrive, paced to real time", "[live][ffmpeg]")
 {
-    namespace audio = seventhslide::audio;
     std::atomic<int> told{0};
     // A test picture at 30 frames a second, and a 1 kHz tone at FFmpeg's
     // default level (an eighth of full scale).
@@ -314,7 +314,6 @@ double frequency(const std::vector<float>& block, std::size_t channel)
 TEST_CASE("A live input whose sound changes rate and channels keeps its pitch and level",
           "[live][ffmpeg]")
 {
-    namespace audio = seventhslide::audio;
     std::vector<Tone> tones;
     SECTION("mono at 44.1 kHz, then stereo at 48 kHz")
     {

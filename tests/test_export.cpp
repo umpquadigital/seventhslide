@@ -28,6 +28,7 @@
 namespace fs = std::filesystem;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
+using seventhslide::db::MediaKind;
 using seventhslide::test::export_ok;
 using seventhslide::test::facade::build_context;
 using seventhslide::test::facade::main_and_hall;
@@ -437,7 +438,6 @@ TEST_CASE("Export media files under their titles, a folder as a folder", "[expor
     write_file(facade.media_root() / "videos" / "c3d4.mp4", "nested bytes");
     write_file(facade.media_root() / "videos" / "e5f6.mp4", "deep bytes");
 
-    using seventhslide::db::MediaKind;
     auto* media = facade.media_repo();
     media->upsert_file(MediaKind::Video, "a1b2.mp4", "Intro.mp4");
     media->upsert_file(MediaKind::Video, "c3d4.mp4", "Walk in");  // a title without its extension
@@ -471,7 +471,6 @@ TEST_CASE("Export of media folders that hold each other takes each once", "[expo
     write_file(facade.media_root() / "videos" / "c3d4.mp4", "clip bytes");
     write_file(facade.media_root() / "videos" / "e5f6.mp4", "deep bytes");
 
-    using seventhslide::db::MediaKind;
     auto* media = facade.media_repo();
     media->upsert_file(MediaKind::Video, "c3d4.mp4", "Walk in.mp4");
     media->upsert_file(MediaKind::Video, "e5f6.mp4", "Deep.mp4");

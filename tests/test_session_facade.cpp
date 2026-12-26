@@ -50,6 +50,7 @@ using namespace seventhslide::test::rundown_adds;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using namespace seventhslide::test::facade;
+namespace fs = std::filesystem;
 namespace refusal = seventhslide::app::refusal;
 
 namespace {
@@ -556,7 +557,6 @@ TEST_CASE("Each change to the set of libraries is told once, and one refused is 
 
 TEST_CASE("SessionFacade switches libraries and keeps each one separate", "[app][library]")
 {
-    namespace fs = std::filesystem;
     const seventhslide::test::TempDir tmp;
     const fs::path& data_dir = tmp.path;
 
@@ -644,7 +644,6 @@ bool holds_remote_settings(const nlohmann::json& settings)
 
 TEST_CASE("SessionFacade keeps the web remote's settings on this computer", "[app][libraries]")
 {
-    namespace fs = std::filesystem;
     const seventhslide::test::TempDir tmp;
     const fs::path data_dir = tmp.path;
     const fs::path grace = data_dir / "libraries" / "default";
@@ -1246,7 +1245,6 @@ TEST_CASE("Profile commands refuse bad input and announce what changed", "[app][
 
 TEST_CASE("A library that will not open rolls back to the previous one", "[app][library]")
 {
-    namespace fs = std::filesystem;
     const seventhslide::test::TempDir tmp;
     const fs::path& data_dir = tmp.path;
     // The test takes the permissions off a library folder; they come back
@@ -1744,7 +1742,6 @@ TEST_CASE("A stack's Preview lasts the run without a console store", "[app][stac
 
 TEST_CASE("A copy opened beside another leaves alone what may be the other's", "[app]")
 {
-    namespace fs = std::filesystem;
     const seventhslide::test::TempDir tmp;
     const auto& data = tmp.path;
     {

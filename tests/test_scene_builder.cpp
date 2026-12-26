@@ -31,10 +31,12 @@
 #include <vector>
 
 using nlohmann::json;
+using seventhslide::freeform::ObjectType;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::Song;
 using seventhslide::model::ThemeEntry;
+using seventhslide::scene::indicator_line;
 using seventhslide::scene::SceneLineRole;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::build_scene_frame;
@@ -45,6 +47,8 @@ using seventhslide::session::frame_request;
 using seventhslide::build::SlideBuildInput;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
+using seventhslide::model::Transition;
+using seventhslide::model::TransitionType;
 namespace th = seventhslide::test;
 using seventhslide::test::load_json;
 using seventhslide::test::element_text;
@@ -53,6 +57,8 @@ using seventhslide::test::input_for;
 using seventhslide::test::object;
 using seventhslide::test::song_extras;
 using seventhslide::test::song_input;
+using seventhslide::theme::ElementBinding;
+using seventhslide::theme::make_element;
 
 namespace {
 
@@ -368,9 +374,7 @@ TEST_CASE("a title slide's copyright notice follows the song's toggle", "[scene]
 
 TEST_CASE("A blank leaves up the theme elements that ignore it", "[scene][elements][blank]")
 {
-    using seventhslide::freeform::ObjectType;
     using seventhslide::scene::apply_scene_blank;
-    using seventhslide::theme::ElementBinding;
     const auto element = [](ObjectType type, const char* id, bool ignores) {
         auto el = seventhslide::theme::make_element(type, ElementBinding::Static, id, {1920, 1080});
         el.object.text = "Words";
@@ -1193,8 +1197,6 @@ TEST_CASE("A stage message on a title slide is not title text", "[scene][message
 
 TEST_CASE("A title slide's text box keeps its fill, outline and box shadow", "[scene][title]")
 {
-    using seventhslide::model::Transition;
-    using seventhslide::model::TransitionType;
     ApproxTextMeasurer measurer;
     const Transition fade{TransitionType::Fade, 500};
     auto oc = make_song_oc();
@@ -1421,7 +1423,6 @@ TEST_CASE("A theme indicator shows a verse played twice running twice", "[scene]
         return first_line_on(build_scene_frame({rt, SceneMode::Song, 1920, 1080, slide, {}}),
                              "te_indicator");
     };
-    using seventhslide::scene::indicator_line;
     const int first = slide_of_section(2);
     const int again = slide_of_section(3);
     REQUIRE(first >= 0);
@@ -1493,7 +1494,6 @@ TEST_CASE("A Freeform indicator shows a verse played twice running twice", "[sce
         return first_line_on(frame, "indicator");
     };
 
-    using seventhslide::scene::indicator_line;
     // Both lines of the first V3 light the first; both of the repeat, the second.
     for (const int line : {2, 3}) {
         CHECK(indicator_at(doc, line)
@@ -1676,7 +1676,6 @@ TEST_CASE("A live source's frame takes what it shows once lost from its media th
 TEST_CASE("Each slot of a theme carries its element's place in the stack onto the frame",
           "[scene][paint_order]")
 {
-    using seventhslide::theme::ElementBinding;
     ApproxTextMeasurer measurer;
     OutputConfig oc = make_song_oc();
     auto set = seventhslide::theme::default_elements();
@@ -1768,11 +1767,6 @@ TEST_CASE("Each slot of a theme carries its element's place in the stack onto th
 
 TEST_CASE("An upcoming lines box shows the lines after the slide", "[scene][upcoming]")
 {
-    using seventhslide::freeform::ObjectType;
-    using seventhslide::model::Transition;
-    using seventhslide::model::TransitionType;
-    using seventhslide::theme::ElementBinding;
-    using seventhslide::theme::make_element;
     ApproxTextMeasurer measurer;
     const Transition fade{TransitionType::Fade, 500};
 
@@ -1861,11 +1855,6 @@ TEST_CASE("An app that does not know a box's binding paints nothing for it", "[s
 TEST_CASE("An upcoming lines box in a Bible design shows the verses after the slide",
           "[scene][bible][upcoming]")
 {
-    using seventhslide::freeform::ObjectType;
-    using seventhslide::model::Transition;
-    using seventhslide::model::TransitionType;
-    using seventhslide::theme::ElementBinding;
-    using seventhslide::theme::make_element;
     ApproxTextMeasurer measurer;
     const Transition fade{TransitionType::Fade, 500};
 

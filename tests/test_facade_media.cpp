@@ -26,6 +26,8 @@ using namespace seventhslide::test::rundown_adds;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using namespace seventhslide::test::facade;
+using seventhslide::app::FileArrival;
+using seventhslide::db::MediaKind;
 using seventhslide::test::cell;
 using seventhslide::test::role_values;
 using seventhslide::test::row_with;
@@ -38,7 +40,6 @@ TEST_CASE("An image folder goes into a service as its images, one by one", "[app
     MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Img svc")) > 0);
 
-    using seventhslide::db::MediaKind;
     for (const auto& [file, title] : {std::pair{"a.png", "A"}, {"b.png", "B"}, {"c.png", "C"}}) {
         facade.media_repo()->upsert_file(MediaKind::Image, file, title);
     }
@@ -88,7 +89,6 @@ TEST_CASE("SessionFacade media folder browser: navigate, and rename a file", "[a
 {
     MemoryFacade facade;
 
-    using seventhslide::db::MediaKind;
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "loose.png", "Loose");
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "nested.png", "Nested");
     const auto root_id = facade.media_repo()->folders(MediaKind::Image).create("Pack");
@@ -132,7 +132,6 @@ TEST_CASE("A video folder is browsed, and added to the service", "[app][media-br
     const auto root = facade.media_root();
     REQUIRE(facade.library()->createService(QStringLiteral("Vid folders")) > 0);
 
-    using seventhslide::db::MediaKind;
     // Registered under the names they have.
     for (const auto* name : {"a.mp4", "b.mp4", "loose.mp4"}) {
         write_file(root / "videos" / name, name);
@@ -162,7 +161,6 @@ TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[ap
     const auto root = facade.media_root();
     const auto audio = root / "audio";
 
-    using seventhslide::db::MediaKind;
     // Registered under the names they have. notes.txt sits in the folder but
     // was never imported.
     write_file(audio / "notes.txt", "notes");
@@ -261,7 +259,6 @@ TEST_CASE("Media deleted together goes at once, and what a service plays is hidd
 {
     MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    using seventhslide::db::MediaKind;
     auto* repo = facade.media_repo();
     for (const char* name : {"a.mp4", "b.mp4", "c.mp4", "used.mp4"}) {
         repo->upsert_file(MediaKind::Video, name, name);
@@ -301,7 +298,6 @@ TEST_CASE("A media folder whose files cannot be taken out is not deleted either"
           "[app][media-browser]")
 {
     MemoryFacade facade;
-    using seventhslide::db::MediaKind;
     auto* repo = facade.media_repo();
     repo->upsert_file(MediaKind::Video, "clip.mp4", "Clip");
     const auto folder = repo->folders(MediaKind::Video).create("Clips");
@@ -333,7 +329,6 @@ TEST_CASE("Deleting a media folder leaves a file outside the media folder", "[ap
     write_file(outside, "x");
     MemoryFacade facade;
     facade.set_media_root(root);
-    using seventhslide::db::MediaKind;
     auto* repo = facade.media_repo();
     const auto folder = repo->folders(MediaKind::Image).create("Clips");
     // A name only a damaged library holds.
@@ -351,7 +346,6 @@ TEST_CASE("SessionFacade media search omits non-matching rows and parent", "[app
 {
     MemoryFacade facade;
 
-    using seventhslide::db::MediaKind;
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "alpha.png", "Alpha");
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "beta.png", "Beta Shot");
     const auto folder_id = facade.media_repo()->folders(MediaKind::Image).create("Pack");
@@ -450,7 +444,6 @@ TEST_CASE("A video row gets its thumbnail once its frame is made", "[app][media]
 {
     InOwnFolder<DiskFacade> facade;
 
-    using seventhslide::db::MediaKind;
     const auto videos = facade.media_root() / "videos";
     seventhslide::test::copy_video("solid_3366cc_64x36.mp4", videos / "real.mp4");
     write_file(videos / "junk.mp4", "not a video");
@@ -483,7 +476,6 @@ TEST_CASE("A media listing looks at its files off the window's thread", "[app][m
 {
     InOwnFolder<DiskFacade> facade;
 
-    using seventhslide::db::MediaKind;
     const auto images = facade.media_root() / "images";
     save_picture(images / "here.png", {64, 36}, Qt::red);
     facade.media_repo()->upsert_file(MediaKind::Image, "here.png", "Here");
@@ -523,7 +515,6 @@ TEST_CASE("Media that arrives after its rows shows in them without reopening",
     InOwnFolder<DiskFacade> facade;
 
     // Named by the library, and not here yet.
-    using seventhslide::db::MediaKind;
     facade.media_repo()->upsert_file(MediaKind::Video, "late.mp4", "Late");
     facade.media_repo()->upsert_file(MediaKind::Image, "late.png", "Late");
     facade.refresh_library();
@@ -646,7 +637,6 @@ TEST_CASE("A media file not here says what sync knows of it", "[app][media]")
 {
     MemoryFacade facade;
     auto* media = facade.media();
-    using seventhslide::app::FileArrival;
     QSignalSpy changed(media, &seventhslide::app::MediaController::arrivalsChanged);
     CHECK(media->arrival(MediaKindQml::Image, QStringLiteral("a.png")).isEmpty());
 
@@ -703,7 +693,6 @@ TEST_CASE("A media file not here says what sync knows of it", "[app][media]")
 TEST_CASE("Deleting media still on its way says it goes everywhere", "[app][media][sync]")
 {
     MemoryFacade facade;
-    using seventhslide::db::MediaKind;
     for (const auto* name : {"a.png", "b.png", "c.png", "d.png"}) {
         facade.media_repo()->upsert_file(MediaKind::Image, name, name);
     }
@@ -713,7 +702,6 @@ TEST_CASE("Deleting media still on its way says it goes everywhere", "[app][medi
     facade.refresh_library();
 
     auto* media = facade.media();
-    using seventhslide::app::FileArrival;
     const auto note = [&](const QStringList& files, const QVariantList& folders = {}) {
         return media->arrivingDeleteNote(MediaKindQml::Image, files, folders);
     };
@@ -741,7 +729,6 @@ TEST_CASE("Deleting media still on its way says it goes everywhere", "[app][medi
 TEST_CASE("What is live says what of it is still on its way", "[app][media][sync]")
 {
     MemoryFacade facade;
-    using seventhslide::db::MediaKind;
     facade.media_repo()->upsert_file(MediaKind::Image, "a.png", "A");
     facade.media_repo()->upsert_file(MediaKind::Image, "b.png", "B");
     const auto pack = facade.media_repo()->folders(MediaKind::Image).create("Pack");
@@ -749,7 +736,6 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
     (void)facade.media_repo()->add_folder_item(MediaKind::Image, pack, "b.png");
     facade.refresh_library();
 
-    using seventhslide::app::FileArrival;
     auto* media = facade.media();
     QSignalSpy told(&facade.library_show(), &ShowConsole::liveArrivalsChanged);
     media->set_arrivals({

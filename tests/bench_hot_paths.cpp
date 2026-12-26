@@ -92,12 +92,15 @@ using namespace seventhslide::test::rundown_adds;
 using seventhslide::app::finish_preview;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::Song;
+using seventhslide::model::TransitionType;
 using seventhslide::session::Session;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::ms_since;
 using seventhslide::test::plain_frame;
 using seventhslide::test::solid_image;
 using seventhslide::test::test_pattern;
+namespace ff = seventhslide::freeform;
+namespace sc = seventhslide::scene;
 
 namespace {
 
@@ -386,7 +389,6 @@ TEST_CASE("bench: effects paint", "[.bench]")
 {
     // What a shadow, a glow and a text shadow cost at 1080p: once when the
     // element is drawn into its raster, and per composite while it is copied.
-    namespace sc = seventhslide::scene;
     seventhslide::fonts::FontRegistry fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
 
@@ -1325,7 +1327,6 @@ namespace {
 /// picture and four text boxes with markup and a field in them.
 seventhslide::freeform::Document large_document()
 {
-    namespace ff = seventhslide::freeform;
     auto doc = ff::make_document("Big service", {"out-Main", "out-Stage", "out-Stream"});
     constexpr int k_slides = 200;
     for (int s = 1; s < k_slides; ++s) {
@@ -1359,7 +1360,6 @@ TEST_CASE("bench: freeform edits on a large document", "[.bench]")
     // What one committed edit and one drag step cost, in the editor and
     // through the slide editor's session, on a document far bigger than the
     // slide being edited.
-    namespace ff = seventhslide::freeform;
     const auto doc = large_document();
     std::printf("\nfreeform document, 200 slides x 3 outputs, a picture and 4 text boxes each\n");
 
@@ -1632,7 +1632,6 @@ TEST_CASE("bench: effects per frame", "[.bench]")
     // video object with a new picture each frame, and a slide of twelve
     // objects (six panels, three photos and three boxes of words) that fade
     // one by one into twelve others.
-    namespace sc = seventhslide::scene;
     using seventhslide::canvas::Effects;
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
@@ -2040,8 +2039,6 @@ seventhslide::scene::SceneFrame transition_slide(seventhslide::layout::ITextMeas
                                                  bool objects,
                                                  bool background)
 {
-    namespace sc = seventhslide::scene;
-    using seventhslide::model::TransitionType;
     sc::SceneFrame frame = seventhslide::test::full_slide(measurer);
     const std::string n = std::to_string(tag);
     frame.objects.clear();
@@ -2093,7 +2090,6 @@ TEST_CASE("bench: destinations at their frame rates", "[.bench]")
     // each gets of a second's cross-fade or push of the slides below, through
     // the presenter's worker, as NDI and streams ask for them (each picture
     // copied once, as they do).
-    using seventhslide::model::TransitionType;
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
@@ -2167,7 +2163,6 @@ TEST_CASE("bench: transition frames", "[.bench]")
     // build), and a new background picture, changed into another by each
     // transition over 30 frames at 1080p; the background change also in a
     // 1366x768 window.
-    using seventhslide::model::TransitionType;
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;

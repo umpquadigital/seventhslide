@@ -58,6 +58,7 @@ using namespace seventhslide::test::facade;
 using seventhslide::app::LineMapModel;
 using seventhslide::app::OutputListModel;
 using seventhslide::audio::StripKind;
+using seventhslide::model::AudioFades;
 using seventhslide::session::StackSide;
 using seventhslide::test::cell;
 using seventhslide::test::centre;
@@ -2951,7 +2952,6 @@ TEST_CASE("A service's fades hold over each output's, and an audio file's over b
     const auto stage_id = output_id(facade, stage);
     const auto stack = t.audio_stack.toStdString();
     const auto on = [&] { return facade.library_show().session().audio_fades_on(stack); };
-    using seventhslide::model::AudioFades;
     auto* library = facade.library();
     auto* media = facade.media();
     const auto service = library->createService(QStringLiteral("Sunday"));
@@ -3028,7 +3028,6 @@ TEST_CASE("A service's audio item is renamed and given fades of its own without 
     const auto stack = t.audio_stack.toStdString();
     auto& show = facade.library_show();
     auto& rundown = *show.rundown();
-    using seventhslide::model::AudioFades;
     const auto on_main = [&] { return show.session().audio_fades_on(stack).at(main_id); };
     const auto data = [&](std::size_t row) { return show.session().service_items().at(row).data; };
     const auto row_id = [&](std::size_t row) {
@@ -3095,7 +3094,6 @@ TEST_CASE("A service's fades end as its library closes", "[app][audio][service][
     const auto on_main = [&] {
         return facade.library_show().session().audio_fades_on(stack).at(main_id);
     };
-    using seventhslide::model::AudioFades;
     auto* library = facade.library();
     const auto service = library->createService(QStringLiteral("Sunday"));
     REQUIRE(service > 0);
