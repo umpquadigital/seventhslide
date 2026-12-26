@@ -205,6 +205,25 @@ TEST_CASE("resolve_bible_book aliases and prefixes", "[parse][bible]")
     REQUIRE(resolve_bible_book(books, "1\u00A0Cor") == "1 Corinthians");
 }
 
+TEST_CASE("A book's number is read as a digit, a numeral or a word", "[parse][bible]")
+{
+    const std::vector<std::string> books{"Isaiah", "1 John", "2 John", "3 John"};
+    for (const auto* first : {"1John", "1. John", "I John", "i.john", "First John", "FIRST-John"}) {
+        INFO(first);
+        CHECK(resolve_bible_book(books, first) == "1 John");
+    }
+    CHECK(resolve_bible_book(books, "II Jn") == "2 John");
+    CHECK(resolve_bible_book(books, "Iii\tJohn") == "3 John");
+    CHECK(resolve_bible_book({"Second John", "Third John"}, "2 Jo") == "Second John");
+    CHECK(resolve_bible_book(books, "I") == "1 John");
+    // It is a word of its own: these only start as one does.
+    CHECK(resolve_bible_book(books, "Is") == "Isaiah");
+    for (const auto* none : {"IJohn", "I_John", "Firstjohn", "IIII John"}) {
+        INFO(none);
+        CHECK_FALSE(resolve_bible_book(books, none).has_value());
+    }
+}
+
 TEST_CASE("suggest_bible_books prefixes and aliases", "[parse][bible]")
 {
     const auto golden = load_json(fixtures_dir("bibles") / "references.expected.json");
@@ -330,6 +349,23 @@ TEST_CASE("parse_bible_reference refuses numbers too large for an int", "[parse]
     const auto max = parse_bible_reference("John 2147483647", books);
     REQUIRE(max.has_value());
     REQUIRE(max->chapter == 2147483647);
+}
+
+TEST_CASE("parse_bible_reference refuses a text longer than any reference", "[parse][bible]")
+{
+    const std::vector<std::string> books{"John"};
+    const auto of_bytes = [](std::size_t bytes) {
+        const std::string book = "John";
+        const std::string verse = "3:16";
+        return book + std::string(bytes - book.size() - verse.size(), ' ') + verse;
+    };
+    const auto longest = parse_bible_reference(of_bytes(1024), books);
+    REQUIRE(longest.has_value());
+    CHECK(longest->book == "John");
+    CHECK(longest->verse_start == 16);
+    CHECK_FALSE(parse_bible_reference(of_bytes(1025), books).has_value());
+    // The spaces around it are not part of it.
+    CHECK(parse_bible_reference(" " + of_bytes(1024) + " ", books).has_value());
 }
 
 TEST_CASE("parse_bible_reference matches the golden fixture", "[parse][bible]")

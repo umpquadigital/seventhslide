@@ -222,6 +222,29 @@ TEST_CASE("Hostile Bibles are read in time", "[hostile]")
     });
 }
 
+TEST_CASE("Hostile names of Bible books and references are read in time", "[hostile]")
+{
+    // A book's name comes from a Bible's file or by sync, and a reference from
+    // whoever types one, so either may be a run of anything.
+    constexpr std::size_t k_run = 100000;
+    const std::vector<std::string> john{"John"};
+    const auto start = Clock::now();
+    for (const auto& name :
+         {"1" + repeated(".", k_run), "1" + repeated(" ", k_run) + "x", repeated("1", k_run)}) {
+        const std::vector<std::string> books{name};
+        CHECK_FALSE(parse::resolve_bible_book(john, name).has_value());
+        CHECK_FALSE(parse::resolve_bible_book(books, "John").has_value());
+        CHECK(parse::suggest_bible_books(john, name).empty());
+        CHECK(parse::suggest_bible_books(books, "1") == books);
+    }
+    for (const auto& reference :
+         {"John " + repeated("1", k_run), "John 1" + repeated(" ", k_run) + "x",
+          "John 1" + repeated("\xE2\x80\x93", k_run), "John 1" + repeated(".", k_run) + "1"}) {
+        CHECK_FALSE(parse::parse_bible_reference(reference, john).has_value());
+    }
+    CHECK(Clock::now() - start < k_budget);
+}
+
 TEST_CASE("A release nested too deep to copy is refused", "[hostile]")
 {
     const update::Repository repo{"owner", "name"};
