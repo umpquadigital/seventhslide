@@ -94,7 +94,6 @@ Item {
                     delegate: TableRow {
                         id: machineRow
                         required property var modelData
-                        width: machineList.width - machineList.leftMargin - machineList.rightMargin
                         selected: panel.dialog.selectedMachine === machineRow.modelData.machine
                         onClicked: panel.dialog.pick(machineRow.modelData.machine)
                         onDoubleClicked: {

@@ -12,6 +12,7 @@ OptionField {
 
     property OutputListModel outputs: null
 
+    implicitWidth: Style.fieldLongW
     value: ""
 
     function _rebuild() {

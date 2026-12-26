@@ -59,7 +59,6 @@ ScrollPage {
         SettingRow {
             label: qsTr("Tags")
             TagField {
-                implicitWidth: Style.fieldLongW
                 tags: page.dialog.draftTags
                 placeholder: qsTr("Add tag…")
                 onAdded: function (text) { page.dialog.addTag(text) }

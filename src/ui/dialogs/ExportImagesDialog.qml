@@ -85,7 +85,6 @@ AppDialog {
         SettingRow {
             label: qsTr("Slides as shown on")
             OutputPickField {
-                implicitWidth: Style.fieldLongW
                 outputs: root.libraryShow.outputs
                 value: root.outputId
                 onPicked: function (value) { root.outputId = value }

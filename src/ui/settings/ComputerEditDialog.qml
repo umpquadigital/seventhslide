@@ -272,7 +272,6 @@ ModalWindow {
                                 id: addressRow
                                 required property var modelData
                                 width: addressList.width - addressList.leftPadding - addressList.rightPadding
-                                implicitHeight: Style.listRowH
                                 selected: card.selectedAddress === addressRow.modelData.address
                                 onClicked: card.selectedAddress = addressRow.modelData.address
 
