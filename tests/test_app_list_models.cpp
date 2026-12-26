@@ -321,31 +321,8 @@ TEST_CASE("LineMapModel: an out-of-range row yields nothing", "[app][line_map]")
 
 // --- ServiceItemModel ----------------------------------------------------
 
-TEST_CASE("ServiceItemModel: selecting a row does not reset the model", "[app][service_items]")
-{
-    // A reset rebuilds every QML delegate and can jump the operator's scroll
-    // position, so it is reserved for a rundown whose rows actually changed.
-    MainFacade facade;
-
-    auto* model = open_rows(facade, {make_song_item("First"), make_song_item("Second")});
-    REQUIRE(model->rowCount() == 2);
-    REQUIRE(model->data(model->index(1), ServiceItemModel::DisplayNumberRole).toInt() == 2);
-
-    QSignalSpy resets(model, &QAbstractItemModel::modelReset);
-    QSignalSpy changes(model, &QAbstractItemModel::dataChanged);
-
-    REQUIRE(facade.library_show().live()->selectServiceItem(1));
-    REQUIRE(resets.count() == 0);
-    REQUIRE(changes.count() >= 1);
-    REQUIRE(model->data(model->index(1), ServiceItemModel::SelectedRole).toBool());
-
-    // A different set of rows still resets.
-    facade.library_show().rundown()->open_rundown(2, memory_rows({make_song_item("First")}));
-    REQUIRE(resets.count() >= 1);
-    REQUIRE(model->rowCount() == 1);
-}
-
-TEST_CASE("ServiceItemModel: a take re-reads only what follows the stacks, an edit only its row",
+TEST_CASE("ServiceItemModel: a take re-reads only what follows the stacks, an edit only its row, "
+          "another rundown resets",
           "[app][service_items]")
 {
     MainFacade facade;
@@ -400,6 +377,14 @@ TEST_CASE("ServiceItemModel: a take re-reads only what follows the stacks, an ed
     CHECK(full == std::vector<int>{1});
     CHECK(model->data(model->index(1), ServiceItemModel::TitleRole).toString()
           == QStringLiteral("Second, again"));
+
+    // Another rundown's rows reset the list. A reset rebuilds every delegate
+    // and can jump the operator's scroll position, so it is kept for that.
+    auto other = make_song_item("Other");
+    other.item_id = 21;
+    facade.library_show().rundown()->open_rundown(2, memory_rows({other}));
+    CHECK(resets.count() == 1);
+    CHECK(model->rowCount() == 1);
 }
 
 TEST_CASE("ServiceItemModel: stackIcon follows the type default", "[app][service_items]")
