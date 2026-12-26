@@ -1564,8 +1564,7 @@ TEST_CASE("Service Settings makes its Themes and Export pages when they show",
     const auto themes = facade.library_show().themes()->list(output, QStringLiteral("song"));
     REQUIRE_FALSE(themes.isEmpty());
     const auto theme = themes.front().toMap();
-    QObject* editor = OperatorUi::built_under(settings, "ThemeMapEditor");
-    REQUIRE(editor != nullptr);
+    QObject* editor = need_qml_object(settings, "ThemeMapEditor");
     CHECK(call(editor, "themeRow", output, QStringLiteral("song"), theme.value(QStringLiteral("id")))
               .toMap()
               .value(QStringLiteral("name"))
