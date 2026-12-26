@@ -132,25 +132,20 @@ struct Layer {
         return std::nullopt;
     }
     const QTransform device_transform = painter.deviceTransform();
-    const QRectF covered = device_transform.mapRect(bounds);
-    const int left = static_cast<int>(std::floor(covered.left()));
-    const int top = static_cast<int>(std::floor(covered.top()));
-    const int right = static_cast<int>(std::ceil(covered.right()));
-    const int bottom = static_cast<int>(std::ceil(covered.bottom()));
-    const QSize size(right - left, bottom - top);
-    if (size.isEmpty() || size.width() > k_max_side || size.height() > k_max_side) {
+    const QRect pixels = device_transform.mapRect(bounds).toAlignedRect();
+    if (pixels.isEmpty() || pixels.width() > k_max_side || pixels.height() > k_max_side) {
         return std::nullopt;
     }
     Layer layer;
-    layer.origin = QPoint(left, top);
+    layer.origin = pixels.topLeft();
     layer.dpr = device->devicePixelRatioF();
     layer.scale = std::hypot(device_transform.m11(), device_transform.m12());
-    layer.image = QImage(size, QImage::Format_ARGB32_Premultiplied);
+    layer.image = QImage(pixels.size(), QImage::Format_ARGB32_Premultiplied);
     layer.image.fill(Qt::transparent);
     layer.image.setDevicePixelRatio(layer.dpr);
     QPainter p(&layer.image);
     p.setRenderHints(painter.renderHints());
-    p.setWorldTransform(device_transform * QTransform::fromTranslate(-left, -top)
+    p.setWorldTransform(device_transform * QTransform::fromTranslate(-pixels.x(), -pixels.y())
                         * QTransform::fromScale(1.0 / layer.dpr, 1.0 / layer.dpr));
     body(p);
     p.end();
@@ -224,16 +219,9 @@ void fade_edge(QImage& body, const QImage& mask)
 
 QImage coverage_of(const QImage& image)
 {
-    QImage out(image.size(), QImage::Format_Grayscale8);
-    out.setDevicePixelRatio(image.devicePixelRatio());
-    const QImage src = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
-    for (int y = 0; y < src.height(); ++y) {
-        const auto* in = reinterpret_cast<const QRgb*>(src.constScanLine(y));
-        uchar* px = out.scanLine(y);
-        for (int x = 0; x < src.width(); ++x) {
-            px[x] = static_cast<uchar>(qAlpha(in[x]));
-        }
-    }
+    // One byte a pixel either way: the alpha, read as a gray.
+    QImage out = image.convertToFormat(QImage::Format_Alpha8);
+    out.reinterpretAsFormat(QImage::Format_Grayscale8);
     return out;
 }
 
