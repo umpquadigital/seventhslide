@@ -94,7 +94,7 @@ WellPane {
             onDragMoved: function (x, y) { listPane.panel.updateVerseOrderDrag(verseRow, x, y) }
             onDropped: function (x, y) { listPane.drop(verseRow, x, y) }
             onDragCanceled: {
-                listPane.dialog.cancelVerseOrderDrag()
+                listPane.dialog.cancelOrderDrag()
                 verseList.currentIndex = -1
             }
         }

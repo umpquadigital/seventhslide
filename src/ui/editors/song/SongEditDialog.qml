@@ -82,12 +82,8 @@ ModalWindow {
             root.closeThemePicker()
             return true
         }
-        if (songEditState.verseDragActive) {
-            songEditState.cancelVerseOrderDrag()
-            return true
-        }
-        if (songEditState.chipDragActive) {
-            songEditState.cancelChipOrderDrag()
+        if (songEditState.orderGhostActive) {
+            songEditState.cancelOrderDrag()
             return true
         }
         root.clearFieldFocus()
@@ -172,7 +168,7 @@ ModalWindow {
             anchors.centerIn: parent
             text: songEditState.chipDragActive
                   ? songEditState.chipLabel(songEditState.chipDragCode)
-                  : songEditState.verseDragCode
+                  : songEditState.verseCodeAt(songEditState.verseDragFrom)
             textFormat: Text.PlainText
             color: SongText.isThemeCode(songEditState.chipDragCode) ? Style.chipThemeInk
                  : (SongText.isTitleCode(songEditState.chipDragCode) ? Style.chipTitleInk : Style.chipVerseInk)
@@ -227,8 +223,7 @@ ModalWindow {
     /// in hand: a field's focus, a drag, an open menu.
     function showTab(id) {
         root.clearFieldFocus()
-        songEditState.cancelVerseOrderDrag()
-        songEditState.cancelChipOrderDrag()
+        songEditState.cancelOrderDrag()
         songEditState.authorModel.letGo()
         songEditState.tab = id
     }
