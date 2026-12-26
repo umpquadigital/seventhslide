@@ -47,9 +47,6 @@ using ContextPart = canvas::DocPart<Design, ElementContext, std::vector<Element>
 /// In-memory editor session for one theme.
 class Editor : public canvas::ObjectEditor<Editor, Design, Element, ContextPart> {
 public:
-    /// Edit ``set`` alone (a theme with no style, name or tags), on the Song
-    /// context.
-    void load(ElementSet set);
     /**
      * Edit a stored theme: ``style`` with its element model nested
      * (``k_elements_key``), laid out on ``canvas``, opened on context

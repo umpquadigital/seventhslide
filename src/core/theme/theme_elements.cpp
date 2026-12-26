@@ -385,9 +385,7 @@ std::vector<Element> visible_elements(const std::vector<Element>& all,
     std::ranges::copy_if(all, std::back_inserter(out), [&](const Element& el) {
         return element_shows(el, slide_index, slide_count, values);
     });
-    std::stable_sort(out.begin(), out.end(), [](const Element& a, const Element& b) {
-        return a.object.z < b.object.z;
-    });
+    std::ranges::stable_sort(out, {}, [](const Element& el) { return el.object.z; });
     return out;
 }
 

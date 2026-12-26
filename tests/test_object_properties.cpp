@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "freeform_test_helpers.hpp"
+#include "theme_test_helpers.hpp"
 
 #include <seventhslide/freeform/editor.hpp>
 #include <seventhslide/freeform/object_properties.hpp>
@@ -532,7 +533,7 @@ TEST_CASE("a refused or unchanged property adds no undo step", "[theme][freeform
     SECTION("theme designer")
     {
         seventhslide::theme::Editor ed;
-        ed.load(seventhslide::theme::ElementSet{});
+        seventhslide::test::load_design(ed, seventhslide::theme::ElementSet{});
         REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
         CHECK_FALSE(ed.set_property("valign", "sideways"));
         CHECK_FALSE(ed.set_property("no_such_field", 1));
@@ -560,7 +561,7 @@ TEST_CASE("geometry by name keeps each editor's units", "[theme][freeform][prope
     SECTION("theme designer: whole pixels, rotation in one turn")
     {
         seventhslide::theme::Editor ed;
-        ed.load(seventhslide::theme::ElementSet{});
+        seventhslide::test::load_design(ed, seventhslide::theme::ElementSet{});
         REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
         REQUIRE(ed.set_property("x", 10.4));
         REQUIRE(ed.set_property("width", 3));
