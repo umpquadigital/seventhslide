@@ -11,13 +11,11 @@
 namespace seventhslide::signage {
 namespace {
 
-constexpr std::string_view k_static = "/static/";
-
 /// Note the file ``ref`` names, a library file of ``subdir`` or a URL.
 void note(EntryNeeds& needs, std::string_view subdir, std::string_view ref)
 {
-    if (const auto url = model::media_ref_url(subdir, ref); url && url->starts_with(k_static)) {
-        needs.files.insert(url->substr(k_static.size()));
+    if (const auto url = model::media_ref_url(subdir, ref)) {
+        needs.files.insert(url->substr(model::k_static_prefix.size()));
     }
 }
 

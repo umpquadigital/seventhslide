@@ -10,6 +10,10 @@
 
 namespace seventhslide::model {
 
+/// What a media URL starts with; the rest is the file's path under the media
+/// folder.
+inline constexpr std::string_view k_static_prefix = "/static/";
+
 /// The library's media folders, which are also the ``/static/{subdir}/``
 /// segments their files are served under.
 inline constexpr std::string_view k_images_subdir = "images";

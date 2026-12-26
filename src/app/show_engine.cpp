@@ -355,10 +355,9 @@ std::set<std::string> ShowEngine::live_media() const
             }
         }
     }
-    constexpr std::string_view k_static = "/static/";
     std::set<std::string> out;
     for (const auto& url : urls) {
-        out.insert(url.substr(k_static.size()));
+        out.insert(url.substr(model::k_static_prefix.size()));
     }
     return out;
 }

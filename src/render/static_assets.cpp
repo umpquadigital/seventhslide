@@ -1,5 +1,6 @@
 #include <seventhslide/render/static_assets.hpp>
 
+#include <seventhslide/model/static_media.hpp>
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/util/strings.hpp>
 
@@ -7,8 +8,6 @@
 
 namespace seventhslide::render {
 namespace {
-
-constexpr std::string_view k_prefix = "/static/";
 
 [[nodiscard]] bool is_safe_static_char(char c) noexcept
 {
@@ -24,7 +23,7 @@ constexpr std::string_view k_prefix = "/static/";
 std::optional<std::string> safe_static_url(std::string_view url)
 {
     url = util::trim_view(url);
-    if (url.size() <= k_prefix.size() || !url.starts_with(k_prefix)) {
+    if (url.size() <= model::k_static_prefix.size() || !url.starts_with(model::k_static_prefix)) {
         return std::nullopt;
     }
     if (!std::all_of(url.begin(), url.end(), is_safe_static_char)) {
@@ -49,7 +48,7 @@ std::optional<std::filesystem::path> resolve_static_asset(
         return std::nullopt;
     }
     // "/static/theme_backgrounds/a.png" -> "theme_backgrounds/a.png"
-    const fs::path rel = safe->substr(k_prefix.size());
+    const fs::path rel = safe->substr(model::k_static_prefix.size());
     const fs::path candidate = static_root / rel;
     std::error_code ec;
     if (rel.is_absolute() || !platform::Paths::path_is_within(candidate, static_root)

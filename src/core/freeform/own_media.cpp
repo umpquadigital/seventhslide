@@ -99,10 +99,9 @@ std::optional<OwnMedia> own_media_of(std::string_view ref)
 
 std::optional<LibraryFile> library_file_of(std::string_view ref, canvas::MediaRefKind kind)
 {
-    constexpr std::string_view k_static = "/static/";
     LibraryFile file;
-    if (ref.starts_with(k_static)) {
-        ref.remove_prefix(k_static.size());
+    if (ref.starts_with(model::k_static_prefix)) {
+        ref.remove_prefix(model::k_static_prefix.size());
         const auto slash = ref.find('/');
         if (slash == std::string_view::npos) {
             return std::nullopt;
