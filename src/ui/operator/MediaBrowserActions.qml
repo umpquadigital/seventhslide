@@ -494,7 +494,7 @@ MediaBrowserEntries {
             fileMode: FileDialog.OpenFiles
             nameFilters: root.isItemLibrary
                          ? []
-                         : ["%1 (%2)".arg(root.kindText.filterLabel)
+                         : ["%1 (%2)".arg(root.contentType.label)
                                     .arg(root.session.media.mediaFilePatterns(root.kind)),
                             qsTr("All files (*)")]
             onAccepted: root.importFiles(selectedFiles.map(function (u) { return u.toString() }),

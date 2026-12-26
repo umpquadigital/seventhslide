@@ -281,12 +281,12 @@ LibraryTab {
     function orderedServiceItems() {
         return root.entriesOfKeys(root.entrySelection.keys).map(e => {
             if (e.kind === "folder")
-                return { kind: root.kindText.serviceFolder, folderIds: [e.entryId] }
+                return { kind: root.contentType.key + "_folder", folderIds: [e.entryId] }
             if (root.isFreeform)
                 return { kind: "freeform", freeformId: e.entryId }
             if (root.isWeb)
                 return { kind: "web", pageIds: [e.entryId] }
-            return { kind: root.kindText.serviceItem, filenames: [e.filename] }
+            return { kind: root.contentType.key, filenames: [e.filename] }
         })
     }
 
