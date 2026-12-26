@@ -1584,6 +1584,55 @@ TEST_CASE("Words drawn again while they are typed into leave the caret where it 
         CHECK(draft() == QStringLiteral("Wel{who}come"));
         CHECK(words->property("cursorPosition").toInt() == 8);
     }
+    SECTION("a field named afresh, or gone, on both sides of the caret")
+    {
+        REQUIRE(QMetaObject::invokeMethod(in_row(1, "fieldInsert"), "clicked"));
+        REQUIRE(words->setProperty("cursorPosition", 0));
+        REQUIRE(QMetaObject::invokeMethod(in_row(1, "fieldInsert"), "clicked"));
+        REQUIRE(draft() == QStringLiteral("{speaker}Wel{speaker}come"));
+        REQUIRE(words->setProperty("cursorPosition", 11));
+        SECTION("named afresh")
+        {
+            rename(1, "who");
+            REQUIRE(draft() == QStringLiteral("{who}Wel{who}come"));
+            CHECK(words->property("cursorPosition").toInt() == 7);
+        }
+        SECTION("gone")
+        {
+            REQUIRE(QMetaObject::invokeMethod(w.dialog, "forceActiveFocus"));
+            need_qml_object(w.dialog, "FieldsWindow")->setProperty("selectedName", QStringLiteral("speaker"));
+            w.press("fieldsDelete");
+            QCoreApplication::processEvents();
+            REQUIRE(draft() == QStringLiteral("Welcome"));
+            CHECK(words->property("cursorPosition").toInt() == 2);
+        }
+    }
+    SECTION("a field selected at the end, then gone")
+    {
+        REQUIRE(words->setProperty("cursorPosition", 7));
+        REQUIRE(QMetaObject::invokeMethod(in_row(1, "fieldInsert"), "clicked"));
+        REQUIRE(draft() == QStringLiteral("Welcome{speaker}"));
+        REQUIRE(QMetaObject::invokeMethod(words, "select", Q_ARG(int, 7), Q_ARG(int, 16)));
+        need_qml_object(w.dialog, "FieldsWindow")->setProperty("selectedName", QStringLiteral("speaker"));
+        w.press("fieldsDelete");
+        QCoreApplication::processEvents();
+        REQUIRE(draft() == QStringLiteral("Welcome"));
+        CHECK(w.state->property("editSelStart").toInt() == 7);
+        CHECK(w.state->property("editSelEnd").toInt() == 7);
+    }
+    SECTION("a field named afresh before the words selected")
+    {
+        REQUIRE(words->setProperty("cursorPosition", 0));
+        REQUIRE(QMetaObject::invokeMethod(in_row(1, "fieldInsert"), "clicked"));
+        REQUIRE(draft() == QStringLiteral("{speaker}Welcome"));
+        REQUIRE(QMetaObject::invokeMethod(words, "select", Q_ARG(int, 9), Q_ARG(int, 12)));
+        REQUIRE(words->property("selectedText").toString() == QStringLiteral("Wel"));
+        rename(1, "who");
+        REQUIRE(draft() == QStringLiteral("{who}Welcome"));
+        CHECK(words->property("selectedText").toString() == QStringLiteral("Wel"));
+        CHECK(w.state->property("editSelStart").toInt() == 5);
+        CHECK(w.state->property("editSelEnd").toInt() == 8);
+    }
     SECTION("a style on all the words")
     {
         w.strip("ribbonTypeStrip", "bold");
