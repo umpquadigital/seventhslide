@@ -15,6 +15,8 @@
 #include "library_models.hpp"
 #include "operator_ui.hpp"
 #include "remote_controller.hpp"
+#include "row_signals.hpp"
+#include "row_values.hpp"
 #include "rundown_adds.hpp"
 #include "sample_library.hpp"
 #include "shipped_fonts.hpp"
@@ -66,6 +68,7 @@ using seventhslide::test::DiskFacade;
 using seventhslide::test::InOwnFolder;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::MemoryFacade;
+using seventhslide::test::cell;
 using seventhslide::test::need;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::SampleFacade;
@@ -80,10 +83,12 @@ using seventhslide::test::list_view_of;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::new_stack;
 using seventhslide::test::qml_object;
+using seventhslide::test::role_values;
 using seventhslide::test::row_of;
 using seventhslide::test::rundown_row;
 using seventhslide::test::type_text;
 using seventhslide::test::url_of;
+using seventhslide::test::values_of;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_button_under;
@@ -91,16 +96,6 @@ using seventhslide::test::visible_named;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::wait_until;
 using namespace seventhslide::test::ui;
-
-namespace {
-
-/// ``row``'s ``role`` straight from the C++ model.
-QVariant model_value(const QAbstractItemModel* model, int row, int role)
-{
-    return model->data(model->index(row, 0), role);
-}
-
-}  // namespace
 
 TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
 {
@@ -121,7 +116,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         // it[1] was moved to the Lower stack above.
         CHECK(call(column, "stackIdForItemId", it[1]).toString() == lower);
         CHECK(call(column, "stackIdForItemId", it[2]).toString()
-              == model_value(items, 2, ServiceItemModel::StackIdRole).toString());
+              == cell(*items, 2, ServiceItemModel::StackIdRole).toString());
 
         QQuickItem* list = list_view_of(column, items);
         click(ui.window(), centre_of(row_of(list, 0)));
@@ -159,7 +154,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         CHECK(show.outputs()->names() == QStringList{QStringLiteral("Lobby"), before[1], before[0]});
         // The names it goes by are the rows'.
         for (int row = 0; row < show.outputs()->rowCount(); ++row) {
-            CHECK(model_value(show.outputs(), row, seventhslide::app::OutputListModel::NameRole).toString()
+            CHECK(cell(*show.outputs(), row, seventhslide::app::OutputListModel::NameRole).toString()
                   == show.outputs()->names().at(row));
         }
     }
@@ -178,7 +173,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         CHECK(entry.value(QStringLiteral("kind")).toString() == QStringLiteral("file"));
         CHECK(entry.value(QStringLiteral("filename")).toString() == QStringLiteral("b.png"));
         CHECK(entry.value(QStringLiteral("entryId")).toLongLong()
-              == model_value(model, 1, MediaBrowserModel::IdRole).toLongLong());
+              == cell(*model, 1, MediaBrowserModel::IdRole).toLongLong());
         CHECK(call(browser, "browserEntry", 4).isNull());
         CHECK(call(browser, "fileIdsForFilenames", QVariantList{QStringLiteral("b.png")})
                   .toList()
@@ -492,10 +487,7 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
         QTest::mouseClick(ui.window(), Qt::LeftButton, modifiers, centre_of(label));
         REQUIRE(wait_until(
             [&] {
-                const QVariantList faces = state->property("selectedFaces").toList();
-                return std::ranges::any_of(faces, [&](const QVariant& face) {
-                    return face.toMap().value(QStringLiteral("style")).toString() == style;
-                });
+                return values_of(state->property("selectedFaces").toList(), "style").contains(style);
             },
             5000));
     };
@@ -2133,13 +2125,7 @@ TEST_CASE("Settings > Stacks: a stack dragged through the pile, and the keys pic
     auto* controller = facade.library_show().stacks();
     REQUIRE(controller->addStack(QStringLiteral("Lower thirds")).isEmpty());
     REQUIRE(controller->addStack(QStringLiteral("Logos")).isEmpty());
-    const auto names = [controller] {
-        QStringList out;
-        for (const QVariant& s : controller->stacks()) {
-            out.push_back(s.toMap().value(QStringLiteral("name")).toString());
-        }
-        return out;
-    };
+    const auto names = [controller] { return values_of(controller->stacks(), "name"); };
     const QStringList before = names();  // back to front
     REQUIRE(before.size() == 3);
 
@@ -2860,11 +2846,7 @@ TEST_CASE("The rundown's selection is deleted and pinned in one command", "[ui]"
         REQUIRE(facade.library_show().rundown()->addDivider(QString::fromLatin1(title)));
     }
     const auto ids = [&] {
-        QVariantList out;
-        for (int r = 0; r < facade.library_show().rundown()->items()->rowCount(); ++r) {
-            out.push_back(rundown_row(facade, r, ServiceItemModel::ItemIdRole));
-        }
-        return out;
+        return role_values<QVariantList>(*facade.library_show().rundown()->items(), ServiceItemModel::ItemIdRole);
     };
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("ServicePanel");

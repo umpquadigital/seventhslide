@@ -6,6 +6,7 @@
 #include "dock_layout.hpp"
 #include "facade_helpers.hpp"
 #include "operator_ui.hpp"
+#include "row_values.hpp"
 #include "test_wait.hpp"
 #include "timers_controller.hpp"
 #include "ui_test_helpers.hpp"
@@ -15,11 +16,9 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QString>
+#include <QStringList>
 #include <QTest>
 #include <QVariant>
-
-#include <string>
-#include <vector>
 
 using seventhslide::app::SessionFacade;
 using seventhslide::test::DiskFacade;
@@ -30,6 +29,7 @@ using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::dialog_titled;
 using seventhslide::test::type_text;
+using seventhslide::test::values_of;
 using seventhslide::test::visible_named;
 using seventhslide::test::visible_text_under;
 
@@ -227,14 +227,7 @@ TEST_CASE("Service Settings' Timers are kept on Save, and dropped on Cancel", "[
     REQUIRE(service > 0);
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
-    const auto kept = [&](const char* key) {
-        std::vector<std::string> out;
-        for (const auto& fields : facade.timers()->fieldsOfService(service)) {
-            out.push_back(fields.toMap().value(QLatin1StringView(key)).toString().toStdString());
-        }
-        return out;
-    };
-    using Values = std::vector<std::string>;
+    const auto kept = [&](const char* key) { return values_of(facade.timers()->fieldsOfService(service), key); };
     const auto open = [&] {
         call(settings, "openDialog", QStringLiteral("timers"));
         REQUIRE(wait_until([&] { return visible_named(ui.window()->contentItem(), "timerNew") != nullptr; }));
@@ -262,13 +255,13 @@ TEST_CASE("Service Settings' Timers are kept on Save, and dropped on Cancel", "[
     start_typing(ui, "timerLength", "12");
     press_label(ui, "Save");
     CHECK_FALSE(settings->property("open").toBool());
-    CHECK(kept("name") == Values{"Prayer", "Sermon"});
-    CHECK(kept("lengthS") == Values{"720", "300"});
+    CHECK(kept("name") == QStringList{"Prayer", "Sermon"});
+    CHECK(kept("lengthS") == QStringList{"720", "300"});
 
     open();
     press(ui, "timerDelete");  // the first, asked about by no clock
     press_label(ui, "Save");
-    CHECK(kept("name") == Values{"Sermon"});
+    CHECK(kept("name") == QStringList{"Sermon"});
 
     // Renamed from what a clock looks for, it asks, before it is saved too.
     add_clock_following(facade, "Sermon");
@@ -284,7 +277,7 @@ TEST_CASE("Service Settings' Timers are kept on Save, and dropped on Cancel", "[
     call(asked(), "submit");
     press_label(ui, "Save");
     CHECK_FALSE(settings->property("open").toBool());
-    CHECK(kept("name") == Values{"Message"});
+    CHECK(kept("name") == QStringList{"Message"});
 
     // Canceled with a name open, it is dropped, and nothing is asked.
     add_clock_following(facade, "Message");
@@ -293,6 +286,6 @@ TEST_CASE("Service Settings' Timers are kept on Save, and dropped on Cancel", "[
     press_label(ui, "Cancel");
     CHECK_FALSE(settings->property("open").toBool());
     CHECK(asked() == nullptr);
-    CHECK(kept("name") == Values{"Message"});
+    CHECK(kept("name") == QStringList{"Message"});
     ui.check_no_warnings();
 }

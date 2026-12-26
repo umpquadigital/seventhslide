@@ -11,6 +11,7 @@
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
+#include "row_signals.hpp"
 #include "sample_library.hpp"
 #include "test_wait.hpp"
 #include "ui_library_fixture.hpp"
@@ -42,6 +43,7 @@ using seventhslide::test::InOwnFolder;
 using seventhslide::test::list_view_of;
 using seventhslide::test::new_stack;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::role_values;
 using seventhslide::test::row_of;
 using seventhslide::test::rundown_row;
 using seventhslide::test::visible_qml_items_of;
@@ -209,11 +211,8 @@ TEST_CASE("A rundown row dropped on a tab goes there once, and is not moved",
     QQuickItem* list = rundown(ui, facade);
     auto* w = ui.window();
     const auto order = [&facade] {
-        std::vector<qint64> out;
-        for (int r = 0; r < facade.library_show().rundown()->items()->rowCount(); ++r) {
-            out.push_back(rundown_row(facade, r, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong());
-        }
-        return out;
+        return role_values<std::vector<qint64>>(*facade.library_show().rundown()->items(),
+                                                seventhslide::app::ServiceItemModel::ItemIdRole);
     };
     // The rundown on its first row, live on the main stack.
     REQUIRE(facade.library_show().live()->selectServiceItem(0));

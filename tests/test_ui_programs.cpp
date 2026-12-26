@@ -10,6 +10,7 @@
 #include "live_library_controller.hpp"
 #include "operator_ui.hpp"
 #include "release_notes.hpp"
+#include "row_values.hpp"
 #include "rundown_adds.hpp"
 #include "signage_machines_controller.hpp"
 #include "test_temp_dir.hpp"
@@ -48,6 +49,7 @@ using seventhslide::test::OperatorUi;
 using seventhslide::test::call;
 using seventhslide::test::date_parts;
 using seventhslide::test::need_qml_object;
+using seventhslide::test::values_of;
 using seventhslide::test::visible_named;
 using namespace seventhslide::test::ui;
 
@@ -725,10 +727,7 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     call(card, "edit", QStringLiteral("porch"));
     call(dests, "addDestination", QStringLiteral("display"));
     QTest::qWait(20);
-    QStringList sounds;
-    for (const auto& device : dests->property("soundDevices").toList()) {
-        sounds << device.toMap().value(QStringLiteral("key")).toString();
-    }
+    const QStringList sounds = values_of(dests->property("soundDevices").toList(), "key");
     CHECK(sounds.contains(QStringLiteral("usb-1")));
     CHECK_FALSE(sounds.contains(QStringLiteral("hdmi-0")));
     call(app_settings, "close");
@@ -820,20 +819,8 @@ TEST_CASE("With a program open, the Live tab adds device specific live sources, 
     OperatorUi ui(facade, QStringLiteral("live"));
     QTest::qWait(50);
     QObject* tab = ui.find_component("LiveSourcesTab");
-    const auto kinds = [&] {
-        QStringList out;
-        for (const auto& s : live.sources()) {
-            out << s.toMap().value(QStringLiteral("kind")).toString();
-        }
-        return out;
-    };
-    const auto choices = [&] {
-        QStringList out;
-        for (const auto& c : tab->property("createChoices").toList()) {
-            out << c.toMap().value(QStringLiteral("id")).toString();
-        }
-        return out;
-    };
+    const auto kinds = [&] { return values_of(live.sources(), "kind"); };
+    const auto choices = [&] { return values_of(tab->property("createChoices").toList(), "id"); };
     CHECK(kinds() == QStringList{QStringLiteral("ndi"), QStringLiteral("device")});
     CHECK(choices() == QStringList{QStringLiteral("stream")});
 

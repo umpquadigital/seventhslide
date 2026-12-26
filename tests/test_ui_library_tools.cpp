@@ -14,6 +14,8 @@
 #include "file_test_helpers.hpp"
 #include "live_library_controller.hpp"
 #include "live_sources.hpp"
+#include "row_signals.hpp"
+#include "row_values.hpp"
 #include "web_sources.hpp"
 #include "glyphs.hpp"
 #include "icon_image_provider.hpp"
@@ -63,6 +65,7 @@ using seventhslide::test::DiskFacade;
 using seventhslide::test::InOwnFolder;
 using seventhslide::test::browser_of;
 using seventhslide::test::call;
+using seventhslide::test::cell;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::insert_song;
@@ -75,9 +78,12 @@ using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::rundown_adds::payload_of;
 using seventhslide::test::qml_object;
+using seventhslide::test::role_values;
 using seventhslide::test::row_of;
+using seventhslide::test::row_with;
 using seventhslide::test::rundown_row;
 using seventhslide::test::type_text;
+using seventhslide::test::values_of;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_named;
@@ -89,11 +95,7 @@ namespace {
 
 QStringList rundown_titles(SessionFacade& facade)
 {
-    QStringList out;
-    for (int r = 0; r < facade.library_show().rundown()->items()->rowCount(); ++r) {
-        out.push_back(rundown_row(facade, r, seventhslide::app::ServiceItemModel::TitleRole).toString());
-    }
-    return out;
+    return role_values(*facade.library_show().rundown()->items(), seventhslide::app::ServiceItemModel::TitleRole);
 }
 
 /// The tab the library panel is showing (a LibraryTab), whose toolbar
@@ -1131,11 +1133,8 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
     CHECK(convert->isEnabled());
     click(w, centre_of(convert));
     CHECK(menu->property("visible").toBool());
-    QStringList ways;
-    for (const auto& choice : browser->property("convertChoices").toList()) {
-        ways.push_back(choice.toMap().value(QStringLiteral("id")).toString());
-    }
-    CHECK(ways == QStringList{QStringLiteral("files"), QStringLiteral("freeform")});
+    CHECK(values_of(browser->property("convertChoices").toList(), "id")
+          == QStringList{QStringLiteral("files"), QStringLiteral("freeform")});
     CHECK(save.isEmpty());
     REQUIRE(wait_until([&] { return menu->property("opened").toBool(); }, 5000));
     laid_out(w);
@@ -1423,7 +1422,7 @@ TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
     // Both deleted from the tab.
     QObject* browser = browser_of(panel, "isFreeform");
     for (int r = 0; r < model->rowCount(); ++r) {
-        call(browser, "selectItem", model->data(model->index(r, 0), MediaBrowserModel::IdRole), r > 0);
+        call(browser, "selectItem", cell(*model, r, MediaBrowserModel::IdRole), r > 0);
     }
     // Both exported as images: counted, under the tab's glyph, the file
     // named for the tab.
@@ -1500,16 +1499,8 @@ TEST_CASE("Library toolbar on Freeform imports a Freeform file", "[ui][library-t
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(1);
     QObject* browser = browser_of(panel, "isFreeform");
-    const auto has_choice = [](QObject* tab, const char* list, const QString& id) {
-        for (const auto& c : tab->property(list).toList()) {
-            if (c.toMap().value(QStringLiteral("id")).toString() == id) {
-                return true;
-            }
-        }
-        return false;
-    };
-    CHECK(has_choice(browser, "createChoices", QStringLiteral("importFile")));
-    CHECK(has_choice(browser, "exportChoices", QStringLiteral("file")));
+    CHECK(values_of(browser->property("createChoices").toList(), "id").contains(QStringLiteral("importFile")));
+    CHECK(values_of(browser->property("exportChoices").toList(), "id").contains(QStringLiteral("file")));
 
     // A file of one item, for this library's outputs.
     namespace ex = seventhslide::exchange;
@@ -2145,9 +2136,8 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
                    && panel->property("canAdd").toBool();
         },
         5000));
-    const auto first = pages->index(0);
-    CHECK(pages->data(first, MediaBrowserModel::NameRole).toString() == QStringLiteral("Countdown"));
-    const auto id = pages->data(first, MediaBrowserModel::IdRole).toLongLong();
+    CHECK(cell(*pages, 0, MediaBrowserModel::NameRole).toString() == QStringLiteral("Countdown"));
+    const auto id = cell(*pages, 0, MediaBrowserModel::IdRole).toLongLong();
     const auto stored = facade.webLibrary()->page(id);
     CHECK(stored.value(QStringLiteral("url")).toString()
           == QStringLiteral("https://example.com/countdown"));
@@ -2222,8 +2212,8 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     REQUIRE(pages->rowCount() == had + 1);
     qint64 copy = -1;
     for (int r = 0; r < pages->rowCount(); ++r) {
-        const auto row = pages->data(pages->index(r), MediaBrowserModel::IdRole).toLongLong();
-        if (pages->data(pages->index(r), MediaBrowserModel::KindRole).toString() == QStringLiteral("file")
+        const auto row = cell(*pages, r, MediaBrowserModel::IdRole).toLongLong();
+        if (cell(*pages, r, MediaBrowserModel::KindRole).toString() == QStringLiteral("file")
             && row != id && row != second) {
             copy = row;
         }
@@ -2238,11 +2228,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     CHECK(browser->property("currentFolderId").toLongLong() == folder);
     browser->setProperty("search", QStringLiteral("countdown"));
     QTest::qWait(10);
-    bool found = false;
-    for (int r = 0; r < pages->rowCount(); ++r) {
-        found = found || pages->data(pages->index(r), MediaBrowserModel::IdRole).toLongLong() == id;
-    }
-    CHECK(found);
+    CHECK(row_with(*pages, MediaBrowserModel::IdRole, id).isValid());
     browser->setProperty("search", QString());
 
     // Opened (a double-click), the page goes live, and the Controller shows
@@ -2252,16 +2238,11 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     seventhslide::test::FakeWebRenderers renderers{facade};
 
     // The page has its thumbnail in the list once drawn.
-    const auto thumb_of = [&] {
-        for (int r = 0; r < pages->rowCount(); ++r) {
-            if (pages->data(pages->index(r), MediaBrowserModel::IdRole).toLongLong() == id) {
-                return pages->data(pages->index(r), MediaBrowserModel::ThumbUrlRole).toString();
-            }
-        }
-        return QString();
+    const auto thumb = [&] {
+        return row_with(*pages, MediaBrowserModel::IdRole, id).data(MediaBrowserModel::ThumbUrlRole).toString();
     };
-    REQUIRE(wait_until([&] { return !thumb_of().isEmpty(); }, 5000));
-    CHECK(thumb_of().startsWith(QStringLiteral("file://")));
+    REQUIRE(wait_until([&] { return !thumb().isEmpty(); }, 5000));
+    CHECK(thumb().startsWith(QStringLiteral("file://")));
 
     call(browser, "activateEntry", QStringLiteral("file"), id, QString(), false);
     // One renderer for the outputs (the thumbnails have their own).
@@ -2960,10 +2941,7 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
         INFO("tab " << i);
         ui.open_library_tab(i);
         QObject* tab = active_tab(panel);
-        QStringList exports;
-        for (const auto& choice : tab->property("exportChoices").toList()) {
-            exports.push_back(choice.toMap().value(QStringLiteral("id")).toString());
-        }
+        const QStringList exports = values_of(tab->property("exportChoices").toList(), "id");
         CHECK(exports == tabs[static_cast<std::size_t>(i)].exports);
         CHECK(tab->property("offersExport").toBool() == !exports.isEmpty());
         CHECK(tab->property("offersNewFolder").toBool() == tabs[static_cast<std::size_t>(i)].folders);
@@ -3021,13 +2999,10 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
         call(sheets, "openFor", QStringLiteral("Alpha"), QStringLiteral("Alpha"), arranged, 1);
     };
     open_arranged();
-    QStringList values;
-    QStringList labels;
-    for (const auto& option : sheets->property("orderOptions").toList()) {
-        values << option.toMap().value(QStringLiteral("value")).toString();
-        labels << option.toMap().value(QStringLiteral("label")).toString();
-    }
-    CHECK(values == QStringList{QStringLiteral("listed"), QStringLiteral("arranged:"), QStringLiteral("arranged:a1")});
+    const auto options = sheets->property("orderOptions").toList();
+    CHECK(values_of(options, "value")
+          == QStringList{QStringLiteral("listed"), QStringLiteral("arranged:"), QStringLiteral("arranged:a1")});
+    const QStringList labels = values_of(options, "label");
     CHECK(labels.at(1) == QStringLiteral("Arrangement: Short"));
     CHECK(labels.at(2) == QStringLiteral("Arrangement: Default"));
     sheets->setProperty("order", QStringLiteral("arranged:a1"));

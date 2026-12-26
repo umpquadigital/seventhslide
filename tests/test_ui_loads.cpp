@@ -8,6 +8,7 @@
 
 #include "facade_helpers.hpp"
 #include "file_test_helpers.hpp"
+#include "row_values.hpp"
 #include "rundown_adds.hpp"
 #include "glyphs.hpp"
 #include "operator_ui.hpp"
@@ -61,6 +62,7 @@ using seventhslide::test::qml_object;
 using seventhslide::test::rundown_row;
 using seventhslide::test::text_input_in;
 using seventhslide::test::type_text;
+using seventhslide::test::values_of;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_named;
@@ -358,13 +360,9 @@ TEST_CASE("Settings: where Listen plays is picked on the General page and saved 
     // Shown as picked, said to be away.
     QQuickItem* listen = field();
     CHECK(listen->property("text").toString() == QStringLiteral("usb-headset (not connected)"));
-    QStringList labels;
-    for (const QVariant& option : listen->property("options").toList()) {
-        labels.append(option.toMap().value(QStringLiteral("label")).toString());
-    }
-    CHECK(labels == QStringList{QStringLiteral("System default"),
-                                QStringLiteral("usb-headset (not connected)"),
-                                QStringLiteral("Off")});
+    CHECK(values_of(listen->property("options").toList(), "label")
+          == QStringList{QStringLiteral("System default"), QStringLiteral("usb-headset (not connected)"),
+                         QStringLiteral("Off")});
 
     // Off, saved with the dialog: the device stays picked for when it is on.
     REQUIRE(QMetaObject::invokeMethod(listen, "picked", Q_ARG(QVariant, QVariant(false))));
@@ -389,13 +387,7 @@ TEST_CASE("Settings: where Listen plays is picked on the General page and saved 
 TEST_CASE("Settings: the arrows move the picked stack up and down", "[ui][settings]")
 {
     InOwnFolder<DiskFacade> facade;
-    const auto names = [&facade] {
-        QStringList out;
-        for (const QVariant& s : facade.library_show().stacks()->stacks()) {
-            out.push_back(s.toMap().value(QStringLiteral("name")).toString());
-        }
-        return out;
-    };
+    const auto names = [&facade] { return values_of(facade.library_show().stacks()->stacks(), "name"); };
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower thirds")).isEmpty());
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Logos")).isEmpty());
     // Core lists stacks back to front; the panel lists them front to back.

@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "row_values.hpp"
 #include "test_qml.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -15,10 +16,10 @@
 #include <QVariantMap>
 
 using seventhslide::test::call;
+using seventhslide::test::values_of;
 
 namespace {
 
-const QString k_value = QStringLiteral("value");
 const QString k_kind_video = QStringLiteral("video");
 
 QObject* convert_dialog(seventhslide::test::QmlScene& scene)
@@ -46,15 +47,6 @@ QVariantList options(QObject* dialog, const char* function)
     return call(dialog, function).toList();
 }
 
-QStringList strings(const QVariantList& options, const QString& key)
-{
-    QStringList out;
-    for (const QVariant& option : options) {
-        out << option.toMap().value(key).toString();
-    }
-    return out;
-}
-
 QVariantMap one_video()
 {
     return {{QStringLiteral("title"), QStringLiteral("Sunrise")},
@@ -74,26 +66,26 @@ TEST_CASE("Convert offers a video sound formats only when there is sound", "[ui]
     dialog->setProperty("sources", QVariantList{one_video()});
     dialog->setProperty("probe", QVariantMap{{QStringLiteral("hasVideo"), true},
                                              {QStringLiteral("hasAudio"), false}});
-    CHECK(strings(options(dialog, "formatOptions"), k_value) == video);
+    CHECK(values_of(options(dialog, "formatOptions"), "value") == video);
 
     // Until the probe says, and with sound, it can become sound alone.
     dialog->setProperty("probing", true);
-    CHECK(strings(options(dialog, "formatOptions"), k_value) == video + audio);
+    CHECK(values_of(options(dialog, "formatOptions"), "value") == video + audio);
     dialog->setProperty("probing", false);
     dialog->setProperty("probe", QVariantMap{{QStringLiteral("hasVideo"), true},
                                              {QStringLiteral("hasAudio"), true}});
-    CHECK(strings(options(dialog, "formatOptions"), k_value) == video + audio);
+    CHECK(values_of(options(dialog, "formatOptions"), "value") == video + audio);
 
     // Several files: the first one's probe does not speak for the rest.
     dialog->setProperty("probe", QVariantMap{{QStringLiteral("hasAudio"), false}});
     dialog->setProperty("sources", QVariantList{one_video(), one_video()});
-    CHECK(strings(options(dialog, "formatOptions"), k_value) == video + audio);
+    CHECK(values_of(options(dialog, "formatOptions"), "value") == video + audio);
 
     dialog->setProperty("kind", QStringLiteral("audio"));
-    CHECK(strings(options(dialog, "formatOptions"), k_value) == audio);
+    CHECK(values_of(options(dialog, "formatOptions"), "value") == audio);
     dialog->setProperty("kind", QStringLiteral("image"));
-    CHECK(strings(options(dialog, "formatOptions"), k_value) == QStringList{"jpg", "png", "webp"});
-    CHECK(strings(options(dialog, "formatOptions"), QStringLiteral("label"))
+    CHECK(values_of(options(dialog, "formatOptions"), "value") == QStringList{"jpg", "png", "webp"});
+    CHECK(values_of(options(dialog, "formatOptions"), "label")
           == QStringList{"JPEG", "PNG", "WebP"});
 }
 
@@ -106,8 +98,8 @@ TEST_CASE("Convert offers Keep at the source's frame rate, then each rate", "[ui
     dialog->setProperty("probe", QVariantMap{{QStringLiteral("fps"), 29.97002997}});
 
     const QVariantList fps = options(dialog, "fpsOptions");
-    CHECK(strings(fps, k_value) == QStringList{"0", "24", "25", "30", "50", "60"});
-    CHECK(strings(fps, QStringLiteral("label"))
+    CHECK(values_of(fps, "value") == QStringList{"0", "24", "25", "30", "50", "60"});
+    CHECK(values_of(fps, "label")
           == QStringList{"Keep (29.97 fps)", "24 fps", "25 fps", "30 fps", "50 fps", "60 fps"});
 
     // Several files have no one rate to keep.
@@ -179,7 +171,7 @@ TEST_CASE("Convert leaves out what an ffmpeg without libx264 cannot make", "[ui]
     seventhslide::test::QmlScene scene;
     QObject* dialog =
         open_on(scene, k_kind_video, video_with_sound(), {"libx264", "libx265"});
-    CHECK(strings(options(dialog, "formatOptions"), k_value)
+    CHECK(values_of(options(dialog, "formatOptions"), "value")
           == QStringList{"mp4", "webm", "mov", "mkv", "mp3", "m4a", "wav", "flac", "ogg"});
     CHECK(codecs(dialog, "videoCodecs") == QStringList{"auto", "copy", "av1"});
     // Automatic says what it stands for, and that is what is asked for.
@@ -211,7 +203,7 @@ TEST_CASE("Convert starts on a format that can be made", "[ui][convert]")
         QObject* dialog = open_on(scene, k_kind_video, video_with_sound(),
                                   {"libx264", "libx265", "libsvtav1", "libmp3lame", "libopus",
                                    "libvorbis"});
-        CHECK(strings(options(dialog, "formatOptions"), k_value)
+        CHECK(values_of(options(dialog, "formatOptions"), "value")
               == QStringList{"mov", "mkv", "m4a", "wav", "flac"});
         CHECK(dialog->property("format").toString() == QStringLiteral("mov"));
         CHECK(dialog->property("acceptEnabled").toBool());
@@ -219,7 +211,7 @@ TEST_CASE("Convert starts on a format that can be made", "[ui][convert]")
         QVariantMap silent = video_with_sound();
         silent[QStringLiteral("hasAudio")] = false;
         call(dialog, "setProbe", silent, QString{});
-        CHECK(strings(options(dialog, "formatOptions"), k_value)
+        CHECK(values_of(options(dialog, "formatOptions"), "value")
               == QStringList{"webm", "mov", "mkv"});
         set_format(dialog, "webm");
         CHECK(dialog->property("acceptEnabled").toBool());
@@ -236,7 +228,7 @@ TEST_CASE("Convert starts on a format that can be made", "[ui][convert]")
     }
     QObject* dialog =
         open_on(scene, QStringLiteral("image"), {{QStringLiteral("hasVideo"), true}}, {"mjpeg"});
-    CHECK(strings(options(dialog, "formatOptions"), k_value) == QStringList{"png", "webp"});
+    CHECK(values_of(options(dialog, "formatOptions"), "value") == QStringList{"png", "webp"});
     CHECK(dialog->property("format").toString() == QStringLiteral("png"));
     CHECK(dialog->property("acceptEnabled").toBool());
 }
