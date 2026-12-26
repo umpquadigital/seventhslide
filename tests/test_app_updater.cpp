@@ -17,8 +17,9 @@
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
+#include <seventhslide/crypto/sha256.hpp>
+
 #include <QCoreApplication>
-#include <QCryptographicHash>
 #include <QDateTime>
 #include <QSettings>
 #include <QSignalSpy>
@@ -38,6 +39,7 @@
 
 namespace fs = std::filesystem;
 using seventhslide::app::AppUpdater;
+using seventhslide::crypto::sha256_hex;
 using seventhslide::update::parse_version;
 using seventhslide::test::read_file;
 using seventhslide::test::write_file;
@@ -54,13 +56,6 @@ const std::vector<std::string> k_packages = {
     k_deb, "seventhslide-ubuntu-26.04-amd64.deb", "seventhslide-fedora-x86_64.rpm",
     "SeventhSlide-macOS-arm64.dmg", "SeventhSlide-Windows-x64-Setup.exe"};
 
-std::string sha256(const std::string& bytes)
-{
-    return QCryptographicHash::hash(QByteArray::fromStdString(bytes), QCryptographicHash::Sha256)
-        .toHex()
-        .toStdString();
-}
-
 /// Release ``tag``'s checksums: each package's digest is that of the tag and
 /// its name, run together.
 std::vector<std::pair<std::string, std::string>> digests(const std::string& tag,
@@ -68,7 +63,7 @@ std::vector<std::pair<std::string, std::string>> digests(const std::string& tag,
 {
     std::vector<std::pair<std::string, std::string>> out;
     for (const auto& name : packages) {
-        out.emplace_back(name, sha256(tag + name));
+        out.emplace_back(name, sha256_hex(tag + name));
     }
     return out;
 }
@@ -438,7 +433,7 @@ TEST_CASE("A download longer than GitHub says the file is, is not kept", "[app-u
     const std::string content = "the real file";
     f.list(one_release(5));
     f.release_key.publish_sums(f.tmp.path / "release" / "v9.0.0", "9.0.0",
-                               {{k_deb, sha256(content)}});
+                               {{k_deb, sha256_hex(content)}});
     REQUIRE(f.check().first);
     REQUIRE(f.updater.canDownload());
     f.publish("v9.0.0", k_deb, content);
@@ -512,14 +507,14 @@ TEST_CASE("A release with no signature, or one for another version, is not offer
 
     // An earlier release's checksums, signed for it, published again as 9.0.0.
     f.list(one_release(10));
-    f.release_key.publish_sums(f.tmp.path / "release" / "v9.0.0", "8.0.0", {{k_deb, sha256("x")}});
+    f.release_key.publish_sums(f.tmp.path / "release" / "v9.0.0", "8.0.0", {{k_deb, sha256_hex("x")}});
     std::tie(ok, message) = f.check();
     CHECK_FALSE(ok);
     CHECK(message.contains(QStringLiteral("not signed")));
     CHECK_FALSE(f.updater.available());
 
     // One byte of the checksums changed after they were signed.
-    f.release_key.publish_sums(f.tmp.path / "release" / "v9.0.0", "9.0.0", {{k_deb, sha256("x")}});
+    f.release_key.publish_sums(f.tmp.path / "release" / "v9.0.0", "9.0.0", {{k_deb, sha256_hex("x")}});
     {
         std::ofstream{f.tmp.path / "release" / "v9.0.0" / "SHA2-256SUMS", std::ios::app} << " ";
     }
@@ -527,7 +522,7 @@ TEST_CASE("A release with no signature, or one for another version, is not offer
     CHECK_FALSE(ok);
     CHECK_FALSE(f.updater.available());
 
-    f.release_key.publish_sums(f.tmp.path / "release" / "v9.0.0", "9.0.0", {{k_deb, sha256("x")}});
+    f.release_key.publish_sums(f.tmp.path / "release" / "v9.0.0", "9.0.0", {{k_deb, sha256_hex("x")}});
     std::tie(ok, message) = f.check();
     CHECK(ok);
     CHECK(f.updater.available());

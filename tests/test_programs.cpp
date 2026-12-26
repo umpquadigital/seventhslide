@@ -5,7 +5,6 @@
 
 #include "session_facade_fixture.hpp"
 
-#include "advance_timer.hpp"
 #include "live_library_controller.hpp"
 #include "mixer_controller.hpp"
 #include "programs_controller.hpp"
@@ -50,7 +49,7 @@ qint64 make_program(SessionFacade& facade, const QString& name)
     return made.value(QStringLiteral("id")).toLongLong();
 }
 
-/// Every theme id of ``outputs``.
+/// How many themes ``outputs`` have.
 std::size_t theme_count(const std::vector<seventhslide::model::OutputConfig>& outputs)
 {
     std::size_t n = 0;

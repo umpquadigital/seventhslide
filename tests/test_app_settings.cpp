@@ -60,8 +60,8 @@ TEST_CASE("normalize_remote_port clamps to the usable range", "[model]")
     REQUIRE(normalize_remote_port(80) == k_default_remote_port);
     REQUIRE(normalize_remote_port(1023) == k_default_remote_port);
 
-    // Out of range in the other direction, including values a corrupt settings
-    // row could hold.
+    // Out of range in the other direction, including values a file edited by
+    // hand could hold.
     REQUIRE(normalize_remote_port(65536) == k_default_remote_port);
     REQUIRE(normalize_remote_port(-1) == k_default_remote_port);
     REQUIRE(normalize_remote_port(-8765) == k_default_remote_port);
@@ -79,13 +79,12 @@ TEST_CASE("MachineSettings round-trip and normalize a stored remote port", "[mod
     REQUIRE(j["web_remote_enabled"] == false);
     REQUIRE(j["remote_pin"] == "4321");
     REQUIRE(MachineSettings::from_json(j) == s);
-    // The web remote is on until it is turned off: a computer whose remote
-    // was on before it had a switch of its own keeps it.
+    // The web remote is on until it is turned off.
     REQUIRE(MachineSettings{}.web_remote_enabled);
     REQUIRE(MachineSettings::from_json(nlohmann::json{{"remote_enabled", true}}).web_remote_enabled);
 
-    // The clamp has to run on load, not only in the settings UI - a hand-edited
-    // or migrated value is exactly the case it exists for.
+    // The clamp has to run on load, not only in the settings UI: the file can be
+    // edited by hand.
     const auto from_bad = MachineSettings::from_json(nlohmann::json{{"remote_port", 80}});
     REQUIRE(from_bad.remote_port == seventhslide::model::k_default_remote_port);
     const auto from_good = MachineSettings::from_json(nlohmann::json{{"remote_port", 9000}});
@@ -100,7 +99,7 @@ TEST_CASE("MachineSettings keep the take's Fade length, half a second until set"
     using seventhslide::model::k_min_take_fade_ms;
 
     CHECK(MachineSettings{}.take_fade_ms == 500);
-    // Never set (an older file, or a library's app settings): the default.
+    // Never set: the default.
     CHECK(MachineSettings::from_json(nlohmann::json::object()).take_fade_ms == 500);
     MachineSettings s;
     s.take_fade_ms = 1200;
@@ -146,8 +145,7 @@ TEST_CASE("MachineSettings keep the NDI transport, Automatic unless picked", "[m
 TEST_CASE("MachineSettings keep where Listen plays, the system's default until picked",
           "[model]")
 {
-    // Never set (an older file, or a library's app settings): the default
-    // device, Listen on.
+    // Never set: the default device, Listen on.
     const auto unset = MachineSettings::from_json(nlohmann::json::object());
     CHECK(unset.listen_device.empty());
     CHECK_FALSE(unset.listen_off);
