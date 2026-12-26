@@ -257,7 +257,7 @@ MediaBrowserEntries {
     /// What the delete confirm asks, and what it does to files still on their
     /// way here.
     function deleteText() {
-        const n = root.selectionCount
+        const n = root.selectedEntryCount
         let text
         if (n > 1)
             text = root.selectedFolderIds.length
