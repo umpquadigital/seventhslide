@@ -39,8 +39,7 @@ MediaBrowserActions {
         root.selectedParent = false
         root.libDragging = false
         root.pendingMove = null
-        if (root.serviceHost && root.serviceHost.libAddDragActive)
-            root.serviceHost.cancelLibAddDrag()
+        root.serviceHost.cancelLibAddDrag()
     }
 
     // An entry's press (MediaBrowserEntryArea): its drag moves entries here,
@@ -106,16 +105,13 @@ MediaBrowserActions {
     /// or a stack's tab. Clicks and in-library reorders must not flash a
     /// service ghost.
     function hoverServiceAddFrom(mapItem, mx, my) {
-        if (!root.serviceHost || !root.show)
-            return false
         // Where first, then what.
         const overStack = root.serviceHost.stackTabAt(mapItem, mx, my).length > 0
         const at = !overStack && root.show.rundown.open
                  ? root.serviceHost.serviceDropIndexAt(mapItem, mx, my) : -1
-        const payload = overStack || at >= 0 ? root.serviceAddPayload() : null
+        const payload = overStack || at >= 0 ? root.dragPayload() : null
         if (!payload || (overStack && !root.serviceHost.stackSendable(payload))) {
-            if (root.serviceHost.libAddDragActive)
-                root.serviceHost.cancelLibAddDrag()
+            root.serviceHost.cancelLibAddDrag()
             return false
         }
         // Over a tab, a collapsed Service panel stays shut: opening it
@@ -144,8 +140,7 @@ MediaBrowserActions {
         root.libDragging = false
         root.dragGhostLabel = ""
         root.dragScrollDir = 0
-        if (root.serviceHost && root.serviceHost.libAddDragActive)
-            root.serviceHost.cancelLibAddDrag()
+        root.serviceHost.cancelLibAddDrag()
     }
 
     function updateDragScrollFromRoot() {
@@ -336,11 +331,9 @@ MediaBrowserActions {
         }
         // Library -> service (or a stack's tab) takes priority when the drop
         // is over the service list or the tab.
-        if (root.serviceHost && root.serviceHost.libAddDragActive) {
-            if (root.serviceHost.finishLibAddDragFrom(mapItem, mx, my, live)) {
-                root.clearDrag()
-                return
-            }
+        if (root.serviceHost.finishLibAddDragFrom(mapItem, mx, my, live)) {
+            root.clearDrag()
+            return
         }
         // Where it is let go, read while the row held is still made (it may
         // be ``mapItem``); then the row and the drag are let go before the

@@ -144,6 +144,8 @@ Item {
         const err = root.activeTab.deleteSelected()
         if (err.length)
             deleteError.ask(err)
+        else
+            root.activeTab.clearSelection()
     }
 
     Connections {

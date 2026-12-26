@@ -286,7 +286,7 @@ LibraryTab {
         return root.entriesOfKeys(Array.from(keys)).map(e => e.entryId).filter(id => id >= 0)
     }
 
-    /// What the selection adds to a service, in the browser's order.
+    /// What each entry selected adds to a service, in the browser's order.
     function orderedServiceItems() {
         return root.entriesOfKeys(root.entrySelection.keys).map(e => {
             if (e.kind === "folder")
@@ -299,13 +299,7 @@ LibraryTab {
         })
     }
 
-    function addToService() {
-        if (!root.canAdd)
-            return
-        root.applyLibraryPayload(root.serviceAddPayload())
-    }
-
-    function serviceAddPayload() {
+    function dragPayload() {
         const items = root.orderedServiceItems()
         if (items.length === 1)
             return items[0]

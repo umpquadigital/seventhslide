@@ -22,7 +22,7 @@ FocusScope {
     readonly property SessionFacade session: tab.panel.session
     /// The show its items play on and are added to the rundown of.
     readonly property ShowConsole show: tab.panel.show
-    /// The Service panel, for library -> service drag-to-add.
+    /// The Service panel, which takes what is added or dragged from here.
     readonly property ServicePanel serviceHost: tab.panel.serviceHost
     /// The tab showing.
     readonly property bool current: tab.panel.activeTab === tab
@@ -88,8 +88,7 @@ FocusScope {
     readonly property bool serviceOpen: tab.show.rundown.open
     /// A row dragged out has somewhere to go: the open service, or a stack's
     /// tab in the Controller.
-    readonly property bool canDragOut: tab.serviceOpen
-                                       || (!!tab.serviceHost && tab.serviceHost.stackTabsShown)
+    readonly property bool canDragOut: tab.serviceOpen || tab.serviceHost.stackTabsShown
     readonly property bool canAdd: tab.serviceOpen && tab.addableSelectionCount > 0
 
     /// Delete was pressed with something deletable selected: the panel asks
@@ -120,15 +119,21 @@ FocusScope {
     function toggleView() {}
     /// What the delete confirm asks.
     function deleteText() {
-        return qsTr("Delete the selected item?")
+        return ""
     }
-    /// Delete what is selected. Stops at the first refusal and returns it;
-    /// "" when everything went.
+    /// Delete what is selected, all of it or none: "" when it went, else the
+    /// refusal, with nothing deleted.
     function deleteSelected() {
         return ""
     }
-    /// Add what is selected to the open service.
-    function addToService() {}
+    /// What the selection adds to a service, as the Service panel takes it.
+    function dragPayload() {
+        return null
+    }
+    /// Add what is selected at the end of the open service.
+    function addToService() {
+        tab.serviceHost.applyLibAddPayload(tab.dragPayload(), -1)
+    }
     /// Return on the selection: what a double-click on its current row does,
     /// leaving the rest selected; ``live`` with Shift held.
     function activateSelected(live) {}
@@ -169,7 +174,7 @@ FocusScope {
     function marqueeStarting() {
         tab.panel.clearFieldFocus()
         tab.libDragging = false
-        tab.cancelLibAdd()
+        tab.serviceHost.cancelLibAddDrag()
     }
 
     // The search field's keys. Each returns whether the tab used the key.
@@ -313,57 +318,22 @@ FocusScope {
         }
     }
 
-    // Library -> service (or a stack's tab) drags, through the service column.
-
-    /// Add ``payload`` at the end of the open service. False without a host.
-    function applyLibraryPayload(payload) {
-        if (!payload || !tab.serviceHost)
-            return false
-        return tab.serviceHost.applyLibAddPayload(payload, -1)
-    }
-
-    function beginLibAdd(payload, label, mapItem, mx, my) {
-        if (!tab.serviceHost || !tab.serviceHost.libAddDroppable(payload))
-            return false
-        const gx = mapItem ? mx : 16
-        const gy = mapItem ? my : 16
-        return tab.serviceHost.beginLibAddDrag(payload, label, gx, gy)
-    }
-
-    function updateLibAdd(mapItem, mx, my) {
-        if (!tab.serviceHost || !tab.serviceHost.libAddDragActive)
-            return
-        tab.serviceHost.updateLibAddDragFrom(mapItem, mx, my)
-    }
-
-    /// ``live``: Shift was held at the drop (a stack's tab takes it live).
-    function finishLibAdd(mapItem, mx, my, live) {
-        if (!tab.serviceHost || !tab.serviceHost.libAddDragActive)
-            return false
-        return tab.serviceHost.finishLibAddDragFrom(mapItem, mx, my, live)
-    }
-
-    function cancelLibAdd() {
-        if (tab.serviceHost)
-            tab.serviceHost.cancelLibAddDrag()
-    }
-
     // A row's press (LibraryRowPress), whose drag goes to the service or a
     // stack's tab here; a tab that moves rows itself replaces these. ``item``
     // is the row's press, at whose (``mx``, ``my``) the pointer is.
 
     /// The row's drag moved.
     function rowDragMoved(item, mx, my) {
-        tab.updateLibAdd(item, mx, my)
+        tab.serviceHost.updateLibAddDragFrom(item, mx, my)
     }
     /// The press ended: a drop while ``libDragging``. ``live``: Shift held.
     function rowReleased(item, mx, my, live) {
         if (tab.libDragging)
-            tab.finishLibAdd(item, mx, my, live)
+            tab.serviceHost.finishLibAddDragFrom(item, mx, my, live)
     }
     /// The press was taken away, or became a double-click.
     function rowCanceled() {
         if (tab.libDragging)
-            tab.cancelLibAdd()
+            tab.serviceHost.cancelLibAddDrag()
     }
 }

@@ -123,12 +123,6 @@ LibraryTab {
                          tab.session.exporter.exportBibleImages(ranges, outputId, file))
     }
 
-    function addToService() {
-        if (!tab.canAdd)
-            return
-        tab.applyLibraryPayload(tab.dragPayload())
-    }
-
     function searchKeyPressed(key) {
         if (!tab.suggestions.length)
             return false
@@ -342,7 +336,7 @@ LibraryTab {
                 key: verseRow.verseNum
                 canDrag: tab.canDragOut
                 onDragStarted: function (x, y) {
-                    tab.beginLibAdd(tab.dragPayload(), tab.dragLabel(), verseHover, x, y)
+                    tab.serviceHost.beginLibAddDrag(tab.dragPayload(), tab.dragLabel(), x, y)
                 }
                 onActivated: function (live) {
                     tab.show.live.playBible(verseRow.verseNum, verseRow.verseNum, live)

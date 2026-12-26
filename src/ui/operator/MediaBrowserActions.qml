@@ -227,8 +227,6 @@ MediaBrowserEntries {
     /// Open the selected Freeform item in its editor, or a web page in its
     /// dialog; rename anything else.
     function editSelected() {
-        if (!root.canEdit)
-            return
         if (root.isItemLibrary && root.selectedFolderId < 0 && root.selectedItemId >= 0)
             root.editItem(root.selectedItemId)
         else
@@ -275,17 +273,9 @@ MediaBrowserEntries {
         return note.length ? text + " " + note : text
     }
 
-    /// Delete what is selected, all of it or none: "" when it went, else the
-    /// refusal, with nothing deleted.
     function deleteSelected() {
-        if (!root.canDelete)
-            return ""
-        const doomed = root.isItemLibrary ? root.selectedItemIds : root.selectedFilenames
-        const err = root.library.deleteItems(doomed, root.selectedFolderIds)
-        if (err.length)
-            return err
-        root.clearSelection()
-        return ""
+        return root.library.deleteItems(root.isItemLibrary ? root.selectedItemIds : root.selectedFilenames,
+                                        root.selectedFolderIds)
     }
 
     function newFolder() {
