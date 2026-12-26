@@ -230,8 +230,16 @@ AppDialog {
                 id: sideColumn
                 width: side.contentWidth
 
+                GroupHeading {
+                    visible: placeList.visible && !root.oneOutput
+                    // Level with the title on the items' bar.
+                    topGap: 8
+                    text: root.service ? qsTr("Service") : root.single ? qsTr("Item") : qsTr("Library")
+                }
                 GroupList {
+                    id: placeList
                     width: parent.width
+                    visible: !!root.service || root.single || itemTicks.tickable.length > 0
 
                     GroupRow {
                         id: itemRow
@@ -272,7 +280,7 @@ AppDialog {
                     }
                     SettingRow {
                         visible: !!root.service
-                        label: qsTr("Service")
+                        label: qsTr("Name")
                         Text {
                             width: Math.min(implicitWidth, root.fieldW)
                             text: root.service ? root.service.name : ""
