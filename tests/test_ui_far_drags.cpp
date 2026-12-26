@@ -378,6 +378,52 @@ TEST_CASE("A media entry held at the edge of its view scrolls it, and lands wher
     ui.check_no_warnings();
 }
 
+TEST_CASE("A media entry let go goes into the folder that is lit, whatever slid under the pointer",
+          "[ui][drag]")
+{
+    const QString mode = GENERATE(QStringLiteral("list"), QStringLiteral("icons"));
+    CAPTURE(mode.toStdString());
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    constexpr auto kind = seventhslide::db::MediaKind::Image;
+    auto images = facade.media_repo()->folders(kind);
+    const auto gone = images.create("Gone");
+    const auto lit = images.create("Lit");
+    const auto under = images.create("Under");
+    REQUIRE(under > 0);
+    facade.media_repo()->upsert_file(kind, "a.png", "a.png");
+    facade.refresh_library();
+    facade.media()->setMediaViewMode(mode);
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel->setProperty("tabIndex", 4));
+    laid_out(ui.window());
+    QObject* browser = browser_of(panel, "isImage");
+    QQuickItem* list = list_view_of(browser, facade.media()->browser(kind));
+    REQUIRE(list != nullptr);
+    REQUIRE(list->property("count").toInt() == 4);
+
+    const QPoint to = centre_of(row_of(list, 1));
+    lift(list, centre_of(row_of(list, 3)));
+    REQUIRE(browser->property("dragging").toBool());
+    QTest::mouseMove(ui.window(), to);
+    REQUIRE(browser->property("dropHighlightId").toLongLong() == lit);
+
+    // The folder before it goes: the next one is under the pointer, which is still.
+    CHECK(facade.media()->library(seventhslide::app::MediaKindQml::Image)
+              ->deleteItems({}, QVariantList{qint64{gone}}).isEmpty());
+    laid_out(ui.window());
+    REQUIRE(list->property("count").toInt() == 3);
+    const QQuickItem* slid = row_of(list, 1);
+    REQUIRE(slid->contains(slid->mapFromScene(to)));
+    CHECK(browser->property("dropHighlightId").toLongLong() == lit);
+
+    QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, to);
+    CHECK(facade.media_repo()->list_folder_tree_filenames(kind, lit) == std::vector<std::string>{"a.png"});
+    CHECK(facade.media_repo()->list_folder_tree_filenames(kind, under).empty());
+    ui.check_no_warnings();
+}
+
 TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]")
 {
     const seventhslide::test::TempDir dir;
