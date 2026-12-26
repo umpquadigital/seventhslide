@@ -30,6 +30,7 @@ using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::dialog_titled;
+using seventhslide::test::type_text;
 using seventhslide::test::visible_named;
 using seventhslide::test::visible_text_under;
 
@@ -45,12 +46,6 @@ void press(const OperatorUi& ui, const char* name)
     click(ui.window(), centre_of(item));
 }
 
-/// Type ``text`` where the keys are.
-void keys(const OperatorUi& ui, const char* text)
-{
-    seventhslide::test::type_text(ui.window(), QString::fromLatin1(text));
-}
-
 /// Type ``text`` over what the field ``name`` holds, and stay in it.
 void start_typing(const OperatorUi& ui, const char* name, const char* text)
 {
@@ -59,7 +54,7 @@ void start_typing(const OperatorUi& ui, const char* name, const char* text)
     REQUIRE(field != nullptr);
     REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
     REQUIRE(QMetaObject::invokeMethod(field, "selectAll"));
-    keys(ui, text);
+    type_text(ui.window(), text);
 }
 
 /// ``start_typing``, then Enter.
@@ -87,7 +82,7 @@ void start_renaming(const OperatorUi& ui, int row, const char* text)
     REQUIRE(name != nullptr);
     QTest::mouseDClick(ui.window(), Qt::LeftButton, {}, centre_of(name));
     REQUIRE(name->property("open").toBool());
-    keys(ui, text);
+    type_text(ui.window(), text);
 }
 
 bool shows(const OperatorUi& ui, const char* text)
@@ -190,7 +185,7 @@ TEST_CASE("Settings' Timers page keeps each change to a global timer as it is ma
     // New, with its name open to type over.
     press(ui, "timerNew");
     REQUIRE(timers.globalFields().size() == 1);
-    keys(ui, "Doors");
+    type_text(ui.window(), "Doors");
     QTest::keyClick(ui.window(), Qt::Key_Return);
     CHECK(field(0, "name") == "Doors");
     type(ui, "timerLength", "10:30");
@@ -201,7 +196,7 @@ TEST_CASE("Settings' Timers page keeps each change to a global timer as it is ma
 
     // A second one may not be called what the first is.
     press(ui, "timerNew");
-    keys(ui, "doors");
+    type_text(ui.window(), "doors");
     QTest::keyClick(ui.window(), Qt::Key_Return);
     CHECK(field(1, "name") == "Timer");
     CHECK_FALSE(settings->property("errorText").toString().isEmpty());
@@ -250,7 +245,7 @@ TEST_CASE("Service Settings' Timers are kept on Save, and dropped on Cancel", "[
     };
     const auto add = [&](const char* name) {
         press(ui, "timerNew");
-        keys(ui, name);
+        type_text(ui.window(), name);
         QTest::keyClick(ui.window(), Qt::Key_Return);
         REQUIRE(wait_until([&] { return shows(ui, name); }));
     };
