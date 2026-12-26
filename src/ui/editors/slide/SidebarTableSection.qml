@@ -11,7 +11,6 @@ SidebarSection {
     SidebarRow {
         label: qsTr("Size")
         SidebarNumber {
-            objectName: "sideTableRows"
             dialog: sec.dialog
             prop: "table_rows"
             label: qsTr("Rows")
@@ -28,7 +27,6 @@ SidebarSection {
     SidebarRow {
         label: qsTr("Header row")
         SidebarToggle {
-            objectName: "sideTableHeader"
             dialog: sec.dialog
             prop: "table_header"
         }
@@ -44,7 +42,6 @@ SidebarSection {
     SidebarRow {
         label: qsTr("Borders")
         SidebarColor {
-            objectName: "sideTableBorderColor"
             dialog: sec.dialog
             prop: "table_border_color"
             icon: "lineColor"
@@ -52,7 +49,6 @@ SidebarSection {
             dialogTitle: qsTr("Border color")
         }
         SidebarNumber {
-            objectName: "sideTableBorderWidth"
             dialog: sec.dialog
             prop: "table_border_width"
             fieldWidth: 64

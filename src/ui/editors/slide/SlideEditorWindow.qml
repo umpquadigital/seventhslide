@@ -194,7 +194,6 @@ Item {
                     anchors.rightMargin: 14
                     spacing: 6
                     Text {
-                        objectName: "slideEditorTitle"
                         Layout.rightMargin: 10
                         text: dialog.isFreeform ? qsTr("Freeform") : root.themeTitle
                         color: Style.textBright
@@ -202,7 +201,6 @@ Item {
                         font.bold: true
                     }
                     AppButton {
-                        objectName: "slideEditorUndo"
                         hint: qsTr("Undo")
                         size: "compact"
                         iconSource: Icons.url("undo", ink, 2)
@@ -210,7 +208,6 @@ Item {
                         onClicked: { dialog.closeEdits(); dialog.report(root.edit.undo()) }
                     }
                     AppButton {
-                        objectName: "slideEditorRedo"
                         hint: qsTr("Redo")
                         size: "compact"
                         iconSource: Icons.url("redo", ink, 2)
@@ -331,7 +328,6 @@ Item {
                     Item { Layout.fillWidth: true }
                     // A background theme has nothing to select: no sidebar.
                     AppButton {
-                        objectName: "slideEditorSidebarToggle"
                         hint: qsTr("Sidebar")
                         visible: dialog.mode !== "bg"
                         size: "compact"
@@ -394,7 +390,6 @@ Item {
                     anchors.rightMargin: 14
                     spacing: 8
                     AppButton {
-                        objectName: "slideEditorZoomFit"
                         hint: qsTr("Fit to window")
                         size: "compact"
                         iconSource: Icons.url("fit", ink, 2)
@@ -403,7 +398,6 @@ Item {
                     ZoomStep { text: "\u2212"; by: -0.1 }
                     Item {
                         id: zoomTrack
-                        objectName: "slideEditorZoom"
                         Layout.preferredWidth: 120
                         Layout.preferredHeight: 20
                         readonly property real minZ: dialog.minZoom

@@ -58,7 +58,6 @@ Row {
                 onEdited: function (v) { tab.dialog.commitFontColor(v) }
             },
             RibbonSwatch {
-                objectName: "ribbonTextOutlineColor"
                 icon: "lineColor"
                 value: String(tab.dialog.sel.text_outline_color || "")
                 dialogTitle: qsTr("Text outline color")
@@ -101,7 +100,6 @@ Row {
         ]
         row2: [
             RibbonStrip {
-                objectName: "ribbonValignStrip"
                 items: [
                     { id: "top", icon: "textTop", hint: qsTr("Align top"),
                       on: tab.dialog.sel.valign === "top" },
@@ -113,7 +111,6 @@ Row {
                 onClicked: function (id) { tab.dialog.setProp("valign", id) }
             },
             RibbonChoice {
-                objectName: "ribbonLineHeight"
                 hint: qsTr("Line spacing")
                 icon: "lineSpacing"
                 enabled: tab.runs
@@ -128,7 +125,6 @@ Row {
             },
             // Columns: the sidebar's Text options set the gap.
             RibbonChoice {
-                objectName: "ribbonColumns"
                 hint: qsTr("Columns")
                 icon: "columns"
                 enabled: tab.dialog.selType === "text" && tab.dialog.selBinding === "static" && !tab.dialog.sel.cue_linked
