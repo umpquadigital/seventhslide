@@ -144,7 +144,10 @@
     {
       "name": "windows-ci",
       "displayName": "Windows CI (MSYS2 UCRT64, Release, warnings are errors)",
-      "inherits": ["ci", "windows-mingw"]
+      "inherits": ["ci", "windows-mingw"],
+      "cacheVariables": {
+        "SEVENTHSLIDE_REQUIRE_WEBENGINE": "ON"
+      }
     },
     {
       "name": "windows-exe",
@@ -152,7 +155,8 @@
       "description": "What the release workflow packages, from the MSYS2 UCRT64 shell: packaging/windows/deploy.sh gathers the program and every DLL it needs, and packaging/windows/seventhslide.iss (Inno Setup) makes the installer.",
       "inherits": ["package", "windows-mingw"],
       "cacheVariables": {
-        "SEVENTHSLIDE_PACKAGE": "exe"
+        "SEVENTHSLIDE_PACKAGE": "exe",
+        "SEVENTHSLIDE_REQUIRE_WEBENGINE": "ON"
       }
     }
   ],

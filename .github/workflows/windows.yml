@@ -33,7 +33,7 @@ jobs:
           pacboy: >-
             gcc:p cmake:p ninja:p pkgconf:p
             qt6-base:p qt6-declarative:p qt6-httpserver:p qt6-websockets:p
-            qt6-svg:p qt6-tools:p
+            qt6-svg:p qt6-tools:p qt6-webengine:p
             mpv:p ffmpeg:p openssl:p
 
       - name: Configure
@@ -51,9 +51,12 @@ jobs:
       - name: Gather the program
         run: packaging/windows/deploy.sh build build/deploy/SeventhSlide
 
-      - name: Check the programs
+      - name: Put the web page tests with it
+        run: cp build/bin/seventhslide_tests_app.exe "$MINGW_PREFIX/bin/Qt6Test.dll" build/deploy/SeventhSlide/
+
+      - name: Check the programs, and that web pages draw
         shell: pwsh
-        run: pwsh -NoProfile -File packaging/windows/check.ps1 build/deploy/SeventhSlide
+        run: pwsh -NoProfile -File packaging/windows/check.ps1 build/deploy/SeventhSlide -WebPages
 
       # Whether or not the package's check passed. The log is read below. A
       # stopped test's stacks come last in its output: ctest keeps up to
