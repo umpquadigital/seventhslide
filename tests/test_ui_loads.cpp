@@ -1674,10 +1674,12 @@ TEST_CASE("The operator window builds no window until it is opened", "[ui]")
     auto* editor = qobject_cast<QQuickItem*>(ui.built_component("SlideEditorWindow"));
     REQUIRE(editor != nullptr);
     QObject* editState = need_qml_object(editor, "SlideEditState");
+    const auto* name = editor->findChild<QObject*>(QStringLiteral("slideEditorName"));
+    REQUIRE(name != nullptr);
     CHECK(editor->isVisible());
     CHECK(editor->parentItem() == ui.window()->contentItem());
     CHECK(editor->width() == ui.window()->width());
-    CHECK(editState->property("nameDraft").toString() == QStringLiteral("Welcome"));
+    CHECK(name->property("text").toString() == QStringLiteral("Welcome"));
     CHECK(editor->hasActiveFocus());
     REQUIRE(editState->setProperty("ribbonTab", QStringLiteral("insert")));
     edit->cancel();
@@ -1685,7 +1687,7 @@ TEST_CASE("The operator window builds no window until it is opened", "[ui]")
     REQUIRE(edit->openFreeform(second));
     CHECK(ui.built_component("SlideEditorWindow") == editor);
     CHECK(editor->isVisible());
-    CHECK(editState->property("nameDraft").toString() == QStringLiteral("Offering"));
+    CHECK(name->property("text").toString() == QStringLiteral("Offering"));
     CHECK(editState->property("ribbonTab").toString() == QStringLiteral("home"));
     edit->cancel();
 

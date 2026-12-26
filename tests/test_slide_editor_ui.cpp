@@ -2828,6 +2828,52 @@ TEST_CASE("A refused key stays in the slide editor's footer until an edit goes t
     CHECK(error().isEmpty());
 }
 
+// What is typed in the title bar's name field gives way to the document's own
+// name when the field is left with one that is refused, or when that name changes.
+TEST_CASE("The slide editor's name field shows the document's name", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Welcome");
+    auto* quick = w.exposed();
+    quick->requestActivate();
+    REQUIRE(QTest::qWaitForWindowActive(quick));
+    QObject* field = w.control("slideEditorName");
+    REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
+    REQUIRE(QMetaObject::invokeMethod(field, "selectAll"));
+    const QQuickItem* const input = quick->activeFocusItem();
+    REQUIRE(input != nullptr);
+    REQUIRE(input->inherits("QQuickTextInput"));
+    const auto shown = [input] { return input->property("text").toString(); };
+    REQUIRE(shown() == QStringLiteral("Welcome"));
+
+    SECTION("an empty name is refused, and the name is back once the field is left")
+    {
+        QTest::keyClick(quick, Qt::Key_Backspace);
+        REQUIRE(shown().isEmpty());
+        REQUIRE(QMetaObject::invokeMethod(w.dialog, "forceActiveFocus"));
+        CHECK_FALSE(w.state->property("errorText").toString().isEmpty());
+        CHECK(shown() == QStringLiteral("Welcome"));
+    }
+    SECTION("undoing a rename shows the name it was, whatever is half typed")
+    {
+        seventhslide::test::type_text(quick, QStringLiteral("hymn"));
+        QTest::keyClick(quick, Qt::Key_Return);
+        REQUIRE(w.edit()->property("name").toString() == QStringLiteral("hymn"));
+        QTest::keyClick(quick, Qt::Key_S);
+        REQUIRE(shown() == QStringLiteral("hymns"));
+        REQUIRE(w.edit()->undo().isEmpty());
+        CHECK(shown() == QStringLiteral("Welcome"));
+    }
+    SECTION("the next document's name shows, though the caret was left in the field")
+    {
+        w.edit()->cancel();
+        w.open_freeform("Offering");
+        CHECK(shown() == QStringLiteral("Offering"));
+        CHECK(w.state->property("errorText").toString().isEmpty());
+        CHECK(w.edit()->property("name").toString() == QStringLiteral("Offering"));
+    }
+}
+
 // The Fields card's error is the same: it stays until a field edit goes
 // through, whatever the time.
 TEST_CASE("The Fields window's error stays until a field edit goes through",

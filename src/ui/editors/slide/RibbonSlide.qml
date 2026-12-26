@@ -13,9 +13,8 @@ Row {
     readonly property bool bgVideo: tab.bgType === "video"
     readonly property ShowConsole show: tab.dialog.show
     readonly property var bg: tab.dialog.edit.slides.background
-    readonly property bool assetCopying: !!(tab.show && tab.show.themes.copyingAsset)
-    readonly property int assetCopyPercent: tab.show
-        ? Math.round(tab.show.themes.assetCopyProgress * 100) : 0
+    readonly property bool assetCopying: tab.show.themes.copyingAsset
+    readonly property int assetCopyPercent: Math.round(tab.show.themes.assetCopyProgress * 100)
 
     // A colour background just picked opens its picker under its swatch.
     Connections {

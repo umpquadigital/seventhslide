@@ -58,17 +58,16 @@ Item {
         root.stage.insertAtCaret(root.edit.fields.tokenFor(name, hide))
     }
     readonly property bool typing: root.dialog.textEditing
-    readonly property bool hasTextSelection: root.typing && root.stage
+    readonly property bool hasTextSelection: root.typing
                                              && String(root.stage.selectedText() || "").length > 0
                                              && root.dialog.editSelTick >= 0
     /// A theme's tokens as the table's rows: with each songbook's own, for
     /// the books the library's songs are in, read again as the window opens.
     readonly property var tokenRows: {
-        if (!root.tokensOnly || !root.edit || !card.open)
+        if (!root.tokensOnly || !card.open)
             return []
-        const songs = root.dialog.session ? root.dialog.session.library.songs : null
         return root.edit.fields.tokenNames(root.dialog.themeContext,
-                                           songs ? songs.songbookNames() : []).map(
+                                           root.dialog.session.library.songs.songbookNames()).map(
                     name => ({ name: name, value: "" }))
     }
 
@@ -93,7 +92,7 @@ Item {
         id: verseMenu
         anchorItem: verseButton
         Repeater {
-            model: root.tokensOnly || !root.edit ? [] : root.edit.fields.verseTokens()
+            model: root.tokensOnly ? [] : root.edit.fields.verseTokens()
             delegate: MenuItemRow {
                 required property var modelData
                 objectName: "fieldsVerseToken"
@@ -224,7 +223,7 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: AppScrollBar {}
                 model: root.tokensOnly ? root.tokenRows
-                                       : (root.edit && root.edit.active ? root.edit.fields.list : null)
+                                       : (root.edit.active ? root.edit.fields.list : null)
                 delegate: Rectangle {
                     id: fieldRow
                     required property int index
@@ -232,7 +231,7 @@ Item {
                     required property string value
                     readonly property bool selected: !root.tokensOnly && root.selectedName === fieldRow.name
                     // Follows the document, which usage() alone does not.
-                    readonly property int uses: root.edit && root.edit.revision >= 0 && !root.tokensOnly
+                    readonly property int uses: root.edit.revision >= 0 && !root.tokensOnly
                                                 ? root.edit.fields.usage(fieldRow.name) : 0
                     width: list.width - Style.scrollGutter(list)
                     height: 38
@@ -257,7 +256,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             text: fieldRow.name
                             onCommitted: function (v) {
-                                const to = root.edit ? root.edit.fields.sanitize(v) : ""
+                                const to = root.edit.fields.sanitize(v)
                                 const from = fieldRow.name
                                 if (!to.length || to === from)
                                     return

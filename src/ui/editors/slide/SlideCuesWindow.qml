@@ -19,7 +19,7 @@ ModalWindow {
     discardName: "cuesDiscardConfirm"
 
     required property SlideEditState dialog
-    readonly property SlideCuesSession cues: root.dialog.edit ? root.dialog.edit.cues : null
+    readonly property SlideCuesSession cues: root.dialog.edit.cues
     readonly property EditorError error: EditorError {}
 
     /// The cues listed, kept until they read differently.
@@ -33,7 +33,7 @@ ModalWindow {
     property var before: ({})
 
     function show() {
-        if (!root.cues || !root.cues.lineControl)
+        if (!root.cues.lineControl)
             return
         root.dialog.commitCueInlineRename()
         root.dialog.closeEdits()
@@ -215,7 +215,7 @@ ModalWindow {
                         hint: qsTr("Delete cue")
                         size: "control"
                         iconSource: Icons.url("trash", ink)
-                        enabled: !!root.cues && root.cues.canDelete
+                        enabled: root.cues.canDelete
                         onClicked: root.change(() => root.cues.remove())
                     }
                 }
@@ -289,7 +289,7 @@ ModalWindow {
                                 return VerseEditor.plainPreview(root.draft).replace(/\s+/g, " ").trim()
                                     || chords.marks.map(m => m.label).join("  ")
                             }
-                            selected: !!root.cues && cueRow.index === root.cues.index
+                            selected: cueRow.index === root.cues.index
                             code: cueRow.modelData.code
                             title: cueRow.words.length ? cueRow.words : qsTr("(empty)")
                             dimmed: !cueRow.words.length
