@@ -75,6 +75,18 @@ inline constexpr std::size_t k_most_computers = 1024;
 /// made with them *saw* it.
 [[nodiscard]] bool saw(const FileCounts& counts, const FileId& file);
 
+/// How many files ``counts`` counts, of all computers.
+[[nodiscard]] std::int64_t files_counted(const FileCounts& counts);
+
+/// The greatest counter a state of ``files`` files may have. A file that would
+/// take it past this waits until more are here: one that says it is far ahead
+/// is not to use up the counters of all. Counters go up by one from file to
+/// file, so no honest one comes near.
+[[nodiscard]] constexpr std::int64_t most_counter(std::int64_t files)
+{
+    return 1024 * files;
+}
+
 /// The file that wrote a value, in the order writes compete in: by its
 /// counter, then its computer (``db::SyncVersion``).
 struct WrittenBy {

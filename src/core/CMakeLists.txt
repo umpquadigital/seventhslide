@@ -235,8 +235,10 @@ add_library(seventhslide_core STATIC
     sync/replicated_state.cpp
     sync/rows.cpp
     sync/shared_log.cpp
+    sync/signed_body.cpp
     sync/signed_file.cpp
     sync/snapshot.cpp
+    sync/snapshot_file.cpp
     sync/state_rules.cpp
     sync/state_storage.cpp
     sync/sync_engine.cpp

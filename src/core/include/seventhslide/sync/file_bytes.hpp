@@ -45,7 +45,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -57,24 +56,6 @@ inline constexpr int k_change_file_format = 4;
 
 /// The most files a computer sends in one go: far more than a library fills.
 inline constexpr std::int64_t k_most_files_in_one_go = std::int64_t{1} << 20;
-
-/// A file as its writer made it that says what no computer takes.
-struct RefusedFile : std::runtime_error {
-    using std::runtime_error::runtime_error;
-};
-
-/// Where a change file is from. The computer's name and the time are for
-/// people: nothing goes by them.
-struct FileOrigin {
-    /// The library's uid.
-    std::string library;
-    /// The name its writer goes by; empty for none.
-    std::string computer;
-    /// When it was written (``now_utc``).
-    std::string time;
-
-    friend bool operator==(const FileOrigin&, const FileOrigin&) = default;
-};
 
 /// What a change file says of itself. The fields ``FileChanges`` has too mean
 /// the same.

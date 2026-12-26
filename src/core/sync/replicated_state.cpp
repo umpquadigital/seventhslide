@@ -105,6 +105,15 @@ bool saw(const FileCounts& counts, const FileId& file)
     return file.sequence <= count_of(counts, file.machine);
 }
 
+std::int64_t files_counted(const FileCounts& counts)
+{
+    std::int64_t out = 0;
+    for (const auto& [machine, count] : counts) {
+        out += count;
+    }
+    return out;
+}
+
 bool WordMarks::present() const
 {
     return std::ranges::any_of(added, [this](const auto& add) { return add.second > count_of(removed, add.first); });

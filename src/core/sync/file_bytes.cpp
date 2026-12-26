@@ -4,9 +4,9 @@
 #include "seventhslide/db/schema.hpp"
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/json/parse.hpp"
-#include "seventhslide/sync/identity.hpp"
 #include "seventhslide/sync/record_json.hpp"
 #include "seventhslide/sync/sync_store.hpp"
+#include "signed_body.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -23,51 +23,6 @@ using nlohmann::json;
 /// The largest media file that is declared, 4 TiB: a sum of a million sizes
 /// is still a number.
 constexpr std::int64_t k_largest_media_file = std::int64_t{1} << 42;
-
-[[noreturn]] void refuse_file(const FileName& file, const std::string& why)
-{
-    throw RefusedFile("The " + std::string(file.kind) + " " + file.name + " was refused: " + why);
-}
-
-/// ``read()``, what it refuses said as ``file`` being refused.
-template <typename Read>
-auto refusing(const FileName& file, Read read)
-{
-    try {
-        return read();
-    } catch (const std::invalid_argument& ex) {
-        refuse_file(file, ex.what());
-    }
-}
-
-/// Whether only the label of a file of ``format`` and ``schema`` is read here.
-/// Refuses an earlier one: every computer of a library reads the same, and
-/// this one cannot say what a reader of that format or schema took.
-bool is_later(int format, int schema)
-{
-    if (format < k_change_file_format) {
-        refuse("It is of an earlier format than this SeventhSlide reads");
-    }
-    if (format > k_change_file_format || schema > db::k_schema_version) {
-        return true;
-    }
-    if (schema < db::k_schema_version) {
-        refuse("It is of an earlier library than this SeventhSlide reads");
-    }
-    return false;
-}
-
-bool is_later(const FileLabel& label)
-{
-    return is_later(label.format, label.schema);
-}
-
-/// Whether ``time`` is of the form ``now_utc`` gives.
-bool is_time(std::string_view time)
-{
-    constexpr std::string_view form = "0000-00-00T00:00:00Z";
-    return std::ranges::equal(time, form, [](char c, char f) { return f == '0' ? c >= '0' && c <= '9' : c == f; });
-}
 
 /// Whether a media file at ``path`` keeps its name in the database.
 bool has_kept_name(std::string_view path)
@@ -123,24 +78,17 @@ FileLabel label_from_json(const json& body, std::string_view library, const File
     if (!body.is_object()) {
         refuse("It is no change file");
     }
-    constexpr std::int64_t most = 1'000'000;
+    auto head = head_from_json(body, library, k_change_file_format);
     FileLabel out;
-    out.format = static_cast<int>(number_in(body, "format", 0, most));
-    out.schema = static_cast<int>(number_in(body, "schema", 0, most));
-    const bool later = is_later(out);
-    out.origin = {text_of(member(body, "library")), text_of(member(body, "computer")), text_of(member(body, "time"))};
+    out.format = head.format;
+    out.schema = head.schema;
+    out.origin = std::move(head.origin);
     out.file = {text_of(member(body, "machine")), number_in(body, "sequence", 1, k_max_sequence)};
-    if (out.origin.library != library || out.file != file) {
+    if (out.file != file) {
         refuse("It says it is another file");
     }
-    if (!out.origin.computer.empty() && !is_computer_name(out.origin.computer)) {
-        refuse("It names its computer by no name one may go by");
-    }
-    if (!is_time(out.origin.time)) {
-        refuse("It says no time");
-    }
-    if (!is_library_uid(library) || !is_machine_id(file.machine)) {
-        refuse("It names no library, or no computer");
+    if (!is_machine_id(file.machine)) {
+        refuse("It names no computer");
     }
     out.last = number_in(body, "last", file.sequence,
                          std::min(file.sequence + k_most_files_in_one_go, k_max_sequence));
@@ -152,7 +100,7 @@ FileLabel label_from_json(const json& body, std::string_view library, const File
         refuse("Its writer says it has seen its own files");
     }
     if (const auto* media = held(body, "media", json::value_t::array)) {
-        out.media = media_from_json(*media, later);
+        out.media = media_from_json(*media, head.later);
     }
     return out;
 }
@@ -217,15 +165,11 @@ FileChanges changes_from_json(json body, const FileLabel& label)
 
 json to_json(const FileOrigin& origin, const FileChanges& changes)
 {
-    json out{{"format", k_change_file_format},
-             {"schema", db::k_schema_version},
-             {"library", origin.library},
-             {"computer", origin.computer},
-             {"time", origin.time},
-             {"machine", changes.file.machine},
-             {"sequence", changes.file.sequence},
-             {"last", changes.last},
-             {"counter", changes.counter}};
+    auto out = head_to_json(k_change_file_format, origin);
+    out["machine"] = changes.file.machine;
+    out["sequence"] = changes.file.sequence;
+    out["last"] = changes.last;
+    out["counter"] = changes.counter;
     if (!changes.seen.empty()) {
         out["seen"] = changes.seen;
     }
@@ -245,35 +189,6 @@ json to_json(const FileOrigin& origin, const FileChanges& changes)
     return out;
 }
 
-/// The body of a file, as the one thing every reader takes it for.
-json parse_body(std::string_view body)
-{
-    if (body.find('\0') != std::string_view::npos) {
-        refuse("It goes on after its end");  // where the parser stops
-    }
-    auto out = seventhslide::json::parse_limited(body, seventhslide::json::k_max_depth);
-    if (!out) {
-        refuse("It is not JSON");
-    }
-    if (seventhslide::json::repeats_a_member(body)) {
-        refuse("It says one thing twice");
-    }
-    return std::move(*out);
-}
-
-/// ``read_signed``, of a file whose writer's key is ``key``.
-SignedFile read_from(const FileName& name, const crypto::PublicKey& key, std::string_view text)
-{
-    auto read = read_signed(name, text);
-    if (read.key != key) {
-        // Anyone can sign what they changed, so this says nothing of the file
-        // its writer made.
-        throw DamagedFile("The " + std::string(name.kind) + " " + name.name
-                          + " is damaged: it is signed with a key that is not its computer's.");
-    }
-    return read;
-}
-
 }  // namespace
 
 FileName change_file_name(std::string_view library, const FileId& file)
@@ -285,11 +200,11 @@ ReadChangeFile read_change_file(std::string_view library, const FileId& file, co
                                 std::string_view text)
 {
     const auto name = change_file_name(library, file);
-    auto read = read_from(name, key, text);
+    auto read = read_signed_by(key, name, text);
     return refusing(name, [&] {
         auto body = parse_body(read.body);
         ReadChangeFile out{label_from_json(body, library, file), std::nullopt, std::move(read.stamp)};
-        if (!is_later(out.label)) {
+        if (out.label.format == k_change_file_format && out.label.schema == db::k_schema_version) {
             out.changes = changes_from_json(std::move(body), out.label);
         }
         return out;
@@ -300,22 +215,14 @@ FileLabel read_change_file_label(std::string_view library, const FileId& file, c
                                  std::string_view text)
 {
     const auto name = change_file_name(library, file);
-    const auto read = read_from(name, key, text);
+    const auto read = read_signed_by(key, name, text);
     return refusing(name, [&] { return label_from_json(parse_body(read.body), library, file); });
 }
 
 std::string write_change_file(const FileOrigin& origin, const FileChanges& changes, const crypto::SigningKey& key)
 {
     const auto name = change_file_name(origin.library, changes.file);
-    std::string text;
-    try {
-        text = sign_file(name, to_json(origin, changes).dump(), key);
-    } catch (const json::exception& ex) {
-        refuse_file(name, ex.what());  // a text that is not UTF-8
-    }
-    if (std::cmp_greater(text.size(), k_largest_store_file)) {
-        refuse_file(name, "It is larger than any file of a library");
-    }
+    auto text = sign_body(name, to_json(origin, changes), key);
     if (read_change_file(origin.library, changes.file, key.public_key(), text).changes != changes) {
         refuse_file(name, "It would not be read as it was written");
     }

@@ -244,6 +244,9 @@ TEST_CASE("A label says which file it is, and nothing no computer would", "[sync
         {[](json& b) { b.erase("format"); }, "No format"},
         {[](json& b) { b["format"] = 4.0; }, no_number},
         {[](json& b) { b["schema"] = "22"; }, no_number},
+        // 2^32 and this one.
+        {[](json& b) { b["format"] = 4294967296 + k_change_file_format; }, no_number},
+        {[](json& b) { b["schema"] = 4294967296 + db::k_schema_version; }, no_number},
         {[](json& b) { b["schema"] = 18446744073709551615U; }, no_number},
         {[](json& b) { b["library"] = std::string(32, 'f'); }, another},
         {[](json& b) { b["machine"] = "laptop"; }, another},

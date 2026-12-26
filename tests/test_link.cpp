@@ -25,6 +25,7 @@
 #include <seventhslide/sync/media_pieces.hpp>
 #include <seventhslide/sync/member_list.hpp>
 #include <seventhslide/sync/shared_log.hpp>
+#include <seventhslide/sync/snapshot_file.hpp>
 #include <seventhslide/sync/sync_engine.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 #include <seventhslide/util/read_file.hpp>
@@ -2551,6 +2552,7 @@ TEST_CASE("A snapshot waiting for its parts is let go of once one newer is store
 
 TEST_CASE("A snapshot naming more parts than any library has is refused", "[link][hardening]")
 {
+    static_assert(seventhslide::link::k_most_parts == seventhslide::sync::k_most_snapshot_parts);
     SnapshotToPass s;
     const auto index = s.forged([](seventhslide::sync::SnapshotIndex& label) {
         while (label.parts.size() <= seventhslide::link::k_most_parts) {

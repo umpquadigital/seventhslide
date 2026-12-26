@@ -20,6 +20,7 @@
 #include <seventhslide/parse/song_import.hpp>
 #include <seventhslide/sync/file_bytes.hpp>
 #include <seventhslide/sync/signed_file.hpp>
+#include <seventhslide/sync/snapshot_file.hpp>
 #include <seventhslide/theme/show_values.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/update/releases.hpp>
@@ -299,8 +300,15 @@ TEST_CASE("Hostile files of a shared library are read in time", "[hostile]")
         CHECK_THROWS_AS(sync::read_signed(file, text), sync::DamagedFile);
         CHECK_THROWS_AS(sync::read_signed(file, std::string(text) + "\n{}"), sync::DamagedFile);
 
-        // As the body of a change file, and as a text in one.
+        // As the body of a snapshot's index.
         const std::string library(32, 'a');
+        const sync::SnapshotName snapshot{"office", 1};
+        CHECK_THROWS_AS(sync::read_snapshot_index(
+                            library, snapshot, key.public_key(),
+                            sync::sign_file(sync::snapshot_file_name(library, snapshot), text, key)),
+                        sync::RefusedFile);
+
+        // As the body of a change file, and as a text in one.
         const sync::FileId id{"office", 1};
         const auto name = sync::change_file_name(library, id);
         CHECK_THROWS_AS(sync::read_change_file(library, id, key.public_key(), sync::sign_file(name, text, key)),
