@@ -141,6 +141,24 @@ TEST_CASE("ServiceItem titles per kind", "[model][content]")
     const ServiceItem divider{.item_type = std::string{seventhslide::model::k_item_type_divider}};
     REQUIRE(divider.title() == "Section");
 
+    // A live source by the name it has when it plays: a stream without one of
+    // its own by its address, without its password.
+    const auto live = [](nlohmann::json data) {
+        return ServiceItem{.item_type = std::string{seventhslide::model::k_item_type_live},
+                           .data = std::move(data)}
+            .title();
+    };
+    const std::string url = "rtsp://admin:hunter2@cam/1";
+    const std::string shown = "rtsp://admin:\u2022\u2022\u2022@cam/1";
+    CHECK(live({{"kind", "stream"}, {"name", "Lobby"}, {"url", url}}) == "Lobby");
+    CHECK(live({{"kind", "stream"}, {"url", url}}) == shown);
+    CHECK(live({{"kind", "stream"}, {"name", ""}, {"url", url}}) == shown);
+    CHECK(live({{"kind", "stream"}, {"name", url}, {"url", url}}) == shown);
+    // One this build cannot play has its stored name, or else its type's.
+    CHECK(live({{"kind", "sdi"}, {"name", "Camera 3"}}) == "Camera 3");
+    CHECK(live({{"kind", ""}, {"name", ""}}) == "Live source");
+    CHECK(live(nlohmann::json::object()) == "Live source");
+
     // A song row with no title falls back to its type, never to nothing.
     const ServiceItem untitled{.item_type = std::string{k_item_type_song}};
     REQUIRE(untitled.title() == "song");

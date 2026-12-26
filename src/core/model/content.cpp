@@ -2,6 +2,7 @@
 
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/model/library.hpp"
+#include "seventhslide/model/live_source.hpp"
 #include <seventhslide/model/rich_text.hpp>
 #include "seventhslide/music/transpose.hpp"
 #include "seventhslide/util/strings.hpp"
@@ -117,7 +118,15 @@ std::string ServiceItem::title() const
         out = str_or(data, "name", "Web page");
         break;
     case ContentKind::Live:
-        out = str_or(data, "name", "Live source");
+        // As the source is named when it plays. One this build cannot play has
+        // the name it was stored with.
+        out = live_source_from_item_data(data).name;
+        if (out.empty()) {
+            out = str_or(data, "name");
+        }
+        if (out.empty()) {
+            out = "Live source";
+        }
         break;
     case ContentKind::Divider:
         out = str_or(data, "title", "Section");
