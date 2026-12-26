@@ -13,6 +13,7 @@
 #include "media_import_helpers.hpp"
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
+#include "row_signals.hpp"
 #include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
@@ -130,9 +131,8 @@ inline void choose_john_3(SessionFacade& facade)
 {
     QStringList out;
     for (int row = 0; row < browser->rowCount(); ++row) {
-        const auto idx = browser->index(row);
-        out.push_back(browser->data(idx, MediaBrowserModel::KindRole).toString() + QLatin1Char(':')
-                      + browser->data(idx, MediaBrowserModel::NameRole).toString());
+        out.push_back(cell(*browser, row, MediaBrowserModel::KindRole).toString() + QLatin1Char(':')
+                      + cell(*browser, row, MediaBrowserModel::NameRole).toString());
     }
     return out;
 }

@@ -8,6 +8,7 @@
 #include "refusals.hpp"
 #include "folder_library.hpp"
 #include "media_library.hpp"
+#include "row_signals.hpp"
 
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/model/library.hpp>
@@ -27,6 +28,7 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
 using seventhslide::test::MemoryFacade;
+using seventhslide::test::cell;
 namespace refusal = seventhslide::app::refusal;
 
 namespace {
@@ -75,10 +77,9 @@ QStringList listed(FolderLibrary& library)
     QStringList out;
     const MediaBrowserModel& model = *library.browser();
     for (int row = 0; row < model.rowCount(); ++row) {
-        const auto index = model.index(row);
-        const auto kind = model.data(index, MediaBrowserModel::KindRole).toString();
+        const auto kind = cell(model, row, MediaBrowserModel::KindRole).toString();
         if (kind != QStringLiteral("parent")) {
-            out << kind + QLatin1Char(':') + model.data(index, MediaBrowserModel::NameRole).toString();
+            out << kind + QLatin1Char(':') + cell(model, row, MediaBrowserModel::NameRole).toString();
         }
     }
     return out;

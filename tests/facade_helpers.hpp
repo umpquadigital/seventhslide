@@ -6,6 +6,7 @@
 // and its outputs; one gives a file's address.
 
 #include "facade_all.hpp"
+#include "row_signals.hpp"
 #include "test_temp_dir.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -95,8 +96,7 @@ inline QString first_output_id(const app::SessionFacade& facade)
 /// What the open service's rundown gives for ``role`` in row ``row``.
 inline QVariant rundown_row(app::SessionFacade& facade, int row, int role)
 {
-    const auto* items = facade.library_show().rundown()->items();
-    return items->data(items->index(row), role);
+    return cell(*facade.library_show().rundown()->items(), row, role);
 }
 
 /// The address of the file or folder ``path``, as a file dialog gives it.

@@ -139,8 +139,7 @@ TEST_CASE("The service list marks the row cued in the focused stack's Preview",
                      insert_song(facade, "Three lines", "[V1]\nOne\nTwo\nThree\n")));
     REQUIRE(facade.library_show().stacks()->setStackPreview(facade.library_show().stacks()->focusedStackId(), true).isEmpty());
 
-    auto* rows = facade.library_show().rundown()->items();
-    const auto role = [rows](int r) { return rows->data(rows->index(0), r).toBool(); };
+    const auto role = [&](int r) { return rundown_row(facade, 0, r).toBool(); };
 
     // Cued, at its third line: in the Preview, and marked so.
     REQUIRE(facade.library_show().live()->selectServiceItem(0));

@@ -27,6 +27,7 @@ using seventhslide::db::MediaRepository;
 using seventhslide::db::ServiceRepository;
 using seventhslide::test::memory_library;
 using seventhslide::test::MediaFacade;
+using seventhslide::test::rundown_row;
 using seventhslide::test::write_file;
 
 namespace {
@@ -350,10 +351,8 @@ TEST_CASE("Deleting a video folder hides a video a service plays until nothing d
     REQUIRE(std::filesystem::exists(root / "videos" / "used.mp4"));
 
     // Once the rundown no longer plays it, the next opening removes it.
-    const auto item_id = facade.library_show().rundown()->items()
-                             ->data(facade.library_show().rundown()->items()->index(0),
-                                    seventhslide::app::ServiceItemModel::ItemIdRole)
-                             .toLongLong();
+    const auto item_id =
+        rundown_row(facade, 0, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
     REQUIRE(facade.library_show().rundown()->removeItems({item_id}).isEmpty());
     // Not while a folder holds it: another computer filed it there before it
     // heard that it was deleted.
