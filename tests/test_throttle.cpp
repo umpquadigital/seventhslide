@@ -13,21 +13,13 @@
 using seventhslide::app::Throttle;
 using namespace std::chrono_literals;
 
-TEST_CASE("Throttle calls at once after a quiet spell", "[app][throttle]")
-{
-    seventhslide::test::ensure_qt_application();
-    int calls = 0;
-    Throttle throttle(100ms, [&] { ++calls; });
-    throttle.poke();
-    CHECK(calls == 1);
-}
-
 TEST_CASE("Throttle folds pokes inside the interval into one call at its end", "[app][throttle]")
 {
     seventhslide::test::ensure_qt_application();
     int calls = 0;
     Throttle throttle(100ms, [&] { ++calls; });
     throttle.poke();
+    CHECK(calls == 1);  // at once, after a quiet spell
     for (int i = 0; i < 5; ++i) {
         throttle.poke();
     }
