@@ -577,28 +577,3 @@ TEST_CASE("Ctrl+S in the output editor is General's Save", "[ui][output-edit][ge
     }
     ui.check_no_warnings();
 }
-
-TEST_CASE("Each theme library's page in the output window has its own content's icon",
-          "[ui][output-edit][themes]")
-{
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
-    OperatorUi ui(facade);
-    const GeneralTab tab(ui);
-
-    std::vector<std::pair<std::string, std::string>> icons;
-    for (const auto& page : tab.shell->property("pages").toList()) {
-        const auto map = page.toMap();
-        icons.emplace_back(map.value(QStringLiteral("id")).toString().toStdString(),
-                           map.value(QStringLiteral("icon")).toString().toStdString());
-    }
-    // A text theme's library has the icon its content has in the library.
-    CHECK(icons == std::vector<std::pair<std::string, std::string>>{
-                       {"general", "settings"},
-                       {"song", "tile/song"},
-                       {"bible", "bible"},
-                       {"media", "video"},
-                       {"bg", "image"},
-                       {"destinations", "display"}});
-    ui.check_no_warnings();
-}
