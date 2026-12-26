@@ -134,9 +134,9 @@ std::string inline_text(std::string_view s)
     // ends, and where reading goes on after the link.
     std::vector<std::pair<std::size_t, std::size_t>> links;
     std::size_t limit = s.size();
-    // The first '>' at or after where an autolink was last looked for.
+    // The first '>' at or after where an autolink was last looked for; 0
+    // before the first look.
     std::size_t gt = 0;
-    bool gt_known = false;
     std::size_t i = 0;
     while (true) {
         if (i >= limit) {
@@ -173,9 +173,8 @@ std::string inline_text(std::string_view s)
             }
             ++i;
         } else if (c == '<' && (rest.starts_with("<https://") || rest.starts_with("<http://"))) {
-            if (!gt_known || gt < i) {
+            if (gt <= i) {
                 gt = s.find('>', i);
-                gt_known = true;
             }
             if (gt != std::string_view::npos && gt < limit) {
                 out.append(s.substr(i + 1, gt - i - 1));
@@ -531,8 +530,7 @@ std::vector<NotesBlock> notes_blocks(std::string_view markdown, const Repository
         }
         // A line of = or - under a paragraph makes the paragraph a heading.
         if (open && blocks.back().kind == Kind::paragraph
-            && trimmed.find_first_not_of(trimmed.front() == '=' ? '=' : '-') == std::string_view::npos
-            && (trimmed.front() == '=' || trimmed.front() == '-')) {
+            && trimmed.find_first_not_of(trimmed.front() == '=' ? '=' : '-') == std::string_view::npos) {
             blocks.back().kind = Kind::heading;
             items.clear();
             open = false;

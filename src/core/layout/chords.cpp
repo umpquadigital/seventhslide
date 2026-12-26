@@ -528,10 +528,7 @@ ChordLine parse_chord_line(std::string_view line)
         text += spans[k].text;
         span_of.insert(span_of.end(), spans[k].text.size(), k);
     }
-    static const model::TextStyle k_plain;
-    auto style_at = [&](std::size_t i) -> const model::TextStyle& {
-        return i < span_of.size() ? spans[span_of[i]].style : k_plain;
-    };
+    auto style_at = [&](std::size_t i) -> const model::TextStyle& { return spans[span_of[i]].style; };
 
     ChordLine result;
     std::optional<std::string> pending_chord;
@@ -585,8 +582,8 @@ ChordLine parse_chord_line(std::string_view line)
         pending_chord = music::chord_label(chord);
     });
 
-    if (pending_chord) {
-        emit("", text.empty() ? k_plain : style_at(text.size() - 1));
+    if (pending_chord) {  // its brackets are in the text
+        emit("", style_at(text.size() - 1));
     }
 
     while (!result.items.empty() && result.items.back().kind == ChordItemKind::Space) {
