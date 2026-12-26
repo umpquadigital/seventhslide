@@ -11,8 +11,7 @@ import SeventhSlide
 // under it. Escape, or working anything else, puts back where it is.
 ColumnLayout {
     id: addressRow
-    /// Untyped, since ControllerWell makes this type and Qt refuses the cycle;
-    /// tools/panel_refs.py checks the names used on it.
+    /// Untyped: see tools/panel_refs.py.
     required property var well // ControllerWell
     spacing: 0
     Layout.fillWidth: true

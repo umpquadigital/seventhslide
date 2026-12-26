@@ -23,8 +23,7 @@ import SeventhSlide
 Item {
     id: panel
 
-    /// The destinations' state. Every `panel.dialog.` below is this table's
-    /// interface to it.
+    /// The destinations' state.
     required property OutputDestinationsState dialog
     /// What the settings side says while there are none.
     property string emptyTitle: qsTr("Nowhere to send this output yet")

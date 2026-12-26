@@ -20,8 +20,7 @@ import "../../js/Reorder.js" as Reorder
 ScrollPage {
     id: panel
 
-    /// The song editor's state. Every `panel.dialog.` below is this panel's
-    /// interface to it.
+    /// The song editor's state.
     required property SongEditState dialog
     /// The author whose name is open for editing, or -1.
     property int editingIndex: -1

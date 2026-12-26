@@ -9,8 +9,7 @@ import SeventhSlide
 ScrollPage {
     id: panel
 
-    /// The song editor's state. Every `panel.dialog.` below is this panel's
-    /// interface to it.
+    /// The song editor's state.
     required property SongEditState dialog
     /// A topic is being typed, not added yet.
     readonly property bool typing: topicField.typing

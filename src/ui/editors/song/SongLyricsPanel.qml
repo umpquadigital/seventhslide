@@ -17,8 +17,7 @@ import "../../js/Reorder.js" as Reorder
 Item {
     id: panel
 
-    /// The song editor's state. Every `panel.dialog.` below is this
-    /// panel's interface to it.
+    /// The song editor's state.
     required property SongEditState dialog
     /// Where the order-drag ghost is drawn; ``orderGhostX``/``Y`` are in
     /// its coordinates.

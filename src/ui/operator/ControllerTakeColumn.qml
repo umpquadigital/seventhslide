@@ -12,8 +12,7 @@ import SeventhSlide
 // the take back). With nothing on either side, nothing can be taken.
 Item {
     id: take
-    /// Untyped, since ControllerColumn makes this type and Qt refuses the cycle;
-    /// tools/panel_refs.py checks the names used on it.
+    /// Untyped: see tools/panel_refs.py.
     required property var column // ControllerColumn
     /// The focused stack's entry (``stacks.occupied``): frozen.
     readonly property var stack: take.column.focusedEntry

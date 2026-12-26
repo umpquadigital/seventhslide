@@ -12,9 +12,7 @@ WellPane {
     id: verseEditor
     /// The song being edited.
     required property SongEditState dialog
-    /// The lyrics panel, for the verse editor's and the drags' helpers.
-    /// Untyped, since SongLyricsPanel makes this type and Qt refuses the
-    /// cycle; tools/panel_refs.py checks the names used on it.
+    /// The lyrics panel, untyped: see tools/panel_refs.py.
     required property var panel // SongLyricsPanel
     /// The verse text, which the panel's editing helpers work on.
     readonly property alias textEdit: selectedEdit

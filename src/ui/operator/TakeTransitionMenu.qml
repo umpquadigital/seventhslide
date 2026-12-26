@@ -9,8 +9,7 @@ import SeventhSlide
 // open for the Fade.
 AppMenu {
     id: menu
-    /// Untyped, as ControllerTakeColumn's is (Qt refuses the cycle);
-    /// tools/panel_refs.py checks the names used on it.
+    /// Untyped: see tools/panel_refs.py.
     required property var column // ControllerColumn
     readonly property int fadeMs: menu.column.show.stacks.takeFadeMs
     minWidth: 220

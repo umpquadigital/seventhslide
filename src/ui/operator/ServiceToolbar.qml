@@ -15,8 +15,7 @@ import SeventhSlide
 // place.)
 Rectangle {
     id: svcToolbar
-    /// Untyped, since ServicePanel makes this type and Qt refuses the cycle;
-    /// tools/panel_refs.py checks the names used on it.
+    /// Untyped: see tools/panel_refs.py.
     required property var panel // ServicePanel
     Layout.fillWidth: true
     Layout.preferredHeight: Style.controlH + 16
