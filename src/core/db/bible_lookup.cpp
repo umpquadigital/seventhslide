@@ -28,10 +28,7 @@ namespace {
     while (!s.empty() && droppable(s.back())) {
         s.remove_suffix(1);
     }
-    while (!s.empty() && util::is_space(s.front())) {
-        s.remove_prefix(1);
-    }
-    return s;
+    return util::trim_view(s);
 }
 
 }  // namespace

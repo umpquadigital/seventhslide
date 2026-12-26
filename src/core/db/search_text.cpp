@@ -40,17 +40,11 @@ SearchQuery::SearchQuery(std::string_view text)
 
 bool SearchQuery::matches(const QString& text) const
 {
-    if (empty()) {
-        return true;
-    }
     return matches(text, folded_.isEmpty() ? QString() : search_fold(text));
 }
 
 bool SearchQuery::matches(std::string_view text) const
 {
-    if (empty()) {
-        return true;
-    }
     return matches(QString::fromUtf8(text));
 }
 

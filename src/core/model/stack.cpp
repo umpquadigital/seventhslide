@@ -11,7 +11,6 @@
 #include <iterator>
 #include <optional>
 #include <utility>
-#include <unordered_set>
 
 namespace seventhslide::model {
 namespace {
@@ -138,7 +137,6 @@ StackDef* find_stack(std::vector<StackDef>& stacks, std::string_view id) noexcep
 std::vector<StackDef> normalize_stacks(std::vector<StackDef> stacks)
 {
     std::vector<StackDef> out;
-    std::unordered_set<std::string> seen_ids;
     out.reserve(std::min(stacks.size(), k_max_stacks));
     for (auto& s : stacks) {
         if (out.size() == k_max_stacks) {
@@ -147,10 +145,9 @@ std::vector<StackDef> normalize_stacks(std::vector<StackDef> stacks)
         s.id = trim_name(s.id);
         s.name = trim_name(s.name);
         s.icon = normalize_stack_icon(s.icon);
-        if (s.id.empty() || seen_ids.contains(s.id)) {
+        if (s.id.empty() || find_stack(out, s.id)) {
             s.id = new_stack_id();
         }
-        seen_ids.insert(s.id);
         if (s.name.empty()) {
             s.name = s.id == k_default_stack_id ? std::string(k_default_stack_name) : "Stack";
         }
