@@ -1113,7 +1113,7 @@ TEST_CASE("A source cued in Preview is on no output; the take puts the same rece
     // Taken with a fade: the same receiver, now on the outputs and the
     // stack's strip; the camera taken off is cued, still received, and on the
     // outputs until the fade is over.
-    REQUIRE(facade.library_show().stacks()->transitionWith(main, QStringLiteral("fade"), 400, QString()).isEmpty());
+    take(facade, main, "fade", 400);
     CHECK(sources->receiver(two) == cued);
     CHECK(receivers.made.size() == 2);
     CHECK(routing.output_frames().contains(two));
