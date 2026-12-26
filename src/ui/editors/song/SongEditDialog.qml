@@ -52,17 +52,13 @@ ModalWindow {
         songEditState.openNewLibrary()
     }
 
-    function closeThemePicker() {
-        themePicker.close()
-    }
-
     function clearFieldFocus() {
         lyricsPanel.clearFieldFocus()
     }
 
     function close() {
         root.clearFieldFocus()
-        root.closeThemePicker()
+        themePicker.close()
         songEditState.close()
     }
 
@@ -79,7 +75,7 @@ ModalWindow {
     /// typed in lets go, keeping what it holds.
     function dismissInner() {
         if (themePicker.open) {
-            root.closeThemePicker()
+            themePicker.close()
             return true
         }
         if (songEditState.orderGhostActive) {
