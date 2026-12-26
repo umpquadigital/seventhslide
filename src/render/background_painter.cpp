@@ -215,13 +215,7 @@ void paint_background(QPainter& painter,
     }
 
     auto paint_cover = [&](QPainter& p, const QImage& img) {
-        if (img.isNull()) {
-            return;
-        }
         const auto c = cover_source(img.width(), img.height(), dest.width(), dest.height());
-        if (c.src_w <= 0 || c.src_h <= 0) {
-            return;
-        }
         paint_video_picture(p, dest, img, QRectF(c.src_x, c.src_y, c.src_w, c.src_h),
                             ctx.video_layer);
     };
@@ -247,12 +241,9 @@ void paint_background(QPainter& painter,
         if (img.isNull()) {
             return;
         }
-        ElementPlacement placement;
-        placement.bounds = dest;
         // Nothing but the picture, into ``dest``: a fade copies its raster.
-        placement.one_picture = true;
         draw_element(painter, ctx.rasters, bg, ElementInputs{nullptr, img.cacheKey(), dest},
-                     placement, [&](QPainter& p) { paint_cover(p, img); });
+                     {.bounds = dest, .one_picture = true}, [&](QPainter& p) { paint_cover(p, img); });
         return;
     }
     }
