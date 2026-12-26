@@ -2594,7 +2594,6 @@ std::vector<Scene> output_scenes()
                      set(state, "canvasW", QStringLiteral("1080"));
                      set(state, "canvasH", QStringLiteral("1920"));
                  }});
-    // A canvas no preset is (a wide LED wall): Custom, its shape beside it.
     // The General page scrolled to its foot: the output's audio fades.
     s.push_back({"output_general_audio", [](F& facade, OperatorUi& ui, const L&) {
                      auto outputs = facade.library_show().session().outputs();
@@ -2604,6 +2603,7 @@ std::vector<Scene> output_scenes()
                      Shooter::settle(*ui.window());
                      to_foot(state_of(ui, "OutputEditDialog", "OutputGeneralPanel"));
                  }});
+    // A canvas no preset is (a wide LED wall): Custom, its shape beside it.
     s.push_back({"output_general_custom", [](F&, OperatorUi& ui, const L&) {
                      ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));
                      QObject* state = state_of(ui, "OutputEditDialog", "OutputEditState");
