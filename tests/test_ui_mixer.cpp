@@ -11,7 +11,6 @@
 #include "mixer_controller.hpp"
 #include "operator_ui.hpp"
 #include "stack_controller.hpp"
-#include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 #include "wav_fixture.hpp"
 
@@ -31,6 +30,7 @@
 using seventhslide::app::AudioMeterItem;
 using seventhslide::app::MixerController;
 using seventhslide::test::DiskFacade;
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::need;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
@@ -68,8 +68,7 @@ QPoint button_of(QQuickItem* strip, const char* icon)
 
 TEST_CASE("The Audio Mixer sits under Outputs, a strip per stack", "[ui][audio]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
     OperatorUi ui(facade);
     QTest::qWait(50);
@@ -123,8 +122,7 @@ TEST_CASE("The Audio Mixer sits under Outputs, a strip per stack", "[ui][audio]"
 
 TEST_CASE("A mixer strip's fader and meter stand by the scale's own marks", "[ui][audio]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     OperatorUi ui(facade);
     MixerController& mixer = *facade.library_show().mixer();
     QQuickItem* main = strip_of(ui, mixer.stacks(), 0);
@@ -157,8 +155,7 @@ TEST_CASE("A mixer strip's fader and meter stand by the scale's own marks", "[ui
 
 TEST_CASE("Horizontal, the Audio Mixer's faders run left to right", "[ui][audio]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     for (const char* name : {"Lobby", "Walk-in", "Countdown"}) {
         REQUIRE(facade.library_show().stacks()
                     ->addStack(QString::fromUtf8(name), QStringLiteral("info"))
@@ -255,8 +252,7 @@ TEST_CASE("Horizontal, the Audio Mixer's faders run left to right", "[ui][audio]
 
 TEST_CASE("A stack with Preview on shows its cue strip under its own", "[ui][audio][preview]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     REQUIRE(facade.library_show().stacks()->setStackPreview(QStringLiteral("main"), true).isEmpty());
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
     OperatorUi ui(facade);
@@ -279,8 +275,7 @@ TEST_CASE("A stack with Preview on shows its cue strip under its own", "[ui][aud
 
 TEST_CASE("The Audio Mixer's Outputs tab, and the tab kept for next time", "[ui][audio]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     MixerController& mixer = *facade.library_show().mixer();
     const auto main_output = facade.library_show().session().outputs().front().id;
     {
@@ -304,8 +299,7 @@ TEST_CASE("The Audio Mixer's Outputs tab, and the tab kept for next time", "[ui]
 
 TEST_CASE("The Audio Mixer's meters read the engine while they show", "[ui][audio]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto audio = facade.media_root() / "audio";
     std::filesystem::create_directories(audio);
     seventhslide::test::write_tone_wav(audio / "bed.wav", 2.0);
@@ -341,8 +335,7 @@ TEST_CASE("The Audio Mixer's meters read the engine while they show", "[ui][audi
 
 TEST_CASE("The Audio Mixer's strips run down to the panel's foot", "[ui][audio]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     OperatorUi ui(facade);
     laid_out(ui.window());
     auto* panel = need(qobject_cast<QQuickItem*>(ui.find_component("AudioMixerPanel")));

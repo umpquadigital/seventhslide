@@ -14,7 +14,6 @@
 #include "operator_ui.hpp"
 #include "pixel_compare.hpp"
 #include "rundown_adds.hpp"
-#include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
@@ -35,6 +34,7 @@
 using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::test::DiskFacade;
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::browser_of;
 using seventhslide::test::call;
 using seventhslide::test::centre_of;
@@ -121,8 +121,7 @@ TEST_CASE("A media browser entry dragged far from where it was still drops", "[u
     const QString mode = GENERATE(QStringLiteral("list"), QStringLiteral("icons"));
     CAPTURE(mode.toStdString());
     const bool icons = mode == QStringLiteral("icons");
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     constexpr int count = 300;
     add_pictures(facade, count);
     const auto folder = facade.media_repo()
@@ -179,8 +178,7 @@ TEST_CASE("A media browser's entry shows a line where a drag beside it would lan
 {
     const QString mode = GENERATE(QStringLiteral("list"), QStringLiteral("icons"));
     CAPTURE(mode.toStdString());
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     auto images = facade.media_repo()->folders(seventhslide::db::MediaKind::Image);
     const auto first = images.create("Backgrounds");
     REQUIRE(images.create("Notices") > 0);
@@ -213,8 +211,7 @@ TEST_CASE("A media browser's entry shows a line where a drag beside it would lan
 TEST_CASE("A media row dragged out of the Library shows its ghost over the panels it crosses",
           "[ui][drag]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     add_pictures(facade, 3);
     facade.refresh_library();
     facade.media()->setMediaViewMode(QStringLiteral("list"));
@@ -253,8 +250,7 @@ TEST_CASE("A media row dragged out of the Library shows its ghost over the panel
 
 TEST_CASE("Several media rows dragged over the service say how many they are", "[ui][drag]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(4);
@@ -286,8 +282,7 @@ TEST_CASE("A media entry held at the edge of its view scrolls it, and lands wher
 {
     const QString mode = GENERATE(QStringLiteral("list"), QStringLiteral("icons"));
     CAPTURE(mode.toStdString());
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     auto images = facade.media_repo()->folders(seventhslide::db::MediaKind::Image);
     for (int i = 0; i < 40; ++i) {
         REQUIRE(images.create(QStringLiteral("Folder %1").arg(i, 2, 10, QLatin1Char('0')).toStdString()) > 0);
@@ -347,8 +342,7 @@ TEST_CASE("A media entry let go goes into the folder that is lit, whatever slid 
 {
     const QString mode = GENERATE(QStringLiteral("list"), QStringLiteral("icons"));
     CAPTURE(mode.toStdString());
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     constexpr auto kind = seventhslide::db::MediaKind::Image;
     auto images = facade.media_repo()->folders(kind);
     const auto gone = images.create("Gone");
@@ -387,8 +381,7 @@ TEST_CASE("A media entry let go goes into the folder that is lit, whatever slid 
 
 TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const Library& lib = facade.lib;
     auto* rundown = facade.library_show().rundown();
     for (int i = 0; i < 200; ++i) {
@@ -449,8 +442,7 @@ TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]
 
 TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     auto setup = std::make_unique<seventhslide::test::MemoryShowSetup>();
     constexpr int count = 16;
     for (int i = 0; i < count; ++i) {
@@ -497,8 +489,7 @@ TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag
 
 TEST_CASE("A verse dragged far from where it was in the song editor still lands", "[ui][drag]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     std::string lyrics;
     constexpr int count = 60;
     for (int v = 1; v <= count; ++v) {

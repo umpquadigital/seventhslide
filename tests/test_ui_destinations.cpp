@@ -35,6 +35,7 @@
 #include <functional>
 #include <source_location>
 
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::call;
@@ -214,8 +215,7 @@ struct DestinationsTab {
 /// The app with a host for its outputs: it lists the monitors, and a
 /// destination added needs it.
 struct HostedFacade {
-    seventhslide::test::TempDir dir;
-    LibrariesFacade facade{dir.path / "data"};
+    InOwnFolder<LibrariesFacade> facade;
     seventhslide::render::OutputWindowHost host;
 
     HostedFacade() { facade.set_output_host(&host); }
@@ -244,8 +244,7 @@ QVariantMap fake(const char* type)
 TEST_CASE("Each destination kind shows its own pickers and opens its own menu",
           "[ui][output-edit][destinations]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     OperatorUi ui(facade);
     DestinationsTab tab(ui);
     auto* w = ui.window();
@@ -340,8 +339,7 @@ TEST_CASE("Each destination kind shows its own pickers and opens its own menu",
 TEST_CASE("The New menu offers each kind as this computer has it when the menu opens",
           "[ui][output-edit][destinations]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     OperatorUi ui(facade);
     DestinationsTab tab(ui);
 
@@ -610,8 +608,7 @@ TEST_CASE_METHOD(HostedDestinations,
 TEST_CASE("An open display menu follows what uses a display, its check and the keys where they were",
           "[ui][output-edit][destinations]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     // Another output's window is on the display the menu lists first.
@@ -651,8 +648,7 @@ TEST_CASE("An open display menu follows what uses a display, its check and the k
 TEST_CASE("A destination's menu closes with its page, Escape, another destination or a press elsewhere",
           "[ui][output-edit][destinations]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     OperatorUi ui(facade);
     DestinationsTab tab(ui);
     auto* w = ui.window();
@@ -1213,8 +1209,7 @@ TEST_CASE("An NDI source picks this computer's transport, Automatic or TCP",
 TEST_CASE("The bar's Live sends the enabled destinations and asks before stopping them",
           "[ui][destinations][live]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     // As the app starts.
     seventhslide::render::OutputWindowHost host;
     host.set_live(false);
@@ -1269,8 +1264,7 @@ TEST_CASE("The bar's Live sends the enabled destinations and asks before stoppin
 
 TEST_CASE("A destination's Ignore Live sends it while Live is off", "[ui][destinations][live]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     seventhslide::render::OutputWindowHost host;
     host.set_live(false);
     facade.set_output_host(&host);
@@ -1296,8 +1290,7 @@ TEST_CASE("A destination's Ignore Live sends it while Live is off", "[ui][destin
 TEST_CASE("A window destination's Lock aspect ratio switch keeps its shape",
           "[ui][destinations][window]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     seventhslide::render::OutputWindowHost host;
     host.set_live(false);
     facade.set_output_host(&host);

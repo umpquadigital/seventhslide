@@ -6,7 +6,6 @@
 #include "facade_helpers.hpp"
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
-#include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 
 #include <QKeySequence>
@@ -24,6 +23,7 @@
 #include <vector>
 
 using seventhslide::test::DiskFacade;
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::need;
 using seventhslide::test::OperatorUi;
@@ -181,8 +181,7 @@ struct GeneralTab {
 TEST_CASE("An output's General tab chooses whether Blank hides background themes",
           "[ui][output-edit][general]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     OperatorUi ui(facade);
     GeneralTab tab(ui);
     const auto kept = [&facade] {
@@ -207,8 +206,7 @@ TEST_CASE("An output's General tab chooses whether Blank hides background themes
 TEST_CASE("An output's General tab switches each content type on and off",
           "[ui][output-edit][general]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     OperatorUi ui(facade);
     GeneralTab tab(ui);
     const auto disabled = [&facade]() {
@@ -244,8 +242,7 @@ TEST_CASE("An output's General tab switches each content type on and off",
 TEST_CASE("An output's General tab changes the stacks and content types the output was saved with",
           "[ui][output-edit][general]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     const auto main_stack =
         facade.library_show().stacks()->stacks().front().toMap().value(QStringLiteral("id")).toString();
     const auto lobby = new_stack(facade, "Lobby", "info");
@@ -288,8 +285,7 @@ TEST_CASE("An output's General tab changes the stacks and content types the outp
 TEST_CASE("An output's General tab has its short switches two across, its stacks in one list",
           "[ui][output-edit][general]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     OperatorUi ui(facade);
     const GeneralTab tab(ui);
 
@@ -330,8 +326,7 @@ TEST_CASE("An output's General tab has its short switches two across, its stacks
 
 TEST_CASE("An output's General tab sets how audio fades on it", "[ui][output-edit][general][audio]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     OperatorUi ui(facade);
     GeneralTab tab(ui);
     const auto fades = [&facade]() { return facade.library_show().session().outputs().front().audio_fades; };
@@ -363,8 +358,7 @@ TEST_CASE("An output's General tab sets how audio fades on it", "[ui][output-edi
 TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
           "[ui][output-edit][general]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     OperatorUi ui(facade);
     GeneralTab tab(ui);
 
@@ -461,8 +455,7 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
 
 TEST_CASE("The Canvas menu is worked by the mouse and from the keyboard", "[ui][output-edit][general]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     OperatorUi ui(facade);
     ui.window()->resize(1280, 900);  // room for the menu under its field
     const GeneralTab tab(ui);
@@ -476,8 +469,7 @@ TEST_CASE("The Canvas menu is worked by the mouse and from the keyboard", "[ui][
 TEST_CASE("The output editor's error stays until a General edit goes through",
           "[ui][output-edit][general]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     OperatorUi ui(facade);
     GeneralTab tab(ui);
     const auto error = [&] { return tab.state->property("errorText").toString(); };
@@ -506,8 +498,7 @@ TEST_CASE("The output editor's error stays until a General edit goes through",
 // General's Save is there only while a change to it is not saved yet.
 TEST_CASE("The output editor's Save waits for a General change", "[ui][output-edit][general]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     OperatorUi ui(facade);
     GeneralTab tab(ui);
     const auto can_save = [&] { return tab.shell->property("acceptEnabled").toBool(); };
@@ -527,8 +518,7 @@ TEST_CASE("The output editor's Save waits for a General change", "[ui][output-ed
 // page that keeps each change as it is made, it does nothing.
 TEST_CASE("Ctrl+S in the output editor is General's Save", "[ui][output-edit][general]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
     seventhslide::test::activate(window);

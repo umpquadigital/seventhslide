@@ -8,7 +8,6 @@
 #include "facade_helpers.hpp"
 #include "operator_ui.hpp"
 #include "test_qt_app.hpp"
-#include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
@@ -39,6 +38,7 @@
 using seventhslide::app::OperatorLayout;
 using seventhslide::app::SessionFacade;
 using seventhslide::test::DiskFacade;
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
@@ -421,8 +421,7 @@ TEST_CASE("Only the live image is edged, over the picture", "[ui][gallery]")
 
 TEST_CASE("A gallery's pictures keep the thumbs' rounded corners", "[ui][gallery]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     // White pictures, so a corner of one is plain on the dark well.
     const auto images = facade.media_root() / "images";
     std::filesystem::create_directories(images);

@@ -11,7 +11,6 @@
 #include "media_controller.hpp"
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
-#include "test_temp_dir.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -25,6 +24,7 @@
 #include <vector>
 
 using seventhslide::test::DiskFacade;
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
@@ -40,8 +40,7 @@ using namespace seventhslide::test::ui;
 
 TEST_CASE("Selecting songs in the library", "[ui][selection]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const Library& lib = facade.lib;
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(0);
@@ -99,8 +98,7 @@ TEST_CASE("Selecting songs in the library", "[ui][selection]")
 
 TEST_CASE("Selecting Bible verses in the library", "[ui][selection]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(2);
     QQuickItem* list = list_view_of(panel, facade.bibles()->bibleVerses());
@@ -142,8 +140,7 @@ TEST_CASE("Selecting Bible verses in the library", "[ui][selection]")
 
 TEST_CASE("Selecting items in the service", "[ui][selection]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const Library& lib = facade.lib;
     OperatorUi ui(facade);
     QObject* column = ui.find_component("ServicePanel");
@@ -182,8 +179,7 @@ TEST_CASE("Selecting items in the service", "[ui][selection]")
 
 TEST_CASE("Selecting images in the media browser", "[ui][selection]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const auto folder = facade.media_repo()
                             ->folders(seventhslide::db::MediaKind::Image)
                             .create("Backgrounds");
@@ -259,8 +255,7 @@ TEST_CASE("Selecting images in the media browser", "[ui][selection]")
 
 TEST_CASE("Selecting Freeform items in the library", "[ui][selection]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     std::vector<qint64> items;
     for (const char* name : {"One", "Two", "Three"}) {
         items.push_back(facade.freeformLibrary()->createFreeform(QString::fromLatin1(name)));
@@ -295,8 +290,7 @@ TEST_CASE("Selecting Freeform items in the library", "[ui][selection]")
 // Rows of the rundown move by dragging; a selected group moves together.
 TEST_CASE("Dragging rundown rows reorders the service", "[ui][selection][drag]")
 {
-    const seventhslide::test::TempDir dir;
-    BuiltFacade facade(dir.path);
+    InOwnFolder<BuiltFacade> facade;
     const Library& lib = facade.lib;
     OperatorUi ui(facade);
     QObject* column = ui.find_component("ServicePanel");
