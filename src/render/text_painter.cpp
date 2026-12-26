@@ -79,10 +79,7 @@ namespace {
 }
 
 /// Whether the font engine's glyph raster carries the outline's weight at
-/// output scale. FreeType's does; Core Text's does not (see draw_text), so on
-/// macOS text is filled from outlines at every scale, and the outline-only
-/// care below (bitmap glyphs, the fill origin) applies there alone - Linux
-/// draws exactly as it did.
+/// output scale: FreeType's does, Core Text's does not (see draw_text).
 #if defined(Q_OS_DARWIN)
 constexpr bool k_raster_is_faithful = false;
 #else
@@ -217,22 +214,18 @@ void draw_text(QPainter& painter,
         draw_text_outline(painter, pos, text, face, outline);
     }
     const double scale = painter_design_scale(painter);
-    // Admin previews paint the 1920px stage through CanvasFit ~0.15-0.25, so a
-    // 20px copyright line lands on 3 device pixels. A glyph raster that small
-    // is grid-fit and darkened by the font engine - CFF faces (Nimbus Sans,
-    // the usual Helvetica substitute) come out over twice the ink the audience
-    // screen shows once it is scaled down, and no choice of pixel size, hinting
-    // preference, or style strategy avoids it. Fill the design-size outlines
-    // instead: geometry scales linearly, so weight and advances match the
-    // output. On FreeType, output windows draw at scale >= 0.5, where the
-    // raster is faithful and much cheaper, and keep the glyph path.
+    // Previews paint the 1920px stage at ~0.15-0.25, so a 20px copyright line
+    // lands on 3 device pixels. A glyph raster that small is grid-fit and
+    // darkened (CFF faces come out over twice the ink), whatever the pixel
+    // size, hinting preference or style strategy. So the design-size outlines
+    // are filled instead: they scale linearly, and weight and advances match
+    // the output. On FreeType, output windows draw at scale >= 0.5, where the
+    // raster is faithful and much cheaper, so they keep it.
     //
-    // Core Text is never faithful there: Qt rasterizes glyphs up to 64 device
-    // px with font smoothing on, which dilates every stem - Liberation Sans
-    // Bold carries ~30% more ink at 18px than its outline, ~10% at 60px, and
-    // none from 65px, where Qt fills outlines itself. No QFont strategy or
-    // hinting preference turns that off, so on macOS output text is filled
-    // from outlines at every scale, and weighs the same at every size.
+    // Core Text is never faithful: Qt rasterizes glyphs up to 64 device px
+    // (larger ones it fills itself) with font smoothing on, which dilates every
+    // stem (~30% more ink at 18px). No font setting turns that off, so on macOS
+    // every scale is filled from outlines.
     const QPainterPath* glyphs = nullptr;
     if (scale > 0.0 && (scale < 0.5 || !k_raster_is_faithful)) {
         // A colour-bitmap glyph (emoji) has no outline to fill, so a run with
