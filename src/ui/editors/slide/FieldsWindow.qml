@@ -94,7 +94,6 @@ Item {
             onTriggered: { insertMenu.close(); root.insertToken(insertMenu.forName, false) }
         }
         MenuItemRow {
-            objectName: "fieldInsertHidden"
             label: qsTr("Insert, hiding the line when empty")
             onTriggered: { insertMenu.close(); root.insertToken(insertMenu.forName, true) }
         }
@@ -108,7 +107,6 @@ Item {
             model: root.tokensOnly ? [] : root.edit.fields.verseTokens()
             delegate: MenuItemRow {
                 required property var modelData
-                objectName: "fieldsVerseToken"
                 label: String(modelData.name)
                 shortcut: String(modelData.example)
                 onTriggered: { verseMenu.close(); root.insertToken(modelData.name, false) }

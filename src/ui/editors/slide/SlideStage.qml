@@ -114,7 +114,6 @@ Rectangle {
     // Ctrl and the wheel zoom about the pointer; the wheel alone scrolls.
     WheelHandler {
         id: zoomWheel
-        objectName: "stageZoomWheel"
         parent: flick
         target: null
         acceptedModifiers: Qt.ControlModifier
@@ -129,7 +128,6 @@ Rectangle {
     // as a gesture of its own) or two on a touch screen.
     PinchHandler {
         id: zoomPinch
-        objectName: "stageZoomPinch"
         parent: flick
         target: null
         onScaleChanged: function (delta) {
@@ -232,7 +230,6 @@ Rectangle {
             }
             // A video background shows its still on the stage.
             Image {
-                objectName: "stageBackgroundVideo"
                 anchors.fill: parent
                 visible: stage.dialog.isFreeform && stage.slideBg.kind === "video" && String(stage.slideBg.video || "").length > 0
                 source: visible ? stage.session.media.mediaThumbUrl(MediaKind.Video, stage.slideBg.video,
@@ -417,7 +414,6 @@ Rectangle {
                         anchors.fill: parent
                         active: !box.themeMode && box.obj.type === "video"
                         sourceComponent: Rectangle {
-                            objectName: "stageVideo"
                             color: Style.canvasSlideBlack
                             opacity: box.objectOpacity
                             clip: true
