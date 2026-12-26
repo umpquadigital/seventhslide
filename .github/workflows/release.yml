@@ -339,7 +339,7 @@ jobs:
           pacboy: >-
             gcc:p cmake:p ninja:p pkgconf:p
             qt6-base:p qt6-declarative:p qt6-httpserver:p qt6-websockets:p
-            qt6-svg:p qt6-tools:p
+            qt6-svg:p qt6-tools:p qt6-webengine:p
             mpv:p ffmpeg:p openssl:p
 
       - name: Configure

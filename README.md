@@ -92,7 +92,6 @@ The packages are not code-signed for Windows or macOS:
 - **macOS:** The first time you open the app, Control-click it, choose
   **Open**, then choose **Open** again.
 - **Windows:** The installer is shown as coming from an unknown publisher.
-  Web pages do not display on Windows yet.
 
 ### NDI and Blackmagic
 

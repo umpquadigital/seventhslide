@@ -156,8 +156,7 @@ and FFmpeg to `CMAKE_PREFIX_PATH`.
   remote's app side and the window with sync on, under AddressSanitizer and
   UBSan (with `float-cast-overflow`), in `build-asan`.
 - `ubuntu-26.04-deb`, `ubuntu-24.04-deb`, `fedora-rpm`, `macos-dmg`,
-  `windows-exe`: release packages, in `build-package`. All but `windows-exe`
-  need Qt WebEngine.
+  `windows-exe`: release packages, in `build-package`. All need Qt WebEngine.
 
 To record local paths, create an untracked `CMakeUserPresets.json`:
 
@@ -223,16 +222,18 @@ Hidden tests only run when named: `bin/<program> "[.tag]"`. The `[.bench]` and
 | `[.syncshots]`   | `seventhslide_tests_syncapp`                                      | Screenshots of the sync pages               |
 | `[webengine]`    | `seventhslide_tests_app`                                          | Qt WebEngine, and previews on a display     |
 
-The `[webengine]` tests need OpenGL, which the offscreen platform lacks, and
-all but the previews' test need Qt WebEngine. Run them on a virtual display:
+The `[webengine]` tests need a display, which the offscreen platform is not, and
+all but the previews' test need Qt WebEngine. On Linux, a virtual one will do:
 
 ```bash
 SEVENTHSLIDE_TEST_WEBENGINE=1 QT_QPA_PLATFORM=xcb QTWEBENGINE_DISABLE_SANDBOX=1 \
   xvfb-run -a ./build/bin/seventhslide_tests_app "[webengine]"
 ```
 
-`QTWEBENGINE_DISABLE_SANDBOX` is only needed where user namespaces are
-restricted, such as Ubuntu 24.04 and later.
+`QTWEBENGINE_DISABLE_SANDBOX` is needed where user namespaces are
+restricted, such as Ubuntu 24.04 and later. With MSYS2, web pages need it in a
+program run from the build folder: the sandbox starts `QtWebEngineProcess.exe`
+without `PATH`, and Qt's DLLs are not beside it.
 
 ## Data locations
 
@@ -278,7 +279,8 @@ The workflows are in `.github/workflows`:
   `[webengine]` tests.
 - `macos.yml`: a `macos-ci` build and test run, and the `macos_app` disk image.
 - `windows.yml`: a `windows-ci` build with MSYS2, a startup check of the
-  deployed program (`packaging/windows/check.ps1`), and the tests.
+  deployed program and the `[webengine]` tests run beside it
+  (`packaging/windows/check.ps1`), and the tests.
 - `benchmarks.yml`: the `[.bench]` and `[.startup]` tests, nightly.
 - `release.yml`: the release packages (see [Releases](#releases)).
 
@@ -322,8 +324,7 @@ the newest one.
 | `SHA2-256SUMS` | Checksums of the files above |
 | `SHA2-256SUMS.sig`, `SHA2-256SUMS.asc` | minisign and GPG signatures of the checksums |
 
-Each deb and rpm only works on the distribution release it was built for. The
-Windows build has no Qt WebEngine, because MSYS2's Qt doesn't include it. None
+Each deb and rpm only works on the distribution release it was built for. None
 of the packages are code-signed for Windows or macOS.
 
 Release builds, the packages among them, are hardened
