@@ -1073,8 +1073,7 @@ TEST_CASE("Several kinds of library item dropped together land in order as one c
     const seventhslide::test::TempDir dir;
     BuiltFacade facade(dir.path);
     const Library& lib = facade.lib;
-    const auto folder = facade.media_repo()->folders(seventhslide::db::MediaKind::Image).create("Set");
-    REQUIRE(facade.media_repo()->add_folder_item(seventhslide::db::MediaKind::Image, folder, "c.png"));
+    const auto folder = image_folder(facade, "Set", {"c.png"});
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("ServicePanel");
     const auto drop = [panel](const QVariantMap& payload, int at) {
@@ -1088,7 +1087,7 @@ TEST_CASE("Several kinds of library item dropped together land in order as one c
 
     CHECK(drop(payload_of("batch", "items",
                           {payload_of("songs", "songIds", {lib.songs[3], lib.songs[0]}),
-                           payload_of("image_folder", "folderIds", {qint64{folder}}),
+                           payload_of("image_folder", "folderIds", {folder}),
                            payload_of("image", "filenames", {QStringLiteral("b.png"), QStringLiteral("a.png")})}),
                1));
     QStringList expected = before;
@@ -1198,11 +1197,7 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
 {
     const seventhslide::test::TempDir dir;
     BuiltFacade facade(dir.path);
-    const auto folder = facade.media_repo()
-                            ->folders(seventhslide::db::MediaKind::Image)
-                            .create("Backgrounds");
-    REQUIRE(facade.media_repo()->add_folder_item(seventhslide::db::MediaKind::Image, folder, "c.png"));
-    facade.refresh_library();
+    image_folder(facade, "Backgrounds", {"c.png"});
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");

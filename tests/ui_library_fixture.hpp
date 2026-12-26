@@ -1,7 +1,8 @@
 #pragma once
 
 // A small library for the operator-window UI tests: four songs, a Bible
-// chapter, four images and a service holding the songs.
+// chapter, four images and a service holding the songs. And a folder of images
+// for any library.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -36,6 +37,21 @@ using app::SessionFacade;
 
 inline constexpr auto k_ctrl = Qt::ControlModifier;
 inline constexpr auto k_shift = Qt::ShiftModifier;
+
+/// A folder ``name`` of the Images library holding ``files`` in that order, each
+/// titled by its file name; the folder's id. The lists show it at once.
+inline qint64 image_folder(SessionFacade& facade, const char* name, const std::vector<std::string>& files)
+{
+    constexpr auto kind = db::MediaKind::Image;
+    const auto folder = facade.media_repo()->folders(kind).create(name);
+    REQUIRE(folder > 0);
+    for (const auto& file : files) {
+        facade.media_repo()->upsert_file(kind, file, file);
+        REQUIRE(facade.media_repo()->add_folder_item(kind, folder, file) > 0);
+    }
+    facade.refresh_library();
+    return folder;
+}
 
 struct Library {
     std::vector<qint64> songs;  // in list order (by title)

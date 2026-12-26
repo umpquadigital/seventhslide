@@ -10,9 +10,8 @@
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
+#include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
-
-#include <seventhslide/db/media_repository.hpp>
 
 #include <QColor>
 #include <QCoreApplication>
@@ -47,6 +46,7 @@ using seventhslide::test::click;
 using seventhslide::test::drag;
 using seventhslide::test::laid_out;
 using seventhslide::test::wait_until;
+using seventhslide::test::ui::image_folder;
 
 namespace {
 
@@ -84,15 +84,11 @@ QQuickItem* shown_one(QQuickWindow* window, const char* name)
 /// A library with one folder of forty images: the folder's id.
 qint64 build_images(SessionFacade& facade)
 {
-    using seventhslide::db::MediaKind;
-    const auto folder = facade.media_repo()->folders(MediaKind::Image).create("Pack");
+    std::vector<std::string> files;
     for (int i = 0; i < 40; ++i) {
-        const std::string file = "image-" + std::to_string(i) + ".png";
-        facade.media_repo()->upsert_file(MediaKind::Image, file, file);
-        (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder, file);
+        files.push_back("image-" + std::to_string(i) + ".png");
     }
-    facade.refresh_library();
-    return static_cast<qint64>(folder);
+    return image_folder(facade, "Pack", files);
 }
 
 /// Where the top of image ``index``'s thumb stands below ``gallery``'s; none
@@ -389,22 +385,19 @@ TEST_CASE("Only the live image is edged, over the picture", "[ui][gallery]")
 
 TEST_CASE("A gallery's pictures keep the thumbs' rounded corners", "[ui][gallery]")
 {
-    using seventhslide::db::MediaKind;
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     // White pictures, so a corner of one is plain on the dark well.
     const auto images = facade.media_root() / "images";
     std::filesystem::create_directories(images);
-    const auto folder = facade.media_repo()->folders(MediaKind::Image).create("White");
+    std::vector<std::string> files;
     for (int i = 0; i < 6; ++i) {
-        const std::string file = "white-" + std::to_string(i) + ".png";
+        const auto& file = files.emplace_back("white-" + std::to_string(i) + ".png");
         QImage picture(160, 90, QImage::Format_RGB32);
         picture.fill(Qt::white);
         REQUIRE(picture.save(QString::fromStdString((images / file).string())));
-        facade.media_repo()->upsert_file(MediaKind::Image, file, file);
-        (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder, file);
     }
-    facade.refresh_library();
+    const auto folder = image_folder(facade, "White", files);
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
     REQUIRE(QTest::qWaitForWindowExposed(window));
