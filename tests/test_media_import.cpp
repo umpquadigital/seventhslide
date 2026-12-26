@@ -6,6 +6,7 @@
 #include "font_fixtures.hpp"
 #include "pixel_compare.hpp"
 #include "refusals.hpp"
+#include "row_signals.hpp"
 #include "font_store.hpp"
 #include "library_models.hpp"
 #include "media_controller.hpp"
@@ -46,6 +47,7 @@ using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::LibrariesFacade;
+using seventhslide::test::row_with;
 using seventhslide::test::save_picture;
 using seventhslide::test::wait_for_import;
 using seventhslide::test::wait_for_reply;
@@ -217,14 +219,7 @@ TEST_CASE("Imported audio is registered, lands in its folder and refuses other f
     // Filed in the folder it was imported into, so the root shows only the folder.
     REQUIRE(media.browser(MediaKind::Audio)->rowCount() == 1);
     media.library(MediaKindQml::Audio)->setFolder(folder);
-    const auto* rows = media.browser(MediaKind::Audio);
-    bool found = false;
-    for (int r = 0; r < rows->rowCount(); ++r) {
-        found = found
-                || rows->data(rows->index(r), MediaBrowserModel::FilenameRole).toString()
-                       == filename;
-    }
-    REQUIRE(found);
+    REQUIRE(row_with(*media.browser(MediaKind::Audio), MediaBrowserModel::FilenameRole, filename).isValid());
     // The other kinds' browsers are untouched.
     REQUIRE(media.browser(MediaKind::Video)->rowCount() == 0);
 }

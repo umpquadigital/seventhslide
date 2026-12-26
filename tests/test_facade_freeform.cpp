@@ -13,6 +13,7 @@
 #include "font_store.hpp"
 #include "freeform_thumb_cache.hpp"
 #include "media_controller.hpp"
+#include "row_signals.hpp"
 #include "rundown_adds.hpp"
 
 #include <filesystem>
@@ -32,6 +33,8 @@ using seventhslide::app::finish_preview;
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::linked_doc;
 using seventhslide::test::load_json;
+using seventhslide::test::role_values;
+using seventhslide::test::row_with;
 
 namespace {
 
@@ -64,14 +67,9 @@ namespace {
 /// there is no such tile.
 [[nodiscard]] QString freeform_tile_url(SessionFacade& facade, const QString& name)
 {
-    auto* browser = facade.freeformLibrary()->browser();
-    for (int i = 0; i < browser->rowCount(); ++i) {
-        const auto ix = browser->index(i, 0);
-        if (browser->data(ix, seventhslide::app::MediaBrowserModel::NameRole).toString() == name) {
-            return browser->data(ix, seventhslide::app::MediaBrowserModel::ThumbUrlRole).toString();
-        }
-    }
-    return {};
+    return row_with(*facade.freeformLibrary()->browser(), MediaBrowserModel::NameRole, name)
+        .data(MediaBrowserModel::ThumbUrlRole)
+        .toString();
 }
 
 }  // namespace
@@ -1049,14 +1047,9 @@ TEST_CASE("SessionFacade Freeform controller labels use cue verse codes", "[app]
     REQUIRE(facade.library_show().session().focused_stack().program.freeform().document.line_control);
     auto* map = facade.library_show().program()->lines();
     REQUIRE(map->rowCount() == 2);
-    REQUIRE(map->data(map->index(0), seventhslide::app::LineMapModel::LabelRole).toString()
-            == QStringLiteral("v1"));
-    REQUIRE(map->data(map->index(0), seventhslide::app::LineMapModel::TextRole).toString()
-            == QStringLiteral("A mighty fortress"));
-    REQUIRE(map->data(map->index(1), seventhslide::app::LineMapModel::LabelRole).toString()
-            == QStringLiteral("c2"));
-    REQUIRE(map->data(map->index(1), seventhslide::app::LineMapModel::TextRole).toString()
-            == QStringLiteral("A bulwark never failing"));
+    REQUIRE(role_values(*map, seventhslide::app::LineMapModel::LabelRole) == QStringList{"v1", "c2"});
+    REQUIRE(role_values(*map, seventhslide::app::LineMapModel::TextRole)
+            == QStringList{"A mighty fortress", "A bulwark never failing"});
 }
 
 TEST_CASE("SessionFacade Freeform line-control uses line list", "[app][freeform]")
@@ -1311,12 +1304,7 @@ TEST_CASE("Slides picked in the slide editor copy and paste onto another output"
     CHECK(slides->selectedCount() == 2);
     using seventhslide::app::FreeformSlideListModel;
     const auto picked = [&] {
-        int n = 0;
-        auto* list = slides->list();
-        for (int r = 0; r < list->rowCount(); ++r) {
-            n += list->data(list->index(r), FreeformSlideListModel::SelectedRole).toBool() ? 1 : 0;
-        }
-        return n;
+        return role_values<QList<bool>>(*slides->list(), FreeformSlideListModel::SelectedRole).count(true);
     };
     CHECK(picked() == 2);
     REQUIRE(slides->copy().isEmpty());
@@ -1431,12 +1419,7 @@ TEST_CASE("The stage shows a slide's objects after one whose ids repeat", "[app]
     REQUIRE(edit->openFreeform(id));
     const auto* model = edit->objects()->canvasModel();
     const auto rows = [&] {
-        QVariantList out;
-        for (int i = 0; i < model->rowCount(); ++i) {
-            out.push_back(model->data(model->index(i),
-                                      seventhslide::app::CanvasObjectModel::ObjectRole));
-        }
-        return out;
+        return role_values<QVariantList>(*model, seventhslide::app::CanvasObjectModel::ObjectRole);
     };
     REQUIRE(edit->objects()->canvasObjects().size() == 2);
     CHECK(rows() == edit->objects()->canvasObjects());

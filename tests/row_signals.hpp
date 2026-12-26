@@ -1,9 +1,13 @@
 #pragma once
 
-// What a list model tells the views of it, counted.
+// What a list model tells the views of it, counted, and what its rows hold,
+// read through roles as a view does.
 
 #include <QAbstractItemModel>
+#include <QModelIndex>
 #include <QObject>
+#include <QStringList>
+#include <QVariant>
 
 namespace seventhslide::test {
 
@@ -35,5 +39,25 @@ struct RowSignals {
     int layouts = 0;
     int changes = 0;
 };
+
+/// What every row gives for ``role``, in order, each as the type ``List``
+/// holds, which has to be one a QVariant converts to: a QString unless said.
+template <class List = QStringList>
+[[nodiscard]] List role_values(const QAbstractItemModel& model, int role)
+{
+    List out;
+    for (int row = 0; row < model.rowCount(); ++row) {
+        out.push_back(model.index(row, 0).data(role).template value<typename List::value_type>());
+    }
+    return out;
+}
+
+/// The first row that gives ``value`` for ``role``. When none does the index
+/// is not valid, and reads as empty for every role. ``value`` is of the role's
+/// own type: a QString for a text, a qint64 for an id.
+[[nodiscard]] inline QModelIndex row_with(const QAbstractItemModel& model, int role, const QVariant& value)
+{
+    return model.match(model.index(0, 0), role, value, 1, Qt::MatchExactly).value(0);
+}
 
 }  // namespace seventhslide::test

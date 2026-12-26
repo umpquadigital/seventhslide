@@ -9,6 +9,7 @@
 #include "service_list_model.hpp"
 #include "service_item_model.hpp"
 #include "memory_rundown_rows.hpp"
+#include "row_signals.hpp"
 #include "session_facade_fixture.hpp"
 
 #include <seventhslide/db/media_repository.hpp>
@@ -38,6 +39,7 @@ using seventhslide::test::facade::demo_song;
 using seventhslide::test::facade::MainFacade;
 using seventhslide::test::memory_rows;
 using seventhslide::test::new_stack;
+using seventhslide::test::role_values;
 
 namespace {
 
@@ -131,13 +133,7 @@ TEST_CASE("LineMapModel: isVisible marks other lines on the live slide", "[app][
     // Two verses of two rows, a slide each: "[V1]" reads as a chord, and Main
     // shows none.
     REQUIRE(map->rowCount() == 4);
-    const auto visible = [map] {
-        std::vector<bool> rows;
-        for (int row = 0; row < map->rowCount(); ++row) {
-            rows.push_back(role_bool(*map, row, LineMapModel::IsVisibleRole));
-        }
-        return rows;
-    };
+    const auto visible = [map] { return role_values<std::vector<bool>>(*map, LineMapModel::IsVisibleRole); };
 
     // The cursor's own row is current, and so not marked visible.
     CHECK(role_bool(*map, 0, LineMapModel::IsCurrentRole));
@@ -158,22 +154,15 @@ TEST_CASE("LineMapModel: isNext marks at most one row, never the cursor", "[app]
 
     const auto check = [&] {
         const auto next = player.find_next_change_line(player.line_cursor(), +1);
-        int marked = 0;
-        int marked_row = -1;
-        for (int row = 0; row < map->rowCount(); ++row) {
-            if (role_bool(*map, row, LineMapModel::IsNextRole)) {
-                ++marked;
-                marked_row = row;
-            }
-        }
+        const auto marks = role_values<QList<bool>>(*map, LineMapModel::IsNextRole);
         // Two rows both claiming to be "next" would light two entries in the
         // operator's list.
-        REQUIRE(marked <= 1);
+        REQUIRE(marks.count(true) <= 1);
         if (next && *next != player.line_cursor()) {
-            REQUIRE(marked == 1);
-            REQUIRE(marked_row == *next);
+            REQUIRE(marks.count(true) == 1);
+            REQUIRE(marks.indexOf(true) == *next);
         } else {
-            REQUIRE(marked == 0);
+            REQUIRE(marks.count(true) == 0);
         }
         REQUIRE_FALSE(role_bool(*map, player.line_cursor(), LineMapModel::IsNextRole));
     };
@@ -223,11 +212,7 @@ TEST_CASE("LineMapModel: a line split into parts stays in its section", "[app][l
     const int rows = map->rowCount();
     REQUIRE(rows > 4);
 
-    int starts = 0;
-    for (int row = 0; row < rows; ++row) {
-        starts += role_bool(*map, row, LineMapModel::SectionStartRole) ? 1 : 0;
-    }
-    CHECK(starts == 2);
+    CHECK(role_values<QList<bool>>(*map, LineMapModel::SectionStartRole).count(true) == 2);
     CHECK(role_bool(*map, 0, LineMapModel::SectionStartRole));
     CHECK(role_bool(*map, rows - 1, LineMapModel::SectionStartRole));
 
@@ -247,12 +232,8 @@ TEST_CASE("LineMapModel: rows show markup as text, never as raw tags or entities
     facade.library_show().live()->play_song(song);
 
     auto* map = facade.library_show().program()->lines();
-    QStringList text;
-    QStringList rich;
-    for (int row = 0; row < map->rowCount(); ++row) {
-        text << map->data(map->index(row), LineMapModel::TextRole).toString();
-        rich << map->data(map->index(row), LineMapModel::RichTextRole).toString();
-    }
+    const auto text = role_values(*map, LineMapModel::TextRole);
+    const auto rich = role_values(*map, LineMapModel::RichTextRole);
     INFO(text.join(QStringLiteral(" | ")).toStdString());
     REQUIRE(text.contains(QStringLiteral("Rock & Roll")));
     REQUIRE(text.contains(QStringLiteral("I <3 you")));

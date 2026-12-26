@@ -1,11 +1,13 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "row_signals.hpp"
 #include "songbook_list_model.hpp"
 
 #include <QSignalSpy>
 #include <QVariantMap>
 
 using seventhslide::app::SongbookListModel;
+using seventhslide::test::role_values;
 
 namespace {
 
@@ -18,11 +20,7 @@ QVariantMap book(const QString& name, const QString& entry = {}, const QString& 
 
 QStringList names(const SongbookListModel& model)
 {
-    QStringList out;
-    for (int row = 0; row < model.count(); ++row) {
-        out.push_back(model.data(model.index(row), SongbookListModel::NameRole).toString());
-    }
-    return out;
+    return role_values(model, SongbookListModel::NameRole);
 }
 
 } // namespace
