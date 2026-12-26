@@ -959,14 +959,12 @@ TEST_CASE("Editor copies a background in and sets slide transitions", "[freeform
     no_file.kind = SlideBackgroundKind::Video;
     CHECK_FALSE(ed.set_slide_background(no_file));
 
-    // A slide's transition, and then every slide's; undo takes each back.
+    // A slide's transition is its own; undo takes it back.
     REQUIRE(ed.set_slide_transition(Transition{TransitionType::FadeThroughBlack, 400}));
     CHECK(ed.current_slide()->transition->type == TransitionType::FadeThroughBlack);
     CHECK_FALSE(ed.document().decks[0].slides[1].transition.has_value());
-    REQUIRE(ed.set_slide_transition(Transition{TransitionType::Fade, 300}, true));
-    for (const auto& s : ed.document().decks[0].slides) {
-        CHECK(s.transition == Transition{TransitionType::Fade, 300});
-    }
+    REQUIRE(ed.set_slide_transition(Transition{TransitionType::Fade, 300}));
+    CHECK(ed.current_slide()->transition == Transition{TransitionType::Fade, 300});
     REQUIRE(ed.undo());
     CHECK(ed.current_slide()->transition->type == TransitionType::FadeThroughBlack);
 

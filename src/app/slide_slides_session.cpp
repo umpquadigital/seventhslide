@@ -142,6 +142,17 @@ QString SlideSlidesSession::setBackground(const QString& kind, const QString& va
     return owner_.apply(owner_.freeform_.set_slide_background(std::move(bg)));
 }
 
+QString SlideSlidesSession::setBackgroundLoopFade(int duration_ms)
+{
+    const auto* slide = owner_.freeform_.current_slide();
+    if (slide == nullptr || slide->background.kind != freeform::SlideBackgroundKind::Video) {
+        return tr("The slide has no background video.");
+    }
+    auto bg = slide->background;
+    bg.video_loop_fade_ms = std::max(0, duration_ms);
+    return owner_.apply(owner_.freeform_.set_slide_background(std::move(bg)));
+}
+
 QString SlideSlidesSession::setBackgroundTransition(const QString& type, int duration_ms)
 {
     return owner_.apply(
@@ -158,14 +169,14 @@ QString SlideSlidesSession::copyBackgroundTheme(const QString& theme_id)
                                        slide->id);
 }
 
-QString SlideSlidesSession::setSlideTransition(const QString& type, int duration_ms, bool all,
+QString SlideSlidesSession::setSlideTransition(const QString& type, int duration_ms,
                                               const QString& direction)
 {
     if (!owner_.freeform_mode()) {
         return refusal::nothing_open();
     }
     return owner_.apply(
-        owner_.freeform_.set_slide_transition(spec_from_qml(type, duration_ms, direction), all));
+        owner_.freeform_.set_slide_transition(spec_from_qml(type, duration_ms, direction)));
 }
 
 QStringList SlideSlidesSession::deckOutputs() const
@@ -219,6 +230,7 @@ QVariantMap SlideSlidesSession::background() const
     m.insert(QStringLiteral("color"), QString::fromStdString(bg.color));
     m.insert(QStringLiteral("image"), QString::fromStdString(bg.image));
     m.insert(QStringLiteral("video"), QString::fromStdString(bg.video));
+    m.insert(QStringLiteral("video_loop_fade_ms"), bg.video_loop_fade_ms);
     // Unset is a cut: nothing of a theme's reaches a Freeform.
     const auto tr = slide && slide->background_transition ? *slide->background_transition
                                                           : model::Transition{};
