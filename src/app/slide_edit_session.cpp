@@ -27,6 +27,7 @@ namespace seventhslide::app {
 SlideEditSession::SlideEditSession(PreviewResources& previews,
                                    IFreeformDocumentStore& documents,
                                    ThemeController& themes,
+                                   MediaController& media,
                                    QObject* parent)
     : QObject(parent)
     , library_themes_(themes)
@@ -35,6 +36,7 @@ SlideEditSession::SlideEditSession(PreviewResources& previews,
     , library_documents_(documents)
     , documents_(&documents)
     , themes_(&themes)
+    , media_(media)
     , objects_(std::make_unique<SlideObjectsSession>(*this))
     , slides_(std::make_unique<SlideSlidesSession>(*this))
     , cues_(std::make_unique<SlideCuesSession>(*this))
@@ -386,15 +388,12 @@ QString SlideEditSession::undo()
 
 qint64 SlideEditSession::importMedia(bool video, const QString& url)
 {
-    if (media_ == nullptr) {
-        return -1;
-    }
     const auto kind = video ? db::MediaKind::Video : db::MediaKind::Image;
     // An empty owner (no item open) has the import refused, reported as any
     // other import's end.
     const auto owner =
         freeform_mode() && item_id_ >= 0 ? documents_->freeform_media_owner(item_id_) : std::string();
-    return media_->importer().import_freeform_media(kind, {url}, owner);
+    return media_.importer().import_freeform_media(kind, {url}, owner);
 }
 
 QString SlideEditSession::redo()

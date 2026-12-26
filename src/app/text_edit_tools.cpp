@@ -33,16 +33,6 @@ namespace {
     return best > 0.0 ? best : fallback;
 }
 
-/// Unitless CSS line-height factor (1.15), clamped to the range layout uses;
-/// 0 when ``raw`` is unset or not a number.
-[[nodiscard]] double css_line_height_factor(qreal raw) noexcept
-{
-    if (!(raw > 0.0) || !std::isfinite(raw)) {
-        return 0.0;
-    }
-    return layout::clamp_css_line_height(static_cast<double>(raw));
-}
-
 [[nodiscard]] qreal document_fallback_font_px(const QTextDocument* doc, qreal explicit_px)
 {
     if (explicit_px > 0.0) {
@@ -88,19 +78,15 @@ void layout_verse_edit(QObject* edit)
 
 void apply_text_edit_line_height(QTextDocument* doc, qreal css_factor, qreal fallback_pixel_size)
 {
-    if (!doc) {
-        return;
-    }
-    const double factor = css_line_height_factor(css_factor);
     doc->setDocumentMargin(0);
 
     const qreal fallback = document_fallback_font_px(doc, fallback_pixel_size);
 
     const auto wanted = [&](const QTextBlock& block) {
         QTextBlockFormat fmt;
-        if (factor > 0.0) {
+        if (css_factor > 0.0 && std::isfinite(css_factor)) {
             const qreal size = block_max_font_px(block, fallback);
-            fmt.setLineHeight(layout::css_line_height_px(size, factor),
+            fmt.setLineHeight(layout::css_line_height_px(size, css_factor),
                               QTextBlockFormat::FixedHeight);
         }
         fmt.setTopMargin(0);
