@@ -554,11 +554,24 @@ struct StepAt {
     return parse::section_token_values(play.codes, at.current, at.next);
 }
 
+/// An indicator's box with its line for this frame, labels ``gap`` spaces
+/// apart; no line when there is nothing to show.
+[[nodiscard]] layout::OverlayBox indicator_overlay(layout::OverlayBox box,
+                                                   const std::vector<IndicatorItem>& items,
+                                                   double gap)
+{
+    if (!items.empty()) {
+        box.lines.push_back(indicator_line(items, gap));
+    }
+    return box;
+}
+
 /// A slide's objects at build step ``step``: those shown once it has played,
 /// and with ``animate`` those it plays too, each with its build, starting
 /// ``after_ms`` into the change (once the slide is in). When the last build is
-/// done is ``builds_end_at``'s. Section tokens are filled for ``line_index``
-/// (``SceneFrameRequest::line_index``).
+/// done is ``builds_end_at``'s. Section tokens and indicators are filled for
+/// ``line_index`` (``SceneFrameRequest::line_index``). An indicator has no
+/// builds: it shows at every step.
 [[nodiscard]] std::vector<SceneObject> objects_at(const build::OutputRuntime& rt,
                                                   int slide_index,
                                                   int step,
@@ -570,13 +583,27 @@ struct StepAt {
     if (at.slide == nullptr) {
         return {};
     }
-    const int section = section_at_line(sections_of(rt), line_index, slide_index).current;
+    const auto cursor = section_at_line(sections_of(rt), line_index, slide_index);
     const auto& slide = *at.slide;
     const auto& plan = *at.plan;
     std::vector<SceneObject> out;
     for (const auto& obj : slide.objects) {
+        SceneObject so;
+        so.z = obj.z;
+        so.id = obj.id;
+        so.transition = obj.transition;
         if (obj.indicator) {
-            continue;  // joins the stack with its words (append_resolved_indicators)
+            const auto items = indicator_items(rt.verse_codes, cursor, obj.indicator->look,
+                                               slide_index, rt.slide_count());
+            if (items.empty()) {
+                continue;
+            }
+            auto box = indicator_overlay(obj.indicator->box, items, obj.indicator->gap);
+            box.id = obj.id;
+            so.text = std::move(box);
+            so.object = obj.object;  // its frame, when it has one
+            out.push_back(std::move(so));
+            continue;
         }
         std::vector<SceneBuild> builds;
         if (at.animate) {
@@ -593,11 +620,7 @@ struct StepAt {
         if (!plan.shown_after.contains(obj.id) && builds.empty()) {
             continue;
         }
-        SceneObject so;
-        so.z = obj.z;
-        so.id = obj.id;
-        so.transition = obj.transition;
-        const auto words = obj.by_section.find(section);
+        const auto words = obj.by_section.find(cursor.current);
         so.text = words != obj.by_section.end() ? words->second.text : obj.text;
         so.object = words != obj.by_section.end() ? words->second.object : obj.object;
         if (!so.text && !so.object) {
@@ -608,50 +631,6 @@ struct StepAt {
         out.push_back(std::move(so));
     }
     return out;
-}
-
-/// An indicator's box with its line for this frame, labels ``gap`` spaces
-/// apart; no line when there is nothing to show.
-[[nodiscard]] layout::OverlayBox indicator_overlay(layout::OverlayBox box,
-                                                   const std::vector<IndicatorItem>& items,
-                                                   double gap)
-{
-    if (!items.empty()) {
-        box.lines.push_back(indicator_line(items, gap));
-    }
-    return box;
-}
-
-void append_resolved_indicators(SceneFrame& frame, const build::OutputRuntime& rt, int line_index)
-{
-    const auto* slide = util::at(rt.compiled_slides, frame.slide_index);
-    if (slide == nullptr) {
-        return;
-    }
-    for (const auto& obj : slide->objects) {
-        if (!obj.indicator) {
-            continue;
-        }
-        const auto items = resolve_indicator_items(
-            sections_of(rt), line_index, frame.slide_index, rt.slide_count(),
-            obj.indicator->look);
-        auto box = indicator_overlay(obj.indicator->box, items, obj.indicator->gap);
-        box.id = obj.id;
-        if (box.lines.empty()) {
-            continue;
-        }
-        // An indicator is a Freeform object like any other; its text just
-        // resolves this late. It joins the stack so it keeps its z.
-        SceneObject so;
-        so.z = obj.z;
-        so.id = obj.id;
-        so.transition = obj.transition;
-        so.text = std::move(box);
-        // Its frame, when it has one.
-        so.object = obj.object;
-        frame.objects.push_back(std::move(so));
-    }
-    std::ranges::stable_sort(frame.objects, {}, &SceneObject::z);
 }
 
 /**
@@ -1281,9 +1260,6 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
                 });
         }
         break;
-    case SceneMode::Freeform:
-        append_resolved_indicators(frame, rt, req.line_index);
-        break;
     // A media area that does not show leaves the black the media plays on.
     case SceneMode::Image:
         if (frame.image
@@ -1309,6 +1285,7 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
             frame.live->area.enabled = false;
         }
         break;
+    case SceneMode::Freeform:
     case SceneMode::Audio:
     case SceneMode::Empty:
         break;
