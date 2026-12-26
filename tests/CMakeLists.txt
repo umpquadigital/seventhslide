@@ -630,10 +630,8 @@ find_program(SEVENTHSLIDE_NODE node)
 if(SEVENTHSLIDE_NODE AND TARGET seventhslide_tests_remote_app)
     # The programs by their real paths: an .exe, a macOS bundle, a
     # multi-config generator's bin/<Config>/.
-    set(_ss_web_programs SEVENTHSLIDE_TESTS_BINARY=$<TARGET_FILE:seventhslide_tests_remote_app>)
-    if(TARGET seventhslide)
-        list(APPEND _ss_web_programs SEVENTHSLIDE_APP_BINARY=$<TARGET_FILE:seventhslide>)
-    endif()
+    set(_ss_web_programs SEVENTHSLIDE_TESTS_BINARY=$<TARGET_FILE:seventhslide_tests_remote_app>
+                         SEVENTHSLIDE_APP_BINARY=$<TARGET_FILE:seventhslide>)
     add_test(NAME remote_web_browser
         COMMAND ${CMAKE_COMMAND} -E env SEVENTHSLIDE_BUILD_DIR=${CMAKE_BINARY_DIR}
                 ${_ss_web_programs}
