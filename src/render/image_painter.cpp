@@ -11,7 +11,6 @@
 // as shapes and images, so this TU reaches into the text painter for those two.
 #include <seventhslide/render/text_painter.hpp>
 
-#include <seventhslide/model/static_media.hpp>
 #include <seventhslide/scene/paint_order.hpp>
 
 #include <QBrush>
@@ -232,7 +231,7 @@ void paint_video_object(QPainter& painter, const canvas::Object& video, bool pla
         pix = *playing;
     }
     if ((!plays || pix.isNull()) && ctx.cache != nullptr) {
-        if (const auto poster_url = model::media_ref_url(model::k_images_subdir, video.video.poster)) {
+        if (const auto poster_url = canvas::video_poster_url(video)) {
             if (const QImage poster = ctx.cache->get(*poster_url); !poster.isNull()) {
                 pix = poster;
             }
