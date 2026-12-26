@@ -227,6 +227,7 @@ add_library(seventhslide_core STATIC
     sync/gate.cpp
     sync/housekeeping.cpp
     sync/library_state.cpp
+    sync/media_json.cpp
     sync/media_pieces.cpp
     sync/member_list.cpp
     sync/projection.cpp
@@ -239,6 +240,7 @@ add_library(seventhslide_core STATIC
     sync/signed_file.cpp
     sync/snapshot.cpp
     sync/snapshot_file.cpp
+    sync/snapshot_state.cpp
     sync/state_rules.cpp
     sync/state_storage.cpp
     sync/sync_engine.cpp

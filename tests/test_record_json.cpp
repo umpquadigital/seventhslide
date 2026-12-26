@@ -373,7 +373,7 @@ TEST_CASE("Only a folder's parent is cut, and nothing else said of it", "[sync][
     constexpr std::string_view none = "is no parent of a folder that was there";
     refuses(cut("web_folders", {"name"}), none);
     refuses(cut("web_pages", {"folder_id"}), none);
-    refuses(cut("bibles", {"verses"}), "is no folder's parent");
+    refuses(cut("bibles", {"verses"}), none);
     refuses(cut("web_folders", {"parent_id", "parent_id"}), "cut already");
     refuses(cut("web_folders", {5}), "Not a text");
 

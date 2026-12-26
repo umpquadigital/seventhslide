@@ -177,11 +177,17 @@ public:
     std::set<sync::RecordId> fold(const std::vector<sync::FileChanges>& files, sync::LeftRecords left = {},
                                   std::set<sync::RecordId> also = {})
     {
-        db::Transaction together(db);
         sync::ReplicatedState folded;
         for (const auto& file : files) {
             join(folded, changes_of(file));
         }
+        return fold_state(folded, std::move(left), std::move(also));
+    }
+    /// The same, of what files or a snapshot say.
+    std::set<sync::RecordId> fold_state(const sync::ReplicatedState& folded, sync::LeftRecords left = {},
+                                        std::set<sync::RecordId> also = {})
+    {
+        db::Transaction together(db);
         storage.fold(state, folded);
         const auto before = std::exchange(view, view_of(state));
         auto written = write_projection(db, storage, state, {before, view, folded, std::move(also), std::move(left)});

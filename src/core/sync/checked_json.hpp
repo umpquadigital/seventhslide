@@ -54,17 +54,22 @@ inline const nlohmann::json& member(const nlohmann::json& j, const char* name)
     return *it;
 }
 
-/// Object ``j``'s ``name``, a whole number from ``least``, which is not below
+/// ``j``, said as ``name``, a whole number from ``least``, which is not below
 /// 0, and below ``end``.
-inline std::int64_t number_in(const nlohmann::json& j, const char* name, std::int64_t least, std::int64_t end)
+inline std::int64_t number_of(const nlohmann::json& j, const char* name, std::int64_t least, std::int64_t end)
 {
-    const auto& value = member(j, name);
     // One past 64 bits reads as one below 0.
-    const auto n = value.is_number_integer() ? value.get<std::int64_t>() : -1;
+    const auto n = j.is_number_integer() ? j.get<std::int64_t>() : -1;
     if (n < least || n >= end) {
-        refuse(std::string(name) + " is no number it may be: " + json::brief(value));
+        refuse(std::string(name) + " is no number it may be: " + json::brief(j));
     }
     return n;
+}
+
+/// Object ``j``'s ``name``, as ``number_of`` reads it.
+inline std::int64_t number_in(const nlohmann::json& j, const char* name, std::int64_t least, std::int64_t end)
+{
+    return number_of(member(j, name), name, least, end);
 }
 
 /// Object ``j``'s ``name``, of the type ``type`` and holding something; null
