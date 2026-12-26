@@ -5,17 +5,16 @@
 // of them.
 
 #include "bible_library_controller.hpp"
-#include "controller_layout.hpp"
 #include "destinations_controller.hpp"
 #include "freeform_library_controller.hpp"
 #include "web_library_controller.hpp"
 #include "library_controller.hpp"
 #include "library_registry_controller.hpp"
-#include "library_tab_layout.hpp"
 #include "line_map_model.hpp"
 #include "live_controller.hpp"
 #include "media_controller.hpp"
 #include "mixer_controller.hpp"
+#include "operator_layout.hpp"
 #include "output_list_model.hpp"
 #include "output_preview_controller.hpp"
 #include "output_settings_controller.hpp"

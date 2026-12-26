@@ -6,7 +6,7 @@ import SeventhSlide
 
 // The size of a gallery's slides or images, set by how many stand side by
 // side: - and + step it, and the slider between them runs from many small
-// ones to one across the well. Kept on this computer (ControllerLayout). A
+// ones to one across the well. Kept on this computer (OperatorLayout). A
 // double-click on the slider goes back to as many as fit at their usual size.
 Row {
     id: size
@@ -22,7 +22,7 @@ Row {
     readonly property int most: size.gallery.mostColumns
 
     function ask(columns) {
-        size.session.controllerLayout.galleryColumns = Math.max(1, Math.min(size.most, columns))
+        size.session.operatorLayout.galleryColumns = Math.max(1, Math.min(size.most, columns))
     }
 
     component StepEnd: Item {
@@ -79,7 +79,7 @@ Row {
         onPressedChanged: if (pressed) size.interacted()
 
         TapHandler {
-            onDoubleTapped: size.session.controllerLayout.galleryColumns = 0
+            onDoubleTapped: size.session.operatorLayout.galleryColumns = 0
         }
     }
 

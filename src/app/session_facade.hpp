@@ -60,8 +60,7 @@ Q_MOC_INCLUDE("font_controller.hpp")
 Q_MOC_INCLUDE("freeform_library_controller.hpp")
 Q_MOC_INCLUDE("library_controller.hpp")
 Q_MOC_INCLUDE("library_registry_controller.hpp")
-Q_MOC_INCLUDE("library_tab_layout.hpp")
-Q_MOC_INCLUDE("controller_layout.hpp")
+Q_MOC_INCLUDE("operator_layout.hpp")
 Q_MOC_INCLUDE("media_controller.hpp")
 Q_MOC_INCLUDE("tools_controller.hpp")
 Q_MOC_INCLUDE("app_updater.hpp")
@@ -118,8 +117,7 @@ class SlideEditSession;
 class FreeformLibraryController;
 class LibraryController;
 class LibraryRegistryController;
-class LibraryTabLayout;
-class ControllerLayout;
+class OperatorLayout;
 class MediaController;
 class ServiceThumbs;
 class ToolsController;
@@ -197,10 +195,9 @@ class SessionFacade : public QObject,
     Q_PROPERTY(seventhslide::app::SlideEditSession* slideEdit READ slideEdit CONSTANT)
     Q_PROPERTY(seventhslide::app::LibraryController* library READ library CONSTANT)
     Q_PROPERTY(seventhslide::app::BibleLibraryController* bibles READ bibles CONSTANT)
-    Q_PROPERTY(seventhslide::app::LibraryTabLayout* libraryTabLayout READ libraryTabLayout CONSTANT)
-    /// How the Controller is laid out on this computer (see
-    /// controller_layout.hpp).
-    Q_PROPERTY(seventhslide::app::ControllerLayout* controllerLayout READ controllerLayout CONSTANT)
+    /// How the operator window is laid out on this computer (see
+    /// operator_layout.hpp).
+    Q_PROPERTY(seventhslide::app::OperatorLayout* operatorLayout READ operatorLayout CONSTANT)
     Q_PROPERTY(seventhslide::app::MediaController* media READ media CONSTANT)
     Q_PROPERTY(seventhslide::app::FontController* fonts READ fonts CONSTANT)
     Q_PROPERTY(seventhslide::app::FreeformLibraryController* freeformLibrary READ freeformLibrary CONSTANT)
@@ -389,8 +386,7 @@ public:
     Q_INVOKABLE void closeProgram();
     [[nodiscard]] LibraryController* library() noexcept { return library_.get(); }
     [[nodiscard]] BibleLibraryController* bibles() noexcept { return bibles_.get(); }
-    [[nodiscard]] LibraryTabLayout* libraryTabLayout() noexcept { return library_tab_layout_.get(); }
-    [[nodiscard]] ControllerLayout* controllerLayout() noexcept { return controller_layout_.get(); }
+    [[nodiscard]] OperatorLayout* operatorLayout() noexcept { return operator_layout_.get(); }
     [[nodiscard]] MediaController* media() noexcept { return media_.get(); }
     [[nodiscard]] FreeformLibraryController* freeformLibrary() noexcept
     {
@@ -571,8 +567,7 @@ private:
     std::unique_ptr<ShowEngine> library_engine_;
     std::unique_ptr<LibraryController> library_;
     std::unique_ptr<BibleLibraryController> bibles_;
-    std::unique_ptr<LibraryTabLayout> library_tab_layout_;
-    std::unique_ptr<ControllerLayout> controller_layout_;
+    std::unique_ptr<OperatorLayout> operator_layout_;
     std::unique_ptr<MediaController> media_;
     /// Copies background themes into Freeform slides.
     std::unique_ptr<BackgroundThemeCopier> bg_copier_;
