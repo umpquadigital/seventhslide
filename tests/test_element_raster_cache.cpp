@@ -507,9 +507,8 @@ TEST_CASE("A fading picture off whole pixels, clipped or turned is drawn live",
           "[render][retained][transition]")
 {
     Fixture f;
-    sc::SceneBackground bg;
-    bg.type = seventhslide::layout::BackgroundType::Image;
-    bg.image = "/static/images/bg.png";
+    const sc::SceneBackground bg{.type = seventhslide::layout::BackgroundType::Image,
+                                 .image = "/static/images/bg.png"};
     ElementRasterCache rasters;
     const auto paint = [&](const std::function<void(QPainter&)>& place) {
         QImage target = solid_image({400, 300}, Qt::black);

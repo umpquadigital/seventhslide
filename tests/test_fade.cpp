@@ -255,9 +255,8 @@ TEST_CASE("BackgroundFadePresenter fades only on payload change", "[render][tran
 
     SECTION("another image, and the same color under another type, are changes")
     {
-        SceneBackground picture;
-        picture.type = seventhslide::layout::BackgroundType::Image;
-        picture.image = "/static/a.jpg";
+        const SceneBackground picture{.type = seventhslide::layout::BackgroundType::Image,
+                                      .image = "/static/a.jpg"};
         SceneBackground other = picture;
         other.image = "/static/b.jpg";
         SceneBackground clear = a;

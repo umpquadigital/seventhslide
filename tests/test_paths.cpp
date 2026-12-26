@@ -27,17 +27,17 @@ PathEnvironment make_env(std::map<std::string, std::string> vars,
                          fs::path home,
                          std::string platform)
 {
-    PathEnvironment env;
-    env.platform_id = std::move(platform);
-    env.home_dir = [home] { return home; };
-    env.get_env = [vars = std::move(vars)](std::string_view name) -> std::optional<std::string> {
-        const auto it = vars.find(std::string{name});
-        if (it == vars.end()) {
-            return std::nullopt;
-        }
-        return it->second;
+    return {
+        .get_env = [vars = std::move(vars)](std::string_view name) -> std::optional<std::string> {
+            const auto it = vars.find(std::string{name});
+            if (it == vars.end()) {
+                return std::nullopt;
+            }
+            return it->second;
+        },
+        .home_dir = [home = std::move(home)] { return home; },
+        .platform_id = std::move(platform),
     };
-    return env;
 }
 
 /// An environment variable set to ``value`` until this goes, then as it was.

@@ -12,7 +12,6 @@
 #include <string>
 
 using seventhslide::build::LayoutResult;
-using seventhslide::layout::SlideGroup;
 using seventhslide::build::compute_song_layout;
 using seventhslide::build::should_show_title_upcoming;
 using seventhslide::build::show_upcoming_on_title;
@@ -59,11 +58,9 @@ TEST_CASE("show_upcoming_on_title matches the golden fixture", "[layout][title]"
             result.lines.push_back(std::move(line));
         }
         for (const auto& g : c.at("base_groups")) {
-            SlideGroup sg;
-            sg.indices = g.at("indices").get<std::vector<int>>();
-            sg.active_count = g.at("active_count").get<int>();
-            sg.is_title = g.value("is_title", false);
-            result.groups.push_back(std::move(sg));
+            result.groups.push_back({.indices = g.at("indices").get<std::vector<int>>(),
+                                     .active_count = g.at("active_count").get<int>(),
+                                     .is_title = g.value("is_title", false)});
         }
         for (std::size_t i = 0; i < result.groups.size(); ++i) {
             if (result.groups[i].is_title) {

@@ -399,9 +399,8 @@ TEST_CASE("Letterbox bars show a colour background and nothing else of it", "[re
     {
         frame.background.type = seventhslide::layout::BackgroundType::Color;
         frame.background.color = "#ffffff";
-        SceneBackground from;
-        from.type = seventhslide::layout::BackgroundType::Color;
-        from.color = "#000000";
+        const SceneBackground from{.type = seventhslide::layout::BackgroundType::Color,
+                                   .color = "#000000"};
         auto pres = seventhslide::render::ScenePresentation::still(frame);
         pres.background_outgoing = &from;
         pres.background_progress = 0.5;
