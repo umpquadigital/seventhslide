@@ -51,7 +51,7 @@ bool AudioDecoder::open(const std::string& path)
         return static_cast<const std::atomic<bool>*>(flag)->load() ? 1 : 0;
     };
     raw->interrupt_callback.opaque = const_cast<void*>(static_cast<const void*>(&interrupt_));
-    if (avformat_open_input(&raw, path.c_str(), nullptr, nullptr) < 0) {
+    if (open_media_file(&raw, path) < 0) {
         return false;  // avformat_open_input freed the context
     }
     FormatPtr format(raw);

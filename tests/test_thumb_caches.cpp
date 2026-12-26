@@ -396,6 +396,11 @@ TEST_CASE("grab_video_frame is null for a file with no picture", "[app][thumbs]"
 
     write_file(tmp.path / "junk.mp4", "not a video");
     REQUIRE(grab_video_frame(tmp.path / "junk.mp4", 512).isNull());
+
+    // One that names another file is not that file.
+    fs::copy_file(fixtures_dir("video") / "solid_3366cc_64x36.mp4", tmp.path / "other.mp4");
+    write_file(tmp.path / "list.mp4", "ffconcat version 1.0\nfile other.mp4\n");
+    REQUIRE(grab_video_frame(tmp.path / "list.mp4", 512).isNull());
 }
 
 TEST_CASE("video_thumb_path keeps the whole filename apart from image thumbs", "[app][thumbs]")

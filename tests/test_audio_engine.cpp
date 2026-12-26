@@ -1548,6 +1548,17 @@ TEST_CASE("StereoResampler refuses sound it cannot mix, and drops what it held",
     }
 }
 
+TEST_CASE("AudioFilePlayer does not play the file another names", "[audio][player]")
+{
+    const seventhslide::test::TempDir dir;
+    std::filesystem::copy_file(fixture("audio/tone_440hz_1s.mp3"), dir.path / "other.mp3");
+    std::ofstream(dir.path / "list.mp3") << "ffconcat version 1.0\nfile other.mp3\n";
+    audio::AudioFilePlayer player;
+    REQUIRE(player.load((dir.path / "list.mp3").string(), false));
+    REQUIRE(player.wait_buffered(5s));
+    CHECK_FALSE(player.has_media());
+}
+
 TEST_CASE("AudioFilePlayer plays mono at full level on both sides", "[audio][player]")
 {
     constexpr std::size_t frames = audio::k_sample_rate / 4;

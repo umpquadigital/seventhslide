@@ -1,6 +1,7 @@
 #include "seventhslide/media/convert.hpp"
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/media/containers.hpp"
 #include "seventhslide/util/find.hpp"
 #include "seventhslide/util/numbers.hpp"
 #include "seventhslide/util/strings.hpp"
@@ -628,12 +629,18 @@ std::vector<std::string> convert_tags(const ConvertChoice& choice,
     return tags;
 }
 
+/// What a file of the library is read as, for ``-format_whitelist``.
+std::string containers()
+{
+    return std::string(k_media_containers) + "," + std::string(k_picture_containers);
+}
+
 } // namespace
 
 std::vector<std::string> ffprobe_args(const fs::path& source)
 {
     return {"-v", "error", "-print_format", "json", "-show_format", "-show_streams",
-            source.string()};
+            "-format_whitelist", containers(), source.string()};
 }
 
 std::optional<MediaProbe> parse_probe(std::string_view json_text)
@@ -949,7 +956,8 @@ std::vector<std::string> frame_args(const fs::path& source,
 {
     char at[32];
     std::snprintf(at, sizeof at, "%.3f", at_s > 0.0 ? at_s : 0.0);
-    return {"-hide_banner", "-y", "-v", "error", "-ss", at, "-i", source.string(),
+    return {"-hide_banner", "-y", "-v", "error", "-ss", at,
+            "-format_whitelist", containers(), "-i", source.string(),
             "-frames:v", "1", "-vf", "scale=-2:" + std::to_string(height),
             "-update", "1", "-f", "image2", "-c:v", "mjpeg", "-q:v", "4", dest.string()};
 }
@@ -1016,7 +1024,8 @@ std::vector<std::string> ffmpeg_args(const ConvertChoice& choice,
     // -y: the staging file is ours to overwrite. No -nostdin: q on stdin
     // stops it cleanly. -v error: stderr is only what went wrong.
     std::vector<std::string> args = {"-hide_banner", "-y", "-v", "error", "-nostats",
-                                     "-progress", "pipe:1", "-i", source_path.string()};
+                                     "-progress", "pipe:1", "-format_whitelist", containers(),
+                                     "-i", source_path.string()};
     std::vector<std::string> coding = std::visit(
         [&source](const auto& c) -> std::vector<std::string> {
             using T = std::decay_t<decltype(c)>;
