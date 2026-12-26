@@ -44,6 +44,7 @@ using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
 using seventhslide::test::cell;
 using seventhslide::test::DiskFacade;
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::row_with;
 using seventhslide::test::save_picture;
@@ -223,8 +224,7 @@ TEST_CASE("Imported audio is registered, lands in its folder and refuses other f
 
 TEST_CASE("An import for an unknown media kind still reports", "[app][media][import]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     auto& media = *facade.media();
     const auto result =
         wait_for_import(media, media.importMedia(static_cast<MediaKindQml::Kind>(7), {}, -1));
@@ -294,8 +294,7 @@ TEST_CASE("An image imported into a folder deleted meanwhile lands loose, and ca
 TEST_CASE("A file adopted with others into a folder deleted meanwhile lands loose",
           "[app][media][import]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     auto& media = *facade.media();
     const auto folder = media.library(MediaKindQml::Image)->createFolder(QStringLiteral("Gone"));
     REQUIRE(folder > 0);
@@ -320,8 +319,7 @@ TEST_CASE("A file adopted with others into a folder deleted meanwhile lands loos
 TEST_CASE("Of files adopted together, those in before one that fails are there to be removed",
           "[app][media][import]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     auto& importer = facade.media()->importer();
     const auto images = facade.media_root() / "images";
     fs::create_directories(images);

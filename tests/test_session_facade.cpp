@@ -102,8 +102,7 @@ TEST_CASE("App settings are saved and read back", "[app]")
 
 TEST_CASE("A remote PIN shorter than six digits is refused, and nothing is saved", "[app]")
 {
-    const seventhslide::test::TempDir tmp;
-    LibrariesFacade facade(tmp.path);
+    InOwnFolder<LibrariesFacade> facade;
     const auto save = [&facade](const QString& pin) {
         return facade.updateAppSettings({{QStringLiteral("remotePin"), pin},
                                          {QStringLiteral("organizationName"), pin}});
@@ -369,8 +368,7 @@ TEST_CASE("A library deleted just after a video played from it has no file of it
 {
     using seventhslide::render::MpvMediaPlayer;
     using namespace std::chrono_literals;
-    const seventhslide::test::TempDir tmp;
-    LibrariesFacade facade(tmp.path);
+    InOwnFolder<LibrariesFacade> facade;
     auto* libraries = facade.libraries();
     const auto first = libraries->activeLibraryId();
     REQUIRE(libraries->createLibrary(QStringLiteral("Kids")).isEmpty());
@@ -531,8 +529,7 @@ TEST_CASE("Only a library made here starts with an output; one opened keeps what
 
 TEST_CASE("A library refuses an output past the most it may have", "[app][library][outputs]")
 {
-    const seventhslide::test::TempDir tmp;
-    LibrariesFacade facade(tmp.path);
+    InOwnFolder<LibrariesFacade> facade;
     facade.library_show().session().outputs().resize(seventhslide::model::k_max_outputs);
     const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Spare"));
     CHECK(created.value(QStringLiteral("error")).toString().contains(QStringLiteral("at most 64 outputs")));
@@ -916,8 +913,7 @@ TEST_CASE("A profile switch leaves a service's items as they are, and what they 
 TEST_CASE("Closing a library writes nothing to its style profile, and the next switch saves it",
           "[app][library]")
 {
-    const seventhslide::test::TempDir tmp;
-    LibrariesFacade facade(tmp.path);
+    InOwnFolder<LibrariesFacade> facade;
     const auto stored = [&](qint64 id) {
         return facade.open_library().profile_repository()->get(id)->data;
     };
@@ -1083,8 +1079,7 @@ TEST_CASE("A viewed library made writable while open takes what opening it put r
 
 TEST_CASE("Whether a library opens read-only is asked of the library opening", "[app][library]")
 {
-    const seventhslide::test::TempDir tmp;
-    LibrariesFacade facade(tmp.path);
+    InOwnFolder<LibrariesFacade> facade;
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
     std::vector<std::string> asked;
     facade.set_read_only_check([&](const std::string& id) {
@@ -1302,9 +1297,8 @@ TEST_CASE("A library that will not open rolls back to the previous one", "[app][
 
 TEST_CASE("A library switch tells of the profiles of the library it ends in", "[app][library]")
 {
-    const seventhslide::test::TempDir tmp;
     QStringList told;  // the profile in use at each tell
-    LibrariesFacade facade(tmp.path);
+    InOwnFolder<LibrariesFacade> facade;
     auto* profiles = facade.profiles();
     // Every library's first profile has the same name, so this one gets its own.
     const auto first_name = profiles->activeProfileName();
@@ -1474,8 +1468,7 @@ TEST_CASE("A failure with no return value reaches the operator", "[app][errors]"
 // so each one is fired here and its effect checked.
 TEST_CASE("The facade follows what every controller announces", "[app][wiring]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     QSignalSpy session_changed(&facade.library_show(), &ShowConsole::sessionChanged);
     QSignalSpy frames(&facade.library_show().engine(), &ShowEngine::framesChanged);
 

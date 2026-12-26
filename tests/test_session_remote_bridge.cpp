@@ -66,6 +66,7 @@
 
 using namespace seventhslide::test::rundown_adds;
 using seventhslide::test::DiskFacade;
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::insert_song;
 using seventhslide::test::new_stack;
@@ -1395,8 +1396,7 @@ TEST_CASE("Bridge: a media thumb is decoded on the worker", "[app][remote][bridg
 TEST_CASE("Bridge: a stale Freeform tile is painted and stored on the worker",
           "[app][remote][bridge]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     Remote bridge{facade};
 
     auto doc = seventhslide::freeform::make_document(
@@ -1537,8 +1537,7 @@ namespace {
 
 /// The sample library open on disk, with an output, and a remote on it.
 struct SampleFixture {
-    seventhslide::test::TempDir dir;
-    DiskFacade facade{dir.path};
+    InOwnFolder<DiskFacade> facade;
     seventhslide::test::SampleLibrary lib;
     /// What the remote names ``lib``'s records by.
     struct Uids {

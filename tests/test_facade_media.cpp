@@ -129,12 +129,9 @@ TEST_CASE("SessionFacade media folder browser: navigate, and rename a file", "[a
 
 TEST_CASE("A video folder is browsed, and added to the service", "[app][media-browser]")
 {
-    MemoryFacade facade;
+    MediaFacade facade;
+    const auto root = facade.media_root();
     REQUIRE(facade.library()->createService(QStringLiteral("Vid folders")) > 0);
-
-    const seventhslide::test::TempDir tmp;
-    const auto& root = tmp.path;
-    facade.set_media_root(root);
 
     using seventhslide::db::MediaKind;
     // Registered under the names they have.
@@ -162,12 +159,9 @@ TEST_CASE("A video folder is browsed, and added to the service", "[app][media-br
 
 TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[app][media-browser][audio]")
 {
-    MemoryFacade facade;
-
-    const seventhslide::test::TempDir tmp;
-    const auto& root = tmp.path;
+    MediaFacade facade;
+    const auto root = facade.media_root();
     const auto audio = root / "audio";
-    facade.set_media_root(root);
 
     using seventhslide::db::MediaKind;
     // Registered under the names they have. notes.txt sits in the folder but
@@ -456,8 +450,7 @@ TEST_CASE("A library deleted just after it was left does not come back with a th
 
 TEST_CASE("A video row gets its thumbnail once its frame is made", "[app][media][thumbs]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
 
     using seventhslide::db::MediaKind;
     const auto videos = facade.media_root() / "videos";
@@ -490,8 +483,7 @@ TEST_CASE("A video row gets its thumbnail once its frame is made", "[app][media]
 
 TEST_CASE("A media listing looks at its files off the window's thread", "[app][media][thumbs]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
 
     using seventhslide::db::MediaKind;
     const auto images = facade.media_root() / "images";
@@ -530,8 +522,7 @@ TEST_CASE("A media listing looks at its files off the window's thread", "[app][m
 TEST_CASE("Media that arrives after its rows shows in them without reopening",
           "[app][media][thumbs]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
 
     // Named by the library, and not here yet.
     using seventhslide::db::MediaKind;

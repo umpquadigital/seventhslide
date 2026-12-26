@@ -603,11 +603,8 @@ void put_late_picture(const SessionFacade& facade, const QColor& colour)
 TEST_CASE("A painted item paints again as a file arrives in the session it holds, and in no other",
           "[app][preview]")
 {
-    seventhslide::test::TempDir first_dir;
-    seventhslide::test::TempDir second_dir;
-    auto first = std::make_unique<SessionFacade>();
-    REQUIRE(first->open_database(first_dir.path / "library.db"));
-    DiskFacade second(second_dir.path);
+    auto first = std::make_unique<InOwnFolder<DiskFacade>>();
+    InOwnFolder<DiskFacade> second;
 
     QQuickWindow window;
     window.resize(64, 36);
@@ -1311,8 +1308,7 @@ TEST_CASE("Where videos wait for Play, one sent live shows its first picture unt
 TEST_CASE("Where videos wait for Play, one played to its end in Preview is taken back at its start",
           "[app][mpv][preview]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     copy_video("solid_3366cc_64x36.mp4", facade.media_root() / "videos" / "clip.mp4");
     REQUIRE(facade.updateAppSettings({{QStringLiteral("autoplayVideos"), false}}).isEmpty());
     auto& show = facade.library_show();
@@ -2161,8 +2157,7 @@ TEST_CASE("A theme's background video plays from the frames the outputs are give
 {
     // Found in the one composition a change makes for the outputs (none is
     // composed only to look for it), and let go when the stage is cleared.
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     copy_video("solid_3366cc_64x36_20s.mp4", facade.media_root() / "theme_backgrounds" / "loop.mp4");
     auto main = make_main();
     seventhslide::test::set_look(main, {{"background_type", "video"},
@@ -2215,8 +2210,7 @@ TEST_CASE("An output keeps its background video's picture for the change from it
     // Or for the one it thaws with, when it is frozen as its theme changes.
     const bool freeze = GENERATE(false, true);
     CAPTURE(freeze);
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     copy_video("solid_3366cc_64x36_20s.mp4", facade.media_root() / "theme_backgrounds" / "loop.mp4");
     auto main = make_main();
     seventhslide::test::set_look(main, {{"background_type", "video"},
@@ -2284,8 +2278,7 @@ TEST_CASE("A background video's end fades into its start each time it comes roun
           "[app][video][mpv]")
 {
     // Red, then blue: a picture with both is the end blended into the start.
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     copy_video("red_then_blue_64x36_2s.mp4", facade.media_root() / "theme_backgrounds" / "loop.mp4");
     const auto show_with_fade = [&](int fade_ms) {
         auto main = make_main();
@@ -2331,8 +2324,7 @@ TEST_CASE("A background video's end fades into its start each time it comes roun
 TEST_CASE("A background video plays beside a content video an output leaves out",
           "[app][video][mpv]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     copy_video("solid_3366cc_64x36_20s.mp4", facade.media_root() / "theme_backgrounds" / "loop.mp4");
     copy_video("solid_3366cc_64x36_20s.mp4", facade.media_root() / "videos" / "clip.mp4");
 
@@ -2727,8 +2719,7 @@ TEST_CASE("A video sent back to Preview shows its own picture there, not the one
           "[app][mpv][preview]")
 {
     // Red, then blue.
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     copy_video("red_then_blue_64x36_2s.mp4", facade.media_root() / "videos" / "clip.mp4");
     REQUIRE(facade.updateAppSettings({{QStringLiteral("autoplayVideos"), false}}).isEmpty());
     auto& show = facade.library_show();
@@ -3098,8 +3089,7 @@ TEST_CASE("A service's audio item is renamed and given fades of its own without 
 
 TEST_CASE("A service's fades end as its library closes", "[app][audio][service][library]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path);
+    InOwnFolder<LibrariesFacade> facade;
     set_output_fades(facade, QStringLiteral("Main"), 0, 900);
     const auto main_id = output_id(facade, QStringLiteral("Main"));
     const auto stack = facade.library_show().stacks()->focusedStackId().toStdString();

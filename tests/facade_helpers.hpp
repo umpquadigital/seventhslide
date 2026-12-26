@@ -54,6 +54,12 @@ struct LibrariesFacade : app::SessionFacade {
     }
 };
 
+/// ``Facade`` in a folder of its own, deleted after it.
+template <class Facade>
+struct InOwnFolder : private TempDir, Facade {
+    InOwnFolder() : Facade(static_cast<const TempDir&>(*this).path) {}
+};
+
 /// Put a song in the open library; its id. The lists show it once they are
 /// read again. An empty ``order`` stores none: read back, the song has the order
 /// its words are in.

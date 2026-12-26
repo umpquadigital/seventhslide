@@ -333,7 +333,6 @@ TEST_CASE("Only Bibles switched on are offered, and the selection follows", "[ap
 TEST_CASE("A library opens on the Bible last used in it on this computer", "[app][bible]")
 {
     const seventhslide::test::TempDir dir;
-    const seventhslide::test::TempDir other_dir;
     qint64 web = 0;
     {
         DiskFacade facade(dir.path);
@@ -345,7 +344,7 @@ TEST_CASE("A library opens on the Bible last used in it on this computer", "[app
     }
     {
         // Another library keeps its own.
-        DiskFacade other(other_dir.path);
+        InOwnFolder<DiskFacade> other;
         const auto kjv = other.bible_repo()->import_bible("King James", "", {});
         REQUIRE(other.bibles()->selectBible(kjv));
     }
@@ -1257,12 +1256,9 @@ TEST_CASE("SessionFacade renaming a video retitles it and leaves its file alone"
           "[app][services][media]")
 {
     // The file's name never changes, so nothing that plays it can break.
-    MemoryFacade facade;
-
-    const seventhslide::test::TempDir tmp_dir;
-    const auto& tmp = tmp_dir.path;
-    facade.set_media_root(tmp);
-    seventhslide::test::write_file(tmp / "videos" / "a1b2.mp4", "v");
+    MediaFacade facade;
+    const auto root = facade.media_root();
+    seventhslide::test::write_file(root / "videos" / "a1b2.mp4", "v");
     facade.media_repo()->upsert_file(MediaKind::Video, "a1b2.mp4", "clip.mp4");
 
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
@@ -1277,7 +1273,7 @@ TEST_CASE("SessionFacade renaming a video retitles it and leaves its file alone"
     REQUIRE_FALSE(renamed.contains(QStringLiteral("error")));
     CHECK(renamed.value(QStringLiteral("filename")).toString() == QStringLiteral("a1b2.mp4"));
     CHECK(facade.media()->title_of(MediaKind::Video, "a1b2.mp4") == "outro.mp4");
-    CHECK(std::filesystem::exists(tmp / "videos" / "a1b2.mp4"));
+    CHECK(std::filesystem::exists(root / "videos" / "a1b2.mp4"));
 
     // The row still plays the same file, under the title it was added with.
     const auto& items = facade.library_show().session().service_items();
@@ -1291,10 +1287,8 @@ TEST_CASE("SessionFacade titles media by the library's titles, not the file name
 {
     // Files are stored under opaque names; what the operator reads, in the
     // rundown and on the live controls, is the title the library gives them.
-    MemoryFacade facade;
-    const seventhslide::test::TempDir tmp_dir;
-    facade.set_media_root(tmp_dir.path);
-    seventhslide::test::write_file(tmp_dir.path / "videos" / "77c1.mp4", "v");
+    MediaFacade facade;
+    seventhslide::test::write_file(facade.media_root() / "videos" / "77c1.mp4", "v");
     auto* repo = facade.media_repo();
     repo->upsert_file(MediaKind::Image, "3f2a.png", "Sunrise.png");
     repo->upsert_file(MediaKind::Video, "77c1.mp4", "Countdown.mp4");
