@@ -160,6 +160,17 @@ TEST_CASE("The slide editor's output picker lists the item's outputs in their ow
     QTest::qWait(0);
     CHECK(picker->property("value").toString() == QStringLiteral("Stage"));
     CHECK(listed() == both);
+
+    // One switched off from the web remote goes, unless it is the one shown.
+    auto* outputs = facade.library_show().outputSettings();
+    REQUIRE(outputs->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
+    CHECK(listed() == both);
+    facade.slideEdit()->setOutput(QStringLiteral("Main"));
+    REQUIRE(listed() == QStringList{QStringLiteral("Main")});
+    REQUIRE(outputs->setOutputOn(QStringLiteral("Stage"), true).isEmpty());
+    CHECK(listed() == both);
+    REQUIRE(outputs->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
+    CHECK(listed() == QStringList{QStringLiteral("Main")});
 }
 
 TEST_CASE("Reopening the slide editor lays out its slide list without a binding loop", "[ui][scrollbar]")
