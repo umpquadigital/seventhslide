@@ -17,7 +17,6 @@ DropdownField {
     /// What it says when more than three are ticked, counting
     /// ``checkedCount``.
     property string manyText: qsTr("%n selected", "", field.checkedCount)
-    readonly property bool menuOpen: menu.visible
     signal toggled(string id)
 
     function isChecked(id) {

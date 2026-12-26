@@ -531,7 +531,7 @@ Window {
     auto* field = window->property("field").value<QQuickItem*>();
     REQUIRE(field != nullptr);
     click(window, centre_of(field));
-    REQUIRE(QTest::qWaitFor([&] { return field->property("menuOpen").toBool(); }, 5000));
+    REQUIRE(QTest::qWaitFor([&] { return field->property("open").toBool(); }, 5000));
     QTest::keyClick(window, Qt::Key_Down);
     QTest::keyClick(window, Qt::Key_Down);
     for (const int ticked : {1, 2}) {

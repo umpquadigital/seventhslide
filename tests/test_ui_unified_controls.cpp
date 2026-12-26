@@ -225,7 +225,7 @@ Window {
     QObject* field = window->property("field").value<QObject*>();
     REQUIRE(field != nullptr);
     click(window, centre_of(qobject_cast<QQuickItem*>(field)));
-    REQUIRE(field->property("menuOpen").toBool());
+    REQUIRE(field->property("open").toBool());
 
     // Popups sit in the window's overlay, under its content item.
     QQuickItem* overlay = window->contentItem();
@@ -233,18 +233,18 @@ Window {
     REQUIRE(songs != nullptr);
     click(window, centre_of(songs));
     CHECK(window->property("ticked").toStringList() == QStringList{QStringLiteral("songs")});
-    CHECK(field->property("menuOpen").toBool());
+    CHECK(field->property("open").toBool());
 
     QQuickItem* bible = visible_text_under(overlay, QStringLiteral("Scripture"));
     REQUIRE(bible != nullptr);
     click(window, centre_of(bible));
     CHECK(window->property("ticked").toStringList()
           == (QStringList{QStringLiteral("songs"), QStringLiteral("bible")}));
-    CHECK(field->property("menuOpen").toBool());
+    CHECK(field->property("open").toBool());
 
     // A click elsewhere closes it.
     click(window, QPoint(390, 290));
-    CHECK_FALSE(field->property("menuOpen").toBool());
+    CHECK_FALSE(field->property("open").toBool());
 }
 
 TEST_CASE("An icon picker hands back the glyph chosen and closes", "[ui][unified]")
