@@ -52,6 +52,24 @@ struct DamagedFile : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
+/// A file as its writer made it that says what no computer takes.
+struct RefusedFile : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
+/// Where a file is from, as its body says. The computer's name and the time are
+/// for people: nothing goes by them.
+struct FileOrigin {
+    /// The library's uid.
+    std::string library;
+    /// The name its writer goes by; empty for none.
+    std::string computer;
+    /// When it was written (``now_utc``).
+    std::string time;
+
+    friend bool operator==(const FileOrigin&, const FileOrigin&) = default;
+};
+
 /// What proves a file's content without the file. Two of one content are told
 /// by their digests: a key may sign one text in more ways than one.
 struct Stamp {
@@ -59,6 +77,8 @@ struct Stamp {
     std::string digest;
     /// The file's signature, in base64.
     std::string signature;
+
+    friend bool operator==(const Stamp&, const Stamp&) = default;
 };
 
 /// A file read, its signature checked.

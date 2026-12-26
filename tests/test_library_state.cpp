@@ -16,6 +16,7 @@
 #include <seventhslide/sync/library_state.hpp>
 #include <seventhslide/sync/projection_writer.hpp>
 #include <seventhslide/sync/rows.hpp>
+#include <seventhslide/sync/sync_store.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -907,6 +908,56 @@ TEST_CASE("A viewer that joins knows whose library it has before the file that s
     CHECK(db::library_uid(vi.db) == uid('f'));
     CHECK(vi.row(song('1')));
     CHECK(vi.stored.empty());
+}
+
+TEST_CASE("Work counts past all that was read, as far as others take it", "[db][sync][state]")
+{
+    const auto far_ahead = sync::k_max_counter - 1;
+    const auto sends = [](Library& library, std::int64_t counter_read) {
+        library.write(song('1'), {{"title", std::to_string(library.stored.size())}, {"lyrics", ""}});
+        library.state->take({}, counter_read);
+        return library.stored.back().counter;
+    };
+    Library zoe;
+    SECTION("of what was sent")
+    {
+        zoe.state->begin(zoe.who, {});
+        CHECK(sends(zoe, 5) == 6);
+        CHECK(sends(zoe, 5) == 7);
+        CHECK(sends(zoe, 2047) == 2048);
+        // One whose writer's earlier file is missing may count anything.
+        CHECK(sends(zoe, far_ahead) == sync::most_counter(4));
+        CHECK(sends(zoe, far_ahead) == sync::most_counter(5));
+    }
+    SECTION("of a copy")
+    {
+        Computer ada("ada");
+        ada.create(song('1'), {{"title", "Hope"}});
+        ada.send();
+        ada.write(song('1'), "title", "Ada's");
+        ada.send();
+        ada.write(song('1'), "title", "Ada's own");
+        ada.send();
+        zoe.sync({files_of(ada).front()});
+        CHECK(sends(zoe, 0) == 2);
+        auto rest = files_of(ada);
+        rest.erase(rest.begin());
+        zoe.state->take(rest, far_ahead);
+        CHECK(zoe.stored.size() == 2);
+        CHECK(zoe.stored.back().counter == sync::most_counter(5));
+    }
+    SECTION("of what follows her own, whatever that counts")
+    {
+        // Sent before a commit that failed, when she held more.
+        FileChanges own;
+        own.file = {"zoe", 1};
+        own.last = 1;
+        own.counter = 5000;
+        zoe.stored.push_back(own);
+        zoe.state->begin(zoe.who, zoe.stored);
+        CHECK(sends(zoe, 0) == 5001);
+        CHECK(sends(zoe, far_ahead) == 5002);
+    }
 }
 
 TEST_CASE("A song or a document changed on two computers keeps both", "[db][sync][copies]")

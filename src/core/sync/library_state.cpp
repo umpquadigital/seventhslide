@@ -229,6 +229,14 @@ std::set<RecordId> LibraryState::to_compare()
     return state_.absorbed.empty() ? every_record(db_, view_) : records_to_compare(db_, view_);
 }
 
+/// The counter of this computer's next file: past all in the state, and past
+/// ``counter_read`` as far as others, holding what the state holds, take it.
+std::int64_t LibraryState::next_counter(std::int64_t counter_read) const
+{
+    const auto most = most_counter(files_counted(state_.absorbed) + 1);
+    return std::max(state_.greatest_counter + 1, std::min(counter_read + 1, most));
+}
+
 /// What the rows say was done, for files from ``counter`` on.
 std::optional<FileChanges> LibraryState::done_here(std::int64_t counter)
 {
@@ -266,7 +274,7 @@ std::set<RecordId> LibraryState::take(const std::vector<FileChanges>& files, std
     auto also = hidden_by_own_;
     const auto together = read_then_lock([&] {
         if (computer_.edits) {
-            done = done_here(std::max(state_.greatest_counter, counter_read) + 1);
+            done = done_here(next_counter(counter_read));
         } else {
             also = records_to_compare(db_, view_);
         }
@@ -338,7 +346,7 @@ void LibraryState::fold_with_copies(const std::vector<FileChanges>& files, std::
     }
     const auto& machine = computer_.machines.back();
     FileChanges made{.file = {machine, count_of(state_.absorbed, machine) + 1},
-                     .counter = std::max(state_.greatest_counter, counter_read) + 1,
+                     .counter = next_counter(counter_read),
                      .seen = state_.absorbed,
                      .records = std::move(copies)};
     made.seen.erase(machine);

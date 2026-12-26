@@ -72,7 +72,9 @@ public:
     /// Puts what the user did in files of its own, then folds ``files`` in, with
     /// the copies they ask for. All that one computer sent in one go is in
     /// ``files`` together. ``counter_read`` is the greatest counter of any file
-    /// read for this sync. The records written.
+    /// read for this sync but those that wait for their counter: what is sent
+    /// counts past it, but no further than others take it (``most_counter``).
+    /// The records written.
     std::set<RecordId> take(const std::vector<FileChanges>& files, std::int64_t counter_read);
 
     /// What was done here and not sent goes at the next ``begin``: this computer
@@ -83,6 +85,7 @@ private:
     void load();
     [[nodiscard]] std::unique_ptr<db::Transaction> read_then_lock(const std::function<void()>& read);
     [[nodiscard]] std::set<RecordId> to_compare();
+    [[nodiscard]] std::int64_t next_counter(std::int64_t counter_read) const;
     [[nodiscard]] std::optional<FileChanges> done_here(std::int64_t counter);
     [[nodiscard]] LeftRecords left_since(const std::vector<FileChanges>& own);
     void end_last(std::vector<FileChanges>& own);
