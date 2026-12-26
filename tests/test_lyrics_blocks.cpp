@@ -239,6 +239,11 @@ TEST_CASE("parse_verses plain blank-line split", "[parse][lyrics]")
     const auto no_suppress = parse_verses("Para one", "t1 v1", false);
     REQUIRE(no_suppress.verse_codes == std::vector<std::string>{""});
     REQUIRE(no_suppress.verses == std::vector<std::string>{"Para one"});
+
+    // Any run of blank lines is one break, and a verse has no spaces around it.
+    const auto uneven = parse_verses("One\nline\n\n\n\n  Two  \n\n   \n\nThree\n", "v1");
+    REQUIRE(uneven.verses == std::vector<std::string>{"One\nline", "Two", "Three"});
+    REQUIRE(uneven.verse_codes == std::vector<std::string>{"", "", ""});
 }
 
 TEST_CASE("parse_verses plays nothing for an order naming nothing the lyrics have",
