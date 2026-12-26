@@ -30,12 +30,6 @@
 
 namespace seventhslide::scene {
 
-SceneBackground background_of(const theme::ResolvedTheme& theme,
-                              const std::optional<layout::BackgroundFill>& fill)
-{
-    return fill ? *fill : theme.background;
-}
-
 namespace {
 
 /// Where the theme puts a picture, video, page or live source on the frame.
@@ -986,15 +980,13 @@ SceneTextContent build_bible_text_content(std::string_view slide_text,
 std::vector<SceneObjectVideo> object_videos_at(const build::OutputRuntime& rt, int slide_index, int step)
 {
     std::vector<SceneObjectVideo> out;
-    const auto* slide = util::at(rt.compiled_slides, slide_index);
-    if (slide == nullptr) {
+    const auto at = step_at(rt, slide_index, step, false);
+    if (at.slide == nullptr) {
         return out;
     }
-    const int last = static_cast<int>(slide->steps.size()) - 1;
-    const auto& plan = slide->steps[static_cast<std::size_t>(std::clamp(step, 0, last))];
-    for (const auto& obj : slide->objects) {
+    for (const auto& obj : at.slide->objects) {
         if (!obj.object || obj.object->type != canvas::ObjectType::Video
-            || !plan.shown_after.contains(obj.id)) {
+            || !at.plan->shown_after.contains(obj.id)) {
             continue;
         }
         const auto url = canvas::object_media_url(*obj.object);
@@ -1005,7 +997,7 @@ std::vector<SceneObjectVideo> object_videos_at(const build::OutputRuntime& rt, i
                        .filename = obj.object->filename,
                        .loop = obj.object->video.loop,
                        .mute = obj.object->video.mute,
-                       .plays = video_plays(*obj.object, obj.id, plan)});
+                       .plays = video_plays(*obj.object, obj.id, *at.plan)});
     }
     return out;
 }
@@ -1139,7 +1131,8 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
 
     const theme::ResolvedTheme& theme = rt.theme_for_slide(slide_index);
     const auto* own_background = util::at(rt.slide_bg_overrides, slide_index);
-    frame.background = background_of(theme, own_background ? *own_background : std::nullopt);
+    frame.background =
+        own_background != nullptr && *own_background ? **own_background : theme.background;
     frame.background_blanks = theme.background.blanks && shows_background_theme(req.mode);
     const auto timing = frame_timing(req);
     frame.content_transition = timing.content;
@@ -1149,10 +1142,8 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
     // Image, video and a web page own the canvas: the background is plain
     // black, so letterboxing never reveals a theme background behind them.
     if (owns_canvas(req.mode)) {
-        frame.background.type = layout::BackgroundType::Color;
-        frame.background.color = "#000000";
-        frame.background.image.clear();
-        frame.background.video.clear();
+        frame.background =
+            SceneBackground{.type = layout::BackgroundType::Color, .color = "#000000"};
     }
     // Audio paints nothing, background included, so the stacks behind it show.
     if (req.mode == SceneMode::Audio) {
