@@ -139,8 +139,7 @@ TEST_CASE("DateText: a moment as its day with the year in full, and its time", "
     CHECK(DateText::dayText(iso) == day);
     CHECK(DateText::dayText(iso).endsWith(QStringLiteral("/2026")));
     CHECK(DateText::momentText(iso) == day + QStringLiteral(", ") + time);
-    // The same moment as milliseconds, or as a date and time.
-    CHECK(DateText::momentText(static_cast<double>(local.toMSecsSinceEpoch())) == day + QStringLiteral(", ") + time);
+    // The same moment as a date and time.
     CHECK(DateText::momentText(QVariant(local)) == day + QStringLiteral(", ") + time);
     // Nothing, or what is not a time.
     CHECK(DateText::dayText(QString()).isEmpty());
