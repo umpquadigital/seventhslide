@@ -236,7 +236,7 @@ TEST_CASE("A file of an earlier format or schema is refused", "[sync][file]")
 TEST_CASE("A label says which file it is, and nothing no computer would", "[sync][file]")
 {
     seventhslide::test::ensure_qt_application();
-    constexpr auto k_end = sync::k_max_counter;
+    constexpr auto k_end = sync::k_max_sequence;
     constexpr std::string_view another = "says it is another file";
     constexpr std::string_view no_number = "is no number it may be";
     const std::vector<std::pair<Change, std::string_view>> cases{
@@ -249,6 +249,7 @@ TEST_CASE("A label says which file it is, and nothing no computer would", "[sync
         {[](json& b) { b["machine"] = "laptop"; }, another},
         {[](json& b) { b["sequence"] = 42; }, another},
         {[](json& b) { b["sequence"] = 0; }, no_number},
+        {[](json& b) { b["sequence"] = sync::k_max_sequence; }, no_number},
         {[](json& b) { b["last"] = 40; }, no_number},
         {[](json& b) { b["last"] = 41 + sync::k_most_files_in_one_go; }, no_number},
         {[](json& b) { b["counter"] = 0; }, no_number},
@@ -259,6 +260,12 @@ TEST_CASE("A label says which file it is, and nothing no computer would", "[sync
         {[](json& b) { b["seen"]["../laptop"] = 1; }, "Not a computer's count"},
         {[](json& b) { b["seen"]["laptop"] = 0; }, "Not a computer's count"},
         {[](json& b) { b["seen"]["laptop"] = sync::k_max_counter; }, "Not a computer's count"},
+        {[](json& b) {
+             for (std::size_t i = 0; i < sync::k_most_computers; ++i) {
+                 b["seen"]["m" + std::to_string(i)] = 1;
+             }
+         },
+         "more computers than a library has"},
         {[](json& b) { b["computer"] = 7; }, "Not a text"},
         {[](json& b) { b["computer"] = "Office\nMac"; }, "no name one may go by"},
         {[](json& b) { b["computer"] = std::string(65, 'x'); }, "no name one may go by"},
@@ -282,6 +289,12 @@ TEST_CASE("A label says which file it is, and nothing no computer would", "[sync
     CHECK_NOTHROW(read_change_file(k_library, {"office", k_end - 1}, key().public_key(), text(alone, k_end - 1)));
     CHECK_THROWS_AS(read_change_file(k_library, {"office", k_end - 1}, key().public_key(), text(alone, k_end)),
                     RefusedFile);
+    // Nor does its writer write one past it.
+    FileChanges past;
+    past.file = {"office", k_end};
+    past.last = k_end;
+    past.counter = 1;
+    CHECK_THROWS_AS(write_change_file(k_origin, past, key()), RefusedFile);
     // Not even the writer's own store names such a library or computer.
     CHECK_THROWS_AS(write_change_file({"../library", "", k_origin.time}, sample(), key()), RefusedFile);
     auto nowhere = sample();
@@ -579,7 +592,7 @@ TEST_CASE("The largest record there may be is sent, whoever its writer has heard
     file.file = k_file;
     file.last = k_file.sequence;
     file.counter = 1;
-    for (int n = 0; n < 30000; ++n) {
+    for (std::size_t n = 0; n < sync::k_most_computers; ++n) {
         const auto number = std::to_string(n);
         file.seen[std::string(60 - number.size(), 'c') + number] = sync::k_max_counter - 1;
     }

@@ -445,6 +445,9 @@ FileCounts counts_from_json(const json& j)
     if (!j.is_object()) {
         refuse("Not counts of files: " + seventhslide::json::brief(j));
     }
+    if (j.size() > k_most_computers) {
+        refuse("Counts of the files of more computers than a library has");
+    }
     FileCounts out;
     for (const auto& [machine, count] : j.items()) {
         // One past 64 bits reads as one below 1.

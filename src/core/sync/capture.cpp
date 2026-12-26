@@ -523,8 +523,8 @@ void Capture::forget_touches_said()
     }
 }
 
-/// The room a file has besides its entries: for the counts of over 30,000
-/// computers.
+/// The room a file has besides its entries: more than its label takes, with the
+/// counts of ``k_most_computers``.
 constexpr std::int64_t k_room_beside_entries = 3LL * 1024 * 1024;
 // A record as large as may be sent has a file it fits in alone.
 static_assert(static_cast<std::int64_t>(db::k_largest_record + db::k_record_allowance) + k_room_beside_entries

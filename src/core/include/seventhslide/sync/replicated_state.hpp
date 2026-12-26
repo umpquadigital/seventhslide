@@ -31,6 +31,7 @@
 #include <nlohmann/json.hpp>
 
 #include <compare>
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -54,6 +55,11 @@ struct FileId {
 /// How many of each computer's change files something was made with, or holds:
 /// always its first ones, as a computer's files are folded in in their order.
 using FileCounts = std::map<std::string, std::int64_t>;
+
+/// No file's number reaches this, so the files of all computers can be counted.
+inline constexpr std::int64_t k_max_sequence = std::int64_t{1} << 40;
+/// The most computers that counts in a file name.
+inline constexpr std::size_t k_most_computers = 1024;
 
 /// How many of ``machine``'s files ``counts`` counts.
 [[nodiscard]] std::int64_t count_of(const FileCounts& counts, const std::string& machine);

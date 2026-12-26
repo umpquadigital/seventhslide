@@ -56,8 +56,9 @@ void check_deleted(const RecordId& id, const Ties& ties);
 [[nodiscard]] std::size_t entry_size(const RecordId& id, const Ties& ties);
 
 /// Counts as JSON has them, ``{"<machine>": 3}``. Throws for anything but an
-/// object of machine ids, each with a count from 1 and below
-/// ``k_max_counter``.
+/// object of machine ids, ``k_most_computers`` at most, each with a count from
+/// 1 and below ``k_max_counter``, not ``k_max_sequence``: a file may claim to
+/// have seen what is not written yet.
 [[nodiscard]] FileCounts counts_from_json(const nlohmann::json& j);
 
 /// Whether ``text`` in a column of its own comes back from the database as it
