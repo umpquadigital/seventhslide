@@ -1144,12 +1144,10 @@ namespace {
     const auto canvas = model::output_canvas(*oc);
     std::vector<QImage> images;
     for (auto& frame : on->frames) {
-        seventhslide::render::StillPaint still;
-        still.frame = seventhslide::scene::share_frame(std::move(frame));
-        still.size = QSize(canvas.width, canvas.height);
-        still.cache = previews.image_cache();
-        still.faces = &previews.measurer().faces();
-        auto image = seventhslide::render::paint_still(still);
+        auto image = seventhslide::render::paint_still({.frame = seventhslide::scene::share_frame(std::move(frame)),
+                                                        .size = QSize(canvas.width, canvas.height),
+                                                        .cache = previews.image_cache(),
+                                                        .faces = &previews.measurer().faces()});
         REQUIRE_FALSE(image.isNull());
         images.push_back(image.convertToFormat(QImage::Format_ARGB32));
     }
@@ -1239,10 +1237,8 @@ const std::array<QColor, 4> k_poster{QColor(220, 20, 120), QColor(255, 255, 255)
 
         first.objects = {photo, clip, shape, words, heavy};
 
-        ff::Slide second;
-        second.id = deck.output_id + "-second";
-        second.background.kind = ff::SlideBackgroundKind::Color;
-        second.background.color = "#203040";
+        ff::Slide second{.id = deck.output_id + "-second",
+                         .background = {.kind = ff::SlideBackgroundKind::Color, .color = "#203040"}};
         auto block = placed<ff::Object>(ff::ObjectType::Shape, w * 0.1, h * 0.2, w * 0.25, h * 0.25);
         block.fill.color = "#c04020";
         block.line.color = "#f0f0f0";
