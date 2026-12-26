@@ -371,8 +371,8 @@ TEST_CASE("mapping an object carries every pixel size its parts hold", "[freefor
     obj.table.columns = 1;
     obj.table.cells = {""};
     obj.table.border_width = 2;
-    nlohmann::json stored;
-    seventhslide::freeform::to_json(stored, obj);
+    obj.line_gap = 6;
+    obj.letter_spacing = 2.5;
     // Twice the size each way: every length doubles.
     const auto mapping = seventhslide::geom::CanvasMapping::stretch({960, 540}, {1920, 1080});
     seventhslide::freeform::map_object(obj, mapping);
@@ -387,23 +387,19 @@ TEST_CASE("mapping an object carries every pixel size its parts hold", "[freefor
     CHECK(obj.paragraph.margins.right == 24);
     CHECK(obj.paragraph.column_gap == 60);
     CHECK(obj.table.border_width == 4);
-    // The stored form maps to the same object.
-    seventhslide::freeform::map_object_json(stored, mapping);
-    seventhslide::freeform::Object from_stored;
-    seventhslide::freeform::from_json(stored, from_stored);
-    CHECK(from_stored == obj);
+    CHECK(obj.line_gap == 12);
+    CHECK(obj.letter_spacing == 5.0);
+    // Stored and read, it is the same object.
+    CHECK(nlohmann::json(obj).get<seventhslide::freeform::Object>() == obj);
 
-    // A part that paints nothing keeps its sizes, as the stored form, which
-    // leaves it out, cannot map them.
+    // A part that paints nothing keeps its sizes: the stored form leaves it
+    // out, and it reads back at its defaults.
     seventhslide::freeform::Object quiet;
     quiet.type = ObjectType::Text;
-    nlohmann::json quiet_stored;
-    seventhslide::freeform::to_json(quiet_stored, quiet);
+    quiet.upcoming_font_size = 20;
     seventhslide::freeform::map_object(quiet, mapping);
-    seventhslide::freeform::map_object_json(quiet_stored, mapping);
-    seventhslide::freeform::Object quiet_read;
-    seventhslide::freeform::from_json(quiet_stored, quiet_read);
-    CHECK(quiet_read == quiet);
+    CHECK(quiet.upcoming_font_size == 40);
+    CHECK(nlohmann::json(quiet).get<seventhslide::freeform::Object>() == quiet);
     CHECK(quiet.line.width == 2.0);
     CHECK(quiet.effects.shadow.blur == 8);
 }

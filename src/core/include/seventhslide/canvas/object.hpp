@@ -211,14 +211,11 @@ struct Object : BoxFrame, BoxType {
 
 /// Carry ``obj``'s geometry and every pixel size it holds (type size, gap,
 /// tracking, line width, effect sizes, margins, spacing, the table's border)
-/// through ``mapping``. A part that paints nothing (a line with no colour, an
-/// effect that is off) keeps its sizes, so the stored form, which leaves such
-/// a part out, maps to the same object. Text layout's clamps are not applied.
+/// through ``mapping``. A part that paints nothing (a line with no color, an
+/// effect that is off) keeps its sizes: the stored form leaves such a part
+/// out, and a mapped object reads back the same. Text layout's clamps are not
+/// applied.
 void map_object(Object& obj, const geom::CanvasMapping& mapping);
-
-/// ``map_object`` on a stored object, in place: only the mapped fields
-/// change, and keys the model does not know are kept.
-void map_object_json(nlohmann::json& obj, const geom::CanvasMapping& mapping);
 
 // --- a resize ------------------------------------------------------------
 //
@@ -246,13 +243,6 @@ void map_object_json(nlohmann::json& obj, const geom::CanvasMapping& mapping);
 /// text box keeps the per-axis frame it was mapped to.
 void keep_proportions(Object& obj, const BoxRect& before, geom::CanvasSize from,
                       geom::CanvasSize to);
-/// ``keep_proportions`` on a stored object, whose ``type`` says which it is.
-void keep_proportions_json(nlohmann::json& obj, const BoxRect& before, geom::CanvasSize from,
-                           geom::CanvasSize to);
-
-/// A stored object's frame (``x``, ``y``, ``w``, ``h``; a missing field reads
-/// as 0).
-[[nodiscard]] BoxRect frame_of_json(const nlohmann::json& obj);
 
 /// True for ``x``, ``y``, ``width``, ``height`` and ``rotation``, which the
 /// editors set through their geometry commands.

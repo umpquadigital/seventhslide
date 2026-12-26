@@ -97,7 +97,6 @@ template <auto... Path>
         },
         .value = value_member<Path...>,
         .map = nullptr,
-        .map_stored = nullptr,
     };
 }
 
@@ -127,7 +126,6 @@ template <auto Set, BodyFieldKind Kind, auto... Path>
         },
         .value = value_member<Path...>,
         .map = nullptr,
-        .map_stored = nullptr,
     };
 }
 
@@ -195,7 +193,6 @@ template <auto... Path>
             },
         .value = value_member<Path...>,
         .map = nullptr,
-        .map_stored = nullptr,
     };
 }
 
@@ -215,11 +212,6 @@ template <auto... Path>
     row.map = [](BodyOptions& options, const geom::CanvasMapping& mapping) {
         auto& v = field<Path...>(options);
         v = mapping.font_size(v);
-    };
-    row.map_stored = [](json& value, const geom::CanvasMapping& mapping) {
-        if (value.is_number()) {
-            value = mapping.font_size(seventhslide::json::int_value(value, 0));
-        }
     };
     return row;
 }
@@ -266,7 +258,6 @@ template <auto FromString, const auto& Choices, auto... Path>
                 values[row.designer] = to_string(field<Path...>(from));
             },
         .map = nullptr,
-        .map_stored = nullptr,
     };
 }
 
@@ -348,16 +339,6 @@ template <auto... Path>
                 auto& type = field<Path...>(options);
                 if (type.size > 0) {
                     type.size = std::max(1, mapping.font_size(type.size));
-                }
-            },
-        .map_stored =
-            [](json& value, const geom::CanvasMapping& mapping) {
-                if (!value.is_object()) {
-                    return;
-                }
-                const auto it = value.find("size");
-                if (it != value.end() && it->is_number() && it->get<double>() > 0) {
-                    *it = std::max(1, mapping.font_size(seventhslide::json::int_value(*it, 0)));
                 }
             },
     };

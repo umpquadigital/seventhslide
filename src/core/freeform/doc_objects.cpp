@@ -267,41 +267,11 @@ void map_object(Object& obj, const geom::CanvasMapping& mapping)
     obj.upcoming_font_size = mapping.font_size(obj.upcoming_font_size);
 }
 
-void map_object_json(nlohmann::json& obj, const geom::CanvasMapping& mapping)
-{
-    if (!obj.is_object() || mapping.is_identity()) {
-        return;
-    }
-    canvas::map_object_json(obj, mapping);
-    // The same clamps and fields as map_object.
-    const auto update = [&obj](const char* key, auto&& fn) {
-        const auto it = obj.find(key);
-        if (it != obj.end() && it->is_number()) {
-            *it = fn(it->template get<double>());
-        }
-    };
-    const auto whole = [](double v) { return static_cast<int>(std::lround(v)); };
-    update("line_gap", [&](double v) { return layout::clamp_overlay_line_gap(whole(v)); });
-    update("letter_spacing",
-           [&](double v) { return layout::clamp_overlay_letter_spacing(v); });
-    update("upcoming_font_size", [&](double v) { return mapping.font_size(whole(v)); });
-}
-
 void resize_object(Object& obj, geom::CanvasSize from, geom::CanvasSize to)
 {
     const canvas::BoxRect before = obj;
     map_object(obj, geom::CanvasMapping::resize(from, to));
     canvas::keep_proportions(obj, before, from, to);
-}
-
-void resize_object_json(nlohmann::json& obj, geom::CanvasSize from, geom::CanvasSize to)
-{
-    if (!obj.is_object()) {
-        return;
-    }
-    const canvas::BoxRect before = canvas::frame_of_json(obj);
-    map_object_json(obj, geom::CanvasMapping::resize(from, to));
-    canvas::keep_proportions_json(obj, before, from, to);
 }
 
 namespace {
