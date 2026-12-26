@@ -3,6 +3,7 @@
 // Image-mode content painter - themed area + object-fit.
 // Distinct from background images (background_painter.hpp). Seam: Qt Gui.
 
+#include "seventhslide/model/transition.hpp"
 #include "seventhslide/render/background_painter.hpp"
 #include "seventhslide/render/paint_context.hpp"
 #include "seventhslide/scene/paint_order.hpp"
@@ -10,6 +11,7 @@
 
 #include <QImage>
 #include <QPainter>
+#include <QRectF>
 #include <QSizeF>
 
 #include <optional>
@@ -69,5 +71,9 @@ void paint_object_step(QPainter& painter,
                        double elapsed_ms);
 
 [[nodiscard]] bool scene_objects_have_ids(const scene::SceneFrame& frame);
+
+/// The ``share`` (0 to 1) of ``whole`` that a wipe from the ``from`` side has
+/// uncovered.
+[[nodiscard]] QRectF wiped_part(const QRectF& whole, model::TransitionDirection from, double share);
 
 } // namespace seventhslide::render
