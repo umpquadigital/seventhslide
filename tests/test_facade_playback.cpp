@@ -53,6 +53,7 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 namespace refusal = seventhslide::app::refusal;
 
 using namespace seventhslide::test::facade;
+using seventhslide::audio::StripKind;
 using seventhslide::session::StackSide;
 using seventhslide::test::copy_video;
 
@@ -1689,6 +1690,20 @@ struct AudioFacade {
         REQUIRE(st != nullptr);
         return *st;
     }
+
+    /// How loud the mixer's strip ``id`` is, in dB: a stack's or a cue's, or an
+    /// output's when ``kind`` says so. One the mixer does not have is silent.
+    [[nodiscard]] float level(const std::string& id, StripKind kind = StripKind::Stack)
+    {
+        return facade.library_show().mixer()->mixer().meter(kind, id).level_db[0];
+    }
+
+    /// The outputs' picture of the video on stack ``id``; null until there is one.
+    [[nodiscard]] const QImage* picture_of(const QString& id)
+    {
+        const auto key = seventhslide::scene::content_video_key(stack(id).media_instance());
+        return seventhslide::render::source_image(&facade.library_show().playback()->content_frames(), key);
+    }
 };
 
 /// Give each of ``output``'s themes of ``kind`` one transition, ``change``, on
@@ -1799,14 +1814,7 @@ TEST_CASE("An output leaving audio or video out hears neither from that source",
         listener.reset();
     };
     const auto stack_loud = [&](const QString& stack) {
-        return QTest::qWaitFor(
-            [&] {
-                return facade.library_show().mixer()->meter(seventhslide::audio::StripKind::Stack,
-                                             stack.toStdString())
-                           .level_db[0]
-                       > -60.0f;
-            },
-            5000);
+        return QTest::qWaitFor([&] { return t.level(stack.toStdString()) > -60.0f; }, 5000);
     };
     const auto now_heard = [&] { return QTest::qWaitFor([&] { return listener.heard(); }, 5000); };
 
@@ -1887,46 +1895,39 @@ TEST_CASE("Audio plays on its own stack and player beside a video", "[app][audio
 
 TEST_CASE("Audio items play through the Audio Mixer on their stack's strip", "[app][audio]")
 {
-    namespace audio = seventhslide::audio;
     AudioFacade t;
     auto& facade = t.facade;
     auto& mixer = facade.library_show().mixer()->mixer();
     const auto stack_id = t.audio_stack.toStdString();
-    const auto meter = [&](audio::StripKind kind, const std::string& id) {
-        return mixer.meter(kind, id).level_db[0];
-    };
 
     // A new library's first output is on Listen, so this computer hears what
     // Main carries; the stacks are not.
     const auto output_id = facade.library_show().session().outputs().front().id;
-    REQUIRE(mixer.strip(audio::StripKind::Output, output_id).listen);
-    REQUIRE_FALSE(mixer.strip(audio::StripKind::Stack, stack_id).listen);
-    REQUIRE_FALSE(mixer.strip(audio::StripKind::Stack, "main").listen);
+    REQUIRE(mixer.strip(StripKind::Output, output_id).listen);
+    REQUIRE_FALSE(mixer.strip(StripKind::Stack, stack_id).listen);
+    REQUIRE_FALSE(mixer.strip(StripKind::Stack, "main").listen);
 
     // The mixer's clock (its timer, in tests) plays the file: the stack's
     // meter moves, and so does the transport's clock.
     REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("bed.wav")));
     facade.library_show().stacks()->setFocusedStackId(t.audio_stack);
-    REQUIRE(QTest::qWaitFor([&] { return meter(audio::StripKind::Stack, stack_id) > -40.0f; },
-                            5000));
+    REQUIRE(QTest::qWaitFor([&] { return t.level(stack_id) > -40.0f; }, 5000));
     REQUIRE(QTest::qWaitFor([&] { return facade.library_show().program()->mediaPositionSec() > 0.05; }, 5000));
     // Every output shows every stack by default, so each carries the sound.
-    REQUIRE(meter(audio::StripKind::Output, output_id) > -40.0f);
+    REQUIRE(t.level(output_id, StripKind::Output) > -40.0f);
 
     // Cleared, the stack's player leaves the mixer and its meter falls away.
     REQUIRE(facade.library_show().stacks()->clearStack(t.audio_stack).isEmpty());
     REQUIRE(facade.library_show().playback()->audio_player_count() == 0);
-    REQUIRE(QTest::qWaitFor([&] { return meter(audio::StripKind::Stack, stack_id) < -60.0f; },
-                            5000));
+    REQUIRE(QTest::qWaitFor([&] { return t.level(stack_id) < -60.0f; }, 5000));
 
     // A stack added later gets a strip of its own.
     const auto lobby = new_stack(facade, "Lobby", "info");
     facade.library_show().stacks()->armSendTo(lobby);
     REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("lobby.wav")));
-    REQUIRE(mixer.strip(audio::StripKind::Stack, lobby.toStdString()) ==
+    REQUIRE(mixer.strip(StripKind::Stack, lobby.toStdString()) ==
             seventhslide::library::ChannelMix{});
-    REQUIRE(QTest::qWaitFor(
-        [&] { return meter(audio::StripKind::Stack, lobby.toStdString()) > -40.0f; }, 5000));
+    REQUIRE(QTest::qWaitFor([&] { return t.level(lobby.toStdString()) > -40.0f; }, 5000));
 }
 
 TEST_CASE("Audio paused before its length is known still announces it", "[app][audio][signals]")
@@ -2067,31 +2068,28 @@ TEST_CASE("A sound played to its end on a Program is media.ended, once, naming i
 TEST_CASE("A video's sound plays through the Audio Mixer on its stack's strip",
           "[app][audio][mpv]")
 {
-    namespace audio = seventhslide::audio;
     AudioFacade t;
     auto& facade = t.facade;
-    auto& mixer = facade.library_show().mixer()->mixer();
-    const auto main_meter = [&] { return mixer.meter(audio::StripKind::Stack, "main").level_db[0]; };
     // A clip with a 440 Hz sound track, at -18 dBFS.
     copy_video("tone_3366cc_64x36_8s.mp4", facade.media_root() / "videos" / "talk.mp4");
 
     REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("talk.mp4")));
     REQUIRE(t.stack(QStringLiteral("main")).video_mode_active());
     // mpv draws the picture; the sound reaches Main's strip and the outputs.
-    REQUIRE(QTest::qWaitFor([&] { return main_meter() > -30.0f; }, 5000));
+    REQUIRE(QTest::qWaitFor([&] { return t.level("main") > -30.0f; }, 5000));
     const auto output_id = facade.library_show().session().outputs().front().id;
-    REQUIRE(mixer.meter(audio::StripKind::Output, output_id).level_db[0] > -30.0f);
+    REQUIRE(t.level(output_id, StripKind::Output) > -30.0f);
 
     // Paused, the sound stops with the picture.
     facade.library_show().stacks()->setFocusedStackId(QStringLiteral("main"));
     REQUIRE(facade.library_show().program()->mediaPause());
-    REQUIRE(QTest::qWaitFor([&] { return main_meter() < -60.0f; }, 5000));
+    REQUIRE(QTest::qWaitFor([&] { return t.level("main") < -60.0f; }, 5000));
 
     // Played again and then cleared: the sound leaves the mixer with it.
     REQUIRE(facade.library_show().program()->mediaPlay());
-    REQUIRE(QTest::qWaitFor([&] { return main_meter() > -30.0f; }, 5000));
+    REQUIRE(QTest::qWaitFor([&] { return t.level("main") > -30.0f; }, 5000));
     REQUIRE(facade.library_show().stacks()->clearStack(QStringLiteral("main")).isEmpty());
-    REQUIRE(QTest::qWaitFor([&] { return main_meter() < -60.0f; }, 5000));
+    REQUIRE(QTest::qWaitFor([&] { return t.level("main") < -60.0f; }, 5000));
 }
 
 TEST_CASE("A playing item told to loop, or whose file is gone, plays on from where it is, or stops",
@@ -2482,20 +2480,12 @@ TEST_CASE("An audio item plays on through a rebuild of what is live", "[app][aud
 
 TEST_CASE("Two stacks' videos play at once, each heard on its own stack", "[app][mpv]")
 {
-    namespace audio = seventhslide::audio;
     AudioFacade t;
     auto& facade = t.facade;
     t.add_videos({"back.mp4", "front.mp4"});
     const auto front = new_stack(facade, "Front", "info");
     const auto main = QStringLiteral("main");
-    auto& mixer = facade.library_show().mixer()->mixer();
-    const auto meter = [&](const QString& stack) {
-        return mixer.meter(audio::StripKind::Stack, stack.toStdString()).level_db[0];
-    };
-    const auto picture_of = [&](const QString& stack) {
-        const auto key = seventhslide::scene::content_video_key(t.stack(stack).media_instance());
-        return seventhslide::render::source_image(&facade.library_show().playback()->content_frames(), key);
-    };
+    const auto front_strip = front.toStdString();
 
     facade.library_show().stacks()->armSendTo(main);
     REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("back.mp4")));
@@ -2508,18 +2498,18 @@ TEST_CASE("Two stacks' videos play at once, each heard on its own stack", "[app]
     REQUIRE(t.stack(front).media_player() != nullptr);
     REQUIRE(t.stack(main).media_player() != t.stack(front).media_player());
     REQUIRE(QTest::qWaitFor(
-        [&] { return picture_of(main) != nullptr && picture_of(front) != nullptr; }, 10000));
-    REQUIRE(QTest::qWaitFor([&] { return meter(main) > -40.0f && meter(front) > -40.0f; },
-                            10000));
+        [&] { return t.picture_of(main) != nullptr && t.picture_of(front) != nullptr; }, 10000));
+    REQUIRE(QTest::qWaitFor(
+        [&] { return t.level("main") > -40.0f && t.level(front_strip) > -40.0f; }, 10000));
 
     // The front one cleared, the one behind plays on.
     const double before = t.stack(main).playback().position_sec;
     REQUIRE(facade.library_show().stacks()->clearStack(front).isEmpty());
     REQUIRE(t.stack(main).media_player() != nullptr);
-    REQUIRE(QTest::qWaitFor([&] { return meter(front) < -60.0f; }, 5000));
+    REQUIRE(QTest::qWaitFor([&] { return t.level(front_strip) < -60.0f; }, 5000));
     REQUIRE(QTest::qWaitFor(
         [&] { return t.stack(main).playback().position_sec > before + 0.3; }, 10000));
-    CHECK(meter(main) > -40.0f);
+    CHECK(t.level("main") > -40.0f);
 }
 
 TEST_CASE("A video plays on through the transition that replaces it", "[app][mpv][transition]")
@@ -2639,7 +2629,6 @@ TEST_CASE("A video object plays in its box, on show or on a click", "[app][mpv][
 TEST_CASE("A video object muted while it plays is silent on its stack's strip, and plays on",
           "[app][audio][mpv][builds]")
 {
-    namespace audio = seventhslide::audio;
     AudioFacade t;
     auto& facade = t.facade;
     // A clip with a 440 Hz sound track, at -18 dBFS.
@@ -2664,12 +2653,7 @@ TEST_CASE("A video object muted while it plays is silent on its stack's strip, a
     auto& saved = doc->decks[0].slides[0].objects.back();
     const auto key = seventhslide::scene::video_object_key(saved.filename);
     auto* playback = facade.library_show().playback();
-    const auto& mixer = facade.library_show().mixer()->mixer();
-    const auto meter = [&] {
-        return mixer
-            .meter(audio::StripKind::Stack, facade.library_show().session().focused_stack_id())
-            .level_db[0];
-    };
+    const auto stack = facade.library_show().session().focused_stack_id();
     const auto set_mute = [&](bool mute) {
         saved.video.mute = mute;
         REQUIRE(facade.freeformLibrary()->commit_freeform_document(id, *doc).isEmpty());
@@ -2680,32 +2664,24 @@ TEST_CASE("A video object muted while it plays is silent on its stack's strip, a
 
     REQUIRE(facade.library_show().live()->playFreeform(id));
     REQUIRE(playback->object_playing(key));
-    REQUIRE(QTest::qWaitFor([&] { return meter() > -30.0f; }, 10000));
+    REQUIRE(QTest::qWaitFor([&] { return t.level(stack) > -30.0f; }, 10000));
     set_mute(true);
-    REQUIRE(QTest::qWaitFor([&] { return meter() < -60.0f; }, 10000));
+    REQUIRE(QTest::qWaitFor([&] { return t.level(stack) < -60.0f; }, 10000));
     set_mute(false);
-    CHECK(QTest::qWaitFor([&] { return meter() > -30.0f; }, 10000));
+    CHECK(QTest::qWaitFor([&] { return t.level(stack) > -30.0f; }, 10000));
 }
 
 TEST_CASE("A video played in Preview is heard only on its cue strip, and carries on at the take",
           "[app][mpv][preview]")
 {
-    namespace audio = seventhslide::audio;
     AudioFacade t;
     auto& facade = t.facade;
     t.add_videos({"one.mp4", "two.mp4"});
     const auto main = QStringLiteral("main");
     REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
     auto* playback = facade.library_show().playback();
-    auto& mixer = facade.library_show().mixer()->mixer();
-    const auto meter = [&](const std::string& strip) {
-        return mixer.meter(audio::StripKind::Stack, strip).level_db[0];
-    };
-    const auto cue = audio::cue_strip_id("main");
+    const auto cue = seventhslide::audio::cue_strip_id("main");
     const auto output_id = facade.library_show().session().outputs().front().id;
-    const auto output_meter = [&] {
-        return mixer.meter(audio::StripKind::Output, output_id).level_db[0];
-    };
     const auto key_of = [](const seventhslide::session::StackRuntime& st) {
         return seventhslide::scene::content_video_key(st.media_instance());
     };
@@ -2725,10 +2701,10 @@ TEST_CASE("A video played in Preview is heard only on its cue strip, and carries
 
     // Played there: heard on the cue strip, by no stack's strip or output.
     REQUIRE(facade.library_show().preview()->mediaPlay());
-    REQUIRE(QTest::qWaitFor([&] { return meter(cue) > -40.0f; }, 10000));
+    REQUIRE(QTest::qWaitFor([&] { return t.level(cue) > -40.0f; }, 10000));
     REQUIRE(QTest::qWaitFor([&] { return facade.library_show().preview()->mediaPositionSec() > 0.3; }, 10000));
-    CHECK(meter("main") < -60.0f);
-    CHECK(output_meter() < -60.0f);
+    CHECK(t.level("main") < -60.0f);
+    CHECK(t.level(output_id, StripKind::Output) < -60.0f);
 
     // Taken: the same player plays on from where it was, its sound now the
     // stack's and the outputs', its picture theirs.
@@ -2739,9 +2715,10 @@ TEST_CASE("A video played in Preview is heard only on its cue strip, and carries
     CHECK(facade.library_show().program()->mediaPlaying());
     CHECK(facade.library_show().program()->mediaPositionSec() >= before);
     CHECK(playback->cued_count() == 0);
-    REQUIRE(QTest::qWaitFor([&] { return meter("main") > -40.0f && output_meter() > -40.0f; },
-                            10000));
-    REQUIRE(QTest::qWaitFor([&] { return meter(cue) < -60.0f; }, 5000));
+    REQUIRE(QTest::qWaitFor(
+        [&] { return t.level("main") > -40.0f && t.level(output_id, StripKind::Output) > -40.0f; },
+        10000));
+    REQUIRE(QTest::qWaitFor([&] { return t.level(cue) < -60.0f; }, 5000));
     CHECK(seventhslide::render::source_image(&playback->content_frames(), one) != nullptr);
     CHECK(seventhslide::render::source_image(&playback->cued_frames(), one) == nullptr);
 
@@ -2757,9 +2734,7 @@ TEST_CASE("A video played in Preview is heard only on its cue strip, and carries
         [&] { return std::abs(facade.library_show().preview()->mediaPositionSec() - 2.0) < 0.3; }, 10000));
     REQUIRE(QTest::qWaitFor([&] { return t.stack(main).playback().position_sec > 1.0; }, 10000));
     auto* const going = t.stack(main).media_player();
-    REQUIRE(facade.library_show().stacks()
-                ->transitionWith(main, QStringLiteral("fade"), 600, QString())
-                .isEmpty());
+    take(facade, main, "fade", 600);
     const double taken_off = t.stack(main, StackSide::Preview).playback().position_sec;
     REQUIRE(taken_off < 5.0);
     CHECK(key_of(t.stack(main, StackSide::Preview)) == one);
@@ -2784,12 +2759,10 @@ TEST_CASE("A video played in Preview is heard only on its cue strip, and carries
     REQUIRE(QTest::qWaitFor([&] { return !facade.library_show().preview()->mediaPlaying(); }, 5000));
     REQUIRE(QTest::qWaitFor(
         [&] { return std::abs(facade.library_show().preview()->mediaPositionSec() - 7.0) < 0.3; }, 5000));
-    REQUIRE(QTest::qWaitFor([&] { return meter(cue) < -60.0f; }, 5000));
+    REQUIRE(QTest::qWaitFor([&] { return t.level(cue) < -60.0f; }, 5000));
 
     // A cut takes it back at once, nothing left going.
-    REQUIRE(facade.library_show().stacks()
-                ->transitionWith(main, QStringLiteral("cut"), 0, QString())
-                .isEmpty());
+    take(facade, main, "cut", 0);
     CHECK(playback->leaving_video_count() == 0);
     CHECK(playback->cued_count() == 1);
     CHECK(key_of(t.stack(main)) == one);
@@ -2802,18 +2775,13 @@ TEST_CASE("A video played in Preview is heard only on its cue strip, and carries
 TEST_CASE("Audio played in Preview is heard only on its cue strip, and taken onto its stack",
           "[app][audio][preview]")
 {
-    namespace audio = seventhslide::audio;
     AudioFacade t;
     auto& facade = t.facade;
     t.add_tone("long.wav", 6.0);
     REQUIRE(facade.library_show().stacks()->setStackPreview(t.audio_stack, true).isEmpty());
     auto* playback = facade.library_show().playback();
-    auto& mixer = facade.library_show().mixer()->mixer();
     const auto stack = t.audio_stack.toStdString();
-    const auto cue = audio::cue_strip_id(stack);
-    const auto meter = [&](const std::string& strip) {
-        return mixer.meter(audio::StripKind::Stack, strip).level_db[0];
-    };
+    const auto cue = seventhslide::audio::cue_strip_id(stack);
     const auto output_id = facade.library_show().session().outputs().front().id;
 
     // Cued: nothing plays; played there, only the cue strip hears it.
@@ -2823,10 +2791,10 @@ TEST_CASE("Audio played in Preview is heard only on its cue strip, and taken ont
     CHECK(playback->audio_player_count() == 0);
     CHECK_FALSE(facade.library_show().preview()->mediaPlaying());
     REQUIRE(facade.library_show().preview()->mediaPlay());
-    REQUIRE(QTest::qWaitFor([&] { return meter(cue) > -40.0f; }, 5000));
+    REQUIRE(QTest::qWaitFor([&] { return t.level(cue) > -40.0f; }, 5000));
     REQUIRE(QTest::qWaitFor([&] { return facade.library_show().preview()->mediaPositionSec() > 0.2; }, 5000));
-    CHECK(meter(stack) < -60.0f);
-    CHECK(mixer.meter(audio::StripKind::Output, output_id).level_db[0] < -60.0f);
+    CHECK(t.level(stack) < -60.0f);
+    CHECK(t.level(output_id, StripKind::Output) < -60.0f);
 
     // Taken: the same player on the stack's strip and the outputs.
     auto* const player = t.stack(t.audio_stack, StackSide::Preview).media_player();
@@ -2836,18 +2804,13 @@ TEST_CASE("Audio played in Preview is heard only on its cue strip, and taken ont
     CHECK(playback->audio_player_count() == 1);
     CHECK(facade.library_show().program()->mediaPositionSec() >= before);
     REQUIRE(QTest::qWaitFor(
-        [&] {
-            return meter(stack) > -40.0f
-                   && mixer.meter(audio::StripKind::Output, output_id).level_db[0] > -40.0f;
-        },
+        [&] { return t.level(stack) > -40.0f && t.level(output_id, StripKind::Output) > -40.0f; },
         5000));
-    REQUIRE(QTest::qWaitFor([&] { return meter(cue) < -60.0f; }, 5000));
+    REQUIRE(QTest::qWaitFor([&] { return t.level(cue) < -60.0f; }, 5000));
 
     // Taken back by a cut: paused in Preview where it was taken off.
     REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("bed.wav")));
-    REQUIRE(facade.library_show().stacks()
-                ->transitionWith(t.audio_stack, QStringLiteral("cut"), 0, QString())
-                .isEmpty());
+    take(facade, t.audio_stack, "cut", 0);
     CHECK(playback->cued_count() == 1);
     REQUIRE(QTest::qWaitFor([&] { return !facade.library_show().preview()->mediaPlaying(); }, 5000));
     CHECK(t.stack(t.audio_stack, StackSide::Preview).media_player() == player);
@@ -2856,17 +2819,13 @@ TEST_CASE("Audio played in Preview is heard only on its cue strip, and taken ont
 TEST_CASE("A take onto a stack under another stack's live video leaves both playing",
           "[app][mpv][preview]")
 {
-    namespace audio = seventhslide::audio;
     AudioFacade t;
     auto& facade = t.facade;
     t.add_videos({"back.mp4", "front.mp4"});
     const auto front = new_stack(facade, "Front", "info");
     const auto main = QStringLiteral("main");
     REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
-    auto& mixer = facade.library_show().mixer()->mixer();
-    const auto meter = [&](const QString& strip) {
-        return mixer.meter(audio::StripKind::Stack, strip.toStdString()).level_db[0];
-    };
+    const auto front_strip = front.toStdString();
 
     facade.library_show().stacks()->armSendTo(front);
     REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("front.mp4")));
@@ -2878,14 +2837,10 @@ TEST_CASE("A take onto a stack under another stack's live video leaves both play
     REQUIRE(t.stack(main).media_player() != nullptr);
     REQUIRE(t.stack(front).media_player() != nullptr);
     CHECK(facade.library_show().playback()->cued_count() == 0);
-    REQUIRE(QTest::qWaitFor([&] { return meter(main) > -40.0f && meter(front) > -40.0f; },
-                            10000));
-    const auto picture_of = [&](const QString& stack) {
-        const auto key = seventhslide::scene::content_video_key(t.stack(stack).media_instance());
-        return seventhslide::render::source_image(&facade.library_show().playback()->content_frames(), key);
-    };
     REQUIRE(QTest::qWaitFor(
-        [&] { return picture_of(main) != nullptr && picture_of(front) != nullptr; }, 10000));
+        [&] { return t.level("main") > -40.0f && t.level(front_strip) > -40.0f; }, 10000));
+    REQUIRE(QTest::qWaitFor(
+        [&] { return t.picture_of(main) != nullptr && t.picture_of(front) != nullptr; }, 10000));
 }
 
 TEST_CASE("An audio take comes in and goes back as its output's fades say",
@@ -2898,23 +2853,18 @@ TEST_CASE("An audio take comes in and goes back as its output's fades say",
     REQUIRE(facade.library_show().stacks()->setStackPreview(t.audio_stack, true).isEmpty());
     auto* playback = facade.library_show().playback();
     const auto stack = t.audio_stack.toStdString();
-    const auto cut = [&] {
-        return facade.library_show().stacks()
-            ->transitionWith(t.audio_stack, QStringLiteral("cut"), 0, QString())
-            .isEmpty();
-    };
 
     // Taken by a cut, it still comes up over its fade in, as it would sent
     // there.
     REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("long.wav")));
     REQUIRE(facade.library_show().preview()->mediaPlay());
-    REQUIRE(cut());
+    take(facade, t.audio_stack, "cut", 0);
     CHECK(playback->audio_level(stack) < 1.0f);
     REQUIRE(QTest::qWaitFor([&] { return playback->audio_level(stack) == 1.0f; }, 3000));
 
     // Sent back by a cut, it fades out first, then waits in Preview.
     REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("lobby.wav")));
-    REQUIRE(cut());
+    take(facade, t.audio_stack, "cut", 0);
     CHECK(playback->leaving_count() == 1);
     REQUIRE(QTest::qWaitFor(
         [&] { return playback->leaving_count() == 0 && playback->cued_count() == 1; }, 3000));
@@ -3208,9 +3158,7 @@ TEST_CASE("An audio file's own fades bring it in and out through a Preview's tak
     // Cued from the Library, played there, then taken.
     REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("long.wav")));
     REQUIRE(facade.library_show().preview()->mediaPlay());
-    REQUIRE(facade.library_show().stacks()
-                ->transitionWith(t.audio_stack, QStringLiteral("cut"), 0, QString())
-                .isEmpty());
+    take(facade, t.audio_stack, "cut", 0);
     const auto on = facade.library_show().session().audio_fades_on(stack);
     INFO("fade in " << on.at(main_id).fade_in_ms);
     CHECK(on.at(main_id).fade_in_ms == 1500);

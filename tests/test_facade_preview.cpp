@@ -261,6 +261,6 @@ TEST_CASE("A take says the focused stack's sides are traded before it lists them
     // By a transition of its own too, as Transition's menu takes.
     facade.library_show().live()->play_song(other);
     REQUIRE(facade.library_show().preview()->occupied());
-    REQUIRE(stacks->transitionWith(main, QStringLiteral("fade"), 300, QString()).isEmpty());
+    take(facade, main, "fade", 300);
     CHECK(swapping.count() == 2);
 }
