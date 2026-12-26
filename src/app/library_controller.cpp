@@ -284,12 +284,6 @@ std::vector<parse::SongFile> read_song_files(const QStringList& paths)
     return out;
 }
 
-/// The library an import was asked for has closed, or another opened.
-[[nodiscard]] QString library_changed()
-{
-    return LibraryController::tr("The library changed before the import was done.");
-}
-
 }  // namespace
 
 qint64 LibraryController::importSongs(const QStringList& local_paths)
@@ -310,7 +304,7 @@ try {
         return import_result(0, {files.error_text("importSongs")});
     }
     if (generation != generation_) {
-        return import_result(0, {library_changed()});
+        return import_result(0, {refusal::library_changed()});
     }
     if (!song_repo_ || !files.value) {
         return import_result(0, {refusal::no_library()});
@@ -371,7 +365,7 @@ try {
         return {};
     }
     if (generation != generation_ || !files.value) {
-        emit errorOccurred(library_changed());
+        emit errorOccurred(refusal::library_changed());
         return {};
     }
     QVariantList unreadable;
