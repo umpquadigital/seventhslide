@@ -305,7 +305,7 @@ void render_run(QImage& target,
     const QSize want(static_cast<int>(std::ceil(viewport.width())),
                      static_cast<int>(std::ceil(viewport.height())));
     const auto holds = [&] {
-        if (!layers.valid || layers.size != want || layers.held.size() != pictured) {
+        if (layers.size != want || layers.held.size() != pictured) {
             return false;
         }
         for (std::size_t i = 0; i < pictured; ++i) {
@@ -325,7 +325,6 @@ void render_run(QImage& target,
         layers.held[i] = runs[i].op->run;
     }
     layers.size = want;
-    layers.valid = true;
     return pictured;
 }
 
@@ -690,9 +689,7 @@ const QImage* video_layer_of(const ScenePresentation& pres, int width, int heigh
     }
     add(pres);
     for (const LayerPresentation& layer : pres.below) {
-        if (layer.current != nullptr) {
-            add(layer);
-        }
+        add(layer);
     }
     const auto pixels = [](qint64 w, qint64 h) { return w * h; };
     return moving == 1 && video != nullptr
@@ -800,15 +797,12 @@ void paint_scene_presentation(QPainter& painter,
                                             [](const auto& layer) { return layer.hides_below; });
             auto it = cover != pres.below.rend() ? std::prev(cover.base()) : pres.below.begin();
             for (; it != pres.below.end(); ++it) {
-                if (it->current != nullptr) {
-                    paint_layer(painter, *it, fit, viewport, canvas, res, false);
-                }
+                paint_layer(painter, *it, fit, viewport, canvas, res, false);
             }
         } else {
             for (const auto& frame : current.stacked_below) {
-                LayerPresentation settled;
-                settled.current = frame.get();
-                paint_layer(painter, settled, fit, viewport, canvas, res, false);
+                paint_layer(painter, ScenePresentation::still(*frame), fit, viewport, canvas, res,
+                            false);
             }
         }
     }
