@@ -118,29 +118,24 @@ Item {
         panel.refreshVerseEditorChrome()
     }
 
+    /// A slide break is one thing to the keys: Backspace after it, and
+    /// Backspace or Delete on it, take it out, and what is typed on it goes
+    /// after it. True when ``event`` has been dealt with.
     function handleVerseBreakKey(event) {
-        const p = verseEditorPane.textEdit.cursorPosition
-        const inBreak = VerseEditor.inBreak(verseEditorPane.textEdit)
-        const prevBreak = p > 0 && VerseEditor.breakAt(verseEditorPane.textEdit, p - 1)
-        if (event.key === Qt.Key_Backspace) {
-            if (inBreak || prevBreak) {
-                if (prevBreak && !inBreak)
-                    verseEditorPane.textEdit.cursorPosition = p - 1
-                VerseEditor.deleteBreak(verseEditorPane.textEdit)
-                panel.captureVerseEditor()
-                return true
-            }
-            return false
-        }
-        if (event.key === Qt.Key_Delete && inBreak) {
-            VerseEditor.deleteBreak(verseEditorPane.textEdit)
+        const edit = verseEditorPane.textEdit
+        const before = edit.cursorPosition - 1
+        const inBreak = VerseEditor.inBreak(edit)
+        const back = event.key === Qt.Key_Backspace
+        const afterBreak = back && !inBreak && before >= 0 && VerseEditor.breakAt(edit, before)
+        if (afterBreak || (inBreak && (back || event.key === Qt.Key_Delete))) {
+            if (afterBreak)
+                edit.cursorPosition = before
+            VerseEditor.deleteBreak(edit)
             panel.captureVerseEditor()
             return true
         }
-        if (inBreak && event.text && event.text.length && event.text !== "\u0008") {
-            VerseEditor.placeCursorAfterBreak(verseEditorPane.textEdit)
-            return false
-        }
+        if (inBreak && event.text && event.text !== "\u0008")
+            VerseEditor.placeCursorAfterBreak(edit)
         return false
     }
 
