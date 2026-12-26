@@ -78,10 +78,10 @@ namespace property_value {
 }
 
 /// An enumerator by its exact stored name: ``parse`` is the lenient reader
-/// stored data uses, ``name`` its inverse. A name that does not survive the
-/// round trip (an alias, a typo) is refused.
-template <class Parse, class Name>
-[[nodiscard]] auto named(const nlohmann::json& v, Parse parse, Name name)
+/// stored data uses, the enum's ``to_string`` its inverse. A name that does not
+/// survive the round trip (an alias, a typo) is refused.
+template <class Parse>
+[[nodiscard]] auto named(const nlohmann::json& v, Parse parse)
     -> std::optional<decltype(parse(std::string_view{}))>
 {
     const auto s = text(v);
@@ -89,7 +89,7 @@ template <class Parse, class Name>
         return std::nullopt;
     }
     const auto parsed = parse(std::string_view(*s));
-    if (name(parsed) != std::string_view(*s)) {
+    if (to_string(parsed) != std::string_view(*s)) {
         return std::nullopt;
     }
     return parsed;

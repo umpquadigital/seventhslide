@@ -40,6 +40,12 @@ namespace property_value = canvas::property_value;
 /// largest canvas an output may declare, past which no line shows whole.
 inline constexpr int k_max_font_size = geom::k_max_canvas.height;
 
+/// What the size of chords and the gap under them are held to, in percent of
+/// the lyrics' size.
+inline constexpr canvas::Range k_chord_size_range{layout::k_min_chord_size_pct,
+                                                  layout::k_max_chord_size_pct};
+inline constexpr canvas::Range k_chord_gap_range{0, layout::k_max_chord_gap_pct};
+
 /**
  * Set property ``name`` of ``obj`` from ``value``, a ribbon value as JSON: a
  * number, a bool or a string, whichever the field takes.
