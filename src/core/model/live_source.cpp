@@ -1,5 +1,6 @@
 #include "seventhslide/model/live_source.hpp"
 
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <nlohmann/json.hpp>
@@ -123,51 +124,32 @@ nlohmann::json live_item_data(const LiveSource& source)
 
 LiveSource live_source_from_item_data(const nlohmann::json& data)
 {
-    LiveSource source;
-    if (!data.is_object()) {
-        return source;
-    }
-    const auto kind = data.find("kind");
-    const auto name = data.find("name");
-    if (kind == data.end() || !kind->is_string() || name == data.end() || !name->is_string()) {
-        return source;
-    }
-    const auto k = kind->get<std::string>();
+    const auto kind = json::str_or(data, "kind");
+    const auto name = json::str_or(data, "name");
     // A stream is its address; its name is what the operator called it (the
     // address when nothing).
-    if (k == k_live_kind_stream) {
-        const auto url = data.find("url");
-        const auto address = url != data.end() && url->is_string()
-                                 ? stream_url_from_text(url->get<std::string>())
-                                 : std::nullopt;
+    if (kind == k_live_kind_stream) {
+        const auto address = stream_url_from_text(json::str_or(data, "url"));
         if (!address) {
-            return source;
+            return {};
         }
-        source.kind = k;
-        source.url = *address;
         // Named by hand, or else by its address, shown without its secrets. A
         // name that is the address itself (one typed in whole) is shown the
         // same way, so it gives away nothing the address would not.
-        const auto& given = name->get_ref<const std::string&>();
-        source.name = given.empty() || given == *address ? stream_display_name(*address) : given;
-        return source;
+        return {kind, name.empty() || name == *address ? stream_display_name(*address) : name, *address};
     }
-    if ((k != k_live_kind_ndi && k != k_live_kind_device && k != k_live_kind_decklink
-         && k != k_live_kind_device_specific)
-        || name->get<std::string>().empty()) {
-        return source;
+    if (name.empty()
+        || (kind != k_live_kind_ndi && kind != k_live_kind_device && kind != k_live_kind_decklink
+            && kind != k_live_kind_device_specific)) {
+        return {};
     }
-    source.kind = kind->get<std::string>();
-    source.name = name->get<std::string>();
-    return source;
+    return {kind, name, {}};
 }
 
 std::string live_source_key(const LiveSource& source)
 {
-    if (source.kind == k_live_kind_stream) {
-        return source.url.empty() ? std::string() : source.kind + ":" + source.url;
-    }
-    return source.empty() ? std::string() : source.kind + ":" + source.name;
+    const auto& id = source.kind == k_live_kind_stream ? source.url : source.name;
+    return source.kind.empty() || id.empty() ? std::string() : source.kind + ":" + id;
 }
 
 std::string live_source_id(const LiveSource& source)

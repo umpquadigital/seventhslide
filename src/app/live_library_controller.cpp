@@ -628,8 +628,6 @@ std::vector<model::LiveSource> LiveLibraryController::saved(std::string_view kin
             continue;
         }
         entry["kind"] = kind;
-        // A stream may be saved with no name: its address names it.
-        entry.emplace("name", "");
         if (auto source = model::live_source_from_item_data(entry); !source.empty()) {
             out.push_back(std::move(source));
         }
