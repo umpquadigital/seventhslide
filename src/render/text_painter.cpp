@@ -184,8 +184,8 @@ void draw_underline(QPainter& painter,
                      QBrush(painter.pen().color()));
 }
 
-/// The outline round each glyph, under the glyph: the stroke centred on its
-/// edge, as PowerPoint draws a text outline.
+/// The outline round each glyph, under the glyph: the stroke centered on its
+/// edge, as PowerPoint draws a text outline. Its width is above 0.
 void draw_text_outline(QPainter& painter,
                        const QPointF& pos,
                        const QString& text,
@@ -193,7 +193,7 @@ void draw_text_outline(QPainter& painter,
                        const canvas::TextOutline& outline)
 {
     const QColor color = css_color(outline.color);
-    if (outline.width <= 0.0 || !color.isValid() || color.alpha() == 0) {
+    if (!color.isValid() || color.alpha() == 0) {
         return;
     }
     const QPainterPath& glyphs = glyph_outline(face.font, text).path;
@@ -215,10 +215,10 @@ void draw_text(QPainter& painter,
                const QPointF& pos,
                const QString& text,
                const layout::ResolvedQtFont& face,
-               const canvas::TextOutline* outline = nullptr)
+               const canvas::TextOutline& outline)
 {
-    if (outline != nullptr) {
-        draw_text_outline(painter, pos, text, face, *outline);
+    if (outline.width > 0.0) {
+        draw_text_outline(painter, pos, text, face, outline);
     }
     const double scale = painter_design_scale(painter);
     // Admin previews paint the 1920px stage through CanvasFit ~0.15-0.25, so a
@@ -343,7 +343,7 @@ void draw_runs(QPainter& painter,
                const layout::QtFontFaces* faces,
                const layout::FontStyle& box,
                const QColor& color,
-               const canvas::TextOutline* outline,
+               const canvas::TextOutline& outline,
                bool underline)
 {
     for (std::size_t i = 0; i < runs.size(); ++i) {
@@ -366,7 +366,7 @@ void draw_chord_line(QPainter& painter,
                      const layout::QtFontFaces* faces,
                      const layout::FontStyle& lyric_box,
                      const QColor& lyric_color,
-                     const canvas::TextOutline* outline,
+                     const canvas::TextOutline& outline,
                      bool underline)
 {
     const auto chord_face = resolve_span_font(faces, layout::chord_font(lyric_box, style));
@@ -478,8 +478,7 @@ void paint_text_content_live(QPainter& painter,
     paint_rect_frame(painter, outer, box.fill, box.line, box.effects, picture);
 
     const QColor box_color = css_color_or(box.color, QColor(Qt::white));
-    const canvas::TextOutline* outline =
-        box.effects.text_outline.width > 0.0 ? &box.effects.text_outline : nullptr;
+    const canvas::TextOutline& outline = box.effects.text_outline;
     const auto words = [&](QPainter& p) {
         p.save();
         p.setClipRect(inner, Qt::IntersectClip);
@@ -562,8 +561,7 @@ void paint_overlay_box_live(QPainter& painter,
                                  .text_case = box.text_case};
 
     const double top = block_top(rect, box.vertical_align, laid_out.height);
-    const canvas::TextOutline* outline =
-        box.effects.text_outline.width > 0.0 ? &box.effects.text_outline : nullptr;
+    const canvas::TextOutline& outline = box.effects.text_outline;
     const auto words = [&](QPainter& p) {
         p.save();
         p.setClipRect(outer, Qt::IntersectClip);
