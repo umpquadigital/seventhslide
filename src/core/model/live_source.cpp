@@ -133,10 +133,10 @@ LiveSource live_source_from_item_data(const nlohmann::json& data)
         if (!address) {
             return {};
         }
-        // Named by hand, or else by its address, shown without its secrets. A
-        // name that is the address itself (one typed in whole) is shown the
-        // same way, so it gives away nothing the address would not.
-        return {kind, name.empty() || name == *address ? stream_display_name(*address) : name, *address};
+        // Named by hand, or else by its address, shown without its secrets. An
+        // address typed as its name is no name, so it gives away nothing.
+        const bool named = !name.empty() && !stream_url_from_text(name).has_value();
+        return {kind, named ? name : stream_display_name(*address), *address};
     }
     if (name.empty()
         || (kind != k_live_kind_ndi && kind != k_live_kind_device && kind != k_live_kind_decklink

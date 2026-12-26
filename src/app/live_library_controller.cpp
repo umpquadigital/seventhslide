@@ -682,9 +682,9 @@ try {
     if (std::ranges::any_of(streams, [&](const auto& s) { return s.url == *address; })) {
         return {{QStringLiteral("error"), tr("A stream at that address is saved already")}};
     }
-    const auto named = name.trimmed().toStdString();
-    model::LiveSource stream{std::string(model::k_live_kind_stream),
-                             named.empty() ? model::stream_display_name(*address) : named, *address};
+    // Under the name it is read back with.
+    const auto stream = model::live_source_from_item_data(model::live_item_data(
+        {std::string(model::k_live_kind_stream), name.trimmed().toStdString(), *address}));
     // The API names a stream by its id, which leaves its secret out.
     if (std::ranges::any_of(streams, [id = model::live_source_id(stream)](const auto& s) {
             return model::live_source_id(s) == id;
