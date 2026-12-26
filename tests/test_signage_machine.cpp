@@ -13,6 +13,7 @@
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
+#include "ui_test_helpers.hpp"
 
 #include "icon_image_provider.hpp"
 #include "machine_controller.hpp"
@@ -911,8 +912,7 @@ TEST_CASE("A signage machine's status screen is worked from the keyboard", "[sig
     auto* status = shown.window->property("statusScreenWindow").value<QQuickWindow*>();
     REQUIRE(status != nullptr);
     REQUIRE(QMetaObject::invokeMethod(shown.window, "openStatus"));
-    status->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(status));
+    seventhslide::test::activate(status);
     const auto tab_to = [&](const char* name) {
         for (int i = 0; i < 12; ++i) {
             QTest::keyClick(status, Qt::Key_Tab);

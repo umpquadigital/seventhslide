@@ -144,8 +144,7 @@ TEST_CASE("The Controller's size slider sets how many images stand side by side"
     const auto folder = build_images(facade);
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    window->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(window));
+    seventhslide::test::activate(window);
     auto* layout = facade.controllerLayout();
 
     // Nothing live: no gallery to size.

@@ -374,6 +374,15 @@ inline bool in_view(QQuickItem* item, QPoint at)
     return QRect(QPoint(), item->window()->size()).contains(at);
 }
 
+/// Make ``window`` the active one, which gets the keys. The test fails when it
+/// does not become so.
+inline void activate(QWindow* window, std::source_location at = std::source_location::current())
+{
+    window->requestActivate();
+    INFO("a window to be active, asked for at " << at.file_name() << ':' << at.line());
+    REQUIRE(QTest::qWaitForWindowActive(window));
+}
+
 /// Click ``button`` at ``at`` with ``modifiers`` held. The window is not laid
 /// out first: ``at`` was read off the window as it stood (point_in and
 /// centre_of lay it out before they read), and the click lands on what stood

@@ -62,6 +62,7 @@
 #include <utility>
 #include <vector>
 
+using seventhslide::test::activate;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
@@ -481,8 +482,7 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
     CHECK(report->property("blurb").toString()
           == QStringLiteral("Sunday set.pro (ProPresenter 7): Format not supported"));
     CHECK(seventhslide::test::open_dialog(panel, "AppDialog") == report);
-    ui.window()->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(ui.window()));
+    activate(ui.window());
     QTest::keyClick(ui.window(), Qt::Key_Escape);
     CHECK(seventhslide::test::open_dialog(panel, "AppDialog") == nullptr);
     facade.refresh_library();
@@ -883,8 +883,7 @@ TEST_CASE("Coming back to the Bibles tab does not open the book suggestions over
     BuiltFacade facade(dir.path);
     OperatorUi ui(facade);
     auto* w = ui.window();
-    w->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(w));
+    activate(w);
     QObject* panel = ui.find_component("LibraryPanel");
     const auto select_tab = [&](int tab) {
         REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, tab)));
@@ -2620,10 +2619,8 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     const auto welcome = save_page(facade, QStringLiteral("example.com/welcome"));
 
     OperatorUi ui(facade);
-    REQUIRE(QTest::qWaitForWindowExposed(ui.window()));
     auto* w = ui.window();
-    w->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(w));
+    activate(w);
     REQUIRE(facade.library_show().live()->playWebPage(countdown));
     REQUIRE(wait_until(
         [&] {
@@ -2684,13 +2681,11 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     QWindow other;
     other.resize(200, 100);
     other.show();
-    other.requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(&other));
+    activate(&other);
     CHECK_FALSE(address->hasActiveFocus());
     CHECK(text() == QStringLiteral("example.org/1bfBF"));
     other.hide();
-    w->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(w));
+    activate(w);
     CHECK(address->hasActiveFocus());
     CHECK(text() == QStringLiteral("example.org/1bfBF"));
 
@@ -2791,10 +2786,8 @@ TEST_CASE("A page cued in Preview is worked in the Preview well, the live one le
     REQUIRE(facade.library_show().stacks()->setStackPreview(stack, true).isEmpty());
 
     OperatorUi ui(facade);
-    REQUIRE(QTest::qWaitForWindowExposed(ui.window()));
     auto* w = ui.window();
-    w->requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(w));
+    activate(w);
     REQUIRE(facade.library_show().live()->playWebPage(live_id, /*live=*/true));
     REQUIRE(facade.library_show().live()->playWebPage(cued_id));
     REQUIRE(wait_until(
