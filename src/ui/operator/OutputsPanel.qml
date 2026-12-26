@@ -169,39 +169,29 @@ Rectangle {
                                                      cardShell.wellW / cardShell.previewAspect)))
                 readonly property int previewW:
                     Math.round(Math.min(cardShell.wellW, cardShell.previewH * cardShell.previewAspect))
-                readonly property int cardH: previewH + chromeH
-                height: cardH
+                height: previewH + chromeH
                 readonly property bool isDragging: outputList.reorder.from === cardShell.index
                                                   && outputList.dragActive
                 opacity: cardShell.isDragging ? 0.4 : 1
 
+                // Where a dragged card would drop: before this one, or after
+                // the last.
                 Rectangle {
-                    x: root.horizontal ? -2 : 0
-                    y: root.horizontal ? 0 : -2
+                    readonly property bool after: cardShell.index === outputList.count - 1
+                                                  && outputList.reorder.insertBefore === outputList.count
+                    x: !root.horizontal ? 0 : after ? parent.width - 4 : -2
+                    y: root.horizontal ? 0 : after ? parent.height - 4 : -2
                     width: root.horizontal ? 3 : parent.width
                     height: root.horizontal ? parent.height : 3
                     radius: 1
                     color: Style.dropIndicator
                     z: 30
                     visible: outputList.dragActive
-                             && outputList.reorder.insertBefore === cardShell.index
-                }
-                Rectangle {
-                    x: root.horizontal ? parent.width - 4 : 0
-                    y: root.horizontal ? 0 : parent.height - 4
-                    width: root.horizontal ? 3 : parent.width
-                    height: root.horizontal ? parent.height : 3
-                    radius: 1
-                    color: Style.dropIndicator
-                    z: 30
-                    visible: outputList.dragActive
-                             && cardShell.index === outputList.count - 1
-                             && outputList.reorder.insertBefore === outputList.count
+                             && (after || outputList.reorder.insertBefore === cardShell.index)
                 }
 
                 Rectangle {
-                    width: parent.width
-                    height: cardShell.cardH
+                    anchors.fill: parent
                     color: Style.cardBg
                     border.color: Style.cardEdge
                     border.width: cardShell.frameW

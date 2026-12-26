@@ -219,26 +219,16 @@ ListView {
             }
             clip: true
 
-            // Drop insert indicators.
+            // Where a drag would drop: before this row, or after the last.
             Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
+                readonly property bool after: row.itemIndex === itemList.count - 1
+                                              && itemList.reorder.insertBefore === itemList.count
+                y: after ? parent.height - 2 : 0
+                width: parent.width
                 height: 2
                 z: 3
                 visible: (itemList.dragActive || itemList.panel.libAddDragActive)
-                         && itemList.reorder.insertBefore === row.itemIndex
-                color: Style.accent
-            }
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: 2
-                z: 3
-                visible: (itemList.dragActive || itemList.panel.libAddDragActive)
-                         && itemList.reorder.insertBefore === row.itemIndex + 1
-                         && row.itemIndex === itemList.count - 1
+                         && (after || itemList.reorder.insertBefore === row.itemIndex)
                 color: Style.accent
             }
 
