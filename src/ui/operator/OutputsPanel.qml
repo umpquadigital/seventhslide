@@ -31,13 +31,6 @@ Rectangle {
     /// The new order was not saved: why.
     signal failed(string message)
 
-    function outputNameAt(i) {
-        const m = root.show.outputsOn
-        if (i < 0 || i >= outputList.count)
-            return ""
-        return m.data(m.index(i, 0), OutputListModel.NameRole) || ""
-    }
-
     function finishOutputDrag() {
         // Let go of the card held before the cards change.
         outputList.currentIndex = -1
@@ -47,17 +40,10 @@ Rectangle {
         const to = Reorder.landing(from, insertBefore, outputList.count)
         if (to < 0)
             return
-        const shown = []
-        for (let i = 0; i < outputList.count; ++i)
-            shown.push(root.outputNameAt(i))
-        const moved = Reorder.moved(shown, from, to)
         // The cards are the outputs on; those off keep their places among them.
-        const all = root.show.outputs
-        const names = []
-        for (let i = 0, next = 0; i < all.rowCount(); ++i) {
-            const name = all.data(all.index(i, 0), OutputListModel.NameRole)
-            names.push(shown.indexOf(name) >= 0 ? moved[next++] : name)
-        }
+        const moved = Reorder.moved(root.show.outputsOn.names, from, to)
+        let next = 0
+        const names = root.show.outputs.names.map(name => moved.includes(name) ? moved[next++] : name)
         const err = root.show.outputSettings.reorderOutputs(names)
         if (err.length)
             root.failed(err)

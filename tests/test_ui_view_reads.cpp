@@ -155,11 +155,30 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
     SECTION("the output strip")
     {
         QObject* column = ui.find_component("OutputsPanel");
-        const auto* outputs = facade.library_show().outputsOn();
-        REQUIRE(outputs->rowCount() > 0);
-        CHECK(call(column, "outputNameAt", 0).toString()
-              == model_value(outputs, 0, seventhslide::app::OutputListModel::NameRole).toString());
-        CHECK(call(column, "outputNameAt", outputs->rowCount()).toString().isEmpty());
+        auto& show = facade.library_show();
+        for (const char* name : {"Stage", "Lobby"}) {
+            const auto created = show.outputSettings()->createOutput(QString::fromLatin1(name));
+            REQUIRE(created.value(QStringLiteral("error")).toString().isEmpty());
+        }
+        REQUIRE(show.outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
+        const QStringList before = show.outputs()->names();
+        REQUIRE(before.size() == 3);
+        REQUIRE(show.outputsOn()->names() == QStringList{before[0], QStringLiteral("Lobby")});
+
+        // The first card dropped after the last: the output off keeps its place.
+        const QQuickItem* cards = list_view_of(column, show.outputsOn());
+        REQUIRE(cards != nullptr);
+        auto* reorder = cards->property("reorder").value<QObject*>();
+        REQUIRE(reorder != nullptr);
+        reorder->setProperty("from", 0);
+        reorder->setProperty("insertBefore", 2);
+        call(column, "finishOutputDrag");
+        CHECK(show.outputs()->names() == QStringList{QStringLiteral("Lobby"), before[1], before[0]});
+        // The names it goes by are the rows'.
+        for (int row = 0; row < show.outputs()->rowCount(); ++row) {
+            CHECK(model_value(show.outputs(), row, seventhslide::app::OutputListModel::NameRole).toString()
+                  == show.outputs()->names().at(row));
+        }
     }
 
     SECTION("the media browser")
