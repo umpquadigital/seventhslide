@@ -1,5 +1,3 @@
-pragma ComponentBehavior: Bound
-
 import QtQuick
 import SeventhSlide
 import "../js/Stacks.js" as Stacks
