@@ -6,11 +6,8 @@ import SeventhSlide
 import "../../js/Reorder.js" as Reorder
 
 // Details page of the song editor (library songs only): the song's authors and
-// songbooks, one list at a time in a well; its music and copyright, beside the
-// well or under it in a narrow window; and its topics, under both. A double
-// click edits a name or a songbook's cell in place, and Tab goes along a
-// songbook's cells. Authors read in the order the operator gives them. The
-// song is SongEditState (`dialog`).
+// songbooks, its music and copyright, and its topics. Authors read in the order
+// the operator gives them. The song is SongEditState (`dialog`).
 ScrollPage {
     id: panel
 

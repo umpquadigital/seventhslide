@@ -7,13 +7,12 @@ import SeventhSlide
 import "../../js/MultiSelect.js" as MultiSelect
 import "../../js/Reorder.js" as Reorder
 
-// Lyrics page of the song editor: Guided / XML on the title line; the title
-// and play order as one form group; then one well split into the verses and
-// the selected verse's editor (or, in XML, the lyrics as markup). While a
-// theme change is picked in the order, the well holds the theme changes and
-// the picked one's themes on each screen instead. The song
-// lives in SongEditState (`dialog`); the verse editor's text handling and the
-// order drags' pointer tracking are here, next to the widgets they drive.
+// Lyrics page of the song editor. In Guided, while a theme change is picked in
+// the order, the well holds the theme changes and the picked one's themes on each
+// screen instead of the verses. The song lives in SongEditState (`dialog`); the
+// verse editor's text handling and the order drags' pointer tracking are here, for
+// the parts that call them (SongVerseEditor, SongVerseTools, SongVerseList,
+// SongTitleOrder).
 Item {
     id: panel
 
