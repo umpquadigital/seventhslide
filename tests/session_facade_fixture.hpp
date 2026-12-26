@@ -1,6 +1,7 @@
 #pragma once
 
-// What the SessionFacade tests share: a Main output, a facade showing on it, a
+// What the SessionFacade tests share: a Main output, a facade showing on it, an
+// output's settings saved, a stack taken and its entry in the stacks' list, a
 // demo song, song theme maps with a TH1 chip, a flat background theme, a style
 // profile, a library Freeform, John 3 looked up, a browser's rows and a document
 // store with no database. Split by controller like the app (test_facade_*.cpp).
@@ -176,6 +177,18 @@ inline void set_output(SessionFacade& facade, const QString& output, const QVari
     INFO("output " << output.toStdString() << " set to " << app::to_json(QVariant(fields)).dump() << " at "
                    << at.file_name() << ':' << at.line() << ": " << error);
     REQUIRE(error.empty());
+}
+
+/// Stack ``id``'s entry in ``stacks.occupied``; empty while nothing is live or
+/// cued on it.
+[[nodiscard]] inline QVariantMap entry_of(SessionFacade& facade, const QString& id)
+{
+    for (const auto& row : facade.library_show().stacks()->occupiedStacks()) {
+        if (row.toMap().value(QStringLiteral("id")).toString() == id) {
+            return row.toMap();
+        }
+    }
+    return {};
 }
 
 /// Take what is cued on ``stack`` live by a ``type`` transition of ``ms``.

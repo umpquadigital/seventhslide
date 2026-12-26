@@ -199,7 +199,7 @@ TEST_CASE("SessionFacade shows output blank and freeze whichever stack has focus
     CHECK(facade.library_show().live()->global_freeze());
 }
 
-TEST_CASE("SessionFacade line map + jumpToLine + shortcuts", "[app]")
+TEST_CASE("SessionFacade line map + jumpToLine", "[app]")
 {
     MainFacade facade;
     facade.library_show().live()->play_song(demo_song());
@@ -223,14 +223,6 @@ TEST_CASE("SessionFacade line map + jumpToLine + shortcuts", "[app]")
     REQUIRE(facade.library_show().program()->lineCursor() == 1);
     REQUIRE(map->data(map->index(1), seventhslide::app::LineMapModel::IsCurrentRole)
                 .toBool());
-
-    REQUIRE_FALSE(facade.library_show().live()->global_blank());
-    facade.library_show().live()->toggleGlobalBlank();
-    REQUIRE(facade.library_show().live()->global_blank());
-
-    REQUIRE_FALSE(facade.library_show().live()->global_freeze());
-    facade.library_show().live()->toggleGlobalFreeze();
-    REQUIRE(facade.library_show().live()->global_freeze());
 }
 
 // Each control has one target, however many stacks are live: global blank
@@ -274,18 +266,9 @@ TEST_CASE("SessionFacade Blank and Freeze keep their target as stacks go live",
     CHECK(facade.library_show().session().stack_is_frozen(lobby.toStdString()));
     CHECK_FALSE(facade.library_show().session().stack_is_blank(main.toStdString()));
     CHECK_FALSE(facade.library_show().session().output_is_blank(out));
-    const auto shown = [&](const QString& id) {
-        for (const auto& entry : facade.library_show().stacks()->occupiedStacks()) {
-            const auto stack = entry.toMap();
-            if (stack.value(QStringLiteral("id")).toString() == id) {
-                return stack;
-            }
-        }
-        return QVariantMap{};
-    };
-    CHECK(shown(lobby).value(QStringLiteral("blank")).toBool());
-    CHECK(shown(lobby).value(QStringLiteral("frozen")).toBool());
-    CHECK_FALSE(shown(main).value(QStringLiteral("blank")).toBool());
+    CHECK(entry_of(facade, lobby).value(QStringLiteral("blank")).toBool());
+    CHECK(entry_of(facade, lobby).value(QStringLiteral("frozen")).toBool());
+    CHECK_FALSE(entry_of(facade, main).value(QStringLiteral("blank")).toBool());
 
     // Shift+Esc's command lifts both kinds.
     facade.library_show().live()->toggleGlobalBlank();
@@ -2498,7 +2481,6 @@ TEST_CASE("A video plays on through the transition that replaces it", "[app][mpv
     set_video_transition("cut");
     REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("one.mp4")));
     REQUIRE(playing());
-    set_video_transition("cut");
     REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("two.mp4")));
     QCoreApplication::processEvents();
     CHECK(playback->leaving_video_count() == 0);
