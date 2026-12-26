@@ -50,6 +50,7 @@ using seventhslide::test::point_in;
 using seventhslide::test::program_well;
 using seventhslide::test::QmlScene;
 using seventhslide::test::row_of;
+using seventhslide::test::text_input_in;
 using seventhslide::test::type_text;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_named;
@@ -420,6 +421,106 @@ Window {
     QTest::keyClick(window, Qt::Key_Return);
     CHECK(accepted.count() == 1);
     CHECK(card->property("open").toBool());
+}
+
+TEST_CASE("Escape closes the dialog on top and no other", "[ui][keyboard]")
+{
+    // Each is declared before those it opens over: the dialog opened last is on
+    // top, not the one made last.
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+Window {
+    width: 600; height: 400
+    TextInput { objectName: "caller"; focus: true }
+    Ui.AppDialog {
+        objectName: "refusing"
+        property bool refuses: true
+        function close() { open = refuses }
+    }
+    Ui.AppDialog {
+        objectName: "last"
+        Ui.OptionField {
+            objectName: "field"
+            options: [{ value: 0, label: "One" }, { value: 1, label: "Two" }]
+            value: 0
+        }
+    }
+    Ui.AppPromptDialog { objectName: "first" }
+    Ui.ModalWindow { objectName: "sheet" }
+}
+)QML");
+    auto* first = item(window, "first");
+    auto* last = item(window, "last");
+    const auto is_open = [](QQuickItem* dialog) { return dialog->property("open").toBool(); };
+    const auto open = [&](QQuickItem* dialog) {
+        REQUIRE(dialog->setProperty("open", true));
+        // The keys go to a dialog once what opened it is done.
+        QCoreApplication::processEvents();
+        laid_out(window);
+    };
+    REQUIRE(focused(window) == "caller");
+    open(first);
+    REQUIRE(focused(window) == "first");
+    REQUIRE(text_input_in(first)->hasActiveFocus());
+    open(last);
+    REQUIRE(focused(window) == "last");
+
+    SECTION("one after the other, each handing the keys back")
+    {
+        QTest::keyClick(window, Qt::Key_Escape);
+        CHECK_FALSE(is_open(last));
+        CHECK(is_open(first));
+        CHECK(text_input_in(first)->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Escape);
+        CHECK_FALSE(is_open(first));
+        CHECK(focused(window) == "caller");
+    }
+    SECTION("the one a click outside reaches")
+    {
+        click(window, QPoint(5, 5));
+        CHECK_FALSE(is_open(last));
+        CHECK(is_open(first));
+    }
+    SECTION("a menu open in it before it")
+    {
+        auto* field = item(window, "field");
+        REQUIRE(QMetaObject::invokeMethod(field, "clicked"));
+        REQUIRE(field->property("open").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        CHECK_FALSE(field->property("open").toBool());
+        CHECK(is_open(last));
+        CHECK(is_open(first));
+        QTest::keyClick(window, Qt::Key_Escape);
+        CHECK_FALSE(is_open(last));
+        CHECK(is_open(first));
+    }
+    SECTION("not a window opened under it")
+    {
+        auto* sheet = item(window, "sheet");
+        open(sheet);
+        // Tab reaches the dialog on top as well.
+        CHECK(item(window, "field")->property("activeFocusOnTab").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        CHECK_FALSE(is_open(last));
+        CHECK(is_open(first));
+        CHECK(is_open(sheet));
+        QTest::keyClick(window, Qt::Key_Escape);
+        CHECK_FALSE(is_open(first));
+        CHECK(is_open(sheet));
+    }
+    SECTION("none, while the one on top will not close")
+    {
+        auto* refusing = item(window, "refusing");
+        open(refusing);
+        QTest::keyClick(window, Qt::Key_Escape);
+        CHECK(is_open(refusing));
+        CHECK(is_open(last));
+        CHECK(is_open(first));
+        REQUIRE(refusing->setProperty("refuses", false));
+        QTest::keyClick(window, Qt::Key_Escape);
+        CHECK_FALSE(is_open(refusing));
+        CHECK(is_open(last));
+    }
 }
 
 TEST_CASE("A menu is worked from the keyboard, past what cannot be picked", "[ui][keyboard][menu]")

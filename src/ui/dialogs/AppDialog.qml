@@ -91,7 +91,8 @@ Item {
     }
 
     visible: root.open
-    z: Style.modalZ
+    // One opened over others is drawn over them, whichever was made first.
+    z: Style.modalZ + Math.max(0, Modals.shown.indexOf(scrim))
     parent: Window.window ? Window.window.contentItem : parent
     width: visible && parent ? parent.width : 0
     height: visible && parent ? parent.height : 0
@@ -101,10 +102,11 @@ Item {
     data: [
         // Escape closes. A window shortcut rather than Keys.onEscapePressed:
         // the card holds no focus of its own unless a body field claims it, so
-        // a plain confirm would otherwise never see the key.
+        // a plain confirm would otherwise never see the key. Only the modal on
+        // top has it: Qt runs none of two shortcuts on one key.
         Shortcut {
             sequence: "Escape"
-            enabled: root.open
+            enabled: Modals.top === root
             context: Qt.WindowShortcut
             onActivated: root.close()
         },
@@ -132,6 +134,7 @@ Item {
         },
 
         ModalScrim {
+            id: scrim
             anchors.fill: root
             tint: Style.modalScrim
             onClicked: {
