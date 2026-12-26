@@ -3,20 +3,15 @@
 // The Audio Mixer of one show: every stack's and output's level, mute and
 // Listen, kept where the show's setup keeps it.
 //
-// Gives the show's mixer (src/audio) the stacks and outputs there are (sync,
-// after every change). The library show's mixer is the AudioEngine's own,
-// whose outputs feed their destinations; any other show's is Listen only.
-// Settings are kept by the show's setup (IShowSetup::mix): the library's on
-// this computer, a signage program's in the program. They are read when the
-// show opens (``open``):
+// The library show's mixer is the AudioEngine's own, whose outputs feed their
+// destinations; any other show's is Listen only. The library show's settings
+// are kept on this computer, a signage program's in the program but for
+// Listen, which is this computer's (IShowSetup::mix).
 //
-// - a show opened on this computer for the first time starts with its first
-//   output on Listen (LibraryMix::first_use), saved at once so the rule
-//   never applies to it again;
-// - every change is saved half a second after the last one, and at once when
-//   the show closes or the app quits;
-// - a stack or output deleted from the show loses its strip, so one made
-//   later with the same id starts at the defaults.
+// A show opened on this computer for the first time starts with its first
+// output on Listen (LibraryMix::first_use), saved at once so the rule never
+// applies to it again. A stack or output deleted loses its strip, so one made
+// later with the same id starts at the defaults.
 //
 // Each show's ShowEngine owns one, and its ShowConsole exposes it as
 // `show.mixer`.

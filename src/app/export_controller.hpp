@@ -2,17 +2,12 @@
 
 // Export: what leaves the library as files to keep or take elsewhere.
 //
-//   - Slides as PNG images in one ZIP file: a service, songs, Bible verses or
-//     Freeform items, each slide as an output paints it, on one output or on
-//     every output (a folder each). A service exports its rows under its
-//     service themes; library content exports as it plays from the library.
-//   - Songs as OpenLyrics XML, a file per song, into a folder.
-//   - Songs as sheets to print (PDF): one file with each song from a new
-//     page, or a file per song into a folder (song_sheet_pdf.hpp).
-//   - Video, image and audio files back out of the library into a folder,
-//     named by their titles; a library folder becomes a folder.
-//   - Freeform items as a Freeform file (.ssff for one, .ssfb for several),
-//     with the pictures, videos and fonts they use (exchange/bundle.hpp).
+//   - Slides as PNG images in one ZIP file, painted as an output paints them:
+//     a service's rows under its themes, library content as it plays from the
+//     library.
+//   - Songs as OpenLyrics XML, or as sheets to print (song_sheet_pdf.hpp).
+//   - Media files.
+//   - Freeform items as a Freeform file (exchange/bundle.hpp).
 //   - A service as a package: a ZIP holding a Freeform file of its songs,
 //     Bible passages and Freeform items (songs and Bible converted as they
 //     play from the service) and its rundown, with its pictures, videos and
@@ -126,8 +121,8 @@ public:
     // Every export returns a request id at once; ``exportFinished`` reports
     // it once: ``{ok, count, skipped, errors, notes}`` (ExportOutcome), ``ok``
     // when nothing failed. ``outputId`` names the output whose slides are
-    // exported; empty for every output. ``file`` and ``folder`` are paths or
-    // file:// URLs.
+    // exported; empty for every output, each in a folder of the ZIP when there
+    // are several. ``file`` and ``folder`` are paths or file:// URLs.
 
     /// The rows of service ``serviceId`` as images, under ``themeMap`` (the
     /// service's per-output themes, ``{outputId: {text?, bg?}}``: Service
@@ -171,7 +166,8 @@ public:
     /// ``error`` when the songs could not be read.
     Q_INVOKABLE QVariantMap songSheetChoices(const QVariantList& songIds) const;
     /// Library files ``filenames`` of ``kind``, and folders ``folderIds`` with
-    /// everything in them, copied into ``folder``.
+    /// everything in them, copied into ``folder``: a file is named by its
+    /// title, and a library folder becomes a folder.
     Q_INVOKABLE qint64 exportMediaFiles(seventhslide::app::MediaKindQml::Kind kind,
                                         const QStringList& filenames,
                                         const QVariantList& folderIds,
