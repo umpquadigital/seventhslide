@@ -7,8 +7,7 @@ import SeventhSlide
 // auto scroll, and clearing the stack.
 AppMenu {
     id: ctrlMenu
-    /// Untyped, since ControllerColumn makes this type and Qt refuses the cycle;
-    /// tools/panel_refs.py checks the names used on it.
+    /// Untyped: see tools/panel_refs.py.
     required property var column // ControllerColumn
     /// The button it drops from.
     required property Item button

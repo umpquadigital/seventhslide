@@ -7,10 +7,11 @@ is `undefined` at run time, not a build error. qmllint reports one, but not
 inside a function nested in another; this reads every use, in every panel of
 src/ui.
 
-A delegate that the object it reaches into creates cannot name that type (Qt
-refuses the cycle), so it holds it untyped and says what it is in a comment:
-``required property var panel // ServicePanel``. Its ``panel.X`` names are
-checked against that type and the QML types it is built on.
+A part that a panel makes, itself or through another part, cannot name the
+panel's type (Qt refuses the cycle). One that holds the panel untyped says what
+it is in a comment: ``required property var panel // ServicePanel``. Its
+``panel.X`` names are checked against that type and the QML types it is built
+on.
 
 Only what those files declare counts: a panel that reads what Qt's own type
 under its state has (``panel.width``) is refused as well.

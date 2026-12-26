@@ -12,8 +12,7 @@ import SeventhSlide
 ThemeGalleryView {
     id: gallery
 
-    /// The output editor's state. Every `gallery.dialog.` below is this
-    /// panel's interface to it.
+    /// The output editor's state.
     required property OutputEditState dialog
     /// What takes focus when the search field lets go of it.
     required property Item focusSink

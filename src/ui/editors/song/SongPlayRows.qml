@@ -12,8 +12,7 @@ import SeventhSlide
 Repeater {
     id: rows
 
-    /// The song editor's state. Every `rows.dialog.` below is this
-    /// component's interface to it.
+    /// The song editor's state.
     required property SongEditState dialog
 
     model: ObjectModel {

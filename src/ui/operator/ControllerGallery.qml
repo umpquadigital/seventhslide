@@ -10,8 +10,7 @@ import SeventhSlide
 // The live one is kept in view as it moves.
 GridView {
     id: galleryView
-    /// Untyped, since ControllerWell makes this type and Qt refuses the cycle;
-    /// tools/panel_refs.py checks the names used on it.
+    /// Untyped: see tools/panel_refs.py.
     required property var well // ControllerWell
 
     // Cells carry half the gap on each side, so the view sits half a gap

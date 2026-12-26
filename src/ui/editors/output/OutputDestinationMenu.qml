@@ -11,7 +11,7 @@ import SeventhSlide
 AppMenu {
     id: menu
 
-    /// The state this shows. Every `menu.dialog.` below is its interface to it.
+    /// The destinations' state.
     required property OutputDestinationsState dialog
     /// Which targets it lists: display, vcam, bmd, bmdmode or sound.
     property string kind: "display"

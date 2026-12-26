@@ -10,7 +10,7 @@ import SeventhSlide
 ScrollPage {
     id: panel
 
-    /// The state this shows. Every `panel.dialog.` below is its interface to it.
+    /// The output editor's state.
     required property OutputEditState dialog
 
     PageHeader {

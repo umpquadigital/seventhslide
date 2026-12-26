@@ -10,8 +10,7 @@ import SeventhSlide
 // before and reload while a web page is.
 RowLayout {
     id: bar
-    /// Untyped, since ControllerWell makes this type and Qt refuses the cycle;
-    /// tools/panel_refs.py checks the names used on it.
+    /// Untyped: see tools/panel_refs.py.
     required property var well // ControllerWell
     spacing: 8
     Layout.fillWidth: true
