@@ -3,13 +3,9 @@ import QtQuick.Layouts
 import SeventhSlide
 
 // Configure Signage, the Signage page's Edit window for a signage machine
-// (``SettingsSignageState.editAsked``). A WindowShell over Settings, with
-// two pages on its rail:
-// Destinations, its screens, the NDI® sources it sends and its DeckLink
-// devices, in the destinations table the Output window has (DestinationsTable),
-// edited through the machine's (``signageMachines.destinationEditor``); and
-// Updates (MachineUpdatesPage), its SeventhSlide's. Each
-// change is kept as it is made; Close (or Escape, or a click outside) leaves.
+// (``SettingsSignageState.editAsked``): Destinations (DestinationsTable, over
+// ``signageMachines.destinationEditor``) and Updates (MachineUpdatesPage). Each
+// change is kept as it is made.
 ModalWindow {
     id: card
 

@@ -4,13 +4,9 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Signage page of Settings: the open library's signage machines in a dark
-// well (Name, Sent, State), those connected here first. Over the well, as
-// Settings' other tables have them: the search, then Stop and Edit for the
-// machine picked; Edit (or a double click) opens it in its own window
-// (MachineEditDialog): its destinations, and its updates. Machines are added
-// from the Sync page. Its state and actions live on SettingsSignageState; the
-// window is the dialog's.
+// Signage page of Settings: the open library's signage machines, those connected
+// here first. Machines are added from the Sync page. Edit opens MachineEditDialog.
+// See SettingsSignageState.
 Item {
     id: panel
 

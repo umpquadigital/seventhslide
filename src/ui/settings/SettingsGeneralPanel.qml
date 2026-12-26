@@ -4,13 +4,8 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// General page of Settings: the organization's name and CCLI licence, the
-// theme priority order, whether Blank hides background themes, whether videos
-// play when sent live, the Library panel's tabs and the sound device Listen
-// plays on. The priorities are a table in a dark well, Order and Name (each
-// with its glyph), as Stacks is, the one picked moved by the arrows on its
-// heading; the tabs are rows dragged by their glyphs. Its state lives on
-// SettingsGeneralState; the drag ghost is the dialog's, drawn above the page.
+// General page of Settings. The tab drag's ghost is the dialog's, drawn above the
+// page. See SettingsGeneralState.
 ScrollPage {
     id: panel
 

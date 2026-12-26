@@ -2,11 +2,9 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Stacks page of Settings: the stacks across the top as layers, one over the
-// next as the screens show them (SettingsStackStage), in a well under the
-// arrows that move the one picked, Delete and New; and below, the settings of
-// the one picked (SettingsStackDetails). Its state and actions live on
-// SettingsStacksState; the confirms are the dialog's.
+// Stacks page of Settings: the stacks as the layers they are on the screens
+// (SettingsStackStage), and the settings of the one picked
+// (SettingsStackDetails). See SettingsStacksState.
 ScrollPage {
     id: panel
 
