@@ -187,9 +187,7 @@ QtObject {
                                        ? qsTr("Plays %1 shapes").arg(state.keyView.shapes)
                                        : state.capoFret > 0 ? "" : qsTr("No capo")
     readonly property bool hasAuthorSelection: state.selectedAuthorIndex >= 0
-                                               && state.selectedAuthorIndex < state.authorModel.count
     readonly property bool hasSongbookSelection: state.selectedSongbookIndex >= 0
-                                                 && state.selectedSongbookIndex < state.songbookModel.count
 
     function verseBreakLabel() {
         return qsTr("Slide break")
@@ -339,12 +337,10 @@ QtObject {
     /// take the credit away: credits are a set, so one person can be words
     /// *and* arrangement. The author is picked too.
     function toggleAuthorRole(index, type) {
-        if (index < 0 || index >= state.authorModel.count)
-            return
         // Picking it can let go of an unnamed author above it, which goes:
         // the credit is for the row picked, wherever it now is.
         state.authorModel.pick(index)
-        state.authorModel.toggleCredit(state.selectedAuthorIndex, String(type))
+        state.authorModel.toggleCredit(state.selectedAuthorIndex, type)
     }
 
     /// Whether author ``credits`` (as the model holds them) include ``type``.
@@ -352,19 +348,12 @@ QtObject {
         return (credits || []).some(function (c) { return c.type === type })
     }
 
-    /// Name author ``index`` ``value``; an empty name leaves the old one.
-    function renameAuthor(index, value) {
-        const name = String(value || "").trim()
-        if (name.length)
-            state.authorModel.setName(index, name)
-    }
-
     /// Author ``index``'s name edit ended with ``value``: it is the name when
     /// it has one, and an author still without a name (one just added) goes.
     function finishAuthorName(index, value) {
-        if (index < 0 || index >= state.authorModel.count)
-            return
-        state.renameAuthor(index, value)
+        const name = value.trim()
+        if (name.length)
+            state.authorModel.setName(index, name)
         state.authorModel.removeIfEmpty(index)
     }
 
@@ -469,17 +458,13 @@ QtObject {
 
     /// Whether the picked author can move ``delta`` places (-1 up, 1 down).
     function canMoveAuthor(delta) {
-        const to = state.selectedAuthorIndex + delta
-        return state.hasAuthorSelection && to >= 0 && to < state.authorModel.count
+        return Reorder.canStep(state.selectedAuthorIndex, state.authorModel.count, delta)
     }
 
     /// Move the picked author ``delta`` places: the order the song credits
     /// its authors in.
     function moveAuthor(delta) {
-        if (!state.canMoveAuthor(delta))
-            return
-        const from = state.selectedAuthorIndex
-        state.authorModel.move(from, from + delta)
+        state.authorModel.move(state.selectedAuthorIndex, state.selectedAuthorIndex + delta)
     }
 
     /// A new, empty songbook, open for its name.
