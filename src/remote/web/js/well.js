@@ -1,15 +1,16 @@
 // One well of the Controller: what one side of this device's stack shows
-// (its lines, a gallery, a picture, the app's mark), kept on its current line
-// as it moves. The Program's well and the Preview's are two of these, each
-// over its side's sections (program / programLines / programImages, or
-// preview / previewLines / previewImages, which the server sends alike).
+// (its lines, a gallery, a picture, a web page's address, the app's mark),
+// kept on its current line as it moves. The Program's well and the Preview's
+// are two of these, each over its side's sections (program / programLines /
+// programImages, or preview / previewLines / previewImages, which the server
+// sends alike).
 
 import { $, el, emptyNote, glyph, placeChildren, retryPicture } from './dom.js';
 import { focusedStackId, isAdvancing, state } from './state.js';
 import { send } from './connection.js';
 
 const FOLLOW_ANCHOR = 0.37;
-// The least time between two pictures of a moving page or source.
+// The least time between two pictures of a live source.
 const PICTURE_MIN_MS = 120;
 
 /* The well in ``box`` of ``side``: 'program' or 'preview'. */
@@ -53,21 +54,18 @@ export function makeWell(box, side) {
     return true;
   }
 
-  /* The side's picture while ``kind`` (web, live) moves on it. The revision
-     counts each kind's pictures apart, so the kind is in the name too. A
-     Preview's is its current slide on its own deck. */
-  function pictureUrl(kind) {
+  /* The side's picture while a live source is on it. A Preview's is its
+     current slide on its own deck. */
+  function pictureUrl() {
     const out = state.outputs.primary;
     if (!out) return '';
-    const path = `/api/v1/thumbs/output/${encodeURIComponent(out)}?width=640`;
-    const rev = shown().pictureRevision;
-    if (!cued) return `${path}&revision=${state.boot}-${kind}-${rev}`;
-    return `${path}&stack=${encodeURIComponent(lines().stack)}`
-      + `&side=preview&revision=${state.boot}-cued-${kind}-${rev}`;
+    const deck = cued ? `&stack=${encodeURIComponent(lines().stack)}&side=preview` : '';
+    return `/api/v1/thumbs/output/${encodeURIComponent(out)}?width=640${deck}`
+      + `&revision=${state.boot}-${shown().pictureRevision}`;
   }
 
-  /* The picture of ``mode``, with a rim, a note over it and an address under
-     it. Both texts start hidden: renderSource shows what it needs. */
+  /* The picture of ``mode``, with a rim, and a note over it that starts
+     hidden. */
   function ensureMediaStage(mode, alt) {
     if (setMode(mode)) {
       const stage = el('div', 'media-preview');
@@ -76,11 +74,9 @@ export function makeWell(box, side) {
       img.decoding = 'async';
       retryPicture(img);
       const note = el('div', 'media-note');
-      const address = el('div', 'media-address');
       note.hidden = true;
-      address.hidden = true;
       fit.append(img, el('div', 'media-rim'), note);
-      stage.append(fit, address);
+      stage.append(fit);
       box.replaceChildren(stage);
     }
     const img = box.querySelector('img');
@@ -126,27 +122,33 @@ export function makeWell(box, side) {
     if (img && img.isConnected) swapImage(img, src);
   }
 
-  /* A web page or a live source: its picture, and over it why it does not
-     show (loading, a page that failed, a source gone quiet); a page's
-     address under it. A source whose picture stopped is rimmed in orange, as
-     on the console. */
-  function renderSource(kind) {
-    const { web, liveSource } = shown();
+  function setText(node, text) {
+    node.hidden = !text;
+    if (node.textContent !== text) node.textContent = text;
+  }
+
+  /* A live source: its picture, and over it why it does not show. One whose
+     picture stopped is rimmed in orange, as on the console. */
+  function renderLiveSource() {
+    const { problem, lost } = shown().liveSource;
     // No alt text: the note over the frame says what a missing picture means.
-    swapImage(ensureMediaStage(kind, ''), pictureUrl(kind));
-    box.querySelector('.media-rim').classList.toggle('is-lost', kind === 'live' && liveSource.lost);
+    swapImage(ensureMediaStage('live', ''), pictureUrl());
+    box.querySelector('.media-rim').classList.toggle('is-lost', lost);
+    setText(box.querySelector('.media-note'), problem || '');
+  }
 
-    const text = kind === 'web'
-      ? (web.problem || (web.loading ? 'Loading…' : ''))
-      : (liveSource.problem || '');
-    const note = box.querySelector('.media-note');
-    note.hidden = !text;
-    if (note.textContent !== text) note.textContent = text;
-
-    const address = box.querySelector('.media-address');
-    const url = (kind === 'web' && web.url) || '';
-    address.hidden = kind !== 'web';
-    if (address.textContent !== url) address.textContent = url;
+  /* A web page: the address it is on, and why it does not show. */
+  function renderWebPage() {
+    const { url, loading, problem } = shown().web;
+    if (setMode('web')) {
+      const page = el('div', 'web-page');
+      const words = el('div');
+      words.append(el('div', 'web-address'), el('div', 'web-note'));
+      page.append(glyph('globe'), words);
+      box.replaceChildren(page);
+    }
+    setText(box.querySelector('.web-address'), url || '');
+    setText(box.querySelector('.web-note'), problem || (loading ? 'Loading…' : ''));
   }
 
   /* Nothing to show in words or pictures (nothing there, a video, audio):
@@ -366,9 +368,9 @@ export function makeWell(box, side) {
     if (images().filenames.length || s.content === 'image') {
       renderImageGallery();
     } else if (s.web) {
-      renderSource('web');
+      renderWebPage();
     } else if (s.liveSource) {
-      renderSource('live');
+      renderLiveSource();
     } else if (s.playback) {
       renderMark();
     } else if (s.gallery) {

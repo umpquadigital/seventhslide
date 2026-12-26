@@ -1,7 +1,7 @@
 /* The Controller: its head (title, stack strip, Auto, options), what is live
-   on this device's stack (lines, a gallery, a picture), the media clock, and
-   the transport; with a Preview, what is cued beside it and the take between
-   them. */
+   on this device's stack (lines, a gallery, a picture, a web page's address),
+   the media clock, and the transport; with a Preview, what is cued beside it
+   and the take between them. */
 
 /* --- Head ------------------------------------------------------------------ */
 .ctrl-head {
@@ -322,13 +322,12 @@
   .img-thumb-ctrl:not(.active):hover { border-color: var(--edge-strong); }
 }
 
-/* A picture whole: video, an image, a web page, a live source. */
+/* A picture whole: an image, a live source. */
 .media-preview {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
   width: 100%;
   height: 100%;
   min-height: 0;
@@ -347,12 +346,10 @@
   object-fit: contain;
   background: var(--preview-well);
 }
-/* Before its first picture, the frame still holds its place; a web page's
-   or a live source's always does, so what it says over it has room. */
+/* Before its first picture, the frame still holds its place; a live source's
+   always does, so what it says over it has room. */
 .media-fit img:not([src]) { width: min(640px, 100%); aspect-ratio: 16 / 9; }
-.lyrics-map[data-mode="web"] .media-fit,
 .lyrics-map[data-mode="live"] .media-fit { width: min(640px, 100%); }
-.lyrics-map[data-mode="web"] .media-fit img,
 .lyrics-map[data-mode="live"] .media-fit img { width: 100%; aspect-ratio: 16 / 9; }
 .media-rim {
   position: absolute;
@@ -376,13 +373,26 @@
   line-height: 1.4;
   text-align: center;
 }
-.media-address {
+/* A web page: a globe, and beside it the address it is on and why it does
+   not show. Its margin, unlike the well's centring, keeps the top of one
+   taller than the well in reach. */
+.web-page {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   max-width: 100%;
-  overflow: hidden;
+  margin: auto;
   color: var(--text-caption);
-  font-size: var(--font-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--font-body);
+  overflow-wrap: anywhere;
+}
+.web-page .ic { width: 20px; height: 20px; }
+.web-address {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-bright);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 /* Nothing live, a video or audio: the app's mark, faint, as the console's
    Controller shows it (a fifth of the well across, at most 124px, in the

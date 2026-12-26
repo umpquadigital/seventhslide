@@ -97,7 +97,7 @@ private:
     /// The playing clock, sent to the remote four times a second rather than
     /// with every tick.
     Throttle position_pushes_;
-    /// A web page's or live source's new picture, likewise.
+    /// A live source's new picture, likewise.
     Throttle source_pushes_;
     /// A token used: the page's Last used, at most once a minute, so a
     /// program that sends a command a second does not redraw it as often.

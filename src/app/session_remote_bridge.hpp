@@ -51,9 +51,8 @@ public:
     /// one about a stack that is gone, which is then not sent.
     [[nodiscard]] nlohmann::json event_data(const ShowEvent& event) const;
 
-    /// A web page or a live source has drawn a new picture: a side's
-    /// pictureRevision moves while one is on it
-    /// (RemoteController calls this at most four times a second).
+    /// A live source has a new picture: a side's pictureRevision moves while
+    /// one is on it (RemoteController calls this at most four times a second).
     void note_source_frame() noexcept { ++source_frames_; }
 
 private:

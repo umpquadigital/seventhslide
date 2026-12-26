@@ -13,7 +13,6 @@
 #include "stack_controller.hpp"
 #include "side_view.hpp"
 #include "store_problems.hpp"
-#include "web_sources.hpp"
 
 #include <seventhslide/sync/now_utc.hpp>
 #include <seventhslide/util/enum_names.hpp>
@@ -136,8 +135,8 @@ void RemoteController::wire_facade_signals()
         connect(&show, &ShowConsole::mediaStateChanged, this, mark_state);
         connect(view, &SideView::mediaPositionChanged, this, [this] { position_pushes_.poke(); });
         // A web page or a live source: what it says of itself (loading, a
-        // problem, the page it is on) at once; its picture, as the clock, at
-        // most four times a second.
+        // problem, the page it is on) at once. (A source's new pictures
+        // are told below, as the clock is; a page's are not.)
         connect(view, &SideView::webStateChanged, this, mark_state);
         connect(view, &SideView::liveSourceStateChanged, this, mark_state);
         // The lines tell of a move before the outputs are presented: send it at
@@ -149,7 +148,6 @@ void RemoteController::wire_facade_signals()
         connect(view->lines(), &QAbstractItemModel::dataChanged, this, push_lines);
         connect(view->lines(), &QAbstractItemModel::modelReset, this, push_lines);
     }
-    connect(show.web_sources(), &WebSources::framesChanged, this, [this] { source_pushes_.poke(); });
     connect(show.live_sources(), &LiveSources::framesChanged, this, [this] { source_pushes_.poke(); });
     // A strip of the Audio Mixer set, here or there. (Strips that come and go
     // do so with sessionChanged.)

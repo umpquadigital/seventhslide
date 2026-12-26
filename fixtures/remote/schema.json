@@ -3081,7 +3081,7 @@
           "type": "object"
         },
         {
-          "description": "Changes with a moving picture (a video, a web page, a live source), at most four times a second; null for anything else.",
+          "description": "Changes with a moving picture (a video, a live source), at most four times a second; null for anything else.",
           "name": "pictureRevision",
           "nullable": true,
           "type": "int"
@@ -3357,7 +3357,7 @@
           "type": "object"
         },
         {
-          "description": "Changes with a moving picture (a video, a web page, a live source), at most four times a second; null for anything else.",
+          "description": "Changes with a moving picture (a video, a live source), at most four times a second; null for anything else.",
           "name": "pictureRevision",
           "nullable": true,
           "type": "int"

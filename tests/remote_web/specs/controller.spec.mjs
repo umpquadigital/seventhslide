@@ -1,5 +1,5 @@
 // The song library and the controller: putting a song live, moving through
-// it, blank and freeze, and the picture of a page live.
+// it, blank and freeze, a live source's picture, and what a web page says.
 
 import { expect, test } from '../harness/test.mjs';
 
@@ -202,40 +202,50 @@ const PIXEL = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
   'base64');
 
-test('the live picture ends on the last of two revisions close together', async ({ remotePage: remote }) => {
-  const page = remote.page;
-  await page.route(/\/api\/v1\/thumbs\/output\//, (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
-  // Between the page and the server: what the server last said is live, and,
-  // once the server is held back, patches of the test's own.
+/** Sign in, then hold the server back: what is sent to the page from then on
+ *  is the test's own. Answers a function that sends it the program section as
+ *  the server last had it, with ``fields`` in place of its own. */
+async function signInAndHold(remote) {
   let program = null;
-  let outputs = null;
   let held = false;
   let toPage = null;
-  await page.routeWebSocket(/\/ws/, (ws) => {
+  await remote.page.routeWebSocket(/\/ws/, (ws) => {
     const server = ws.connectToServer();
     ws.onMessage((message) => server.send(message));
     server.onMessage((message) => {
       if (held) return;
-      const msg = JSON.parse(String(message));
-      if (msg.sections?.program) program = msg.sections.program;
-      if (msg.sections?.outputs) outputs = msg.sections.outputs;
+      program = JSON.parse(String(message)).sections?.program ?? program;
       ws.send(message);
     });
     toPage = (msg) => ws.send(JSON.stringify(msg));
   });
   await remote.signIn();
   expect(program).toBeTruthy();
-  expect(outputs.primary).toBeTruthy();
-
-  // A web page live, whose picture moves twice at once: the second inside
-  // the client's 120 ms between pictures.
   held = true;
-  const web = { url: 'https://example.com/', loading: false, problem: null, canGoBack: false };
-  const picture = (pictureRevision) => toPage({
-    type: 'patch',
-    sections: { program: { ...program, content: 'web', web, pictureRevision } },
-  });
-  picture(1);
-  picture(2);
-  await expect(remote.mediaPreview).toHaveAttribute('src', /-web-2$/);
+  return (fields) => toPage({ type: 'patch', sections: { program: { ...program, ...fields } } });
+}
+
+test('the live picture ends on the last of two revisions close together', async ({ remotePage: remote }) => {
+  await remote.page.route(/\/api\/v1\/thumbs\/output\//,
+    (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
+  const show = await signInAndHold(remote);
+  // A live source, whose picture moves twice at once: the second inside
+  // the client's 120 ms between pictures.
+  const liveSource = { problem: null, lost: false };
+  show({ content: 'live', liveSource, pictureRevision: 1 });
+  show({ content: 'live', liveSource, pictureRevision: 2 });
+  await expect(remote.mediaPreview).toHaveAttribute('src', /&revision=[^&]+-2$/);
+});
+
+test('a web page says that it is loading, and why it does not show', async ({ remotePage: remote }) => {
+  const show = await signInAndHold(remote);
+  const web = { url: 'https://example.com/', loading: true, problem: null, canGoBack: false };
+  show({ content: 'web', web });
+  await expect(remote.webAddress).toHaveText('https://example.com/');
+  await expect(remote.webNote).toHaveText('Loading…');
+  show({ content: 'web', web: { ...web, loading: false } });
+  await expect(remote.webNote).toBeHidden();
+  show({ content: 'web', web: { ...web, url: null, loading: false, problem: 'No such site' } });
+  await expect(remote.webNote).toHaveText('No such site');
+  await expect(remote.webAddress).toBeHidden();
 });

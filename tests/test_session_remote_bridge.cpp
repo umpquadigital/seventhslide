@@ -3061,7 +3061,8 @@ TEST_CASE("Bridge: audio, a web page and a live source play on the remote's tab"
                             {"problem", nullptr},
                             {"canGoBack", false}});
     CHECK(program["playback"] == nullptr);
-    CHECK(program["pictureRevision"].is_number_integer());
+    // A page is shown by its address: no picture of it is followed.
+    CHECK(program["pictureRevision"] == nullptr);
     CHECK_FALSE(bridge.run(Command::WebPageBack));
     // A link followed on it, and back.
     REQUIRE(renderers.last() != nullptr);

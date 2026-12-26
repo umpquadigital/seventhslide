@@ -95,7 +95,8 @@ export class RemotePage {
     this.webControls = page.locator('#webControls');
     this.webBack = page.locator('#btnWebBack');
     this.webReload = page.locator('#btnWebReload');
-    this.webAddress = this.live.locator('.media-address');
+    this.webAddress = this.live.locator('.web-address');
+    this.webNote = this.live.locator('.web-note');
     // The app's mark, faint, where nothing is shown: nothing live, a video,
     // audio.
     this.liveMark = this.live.locator('.well-mark');
@@ -106,6 +107,7 @@ export class RemotePage {
     this.preview = page.locator('#p_lines');
     this.previewLines = this.preview.locator('.lyric-line');
     this.previewCurrentWords = this.preview.locator('.lyric-line.current .line-content');
+    this.previewWebAddress = this.preview.locator('.web-address');
     this.previewClear = page.locator('#btnPreviewClear');
     this.previewBlank = page.locator('#btnPreviewBlank');
     this.transition = page.locator('#btnTransition');
@@ -322,6 +324,16 @@ export class RemotePage {
   }
 
   // --- Controller ------------------------------------------------------------
+
+  /** The address of every picture of an output the page asks for from now
+   *  on, as it asks. */
+  outputPictures() {
+    const asked = [];
+    this.page.on('request', (request) => {
+      if (request.url().includes('/thumbs/output/')) asked.push(request.url());
+    });
+    return asked;
+  }
 
   /** The live line whose text is ``text``. */
   line(text) {
