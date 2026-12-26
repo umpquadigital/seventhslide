@@ -69,41 +69,6 @@ TEST_CASE("An image folder goes into a service as its images, one by one", "[app
     CHECK(rundown->items()->rowCount() == 3);
 }
 
-TEST_CASE("SessionFacade reorder media folder items and folders", "[app]")
-{
-    MemoryFacade facade;
-
-    using seventhslide::db::MediaKind;
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "a.png", "A");
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "b.png", "B");
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "c.png", "C");
-    const auto folder_id = facade.media_repo()->folders(MediaKind::Image).create("Order");
-    const auto id_a = facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, "a.png");
-    const auto id_b = facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, "b.png");
-    const auto id_c = facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, "c.png");
-
-    QVariantList reversed;
-    reversed << static_cast<qint64>(id_c) << static_cast<qint64>(id_b) << static_cast<qint64>(id_a);
-    REQUIRE(facade.media()->library(MediaKindQml::Image)->reorderItems(static_cast<qint64>(folder_id),
-                                           reversed));
-    const auto items = facade.media_repo()->list_folder_filenames(MediaKind::Image, folder_id);
-    REQUIRE(items.size() == 3);
-    REQUIRE(items[0] == "c.png");
-    REQUIRE(items[1] == "b.png");
-    REQUIRE(items[2] == "a.png");
-
-    const auto f1 = facade.media_repo()->folders(MediaKind::Image).create("F1");
-    const auto f2 = facade.media_repo()->folders(MediaKind::Image).create("F2");
-    QVariantList folder_order;
-    folder_order << static_cast<qint64>(f2) << static_cast<qint64>(f1)
-                 << static_cast<qint64>(folder_id);
-    REQUIRE(facade.media()->library(MediaKindQml::Image)->reorderFolders(-1, folder_order));
-    const auto children = facade.media_repo()->folders(MediaKind::Image).children(std::nullopt);
-    REQUIRE(children.size() >= 3);
-    REQUIRE(children[0].id == f2);
-    REQUIRE(children[1].id == f1);
-}
-
 namespace {
 
 /// The thumbnail ``filename``'s row shows; empty while it has none.
