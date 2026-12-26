@@ -133,7 +133,6 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
               == model_value(items, 2, ServiceItemModel::StackIdRole).toString());
 
         QQuickItem* list = list_view_of(column, items);
-        REQUIRE(list != nullptr);
         click(ui.window(), centre_of(row_of(list, 0)));
         CHECK(column->property("selectedItemId").toLongLong() == it[0]);
 
@@ -177,8 +176,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
 
     SECTION("the media browser")
     {
-        QObject* panel = ui.find_component("LibraryPanel");
-        REQUIRE(panel->setProperty("tabIndex", 4));
+        QObject* panel = ui.open_library_tab(4);
         QObject* browser = browser_of(panel, "isImage");
         REQUIRE(wait_until([&] { return browser->property("visible").toBool(); }, 5000));
         using seventhslide::app::MediaBrowserModel;
@@ -259,9 +257,7 @@ TEST_CASE("A media file on its way says so where it is listed", "[ui][media][syn
     REQUIRE(add_image(*facade.library_show().rundown(), QStringLiteral("a.png")));
 
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 4));
-    seventhslide::test::laid_out(ui.window());
+    ui.open_library_tab(4);
     const auto marks = [&] {
         QStringList out;
         for (QQuickItem* mark : visible_qml_items_of(ui.window()->contentItem(), "ArrivalMark")) {
@@ -1628,7 +1624,7 @@ TEST_CASE("The Library's Edit on an audio file sets its name and its own fades",
     REQUIRE_FALSE(files.empty());
     const auto filename = files.front().filename;
     const auto extension = std::filesystem::path(files.front().title()).extension().string();
-    REQUIRE(ui.find_component("LibraryPanel")->setProperty("tabIndex", 5));
+    ui.open_library_tab(5);
     QObject* browser = browser_of(ui.window(), "isAudio");
     REQUIRE(wait_until([&] { return browser->property("visible").toBool(); }, 5000));
     call(browser, "selectFile", QString::fromStdString(filename), false);
@@ -1831,7 +1827,7 @@ TEST_CASE("Service panel: Edit is a menu of the item and its stack, once there a
     REQUIRE(edit != nullptr);
     auto* items = show.rundown()->items();
     const auto select = [&](int row) {
-        call(selection, "selectOnly", items->data(items->index(row, 0), ServiceItemModel::ItemIdRole));
+        call(selection, "selectOnly", rundown_row(facade, row, ServiceItemModel::ItemIdRole));
     };
     const auto shown = [&](const char* text) {
         return visible_text_under(content, QString::fromUtf8(text));
@@ -1867,7 +1863,7 @@ TEST_CASE("Service panel: Edit is a menu of the item and its stack, once there a
     REQUIRE(side_row != nullptr);
     click(ui.window(), centre_of(side_row));
     REQUIRE(wait_until(
-        [&] { return items->data(items->index(0, 0), ServiceItemModel::StackIdRole).toString() == side; },
+        [&] { return rundown_row(facade, 0, ServiceItemModel::StackIdRole).toString() == side; },
         5000));
 
     // An audio item's own name and fades, in the Library's window.
@@ -1928,10 +1924,7 @@ TEST_CASE("Service panel: Live sends the selected item straight live, past a Pre
     REQUIRE(selection != nullptr);
     auto* send = panel->findChild<QQuickItem*>(QStringLiteral("serviceSendButton"));
     REQUIRE(send != nullptr);
-    auto* items = show.rundown()->items();
-    const auto id_of = [&](int row) {
-        return items->data(items->index(row, 0), ServiceItemModel::ItemIdRole);
-    };
+    const auto id_of = [&](int row) { return rundown_row(facade, row, ServiceItemModel::ItemIdRole); };
 
     // Off with nothing, a divider or two items selected.
     CHECK_FALSE(send->isEnabled());
@@ -1968,7 +1961,6 @@ TEST_CASE("Service panel: an open service with nothing in it says so, and no ser
     auto* rundown = facade.library_show().rundown();
     REQUIRE(rundown->serviceId() < 0);
     QQuickItem* list = list_view_of(ui.window(), rundown->items());
-    REQUIRE(list != nullptr);
     CHECK(visible_qml_items_of(list, "EmptyListNote").empty());
 
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) >= 0);
@@ -2202,11 +2194,8 @@ TEST_CASE("Settings > Stacks keeps the name being typed, for the stack it was ty
     };
 
     OperatorUi ui(facade);
-    QObject* dialog = ui.find_component("AppSettingsDialog");
-    call(dialog, "openDialog");
-    REQUIRE(dialog->setProperty("tab", QStringLiteral("stacks")));
+    QQuickItem* dialog = ui.open_settings("stacks");
     REQUIRE(wait_until([&] { return stage_laid_out(dialog); }, 5000));
-    auto* sheet = qobject_cast<QQuickItem*>(dialog);
     QObject* state = need_qml_object(dialog, "SettingsStacksState");
     call(state, "selectStack", lower);
 
@@ -2220,7 +2209,7 @@ TEST_CASE("Settings > Stacks keeps the name being typed, for the stack it was ty
     CHECK(name_of(lower) == QStringLiteral("Lower thirds"));
 
     // Picking another keeps it, on the stack it was typed on.
-    QQuickItem* label = visible_text_under(sheet, name_of(other));
+    QQuickItem* label = visible_text_under(dialog, name_of(other));
     REQUIRE(label != nullptr);
     click(ui.window(), centre_of(label));
     CHECK(state->property("shownStackId").toString() == other);
@@ -2248,11 +2237,8 @@ TEST_CASE("Settings > Stacks: a stack dragged through the pile, and the keys pic
     REQUIRE(before.size() == 3);
 
     OperatorUi ui(facade);
-    QObject* dialog = ui.find_component("AppSettingsDialog");
-    call(dialog, "openDialog");
-    REQUIRE(dialog->setProperty("tab", QStringLiteral("stacks")));
+    QQuickItem* dialog = ui.open_settings("stacks");
     REQUIRE(wait_until([&] { return stage_laid_out(dialog); }, 5000));
-    auto* sheet = qobject_cast<QQuickItem*>(dialog);
     QObject* state = need_qml_object(dialog, "SettingsStacksState");
     auto* stage = qobject_cast<QQuickItem*>(need_qml_object(dialog, "SettingsStackStage"));
     REQUIRE(stage != nullptr);
@@ -2292,7 +2278,7 @@ TEST_CASE("Settings > Stacks: a stack dragged through the pile, and the keys pic
     CHECK(picked() == expected.at(0));
 
     // From the label picked, Up picks the next one forward and Home the front.
-    for (QQuickItem* item : visible_items_of(sheet, "QQuickItem")) {
+    for (QQuickItem* item : visible_items_of(dialog, "QQuickItem")) {
         if (item->objectName() == QStringLiteral("stackLabel") && item->property("isPicked").toBool())
             item->forceActiveFocus(Qt::TabFocusReason);
     }
@@ -2317,12 +2303,9 @@ TEST_CASE("Settings > Stacks: a type ticked in Default reception comes to the st
     };
 
     OperatorUi ui(facade);
-    QObject* dialog = ui.find_component("AppSettingsDialog");
-    call(dialog, "openDialog");
-    REQUIRE(dialog->setProperty("tab", QStringLiteral("stacks")));
+    QQuickItem* dialog = ui.open_settings("stacks");
     REQUIRE(wait_until([&] { return stage_laid_out(dialog); }, 5000));
-    auto* sheet = qobject_cast<QQuickItem*>(dialog);
-    const auto field = [sheet] { return visible_named(sheet, QStringLiteral("stackReceives")); };
+    const auto field = [dialog] { return visible_named(dialog, QStringLiteral("stackReceives")); };
     // Lower thirds, the front one, receives nothing.
     REQUIRE(field() != nullptr);
     CHECK(field()->property("text").toString() == QStringLiteral("Nothing"));
@@ -2386,8 +2369,7 @@ TEST_CASE("Settings > Libraries & Profiles: what is named in the prompt is made 
     const seventhslide::test::TempDir dir;
     LibrariesFacade facade(dir.path / "data");
     OperatorUi ui(facade);
-    QObject* settings = ui.find_component("AppSettingsDialog");
-    call(settings, "openPage", QStringLiteral("library"));
+    QObject* settings = ui.open_settings("library");
     QObject* state = need_qml_object(settings, "SettingsLibraryState");
     auto* prompt = settings->findChild<QObject*>(QStringLiteral("libraryNamePrompt"));
     REQUIRE(prompt != nullptr);
@@ -2431,17 +2413,14 @@ TEST_CASE("Settings > Outputs opens an output's settings over Settings", "[ui][s
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     OperatorUi ui(facade);
-    QObject* settings = ui.find_component("AppSettingsDialog");
+    QQuickItem* settings = ui.open_settings("outputs");
     QObject* output = ui.find_component("OutputEditDialog");
-    call(settings, "openDialog");
-    REQUIRE(settings->setProperty("tab", QStringLiteral("outputs")));
 
-    auto* sheet = qobject_cast<QQuickItem*>(settings);
     const QString name = QString::fromStdString(facade.library_show().session().primary_output()->name);
-    REQUIRE(wait_until([&] { return visible_text_under(sheet, name) != nullptr; }, 5000));
+    REQUIRE(wait_until([&] { return visible_text_under(settings, name) != nullptr; }, 5000));
     // The main window shows the output's name too; this is the page's row. A
     // click picks it; a double click opens it.
-    QQuickItem* row = visible_text_under(sheet, name);
+    QQuickItem* row = visible_text_under(settings, name);
     REQUIRE(row != nullptr);
     click(ui.window(), centre_of(row));
     CHECK_FALSE(output->property("open").toBool());
@@ -2450,8 +2429,8 @@ TEST_CASE("Settings > Outputs opens an output's settings over Settings", "[ui][s
     CHECK(settings->property("open").toBool());
     // It draws over Settings: both sit on the window's content item.
     auto* outputSheet = qobject_cast<QQuickItem*>(output);
-    REQUIRE(sheet->parentItem() == outputSheet->parentItem());
-    CHECK(outputSheet->z() > sheet->z());
+    REQUIRE(settings->parentItem() == outputSheet->parentItem());
+    CHECK(outputSheet->z() > settings->z());
     ui.check_no_warnings();
 }
 
@@ -2465,20 +2444,17 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
     REQUIRE(first() == main);
 
     OperatorUi ui(facade);
-    QObject* settings = ui.find_component("AppSettingsDialog");
-    call(settings, "openDialog");
-    REQUIRE(settings->setProperty("tab", QStringLiteral("outputs")));
+    QQuickItem* settings = ui.open_settings("outputs");
 
-    auto* sheet = qobject_cast<QQuickItem*>(settings);
     REQUIRE(wait_until(
         [&] {
-            return visible_button_under(sheet, QStringLiteral("outputMoveUp")) != nullptr
-                   && visible_button_under(sheet, QStringLiteral("outputMoveDown")) != nullptr
-                   && visible_text_under(sheet, QStringLiteral("Stage")) != nullptr;
+            return visible_button_under(settings, QStringLiteral("outputMoveUp")) != nullptr
+                   && visible_button_under(settings, QStringLiteral("outputMoveDown")) != nullptr
+                   && visible_text_under(settings, QStringLiteral("Stage")) != nullptr;
         },
         5000));
-    QQuickItem* up = visible_button_under(sheet, QStringLiteral("outputMoveUp"));
-    QQuickItem* down = visible_button_under(sheet, QStringLiteral("outputMoveDown"));
+    QQuickItem* up = visible_button_under(settings, QStringLiteral("outputMoveUp"));
+    QQuickItem* down = visible_button_under(settings, QStringLiteral("outputMoveDown"));
     REQUIRE(up != nullptr);
     REQUIRE(down != nullptr);
     // None picked: the first is shown picked, and can only go down.
@@ -2487,7 +2463,7 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
 
     // Pick Stage, the last, and move it to the top. Its name is a step
     // brighter while it is picked, as the rest of its row.
-    QQuickItem* stage = visible_text_under(sheet, QStringLiteral("Stage"));
+    QQuickItem* stage = visible_text_under(settings, QStringLiteral("Stage"));
     REQUIRE(stage != nullptr);
     auto* style = qmlEngine(ui.window())->singletonInstance<QObject*>("SeventhSlide", "Style");
     REQUIRE(style != nullptr);
@@ -2523,17 +2499,13 @@ TEST_CASE("Settings > Outputs switches an output off, and the main page drops it
     REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
 
     OperatorUi ui(facade);
-    QObject* settings = ui.find_component("AppSettingsDialog");
     QObject* strip = ui.find_component("OutputsPanel");
     QQuickItem* cards = list_view_of(strip, facade.library_show().outputsOn());
-    REQUIRE(cards != nullptr);
     CHECK(cards->property("count").toInt() == 2);
-    call(settings, "openDialog");
-    REQUIRE(settings->setProperty("tab", QStringLiteral("outputs")));
+    QQuickItem* settings = ui.open_settings("outputs");
 
-    auto* sheet = qobject_cast<QQuickItem*>(settings);
-    REQUIRE(wait_until([&] { return visible_qml_items_of(sheet, "ToggleSwitch").size() == 2; }, 5000));
-    const auto switches = visible_qml_items_of(sheet, "ToggleSwitch");
+    REQUIRE(wait_until([&] { return visible_qml_items_of(settings, "ToggleSwitch").size() == 2; }, 5000));
+    const auto switches = visible_qml_items_of(settings, "ToggleSwitch");
     REQUIRE(switches.size() == 2);  // Main, then Stage
     CHECK(switches[0]->property("checked").toBool());
     CHECK(switches[1]->property("checked").toBool());
@@ -2547,7 +2519,7 @@ TEST_CASE("Settings > Outputs switches an output off, and the main page drops it
         },
         5000));
     // Still listed here, to switch back on.
-    CHECK(visible_text_under(sheet, QStringLiteral("Stage")) != nullptr);
+    CHECK(visible_text_under(settings, QStringLiteral("Stage")) != nullptr);
     CHECK(settings->property("errorText").toString().isEmpty());
 
     // The last one on stays on, and says why.
@@ -2573,20 +2545,17 @@ TEST_CASE("Settings > Bibles follows the translations as they come and go", "[ui
 {
     SampleFacade facade;
     OperatorUi ui(facade);
-    QObject* settings = ui.find_component("AppSettingsDialog");
-    call(settings, "openDialog");
-    REQUIRE(settings->setProperty("tab", QStringLiteral("bibles")));
-    auto* sheet = qobject_cast<QQuickItem*>(settings);
-    REQUIRE(wait_until([&] { return visible_text_under(sheet, QStringLiteral("Sample Bible")) != nullptr; }, 5000));
-    CHECK(visible_text_under(sheet, QStringLiteral("No Bibles imported")) == nullptr);
+    QQuickItem* settings = ui.open_settings("bibles");
+    REQUIRE(wait_until([&] { return visible_text_under(settings, QStringLiteral("Sample Bible")) != nullptr; }, 5000));
+    CHECK(visible_text_under(settings, QStringLiteral("No Bibles imported")) == nullptr);
 
     // Deleting the only one leaves the empty page, not an empty list.
     QObject* state = need_qml_object(settings, "SettingsBiblesState");
     call(state, "performDeleteBible", QVariant::fromValue(static_cast<qint64>(facade.lib.bible)));
     REQUIRE(wait_until(
         [&] {
-            return visible_text_under(sheet, QStringLiteral("Sample Bible")) == nullptr
-                   && visible_text_under(sheet, QStringLiteral("No Bibles imported")) != nullptr;
+            return visible_text_under(settings, QStringLiteral("Sample Bible")) == nullptr
+                   && visible_text_under(settings, QStringLiteral("No Bibles imported")) != nullptr;
         },
         5000));
     ui.check_no_warnings();
@@ -2597,31 +2566,28 @@ TEST_CASE("Settings > Bibles: abbreviation, search and switching one off", "[ui]
     SampleFacade facade;
     const auto id = QVariant::fromValue(static_cast<qint64>(facade.lib.bible));
     OperatorUi ui(facade);
-    QObject* settings = ui.find_component("AppSettingsDialog");
-    call(settings, "openDialog");
-    REQUIRE(settings->setProperty("tab", QStringLiteral("bibles")));
+    QQuickItem* settings = ui.open_settings("bibles");
     QObject* state = need_qml_object(settings, "SettingsBiblesState");
-    auto* sheet = qobject_cast<QQuickItem*>(settings);
 
     call(state, "setAbbreviation", id, QStringLiteral("SB"));
     REQUIRE(state->setProperty("bibleSearchText", QStringLiteral("sb")));
     REQUIRE(wait_until(
         [&] {
-            return visible_text_under(sheet, QStringLiteral("Sample Bible")) != nullptr
-                   && visible_text_under(sheet, QStringLiteral("SB")) != nullptr;
+            return visible_text_under(settings, QStringLiteral("Sample Bible")) != nullptr
+                   && visible_text_under(settings, QStringLiteral("SB")) != nullptr;
         },
         5000));
 
     // Renaming it out of the search shows "No matches", not an empty list.
     REQUIRE(state->setProperty("bibleSearchText", QStringLiteral("sample")));
     call(state, "renameBible", id, QStringLiteral("Other Bible"));
-    REQUIRE(wait_until([&] { return visible_text_under(sheet, QStringLiteral("No matches")) != nullptr; }, 5000));
+    REQUIRE(wait_until([&] { return visible_text_under(settings, QStringLiteral("No matches")) != nullptr; }, 5000));
 
     REQUIRE(state->setProperty("bibleSearchText", QString()));
     call(state, "setEnabled", id, false);
     REQUIRE(wait_until(
         [&] {
-            const auto shown_rows = visible_qml_items_of(sheet, "TableRow");
+            const auto shown_rows = visible_qml_items_of(settings, "TableRow");
             return shown_rows.size() == 1 && !shown_rows.front()->property("on").toBool();
         },
         5000));
@@ -2640,24 +2606,21 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
     facade.bibles()->refresh_bibles();
     OperatorUi ui(facade);
     auto* w = ui.window();
-    QObject* settings = ui.find_component("AppSettingsDialog");
-    call(settings, "openDialog");
-    REQUIRE(settings->setProperty("tab", QStringLiteral("bibles")));
+    QQuickItem* settings = ui.open_settings("bibles");
     REQUIRE(wait_until(
-        [&] { return visible_qml_items_of(qobject_cast<QQuickItem*>(settings), "TableRow").size() == 2; },
+        [&] { return visible_qml_items_of(settings, "TableRow").size() == 2; },
         5000));
     QObject* state = need_qml_object(settings, "SettingsBiblesState");
-    auto* sheet = qobject_cast<QQuickItem*>(settings);
 
     const auto names = [&]() {
         QStringList out;
-        for (auto* item : visible_qml_items_of(sheet, "TableRow")) {
+        for (auto* item : visible_qml_items_of(settings, "TableRow")) {
             out << item->property("name").toString();
         }
         return out;
     };
     const auto row = [&](const QString& name) -> QQuickItem* {
-        for (auto* item : visible_qml_items_of(sheet, "TableRow")) {
+        for (auto* item : visible_qml_items_of(settings, "TableRow")) {
             if (item->property("name").toString() == name) {
                 return item;
             }
@@ -2671,10 +2634,10 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
 
     // By name, A to Z; a click on Abbreviation sorts by it, again the other way.
     CHECK(names() == QStringList{QStringLiteral("Another Bible"), QStringLiteral("Sample Bible")});
-    click(w, centre_of(visible_text_under(sheet, QStringLiteral("Abbreviation"))));
+    click(w, centre_of(visible_text_under(settings, QStringLiteral("Abbreviation"))));
     CHECK(state->property("bibleSortKey").toString() == QStringLiteral("abbreviation"));
     CHECK(names() == QStringList{QStringLiteral("Sample Bible"), QStringLiteral("Another Bible")});
-    click(w, centre_of(visible_text_under(sheet, QStringLiteral("Abbreviation"))));
+    click(w, centre_of(visible_text_under(settings, QStringLiteral("Abbreviation"))));
     CHECK(names() == QStringList{QStringLiteral("Another Bible"), QStringLiteral("Sample Bible")});
 
     // The first is picked until another is.
@@ -2685,7 +2648,7 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
 
     // A double click on the name edits it in place; Enter keeps it.
     QTest::mouseDClick(w, Qt::LeftButton, {},
-                       centre_of(visible_text_under(sheet, QStringLiteral("Sample Bible"))));
+                       centre_of(visible_text_under(settings, QStringLiteral("Sample Bible"))));
     REQUIRE(wait_until(
         [&] { return row(QStringLiteral("Sample Bible"))->property("editing").toString() == QStringLiteral("name"); },
         5000));
@@ -2699,7 +2662,7 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
     CHECK(row(QStringLiteral("Renamed Bible"))->property("editing").toString().isEmpty());
 
     // On the abbreviation, Escape drops the edit.
-    QTest::mouseDClick(w, Qt::LeftButton, {}, centre_of(visible_text_under(sheet, QStringLiteral("SB"))));
+    QTest::mouseDClick(w, Qt::LeftButton, {}, centre_of(visible_text_under(settings, QStringLiteral("SB"))));
     REQUIRE(wait_until(
         [&] {
             return row(QStringLiteral("Renamed Bible"))->property("editing").toString()
@@ -2730,7 +2693,7 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
     REQUIRE(wait_until(
         [&] {
             return state->property("shownBible").isNull()
-                   && visible_text_under(sheet, QStringLiteral("No matches")) != nullptr;
+                   && visible_text_under(settings, QStringLiteral("No matches")) != nullptr;
         },
         5000));
     ui.check_no_warnings();
@@ -2752,19 +2715,16 @@ TEST_CASE("Settings > Remote & API shows the web remote's address and its QR cod
                                       {QStringLiteral("remotePort"), port}})
                 .isEmpty());
 
-    QObject* settings = ui.find_component("AppSettingsDialog");
-    call(settings, "openDialog");
-    REQUIRE(settings->setProperty("tab", QStringLiteral("remote")));
+    QQuickItem* settings = ui.open_settings("remote");
     QObject* state = need_qml_object(settings, "SettingsRemoteState");
     REQUIRE(QTest::qWaitFor([&] { return !state->property("address").toString().isEmpty(); }, 5000));
     const QString address = state->property("address").toString();
     CHECK(address.contains(QStringLiteral(":%1").arg(port)));
 
-    auto* sheet = qobject_cast<QQuickItem*>(settings);
-    CHECK(visible_text_under(sheet, address) != nullptr);
+    CHECK(visible_text_under(settings, address) != nullptr);
     // The code is drawn whole pixels per module, for that address.
     bool drawn = false;
-    for (QQuickItem* item : seventhslide::test::visible_items_of(sheet, "QQuickImage")) {
+    for (QQuickItem* item : seventhslide::test::visible_items_of(settings, "QQuickImage")) {
         if (item->property("source").toString().startsWith(QStringLiteral("image://ssicon/"))
             && item->width() >= 64 && qRound(item->width()) == qRound(item->height())) {
             drawn = true;
@@ -2782,16 +2742,13 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
     LibrariesFacade facade(dir.path);
     OperatorUi ui(facade);
 
-    QObject* settings = ui.find_component("AppSettingsDialog");
-    call(settings, "openDialog");
-    REQUIRE(settings->setProperty("tab", QStringLiteral("remote")));
+    QQuickItem* settings = ui.open_settings("remote");
     QObject* state = need_qml_object(settings, "SettingsRemoteState");
-    auto* sheet = qobject_cast<QQuickItem*>(settings);
-    REQUIRE(wait_until([&] { return visible_text_under(sheet, QStringLiteral("API tokens")) != nullptr; },
+    REQUIRE(wait_until([&] { return visible_text_under(settings, QStringLiteral("API tokens")) != nullptr; },
                        5000));
-    CHECK(visible_text_under(sheet, QStringLiteral("Remote & API")) != nullptr);
+    CHECK(visible_text_under(settings, QStringLiteral("Remote & API")) != nullptr);
     // The table's note is laid out a frame after its heading.
-    CHECK(wait_until([&] { return visible_text_under(sheet, QStringLiteral("No tokens")) != nullptr; }, 5000));
+    CHECK(wait_until([&] { return visible_text_under(settings, QStringLiteral("No tokens")) != nullptr; }, 5000));
 
     // While the API is off, the web remote shows off and cannot be turned
     // on; its own value waits for the API.
@@ -2810,10 +2767,10 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
     REQUIRE(remote->makeToken(QStringLiteral("Lobby captions"), {QStringLiteral("control")})
                 .contains(QStringLiteral("secret")));
     REQUIRE(wait_until(
-        [&] { return visible_text_under(sheet, QStringLiteral("Lobby captions")) != nullptr; }, 5000));
-    CHECK(visible_text_under(sheet, QStringLiteral("Control")) != nullptr);
-    CHECK(visible_text_under(sheet, QStringLiteral("Never")) != nullptr);
-    CHECK(visible_text_under(sheet, QStringLiteral("No tokens")) == nullptr);
+        [&] { return visible_text_under(settings, QStringLiteral("Lobby captions")) != nullptr; }, 5000));
+    CHECK(visible_text_under(settings, QStringLiteral("Control")) != nullptr);
+    CHECK(visible_text_under(settings, QStringLiteral("Never")) != nullptr);
+    CHECK(visible_text_under(settings, QStringLiteral("No tokens")) == nullptr);
 
     // Picked, and revoked once the confirm is accepted.
     const auto* store = facade.open_library().api_token_store();
@@ -2827,9 +2784,9 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
     CHECK(store->list().size() == 1);
     call(confirm, "submit");
     REQUIRE(wait_until(
-        [&] { return visible_text_under(sheet, QStringLiteral("Lobby captions")) == nullptr; }, 5000));
+        [&] { return visible_text_under(settings, QStringLiteral("Lobby captions")) == nullptr; }, 5000));
     CHECK(store->list().empty());
-    CHECK(visible_text_under(sheet, QStringLiteral("No tokens")) != nullptr);
+    CHECK(visible_text_under(settings, QStringLiteral("No tokens")) != nullptr);
     CHECK(settings->property("errorText").toString().isEmpty());
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
@@ -2841,11 +2798,7 @@ TEST_CASE("Settings > Remote & API's PIN is asked for with its switch on, and no
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     OperatorUi ui(facade);
-    QObject* settings = ui.find_component("AppSettingsDialog");
-    const auto open = [settings] {
-        call(settings, "openPage", QStringLiteral("remote"));
-    };
-    open();
+    QObject* settings = ui.open_settings("remote");
     QObject* state = need_qml_object(settings, "SettingsRemoteState");
     auto* pin_switch = settings->findChild<QQuickItem*>(QStringLiteral("remotePinSwitch"));
     auto* pin = settings->findChild<QQuickItem*>(QStringLiteral("remotePin"));
@@ -2866,7 +2819,7 @@ TEST_CASE("Settings > Remote & API's PIN is asked for with its switch on, and no
     CHECK_FALSE(settings->property("open").toBool());
     CHECK(facade.remote_pin() == QStringLiteral("246810"));
 
-    open();
+    ui.open_settings("remote");
     CHECK(pin_switch->property("checked").toBool());
     CHECK(pin->isVisible());
     REQUIRE(QMetaObject::invokeMethod(pin_switch, "toggled"));
@@ -2886,9 +2839,7 @@ TEST_CASE("Settings > Remote & API's New token shows the token it makes once, th
     const auto* store = facade.open_library().api_token_store();
     REQUIRE(store != nullptr);
 
-    QObject* settings = ui.find_component("AppSettingsDialog");
-    call(settings, "openDialog");
-    REQUIRE(settings->setProperty("tab", QStringLiteral("remote")));
+    QQuickItem* settings = ui.open_settings("remote");
     QObject* state = need_qml_object(settings, "SettingsRemoteState");
     QObject* loader = settings->findChild<QObject*>(QStringLiteral("ApiTokenDialog"));
     REQUIRE(loader != nullptr);
@@ -3036,8 +2987,7 @@ TEST_CASE("The rundown's selection is deleted and pinned in one command", "[ui]"
     const auto ids = [&] {
         QVariantList out;
         for (int r = 0; r < facade.library_show().rundown()->items()->rowCount(); ++r) {
-            out.push_back(facade.library_show().rundown()->items()->data(facade.library_show().rundown()->items()->index(r),
-                                                      seventhslide::app::ServiceItemModel::ItemIdRole));
+            out.push_back(rundown_row(facade, r, seventhslide::app::ServiceItemModel::ItemIdRole));
         }
         return out;
     };

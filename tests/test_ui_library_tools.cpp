@@ -79,6 +79,7 @@ using seventhslide::test::need_qml_object;
 using seventhslide::test::rundown_adds::payload_of;
 using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
+using seventhslide::test::rundown_row;
 using seventhslide::test::type_text;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_items_of;
@@ -92,10 +93,8 @@ namespace {
 QStringList rundown_titles(SessionFacade& facade)
 {
     QStringList out;
-    auto* m = facade.library_show().rundown()->items();
-    for (int r = 0; r < m->rowCount(); ++r) {
-        out.push_back(m->data(m->index(r, 0), seventhslide::app::ServiceItemModel::TitleRole)
-                          .toString());
+    for (int r = 0; r < facade.library_show().rundown()->items()->rowCount(); ++r) {
+        out.push_back(rundown_row(facade, r, seventhslide::app::ServiceItemModel::TitleRole).toString());
     }
     return out;
 }
@@ -1332,10 +1331,9 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
     call(panel, "toolAdd");
     REQUIRE(wait_until(
         [&] { return facade.library_show().rundown()->items()->rowCount() == before + 1; }, 5000));
-    const auto added = facade.library_show().rundown()->items()->index(before, 0);
-    CHECK(facade.library_show().rundown()->items()->data(added, seventhslide::app::ServiceItemModel::TitleRole).toString()
+    CHECK(rundown_row(facade, before, seventhslide::app::ServiceItemModel::TitleRole).toString()
           == QStringLiteral("hymn.mp3"));
-    CHECK(facade.library_show().rundown()->items()->data(added, seventhslide::app::ServiceItemModel::ItemTypeRole).toString()
+    CHECK(rundown_row(facade, before, seventhslide::app::ServiceItemModel::ItemTypeRole).toString()
           == QStringLiteral("audio"));
 
     // Opening a file plays it on the audio stack, sound only.
@@ -2001,8 +1999,6 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
     {
         OperatorUi ui(facade);
         QObject* panel = ui.find_component("LibraryPanel");
-        QObject* dialog = ui.find_component("AppSettingsDialog");
-        QObject* general = need_qml_object(dialog, "SettingsGeneralState");
         auto* strip = qobject_cast<QQuickItem*>(qml_object(panel, "PanelTabStrip"));
         REQUIRE(strip != nullptr);
         const auto titles = [&] { return strip->property("titles").toStringList(); };
@@ -2011,11 +2007,9 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         CHECK(titles()
               == QStringList{"Songs", "Freeform", "Bibles", "Videos", "Images", "Audio", "Browser",
                              "Live"});
-        call(dialog, "openDialog");
-        laid_out(ui.window());
+        QQuickItem* dialog = ui.open_settings("general");
         QStringList labelled;
-        for (QQuickItem* row :
-             seventhslide::test::visible_qml_items_of(qobject_cast<QQuickItem*>(dialog), "GroupRow")) {
+        for (QQuickItem* row : seventhslide::test::visible_qml_items_of(dialog, "GroupRow")) {
             if (row->objectName() == QStringLiteral("libraryTabRow")) {
                 labelled.push_back(row->property("labelText").toString());
             }
@@ -2023,6 +2017,7 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         CHECK(labelled == titles());
 
         // Nothing changes until Save.
+        QObject* general = need_qml_object(dialog, "SettingsGeneralState");
         call(general, "toggleTab", "songs");
         CHECK(general->property("hiddenTabs").toStringList() == QStringList{"songs"});
         CHECK(titles().first() == QStringLiteral("Songs"));
@@ -2057,16 +2052,14 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
 
         // A row moves by its tile, which shows its tab's own glyph; the switch
         // takes a real click. Nothing moves until Save.
-        call(dialog, "openDialog");
-        laid_out(ui.window());
-        auto* sheet = qobject_cast<QQuickItem*>(dialog);
+        ui.open_settings("general");
         auto* page = qobject_cast<QQuickItem*>(qml_object(dialog, "SettingsGeneralPanel"));
         REQUIRE(page != nullptr);
         page->setProperty("contentY", page->property("contentHeight").toReal() - page->height());
         laid_out(ui.window());
         std::vector<QQuickItem*> handles;
         QSet<QString> glyphs;
-        for (QQuickItem* item : visible_items_of(sheet, "QQuickItem")) {
+        for (QQuickItem* item : visible_items_of(dialog, "QQuickItem")) {
             if (item->objectName() == QStringLiteral("libraryTabHandle")) {
                 handles.push_back(item);
                 glyphs.insert(item->property("iconSource").toString());
@@ -2093,7 +2086,7 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
               == QStringList{"Live", "Bibles", "Freeform", "Videos", "Images", "Audio", "Browser"});
 
         QQuickItem* switched = nullptr;
-        for (QQuickItem* item : visible_items_of(sheet, "QQuickItem")) {
+        for (QQuickItem* item : visible_items_of(dialog, "QQuickItem")) {
             if (item->objectName() == QStringLiteral("libraryTabToggle")) {
                 switched = item;  // the last row's: Browser
             }
