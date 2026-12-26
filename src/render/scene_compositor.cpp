@@ -23,6 +23,17 @@
 namespace seventhslide::render {
 namespace {
 
+/// Run ``paint`` with ``painter`` in canvas coordinates: ``fit`` applied.
+template <class Paint>
+void in_canvas(QPainter& painter, const CanvasFit& fit, Paint&& paint)
+{
+    painter.save();
+    painter.translate(fit.offset_x, fit.offset_y);
+    painter.scale(fit.scale, fit.scale);
+    paint();
+    painter.restore();
+}
+
 /// A colour fills the whole viewport, its letterbox bars too, so a canvas of
 /// another shape reads as one picture. Anything else (a picture, a video, its
 /// poster) is painted over the design canvas alone: cover-fitted to the
@@ -41,11 +52,7 @@ void paint_background_pass(QPainter& painter,
         paint_background(painter, bg, viewport, res, bg_video);
         return;
     }
-    painter.save();
-    painter.translate(fit.offset_x, fit.offset_y);
-    painter.scale(fit.scale, fit.scale);
-    paint_background(painter, bg, canvas, res, bg_video);
-    painter.restore();
+    in_canvas(painter, fit, [&] { paint_background(painter, bg, canvas, res, bg_video); });
 }
 
 /// No background at all: what a live source shown clear paints behind it.
@@ -134,17 +141,6 @@ void paint_media(QPainter& painter, const scene::SceneFrame& frame, const PaintC
     }
     paint_image_media(painter, frame, ctx);
     paint_source_media(painter, frame, ctx);
-}
-
-/// Run ``paint`` with ``painter`` in canvas coordinates: ``fit`` applied.
-template <class Paint>
-void in_canvas(QPainter& painter, const CanvasFit& fit, Paint&& paint)
-{
-    painter.save();
-    painter.translate(fit.offset_x, fit.offset_y);
-    painter.scale(fit.scale, fit.scale);
-    paint();
-    painter.restore();
 }
 
 /// One frame of a layer as its steps paint it: the frame, and a context whose
@@ -638,28 +634,23 @@ void paint_layer(QPainter& painter,
 {
     const QImage* bg_video = top ? res.background_video_frame : nullptr;
     const scene::SceneBackground& bg_in = shown_incoming_background(layer, res);
+    const auto paint_at = [&](const scene::SceneBackground& bg, double strength) {
+        painter.save();
+        painter.setOpacity(painter.opacity() * strength);
+        paint_background_pass(painter, bg, fit, viewport, canvas, res, bg_video);
+        painter.restore();
+    };
     if (background_follows_content(layer, res)) {
         // In or out with the side of the change that is not shown clear, at
         // that side's strength: a moving type fades it, as a background does.
         const auto blend = model::still_blend_at(layer.content_type, layer.content_progress);
         const bool coming = !live_shown_clear(*layer.current, res.source_frames);
-        painter.save();
-        painter.setOpacity(painter.opacity() * (coming ? blend.incoming : blend.outgoing));
-        paint_background_pass(painter, layer.current->background, fit, viewport, canvas, res,
-                              bg_video);
-        painter.restore();
+        paint_at(layer.current->background, coming ? blend.incoming : blend.outgoing);
     } else if (layer.background_fading()) {
         // A background changes where it is: a moving type fades it.
         const auto blend = model::still_blend_at(layer.background_type, layer.background_progress);
-        painter.save();
-        painter.setOpacity(painter.opacity() * blend.outgoing);
-        paint_background_pass(painter, shown_outgoing_background(layer, res), fit, viewport,
-                              canvas, res, bg_video);
-        painter.restore();
-        painter.save();
-        painter.setOpacity(painter.opacity() * blend.incoming);
-        paint_background_pass(painter, bg_in, fit, viewport, canvas, res, bg_video);
-        painter.restore();
+        paint_at(shown_outgoing_background(layer, res), blend.outgoing);
+        paint_at(bg_in, blend.incoming);
     } else {
         paint_background_pass(painter, bg_in, fit, viewport, canvas, res, bg_video);
     }
