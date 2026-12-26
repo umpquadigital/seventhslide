@@ -64,6 +64,7 @@ using seventhslide::test::call;
 using seventhslide::test::insert_song;
 using seventhslide::test::is_qml_type;
 using seventhslide::test::made_row;
+using seventhslide::test::need;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::newest_freeform;
 using seventhslide::test::qml_object;
@@ -98,8 +99,7 @@ struct EditorWindow {
                                                 " property alias dialog: dialog\n "
                                                 "SlideEditorWindow { id: dialog; session: win.facade; show: win.facade.libraryShow }\n}\n"),
                               {}, {{QStringLiteral("facade"), QVariant::fromValue<seventhslide::app::SessionFacade*>(&facade)}});
-        dialog = window->property("dialog").value<QObject*>();
-        REQUIRE(dialog != nullptr);
+        dialog = need(window->property("dialog").value<QObject*>());
         state = need_qml_object(dialog, "SlideEditState");
     }
 
@@ -235,8 +235,7 @@ struct EditorWindow {
     /// Wait until the window is on screen: the window.
     QQuickWindow* exposed() const
     {
-        auto* quick = qobject_cast<QQuickWindow*>(window);
-        REQUIRE(quick != nullptr);
+        auto* quick = need(qobject_cast<QQuickWindow*>(window));
         REQUIRE(QTest::qWaitForWindowExposed(quick));
         return quick;
     }
@@ -399,8 +398,7 @@ TEST_CASE("Text styles go to the typed range or the whole text or the object", "
             REQUIRE(store.import_file(seventhslide::test::fixture_font(file)).error.empty());
         }
         w.facade.fonts()->library_fonts_changed();
-        auto* quick = qobject_cast<QQuickWindow*>(w.window);
-        REQUIRE(quick != nullptr);
+        auto* quick = need(qobject_cast<QQuickWindow*>(w.window));
         activate(quick);
         edit(0, 0);
         auto* words = w.item("stageTextEdit");
@@ -845,8 +843,7 @@ TEST_CASE("The stage reads a slide's picture at the size it shows, off the windo
 
     constexpr int k_ready = 1;  // Image.Ready
     constexpr int k_loading = 2;
-    auto* picture = w.dialog->findChild<QQuickItem*>(QStringLiteral("stageBackgroundImage"));
-    REQUIRE(picture != nullptr);
+    auto* picture = need(w.dialog->findChild<QQuickItem*>(QStringLiteral("stageBackgroundImage")));
     const auto status = [&] { return picture->property("status").toInt(); };
     const auto source = [&] { return picture->property("source").toUrl().toString(); };
     // ``file`` read, and if not, what it was given and how far it got (0
@@ -1153,8 +1150,7 @@ TEST_CASE("A screen reader hears what the slide editor's fields are", "[ui][slid
         const auto parts = field->findChildren<QQuickItem*>();
         const auto input = std::ranges::find_if(parts, [](const QQuickItem* part) { return part->inherits("QQuickTextInput"); });
         REQUIRE((input != parts.end()));
-        auto* heard = QAccessible::queryAccessibleInterface(*input);
-        REQUIRE(heard != nullptr);
+        auto* heard = need(QAccessible::queryAccessibleInterface(*input));
         return heard->text(QAccessible::Name);
     };
     CHECK(told(w.control("slideEditorName")) == QStringLiteral("Name"));
@@ -1591,9 +1587,7 @@ TEST_CASE("Words drawn again while they are typed into leave the caret where it 
     auto* list = w.item("fieldsList");
     const auto draft = [&] { return w.state->property("textEditDraft").toString(); };
     const auto in_row = [&](int row, const char* name) {
-        auto* item = seventhslide::test::row_of(list, row)->findChild<QObject*>(QString::fromLatin1(name));
-        REQUIRE(item != nullptr);
-        return item;
+        return need(seventhslide::test::row_of(list, row)->findChild<QObject*>(QString::fromLatin1(name)));
     };
     const auto rename = [&](int row, const char* to) {
         REQUIRE(QMetaObject::invokeMethod(in_row(row, "fieldName"), "committed", Q_ARG(QString, QString::fromLatin1(to))));
@@ -1814,8 +1808,7 @@ TEST_CASE("A theme's Fields window lists the service's tokens, read-only", "[ui]
     REQUIRE(book != names.end());
     const auto index = static_cast<int>(book - names.begin());
     REQUIRE(QMetaObject::invokeMethod(list, "positionViewAtIndex", Q_ARG(int, index), Q_ARG(int, 0)));
-    auto* view = qobject_cast<QQuickItem*>(list);
-    REQUIRE(view != nullptr);
+    auto* view = need(qobject_cast<QQuickItem*>(list));
     CHECK(seventhslide::test::marks_as_written(seventhslide::test::row_of(view, index))
           == QStringList{QString::fromStdString(*book)});
 }
@@ -1863,8 +1856,7 @@ TEST_CASE("A Freeform slide comes in by its gallery choice, from its side", "[ui
     CHECK(bg("slide_transition_type") == QStringLiteral("wipe"));
     CHECK(bg("slide_transition_direction") == QStringLiteral("left"));
     CHECK(w.edit()->slides()->background().value(QStringLiteral("slide_transition_ms")).toInt() == 750);
-    const auto* slide = w.edit()->freeform_editor().current_slide();
-    REQUIRE(slide != nullptr);
+    const auto* slide = need(w.edit()->freeform_editor().current_slide());
     REQUIRE(slide->transition.has_value());
     CHECK(slide->transition->type == seventhslide::model::TransitionType::Wipe);
     CHECK(slide->transition->direction == seventhslide::model::TransitionDirection::Left);
@@ -1955,8 +1947,7 @@ TEST_CASE("The Animations tab and the Build pane make a slide's builds", "[ui][s
     CHECK(w.sel("id").toString() == second);
     // Reordered by the pane's drag: the words first, and the pick goes
     // with the one picked.
-    auto* drag = w.state->property("buildDrag").value<QObject*>();
-    REQUIRE(drag != nullptr);
+    auto* drag = need(w.state->property("buildDrag").value<QObject*>());
     REQUIRE(QMetaObject::invokeMethod(drag, "moved", Q_ARG(int, 1), Q_ARG(int, 0)));
     CHECK(entry(0, "objectId").toString() == first);
     const auto current = w.state->property("currentAnimation").toMap();
@@ -2017,17 +2008,14 @@ TEST_CASE("A build dragged in the Build pane lands beside the row the pointer is
     const QString first = id_at(0);
     const QString second = id_at(1);
     REQUIRE(w.state->setProperty("sidebarTab", QStringLiteral("build")));
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
+    auto* quick = need(qobject_cast<QQuickWindow*>(w.window));
     auto* list = w.item("sideBuildList");
-    auto* drag = w.state->property("buildDrag").value<QObject*>();
-    REQUIRE(quick != nullptr);
-    REQUIRE(drag != nullptr);
+    auto* drag = need(w.state->property("buildDrag").value<QObject*>());
     const auto row = [&](int i) { return made_row(list, i); };
     REQUIRE(QTest::qWaitFor([&] { return row(k_builds - 1) != nullptr; }));
     /// ``part`` of the way down row ``i``, in the window.
     const auto at = [&](int i, double part) {
-        QQuickItem* item = row(i);
-        REQUIRE(item != nullptr);
+        QQuickItem* item = need(row(i));
         return item->mapToScene(QPointF(item->width() / 2, item->height() * part)).toPoint();
     };
 
@@ -2146,12 +2134,9 @@ TEST_CASE("Each build is a row of its click's number, its object and its effect"
     for (int i = 0; i < 4; ++i) {
         INFO("row " << i);
         CHECK(row(i)->height() == 32);
-        auto* click = text_in(i, clicks.at(i));
-        auto* name = text_in(i, QStringLiteral("Shape %1").arg(i + 1));
-        auto* effect = text_in(i, QStringLiteral("Fade in"));
-        REQUIRE(click != nullptr);
-        REQUIRE(name != nullptr);
-        REQUIRE(effect != nullptr);
+        auto* click = need(text_in(i, clicks.at(i)));
+        auto* name = need(text_in(i, QStringLiteral("Shape %1").arg(i + 1)));
+        auto* effect = need(text_in(i, QStringLiteral("Fade in")));
         CHECK((click->opacity() < 1) == dimmed.at(i));
         CHECK_FALSE(name->property("truncated").toBool());
         CHECK_FALSE(effect->property("truncated").toBool());
@@ -2170,11 +2155,9 @@ TEST_CASE("The Build pane's list stays where it is scrolled as its builds change
         w.pick("ribbonAnimationEffect", QStringLiteral("fade"));
     }
     REQUIRE(w.state->setProperty("sidebarTab", QStringLiteral("build")));
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
+    auto* quick = need(qobject_cast<QQuickWindow*>(w.window));
     auto* list = w.item("sideBuildList");
-    auto* drag = w.state->property("buildDrag").value<QObject*>();
-    REQUIRE(quick != nullptr);
-    REQUIRE(drag != nullptr);
+    auto* drag = need(w.state->property("buildDrag").value<QObject*>());
     REQUIRE(QTest::qWaitFor([&] {
         return list->height() > 0 && list->property("contentHeight").toDouble() > list->height() + 300;
     }));
@@ -2286,8 +2269,7 @@ TEST_CASE("A shape is drawn by clicks on the stage", "[ui][slide-editor][drawn]"
     EditorWindow w;
     w.open_freeform("Lines");
     auto* quick = w.exposed();
-    auto* canvas = qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage"));
-    REQUIRE(canvas != nullptr);
+    auto* canvas = need(qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage")));
     const auto click_at = [&](double x, double y) {
         const double sc = canvas->width() / 1920.0;
         QTest::mouseClick(quick, Qt::LeftButton, {}, canvas->mapToScene(QPointF(x * sc, y * sc)).toPoint());
@@ -2695,8 +2677,7 @@ TEST_CASE("A click on a box on the stage picks it", "[ui][slide-editor]")
     const auto click_box = [&] {
         w.objects()->clearSelection();
         QTest::qWait(0);
-        auto* canvas = qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage"));
-        REQUIRE(canvas != nullptr);
+        auto* canvas = need(qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage")));
         const double sc = canvas->width() / 1920.0;
         const QPointF at = canvas->mapToScene(QPointF(800 * sc, 450 * sc));
         QTest::mouseClick(quick, Qt::LeftButton, Qt::NoModifier, at.toPoint());
@@ -2728,8 +2709,7 @@ TEST_CASE("The stage's handles are the one box's, or go round several", "[ui][sl
     const QString first = shape(400, 300);
     const QString second = shape(700, 500);
     auto* quick = w.exposed();
-    auto* canvas = qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage"));
-    REQUIRE(canvas != nullptr);
+    auto* canvas = need(qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage")));
     const auto at = [&](double x, double y) {
         const double sc = canvas->width() / 1920.0;
         return canvas->mapToScene(QPointF(x * sc, y * sc)).toPoint();
@@ -2784,8 +2764,7 @@ TEST_CASE("A flipped box dragged on the stage stays flipped", "[ui][slide-editor
     REQUIRE(w.objects()->flip(seventhslide::app::CanvasFlipQml::Horizontal).isEmpty());
     REQUIRE(w.objects()->flip(seventhslide::app::CanvasFlipQml::Vertical).isEmpty());
     auto* quick = w.exposed();
-    auto* canvas = qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage"));
-    REQUIRE(canvas != nullptr);
+    auto* canvas = need(qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage")));
     const double sc = canvas->width() / 1920.0;
     const QPoint from = canvas->mapToScene(QPointF(800 * sc, 450 * sc)).toPoint();
     QTest::mousePress(quick, Qt::LeftButton, {}, from);
@@ -2808,8 +2787,7 @@ TEST_CASE("A double-click opens a box's words, but not on its handles nor while 
     const auto id = w.sel("id").toString();
     REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(id, 400, 300, 800, 300)).isEmpty());
     auto* quick = w.exposed();
-    auto* canvas = qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage"));
-    REQUIRE(canvas != nullptr);
+    auto* canvas = need(qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage")));
     const auto typing = [&] { return w.state->property("textEditing").toBool(); };
     const auto double_click = [&](double x, double y) {
         const double sc = canvas->width() / 1920.0;
@@ -2866,8 +2844,7 @@ TEST_CASE("A theme's box moves with the pointer while it is dragged", "[ui][slid
     REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(box, 400, 300, 800, 300)).isEmpty());
     w.objects()->selectObject(box);
     auto* quick = w.exposed();
-    auto* canvas = qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage"));
-    REQUIRE(canvas != nullptr);
+    auto* canvas = need(qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage")));
     const auto lifted_layer = [&]() -> QQuickItem* {
         for (auto* image : seventhslide::test::visible_items_of(quick->contentItem(), "QQuickImage")) {
             if (image->property("source").toString().contains(QStringLiteral("layer=lifted"))) {
@@ -2883,8 +2860,7 @@ TEST_CASE("A theme's box moves with the pointer while it is dragged", "[ui][slid
         QTest::mouseMove(quick, from + QPoint(10 * i, 0));
     }
     CHECK(QTest::qWaitFor([&] { return w.state->property("draftLifted").toBool(); }));
-    QQuickItem* layer = lifted_layer();
-    REQUIRE(layer != nullptr);
+    QQuickItem* layer = need(lifted_layer());
     CHECK(layer->x() > 40);
     // The theme itself is edited on the drop, and the whole draft shown.
     CHECK(w.sel("x").toInt() == 400);
@@ -3006,8 +2982,7 @@ TEST_CASE("Ctrl+S in the slide editor is its Save", "[ui][slide-editor]")
     {
         REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
         REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
-        auto* editor = qobject_cast<QQuickItem*>(w.dialog);
-        REQUIRE(editor != nullptr);
+        auto* editor = need(qobject_cast<QQuickItem*>(w.dialog));
         // The card takes the keys once it shows.
         REQUIRE(QTest::qWaitFor(
             [&] {
@@ -3240,8 +3215,7 @@ TEST_CASE("The Fields window's error stays until a field edit goes through",
     // The row's value committed as it was is no edit; changed, it is.
     auto* list = w.item("fieldsList");
     QQuickItem* row = seventhslide::test::row_of(list, 0);
-    QObject* value = row->findChild<QObject*>(QStringLiteral("fieldValue"));
-    REQUIRE(value != nullptr);
+    QObject* value = need(row->findChild<QObject*>(QStringLiteral("fieldValue")));
     REQUIRE(QMetaObject::invokeMethod(value, "committed", Q_ARG(QString, QString())));
     CHECK(error() == why);
     REQUIRE(QMetaObject::invokeMethod(value, "committed", Q_ARG(QString, QStringLiteral("Dan"))));
@@ -3278,8 +3252,7 @@ TEST_CASE("A cue being renamed shows the I-beam", "[ui][slide-editor][cues]")
     w.press("ribbonInsertCue");
     QTest::qWait(50);
     REQUIRE(w.state->property("cueInlineRenameIndex").toInt() == 1);
-    QQuickItem* rename = quick->activeFocusItem();
-    REQUIRE(rename != nullptr);
+    QQuickItem* rename = need(quick->activeFocusItem());
     REQUIRE(rename->inherits("QQuickTextInput"));
     // The sorter learns the row under the pointer on a move: two, so the
     // second lands on a row it already knows.
@@ -4010,8 +3983,7 @@ TEST_CASE("Superscript takes a linked box whose line starts with chords alone", 
     REQUIRE(w.edit()->cues()->linkedEditInfo().value(QStringLiteral("upcoming")).toInt() == 1);
 
     w.strip("ribbonTypeStrip", "super");
-    const auto* box = w.edit()->freeform_editor().selected_item();
-    REQUIRE(box != nullptr);
+    const auto* box = need(w.edit()->freeform_editor().selected_item());
     CHECK(box->cue_overlays.size() == 2);
     CHECK(box->cue_overlays.contains("c1"));
     CHECK(box->cue_overlays.contains("c3"));
@@ -4130,8 +4102,7 @@ TEST_CASE("Superscript goes on and off a box whose text is not open", "[ui][slid
         CHECK(w.super_shown());
         w.strip("ribbonTypeStrip", "super");
         CHECK_FALSE(w.super_shown());
-        const auto* box = w.edit()->freeform_editor().selected_item();
-        REQUIRE(box != nullptr);
+        const auto* box = need(w.edit()->freeform_editor().selected_item());
         CHECK(box->cue_overlays.empty());
 
         // A verse number is superscript from the start, and is not the box.
@@ -4275,8 +4246,7 @@ TEST_CASE("What changes a linked box's cues keeps the styling typed into it", "[
     CHECK_FALSE(w.state->property("textEditing").toBool());
     w.end_typing(true);
     CHECK(w.state->property("errorText").toString().isEmpty());
-    const auto* box = w.edit()->freeform_editor().selected_item();
-    REQUIRE(box != nullptr);
+    const auto* box = need(w.edit()->freeform_editor().selected_item());
     REQUIRE(box->cue_overlays.contains("c2"));
     const auto& overlay = box->cue_overlays.at("c2");
     INFO(overlay);
@@ -4668,8 +4638,7 @@ TEST_CASE("The slide editor names a theme's contexts from the one table", "[ui][
     EditorWindow w;
     // The media theme: its contexts are every kind of media.
     w.open_theme("media");
-    auto* types = w.scene.engine().singletonInstance<QObject*>("SeventhSlide", "ContentTypes");
-    REQUIRE(types != nullptr);
+    auto* types = need(w.scene.engine().singletonInstance<QObject*>("SeventhSlide", "ContentTypes"));
     QObject* picker = w.control("slideEditorContext");
     const QVariantList options = picker->property("options").toList();
     REQUIRE(options.size() == w.edit()->contexts().size());

@@ -56,6 +56,7 @@ using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::drag;
 using seventhslide::test::is_qml_type;
+using seventhslide::test::need;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::newest_freeform;
@@ -165,8 +166,7 @@ TEST_CASE("The slide editor's output picker lists the item's outputs in their ow
 
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
-    auto* picker = editor.window->findChild<QObject*>(QStringLiteral("slideEditorOutput"));
-    REQUIRE(picker != nullptr);
+    auto* picker = need(editor.window->findChild<QObject*>(QStringLiteral("slideEditorOutput")));
     // In the outputs' own order, whichever is picked: the menu does not
     // reorder under the pointer.
     const auto listed = [&] {
@@ -283,8 +283,7 @@ TEST_CASE("A background theme is copied into the slide, not linked", "[ui][freef
     // Nothing of a theme's shows on the stage.
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
-    auto* stage = editor.window->findChild<QQuickItem*>(QStringLiteral("slideStage"));
-    REQUIRE(stage != nullptr);
+    auto* stage = need(editor.window->findChild<QQuickItem*>(QStringLiteral("slideStage")));
     for (QQuickItem* item : stage->findChildren<QQuickItem*>()) {
         const QString src = item->property("source").toUrl().toString();
         CHECK_FALSE((src.startsWith(QStringLiteral("image://themethumb/theme/")) && item->isVisible()));
@@ -334,8 +333,7 @@ TEST_CASE("The library panel imports media in the background", "[ui][import]")
     QObject* panel = ui.find_component("LibraryPanel");
     // The Videos tab, as its Import button would.
     call(panel, "selectTab", 3);
-    QObject* videos = panel->property("activeTab").value<QObject*>();
-    REQUIRE(videos != nullptr);
+    QObject* videos = need(panel->property("activeTab").value<QObject*>());
     REQUIRE(videos->property("isVideo").toBool());
     call(videos, "importFiles",
          QStringList{QUrl::fromLocalFile(QString::fromStdString(src.string())).toString()}, -1);
@@ -447,8 +445,7 @@ TEST_CASE("A theme's stage draws only chrome over its draft", "[ui][design][pain
     // in QML, in every context it is designed in.
     const auto check_chrome_only = [&](const char* kind, std::initializer_list<const char*> contexts) {
         const auto editor = open_theme_design(facade, ui, kind);
-        auto* root = qobject_cast<QQuickItem*>(editor.window);
-        REQUIRE(root != nullptr);
+        auto* root = need(qobject_cast<QQuickItem*>(editor.window));
         for (const char* context : contexts) {
             INFO(context);
             facade.slideEdit()->setContext(QString::fromLatin1(context));
@@ -528,8 +525,7 @@ TEST_CASE("Insert Picture and Video choose a file, imported then placed", "[ui][
 
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
-    QObject* chooser = editor.window->findChild<QObject*>(QStringLiteral("mediaFileDialog"));
-    REQUIRE(chooser != nullptr);
+    QObject* chooser = need(editor.window->findChild<QObject*>(QStringLiteral("mediaFileDialog")));
     const auto count = [&] { return facade.slideEdit()->objects()->property("canvasObjects").toList().size(); };
     const auto before = count();
     QSignalSpy asked(editor.state, SIGNAL(mediaFileAsked(QString)));
@@ -562,8 +558,7 @@ TEST_CASE("A theme's inserted picture takes a file chosen from disk", "[ui][impo
     DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     const auto editor = open_theme_design(facade, ui, "song");
-    QObject* chooser = editor.window->findChild<QObject*>(QStringLiteral("mediaFileDialog"));
-    REQUIRE(chooser != nullptr);
+    QObject* chooser = need(editor.window->findChild<QObject*>(QStringLiteral("mediaFileDialog")));
     auto* objects = facade.slideEdit()->objects();
     const auto count = [&] { return editor.state->property("canvasObjects").toList().size(); };
     const auto before = count();
@@ -636,8 +631,7 @@ TEST_CASE("The slide editor shows why an edit was refused", "[ui][design]")
     CHECK(editor.state->property("errorText").toString() == QStringLiteral("selection is locked"));
 
     // The next edit that goes through clears it.
-    auto* lock = editor.window->findChild<QObject*>(QStringLiteral("ribbonLock"));
-    REQUIRE(lock != nullptr);
+    auto* lock = need(editor.window->findChild<QObject*>(QStringLiteral("ribbonLock")));
     REQUIRE(lock->property("enabled").toBool());
     REQUIRE(QMetaObject::invokeMethod(lock, "clicked"));
     CHECK_FALSE(objects->selectionLocked());
@@ -692,8 +686,7 @@ TEST_CASE("The slide editor's buttons act on the whole selection", "[ui][design]
     call(editor.state, "setProp", QStringLiteral("opacity"), 0.5);
     CHECK(objects->selectedIds().size() == 2);
 
-    auto* ribbon_delete = editor.window->findChild<QObject*>(QStringLiteral("ribbonDelete"));
-    REQUIRE(ribbon_delete != nullptr);
+    auto* ribbon_delete = need(editor.window->findChild<QObject*>(QStringLiteral("ribbonDelete")));
     REQUIRE(QMetaObject::invokeMethod(ribbon_delete, "clicked"));
     CHECK(objects->canvasObjects().size() == before);
     ui.check_no_warnings();
@@ -862,8 +855,7 @@ TEST_CASE("Each row of the Arrange menus does what it says", "[ui][design][arran
         CHECK(box(second).value(QStringLiteral("flip_h")).toBool());
         CHECK(box(second).value(QStringLiteral("flip_v")).toBool());
         // The button itself flips horizontally.
-        auto* flip = editor.window->findChild<QObject*>(QStringLiteral("ribbonFlip"));
-        REQUIRE(flip != nullptr);
+        auto* flip = need(editor.window->findChild<QObject*>(QStringLiteral("ribbonFlip")));
         REQUIRE(QMetaObject::invokeMethod(flip, "clicked"));
         CHECK_FALSE(box(second).value(QStringLiteral("flip_h")).toBool());
     }
@@ -976,8 +968,7 @@ TEST_CASE("Dragging a slide in the Freeform sorter reorders the slides", "[ui][f
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("SlideEditorWindow");
     QTest::qWait(50);
-    QObject* slides = edit->list();
-    REQUIRE(slides != nullptr);
+    QObject* slides = need(edit->list());
     QQuickItem* sorter = list_view_of(dialog, slides);
     QQuickItem* first = row_of(sorter, 0);
     QQuickItem* last = row_of(sorter, 2);
@@ -1042,8 +1033,7 @@ TEST_CASE("The Freeform sorter scrolls a long deck", "[ui][freeform][drag]")
 
         // The label is under the pointer.
         const int dragged = pane->property("sorterDragSlide").toInt();
-        QQuickItem* label = visible_text_under(sorter, QStringLiteral("Slide %1").arg(dragged + 1));
-        REQUIRE(label != nullptr);
+        QQuickItem* label = need(visible_text_under(sorter, QStringLiteral("Slide %1").arg(dragged + 1)));
         CHECK(std::abs(centre_of(label).y() - (middle.y() + 20)) <= 1);
 
         const QPoint top = point_in(sorter, QPointF(sorter->width() / 2, 0));
@@ -1091,8 +1081,7 @@ TEST_CASE("A flipped shape stays on its box on the Freeform stage", "[ui][freefo
         }
     }
     REQUIRE(shape != nullptr);
-    QQuickItem* box = shape->parentItem();
-    REQUIRE(box != nullptr);
+    QQuickItem* box = need(shape->parentItem());
     const qreal a = shape->mapToScene(QPointF(0, 0)).x();
     const qreal b = shape->mapToScene(QPointF(shape->width(), 0)).x();
     const qreal left = box->mapToScene(QPointF(0, 0)).x();
@@ -1117,9 +1106,8 @@ TEST_CASE("The canvas draws a linked box as the output does", "[ui][freeform]")
     const auto id = facade.freeform_repo()->create_item(item);
 
     OperatorUi ui(facade);
-    auto* panel = qobject_cast<QQuickItem*>(
-        qml_object(ui.find_component("SlideEditorWindow"), "SlideStage"));
-    REQUIRE(panel != nullptr);
+    auto* panel = need(
+        qobject_cast<QQuickItem*>(qml_object(ui.find_component("SlideEditorWindow"), "SlideStage")));
     REQUIRE(facade.slideEdit()->openFreeform(static_cast<qint64>(id)));
     QTest::qWait(20);
     QVariantList gaps;
