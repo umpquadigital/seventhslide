@@ -676,11 +676,14 @@ TEST_CASE("The Live tab takes a still of each source each time it shows", "[app]
     // Shown again: stills taken again, the one live from its picture (no
     // second stream), the other from a preview stream.
     live->setSearching(false);
-    receivers.last()->draw(QColor(Qt::red));
+    receivers.last()->draw(QColor(Qt::red), QSize(1280, 960));
     live->setSearching(true);
     // The live one, then Camera 2's preview and its look in full.
     CHECK(receivers.made.size() == 7);
-    CHECK(live->thumbnail(camera1).pixelColor(160, 90) == QColor(Qt::red));
+    const QImage still = live->thumbnail(camera1);  // 4:3, contained over black
+    CHECK(still.pixelColor(160, 90) == QColor(Qt::red));
+    CHECK(still.pixelColor(42, 90) == QColor(Qt::red));
+    CHECK(still.pixelColor(37, 90) == QColor(Qt::black));
 
     // A source gone: its still dropped.
     on_network.pop_back();
