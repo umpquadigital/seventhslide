@@ -572,37 +572,28 @@ QtObject {
             state.verseEditorReloadRequested()
     }
 
-    function applyVerseIdentity(index, typeName, number) {
-        if (index < 0 || index >= state.verses.length)
+    /// Make the selected verse ``typeName`` ``number``, the order following it
+    /// (SongText.renumberVerse).
+    function renumberSelectedVerse(typeName, number) {
+        if (!state.hasVerseSelection)
             return
         state.commitDraft()
-        const r = SongText.renumberVerse(state.verses, state.orderChips, index, typeName, number)
+        const r = SongText.renumberVerse(state.verses, state.orderChips, state.selectedVerse,
+                                         typeName, number)
         if (r.error) {
             state.error.report(r.error)
-            return
-        }
-        if (!r.changed)
-            return
-        state.verses = r.verses
-        if (r.orderChanged)
+        } else if (r.changed) {
+            state.verses = r.verses
             state.orderChips = r.order
-        if (state.selectedVerse >= 0
-                && (state.selectedVerse === index || state.selectedVerse === r.swapped))
-            state.draftContent = r.verses[state.selectedVerse].content || ""
+        }
     }
 
     function setSelectedVerseType(typeIndex) {
-        if (!state.hasVerseSelection)
-            return
-        const typeName = SongText.verseTypes[typeIndex]
-        state.applyVerseIdentity(state.selectedVerse, typeName, state.selectedVerseNumber)
+        state.renumberSelectedVerse(SongText.verseTypes[typeIndex], state.selectedVerseNumber)
     }
 
     function setSelectedVerseNumber(number) {
-        if (!state.hasVerseSelection)
-            return
-        state.applyVerseIdentity(state.selectedVerse, SongText.verseTypeName(
-                                    state.verses[state.selectedVerse].label), number)
+        state.renumberSelectedVerse(SongText.verseTypes[state.selectedTypeIndex], number)
     }
 
     function chipLabel(code) {
