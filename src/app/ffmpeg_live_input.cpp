@@ -762,7 +762,6 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
                         replaced = std::exchange(frame_, std::move(picture));
                         stats_.size = QSize(w, h);
                         stats_.frame_rate = rate.den > 0 ? av_q2d(rate) : 0.0;
-                        ++stats_.frames;
                         problem_.clear();
                     }
                     if (!replaced.isNull()) {
