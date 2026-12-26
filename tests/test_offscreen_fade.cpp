@@ -120,13 +120,13 @@ int blue_of(QRgb px) { return qBlue(px); }
 [[nodiscard]] int pictures_mid_fade(RecordingSink& sink)
 {
     sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", false, 300)));
-    REQUIRE_FALSE(sink.is_fading());
+    REQUIRE_FALSE(sink.presenter().is_fading());
     const int before = sink.changed_deliveries();
     QElapsedTimer fading_for;
     fading_for.start();
     sink.present(seventhslide::scene::share_frame(make_frame("#0000ff", true, 300)));
-    REQUIRE(sink.is_fading());
-    REQUIRE(seventhslide::test::wait_until([&] { return !sink.is_fading(); },
+    REQUIRE(sink.presenter().is_fading());
+    REQUIRE(seventhslide::test::wait_until([&] { return !sink.presenter().is_fading(); },
                                            seventhslide::test::scaled(5000)));
     CHECK(fading_for.elapsed() >= 300);
     return sink.changed_deliveries() - before - 2;
@@ -139,11 +139,11 @@ TEST_CASE("an offscreen sink cross-fades content instead of snapping", "[render]
     StartedSink sink;
 
     sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500)));
-    REQUIRE_FALSE(sink.is_fading());  // first present has nothing to fade from
+    REQUIRE_FALSE(sink.presenter().is_fading());  // first present has nothing to fade from
     const QImage settled_red = sink.last();
 
     sink.present(seventhslide::scene::share_frame(make_frame("#0000ff", true, 500)));
-    REQUIRE(sink.is_fading());
+    REQUIRE(sink.presenter().is_fading());
 
     const Probe glyph = brightest(settled_red, red_of);
     REQUIRE(glyph.x >= 0);
@@ -158,7 +158,7 @@ TEST_CASE("an offscreen sink cross-fades content instead of snapping", "[render]
     REQUIRE(qBlue(mid) > 30);
 
     sink.set_fade_progress_for_test(1.0);
-    REQUIRE_FALSE(sink.is_fading());
+    REQUIRE_FALSE(sink.presenter().is_fading());
     const QRgb settled = sink.last().pixel(glyph.x, glyph.y);
     REQUIRE(qBlue(settled) > 120);
     REQUIRE(qRed(settled) < 30);
@@ -175,7 +175,7 @@ TEST_CASE("an offscreen sink fades a slide out to a blank and back", "[render][o
     auto blank = make_frame("#ff0000", true, 500);
     seventhslide::scene::apply_scene_blank(blank);
     sink.present(seventhslide::scene::share_frame(blank));
-    REQUIRE(sink.is_fading());
+    REQUIRE(sink.presenter().is_fading());
     // Half way out, the words are still there, fainter.
     sink.set_fade_progress_for_test(0.5);
     REQUIRE(qRed(sink.last().pixel(glyph.x, glyph.y)) > 30);
@@ -183,7 +183,7 @@ TEST_CASE("an offscreen sink fades a slide out to a blank and back", "[render][o
     REQUIRE(qRed(sink.last().pixel(glyph.x, glyph.y)) < 30);
 
     sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500)));
-    REQUIRE(sink.is_fading());
+    REQUIRE(sink.presenter().is_fading());
 }
 
 TEST_CASE("a background a blank takes goes and comes back with the content",
@@ -269,7 +269,7 @@ TEST_CASE("a stack under a background a blank takes never shows as it goes and c
     for (const auto& next : {blank, shown}) {
         INFO("blank " << next.is_blank);
         sink.present(seventhslide::scene::share_frame(next));
-        REQUIRE(sink.is_fading());
+        REQUIRE(sink.presenter().is_fading());
         sink.set_fade_progress_for_test(0.5);
         CHECK(qRed(corner()) > 60);
         CHECK(qRed(corner()) < 200);
@@ -285,7 +285,7 @@ TEST_CASE("a stack under a background a blank takes never shows as it goes and c
     seventhslide::scene::apply_scene_blank(kept);
     kept.background_transition = kept.content_transition;
     sink.present(seventhslide::scene::share_frame(kept));
-    REQUIRE(sink.is_fading());
+    REQUIRE(sink.presenter().is_fading());
     sink.set_fade_progress_for_test(0.5);
     CHECK(qRed(corner()) > 60);
     CHECK(qGreen(corner()) == 0);
@@ -327,7 +327,7 @@ TEST_CASE("an object a blank leaves up holds still while the slide goes and come
         REQUIRE(qRed(going()) == 255);
 
         sink.present(seventhslide::scene::share_frame(blank));
-        REQUIRE(sink.is_fading());
+        REQUIRE(sink.presenter().is_fading());
         sink.set_fade_progress_for_test(0.5);
         CHECK(kept() == green);
         CHECK(qRed(going()) > 60);
@@ -337,7 +337,7 @@ TEST_CASE("an object a blank leaves up holds still while the slide goes and come
         CHECK(qRed(going()) == 0);
 
         sink.present(seventhslide::scene::share_frame(shown));
-        REQUIRE(sink.is_fading());
+        REQUIRE(sink.presenter().is_fading());
         sink.set_fade_progress_for_test(0.5);
         CHECK(kept() == green);
         CHECK(qRed(going()) < 200);
@@ -352,14 +352,14 @@ TEST_CASE("an offscreen sink snaps when the theme asks for a cut", "[render][off
     {
         sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", false, 500)));
         sink.present(seventhslide::scene::share_frame(make_frame("#0000ff", false, 500)));
-        REQUIRE_FALSE(sink.is_fading());
+        REQUIRE_FALSE(sink.presenter().is_fading());
     }
 
     SECTION("zero duration")
     {
         sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 0)));
         sink.present(seventhslide::scene::share_frame(make_frame("#0000ff", true, 0)));
-        REQUIRE_FALSE(sink.is_fading());
+        REQUIRE_FALSE(sink.presenter().is_fading());
     }
 
     // Whatever the reason, the incoming frame is fully on screen right away.
@@ -464,7 +464,7 @@ TEST_CASE("re-presenting an identical frame is not a new picture", "[render][off
 
     const int settled_changed = sink.changed_deliveries();
     sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500)));
-    REQUIRE_FALSE(sink.is_fading());
+    REQUIRE_FALSE(sink.presenter().is_fading());
     REQUIRE(sink.changed_deliveries() == settled_changed);
 }
 
@@ -706,7 +706,7 @@ TEST_CASE("a repeat video frame does not re-deliver to a destination", "[render]
     sink.present(seventhslide::scene::share_frame(showing));
 
     QImage frame = solid_image({k_canvas_w, k_canvas_h}, Qt::green);
-    sink.set_source_frames(video_picture(frame));
+    sink.presenter().set_source_frames(video_picture(frame));
     // A corner, clear of the words in the middle.
     const auto shows = [&](int r, int g, int b) {
         return !sink.last().isNull() && seventhslide::test::nearly_rgb(sink.last().pixel(2, 2), r, g, b);
@@ -718,7 +718,7 @@ TEST_CASE("a repeat video frame does not re-deliver to a destination", "[render]
     // transport must not starve), but none of them counts as a changed picture.
     const int deliveries_before = sink.deliveries();
     for (int i = 0; i < 4; ++i) {
-        sink.set_source_frames(video_picture(frame));
+        sink.presenter().set_source_frames(video_picture(frame));
         run_events_for(40);
     }
     REQUIRE(seventhslide::test::wait_until([&] { return sink.deliveries() > deliveries_before; }, 5000));
@@ -726,7 +726,7 @@ TEST_CASE("a repeat video frame does not re-deliver to a destination", "[render]
 
     // ...and the clip advancing is still seen.
     QImage next = solid_image({k_canvas_w, k_canvas_h}, Qt::blue);
-    sink.set_source_frames(video_picture(next));
+    sink.presenter().set_source_frames(video_picture(next));
     REQUIRE(seventhslide::test::wait_until([&] { return shows(0, 0, 255); }, 5000));
     CHECK(sink.changed_deliveries() > changed_after_first);
 }
@@ -751,8 +751,8 @@ TEST_CASE("destinations sharing an output are given a video frame once", "[rende
     QImage frame = solid_image({k_canvas_w, k_canvas_h}, Qt::green);
 
     const auto before = shared.revision();
-    a.set_source_frames(video_picture(frame));
-    b.set_source_frames(video_picture(frame));
+    a.presenter().set_source_frames(video_picture(frame));
+    b.presenter().set_source_frames(video_picture(frame));
     REQUIRE(shared.revision() == before + 1);
 }
 
@@ -767,7 +767,7 @@ TEST_CASE("a keyed offscreen sink cross-fades over a transparent letterbox", "[r
 
     sink.present(seventhslide::scene::share_frame(make_frame("#ff0000", true, 500, "")));
     sink.present(seventhslide::scene::share_frame(make_frame("#0000ff", true, 500, "")));
-    REQUIRE(sink.is_fading());
+    REQUIRE(sink.presenter().is_fading());
     sink.set_fade_progress_for_test(0.5);
 
     // The bars stay fully transparent mid-fade - a switcher keys them out.
@@ -834,7 +834,7 @@ TEST_CASE("an offscreen sink dissolves the background independently", "[render][
     // Same content, different background: only the background moves.
     sink.present(seventhslide::scene::share_frame(with_bg_fade(make_frame("#ffffff", false, 0, "#ff0000"))));
     sink.present(seventhslide::scene::share_frame(with_bg_fade(make_frame("#ffffff", false, 0, "#0000ff"))));
-    REQUIRE(sink.is_fading());
+    REQUIRE(sink.presenter().is_fading());
 
     sink.set_fade_progress_for_test(0.5);
     // Sample a corner, away from the glyph in the middle.
@@ -843,7 +843,7 @@ TEST_CASE("an offscreen sink dissolves the background independently", "[render][
     REQUIRE(qBlue(corner) > 30);
 
     sink.set_fade_progress_for_test(1.0);
-    REQUIRE_FALSE(sink.is_fading());
+    REQUIRE_FALSE(sink.presenter().is_fading());
     const QRgb settled = sink.last().pixel(2, 2);
     REQUIRE(qBlue(settled) > 120);
     REQUIRE(qRed(settled) < 30);

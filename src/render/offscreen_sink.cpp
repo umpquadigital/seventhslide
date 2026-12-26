@@ -245,11 +245,6 @@ void OffscreenSink::set_fade_progress_for_test(double t)
     tick();
 }
 
-void OffscreenSink::set_source_frames(const SourceFrames& frames)
-{
-    presenter_->set_source_frames(frames);
-}
-
 void OffscreenSink::set_solid_key(bool solid)
 {
     if (std::exchange(solid_key_, solid) != solid) {
