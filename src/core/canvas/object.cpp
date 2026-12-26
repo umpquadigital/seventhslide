@@ -1,7 +1,5 @@
 #include "seventhslide/canvas/object.hpp"
 
-#include "named.hpp"
-
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/model/static_media.hpp"
 #include "seventhslide/util/find.hpp"
@@ -467,7 +465,7 @@ void from_json(const nlohmann::json& j, Object& v)
         return;
     }
     v.id = str_or(j, "id");
-    v.type = from_string<ObjectType>(str_or(j, "type", "text"));
+    v.type = from_string<ObjectType>(str_or(j, "type"));
     v.x = within_reach(num_or(j, "x", 0), -k_max_reach);
     v.y = within_reach(num_or(j, "y", 0), -k_max_reach);
     v.w = within_reach(num_or(j, "w", 100));
@@ -516,11 +514,10 @@ void from_json(const nlohmann::json& j, Object& v)
     }
     adj.closed = bool_or(j, "shape_closed", false);
     v.shape_adjust = geom::clamp_adjust(v.shape_kind, adj);
-    const Fill default_fill;
     const Line default_line;
     // A stored shape without them has a new shape's colours.
     const bool shape = v.type == ObjectType::Shape;
-    v.fill.kind = from_string<FillKind>(str_or(j, "fill_kind", to_string(default_fill.kind)));
+    v.fill.kind = from_string<FillKind>(str_or(j, "fill_kind"));
     v.fill.color = str_or(j, "fill", shape ? k_default_shape_fill : "");
     json::read_object(j, "gradient", v.fill.gradient);
     if (const auto* p = json::find(j, "fill_picture");
@@ -529,9 +526,9 @@ void from_json(const nlohmann::json& j, Object& v)
     }
     v.line.color = str_or(j, "stroke", shape ? k_default_shape_stroke : "");
     v.line.width = k_line_width_range.clamp(num_or(j, "stroke_width", default_line.width));
-    v.line.dash = from_string<LineDash>(str_or(j, "line_dash", to_string(default_line.dash)));
-    v.line.start = from_string<LineEnd>(str_or(j, "line_start", to_string(default_line.start)));
-    v.line.end = from_string<LineEnd>(str_or(j, "line_end", to_string(default_line.end)));
+    v.line.dash = from_string<LineDash>(str_or(j, "line_dash"));
+    v.line.start = from_string<LineEnd>(str_or(j, "line_start"));
+    v.line.end = from_string<LineEnd>(str_or(j, "line_end"));
     json::read_object(j, "effects", v.effects);
     json::read_object(j, "paragraph", v.paragraph);
     json::read_object(j, "picture", v.picture);
@@ -549,13 +546,13 @@ void from_json(const nlohmann::json& j, Object& v)
         v.table.cells.resize(static_cast<std::size_t>(v.table.rows)
                              * static_cast<std::size_t>(v.table.columns));
     }
-    v.indicator_fallback = from_string<IndicatorFallback>(str_or(j, "indicator_fallback", "slide"));
-    v.indicator_shows = from_string<IndicatorShows>(str_or(j, "indicator_shows", "all"));
+    v.indicator_fallback = from_string<IndicatorFallback>(str_or(j, "indicator_fallback"));
+    v.indicator_shows = from_string<IndicatorShows>(str_or(j, "indicator_shows"));
     v.indicator_label = parse::section_label_from_string(str_or(j, "indicator_label", "code"));
     v.indicator_gap = clamp_indicator_gap(num_or(j, "indicator_gap", k_default_indicator_gap));
     v.clock_24h = bool_or(j, "clock_24h", false);
     v.clock_seconds = bool_or(j, "clock_seconds", false);
-    v.clock_mode = enum_or(j, "clock_mode", ClockMode::WallClock);
+    v.clock_mode = from_string<ClockMode>(str_or(j, "clock_mode"));
     if (const auto* timer = json::find(j, "clock_timer"); timer != nullptr && timer->is_object()) {
         v.clock_timer = timer->get<ClockTimer>();
     }
