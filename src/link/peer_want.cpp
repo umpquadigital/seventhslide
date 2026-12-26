@@ -55,7 +55,7 @@ std::map<std::string, std::int64_t> numbers_by_machine(const json& message, cons
     if (it == message.end()) {
         return out;
     }
-    if (!it->is_object() || it->size() > k_have_most) {
+    if (!it->is_object()) {
         malformed(std::string("a have whose ") + name + " is not one");
     }
     for (const auto& [machine, n] : it->items()) {
