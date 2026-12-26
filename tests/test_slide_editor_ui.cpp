@@ -1545,6 +1545,94 @@ TEST_CASE("The Fields window types a token at the caret and makes a field of a s
     CHECK(w.field_names() == std::vector<std::string>{"field-1", "speaker"});
 }
 
+TEST_CASE("Words drawn again while they are typed into leave the caret where it was",
+          "[ui][slide-editor][fields]")
+{
+    EditorWindow w;
+    w.open_freeform("Card");
+    w.add_text(QStringLiteral("Welcome"));
+    for (const char* name : {"date", "speaker"}) {
+        REQUIRE(w.edit()->fields()->add(QString::fromLatin1(name)).isEmpty());
+    }
+    w.begin_typing();
+    QObject* words = w.control("stageTextEdit");
+    REQUIRE(words->setProperty("cursorPosition", 3));
+    REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
+    auto* list = w.item("fieldsList");
+    const auto draft = [&] { return w.state->property("textEditDraft").toString(); };
+    const auto in_row = [&](int row, const char* name) {
+        auto* item = seventhslide::test::row_of(list, row)->findChild<QObject*>(QString::fromLatin1(name));
+        REQUIRE(item != nullptr);
+        return item;
+    };
+    const auto rename = [&](int row, const char* to) {
+        REQUIRE(QMetaObject::invokeMethod(in_row(row, "fieldName"), "committed", Q_ARG(QString, QString::fromLatin1(to))));
+        QCoreApplication::processEvents();
+    };
+
+    SECTION("a name refused")
+    {
+        rename(1, "date");
+        CHECK(w.field_names() == std::vector<std::string>{"date", "speaker"});
+        CHECK(words->property("cursorPosition").toInt() == 3);
+        REQUIRE(QMetaObject::invokeMethod(in_row(1, "fieldInsert"), "clicked"));
+        CHECK(draft() == QStringLiteral("Wel{speaker}come"));
+    }
+    SECTION("a new field, then its name")
+    {
+        w.press("fieldsNew");
+        QCoreApplication::processEvents();
+        CHECK(words->property("cursorPosition").toInt() == 3);
+        rename(1, "guest");
+        CHECK(w.field_names() == std::vector<std::string>{"date", "guest", "speaker"});
+        CHECK(words->property("cursorPosition").toInt() == 3);
+        REQUIRE(QMetaObject::invokeMethod(in_row(1, "fieldInsert"), "clicked"));
+        CHECK(draft() == QStringLiteral("Wel{guest}come"));
+    }
+    SECTION("a field named afresh before the caret")
+    {
+        REQUIRE(QMetaObject::invokeMethod(in_row(1, "fieldInsert"), "clicked"));
+        REQUIRE(draft() == QStringLiteral("Wel{speaker}come"));
+        rename(1, "who");
+        CHECK(draft() == QStringLiteral("Wel{who}come"));
+        CHECK(words->property("cursorPosition").toInt() == 8);
+    }
+    SECTION("a style on all the words")
+    {
+        w.strip("ribbonTypeStrip", "bold");
+        QCoreApplication::processEvents();
+        CHECK(words->property("cursorPosition").toInt() == 3);
+        CHECK(w.state->property("editSelStart").toInt() == 3);
+    }
+    SECTION("words selected, and let go again")
+    {
+        auto* box = w.item("stageTextEdit");
+        w.exposed()->requestActivate();
+        // The card takes the focus as it opens.
+        QCoreApplication::processEvents();
+        box->forceActiveFocus();
+        REQUIRE(QTest::qWaitFor([&] { return box->hasActiveFocus(); }, 5000));
+        REQUIRE(QMetaObject::invokeMethod(box, "select", Q_ARG(int, 0), Q_ARG(int, 3)));
+        REQUIRE(words->setProperty("cursorPosition", 5));
+        REQUIRE(QMetaObject::invokeMethod(w.dialog, "forceActiveFocus"));
+        rename(1, "guest");
+        CHECK(words->property("cursorPosition").toInt() == 5);
+        CHECK(words->property("selectedText").toString().isEmpty());
+        CHECK(w.state->property("editSelEnd").toInt() == 5);
+    }
+    SECTION("words made a field")
+    {
+        REQUIRE(QMetaObject::invokeMethod(words, "select", Q_ARG(int, 0), Q_ARG(int, 7)));
+        REQUIRE(QMetaObject::invokeMethod(w.dialog, "forceActiveFocus"));
+        w.press("fieldsFromSelection");
+        QCoreApplication::processEvents();
+        REQUIRE(draft() == QStringLiteral("{field-1}"));
+        CHECK(words->property("selectedText").toString().isEmpty());
+        REQUIRE(QMetaObject::invokeMethod(in_row(0, "fieldInsert"), "clicked"));
+        CHECK(draft() == QStringLiteral("{field-1}{date}"));
+    }
+}
+
 TEST_CASE("The Fields window's menus are worked while a box is typed into", "[ui][slide-editor][fields]")
 {
     EditorWindow w;
@@ -3710,6 +3798,13 @@ TEST_CASE("A linked box takes the keys that move and break its lines, and none t
     QTest::keyClick(quick, Qt::Key_Delete);
     CHECK(draft() == QStringLiteral("Amazinggrace"));
     CHECK(reloads() == before);
+
+    // What a paste puts in is taken out again, the caret back where it was.
+    REQUIRE(words->setProperty("cursorPosition", 3));
+    REQUIRE(QMetaObject::invokeMethod(words, "insert", Q_ARG(int, 3), Q_ARG(QString, QStringLiteral("xyz"))));
+    QCoreApplication::processEvents();
+    CHECK(words->property("length").toInt() == 12);
+    CHECK(words->property("cursorPosition").toInt() == 3);
 }
 
 // The ribbon's button lights for the box as a whole, as B, I and U do: when every
