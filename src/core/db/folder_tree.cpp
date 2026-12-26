@@ -6,6 +6,7 @@
 #include "seventhslide/db/record_uids.hpp"
 
 #include <algorithm>
+#include <ranges>
 
 namespace seventhslide::db {
 namespace {
@@ -113,9 +114,16 @@ std::vector<std::int64_t> FolderTree::subtree_ids(std::int64_t id) const
 
 bool FolderTree::remove(std::int64_t id)
 {
-    auto q = exec(db_, in_table(table_, "DELETE FROM %1 WHERE id = ?"), {sql_id(id)},
-                  "delete folder");
-    return q.numRowsAffected() > 0;
+    // The lowest first: ``parent_id`` cascades no further than 1,000 folders down.
+    Transaction tx(db_);
+    auto drop = prepare(db_, in_table(table_, "DELETE FROM %1 WHERE id = ?"), "delete folder");
+    bool removed = false;
+    for (const auto folder : subtree_ids(id) | std::views::reverse) {
+        exec(drop, {sql_id(folder)}, "delete folder");
+        removed = removed || drop.numRowsAffected() > 0;
+    }
+    tx.commit();
+    return removed;
 }
 
 }  // namespace seventhslide::db

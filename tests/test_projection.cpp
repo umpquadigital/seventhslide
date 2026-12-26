@@ -306,6 +306,29 @@ TEST_CASE("A Bible's verses are written in their order, and again when that chan
     CHECK(library.db.query_int64("SELECT max(id) FROM verses") == last);
 }
 
+TEST_CASE("Folders deleted go however deep they are", "[db][sync][projection]")
+{
+    const auto at = [](int depth) {
+        const auto text = std::to_string(depth);
+        return RecordId{"web_folders", std::string(32 - text.size(), '0') + text};
+    };
+    constexpr int k_deepest = 1100;
+    Computer ada("ada");
+    std::vector<RecordId> all;
+    for (int depth = 1; depth <= k_deepest; ++depth) {
+        ada.create(at(depth), {{"name", "Folder"}, {"parent_id", depth > 1 ? json(at(depth - 1).key) : json(nullptr)}});
+        all.push_back(at(depth));
+    }
+    ada.send();
+    ada.remove({all.begin(), all.end()});
+    ada.send();
+    Library library;
+    library.take(ada.sent().front());
+    CHECK(library.db.query_int64("SELECT count(*) FROM web_folders") == k_deepest);
+    library.take(ada.sent().back());
+    CHECK(library.db.query_int64("SELECT count(*) FROM web_folders") == 0);
+}
+
 TEST_CASE("What is left in a row stays, and the rest of it is written", "[db][sync][projection]")
 {
     const RecordId song{"songs", uid('1')};

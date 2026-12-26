@@ -375,6 +375,26 @@ TEST_CASE("Outputs are records named by their ids", "[db][sync]")
                     std::invalid_argument);
 }
 
+TEST_CASE("Outputs are found as they are added and deleted", "[db][sync]")
+{
+    Database db = current_library();
+    // Two rows of one id: the first of them is the output.
+    db.exec(R"(INSERT INTO outputs (order_num, data) VALUES (1, '{"id":"main"}'), (2, '{"id":"main"}'), (3, 'odd'))");
+    seventhslide::db::RecordRows rows(db);
+    const auto order_of = [&](std::string_view id) { return rows.read("outputs", id)->at("order_num"); };
+    CHECK(order_of("main") == 1);
+    CHECK_FALSE(rows.holds("outputs", "left"));
+    REQUIRE(rows.write("outputs", "left", {{"order_num", 4}, {"data", R"({"id":"left"})"}}).written);
+    CHECK(order_of("left") == 4);
+    CHECK(rows.remove("outputs", "main"));
+    CHECK(order_of("main") == 2);
+    CHECK(rows.remove("outputs", "main"));
+    CHECK_FALSE(rows.remove("outputs", "main"));
+    CHECK(rows.remove("outputs", "left"));
+    CHECK_FALSE(rows.holds("outputs", "left"));
+    CHECK(number(db, "SELECT COUNT(*) FROM outputs") == 1);
+}
+
 TEST_CASE("Deleting a record takes what belongs to it", "[db][sync]")
 {
     Database db = current_library();

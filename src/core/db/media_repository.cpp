@@ -291,8 +291,7 @@ std::vector<std::string> MediaRepository::list_folder_tree_filenames(MediaKind k
 std::vector<std::string> MediaRepository::delete_folder_tree(MediaKind kind, std::int64_t id)
 {
     auto filenames = list_folder_tree_filenames(kind, id);
-    // ``parent_id`` cascades to child folders and ``folder_id`` cascades to
-    // their items, so dropping the root takes the whole subtree with it.
+    // ``folder_id`` cascades, so the folders' items go with them.
     (void)folders(kind).remove(id);
     return filenames;
 }
