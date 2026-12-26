@@ -248,7 +248,7 @@ WriteOutcome write_bundle(const BundleSource& source, const fs::path& file, cons
         }
         packed_fonts.emplace(entry, Packed{font.path, *hash});
         m.fonts.push_back({entry, font.font.family, font.font.style, font.font.bold, font.font.italic,
-                           font.font.variable, hash->size, hash->sha256});
+                           hash->size, hash->sha256});
     }
 
     // A family whose every face was unreadable is not in the file either.

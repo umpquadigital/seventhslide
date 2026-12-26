@@ -279,7 +279,6 @@ json to_json(const Manifest& m)
                          {"style", f.style},
                          {"bold", f.bold},
                          {"italic", f.italic},
-                         {"variable", f.variable},
                          {"size", f.size},
                          {"sha256", f.sha256}});
     }
@@ -410,7 +409,6 @@ std::optional<Manifest> read_manifest(const json& j, std::string& refusal)
         font.style = f.label("style", false, 200);
         font.bold = f.flag("bold");
         font.italic = f.flag("italic");
-        font.variable = f.flag("variable");
         font.size = f.size("size");
         font.sha256 = f.text("sha256", true, 64);
         if (!f.ok() || font.family.empty() || !entry_ok(font.entry, k_fonts_dir)

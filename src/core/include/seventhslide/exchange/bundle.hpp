@@ -111,7 +111,6 @@ struct BundleFont {
     std::string style;
     bool bold = false;
     bool italic = false;
-    bool variable = false;
     std::uint64_t size = 0;
     std::string sha256;
 
