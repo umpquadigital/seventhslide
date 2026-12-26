@@ -351,7 +351,11 @@ QString LiveController::title_of_stack(const session::StackRuntime& st) const
     if (st.content_kind() == model::ContentKind::Song) {
         return QString::fromStdString(st.song().title);
     }
-    return {};
+    // Pictures, a web page or a live source with no row: as a theme's
+    // {media-title} names it. Nothing on an empty stack.
+    const auto& values = st.scene_extras().values;
+    const auto title = values.find("media-title");
+    return title != values.end() ? QString::fromStdString(title->second) : QString();
 }
 
 }  // namespace seventhslide::app

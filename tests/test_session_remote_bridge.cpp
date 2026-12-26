@@ -1595,11 +1595,12 @@ struct SampleFixture {
     }
 };
 
-/// A play from the library, and the content it puts on a stack.
+/// A play from the library, and the content and title it puts on a stack.
 struct Play {
     Command command;
     nlohmann::json args;
     const char* content;
+    const char* title;
 };
 
 /// One of each kind of content the library can play.
@@ -1607,21 +1608,21 @@ std::vector<Play> library_plays(SampleFixture& fx)
 {
     const auto pages = fx.bridge.library_page({.kind = "web-pages"})["rows"];
     return {
-        {Command::SongPlay, {{"song", fx.uids.song}}, "song"},
+        {Command::SongPlay, {{"song", fx.uids.song}}, "song", "Amazing Grace"},
         {Command::BiblePlay,
          {{"bible", fx.uids.bible},
           {"book", "John"},
           {"chapter", 3},
           {"verseStart", 16},
           {"verseEnd", 18}},
-         "bible"},
-        {Command::FreeformPlay, {{"freeform", fx.uids.freeform}}, "freeform"},
-        {Command::ImagePlay, {{"filename", "city.png"}}, "image"},
-        {Command::ImageFolderPlay, {{"folder", fx.uids.image_folder}}, "image"},
-        {Command::VideoPlay, {{"filename", "welcome loop.mp4"}}, "video"},
-        {Command::AudioPlay, {{"filename", "Postlude.flac"}}, "audio"},
-        {Command::WebPagePlay, {{"page", row_where(pages, "name", "Countdown")["id"]}}, "web"},
-        {Command::LiveSourcePlay, {{"source", "ndi:STAGE (Camera 1)"}}, "live"},
+         "bible", "John 3:16-18"},
+        {Command::FreeformPlay, {{"freeform", fx.uids.freeform}}, "freeform", "Welcome"},
+        {Command::ImagePlay, {{"filename", "city.png"}}, "image", "city.png"},
+        {Command::ImageFolderPlay, {{"folder", fx.uids.image_folder}}, "image", "Backgrounds"},
+        {Command::VideoPlay, {{"filename", "welcome loop.mp4"}}, "video", "welcome loop.mp4"},
+        {Command::AudioPlay, {{"filename", "Postlude.flac"}}, "audio", "Postlude.flac"},
+        {Command::WebPagePlay, {{"page", row_where(pages, "name", "Countdown")["id"]}}, "web", "Countdown"},
+        {Command::LiveSourcePlay, {{"source", "ndi:STAGE (Camera 1)"}}, "live", "STAGE (Camera 1)"},
     };
 }
 
@@ -1948,8 +1949,8 @@ TEST_CASE("Bridge: a play with live goes past the Preview, and one without is cu
     REQUIRE(show.stacks()->setStackPreview(QString::fromStdString(main), true).isEmpty());
     const auto items = fx.items();
     auto plays = library_plays(fx);
-    plays.push_back({Command::RundownPlay, {{"item", items[1]["id"]}}, "song"});
-    plays.push_back({Command::RundownPlay, {{"item", items[0]["id"]}, {"line", 1}}, "song"});
+    plays.push_back({Command::RundownPlay, {{"item", items[1]["id"]}}, "song", "Holy Holy Holy"});
+    plays.push_back({Command::RundownPlay, {{"item", items[0]["id"]}, {"line", 1}}, "song", "Amazing Grace"});
     for (const auto& play : plays) {
         INFO(protocol::command_spec(play.command).name);
         REQUIRE(fx.run(Command::ShowClear));
@@ -1959,11 +1960,13 @@ TEST_CASE("Bridge: a play with live goes past the Preview, and one without is cu
         REQUIRE(fx.run(play.command, sent));
         CHECK(fx.bridge.stack(main)["cued"] == true);
         CHECK(fx.bridge.stack(main)["live"] == false);
+        CHECK(fx.bridge.preview()["title"] == play.title);
         REQUIRE(fx.run(Command::StackClear, {{"stack", main}, {"side", "preview"}}));
         sent["live"] = true;
         REQUIRE(fx.run(play.command, sent));
         CHECK(fx.bridge.stack(main)["cued"] == false);
         CHECK(fx.bridge.stack(main)["live"] == true);
+        CHECK(fx.bridge.program()["title"] == play.title);
     }
     CHECK(fx.bridge.program()["line"] == 1);
 
@@ -1974,6 +1977,11 @@ TEST_CASE("Bridge: a play with live goes past the Preview, and one without is cu
     REQUIRE(fx.run(Command::RundownPrevious, {{"live", true}}));
     CHECK(fx.bridge.program()["item"] == items[0]["id"]);
     CHECK(fx.bridge.stack(main)["cued"] == false);
+
+    // A picture taken out of the service while it is live keeps its title.
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", items[4]["id"]}, {"live", true}}));
+    REQUIRE(fx.run(Command::RundownRemove, {{"item", items[4]["id"]}}));
+    CHECK(fx.bridge.program()["title"] == "sunrise.png");
 }
 
 TEST_CASE("Bridge: rundown.play on another stack than the item's plays it there alone",
@@ -3098,6 +3106,10 @@ TEST_CASE("Bridge: a stream's passphrase is never sent, and its id still names i
     REQUIRE(live->saveStream({}, QStringLiteral("Lobby"),
                              QStringLiteral("srt://stage.local:9000?passphrase=second-phrase"))
                 .contains(QStringLiteral("key")));
+    // One nobody named is called by its address, without its passphrase.
+    REQUIRE(live->saveStream({}, {}, QStringLiteral("srt://stage.local:9002?passphrase=third-phrase"))
+                .contains(QStringLiteral("key")));
+    const std::string unnamed = "srt://stage.local:9002?passphrase=\u2022\u2022\u2022";
 
     const auto page = fx.bridge.library_page({.kind = "live-sources"});
     CHECK(page.dump().find("-phrase") == std::string::npos);
@@ -3110,6 +3122,8 @@ TEST_CASE("Bridge: a stream's passphrase is never sent, and its id still names i
     CHECK(receivers.last()->source_.url == address);
     REQUIRE(fx.run(Command::RundownAddLiveSource, {{"source", hall["id"]}}));
     CHECK(fx.titles().back() == "Hall");
+    REQUIRE(fx.run(Command::LiveSourcePlay, {{"source", row_where(page["rows"], "name", unnamed)["id"]}}));
+    CHECK(fx.bridge.program()["title"] == unnamed);
     for (const Section s : seventhslide::remote::all_sections()) {
         CHECK(fx.bridge.section(s).dump().find("-phrase") == std::string::npos);
     }
