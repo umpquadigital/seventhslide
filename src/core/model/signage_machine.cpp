@@ -29,24 +29,15 @@ constexpr std::size_t k_longest_text = 256;
     return std::max(0, seventhslide::json::int_or(j, name, 0));
 }
 
-/// The list ``j`` holds at ``name``; null for anything else.
-[[nodiscard]] const json* list_in(const json& j, const char* name)
-{
-    const auto it = j.find(name);
-    return it != j.end() && it->is_array() ? &*it : nullptr;
-}
-
 [[nodiscard]] std::vector<MachineHardware::Device> devices_in(const json& j, const char* name)
 {
     std::vector<MachineHardware::Device> out;
-    if (const auto* list = list_in(j, name)) {
-        for (const auto& d : *list) {
-            if (out.size() == k_most_listed) {
-                break;
-            }
-            if (d.is_object() && !text_in(d, "id").empty()) {
-                out.push_back({text_in(d, "id"), text_in(d, "label")});
-            }
+    for (const auto& d : seventhslide::json::array_or_empty(j, name)) {
+        if (out.size() == k_most_listed) {
+            break;
+        }
+        if (!text_in(d, "id").empty()) {
+            out.push_back({text_in(d, "id"), text_in(d, "label")});
         }
     }
     return out;
@@ -79,29 +70,24 @@ json MachineHardware::to_json() const
 MachineHardware MachineHardware::from_json(const json& j)
 {
     MachineHardware out;
-    if (const auto* list = list_in(j, "displays")) {
-        for (const auto& d : *list) {
-            if (out.displays.size() == k_most_listed) {
-                break;
-            }
-            if (d.is_object() && !text_in(d, "key").empty()) {
-                out.displays.push_back({text_in(d, "key"), text_in(d, "label"), number_in(d, "width"),
-                                        number_in(d, "height")});
-            }
+    for (const auto& d : seventhslide::json::array_or_empty(j, "displays")) {
+        if (out.displays.size() == k_most_listed) {
+            break;
+        }
+        if (!text_in(d, "key").empty()) {
+            out.displays.push_back({text_in(d, "key"), text_in(d, "label"), number_in(d, "width"),
+                                    number_in(d, "height")});
         }
     }
     out.sound = devices_in(j, "sound");
     out.capture = devices_in(j, "capture");
     out.decklink = devices_in(j, "decklink");
-    if (const auto* list = list_in(j, "ndi")) {
-        for (const auto& name : *list) {
-            if (out.ndi.size() == k_most_listed) {
-                break;
-            }
-            if (name.is_string() && !name.get_ref<const std::string&>().empty()
-                && name.get_ref<const std::string&>().size() <= k_longest_text) {
-                out.ndi.push_back(name.get<std::string>());
-            }
+    for (const auto& name : seventhslide::json::strings_or_empty(j, "ndi")) {
+        if (out.ndi.size() == k_most_listed) {
+            break;
+        }
+        if (!name.empty() && name.size() <= k_longest_text) {
+            out.ndi.push_back(name);
         }
     }
     return out;
@@ -112,13 +98,8 @@ SignageMachine SignageMachine::from_status(std::string machine_id, const json& s
     SignageMachine out;
     out.machine_id = std::move(machine_id);
     out.reported_at = std::move(reported_at);
-    if (!status.is_object()) {
-        return out;
-    }
     out.name = text_in(status, "name");
-    if (const auto it = status.find("hardware"); it != status.end()) {
-        out.hardware = MachineHardware::from_json(*it);
-    }
+    out.hardware = MachineHardware::from_json(seventhslide::json::object_or_empty(status, "hardware"));
     return out;
 }
 
