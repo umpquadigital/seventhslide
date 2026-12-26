@@ -12,7 +12,7 @@
 // it is returned, refused with, or kept as an error).
 // A refusal core makes and words itself (an EditResult's error, a model
 // edit's message: "Cannot delete the last stack") is shown as core words it:
-// core is plain C++, with no Qt to translate it. Where the app refuses before
+// core does not translate. Where the app refuses before
 // it asks core, it says so in its own words: a stack that is not there is
 // refusal::stack_gone() for every stack command.
 //

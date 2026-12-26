@@ -2,7 +2,7 @@
 
 // Every output's destinations, of every kind (DestinationKind): which are open,
 // on what screen or device, and every edit to them.
-// Seam: Qt Gui. Stores nothing; see library::DestinationStore.
+// Stores nothing; see library::DestinationStore.
 
 #include "seventhslide/layout/qt_font_faces.hpp"
 #include "seventhslide/render/destination.hpp"
