@@ -8,12 +8,12 @@
 // fixture_files.hpp's.
 
 #include "fixture_files.hpp"
+#include "flat_style.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/build/song_layout.hpp>
-#include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/content.hpp>
@@ -50,7 +50,7 @@ inline constexpr const char* k_sample_song_lyrics =
     model::OutputConfig oc{.name = o.at("name").get<std::string>(),
                            .canvas_width = o.at("canvas").at("width").get<int>(),
                            .canvas_height = o.at("canvas").at("height").get<int>()};
-    devsupport::install_flat_style(oc, o.at("resolved_style"));
+    install_flat_style(oc, o.at("resolved_style"));
     return oc;
 }
 

@@ -7,13 +7,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "flat_style.hpp"
 #include "layout_test_helpers.hpp"
 #include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/build/song_layout.hpp>
-#include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/layout/song_key.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
@@ -319,7 +319,7 @@ TEST_CASE("Follow lines past a theme chip count a chord line's rows",
         auto look = chord_look(400, height);
         look["follow_lines"] = 1;
         look["fluid_slides"] = true;
-        look["elements"] = seventhslide::devsupport::elements_from_flat_style(look).to_json();
+        look["elements"] = seventhslide::test::elements_from_flat_style(look).to_json();
         oc.song_themes = {
             seventhslide::model::ThemeEntry{"t-a", "A", look},
             seventhslide::model::ThemeEntry{"t-b", "B", look},

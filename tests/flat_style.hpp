@@ -5,12 +5,12 @@
 // ``bible_text_box_x``, ``video_area_x``, ``show_lyrics``, ...). The app reads
 // element models only; nothing here ships in it.
 
-#include "seventhslide/model/output_config.hpp"
-#include "seventhslide/theme/theme_elements.hpp"
+#include <seventhslide/model/output_config.hpp>
+#include <seventhslide/theme/theme_elements.hpp>
 
 #include <nlohmann/json.hpp>
 
-namespace seventhslide::devsupport {
+namespace seventhslide::test {
 
 /**
  * The stock design, with its body boxes - lyrics, passage and video areas -
@@ -28,4 +28,4 @@ namespace seventhslide::devsupport {
 /// already has any theme.
 void install_flat_style(model::OutputConfig& oc, const nlohmann::json& style);
 
-}  // namespace seventhslide::devsupport
+}  // namespace seventhslide::test

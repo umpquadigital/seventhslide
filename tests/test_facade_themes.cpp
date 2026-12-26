@@ -1,6 +1,7 @@
 // Themes, the theme designer and its text tools through the facade (ThemeController, SlideEditSession).
 
 #include "canvas_test_helpers.hpp"
+#include "flat_style.hpp"
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
@@ -9,7 +10,6 @@
 #include "scene_object_helpers.hpp"
 #include "session_facade_fixture.hpp"
 
-#include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/theme/theme_library.hpp>
@@ -850,7 +850,7 @@ TEST_CASE("The designer's draft paints the lyrics at their place among the shape
     MemoryFacade facade;
 
     const auto draft_with_box = [&](int box_z) {
-        auto set = seventhslide::devsupport::elements_from_flat_style(
+        auto set = seventhslide::test::elements_from_flat_style(
             {{"font_size", 72}, {"font_color", "#ffffff"}});
         auto song = set.to_json().at("song");
         int lyrics_x = 0;
@@ -900,7 +900,7 @@ TEST_CASE("The designer's draft paints a media area's stand-in at its place amon
 
     // The image area over the left half; a red box straddling its edge.
     const auto spot_with_box = [&](int box_z) {
-        auto set = seventhslide::devsupport::elements_from_flat_style({{"font_size", 36}});
+        auto set = seventhslide::test::elements_from_flat_style({{"font_size", 36}});
         auto elements = set.to_json();
         auto image = elements.at("image");
         for (auto& el : image) {

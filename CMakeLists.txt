@@ -263,8 +263,6 @@ if(SEVENTHSLIDE_BUILD_APP)
 endif()
 
 if(SEVENTHSLIDE_BUILD_TESTS)
-    # Shared by the tests; never part of the app.
-    add_subdirectory(src/devsupport)
     enable_testing()
     add_subdirectory(tests)
 endif()
