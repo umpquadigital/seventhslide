@@ -3863,10 +3863,63 @@ TEST_CASE("Superscript goes on and off a box whose text is not open", "[ui][slid
         CHECK(box->cue_overlays.empty());
 
         // A verse number is superscript from the start, and is not the box.
-        doc.cues.front().chapter = 3;
-        doc.cues.front().verse = 16;
-        doc.cues.front().show_ref = true;
+        for (int verse = 16; auto& cue : doc.cues) {
+            cue.chapter = 3;
+            cue.verse = verse++;
+            cue.show_ref = true;
+        }
         w.open_document(doc);
+        CHECK_FALSE(w.super_shown());
+
+        // Taken off again, it leaves the number as the box draws it: with the
+        // box's text closed, and open with the caret in a number, in the
+        // words, or with both selected.
+        const auto overlays = [&w] { return w.edit()->freeform_editor().selected_item()->cue_overlays; };
+        const auto on_and_off = [&w] {
+            for (const bool on : {true, false}) {
+                w.strip("ribbonTypeStrip", "super");
+                QCoreApplication::processEvents();
+                CHECK(w.super_shown() == on);
+            }
+        };
+        const auto select = [&w](int from, int to) {
+            w.begin_typing();
+            REQUIRE(QMetaObject::invokeMethod(w.control("stageTextEdit"), "select", Q_ARG(int, from), Q_ARG(int, to)));
+        };
+        for (const char* look : {"", "<rise=20>0</rise>"}) {
+            INFO("look " << look);
+            doc.decks.front().slides.front().objects.front().verse_ref_look = look;
+            w.open_document(doc);
+            on_and_off();
+            CHECK(overlays().empty());
+            for (const auto& [from, to] : {std::pair{0, 0}, std::pair{8, 8}, std::pair{15, 15},
+                                           std::pair{0, 10}, std::pair{8, 20}}) {
+                INFO("from " << from << " to " << to);
+                select(from, to);
+                CHECK_FALSE(w.super_shown());
+                on_and_off();
+                w.end_typing(true);
+                CHECK(overlays().empty());
+            }
+        }
+        // The number selected by itself, or with the space after it, is lowered.
+        for (const int to : {4, 5}) {
+            INFO("to " << to);
+            w.open_document(doc);
+            select(0, to);
+            CHECK(w.super_shown());
+            w.strip("ribbonTypeStrip", "super");
+            w.end_typing(true);
+            CHECK(overlays().size() == 1);
+        }
+        // Verses with no words are their numbers, which it lowers.
+        for (auto& cue : doc.cues) {
+            cue.text.clear();
+        }
+        w.open_document(doc);
+        CHECK(w.super_shown());
+        w.strip("ribbonTypeStrip", "super");
+        QCoreApplication::processEvents();
         CHECK_FALSE(w.super_shown());
     }
 }

@@ -392,7 +392,18 @@ QtObject {
         state.refreshEditHtml()
     }
     function applySelectionFormat(attrs) {
-        state.editRich(() => state.richEdit.applySelection(state.editSelStart, state.editSelEnd, attrs))
+        state.editRich(() => {
+            state.richEdit.applySelection(state.editSelStart, state.editSelEnd, attrs)
+            state.keepNumbers(attrs, state.editCues, state.editSelStart, state.editSelEnd)
+        })
+    }
+    /// Superscript taken off ``from`` to ``to`` leaves the verse numbers of
+    /// ``cues`` among those words as the box raises them.
+    function keepNumbers(attrs, cues, from, to) {
+        if (attrs.baselineRise !== 0)
+            return
+        for (const n of state.edit.cues.numbersAmong(cues, state.richEdit.plain, from, to))
+            state.richEdit.applySelection(n.start, n.end, { baselineRise: n.rise })
     }
     /// The typed range at ``absPx``, as a share of the box's size (the rich
     /// text holds the share to its range).
@@ -427,14 +438,28 @@ QtObject {
                            state.editSelStart, state.editSelEnd, attrs, Number(state.sel.font_size)))
     }
     function applyAllFormat(attrs) {
-        state.editRich(() => state.richEdit.applyAll(attrs))
+        state.editRich(() => state.styleAll(attrs, state.editCues))
+    }
+    function styleAll(attrs, cues) {
+        state.richEdit.applyAll(attrs)
+        state.keepNumbers(attrs, cues, 0, state.richEdit.plain.length)
     }
     /// Whether ``key`` (bold, italic, underline) is on: at the start of the
     /// typed range while text is open, else on the object.
     function flagOn(key) { return !!(state.textEditing ? state.caretStyle : state.sel)[key] }
+    /// Whether what the button styles is superscript. Words that start with a
+    /// verse number, raised either way, go by what comes after it.
     function superOn() {
-        return state.textEditing ? (state.caretStyle.baselineRise || 0) > 0
-                                 : state.edit.objects.selectionSuperscript
+        if (!state.textEditing)
+            return state.edit.objects.selectionSuperscript
+        // Read though it may not be used: the button follows the edits by it.
+        const style = state.caretStyle
+        const at = state.editSelStart
+        const from = state.rangeOpen ? at : 0
+        const to = state.rangeOpen ? state.editSelEnd : state.textEditDraft.length
+        const number = state.edit.cues.numbersAmong(state.editCues, state.textEditDraft, from, to)
+                            .find(n => at >= n.start && at < n.end)
+        return (number ? state.styleAtOffset(number.end + 1) : style).baselineRise > 0
     }
     /// Whether part of the open text is selected.
     readonly property bool rangeOpen: state.textEditing && state.editSelEnd > state.editSelStart
@@ -477,7 +502,7 @@ QtObject {
         }
         const src = linked ? state.edit.cues.linkedEditInfo() : ({ markup: state.sel.text })
         state.richEdit.loadMarkup(src.markup || "", !!state.sel.bold, !!state.sel.italic, !!state.sel.underline)
-        state.richEdit.applyAll(attrs)
+        state.styleAll(attrs, src.cues || [])
         // No chords go back: a style leaves the cues as they are.
         if (linked)
             state.report(state.edit.cues.setLinkedEdit(state.richEdit.markup(), src.upcoming || 0, []))

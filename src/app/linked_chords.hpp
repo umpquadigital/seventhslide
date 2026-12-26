@@ -3,11 +3,12 @@
 // The chords of a linked text box while its words are edited. The text edit
 // holds the slide's cues one after another, with line breaks between them
 // (and any the operator added). ``cues`` is linkedEditInfo's list, as the
-// edit changes it: ``[{length, before, chords: [{at, chord}]}]``, where
-// ``length`` is a cue's characters and ``before`` the spaces before it, and
-// a chord's ``at`` a place in its cue's text as shown, line breaks not
-// counted. ``draft`` is the text being edited; places in it are its
-// characters (UTF-16, as QML's are).
+// edit changes it: ``[{length, number, rise, before, chords: [{at, chord}]}]``,
+// where ``length`` is a cue's characters, ``number`` how many of them are its
+// verse number, ``rise`` how far the box raises that (a percent of its type)
+// and ``before`` the spaces before the cue, and a chord's ``at`` a place in
+// its cue's text as shown, line breaks not counted. ``draft`` is the text
+// being edited; places in it are its characters (UTF-16, as QML's are).
 
 #include <QString>
 #include <QVariantList>
@@ -30,6 +31,11 @@ struct Slot {
 
 /// Each chord's place in ``draft``: ``[{pos, chord}]``, in cue order.
 [[nodiscard]] QVariantList places(const QVariantList& cues, const QString& draft);
+
+/// The verse numbers that ``from`` to ``to`` in ``draft`` takes in along with
+/// words (a number and the space beside it are that number by itself):
+/// ``[{start, end, rise}]``.
+[[nodiscard]] QVariantList numbers_among(const QVariantList& cues, const QString& draft, int from, int to);
 
 /// The chord slot the selection ``sel_start``..``sel_end`` stands on. With
 /// only a caret inside a word, that word's start, or a chord already between

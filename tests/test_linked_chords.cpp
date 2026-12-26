@@ -27,6 +27,15 @@ QVariantMap chord(int at, const char* name)
     return {{QStringLiteral("at"), at}, {QStringLiteral("chord"), QString::fromUtf8(name)}};
 }
 
+/// ``cue`` with a verse number of ``number`` characters, raised ``rise``.
+QVariantMap verse(int length, int before, int number, int rise)
+{
+    QVariantMap out = cue(length, before);
+    out.insert(QStringLiteral("number"), number);
+    out.insert(QStringLiteral("rise"), rise);
+    return out;
+}
+
 }  // namespace
 
 // The text being edited holds the spaces between cues that run on; chords are
@@ -114,4 +123,31 @@ TEST_CASE("A chord set where the caret stands replaces the one there, and stays 
           == QStringList{QStringLiteral("C@0"), QStringLiteral("Em@8")});
     CHECK(chords_of(lc::with_chord(cues, lc::Slot{0, 8}, QStringLiteral("[]")))
           == QStringList{QStringLiteral("G@0")});
+}
+
+TEST_CASE("The verse numbers a range takes in along with words", "[app][freeform][chords]")
+{
+    // The operator broke the lines after each number.
+    const QVariantList cues{verse(12, 0, 4, 40), cue(5, 1), verse(10, 1, 4, 20)};
+    const QString draft = QStringLiteral("3:16 \nAmazing grace 3:17\n sound");
+    const auto among = [&](int from, int to) {
+        QStringList out;
+        for (const auto& v : lc::numbers_among(cues, draft, from, to)) {
+            const auto n = v.toMap();
+            out << QStringLiteral("%1-%2 %3").arg(n.value(QStringLiteral("start")).toInt())
+                       .arg(n.value(QStringLiteral("end")).toInt()).arg(n.value(QStringLiteral("rise")).toInt());
+        }
+        return out;
+    };
+    const QString first = QStringLiteral("0-4 40");
+    const QString second = QStringLiteral("20-25 20");
+    CHECK(among(0, static_cast<int>(draft.size())) == QStringList{first, second});
+    CHECK(among(2, 8) == QStringList{first});
+    CHECK(among(18, 22) == QStringList{second});
+    // By itself, or with the space beside it, or not at all.
+    CHECK(among(0, 4).isEmpty());
+    CHECK(among(1, 6).isEmpty());
+    CHECK(among(19, 24).isEmpty());
+    CHECK(among(6, 19).isEmpty());
+    CHECK(among(2, 2).isEmpty());
 }

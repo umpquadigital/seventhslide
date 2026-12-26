@@ -434,6 +434,12 @@ public:
     /// Each chord's place in ``draft``: ``[{pos, chord}]``.
     Q_INVOKABLE [[nodiscard]] static QVariantList chordPlaces(const QVariantList& cues,
                                                               const QString& draft);
+    /// The verse numbers that ``from`` to ``to`` in ``draft`` takes in along
+    /// with words, and how far the box raises each: ``[{start, end, rise}]``.
+    Q_INVOKABLE [[nodiscard]] static QVariantList numbersAmong(const QVariantList& cues,
+                                                               const QString& draft,
+                                                               int from,
+                                                               int to);
     /// The chord where the selection stands; empty for none.
     Q_INVOKABLE [[nodiscard]] static QString chordAt(const QVariantList& cues,
                                                      const QString& draft,

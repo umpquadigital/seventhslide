@@ -40,6 +40,23 @@ namespace {
     return plain;
 }
 
+/// The verse number ``box`` draws before ``cue``'s words: how many characters
+/// it has, and how far it is raised. None where the cue has no number, or
+/// nothing but one.
+[[nodiscard]] std::pair<qsizetype, int> number_shown(const freeform::Deck& deck, const freeform::Object& box,
+                                                     const freeform::Cue& cue)
+{
+    const auto shown = model::parse_markup_lines(freeform::box_cue_markup(deck, box, cue));
+    const auto words = QString::fromStdString(model::plain_text_lines(
+        model::parse_markup_lines(freeform::cue_text_markup(cue))));
+    const qsizetype before = QString::fromStdString(model::plain_text_lines(shown)).size() - words.size();
+    if (before <= 0 || words.isEmpty()) {
+        return {0, 0};
+    }
+    // A space parts it from the words, and is styled as they are.
+    return {before - 1, shown.front().front().style.baseline_rise_pct};
+}
+
 /// What the cue list has typed over: the cue's words, or the whole of a cue
 /// that is chords alone.
 [[nodiscard]] QString cue_words(const freeform::Cue& cue)
@@ -150,8 +167,11 @@ QVariantMap SlideCuesSession::linkedEditInfo() const
                 {QStringLiteral("chord"), QString::fromStdString(mark.chord)},
             });
         }
+        const auto [number, rise] = number_shown(*deck, *obj, cue);
         cues.push_back(QVariantMap{
             {QStringLiteral("length"), QString::fromUtf8(utf8).size()},
+            {QStringLiteral("number"), number},
+            {QStringLiteral("rise"), rise},
             {QStringLiteral("before"), static_cast<qsizetype>(edit.spaces_before[i])},
             {QStringLiteral("chords"), chords},
         });
@@ -208,6 +228,12 @@ QString SlideCuesSession::setLinkedEdit(const QString& markup, int upcoming,
 QVariantList SlideCuesSession::chordPlaces(const QVariantList& cues, const QString& draft)
 {
     return linked_chords::places(cues, draft);
+}
+
+QVariantList SlideCuesSession::numbersAmong(const QVariantList& cues, const QString& draft, int from,
+                                            int to)
+{
+    return linked_chords::numbers_among(cues, draft, from, to);
 }
 
 QString SlideCuesSession::chordAt(const QVariantList& cues, const QString& draft, int selStart,
