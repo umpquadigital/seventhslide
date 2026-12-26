@@ -135,7 +135,6 @@ void StartupCheck::finish()
     for (const QString& problem : problems_) {
         std::cerr << "Startup check: " << problem.toStdString() << '\n';
     }
-    std::cerr << std::flush;
     if (problems_.isEmpty()) {
         std::cout << "Startup check: the window opened and drew its first frame\n" << std::flush;
     }

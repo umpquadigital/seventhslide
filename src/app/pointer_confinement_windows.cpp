@@ -6,9 +6,6 @@
 #include <QPointer>
 #include <QWindow>
 
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
 #include <windows.h>
 
 namespace seventhslide::app {
