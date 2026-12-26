@@ -652,7 +652,6 @@ ModalWindow {
                 anchors.fill: parent
                 anchors.margins: 8
                 readOnly: true
-                selectByMouse: true
                 wrapMode: TextEdit.WrapAnywhere
                 text: codeDialog.code
                 color: Style.text
@@ -673,7 +672,6 @@ ModalWindow {
             Item { Layout.fillWidth: true }
             AppButton {
                 Layout.alignment: Qt.AlignTop
-                size: "control"
                 label: qsTr("Copy")
                 iconSource: Icons.url("copy", Style.textSoft, 2)
                 onClicked: Clipboard.setText(codeDialog.code)

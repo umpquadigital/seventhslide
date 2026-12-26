@@ -56,7 +56,6 @@ GroupList {
         DropdownField {
             id: arrField
             Layout.preferredWidth: 124
-            Layout.preferredHeight: Style.controlH
             Layout.alignment: Qt.AlignTop
             accessibleName: qsTr("Arrangement")
             text: group.dialog.activeArrangementName
@@ -132,7 +131,6 @@ GroupList {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignTop
             implicitHeight: Style.controlH + orderHBar.reservedHeight
-            Layout.preferredHeight: implicitHeight
             visible: group.dialog.lyricsMode === "guided"
             radius: Style.radiusSmall
             color: group.dialog.verseDragActive && group.dialog.orderDropHover
@@ -300,7 +298,6 @@ GroupList {
             hint: qsTr("Add a change")
             Layout.alignment: Qt.AlignTop
             visible: group.dialog.lyricsMode === "guided"
-            size: "control"
             icon: "plus"
             menuOpen: addMenu.visible
             onClicked: {

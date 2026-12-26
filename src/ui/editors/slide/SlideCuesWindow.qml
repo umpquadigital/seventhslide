@@ -198,21 +198,18 @@ ModalWindow {
                     AppButton {
                         objectName: "cuesAdd"
                         hint: qsTr("New cue")
-                        size: "control"
                         iconSource: Icons.url("plus", ink)
                         onClicked: root.change(() => root.cues.insert(""))
                     }
                     AppButton {
                         objectName: "cuesDuplicate"
                         hint: qsTr("Duplicate cue")
-                        size: "control"
                         iconSource: Icons.url("copy", ink)
                         onClicked: root.change(() => root.cues.duplicate())
                     }
                     AppButton {
                         objectName: "cuesDelete"
                         hint: qsTr("Delete cue")
-                        size: "control"
                         iconSource: Icons.url("trash", ink)
                         enabled: root.cues.canDelete
                         onClicked: root.change(() => root.cues.remove())
@@ -321,7 +318,6 @@ ModalWindow {
                             color: Style.text
                             font.pixelSize: Style.fontBody
                             wrapMode: TextEdit.Wrap
-                            selectByMouse: true
                             persistentSelection: true
                             // Keep the caret in view as it moves past either edge.
                             onCursorRectangleChanged: InSight.caret(words, flick)

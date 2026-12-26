@@ -59,7 +59,6 @@ ColumnLayout {
         AppButton {
             objectName: "sideBuildPlay"
             label: buildPane.playing ? qsTr("Stop") : qsTr("Play")
-            size: "control"
             iconSource: Icons.url(buildPane.playing ? "stop" : "play", ink)
             enabled: buildPane.list.length > 0
             onClicked: buildPane.playing ? buildPane.animations.stop() : buildPane.animations.play()
@@ -67,7 +66,6 @@ ColumnLayout {
         AppButton {
             objectName: "sideBuildRemove"
             hint: qsTr("Remove")
-            size: "control"
             iconSource: Icons.url("trash", ink)
             enabled: buildPane.pickedIndex >= 0
             onClicked: {

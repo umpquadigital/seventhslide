@@ -52,7 +52,6 @@ Rectangle {
             spacing: 5
             AppButton {
                 objectName: "timerReset"
-                size: "control"
                 strokeWidth: 2
                 icon: "reset"
                 hint: qsTr("Reset")
@@ -61,7 +60,6 @@ Rectangle {
             }
             AppButton {
                 objectName: "timerSettings"
-                size: "control"
                 strokeWidth: 2
                 icon: "settings"
                 hint: root.globalTab ? qsTr("Global timers") : qsTr("Service timers")
@@ -73,7 +71,6 @@ Rectangle {
                 objectName: "timerStart"
                 // As wide whichever it says.
                 minWidth: 84
-                size: "control"
                 primary: true
                 enabled: !!root.picked && root.picked.worked
                 label: root.picked && root.picked.running ? qsTr("Pause") : qsTr("Start")

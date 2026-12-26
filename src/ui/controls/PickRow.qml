@@ -94,12 +94,10 @@ Rectangle {
         Row {
             id: leadRow
             visible: leadRow.children.length > 0
-            Layout.alignment: Qt.AlignVCenter
         }
         Glyph {
             visible: row.iconSource.length > 0
             side: 16
-            Layout.alignment: Qt.AlignVCenter
             source: row.iconSource
         }
         Column {
