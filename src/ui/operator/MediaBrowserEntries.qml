@@ -129,13 +129,8 @@ LibraryTab {
     /// The selected keys of ``kind`` ("folder", "file", "item"), without the prefix.
     function keysOfKind(kind) {
         const prefix = kind + ":"
-        const out = []
-        const keys = root.entrySelection.keys
-        for (let i = 0; i < keys.length; ++i) {
-            if (keys[i].startsWith(prefix))
-                out.push(keys[i].slice(prefix.length))
-        }
-        return out
+        return root.entrySelection.keys.filter(key => key.startsWith(prefix))
+                                       .map(key => key.slice(prefix.length))
     }
 
     function pick(key, multi) {

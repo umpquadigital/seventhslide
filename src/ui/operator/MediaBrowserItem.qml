@@ -3,7 +3,10 @@ import SeventhSlide
 
 // One entry of a MediaBrowser, which its list row (MediaBrowserRow) and its
 // icon tile (MediaBrowserTile) are built on: what the entry is, how it is lit,
-// its picture, which they place, and the mouse over all of it.
+// its picture, which they place, and the mouse over all of it. A drag moves
+// the entries selected among the browser's folders, or carries them to the
+// service or a stack's tab; a double-click opens or plays the entry. The ".."
+// row selects only itself and is not dragged.
 Rectangle {
     id: entry
     /// The browser this entry belongs to: its selection, drag and actions.
@@ -66,14 +69,31 @@ Rectangle {
         }
     }
 
-    MediaBrowserEntryArea {
+    LibraryRowPress {
         id: area
         // Over what the row or the tile shows.
         z: 1
-        browser: entry.browser
-        kind: entry.kind
-        entryId: entry.entryId
-        filename: entry.filename
-        index: entry.index
+        libraryTab: entry.browser
+        key: entry.browser.entryKey(entry.kind, entry.entryId, entry.filename)
+        canDrag: entry.kind !== "parent" && !!entry.browser.pendingMove
+        activatesAlone: false
+        cursorShape: entry.browser.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+
+        onRowPressed: function (mode) {
+            if (entry.kind === "parent")
+                entry.browser.selectParent()
+            else if (mode !== "toggle" && mode !== "range")
+                entry.browser.beginDragFrom(entry.index)
+        }
+        onActivated: function (live) {
+            entry.browser.activateEntry(entry.kind, entry.entryId, entry.filename, live)
+        }
+
+        // Where entries dragged beside this one would land: above it or below it.
+        DropLine {
+            objectName: "mediaDropLine"
+            atFoot: entry.browser.insertMarkerFor(entry.kind, entry.entryId, "after")
+            visible: atFoot || entry.browser.insertMarkerFor(entry.kind, entry.entryId, "before")
+        }
     }
 }
