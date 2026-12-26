@@ -11,8 +11,6 @@ import "../js/Reorder.js" as Reorder
 // preview and its Freeze, Blank and settings buttons; drag a card's title to
 // reorder. Outputs switched off (Settings > Outputs) have no card. A card's
 // number, then B or F, blanks or freezes that output alone (Main.qml).
-// The panel's frame and title are DockPanel's; the Output window is the
-// window's, opened on ``outputSettingsRequested``.
 Rectangle {
     id: root
     color: Style.panelBg

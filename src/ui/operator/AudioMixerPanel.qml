@@ -10,8 +10,7 @@ import SeventhSlide
 // and scrolling sideways; or ``horizontal``, a row for each, one under another
 // and scrolling down. Listen plays on the sound device Settings' General page
 // chooses. Every change is kept on this computer for the open library as it
-// is made (see mixer_controller.hpp); there is nothing to save. The panel's
-// frame and title are DockPanel's.
+// is made (see mixer_controller.hpp); there is nothing to save.
 Item {
     id: root
     required property ShowConsole show
