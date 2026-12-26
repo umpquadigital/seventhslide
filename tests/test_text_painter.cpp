@@ -12,7 +12,6 @@
 #include <seventhslide/layout/overlay_layout.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/render/element_raster_cache.hpp>
-#include <seventhslide/render/image_painter.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/text_painter.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
@@ -41,7 +40,6 @@ using seventhslide::layout::parse_chord_line;
 using seventhslide::model::RichLine;
 using seventhslide::model::TextSpan;
 using seventhslide::render::paint_overlay_box;
-using seventhslide::render::paint_scene_objects;
 using seventhslide::render::paint_text_content;
 using seventhslide::render::render_scene_frame_image;
 using seventhslide::scene::SceneFrame;
@@ -132,6 +130,14 @@ namespace {
     auto frame = plain_frame(SceneMode::Freeform, 400, 300);
     frame.objects.push_back({.object = std::move(clock)});
     return frame;
+}
+
+/// What a frame painted at ``when`` reads.
+[[nodiscard]] seventhslide::render::SceneResources painted_at(const QDateTime& when)
+{
+    seventhslide::render::SceneResources res;
+    res.now = when;
+    return res;
 }
 
 /// The white in ``img``, as so many wholly white pixels.
@@ -379,13 +385,13 @@ TEST_CASE("a themed text element paints in its box", "[render]")
     box.lines = {RichLine{TextSpan{"John 3:16", {}}}, RichLine{TextSpan{"KJV", {}}}};
     frame.objects.push_back({.id = "te_bible_ref", .text = std::move(box)});
 
-    const QImage img = paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame); }, {400, 300});
+    const QImage img = render_scene_frame_image(frame, 400, 300);
 
     REQUIRE(any_ink_in(img, 10, 220, 390, 290));
     REQUIRE_FALSE(any_ink_in(img, 0, 0, 400, 200));
 }
 
-TEST_CASE("paint_scene_objects draws clock objects from QDateTime", "[render]")
+TEST_CASE("a clock object paints in its place", "[render]")
 {
     seventhslide::test::ensure_qt_application();
 
@@ -394,7 +400,7 @@ TEST_CASE("paint_scene_objects draws clock objects from QDateTime", "[render]")
     // Every clock is an object: it paints with the z-ordered stack, at its own
     // slot, whether it came from a Freeform deck or a text theme.
     const QDateTime when(QDate(2026, 7, 30), QTime(14, 5, 9));
-    const QImage img = paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame, {.now = when}); }, {400, 300});
+    const QImage img = render_scene_frame_image(frame, 400, 300, Qt::black, painted_at(when));
 
     REQUIRE(any_ink_in(img, 10, 10, 120, 50));
     REQUIRE_FALSE(any_ink_in(img, 200, 200, 390, 290));
@@ -496,7 +502,7 @@ TEST_CASE("clock objects honor bold, italic and underline", "[render]")
         frame.objects[0].object->bold = bold;
         frame.objects[0].object->italic = italic;
         frame.objects[0].object->underline = underline;
-        return paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame, {.now = when}); }, {400, 300});
+        return render_scene_frame_image(frame, 400, 300, Qt::black, painted_at(when));
     };
 
     const QImage plain = render(false, false, false);

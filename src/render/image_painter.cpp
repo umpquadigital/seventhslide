@@ -427,9 +427,6 @@ void paint_one_build(QPainter& painter,
         move = scaled(1.0 + 0.2 * std::sin(std::numbers::pi * p));
         break;
     }
-    if (opacity <= 0.0) {
-        return;
-    }
     painter.save();
     if (clip) {
         painter.setClipRect(*clip, Qt::IntersectClip);
@@ -526,30 +523,6 @@ void paint_object_step(QPainter& painter,
         paint_one_scene_object(painter, *in, in_ctx);
         painter.restore();
     }
-}
-
-void paint_scene_objects(QPainter& painter,
-                         const scene::SceneFrame& frame,
-                         const PaintContext& ctx,
-                         std::optional<double> builds_at_ms)
-{
-    if (frame.objects.empty()) {
-        return;
-    }
-    // Its clocks read this frame's own video and timers.
-    PaintContext own = ctx;
-    own.video_clock = video_clock_of(frame, ctx.source_frames);
-    own.clock_timers = frame.clock_timers.get();
-    const QRectF canvas(0, 0, frame.canvas_width, frame.canvas_height);
-    painter.save();
-    painter.setClipRect(canvas, Qt::IntersectClip);
-    for (const auto& step : scene::paint_order(frame)) {
-        if (step.part == scene::PaintPart::Object) {
-            paint_scene_object(painter, frame.objects[step.index], canvas.size(), own,
-                               builds_at_ms);
-        }
-    }
-    painter.restore();
 }
 
 } // namespace seventhslide::render

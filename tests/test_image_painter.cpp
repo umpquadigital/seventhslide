@@ -236,7 +236,7 @@ TEST_CASE("paint_image_media contain into area", "[render]")
     }
 }
 
-TEST_CASE("paint_scene_objects fills shapes and images", "[render][freeform]")
+TEST_CASE("a frame's shapes and images are filled", "[render][freeform]")
 {
     OnePicture file("green.png", solid_image({20, 20}, QColor(0, 255, 0)));
 
@@ -465,10 +465,9 @@ TEST_CASE("A rotated or flipped object paints about its own centre, live or cach
     seventhslide::render::ElementRasterCache rasters;
     for (auto* r : {static_cast<seventhslide::render::ElementRasterCache*>(nullptr), &rasters, &rasters}) {
         INFO((r ? "cached" : "live"));
-        QImage out = solid_image({200, 100}, Qt::black);
-        QPainter p(&out);
-        seventhslide::render::paint_scene_objects(p, frame, {.cache = &file.cache, .rasters = r});
-        p.end();
+        auto res = with_cache(file.cache);
+        res.rasters = r;
+        const QImage out = render_scene_frame_image(frame, 200, 100, Qt::black, res);
         CHECK(nearly_rgb(out.pixel(100, 15), 255, 0, 0));   // the turned bar's top
         CHECK(nearly_rgb(out.pixel(100, 85), 255, 0, 0));   // and bottom
         CHECK(nearly_rgb(out.pixel(65, 50), 0, 0, 0));      // where the bar lay before turning
