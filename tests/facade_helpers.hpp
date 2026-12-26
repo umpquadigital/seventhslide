@@ -3,7 +3,7 @@
 // SessionFacade as the tests open it: each type is the application, the facade
 // and an open library in one line. Opening it is a check, so a library that
 // does not open fails the test. The functions put things in the library, or read
-// its rundown and its outputs.
+// its rundown and its outputs; one gives a file's address.
 
 #include "facade_all.hpp"
 #include "test_qt_app.hpp"
@@ -16,6 +16,7 @@
 #include <seventhslide/model/content.hpp>
 
 #include <QString>
+#include <QUrl>
 #include <QVariant>
 #include <QVariantMap>
 
@@ -93,6 +94,12 @@ inline QVariant rundown_row(app::SessionFacade& facade, int row, int role)
 {
     const auto* items = facade.library_show().rundown()->items();
     return items->data(items->index(row), role);
+}
+
+/// The address of the file or folder ``path``, as a file dialog gives it.
+inline QString url_of(const std::filesystem::path& path)
+{
+    return QUrl::fromLocalFile(QString::fromStdString(path.string())).toString();
 }
 
 }  // namespace seventhslide::test

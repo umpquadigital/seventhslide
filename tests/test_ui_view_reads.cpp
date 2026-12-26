@@ -56,7 +56,6 @@
 #include <QTest>
 #include <QTcpServer>
 #include <QTime>
-#include <QUrl>
 #include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
@@ -89,6 +88,7 @@ using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
 using seventhslide::test::rundown_row;
 using seventhslide::test::type_text;
+using seventhslide::test::url_of;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_button_under;
@@ -694,14 +694,14 @@ TEST_CASE("Settings asks before adding a library from a cloud folder", "[ui][set
     // A folder nothing syncs is added straight away.
     const auto local = dir.path / "Local Library";
     std::filesystem::create_directories(local);
-    call(state, "attachLibrary", QUrl::fromLocalFile(QString::fromStdString(local.string())).toString());
+    call(state, "attachLibrary", url_of(local));
     CHECK(asked.isEmpty());
     REQUIRE(facade.libraries()->libraries().size() == 2);
 
     // One in Dropbox waits for the operator's word, naming the service.
     const auto synced = dir.path / "Dropbox" / "Church";
     std::filesystem::create_directories(synced);
-    const QString url = QUrl::fromLocalFile(QString::fromStdString(synced.string())).toString();
+    const QString url = url_of(synced);
     call(state, "attachLibrary", url);
     REQUIRE(asked.count() == 1);
     CHECK(asked.front().front().toString().startsWith(
@@ -2109,9 +2109,6 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
     QObject* notice = settings->findChild<QObject*>(QStringLiteral("serviceExportNotice"));
     REQUIRE(notice != nullptr);
     auto* exporter = facade.exporter();
-    const auto url_of = [](const std::filesystem::path& file) {
-        return QUrl::fromLocalFile(QString::fromStdString(file.string())).toString();
-    };
     // Exports into ``file``, which must not fail; what the notice then says,
     // closing it, or "" when none came.
     const auto export_to = [&](const std::filesystem::path& file) {

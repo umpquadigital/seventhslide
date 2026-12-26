@@ -123,6 +123,7 @@ using seventhslide::app::SessionFacade;
 using seventhslide::test::first_output_id;
 using seventhslide::test::new_stack;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::url_of;
 
 namespace {
 
@@ -2085,7 +2086,7 @@ std::vector<Scene> convert_download_scenes()
         p.fillRect(QRect(0, 138, 320, 42), QColor(40, 30, 34));
         p.end();
         REQUIRE(img.save(QString::fromStdString(path.string()), "PNG"));
-        return QUrl::fromLocalFile(QString::fromStdString(path.string())).toString();
+        return url_of(path);
     }();
     const auto convert_scene = [](const char* kind, QVariantList files, QVariantMap probe,
                                   QVariantMap choices) {
