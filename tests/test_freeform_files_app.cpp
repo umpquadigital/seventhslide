@@ -41,7 +41,6 @@
 #include <QElapsedTimer>
 #include <QImage>
 #include <QThread>
-#include <QUrl>
 
 #include <algorithm>
 #include <array>
@@ -61,6 +60,7 @@ using seventhslide::test::facade::build_context;
 using seventhslide::test::facade::main_and_hall;
 using seventhslide::test::placed;
 using seventhslide::test::read_file;
+using seventhslide::test::url_of;
 using seventhslide::test::values_of;
 using seventhslide::test::wait_for_export;
 using seventhslide::test::wait_for_reply;
@@ -70,11 +70,6 @@ namespace ff = seventhslide::freeform;
 namespace model = seventhslide::model;
 
 namespace {
-
-[[nodiscard]] QString url_of(const fs::path& path)
-{
-    return QUrl::fromLocalFile(QString::fromStdString(path.string())).toString();
-}
 
 [[nodiscard]] QVariantMap wait_for_read(FreeformImportController& import, qint64 id)
 {

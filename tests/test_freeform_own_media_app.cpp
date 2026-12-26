@@ -8,6 +8,7 @@
 #include "media_import_helpers.hpp"
 #include "pixel_compare.hpp"
 #include "rundown_adds.hpp"
+#include "sample_library.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
@@ -32,6 +33,7 @@ using namespace seventhslide::test::rundown_adds;
 using namespace seventhslide::test::facade;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 using seventhslide::db::MediaKind;
+using seventhslide::test::record_uid;
 using seventhslide::test::save_picture;
 using seventhslide::test::solid_image;
 namespace ff = seventhslide::freeform;
@@ -57,14 +59,6 @@ namespace {
     const auto names = result.value(QStringLiteral("filenames")).toStringList();
     REQUIRE(names.size() == 1);
     return names.front().toStdString();
-}
-
-[[nodiscard]] std::string uid_of(SessionFacade& facade, qint64 id)
-{
-    const auto item = facade.freeform_repo()->get_item(id);
-    REQUIRE(item);
-    REQUIRE_FALSE(item->uid.empty());
-    return item->uid;
 }
 
 /// Whether ``path`` goes as ``tidy`` runs, until it has. The thumbnails made
@@ -117,7 +111,7 @@ TEST_CASE("A picture brought into a Freeform item is its own, not the library's"
 
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
     REQUIRE(id >= 0);
-    const auto owner = uid_of(facade, id);
+    const auto owner = record_uid(facade, "freeform_items", id);
     auto* edit = facade.slideEdit();
     REQUIRE(edit->openFreeform(id));
     const auto url = import_into_open_item(facade, picked);
@@ -196,7 +190,7 @@ TEST_CASE("An item's own files go with it, but for those a service's copy shows"
     REQUIRE(copied);
     const auto copy_own = ff::own_media_of(copied->decks[0].slides[0].background.image);
     REQUIRE(copy_own);
-    CHECK(copy_own->owner == uid_of(facade, copy));
+    CHECK(copy_own->owner == record_uid(facade, "freeform_items", copy));
     CHECK(copy_own->owner != own.owner);
     CHECK(fs::exists(ff::own_media_path(facade.media_root(), *copy_own)));
 
@@ -279,7 +273,7 @@ TEST_CASE("A picture brought into a schedule entry's Freeform copy is the entry'
     const auto own = ff::own_media_of(url);
     REQUIRE(own);
     CHECK(own->owner == entry.uid);
-    CHECK(own->owner != uid_of(facade, item));
+    CHECK(own->owner != record_uid(facade, "freeform_items", item));
     name_picture(facade, url);
     REQUIRE(edit->save().isEmpty());
     CHECK(fs::exists(ff::own_media_path(facade.media_root(), *own)));
@@ -343,7 +337,7 @@ TEST_CASE("A library picture an item names is copied in as its own when it is sa
     REQUIRE(saved);
     const auto own = ff::own_media_of(saved->decks[0].slides[0].background.image);
     REQUIRE(own);
-    CHECK(own->owner == uid_of(facade, id));
+    CHECK(own->owner == record_uid(facade, "freeform_items", id));
     CHECK(ff::own_media_title(own->name) == "Lilies.png");
     CHECK(fs::exists(ff::own_media_path(media_dir, *own)));
     // The library's picture is the library's still, and only it lists it.
@@ -372,7 +366,7 @@ TEST_CASE("A live item shows its own files, and keeps them while it is live", "[
     REQUIRE(live.library_id == id);
     const auto own = ff::own_media_of(live.document.decks[0].slides[0].background.image);
     REQUIRE(own);
-    CHECK(own->owner == uid_of(facade, id));
+    CHECK(own->owner == record_uid(facade, "freeform_items", id));
 
     // Deleted while it is live, its files stay until it leaves the screen.
     REQUIRE(facade.freeformLibrary()->deleteItems({id}, {}).isEmpty());
@@ -437,7 +431,7 @@ TEST_CASE("Images and image folders saved as Freeform show as they play", "[app]
         // The item's own copy, called what the library calls it.
         const auto own = ff::own_media_of(doc->decks[0].slides[static_cast<std::size_t>(i)].objects.at(0).filename);
         REQUIRE(own);
-        CHECK(own->owner == uid_of(facade, id));
+        CHECK(own->owner == record_uid(facade, "freeform_items", id));
         CHECK(ff::own_media_title(own->name) == order[i]);
         REQUIRE(live->playImage(QString::fromUtf8(order[i]), true));
         const auto played = shown(-1);
