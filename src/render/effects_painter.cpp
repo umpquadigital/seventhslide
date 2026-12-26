@@ -186,56 +186,6 @@ void fade_edge(QImage& body, const QImage& mask)
     return out;
 }
 
-void paint_with(QPainter& painter, const canvas::Shadow& shadow, const canvas::Glow& glow,
-                double soft_edge, const QRectF& bounds,
-                const std::function<void(QPainter&)>& body, EffectsCache* kept)
-{
-    EffectsLook look;
-    if (shadow.on) {
-        look.shadow = css_color(shadow.color);
-    }
-    if (glow.on) {
-        look.glow = css_color(glow.color);
-    }
-    if (!look.shadow.isValid() && !look.glow.isValid() && soft_edge <= 0.0) {
-        body(painter);
-        return;
-    }
-    canvas::Effects reach_of;
-    reach_of.shadow = shadow;
-    reach_of.glow = glow;
-    const double reach = canvas::effects_reach(reach_of) + 1.0;
-    auto layer = render_layer(painter, bounds.adjusted(-reach, -reach, reach, reach), body);
-    if (!layer) {
-        body(painter);
-        return;
-    }
-    if (look.shadow.isValid()) {
-        look.shadow_blur = shadow.blur * layer->scale;
-    }
-    if (look.glow.isValid()) {
-        look.glow_size = glow.size * layer->scale;
-    }
-    look.soft_edge = soft_edge * layer->scale;
-    if (!look.shadow.isValid() && !look.glow.isValid() && look.soft_edge < k_min_blur) {
-        blit(painter, *layer, layer->image);
-        return;
-    }
-    const QImage coverage = coverage_of(layer->image);
-    const EffectsPictures effects =
-        kept != nullptr ? kept->effects_of(coverage, look) : make_effects(coverage, look);
-    if (!effects.shadow.isNull()) {
-        blit(painter, *layer, effects.shadow, shadow_offset(shadow, layer->scale));
-    }
-    if (!effects.glow.isNull()) {
-        blit(painter, *layer, effects.glow);
-    }
-    if (!effects.soft_edge_mask.isNull()) {
-        fade_edge(layer->image, effects.soft_edge_mask);
-    }
-    blit(painter, *layer, layer->image);
-}
-
 }  // namespace
 
 QImage coverage_of(const QImage& image)
@@ -355,13 +305,56 @@ EffectsPictures EffectsCache::effects_of(const QImage& coverage, const EffectsLo
 void paint_with_effects(QPainter& painter, const canvas::Effects& effects, const QRectF& bounds,
                         const std::function<void(QPainter&)>& body, EffectsCache* kept)
 {
-    paint_with(painter, effects.shadow, effects.glow, effects.soft_edge, bounds, body, kept);
+    EffectsLook look;
+    if (effects.shadow.on) {
+        look.shadow = css_color(effects.shadow.color);
+    }
+    if (effects.glow.on) {
+        look.glow = css_color(effects.glow.color);
+    }
+    if (!look.shadow.isValid() && !look.glow.isValid() && effects.soft_edge <= 0.0) {
+        body(painter);
+        return;
+    }
+    // As far as the shadow and the glow reach, not the words' own effects: a
+    // blur is cut at the layer's edge, so a larger layer is another picture.
+    const canvas::Effects reaching{.shadow = effects.shadow, .glow = effects.glow};
+    const double reach = canvas::effects_reach(reaching) + 1.0;
+    auto layer = render_layer(painter, bounds.adjusted(-reach, -reach, reach, reach), body);
+    if (!layer) {
+        body(painter);
+        return;
+    }
+    if (look.shadow.isValid()) {
+        look.shadow_blur = effects.shadow.blur * layer->scale;
+    }
+    if (look.glow.isValid()) {
+        look.glow_size = effects.glow.size * layer->scale;
+    }
+    look.soft_edge = effects.soft_edge * layer->scale;
+    if (!look.shadow.isValid() && !look.glow.isValid() && look.soft_edge < k_min_blur) {
+        blit(painter, *layer, layer->image);
+        return;
+    }
+    const QImage coverage = coverage_of(layer->image);
+    const EffectsPictures pictures =
+        kept != nullptr ? kept->effects_of(coverage, look) : make_effects(coverage, look);
+    if (!pictures.shadow.isNull()) {
+        blit(painter, *layer, pictures.shadow, shadow_offset(effects.shadow, layer->scale));
+    }
+    if (!pictures.glow.isNull()) {
+        blit(painter, *layer, pictures.glow);
+    }
+    if (!pictures.soft_edge_mask.isNull()) {
+        fade_edge(layer->image, pictures.soft_edge_mask);
+    }
+    blit(painter, *layer, layer->image);
 }
 
 void paint_with_text_shadow(QPainter& painter, const canvas::Shadow& shadow, const QRectF& bounds,
                             const std::function<void(QPainter&)>& body, EffectsCache* kept)
 {
-    paint_with(painter, shadow, canvas::Glow{}, 0.0, bounds, body, kept);
+    paint_with_effects(painter, {.shadow = shadow}, bounds, body, kept);
 }
 
 }  // namespace seventhslide::render
