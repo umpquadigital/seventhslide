@@ -15,5 +15,5 @@ SearchOptionField {
     searchName: qsTr("Search fonts")
     noMatchText: qsTr("No fonts match")
     options: (fontField.noneLabel.length ? [{ value: "", label: fontField.noneLabel }] : []).concat(
-                 (fontField.session ? fontField.session.fonts.families : []).map(name => ({ value: name, label: name })))
+                 fontField.session.fonts.families.map(name => ({ value: name, label: name })))
 }

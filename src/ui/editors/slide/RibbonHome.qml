@@ -25,8 +25,8 @@ Row {
             NumberField {
                 objectName: "ribbonFontSize"
                 fieldWidth: 60
-                minValue: tab.dialog.selRanges.font_size ? tab.dialog.selRanges.font_size.min : null
-                maxValue: tab.dialog.selRanges.font_size ? tab.dialog.selRanges.font_size.max : null
+                minValue: tab.dialog.selRanges.font_size.min
+                maxValue: tab.dialog.selRanges.font_size.max
                 value: Number(tab.dialog.fontSizeShown())
                 onCommit: function (n) { tab.dialog.commitFontSize(n) }
             }

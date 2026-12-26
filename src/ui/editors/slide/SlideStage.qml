@@ -27,7 +27,7 @@ Rectangle {
         return Math.max(40, width - 2 * stage.inset) * stage.dialog.canvasH / Math.max(1, stage.dialog.canvasW)
                + 2 * stage.inset
     }
-    readonly property var slideBg: stage.edit && stage.dialog.isFreeform ? stage.edit.slides.background : ({})
+    readonly property var slideBg: stage.dialog.isFreeform ? stage.edit.slides.background : ({})
     readonly property real stageScale: stage.dialog.zoom > 0 ? stage.dialog.zoom : stage.fitScale
     onStageScaleChanged: stage.dialog.stageScale = stage.stageScale
     Component.onCompleted: stage.dialog.stageScale = stage.stageScale
@@ -159,7 +159,7 @@ Rectangle {
                 cache: false
                 smooth: false
                 sourceSize: Qt.size(Math.max(2, Math.round(width)), Math.max(2, Math.round(height)))
-                source: visible && stage.dialog.show && width > 2 && height > 2
+                source: visible && width > 2 && height > 2
                         ? stage.dialog.show.themes.gridUrl(24) : ""
             }
             // A theme's design, raster and all. While a drag lifts elements
@@ -243,14 +243,13 @@ Rectangle {
             // ---- the objects: rows kept by id, so an edit redraws only what
             // it changed; each loads only the parts its kind draws.
             Repeater {
-                model: stage.edit ? stage.edit.objects.canvasModel : null
+                model: stage.edit.objects.canvasModel
                 delegate: Item {
                     id: box
                     required property var obj
                     readonly property var rect: stage.objRect(box.obj)
                     readonly property real sc: stage.stageScale
-                    readonly property bool isSelected: !!stage.edit
-                        && stage.edit.objects.selectedIds.indexOf(box.obj.id) >= 0
+                    readonly property bool isSelected: stage.edit.objects.selectedIds.indexOf(box.obj.id) >= 0
                     readonly property bool isEditing: stage.dialog.textEditing
                                                       && stage.dialog.textEditId === box.obj.id
                     readonly property real strokePx: Number(box.obj.stroke_width) * sc
@@ -423,8 +422,7 @@ Rectangle {
                                 fillMode: parent.fit === "cover" ? Image.PreserveAspectCrop
                                         : parent.fit === "fill" ? Image.Stretch
                                         : Image.PreserveAspectFit
-                                source: !stage.session ? ""
-                                      : parent.poster.length
+                                source: parent.poster.length
                                         ? stage.session.media.mediaThumbUrl(MediaKind.Image, parent.poster,
                                                                             stage.session.media.filesRevision)
                                         : stage.session.media.mediaThumbUrl(MediaKind.Video,
@@ -567,7 +565,7 @@ Rectangle {
                     stage.dialog.editSelTick = stage.dialog.editSelTick + 1
                 }
                 onTextChanged: {
-                    if (stage.dialog.editHtmlSuppress || !stage.dialog.textEditing || !stage.edit)
+                    if (stage.dialog.editHtmlSuppress || !stage.dialog.textEditing)
                         return
                     const plain = TextEditTools.plainText(stageEdit)
                     if (stage.dialog.sel.cue_linked
@@ -698,7 +696,7 @@ Rectangle {
                 canvasHeight: stage.dialog.canvasH
                 scaleFactor: stage.stageScale
                 objects: stage.dialog.canvasObjects
-                selectedIds: stage.edit ? stage.edit.objects.selectedIds : []
+                selectedIds: stage.edit.objects.selectedIds
                 editingId: stage.dialog.textEditing ? stage.dialog.textEditId : ""
                 onInteractionBegan: {
                     // Out of any field, so what it holds lands first and the
@@ -755,7 +753,7 @@ Rectangle {
                 property point pointer: Qt.point(-1, -1)
                 readonly property real nearPx: 10
                 // Points are for the slide they were put on.
-                readonly property int slideIndex: stage.edit && stage.dialog.isFreeform ? stage.edit.slides.index : -1
+                readonly property int slideIndex: stage.dialog.isFreeform ? stage.edit.slides.index : -1
                 onSlideIndexChanged: if (drawLayer.visible) stage.dialog.startDrawing("")
                 onVisibleChanged: {
                     drawLayer.points = []
@@ -841,7 +839,7 @@ Rectangle {
                 objectName: "stageBuildPreview"
                 anchors.fill: parent
                 z: 50
-                visible: !!(stage.dialog.isFreeform && stage.edit && stage.edit.animations.playing)
+                visible: stage.dialog.isFreeform && stage.edit.animations.playing
                 // Only while it plays: the presenter is made then, and the view
                 // has nothing to draw otherwise.
                 animations: visible ? stage.edit.animations : null

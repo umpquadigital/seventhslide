@@ -15,9 +15,9 @@ Item {
     required property SessionFacade session
     /// The show whose outputs and themes the editor designs for.
     required property ShowConsole show
-    readonly property SlideEditSession edit: root.session ? root.session.slideEdit : null
+    readonly property SlideEditSession edit: root.session.slideEdit
 
-    visible: !!root.edit && root.edit.active
+    visible: root.edit.active
     z: Style.editorZ
     parent: Window.window ? Window.window.contentItem : parent
     width: visible && parent ? parent.width : 0
@@ -111,7 +111,7 @@ Item {
 
     /// What the open theme is, by its kind.
     readonly property string themeTitle: {
-        switch (root.edit && root.edit.theme ? root.edit.theme.kind : "") {
+        switch (root.edit.theme.kind) {
         case "song":
             return qsTr("Song Theme")
         case "bible":
@@ -158,7 +158,7 @@ Item {
                                      Math.max(Style.editorShellMinHeight,
                                               44 + 34 + ribbon.implicitHeight + 44 + 16
                                               + stage.fittedHeight(box.width - 16 - 196 - 8))))
-        readonly property int sorterWidth: dialog.edit && dialog.edit.cues.lineControl ? 280 : 196
+        readonly property int sorterWidth: dialog.edit.cues.lineControl ? 280 : 196
         readonly property int sidebarWidth: 288
         readonly property bool sidebarShown: dialog.sidebarOpen && dialog.mode !== "bg"
         radius: Style.radiusLarge
@@ -203,7 +203,7 @@ Item {
                         hint: qsTr("Undo")
                         size: "compact"
                         iconSource: Icons.url("undo", ink, 2)
-                        enabled: !!root.edit && root.edit.canUndo
+                        enabled: root.edit.canUndo
                         onClicked: { dialog.closeEdits(); dialog.report(root.edit.undo()) }
                     }
                     AppButton {
@@ -211,7 +211,7 @@ Item {
                         hint: qsTr("Redo")
                         size: "compact"
                         iconSource: Icons.url("redo", ink, 2)
-                        enabled: !!root.edit && root.edit.canRedo
+                        enabled: root.edit.canRedo
                         onClicked: { dialog.closeEdits(); dialog.report(root.edit.redo()) }
                     }
                     Item { Layout.fillWidth: true }
@@ -224,15 +224,8 @@ Item {
                     DialogField {
                         objectName: "slideEditorName"
                         Layout.preferredWidth: 220
-                        text: dialog.nameDraft
-                        onEdited: function (v) {
-                            dialog.nameSuppress = true
-                            dialog.nameDraft = v
-                        }
-                        onCommitted: function (v) {
-                            dialog.nameSuppress = false
-                            dialog.report(root.edit.setName(v))
-                        }
+                        text: root.edit.name
+                        onCommitted: function (v) { dialog.report(root.edit.setName(v)) }
                     }
                     Text {
                         visible: dialog.isTheme
@@ -248,7 +241,7 @@ Item {
                         Layout.maximumHeight: 36
                         clip: true
                         placeholder: qsTr("Add a tag")
-                        tags: root.edit && dialog.isTheme ? root.edit.theme.tags : []
+                        tags: dialog.isTheme ? root.edit.theme.tags : []
                         onAdded: function (text) { dialog.setTags(root.edit.theme.tags.concat([text])) }
                         onRemoved: function (index) {
                             dialog.setTags(root.edit.theme.tags.filter((tag, i) => i !== index))
@@ -261,7 +254,7 @@ Item {
                         icon: "braces"
                         // The count follows the document: rowCount() alone
                         // says nothing when it changes.
-                        readonly property int count: root.edit && root.edit.active && root.edit.revision >= 0
+                        readonly property int count: root.edit.active && root.edit.revision >= 0
                                                      ? root.edit.fields.list.rowCount() : 0
                         label: count > 0 ? qsTr("Fields · %1").arg(count) : qsTr("Fields")
                         on: fieldsWindow.open
@@ -292,9 +285,9 @@ Item {
                         icon: "display"
                         fieldWidth: 184
                         // A deck added or taken away is a change to the document.
-                        options: root.edit && root.edit.revision >= 0
+                        options: root.edit.revision >= 0
                                  ? root.edit.slides.deckOutputs().map(name => ({ value: name, label: name })) : []
-                        value: root.edit ? root.edit.output : ""
+                        value: root.edit.output
                         onPicked: function (v) {
                             dialog.closeEdits()
                             root.edit.setOutput(v)
@@ -305,12 +298,12 @@ Item {
                         accessibleName: qsTr("Shown with")
                         bar: true
                         Layout.alignment: Qt.AlignVCenter
-                        visible: dialog.isTextTheme && !!root.edit && root.edit.contexts.length > 1
-                        icon: root.contextGlyph(root.edit ? root.edit.context : "")
+                        visible: dialog.isTextTheme && root.edit.contexts.length > 1
+                        icon: root.contextGlyph(root.edit.context)
                         fieldWidth: 150
-                        options: (root.edit ? root.edit.contexts : []).map(
+                        options: root.edit.contexts.map(
                                      context => ({ value: context, label: root.contextLabel(context) }))
-                        value: root.edit ? root.edit.context : ""
+                        value: root.edit.context
                         onPicked: function (v) {
                             dialog.closeEdits()
                             root.edit.setContext(v)
@@ -492,8 +485,6 @@ Item {
         onOpenChanged: if (!open) root.forceActiveFocus()
         show: root.show
         onAccepted: function (themeId) {
-            if (!root.edit)
-                return
             // Copied into the slide, not linked.
             dialog.report(String(themeId || "").length
                           ? root.edit.slides.copyBackgroundTheme(themeId)
@@ -584,7 +575,7 @@ Item {
     }
     CanvasEditorKeys {
         id: canvasKeys
-        editor: root.edit ? root.edit.objects : null
+        editor: root.edit.objects
         active: !dialog.textEditing && dialog.cueInlineRenameIndex < 0 && !fieldsWindow.open
         copyWithoutSelection: dialog.isFreeform ? function () { return root.edit.slides.copy() } : null
         copiedWithoutSelection: function () {

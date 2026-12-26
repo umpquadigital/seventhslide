@@ -6,13 +6,13 @@ import SeventhSlide
 RibbonDropdown {
     id: picker
     required property SlideCuesSession cues
-    readonly property var cue: picker.cues ? picker.cues.current : ({})
+    readonly property var cue: picker.cues.current
     /// ``change``, called, makes the change and answers as the session does.
     signal asked(var change)
 
     accessibleName: qsTr("Label")
     options: [{ value: "", label: qsTr("No label") }].concat(
-                 (picker.cues ? picker.cues.verseTypes : []).map(type => ({ value: type, label: type })),
+                 picker.cues.verseTypes.map(type => ({ value: type, label: type })),
                  [{ value: "bible", label: qsTr("Bible verse") }])
     value: Number(picker.cue.chapter) > 0 ? "bible" : String(picker.cue.verse_type || "")
     onPicked: function (v) {

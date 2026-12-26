@@ -12,8 +12,8 @@ import SeventhSlide
 QtObject {
     id: imports
 
-    property SessionFacade session
-    property SlideEditSession edit
+    required property SessionFacade session
+    required property SlideEditSession edit
     /// Whether the editor is open.
     property bool active: false
     /// Typing or a drag on the stage is under way: what changes the
@@ -106,7 +106,7 @@ QtObject {
     }
 
     readonly property Connections mediaWatch: Connections {
-        target: imports.session ? imports.session.media : null
+        target: imports.session.media
         function onImportFinished(requestId, result) {
             imports.finish(requestId, result)
         }

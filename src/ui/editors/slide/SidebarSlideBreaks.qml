@@ -15,10 +15,10 @@ RibbonDropdown {
     readonly property string followed: breaks.dialog.setting("slide_breaks_from") || ""
     /// The other outputs: [{value: id, label}].
     readonly property var others: {
-        const outputs = breaks.dialog.show ? breaks.dialog.show.outputs : null
+        const outputs = breaks.dialog.show.outputs
         const own = breaks.dialog.edit.output
         const out = []
-        for (let i = 0; outputs && i < outputs.ids.length; ++i) {
+        for (let i = 0; i < outputs.ids.length; ++i) {
             if (outputs.names[i] !== own)
                 out.push({ value: outputs.ids[i], label: outputs.names[i] })
         }

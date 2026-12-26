@@ -15,20 +15,20 @@ import "../../js/Reorder.js" as Reorder
 QtObject {
     id: state
 
-    property SessionFacade session
+    required property SessionFacade session
     /// The show whose outputs and themes the editor designs for.
-    property ShowConsole show
-    readonly property SlideEditSession edit: state.session ? state.session.slideEdit : null
-    readonly property bool active: !!(state.edit && state.edit.active)
+    required property ShowConsole show
+    readonly property SlideEditSession edit: state.session.slideEdit
+    readonly property bool active: state.edit.active
     /// "" | freeform | text | bg.
-    readonly property string mode: state.edit ? state.edit.mode : ""
+    readonly property string mode: state.edit.mode
     readonly property bool isFreeform: state.mode === "freeform"
     readonly property bool isTextTheme: state.mode === "text"
     readonly property bool isTheme: state.mode === "text" || state.mode === "bg"
     /// A background theme: a fill, no objects to put on it.
     readonly property bool isBgTheme: state.mode === "bg"
-    readonly property int canvasW: state.edit && state.active ? state.edit.canvasWidth : 1920
-    readonly property int canvasH: state.edit && state.active ? state.edit.canvasHeight : 1080
+    readonly property int canvasW: state.active ? state.edit.canvasWidth : 1920
+    readonly property int canvasH: state.active ? state.edit.canvasHeight : 1080
 
     // ---- the window ------------------------------------------------------
     /// home | insert | slide | transitions | animations | cues.
@@ -45,14 +45,14 @@ QtObject {
 
     // ---- builds -------------------------------------------------------------
     /// The current slide's animations, in its order (edit.animations.list).
-    readonly property var animationList: state.edit && state.isFreeform ? state.edit.animations.list : []
+    readonly property var animationList: state.isFreeform ? state.edit.animations.list : []
     /// The animation picked in the Build pane: {objectId, order}, or null.
     property var selectedAnimation: null
     /// What the Animations tab edits: the one picked, else the selected
     /// object's first; null when the selection has none.
     readonly property var currentAnimation: {
         const list = state.animationList
-        const id = state.sel ? String(state.sel.id || "") : ""
+        const id = String(state.sel.id || "")
         if (!id.length)
             return null
         // The one picked, while its object is selected (alone, or in a group).
@@ -62,7 +62,7 @@ QtObject {
         return picked || list.find(a => a.objectId === id) || null
     }
     function selectAnimation(entry) {
-        if (!entry || !state.edit)
+        if (!entry)
             return
         state.endTextEdit(true)
         state.selectedAnimation = { objectId: entry.objectId, order: entry.order }
@@ -72,7 +72,7 @@ QtObject {
     /// of its kind (in, show or out); one of another kind is added beside it.
     function pickEffect(effect) {
         const now = state.currentAnimation
-        const type = state.edit ? state.edit.animations.effects.find(e => e.value === effect) : null
+        const type = state.edit.animations.effects.find(e => e.value === effect)
         if (now && type && now.kind === type.kind)
             state.setAnimationField("effect", effect)
         else
@@ -80,8 +80,6 @@ QtObject {
     }
     /// ``effect`` added to the selection, the one added picked.
     function addAnimation(effect) {
-        if (!state.edit)
-            return
         const error = state.edit.animations.add(effect)
         state.report(error)
         const list = state.edit.animations.list || []
@@ -98,8 +96,6 @@ QtObject {
     }
     /// Animation ``from`` to place ``to``, by the Build pane's drag or arrows.
     function moveAnimation(from, to) {
-        if (!state.edit)
-            return
         const now = state.currentAnimation
         const error = state.edit.animations.move(from, to)
         state.report(error)
@@ -112,7 +108,7 @@ QtObject {
     }
     function setAnimationField(field, value) {
         const now = state.currentAnimation
-        if (now && state.edit)
+        if (now)
             state.report(state.edit.animations.set(now.objectId, now.order, field, value))
     }
     property bool sidebarOpen: true
@@ -136,8 +132,6 @@ QtObject {
         id: editorError
     }
     readonly property alias errorText: editorError.text
-    property string nameDraft: ""
-    property bool nameSuppress: false
 
     signal flattenAsked()
     signal slideThemeAsked()
@@ -154,33 +148,32 @@ QtObject {
     signal cueShown(int cueIndex)
     signal keyFocusRequested()
     readonly property CanvasRichEdit richEdit: CanvasRichEdit {
-        fonts: state.session ? state.session.fonts : null
+        fonts: state.session.fonts
     }
     /// The family as slides show it, for what sets a font itself.
     function painted(family) {
-        return state.session ? state.session.fonts.painted(String(family || ""), state.session.fonts.revision)
-                             : String(family || "")
+        return state.session.fonts.painted(String(family || ""), state.session.fonts.revision)
     }
 
     // ---- the selection ---------------------------------------------------
-    readonly property var sel: state.edit ? state.edit.objects.selection : ({})
+    readonly property var sel: state.edit.objects.selection
     readonly property bool hasSel: state.selCount > 0
-    readonly property int selCount: state.edit ? state.edit.objects.selectedIds.length : 0
+    readonly property int selCount: state.edit.objects.selectedIds.length
     readonly property bool hasSingleSel: state.selCount === 1
-    readonly property string selType: state.edit ? state.edit.objects.selectedType : ""
-    readonly property string selBinding: state.edit ? String(state.sel.binding) : ""
-    readonly property var canvasObjects: state.edit ? state.edit.objects.canvasObjects : []
-    readonly property bool editorDirty: !!(state.edit && state.edit.dirty) || state.textEditing
+    readonly property string selType: state.edit.objects.selectedType
+    readonly property string selBinding: String(state.sel.binding)
+    readonly property var canvasObjects: state.edit.objects.canvasObjects
+    readonly property bool editorDirty: state.edit.dirty || state.textEditing
                                         || state.cueInlineRenameIndex >= 0
     readonly property bool hasClockOnSlide: state.canvasObjects.some(o => o.type === "clock")
 
     /// Whether the selected object takes the controls ``cap`` names (runs,
     /// font, fill, ...; theme::object_controls): the sidebar's sections and
     /// the ribbon's groups show by it.
-    function selSupports(cap) { return !!(state.edit && state.edit.objects.supports[cap]) }
+    function selSupports(cap) { return !!state.edit.objects.supports[cap] }
     /// The span each number of the selection's is held to, by its name in
     /// ``sel``: {min, max}, as C++ clamps it.
-    readonly property var selRanges: state.edit ? state.edit.objects.ranges : ({})
+    readonly property var selRanges: state.edit.objects.ranges
 
     /// An edit's answer: "" clears the footer's error, else it shows there.
     function report(err) {
@@ -192,8 +185,6 @@ QtObject {
     }
     /// One property of the selection, by the table's name.
     function setProp(name, value) {
-        if (!state.edit)
-            return false
         return state.report(state.edit.objects.setSelectedProperty(name, value))
     }
     function objectById(id) {
@@ -251,7 +242,7 @@ QtObject {
     }
 
     function beginTextEdit(obj) {
-        if (!obj || obj.type !== "text" || !state.edit)
+        if (!obj || obj.type !== "text")
             return
         if (state.isTheme && obj.binding !== "static")
             return
@@ -285,7 +276,7 @@ QtObject {
         if (!state.textEditing)
             return
         const id = state.textEditId
-        if (save && state.edit)
+        if (save)
             state.commitEditLines()
         state.textEditing = false
         state.textEditId = ""
@@ -300,8 +291,6 @@ QtObject {
     }
 
     function commitEditLines() {
-        if (!state.edit)
-            return
         state.richEdit.reconcile(state.textEditDraft)
         if (state.sel.cue_linked) {
             state.report(state.edit.cues.setLinkedEdit(state.richEdit.markup(),
@@ -321,8 +310,6 @@ QtObject {
     }
 
     function applyCanvasTextLayout(editItem) {
-        if (!state.edit)
-            return
         const chords = state.editChordRoom ? state.edit.objects.chordRoom / Number(state.sel.font_size) : 0
         TextEditTools.setLineHeight(editItem, state.sel.line_height + chords)
     }
@@ -346,7 +333,7 @@ QtObject {
 
     /// What a box shows on the stage: its text styled, a clock's time.
     function objectRichHtml(obj, stageScale) {
-        if (!obj || !state.edit)
+        if (!obj)
             return ""
         const text = obj.type === "clock" ? state.clockText(obj) : (obj.text || "")
         return state.richEdit.htmlFor(text, !!obj.bold, !!obj.italic, !!obj.underline,
@@ -358,7 +345,7 @@ QtObject {
     // session's (linked_chords.hpp).
     function editChordPlaces() {
         // Read as values, as caretStyle's tick.
-        if (state.editChordsRev < 0 || state.textEditDraft.length < 0 || !state.edit)
+        if (state.editChordsRev < 0 || state.textEditDraft.length < 0)
             return []
         return state.edit.cues.chordPlaces(state.editCues, state.textEditDraft)
     }
@@ -447,7 +434,7 @@ QtObject {
     function flagOn(key) { return !!(state.textEditing ? state.caretStyle : state.sel)[key] }
     function superOn() {
         return state.textEditing ? (state.caretStyle.baselineRise || 0) > 0
-                                 : !!(state.edit && state.edit.objects.selectionSuperscript)
+                                 : state.edit.objects.selectionSuperscript
     }
     /// Whether part of the open text is selected.
     readonly property bool rangeOpen: state.textEditing && state.editSelEnd > state.editSelStart
@@ -476,8 +463,6 @@ QtObject {
         state.applyTextStyle({ baselineRise: state.superOn() ? 0 : 40 })
     }
     function applyStoredFormat(attrs) {
-        if (!state.edit)
-            return
         const linked = !!state.sel.cue_linked
         if (state.selType !== "text" || (linked && attrs.baselineRise === undefined)) {
             for (const flag of ["bold", "italic", "underline"]) {
@@ -534,14 +519,12 @@ QtObject {
         const tool = state.drawTool
         state.drawTool = ""
         state.keyFocusRequested()
-        if (state.edit && points && points.length >= 2)
+        if (points && points.length >= 2)
             state.report(state.edit.objects.draw(points, tool === "curve", !!closed))
     }
     /// Insert a kind: text | message | image | shape | indicator | clock, or a theme's
     /// insertKinds id (lyrics, bible_text, countdown, video_area, ...).
     function insert(kindId, shapeKind) {
-        if (!state.edit)
-            return
         state.endTextEdit(true)
         let type = kindId
         let binding = "static"
@@ -572,12 +555,9 @@ QtObject {
             state.beginTextEdit(obj)
     }
     function insertVideo(filename) {
-        if (state.edit)
-            state.report(state.edit.objects.insert("video", { filename: filename }))
+        state.report(state.edit.objects.insert("video", { filename: filename }))
     }
     function insertImage(filename) {
-        if (!state.edit)
-            return
         // A theme's insert takes no file: the element is placed, then given it.
         if (state.isTextTheme) {
             if (state.report(state.edit.objects.insert("image", { binding: "static" })))
@@ -602,7 +582,7 @@ QtObject {
     }
 
     function toggleLineControl() {
-        if (!state.edit || !state.isFreeform)
+        if (!state.isFreeform)
             return
         state.endTextEdit(true)
         const on = state.edit.cues.lineControl
@@ -612,8 +592,6 @@ QtObject {
             state.report(state.edit.cues.setLineControl(!on))
     }
     function applySlideBgKind(kind) {
-        if (!state.edit)
-            return
         if (kind === "color") {
             state.report(state.edit.slides.setBackground("color", ""))
             state.slideBgColorAsked()
@@ -634,7 +612,7 @@ QtObject {
     /// (mediaFileAsked's). What sets a property sets it on the object selected
     /// now. Several may be under way at once.
     function importMediaFile(url, use) {
-        if (!state.session || !state.edit || !url)
+        if (!url)
             return
         const forSelection = state.imports.propertyFor(use).length > 0
         const objectId = forSelection ? String(state.sel.id || "") : ""
@@ -688,7 +666,7 @@ QtObject {
             state.edit.objects.selectIds(before)
     }
     function beginCueInlineRename(cueIndex) {
-        if (!state.edit || cueIndex < 0)
+        if (cueIndex < 0)
             return
         state.endTextEdit(true)
         state.edit.cues.select(cueIndex)
@@ -702,8 +680,6 @@ QtObject {
         const text = state.cueInlineRenameDraft
         const index = state.cueInlineRenameIndex
         state.cueInlineRenameIndex = -1
-        if (!state.edit)
-            return
         if (state.edit.cues.index !== index)
             state.edit.cues.select(index)
         state.report(state.edit.cues.reword(text))
@@ -715,14 +691,12 @@ QtObject {
     /// Move slide ``from`` to sit after cue ``lastCue``. True when the move
     /// was made (or refused, with the reason reported).
     function placeSlideThumb(from, lastCue) {
-        if (!state.edit || from < 0 || lastCue < 0)
+        if (from < 0 || lastCue < 0)
             return false
         state.report(state.edit.slides.placeThumb(from, lastCue))
         return true
     }
     function reorderSlide(from, insertBefore) {
-        if (!state.edit)
-            return false
         const n = state.edit.slides.count
         const to = Reorder.landing(from, Math.max(0, Math.min(n, insertBefore)), n)
         if (to < 0)
@@ -732,10 +706,10 @@ QtObject {
     }
 
     // ---- a theme ---------------------------------------------------------
-    readonly property var settings: state.edit && state.isTheme ? state.edit.theme.settings : ({})
+    readonly property var settings: state.isTheme ? state.edit.theme.settings : ({})
     /// The text theme context being designed (song, bible, image, video, web,
     /// live, titles); empty elsewhere.
-    readonly property string themeContext: state.edit && state.isTextTheme ? String(state.edit.context) : ""
+    readonly property string themeContext: state.isTextTheme ? String(state.edit.context) : ""
     /// A song's slides or its title slides: the contexts that play beside a
     /// song, so its title-slide switch and copyright toggle reach them.
     readonly property bool songContext: state.themeContext === "song" || state.themeContext === "titles"
@@ -746,7 +720,7 @@ QtObject {
         return all[key] || ({})
     }
     /// The span each number in ``settings`` is held to, by its key.
-    readonly property var settingRanges: state.edit && state.isTheme ? state.edit.theme.settingRanges : ({})
+    readonly property var settingRanges: state.isTheme ? state.edit.theme.settingRanges : ({})
     function setting(key) { return state.settings[key] }
     function setSetting(key, value) { state.report(state.edit.theme.setSetting(key, value)) }
     function setTags(tags) { state.report(state.edit.theme.setTags(tags)) }
@@ -755,15 +729,15 @@ QtObject {
     }
     /// Paint the draft again; the box being typed into is left to QML.
     function refreshDraft() {
-        if (state.edit && state.isTheme)
+        if (state.isTheme)
             state.edit.theme.refreshDraft(state.textEditing ? state.textEditId : "")
     }
-    readonly property int draftRevision: state.show ? state.show.themes.draftRevision : 0
+    readonly property int draftRevision: state.show.themes.draftRevision
     /// A move on a text theme's stage lifts what it moves out of the draft:
     /// the stage shows what is under it, the moved elements and what is over
     /// them as three layers, and moves the middle one with the pointer.
-    readonly property bool draftLifted: !!(state.show && state.show.themes.draftLifted)
-    readonly property int liftRevision: state.show ? state.show.themes.liftRevision : 0
+    readonly property bool draftLifted: state.show.themes.draftLifted
+    readonly property int liftRevision: state.show.themes.liftRevision
     /// The tint over a selected stand-in on a theme's stage: a media area, or
     /// a picture not chosen yet. The raster paints the stand-in itself, at its
     /// place in the stack; this is chrome that says what kind of box it is.
@@ -784,7 +758,7 @@ QtObject {
     /// stored under names of their own.
     function mediaName(video, filename) {
         const file = String(filename || "")
-        if (!file.length || !state.session)
+        if (!file.length)
             return file
         return state.session.media.mediaFileDisplayName(video ? MediaKind.Video : MediaKind.Image, file)
     }
@@ -797,7 +771,6 @@ QtObject {
         state.drawTool = ""
         state.error.clear()
         state.statusMessage = ""
-        state.nameDraft = state.edit.name
         state.zoom = 0
     }
     /// The window went away (saved, cancelled, or closed from the session):
@@ -829,10 +802,8 @@ QtObject {
         function onDocumentChanged() {
             if (state.textEditing)
                 state.refreshEditHtml()
-            if (state.cueInlineRenameIndex >= 0 && (!state.edit || !state.edit.cues.lineControl))
+            if (state.cueInlineRenameIndex >= 0 && !state.edit.cues.lineControl)
                 state.cancelCueInlineRename()
-            if (!state.nameSuppress && state.edit)
-                state.nameDraft = state.edit.name
             if (state.isTheme && !state.textEditing && !state.stageDragging)
                 state.refreshDraft()
         }
