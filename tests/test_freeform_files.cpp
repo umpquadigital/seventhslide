@@ -60,7 +60,7 @@ void write_zip(const fs::path& path, const std::vector<std::pair<std::string_vie
     m.items = {{"items/0001.json", "previews/0001.png", "Welcome", "f2", {"easter"}},
                {"items/0002.json", "", "Notices", "", {}}};
     m.media = {{"media/" + std::string(k_sha_a) + ".jpg", MediaRefKind::Picture, "Sunrise", 10, std::string(k_sha_a)}};
-    m.fonts = {{"fonts/" + std::string(k_sha_a) + ".ttf", "Lato", "Bold", true, false, false, 20, std::string(k_sha_a)}};
+    m.fonts = {{"fonts/" + std::string(k_sha_a) + ".ttf", "Lato", "Bold", true, false, 20, std::string(k_sha_a)}};
     m.media_not_included = {"Gone.jpg"};
     m.fonts_not_included = {"Gotham"};
     m.has_rundown = true;
@@ -110,6 +110,9 @@ TEST_CASE("A manifest out of shape is refused in words for people", "[freeform-f
         return !ok;
     };
     CHECK_FALSE(refused(good));
+    auto more = good;  // a key this build does not know
+    more["fonts"][0]["variable"] = true;
+    CHECK_FALSE(refused(more));
 
     const auto newer = with(good, "/format_version", ex::k_bundle_format_version + 1);
     std::string why;
@@ -544,9 +547,9 @@ TEST_CASE("Fonts come in only where the library has no face in the slot", "[free
     const std::string sha_b(64, 'b');
     const std::string sha_c(64, 'c');
     m.fonts = {
-        {"fonts/" + std::string(k_sha_a) + ".ttf", "Lato", "Bold", true, false, false, 1, std::string(k_sha_a)},
-        {"fonts/" + sha_b + ".ttf", "Lato", "Regular", false, false, false, 1, sha_b},
-        {"fonts/" + sha_c + ".ttf", "Unused", "Regular", false, false, false, 1, sha_c},
+        {"fonts/" + std::string(k_sha_a) + ".ttf", "Lato", "Bold", true, false, 1, std::string(k_sha_a)},
+        {"fonts/" + sha_b + ".ttf", "Lato", "Regular", false, false, 1, sha_b},
+        {"fonts/" + sha_c + ".ttf", "Unused", "Regular", false, false, 1, sha_c},
     };
     seventhslide::db::LibraryFont own{.filename = "other.ttf", .family = "lato", .bold = true};
     std::vector<std::string> kept;
