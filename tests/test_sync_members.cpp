@@ -2082,10 +2082,9 @@ TEST_CASE("Joins written in numbers on an invite whose use they saw let no one i
     CHECK(m.refused.size() == 400);
     CHECK(m.heads.size() == 2);
     // The admin's work goes on: its entries name the two computers alone.
-    const auto before = f.store.sequences(Numbered::Members, "church").back();
     f.log.remove("laptop", f.admin());
-    const auto entry = f.store.read(Numbered::Members, "church", before + 1);
-    CHECK(entry.size() < 2048);
+    CHECK(f.store.read(Numbered::Members, "church", f.store.sequences(Numbered::Members, "church").back()).size()
+          < 2048);
     CHECK(f.members().find("laptop")->removed);
 }
 
@@ -2281,6 +2280,238 @@ TEST_CASE("An invite used again under a new machine id admits its computer again
     {
         check("zz-laptop");
     }
+}
+
+namespace {
+
+/// ``computer`` joins by ``invite``, written by hand: as if before any other
+/// had, or as if having seen ``seen``.
+void join_by_hand(seventhslide::sync::SyncStore& store, const Identity& computer,
+                  const seventhslide::sync::SignedInvite& invite, json seen = nullptr)
+{
+    write_entry(store, computer, 1, seen.is_null() ? json(invite.invite.seen) : std::move(seen), "join",
+                {{"computer", {{"machine", computer.machine}, {"key", computer.key.public_key().base64()}}},
+                 {"invite", invite.sealed}},
+                {{seventhslide::sync::k_signed_as_invite, &*invite.secret}});
+}
+
+}  // namespace
+
+TEST_CASE("The code a computer joined by brings nobody back once it is removed or made a viewer", "[sync][members]")
+{
+    const auto removed = GENERATE(true, false);
+    const auto same_key = GENERATE(true, false);
+    // Of two entries made apart, the lower machine id's is placed first.
+    const std::string machine = GENERATE("aa-laptop", "zz-laptop");
+    CAPTURE(removed, same_key, machine);
+    Founded f;
+    const auto laptop = who("laptop");
+    const auto code = read_invite(f.log.invite(Role::Editor, k_expires, f.admin()));
+    MemberLog(f.store, laptop, k_library).join(code);
+    f.wrote("laptop", 3);
+    const auto second = same_key ? again_as(laptop, machine) : who(machine);
+    const auto end = [&](const std::string& id) {
+        if (removed) {
+            f.log.remove(id, f.admin());
+        } else {
+            f.log.set_role(id, Role::Viewer, f.admin());
+        }
+    };
+
+    SECTION("used again apart from that, before it or after")
+    {
+        end("laptop");
+        join_by_hand(f.store, second, code);
+        CHECK(refused_for(f.members(), machine, "its invite was withdrawn"));
+    }
+    SECTION("used again having seen it")
+    {
+        end("laptop");
+        join_by_hand(f.store, second, code, seen_in(f.store, ""));
+        CHECK(refused_for(f.members(), machine, "used already"));
+    }
+    SECTION("used again once it moved to another machine id")
+    {
+        MemberLog(f.store, again_as(laptop, "laptop-2"), k_library).move("laptop", 3);
+        end("laptop-2");
+        join_by_hand(f.store, second, code);
+        CHECK(refused_for(f.members(), machine, "its invite was withdrawn"));
+    }
+    SECTION("used again once it joined by a later one")
+    {
+        const auto later = read_invite(f.log.invite(Role::Editor, k_expires, f.admin()));
+        MemberLog(f.store, again_as(laptop, "laptop-2"), k_library).join(later);
+        end("laptop-2");
+        join_by_hand(f.store, second, GENERATE(true, false) ? code : later);
+        CHECK(refused_for(f.members(), machine, "its invite was withdrawn"));
+    }
+    const auto m = f.members();
+    INFO(describe(m));
+    CHECK(m.find(machine) == nullptr);
+    CHECK(m.refused.size() == 1);
+    // What the admin did stands, and so does what the computer had written.
+    const auto on = m.on_list(laptop.key.public_key());
+    CHECK(on.size() == (removed ? 0 : 1));
+    CHECK(std::ranges::all_of(on, [](const auto* member) { return member->role == Role::Viewer; }));
+    CHECK(m.may_have_written("laptop", 3));
+    CHECK_FALSE(m.may_have_written("laptop", 4));
+    CHECK(m.invites.empty());
+    check_everywhere(f.store);
+}
+
+TEST_CASE("Only the codes of the computer removed or made a viewer are withdrawn", "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    const auto waiting = read_invite(f.log.invite(Role::Editor, k_expires, f.admin()));
+    const auto pew_code = read_invite(f.log.invite(Role::Editor, k_expires, f.admin()));
+    MemberLog(f.store, who("pew"), k_library).join(pew_code);
+    f.admit(laptop, Role::Viewer);
+
+    SECTION("not one waiting, nor another computer's")
+    {
+        f.log.remove("laptop", f.admin());
+        const auto m = f.members();
+        CHECK(m.invites_withdrawn.size() == 1);
+        CHECK_FALSE(m.invites_withdrawn.contains(waiting.invite.id));
+        CHECK_FALSE(m.invites_withdrawn.contains(pew_code.invite.id));
+        CHECK(m.invites.contains(waiting.invite.id));
+    }
+    SECTION("none for one made an editor")
+    {
+        f.log.set_role("laptop", Role::Editor, f.admin());
+        CHECK(f.members().invites_withdrawn.empty());
+    }
+    SECTION("none for the first computer")
+    {
+        f.log.set_role("church", Role::Viewer, f.admin());
+        CHECK(f.members().invites_withdrawn.empty());
+        CHECK(f.members().find("church")->role == Role::Viewer);
+    }
+    SECTION("none without the list's own admin key")
+    {
+        f.log.remove("laptop", SigningKey::generate());
+        const auto m = f.members();
+        CHECK(m.invites_withdrawn.empty());
+        CHECK(m.refused.size() == 1);
+        CHECK_FALSE(m.find("laptop")->removed);
+        return;
+    }
+    CHECK(f.members().refused.empty());
+    check_everywhere(f.store);
+}
+
+TEST_CASE("A code whose withdrawal is cancelled is withdrawn all the same by an admin who removes its computer",
+          "[sync][members]")
+{
+    Founded f;
+    const auto office = who("office");
+    const auto choir = who("choir");
+    const auto laptop = who("laptop");
+    f.admit(office);
+    f.admit(choir);
+    const auto code = read_invite(f.log.invite(Role::Editor, k_expires, f.admin()));
+    MemberLog(f.store, laptop, k_library).join(code);
+    seventhslide::test::TempDir dir;
+    FolderStore apart(dir.path / "choir");
+    copy_entries(f.store, apart);
+
+    MemberLog(f.store, office, k_library).set_role("laptop", Role::Viewer, f.admin());
+    f.log.set_role("laptop", Role::Editor, f.admin());
+    f.log.remove("laptop", f.admin());
+    MemberLog(apart, choir, k_library).remove("office", f.admin());
+    copy_entries(apart, f.store);
+    join_by_hand(f.store, again_as(laptop, "laptop-2"), code);
+    const auto m = f.members();
+    INFO(describe(m));
+    CHECK(m.on_list(laptop.key.public_key()).empty());
+    CHECK(refused_for(m, "laptop-2", "its invite was withdrawn"));
+    check_everywhere(f.store);
+}
+
+TEST_CASE("A computer whose removal could not be written after its code was withdrawn is on the list, to remove again",
+          "[sync][members]")
+{
+    const auto removed = GENERATE(true, false);
+    Founded f;
+    f.admit(who("laptop"));
+    FaultStore failing(f.dir.path / "sync");
+    MemberLog log(failing, f.church, k_library);
+    const auto end = [&] {
+        if (removed) {
+            log.remove("laptop", f.admin());
+        } else {
+            log.set_role("laptop", Role::Viewer, f.admin());
+        }
+    };
+    {
+        const auto full = failing.plan().scoped(
+            {.ops = {StoreOp::Write}, .under = "members/church/", .skip = 1, .fault = Fault::WriteFails});
+        CHECK_THROWS(end());
+    }
+    auto m = f.members();
+    CHECK(m.find("laptop")->role == Role::Editor);
+    CHECK_FALSE(m.find("laptop")->removed);
+    CHECK(m.invites_withdrawn.size() == 1);
+    end();
+    m = f.members();
+    CHECK(m.refused.empty());
+    CHECK(m.find("laptop")->removed == removed);
+    CHECK((removed || m.find("laptop")->role == Role::Viewer));
+}
+
+TEST_CASE("Whoever is on the list by the code of a computer removed or made a viewer stays, its files counting",
+          "[sync][members]")
+{
+    const auto removed = GENERATE(true, false);
+    const std::string machine = GENERATE("aa-other", "zz-other");
+    CAPTURE(removed, machine);
+    Founded f;
+    const auto laptop = who("laptop");
+    const auto code = read_invite(f.log.invite(Role::Editor, k_expires, f.admin()));
+    MemberLog(f.store, laptop, k_library).join(code);
+    f.wrote("laptop", 2);
+    auto admin = f.admin();
+    std::string gone = "laptop";
+    std::string stays = machine;
+
+    SECTION("a computer given the same code")
+    {
+        join_by_hand(f.store, who(machine), code);
+    }
+    SECTION("the first by it, when the one with a copy of the code goes")
+    {
+        join_by_hand(f.store, who(machine), code);
+        std::swap(gone, stays);
+    }
+    SECTION("the same computer, which joined by it twice")
+    {
+        join_by_hand(f.store, again_as(laptop, machine), code);
+    }
+    SECTION("one that has changed the password")
+    {
+        const auto other = who(machine);
+        join_by_hand(f.store, other, code);
+        admin = MemberLog(f.store, other, k_library).replace_admin("roses of sharon", admin, k_quick).admin;
+    }
+    f.wrote(stays, 3);
+    if (removed) {
+        f.log.remove(gone, admin);
+    } else {
+        f.log.set_role(gone, Role::Viewer, admin);
+    }
+    const auto m = f.members();
+    INFO(describe(m));
+    CHECK(m.refused.empty());
+    CHECK(m.admin == admin.public_key());
+    REQUIRE(m.find(stays) != nullptr);
+    CHECK_FALSE(m.find(stays)->removed);
+    CHECK(m.find(stays)->role == Role::Editor);
+    CHECK(m.may_have_written(stays, 1000));
+    CHECK(m.find(gone)->removed == removed);
+    CHECK_FALSE(m.may_have_written(gone, 1000));
+    CHECK(m.invites_withdrawn.contains(code.invite.id));
+    check_everywhere(f.store);
 }
 
 TEST_CASE("A computer joining again by an invite that had not seen it join stays on the list under both ids, the "
