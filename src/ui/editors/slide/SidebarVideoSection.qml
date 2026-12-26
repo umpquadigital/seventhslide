@@ -64,7 +64,6 @@ SidebarSection {
             onClicked: sec.dialog.mediaFileAsked("poster")
         }
         AppButton {
-            objectName: "sideVideoPosterClear"
             visible: String(sec.side.sel.video_poster || "").length > 0
             size: "compact"
             ghost: true

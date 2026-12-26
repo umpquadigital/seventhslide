@@ -62,7 +62,6 @@ SidebarSection {
         visible: !!sec.dialog.setting("fluid_slides")
         label: qsTr("Verse gap")
         SidebarNumber {
-            objectName: "sideVerseGap"
             dialog: sec.dialog
             from: "setting"
             prop: "verse_gap"
@@ -83,7 +82,6 @@ SidebarSection {
         visible: !sec.side.following
         label: qsTr("Balance wrapped lines")
         SidebarToggle {
-            objectName: "sideBalance"
             dialog: sec.dialog
             from: "setting"
             prop: "balance_wrapped_lines"
@@ -93,7 +91,6 @@ SidebarSection {
         visible: !sec.side.following && !!sec.dialog.setting("balance_wrapped_lines")
         label: qsTr("Balance")
         SidebarNumber {
-            objectName: "sideBalanceStrength"
             dialog: sec.dialog
             from: "setting"
             prop: "balance_wrapped_strength"

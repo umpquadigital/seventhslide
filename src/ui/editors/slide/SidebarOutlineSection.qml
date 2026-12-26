@@ -48,7 +48,6 @@ SidebarSection {
         visible: sec.side.shapeOpen
         label: qsTr("Start")
         SidebarChoice {
-            objectName: "sideLineStart"
             dialog: sec.dialog
             prop: "line_start"
             options: sec.side.lineEnds

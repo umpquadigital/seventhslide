@@ -178,7 +178,6 @@ ScrollPage {
         SettingRow {
             label: qsTr("Fades apply to play/pause")
             ToggleSwitch {
-                objectName: "outputAudio_on_play_pause"
                 checked: panel.dialog.audioFadesOnPlayPause
                 onToggled: panel.dialog.audioFadesOnPlayPause = !panel.dialog.audioFadesOnPlayPause
             }
@@ -214,7 +213,6 @@ ScrollPage {
             SettingRow {
                 label: qsTr("Blank hides background themes")
                 ToggleSwitch {
-                    objectName: "outputBlankBackgrounds"
                     checked: panel.dialog.blankBackgrounds
                     onToggled: panel.dialog.blankBackgrounds = !panel.dialog.blankBackgrounds
                 }

@@ -45,7 +45,6 @@ SidebarSection {
     SidebarRow {
         label: qsTr("Gap")
         SidebarNumber {
-            objectName: "sideChordGap"
             dialog: sec.dialog
             prop: "chord_gap_pct"
             unit: "%"
@@ -55,7 +54,6 @@ SidebarSection {
     SidebarRow {
         label: qsTr("Color")
         SidebarColor {
-            objectName: "sideChordColor"
             dialog: sec.dialog
             prop: "chord_color"
             icon: "lineColor"

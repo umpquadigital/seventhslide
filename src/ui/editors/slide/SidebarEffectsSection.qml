@@ -20,7 +20,6 @@ SidebarSection {
         visible: !!sec.side.sel.shadow_on
         label: qsTr("Color")
         SidebarColor {
-            objectName: "sideShadowColor"
             dialog: sec.dialog
             prop: "shadow_color"
             alpha: true
@@ -41,7 +40,6 @@ SidebarSection {
         visible: !!sec.side.sel.shadow_on
         label: qsTr("Distance")
         SidebarNumber {
-            objectName: "sideShadowDistance"
             dialog: sec.dialog
             prop: "shadow_distance"
             unit: "px"
@@ -81,7 +79,6 @@ SidebarSection {
         visible: !!sec.side.sel.glow_on
         label: qsTr("Size")
         SidebarNumber {
-            objectName: "sideGlowSize"
             dialog: sec.dialog
             prop: "glow_size"
             unit: "px"
@@ -132,7 +129,6 @@ SidebarSection {
         visible: sec.side.textLike && !!sec.side.sel.text_shadow_on
         label: qsTr("Color")
         SidebarColor {
-            objectName: "sideTextShadowColor"
             dialog: sec.dialog
             prop: "text_shadow_color"
             letter: "A"
@@ -144,7 +140,6 @@ SidebarSection {
         visible: sec.side.textLike && !!sec.side.sel.text_shadow_on
         label: qsTr("Blur")
         SidebarNumber {
-            objectName: "sideTextShadowBlur"
             dialog: sec.dialog
             prop: "text_shadow_blur"
             unit: "px"
@@ -164,7 +159,6 @@ SidebarSection {
         visible: sec.side.textLike && !!sec.side.sel.text_shadow_on
         label: qsTr("Angle")
         SidebarNumber {
-            objectName: "sideTextShadowAngle"
             dialog: sec.dialog
             prop: "text_shadow_angle"
             unit: "°"

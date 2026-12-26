@@ -52,7 +52,6 @@ Row {
         visible: tab.dialog.isFreeform
         row1: [
             RibbonDropdown {
-                objectName: "ribbonBackgroundKind"
                 label: qsTr("Background")
                 fieldWidth: 110
                 // The slide's own background: a background theme is copied
@@ -68,7 +67,6 @@ Row {
             },
             RibbonSwatch {
                 id: slideBgSwatch
-                objectName: "ribbonBackgroundColor"
                 visible: tab.bg.kind === "color"
                 value: String(tab.bg.color || "")
                 dialogTitle: qsTr("Slide background color")
@@ -77,7 +75,6 @@ Row {
         ]
         row2: [
             RibbonButton {
-                objectName: "ribbonBackgroundTheme"
                 icon: "themes"
                 label: qsTr("From theme…")
                 onClicked: tab.dialog.slideThemeAsked()
@@ -112,7 +109,6 @@ Row {
         ]
         row2: [
             RibbonButton {
-                objectName: "ribbonTitleShowsLines"
                 icon: "captions"
                 label: qsTr("Title shows lines")
                 enabled: !!tab.dialog.setting("show_title_slides")
@@ -127,7 +123,6 @@ Row {
         visible: tab.dialog.mode === "bg"
         row1: [
             RibbonDropdown {
-                objectName: "ribbonBgType"
                 label: qsTr("Fill")
                 fieldWidth: 120
                 options: [
@@ -140,7 +135,6 @@ Row {
                 onPicked: function (v) { tab.dialog.setSetting("background_type", v) }
             },
             RibbonSwatch {
-                objectName: "ribbonBgColor"
                 visible: tab.bgType === "color"
                 value: String(tab.dialog.setting("background_color") || "")
                 dialogTitle: qsTr("Background color")
@@ -149,7 +143,6 @@ Row {
         ]
         row2: [
             RibbonButton {
-                objectName: "ribbonBgChoose"
                 visible: tab.bgType === "image" || tab.bgVideo
                 icon: tab.bgVideo ? "video" : "image"
                 label: tab.assetCopying ? qsTr("Copying… %1%").arg(tab.assetCopyPercent) : qsTr("Choose…")
@@ -157,7 +150,6 @@ Row {
                 onClicked: tab.dialog.assetAsked(tab.bgVideo ? "bg_video" : "bg", tab.bgVideo)
             },
             RibbonButton {
-                objectName: "ribbonBgClear"
                 visible: tab.bgType === "image" || tab.bgVideo
                 icon: "close"
                 label: qsTr("Clear")

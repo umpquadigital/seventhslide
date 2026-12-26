@@ -27,7 +27,6 @@ SidebarSection {
         visible: String(sec.side.sel.rule) !== "all"
         label: qsTr("N")
         SidebarNumber {
-            objectName: "sideRuleCount"
             dialog: sec.dialog
             prop: "count"
         }
