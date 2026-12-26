@@ -48,10 +48,6 @@ void ndi_set_transport(NdiTransport transport, const QString& config_dir);
 /// empty when unavailable.
 [[nodiscard]] QString ndi_runtime_version();
 
-/// Absolute path of the loaded library, empty when unavailable. Useful in
-/// support logs when several NDI versions are installed.
-[[nodiscard]] QString ndi_runtime_path();
-
 /// Operator-facing explanation of why NDI is greyed out, including the
 /// platform-specific install hint. Never empty.
 [[nodiscard]] QString ndi_missing_message();

@@ -16,6 +16,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <cstdlib>
 #include <mutex>
 #include <thread>
@@ -127,7 +128,6 @@ struct NdiSink::AudioPath {
             // Sent at once: the runtime is done with the buffer on return.
             api.send_send_audio_v3(sender, &frame);
             since_anchor += n;
-            sent += n;
 
             lock.lock();
         }
@@ -140,7 +140,6 @@ struct NdiSink::AudioPath {
     std::mutex mu;
     std::condition_variable wake;
     bool stop = false;
-    std::atomic<std::uint64_t> sent{0};
     std::thread thread;
 };
 
@@ -274,11 +273,6 @@ void NdiSink::set_audio(audio::Mixer* mixer, std::string output_id, bool on)
     // The link has left the mixer; the sending thread stops here.
     detach_audio();
     attach_audio();
-}
-
-std::uint64_t NdiSink::audio_frames_sent() const noexcept
-{
-    return audio_ ? audio_->sent.load() : 0;
 }
 
 void NdiSink::push(const float* frames, std::size_t count)
