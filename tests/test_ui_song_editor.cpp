@@ -435,6 +435,32 @@ TEST_CASE("Removing the song editor's last verse picks the one before it", "[ui]
     ui.check_no_warnings();
 }
 
+// Picking the verse picked already, by its row or its chip, leaves what is being
+// typed in it.
+TEST_CASE("Words typed in the song editor stay when their verse is picked again", "[ui][song-edit]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    const auto id = insert_song(facade, "Again", "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo", "v1 v2");
+
+    OperatorUi ui(facade);
+    const auto [dialog, state] = ui.open_song(id);
+    focused_words(dialog, state);
+    const char* pick = "selectVerse";
+    SECTION("by its row") {}
+    SECTION("by its chip") { pick = "selectOrderChip"; }
+    type_text(ui.window(), QStringLiteral("ab"));
+    REQUIRE(QMetaObject::invokeMethod(state, pick, Q_ARG(QVariant, 0)));
+    CHECK(state->property("draftContent").toString() == QStringLiteral("abOne"));
+    focused_words(dialog, state);
+    type_text(ui.window(), QStringLiteral("c"));
+    CHECK(state->property("draftContent").toString() == QStringLiteral("abcOne"));
+    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    CHECK(facade.library()->getSong(id).value(QStringLiteral("lyrics")).toString()
+          == QStringLiteral("---[Verse:1]---\nabcOne\n\n---[Verse:2]---\nTwo\n"));
+    ui.check_no_warnings();
+}
+
 // A slide break is one thing to the keys: Backspace just after it, and
 // Backspace or Delete on it, take it out whole, and a letter typed on it goes
 // after it.

@@ -568,23 +568,17 @@ QtObject {
     }
 
     function selectVerse(index) {
+        if (state.selectedVerse === index)
+            return
         if (index < 0 || index >= state.verses.length) {
             state.commitDraft()
             state.selectedVerse = -1
             state.draftContent = ""
             return
         }
-        const nextContent = (state.verses[index] && state.verses[index].content) || ""
-        if (state.selectedVerse === index) {
-            if (nextContent === state.draftContent)
-                return
-            state.draftContent = nextContent
-            state.verseEditorReloadRequested()
-            return
-        }
         state.commitDraft()
         state.selectedVerse = index
-        state.draftContent = nextContent
+        state.draftContent = state.verses[index].content || ""
         state.pickVerseInOrder(index)
     }
 
