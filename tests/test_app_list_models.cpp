@@ -4,15 +4,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "library_controller.hpp"
-#include "line_map_model.hpp"
 #include "service_list_model.hpp"
-#include "service_item_model.hpp"
 #include "memory_rundown_rows.hpp"
 #include "row_signals.hpp"
 #include "session_facade_fixture.hpp"
 
-#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_config.hpp>

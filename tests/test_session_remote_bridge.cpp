@@ -23,17 +23,13 @@
 #include "glyphs.hpp"
 #include "live_library_controller.hpp"
 #include "rundown_adds.hpp"
-#include "rundown_controller.hpp"
 #include "media_thumb_cache.hpp"
 #include "refusals.hpp"
 #include "sample_library.hpp"
-#include "line_map_model.hpp"
 #include "session_remote_bridge.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
-#include "web_library_controller.hpp"
 
-#include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/model/content.hpp>

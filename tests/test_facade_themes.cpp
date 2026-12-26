@@ -10,6 +10,7 @@
 #include "row_values.hpp"
 #include "scene_object_helpers.hpp"
 #include "session_facade_fixture.hpp"
+#include "text_edit_tools.hpp"
 
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/theme/theme_elements.hpp>

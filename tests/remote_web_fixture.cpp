@@ -20,21 +20,13 @@
 
 #include "rundown_adds.hpp"
 #include "fixture_files.hpp"
-#include "slide_edit_session.hpp"
-#include "freeform_library_controller.hpp"
-#include "library_controller.hpp"
 #include "live_library_controller.hpp"
-#include "media_controller.hpp"
-#include "profile_controller.hpp"
 #include "sample_library.hpp"
-#include "stack_controller.hpp"
 #include "facade_helpers.hpp"
 #include "wav_fixture.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <seventhslide/db/bible_repository.hpp>
-#include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/library/api_token_store.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/sync/now_utc.hpp>

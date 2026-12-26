@@ -5,22 +5,15 @@
 #include "session_facade_fixture.hpp"
 
 #include "fixture_files.hpp"
-#include "freeform_library_controller.hpp"
-#include "media_controller.hpp"
 #include "media_import_helpers.hpp"
 #include "pixel_compare.hpp"
-#include "programs_controller.hpp"
 #include "rundown_adds.hpp"
-#include "rundown_controller.hpp"
-#include "slide_edit_session.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/db/media_kind.hpp>
-#include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/signage/copy.hpp>
 #include <seventhslide/signage/program.hpp>

@@ -7,8 +7,6 @@
 #include "convert_controller.hpp"
 #include "convert_text.hpp"
 #include "facade_helpers.hpp"
-#include "library_controller.hpp"
-#include "media_controller.hpp"
 #include "media_import_helpers.hpp"
 #include "rundown_adds.hpp"
 #include "fake_ffmpeg.hpp"
@@ -18,7 +16,6 @@
 #include "test_temp_dir.hpp"
 #include "tools_controller.hpp"
 
-#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/platform/tools.hpp>
 

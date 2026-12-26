@@ -12,7 +12,6 @@
 #include "live_sources.hpp"
 #include "live_thumb_item.hpp"
 #include "open_library.hpp"
-#include "output_preview_controller.hpp"
 #include "pixel_compare.hpp"
 #include "row_values.hpp"
 #include "rundown_adds.hpp"

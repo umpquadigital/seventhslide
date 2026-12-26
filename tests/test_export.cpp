@@ -7,13 +7,8 @@
 #include "theme_test_helpers.hpp"
 
 #include "export_controller.hpp"
-#include "media_controller.hpp"
 #include "open_library.hpp"
 
-#include <seventhslide/db/database.hpp>
-#include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/service_repository.hpp>
-#include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/song_import.hpp>

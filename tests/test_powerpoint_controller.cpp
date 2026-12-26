@@ -6,13 +6,10 @@
 
 #include "facade_helpers.hpp"
 #include "fake_tool.hpp"
-#include "media_controller.hpp"
 #include "media_import_helpers.hpp"
 #include "powerpoint_controller.hpp"
 #include "powerpoint_export.hpp"
 #include "test_temp_dir.hpp"
-
-#include <seventhslide/db/media_repository.hpp>
 
 #include <QColor>
 #include <QImage>

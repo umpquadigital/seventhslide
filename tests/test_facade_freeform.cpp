@@ -12,7 +12,6 @@
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
 #include "freeform_thumb_cache.hpp"
-#include "media_controller.hpp"
 #include "row_signals.hpp"
 #include "rundown_adds.hpp"
 

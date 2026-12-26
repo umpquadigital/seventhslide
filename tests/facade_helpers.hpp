@@ -10,8 +10,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <seventhslide/db/freeform_repository.hpp>
-#include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/model/content.hpp>
 
 #include <QString>

@@ -6,13 +6,11 @@
 
 #include "freeform_thumb_cache.hpp"
 #include "media_thumb_cache.hpp"
-#include "output_settings_controller.hpp"
 #include "preview_job.hpp"
 #include "rundown_adds.hpp"
 #include "service_thumbs.hpp"
 #include "theme_thumb_cache.hpp"
 
-#include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 

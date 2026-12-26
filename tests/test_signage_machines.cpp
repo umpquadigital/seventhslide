@@ -8,7 +8,6 @@
 #include "session_facade_fixture.hpp"
 
 #include "machine_destinations.hpp"
-#include "programs_controller.hpp"
 #include "row_values.hpp"
 #include "signage_machines_controller.hpp"
 #include "test_wait.hpp"
@@ -41,7 +40,6 @@
 using seventhslide::app::MachineDestinations;
 using seventhslide::app::SignageMachinesController;
 using seventhslide::db::SignageRepository;
-using seventhslide::model::MachineHardware;
 using seventhslide::sync::Role;
 using seventhslide::test::values_of;
 

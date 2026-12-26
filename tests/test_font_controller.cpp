@@ -9,7 +9,6 @@
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
-#include "media_controller.hpp"
 #include "shipped_fonts.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"

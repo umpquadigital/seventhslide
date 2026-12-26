@@ -7,7 +7,6 @@
 #include "font_fixtures.hpp"
 #include "canvas_test_helpers.hpp"
 #include "db_test_helpers.hpp"
-#include "library_controller.hpp"
 #include "pixel_compare.hpp"
 #include "qvariant_json.hpp"
 #include "recording_sink.hpp"
@@ -27,11 +26,7 @@
 #include <seventhslide/build/bible_layout.hpp>
 #include <seventhslide/crypto/password_box.hpp>
 #include <seventhslide/crypto/signing.hpp>
-#include <seventhslide/db/database.hpp>
-#include <seventhslide/db/freeform_repository.hpp>
-#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/schema.hpp>
-#include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/fonts/font_registry.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/editor.hpp>

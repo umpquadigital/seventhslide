@@ -1,21 +1,12 @@
 #include "sample_library.hpp"
 
-#include "bible_library_controller.hpp"
 #include "db_test_helpers.hpp"
 #include "fixture_files.hpp"
 #include "pixel_compare.hpp"
-#include "slide_edit_session.hpp"
-#include "freeform_library_controller.hpp"
-#include "rundown_controller.hpp"
-#include "library_controller.hpp"
-#include "web_library_controller.hpp"
 #include "rundown_adds.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <seventhslide/db/bible_repository.hpp>
-#include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/model/content.hpp>
 
 #include <QColor>

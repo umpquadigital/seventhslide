@@ -6,7 +6,6 @@
 
 #include "download_controller.hpp"
 #include "facade_helpers.hpp"
-#include "media_controller.hpp"
 #include "media_import_helpers.hpp"
 #include "fake_tool.hpp"
 #include "http_stub.hpp"
@@ -16,7 +15,6 @@
 #include "tools_controller.hpp"
 #include "ytdlp_updater.hpp"
 
-#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/platform/tools.hpp>
 
 #include <QSignalSpy>

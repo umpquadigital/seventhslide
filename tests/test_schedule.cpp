@@ -6,20 +6,14 @@
 #include "fixture_files.hpp"
 #include "session_facade_fixture.hpp"
 
-#include "bible_library_controller.hpp"
-#include "freeform_library_controller.hpp"
-#include "programs_controller.hpp"
 #include "schedule_controller.hpp"
 #include "signage_time.hpp"
-#include "slide_edit_session.hpp"
-#include "web_library_controller.hpp"
 
 #include "returned_records.hpp"
 #include "rundown_adds.hpp"
 #include "sample_library.hpp"
 #include "test_temp_dir.hpp"
 
-#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/model/signage_program.hpp>
