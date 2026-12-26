@@ -430,7 +430,16 @@ void OutputSurfaces::present_all(const std::vector<scene::SharedSceneFrame>& fra
     }
 }
 
-void OutputSurfaces::prefetch_static_urls(const std::vector<std::string>& urls, int edge)
+void OutputSurfaces::keep_pictures(std::set<std::string> urls, int edge)
+{
+    for (const ScenePresenter* presenter : std::as_const(presenters_)) {
+        presenter->note_media(urls);
+    }
+    pictures_->set_edge(edge);
+    pictures_->hold(std::move(urls));
+}
+
+void OutputSurfaces::prefetch_static_urls(const std::vector<std::string>& urls)
 {
     if (urls.empty()) {
         return;
@@ -438,10 +447,10 @@ void OutputSurfaces::prefetch_static_urls(const std::vector<std::string>& urls, 
     // Every output draws from the one cache, so warming it once warms them
     // all; on a thread of the pool, so the window's thread decodes nothing.
     // A paint that wants a picture still being decoded waits for that decode.
-    QThreadPool::globalInstance()->start([pictures = pictures_, urls, edge] {
+    QThreadPool::globalInstance()->start([pictures = pictures_, urls] {
         for (const auto& url : urls) {
             try {
-                (void)pictures->get(url, edge);
+                (void)pictures->get(url);
             } catch (const std::exception&) {
                 // Drawn, or found missing, when it is shown.
             }

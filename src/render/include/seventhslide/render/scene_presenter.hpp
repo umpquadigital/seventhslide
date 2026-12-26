@@ -49,6 +49,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -217,6 +218,9 @@ public:
     /// (``BackgroundImageCache::forget_missing``, asked of the cache once for
     /// every presenter sharing it): draw again.
     void picture_arrived() { bump(); }
+    /// Add to ``urls`` the media every stack draws now, as "/static/..." URLs:
+    /// its frame's, and while it changes what it changes from.
+    void note_media(std::set<std::string>& urls) const;
     void set_font_faces(const layout::QtFontFaces* faces) noexcept { font_faces_ = faces; }
     /// Frames of the theme's background video. Ignored while the output is
     /// frozen, so a freeze holds the picture on every destination. Null once

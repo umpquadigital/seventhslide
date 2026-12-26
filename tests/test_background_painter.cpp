@@ -183,7 +183,8 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
 
         BackgroundImageCache cache;
         cache.set_static_root(root.path);
-        const QImage loaded = cache.get("/static/images/big.png", 200);
+        cache.set_edge(200);
+        const QImage loaded = cache.get("/static/images/big.png");
         REQUIRE_FALSE(loaded.isNull());
         CHECK(loaded.size() == QSize(200, 150));
         CHECK(loaded.format() == QImage::Format_ARGB32_Premultiplied);

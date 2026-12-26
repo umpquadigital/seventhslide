@@ -27,11 +27,26 @@
 
 #include <algorithm>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 namespace seventhslide::app {
+namespace {
+
+/// The URL of picture ``index`` of ``gallery``; nothing past either end.
+[[nodiscard]] std::optional<std::string> gallery_picture_url(const session::ImagePlaylist& gallery,
+                                                             int index)
+{
+    if (index < 0 || index >= gallery.count()) {
+        return std::nullopt;
+    }
+    return model::static_media_url(model::k_images_subdir,
+                                   gallery.images[static_cast<std::size_t>(index)]);
+}
+
+}  // namespace
 
 ShowEngine::ShowEngine(IShowResources& resources,
                        IShowSetup& setup,
@@ -302,10 +317,7 @@ bool ShowEngine::program_in_trouble(std::string_view stack_id) const
 
 std::set<std::string> ShowEngine::live_media() const
 {
-    std::set<std::string> urls;
-    for (const auto& [output_id, frame] : shown_frames_) {
-        scene::note_frame_media(*frame, urls);
-    }
+    std::set<std::string> urls = pictures_in_use();
     const auto note = [&](std::string_view subdir, const std::string& name) {
         if (auto url = model::media_ref_url(subdir, name)) {
             urls.insert(std::move(*url));
@@ -351,6 +363,26 @@ std::set<std::string> ShowEngine::live_media() const
     return out;
 }
 
+std::set<std::string> ShowEngine::pictures_in_use() const
+{
+    std::set<std::string> urls;
+    for (const auto& [output_id, frame] : shown_frames_) {
+        scene::note_frame_media(*frame, urls);
+    }
+    for (const auto* stack : session_.occupied_stacks()) {
+        if (!stack->program.image_mode_active()) {
+            continue;
+        }
+        const auto& pl = stack->program.image_playlist();
+        for (const int index : {pl.index - 1, pl.index, pl.index + 1}) {
+            if (auto url = gallery_picture_url(pl, index)) {
+                urls.insert(std::move(*url));
+            }
+        }
+    }
+    return urls;
+}
+
 void ShowEngine::publish_frames(const std::vector<scene::SharedSceneFrame>& frames, bool every_output)
 {
     if (every_output) {
@@ -360,6 +392,12 @@ void ShowEngine::publish_frames(const std::vector<scene::SharedSceneFrame>& fram
         shown_frames_.insert_or_assign(frame->output_id, frame);
     }
     if (host_ != nullptr) {
+        int edge = render::BackgroundImageCache::k_default_edge;
+        for (const auto& output : session_.outputs()) {
+            edge = std::max({edge, output.canvas_width, output.canvas_height});
+        }
+        // Before they are drawn, so that none drops another to make room.
+        host_->keep_pictures(pictures_in_use(), edge);
         // Before the emit, so whatever it prompts sees the destinations
         // already showing this pass.
         host_->present_all(frames);
@@ -388,36 +426,19 @@ void ShowEngine::prefetch_neighbour_images()
         return;
     }
     const auto& pl = session_.focused_stack().program.image_playlist();
-    if (pl.count() <= 1) {
-        return;
-    }
     std::vector<std::string> urls;
-    urls.reserve(2);
-    auto push_url = [&](int idx) {
-        if (idx < 0 || idx >= pl.count()) {
-            return;
+    for (const int index : {pl.index - 1, pl.index + 1}) {
+        if (auto url = gallery_picture_url(pl, index)) {
+            urls.push_back(std::move(*url));
         }
-        if (const auto url = model::static_media_url(model::k_images_subdir,
-                                                     pl.images[static_cast<std::size_t>(idx)])) {
-            urls.push_back(*url);
-        }
-    };
-    push_url(pl.index - 1);
-    push_url(pl.index + 1);
+    }
     if (urls.empty()) {
         return;
     }
-    // At least the size the painters ask for: a smaller decode does not serve
-    // them. Canvas sizes come from the outputs themselves, not from frames
-    // composed to read them back.
-    int edge = render::BackgroundImageCache::k_max_edge;
-    for (const auto& oc : session_.outputs()) {
-        edge = std::max(edge, std::max(oc.canvas_width, oc.canvas_height));
-    }
     // Defer so the current slide paints first.
-    QTimer::singleShot(0, this, [this, urls = std::move(urls), edge]() {
+    QTimer::singleShot(0, this, [this, urls = std::move(urls)]() {
         if (host_ != nullptr) {
-            host_->prefetch_static_urls(urls, edge);
+            host_->prefetch_static_urls(urls);
         }
     });
 }

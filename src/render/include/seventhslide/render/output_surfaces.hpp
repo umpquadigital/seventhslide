@@ -33,6 +33,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -134,7 +135,12 @@ public:
 
     void present(const QString& output_id, scene::SharedSceneFrame frame);
     void present_all(const std::vector<scene::SharedSceneFrame>& frames);
-    void prefetch_static_urls(const std::vector<std::string>& urls, int edge);
+    /// ``urls`` are about to be drawn: they stay in memory whatever else is,
+    /// and so does all that is drawn now, which a transition may be leaving.
+    /// ``edge``: the longest side any picture is decoded to.
+    void keep_pictures(std::set<std::string> urls, int edge);
+    /// Decode ``urls`` before they are drawn.
+    void prefetch_static_urls(const std::vector<std::string>& urls);
 
     void set_static_root(std::filesystem::path root);
     /// Pictures arrived: every output drawn without one of them draws again.

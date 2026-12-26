@@ -24,7 +24,9 @@
 #include <functional>
 #include <list>
 #include <optional>
+#include <set>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -37,10 +39,10 @@ namespace seventhslide::render {
 /// its size is read at the size of the box.
 [[nodiscard]] QImage read_scaled(const std::filesystem::path& path, const QSize& box);
 
-/// Loads and caches ``/static/...`` images under the library media folder.
-/// Decodes at most to the longest side asked for, else to ``k_max_edge``, and
-/// evicts with an LRU so large photo playlists do not keep full-resolution
-/// bitmaps in RAM.
+/// Loads and caches ``/static/...`` images under the library media folder,
+/// each decoded once, to ``set_edge``'s size at most. Past ``max_bytes`` the
+/// pictures asked for longest ago are dropped, but never those in use
+/// (``hold``): only then does it take more.
 ///
 /// Thread-safe: a pool thread prefetches (``OutputSurfaces::prefetch_static_urls``) while the
 /// presenters' compositor threads paint. A decode runs outside the lock, so a lookup of an image
@@ -53,16 +55,25 @@ public:
     using Decoder = std::function<QImage(const std::filesystem::path& path, int edge)>;
 
     /// ``decode`` defaults to ``read_scaled``; tests pass their own.
-    explicit BackgroundImageCache(Decoder decode = {});
+    explicit BackgroundImageCache(Decoder decode = {},
+                                  std::size_t max_bytes = std::size_t{512} * 1024 * 1024);
 
     void set_static_root(std::filesystem::path root);
 
-    /// The longest side of a decode asked for with no ``edge``.
-    static constexpr int k_max_edge = 2560;
+    /// The longest side a picture is decoded to until ``set_edge``.
+    static constexpr int k_default_edge = 2560;
 
-    /// The image for ``url`` at ``edge``, which is above 0: cached, or
-    /// decoded and cached. Null when unavailable.
-    [[nodiscard]] QImage get(std::string_view url, int edge = k_max_edge);
+    /// Decode to ``edge``, which is above 0, from the next picture on. What is
+    /// cached serves a smaller one than before; for a larger one every picture
+    /// is decoded again.
+    void set_edge(int edge);
+
+    /// ``urls`` alone are in use from now on: never dropped to make room.
+    void hold(std::set<std::string> urls);
+
+    /// The image for ``url``: cached, or decoded and cached. Null when
+    /// unavailable.
+    [[nodiscard]] QImage get(std::string_view url);
 
     void clear();
     /// Pictures ``urls`` ("/static/<folder>/<name>") have arrived: those found
@@ -75,39 +86,41 @@ public:
 
 private:
     struct Entry {
-        std::string key;
-        /// The checked URL. Compared whole: a key cannot be split back into
-        /// URL and edge, since "@" is legal in a file name.
+        /// The checked URL.
         std::string url;
-        int edge = 0;
+        /// Null: the file is missing or unreadable.
         QImage image;
+
+        /// A little beside the picture, so that missing files add up too.
+        [[nodiscard]] std::size_t bytes() const
+        {
+            return static_cast<std::size_t>(image.sizeInBytes()) + 1024;
+        }
     };
 
-    [[nodiscard]] static std::string cache_key(std::string_view safe_url, int edge);
-    /// The cached decode under ``key``, else a larger one of ``url``
-    /// (either touched as most recent). nullptr when neither is cached; a
-    /// cached null image means the file is missing or unreadable.
-    [[nodiscard]] const QImage* find_locked(std::string_view url,
-                                            const std::string& key,
-                                            int edge);
-    void insert_locked(std::string key, std::string url, int edge, QImage image);
+    /// What is cached for ``url``, touched as most recent and counted as a
+    /// miss when it is null; nothing when it is not cached.
+    [[nodiscard]] std::optional<QImage> cached_locked(const std::string& url);
+    void insert_locked(const std::string& url, QImage image);
     void empty_locked();
-    void touch_locked(std::list<Entry>::iterator it);
     void evict_locked();
     /// ``url`` was asked for and is missing or unreadable.
-    void missed_locked(std::string url);
-
-    static constexpr std::size_t k_max_entries = 32;
+    void missed_locked(const std::string& url);
 
     const Decoder decode_;
+    const std::size_t max_bytes_;
     std::filesystem::path root_;
+    int edge_ = k_default_edge;
+    std::set<std::string> held_;
     std::atomic<std::uint64_t> misses_ = 0;
     mutable QMutex mutex_;
     QWaitCondition decoded_;
     std::list<Entry> lru_;
+    /// The entries' ``bytes`` together.
+    std::size_t bytes_ = 0;
     std::unordered_map<std::string, std::list<Entry>::iterator> index_;
-    /// Keys being decoded outside the lock, with their URLs.
-    std::unordered_map<std::string, std::string> decoding_;
+    /// The URLs being decoded outside the lock.
+    std::unordered_set<std::string> decoding_;
     /// The URLs found missing or unreadable since ``forget_missing`` was last
     /// told of them, whether or not still cached.
     std::unordered_set<std::string> missed_;
