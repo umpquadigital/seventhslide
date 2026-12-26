@@ -230,9 +230,10 @@ public:
     /// The sources' latest pictures (and videos' clocks): every video item's,
     /// web pages', live sources', video objects'. A source a frozen layer
     /// shows keeps the picture it had, until the layer thaws; a source this
-    /// output is not showing does not count as a change. A video
-    /// going plays on through the change that replaces it under
-    /// its own source, so the stack fading from it shows it moving.
+    /// output is not showing, or that a slide of one opaque color hides, does
+    /// not count as a change. A video going plays on through the change that
+    /// replaces it under its own source, so the stack fading from it shows it
+    /// moving. A clock whose time has come is painted again with any of them.
     void set_source_frames(const SourceFrames& frames);
 
     // ---- For tests ----
@@ -324,7 +325,7 @@ private:
     bool let_background_video_go();
     /// Paint the latest sources' pictures from now on, but for those a frozen
     /// layer shows, which keep theirs; true when a source an unfrozen layer
-    /// shows has a different picture.
+    /// shows, with no slide over it that hides it, has a different picture.
     bool take_source_frames();
 
     /// What was last presented, every stack in it.

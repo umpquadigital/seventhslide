@@ -1,6 +1,7 @@
 #include <seventhslide/render/scene_presenter.hpp>
 
 #include <seventhslide/model/transition.hpp>
+#include <seventhslide/render/css_color.hpp>
 #include <seventhslide/render/effects_painter.hpp>
 #include <seventhslide/render/media_painter.hpp>
 #include <seventhslide/render/text_painter.hpp>
@@ -275,6 +276,16 @@ void apply_blend(QImage& into, const BlendWeights& blend, const PixelRect& targe
             }
         }
     }
+}
+
+/// Whether ``frame``, once it is in, hides every stack under it, whatever the
+/// size it is painted at. Only a color fills the bars beside the canvas too. A
+/// blank never counts, nor a live source that is let go of when lost.
+[[nodiscard]] bool covers_output(const scene::SceneFrame& frame)
+{
+    return frame.background.type == layout::BackgroundType::Color
+           && css_color_or(frame.background.color, Qt::black).alpha() == 255 && !frame.is_blank
+           && live_let_go_when_lost(frame).empty();
 }
 
 }  // namespace
@@ -1048,7 +1059,8 @@ void ScenePresenter::set_source_frames(const SourceFrames& frames)
     // source that changed during the freeze and then stood still would draw
     // nothing new to show it by.
     latest_source_frames_ = frames;
-    if (take_source_frames()) {
+    // A clock's time that has come is shown, whether or not these are.
+    if (take_source_frames() || std::chrono::steady_clock::now() >= clock_due_) {
         bump(Moved::Picture);
     }
 }
@@ -1061,17 +1073,17 @@ bool ScenePresenter::take_source_frames()
     // itself, not the video under it.
     std::vector<std::string> shown;
     std::vector<std::string> held;
-    if (const auto* frame = current_frame()) {
-        const auto note = [&](const scene::SceneFrame& layer) {
-            auto& into = layer.is_frozen ? held : shown;
-            for (auto& source : layer_sources_of(layer)) {
-                into.push_back(std::move(source));
+    bool covered = false;
+    for (auto layer = layers_.rbegin(); layer != layers_.rend(); ++layer) {
+        const scene::SceneFrame& frame = *layer->content.current();
+        for (auto& source : layer_sources_of(frame)) {
+            if (frame.is_frozen) {
+                held.push_back(std::move(source));
+            } else if (!covered) {
+                shown.push_back(std::move(source));
             }
-        };
-        note(*frame);
-        for (const auto& below : frame->stacked_below) {
-            note(*below);
         }
+        covered = covered || (!layer->fading() && covers_output(frame));
     }
     SourceFrames next = latest_source_frames_;
     for (const auto& source : held) {
@@ -1083,7 +1095,9 @@ bool ScenePresenter::take_source_frames()
     }
     // Only the sources this output shows moving decide whether its picture
     // moved: every output is handed every source, and one ticking on one
-    // output must not make the others re-composite.
+    // output, or under a slide that covers it, must not make the others, or
+    // this one, re-composite. A covered one's picture is taken all the same:
+    // whatever uncovers it is a change, which paints it.
     bool moved = false;
     for (const auto& source : shown) {
         moved = moved || source_shown_key(source_frames_, source) != source_shown_key(next, source);
