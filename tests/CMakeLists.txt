@@ -451,6 +451,7 @@ seventhslide_add_tests(sync
         test_signed_file.cpp
         test_snapshot_file.cpp
         test_snapshot_parts.cpp
+        test_snapshot_state.cpp
         sync_order.cpp
         sync_world.cpp
         test_state_rules.cpp

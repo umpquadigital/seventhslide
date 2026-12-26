@@ -30,6 +30,8 @@
 #include <nlohmann/json.hpp>
 
 #include <cstddef>
+#include <map>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -41,6 +43,13 @@ namespace seventhslide::sync {
 void check_record(const RecordId& id, const RecordChanges& change, const FileId& file, const FileCounts& seen);
 /// Likewise of a deleted record.
 void check_deleted(const RecordId& id, const Ties& ties);
+/// Throws unless ``field`` of record ``id``, one that syncs, may hold ``value``:
+/// for a table's part, its rows.
+void check_value(const RecordId& id, const std::string& field, const nlohmann::json& value);
+
+/// The record that ``entry``, an object, names by "table" and "key". Throws
+/// unless it is one that syncs.
+[[nodiscard]] RecordId record_id_from_json(const nlohmann::json& entry);
 
 [[nodiscard]] nlohmann::json record_to_json(const RecordId& id, const RecordChanges& change);
 [[nodiscard]] nlohmann::json deleted_to_json(const RecordId& id, const Ties& ties);
@@ -50,6 +59,8 @@ void check_deleted(const RecordId& id, const Ties& ties);
 [[nodiscard]] std::pair<RecordId, RecordChanges> record_from_json(nlohmann::json entry, const FileId& file,
                                                                   const FileCounts& seen);
 [[nodiscard]] std::pair<RecordId, Ties> deleted_from_json(const nlohmann::json& entry);
+/// The records of one part of a delete, an array of those.
+[[nodiscard]] std::map<RecordId, Ties> deleted_records_from_json(const nlohmann::json& entries);
 
 /// The bytes a record, or a deleted one, takes in a file.
 [[nodiscard]] std::size_t entry_size(const RecordId& id, const RecordChanges& change);
@@ -66,5 +77,8 @@ void check_deleted(const RecordId& id, const Ties& ties);
 /// come back as another character. Two texts that differ only so are two in a
 /// state and one in the rows, so none may be a key or unique in a table.
 [[nodiscard]] bool is_kept_text(std::string_view text);
+/// Whether ``word`` may be in a list of words. It is kept inside JSON text, so
+/// it may begin as it likes.
+[[nodiscard]] bool is_kept_word(std::string_view word);
 
 }  // namespace seventhslide::sync

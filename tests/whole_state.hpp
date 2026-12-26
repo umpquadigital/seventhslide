@@ -48,9 +48,20 @@ inline void check_whole(const sync::ReplicatedState& state)
         }
     }
     for (const auto& [id, values] : state.values) {
+        const auto& touches = state.records.at(id).touches;
+        for (const auto& [field, list] : values.words) {
+            INFO(id.table << " " << id.key << " " << field);
+            for (const auto& [word, marks] : list.words) {
+                for (const auto& [machine, sequence] : marks.added) {
+                    CHECK(sync::saw(touches, {machine, sequence}));
+                }
+            }
+            CHECK((!list.order || saw(touches, list.order->by.file)));
+        }
         for (const auto& [field, write] : values.fields) {
             INFO(id.table << " " << id.key << " " << field);
             CHECK(saw(state.absorbed, write.by.file));
+            CHECK(saw(touches, write.by.file));
             CHECK((!db::keeps_both(id.table, field) || state.contexts.contains(write.by.file)));
         }
     }

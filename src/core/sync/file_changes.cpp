@@ -3,18 +3,11 @@
 #include "seventhslide/crypto/sha256.hpp"
 #include "seventhslide/db/sync_tables.hpp"
 
-#include <algorithm>
-#include <string_view>
 #include <utility>
 
 namespace seventhslide::sync {
 
 namespace {
-
-bool is_part(std::string_view table, std::string_view field)
-{
-    return std::ranges::any_of(db::parts_of(table), [field](const db::SyncPart& p) { return p.table == field; });
-}
 
 /// The words ``changes`` changes, into ``list``.
 void add_words(WordList& list, const WordChanges& changes, const WrittenBy& by)
@@ -59,7 +52,7 @@ ReplicatedState changes_of(const FileChanges& changes)
             if (const auto* ref = db::column_reference(id.table, field); ref != nullptr && ref->owner) {
                 record.owners[field][machine] = {write.value, by};
                 keeps_context = true;
-            } else if (is_part(id.table, field)) {
+            } else if (db::is_part_of(field, id.table)) {
                 auto content = write.value.dump();
                 auto fingerprint = crypto::sha256_hex(content);
                 values.fields[field] = {fingerprint, by};

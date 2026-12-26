@@ -158,45 +158,13 @@ void check_part(const RecordId& id, const std::string& part, const json& value)
 
 void check_field(const RecordId& id, const std::string& field, const FieldChange& change, bool created)
 {
-    if (std::ranges::any_of(db::parts_of(id.table), [&](const db::SyncPart& p) { return p.table == field; })) {
-        if (change.cut) {
-            refuse(id, field, "is cut, and is no folder's parent");
-        }
-        check_part(id, field, change.value);
+    if (!change.cut) {
+        check_value(id, field, change.value);
         return;
     }
-    const auto& columns = db::sync_columns().fields.at(id.table);
-    const auto column = columns.find(field);
-    if (column == columns.end() || db::is_word_list(id.table, field)) {
-        refuse(id, field, "holds a value, and is no field that does");
-    }
-    if (change.cut) {
-        const auto* parent = db::parent_reference(id.table);
-        if (parent == nullptr || parent->field != field || created || !change.value.is_null()) {
-            refuse(id, field, "is cut, and is no parent of a folder that was there");
-        }
-        return;
-    }
-    if (const auto* owner = db::column_reference(id.table, field);
-        owner != nullptr && !change.value.is_null()) {
-        const auto* key = change.value.get_ptr<const std::string*>();
-        if (key == nullptr || !is_key({std::string(owner->target), *key})) {
-            refuse(id, field, "names no record");
-        }
-        return;
-    }
-    if (!holds_kind(change.value, column->second)) {
-        refuse(id, field, "holds a value that is none of its column's");
-    }
-    // Marks go as a row is written and read, so JSON after some may parse there
-    // and not here, and what it names would not be looked at.
-    const auto* text = change.value.get_ptr<const std::string*>();
-    if (!fits(change.value)
-        || (text != nullptr && db::is_json_column(id.table, field) && text->starts_with(k_byte_order_mark))) {
-        refuse(id, field, "holds a text no row can");
-    }
-    if (!names_are_keys(id, field, change.value, is_key)) {
-        refuse(id, field, "names what is no record");
+    const auto* parent = db::parent_reference(id.table);
+    if (parent == nullptr || parent->field != field || created || !change.value.is_null()) {
+        refuse(id, field, "is cut, and is no parent of a folder that was there");
     }
 }
 
@@ -211,12 +179,8 @@ void check_words(const RecordId& id, const std::string& field, const WordChanges
     }
     const auto order = change.order.value_or(std::vector<std::string>{});
     const std::set<std::string_view> listed(order.begin(), order.end());
-    // A word is kept inside JSON text, so it may begin as it likes.
-    const auto is_word = [](std::string_view word) {
-        return !holds_noncharacters(word) && word.size() <= db::k_largest_record;
-    };
-    if (!std::ranges::all_of(listed, is_word)
-        || !std::ranges::all_of(change.removed, [&](const auto& r) { return is_word(r.first); })) {
+    if (!std::ranges::all_of(listed, is_kept_word)
+        || !std::ranges::all_of(change.removed, [](const auto& r) { return is_kept_word(r.first); })) {
         refuse(id, field, "holds a word that is not kept as it is");
     }
     if (!std::ranges::all_of(change.added, [&](const std::string& word) { return listed.contains(word); })) {
@@ -245,14 +209,6 @@ RecordId id_of(const json& table, const json& key)
         refuse("No record that syncs: " + seventhslide::json::brief(json{id.table, id.key}));
     }
     return id;
-}
-
-RecordId entry_id(const json& entry)
-{
-    if (!entry.contains("table") || !entry.contains("key")) {
-        refuse("An entry of no record: " + seventhslide::json::brief(entry));
-    }
-    return id_of(entry["table"], entry["key"]);
 }
 
 json words_to_json(const WordChanges& change)
@@ -303,6 +259,52 @@ WordChanges words_from_json(const json& j)
 bool is_kept_text(std::string_view text)
 {
     return !text.starts_with(k_byte_order_mark) && !holds_noncharacters(text);
+}
+
+bool is_kept_word(std::string_view word)
+{
+    return !holds_noncharacters(word) && word.size() <= db::k_largest_record;
+}
+
+void check_value(const RecordId& id, const std::string& field, const json& value)
+{
+    if (db::is_part_of(field, id.table)) {
+        check_part(id, field, value);
+        return;
+    }
+    const auto& columns = db::sync_columns().fields.at(id.table);
+    const auto column = columns.find(field);
+    if (column == columns.end() || db::is_word_list(id.table, field)) {
+        refuse(id, field, "holds a value, and is no field that does");
+    }
+    if (const auto* owner = db::column_reference(id.table, field); owner != nullptr && !value.is_null()) {
+        const auto* key = value.get_ptr<const std::string*>();
+        if (key == nullptr || !is_key({std::string(owner->target), *key})) {
+            refuse(id, field, "names no record");
+        }
+        return;
+    }
+    if (!holds_kind(value, column->second)) {
+        refuse(id, field, "holds a value that is none of its column's");
+    }
+    // Marks go as a row is written and read, so JSON after some may parse there
+    // and not here, and what it names would not be looked at.
+    const auto* text = value.get_ptr<const std::string*>();
+    if (!fits(value)
+        || (text != nullptr && db::is_json_column(id.table, field) && text->starts_with(k_byte_order_mark))) {
+        refuse(id, field, "holds a text no row can");
+    }
+    if (!names_are_keys(id, field, value, is_key)) {
+        refuse(id, field, "names what is no record");
+    }
+}
+
+RecordId record_id_from_json(const json& entry)
+{
+    if (!entry.contains("table") || !entry.contains("key")) {
+        refuse("An entry of no record: " + seventhslide::json::brief(entry));
+    }
+    return id_of(entry["table"], entry["key"]);
 }
 
 void check_record(const RecordId& id, const RecordChanges& change, const FileId& file, const FileCounts& seen)
@@ -383,7 +385,7 @@ json deleted_to_json(const RecordId& id, const Ties& ties)
 std::pair<RecordId, RecordChanges> record_from_json(json entry, const FileId& file, const FileCounts& seen)
 {
     hold_to(entry, {"table", "key", "created", "touched", "fields", "words", "cut"});
-    std::pair<RecordId, RecordChanges> out{entry_id(entry), {}};
+    std::pair<RecordId, RecordChanges> out{record_id_from_json(entry), {}};
     auto& change = out.second;
     change.created = flag(entry, "created");
     change.touched = flag(entry, "touched");
@@ -411,7 +413,7 @@ std::pair<RecordId, RecordChanges> record_from_json(json entry, const FileId& fi
 std::pair<RecordId, Ties> deleted_from_json(const json& entry)
 {
     hold_to(entry, {"table", "key", "owners", "names"});
-    std::pair<RecordId, Ties> out{entry_id(entry), {}};
+    std::pair<RecordId, Ties> out{record_id_from_json(entry), {}};
     auto& [id, ties] = out;
     if (const auto* owners = held(entry, "owners", json::value_t::object)) {
         for (const auto& [field, key] : owners->items()) {
@@ -427,6 +429,21 @@ std::pair<RecordId, Ties> deleted_from_json(const json& entry)
         }
     }
     check_deleted(id, ties);
+    return out;
+}
+
+std::map<RecordId, Ties> deleted_records_from_json(const json& entries)
+{
+    std::map<RecordId, Ties> out;
+    for (const auto& entry : entries) {
+        auto [id, ties] = deleted_from_json(entry);
+        if (db::is_the_librarys_uid(id.table, id.key)) {
+            refuse("It deletes the library's uid");
+        }
+        if (!out.emplace(id, std::move(ties)).second) {
+            refuse("A record deleted twice: " + seventhslide::json::brief(json{id.table, id.key}));
+        }
+    }
     return out;
 }
 

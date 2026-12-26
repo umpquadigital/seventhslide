@@ -1,6 +1,7 @@
 #include "seventhslide/sync/file_bytes.hpp"
 
 #include "checked_json.hpp"
+#include "media_json.hpp"
 #include "seventhslide/db/schema.hpp"
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/json/parse.hpp"
@@ -20,30 +21,8 @@ namespace {
 
 using nlohmann::json;
 
-/// The largest media file that is declared, 4 TiB: a sum of a million sizes
-/// is still a number.
-constexpr std::int64_t k_largest_media_file = std::int64_t{1} << 42;
-
-/// Whether a media file at ``path`` keeps its name in the database.
-bool has_kept_name(std::string_view path)
-{
-    while (!path.empty()) {
-        const auto name = path.substr(0, path.find('/'));
-        if (!is_kept_text(name)) {
-            return false;
-        }
-        path.remove_prefix(std::min(path.size(), name.size() + 1));
-    }
-    return true;
-}
-
-json media_to_json(const db::MediaDigest& media)
-{
-    return {{"path", media.path}, {"size", media.size}, {"root", media.root}};
-}
-
-/// ``later``: of a file whose label alone is read.
-std::vector<db::MediaDigest> media_from_json(const json& entries, bool later)
+/// The media files declared. ``later``: of a file whose label alone is read.
+std::vector<db::MediaDigest> declared_in(const json& entries, bool later)
 {
     std::vector<db::MediaDigest> out;
     std::string before;
@@ -51,22 +30,16 @@ std::vector<db::MediaDigest> media_from_json(const json& entries, bool later)
         if (!later) {
             hold_to(entry, {"path", "size", "root"});
         }
-        db::MediaDigest m{text_of(member(entry, "path")), number_in(entry, "size", 0, k_largest_media_file + 1),
-                          text_of(member(entry, "root")), std::nullopt};
+        auto m = media_from_json(entry);
         if (m.path <= before) {
             refuse("A media file out of its order, or declared twice: " + seventhslide::json::brief(json(m.path)));
         }
         before = m.path;
-        if (!is_fingerprint(m.root)) {
-            refuse("No root of a media file: " + seventhslide::json::brief(json(m.root)));
-        }
         const std::string_view folder = std::string_view(m.path).substr(0, m.path.find('/'));
         if (later && std::ranges::find(db::k_sync_files, folder, &db::SyncFile::folder) == db::k_sync_files.end()) {
             continue;
         }
-        if (!db::is_sync_media_path(m.path) || !has_kept_name(m.path)) {
-            refuse("No media file of a library: " + seventhslide::json::brief(json(m.path)));
-        }
+        check_media_path(m.path);
         out.push_back(std::move(m));
     }
     return out;
@@ -100,7 +73,7 @@ FileLabel label_from_json(const json& body, std::string_view library, const File
         refuse("Its writer says it has seen its own files");
     }
     if (const auto* media = held(body, "media", json::value_t::array)) {
-        out.media = media_from_json(*media, head.later);
+        out.media = declared_in(*media, head.later);
     }
     return out;
 }
@@ -130,15 +103,7 @@ DeletedRecords deleted_from_body(const json& body, const FileLabel& label)
     if (records == nullptr) {
         refuse("Its delete holds nothing");
     }
-    for (const auto& entry : *records) {
-        const auto [id, ties] = deleted_from_json(entry);
-        if (db::is_the_librarys_uid(id.table, id.key)) {
-            refuse("It deletes the library's uid");
-        }
-        if (!out.records.emplace(id, ties).second) {
-            refuse("A record deleted twice: " + seventhslide::json::brief(json{id.table, id.key}));
-        }
-    }
+    out.records = deleted_records_from_json(*records);
     return out;
 }
 

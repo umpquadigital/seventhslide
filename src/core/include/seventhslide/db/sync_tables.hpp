@@ -558,6 +558,12 @@ inline constexpr auto k_sync_parts = [] {
     return k_sync_parts | std::views::filter([owner](const SyncPart& p) { return p.owner == owner; });
 }
 
+/// Whether ``part``'s rows go with a record of ``owner``.
+[[nodiscard]] constexpr bool is_part_of(std::string_view part, std::string_view owner)
+{
+    return std::ranges::any_of(k_sync_parts, [&](const SyncPart& p) { return p.table == part && p.owner == owner; });
+}
+
 /// Whether ``owner`` has part tables.
 [[nodiscard]] constexpr bool has_parts(std::string_view owner)
 {

@@ -10,7 +10,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/crypto/signing.hpp>
+#include <seventhslide/db/schema.hpp>
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/music/chord.hpp>
@@ -21,6 +23,7 @@
 #include <seventhslide/sync/file_bytes.hpp>
 #include <seventhslide/sync/signed_file.hpp>
 #include <seventhslide/sync/snapshot_file.hpp>
+#include <seventhslide/sync/snapshot_state.hpp>
 #include <seventhslide/theme/show_values.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/update/releases.hpp>
@@ -30,6 +33,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -306,6 +310,18 @@ TEST_CASE("Hostile files of a shared library are read in time", "[hostile]")
         CHECK_THROWS_AS(sync::read_snapshot_index(
                             library, snapshot, key.public_key(),
                             sync::sign_file(sync::snapshot_file_name(library, snapshot), text, key)),
+                        sync::RefusedFile);
+
+        // As a line of a snapshot's part.
+        const auto line = std::string(text) + "\n";
+        sync::SnapshotLabel label;
+        label.format = sync::k_snapshot_file_format;
+        label.schema = seventhslide::db::k_schema_version;
+        label.origin.library = library;
+        label.machine = "office";
+        label.files["office"].count = 1;
+        label.parts = {{seventhslide::crypto::sha256_hex(line), static_cast<std::int64_t>(line.size())}};
+        CHECK_THROWS_AS(sync::read_snapshot_state(label, [&line](const sync::SnapshotPartRef&) { return line; }),
                         sync::RefusedFile);
 
         // As the body of a change file, and as a text in one.
