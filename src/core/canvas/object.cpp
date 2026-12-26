@@ -1,6 +1,7 @@
 #include "seventhslide/canvas/object.hpp"
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/json/write.hpp"
 #include "seventhslide/model/static_media.hpp"
 #include "seventhslide/util/find.hpp"
 
@@ -14,6 +15,7 @@ namespace {
 using seventhslide::json::bool_or;
 using seventhslide::json::int_or;
 using seventhslide::json::num_or;
+using seventhslide::json::put_unless;
 using seventhslide::json::str_or;
 
 void write_typeface(nlohmann::json& j, const BoxType& t)
@@ -23,9 +25,7 @@ void write_typeface(nlohmann::json& j, const BoxType& t)
     j["font_color"] = t.font_color;
     j["text_align"] = t.text_align;
     j["vertical_align"] = t.vertical_align;
-    if (t.text_case != TextCase::None) {
-        j["text_case"] = to_string(t.text_case);
-    }
+    put_unless(j, "text_case", t.text_case, TextCase::None);
 }
 
 
@@ -315,18 +315,10 @@ void to_json(nlohmann::json& j, const Object& v)
         {"opacity", v.opacity},
         {"z", v.z},
     };
-    if (v.flip_h) {
-        j["flip_h"] = true;
-    }
-    if (v.flip_v) {
-        j["flip_v"] = true;
-    }
-    if (v.locked) {
-        j["locked"] = true;
-    }
-    if (!v.group_id.empty()) {
-        j["group_id"] = v.group_id;
-    }
+    put_unless(j, "flip_h", v.flip_h, false);
+    put_unless(j, "flip_v", v.flip_v, false);
+    put_unless(j, "locked", v.locked, false);
+    put_unless(j, "group_id", v.group_id, {});
     switch (v.type) {
     case ObjectType::Text:
     case ObjectType::Table:
@@ -345,15 +337,9 @@ void to_json(nlohmann::json& j, const Object& v)
     case ObjectType::Indicator:
         write_typeface(j, v);
         j["indicator_fallback"] = to_string(v.indicator_fallback);
-        if (v.indicator_shows != IndicatorShows::All) {
-            j["indicator_shows"] = to_string(v.indicator_shows);
-        }
-        if (v.indicator_label != IndicatorLabel::Code) {
-            j["indicator_label"] = to_string(v.indicator_label);
-        }
-        if (v.indicator_gap != k_default_indicator_gap) {
-            j["indicator_gap"] = v.indicator_gap;
-        }
+        put_unless(j, "indicator_shows", v.indicator_shows, IndicatorShows::All);
+        put_unless(j, "indicator_label", v.indicator_label, IndicatorLabel::Code);
+        put_unless(j, "indicator_gap", v.indicator_gap, k_default_indicator_gap);
         break;
     case ObjectType::Clock:
         write_typeface(j, v);
@@ -362,12 +348,8 @@ void to_json(nlohmann::json& j, const Object& v)
         j["italic"] = v.italic;
         j["clock_24h"] = v.clock_24h;
         j["clock_seconds"] = v.clock_seconds;
-        if (v.clock_mode != ClockMode::WallClock) {
-            j["clock_mode"] = to_string(v.clock_mode);
-        }
-        if (v.clock_timer != ClockTimer{}) {
-            j["clock_timer"] = v.clock_timer;
-        }
+        put_unless(j, "clock_mode", v.clock_mode, ClockMode::WallClock);
+        put_unless(j, "clock_timer", v.clock_timer, ClockTimer{});
         break;
     case ObjectType::Image:
     case ObjectType::Video:
@@ -407,9 +389,7 @@ void to_json(nlohmann::json& j, const Object& v)
                 points.push_back(std::move(entry));
             }
             j["shape_path"] = std::move(points);
-            if (v.shape_adjust.closed) {
-                j["shape_closed"] = true;
-            }
+            put_unless(j, "shape_closed", v.shape_adjust.closed, false);
         }
         break;
     }
@@ -426,35 +406,19 @@ void to_json(nlohmann::json& j, const Object& v)
         j["stroke"] = v.line.color;
         j["stroke_width"] = v.line.width;
     }
-    if (v.fill.kind != default_fill.kind) {
-        j["fill_kind"] = to_string(v.fill.kind);
-    }
-    if (v.fill.gradient != default_fill.gradient) {
-        j["gradient"] = v.fill.gradient;
-    }
+    put_unless(j, "fill_kind", v.fill.kind, default_fill.kind);
+    put_unless(j, "gradient", v.fill.gradient, default_fill.gradient);
     // A fill's picture only while the fill is a picture.
     if (v.fill.kind == FillKind::Picture && v.fill.picture != default_fill.picture) {
         j["fill_picture"] = v.fill.picture;
     }
-    if (v.line.dash != default_line.dash) {
-        j["line_dash"] = to_string(v.line.dash);
-    }
-    if (v.line.start != default_line.start) {
-        j["line_start"] = to_string(v.line.start);
-    }
-    if (v.line.end != default_line.end) {
-        j["line_end"] = to_string(v.line.end);
-    }
-    if (v.effects != Effects{}) {
-        j["effects"] = v.effects;
-    }
-    if (v.paragraph != Paragraph{}) {
-        j["paragraph"] = v.paragraph;
-    }
+    put_unless(j, "line_dash", v.line.dash, default_line.dash);
+    put_unless(j, "line_start", v.line.start, default_line.start);
+    put_unless(j, "line_end", v.line.end, default_line.end);
+    put_unless(j, "effects", v.effects, Effects{});
+    put_unless(j, "paragraph", v.paragraph, Paragraph{});
     // An object without a transition of its own takes its slide's.
-    if (v.transition != model::Transition{}) {
-        j["transition"] = v.transition;
-    }
+    put_unless(j, "transition", v.transition, model::Transition{});
 }
 
 void from_json(const nlohmann::json& j, Object& v)

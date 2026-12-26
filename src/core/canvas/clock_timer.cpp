@@ -1,6 +1,7 @@
 #include "seventhslide/canvas/clock_timer.hpp"
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/json/write.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -10,18 +11,10 @@ void to_json(nlohmann::json& j, const ClockTimer& v)
 {
     static const ClockTimer plain;
     j = nlohmann::json::object();
-    if (v.follows != plain.follows) {
-        j["follows"] = to_string(v.follows);
-    }
-    if (!v.name.empty()) {
-        j["name"] = v.name;
-    }
-    if (v.at_end != plain.at_end) {
-        j["at_end"] = to_string(v.at_end);
-    }
-    if (v.over_color != plain.over_color) {
-        j["over_color"] = v.over_color;
-    }
+    json::put_unless(j, "follows", v.follows, plain.follows);
+    json::put_unless(j, "name", v.name, plain.name);
+    json::put_unless(j, "at_end", v.at_end, plain.at_end);
+    json::put_unless(j, "over_color", v.over_color, plain.over_color);
 }
 
 void from_json(const nlohmann::json& j, ClockTimer& v)
