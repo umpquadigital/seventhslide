@@ -3078,7 +3078,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     // + adds a stream by its address; it is listed, and edited and forgotten
     // from the toolbar (found sources are neither).
     CHECK_FALSE(panel->property("canDelete").toBool());
-    call(tab, "createItem");
+    seventhslide::test::call(tab, "createChosen", QStringLiteral("stream"));
     QObject* dialog = opened(tab, "StreamDialog");
     dialog->setProperty("url", QStringLiteral("not a stream"));
     CHECK_FALSE(dialog->property("acceptEnabled").toBool());
