@@ -13,10 +13,11 @@
 namespace seventhslide::devsupport {
 
 /**
- * The stock design, with its body boxes - lyrics, passage, video and image
- * areas - taken from the flat keys ``style`` carries. Flat keys describe the
- * reference canvas, like the stock design; ``0`` for an area's width or height
- * means the whole canvas. Chrome is always stock: there are no flat chrome keys.
+ * The stock design, with its body boxes - lyrics, passage and video areas -
+ * taken from the flat keys ``style`` carries. Flat keys describe the reference
+ * canvas, like the stock design; ``0`` for an area's width or height means the
+ * whole canvas. Of the image area they say only whether it is there. Chrome is
+ * always stock: there are no flat chrome keys.
  */
 [[nodiscard]] theme::ElementSet elements_from_flat_style(const nlohmann::json& style);
 
