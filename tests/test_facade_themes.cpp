@@ -6,6 +6,7 @@
 #include "font_store.hpp"
 #include "pixel_compare.hpp"
 #include "preview_job.hpp"
+#include "scene_object_helpers.hpp"
 #include "session_facade_fixture.hpp"
 
 #include <seventhslide/devsupport/flat_style.hpp>
@@ -36,6 +37,9 @@ namespace CanvasOrderQml = seventhslide::app::CanvasOrderQml;
 
 using namespace seventhslide::test::facade;
 using seventhslide::app::finish_preview;
+using seventhslide::freeform::Object;
+using seventhslide::freeform::ObjectType;
+using seventhslide::test::placed;
 
 namespace {
 
@@ -50,6 +54,15 @@ QString open_text_theme(SessionFacade& facade, const nlohmann::json& style = {})
     REQUIRE_FALSE(id.isEmpty());
     REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"), id));
     facade.slideEdit()->setContext(QStringLiteral("song"));
+    return id;
+}
+
+/// A text box put on the stage, inserted with ``options``: its id.
+QString insert_text(seventhslide::app::SlideObjectsSession& objects, const QVariantMap& options = {})
+{
+    REQUIRE(objects.insert(QStringLiteral("text"), options).isEmpty());
+    const QString id = objects.selection().value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(id.isEmpty());
     return id;
 }
 
@@ -287,12 +300,6 @@ TEST_CASE("SessionFacade theme designer undoes and redoes element commands", "[a
     const auto baseline = objects->canvasObjects().size();
     REQUIRE_FALSE(edit->dirty());
 
-    auto insert_text = [objects]() {
-        REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
-        const QString id = objects->selection().value(QStringLiteral("id")).toString();
-        REQUIRE_FALSE(id.isEmpty());
-        return id;
-    };
     auto x_of = [objects](const QString& want) {
         for (const auto& v : objects->canvasObjects()) {
             const auto m = v.toMap();
@@ -305,7 +312,7 @@ TEST_CASE("SessionFacade theme designer undoes and redoes element commands", "[a
 
     SECTION("undo steps a command back and redo puts it forward again")
     {
-        insert_text();
+        insert_text(*objects);
         REQUIRE(objects->canvasObjects().size() == baseline + 1);
         REQUIRE(edit->dirty());
 
@@ -320,7 +327,7 @@ TEST_CASE("SessionFacade theme designer undoes and redoes element commands", "[a
 
     SECTION("undo restores geometry a gesture moved, leaving earlier commands alone")
     {
-        const QString id = insert_text();
+        const QString id = insert_text(*objects);
         const double x0 = x_of(id);
 
         objects->selectObject(id, false);
@@ -345,7 +352,7 @@ TEST_CASE("SessionFacade theme designer undoes and redoes element commands", "[a
 
     SECTION("redo is dropped once a new command lands on top of an undo")
     {
-        insert_text();
+        insert_text(*objects);
         REQUIRE(edit->undo().isEmpty());
         REQUIRE(objects->insert(QStringLiteral("shape")).isEmpty());
         REQUIRE_FALSE(edit->redo().isEmpty());
@@ -433,16 +440,16 @@ TEST_CASE("SessionFacade text/bg theme CRUD + defaults", "[app]")
     REQUIRE_FALSE(created.value(QStringLiteral("createdAt")).toString().isEmpty());
     REQUIRE(facade.library_show().themes()->libraryRevision() > lib_rev0);
 
-    QVariantMap style = created.value(QStringLiteral("style")).toMap();
-    style.insert(QStringLiteral("follow_lines"), 3);
-    style.insert(QStringLiteral("font_size"), 55);                              // filtered out
-    style.insert(QStringLiteral("background_color"), QStringLiteral("#ff0000")); // filtered out
+    auto style = seventhslide::app::to_json(created.value(QStringLiteral("style")));
+    style["follow_lines"] = 3;
+    style["font_size"] = 55;                // filtered out
+    style["background_color"] = "#ff0000";  // filtered out
     const int lib_rev1 = facade.library_show().themes()->libraryRevision();
     const QString err = facade.library_show().themes()->update_theme(QStringLiteral("Main"),
                                            QStringLiteral("song"),
                                            tid,
                                            QStringLiteral("Stage Bold"),
-                                           seventhslide::app::to_json(QVariant(style)),
+                                           style,
                                            QStringLiteral("foldback"));
     REQUIRE(err.isEmpty());
     REQUIRE(facade.library_show().themes()->libraryRevision() > lib_rev1);
@@ -564,16 +571,16 @@ TEST_CASE("An edited background theme shows in its next preview", "[app]")
     REQUIRE_FALSE(first.isNull());
     CHECK(first.pixelColor(80, 45) == QColor(QStringLiteral("#112233")));
 
-    auto style = facade.library_show().themes()
-                     ->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), tid)
-                     .value(QStringLiteral("style"))
-                     .toMap();
-    style.insert(QStringLiteral("background_color"), QStringLiteral("#ff00aa"));
+    auto style = seventhslide::app::to_json(
+        facade.library_show().themes()
+            ->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), tid)
+            .value(QStringLiteral("style")));
+    style["background_color"] = "#ff00aa";
     REQUIRE(facade.library_show().themes()->update_theme(QStringLiteral("Main"),
                                QStringLiteral("bg"),
                                tid,
                                QStringLiteral("Cached"),
-                               seventhslide::app::to_json(QVariant(style)),
+                               style,
                                QString())
                 .isEmpty());
 
@@ -729,13 +736,11 @@ TEST_CASE("SessionFacade text theme preview ignores partner background", "[app]"
     REQUIRE(thumb.pixel(8, 0) == grid.pixel(8, 0));
     REQUIRE(thumb.pixel(0, 0) != thumb.pixel(8, 0));
 
-    QVariantMap draft_style;
-    draft_style.insert(QStringLiteral("font_size"), 48);
-    draft_style.insert(QStringLiteral("highlight_color"), QStringLiteral("#ffffff"));
+    const nlohmann::json draft_style = {{"font_size", 48}, {"highlight_color", "#ffffff"}};
     facade.library_show().themes()->update_draft_preview(QStringLiteral("Main"),
                                    QStringLiteral("song"),
                                    QStringLiteral("song"),
-                                   seventhslide::app::to_json(QVariant(draft_style)));
+                                   draft_style);
     const QImage draft = finish_preview(
         facade.library_show().themes()->prepare_preview(QStringLiteral("draft"), size));
     REQUIRE_FALSE(draft.isNull());
@@ -745,7 +750,7 @@ TEST_CASE("SessionFacade text theme preview ignores partner background", "[app]"
     for (const auto& context : {QStringLiteral("bible"), QString()}) {
         facade.library_show().themes()->update_draft_preview(
             QStringLiteral("Main"), QStringLiteral("song"), context,
-            seventhslide::app::to_json(QVariant(draft_style)));
+            draft_style);
         CHECK(facade.library_show().themes()->draftRevision() == drawn);
     }
     // Designer stage paints the checkerboard in QML at display size.
@@ -780,19 +785,12 @@ TEST_CASE("SessionFacade bg theme preview paints no clock", "[app]")
     REQUIRE_FALSE(text_created.contains(QStringLiteral("error")));
     const auto text_id = text_created.value(QStringLiteral("id")).toString();
     // A big clock in the text theme's own design: the thing that must not leak.
-    QVariantMap text_style = text_created.value(QStringLiteral("style")).toMap();
-    auto design = seventhslide::theme::ElementSet::from_json(nlohmann::json::parse(
-        QJsonDocument(QJsonObject::fromVariantMap(
-                          text_style.value(QStringLiteral("elements")).toMap()))
-            .toJson()
-            .toStdString()));
+    auto text_style = seventhslide::app::to_json(text_created.value(QStringLiteral("style")));
+    auto design = seventhslide::theme::ElementSet::from_json(text_style.at("elements"));
     design.song.push_back(seventhslide::test::clock_element("te_clock", 40, 40, 30, 300));
-    text_style.insert(QStringLiteral("elements"),
-                      QJsonDocument::fromJson(QByteArray::fromStdString(design.to_json().dump()))
-                          .object()
-                          .toVariantMap());
+    text_style["elements"] = design.to_json();
     REQUIRE(facade.library_show().themes()->update_theme(QStringLiteral("Main"), QStringLiteral("song"), text_id,
-                               QStringLiteral("Clocked"), seventhslide::app::to_json(QVariant(text_style)), QString())
+                               QStringLiteral("Clocked"), text_style, QString())
                 .isEmpty());
     // Guard against this test going quiet: the clock really is in the theme.
     const seventhslide::model::ThemeEntry* stored = nullptr;
@@ -855,14 +853,12 @@ TEST_CASE("SessionFacade theme draft paints the Bible sample", "[app]")
 {
     MemoryFacade facade;
 
-    QVariantMap draft_style;
-    draft_style.insert(QStringLiteral("show_bible_text"), true);
-    draft_style.insert(QStringLiteral("bible_text_box_width"), 1280);
-    draft_style.insert(QStringLiteral("bible_text_box_height"), 400);
     facade.library_show().themes()->update_draft_preview(QStringLiteral("Main"),
                                    QStringLiteral("bible"),
                                    QStringLiteral("bible"),
-                                   seventhslide::app::to_json(QVariant(draft_style)));
+                                   {{"show_bible_text", true},
+                                    {"bible_text_box_width", 1280},
+                                    {"bible_text_box_height", 400}});
     REQUIRE(facade.library_show().themes()->draft_frame().text.has_value());
     REQUIRE(draft_body_words(*facade.library_show().themes()).contains(QStringLiteral("everlasting gospel")));
 }
@@ -1020,81 +1016,62 @@ TEST_CASE("SessionFacade round-trips a theme's element design", "[app][elements]
 
     // A new song theme is born with an element design, one list per context
     // of its own, and none of another kind's.
-    auto style = created.value(QStringLiteral("style")).toMap();
-    REQUIRE(style.contains(QStringLiteral("elements")));
-    auto elements = style.value(QStringLiteral("elements")).toMap();
+    auto style = seventhslide::app::to_json(created.value(QStringLiteral("style")));
+    REQUIRE(style.contains("elements"));
+    auto& elements = style.at("elements");
     for (const auto* ctx : {"song", "titles"}) {
-        REQUIRE(elements.contains(QString::fromLatin1(ctx)));
+        REQUIRE(elements.contains(ctx));
     }
     for (const auto* ctx : {"bible", "image", "video", "web", "live", "audio"}) {
-        REQUIRE_FALSE(elements.contains(QString::fromLatin1(ctx)));
+        REQUIRE_FALSE(elements.contains(ctx));
     }
-    auto song = elements.value(QStringLiteral("song")).toList();
-    REQUIRE_FALSE(song.isEmpty());
+    auto& song = elements.at("song");
+    REQUIRE_FALSE(song.empty());
 
     // Insert a text box the way the designer does, and move the body.
-    QVariantMap licence;
-    licence.insert(QStringLiteral("id"), QStringLiteral("te99"));
-    licence.insert(QStringLiteral("type"), QStringLiteral("text"));
-    licence.insert(QStringLiteral("x"), 60);
-    licence.insert(QStringLiteral("y"), 940);
-    licence.insert(QStringLiteral("w"), 900);
-    licence.insert(QStringLiteral("h"), 80);
-    licence.insert(QStringLiteral("z"), 40);
-    licence.insert(QStringLiteral("text"), QStringLiteral("CCLI License #{-ccli-license}"));
-    licence.insert(QStringLiteral("slide_rule"), QStringLiteral("first"));
-    licence.insert(QStringLiteral("slide_count"), 2);
-    song.append(licence);
-
-    for (int i = 0; i < song.size(); ++i) {
-        auto el = song[i].toMap();
-        if (el.value(QStringLiteral("binding")).toString() == QStringLiteral("lyrics")) {
-            el.insert(QStringLiteral("x"), 333);
-            song[i] = el;
+    const nlohmann::json license = {
+        {"id", "te99"}, {"type", "text"}, {"x", 60}, {"y", 940}, {"w", 900}, {"h", 80}, {"z", 40},
+        {"text", "CCLI License #{-ccli-license}"}, {"slide_rule", "first"}, {"slide_count", 2}};
+    song.push_back(license);
+    for (auto& el : song) {
+        if (el.value("binding", "") == "lyrics") {
+            el["x"] = 333;
         }
     }
-    elements.insert(QStringLiteral("song"), song);
-    style.insert(QStringLiteral("elements"), elements);
 
     REQUIRE(facade.library_show().themes()->update_theme(QStringLiteral("Main"),
                                QStringLiteral("song"),
                                tid,
                                QStringLiteral("Elements"),
-                               seventhslide::app::to_json(QVariant(style)),
+                               style,
                                QString())
                 .isEmpty());
 
-    const auto loaded = facade.library_show().themes()->theme_map(QStringLiteral("Main"), QStringLiteral("song"), tid);
-    const auto back = loaded.value(QStringLiteral("style"))
-                          .toMap()
-                          .value(QStringLiteral("elements"))
-                          .toMap()
-                          .value(QStringLiteral("song"))
-                          .toList();
-    bool saw_licence = false;
-    bool moved_body = false;
-    for (const auto& v : back) {
-        const auto el = v.toMap();
-        if (el.value(QStringLiteral("id")).toString() == QStringLiteral("te99")) {
-            saw_licence = true;
-            REQUIRE(el.value(QStringLiteral("text")).toString()
-                    == QStringLiteral("CCLI License #{-ccli-license}"));
-            REQUIRE(el.value(QStringLiteral("slide_rule")).toString()
-                    == QStringLiteral("first"));
-            REQUIRE(el.value(QStringLiteral("slide_count")).toInt() == 2);
+    const auto loaded = seventhslide::app::to_json(
+        facade.library_show().themes()
+            ->theme_map(QStringLiteral("Main"), QStringLiteral("song"), tid)
+            .value(QStringLiteral("style")));
+    // The song's element whose ``key`` is ``value``.
+    const auto element = [&](const char* key, const char* value) {
+        for (const auto& el : loaded.at("elements").at("song")) {
+            if (el.value(key, "") == value) {
+                return el;
+            }
         }
-        if (el.value(QStringLiteral("binding")).toString() == QStringLiteral("lyrics")) {
-            moved_body = el.value(QStringLiteral("x")).toInt() == 333;
-        }
+        return nlohmann::json::object();
+    };
+    const auto back = element("id", "te99");
+    for (const char* key : {"text", "slide_rule", "slide_count"}) {
+        INFO(key);
+        REQUIRE(back.value(key, nlohmann::json()) == license.at(key));
     }
-    REQUIRE(saw_licence);
-    REQUIRE(moved_body);
+    REQUIRE(element("binding", "lyrics").value("x", 0) == 333);
 
     // The designer preview reads the same blob the database now holds.
     facade.library_show().themes()->update_draft_preview(QStringLiteral("Main"),
                                    QStringLiteral("song"),
                                    QStringLiteral("song"),
-                                   seventhslide::app::to_json(loaded.value(QStringLiteral("style"))));
+                                   loaded);
     REQUIRE(facade.library_show().themes()->draft_frame().text.has_value());
     // The inserted box paints in the preview, tokens filled from the fixture
     // song - the same objects the audience frame would carry.
@@ -1139,24 +1116,10 @@ TEST_CASE("Changing an output's canvas carries its themes and Freeform decks ove
 
     // A Freeform item with a deck on Main: a text box and a square.
     auto doc = seventhslide::freeform::make_document("Deck", {output_id});
-    auto* deck = seventhslide::freeform::find_deck(doc, output_id);
-    REQUIRE(deck != nullptr);
-    seventhslide::freeform::Object box;
-    box.id = "o_text";
-    box.type = seventhslide::freeform::ObjectType::Text;
-    box.x = 320;
-    box.y = 340;
-    box.w = 1280;
-    box.h = 400;
+    auto box = placed<Object>(ObjectType::Text, 320, 340, 1280, 400, "o_text");
     box.font_size = 48;
-    seventhslide::freeform::Object square;
-    square.id = "o_square";
-    square.type = seventhslide::freeform::ObjectType::Shape;
-    square.x = 760;
-    square.y = 340;
-    square.w = 400;
-    square.h = 400;
-    deck->slides[0].objects = {box, square};
+    doc.decks[0].slides[0].objects = {
+        box, placed<Object>(ObjectType::Shape, 760, 340, 400, 400, "o_square")};
     const qint64 item = facade.freeformLibrary()->createFreeform(QStringLiteral("Deck"));
     REQUIRE(item >= 0);
     REQUIRE(facade.freeformLibrary()->commit_freeform_document(item, doc).isEmpty());
@@ -1246,15 +1209,8 @@ TEST_CASE("An output change that cannot be saved leaves the output, its themes a
     const QString main = QStringLiteral("Main");
     const std::string output_id = facade.library_show().session().outputs().at(0).id;
     auto doc = seventhslide::freeform::make_document("Deck", {output_id});
-    auto* deck = seventhslide::freeform::find_deck(doc, output_id);
-    REQUIRE(deck != nullptr);
-    seventhslide::freeform::Object square;
-    square.id = "o_square";
-    square.type = seventhslide::freeform::ObjectType::Shape;
-    square.x = 760;
-    square.w = 400;
-    square.h = 400;
-    deck->slides[0].objects = {square};
+    doc.decks[0].slides[0].objects = {
+        placed<Object>(ObjectType::Shape, 760, 0, 400, 400, "o_square")};
     const qint64 item = facade.freeformLibrary()->createFreeform(QStringLiteral("Deck"));
     REQUIRE(item >= 0);
     REQUIRE(facade.freeformLibrary()->commit_freeform_document(item, doc).isEmpty());
@@ -1299,24 +1255,17 @@ TEST_CASE("Resizing an output with hundreds of Freeform items is quick", "[app][
     constexpr int k_items = 200;
     for (int i = 0; i < k_items; ++i) {
         auto doc = seventhslide::freeform::make_document("Deck " + std::to_string(i), {output_id});
-        auto* deck = seventhslide::freeform::find_deck(doc, output_id);
-        REQUIRE(deck != nullptr);
         for (int slide = 0; slide < 10; ++slide) {
             seventhslide::freeform::Slide s;
             s.id = "s" + std::to_string(slide);
             for (int o = 0; o < 5; ++o) {
-                seventhslide::freeform::Object obj;
-                obj.id = "o" + std::to_string(slide * 5 + o);
-                obj.type = o % 2 == 0 ? seventhslide::freeform::ObjectType::Text
-                                      : seventhslide::freeform::ObjectType::Shape;
-                obj.x = 100 + o * 50;
-                obj.y = 100 + slide * 20;
-                obj.w = 300;
-                obj.h = 200;
+                auto obj = placed<Object>(o % 2 == 0 ? ObjectType::Text : ObjectType::Shape,
+                                          100 + o * 50, 100 + slide * 20, 300, 200,
+                                          "o" + std::to_string(slide * 5 + o));
                 obj.text = "Line " + std::to_string(o);
                 s.objects.push_back(obj);
             }
-            deck->slides.push_back(std::move(s));
+            doc.decks[0].slides.push_back(std::move(s));
         }
         const qint64 item =
             facade.freeformLibrary()->createFreeform(QString::fromStdString(doc.name));
@@ -1373,9 +1322,7 @@ TEST_CASE("Theme designer selection signals only while a theme is open", "[app][
     CHECK(signals_since() == std::pair{0, 0});
 
     open_text_theme(facade);
-    REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
-    const QString id = objects->selection().value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(id.isEmpty());
+    const QString id = insert_text(*objects);
     signals_since();
 
     objects->clearSelection();
@@ -1464,10 +1411,7 @@ TEST_CASE("The box being typed into stays out of the draft through the edits mad
     auto* edit = facade.slideEdit();
     open_text_theme(facade);
     auto* objects = edit->objects();
-    REQUIRE(objects->insert(QStringLiteral("text"), {{QStringLiteral("binding"), QStringLiteral("static")}})
-                .isEmpty());
-    const QString id = objects->selection().value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(id.isEmpty());
+    const QString id = insert_text(*objects, {{QStringLiteral("binding"), QStringLiteral("static")}});
     REQUIRE(objects->setText(id, QStringLiteral("Welcome"), false, false, false).isEmpty());
     const auto in_draft = [&] {
         for (const auto& so : facade.library_show().themes()->draft_frame().objects) {
@@ -1497,19 +1441,9 @@ TEST_CASE("A drag on a theme's stage shows the draft as it goes and edits nothin
     auto* edit = facade.slideEdit();
     open_text_theme(facade);
     auto* objects = edit->objects();
-    REQUIRE(objects->insert(QStringLiteral("text"), {{QStringLiteral("binding"), QStringLiteral("static")}})
-                .isEmpty());
-    const QString id = objects->selection().value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(id.isEmpty());
+    const QString id = insert_text(*objects, {{QStringLiteral("binding"), QStringLiteral("static")}});
     REQUIRE(objects->setText(id, QStringLiteral("Welcome"), false, false, false).isEmpty());
-    const auto at = [&](double x) {
-        return QVariantList{QVariantMap{{QStringLiteral("id"), id},
-                                        {QStringLiteral("x"), x},
-                                        {QStringLiteral("y"), 300.0},
-                                        {QStringLiteral("w"), 400.0},
-                                        {QStringLiteral("h"), 200.0},
-                                        {QStringLiteral("rotation"), 0.0}}};
-    };
+    const auto at = [&](double x) { return seventhslide::test::geometry(id, x, 300, 400, 200); };
     REQUIRE(objects->setGeometries(at(100)).isEmpty());
     auto* themes = facade.library_show().themes();
 
