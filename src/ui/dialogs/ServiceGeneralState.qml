@@ -13,16 +13,15 @@ QtObject {
     /// LibraryController.serviceDetails).
     property var saved: ({})
     property string draftName: ""
-    /// The date's day, month and year as typed in their three fields:
-    /// "03", "4", "2026", "26"...; all "" for no date.
-    property string draftDay: ""
-    property string draftMonth: ""
-    property string draftYear: ""
+    /// The date's day, month and year as typed in their three fields, {D, M, Y}
+    /// (DateParts): "03", "4", "2026", "26"...; all "" for no date.
+    property var draftDateParts: DateText.partsOf("")
     /// The date typed, as ``yyyy-MM-dd``: "" for none, null for what is not
     /// a date (a field left empty, February 30).
-    readonly property var draftDate: DateText.dateOf(state.draftDay, state.draftMonth, state.draftYear)
+    readonly property var draftDate: DateText.dateOf(state.draftDateParts.D, state.draftDateParts.M,
+                                                     state.draftDateParts.Y)
     /// Whether any of the date's fields has something in it.
-    readonly property bool dateTyped: (state.draftDay + state.draftMonth + state.draftYear).trim().length > 0
+    readonly property bool dateTyped: Object.values(state.draftDateParts).join("").trim().length > 0
     /// The time as typed: "7:30 PM", "1930"...
     property string draftTimeText: ""
     property var draftTags: []
@@ -31,10 +30,7 @@ QtObject {
     function load(details) {
         state.saved = details
         state.draftName = details.name
-        const day = DateText.partsOf(details.date)
-        state.draftYear = day.Y
-        state.draftMonth = day.M
-        state.draftDay = day.D
+        state.draftDateParts = DateText.partsOf(details.date)
         state.draftTimeText = details.timeLabel
         state.draftTags = details.tags
     }
@@ -45,15 +41,6 @@ QtObject {
             || state.draftDate !== state.saved.date
             || state.draftTimeText !== state.saved.timeLabel
             || JSON.stringify(state.draftTags) !== JSON.stringify(state.saved.tags)
-    }
-
-    function setDatePart(part, text) {
-        if (part === "D")
-            state.draftDay = text
-        else if (part === "M")
-            state.draftMonth = text
-        else
-            state.draftYear = text
     }
 
     /// When the service is held, as updateService takes its ``at``: "" for
@@ -76,11 +63,10 @@ QtObject {
     /// typed is not one, so nothing is kept.
     function change() {
         if (state.draftDate === null) {
-            const parts = [state.draftDay, state.draftMonth, state.draftYear]
-            if (parts.some(function (p) { return !String(p).trim().length }))
+            const parts = state.draftDateParts
+            if (Object.values(parts).some(function (p) { return !p.trim().length }))
                 return { error: qsTr("Type the service’s day, month and year, or leave all three empty.") }
-            return { error: qsTr("“%1” is not a date.").arg(DateText.typedDate(state.draftDay, state.draftMonth,
-                                                                              state.draftYear)) }
+            return { error: qsTr("“%1” is not a date.").arg(DateText.typedDate(parts.D, parts.M, parts.Y)) }
         }
         // The time as it opened is the locale's label of the stored one, which
         // the parser need not read ("오전 11:00"): left as it was, it is that.

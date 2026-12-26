@@ -42,10 +42,8 @@ ScrollPage {
             label: qsTr("Date")
             DateParts {
                 namePrefix: "serviceDate"
-                day: page.dialog.draftDay
-                month: page.dialog.draftMonth
-                year: page.dialog.draftYear
-                onPartEdited: function (part, text) { page.dialog.setDatePart(part, text) }
+                parts: page.dialog.draftDateParts
+                onEdited: function (parts) { page.dialog.draftDateParts = parts }
             }
         }
         SettingRow {

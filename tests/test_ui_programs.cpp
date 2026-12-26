@@ -43,6 +43,7 @@ using Catch::Matchers::ContainsSubstring;
 using seventhslide::db::SignageRepository;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::call;
+using seventhslide::test::date_parts;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::visible_named;
 using namespace seventhslide::test::ui;
@@ -403,13 +404,10 @@ TEST_CASE("A program's service panel is its schedule: each entry says how it pla
     // Its day, month and year fields show.
     CHECK(visible_named(qobject_cast<QQuickItem*>(settings), "entryStartsD") != nullptr);
     CHECK(visible_named(qobject_cast<QQuickItem*>(settings), "entryStartsY") != nullptr);
-    starts->setProperty("day", QStringLiteral("30"));
-    starts->setProperty("month", QStringLiteral("02"));
-    starts->setProperty("year", QStringLiteral("20"));
+    REQUIRE(starts->setProperty("parts", date_parts("30", "02", "20")));
     CHECK(starts->property("at").isNull());
     CHECK(settings->property("refusal").toString().contains(QStringLiteral("is not a date")));
-    starts->setProperty("day", QStringLiteral("1"));
-    starts->setProperty("month", QStringLiteral("12"));
+    REQUIRE(starts->setProperty("parts", date_parts("1", "12", "20")));
     starts->setProperty("time", QString());
     CHECK(settings->property("refusal").toString().startsWith(QStringLiteral("Say what time it starts")));
     starts->setProperty("time", QStringLiteral("7:30 pm"));

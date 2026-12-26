@@ -79,6 +79,7 @@ using seventhslide::test::call;
 using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
+using seventhslide::test::date_parts;
 using seventhslide::test::insert_song;
 using seventhslide::test::point_in;
 using seventhslide::test::list_view_of;
@@ -1145,7 +1146,7 @@ TEST_CASE("Service Settings: General keeps a service's title, date, time and tag
 
     // Nothing is kept until Save.
     REQUIRE(general->setProperty("draftName", QStringLiteral("Good Friday Vespers")));
-    REQUIRE(general->setProperty("draftDay", QStringLiteral("02")));
+    REQUIRE(general->setProperty("draftDateParts", date_parts("02", "04", "2026")));
     REQUIRE(general->setProperty("draftTimeText", QStringLiteral("6:15 PM")));
     // A tag typed into the field (found through the items, not as QObject
     // children).
@@ -1177,8 +1178,7 @@ TEST_CASE("Service Settings: General keeps a service's title, date, time and tag
 
     // So is a date that is not one.
     REQUIRE(general->setProperty("draftTimeText", QString()));
-    REQUIRE(general->setProperty("draftDay", QStringLiteral("30")));
-    REQUIRE(general->setProperty("draftMonth", QStringLiteral("02")));
+    REQUIRE(general->setProperty("draftDateParts", date_parts("30", "02", "2026")));
     CHECK(general->property("draftDate").isNull());
     call(settings, "save");
     CHECK(settings->property("open").toBool());
@@ -1186,8 +1186,7 @@ TEST_CASE("Service Settings: General keeps a service's title, date, time and tag
     CHECK(stored().name == "Good Friday Vespers");
 
     // And one with a field left empty.
-    REQUIRE(general->setProperty("draftDay", QStringLiteral("03")));
-    REQUIRE(general->setProperty("draftYear", QString()));
+    REQUIRE(general->setProperty("draftDateParts", date_parts("03", "02", "")));
     call(settings, "save");
     CHECK(settings->property("open").toBool());
     CHECK(settings->property("errorText").toString().contains(QStringLiteral("day, month and year")));
@@ -1198,9 +1197,7 @@ TEST_CASE("Service Settings: General keeps a service's title, date, time and tag
     call(settings, "openFor", id, false);
     CHECK(general->property("draftName").toString() == QStringLiteral("Good Friday Vespers"));
     call(general, "removeTag", 0);
-    for (const char* part : {"draftDay", "draftMonth", "draftYear"}) {
-        REQUIRE(general->setProperty(part, QString()));
-    }
+    REQUIRE(general->setProperty("draftDateParts", date_parts("", "", "")));
     call(settings, "save");
     CHECK(stored().service_at.empty());
     CHECK(stored().tags == std::vector<std::string>{"Holy Week"});

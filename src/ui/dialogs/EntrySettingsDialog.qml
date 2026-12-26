@@ -72,11 +72,9 @@ ModalWindow {
         required property string noDay
         required property string noTime
         property bool set: false
-        property string day: ""
-        property string month: ""
-        property string year: ""
+        property var parts: DateText.partsOf("")
         property string time: ""
-        readonly property var _date: DateText.dateOf(when.day, when.month, when.year)
+        readonly property var _date: DateText.dateOf(when.parts.D, when.parts.M, when.parts.Y)
         readonly property var _time: DateText.parseTime(when.time)
         /// As the entry keeps it (``yyyy-MM-ddTHH:mm:ss``): "" for not set,
         /// null for what is not a date and time.
@@ -89,7 +87,8 @@ ModalWindow {
             if (when._date === "")
                 return when.noDay
             if (when._date === null)
-                return qsTr("“%1” is not a date.").arg(DateText.typedDate(when.day, when.month, when.year))
+                return qsTr("“%1” is not a date.").arg(DateText.typedDate(when.parts.D, when.parts.M,
+                                                                          when.parts.Y))
             if (when._time === "")
                 return when.noTime
             if (when._time === null)
@@ -101,29 +100,17 @@ ModalWindow {
         function load(at) {
             const kept = String(at || "")
             when.set = kept.length > 0
-            when._fill(DateText.partsOf(kept.slice(0, 10)), DateText.timeText(kept.slice(11, 16)))
+            when.parts = DateText.partsOf(kept.slice(0, 10))
+            when.time = DateText.timeText(kept.slice(11, 16))
         }
         /// At a time (``on``), not Now or Forever: ``today`` (as DateText.partsOf
         /// gives it) at the example's time, until something else is typed.
         function choose(on, today) {
             when.set = on
-            if (on && !when.year.length)
-                when._fill(today, when.example)
-        }
-        function _fill(parts, time) {
-            when.day = parts.D
-            when.month = parts.M
-            when.year = parts.Y
-            when.time = time
-        }
-        /// Part ``part`` ("D", "M" or "Y") of the day is now ``text``.
-        function setPart(part, text) {
-            if (part === "D")
-                when.day = text
-            else if (part === "M")
-                when.month = text
-            else
-                when.year = text
+            if (on && !when.parts.Y.length) {
+                when.parts = today
+                when.time = when.example
+            }
         }
     }
     readonly property When starts: When {
@@ -275,10 +262,8 @@ ModalWindow {
                     label: qsTr("On")
                     DateParts {
                         namePrefix: "entryStarts"
-                        day: root.starts.day
-                        month: root.starts.month
-                        year: root.starts.year
-                        onPartEdited: function (part, text) { root.starts.setPart(part, text) }
+                        parts: root.starts.parts
+                        onEdited: function (parts) { root.starts.parts = parts }
                     }
                 }
                 SettingRow {
@@ -307,10 +292,8 @@ ModalWindow {
                     label: qsTr("On")
                     DateParts {
                         namePrefix: "entryEnds"
-                        day: root.ends.day
-                        month: root.ends.month
-                        year: root.ends.year
-                        onPartEdited: function (part, text) { root.ends.setPart(part, text) }
+                        parts: root.ends.parts
+                        onEdited: function (parts) { root.ends.parts = parts }
                     }
                 }
                 SettingRow {
