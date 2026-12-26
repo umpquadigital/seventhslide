@@ -5,7 +5,6 @@
 #include "seventhslide/db/json_codec.hpp"
 
 #include <QSqlQuery>
-#include <QVariant>
 
 namespace seventhslide::db {
 namespace {

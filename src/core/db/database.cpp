@@ -8,7 +8,6 @@
 
 #include <QSqlError>
 #include <QSqlQuery>
-#include <QVariant>
 
 namespace seventhslide::db {
 namespace {

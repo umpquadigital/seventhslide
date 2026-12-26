@@ -3,9 +3,6 @@
 #include "seventhslide/db/list_order.hpp"
 #include "seventhslide/db/query.hpp"
 
-#include <QSqlQuery>
-#include <QVariant>
-
 namespace seventhslide::db {
 
 FolderedRepository::FolderedRepository(Database& db, std::string_view table,

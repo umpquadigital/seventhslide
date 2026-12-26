@@ -10,7 +10,6 @@
 #include <utility>
 
 #include <QSqlQuery>
-#include <QVariant>
 
 namespace seventhslide::db {
 namespace {

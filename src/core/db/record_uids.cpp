@@ -3,7 +3,6 @@
 #include "seventhslide/db/query.hpp"
 
 #include <QSqlQuery>
-#include <QVariant>
 
 #include <utility>
 

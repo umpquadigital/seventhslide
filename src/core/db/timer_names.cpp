@@ -8,8 +8,6 @@
 #include <nlohmann/json.hpp>
 
 #include <QSet>
-#include <QSqlQuery>
-#include <QVariant>
 
 #include <algorithm>
 

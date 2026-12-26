@@ -16,7 +16,6 @@
 
 #include <QSqlQuery>
 #include <QStringList>
-#include <QVariant>
 
 namespace seventhslide::db {
 namespace {
