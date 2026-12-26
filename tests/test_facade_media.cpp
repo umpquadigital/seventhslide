@@ -100,10 +100,8 @@ TEST_CASE("SessionFacade reorder media folder items and folders", "[app]")
     REQUIRE(facade.media()->library(MediaKindQml::Image)->reorderFolders(-1, folder_order));
     const auto children = facade.media_repo()->folders(MediaKind::Image).children(std::nullopt);
     REQUIRE(children.size() >= 3);
-    REQUIRE(children[0].id.has_value());
-    REQUIRE(*children[0].id == f2);
-    REQUIRE(children[1].id.has_value());
-    REQUIRE(*children[1].id == f1);
+    REQUIRE(children[0].id == f2);
+    REQUIRE(children[1].id == f1);
 }
 
 namespace {

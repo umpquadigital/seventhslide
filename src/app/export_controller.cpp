@@ -920,9 +920,7 @@ try {
             add_item(row.id);
         }
         for (const auto& child : tree.children(folder_id)) {
-            if (child.id) {
-                self(self, *child.id);
-            }
+            self(self, child.id);
         }
     };
     for (const auto id : *items) {
@@ -1071,11 +1069,11 @@ try {
     std::set<std::int64_t> seen_folders;
     const auto folder_of = [&](const auto& self, const model::Folder& f) -> MediaExportFolder {
         MediaExportFolder out{f.name, {}, {}};
-        for (const auto& filename : repo->list_folder_filenames(*mk, *f.id)) {
+        for (const auto& filename : repo->list_folder_filenames(*mk, f.id)) {
             out.files.push_back(file_of(filename));
         }
-        for (const auto& child : tree.children(*f.id)) {
-            if (child.id && seen_folders.insert(*child.id).second) {
+        for (const auto& child : tree.children(f.id)) {
+            if (seen_folders.insert(child.id).second) {
                 out.folders.push_back(self(self, child));
             }
         }
@@ -1087,8 +1085,8 @@ try {
         root->files.push_back(file_of(filename.toStdString()));
     }
     for (const auto id : *folder_ids) {
-        if (auto f = tree.get(id); f && f->id) {
-            seen_folders = {*f->id};
+        if (const auto f = tree.get(id)) {
+            seen_folders = {f->id};
             root->folders.push_back(folder_of(folder_of, *f));
         }
     }
@@ -1248,9 +1246,7 @@ try {
             }
         }
         for (const auto& child : tree.children(folder_id)) {
-            if (child.id) {
-                self(self, *child.id, key);
-            }
+            self(self, child.id, key);
         }
     };
     for (const auto id : *folders) {
