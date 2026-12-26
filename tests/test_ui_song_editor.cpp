@@ -74,6 +74,20 @@ QQuickItem* focused_words(QObject* dialog, const QObject* state)
     return words;
 }
 
+/// Shows ``page`` ("lyrics", "authors", "topics", "play") of the song editor.
+void show_page(QObject* state, const char* page)
+{
+    REQUIRE(state->setProperty("tab", QString::fromLatin1(page)));
+    QTest::qWait(20);
+}
+
+/// Shows the topics page, the cursor in the field a topic is typed in.
+void focus_topics(QObject* dialog, QObject* state)
+{
+    show_page(state, "topics");
+    REQUIRE(QMetaObject::invokeMethod(need_qml_object(dialog, "TagField"), "focusInput"));
+}
+
 /// The code of the chip picked in the play order, or nothing. ``state`` is the
 /// editor's.
 QString picked_chip(const QObject& state)
@@ -202,8 +216,7 @@ TEST_CASE("The song editor's error stays until an edit goes through", "[ui][song
     REQUIRE(QMetaObject::invokeMethod(state, "duplicateSelectedVerse"));
     REQUIRE(QMetaObject::invokeMethod(state, "selectVerse", Q_ARG(QVariant, 4)));
     CHECK(error() == taken);
-    REQUIRE(state->setProperty("tab", QStringLiteral("topics")));
-    QTest::qWait(20);
+    show_page(state, "topics");
     CHECK(error() == taken);
 
     // A topic added is an edit: it goes.
@@ -1274,8 +1287,7 @@ TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
-    QTest::qWait(20);
+    show_page(state, "authors");
     auto* authors = qobject_cast<seventhslide::app::AuthorListModel*>(
         state->property("authorModel").value<QObject*>());
     REQUIRE(authors != nullptr);
@@ -1357,8 +1369,7 @@ TEST_CASE("The song editor's wells keep their size", "[ui][song-edit]")
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
-    QTest::qWait(20);
+    show_page(state, "authors");
     auto* authors = qobject_cast<seventhslide::app::AuthorListModel*>(
         state->property("authorModel").value<QObject*>());
     auto* books = qobject_cast<seventhslide::app::SongbookListModel*>(
@@ -1420,8 +1431,7 @@ TEST_CASE("The song editor keeps a song's songbooks and meter", "[ui][song-edit]
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
-    QTest::qWait(20);
+    show_page(state, "authors");
     auto* books = qobject_cast<seventhslide::app::SongbookListModel*>(
         state->property("songbookModel").value<QObject*>());
     REQUIRE(books != nullptr);
@@ -1481,8 +1491,7 @@ TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
-    QTest::qWait(20);
+    show_page(state, "authors");
     auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
     REQUIRE(root != nullptr);
     const auto view = [state] { return state->property("keyView").toMap(); };
@@ -1515,8 +1524,7 @@ TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song
     // Opened again: as saved. Rewrite asks first.
     REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
                                       Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
-    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
-    QTest::qWait(20);
+    show_page(state, "authors");
     CHECK(state->property("transposeSteps").toInt() == 2);
     CHECK(state->property("capoFret").toInt() == 2);
     QQuickItem* rewrite = visible_button_under(root, QStringLiteral("rewriteChords"));
@@ -1618,8 +1626,7 @@ TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
-    QTest::qWait(20);
+    show_page(state, "authors");
     auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
     REQUIRE(root != nullptr);
     CHECK(visible_named(root, QStringLiteral("playSpelling")) == nullptr);
@@ -1650,8 +1657,7 @@ TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
     // Down to as written: the choice goes with the move.
     REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
                                       Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
-    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
-    QTest::qWait(20);
+    show_page(state, "authors");
     CHECK(state->property("playSpelling").toString() == QStringLiteral("flats"));
     QQuickItem* down = visible_button_under(root, QStringLiteral("playDown"));
     REQUIRE(down != nullptr);
@@ -1675,8 +1681,7 @@ TEST_CASE("The song editor suggests a key from the chords", "[ui][song-edit]")
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
-    QTest::qWait(20);
+    show_page(state, "authors");
     auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
     REQUIRE(root != nullptr);
     CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("The chords suggest D")) != nullptr);
@@ -1799,8 +1804,7 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
-    QTest::qWait(20);
+    show_page(state, "authors");
     QObject* panel = need_qml_object(dialog, "SongDetailsPanel");
     auto* authors = qobject_cast<seventhslide::app::AuthorListModel*>(
         state->property("authorModel").value<QObject*>());
@@ -1888,8 +1892,7 @@ TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
     const auto id = insert_song(facade, "Rename", "---[Verse:1]---\nOne");
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
-    QTest::qWait(20);
+    show_page(state, "authors");
     // A new author opens with the cursor in its name.
     REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
     QTest::qWait(20);
@@ -1937,10 +1940,7 @@ TEST_CASE("The song editor's Save waits for something to save", "[ui][song-edit]
     CHECK_FALSE(can_save());
 
     // A topic typed and not added yet is kept by Save.
-    REQUIRE(state->setProperty("tab", QStringLiteral("topics")));
-    QTest::qWait(20);
-    QObject* field = need_qml_object(dialog, "TagField");
-    REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
+    focus_topics(dialog, state);
     QTest::keyClick(ui.window(), Qt::Key_H);
     CHECK(can_save());
     QTest::keyClick(ui.window(), Qt::Key_Backspace);
@@ -1989,10 +1989,7 @@ TEST_CASE("Ctrl+S in the song editor is its Save", "[ui][song-edit]")
     }
     SECTION("a topic still being typed")
     {
-        REQUIRE(state->setProperty("tab", QStringLiteral("topics")));
-        QTest::qWait(20);
-        QObject* field = need_qml_object(dialog, "TagField");
-        REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
+        focus_topics(dialog, state);
         type_text(window, QStringLiteral("Hope"));
         save_key();
         INFO("error: " << state->property("errorText").toString().toStdString());
@@ -2041,10 +2038,7 @@ TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][son
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    REQUIRE(state->setProperty("tab", QStringLiteral("topics")));
-    QTest::qWait(20);
-    QObject* field = need_qml_object(dialog, "TagField");
-    REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
+    focus_topics(dialog, state);
     // A comma or Enter adds what is typed; a repeat in another case does not.
     type_text(ui.window(), QStringLiteral("Advent,christmas"));
     QTest::keyClick(ui.window(), Qt::Key_Return);
@@ -2081,8 +2075,7 @@ TEST_CASE("The song editor saves a name or topic still being typed", "[ui][song-
 
     SECTION("an author's name")
     {
-        REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
-        QTest::qWait(20);
+        show_page(state, "authors");
         REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
         QTest::qWait(20);
         type_text(ui.window(), QStringLiteral("Ada"));
@@ -2095,10 +2088,7 @@ TEST_CASE("The song editor saves a name or topic still being typed", "[ui][song-
     }
     SECTION("a topic")
     {
-        REQUIRE(state->setProperty("tab", QStringLiteral("topics")));
-        QTest::qWait(20);
-        QObject* field = need_qml_object(dialog, "TagField");
-        REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
+        focus_topics(dialog, state);
         type_text(ui.window(), QStringLiteral("Hope"));
         REQUIRE(QMetaObject::invokeMethod(shell, "accept"));
         INFO("error: " << state->property("errorText").toString().toStdString());
