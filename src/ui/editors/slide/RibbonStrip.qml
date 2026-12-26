@@ -74,11 +74,8 @@ Rectangle {
                     shown: hover.containsMouse
                     down: hover.pressed
                 }
-                MouseArea {
+                ClickArea {
                     id: hover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
                     onClicked: strip.clicked(String(cell.modelData.id))
                 }
             }

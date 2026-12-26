@@ -31,11 +31,8 @@ GroupRow {
             id: ring
             onPressed: row.clicked()
         },
-        MouseArea {
+        ClickArea {
             id: area
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
             onClicked: row.clicked()
             // A double click is one click: it does not shut what it opened.
             onDoubleClicked: {}

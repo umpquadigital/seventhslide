@@ -541,11 +541,8 @@ ColumnLayout {
                     }
                 }
 
-                MouseArea {
+                ClickArea {
                     id: lineHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
                     onClicked: well.jumpToLineFromList(row.lineIndex)
                 }
             }

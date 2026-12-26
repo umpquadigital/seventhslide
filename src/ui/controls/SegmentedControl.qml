@@ -100,11 +100,8 @@ Rectangle {
                     font.pixelSize: Style.fontBody
                     font.weight: option.on ? Font.DemiBold : Font.Normal
                 }
-                MouseArea {
+                ClickArea {
                     id: hover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
                     onClicked: option.choose()
                 }
             }

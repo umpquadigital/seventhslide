@@ -111,11 +111,8 @@ Rectangle {
                 elide: Text.ElideRight
             }
         }
-        MouseArea {
+        ClickArea {
             id: railHover
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
             onClicked: railItem.activate()
         }
     }

@@ -283,11 +283,8 @@ GridView {
                 z: 4
             }
 
-            MouseArea {
+            ClickArea {
                 id: thumbHover
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
                 onClicked: galleryView.well.jumpToLineFromList(cell.lineIndex)
             }
         }
