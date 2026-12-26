@@ -165,9 +165,8 @@ Rectangle {
     implicitHeight: Style.appBarH
     color: Style.appBarBg
 
-    Rectangle {
-        width: parent.width
-        height: 1
+    EdgeRule {
+        atTop: true
         color: Style.border
     }
 

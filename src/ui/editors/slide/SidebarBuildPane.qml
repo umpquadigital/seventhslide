@@ -39,21 +39,11 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        AppButton {
-            objectName: "sideBuildUp"
-            hint: qsTr("Move up")
-            size: "control"
-            iconSource: Icons.url("up", ink)
-            enabled: Reorder.canStep(buildPane.pickedIndex, buildPane.list.length, -1)
-            onClicked: buildPane.movePicked(-1)
-        }
-        AppButton {
-            objectName: "sideBuildDown"
-            hint: qsTr("Move down")
-            size: "control"
-            iconSource: Icons.url("down", ink)
-            enabled: Reorder.canStep(buildPane.pickedIndex, buildPane.list.length, 1)
-            onClicked: buildPane.movePicked(1)
+        MoveButtons {
+            namePrefix: "sideBuild"
+            canUp: Reorder.canStep(buildPane.pickedIndex, buildPane.list.length, -1)
+            canDown: Reorder.canStep(buildPane.pickedIndex, buildPane.list.length, 1)
+            onMoved: step => buildPane.movePicked(step)
         }
         Item { Layout.fillWidth: true }
         AppButton {

@@ -12,12 +12,7 @@ MixerChannel {
     implicitHeight: buttons.y + buttons.height + 9
 
     // The hairline between rows.
-    Rectangle {
-        anchors.bottom: parent.bottom
-        width: parent.width
-        height: 1
-        color: Style.wellEdge
-    }
+    EdgeRule { color: Style.wellEdge }
 
     // The name and the level, over the buttons and the fader.
     Item {
