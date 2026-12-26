@@ -3,14 +3,24 @@
 // Change files as the computers of a test get them from each other: written,
 // signed and read again.
 
+#include <seventhslide/crypto/encoding.hpp>
+#include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/sync/file_bytes.hpp>
 #include <seventhslide/sync/file_changes.hpp>
+#include <seventhslide/sync/signed_file.hpp>
 
 #include <string>
 #include <vector>
 
 namespace seventhslide::test {
+
+/// The stamp of ``file``, as it looks: whose it is is the gate's to ask.
+inline sync::Stamp stamp_of(const sync::FileId& file)
+{
+    return {crypto::sha256_hex(file.machine + "/" + std::to_string(file.sequence)),
+            crypto::to_base64(std::string(crypto::PublicKey::k_signature_size, 'a'))};
+}
 
 /// ``files`` of ``library`` as another computer reads them. A file no computer
 /// takes throws.

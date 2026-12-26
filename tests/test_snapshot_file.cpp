@@ -334,12 +334,13 @@ TEST_CASE("An index says what files were made with, but of computers it holds no
     // What "tablet" wrote has not come, though the office had it.
     state.built_on = {{"laptop", {{"tablet", 3}}}, {"office", {{"laptop", 16}, {"tablet", 4}}}};
     const Stamp other{k_other_part, k_signature};
-    const auto files = files_in(state, {{"laptop", k_stamp}, {"office", other}, {"tablet", other}});
+    const auto files = files_in(state, {{{"laptop", 17}, k_stamp}, {{"office", 41}, other}, {{"tablet", 4}, other}});
     CHECK(files
           == std::map<std::string, sync::WriterFiles>{{"laptop", {17, k_stamp, {}}},
                                                       {"office", {41, other, {{"laptop", 16}}}}});
     auto label = sample();
     label.files = files;
     CHECK_NOTHROW(write_snapshot_index(label, key()));
-    CHECK_THROWS_AS(files_in(state, {{"laptop", k_stamp}}), std::out_of_range);
+    // The stamp of each computer's last file, no other.
+    CHECK_THROWS_AS(files_in(state, {{{"laptop", 17}, k_stamp}, {{"office", 40}, other}}), std::out_of_range);
 }

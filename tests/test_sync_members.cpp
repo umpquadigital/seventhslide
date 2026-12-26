@@ -8,6 +8,7 @@
 #include <seventhslide/crypto/encoding.hpp>
 #include <seventhslide/crypto/password_box.hpp>
 #include <seventhslide/crypto/signing.hpp>
+#include <seventhslide/db/schema.hpp>
 #include <seventhslide/sync/admin_key.hpp>
 #include <seventhslide/sync/change_file.hpp>
 #include <seventhslide/sync/envelope.hpp>
@@ -18,6 +19,7 @@
 #include <seventhslide/sync/now_utc.hpp>
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/sync/snapshot.hpp>
+#include <seventhslide/sync/snapshot_file.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 
 #include "fault_store.hpp"
@@ -1622,6 +1624,61 @@ TEST_CASE("The gate takes a change file from the member that wrote it", "[sync][
     // Whether a viewer's counts is asked apart.
     CHECK_NOTHROW(gate.changes({"pew", 1}, written({"pew", 1}, pew)));
     CHECK_THROWS_AS(gate.admit_change_file("pew", 1), seventhslide::sync::NotYet);
+}
+
+TEST_CASE("The gate takes a snapshot of what each computer signed, and says whether it may be joined now",
+          "[sync][members][snapshot]")
+{
+    namespace sync = seventhslide::sync;
+    Founded f;
+    const auto laptop = who("laptop");
+    const auto pew = who("pew");
+    const auto stranger = who("stranger");
+    f.admit(laptop);
+    f.admit(pew, Role::Viewer);
+    // Of ``by``'s, holding the first files of each of ``writers``, as they
+    // stamped them.
+    const auto written = [](const Identity& by, const std::vector<const Identity*>& writers) {
+        sync::SnapshotLabel label;
+        label.schema = seventhslide::db::k_schema_version;
+        label.origin = {k_library, by.computer, "2026-12-25T10:00:00Z"};
+        label.machine = by.machine;
+        label.counter = 1;
+        for (const auto* writer : writers) {
+            const auto name = sync::change_file_name(k_library, {writer->machine, 2});
+            const auto text = sync::sign_file(name, "{}", writer->key);
+            label.files[writer->machine] = {2, sync::read_signed(name, text).stamp, {}};
+        }
+        return std::pair(label, sync::write_snapshot_index(label, by.key));
+    };
+    const Gate gate(f.members());
+    const auto [label, text] = written(laptop, {&laptop, &f.church});
+    CHECK(gate.snapshot_label(label.name(), text) == label);
+    CHECK(gate.may_join(label));
+
+    // Not its writer's.
+    CHECK_THROWS_AS(gate.snapshot_label({"church", label.name().files}, text), sync::DamagedFile);
+    // By one who writes none, or is not known.
+    const auto [pews, pews_text] = written(pew, {&laptop});
+    CHECK_THROWS_WITH(gate.snapshot_label(pews.name(), pews_text), ContainsSubstring("may not write snapshots"));
+    CHECK_FALSE(gate.may_join(pews));
+    const auto [strangers, strangers_text] = written(stranger, {&laptop});
+    CHECK_THROWS_AS(gate.snapshot_label(strangers.name(), strangers_text), sync::NotYet);
+    // With files of one not known, or that their computer did not stamp.
+    const auto [unknown, unknown_text] = written(laptop, {&stranger});
+    CHECK_THROWS_AS(gate.snapshot_label(unknown.name(), unknown_text), sync::NotYet);
+    auto forged = label;
+    forged.files.at("church").count = 3;
+    CHECK_THROWS_WITH(gate.snapshot_label(forged.name(), sync::write_snapshot_index(forged, laptop.key)),
+                      ContainsSubstring("did not stamp"));
+
+    // With files that do not count it is let in, and joined by no one.
+    const auto [with_pews, with_pews_text] = written(laptop, {&laptop, &pew});
+    CHECK(gate.snapshot_label(with_pews.name(), with_pews_text) == with_pews);
+    CHECK_FALSE(gate.may_join(with_pews));
+    // Nor is one whose writer writes no more.
+    f.log.set_role("laptop", Role::Viewer, f.admin());
+    CHECK_FALSE(Gate(f.members()).may_join(label));
 }
 
 TEST_CASE("An entry naming a role this SeventhSlide does not know is refused alone", "[sync][members]")

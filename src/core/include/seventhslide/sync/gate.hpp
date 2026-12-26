@@ -80,6 +80,7 @@
 #include "seventhslide/sync/file_bytes.hpp"
 #include "seventhslide/sync/member_list.hpp"
 #include "seventhslide/sync/snapshot.hpp"
+#include "seventhslide/sync/snapshot_file.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
 #include <cstdint>
@@ -198,6 +199,19 @@ public:
     /// Likewise a snapshot's index. It reads only ``text`` and the member
     /// list, so it may run on another thread.
     [[nodiscard]] SnapshotIndex snapshot(const SnapshotName& name, std::string_view text) const;
+    /// The label of the snapshot ``name`` (``snapshot_file.hpp``) from its index:
+    /// its writer may write snapshots, and each count in it is that computer's
+    /// word. It may run on another thread. Throws ``NotYet``, ``DamagedFile`` or
+    /// ``RefusedFile``, or ``std::runtime_error`` for one no computer would
+    /// write. For letting one in: a kept one is refused too once its writer may
+    /// not write.
+    [[nodiscard]] SnapshotLabel snapshot_label(const SnapshotName& name, std::string_view text) const;
+    /// Whether the snapshot whose index says ``label`` may be joined now: its
+    /// writer may write snapshots, and every file in it counts (``may_count``). A
+    /// computer that joined another would hold files the others do not, and what
+    /// it writes next would make them count everywhere. Reads the vouches: the
+    /// thread that owns them only.
+    [[nodiscard]] bool may_join(const SnapshotLabel& label) const;
     /// The part ``sha256`` of a snapshot let in, from ``text``: refused, with
     /// ``std::runtime_error``, unless it is that part and, of this format, a
     /// part whole. On any thread.

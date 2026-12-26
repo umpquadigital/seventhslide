@@ -14,6 +14,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <cstdint>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -122,6 +123,150 @@ TEST_CASE("What contradicts the state kept is kept as it joins, and read again s
         }
         test::check_whole(whole);
     }
+}
+
+TEST_CASE("What a snapshot says that is kept is left out of it, and nothing else", "[db][sync][storage]")
+{
+    for (unsigned seed = 0; seed < 20; ++seed) {
+        CAPTURE(seed);
+        auto db = test::state_library();
+        StateStorage storage(db);
+        test::ChangeSamples samples(seed);
+        samples.uids = 3;
+        samples.machines = {"ada", "ben", "cam"};
+        // Ada's first files, and more; the others are as different as can be.
+        ReplicatedState older;
+        std::int64_t next = 1;
+        const auto adas = [&](ReplicatedState into) {
+            for (const auto& file : samples.capture({"ada", next})) {
+                join(into, changes_of(file));
+                next = file.file.sequence + 1;
+            }
+            drop_values_past_rescue(into);
+            return into;
+        };
+        older = adas(adas(std::move(older)));
+        const auto newer = adas(older);
+        ReplicatedState another;
+        for (const auto& file : samples.capture({"ada", 1})) {
+            join(another, changes_of(file));
+        }
+
+        auto held = storage.load();
+        storage.fold(held, older);
+        held = storage.load();
+        const auto left_of = [&](ReplicatedState snapshot) {
+            storage.leave_out_known(held, snapshot);
+            return snapshot;
+        };
+        const auto nothing = left_of(older);
+        CHECK(nothing.records.empty());
+        CHECK(nothing.values.empty());
+        CHECK(nothing.deletes.empty());
+        CHECK(nothing.contexts.empty());
+        CHECK(nothing.contents.empty());
+        CHECK(nothing.absorbed == older.absorbed);
+        for (const auto* snapshot : {&newer, &std::as_const(another)}) {
+            auto whole = older;
+            join(whole, *snapshot);
+            auto by_less = older;
+            join(by_less, left_of(*snapshot));
+            CHECK(by_less == whole);
+        }
+    }
+}
+
+TEST_CASE("A delete or a value of a snapshot's stays in it unless it is kept just so", "[db][sync][storage]")
+{
+    const RecordId song{"songs", uid('1')};
+    auto db = test::state_library();
+    StateStorage storage(db);
+    auto held = storage.load();
+    Computer ada("ada");
+
+    SECTION("a delete of which one file of two is here, with all it names")
+    {
+        const RecordId second{"songs", uid('2')};
+        ada.create(song, {{"title", "Hope"}});
+        ada.create(second, {{"title", "Joy"}});
+        ada.send();
+        ada.remove({song, second});
+        ada.send(true);
+        REQUIRE(ada.sent().back().size() == 2);
+        storage.fold(held, changes_of(ada.sent().front().front()));
+        storage.fold(held, changes_of(ada.sent().back().front()));
+        REQUIRE(held.records.at(song) == ada.state().records.at(song));
+
+        auto snapshot = ada.state();
+        storage.leave_out_known(held, snapshot);
+        CHECK(snapshot.deletes == ada.state().deletes);
+        CHECK(snapshot.records.contains(song));
+        CHECK(snapshot.records.contains(second));
+    }
+    SECTION("another value in the same file")
+    {
+        ada.create(song, {{"title", "Hope"}});
+        ada.send();
+        storage.fold(held, changes_of(ada.sent().front().front()));
+        Computer copy("ada");
+        copy.create(song, {{"title", "Joy"}});
+        copy.send();
+        REQUIRE(held.records.at(song) == copy.state().records.at(song));
+
+        auto snapshot = copy.state();
+        storage.leave_out_known(held, snapshot);
+        CHECK(snapshot.records.contains(song));
+        CHECK(snapshot.values.at(song).fields.at("title").value == "Joy");
+    }
+}
+
+TEST_CASE("A state put in place of another is kept alone", "[db][sync][storage]")
+{
+    test::ChangeSamples samples(1);
+    samples.machines = {"ada", "ben"};
+    const auto of = [&](const std::string& machine) {
+        ReplicatedState out;
+        std::int64_t next = 1;
+        for (int goes = 0; goes < 5; ++goes) {
+            for (const auto& file : samples.capture({machine, next})) {
+                join(out, changes_of(file));
+                next = file.file.sequence + 1;
+            }
+        }
+        drop_values_past_rescue(out);
+        return out;
+    };
+    auto db = test::state_library();
+    StateStorage storage(db);
+    auto held = storage.load();
+    storage.fold(held, of("ada"));
+    storage.keep_stamps({{{"ada", 5}, {"a", "a"}}});
+    const auto whole = of("ben");
+    auto state = whole;
+    storage.replace(state);
+    CHECK(state.contents.empty());
+    check_same(storage, state, whole);
+    check_same(storage, storage.load(), whole);
+    CHECK(storage.stamps().empty());
+    CHECK(db.query_int("SELECT COUNT(*) FROM state_contents") == static_cast<int>(whole.contents.size()));
+    CHECK(db.query_int("SELECT COUNT(*) FROM state_contexts") == static_cast<int>(whole.contexts.size()));
+}
+
+TEST_CASE("The stamp kept is of a computer's last file, the least of two", "[db][sync][storage]")
+{
+    auto db = test::state_library();
+    StateStorage storage(db);
+    const auto keeps = [&](const sync::FileId& file, const sync::Stamp& stamp, const sync::Stamps& then) {
+        storage.keep_stamps({{file, stamp}});
+        CHECK(storage.stamps() == then);
+    };
+    keeps({"ada", 2}, {"5", "5"}, {{{"ada", 2}, {"5", "5"}}});
+    keeps({"ada", 1}, {"1", "1"}, {{{"ada", 2}, {"5", "5"}}});
+    keeps({"ada", 2}, {"6", "1"}, {{{"ada", 2}, {"5", "5"}}});
+    keeps({"ada", 2}, {"5", "4"}, {{{"ada", 2}, {"5", "4"}}});
+    keeps({"ada", 2}, {"4", "9"}, {{{"ada", 2}, {"4", "9"}}});
+    keeps({"ada", 3}, {"9", "9"}, {{{"ada", 3}, {"9", "9"}}});
+    keeps({"ben", 1}, {"1", "1"}, {{{"ada", 3}, {"9", "9"}}, {{"ben", 1}, {"1", "1"}}});
 }
 
 TEST_CASE("Another's older change to a record not read keeps the later one", "[db][sync][storage]")
