@@ -8,7 +8,7 @@ import "../js/MultiSelect.js" as MultiSelect
 // is the tab's: by default to the service column or a stack's tab
 // (``dragStarted``: the tab begins it with what it carries; Shift held at a
 // tab's drop sends it live), and a media tab's own moves in its folders
-// (MediaBrowserEntryArea). The press state is the tab's (``pressX``,
+// (MediaBrowserItem). The press state is the tab's (``pressX``,
 // ``libDragging``), so one drag runs at a time. A press gives the tab the
 // keys.
 ClickArea {

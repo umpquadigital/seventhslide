@@ -40,7 +40,7 @@ MediaBrowserActions {
         root.serviceHost.cancelLibAddDrag()
     }
 
-    // An entry's press (MediaBrowserEntryArea): its drag moves entries here,
+    // An entry's press (MediaBrowserItem): its drag moves entries here,
     // or carries them out. ``item`` is the entry's press.
     function rowDragMoved(item, mx, my) {
         const p = item.mapToItem(root, mx, my)

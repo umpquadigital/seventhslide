@@ -62,7 +62,6 @@ qt_add_qml_module(seventhslide_ui
         operator/MediaBrowser.qml
         operator/MediaBrowserActions.qml
         operator/MediaBrowserEntries.qml
-        operator/MediaBrowserEntryArea.qml
         operator/MediaBrowserItem.qml
         operator/MediaBrowserMove.qml
         operator/MediaBrowserRow.qml
