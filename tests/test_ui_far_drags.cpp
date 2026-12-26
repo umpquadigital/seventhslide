@@ -42,6 +42,7 @@ using seventhslide::test::centre_of;
 using seventhslide::test::insert_song;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
+using seventhslide::test::made_row;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::row_of;
@@ -49,16 +50,6 @@ using seventhslide::test::wait_until;
 using namespace seventhslide::test::ui;
 
 namespace {
-
-/// Whether ``view`` has row ``index`` made among the rows it shows or keeps
-/// near them.
-bool made(QQuickItem* view, int index)
-{
-    QQuickItem* item = nullptr;
-    REQUIRE(QMetaObject::invokeMethod(view, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item),
-                                      Q_ARG(int, index)));
-    return item != nullptr;
-}
 
 /// Press at ``from`` in ``view`` and move up past a drag's threshold (in time
 /// too: the library's drags wait a moment). The press leaves the view where
@@ -83,7 +74,7 @@ void scroll_away(QQuickItem* view, int held)
 {
     REQUIRE(QMetaObject::invokeMethod(view, "positionViewAtBeginning"));
     laid_out(view->window());
-    CHECK_FALSE(made(view, held - 1));
+    CHECK(made_row(view, held - 1) == nullptr);
     CHECK(view->property("currentIndex").toInt() == held);
     CHECK(view->property("currentItem").value<QQuickItem*>() != nullptr);
 }

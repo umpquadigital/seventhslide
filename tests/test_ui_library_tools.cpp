@@ -2965,8 +2965,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     // The list knows its rows at once and shows them at its next layout: until
     // then the first row is still the one the search left (Camera 2).
     REQUIRE(QTest::qWaitFor([&] {
-        QQuickItem* first = nullptr;
-        QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, first), Q_ARG(int, 0));
+        QQuickItem* first = seventhslide::test::made_row(list, 0);
         return list->property("count").toInt() == 2 && first != nullptr
                && visible_text_under(first, QStringLiteral("STAGE (Camera 1)")) != nullptr;
     }, 5000));
@@ -3009,9 +3008,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     CHECK(facade.library_show().session().focused_stack().program.scene_extras().live.value().source == "ndi:STAGE (Camera 2)");
     // Each row shows its thumbnail.
     const auto thumb_shown = [&](int at_row) {
-        QQuickItem* shown_row = nullptr;
-        QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, shown_row),
-                                  Q_ARG(int, at_row));
+        const QQuickItem* shown_row = seventhslide::test::made_row(list, at_row);
         const QQuickItem* thumb = shown_row != nullptr
                                       ? shown_row->findChild<QQuickItem*>(QStringLiteral("liveThumb"))
                                       : nullptr;

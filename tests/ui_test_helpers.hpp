@@ -286,16 +286,24 @@ inline void laid_out(const QQuickWindow* window)
     }
 }
 
+/// Row ``index`` of ``view`` if the view has made it, else null. The window is
+/// not laid out first: that may make the row.
+inline QQuickItem* made_row(QQuickItem* view, int index)
+{
+    QQuickItem* item = nullptr;
+    const char* method = view->inherits("QQuickRepeater") ? "itemAt" : "itemAtIndex";
+    REQUIRE(QMetaObject::invokeMethod(view, method, Q_RETURN_ARG(QQuickItem*, item),
+                                      Q_ARG(int, index)));
+    return item;
+}
+
 /// Row ``index`` of ``view`` (from list_view_of), once its window is laid
 /// out: a view makes, moves and lets go of its rows as it lays out, so a row
 /// looked up before that may be gone after.
 inline QQuickItem* row_of(QQuickItem* view, int index)
 {
     laid_out(view->window());
-    QQuickItem* item = nullptr;
-    const char* method = view->inherits("QQuickRepeater") ? "itemAt" : "itemAtIndex";
-    REQUIRE(QMetaObject::invokeMethod(view, method, Q_RETURN_ARG(QQuickItem*, item),
-                                      Q_ARG(int, index)));
+    QQuickItem* item = made_row(view, index);
     INFO("row " << index);
     REQUIRE(item != nullptr);
     return item;
