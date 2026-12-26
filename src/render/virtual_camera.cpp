@@ -3,7 +3,6 @@
 #include <seventhslide/render/pixel_pack.hpp>
 #include <seventhslide/util/frame_ratio.hpp>
 
-#include <QColor>
 #include <QDir>
 
 #include <algorithm>

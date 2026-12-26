@@ -33,7 +33,6 @@
 #include "seventhslide/render/scene_presenter.hpp"
 
 #include <QColor>
-#include <QImage>
 #include <QQuickItem>
 
 #include <chrono>

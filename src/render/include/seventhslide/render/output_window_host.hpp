@@ -28,7 +28,6 @@
 #include <QRect>
 #include <QSet>
 #include <QTimer>
-#include <QSize>
 #include <QString>
 #include <QStringList>
 

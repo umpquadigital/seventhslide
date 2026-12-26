@@ -4,8 +4,6 @@
 #include <seventhslide/render/ndi_abi.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 
-#include <algorithm>
-#include <cstring>
 #include <utility>
 
 namespace seventhslide::render {
