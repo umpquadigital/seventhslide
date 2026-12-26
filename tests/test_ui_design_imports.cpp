@@ -15,6 +15,7 @@
 #include "output_settings_controller.hpp"
 #include "facade_all.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 #include "theme_controller.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -55,11 +56,16 @@ using seventhslide::test::is_qml_type;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::newest_freeform;
+using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
+using seventhslide::test::point_in;
 using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
 using seventhslide::test::visible_items_of;
+using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
+using seventhslide::test::wait_until;
+using seventhslide::test::wheel;
 using seventhslide::test::write_file;
 
 namespace {
@@ -708,6 +714,13 @@ TEST_CASE("The slide editor takes the canvas keyboard shortcuts", "[ui][design][
         const auto editor = open_theme_design(facade, ui, "song");
         auto* objects = facade.slideEdit()->objects();
         const auto before = objects->canvasObjects().size();
+
+        // With nothing selected there is nothing to copy, and nothing to say.
+        objects->clearSelection();
+        REQUIRE(QMetaObject::invokeMethod(editor.window, "forceActiveFocus"));
+        QTest::keyClick(ui.window(), Qt::Key_C, Qt::ControlModifier);
+        CHECK(editor.state->property("statusMessage").toString().isEmpty());
+
         REQUIRE(objects->insert(QStringLiteral("shape")).isEmpty());
         const auto shape = objects->selection().value(QStringLiteral("id")).toString();
         REQUIRE(QMetaObject::invokeMethod(editor.window, "forceActiveFocus"));
@@ -738,6 +751,13 @@ TEST_CASE("The slide editor takes the canvas keyboard shortcuts", "[ui][design][
         auto* objects = facade.slideEdit()->objects();
         OperatorUi ui(facade);
         const auto editor = open_slide_editor(ui);
+
+        // With no box selected the slide is copied.
+        REQUIRE(QMetaObject::invokeMethod(editor.window, "forceActiveFocus"));
+        QTest::keyClick(ui.window(), Qt::Key_C, Qt::ControlModifier);
+        CHECK(editor.state->property("statusMessage").toString()
+              == QStringLiteral("Slide copied to clipboard"));
+
         REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
         REQUIRE(QMetaObject::invokeMethod(editor.window, "forceActiveFocus"));
 
@@ -972,6 +992,79 @@ TEST_CASE("Dragging a slide in the Freeform sorter reorders the slides", "[ui][f
     drag(ui.window(), centre_of(first), lower_last);
 
     CHECK(slide_ids() == QStringList{before[1], before[2], before[0]});
+    ui.check_no_warnings();
+}
+
+// A deck longer than the sorter: the wheel scrolls it as it does any list, and
+// a slide dragged scrolls it at the view's edges alone.
+TEST_CASE("The Freeform sorter scrolls a long deck", "[ui][freeform][drag]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    new_freeform(facade, "Long");
+    auto* slides = facade.slideEdit()->slides();
+    QStringList ids{slides->currentId()};
+    for (int i = 1; i < 30; ++i) {
+        REQUIRE(slides->insert().isEmpty());
+        ids << slides->currentId();
+    }
+    OperatorUi ui(facade);
+    const auto editor = open_slide_editor(ui);
+    QQuickItem* sorter = list_view_of(editor.window, slides->list());
+    REQUIRE(sorter != nullptr);
+    // The scroll bar takes its room a moment after the rows are laid out, and
+    // the rows are lower for it.
+    REQUIRE(wait_until([&] {
+        const auto bars = visible_qml_items_of(sorter, "AppScrollBar");
+        return !bars.isEmpty() && bars.front()->property("reservedWidth").toInt() > 0
+            && sorter->property("contentHeight").toDouble() > 2 * sorter->height();
+    }));
+    laid_out(ui.window());
+    const auto scrolled = [&] { return sorter->property("contentY").toDouble(); };
+    REQUIRE(sorter->setProperty("contentY", 0));
+
+    SECTION("by the wheel")
+    {
+        wheel(ui.window(), centre_of(sorter), -120);
+        CHECK(wait_until([&] { return scrolled() > 20; }));
+    }
+    SECTION("by a slide dragged to its edge")
+    {
+        // More than a view's height down, and short of the end.
+        const double end = sorter->property("contentHeight").toDouble() - sorter->height();
+        const double from = end - 60;
+        REQUIRE(from > sorter->height() + 60);
+        REQUIRE(sorter->setProperty("contentY", from));
+        QObject* pane = need_qml_object(editor.window, "SlideSorter");
+        const QPoint middle = centre_of(sorter);
+        REQUIRE(scrolled() == from);
+        QTest::mousePress(ui.window(), Qt::LeftButton, {}, middle);
+        QTest::mouseMove(ui.window(), middle + QPoint(0, 10));
+        QTest::mouseMove(ui.window(), middle + QPoint(0, 20));
+        REQUIRE(pane->property("sorterDragging").toBool());
+        CHECK(scrolled() == from);
+
+        // The label is under the pointer.
+        const int dragged = pane->property("sorterDragSlide").toInt();
+        QQuickItem* label = visible_text_under(sorter, QStringLiteral("Slide %1").arg(dragged + 1));
+        REQUIRE(label != nullptr);
+        CHECK(std::abs(centre_of(label).y() - (middle.y() + 20)) <= 1);
+
+        const QPoint top = point_in(sorter, QPointF(sorter->width() / 2, 0));
+        QTest::mouseMove(ui.window(), top + QPoint(0, 10));
+        CHECK(scrolled() < from);
+
+        // Above the view it drops at the first slide that shows.
+        QTest::mouseMove(ui.window(), QPoint(top.x(), 1));
+        const double row = (sorter->property("contentHeight").toDouble()
+                            + sorter->property("spacing").toDouble()) / slides->count();
+        const int shown = static_cast<int>(scrolled() / row);
+        const int drop = pane->property("sorterDropInsertBefore").toInt();
+        CHECK((drop == shown || drop == shown + 1));
+        QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, QPoint(top.x(), 1));
+        slides->select(drop);
+        CHECK(slides->currentId() == ids.at(dragged));
+    }
     ui.check_no_warnings();
 }
 

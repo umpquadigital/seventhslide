@@ -60,9 +60,9 @@ Item {
         dialog.closeEdits()
     }
     function cancelEditor() {
+        // Typing ends while its document is still open.
         root.closeOverlays()
-        fieldsWindow.hide()
-        dialog.cancel()
+        root.edit.cancel()
     }
     /// Cancel as the operator asks for it: unsaved work is not lost unasked.
     function requestCancel() {
@@ -74,12 +74,12 @@ Item {
     function saveEditor() {
         // A drag still in hand lands first, as typing does.
         stage.finishGesture()
-        if (dialog.save())
-            fieldsWindow.hide()
+        dialog.save()
     }
     /// The editing begins as the window shows and ends as it hides. Made the
     /// first time a document opens (Main's LazyLoader), it may be showing
-    /// already when it is made.
+    /// already when it is made. However it closes (saved, canceled, or from
+    /// the session), this puts away all that was open over it.
     property bool begun: false
     function followShown() {
         if (root.visible === root.begun)
@@ -586,7 +586,7 @@ Item {
         id: canvasKeys
         editor: root.edit ? root.edit.objects : null
         active: !dialog.textEditing && dialog.cueInlineRenameIndex < 0 && !fieldsWindow.open
-        copyWithoutSelection: function () { return dialog.isFreeform ? root.edit.slides.copy() : "" }
+        copyWithoutSelection: dialog.isFreeform ? function () { return root.edit.slides.copy() } : null
         copiedWithoutSelection: function () {
             const n = root.edit.slides.selectedCount()
             return n > 1 ? qsTr("%n slides copied to clipboard", "", n) : qsTr("Slide copied to clipboard")

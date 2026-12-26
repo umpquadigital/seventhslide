@@ -589,7 +589,6 @@ QtObject {
 
     // ---- slides, cues, fields --------------------------------------------
     property int cueInlineRenameIndex: -1
-    property bool cueInlineRenameFocused: false
     property string cueInlineRenameDraft: ""
     /// The files being brought in, and those waiting for typing or a drag
     /// on the stage to end before they change the selection.
@@ -695,7 +694,6 @@ QtObject {
         state.edit.cues.select(cueIndex)
         state.cueInlineRenameDraft = String(state.edit.cues.current.words || "")
         state.cueInlineRenameIndex = cueIndex
-        state.cueInlineRenameFocused = true
         state.cueShown(cueIndex)
     }
     function commitCueInlineRename() {
@@ -704,7 +702,6 @@ QtObject {
         const text = state.cueInlineRenameDraft
         const index = state.cueInlineRenameIndex
         state.cueInlineRenameIndex = -1
-        state.cueInlineRenameFocused = false
         if (!state.edit)
             return
         if (state.edit.cues.index !== index)
@@ -713,7 +710,6 @@ QtObject {
     }
     function cancelCueInlineRename() {
         state.cueInlineRenameIndex = -1
-        state.cueInlineRenameFocused = false
         state.cueInlineRenameDraft = ""
     }
     /// Move slide ``from`` to sit after cue ``lastCue``. True when the move
@@ -818,22 +814,12 @@ QtObject {
         state.cancelCueInlineRename()
         state.endTextEdit(true)
     }
-    function cancel() {
-        state.end()
-        if (state.edit)
-            state.edit.cancel()
-    }
-    /// Save, typing and a cue rename in progress included. False, with the
-    /// reason in the footer, when it was refused.
+    /// Save, typing and a cue rename in progress included. When it is refused,
+    /// the footer says why.
     function save() {
         state.endTextEdit(true)
         state.commitCueInlineRename()
-        if (!state.edit)
-            return false
-        if (!state.report(state.edit.save()))
-            return false
-        state.imports.clear()
-        return true
+        state.report(state.edit.save())
     }
     readonly property Connections editorWatch: Connections {
         target: state.edit

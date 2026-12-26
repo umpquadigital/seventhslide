@@ -21,8 +21,8 @@ QtObject {
     /// What Copy does with nothing selected, or null for nothing (the Freeform
     /// editor copies the slides picked). Returns the editor's error string.
     property var copyWithoutSelection: null
-    /// What to say when that copy went through.
-    property var copiedWithoutSelection: function () { return qsTr("Slide copied to clipboard") }
+    /// Gives what to say when that copy went through.
+    property var copiedWithoutSelection: null
 
     /// An edit's answer: "" when it went through, else why it was refused.
     signal answered(string error)
