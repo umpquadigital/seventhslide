@@ -20,9 +20,9 @@
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "theme_controller.hpp"
+#include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
-#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/model/content.hpp>
@@ -68,6 +68,7 @@ using seventhslide::test::type_text;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_named;
+using seventhslide::test::ui::image_folder;
 
 TEST_CASE("The dialog on a library that does not open comes back after it was closed", "[ui][library]")
 {
@@ -164,16 +165,8 @@ TEST_CASE("Operator shortcuts stand down while a modal is open", "[ui][shortcuts
     MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
 
-    using seventhslide::db::MediaKind;
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "a.png", "A");
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "b.png", "B");
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "c.png", "C");
-    const auto folder_id = facade.media_repo()->folders(MediaKind::Image).create("Pack");
-    for (const char* file : {"a.png", "b.png", "c.png"}) {
-        (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
-    }
-    facade.refresh_library();
-    REQUIRE(facade.library_show().live()->playImageFolder(static_cast<qint64>(folder_id)));
+    const auto folder_id = image_folder(facade, "Pack", {"a.png", "b.png", "c.png"});
+    REQUIRE(facade.library_show().live()->playImageFolder(folder_id));
     REQUIRE(facade.library_show().program()->totalLines() == 3);
 
     OperatorUi ui(facade);
@@ -1146,15 +1139,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
 {
     MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    using seventhslide::db::MediaKind;
-    for (const char* file : {"a.png", "b.png", "c.png"}) {
-        facade.media_repo()->upsert_file(MediaKind::Image, file, file);
-    }
-    const auto folder_id = facade.media_repo()->folders(MediaKind::Image).create("Pack");
-    for (const char* file : {"a.png", "b.png", "c.png"}) {
-        (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
-    }
-    facade.refresh_library();
+    const auto folder_id = image_folder(facade, "Pack", {"a.png", "b.png", "c.png"});
     const auto main = facade.library_show().stacks()->focusedStackId();
 
     OperatorUi ui(facade);
@@ -1186,7 +1171,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     CHECK_FALSE(take->isEnabled());
 
     // Cued: the Preview has it, the outputs not.
-    REQUIRE(facade.library_show().live()->playImageFolder(static_cast<qint64>(folder_id)));
+    REQUIRE(facade.library_show().live()->playImageFolder(folder_id));
     QTest::qWait(20);
     CHECK(facade.library_show().preview()->totalLines() == 3);
     CHECK_FALSE(facade.library_show().program()->occupied());
@@ -1220,7 +1205,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     // Transition's ▾ (its right edge): a Fade's length, kept on this
     // computer, and a take by the Fade, what was live going back to the
     // Preview where it was.
-    REQUIRE(facade.library_show().live()->playImageFolder(static_cast<qint64>(folder_id)));
+    REQUIRE(facade.library_show().live()->playImageFolder(folder_id));
     QTest::qWait(20);
     const int was_live = facade.library_show().program()->lineCursor();
     REQUIRE(was_live > 0);
@@ -1582,18 +1567,14 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
 {
     MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    using seventhslide::db::MediaKind;
     // Two folders of forty pictures each: more rows than a well shows.
     std::vector<qint64> folders;
     for (const char* folder : {"First", "Second"}) {
-        const auto folder_id = facade.media_repo()->folders(MediaKind::Image).create(folder);
+        std::vector<std::string> files;
         for (int i = 0; i < 40; ++i) {
-            const std::string file = std::string(folder) + "-" + std::to_string(i) + ".png";
-            facade.media_repo()->upsert_file(MediaKind::Image, file, file);
-            (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
+            files.push_back(std::string(folder) + "-" + std::to_string(i) + ".png");
         }
-        facade.refresh_library();
-        folders.push_back(static_cast<qint64>(folder_id));
+        folders.push_back(image_folder(facade, folder, files));
     }
     const auto main = facade.library_show().stacks()->focusedStackId();
     REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());

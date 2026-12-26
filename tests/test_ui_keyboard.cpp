@@ -10,6 +10,7 @@
 #include "stack_controller.hpp"
 #include "test_qml.hpp"
 #include "timers_controller.hpp"
+#include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -1447,14 +1448,8 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
 {
     MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    using seventhslide::db::MediaKind;
-    const auto folder = facade.media_repo()->folders(MediaKind::Image).create("Pack");
-    for (const char* file : {"a.png", "b.png", "c.png", "d.png"}) {
-        facade.media_repo()->upsert_file(MediaKind::Image, file, file);
-        (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder, file);
-    }
-    facade.refresh_library();
-    REQUIRE(facade.library_show().live()->playImageFolder(static_cast<qint64>(folder)));
+    const auto folder = seventhslide::test::ui::image_folder(facade, "Pack", {"a.png", "b.png", "c.png", "d.png"});
+    REQUIRE(facade.library_show().live()->playImageFolder(folder));
     auto* program = facade.library_show().program();
     REQUIRE(program->totalLines() == 4);
 

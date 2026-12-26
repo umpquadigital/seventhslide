@@ -332,14 +332,11 @@ TEST_CASE("A media row dragged to another place in its scrolled list moves there
     BuiltFacade facade(dir.path);
     constexpr auto kind = seventhslide::db::MediaKind::Image;
     // A folder's files keep the order they are put in: "img000" .. "img119".
-    const auto folder = facade.media_repo()->folders(kind).create("Backgrounds");
-    REQUIRE(folder > 0);
+    std::vector<std::string> files;
     for (int n = 0; n < 120; ++n) {
-        const auto name = "img" + three_digits(n) + ".png";
-        facade.media_repo()->upsert_file(kind, name, name);
-        (void)facade.media_repo()->add_folder_item(kind, folder, name);
+        files.push_back("img" + three_digits(n) + ".png");
     }
-    facade.refresh_library();
+    const auto folder = image_folder(facade, "Backgrounds", files);
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     facade.media()->library_for(kind).setFolder(folder);
 
