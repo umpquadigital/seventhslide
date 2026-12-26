@@ -88,6 +88,18 @@ void focus_topics(QObject* dialog, QObject* state)
     REQUIRE(QMetaObject::invokeMethod(need_qml_object(dialog, "TagField"), "focusInput"));
 }
 
+/// Saves the song in the editor, which closes, and reads it back.
+seventhslide::model::Song saved_song(DiskFacade& facade, QObject* dialog, const QObject* state,
+                                     std::int64_t id)
+{
+    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    INFO("error: " << state->property("errorText").toString().toStdString());
+    CHECK_FALSE(dialog->property("open").toBool());
+    const auto saved = facade.song_repo()->get(id);
+    REQUIRE(saved);
+    return *saved;
+}
+
 /// The code of the chip picked in the play order, or nothing. ``state`` is the
 /// editor's.
 QString picked_chip(const QObject& state)
@@ -1120,9 +1132,7 @@ TEST_CASE("The song editor keeps the default arrangement's stored name", "[ui][s
     CHECK(arrangement().value(QStringLiteral("name")).toString()
           == QString::fromUtf8(seventhslide::theme::k_default_arrangement_name));
 
-    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
-    INFO("error: " << state->property("errorText").toString().toStdString());
-    CHECK(facade.song_repo()->get(id)->theme_map == nlohmann::json::object());
+    CHECK(saved_song(facade, dialog, state, id).theme_map == nlohmann::json::object());
     ui.check_no_warnings();
 }
 
@@ -1343,15 +1353,12 @@ TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
     QTest::qWait(20);
     CHECK(checked_at(0) == QList<bool>{false, false, false, true, false});
 
-    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
-    INFO("error: " << state->property("errorText").toString().toStdString());
-    const auto saved = facade.song_repo()->get(id);
-    REQUIRE(saved);
-    REQUIRE(saved->authors.size() == 2);
-    CHECK(saved->authors[0].name == "Anon");
-    CHECK(saved->authors[0].roles == std::vector<seventhslide::model::AuthorRole>{{"arrangement", ""}});
-    CHECK(saved->authors[1].name == "John Newton");
-    CHECK(saved->authors[1].roles
+    const auto saved = saved_song(facade, dialog, state, id);
+    REQUIRE(saved.authors.size() == 2);
+    CHECK(saved.authors[0].name == "Anon");
+    CHECK(saved.authors[0].roles == std::vector<seventhslide::model::AuthorRole>{{"arrangement", ""}});
+    CHECK(saved.authors[1].name == "John Newton");
+    CHECK(saved.authors[1].roles
           == std::vector<seventhslide::model::AuthorRole>{{"music", ""}, {"other", ""}});
     ui.check_no_warnings();
 }
@@ -1464,14 +1471,11 @@ TEST_CASE("The song editor keeps a song's songbooks and meter", "[ui][song-edit]
     CHECK(books->count() == 2);
 
     REQUIRE(state->setProperty("meterText", QStringLiteral("8.7.8.7 D")));
-    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
-    INFO("error: " << state->property("errorText").toString().toStdString());
-    const auto saved = facade.song_repo()->get(id);
-    REQUIRE(saved);
-    CHECK(saved->songbooks
+    const auto saved = saved_song(facade, dialog, state, id);
+    CHECK(saved.songbooks
           == std::vector<seventhslide::model::SongbookEntry>{{"Hymnal", "45", "Slane"},
                                                              {"Psalter", "12", "Old 100th"}});
-    CHECK(saved->meter == "8.7.8.7 D");
+    CHECK(saved.meter == "8.7.8.7 D");
     ui.check_no_warnings();
 }
 
@@ -1512,14 +1516,11 @@ TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song
     QTest::qWait(10);
     CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("Plays G shapes")) != nullptr);
 
-    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
-    INFO("error: " << state->property("errorText").toString().toStdString());
-    auto saved = facade.song_repo()->get(id);
-    REQUIRE(saved);
-    CHECK(saved->key == "G");
-    CHECK(saved->transpose == 2);
-    CHECK(saved->capo == 2);
-    CHECK(saved->lyrics == song.lyrics);
+    auto saved = saved_song(facade, dialog, state, id);
+    CHECK(saved.key == "G");
+    CHECK(saved.transpose == 2);
+    CHECK(saved.capo == 2);
+    CHECK(saved.lyrics == song.lyrics);
 
     // Opened again: as saved. Rewrite asks first.
     REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
@@ -1540,13 +1541,11 @@ TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song
     CHECK_FALSE(confirm->property("open").toBool());
     CHECK(state->property("keyText").toString() == QStringLiteral("A"));
     CHECK(state->property("transposeSteps").toInt() == 0);
-    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
-    saved = facade.song_repo()->get(id);
-    REQUIRE(saved);
-    CHECK(saved->key == "A");
-    CHECK(saved->transpose == 0);
-    CHECK(saved->capo == 2);
-    CHECK(saved->lyrics == "---[Verse:1]---\n[A]Amazing [D]grace how [E7]sweet\n");
+    saved = saved_song(facade, dialog, state, id);
+    CHECK(saved.key == "A");
+    CHECK(saved.transpose == 0);
+    CHECK(saved.capo == 2);
+    CHECK(saved.lyrics == "---[Verse:1]---\n[A]Amazing [D]grace how [E7]sweet\n");
     ui.check_no_warnings();
 }
 
@@ -1600,16 +1599,13 @@ TEST_CASE("The song editor rewrites the chords from either view", "[ui][song-edi
     REQUIRE(QMetaObject::invokeMethod(state, "rewriteChordsAsPlayed"));
     QTest::qWait(30);
     CHECK(state->property("selectedVerse").toInt() == 0);
-    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
-    INFO("error: " << state->property("errorText").toString().toStdString());
-    const auto saved = facade.song_repo()->get(id);
-    REQUIRE(saved);
-    CHECK(saved->key == "A");
-    CHECK(saved->transpose == 0);
-    CHECK(saved->verse_order == "V1 V2");
-    INFO("lyrics: " << saved->lyrics);
-    CHECK(saved->lyrics.find("[A]Amazing [D]graces\n") != std::string::npos);
-    CHECK(saved->lyrics.find("[E]How sweet") != std::string::npos);
+    const auto saved = saved_song(facade, dialog, state, id);
+    CHECK(saved.key == "A");
+    CHECK(saved.transpose == 0);
+    CHECK(saved.verse_order == "V1 V2");
+    INFO("lyrics: " << saved.lyrics);
+    CHECK(saved.lyrics.find("[A]Amazing [D]graces\n") != std::string::npos);
+    CHECK(saved.lyrics.find("[E]How sweet") != std::string::npos);
     ui.check_no_warnings();
 }
 
@@ -1648,11 +1644,9 @@ TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
           == QStringLiteral("G♭"));
     CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("+2 from E")) != nullptr);
 
-    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
-    auto saved = facade.song_repo()->get(id);
-    REQUIRE(saved);
-    CHECK(saved->transpose == 2);
-    CHECK(saved->play_spelling == seventhslide::music::Spelling::Flats);
+    auto saved = saved_song(facade, dialog, state, id);
+    CHECK(saved.transpose == 2);
+    CHECK(saved.play_spelling == seventhslide::music::Spelling::Flats);
 
     // Down to as written: the choice goes with the move.
     REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
@@ -2052,12 +2046,9 @@ TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][son
     CHECK(state->property("topics").toStringList().size() == 2);
 
     REQUIRE(state->setProperty("commentsText", QStringLiteral("Choir sings v2.")));
-    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
-    INFO("error: " << state->property("errorText").toString().toStdString());
-    const auto saved = facade.song_repo()->get(id);
-    REQUIRE(saved);
-    CHECK(saved->topics == std::vector<std::string>{"Christmas", "Advent"});
-    CHECK(saved->comments == "Choir sings v2.");
+    const auto saved = saved_song(facade, dialog, state, id);
+    CHECK(saved.topics == std::vector<std::string>{"Christmas", "Advent"});
+    CHECK(saved.comments == "Choir sings v2.");
     ui.check_no_warnings();
 }
 
