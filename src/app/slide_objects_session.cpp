@@ -28,6 +28,7 @@
 #include <QTime>
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 namespace seventhslide::app {
@@ -88,12 +89,15 @@ SlideObjectsSession::SlideObjectsSession(SlideEditSession& owner)
     , owner_(owner)
     , canvas_(&owner.freeform_)
 {
-    connect(this, &SlideObjectsSession::documentChanged, this, [this] {
-        canvas_objects_ = build_canvas_objects();
-        canvas_model_.apply(canvas_objects_);
-        emit canvasObjectsChanged();
-    });
+    connect(this, &SlideObjectsSession::documentChanged, this, &SlideObjectsSession::rebuild_canvas);
     connect(this, &SlideObjectsSession::selectionChanged, this, &SlideObjectsSession::clockTimersChanged);
+}
+
+void SlideObjectsSession::rebuild_canvas()
+{
+    canvas_objects_ = build_canvas_objects();
+    canvas_model_.apply(canvas_objects_);
+    emit canvasObjectsChanged();
 }
 
 QString SlideObjectsSession::draw(const QVariantList& points, bool smooth, bool closed)
@@ -399,6 +403,7 @@ QVariantList SlideObjectsSession::build_canvas_objects() const
     const std::vector<int> empty_map;
     const auto& line_to_slide = deck ? deck->line_to_slide : empty_map;
     const int cue_index = editor.cue_index();
+    std::optional<freeform::Document> laid_out;  // made for the first cue-linked box
     for (const auto& obj : slide->objects) {
         QVariantMap m = object_map(obj);
         // The canvas shows what the object will read on screen, so an
@@ -417,7 +422,10 @@ QVariantList SlideObjectsSession::build_canvas_objects() const
             text = clock_text(obj).toStdString();
         } else if (obj.type == freeform::ObjectType::Text && obj.cue_linked && doc.line_control
                    && deck) {
-            auto resolved = freeform::resolved_object_text(doc, *deck, slide_index, obj,
+            if (!laid_out) {
+                laid_out = owner_.document_to_lay_out();
+            }
+            auto resolved = freeform::resolved_object_text(*laid_out, *deck, slide_index, obj,
                                                            owner_.previews_.measurer(), cue_index);
             text = std::move(resolved.markup);
             if (std::ranges::any_of(resolved.gaps_above, [](int gap) { return gap > 0; })) {

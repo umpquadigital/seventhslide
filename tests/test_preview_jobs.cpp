@@ -585,4 +585,8 @@ TEST_CASE("A service's thumbnail is its first slide, kept until what it is drawn
     CHECK(key_of(moved) != key);
     facade.previews().bump_theme_revision();
     CHECK(key_of(thumbs->thumbUrl(service)) != key_of(moved));
+    // Nor does another organization name, which a theme may show.
+    const QString unnamed = thumbs->thumbUrl(service);
+    facade.library_show().session().set_organization_name("Grace");
+    CHECK(key_of(thumbs->thumbUrl(service)) != key_of(unnamed));
 }

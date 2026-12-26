@@ -284,6 +284,7 @@ TEST_CASE("A picker lists each songbook's tokens after songbooks", "[layout][ove
         "slide-num",
         "slide-count",
         "output-name",
+        "organization-name",
         "alert-message",
     };
     CHECK(names == expected);
@@ -348,14 +349,16 @@ TEST_CASE("A picker lists the tokens a design's own items fill", "[layout][overl
         "slide-num",
         "slide-count",
         "output-name",
+        "organization-name",
         "alert-message",
     };
     CHECK(token_names(ElementContext::Bible, {"Hymnal"}) == expected);
     CHECK(token_names(ElementContext::Image, {"Hymnal"})
           == std::vector<std::string>{"media-title", "slide-num", "slide-count", "output-name",
-                                      "alert-message"});
+                                      "organization-name", "alert-message"});
     CHECK(token_names(ElementContext::Video, {"Hymnal"})
-          == std::vector<std::string>{"media-title", "output-name", "alert-message"});
+          == std::vector<std::string>{"media-title", "output-name", "organization-name",
+                                      "alert-message"});
     // One not listed is known all the same: it fills with nothing, where a
     // token of no value at all stays as written.
     const auto pool = value_pool({});

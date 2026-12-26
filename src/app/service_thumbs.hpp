@@ -85,6 +85,7 @@ private:
         model::OutputConfig output;
         std::vector<std::string> theme_priority;
         std::string ccli_licence_number;
+        std::string organization_name;
         theme::OutputThemeMap service_themes;
         /// The rows that may show a still picture, in order.
         std::vector<model::ServiceItem> rows;

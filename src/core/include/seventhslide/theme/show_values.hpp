@@ -1,7 +1,8 @@
 #pragma once
 
 // The values a text theme can show as ``{token}``s, by name. What each reads
-// comes from the item playing and the slide shown.
+// comes from the item playing and the slide shown, or from the library's
+// settings.
 
 #include "seventhslide/theme/theme_elements.hpp"
 

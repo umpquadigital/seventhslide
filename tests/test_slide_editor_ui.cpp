@@ -1615,18 +1615,30 @@ TEST_CASE("The Fields window types a token at the caret and makes a field of a s
     CHECK(w.state->property("textEditDraft").toString()
           == QStringLiteral("Welcome{speaker}{-speaker}{-next-verse}"));
 
+    // So does the organization's name, in either form.
+    QObject* organization = w.control("fieldsOrganization");
+    REQUIRE(QMetaObject::invokeMethod(organization, "menuClicked"));
+    CHECK(organization->property("menuOpen").toBool());
+    REQUIRE(QMetaObject::invokeMethod(w.control("fieldsInsertHidden"), "triggered"));
+    CHECK_FALSE(organization->property("menuOpen").toBool());
+    w.press("fieldsOrganization");
+    CHECK(w.state->property("textEditDraft").toString()
+          == QStringLiteral("Welcome{speaker}{-speaker}{-next-verse}{-organization-name}{organization-name}"));
+
     // From selection: the words selected become a field, their token in their place.
     REQUIRE(QMetaObject::invokeMethod(text_edit, "select", Q_ARG(int, 0), Q_ARG(int, 7)));
     REQUIRE(w.control("fieldsFromSelection")->property("enabled").toBool());
     w.press("fieldsFromSelection");
     CHECK(w.field_names() == std::vector<std::string>{"field-1", "speaker"});
     CHECK(w.edit()->fields()->list()->rowCount() == 2);
-    CHECK(w.state->property("textEditDraft").toString() == QStringLiteral("{field-1}{speaker}{-speaker}{-next-verse}"));
+    CHECK(w.state->property("textEditDraft").toString()
+          == QStringLiteral("{field-1}{speaker}{-speaker}{-next-verse}{-organization-name}{organization-name}"));
     CHECK(fields->property("selectedName").toString() == QStringLiteral("field-1"));
 
     // Saved, the box keeps the tokens and the field has the words.
     w.end_typing(true);
-    CHECK(w.sel("text").toString() == QStringLiteral("{field-1}{speaker}{-speaker}{-next-verse}"));
+    CHECK(w.sel("text").toString()
+          == QStringLiteral("{field-1}{speaker}{-speaker}{-next-verse}{-organization-name}{organization-name}"));
     CHECK(w.edit()->fields()->usage(QStringLiteral("speaker")) == 2);
     CHECK(w.edit()->fields()->usage(QStringLiteral("field-1")) == 1);
     // Each row of the window counts its own.

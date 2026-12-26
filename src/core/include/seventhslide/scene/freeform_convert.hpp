@@ -15,6 +15,7 @@
 
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace seventhslide::scene {
@@ -43,11 +44,13 @@ struct FreeformConvertOptions {
 /// them. That is on black, in the theme's image area, among the theme's other
 /// elements and changing by its image transition. ``built`` is the build an
 /// image plays with: no content, its themes picked for an image.
+/// ``organization_name`` fills its token.
 [[nodiscard]] freeform::Document document_from_pictures(
     const build::SlideBuildResult& built,
     const std::vector<model::OutputConfig>& outputs,
     layout::ITextMeasurer& measurer,
     std::string name,
+    std::string_view organization_name,
     const std::vector<model::MediaFile>& pictures);
 
 }  // namespace seventhslide::scene

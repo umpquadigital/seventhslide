@@ -258,8 +258,9 @@ private:
     template <class Change>
     void select_while_active(Change change);
     [[nodiscard]] QString clock_text(const canvas::Object& clock) const;
-    /// Built once per document change, for the list and the model both.
     [[nodiscard]] QVariantList build_canvas_objects() const;
+    /// Built once per change, for the list and the model both.
+    void rebuild_canvas();
 
     SlideEditSession& owner_;
     canvas::EditorCommands* canvas_;
@@ -367,6 +368,7 @@ private:
         std::shared_ptr<const freeform::Document> document;
         model::OutputConfig output;
         std::vector<std::string> theme_priority;
+        std::string organization_name;
         std::once_flag once;
         build::SlideBuildResult result;
 
@@ -755,8 +757,8 @@ public:
     [[nodiscard]] const freeform::Editor& freeform_editor() const noexcept { return freeform_; }
     [[nodiscard]] geom::CanvasSize canvas() const;
 
-    /// A theme changed under the open document: thumbnails and the preview
-    /// were built with the old themes.
+    /// A theme or the organization's name changed under the open document:
+    /// thumbnails, the preview and the canvas were built with the old ones.
     void on_theme_library_changed();
 
     /// What copies a background theme into slides; null in tests that need
@@ -805,6 +807,9 @@ private:
     void close_document();
     [[nodiscard]] std::string output_id_for(const QString& name) const;
     [[nodiscard]] QString output_name_for(std::string_view output_id) const;
+    /// The Freeform document as an output lays it out, with the organization's
+    /// name to fill its token.
+    [[nodiscard]] freeform::Document document_to_lay_out() const;
     /// Copy output ``output_id``'s background theme ``theme_id`` into slide
     /// ``slide_id`` as an edit, once its files are in; nothing if the editor
     /// has moved to another document by then.

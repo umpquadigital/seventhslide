@@ -96,6 +96,7 @@ struct StackBuildContext {
     const std::vector<model::OutputConfig>& outputs;
     const std::vector<std::string>& theme_priority;
     const std::string& ccli_licence_number;
+    const std::string& organization_name;
     /// The open service's theme picks (none when no service is open).
     const theme::OutputThemeMap& service_themes;
     /// The stage message up (``Session::message``), for the frames that play

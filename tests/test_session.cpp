@@ -598,6 +598,91 @@ TEST_CASE("Session fills the licence on a song's title slide", "[session][copyri
     REQUIRE(title_text() == "Licence 222");
 }
 
+TEST_CASE("A theme's text shows the organization's name, and follows it", "[session][organization]")
+{
+    Session session(g_measurer);
+    auto oc = main_output();
+    auto design = seventhslide::test::design_of(oc);
+    auto box = seventhslide::test::title_text_element("Top\nWelcome to {-organization-name}");
+    box.object.id = "te_name";
+    auto greeting = seventhslide::test::title_text_element("Welcome");
+    greeting.object.id = "te_greeting";
+    greeting.conditions = {
+        .list = {{"organization-name", seventhslide::theme::Comparison::NotEmpty, ""}}};
+    for (auto* elements : {&design.song, &design.bible, &design.image}) {
+        seventhslide::test::add_element(*elements, box);
+        seventhslide::test::add_element(*elements, greeting);
+    }
+    seventhslide::test::use_design(oc, design);
+    session.set_outputs({oc});
+    session.set_organization_name("Grace");
+    const auto shown = [&] { return element_text(session.scene_frames().at(0), "te_name"); };
+    const auto greeted = [&] { return element_text(session.scene_frames().at(0), "te_greeting"); };
+
+    SECTION("a song") { session.play_song({.lyrics = "---[Verse:1]---\nOne\n", .verse_order = "v1"}); }
+    SECTION("a passage")
+    {
+        session.play_bible({.ref = "John 3:16", .verses = {{.verse_num = 16, .text = "For God"}}});
+    }
+    SECTION("a picture") { session.play_media({ContentKind::Image, {{"filename", "a.png"}}}); }
+
+    CHECK(shown() == "Top\nWelcome to Grace");
+    session.set_organization_name("Hope");
+    CHECK(shown() == "Top\nWelcome to Hope");
+    session.set_organization_name("<b>Hope</b> & Co");
+    CHECK(shown() == "Top\nWelcome to <b>Hope</b> & Co");
+    CHECK(greeted() == "Welcome");
+    session.set_organization_name("");
+    CHECK(shown() == "Top");
+    CHECK(greeted().empty());
+}
+
+TEST_CASE("A Freeform slide shows the organization's name, and follows it", "[session][organization]")
+{
+    Session session(g_measurer);
+    session.set_outputs({main_output()});
+    session.set_organization_name("Grace");
+    auto doc = seventhslide::freeform::make_document("Card", {"out-main"});
+    auto& objects = doc.decks.at(0).slides.at(0).objects;
+    seventhslide::freeform::Object text;
+    text.id = "o_name";
+    text.type = seventhslide::freeform::ObjectType::Text;
+    text.text = "Top\nWelcome to {-organization-name}";
+    objects = {text};
+    const auto shown = [&] { return element_text(session.scene_frames().at(0), "o_name"); };
+
+    session.play_freeform({.name = "Card", .document = doc});
+    CHECK(shown() == "Top\nWelcome to Grace");
+    session.set_organization_name("Hope");
+    CHECK(shown() == "Top\nWelcome to Hope");
+    session.set_organization_name("");
+    CHECK(shown() == "Top");
+
+    // It is plain text, in a table as in a box.
+    seventhslide::freeform::Object table;
+    table.id = "o_table";
+    table.type = seventhslide::freeform::ObjectType::Table;
+    table.table.rows = table.table.columns = 1;
+    table.table.cells = {"{organization-name}"};
+    doc.decks.at(0).slides.at(0).objects.push_back(table);
+    session.play_freeform({.name = "Card", .document = doc});
+    session.set_organization_name("<b>Hope</b> & Co");
+    CHECK(shown() == "Top\nWelcome to <b>Hope</b> & Co");
+    const auto frame = session.scene_frames().at(0);
+    const auto* cells = seventhslide::test::object(frame, "o_table");
+    REQUIRE(cells != nullptr);
+    REQUIRE(cells->object.has_value());
+    CHECK(seventhslide::model::plain_text_lines(
+              seventhslide::model::parse_markup_lines(cells->object->table.cells.at(0)))
+          == "<b>Hope</b> & Co");
+
+    // A field of that name is the document's own.
+    doc.fields["organization-name"] = "the youth";
+    session.play_freeform({.name = "Card", .document = doc});
+    session.set_organization_name("Grace");
+    CHECK(shown() == "Top\nWelcome to the youth");
+}
+
 TEST_CASE("A stage message shows from the next frame on, and builds nothing", "[session][message]")
 {
     Session session(g_measurer);

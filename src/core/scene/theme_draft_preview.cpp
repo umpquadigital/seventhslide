@@ -215,7 +215,8 @@ namespace {
 /// so the copyright and reference boxes preview with real-looking content. The
 /// section tokens are ``context``'s: a title slide's, a passage's or a song's.
 [[nodiscard]] std::map<std::string, std::string> sample_token_pool(theme::ElementContext context,
-                                                                   std::string_view output_name)
+                                                                   std::string_view output_name,
+                                                                   std::string_view organization_name)
 {
     model::Song song;
     song.title = "We Have This Hope";
@@ -240,6 +241,7 @@ namespace {
     // The only slide, as the elements' slide rules have it.
     values.insert({{"media-title", "Title"},
                    {"output-name", std::string(output_name)},
+                   {std::string(layout::k_organization_token), std::string(organization_name)},
                    {"slide-num", "1"},
                    {"slide-count", "1"},
                    {"last-slide", "yes"},
@@ -294,7 +296,8 @@ SceneFrame build_theme_draft_frame(const nlohmann::json& style,
                                    int canvas_height,
                                    std::string_view output_name,
                                    bool designer_stage,
-                                   std::string_view suppress_id)
+                                   std::string_view suppress_id,
+                                   std::string_view organization_name)
 {
     SceneFrame frame;
     frame.output_name = std::string(output_name);
@@ -350,7 +353,8 @@ SceneFrame build_theme_draft_frame(const nlohmann::json& style,
         };
         const auto& all = resolved.elements.at(*elements_ctx);
         const auto sample = designer_stage ? std::map<std::string, std::string>{}
-                                           : sample_token_pool(*elements_ctx, output_name);
+                                           : sample_token_pool(*elements_ctx, output_name,
+                                                               organization_name);
         frame.objects = build_theme_element_objects(
             designer_stage ? all : theme::visible_elements(all, 0, 1, sample), sample, indicators,
             false, suppress_id, picture_stand_in, upcoming);

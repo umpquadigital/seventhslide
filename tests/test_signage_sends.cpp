@@ -7,6 +7,7 @@
 #include "db_test_helpers.hpp"
 
 #include <seventhslide/crypto/signing.hpp>
+#include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
@@ -18,6 +19,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -159,6 +161,36 @@ TEST_CASE("An edition carries its program's stacks", "[signage][send]")
         edition.index, [&edition](const std::string& sha256) { return edition.parts.at(sha256); });
     CHECK(read.program.stacks == content.program.stacks);
     CHECK(read.program.stack_loops == content.program.stack_loops);
+}
+
+TEST_CASE("An edition carries the library's license number and organization name", "[signage][send]")
+{
+    auto db = seventhslide::test::memory_library();
+    seventhslide::db::ConfigRepository config(db);
+    config.set_setting("ccli_licence_number", "998877");
+    const auto program =
+        seventhslide::db::SignageRepository(db).create_program(seventhslide::signage::new_program("Lobby", "UTC"));
+    const auto edition_now = [&] {
+        const auto content = seventhslide::signage::read_edition_content(db, program.id, k_machine);
+        REQUIRE(content.has_value());
+        return seventhslide::signage::make_edition(*content, k_library, k_machine, [](const std::string&) {
+            return std::optional<seventhslide::db::MediaDigest>();
+        });
+    };
+    const auto writes_name = [](const seventhslide::signage::Edition& edition) {
+        return std::ranges::any_of(edition.parts, [](const auto& part) {
+            return part.second.find("organization_name") != std::string::npos;
+        });
+    };
+    CHECK_FALSE(writes_name(edition_now()));
+
+    config.set_setting("organization_name", "Grace");
+    const auto edition = edition_now();
+    CHECK(writes_name(edition));
+    const auto read = seventhslide::signage::read_edition(
+        edition.index, [&edition](const std::string& sha256) { return edition.parts.at(sha256); });
+    CHECK(read.ccli_licence == "998877");
+    CHECK(read.organization_name == "Grace");
 }
 
 TEST_CASE("An edition carries what draws each font of its content, and its file", "[signage][send]")

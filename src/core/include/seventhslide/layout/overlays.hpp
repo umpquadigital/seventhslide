@@ -18,6 +18,8 @@ namespace seventhslide::layout {
 /// The stage message's token. A token that has no value reads as empty; this
 /// one stays as written until ``fill_message``.
 inline constexpr std::string_view k_message_token = "alert-message";
+/// The token of the organization's name (``model::AppSettings::organization_name``).
+inline constexpr std::string_view k_organization_token = "organization-name";
 
 /// Tokens of one songbook, which the token names after a colon:
 /// ``{songbook-number:Seventh-day Adventist Hymnal}`` is the song's number in

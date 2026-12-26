@@ -1,5 +1,6 @@
 #include "freeform_slide_render.hpp"
 
+#include <seventhslide/freeform/tokens.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
 
 #include <limits>
@@ -11,6 +12,7 @@ namespace seventhslide::app {
 build::SlideBuildResult build_freeform_slides(const freeform::Document& doc,
                                               const std::vector<model::OutputConfig>& outputs,
                                               const std::vector<std::string>& theme_priority,
+                                              std::string_view organization_name,
                                               PreviewResources& previews)
 {
     build::SlideBuildInput in;
@@ -18,6 +20,7 @@ build::SlideBuildResult build_freeform_slides(const freeform::Document& doc,
     in.selection.kind = model::ContentKind::Freeform;
     in.selection.theme_priority = theme_priority;
     in.freeform = doc;
+    freeform::set_organization_name(in.freeform, organization_name);
     return build::build_slides(in, outputs, previews.measurer());
 }
 

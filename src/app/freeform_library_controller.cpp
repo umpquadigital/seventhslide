@@ -52,7 +52,7 @@ constexpr int k_library_thumb_format = 2;
            + std::to_string(canvas_h) + "/" + std::to_string(k_library_thumb_format);
 }
 
-/// The outputs' themes, named for a thumbnail stamp: unlike
+/// The outputs' themes and the organization's name, for a thumbnail stamp: unlike
 /// PreviewResources::theme_revision, which counts edits in this run, it is the
 /// same text in every run while they are unchanged. It covers each output's
 /// whole saved config (themes, defaults, canvas) and the theme priority.
@@ -65,6 +65,7 @@ constexpr int k_library_thumb_format = 2;
     for (const auto& name : session.theme_priority()) {
         hash.addData(QByteArray::fromStdString(name + '\n'));
     }
+    hash.addData(QByteArray::fromStdString(session.organization_name()));
     return hash.result().toHex().left(16).toStdString();
 }
 
@@ -106,9 +107,10 @@ constexpr std::string_view k_drawn_without = "+missing";
     const freeform::Document& doc,
     const model::OutputConfig& oc,
     const std::vector<std::string>& theme_priority,
+    std::string_view organization_name,
     PreviewResources& previews)
 {
-    const auto build = build_freeform_slides(doc, {oc}, theme_priority, previews);
+    const auto build = build_freeform_slides(doc, {oc}, theme_priority, organization_name, previews);
     if (build.outputs.empty()) {
         return std::nullopt;
     }
@@ -553,9 +555,9 @@ PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, 
     const auto misses_before = std::make_shared<std::uint64_t>(0);
     return {
         .lay_out = [doc = *loaded, oc = *oc, priority = show_.theme_priority(),
-                    previews = &previews_, misses_before] {
+                    organization = show_.organization_name(), previews = &previews_, misses_before] {
             *misses_before = previews->image_cache()->misses();
-            return freeform_document_still(doc, oc, priority, *previews);
+            return freeform_document_still(doc, oc, priority, organization, *previews);
         },
         .then = [root, freeform_id, size, key = std::move(key), themes = std::move(themes),
                  families = std::move(families), drawn = std::move(drawn),

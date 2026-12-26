@@ -787,6 +787,13 @@ TEST_CASE("theme_thumb_identity changes with whatever the thumb shows", "[app][t
         CHECK(theme_thumb_identity(style, portrait, tmp.path) != base);
     }
 
+    SECTION("the organization's name")
+    {
+        auto named = thumb_view();
+        named.organization_name = "Grace";
+        CHECK(theme_thumb_identity(style, named, tmp.path) != base);
+    }
+
     SECTION("painted on nothing rather than the checkerboard")
     {
         auto plain = thumb_view();

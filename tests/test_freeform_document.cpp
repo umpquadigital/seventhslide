@@ -859,14 +859,15 @@ TEST_CASE("count_field_usage counts every occurrence", "[freeform][tokens]")
 
 TEST_CASE("Live tokens are no fields", "[freeform][tokens]")
 {
-    auto doc = doc_with_text("{current-verse} {title} {-next-verse} {alert-message}");
+    auto doc = doc_with_text("{current-verse} {title} {-next-verse} {alert-message} {organization-name}");
     CHECK(collect_field_names(doc) == std::vector<std::string>{"title"});
     CHECK(seventhslide::freeform::uses_section_tokens(doc, doc.decks[0].slides[0].objects[0]));
     // A document that already has a field of that name keeps it.
     doc.fields["current-verse"] = "Mine";
     doc.fields["alert-message"] = "Mine too";
+    doc.fields["organization-name"] = "Mine as well";
     CHECK(collect_field_names(doc)
-          == std::vector<std::string>{"current-verse", "title", "alert-message"});
+          == std::vector<std::string>{"current-verse", "title", "alert-message", "organization-name"});
 }
 
 TEST_CASE("A field used in both forms is listed once", "[freeform][tokens]")

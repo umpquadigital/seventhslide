@@ -248,7 +248,7 @@ const build::OutputRuntime& SlideSlidesSession::SharedPreviewBuild::runtime(
     PreviewResources& previews)
 {
     std::call_once(once, [&] {
-        result = build_freeform_slides(*document, {output}, theme_priority, previews);
+        result = build_freeform_slides(*document, {output}, theme_priority, organization_name, previews);
     });
     return result.outputs.front();
 }
@@ -270,6 +270,7 @@ std::shared_ptr<SlideSlidesSession::SharedPreviewBuild> SlideSlidesSession::shar
         shared->document = preview_document_;
         shared->output = *oc;
         shared->theme_priority = owner_.session_->theme_priority();
+        shared->organization_name = owner_.session_->organization_name();
     }
     return shared;
 }

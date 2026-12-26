@@ -101,15 +101,16 @@ inline std::vector<OutputConfig> main_and_hall()
     return {make_main(), {.id = "out-hall", .name = "Hall"}};
 }
 
-/// What building ``outputs`` takes, with no theme picks and no licence number.
+/// What building ``outputs`` takes, with no theme picks, licence number
+/// or organization name.
 /// It only refers to the measurer and the outputs.
 inline session::StackBuildContext build_context(layout::ITextMeasurer& measurer,
                                                 const std::vector<OutputConfig>& outputs)
 {
     static const std::vector<std::string> no_priority;
-    static const std::string no_licence;
+    static const std::string no_text;
     static const theme::OutputThemeMap no_picks;
-    return {measurer, outputs, no_priority, no_licence, no_picks};
+    return {measurer, outputs, no_priority, no_text, no_text, no_picks};
 }
 
 /// Put John 3:16 and 3:17 in the library as "KJV", choose that Bible and look

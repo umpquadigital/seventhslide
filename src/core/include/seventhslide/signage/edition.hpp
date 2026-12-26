@@ -108,6 +108,7 @@ struct EditionContent {
     /// source's key (``model::live_source_key``): a live source item's data.
     std::map<std::string, nlohmann::json> sources;
     std::string ccli_licence;
+    std::string organization_name;
     /// The library's faces of the families the program names. Only what draws
     /// one is sent (its file, family, bold, italic and variable): the rest is
     /// empty when read back.

@@ -725,6 +725,23 @@ TEST_CASE("A theme's card has the elements that show for its sample", "[theme][d
     CHECK(element_text(card, "te_hidden").empty());
 }
 
+TEST_CASE("A theme's card shows the organization's name", "[theme][draft_preview][organization]")
+{
+    auto box = th::title_text_element("{organization-name}");
+    box.object.id = "te_name";
+    const auto style = designed({{"font_size", 36}},
+                                {{ElementContext::Song, box}, {ElementContext::Image, box}});
+    ApproxTextMeasurer measurer;
+    const auto card = [&](const char* context, std::string_view name) {
+        const auto frame = seventhslide::scene::build_theme_draft_frame(
+            style, *draft_context_from_string(context), measurer, 1920, 1080, "Main", false, {}, name);
+        return element_text(frame, "te_name");
+    };
+    CHECK(card("song", "Grace") == "Grace");
+    CHECK(card("image", "Grace") == "Grace");
+    CHECK(card("song", "").empty());
+}
+
 TEST_CASE("On the designer stage a picture not chosen yet stands in at its place",
           "[theme][draft_preview]")
 {

@@ -1,6 +1,7 @@
 #include "seventhslide/session/stack_runtime.hpp"
 
 #include "seventhslide/freeform/doc_edit.hpp"
+#include "seventhslide/freeform/tokens.hpp"
 #include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/layout/overlays.hpp"
@@ -546,6 +547,7 @@ build::SlideBuildInput StackRuntime::make_build_input(const StackBuildContext& c
         break;
     case build::BuildKind::Freeform:
         in.freeform = freeform_.document;
+        freeform::set_organization_name(in.freeform, ctx.organization_name);
         break;
     default:
         break;
@@ -572,7 +574,10 @@ void StackRuntime::sync_values(const StackBuildContext& ctx)
         scene_extras_.values = {{"media-title", std::move(title)}};
     } else {
         scene_extras_.values.clear();
+        return;
     }
+    scene_extras_.values.insert_or_assign(std::string(layout::k_organization_token),
+                                          ctx.organization_name);
 }
 
 bool StackRuntime::set_image_index(int index)

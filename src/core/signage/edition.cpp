@@ -71,7 +71,8 @@ constexpr int k_part_depth = jr::k_max_depth + 8;
 
 // --- the program, as an edition holds it -----------------------------------
 
-[[nodiscard]] json program_value(const model::SignageProgram& p, const std::string& ccli)
+[[nodiscard]] json program_value(const model::SignageProgram& p, const std::string& ccli,
+                                 const std::string& organization_name)
 {
     // Which strips this computer listens to is its own.
     auto mix = p.mix;
@@ -80,15 +81,20 @@ constexpr int k_part_depth = jr::k_max_depth + 8;
             strip.listen = false;
         }
     }
-    return {{"uid", p.uid},
-            {"name", p.name},
-            {"time_zone", p.time_zone},
-            {"stacks", p.stacks},
-            {"stack_type_defaults", p.stack_type_defaults.to_json()},
-            {"stack_loops", p.stack_loops},
-            {"theme_priority", p.theme_priority},
-            {"mix", mix.to_json()},
-            {"ccli_licence", ccli}};
+    json out = {{"uid", p.uid},
+                {"name", p.name},
+                {"time_zone", p.time_zone},
+                {"stacks", p.stacks},
+                {"stack_type_defaults", p.stack_type_defaults.to_json()},
+                {"stack_loops", p.stack_loops},
+                {"theme_priority", p.theme_priority},
+                {"mix", mix.to_json()},
+                {"ccli_licence", ccli}};
+    // Written only when set: a key added to every program would send them all again.
+    if (!organization_name.empty()) {
+        out["organization_name"] = organization_name;
+    }
+    return out;
 }
 
 void read_program_value(const json& v, EditionContent& out)
@@ -106,6 +112,7 @@ void read_program_value(const json& v, EditionContent& out)
     p.theme_priority = model::normalize_theme_priority(jr::strings_or_empty(v, "theme_priority"));
     p.mix = library::LibraryMix::from_json(jr::object_or_empty(v, "mix"));
     out.ccli_licence = jr::str_or(v, "ccli_licence");
+    out.organization_name = jr::str_or(v, "organization_name");
 }
 
 [[nodiscard]] json entry_value(const model::SignageEntry& e)
@@ -362,10 +369,13 @@ std::optional<EditionContent> read_edition_content(db::Database& db, std::int64_
             out.sources.emplace(key, std::move(data));
         }
     }
-    if (const auto ccli = db::ConfigRepository(db).get_setting(model::k_setting_ccli_licence);
-        ccli && ccli->is_string()) {
-        out.ccli_licence = ccli->get<std::string>();
-    }
+    db::ConfigRepository config(db);
+    const auto setting = [&config](std::string_view key) {
+        const auto value = config.get_setting(key);
+        return value && value->is_string() ? value->get<std::string>() : std::string();
+    };
+    out.ccli_licence = setting(model::k_setting_ccli_licence);
+    out.organization_name = setting(model::k_setting_organization_name);
     // The families its themes and its entries name, and the library's faces
     // of them that text shows.
     std::set<std::string> families;
@@ -423,7 +433,7 @@ Edition make_edition(const EditionContent& content,
     out.index.program = p.uid;
     out.index.machine = machine;
     Parts parts(out, part_bytes);
-    parts.add(Program, {}, program_value(p, content.ccli_licence));
+    parts.add(Program, {}, program_value(p, content.ccli_licence, content.organization_name));
     for (const auto& oc : p.outputs) {
         parts.add(Output, oc.id, oc.to_persist_dict());
     }

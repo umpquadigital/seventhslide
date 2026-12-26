@@ -451,7 +451,8 @@ private:
     out.skipped = job.skipped;
     out.notes = job.notes;
     const session::StackBuildContext ctx{previews.measurer(), job.outputs, job.theme_priority,
-                                         job.ccli_licence_number, job.service_themes};
+                                         job.ccli_licence_number, job.organization_name,
+                                         job.service_themes};
     if (!draw_previews(job, ctx, previews, progress, 0.0, 0.15)) {
         out.stopped = true;
         return out;
@@ -476,7 +477,8 @@ private:
 {
     ExportOutcome out;
     const session::StackBuildContext ctx{previews.measurer(), job.outputs, job.theme_priority,
-                                         job.ccli_licence_number, job.service_themes};
+                                         job.ccli_licence_number, job.organization_name,
+                                         job.service_themes};
     LooseFiles loose(job.media, job.rows.size());
     package_rows(job, ctx, loose, progress, 0.15);
     if (progress.stopped()) {

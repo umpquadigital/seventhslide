@@ -63,6 +63,7 @@ constexpr ShowValue k_values[] = {
     {"slide-count", k_slides},
     {"last-slide"},
     {"output-name", k_element_contexts},
+    {layout::k_organization_token, k_element_contexts},
 };
 
 }  // namespace

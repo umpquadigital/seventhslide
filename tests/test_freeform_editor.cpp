@@ -225,6 +225,7 @@ TEST_CASE("Editor gives no field a live token's name", "[freeform][editor][field
     CHECK_FALSE(ed.add_field("current-verse"));
     CHECK_FALSE(ed.set_field("next-verse", "Two"));
     CHECK_FALSE(ed.add_field("alert-message"));
+    CHECK_FALSE(ed.add_field("organization-name"));
     REQUIRE(ed.add_field("speaker"));
     CHECK_FALSE(ed.rename_field("speaker", "next-verse-num"));
     CHECK(ed.document().fields.size() == 1);
