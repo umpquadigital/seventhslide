@@ -14,10 +14,10 @@ import SeventhSlide
 // ``trailing`` controls (a switch, a badge) sit at its right edge over its
 // click, so they take their own presses. From the keyboard, Space is its click.
 //
-// A ``draggable`` row reports a drag past a few pixels (``dragStarted``,
-// ``dragMoved``, ``dropped``, in its own coordinates) instead of a click; the
-// list draws where it would land with ``dropAbove`` / ``dropBelow`` and fades
-// the row being dragged with ``lifted``.
+// A ``draggable`` row reports a drag past a few pixels (``dragStarted`` and at
+// once the first ``dragMoved``, then ``dropped``, in its own coordinates)
+// instead of a click; the list draws where it would land with ``dropAbove`` /
+// ``dropBelow`` and fades the row being dragged with ``lifted``.
 Rectangle {
     id: row
     property string title: ""
@@ -169,48 +169,21 @@ Rectangle {
         color: Style.dropIndicator
         z: 2
     }
-    MouseArea {
+    PressDragArea {
         id: area
-        property real pressX: 0
-        property real pressY: 0
-        property bool dragging: false
-
         anchors.fill: parent
-        hoverEnabled: true
-        preventStealing: row.draggable
+        draggable: row.draggable
         cursorShape: !row.draggable ? Qt.PointingHandCursor
                    : (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor)
-        onPressed: function (mouse) {
-            area.pressX = mouse.x
-            area.pressY = mouse.y
-            area.dragging = false
-        }
-        onPositionChanged: function (mouse) {
-            if (!pressed || !row.draggable)
-                return
-            const dx = mouse.x - area.pressX
-            const dy = mouse.y - area.pressY
-            if (area.dragging) {
-                row.dragMoved(mouse.x, mouse.y)
-            } else if (dx * dx + dy * dy > Style.dragStart * Style.dragStart) {
-                area.dragging = true
-                row.dragStarted(mouse.x, mouse.y)
-            }
-        }
-        onReleased: function (mouse) {
-            if (area.dragging)
-                row.dropped(mouse.x, mouse.y)
-        }
-        onCanceled: {
-            if (area.dragging)
-                row.dragCanceled()
-            area.dragging = false
-        }
         onClicked: {
-            if (!area.dragging)
+            if (!area.dragged)
                 row.clicked()
         }
         onDoubleClicked: row.doubleClicked()
+        onDragStarted: function (x, y) { row.dragStarted(x, y) }
+        onDragMoved: function (x, y) { row.dragMoved(x, y) }
+        onDropped: function (x, y) { row.dropped(x, y) }
+        onDragCanceled: row.dragCanceled()
     }
     Row {
         id: trailRow

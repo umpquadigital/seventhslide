@@ -13,10 +13,12 @@
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
+#include <QCursor>
 #include <QJSValue>
 #include <QPointingDevice>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QString>
 #include <QTest>
 
@@ -33,6 +35,7 @@ using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::dock_panel;
 using seventhslide::test::drag;
+using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::wheel;
 
@@ -464,6 +467,79 @@ TEST_CASE("A panel being moved shows a line along the edge it would land on", "[
     QTest::qWait(20);
     CHECK(layout->state() == DockState::defaults());
     CHECK(layout->collapsed().isEmpty());
+    ui.check_no_warnings();
+}
+
+TEST_CASE("In Edit Mode a title bar moved a little is clicked, and a drag taken away moves nothing",
+          "[ui][dock]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    OperatorUi ui(facade);
+    seventhslide::test::laid_out(ui.window());
+    DockLayout* layout = ui.dock_layout();
+    REQUIRE(layout != nullptr);
+    layout->setEditMode(true);
+    auto* area = qobject_cast<QQuickItem*>(ui.find_component("DockArea"));
+    REQUIRE(area != nullptr);
+    const auto held = [area] { return area->property("dragId").toString(); };
+    const auto bars = visible_items_of(title_bar(dock_panel(ui, QStringLiteral("service"))), "QQuickMouseArea");
+    REQUIRE(bars.size() == 1);
+    const auto pointer = [&bars] { return bars.front()->cursor().shape(); };
+    const QStringList closed{QStringLiteral("service")};
+    const QPoint at = title_of(ui, QStringLiteral("service"), QStringLiteral("Service"));
+    const auto press = [&] { QTest::mousePress(ui.window(), Qt::LeftButton, {}, at); };
+    const auto move = [&](QPoint to) { QTest::mouseMove(ui.window(), to); };
+    const auto release = [&](QPoint to) { QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, to); };
+
+    // Six pixels are a click still: the panel collapses, and opens by the next.
+    for (const QStringList& collapsed : {closed, QStringList()}) {
+        press();
+        move(at + QPoint(6, 0));
+        CHECK(held().isEmpty());
+        release(at + QPoint(6, 0));
+        CHECK(layout->collapsed() == collapsed);
+    }
+    // Two quick clicks are two.
+    const QSignalSpy places(layout, &DockLayout::placesChanged);
+    QTest::mouseDClick(ui.window(), Qt::LeftButton, {}, at);
+    CHECK(places.count() == 2);
+    CHECK(layout->collapsed().isEmpty());
+
+    // Seven are a drag. Let go over the panel itself, it stays, open.
+    press();
+    move(at + QPoint(7, 0));
+    CHECK(held() == QStringLiteral("service"));
+    CHECK(pointer() == Qt::ClosedHandCursor);
+    release(at + QPoint(7, 0));
+    CHECK(held().isEmpty());
+    CHECK(pointer() == Qt::OpenHandCursor);
+    CHECK(places.count() == 2);
+
+    // Held over another panel, the drag ends when the other button goes down
+    // or the mouse is taken away: nothing moves, and the bar can be clicked.
+    const QPoint mixer = centre_of(dock_panel(ui, QStringLiteral("mixer")));
+    for (const bool other_button : {true, false}) {
+        INFO("the other button: " << other_button);
+        press();
+        move(at + QPoint(7, 0));
+        move(mixer);
+        REQUIRE_FALSE(area->property("dropTarget").isNull());
+        if (other_button) {
+            QTest::mousePress(ui.window(), Qt::RightButton, {}, mixer);
+            QTest::mouseRelease(ui.window(), Qt::RightButton, {}, mixer);
+        } else {
+            REQUIRE(ui.window()->mouseGrabberItem() == bars.front());
+            bars.front()->ungrabMouse();
+        }
+        CHECK(held().isEmpty());
+        CHECK(pointer() == Qt::OpenHandCursor);
+        release(mixer);
+        CHECK(layout->state() == DockState::defaults());
+    }
+    press();
+    release(at);
+    CHECK(layout->collapsed() == closed);
     ui.check_no_warnings();
 }
 

@@ -148,6 +148,7 @@ qt_add_qml_module(seventhslide_ui
         controls/ListMarqueeArea.qml
         controls/DragGhost.qml
         controls/ReorderDrag.qml
+        controls/PressDragArea.qml
         controls/ReorderMouseArea.qml
         editors/shared/CanvasEditorKeys.qml
         editors/shared/EditorError.qml

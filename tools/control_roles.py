@@ -3,11 +3,11 @@
 
 A screen reader knows a control only by its ``Accessible.role`` and name, and
 a control that is drawn and clicked has none of its own (docs/CODING.md). This
-fails on a file in src/ui/controls whose ``MouseArea`` or ``TapHandler`` has an
-``onClicked`` or ``onTapped`` and which neither sets an ``Accessible.role`` nor
-has a ``RowKeys``, which sets a row's. ALLOWED lists the few whose click is not
-a control's, with why; an entry that matches nothing fails too. Comments are
-not read.
+fails on a file in src/ui/controls whose ``MouseArea``, ``PressDragArea`` or
+``TapHandler`` has an ``onClicked`` or ``onTapped`` and which neither sets an
+``Accessible.role`` nor has a ``RowKeys``, which sets a row's. ALLOWED lists
+the few whose click is not a control's, with why; an entry that matches nothing
+fails too. Comments are not read.
 """
 import re
 import sys
@@ -25,7 +25,7 @@ ALLOWED = {
         "a click on a field's empty space puts the caret in it",
 }
 
-AREA = re.compile(r"\b(?:MouseArea|TapHandler)\s*\{")
+AREA = re.compile(r"\b(?:MouseArea|PressDragArea|TapHandler)\s*\{")
 CLICK = re.compile(r"\bon(?:Clicked|Tapped)\s*:")
 ROLE = re.compile(r"\bAccessible\.role\s*:|\bRowKeys\s*\{")
 

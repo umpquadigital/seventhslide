@@ -28,6 +28,8 @@
 #include <QSignalSpy>
 #include <QVariant>
 #include <QPoint>
+#include <QPointF>
+#include <QPointingDevice>
 #include <QQuickItem>
 #include <QQuickTextDocument>
 #include <QQuickWindow>
@@ -53,6 +55,7 @@ using seventhslide::test::insert_song;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
+using seventhslide::test::point_in;
 using seventhslide::test::row_of;
 using seventhslide::test::scrolled_to;
 using seventhslide::test::type_text;
@@ -2164,6 +2167,136 @@ TEST_CASE("The song editor's play order follows verse and chip drags", "[ui][son
     REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
     CHECK(facade.library()->getSong(id).value(QStringLiteral("verseOrder")).toString().toLower()
           == QStringLiteral("v1 c1 c1"));
+    ui.check_no_warnings();
+}
+
+// A long order, so the strip of its chips can scroll.
+TEST_CASE("A chip of the song editor's order is picked where it is let go of, or dragged",
+          "[ui][song-edit][drag]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    std::string play_order;
+    for (int i = 0; i < 30; ++i) {
+        play_order += "v1 c1 ";
+    }
+    const auto id = insert_song(facade, "Long order",
+                                "---[Verse:1]---\nAmazing grace\n---[Chorus:1]---\nMy chains are gone",
+                                play_order);
+
+    OperatorUi ui(facade);
+    const auto [dialog, state] = ui.open_song(id);
+    QQuickItem* chips = chip_repeater(dialog);
+    auto* strip = need_qml_object(dialog, "SongTitleOrder")->property("stripFlick").value<QQuickItem*>();
+    auto* verses = need_qml_object(dialog, "SongVerseList")->property("list").value<QQuickItem*>();
+    REQUIRE(strip != nullptr);
+    REQUIRE(verses != nullptr);
+    const auto order = [state] { return state->property("orderChips").toStringList(); };
+    const auto picked = [state] { return state->property("selectedOrderIndex").toInt(); };
+    const auto held = [state](const char* what) { return state->property(what).toBool(); };
+    const auto scrolled = [strip] { return strip->property("contentX").toReal(); };
+    const auto in_chip = [chips](int index, QPointF at) { return point_in(row_of(chips, index), at); };
+    const auto press = [&](QPoint at) { QTest::mousePress(ui.window(), Qt::LeftButton, {}, at); };
+    const auto move = [&](QPoint to) { QTest::mouseMove(ui.window(), to); };
+    const auto release = [&](QPoint at) { QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, at); };
+    const QStringList before = order();
+    REQUIRE(before.size() == 60);
+    REQUIRE(QTest::qWaitFor([strip] {
+        return strip->width() > 0 && strip->property("contentWidth").toReal() > strip->width() + 100;
+    }));
+
+    // Six pixels are no drag yet: let go on the chip, or just outside it, it
+    // is picked.
+    QPoint at = in_chip(2, {6, 10});
+    press(at);
+    move(at + QPoint(6, 0));
+    CHECK_FALSE(held("chipDragActive"));
+    release(at + QPoint(6, 0));
+    CHECK(picked() == 2);
+    at = in_chip(4, {6, 2});
+    press(at);
+    move(at - QPoint(0, 6));
+    release(at - QPoint(0, 6));
+    CHECK(picked() == 4);
+
+    // Seven are, and a chip dropped where it was is not picked.
+    at = in_chip(6, {6, 10});
+    press(at);
+    move(at + QPoint(7, 0));
+    CHECK(held("chipDragActive"));
+    release(at + QPoint(7, 0));
+    CHECK_FALSE(held("chipDragActive"));
+    CHECK(order() == before);
+    CHECK(picked() == 4);
+
+    // A chip or a verse let go of by Escape, by the other button or because
+    // the mouse is taken away stays where it was, unpicked, wherever it is
+    // released.
+    const QPoint verse = centre_of(row_of(verses, 1));
+    REQUIRE(state->property("selectedVerse").toInt() == 0);
+    for (const auto& [from, holds] : {std::pair{at, "chipDragActive"}, std::pair{verse, "verseDragActive"}}) {
+        for (const char* by : {"Escape", "the other button", "the mouse taken away"}) {
+            INFO(holds << ", let go of by " << by);
+            const QPoint to = in_chip(9, {6, 10});
+            press(from);
+            move(from + QPoint(7, 0));
+            move(to);
+            REQUIRE(held(holds));
+            REQUIRE(state->property("chipDropHover").toInt() == 9);
+            if (by == std::string("Escape")) {
+                QTest::keyClick(ui.window(), Qt::Key_Escape);
+            } else if (by == std::string("the other button")) {
+                QTest::mousePress(ui.window(), Qt::RightButton, {}, to);
+                QTest::mouseRelease(ui.window(), Qt::RightButton, {}, to);
+            } else {
+                REQUIRE(ui.window()->mouseGrabberItem() != nullptr);
+                ui.window()->mouseGrabberItem()->ungrabMouse();
+            }
+            CHECK_FALSE(held(holds));
+            move(to + QPoint(5, 0));
+            CHECK_FALSE(held(holds));
+            release(to + QPoint(5, 0));
+            CHECK(dialog->property("open").toBool());
+            CHECK(order() == before);
+            CHECK(picked() == 4);
+            CHECK(state->property("selectedVerse").toInt() == 0);
+            CHECK(verses->property("currentIndex").toInt() == -1);
+        }
+    }
+
+    // A drag that starts near the strip's end scrolls it one step a move.
+    REQUIRE(scrolled() == 0);
+    int last = 0;
+    while (in_chip(last + 1, {6, 10}).x() < point_in(strip, QPointF(strip->width() - 35, 0)).x()) {
+        ++last;
+    }
+    at = in_chip(last, {6, 10});
+    press(at);
+    move(point_in(strip, QPointF(strip->width() - 10, 0)) + QPoint(0, 10));
+    REQUIRE(held("chipDragActive"));
+    CHECK(scrolled() == 14);
+    QTest::keyClick(ui.window(), Qt::Key_Escape);
+    release(at);
+    CHECK(order() == before);
+
+    // A finger drags the chip; the strip stays. Each move is waited for, as
+    // the window hands on several that come between two frames as one.
+    static QPointingDevice* const finger = QTest::createTouchDevice();
+    const qreal stays = scrolled();
+    const auto over = [state] { return state->property("chipDropHover").toInt(); };
+    at = in_chip(9, {6, 10});
+    QTest::touchEvent(ui.window(), finger).press(0, at);
+    for (const int to : {6, 4}) {
+        QTest::touchEvent(ui.window(), finger).move(0, in_chip(to, {2, 10}));
+        REQUIRE(QTest::qWaitFor([&] { return over() == to; }));
+        CHECK(held("chipDragActive"));
+        CHECK(scrolled() == stays);
+    }
+    QTest::touchEvent(ui.window(), finger).release(0, in_chip(4, {2, 10}));
+    CHECK_FALSE(held("chipDragActive"));
+    QStringList moved = before;
+    moved.move(9, 4);
+    CHECK(order() == moved);
     ui.check_no_warnings();
 }
 

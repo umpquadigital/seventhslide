@@ -116,11 +116,6 @@ ColumnLayout {
                     readonly property color cellInk: buildRow.selected ? Style.selectedInk(Style.textSoft)
                                                                        : Style.textSoft
 
-                    /// The pointer at ``x``, ``y`` in the row, dragging it.
-                    function follow(x, y) {
-                        buildPane.drag.follow(buildRow.y + y, buildRow, x, y)
-                    }
-
                     title: String(buildRow.modelData.name)
                     accessibleName: [buildRow.title, buildRow.effect,
                                      buildRow.step > 0 ? qsTr("click %1").arg(buildRow.step)
@@ -169,9 +164,8 @@ ColumnLayout {
                     onDragStarted: function (x, y) {
                         buildPane.drag.press(buildRow.index)
                         buildPane.drag.start("", "", 0, x, y)
-                        buildRow.follow(x, y)
                     }
-                    onDragMoved: function (x, y) { buildRow.follow(x, y) }
+                    onDragMoved: function (x, y) { buildPane.drag.follow(buildRow.y + y, buildRow, x, y) }
                     onDropped: buildPane.drag.finish()
                     onDragCanceled: buildPane.drag.cancel()
                 }
