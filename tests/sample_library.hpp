@@ -27,6 +27,7 @@ struct SampleLibrary {
     qint64 other_service = -1;     // "Good Friday", tagged "Easter"
     std::int64_t bible = -1;       // "Sample Bible": Psalms 23:1-2, John 3:16-18
     std::int64_t image_folder = -1;  // "Backgrounds": ocean.png, forest.png
+    qint64 web_page = -1;          // "Countdown"
     qint64 freeform = -1;          // "Welcome": a text and an ellipse
     qint64 freeform_folder = -1;   // "Announcements", empty
 };

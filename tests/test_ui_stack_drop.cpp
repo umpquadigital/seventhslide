@@ -46,6 +46,7 @@ using seventhslide::test::click;
 using seventhslide::test::drag;
 using seventhslide::test::drag_released_with;
 using seventhslide::test::list_view_of;
+using seventhslide::test::new_stack;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::row_of;
 using seventhslide::test::rundown_row;
@@ -60,15 +61,7 @@ const std::string k_main(seventhslide::model::k_default_stack_id);
 /// A second stack, "Lobby", with the main stack: its id.
 std::string add_lobby(SessionFacade& facade)
 {
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby")).isEmpty());
-    for (const QVariant& s : facade.library_show().stacks()->stacks()) {
-        const auto m = s.toMap();
-        if (m.value(QStringLiteral("name")).toString() == QStringLiteral("Lobby")) {
-            return m.value(QStringLiteral("id")).toString().toStdString();
-        }
-    }
-    FAIL("no Lobby");
-    return {};
+    return new_stack(facade, "Lobby").toStdString();
 }
 
 /// What side ``side`` of stack ``id`` shows, as the remote names it; "" for nothing.
