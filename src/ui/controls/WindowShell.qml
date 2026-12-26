@@ -160,13 +160,7 @@ Rectangle {
                 font.pixelSize: Style.fontHeading
                 font.bold: true
             }
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: 1
-                color: Style.border
-            }
+            EdgeRule { color: Style.border }
         }
 
         RowLayout {
@@ -235,11 +229,8 @@ Rectangle {
             bottomLeftRadius: Style.radiusLarge - 1
             bottomRightRadius: Style.radiusLarge - 1
 
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                height: 1
+            EdgeRule {
+                atTop: true
                 color: Style.border
             }
             RowLayout {

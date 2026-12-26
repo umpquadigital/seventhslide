@@ -34,11 +34,7 @@ Item {
             onTabClicked: index => root.mixer.shownTab = index === 1 ? "outputs" : "stacks"
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: Style.border
-        }
+        Rule {}
 
         Rectangle {
             Layout.fillWidth: true

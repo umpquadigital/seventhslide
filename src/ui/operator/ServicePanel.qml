@@ -500,11 +500,7 @@ Rectangle {
             panel: root
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: Style.wellEdge
-        }
+        Rule { color: Style.wellEdge }
 
         // Service items, in the panel's dark well: list rhythm + drag
         // reorder.

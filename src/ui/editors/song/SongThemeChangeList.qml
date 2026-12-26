@@ -147,13 +147,7 @@ WellPane {
                                             Math.max(90, preview.height * 2))
                         source: listPane.looks[cell.index] ?? ""
                     }
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        height: 1
-                        color: Style.groupEdge
-                    }
+                    EdgeRule { color: Style.groupEdge }
                     // The order's chip for it, edged as the order edges the
                     // picked one.
                     Rectangle {

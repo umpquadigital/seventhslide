@@ -135,6 +135,8 @@ qt_add_qml_module(seventhslide_ui
         dialogs/ThemeSlot.qml
         dialogs/ScreenThemeSlots.qml
         controls/SectionTitle.qml
+        controls/Rule.qml
+        controls/EdgeRule.qml
         dialogs/ThemeMapEditor.qml
         controls/ToggleSwitch.qml
         controls/CheckMark.qml

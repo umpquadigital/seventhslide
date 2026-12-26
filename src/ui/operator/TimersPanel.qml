@@ -45,11 +45,7 @@ Rectangle {
             onTabClicked: index => root.timers.shownTab = index === 1 ? "global" : "service"
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: Style.border
-        }
+        Rule {}
 
         RowLayout {
             Layout.fillWidth: true
@@ -87,11 +83,7 @@ Rectangle {
             }
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: Style.wellEdge
-        }
+        Rule { color: Style.wellEdge }
 
         Rectangle {
             Layout.fillWidth: true

@@ -17,13 +17,9 @@ Rectangle {
     implicitHeight: Math.max(Style.sidebarRowH, slot.implicitHeight + 8)
     color: Style.groupBg
 
-    Rectangle {
+    EdgeRule {
+        atTop: true
         visible: !row.Positioner.isFirstItem
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        height: 1
-        color: Style.groupRule
     }
     Text {
         anchors.left: parent.left

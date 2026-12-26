@@ -460,10 +460,8 @@ AppDialog {
             }
 
             // What the file is, in columns: the label small over its value.
-            Rectangle {
+            Rule {
                 visible: root.facts.length > 0
-                Layout.fillWidth: true
-                implicitHeight: 1
                 color: Style.groupRule
             }
             RowLayout {
