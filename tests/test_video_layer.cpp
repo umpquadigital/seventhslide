@@ -1,6 +1,6 @@
-// A video drawn by the output's window itself, under the presenter's
-// composite with a hole for it: when it can be, that the two together are the
-// composite in one picture, and what is painted again.
+// A video, a live source or a web page drawn by the output's window itself,
+// under the presenter's composite with a hole for it: when it can be, that the
+// two together are the composite in one picture, and what is painted again.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -91,6 +91,28 @@ namespace {
     frame.video = seventhslide::scene::SceneVideoMedia{
         .source = source, .url = "/static/videos/clip.mp4", .area = {.x = 40, .y = 20, .width = 200, .height = 130}};
     frame.objects.push_back(box(20, 10, 60, 40, "#ffffff", 0.7));
+    return frame;
+}
+
+/// The same with a live source, let go of once it is lost.
+[[nodiscard]] SceneFrame own_camera()
+{
+    SceneFrame frame = own_video();
+    frame.mode = SceneMode::Live;
+    frame.live = seventhslide::scene::SceneLiveMedia{
+        .source = "content 1", .area = frame.video->area, .clear_when_lost = true};
+    frame.video.reset();
+    return frame;
+}
+
+/// The same with a web page that fills its area.
+[[nodiscard]] SceneFrame own_page()
+{
+    SceneFrame frame = own_video();
+    frame.mode = SceneMode::Web;
+    frame.web = seventhslide::scene::SceneWebMedia{
+        .source = "content 1", .url = "https://example.org", .area = frame.video->area, .fit = "cover"};
+    frame.video.reset();
     return frame;
 }
 
@@ -224,6 +246,15 @@ TEST_CASE("A video is a layer when it is the one thing that moves", "[render][vi
         same.below.emplace_back().current = &clip;
         CHECK_FALSE(layered(same, res));
     }
+    SECTION("a live source, unless its loss clears it, and a web page")
+    {
+        const SceneFrame camera = own_camera();
+        CHECK(layered(ScenePresentation::still(camera), res));
+        CHECK(layered(ScenePresentation::still(own_page()), res));
+        sources["content 1"].lost = true;
+        CHECK_FALSE(layered(ScenePresentation::still(camera), res));
+        CHECK(layered(ScenePresentation::still(own_page()), res));
+    }
     SECTION("a clock may be on it, but not one that counts it down")
     {
         for (const auto mode : {ClockMode::WallClock, ClockMode::Timer, ClockMode::Countdown}) {
@@ -290,6 +321,29 @@ TEST_CASE("The layers together are the composite in one picture", "[render][vide
         out.show(picture(65, 65));
         same("bars inside the area");
     }
+    SECTION("a live source and a web page, see-through in places")
+    {
+        QImage clear = picture(100, 65);
+        for (int y = 0; y < clear.height(); ++y) {
+            for (int x = 0; x < clear.width() / 2; ++x) {
+                clear.setPixel(x, y, qPremultiply(qRgba(x * 2, y * 3, 200, 120)));
+            }
+        }
+        for (const SceneFrame& frame : {own_camera(), own_page()}) {
+            out.presenter.present(share_frame(frame));
+            out.show(clear);
+            same("the whole area");
+        }
+        out.show(picture(130, 65));
+        same("a page past its area");
+        // Its area past the canvas, in bars.
+        SceneFrame page = own_page();
+        page.web->area = {.x = -40, .y = 20, .width = 200, .height = 180};
+        out.presenter.present(share_frame(page));
+        out.size = QSize(640, 480);
+        out.show(picture(100, 90));
+        same("a page past the canvas");
+    }
     SECTION("words changing over a background video")
     {
         SceneFrame second = over_background();
@@ -355,6 +409,50 @@ TEST_CASE("A new picture of a video paints nothing else again", "[render][video_
         const QImage after = together(out.layers());
         CHECK(largest_diff(before, after) > 100);
         CHECK(largest_diff(after, out.presenter.surface(out.size, Qt::black)) <= 2);
+    }
+}
+
+TEST_CASE("A live source that is let go of when lost, over another, shows what one picture does", "[render][video_layer]")
+{
+    seventhslide::test::ensure_qt_application();
+    Asked out;
+    ScenePresenter whole;  // asked for one picture throughout
+    SceneFrame camera = own_camera();
+    camera.live->source = "camera";
+    SceneFrame below = own_video();
+    below.stack_id = "below";
+    below.objects.clear();
+    camera.stacked_below.push_back(share_frame(below));
+    SourceFrames frames;
+    // Of one size: only what is painted round them tells them apart.
+    frames["content 1"].image = picture(100, 65);
+    frames["camera"].image = picture(100, 65, 90);
+    const auto matches = [&] {
+        for (ScenePresenter* p : {&out.presenter, &whole}) {
+            p->set_source_frames(frames);
+        }
+        return largest_diff(together(out.layers()), whole.surface(out.size, Qt::black)) <= 2;
+    };
+    for (ScenePresenter* p : {&out.presenter, &whole}) {
+        p->present(share_frame(camera));
+    }
+    for (const bool lost : {false, true, false, true}) {
+        CAPTURE(lost);
+        frames["camera"].lost = lost;
+        CHECK(matches());
+        frames["content 1"].image = picture(100, 65, lost ? 30 : 60);
+        CHECK(matches());
+    }
+    // Alone, and nothing under it.
+    camera.stacked_below.clear();
+    for (ScenePresenter* p : {&out.presenter, &whole}) {
+        p->present(share_frame(camera));
+    }
+    for (const bool lost : {false, true, false}) {
+        CAPTURE(lost);
+        frames["camera"].lost = lost;
+        CHECK(matches());
+        CHECK(out.layers().video.isNull() == lost);
     }
 }
 
@@ -566,6 +664,15 @@ TEST_CASE("A window that draws a video itself shows the composite in one picture
         CHECK(out.shows_it());
         out.presenter.present(share_frame(over_background()));
         CHECK(out.shows_it());
+    }
+    SECTION("to a live source and a web page")
+    {
+        for (const SceneFrame& frame : {own_camera(), own_page()}) {
+            out.presenter.present(share_frame(frame));
+            CHECK(out.shows_it());
+            out.play(slope(100, 65, 120));
+            CHECK(out.shows_it());
+        }
     }
     SECTION("at another size while it plays")
     {

@@ -46,7 +46,7 @@ void paint_source_media(QPainter& painter,
                         const scene::SceneFrame& frame,
                         const PaintContext& ctx = {});
 
-/// Draw ``source`` of a video's ``picture`` over ``dest``, or leave a hole
+/// Draw ``source`` of a ``picture`` that moves over ``dest``, or leave a hole
 /// there when it is ``layer``'s.
 void paint_video_picture(QPainter& painter,
                          const QRectF& dest,

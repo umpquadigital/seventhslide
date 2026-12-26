@@ -19,10 +19,10 @@
 // again within a picture's time, it waits for its beat, so sources faster than
 // it do not have it composite each of their pictures.
 //
-// In an output window a GPU draws, it draws a video itself
-// (``set_draws_video``): a texture of its own, which the GPU scales, under the
-// composite, which has a hole for it and is neither painted nor uploaded again
-// when only the video's picture is new.
+// In an output window a GPU draws, it draws a video, a web page or a live
+// source itself (``set_draws_video``): a texture of its own, which the GPU
+// scales, under the composite, which has a hole for it and is neither painted
+// nor uploaded again when only that picture is new.
 //
 // Seam: Qt Quick. GUI thread, but for updatePaintNode, on the render thread while the GUI thread
 // waits. The presenter's worker composites: this asks for a picture and shows it when it comes,
