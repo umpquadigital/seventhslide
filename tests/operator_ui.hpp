@@ -24,13 +24,15 @@
 #include <QString>
 #include <QVariant>
 
+#include <exception>
 #include <source_location>
 #include <string>
 
 namespace seventhslide::test {
 
 // Main.qml with the context main() gives it. The remote stays off: a fresh
-// library has it disabled.
+// library has it disabled. A test fails for anything QML warned of while its
+// window was there, unless it asked for the warnings to judge them itself.
 class OperatorUi {
 public:
     /// With the image providers main() adds, so every image the window asks
@@ -68,15 +70,27 @@ public:
         REQUIRE(window_ != nullptr);
     }
 
+    OperatorUi(const OperatorUi&) = delete;
+    OperatorUi& operator=(const OperatorUi&) = delete;
+
+    /// Check that QML warned of nothing. Not while an exception ends the test:
+    /// a CHECK throws when the run stops at its first failure, and a second
+    /// exception ends the program.
+    ~OperatorUi() noexcept(false)
+    {
+        if (!judged_ && std::uncaught_exceptions() == exceptions_) {
+            INFO(warnings_);
+            CHECK(warnings_.empty());
+        }
+    }
+
     [[nodiscard]] QQuickWindow* window() const { return window_; }
 
-    [[nodiscard]] const std::string& warnings() const { return warnings_; }
-
-    /// Check that the engine has warned of nothing so far.
-    void check_no_warnings() const
+    /// What QML has warned of so far. A test that asks judges it itself.
+    [[nodiscard]] const std::string& warnings() const
     {
-        INFO(warnings_);
-        CHECK(warnings_.empty());
+        judged_ = true;
+        return warnings_;
     }
 
     /// The window's dock layout (where its panels sit).
@@ -172,6 +186,10 @@ private:
     std::string warnings_;
     seventhslide::test::QmlScene scene_;
     QQuickWindow* window_ = nullptr;
+    // Whether the test asked for the warnings, and the exceptions on their way
+    // when the window was made.
+    mutable bool judged_ = false;
+    int exceptions_ = std::uncaught_exceptions();
 };
 
 /// The DockPanel of ``ui``'s window holding panel ``id``. The test fails when

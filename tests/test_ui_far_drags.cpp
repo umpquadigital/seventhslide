@@ -172,7 +172,6 @@ TEST_CASE("A media browser entry dragged far from where it was still drops", "[u
         REQUIRE(list->property("count").toInt() == count);
         CHECK(list->property("currentIndex").toInt() == -1);
     }
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A media browser's entry shows a line where a drag beside it would land", "[ui][drag]")
@@ -206,7 +205,6 @@ TEST_CASE("A media browser's entry shows a line where a drag beside it would lan
     // Into the folder: no line.
     call(browser, "setDrop", qint64{first}, QString());
     CHECK_FALSE(line->isVisible());
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A media row dragged out of the Library shows its ghost over the panels it crosses",
@@ -246,7 +244,6 @@ TEST_CASE("A media row dragged out of the Library shows its ghost over the panel
     QTest::mouseRelease(w, Qt::LeftButton, {}, to);
     CHECK_FALSE(browser->property("dragging").toBool());
     CHECK_FALSE(ghost->isVisible());
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Several media rows dragged over the service say how many they are", "[ui][drag]")
@@ -275,7 +272,6 @@ TEST_CASE("Several media rows dragged over the service say how many they are", "
     const int before = rundown->items()->rowCount();
     QTest::mouseRelease(w, Qt::LeftButton, {}, to);
     CHECK(rundown->items()->rowCount() == before + 2);
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A media entry held at the edge of its view scrolls it, and lands where the marker went",
@@ -335,7 +331,6 @@ TEST_CASE("A media entry held at the edge of its view scrolls it, and lands wher
     REQUIRE(id_at(0) == first);
     CHECK(id_at(last - 1) == beside);
     CHECK(id_at(last) == moved);
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A media entry let go goes into the folder that is lit, whatever slid under the pointer",
@@ -377,7 +372,6 @@ TEST_CASE("A media entry let go goes into the folder that is lit, whatever slid 
     QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, to);
     CHECK(facade.media_repo()->list_folder_tree_filenames(kind, lit) == std::vector<std::string>{"a.png"});
     CHECK(facade.media_repo()->list_folder_tree_filenames(kind, under).empty());
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]")
@@ -438,7 +432,6 @@ TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]
         CHECK(id_at(0) == lib.items[0]);
     }
     CHECK(list->property("currentIndex").toInt() == -1);
-    ui.check_no_warnings();
 }
 
 TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag]")
@@ -485,7 +478,6 @@ TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag
     QObject* told = need(seventhslide::test::dialog_titled(ui.window(), QStringLiteral("That did not work")));
     CHECK(told->property("open").toBool());
     CHECK_FALSE(told->property("blurb").toString().isEmpty());
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A verse dragged far from where it was in the song editor still lands", "[ui][drag]")
@@ -523,5 +515,4 @@ TEST_CASE("A verse dragged far from where it was in the song editor still lands"
     CHECK(first_words().contains(QStringLiteral("Words of verse 60")));
     CHECK(state->property("verses").toList().size() == count);
     CHECK(list->property("currentIndex").toInt() == -1);
-    ui.check_no_warnings();
 }

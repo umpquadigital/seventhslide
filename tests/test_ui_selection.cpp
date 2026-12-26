@@ -88,7 +88,6 @@ TEST_CASE("Selecting songs in the library", "[ui][selection]")
     click(w, centre_of(row_of(list, 0)));
     drag(w, below_rows(list), centre_of(row_of(list, 3)), k_ctrl);
     CHECK(selected() == ids({s[0], s[3]}));
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Selecting Bible verses in the library", "[ui][selection]")
@@ -130,7 +129,6 @@ TEST_CASE("Selecting Bible verses in the library", "[ui][selection]")
 
     drag(w, below_rows(list), centre_of(row_of(list, 2)));
     CHECK(selected() == std::vector{18, 19, 20});
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Selecting items in the service", "[ui][selection]")
@@ -169,7 +167,6 @@ TEST_CASE("Selecting items in the service", "[ui][selection]")
 
     drag(w, below_rows(list), centre_of(row_of(list, 2)));
     CHECK(selected() == ids({it[2], it[3]}));
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Selecting images in the media browser", "[ui][selection]")
@@ -245,7 +242,6 @@ TEST_CASE("Selecting images in the media browser", "[ui][selection]")
         drag(w, corner + QPoint(0, 30), corner);
         CHECK(files() == QStringList{"d.png"});
     }
-    ui.check_no_warnings();
 }
 
 TEST_CASE("Selecting Freeform items in the library", "[ui][selection]")
@@ -279,7 +275,6 @@ TEST_CASE("Selecting Freeform items in the library", "[ui][selection]")
     CHECK(selected() == ids({items[0], items[1]}));
     CHECK(browser->property("selectedItemId").toLongLong() == items[1]);
     CHECK(browser->property("selectedFilenames").toStringList().isEmpty());
-    ui.check_no_warnings();
 }
 
 // Rows of the rundown move by dragging; a selected group moves together.
@@ -310,5 +305,4 @@ TEST_CASE("Dragging rundown rows reorders the service", "[ui][selection][drag]")
     click(w, centre_of(row_of(list, 1)), k_ctrl);
     drag(w, centre_of(row_of(list, 1)), lower_half(row_of(list, 3)));
     CHECK(order() == std::vector{it[0], it[3], it[1], it[2]});
-    ui.check_no_warnings();
 }

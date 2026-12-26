@@ -227,7 +227,6 @@ TEST_CASE("A file that comes into the Audio list above the rows showing leaves n
         facade.refresh_library();
         REQUIRE(row_text(*model, index, "name") == QString::fromStdString(title));
     });
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A song that comes into the Songs list above the rows showing leaves no gap",
@@ -276,7 +275,6 @@ TEST_CASE("A song that comes into the Songs list above the rows showing leaves n
             },
             0);
     }
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A row put first in the rundown while its panel is folded is at the top once it opens",
@@ -305,7 +303,6 @@ TEST_CASE("A row put first in the rundown while its panel is folded is at the to
     REQUIRE(first != nullptr);
     CHECK(first->property("title").toString() == QStringLiteral("Welcome"));
     CHECK(first->y() == list->property("contentY").toReal());
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A media row dragged to another place in its scrolled list moves there, and the list "
@@ -412,5 +409,4 @@ TEST_CASE("A media row dragged to another place in its scrolled list moves there
     REQUIRE(showing != nullptr);
     CHECK(showing->y() - list->property("contentY").toReal() == showing_at);
     check_rows_close_up(list, *model);
-    ui.check_no_warnings();
 }

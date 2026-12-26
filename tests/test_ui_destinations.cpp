@@ -328,8 +328,6 @@ TEST_CASE("Each destination kind shows its own pickers and opens its own menu",
         CHECK(shown("Booth"));
         CHECK_FALSE(shown("Monitor"));
     }
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The New menu offers each kind as this computer has it when the menu opens",
@@ -377,7 +375,6 @@ TEST_CASE_METHOD(HostedDestinations,
 
     QQuickItem* picker = tab.picker("display");
     works_its_menu(ui.window(), picker, [&] { return picker->property("open").toBool(); });
-    ui.check_no_warnings();
 }
 
 TEST_CASE_METHOD(HostedDestinations,
@@ -463,8 +460,6 @@ TEST_CASE_METHOD(HostedDestinations,
         CHECK_FALSE(tab.menu_open());
         CHECK(tab.text("selectedDestId") != id);
     }
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE_METHOD(HostedDestinations,
@@ -592,8 +587,6 @@ TEST_CASE_METHOD(HostedDestinations,
         CHECK_FALSE(tab.menu_open());
         CHECK_FALSE(tab.picker("bmd")->property("open").toBool());
     }
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("An open display menu follows what uses a display, its check and the keys where they were",
@@ -630,8 +623,6 @@ TEST_CASE("An open display menu follows what uses a display, its check and the k
     REQUIRE(facade.library_show().destinations()->setEnabled(user, false).isEmpty());
     CHECK(QTest::qWaitFor([&] { return on_row(title); }));
     CHECK(tab.menu_open());
-
-    ui.check_no_warnings();
 }
 
 // A destination's menu closes however the operator moves on, and its field
@@ -698,8 +689,6 @@ TEST_CASE("A destination's menu closes with its page, Escape, another destinatio
         CHECK(menu->property("visible").toBool());
         CHECK(picker->property("open").toBool());
     }
-
-    ui.check_no_warnings();
 }
 
 // The tab is a split: the destinations on the left, the settings of the one
@@ -757,7 +746,6 @@ TEST_CASE_METHOD(HostedDestinations,
     CHECK(tab.text("selectedDestId") == ids[0]);
     call(tab.dests, "removeDestination", ids[0]);
     CHECK(tab.text("selectedDestId").isEmpty());
-    ui.check_no_warnings();
 }
 
 TEST_CASE_METHOD(HostedDestinations,
@@ -789,7 +777,6 @@ TEST_CASE_METHOD(HostedDestinations,
 
     click(ui.window(), centre_of(button("destinationMoveDown")));
     CHECK(order() == QStringList{ids[0], ids[1]});
-    ui.check_no_warnings();
 }
 
 TEST_CASE_METHOD(HostedDestinations,
@@ -852,8 +839,6 @@ TEST_CASE_METHOD(HostedDestinations,
     auto* editor = need(tab.dests->property("editor").value<QObject*>());
     REQUIRE(QMetaObject::invokeMethod(editor, "changed"));
     CHECK(reloads.count() == 1);
-
-    ui.check_no_warnings();
 }
 
 // Remove asks first, as deleting a theme does: Cancel keeps the destination.
@@ -889,7 +874,6 @@ TEST_CASE_METHOD(HostedDestinations,
     REQUIRE(count() == 1);
     CHECK(tab.dests->property("destinations").toList().front().toMap().value(QStringLiteral("id"))
           == ids[0]);
-    ui.check_no_warnings();
 }
 
 TEST_CASE_METHOD(HostedDestinations,
@@ -1080,8 +1064,6 @@ TEST_CASE_METHOD(HostedDestinations,
     CHECK(visible_text_under(tab.panel, QStringLiteral("Format")) == nullptr);
     CHECK(visible_text_under(tab.panel, QStringLiteral("Size")) == nullptr);
     CHECK(visible_text_under(tab.panel, QStringLiteral("Frame rate")) == nullptr);
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE_METHOD(HostedDestinations,
@@ -1142,8 +1124,6 @@ TEST_CASE_METHOD(HostedDestinations,
     click(w, centre_of(control_of("Encryption", "ToggleSwitch")));
     CHECK(stored().passphrase.empty());
     CHECK(visible_text_under(tab.panel, QStringLiteral("Passphrase")) == nullptr);
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("An NDI source picks this computer's transport, Automatic or TCP",
@@ -1187,8 +1167,6 @@ TEST_CASE("An NDI source picks this computer's transport, Automatic or TCP",
     CHECK(facade.ndiTransport() == QStringLiteral("auto"));
     CHECK_FALSE(facade.ndiTransportPending());
     CHECK(visible_text_under(tab.panel, restart) == nullptr);
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The bar's Live sends the enabled destinations and asks before stopping them",
@@ -1242,7 +1220,6 @@ TEST_CASE("The bar's Live sends the enabled destinations and asks before stoppin
     press(live);
     CHECK_FALSE(host.live());
     CHECK_FALSE(confirm->property("open").toBool());
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A destination's Ignore Live sends it while Live is off", "[ui][destinations][live]")
@@ -1267,7 +1244,6 @@ TEST_CASE("A destination's Ignore Live sends it while Live is off", "[ui][destin
     CHECK(ignoring());
     click(ui.window(), centre_of(toggle));
     CHECK_FALSE(ignoring());
-    ui.check_no_warnings();
 }
 
 TEST_CASE("A window destination's Lock aspect ratio switch keeps its shape",
@@ -1301,7 +1277,6 @@ TEST_CASE("A window destination's Lock aspect ratio switch keeps its shape",
     call(tab.dests, "addDestination", QStringLiteral("display"));
     seventhslide::test::laid_out(ui.window());
     CHECK(visible_text_under(tab.panel, QStringLiteral("Lock aspect ratio")) == nullptr);
-    ui.check_no_warnings();
 }
 
 // The New menu greys Blackmagic out without a usable driver. With none
@@ -1346,5 +1321,4 @@ TEST_CASE_METHOD(HostedDestinations,
     QTest::mouseMove(ui.window(), centre_of(row));
     CHECK(QTest::qWaitFor(
         [&] { return visible_text_under(ui.window()->contentItem(), why) != nullptr; }, 5000));
-    ui.check_no_warnings();
 }

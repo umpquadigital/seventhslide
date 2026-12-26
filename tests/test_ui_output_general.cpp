@@ -199,8 +199,6 @@ TEST_CASE("An output's General tab chooses whether Blank hides background themes
     CHECK(kept());
     tab.open();
     CHECK(shown());
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("An output's General tab switches each content type on and off",
@@ -235,8 +233,6 @@ TEST_CASE("An output's General tab switches each content type on and off",
     CHECK(videos->property("checked").toBool());
     call(tab.state, "saveGeneral");
     CHECK(disabled().empty());
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("An output's General tab changes the stacks and content types the output was saved with",
@@ -278,8 +274,6 @@ TEST_CASE("An output's General tab changes the stacks and content types the outp
     const auto& output = facade.library_show().session().outputs().front();
     CHECK(output.disabled_content_types == std::vector<std::string>{"image"});
     CHECK(output.enabled_stack_ids == std::vector<std::string>{lobby.toStdString(), titles.toStdString()});
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("An output's General tab has its short switches two across, its stacks in one list",
@@ -320,8 +314,6 @@ TEST_CASE("An output's General tab has its short switches two across, its stacks
     CHECK(box("Titles") == box("Main"));
     CHECK(box("Main").left() == full.left());
     CHECK(box("Main").width() == full.width());
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("An output's General tab sets how audio fades on it", "[ui][output-edit][general][audio]")
@@ -351,8 +343,6 @@ TEST_CASE("An output's General tab sets how audio fades on it", "[ui][output-edi
     CHECK(tab.on_row("Overlap", "NumberField")->property("text").toString()
           == QStringLiteral("0.5 s"));
     CHECK(tab.on_row("Fades apply to play/pause", "ToggleSwitch")->property("checked").toBool());
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
@@ -449,8 +439,6 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
     CHECK(tab.canvas() == QStringLiteral("1280x720"));
     CHECK(tab.fields_show() == QStringLiteral("1280x720"));
     CHECK(tab.field("text") == QStringLiteral("720p 16:9"));
-
-    ui.check_no_warnings();
 }
 
 TEST_CASE("The Canvas menu is worked by the mouse and from the keyboard", "[ui][output-edit][general]")
@@ -461,7 +449,6 @@ TEST_CASE("The Canvas menu is worked by the mouse and from the keyboard", "[ui][
     const GeneralTab tab(ui);
     QQuickItem* field = tab.canvas_field();
     works_its_menu(ui.window(), field, [&] { return field->property("open").toBool(); });
-    ui.check_no_warnings();
 }
 
 // One rule for every editor's error: it shows in the footer until an edit
@@ -491,8 +478,6 @@ TEST_CASE("The output editor's error stays until a General edit goes through",
     tab.type_size(0, "1920");
     CHECK(error().isEmpty());
     CHECK(tab.shell->property("errorText").toString().isEmpty());
-
-    ui.check_no_warnings();
 }
 
 // General's Save is there only while a change to it is not saved yet.
@@ -509,8 +494,6 @@ TEST_CASE("The output editor's Save waits for a General change", "[ui][output-ed
     CHECK(can_save());
     tab.type_size(0, width);
     CHECK_FALSE(can_save());
-
-    ui.check_no_warnings();
 }
 
 // Ctrl+S (Command+S on macOS) is General's Save: with a change, typed in a
@@ -559,5 +542,4 @@ TEST_CASE("Ctrl+S in the output editor is General's Save", "[ui][output-edit][ge
         CHECK(saves.isEmpty());
         CHECK(is_open());
     }
-    ui.check_no_warnings();
 }
