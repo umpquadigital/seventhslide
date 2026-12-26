@@ -20,9 +20,16 @@ function slotByPitch(count, rowHeight, gap, y) {
 /// horizontal. The spacing between two rows drops between them; before the
 /// first row is before it, and past the last row after it. The first row need
 /// not start at 0: a view scrolled far places its rows by their sizes as it
-/// learns them.
+/// learns them. From past an end with rows out of sight there, it is the slot
+/// at the edge of what shows.
 function slotInView(view, along) {
     const across = view.orientation === Qt.Horizontal
+    const top = across ? view.contentX : view.contentY
+    const foot = top + (across ? view.width : view.height)
+    if (along < top)
+        along = top
+    else if (along > foot && !(across ? view.atXEnd : view.atYEnd))
+        along = foot
     const start = row => across ? row.x : row.y
     const first = view.count > 0 ? view.itemAtIndex(0) : null
     const origin = across ? view.originX : view.originY

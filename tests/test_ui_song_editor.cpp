@@ -2178,6 +2178,19 @@ TEST_CASE("A chip of the song editor's order is picked where it is let go of, or
     CHECK(order() == before);
     CHECK(picked() == 4);
 
+    // Held past the end of the strip, a chip is beside the last one that shows.
+    press(at);
+    move(at + QPoint(7, 0));
+    const qreal shown_to = scrolled() + strip->width();
+    move(strip->mapToScene(QPointF(strip->width() + 150, 10)).toPoint());
+    const auto* beside = row_of(chips, state->property("chipDropHover").toInt());
+    CHECK(beside->x() < shown_to + 20);
+    CHECK(beside->x() + 2 * beside->width() > shown_to);
+    QTest::keyClick(ui.window(), Qt::Key_Escape);
+    release(at);
+    CHECK(order() == before);
+    REQUIRE(strip->setProperty("contentX", 0));
+
     // A chip or a verse let go of by Escape, by the other button or because
     // the mouse is taken away stays where it was, unpicked, wherever it is
     // released.

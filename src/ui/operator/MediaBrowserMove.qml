@@ -183,9 +183,13 @@ MediaBrowserActions {
     }
 
     /// The entry of the view showing at (``mx``, ``my``) in the browser, as
-    /// entryAt() gives it.
+    /// entryAt() gives it; null outside the view, which keeps entries made
+    /// out of its sight.
     function hitTestDropTarget(mx, my) {
         const view = root.shownView
+        const at = root.mapToItem(view, mx, my)
+        if (at.x < 0 || at.x >= view.width || at.y < 0 || at.y >= view.height)
+            return null
         const p = root.mapToItem(view.contentItem, mx, my)
         return root.entryAt(view.itemAt(p.x, p.y), p)
     }

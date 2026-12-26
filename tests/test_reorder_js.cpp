@@ -235,6 +235,50 @@ ListView {
     CHECK(num("farAfter") == 3);
 }
 
+TEST_CASE("Reorder.js: the slot of a pointer past the end of a list is at a row it shows", "[ui][reorder]")
+{
+    const QVariantMap r = run_js(R"(
+ListView {
+    id: view
+    width: 100
+    height: 60
+    // 30 rows 20 tall, 4 apart; ``last`` rows at the end take back the gap
+    // after them, as those of a section folded away.
+    spacing: 4
+    property int last: 0
+    model: 30
+    delegate: Rectangle {
+        required property int index
+        width: ListView.view.width
+        height: index >= 30 - view.last ? -view.spacing : 20
+    }
+    function run() {
+        view.forceLayout()
+        view.contentY = 96
+        view.forceLayout()
+        const middle = { above: Reorder.slotInView(view, 45), top: Reorder.slotInView(view, 97),
+                         foot: Reorder.slotInView(view, 155), below: Reorder.slotInView(view, 215) }
+        view.positionViewAtBeginning()
+        middle.beforeAll = Reorder.slotInView(view, -40)
+        view.last = 3
+        view.positionViewAtEnd()
+        view.forceLayout()
+        middle.pastAll = Reorder.slotInView(view, view.contentY + view.height + 50)
+        return middle
+    }
+}
+)");
+    const auto num = [&r](const char* key) { return r.value(QLatin1String(key)).toInt(); };
+
+    // Row 4 to the greater part of row 6 show.
+    CHECK(num("top") == 4);
+    CHECK(num("above") == 4);
+    CHECK(num("foot") == 7);
+    CHECK(num("below") == 7);
+    CHECK(num("beforeAll") == 0);
+    CHECK(num("pastAll") == 30);
+}
+
 // A list scrolled far places its rows by their sizes as it learns them, so
 // back at its start its first row may stand past 0 (the rundown's stood at
 // 13). Above that row drops before it, whether the row is made or only the
