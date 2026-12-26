@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Window
 import SeventhSlide
 
 // The buttons at the foot of a window or a dialog: an optional second way to

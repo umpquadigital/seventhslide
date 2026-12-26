@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Window
 import SeventhSlide
 
 // Shared shell for the app's small modal dialogs - confirms, prompts, pick-one

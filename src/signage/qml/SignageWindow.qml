@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Window
 import SeventhSlide
 
 // A signage machine's own window, over its whole screen, under what it plays.
