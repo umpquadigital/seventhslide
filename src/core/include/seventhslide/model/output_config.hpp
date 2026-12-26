@@ -6,7 +6,6 @@
 
 #include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/model/audio_fades.hpp>
-#include <seventhslide/model/theme_keys.hpp>
 
 #include <nlohmann/json.hpp>
 

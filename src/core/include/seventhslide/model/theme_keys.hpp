@@ -6,7 +6,6 @@
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
-#include <cstddef>
 #include <iterator>
 #include <span>
 #include <string>

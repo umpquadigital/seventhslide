@@ -3,7 +3,7 @@
 #include "seventhslide/exchange/adapt.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/json/read.hpp"
-#include "seventhslide/model/content.hpp"
+#include "seventhslide/model/content_kind.hpp"
 #include "seventhslide/theme/song_theme_pack.hpp"
 #include "seventhslide/theme/theme_kind.hpp"
 #include "seventhslide/theme/theme_library.hpp"
