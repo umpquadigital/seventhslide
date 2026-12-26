@@ -2,11 +2,9 @@
 
 // Runtime discovery of the NDI library.
 //
-// SeventhSlide never ships, links, or redistributes the NDI runtime. The
-// operator installs NDI Tools or the NDI SDK themselves; we look for the
-// library at run time and light up the NDI destination type only when it is
-// actually present. Everything here is safe to call on a machine that has
-// never heard of NDI.
+// The operator installs NDI Tools or the NDI SDK themselves (see ndi_abi.hpp);
+// an NDI destination can be added only when the library is found at run time.
+// Everything here is safe to call without it.
 
 #include <seventhslide/model/machine_settings.hpp>
 

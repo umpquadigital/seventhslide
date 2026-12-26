@@ -170,14 +170,8 @@ private:
         bool picture = true;
     };
 
-    /**
-     * The presentation every destination on ``output_id`` draws from, created
-     * on first use: audience windows, NDI, virtual cameras, Blackmagic.
-     *
-     * Sharing it is what keeps two NDI feeds of one output from compositing the
-     * same scene twice and decoding the same background images twice - and what
-     * keeps a window and an NDI receiver agreeing on whether a transition runs.
-     */
+    /// What ``output_id``'s previews, and its destinations with a picture, draw
+    /// from (scene_presenter.hpp). Created on first use.
     [[nodiscard]] ScenePresenter* presenter_for(const QString& output_id);
     /// Drop the presentation for ``output_id`` once nothing draws from it and
     /// no preview holds it.

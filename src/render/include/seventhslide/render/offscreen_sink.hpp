@@ -42,13 +42,7 @@ namespace seventhslide::render {
  * the last frame so receivers see a live stream on a static slide.
  *
  * A sink makes its own presenter, so one works standalone. Destinations that
- * share an output are given a shared presenter instead (see
- * ``set_presenter``), and then the scene is composited once for all of them
- * rather than once each - and its background images decoded once.
- *
- * Transitions come from the presenter, using the same fade state machine and
- * easing curve audience windows use, so a cross-fade looks the same on an NDI
- * receiver as it does in the operator preview.
+ * share an output are given a shared presenter instead (``set_presenter``).
  *
  * Subclasses implement only the transport: ``on_start`` / ``on_stop`` /
  * ``deliver``. ``deliver`` is told whether the image actually changed, so a
@@ -81,8 +75,7 @@ public:
     [[nodiscard]] QString last_error() const { return last_error_; }
     [[nodiscard]] QSize output_size() const noexcept { return size_; }
 
-    /// Show ``frame``. Starts a cross-fade when the theme asks for one and the
-    /// outgoing frame is compatible; otherwise snaps.
+    /// Show ``frame`` (``ScenePresenter::present``).
     void present(scene::SharedSceneFrame frame);
     /// The presenter was given a new frame by its owner (a shared presenter):
     /// follow its canvas size and deliver.

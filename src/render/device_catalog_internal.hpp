@@ -51,7 +51,8 @@ struct ScreenFacts {
 ///    connected: the one at the key's bounds (or ``d.bounds`` for a key
 ///    without them), else for a key without bounds and no ``d.bounds`` the
 ///    first, else none. A twin unplugged does not take the other's screen;
-/// 3. for a ``model:`` key, the one screen of that model with no serial;
+/// 3. for a ``model:`` key, the one screen of that model with no serial
+///    (moved, as screens were rearranged);
 /// 4. the one screen with ``d.label`` for its name;
 /// 5. the screen at ``d.bounds``.
 [[nodiscard]] int match_screen_index(const Destination& d, const std::vector<ScreenFacts>& screens);

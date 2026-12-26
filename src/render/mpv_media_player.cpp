@@ -430,10 +430,7 @@ void use_c_numeric_locale()
 /// order, on a thread of its own: the window's thread paints every output,
 /// and a core that has played can take a third of a second to stop. A file
 /// mpv is slow to let go of holds up the next video, not the outputs. The
-/// application's end waits for it (``wait_at_application_end``), for the job
-/// in hand and those queued, so mpv is not starting or stopping a core while
-/// the program's static objects and libraries are torn down. A core made or
-/// destroyed after the application has gone is not waited for.
+/// application's end waits for it (``wait_at_application_end``).
 util::SerialWorker& core_maker()
 {
     static auto* const maker = [] {

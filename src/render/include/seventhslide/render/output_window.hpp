@@ -3,10 +3,7 @@
 // Audience window for one output's destination: full screen for a display,
 // or an ordinary window on the desktop, which the operator moves and resizes.
 //
-// It draws from the output's shared ScenePresenter through a PresenterView,
-// exactly as NDI, Blackmagic and virtual camera destinations do: one
-// composite per size for every destination on the output, one image cache,
-// one decision about whether a transition runs.
+// It draws from the output's shared ScenePresenter through a PresenterView.
 //
 // A QQuickWindow rather than a QRasterWindow: on Linux a sibling raster window
 // next to the operator's RHI QQuickWindow often maps and stays black. It is
@@ -94,13 +91,10 @@ public:
     /// own), and stretch that to fill the screen.
     void set_max_height(int max_height);
 
-    /// Show at most ``rate`` pictures a second (``is_frame_rate``).
+    /// The next three do what PresenterView's of the same names do
+    /// (presenter_view.hpp).
     void set_frame_rate(double rate);
-    /// How long a picture lasts at its frame rate.
     [[nodiscard]] std::chrono::nanoseconds period() const;
-
-    /// Show ``view``'s part of the output (all of it by default), kept in its
-    /// shape inside the window.
     void set_view(const OutputView& view);
 
     /// A desktop window: keep its contents in the shape of the output's

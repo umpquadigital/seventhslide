@@ -1,15 +1,7 @@
 #pragma once
 
-// Per-output audience sinks.
-// Display destinations open fullscreen windows on QScreen; Window
-// destinations open ordinary windows on the desktop. Virtual camera
-// destinations render offscreen into a v4l2loopback device (Linux). NDI
-// destinations render offscreen into an NDI sender, on any platform where the
-// operator has installed an NDI runtime. Blackmagic destinations render
-// offscreen out a DeckLink card wherever the operator has installed Desktop
-// Video. SRT destinations stream, encoded, to a receiver over the network.
-// Sound device destinations play their output's mix alone, on a sound card or
-// audio interface of their own.
+// Every output's destinations, of every kind (DestinationKind): which are open,
+// on what screen or device, and every edit to them.
 // Seam: Qt Gui. Stores nothing; see library::DestinationStore.
 
 #include "seventhslide/layout/qt_font_faces.hpp"
@@ -261,8 +253,8 @@ public:
     /// Turning Live off would stop a destination that is sending now.
     [[nodiscard]] bool live_off_stops_any() const;
 
-    /// Every destination as a record naming its output's id in "output": what
-    /// ``replace_destinations`` reads back.
+    /// ``DestinationRegistry::records``: what ``replace_destinations`` reads
+    /// back.
     [[nodiscard]] nlohmann::json destination_records() const { return registry_.records(); }
     /// Swap in another library's destinations. Tears down every window and sink
     /// first and opens nothing; ``restore`` does. A record of no known kind
@@ -280,8 +272,9 @@ public:
     void restack();
 
     /// The application's Quit: ``shutdown`` first, as Qt then asks every
-    /// window to close and an audience window refuses a close not its
-    /// host's. Public so a test can hand it a Quit without quitting.
+    /// window to close, and gives up quitting if one will not: an audience
+    /// window refuses a close not its host's. Public so a test can hand it a
+    /// Quit without quitting.
     bool eventFilter(QObject* watched, QEvent* event) override;
 
     /// Open every enabled destination whose screen or device is present. One

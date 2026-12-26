@@ -43,16 +43,11 @@ enum class DestinationKind { Display, Ndi, Bmd, Vcam, Srt, Window, Audio };
 /// ``sound`` says: a sound device's (``target_key``), and a display's or
 /// window's (``audio_device``).
 [[nodiscard]] bool destination_kind_has_sound_device(DestinationKind kind);
-/// This build and machine can add one. Display and Window are always live. Virtual camera
-/// is live on Linux. NDI is live wherever an NDI runtime is installed (see
-/// ndi_runtime.hpp) - SeventhSlide never ships one. Blackmagic is live
-/// wherever Desktop Video is installed (see bmd_runtime.hpp) - note that is the
-/// DRIVER being present, not a card being attached: a driver with no card is
-/// an enabled kind whose destination reports its device missing, the same
-/// shape as a virtual camera with no loopback device. SRT is live where
-/// FFmpeg was built with it (which encoders open is asked when one starts).
-/// A sound device is always live: one not plugged in is a missing device.
-/// Probed at run time.
+/// This build and machine can add one: a virtual camera on Linux, NDI and
+/// Blackmagic where their runtime or driver is installed, SRT where FFmpeg was
+/// built with it, the rest always. Not whether a device is there: a driver
+/// with no card is an enabled kind whose destination reports its device
+/// missing.
 [[nodiscard]] bool destination_kind_available(DestinationKind kind);
 /// This build can have a destination of this kind at all, whatever is
 /// installed: not a virtual camera off Linux. One it cannot is not offered
