@@ -170,7 +170,6 @@ ColumnLayout {
         Item { Layout.fillWidth: true }
         AppButton {
             objectName: "programSettingsButton"
-            size: "control"
             hint: qsTr("Settings")
             icon: "settings"
             enabled: page.selected !== null && page.editable
@@ -178,7 +177,6 @@ ColumnLayout {
         }
         AppButton {
             objectName: "programDuplicateButton"
-            size: "control"
             hint: qsTr("Duplicate")
             icon: "copy"
             enabled: page.selected !== null && page.editable
@@ -186,7 +184,6 @@ ColumnLayout {
         }
         AppButton {
             objectName: "programDeleteButton"
-            size: "control"
             hint: qsTr("Delete")
             icon: "trash"
             enabled: page.selected !== null && page.editable
@@ -195,7 +192,6 @@ ColumnLayout {
         AppButton {
             id: sendButton
             objectName: "programSendButton"
-            size: "control"
             hint: qsTr("Send")
             icon: "sendTo"
             visible: page.editable
@@ -229,7 +225,6 @@ ColumnLayout {
         }
         AppButton {
             objectName: "programNewButton"
-            size: "control"
             primary: true
             label: qsTr("New")
             icon: "plus"

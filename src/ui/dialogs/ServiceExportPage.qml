@@ -51,7 +51,6 @@ ScrollPage {
             label: qsTr("Save to a ZIP file")
             AppButton {
                 objectName: "serviceExportButton"
-                size: "control"
                 label: qsTr("Export…")
                 icon: "export"
                 onClicked: {

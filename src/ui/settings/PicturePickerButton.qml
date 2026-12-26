@@ -34,7 +34,6 @@ AppButton {
     }
 
     hint: qsTr("Picture")
-    size: "control"
     splitMenu: true
     menuOpen: menu.visible
     minWidth: Style.controlH

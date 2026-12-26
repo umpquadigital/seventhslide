@@ -61,6 +61,7 @@ Row {
     }
 
     AppButton {
+        size: "standard"
         visible: !footer.closeOnly && footer.otherLabel.length > 0
         label: footer.otherLabel
         minWidth: Style.footerButtonW
@@ -68,6 +69,7 @@ Row {
     }
     AppButton {
         objectName: footer.cancelName
+        size: "standard"
         label: footer.closeOnly ? qsTr("Close") : footer.cancelLabel
         minWidth: Style.footerButtonW
         onClicked: footer.canceled()
@@ -75,6 +77,7 @@ Row {
     AppButton {
         id: acceptButton
         objectName: footer.acceptName
+        size: "standard"
         visible: !footer.closeOnly
         label: footer.acceptLabel
         hint: footer.saveKeyScope ? Platform.shortcutText("Ctrl+S") : ""

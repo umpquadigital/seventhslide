@@ -74,13 +74,11 @@ Item {
             Item { Layout.fillWidth: true }
             AppButton {
                 hint: qsTr("Delete")
-                size: "control"
                 icon: "trash"
                 enabled: !!panel.bible
                 onClicked: panel.dialog.beginDeleteBible(panel.bible.id)
             }
             AppButton {
-                size: "control"
                 primary: true
                 label: panel.dialog.importing ? qsTr("Importing…") : qsTr("Import…")
                 icon: "import"

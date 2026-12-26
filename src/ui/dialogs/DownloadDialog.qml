@@ -140,6 +140,7 @@ AppDialog {
             onSubmitted: root.lookUp()
         }
         AppButton {
+            size: "standard"
             label: qsTr("Look up")
             enabled: root.url.trim().length > 0 && !root.looking
             onClicked: root.lookUp()

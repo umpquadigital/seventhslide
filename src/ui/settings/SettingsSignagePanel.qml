@@ -44,7 +44,6 @@ Item {
             Item { Layout.fillWidth: true }
             AppButton {
                 objectName: "machineStopButton"
-                size: "control"
                 hint: qsTr("Stop program")
                 icon: "displayOff"
                 enabled: panel.dialog.canStop
@@ -52,7 +51,6 @@ Item {
             }
             AppButton {
                 objectName: "machineEditButton"
-                size: "control"
                 hint: qsTr("Edit")
                 icon: "edit"
                 enabled: panel.dialog.editable && panel.dialog.machine !== null

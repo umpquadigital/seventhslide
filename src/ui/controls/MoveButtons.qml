@@ -23,7 +23,6 @@ Row {
     AppButton {
         objectName: buttons.namePrefix + "Up"
         hint: buttons.upHint
-        size: "control"
         takesFocus: buttons.takesFocus
         icon: "up"
         enabled: buttons.canUp
@@ -32,7 +31,6 @@ Row {
     AppButton {
         objectName: buttons.namePrefix + "Down"
         hint: buttons.downHint
-        size: "control"
         takesFocus: buttons.takesFocus
         icon: "down"
         enabled: buttons.canDown

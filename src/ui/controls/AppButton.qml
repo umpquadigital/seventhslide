@@ -2,11 +2,11 @@ import QtQuick
 import SeventhSlide
 
 // Shared operator button. Variants: Neutral (default), Ghost, Primary, Danger.
-// Sizes: compact (24, bars), control (26, beside a field), standard (28,
-// window footers), command (36, the transport). Toggled-on reuses Primary
-// chrome unless toggledKind is blank / freeze, or "on": the
-// redesign's one tint for anything switched on (B / I / U, a filter, Edit
-// Mode).
+// Sizes: compact (24, bars), control (26, the default: beside a field or over
+// a table), standard (28, window footers), command (36, the transport).
+// Toggled-on reuses Primary chrome unless toggledKind is blank / freeze, or
+// "on": the redesign's one tint for anything switched on (B / I / U, a
+// filter, Edit Mode).
 //
 // Tab reaches it (Modals.tabReaches), and Space, Return or Enter presses it;
 // Down opens a split one's menu. A click does not give it the focus.
@@ -34,7 +34,7 @@ Rectangle {
     property bool bare: false
     property bool danger: false
 
-    property string size: "standard" // compact | control | ribbon | standard | command
+    property string size: "control" // compact | control | ribbon | standard | command
     property bool toggled: false
     property string toggledKind: "" // "" | on | blank | freeze
 

@@ -224,13 +224,11 @@ ModalWindow {
                 tools: [
                     AppButton {
                         hint: qsTr("Remove")
-                        size: "control"
                         iconSource: Icons.url("trash", ink)
                         enabled: card.canRemoveSelected
                         onClicked: card.removeSelected()
                     },
                     AppButton {
-                        size: "control"
                         primary: true
                         label: qsTr("Add…")
                         iconSource: Icons.url("plus", ink)

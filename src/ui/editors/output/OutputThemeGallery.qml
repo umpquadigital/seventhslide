@@ -63,7 +63,6 @@ ThemeGalleryView {
     AppButton {
         objectName: "themeEditDesign"
         hint: qsTr("Edit design")
-        size: "control"
         iconSource: Icons.url("edit", ink)
         enabled: !!gallery.dialog.selectedId
         onClicked: gallery.dialog.enterDesign()
@@ -71,7 +70,6 @@ ThemeGalleryView {
     AppButton {
         objectName: "themeDuplicate"
         hint: qsTr("Duplicate")
-        size: "control"
         iconSource: Icons.url("copy", ink)
         enabled: !!gallery.dialog.selectedId
         onClicked: gallery.dialog.duplicateSelected()
@@ -79,13 +77,11 @@ ThemeGalleryView {
     AppButton {
         objectName: "themeDelete"
         hint: qsTr("Delete")
-        size: "control"
         iconSource: Icons.url("trash", ink)
         enabled: !!gallery.dialog.selectedId
         onClicked: gallery.dialog.deleteSelected()
     }
     AppButton {
-        size: "control"
         primary: true
         label: qsTr("New")
         iconSource: Icons.url("plus", ink)

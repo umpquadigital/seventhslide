@@ -211,7 +211,6 @@ Item {
 
     component ColumnButton: AppButton {
         Layout.fillWidth: true
-        size: "control"
     }
 
     /// A column of the browser: its title, and its rows in a list.
