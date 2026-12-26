@@ -300,6 +300,8 @@ Rectangle {
         const p = mapItem.mapToItem(itemList, mx, my)
         if (p.x < -4 || p.y < -4 || p.x > itemList.width + 4 || p.y > itemList.height + 4)
             return -1
+        // The rows as they are now.
+        itemList.forceLayout()
         const cy = mapItem.mapToItem(itemList.contentItem, mx, my).y
         return Reorder.slotInView(itemList, cy)
     }
@@ -433,7 +435,11 @@ Rectangle {
             return false
         const payload = root.libAddPayload
         const stackId = root.stackDropFor(payload, mapItem, mx, my)
-        const at = stackId.length ? -1 : root.libAddInsertAt(mapItem, mx, my)
+        // Where the line shows, whatever row is under the pointer by now;
+        // under the pointer while there is no line.
+        const under = stackId.length ? -1 : root.libAddInsertAt(mapItem, mx, my)
+        const line = itemList.reorder.insertBefore
+        const at = under >= 0 && line >= 0 ? line : under
         root.cancelLibAddDrag()
         if (stackId.length)
             return root.stackSend(payload)(!!live, stackId)
@@ -442,28 +448,29 @@ Rectangle {
         return root.applyLibAddPayload(payload, at)
     }
 
-    /// The stack whose tab a rundown row dragged from row ``from`` is over
-    /// at ``mx``, ``my`` of ``mapItem``; "" for none. Only a single row that
+    /// The stack whose tab the dragged row of item ``itemId`` is over at
+    /// ``mx``, ``my`` of ``mapItem``; "" for none. Only a single row that
     /// is not a divider can go there: its tab is lit and finishItemDrag sends
     /// it. Any other drag over a tab drops nowhere.
-    function trackRowStackDrop(from, mapItem, mx, my) {
+    function trackRowStackDrop(itemId, mapItem, mx, my) {
         const tabId = root.stackTabAt(mapItem, mx, my)
-        const id = root.serviceItemIdAtRow(from)
         const sel = root.selectedItemIds
-        const group = sel.length > 1 && MultiSelect.containsId(sel, id)
-        const sendable = from >= 0 && !group && root.itemTypeForId(id) !== "divider"
+        const group = sel.length > 1 && MultiSelect.containsId(sel, itemId)
+        const sendable = root.rowOfItem(itemId) >= 0 && !group
+                         && root.itemTypeForId(itemId) !== "divider"
         root.setStackDrop(sendable ? tabId : "")
         return tabId
     }
 
-    /// End a rundown row's drag, let go at ``mx``, ``my`` of ``mapItem``:
-    /// sent to the stack whose tab it is over then (``live``: Shift held at
-    /// the drop), else moved to where it was dropped.
-    function finishItemDrag(live, mapItem, mx, my) {
-        const from = itemList.reorder.from
+    /// End the drag of item ``itemId``'s row, let go at ``mx``, ``my`` of
+    /// ``mapItem``: sent to the stack whose tab it is over then (``live``:
+    /// Shift held at the drop), else moved to where the line shows. An item
+    /// gone from the rundown meanwhile goes nowhere.
+    function finishItemDrag(itemId, live, mapItem, mx, my) {
+        const from = root.rowOfItem(itemId)
         // Where it is let go, not where it last moved: the tabs may have
         // moved since.
-        const overTab = root.trackRowStackDrop(from, mapItem, mx, my).length > 0
+        const overTab = root.trackRowStackDrop(itemId, mapItem, mx, my).length > 0
         const stackId = root.stackDropId
         // Over a tab that cannot take it, it drops nowhere.
         const insertBefore = overTab ? -1 : itemList.reorder.insertBefore
@@ -472,6 +479,8 @@ Rectangle {
         // it (``mapItem``) has been.
         itemList.currentIndex = -1
         itemList.endRowDrag()
+        if (from < 0)
+            return
         if (stackId.length) {
             root.show.live.selectServiceItem(from, !!live, stackId)
             return
@@ -479,7 +488,7 @@ Rectangle {
         if (insertBefore < 0)
             return
         const sel = root.selectedItemIds
-        if (sel.length > 1 && MultiSelect.containsId(sel, root.serviceItemIdAtRow(from))) {
+        if (sel.length > 1 && MultiSelect.containsId(sel, itemId)) {
             const ids = Array.from({ length: itemList.count }, (_, row) => root.serviceItemIdAtRow(row))
             const next = Reorder.movedBlock(ids, sel, insertBefore)
             if (next.some((id, i) => id !== ids[i]))

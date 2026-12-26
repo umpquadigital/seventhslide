@@ -434,6 +434,162 @@ TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]
     CHECK(list->property("currentIndex").toInt() == -1);
 }
 
+TEST_CASE("A rundown row held while others come and go is the row that moves, to where the line shows",
+          "[ui][drag]")
+{
+    InOwnFolder<BuiltFacade> facade;
+    const auto& it = facade.lib.items;
+    REQUIRE(it.size() == 4);
+    auto* rundown = facade.library_show().rundown();
+    OperatorUi ui(facade);
+    QObject* service = ui.find_component("ServicePanel");
+    QQuickItem* list = list_view_of(service, rundown->items());
+    QQuickWindow* w = ui.window();
+    const auto order = [&] {
+        return seventhslide::test::role_values<std::vector<qint64>>(
+            *rundown->items(), seventhslide::app::ServiceItemModel::ItemIdRole);
+    };
+    const auto line_slot = [&] {
+        return list->property("reorder").value<QObject*>()->property("insertBefore").toInt();
+    };
+    // The row the drop line is drawn before, by its item.
+    const auto line_before = [&] {
+        const int slot = line_slot();
+        const auto ids = order();
+        return slot >= 0 && slot < static_cast<int>(ids.size()) ? ids[static_cast<std::size_t>(slot)] : -1;
+    };
+    // Row ``row`` picked up and held at the top of row ``at``.
+    const auto hold = [&](int row, int at) {
+        const QPoint from = centre_of(row_of(list, row));
+        const QPoint to = top_of(row_of(list, at));
+        QTest::mousePress(w, Qt::LeftButton, {}, from);
+        QTest::mouseMove(w, to);
+        REQUIRE(list->property("dragActive").toBool());
+        REQUIRE(line_before() == it[static_cast<std::size_t>(at)]);
+        return to;
+    };
+    const auto let_go = [&](QPoint at) {
+        QTest::mouseRelease(w, Qt::LeftButton, {}, at);
+        CHECK_FALSE(list->property("dragActive").toBool());
+    };
+    // As another computer adds a row at the top.
+    const auto add_above = [&] {
+        REQUIRE(add_song(*rundown, facade.lib.songs[0], 0));
+        return order().front();
+    };
+    const auto remove = [&](qint64 item) {
+        REQUIRE(rundown->removeItems({QVariant::fromValue(item)}).isEmpty());
+    };
+
+    const auto select_last_two = [&] {
+        call(service->property("itemSelection").value<QObject*>(), "set",
+             QVariant(QVariantList{it[2], it[3]}), QVariant(), QVariant());
+        REQUIRE(service->property("itemSelectionCount").toInt() == 2);
+    };
+
+    SECTION("a row comes in above it")
+    {
+        const QPoint at = hold(3, 1);
+        const auto added = add_above();
+        laid_out(w);
+        CHECK(line_before() == it[1]);
+        let_go(at);
+        CHECK(order() == std::vector{added, it[0], it[3], it[1], it[2]});
+    }
+    SECTION("a row above it goes")
+    {
+        const QPoint at = hold(3, 2);
+        remove(it[0]);
+        laid_out(w);
+        CHECK(line_before() == it[2]);
+        let_go(at);
+        CHECK(order() == std::vector{it[1], it[3], it[2]});
+    }
+    SECTION("the row the line is before goes: the line is before the next")
+    {
+        const QPoint at = hold(3, 1);
+        remove(it[1]);
+        CHECK(line_before() == it[2]);
+        let_go(at);
+        CHECK(order() == std::vector{it[0], it[3], it[2]});
+    }
+    SECTION("held past the last row, it lands after the last there is")
+    {
+        const QPoint from = centre_of(row_of(list, 0));
+        const QPoint to = centre_of(row_of(list, 3)) + QPoint(0, 60);
+        QTest::mousePress(w, Qt::LeftButton, {}, from);
+        QTest::mouseMove(w, to);
+        REQUIRE(add_song(*rundown, facade.lib.songs[0]));
+        const auto added = order().back();
+        let_go(to);
+        CHECK(order() == std::vector{it[1], it[2], it[3], added, it[0]});
+    }
+    SECTION("several rows selected move together")
+    {
+        select_last_two();
+        const QPoint at = hold(3, 1);
+        const auto added = add_above();
+        let_go(at);
+        CHECK(order() == std::vector{added, it[0], it[2], it[3], it[1]});
+    }
+    SECTION("the row itself goes: nothing moves")
+    {
+        const bool several = GENERATE(false, true);
+        CAPTURE(several);
+        if (several) {
+            select_last_two();
+        }
+        const QPoint at = hold(2, 0);
+        // Let go before the list has laid the change out, with its row still made.
+        remove(it[2]);
+        REQUIRE(list->property("dragActive").toBool());
+        SECTION("let go at once") {}
+        SECTION("moved on first")
+        {
+            QTest::mouseMove(w, at + QPoint(1, 0));
+            CHECK(line_before() == -1);
+        }
+        let_go(at);
+        CHECK(order() == std::vector{it[0], it[1], it[3]});
+    }
+    SECTION("an item from the Library lands under the pointer among other rows altogether")
+    {
+        const QPoint at = top_of(row_of(list, 3));
+        const auto scene = QVariant::fromValue(w->contentItem());
+        const auto payload = payload_of("songs", "songIds", {facade.lib.songs[1]});
+        REQUIRE(call(service, "beginLibAddDrag", payload, QStringLiteral("Bravo"), 0, 0, true).toBool());
+        call(service, "updateLibAddDragFrom", scene, at.x(), at.y());
+        REQUIRE(line_before() == it[3]);
+        // As another service opened: the list has nothing of the one before.
+        REQUIRE(rundown->removeItems({it[0], it[1], it[2], it[3]}).isEmpty());
+        REQUIRE(add_song(*rundown, facade.lib.songs[0]));
+        const auto added = order().front();
+        CHECK(line_slot() == -1);
+        CHECK(call(service, "finishLibAddDragFrom", scene, at.x(), at.y(), false).toBool());
+        const auto now = order();
+        REQUIRE(now.size() == 2);
+        CHECK(now.front() == added);
+    }
+    SECTION("an item from the Library lands where the line shows")
+    {
+        const QPoint at = top_of(row_of(list, 2));
+        const auto scene = QVariant::fromValue(w->contentItem());
+        const auto payload = payload_of("songs", "songIds", {facade.lib.songs[1]});
+        REQUIRE(call(service, "beginLibAddDrag", payload, QStringLiteral("Bravo"), 0, 0, true).toBool());
+        call(service, "updateLibAddDragFrom", scene, at.x(), at.y());
+        REQUIRE(line_before() == it[2]);
+        const auto added = add_above();
+        laid_out(w);
+        CHECK(line_before() == it[2]);
+        CHECK(call(service, "finishLibAddDragFrom", scene, at.x(), at.y(), false).toBool());
+        const auto now = order();
+        REQUIRE(now.size() == 6);
+        CHECK(now == std::vector{added, it[0], it[1], now[3], it[2], it[3]});
+        CHECK(rundown_row(facade, 3, seventhslide::app::ServiceItemModel::TitleRole).toString()
+              == QStringLiteral("Bravo"));
+    }
+}
+
 TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag]")
 {
     InOwnFolder<DiskFacade> facade;

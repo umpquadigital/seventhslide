@@ -9,6 +9,7 @@
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
 #include "row_signals.hpp"
+#include "rundown_adds.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -303,6 +304,68 @@ TEST_CASE("A row put first in the rundown while its panel is folded is at the to
     REQUIRE(first != nullptr);
     CHECK(first->property("title").toString() == QStringLiteral("Welcome"));
     CHECK(first->y() == list->property("contentY").toReal());
+}
+
+TEST_CASE("A row that comes into the rundown out of sight while another is dragged leaves no gap",
+          "[ui][library-tools][drag]")
+{
+    InOwnFolder<BuiltFacade> facade;
+    auto* rundown = facade.library_show().rundown();
+    for (int n = 0; n < 120; ++n) {
+        REQUIRE(rundown->addDivider(QStringLiteral("Part %1").arg(n)));
+    }
+    OperatorUi ui(facade);
+    auto* model = rundown->items();
+    QQuickItem* list = list_view_of(ui.find_component("ServicePanel"), model);
+    const auto id_at = [&](int row) { return row_text(*model, row, "itemId").toLongLong(); };
+
+    // Scrolled down a little at a time, the second row whose top shows is
+    // picked up, and held over the top of the one two below it.
+    laid_out(ui.window());
+    for (qreal y = 600; y <= 1200; y += 13) {
+        scroll_to(list, y);
+    }
+    int held = 0;
+    while (made_row(list, held) == nullptr || made_row(list, held)->y() < 1200) {
+        ++held;
+    }
+    ++held;
+    QTest::mousePress(ui.window(), Qt::LeftButton, {},
+                      point_in(row_of(list, held), [](QSizeF s) { return QPointF(60, s.height() - 6); }));
+    const QPoint over = point_in(row_of(list, held + 2), QPointF(60, 3));
+    QTest::mouseMove(ui.window(), over);
+    REQUIRE(list->property("dragActive").toBool());
+    const qint64 item = id_at(held);
+    const qint64 below = id_at(held + 2);
+
+    // Among the rows out of sight that the view keeps made.
+    REQUIRE(made_row(list, held - 4) != nullptr);
+    REQUIRE(seventhslide::test::rundown_adds::add_song(*rundown, facade.lib.songs[0], held - 3));
+    // The rows showing stay where they are, and so does the line, also when
+    // the pointer moves before the list has laid the new row out.
+    QTest::mouseMove(ui.window(), over + QPoint(1, 0));
+    CHECK(id_at(list->property("reorder").value<QObject*>()->property("insertBefore").toInt()) == below);
+    check_rows_close_up(list, *model);
+    CHECK(list->property("dragActive").toBool());
+
+    SECTION("it lands where the line shows")
+    {
+        QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, over);
+        CHECK(id_at(held + 2) == item);
+        CHECK(id_at(held + 3) == below);
+    }
+    SECTION("scrolled out of sight itself, it is still held")
+    {
+        REQUIRE(QMetaObject::invokeMethod(list, "positionViewAtBeginning"));
+        laid_out(ui.window());
+        REQUIRE(seventhslide::test::rundown_adds::add_song(*rundown, facade.lib.songs[0], 0));
+        check_rows_close_up(list, *model);
+        CHECK(list->property("dragActive").toBool());
+        const QPoint first = point_in(row_of(list, 0), QPointF(60, 3));
+        QTest::mouseMove(ui.window(), first);
+        QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, first);
+        CHECK(id_at(0) == item);
+    }
 }
 
 TEST_CASE("A media row dragged to another place in its scrolled list moves there, and the list "

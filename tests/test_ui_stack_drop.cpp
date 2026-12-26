@@ -12,6 +12,7 @@
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
 #include "row_signals.hpp"
+#include "rundown_adds.hpp"
 #include "sample_library.hpp"
 #include "test_wait.hpp"
 #include "ui_library_fixture.hpp"
@@ -260,6 +261,44 @@ TEST_CASE("A rundown row dropped on a tab goes there once, and is not moved",
               {}, k_shift);
     CHECK(showing(facade, lobby) == "Bravo");
     CHECK(order() == std::vector{lib.items[1], lib.items[2], lib.items[0], lib.items[3]});
+}
+
+TEST_CASE("A rundown row held over a tab is the one that goes there, whatever comes or goes above it",
+          "[ui][drag][stacks]")
+{
+    InOwnFolder<BuiltFacade> facade;
+    const Library& lib = facade.lib;
+    const auto lobby = add_lobby(facade);
+    fill_both(facade, lib, lobby);
+    OperatorUi ui(facade);
+    QQuickItem* list = rundown(ui, facade);
+    auto* w = ui.window();
+    auto* items = facade.library_show().rundown();
+
+    const QPoint to = centre_of(tab_of(ui, QStringLiteral("Lobby")));
+    const auto hold = [&](int row) {
+        QTest::mousePress(w, Qt::LeftButton, {}, centre_of(row_of(list, row)));
+        QTest::mouseMove(w, to);
+        REQUIRE(ui.find_component("ServicePanel")->property("stackDropId").toString().toStdString() == lobby);
+    };
+
+    SECTION("a row comes in above it")
+    {
+        hold(3);
+        REQUIRE(seventhslide::test::rundown_adds::add_song(*items, lib.songs[0], 0));
+        QTest::mouseRelease(w, Qt::LeftButton, {}, to);
+        CHECK(showing(facade, lobby) == "Delta");
+        CHECK(items->items()->rowCount() == 5);
+    }
+    SECTION("it goes itself, and nothing is sent")
+    {
+        hold(2);
+        REQUIRE(items->removeItems({QVariant::fromValue(lib.items[2])}).isEmpty());
+        QTest::mouseRelease(w, Qt::LeftButton, {}, to);
+        CHECK(showing(facade, lobby) == "Charlie");
+        CHECK(items->items()->rowCount() == 3);
+    }
+    CHECK(showing(facade, k_main) == "Bravo");
 }
 
 TEST_CASE("A picture dropped on a tab from the media browser goes to that stack",

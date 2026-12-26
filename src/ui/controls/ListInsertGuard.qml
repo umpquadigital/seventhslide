@@ -8,11 +8,14 @@ import QtQuick
 // the first row showing, those rows go, and they are made again once the view
 // has laid the change out. Not while the view is held still (a drag or a
 // marquee): the row pressed may be one of them, and letting go of it would
-// end what it does.
+// end what it does. A view that keeps its pressed row made has no such row
+// (``keepsPressedRow``).
 QtObject {
     id: guard
     /// The ListView whose model this watches.
     required property ListView view
+    /// The row pressed is the view's current one, which it never lets go of.
+    property bool keepsPressedRow: false
     /// The view's cacheBuffer while a change is laid out without it; -1 when
     /// none is.
     property int keptBuffer: -1
@@ -48,7 +51,7 @@ QtObject {
     // A property, as a QtObject has no default property to hold it.
     readonly property Connections modelWatch: Connections {
         target: guard.view.model
-        enabled: guard.view.interactive
+        enabled: guard.keepsPressedRow || guard.view.interactive
         function onRowsAboutToBeRemoved(parent, first) { guard.letGoBefore(first) }
         function onRowsAboutToBeInserted(parent, first) { guard.letGoBefore(first) }
         function onRowsAboutToBeMoved(parent, first, last, destination, row) {
