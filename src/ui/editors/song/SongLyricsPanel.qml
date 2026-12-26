@@ -20,8 +20,6 @@ Item {
     /// The song editor's state. Every `panel.dialog.` below is this
     /// panel's interface to it.
     required property SongEditState dialog
-    /// ``dialog.session``, typed, so calls on it are checked.
-    readonly property SessionFacade session: panel.dialog.session
     /// Where the order-drag ghost is drawn; ``orderGhostX``/``Y`` are in
     /// its coordinates.
     required property Item ghostLayer
@@ -158,8 +156,6 @@ Item {
     }
 
     function trackOrderGhost(item, localX, localY) {
-        if (!item)
-            return
         const p = item.mapToItem(panel.ghostLayer, localX, localY)
         panel.orderGhostX = p.x
         panel.orderGhostY = p.y
@@ -197,9 +193,6 @@ Item {
     /// check that the point is level with the chips, for a verse, whose
     /// caller has already found the point on the strip.
     function chipHitAt(item, localX, localY, anyHeight) {
-        const n = panel.dialog.orderChips.length
-        if (!item || n <= 0)
-            return { hover: -1, before: false }
         const pt = item.mapToItem(titleOrder.chips, localX, localY)
         let rowHover = -1
         const kids = titleOrder.chips.children

@@ -884,6 +884,13 @@ TEST_CASE("A verse dropped on the song editor's order lands where it is dropped"
     CHECK(order() == QStringLiteral("C1 V1 TH1 V2 C1 TH1 V1"));
     CHECK(prop("selectedOrderIndex") == 5);
     CHECK(prop("selectedThemePlace") == 5);
+
+    // Dropped on an empty order, a verse is all of it.
+    REQUIRE(state->setProperty("orderChips", QVariantList{}));
+    hover_verse(1, 2);
+    CHECK(prop("chipDropHover") == -1);
+    drop();
+    CHECK(order() == QStringLiteral("V2"));
     ui.check_no_warnings();
 }
 

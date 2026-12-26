@@ -264,7 +264,6 @@ ScrollPage {
 
             WellList {
                 id: authorList
-                // Inset and apart, as the settings tables' rows are.
                 // The page scrolls past a table that fits.
                 interactive: contentHeight > height
                 // No current item of the view's own: it would build a second
