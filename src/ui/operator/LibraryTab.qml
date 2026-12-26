@@ -50,25 +50,19 @@ FocusScope {
     /// What the search field holds on this tab.
     property string search: ""
 
-    // The toolbar buttons this tab shows.
+    // The toolbar buttons this tab shows. Those for creating, exporting and
+    // converting each have a list of ways, ``[{id, label, icon}]``: the button
+    // runs the only one at once, and opens a menu of several. The one picked
+    // is run by ``createChosen(id)``, ``exportChosen(id)`` or
+    // ``convertChosen(id)``.
     property bool offersCreate: false
-    /// Ways to create, as ``[{id, label, icon}]``; ``createChosen(id)`` runs
-    /// the one picked. The create button runs the only one at once, and
-    /// opens a menu of them otherwise.
     property var createChoices: []
     /// The create menu ends with New folder, which runs ``newFolder``.
     property bool offersNewFolder: false
-    /// Ways to export what is selected, as ``[{id, label, icon}]``;
-    /// ``exportChosen(id)`` runs the one picked. With any, the toolbar shows
-    /// an export button, which runs the only one at once and opens a menu of
-    /// them otherwise.
     property var exportChoices: []
     readonly property bool offersExport: tab.exportChoices.length > 0
     property bool offersEdit: false
     property bool offersConvert: false
-    /// Ways to convert what is selected, as ``[{id, label, icon}]``;
-    /// ``convertChosen(id)`` runs the one picked. The convert button runs the
-    /// only one at once, and opens a menu of them otherwise.
     property var convertChoices: [{ id: "freeform", label: qsTr("Save as Freeform…"), icon: "freeform" }]
     property bool offersDuplicate: false
     property bool offersDelete: false

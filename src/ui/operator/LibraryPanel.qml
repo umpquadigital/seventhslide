@@ -8,8 +8,7 @@ import "../js/ListKeys.js" as ListKeys
 
 // The Library panel: a tab strip, a toolbar with a search field, and the tab
 // showing. The toolbar and search work through the LibraryTab interface, so
-// this file knows no tab's contents. The panel's frame and title are
-// DockPanel's.
+// this file knows no tab's contents.
 Item {
     id: root
     required property SessionFacade session

@@ -2,7 +2,7 @@
 
 // The object stack, one object or one step of a change at a time, and the
 // Image-mode picture in its themed area. Distinct from background images
-// (background_painter.hpp). Seam: Qt Gui.
+// (background_painter.hpp).
 
 #include "seventhslide/model/transition.hpp"
 #include "seventhslide/render/background_painter.hpp"
