@@ -375,8 +375,9 @@ inline bool StackedFrames::operator==(const StackedFrames& other) const
 [[nodiscard]] const SceneMediaArea* media_area(const SceneFrame& frame) noexcept;
 
 /// Add to ``urls`` the library files ``frame`` paints from, as ``/static/...``
-/// URLs: its background, its picture or video, its objects' and their fills',
-/// and the frames below it.
+/// URLs: its background, its picture or video, its objects' and their posters',
+/// the pictures its text's box and its objects are filled with, and the frames
+/// below it.
 void note_frame_media(const SceneFrame& frame, std::set<std::string>& urls);
 
 }  // namespace seventhslide::scene

@@ -67,6 +67,14 @@ void note_frame_media(const SceneFrame& frame, std::set<std::string>& urls)
     if (frame.video) {
         note(frame.video->url);
     }
+    const auto note_fill = [&](const canvas::Fill& fill) {
+        if (const auto url = canvas::fill_picture_url(fill)) {
+            note(*url);
+        }
+    };
+    if (frame.text) {
+        note_fill(frame.text->box.fill);
+    }
     for (const auto& object : frame.objects) {
         if (!object.object) {
             continue;
@@ -74,9 +82,10 @@ void note_frame_media(const SceneFrame& frame, std::set<std::string>& urls)
         if (const auto url = canvas::object_media_url(*object.object)) {
             note(*url);
         }
-        if (const auto url = canvas::fill_picture_url(object.object->fill)) {
+        if (const auto url = canvas::video_poster_url(*object.object)) {
             note(*url);
         }
+        note_fill(object.object->fill);
     }
     for (const auto& below : frame.stacked_below) {
         note_frame_media(*below, urls);

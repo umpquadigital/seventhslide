@@ -109,6 +109,13 @@ std::optional<std::string> object_media_url(const Object& obj)
     return std::nullopt;
 }
 
+std::optional<std::string> video_poster_url(const Object& obj)
+{
+    return obj.type == ObjectType::Video
+               ? model::media_ref_url(model::k_images_subdir, obj.video.poster)
+               : std::nullopt;
+}
+
 std::optional<std::string> fill_picture_url(const Fill& fill)
 {
     if (fill.kind != FillKind::Picture || fill.picture.file.empty()) {

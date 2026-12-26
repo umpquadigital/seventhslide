@@ -333,6 +333,9 @@ std::set<std::string> ShowEngine::live_media() const
                     if (auto url = canvas::object_media_url(object)) {
                         urls.insert(std::move(*url));
                     }
+                    if (auto url = canvas::video_poster_url(object)) {
+                        urls.insert(std::move(*url));
+                    }
                     if (auto url = canvas::fill_picture_url(object.fill)) {
                         urls.insert(std::move(*url));
                     }

@@ -205,6 +205,10 @@ struct Object : BoxFrame, BoxType {
 /// its URL); nothing for any other object, or a name that cannot be served.
 [[nodiscard]] std::optional<std::string> object_media_url(const Object& obj);
 
+/// The poster of a video object, as a ``/static/...`` URL; nothing for any
+/// other object, or without one that can be served.
+[[nodiscard]] std::optional<std::string> video_poster_url(const Object& obj);
+
 /// The picture a fill paints with, as a ``/static/...`` URL: nothing unless
 /// the fill is a picture with a file that can be served.
 [[nodiscard]] std::optional<std::string> fill_picture_url(const Fill& fill);
