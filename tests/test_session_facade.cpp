@@ -787,12 +787,7 @@ TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libra
     REQUIRE(titles(host) == QStringList{kids_main + QStringLiteral("/Kids Room")});
 
     // Stored by output id: a rename keeps them, and they survive a restart.
-    REQUIRE(facade.library_show().outputSettings()->updateOutputSettings(main, {{QStringLiteral("name"), QStringLiteral("Front")},
-                                          {QStringLiteral("canvasWidth"), 1920},
-                                          {QStringLiteral("canvasHeight"), 1080}})
-                .value(QStringLiteral("error"))
-                .toString()
-                .isEmpty());
+    set_output(facade, main, {{QStringLiteral("name"), QStringLiteral("Front")}});
     {
         seventhslide::render::OutputWindowHost host2;
         SessionFacade restarted;
@@ -1525,9 +1520,7 @@ TEST_CASE("The facade follows what every controller announces", "[app][wiring]")
     {
         auto* config = facade.open_library().config();
         const auto name = QString::fromStdString(facade.library_show().session().outputs().front().name);
-        const auto renamed = facade.library_show().outputSettings()->updateOutputSettings(
-            name, {{QStringLiteral("name"), QStringLiteral("Renamed")}});
-        REQUIRE_FALSE(renamed.contains(QStringLiteral("error")));
+        set_output(facade, name, {{QStringLiteral("name"), QStringLiteral("Renamed")}});
         CHECK(config->load_outputs().front().name == "Renamed");
         const auto theme = facade.library_show().themes()->create(QStringLiteral("Renamed"), QStringLiteral("song"),
                                                    QStringLiteral("Kept"));

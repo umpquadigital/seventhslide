@@ -1277,11 +1277,7 @@ TEST_CASE("Resizing an output with hundreds of Freeform items is quick", "[app][
     // browser), to set against the resize.
     QElapsedTimer clock;
     clock.start();
-    REQUIRE(facade.library_show().outputSettings()
-                ->updateOutputSettings(main, {{QStringLiteral("name"), main}})
-                .value(QStringLiteral("error"))
-                .toString()
-                .isEmpty());
+    set_output(facade, main, {{QStringLiteral("name"), main}});
     const qint64 edit_ms = clock.restart();
     const auto result = facade.library_show().outputSettings()->updateOutputSettings(
         main, {{QStringLiteral("name"), main},

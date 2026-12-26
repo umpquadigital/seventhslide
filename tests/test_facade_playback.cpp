@@ -809,32 +809,29 @@ TEST_CASE("A clock tick recomposes only the outputs showing a clock", "[app][clo
 TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
 {
     MemoryFacade facade;
+    auto* settings = facade.library_show().outputSettings();
 
-    const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Foldback"));
+    const auto created = settings->createOutput(QStringLiteral("Foldback"));
     REQUIRE_FALSE(created.contains(QStringLiteral("error")));
     REQUIRE(created.value(QStringLiteral("name")).toString() == QStringLiteral("Foldback"));
     REQUIRE(facade.library_show().outputs()->rowCount() == 2);
 
-    auto settings = facade.library_show().outputSettings()->getOutputSettings(QStringLiteral("Foldback"));
-    REQUIRE(settings.value(QStringLiteral("canvasWidth")).toInt() == 1920);
+    auto kept = settings->getOutputSettings(QStringLiteral("Foldback"));
+    REQUIRE(kept.value(QStringLiteral("canvasWidth")).toInt() == 1920);
 
-    REQUIRE(facade.library_show().outputSettings()
-                ->updateOutputSettings(QStringLiteral("Foldback"),
-                                       {{QStringLiteral("name"), QStringLiteral("Stage")},
-                                        {QStringLiteral("canvasWidth"), 1280},
-                                        {QStringLiteral("canvasHeight"), 720},
-                                        {QStringLiteral("exemptFromGlobalBlank"), true},
-                                        {QStringLiteral("blankBackgrounds"), true},
-                                        {QStringLiteral("icon"), QStringLiteral("projector")}})
-                .value(QStringLiteral("name"))
-                .toString()
-            == QStringLiteral("Stage"));
-    settings = facade.library_show().outputSettings()->getOutputSettings(QStringLiteral("Stage"));
-    REQUIRE(settings.value(QStringLiteral("name")).toString() == QStringLiteral("Stage"));
-    REQUIRE(settings.value(QStringLiteral("canvasWidth")).toInt() == 1280);
-    REQUIRE(settings.value(QStringLiteral("exemptFromGlobalBlank")).toBool());
-    REQUIRE(settings.value(QStringLiteral("blankBackgrounds")).toBool());
-    REQUIRE(settings.value(QStringLiteral("icon")).toString() == QStringLiteral("projector"));
+    set_output(facade, QStringLiteral("Foldback"),
+               {{QStringLiteral("name"), QStringLiteral("Stage")},
+                {QStringLiteral("canvasWidth"), 1280},
+                {QStringLiteral("canvasHeight"), 720},
+                {QStringLiteral("exemptFromGlobalBlank"), true},
+                {QStringLiteral("blankBackgrounds"), true},
+                {QStringLiteral("icon"), QStringLiteral("projector")}});
+    kept = settings->getOutputSettings(QStringLiteral("Stage"));
+    REQUIRE(kept.value(QStringLiteral("name")).toString() == QStringLiteral("Stage"));
+    REQUIRE(kept.value(QStringLiteral("canvasWidth")).toInt() == 1280);
+    REQUIRE(kept.value(QStringLiteral("exemptFromGlobalBlank")).toBool());
+    REQUIRE(kept.value(QStringLiteral("blankBackgrounds")).toBool());
+    REQUIRE(kept.value(QStringLiteral("icon")).toString() == QStringLiteral("projector"));
     // The list shows it too.
     const auto* outputs = facade.library_show().outputs();
     CHECK(outputs->data(outputs->index(1), seventhslide::app::OutputListModel::NameRole).toString()
@@ -848,49 +845,31 @@ TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
     REQUIRE(all_stacks.size() >= 2);
     const QVariantList chosen{all_stacks.back().toMap().value(QStringLiteral("id")),
                               all_stacks.front().toMap().value(QStringLiteral("id"))};
-    REQUIRE_FALSE(facade.library_show().outputSettings()
-                      ->updateOutputSettings(QStringLiteral("Stage"),
-                                             {{QStringLiteral("enabledStackIds"), chosen}})
-                      .contains(QStringLiteral("error")));
-    CHECK(facade.library_show().outputSettings()
-              ->getOutputSettings(QStringLiteral("Stage"))
-              .value(QStringLiteral("enabledStackIds"))
-              .toList()
-          == chosen);
+    set_output(facade, QStringLiteral("Stage"), {{QStringLiteral("enabledStackIds"), chosen}});
+    kept = settings->getOutputSettings(QStringLiteral("Stage"));
+    CHECK(kept.value(QStringLiteral("enabledStackIds")).toList() == chosen);
     // So are the content types it leaves out.
     const QVariantList left_out{QStringLiteral("video"), QStringLiteral("image")};
-    REQUIRE_FALSE(facade.library_show().outputSettings()
-                      ->updateOutputSettings(QStringLiteral("Stage"),
-                                             {{QStringLiteral("disabledContentTypes"), left_out}})
-                      .contains(QStringLiteral("error")));
-    CHECK(facade.library_show().outputSettings()
-              ->getOutputSettings(QStringLiteral("Stage"))
-              .value(QStringLiteral("disabledContentTypes"))
-              .toList()
-          == left_out);
+    set_output(facade, QStringLiteral("Stage"), {{QStringLiteral("disabledContentTypes"), left_out}});
+    kept = settings->getOutputSettings(QStringLiteral("Stage"));
+    CHECK(kept.value(QStringLiteral("disabledContentTypes")).toList() == left_out);
     // Fields left out keep their values.
-    CHECK(facade.library_show().outputSettings()
-              ->getOutputSettings(QStringLiteral("Stage"))
-              .value(QStringLiteral("canvasWidth"))
-              .toInt()
-          == 1280);
+    CHECK(kept.value(QStringLiteral("canvasWidth")).toInt() == 1280);
 
-    REQUIRE(facade.library_show().outputSettings()->reorderOutputs({QStringLiteral("Stage"), QStringLiteral("Main")}).isEmpty());
+    REQUIRE(settings->reorderOutputs({QStringLiteral("Stage"), QStringLiteral("Main")}).isEmpty());
     REQUIRE(facade.library_show().session().outputs().front().name == "Stage");
 
     // A stale order list is refused and loses nothing: both outputs are still
     // live, and the next edit persists both.
-    REQUIRE_FALSE(facade.library_show().outputSettings()
-                      ->reorderOutputs({QStringLiteral("Main"), QStringLiteral("Gone")})
-                      .isEmpty());
+    REQUIRE_FALSE(settings->reorderOutputs({QStringLiteral("Main"), QStringLiteral("Gone")}).isEmpty());
     REQUIRE(facade.library_show().session().outputs().size() == 2);
     REQUIRE(facade.library_show().session().outputs().front().name == "Stage");
     REQUIRE(facade.library_show().outputs()->rowCount() == 2);
 
-    REQUIRE(facade.library_show().outputSettings()->deleteOutput(QStringLiteral("Stage")).isEmpty());
+    REQUIRE(settings->deleteOutput(QStringLiteral("Stage")).isEmpty());
     REQUIRE(facade.library_show().outputs()->rowCount() == 1);
     // The last one too: a library may have none, and then nothing is shown.
-    REQUIRE(facade.library_show().outputSettings()->deleteOutput(QStringLiteral("Main")).isEmpty());
+    REQUIRE(settings->deleteOutput(QStringLiteral("Main")).isEmpty());
     CHECK(facade.library_show().outputs()->rowCount() == 0);
     CHECK(facade.library_show().session().outputs().empty());
     CHECK(facade.library_show().session().primary_output() == nullptr);
@@ -914,12 +893,7 @@ TEST_CASE("Renaming an output keeps its open window on air", "[app][outputs][des
     auto* win = host.window(QStringLiteral("out-main"));
     REQUIRE(win != nullptr);
 
-    REQUIRE(facade.library_show().outputSettings()
-                ->updateOutputSettings(QStringLiteral("Main"),
-                                       {{QStringLiteral("name"), QStringLiteral("Stage")}})
-                .value(QStringLiteral("error"))
-                .toString()
-                .isEmpty());
+    set_output(facade, QStringLiteral("Main"), {{QStringLiteral("name"), QStringLiteral("Stage")}});
     QCoreApplication::processEvents();
     REQUIRE(host.window(QStringLiteral("out-main")) == win);
     CHECK(win->title().contains(QStringLiteral("Stage")));
@@ -1549,10 +1523,7 @@ TEST_CASE("Renaming an output keeps its Freeform slides and theme overrides", "[
 
     const auto freeform_id = add_library_freeform(facade, "Promo", 1);
 
-    const auto renamed = facade.library_show().outputSettings()->updateOutputSettings(QStringLiteral("Main"), {{QStringLiteral("name"), QStringLiteral("Stage")},
-                                          {QStringLiteral("canvasWidth"), 1920},
-                                          {QStringLiteral("canvasHeight"), 1080}});
-    REQUIRE(renamed.value(QStringLiteral("name")).toString() == QStringLiteral("Stage"));
+    set_output(facade, QStringLiteral("Main"), {{QStringLiteral("name"), QStringLiteral("Stage")}});
     REQUIRE(facade.library_show().session().primary_output()->id == output_id);
 
     SECTION("the Freeform still paints on the renamed output")
@@ -1609,10 +1580,7 @@ TEST_CASE("Renaming a blanked or frozen output keeps it blanked or frozen", "[ap
     const auto output_id = facade.library_show().session().outputs().front().id;
     REQUIRE(facade.library_show().session().scene_frame(output_id)->is_blank);
 
-    const auto renamed = facade.library_show().outputSettings()->updateOutputSettings(QStringLiteral("Main"), {{QStringLiteral("name"), QStringLiteral("Stage")},
-                                          {QStringLiteral("canvasWidth"), 1920},
-                                          {QStringLiteral("canvasHeight"), 1080}});
-    REQUIRE(renamed.value(QStringLiteral("name")).toString() == QStringLiteral("Stage"));
+    set_output(facade, QStringLiteral("Main"), {{QStringLiteral("name"), QStringLiteral("Stage")}});
 
     const auto frame = facade.library_show().session().scene_frame(output_id);
     REQUIRE(frame.has_value());
@@ -1703,11 +1671,7 @@ void set_output_fades(SessionFacade& facade,
                             {QStringLiteral("fade_out_ms"), out_ms},
                             {QStringLiteral("overlap_ms"), overlap_ms},
                             {QStringLiteral("on_play_pause"), on_play_pause}};
-    REQUIRE(facade.library_show().outputSettings()
-                ->updateOutputSettings(output, {{QStringLiteral("audioFades"), fades}})
-                .value(QStringLiteral("error"))
-                .toString()
-                .isEmpty());
+    set_output(facade, output, {{QStringLiteral("audioFades"), fades}});
 }
 
 /// A second output, named ``name``, showing every stack.
@@ -1773,12 +1737,8 @@ TEST_CASE("An output leaving audio or video out hears neither from that source",
     OutputListener listener(facade.library_show().mixer()->mixer(), output.id);
     const auto leave_out = [&](const QString& type) {
         const QVariantList types = type.isEmpty() ? QVariantList{} : QVariantList{type};
-        REQUIRE(facade.library_show().outputSettings()
-                    ->updateOutputSettings(QString::fromStdString(output.name),
-                                           {{QStringLiteral("disabledContentTypes"), types}})
-                    .value(QStringLiteral("error"))
-                    .toString()
-                    .isEmpty());
+        set_output(facade, QString::fromStdString(output.name),
+                   {{QStringLiteral("disabledContentTypes"), types}});
         // The sources are routed anew from the next block; what was cleared
         // just before fades out in that one. Both are past once the second
         // is mixed.
@@ -2408,12 +2368,8 @@ TEST_CASE("A background video plays beside a content video an output leaves out"
         [&] { return facade.library_show().playback()->background_frame().cacheKey() != frame_before; }, 5000));
 
     // Once that output shows the video too, it has the stage everywhere.
-    REQUIRE(facade.library_show().outputSettings()
-                ->updateOutputSettings(QStringLiteral("Lower Thirds"),
-                                       {{QStringLiteral("disabledContentTypes"), QVariantList{}}})
-                .value(QStringLiteral("error"))
-                .toString()
-                .isEmpty());
+    set_output(facade, QStringLiteral("Lower Thirds"),
+               {{QStringLiteral("disabledContentTypes"), QVariantList{}}});
     CHECK(QTest::qWaitFor([&] { return !background(); }, 5000));
 }
 
