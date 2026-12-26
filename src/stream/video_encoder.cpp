@@ -200,9 +200,6 @@ bool VideoEncoder::convert(const std::uint8_t* bgrx, int stride, int width, int 
 bool VideoEncoder::encode(const std::uint8_t* bgrx, int stride, int width, int height,
                           bool changed, std::int64_t pts, const PacketSink& out)
 {
-    if (ctx_ == nullptr || bgrx == nullptr || width <= 0 || height <= 0) {
-        return false;
-    }
     // ``sws_`` is null until the first picture after ``open``.
     if ((changed || sws_ == nullptr) && !convert(bgrx, stride, width, height)) {
         return false;
