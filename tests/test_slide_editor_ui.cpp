@@ -2966,6 +2966,22 @@ TEST_CASE("A refused key stays in the slide editor's footer until an edit goes t
     CHECK(error().isEmpty());
 }
 
+TEST_CASE("A tag typed and not yet added is saved with its theme", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_theme("song");
+    auto* quick = w.exposed();
+    auto* save = w.item("slideEditorSave");
+    REQUIRE_FALSE(save->isEnabled());
+    REQUIRE(QMetaObject::invokeMethod(w.control("slideEditorTags"), "focusInput"));
+    seventhslide::test::type_text(quick, QStringLiteral("hymn"));
+    REQUIRE(save->isEnabled());
+    w.press("slideEditorSave");
+    REQUIRE_FALSE(w.dialog->property("visible").toBool());
+    const auto themes = w.facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
+    CHECK(themes.front().toMap().value(QStringLiteral("tags")).toStringList().contains(QStringLiteral("hymn")));
+}
+
 // What is typed in the title bar's name field gives way to the document's own
 // name when the field is left with one that is refused, or when that name changes.
 TEST_CASE("The slide editor's name field shows the document's name", "[ui][slide-editor]")
@@ -3001,6 +3017,23 @@ TEST_CASE("The slide editor's name field shows the document's name", "[ui][slide
         REQUIRE(shown() == QStringLiteral("hymns"));
         REQUIRE(w.edit()->undo().isEmpty());
         CHECK(shown() == QStringLiteral("Welcome"));
+    }
+    SECTION("saved with the caret still in the field, the name typed is kept")
+    {
+        seventhslide::test::type_text(quick, QStringLiteral("hymn"));
+        auto* save = w.item("slideEditorSave");
+        REQUIRE(save->isEnabled());
+        SECTION("by the key") { QTest::keyClick(quick, Qt::Key_S, Qt::ControlModifier); }
+        SECTION("by the button") { w.press("slideEditorSave"); }
+        REQUIRE_FALSE(w.dialog->property("visible").toBool());
+        CHECK(w.facade.freeform_repo()->list_items().front().name == "hymn");
+    }
+    SECTION("the name typed is not lost unasked")
+    {
+        seventhslide::test::type_text(quick, QStringLiteral("hymn"));
+        QTest::keyClick(quick, Qt::Key_Escape);
+        CHECK(w.dialog->property("visible").toBool());
+        CHECK(w.control("slideEditorDiscardConfirm")->property("open").toBool());
     }
     SECTION("the next document's name shows, though the caret was left in the field")
     {
