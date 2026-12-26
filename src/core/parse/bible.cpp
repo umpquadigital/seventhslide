@@ -192,11 +192,6 @@ const std::unordered_map<std::string_view, std::string_view> k_ordinal_words{
     {"first", "1"}, {"second", "2"}, {"third", "3"},
 };
 
-// Leading book ordinal.
-const std::regex k_book_num_prefix_re(
-    R"(^\s*([1-3]|i{1,3}|first|second|third)\b[\s.]*)",
-    std::regex::icase | std::regex::ECMAScript);
-
 /// ``cp`` in lower case, for the cased scripts Bibles name their books in:
 /// Latin (Latin-1, Extended-A, Extended-B's regular pairs such as Vietnamese
 /// Ơ and Ư, pinyin's carons and Romanian Ș and Ț, Extended Additional),
@@ -309,20 +304,22 @@ using Fold = std::string (*)(std::string_view);
 /// "II"), then folded by ``fold``.
 [[nodiscard]] std::string normalize_book(std::string_view s_in, Fold fold)
 {
-    std::string s = util::trim(s_in);
-    std::smatch m;
-    if (std::regex_search(s, m, k_book_num_prefix_re) && m.position() == 0) {
-        const auto raw = util::to_lower(m[1].str());
-        std::string num;
-        if (auto it = k_ordinal_words.find(raw); it != k_ordinal_words.end()) {
-            num = std::string(it->second);
-        } else {
-            num = raw; // already 1/2/3
-        }
-        s = num + " " + s.substr(static_cast<std::size_t>(m.length()));
+    const auto s = util::trim_view(s_in);
+    const auto word_end =
+        std::ranges::find_if_not(s, [](char c) { return util::is_alnum(c) || c == '_'; });
+    const auto word = s.substr(0, static_cast<std::size_t>(word_end - s.begin()));
+    const auto it = k_ordinal_words.find(util::to_lower(word));
+    if (it == k_ordinal_words.end()) {
+        return fold(s);
     }
-    return fold(s);
+    // Every fold drops the dots and spaces after the number.
+    return fold(std::string(it->second) + std::string(s.substr(word.size())));
 }
+
+/// The longest reference read, in bytes: far more than any book's name and
+/// its numbers. std::regex may call itself once for every digit or space of a
+/// run, so a run without a limit could exhaust the stack.
+constexpr std::size_t k_max_reference_bytes = 1024;
 
 // Trailing chapter[:verse[-verse]] (en-dash normalized to '-' before match).
 const std::regex k_ref_re(
@@ -462,7 +459,11 @@ std::optional<model::BibleRef> parse_bible_reference(
     std::string_view reference,
     const std::vector<std::string>& books)
 {
-    const std::string typed = normalize_ref_dashes(util::trim(reference));
+    const auto trimmed = util::trim_view(reference);
+    if (trimmed.size() > k_max_reference_bytes) {
+        return std::nullopt;
+    }
+    const std::string typed = normalize_ref_dashes(std::string(trimmed));
     std::smatch m;
     if (!std::regex_search(typed, m, k_ref_re)) {
         return std::nullopt;

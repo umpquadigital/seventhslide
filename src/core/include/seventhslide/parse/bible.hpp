@@ -69,8 +69,9 @@ inline constexpr std::uintmax_t k_max_bible_file_bytes = std::uintmax_t{64} * 10
     std::string_view token);
 
 /// Parse ``"John 3:16"``, ``"Rom 8:28-30"``, ``"Ps 23"``, etc. against ``books``.
-/// ``nullopt`` when the string or book cannot be resolved. Whole-chapter refs leave
-/// ``verse_start`` / ``verse_end`` empty.
+/// ``nullopt`` when the string or book cannot be resolved, or the string is
+/// longer than any reference. Whole-chapter refs leave ``verse_start`` /
+/// ``verse_end`` empty.
 [[nodiscard]] std::optional<model::BibleRef> parse_bible_reference(
     std::string_view reference,
     const std::vector<std::string>& books);
