@@ -21,8 +21,6 @@
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/sync/changed.hpp>
 
-#include <nlohmann/json.hpp>
-
 #include <QAbstractItemModel>
 #include <QList>
 #include <QSignalSpy>
@@ -47,11 +45,7 @@ namespace {
 
 ServiceItem make_song_item(std::string title)
 {
-    return {.item_type = "song",
-            .data = {{"title", std::move(title)},
-                     {"lyrics", "[V1]\nOne\nTwo"},
-                     {"verse_order", "v1"},
-                     {"theme_map", nlohmann::json::object()}}};
+    return seventhslide::test::facade::make_song_item(std::move(title), "[V1]\nOne\nTwo");
 }
 
 ServiceItem make_divider(std::string title)
@@ -140,36 +134,24 @@ TEST_CASE("LineMapModel: isVisible marks other lines on the live slide", "[app][
     facade.library_show().live()->play_song(demo_song());
 
     auto* map = facade.library_show().program()->lines();
-    REQUIRE(map->rowCount() > 1);
-
-    const auto& player = facade.library_show().session().focused_stack().program.player();
-
-    // Rather than hard-code a layout, assert the definition: a row is visible
-    // exactly when some output is currently showing the slide that
-    // row belongs to - and never when it is the cursor itself, which is
-    // "current", not "visible".
-    for (int row = 0; row < map->rowCount(); ++row) {
-        INFO("row " << row);
-        bool on_a_live_slide = false;
-        for (const auto& oc : player.outputs()) {
-            if (oc.line_to_slide.empty()) {
-                continue;
-            }
-            if (static_cast<std::size_t>(row) >= oc.line_to_slide.size()) {
-                continue;
-            }
-            if (oc.line_to_slide[static_cast<std::size_t>(row)] == oc.index) {
-                on_a_live_slide = true;
-                break;
-            }
+    // Two verses of two rows, a slide each: "[V1]" reads as a chord, and Main
+    // shows none.
+    REQUIRE(map->rowCount() == 4);
+    const auto visible = [map] {
+        std::vector<bool> rows;
+        for (int row = 0; row < map->rowCount(); ++row) {
+            rows.push_back(role_bool(*map, row, LineMapModel::IsVisibleRole));
         }
-        const bool expected = on_a_live_slide && row != player.line_cursor();
-        REQUIRE(role_bool(*map, row, LineMapModel::IsVisibleRole) == expected);
-    }
+        return rows;
+    };
 
-    // The cursor row is current, and therefore never also visible.
-    REQUIRE(role_bool(*map, player.line_cursor(), LineMapModel::IsCurrentRole));
-    REQUIRE_FALSE(role_bool(*map, player.line_cursor(), LineMapModel::IsVisibleRole));
+    // The cursor's own row is current, and so not marked visible.
+    CHECK(role_bool(*map, 0, LineMapModel::IsCurrentRole));
+    CHECK(visible() == std::vector<bool>{false, true, false, false});
+
+    REQUIRE(facade.library_show().program()->nextSlide());
+    CHECK(role_bool(*map, 2, LineMapModel::IsCurrentRole));
+    CHECK(visible() == std::vector<bool>{false, false, false, true});
 }
 
 TEST_CASE("LineMapModel: isNext marks at most one row, never the cursor", "[app][line_map]")
