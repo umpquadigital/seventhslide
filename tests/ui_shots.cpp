@@ -280,6 +280,24 @@ fs::path run_temp(const std::string& name, const std::string& extension = {})
     return QDir(QDir::tempPath()).filesystemPath() / (name + mark + extension);
 }
 
+/// Has the app look for its tools in ``folder`` of the temp folder alone:
+/// stand-ins on the PATH, each a name and the script it runs, and none in the
+/// app's own tools folder.
+void use_fake_tools(SessionFacade& facade, const char* folder,
+                    const std::vector<std::pair<const char*, std::string>>& scripts)
+{
+    const fs::path root = run_temp(folder);
+    fs::remove_all(root);
+    for (const auto& [name, body] : scripts) {
+        (void)seventhslide::test::write_fake_tool(root / "bin", name, body);
+    }
+    seventhslide::platform::ToolSearch search;
+    search.platform_id = seventhslide::test::tool_platform();
+    search.path_env = (root / "bin").string();
+    search.tools_dir = root / "tools";
+    facade.tools()->set_search(search);
+}
+
 /// The app's own yt-dlp (a stand-in that reads 2025.10.22), and a check a
 /// moment ago that found 2025.11.12: the bar's notice, and the Update row in
 /// Settings. ``shoot`` forgets it after the scene.
@@ -1288,20 +1306,11 @@ std::vector<Scene> main_window_scenes()
     // Two videos converting: the ring in the bottom bar, and its list open.
     // A stand-in ffmpeg reports 42% and holds there.
     s.push_back({"main_converting", [](F& facade, OperatorUi& ui, const L&) {
-                     const fs::path bin = run_temp("seventhslide-shots-convert");
-                     fs::remove_all(bin);
-                     fs::create_directories(bin);
-                     const auto script = [&bin](const char* name, const std::string& body) {
-                         (void)seventhslide::test::write_fake_tool(bin, name, body);
-                     };
-                     script("ffprobe", k_ffprobe_script);
-                     script("ffmpeg", "[ \"$1\" = -version ] && exit 0\n"
-                                      + seventhslide::test::answer_encoders()
-                                      + "echo out_time_us=840000\nsleep 60");
-                     seventhslide::platform::ToolSearch search;
-                     search.platform_id = seventhslide::test::tool_platform();
-                     search.path_env = bin.string();
-                     facade.tools()->set_search(search);
+                     use_fake_tools(facade, "seventhslide-shots-convert",
+                                    {{"ffprobe", k_ffprobe_script},
+                                     {"ffmpeg", "[ \"$1\" = -version ] && exit 0\n"
+                                                    + seventhslide::test::answer_encoders()
+                                                    + "echo out_time_us=840000\nsleep 60"}});
                      QStringList videos;
                      for (const auto& f : facade.media()->media_repo()->list_files(
                               seventhslide::db::MediaKind::Video)) {
@@ -1394,23 +1403,13 @@ std::vector<Scene> main_window_scenes()
                  }});
     // A conversion and a download at once: both in the list.
     s.push_back({"main_working", [](F& facade, OperatorUi& ui, const L&) {
-                     const fs::path bin = run_temp("seventhslide-shots-work");
-                     fs::remove_all(bin);
-                     fs::create_directories(bin);
-                     const auto script = [&bin](const char* name, const std::string& body) {
-                         (void)seventhslide::test::write_fake_tool(bin, name, body);
-                     };
-                     script("ffprobe", k_ffprobe_script);
-                     script("ffmpeg", "[ \"$1\" = -version ] && exit 0\n"
-                                      + seventhslide::test::answer_encoders()
-                                      + "echo out_time_us=1200000\nsleep 60");
-                     script("yt-dlp", "[ \"$1\" = --version ] && exit 0\n"
-                                      "echo 'SSPROG 30 100 NA NA NA NA'\nsleep 60");
-                     seventhslide::platform::ToolSearch search;
-                     search.platform_id = seventhslide::test::tool_platform();
-                     search.path_env = bin.string();
-                     search.tools_dir = bin / "tools";
-                     facade.tools()->set_search(search);
+                     use_fake_tools(facade, "seventhslide-shots-work",
+                                    {{"ffprobe", k_ffprobe_script},
+                                     {"ffmpeg", "[ \"$1\" = -version ] && exit 0\n"
+                                                    + seventhslide::test::answer_encoders()
+                                                    + "echo out_time_us=1200000\nsleep 60"},
+                                     {"yt-dlp", "[ \"$1\" = --version ] && exit 0\n"
+                                                "echo 'SSPROG 30 100 NA NA NA NA'\nsleep 60"}});
                      const auto videos = facade.media()->media_repo()->list_files(
                          seventhslide::db::MediaKind::Video);
                      REQUIRE_FALSE(videos.empty());
@@ -2366,19 +2365,10 @@ std::vector<Scene> settings_scenes()
     // at a fixed path (run_temp), so the page reads the same on every run
     // alone.
     s.push_back({"settings_tools", [](F& facade, OperatorUi& ui, const L&) {
-                     const fs::path root = run_temp("seventhslide-shots-tools");
-                     fs::remove_all(root);
-                     const auto script = [&root](const char* name, const char* body) {
-                         (void)seventhslide::test::write_fake_tool(root / "bin", name, body);
-                     };
-                     script("ffmpeg", "echo 'ffmpeg version 7.1.1 Copyright (c) 2000-2025 "
-                                      "the FFmpeg developers'");
-                     script("yt-dlp", "echo 2025.10.22");
-                     seventhslide::platform::ToolSearch search;
-                     search.platform_id = seventhslide::test::tool_platform();
-                     search.path_env = (root / "bin").string();
-                     search.tools_dir = root / "tools";
-                     facade.tools()->set_search(search);
+                     use_fake_tools(facade, "seventhslide-shots-tools",
+                                    {{"ffmpeg", "echo 'ffmpeg version 7.1.1 Copyright (c) 2000-2025 "
+                                                "the FFmpeg developers'"},
+                                     {"yt-dlp", "echo 2025.10.22"}});
                      open_settings(ui, "tools");
                      tools_probed(facade);
                  }});
@@ -2405,15 +2395,7 @@ std::vector<Scene> settings_scenes()
     // yt-dlp on the system alone, the app with none of its own: its version,
     // and Install for the dedicated binary, with the page at its foot.
     s.push_back({"settings_tools_ytdlp_system", [](F& facade, OperatorUi& ui, const L&) {
-                     const fs::path root = run_temp("seventhslide-shots-ytdlp-system");
-                     fs::remove_all(root);
-                     (void)seventhslide::test::write_fake_tool(root / "bin", "yt-dlp",
-                                                               "echo 2025.09.26");
-                     seventhslide::platform::ToolSearch search;
-                     search.platform_id = seventhslide::test::tool_platform();
-                     search.path_env = (root / "bin").string();
-                     search.tools_dir = root / "tools";
-                     facade.tools()->set_search(search);
+                     use_fake_tools(facade, "seventhslide-shots-ytdlp-system", {{"yt-dlp", "echo 2025.09.26"}});
                      open_settings(ui, "tools");
                      tools_probed(facade);
                      Shooter::settle(*ui.window());
