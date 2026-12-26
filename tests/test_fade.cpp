@@ -22,6 +22,7 @@
 
 using seventhslide::model::RichLine;
 using seventhslide::model::TextSpan;
+using seventhslide::model::TransitionType;
 using seventhslide::render::BackgroundFadePresenter;
 using seventhslide::render::FadePresentAction;
 using seventhslide::render::FadePresenter;
@@ -155,7 +156,6 @@ TEST_CASE("FadePresenter snap vs crossfade", "[render]")
 TEST_CASE("BackgroundFadePresenter fades only on payload change", "[render][transition]")
 {
     using seventhslide::model::Transition;
-    using seventhslide::model::TransitionType;
     using seventhslide::scene::SceneBackground;
 
     Transition dissolve{TransitionType::Fade, 400};
@@ -482,7 +482,6 @@ TEST_CASE("Fade through black shows neither slide at its middle", "[render][tran
         const QImage& img = presenter.surface(QSize(200, 100), QColor(Qt::black));
         return count_pixels(img, [](QRgb px) { return qGray(px) > 40; });
     };
-    using seventhslide::model::TransitionType;
     // Through black, the middle is the black between them; a fade's middle
     // has both half there.
     CHECK(ink_at(TransitionType::FadeThroughBlack, 0.5) == 0);
@@ -674,7 +673,6 @@ TEST_CASE("A change during a change fades from the picture as it stands", "[rend
 TEST_CASE("Moving transitions put each slide where the motion has it", "[render][transition]")
 {
     using seventhslide::model::TransitionDirection;
-    using seventhslide::model::TransitionType;
     const auto slide = [](const char* colour, TransitionType type) {
         auto frame = make_frame(SceneMode::Song, true, 400, "WWWWWWWWWWWW");
         frame.text->box.color = colour;

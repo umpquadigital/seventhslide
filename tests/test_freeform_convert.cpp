@@ -29,6 +29,7 @@ using seventhslide::freeform::compile;
 using seventhslide::scene::FreeformConvertOptions;
 using seventhslide::freeform::ObjectType;
 using seventhslide::freeform::deck_list_rows;
+using seventhslide::freeform::SlideBackgroundKind;
 using seventhslide::freeform::span_of;
 using seventhslide::scene::document_from_build;
 using seventhslide::scene::document_from_pictures;
@@ -43,6 +44,8 @@ using seventhslide::test::plain_lines;
 using seventhslide::test::validate;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::model::OutputConfig;
+using seventhslide::model::ThemeEntry;
+using seventhslide::model::Transition;
 using seventhslide::model::TransitionType;
 using seventhslide::build::BuildKind;
 using seventhslide::build::SlideBuildInput;
@@ -50,6 +53,7 @@ using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
 using seventhslide::test::input_for;
 using seventhslide::test::song_input;
+using seventhslide::theme::ElementBinding;
 namespace th = seventhslide::test;
 
 namespace {
@@ -194,9 +198,6 @@ TEST_CASE("document_from_build copies cues and line maps", "[freeform][convert]"
 TEST_CASE("document_from_build gives each slide its own copy of the background theme",
           "[freeform][convert][bg]")
 {
-    using seventhslide::freeform::SlideBackgroundKind;
-    using seventhslide::model::ThemeEntry;
-    using seventhslide::model::Transition;
     ApproxTextMeasurer measurer;
     auto in = fortress_input();
     in.outputs[0].bg_themes = {ThemeEntry{"dusk", "Dusk",
@@ -240,9 +241,6 @@ TEST_CASE("document_from_build gives each slide its own copy of the background t
 TEST_CASE("document_from_build gives a passage's slides the Bible background",
           "[freeform][convert][bg][bible]")
 {
-    using seventhslide::freeform::SlideBackgroundKind;
-    using seventhslide::model::ThemeEntry;
-    using seventhslide::model::Transition;
     ApproxTextMeasurer measurer;
     auto oc = make_oc("out-main", "Main", 1920, 1080);
     oc.bg_themes = {
@@ -274,9 +272,6 @@ TEST_CASE("document_from_build gives a passage's slides the Bible background",
 TEST_CASE("document_from_build gives each slide the background its theme chip picks",
           "[freeform][convert][bg][theme_chips]")
 {
-    using seventhslide::freeform::SlideBackgroundKind;
-    using seventhslide::model::ThemeEntry;
-    using seventhslide::model::Transition;
     ApproxTextMeasurer measurer;
     auto oc = make_oc("out-main", "Main", 1920, 1080);
     oc.bg_themes = {
@@ -726,7 +721,6 @@ bool has_fill(const seventhslide::freeform::Object& obj, std::string_view color)
 TEST_CASE("Saved as Freeform, the lyrics and a title keep their place among a theme's shapes",
           "[freeform][convert][paint_order]")
 {
-    using seventhslide::theme::ElementBinding;
     ApproxTextMeasurer measurer;
     auto in = fortress_input();
     in.song.verse_order = "t1 v1 v2";
@@ -1664,8 +1658,6 @@ TEST_CASE("A row of chords alone inside a line does not stop its box being edite
 TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself",
           "[freeform][convert][pictures]")
 {
-    using seventhslide::freeform::SlideBackgroundKind;
-    using seventhslide::theme::ElementBinding;
     ApproxTextMeasurer measurer;
     SlideBuildInput in;
     in.selection.kind = ContentKind::Image;

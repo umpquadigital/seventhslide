@@ -23,6 +23,7 @@
 using nlohmann::json;
 using seventhslide::db::Database;
 using seventhslide::db::SignageRepository;
+using seventhslide::model::MachineHardware;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::SignageEntry;
 using seventhslide::test::memory_library;
@@ -377,7 +378,6 @@ TEST_CASE("A signage machine's hardware is written only when it differs, and its
 
 TEST_CASE("A machine's hardware reads back what it has, and leaves out what it is not", "[db][signage]")
 {
-    using seventhslide::model::MachineHardware;
     const MachineHardware hardware{.displays = {{"serial:A1", "Screen 1", 1920, 1080}},
                                    .sound = {{"hdmi-0", "HDMI"}},
                                    .capture = {{"/dev/video0", "USB Camera"}},
@@ -400,7 +400,6 @@ TEST_CASE("A machine's hardware reads back what it has, and leaves out what it i
 
 TEST_CASE("A machine's report keeps 64 of each thing it lists, and no text over 256 bytes", "[db][signage]")
 {
-    using seventhslide::model::MachineHardware;
     // What is left out does not count toward the 64.
     json devices = json::array({{{"label", "no id"}}, {{"id", ""}}, 7});
     json screens = json::array({{{"label", "no key"}}, {{"key", ""}}, 7});

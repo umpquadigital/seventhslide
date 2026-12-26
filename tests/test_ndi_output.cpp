@@ -29,6 +29,7 @@ using seventhslide::render::ndi_sanitize_source_name;
 using seventhslide::test::ToneEngine;
 using seventhslide::test::run_events_for;
 using seventhslide::test::wait_until;
+namespace audio = seventhslide::audio;
 
 namespace {
 
@@ -162,7 +163,6 @@ TEST_CASE("NdiSink odd canvas sizes are rounded even", "[render][ndi]")
 
 TEST_CASE("NdiSink sends its output's mix as NDI audio", "[render][ndi][live][audio]")
 {
-    namespace audio = seventhslide::audio;
     require_ndi_runtime();
     // The mixer on its own timer.
     ToneEngine tone;
@@ -215,7 +215,6 @@ TEST_CASE("NdiSink sends its output's mix as NDI audio", "[render][ndi][live][au
 TEST_CASE("NdiSink sends its sound evenly when the mixer runs in bursts",
           "[render][ndi][live][audio]")
 {
-    namespace audio = seventhslide::audio;
     require_ndi_runtime();
     // The mixer as a busy Listen device drives it: four blocks at once every
     // 40 ms, never one every 10 ms.

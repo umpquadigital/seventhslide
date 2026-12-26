@@ -30,6 +30,8 @@
 #include <chrono>
 #include <memory>
 
+using seventhslide::layout::BackgroundType;
+using seventhslide::render::next_tick_due;
 using seventhslide::render::OffscreenSink;
 using seventhslide::render::ScenePresenter;
 using seventhslide::render::SourceFrames;
@@ -41,6 +43,7 @@ using seventhslide::test::plain_frame;
 using seventhslide::test::sans_family;
 using seventhslide::test::run_events_for;
 using seventhslide::test::solid_image;
+using namespace std::chrono_literals;
 
 namespace {
 
@@ -408,8 +411,6 @@ TEST_CASE("a settled offscreen sink keeps streaming without re-rendering", "[ren
 
 TEST_CASE("an offscreen sink keeps its rate whatever each tick is late by", "[render][offscreen]")
 {
-    using namespace std::chrono_literals;
-    using seventhslide::render::next_tick_due;
     const std::chrono::steady_clock::time_point start{1h};
     const std::chrono::nanoseconds period = 16683333ns;  // 59.94 a second
 
@@ -425,9 +426,7 @@ TEST_CASE("an offscreen sink keeps its rate whatever each tick is late by", "[re
 
 TEST_CASE("offscreen sinks of one rate tick together, whenever each started", "[render][offscreen]")
 {
-    using namespace std::chrono_literals;
     using seventhslide::render::next_beat;
-    using seventhslide::render::next_tick_due;
     using time_point = std::chrono::steady_clock::time_point;
     const auto on_beat = [](time_point at, std::chrono::nanoseconds every) {
         return at.time_since_epoch() % every == 0ns;
@@ -530,8 +529,6 @@ TEST_CASE("a frozen output holds its video frame on every destination", "[render
 TEST_CASE("the last picture of a background video that stopped is in the change from it, and in no other",
           "[render][offscreen][fade][video]")
 {
-    using seventhslide::layout::BackgroundType;
-
     ScenePresenter presenter;
     const auto show = [&](int slide, const std::string& background, bool fade) {
         auto frame = make_frame("#ffffff", false, 0, background);
@@ -637,8 +634,6 @@ TEST_CASE("a frozen stack holds its own video, not the others'", "[render][offsc
 
 TEST_CASE("an output repaints only for the video pictures it paints", "[render][offscreen][video]")
 {
-    using seventhslide::layout::BackgroundType;
-
     ScenePresenter presenter;
     SceneFrame frame = make_frame("#ff0000", false, 0);
     frame.background.type = BackgroundType::Color;

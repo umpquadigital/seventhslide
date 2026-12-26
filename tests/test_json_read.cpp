@@ -21,6 +21,7 @@ using seventhslide::json::int_or;
 using seventhslide::json::int_value;
 using seventhslide::json::num_or;
 using seventhslide::json::object_or_empty;
+using seventhslide::json::parse_limited;
 using seventhslide::json::repeats_a_member;
 using seventhslide::json::str_or;
 using seventhslide::json::strings_in;
@@ -200,7 +201,6 @@ TEST_CASE("strings_in keeps only the strings of an array", "[json][read]")
 TEST_CASE("JSON nested past a bound is refused before it is parsed", "[json][parse]")
 {
     using seventhslide::json::k_max_depth;
-    using seventhslide::json::parse_limited;
     const auto nested = [](int depth, char open, char close) {
         return std::string(static_cast<std::size_t>(depth), open) + std::string(static_cast<std::size_t>(depth), close);
     };
@@ -218,7 +218,6 @@ TEST_CASE("JSON nested past a bound is refused before it is parsed", "[json][par
 
 TEST_CASE("The JSON depth check reads strings as strings", "[json][parse]")
 {
-    using seventhslide::json::parse_limited;
     // Brackets inside strings, escaped quotes and backslashes do not count.
     const std::string deep_in_string = R"({"a": ")" + std::string(500, '[') + R"(\"\\", "b": [1]})";
     const auto parsed = parse_limited(deep_in_string, 2);

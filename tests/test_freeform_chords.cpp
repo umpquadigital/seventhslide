@@ -25,6 +25,7 @@
 #include <vector>
 
 using seventhslide::freeform::Cue;
+using seventhslide::freeform::CueFlow;
 using seventhslide::freeform::Document;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::layout::ChordMark;
@@ -555,7 +556,6 @@ TEST_CASE("A verse gap is not counted against a follow cue it is not above",
 
 TEST_CASE("Cues keep their flow as cues come and go", "[freeform][edit]")
 {
-    using seventhslide::freeform::CueFlow;
     auto doc = linked_doc({"Zero", "One", "Two", "Three", "Four"}, {0, 0, 0, 0, 1});
     auto& deck = doc.decks.front();
     const std::vector<CueFlow> flow{{.id = "c2", .gap_above = 30},
@@ -610,7 +610,6 @@ TEST_CASE("A verse gap moves with its deck's canvas", "[freeform][canvas]")
 TEST_CASE("Cues that run on are one line in the box, its editor and its unlinked text",
           "[freeform][follow]")
 {
-    using seventhslide::freeform::CueFlow;
     namespace model = seventhslide::model;
     const CueFlow line{};
     const CueFlow after_space{.runs_on = true};
@@ -804,7 +803,6 @@ TEST_CASE("A slide's preview key knows the room between its lines", "[freeform][
 
 TEST_CASE("A cue split keeps its chords, its styling and the line after it", "[freeform][edit][chords]")
 {
-    using seventhslide::freeform::CueFlow;
     auto doc = chord_doc();
     doc.cues[0].text = "Amazing [G]grace, how [C]sweet";
     doc.cues[0].verse_type = "Verse";
@@ -855,7 +853,6 @@ TEST_CASE("A cue's double is styled as it is", "[freeform][edit][chords]")
 TEST_CASE("A cue moved away from the line it ran on from starts a line of its own",
           "[freeform][edit]")
 {
-    using seventhslide::freeform::CueFlow;
     auto doc = linked_doc({"First", "of a line", "Next"}, {0, 1, 2});
     auto& deck = doc.decks.front();
     deck.cue_flow = {CueFlow{.id = "c2", .runs_on = true}, CueFlow{.id = "c3", .gap_above = 30}};
@@ -872,7 +869,6 @@ TEST_CASE("A cue moved away from the line it ran on from starts a line of its ow
 
 TEST_CASE("Cues that stay together through a move keep running on", "[freeform][edit]")
 {
-    using seventhslide::freeform::CueFlow;
     auto doc = linked_doc({"Before", "First", "of a line"}, {0, 1, 1});
     auto& deck = doc.decks.front();
     deck.cue_flow = {CueFlow{.id = "c3", .runs_on = true, .in_word = true}};

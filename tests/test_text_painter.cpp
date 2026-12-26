@@ -41,6 +41,7 @@ using seventhslide::model::TextSpan;
 using seventhslide::render::paint_overlay_box;
 using seventhslide::render::paint_text_content;
 using seventhslide::render::render_scene_frame_image;
+using seventhslide::scene::ClockReading;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneTextContent;
@@ -419,7 +420,6 @@ private:
 
 TEST_CASE("A clock paints its timer, in overtime in a color of its own", "[render][timers]")
 {
-    using seventhslide::scene::ClockReading;
     const auto paint = [](std::optional<ClockReading> reading) {
         return render_scene_frame_image(timer_frame(std::make_shared<OneReading>(std::move(reading))), 400, 300);
     };
@@ -446,7 +446,6 @@ TEST_CASE("A clock paints its timer, in overtime in a color of its own", "[rende
 TEST_CASE("The next change of a frame's clocks is the soonest of them", "[render][timers]")
 {
     using seventhslide::render::next_clock_change_ms;
-    using seventhslide::scene::ClockReading;
     const QDateTime now(QDate(2026, 12, 20), QTime(10, 0, 0, 400));
     CHECK_FALSE(next_clock_change_ms(SceneFrame{}, now));
 

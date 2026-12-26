@@ -24,6 +24,7 @@
 
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ThemeEntry;
+using seventhslide::theme::sync_theme_owned_assets;
 using seventhslide::theme::ThemeKind;
 using seventhslide::theme::create_theme;
 using seventhslide::theme::delete_theme;
@@ -369,8 +370,6 @@ TEST_CASE("theme_library points a slot at an owned asset, and pruning drops the 
 
 TEST_CASE("theme_library refuses a file the theme does not own", "[theme]")
 {
-    using seventhslide::theme::sync_theme_owned_assets;
-
     ThemeEntry theme{"t1", "Theme"};
 
     const seventhslide::test::TempDir tmp_dir;
@@ -412,8 +411,6 @@ TEST_CASE("A background address stored as something other than text reads as non
 
 TEST_CASE("theme_library sync gives a shared background its own file at once", "[theme]")
 {
-    using seventhslide::theme::sync_theme_owned_assets;
-
     ThemeEntry a{"a", "A"};
     ThemeEntry b{"b", "B"};
 
@@ -445,7 +442,6 @@ TEST_CASE("theme_library sync gives a shared background its own file at once", "
 #if !defined(_WIN32)
 TEST_CASE("theme_library sync hands back a shared background it cannot link", "[theme]")
 {
-    using seventhslide::theme::sync_theme_owned_assets;
     if (::geteuid() == 0) {
         SKIP("root ignores directory permissions");
     }

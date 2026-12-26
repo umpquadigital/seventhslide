@@ -27,6 +27,8 @@
 #include <vector>
 
 using Catch::Approx;
+using seventhslide::canvas::Align;
+using seventhslide::canvas::FlipAxis;
 using seventhslide::freeform::EditResult;
 using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
@@ -271,7 +273,6 @@ TEMPLATE_TEST_CASE("a group made from a group is one flat group", "[canvas_edito
 TEMPLATE_TEST_CASE("a group is picked, aligned, flipped and locked together until it is ungrouped",
                    "[canvas_editor]", ThemeEditor, FreeformEditor)
 {
-    using seventhslide::canvas::Align;
     TestType t;
     const auto ids = add_boxes(t, 2);
     REQUIRE(t.ed.set_geometry(ids[0], 40, 40, 80, 40, 0));
@@ -308,8 +309,6 @@ TEMPLATE_TEST_CASE("a group is picked, aligned, flipped and locked together unti
 TEMPLATE_TEST_CASE("one locked object holds the whole selection as it is", "[canvas_editor]",
                    ThemeEditor, FreeformEditor)
 {
-    using seventhslide::canvas::Align;
-    using seventhslide::canvas::FlipAxis;
     TestType t;
     const auto ids = add_boxes(t, 3);
     REQUIRE(t.ed.set_geometry(ids[0], 40, 60, 200, 100, 0));
@@ -370,8 +369,6 @@ TEMPLATE_TEST_CASE("a selection with a gap moves through the stack", "[canvas_ed
 TEMPLATE_TEST_CASE("a flipped object stays flipped as it moves", "[canvas_editor]", ThemeEditor,
                    FreeformEditor)
 {
-    using seventhslide::canvas::Align;
-    using seventhslide::canvas::FlipAxis;
     TestType t;
     const auto id = add_boxes(t, 1).front();
     t.ed.select(id);

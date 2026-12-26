@@ -8,7 +8,9 @@
 #include <string>
 #include <vector>
 
+using seventhslide::model::AudioFades;
 using seventhslide::model::OutputConfig;
+using seventhslide::model::resolve_audio_fades;
 using seventhslide::model::ThemeEntry;
 
 
@@ -108,7 +110,6 @@ TEST_CASE("a theme entry keeps its fields and no others", "[model][output]")
 
 TEST_CASE("audio fades are read each in range", "[model][output][audio]")
 {
-    using seventhslide::model::AudioFades;
     // Out of range or not a number: clamped, or a cut.
     const auto read = AudioFades::from_json(
         {{"fade_in_ms", -5}, {"fade_out_ms", 999999}, {"overlap_ms", "long"}});
@@ -119,8 +120,6 @@ TEST_CASE("audio fades are read each in range", "[model][output][audio]")
 TEST_CASE("an audio file's fades hold over a service's, and both over an output's",
           "[model][audio]")
 {
-    using seventhslide::model::AudioFades;
-    using seventhslide::model::resolve_audio_fades;
     using seventhslide::model::set_audio_fades;
     const AudioFades output{300, 900, 400};
     const auto none = nlohmann::json::object();
@@ -169,8 +168,6 @@ TEST_CASE("a service's audio fades are each output's", "[model][audio]")
     CHECK(service_audio_fades_on("slow", "main").empty());
 
     // Each output's fades resolve over its own output's.
-    using seventhslide::model::AudioFades;
-    using seventhslide::model::resolve_audio_fades;
     const AudioFades output{300, 900, 400};
     CHECK(resolve_audio_fades(output, service_audio_fades_on(per_output, "main"), json::object())
           == AudioFades{500, 900, 400});
@@ -189,8 +186,6 @@ TEST_CASE("a service's audio fades are each output's", "[model][audio]")
 
 TEST_CASE("audio fades follow the theme priority, tier by tier", "[model][audio]")
 {
-    using seventhslide::model::AudioFades;
-    using seventhslide::model::resolve_audio_fades;
     const AudioFades output{300, 900, 400};
     const nlohmann::json service = {{"fade_out_ms", 2000}};
     const nlohmann::json file = {{"fade_out_ms", 5000}, {"on_play_pause", true}};

@@ -28,7 +28,9 @@ using namespace seventhslide::test::rundown_adds;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using namespace seventhslide::test::facade;
+using seventhslide::app::FileArrival;
 using seventhslide::app::finish_preview;
+using seventhslide::app::FreeformSlideListModel;
 using seventhslide::test::cell;
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::linked_doc;
@@ -537,7 +539,6 @@ TEST_CASE("Freeform editor: deck slide and cue changes reload the lists and obje
     const QString obj = objects->selectedIds().value(0);
     REQUIRE_FALSE(obj.isEmpty());
 
-    using seventhslide::app::FreeformSlideListModel;
     const auto selected_slide = [&edit]() {
         const auto* m = edit.slides()->list();
         for (int r = 0; r < m->rowCount(); ++r) {
@@ -1129,7 +1130,6 @@ TEST_CASE("A song saved as Freeform waits for a font still on its way", "[app][f
     const auto items = [&] { return facade.freeform_repo()->list_items().size(); };
     const auto before = items();
 
-    using seventhslide::app::FileArrival;
     facade.media()->set_arrivals({{path, {FileArrival::State::Downloading, 10, 100}}});
     const auto waiting = facade.saveSongAsFreeform(song_id, QStringLiteral("Hymn"));
     CHECK(waiting.contains(QStringLiteral("SSFixture Sans")));
@@ -1174,7 +1174,6 @@ TEST_CASE("A Bible passage saved as Freeform waits for its theme's font still on
 
     choose_john_3(facade);
 
-    using seventhslide::app::FileArrival;
     facade.media()->set_arrivals({{path, {FileArrival::State::Queued, 0, 100}}});
     CHECK(facade.saveBibleAsFreeform(16, 16, QStringLiteral("John 3:16"))
               .contains(QStringLiteral("SSFixture Sans")));
@@ -1293,7 +1292,6 @@ TEST_CASE("Slides picked in the slide editor copy and paste onto another output"
     slides->select(0);
     slides->extendTo(1);
     CHECK(slides->selectedCount() == 2);
-    using seventhslide::app::FreeformSlideListModel;
     const auto picked = [&] {
         return role_values<QList<bool>>(*slides->list(), FreeformSlideListModel::SelectedRole).count(true);
     };

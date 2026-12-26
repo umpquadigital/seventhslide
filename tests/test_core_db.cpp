@@ -32,6 +32,7 @@ using seventhslide::db::Database;
 using seventhslide::db::ServiceRepository;
 using seventhslide::db::SongRepository;
 using seventhslide::model::OutputConfig;
+using seventhslide::model::PlayAction;
 using seventhslide::model::Song;
 using seventhslide::test::memory_library;
 
@@ -398,7 +399,6 @@ TEST_CASE("A service's first items are the first in its order of the kinds asked
 
 TEST_CASE("Removing a rundown row drops the actions that play it", "[db][core][services]")
 {
-    using seventhslide::model::PlayAction;
     Database db = memory_library();
     ServiceRepository services(db);
     const auto sid = services.create_service("Sunday");
@@ -420,7 +420,6 @@ TEST_CASE("Rows removed together leave what removing one after another does", "[
 {
     using seventhslide::db::marked_records;
     using seventhslide::db::Transaction;
-    using seventhslide::model::PlayAction;
     Database db = memory_library();
     ServiceRepository services(db);
     const auto sid = services.create_service("Sunday");
@@ -479,7 +478,6 @@ TEST_CASE("Rows removed together leave what removing one after another does", "[
 
 TEST_CASE("A service's copy has all it holds, its actions playing its own rows", "[db][core][services]")
 {
-    using seventhslide::model::PlayAction;
     Database db = memory_library();
     ServiceRepository services(db);
     const auto sid = services.create_service("Sunday");

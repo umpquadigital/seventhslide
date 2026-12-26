@@ -26,6 +26,9 @@ using seventhslide::layout::has_chords;
 using seventhslide::layout::parse_chord_line;
 using seventhslide::layout::lyric_without_chords;
 using seventhslide::layout::strip_chords;
+using seventhslide::layout::transpose_lyrics;
+using seventhslide::music::Spelling;
+using seventhslide::music::Transposition;
 
 namespace {
 
@@ -288,9 +291,6 @@ TEST_CASE("chord_items_lyric takes one space between words, chords alone or not"
 TEST_CASE("chord markers are read and moved, and other brackets left alone", "[layout][chords]")
 {
     using seventhslide::layout::chords_in;
-    using seventhslide::layout::transpose_lyrics;
-    using seventhslide::music::Spelling;
-    using seventhslide::music::Transposition;
     const auto in_g = seventhslide::music::parse_key("G");
 
     const auto chords = chords_in("---[Verse:1]---\n[G]Amazing [D/F#]grace [break] [N.C.]x [---]\n[Em");
@@ -309,11 +309,9 @@ TEST_CASE("chord markers are read and moved, and other brackets left alone", "[l
 TEST_CASE("A change of key is moved, and the chords after it are moved from it",
           "[layout][chords]")
 {
-    using seventhslide::layout::transpose_lyrics;
     using seventhslide::layout::without_key_changes;
     using seventhslide::music::key_change_named;
     using seventhslide::music::parse_key;
-    using seventhslide::music::Spelling;
 
     CHECK(key_change_named("=G") == parse_key("G"));
     CHECK(key_change_named("=F#m") == parse_key("F#m"));
@@ -611,8 +609,6 @@ private:
 TEST_CASE("Every chord function reads a mark as an opening bracket and the first closing one after it",
           "[layout][chords]")
 {
-    using seventhslide::music::Spelling;
-    using seventhslide::music::Transposition;
     namespace layout = seventhslide::layout;
 
     const std::array<Transposition, 4> moves{

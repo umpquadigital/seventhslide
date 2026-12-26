@@ -15,6 +15,7 @@
 #include <vector>
 
 using nlohmann::json;
+using seventhslide::build::bible_upcoming_lines;
 using seventhslide::build::BibleChunkPlan;
 using seventhslide::build::BibleOutputSlides;
 using seventhslide::build::BibleVerseChunks;
@@ -26,6 +27,7 @@ using seventhslide::build::chunk_bible_verse;
 using seventhslide::build::find_bible_citation_markers;
 using seventhslide::build::plan_bible_chunks;
 using seventhslide::theme::ResolvedTheme;
+using seventhslide::theme::UpcomingShows;
 
 namespace {
 
@@ -299,8 +301,6 @@ TEST_CASE("bible text measurer budgets every citation in a row", "[layout][bible
 TEST_CASE("An upcoming lines box shows a passage's verses after the slide",
           "[layout][bible][upcoming]")
 {
-    using seventhslide::build::bible_upcoming_lines;
-    using seventhslide::theme::UpcomingShows;
     using Lines = std::vector<std::string>;
     // John 3:16-19 on three slides: 16 and the start of 17; the rest of 17
     // and 18; 19, its two lines set out apart. 18's number and words were cut
@@ -333,8 +333,6 @@ TEST_CASE("An upcoming lines box shows a passage's verses after the slide",
 TEST_CASE("A passage laid out shows its next verses as its slides carry them",
           "[layout][bible][upcoming]")
 {
-    using seventhslide::build::bible_upcoming_lines;
-    using seventhslide::theme::UpcomingShows;
     LenTextMeasurer measurer;
     const bool shown = GENERATE(false, true);
     const bool fluid = GENERATE(false, true);

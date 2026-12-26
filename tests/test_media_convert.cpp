@@ -21,6 +21,7 @@
 
 namespace fs = std::filesystem;
 using namespace seventhslide::media;
+using nlohmann::json;
 using seventhslide::test::run_tool;
 
 namespace {
@@ -416,7 +417,6 @@ TEST_CASE("The new file is titled after the source and what changed", "[convert]
 
 TEST_CASE("A dialog's choice reads from JSON", "[convert]")
 {
-    using nlohmann::json;
     auto video = convert_choice_from_json(
         "video", json{{"format", "WebM"}, {"height", 720}, {"quality", "better"}, {"fps", 30},
                       {"videoCodec", "av1"}, {"audioCodec", "vorbis"}, {"audioBitrate", 160}});
@@ -524,7 +524,6 @@ TEST_CASE("Each codec has its encoder, and only what its format holds is taken",
     CHECK(takes(AudioFormat::Ogg, AudioCodec::Vorbis));
     CHECK(takes(AudioFormat::Wav, AudioCodec::Copy));
 
-    using nlohmann::json;
     CHECK_FALSE(convert_choice_from_json("video", json{{"videoCodec", "divx"}}).has_value());
     // A picture kept as it is cannot be resized or retimed.
     CHECK_FALSE(convert_choice_from_json("video", json{{"videoCodec", "copy"}, {"height", 720}})
@@ -539,7 +538,6 @@ TEST_CASE("Each codec has its encoder, and only what its format holds is taken",
 
 TEST_CASE("A video can become a sound file, with the sound's own choices", "[convert]")
 {
-    using nlohmann::json;
     const auto choice = convert_choice_from_json(
         "video", json{{"format", "m4a"}, {"codec", "alac"}, {"sampleRate", 48000},
                       {"channels", 1}});
@@ -881,9 +879,9 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     }
     const auto probed = [&](const fs::path& file) {
         INFO(file.string());
-        std::string json;
-        REQUIRE(run_tool(ffprobe->path, ffprobe_args(file), &json));
-        const auto found = parse_probe(json);
+        std::string printed;
+        REQUIRE(run_tool(ffprobe->path, ffprobe_args(file), &printed));
+        const auto found = parse_probe(printed);
         REQUIRE(found.has_value());
         return *found;
     };

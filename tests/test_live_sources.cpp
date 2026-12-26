@@ -56,6 +56,8 @@ using seventhslide::test::centre;
 using seventhslide::test::FakeLiveReceivers;
 using seventhslide::test::values_of;
 using seventhslide::test::wait_until;
+namespace render = seventhslide::render;
+namespace scene = seventhslide::scene;
 
 namespace {
 
@@ -85,7 +87,6 @@ QVariantMap live_row(const seventhslide::app::LiveLibraryController& live, const
 /// lets go of it once its signal is lost.
 seventhslide::scene::SceneFrame camera_frame(const std::string& source, bool clear = true)
 {
-    namespace scene = seventhslide::scene;
     scene::SceneFrame frame;
     frame.canvas_width = 1920;
     frame.canvas_height = 1080;
@@ -183,8 +184,6 @@ TEST_CASE("A live source's picture fills the Video area, contained", "[live][ren
 
 TEST_CASE("A live source shown clear paints nothing, so the stack beneath shows", "[live][render]")
 {
-    namespace scene = seventhslide::scene;
-    namespace render = seventhslide::render;
     using render::ScenePresentation;
     QImage square(100, 100, QImage::Format_RGB32);
     square.fill(Qt::green);
@@ -278,8 +277,6 @@ TEST_CASE("A live source shown clear paints nothing, so the stack beneath shows"
 TEST_CASE("The black behind a live source shown clear comes and goes with the change",
           "[live][render]")
 {
-    namespace scene = seventhslide::scene;
-    namespace render = seventhslide::render;
     QImage square(100, 100, QImage::Format_RGB32);
     square.fill(Qt::green);
     // Camera A lost; camera B sending. Both frames' themes let go of a lost
@@ -347,8 +344,6 @@ TEST_CASE("The black behind a live source shown clear comes and goes with the ch
 
 TEST_CASE("An output repaints as its live source is lost, its picture the same", "[live][render]")
 {
-    namespace render = seventhslide::render;
-    namespace scene = seventhslide::scene;
     QImage square(100, 100, QImage::Format_RGB32);
     square.fill(Qt::green);
     const render::SourceFrames sending{{"ndi:CAM", {square, {}}}};

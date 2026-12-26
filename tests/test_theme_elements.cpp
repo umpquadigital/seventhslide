@@ -25,6 +25,7 @@ using seventhslide::theme::ElementBinding;
 using seventhslide::theme::ElementContext;
 using seventhslide::theme::ElementSet;
 using seventhslide::theme::ElementVisibility;
+using seventhslide::theme::read_theme_behavior;
 using seventhslide::theme::ShowConditions;
 using seventhslide::theme::SlideRule;
 using seventhslide::theme::resolve_styles;
@@ -356,7 +357,6 @@ TEST_CASE("each content type has its own transition", "[theme][transitions][cont
 TEST_CASE("A theme holds what a live source shows once its signal is lost", "[theme][json]")
 {
     using seventhslide::theme::LiveSignalLoss;
-    using seventhslide::theme::read_theme_behavior;
     // Held unless the theme says otherwise.
     CHECK(read_theme_behavior(nlohmann::json::object()).live_signal_loss == LiveSignalLoss::Hold);
     CHECK(read_theme_behavior({{"live_signal_loss", "clear"}}).live_signal_loss
@@ -371,7 +371,6 @@ TEST_CASE("A theme holds what a live source shows once its signal is lost", "[th
 
 TEST_CASE("A theme's slides break to fit, by count or as another output's", "[theme][json][slide_breaks]")
 {
-    using seventhslide::theme::read_theme_behavior;
     using seventhslide::theme::set_slide_breaks;
     using seventhslide::theme::SlideBreaks;
     nlohmann::json style = nlohmann::json::object();

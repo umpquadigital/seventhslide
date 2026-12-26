@@ -20,6 +20,8 @@ using seventhslide::freeform::Slide;
 using seventhslide::freeform::duplicate_slide;
 using seventhslide::freeform::find_deck;
 using seventhslide::freeform::normalize;
+using seventhslide::model::Transition;
+using seventhslide::model::TransitionType;
 using seventhslide::test::editor_of;
 using seventhslide::test::load_doc;
 
@@ -149,8 +151,6 @@ TEST_CASE("The editor duplicates the slide it is on, as one undo step", "[freefo
 
 TEST_CASE("A duplicated slide keeps its transitions and notes", "[freeform][slide_copy]")
 {
-    using seventhslide::model::Transition;
-    using seventhslide::model::TransitionType;
     const Transition fade{.type = TransitionType::Fade, .duration_ms = 800};
     const Transition wipe{.type = TransitionType::Wipe, .duration_ms = 300};
     const auto dressed = [&](Document doc) {
@@ -207,8 +207,6 @@ TEST_CASE("A slide either side of the deck is not duplicated", "[freeform][slide
 TEST_CASE("Duplicating a slide copies what copying and pasting it does",
           "[freeform][slide_copy]")
 {
-    using seventhslide::model::Transition;
-    using seventhslide::model::TransitionType;
     auto doc = two_outputs();
     for (auto& deck : doc.decks) {
         auto& first = deck.slides[0];
