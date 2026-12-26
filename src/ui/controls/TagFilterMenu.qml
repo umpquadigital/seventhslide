@@ -71,7 +71,6 @@ AppMenu {
             menu.close()
             return
         }
-        menu.cursor = -1
         menu.openAt()
         searchField.focusInput()
     }
@@ -106,7 +105,7 @@ AppMenu {
         let w = 0
         for (const t of menu.tags)
             w = Math.max(w, tagFont.advanceWidth(String(t.name)))
-        // Check, icon and count around the name, and the bar's gutter.
+        // Icon and count around the name, and the bar's gutter.
         return Math.min(420, w + 110)
     }
 

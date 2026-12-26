@@ -2398,7 +2398,7 @@ TEST_CASE("Settings > Stacks: a type ticked in Default reception comes to the st
     REQUIRE(field() != nullptr);
     CHECK(field()->property("text").toString() == QStringLiteral("Nothing"));
     click(ui.window(), centre_of(seventhslide::test::scrolled_to(field())));
-    REQUIRE(wait_until([&] { return field()->property("menuOpen").toBool(); }, 5000));
+    REQUIRE(wait_until([&] { return field()->property("open").toBool(); }, 5000));
 
     // Ticked, it comes here, and the list stays open; unticked, it goes back.
     const auto tick = [&] {
