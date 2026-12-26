@@ -688,7 +688,6 @@ void paint_layer_content(QPainter& painter,
     const QImage* carried = layer.outgoing_picture;
     if (carried != nullptr && !carried->isNull()) {
         const auto blend = model::blend_at(layer.content_type, layer.content_progress);
-        // Once the slide is in, builds may play on: what went is not drawn.
         if (blend.outgoing > 0.0) {
             painter.save();
             painter.setOpacity(painter.opacity() * blend.outgoing);

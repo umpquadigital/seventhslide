@@ -3,13 +3,10 @@
 // A Qt Quick item showing one output's ScenePresenter: how an audience window
 // draws, the same way NDI, Blackmagic and virtual camera destinations do.
 //
-// The presenter composites (once per size for every destination on the
-// output, with its cached cross-fade layers) and this item uploads the result
-// as a texture, the same one from picture to picture on a graphics API
-// (``PictureTexture``). It keeps no scene state of its own - no fade engine,
-// no image cache, no video frames - so a window cannot disagree with the
-// other destinations about what the output shows or whether a transition
-// runs.
+// The presenter composites and this item uploads the result as a texture, the
+// same one from picture to picture on a graphics API (``PictureTexture``). It
+// keeps no scene state of its own, so a window cannot disagree with the other
+// destinations about what the output shows or whether a transition runs.
 //
 // It looks at the presenter on the beat of its frame rate (``set_frame_rate``)
 // only while something moves there: a transition or a build running on its
