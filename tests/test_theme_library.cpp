@@ -6,10 +6,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "file_test_helpers.hpp"
 #include "test_temp_dir.hpp"
 #include "theme_test_helpers.hpp"
 
-#include <fstream>
+#include <filesystem>
 #include <iterator>
 #include <span>
 #include <string>
@@ -326,13 +327,10 @@ std::filesystem::path give_owned_asset(seventhslide::model::ThemeEntry& theme,
                                        const char* bytes)
 {
     const auto name = new_owned_asset_name(theme.id, slot, ".png");
-    std::filesystem::create_directories(theme_assets_dir(media_dir));
-    {
-        std::ofstream out(theme_assets_dir(media_dir) / name, std::ios::binary);
-        out << bytes;
-    }
+    const auto file = theme_assets_dir(media_dir) / name;
+    seventhslide::test::write_file(file, bytes);
     REQUIRE(set_owned_theme_asset(theme, slot, name).ok);
-    return theme_assets_dir(media_dir) / name;
+    return file;
 }
 
 }  // namespace
@@ -340,34 +338,31 @@ std::filesystem::path give_owned_asset(seventhslide::model::ThemeEntry& theme,
 TEST_CASE("theme_library points a slot at an owned asset, and pruning drops the old one",
           "[theme]")
 {
-    OutputConfig oc;
-    seed_default_themes(oc);
-    auto* theme = find_theme(oc, ThemeKind::Bg, oc.bg_themes[0].id);
-    REQUIRE(theme != nullptr);
+    ThemeEntry theme{"t1", "Theme"};
 
     const seventhslide::test::TempDir tmp_dir;
     const auto& tmp = tmp_dir.path;
 
-    const auto owned = give_owned_asset(*theme, "bg", tmp, "PNG");
-    const auto url = theme->style.at("background_image").get<std::string>();
+    const auto owned = give_owned_asset(theme, "bg", tmp, "PNG");
+    const auto url = theme.style.at("background_image").get<std::string>();
     REQUIRE(url == "/static/theme_backgrounds/" + owned.filename().string());
-    REQUIRE(theme->style.at("background_type") == "image");
+    REQUIRE(theme.style.at("background_type") == "image");
     REQUIRE(std::filesystem::is_regular_file(owned));
 
     // The replacement leaves the old file, for a save that fails to go back to.
-    const auto owned2 = give_owned_asset(*theme, "bg", tmp, "PNG2");
-    REQUIRE(theme->style.at("background_image").get<std::string>() != url);
+    const auto owned2 = give_owned_asset(theme, "bg", tmp, "PNG2");
+    REQUIRE(theme.style.at("background_image").get<std::string>() != url);
     REQUIRE(std::filesystem::is_regular_file(owned2));
     REQUIRE(std::filesystem::is_regular_file(owned));
 
     // Pruning another slot leaves it; pruning this one drops it.
-    const auto video = give_owned_asset(*theme, "bg_video", tmp, "MP4");
-    const auto video2 = give_owned_asset(*theme, "bg_video", tmp, "MP4-2");
-    seventhslide::theme::prune_unused_theme_assets(*theme, tmp, "bg");
+    const auto video = give_owned_asset(theme, "bg_video", tmp, "MP4");
+    const auto video2 = give_owned_asset(theme, "bg_video", tmp, "MP4-2");
+    seventhslide::theme::prune_unused_theme_assets(theme, tmp, "bg");
     REQUIRE(std::filesystem::is_regular_file(owned2));
     REQUIRE_FALSE(std::filesystem::exists(owned));
     REQUIRE(std::filesystem::is_regular_file(video));
-    seventhslide::theme::prune_unused_theme_assets(*theme, tmp);
+    seventhslide::theme::prune_unused_theme_assets(theme, tmp);
     REQUIRE_FALSE(std::filesystem::exists(video));
     REQUIRE(std::filesystem::is_regular_file(video2));
 }
@@ -376,25 +371,22 @@ TEST_CASE("theme_library refuses a file the theme does not own", "[theme]")
 {
     using seventhslide::theme::sync_theme_owned_assets;
 
-    OutputConfig oc;
-    seed_default_themes(oc);
-    auto* theme = find_theme(oc, ThemeKind::Bg, oc.bg_themes[0].id);
-    REQUIRE(theme != nullptr);
+    ThemeEntry theme{"t1", "Theme"};
 
     const seventhslide::test::TempDir tmp_dir;
     const auto& tmp = tmp_dir.path;
-    const auto owned = give_owned_asset(*theme, "bg", tmp, "PNG1");
-    const auto url = theme->style.at("background_image").get<std::string>();
+    const auto owned = give_owned_asset(theme, "bg", tmp, "PNG1");
+    const auto url = theme.style.at("background_image").get<std::string>();
 
     // Not named for this theme and slot: refused; prior owned file + URL stay put.
-    auto failed = set_owned_theme_asset(*theme, "bg", "stranger.png");
+    auto failed = set_owned_theme_asset(theme, "bg", "stranger.png");
     REQUIRE_FALSE(failed.ok);
-    REQUIRE(theme->style.at("background_image").get<std::string>() == url);
+    REQUIRE(theme.style.at("background_image").get<std::string>() == url);
     REQUIRE(std::filesystem::is_regular_file(owned));
-    REQUIRE_FALSE(set_owned_theme_asset(*theme, "nope", owned.filename().string()).ok);
+    REQUIRE_FALSE(set_owned_theme_asset(theme, "nope", owned.filename().string()).ok);
 
     // Sync must not wipe an already-owned URL when nothing needs adopting.
-    const auto synced = sync_theme_owned_assets(*theme, tmp);
+    const auto synced = sync_theme_owned_assets(theme, tmp);
     REQUIRE_FALSE(synced.changed);
     REQUIRE(synced.copies.empty());
     REQUIRE(std::filesystem::is_regular_file(owned));
@@ -404,19 +396,16 @@ TEST_CASE("A background address stored as something other than text reads as non
 {
     // A synced style keeps its keys by name only: a number where a picture's
     // address goes is no address, not a failure of saving the theme.
-    OutputConfig oc;
-    seed_default_themes(oc);
-    auto* theme = find_theme(oc, ThemeKind::Bg, oc.bg_themes[0].id);
-    REQUIRE(theme != nullptr);
-    theme->style["background_image"] = 42;
-    theme->style["background_video"] = nlohmann::json::array({"x"});
+    ThemeEntry theme{"t1", "Theme"};
+    theme.style["background_image"] = 42;
+    theme.style["background_video"] = nlohmann::json::array({"x"});
 
     const seventhslide::test::TempDir tmp_dir;
-    CHECK(seventhslide::theme::theme_asset_url(*theme, "bg").empty());
-    CHECK(seventhslide::theme::theme_asset_url(*theme, "bg_video").empty());
-    CHECK_NOTHROW(seventhslide::theme::prune_unused_theme_assets(*theme, tmp_dir.path));
-    CHECK(seventhslide::theme::shared_assets_not_here(*theme, tmp_dir.path).empty());
-    const auto synced = seventhslide::theme::sync_theme_owned_assets(*theme, tmp_dir.path);
+    CHECK(seventhslide::theme::theme_asset_url(theme, "bg").empty());
+    CHECK(seventhslide::theme::theme_asset_url(theme, "bg_video").empty());
+    CHECK_NOTHROW(seventhslide::theme::prune_unused_theme_assets(theme, tmp_dir.path));
+    CHECK(seventhslide::theme::shared_assets_not_here(theme, tmp_dir.path).empty());
+    const auto synced = seventhslide::theme::sync_theme_owned_assets(theme, tmp_dir.path);
     CHECK_FALSE(synced.changed);
     CHECK(synced.copies.empty());
 }
@@ -425,28 +414,22 @@ TEST_CASE("theme_library sync gives a shared background its own file at once", "
 {
     using seventhslide::theme::sync_theme_owned_assets;
 
-    OutputConfig oc;
-    seed_default_themes(oc);
-    auto created = create_theme(oc, ThemeKind::Bg, "Alt", {{"background_type", "color"}});
-    REQUIRE(created.ok);
-    auto* a = find_theme(oc, ThemeKind::Bg, oc.bg_themes[0].id);
-    auto* b = find_theme(oc, ThemeKind::Bg, created.theme.id);
-    REQUIRE(a != nullptr);
-    REQUIRE(b != nullptr);
+    ThemeEntry a{"a", "A"};
+    ThemeEntry b{"b", "B"};
 
     const seventhslide::test::TempDir tmp_dir;
     const auto& tmp = tmp_dir.path;
-    const auto a_file = give_owned_asset(*a, "bg", tmp, "POOL");
-    const auto a_url = a->style.at("background_image").get<std::string>();
+    const auto a_file = give_owned_asset(a, "bg", tmp, "POOL");
+    const auto a_url = a.style.at("background_image").get<std::string>();
 
     // Theme B points at A's owned file (duplicate-style share).
-    b->style["background_image"] = a_url;
-    b->style["background_type"] = "image";
-    const auto synced = sync_theme_owned_assets(*b, tmp);
+    b.style["background_image"] = a_url;
+    b.style["background_type"] = "image";
+    const auto synced = sync_theme_owned_assets(b, tmp);
     REQUIRE(synced.changed);
     // Linked, not queued for a copy.
     REQUIRE(synced.copies.empty());
-    const auto b_url = b->style.at("background_image").get<std::string>();
+    const auto b_url = b.style.at("background_image").get<std::string>();
     REQUIRE(b_url != a_url);
     const auto b_file = tmp / "theme_backgrounds" / std::filesystem::path(b_url).filename();
     REQUIRE(std::filesystem::is_regular_file(b_file));
@@ -454,11 +437,9 @@ TEST_CASE("theme_library sync gives a shared background its own file at once", "
     REQUIRE(std::filesystem::hard_link_count(b_file) == 2);
     // A's source survives, and deleting A's files leaves B's intact.
     REQUIRE(std::filesystem::is_regular_file(a_file));
-    seventhslide::theme::delete_theme_owned_files(a->id, tmp);
+    seventhslide::theme::delete_theme_owned_files(a.id, tmp);
     REQUIRE_FALSE(std::filesystem::exists(a_file));
-    std::ifstream in(b_file, std::ios::binary);
-    std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    REQUIRE(bytes == "POOL");
+    REQUIRE(seventhslide::test::read_file(b_file) == "POOL");
 }
 
 #if !defined(_WIN32)
@@ -469,31 +450,27 @@ TEST_CASE("theme_library sync hands back a shared background it cannot link", "[
         SKIP("root ignores directory permissions");
     }
 
-    OutputConfig oc;
-    seed_default_themes(oc);
-    auto created = create_theme(oc, ThemeKind::Bg, "Alt", {{"background_type", "color"}});
-    REQUIRE(created.ok);
-    auto* a = find_theme(oc, ThemeKind::Bg, oc.bg_themes[0].id);
-    auto* b = find_theme(oc, ThemeKind::Bg, created.theme.id);
+    ThemeEntry a{"a", "A"};
+    ThemeEntry b{"b", "B"};
 
     const seventhslide::test::TempDir tmp_dir;
     const auto& tmp = tmp_dir.path;
-    const auto a_file = give_owned_asset(*a, "bg", tmp, "POOL");
-    const auto a_url = a->style.at("background_image").get<std::string>();
-    b->style["background_image"] = a_url;
-    b->style["background_type"] = "image";
+    const auto a_file = give_owned_asset(a, "bg", tmp, "POOL");
+    const auto a_url = a.style.at("background_image").get<std::string>();
+    b.style["background_image"] = a_url;
+    b.style["background_type"] = "image";
 
     // No new name can be made in the store: the link fails as it would on a
     // filesystem without hard links.
     const auto dir = theme_assets_dir(tmp);
     std::filesystem::permissions(dir, std::filesystem::perms::owner_write,
                                  std::filesystem::perm_options::remove);
-    const auto synced = sync_theme_owned_assets(*b, tmp);
+    const auto synced = sync_theme_owned_assets(b, tmp);
     std::filesystem::permissions(dir, std::filesystem::perms::owner_write,
                                  std::filesystem::perm_options::add);
 
     // The slot stays on the shared file until the caller's copy lands.
-    REQUIRE(b->style.at("background_image").get<std::string>() == a_url);
+    REQUIRE(b.style.at("background_image").get<std::string>() == a_url);
     REQUIRE(synced.copies.size() == 1);
     REQUIRE(synced.copies.front().slot == "bg");
     REQUIRE(synced.copies.front().url == a_url);
