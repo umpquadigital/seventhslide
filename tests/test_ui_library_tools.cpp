@@ -17,7 +17,6 @@
 #include "web_sources.hpp"
 #include "slide_edit_session.hpp"
 #include "freeform_library_controller.hpp"
-#include "freeform_import_controller.hpp"
 #include "glyphs.hpp"
 #include "icon_image_provider.hpp"
 #include "media_controller.hpp"
@@ -63,17 +62,20 @@
 #include <vector>
 
 using seventhslide::test::DiskFacade;
+using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::insert_song;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
 using seventhslide::app::MediaBrowserModel;
+using seventhslide::test::open_dialog;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::rundown_adds::payload_of;
 using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
+using seventhslide::test::type_text;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_named;
@@ -116,18 +118,6 @@ QObject* active_tab(QObject* panel)
     return tab;
 }
 
-/// The AppDialog open under ``root``, or none.
-QObject* open_card(QObject* root)
-{
-    for (QObject* o : root->findChildren<QObject*>()) {
-        if (QByteArray(o->metaObject()->className()).startsWith("AppDialog_QMLTYPE_")
-            && o->property("open").toBool()) {
-            return o;
-        }
-    }
-    return nullptr;
-}
-
 /// Wait until the ``type`` dialog under ``root`` is open, and give it. It is
 /// made when it is first opened.
 QObject* opened(QObject* root, const char* type)
@@ -147,8 +137,8 @@ QObject* opened(QObject* root, const char* type)
 void delete_confirmed(QObject* panel)
 {
     call(panel, "toolDelete");
-    REQUIRE(wait_until([&] { return open_card(panel) != nullptr; }, 5000));
-    QObject* confirm = open_card(panel);
+    REQUIRE(wait_until([&] { return open_dialog(panel, "AppDialog") != nullptr; }, 5000));
+    QObject* confirm = open_dialog(panel, "AppDialog");
     call(confirm, "submit");
     REQUIRE(wait_until([&] { return !confirm->property("open").toBool(); }, 5000));
 }
@@ -163,9 +153,6 @@ qsizetype empty_notes(const OperatorUi& ui, QQuickItem* root)
         return seventhslide::test::is_qml_type(item, "EmptyListNote");
     });
 }
-
-/// The MediaBrowser whose ``is_kind`` flag (isImage, isAudio, isFreeform...) is set.
-using seventhslide::test::browser_of;
 
 /// The id of a web page saved for ``url``.
 qint64 save_page(SessionFacade& facade, const QString& url)
@@ -330,8 +317,8 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
 
     // Delete asks first, and nothing goes until it is answered.
     QTest::keyClick(w, Qt::Key_Delete);
-    REQUIRE(wait_until([&] { return open_card(panel) != nullptr; }, 5000));
-    QObject* confirm = open_card(panel);
+    REQUIRE(wait_until([&] { return open_dialog(panel, "AppDialog") != nullptr; }, 5000));
+    QObject* confirm = open_dialog(panel, "AppDialog");
     CHECK(songs->rowCount() == songs_before);
     REQUIRE(QMetaObject::invokeMethod(confirm, "close"));
     REQUIRE(wait_until([&] { return !confirm->property("open").toBool(); }, 5000));
@@ -429,7 +416,7 @@ TEST_CASE("The rundown answers Return and F2, not Delete", "[ui][library-tools][
 
     QTest::keyClick(w, Qt::Key_Delete);
     CHECK(rundown_titles(facade).size() == before);
-    CHECK(open_card(column) == nullptr);
+    CHECK(open_dialog(column, "AppDialog") == nullptr);
 
     // Insert there adds what the library has selected.
     QObject* panel = ui.find_component("LibraryPanel");
@@ -877,7 +864,7 @@ TEST_CASE("The search field keeps the keyboard as its book suggestions close", "
     CHECK(search->hasActiveFocus());
 
     // A book picked with the mouse goes into the reference.
-    seventhslide::test::type_text(w, QStringLiteral("Jo"));
+    type_text(w, QStringLiteral("Jo"));
     REQUIRE(shown());
     laid_out(w);
     QQuickItem* john = visible_text_under(books, QStringLiteral("John"));
@@ -922,7 +909,7 @@ TEST_CASE("Coming back to the Bibles tab does not open the book suggestions over
     auto* search = panel->findChild<QQuickItem*>(QStringLiteral("librarySearch"));
     REQUIRE(search != nullptr);
     click(w, centre_of(search));
-    seventhslide::test::type_text(w, QStringLiteral("Jo"));
+    type_text(w, QStringLiteral("Jo"));
     REQUIRE(shown());
 
     select_tab(0);
@@ -944,7 +931,7 @@ TEST_CASE("Coming back to the Bibles tab does not open the book suggestions over
     CHECK(shown());
     QTest::keyClick(w, Qt::Key_Escape);
     REQUIRE_FALSE(shown());
-    seventhslide::test::type_text(w, QStringLiteral("h"));
+    type_text(w, QStringLiteral("h"));
     CHECK(shown());
     ui.check_no_warnings();
 }
@@ -1037,9 +1024,7 @@ TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][
     // The wheel scrolling the list under a still mouse does take it: Return
     // must not accept a book scrolled out of sight.
     const qreal before_wheel = top();
-    QWheelEvent wheel(pointer, w->mapToGlobal(pointer), QPoint(), QPoint(0, 120), Qt::NoButton,
-                      Qt::NoModifier, Qt::NoScrollPhase, false);
-    QCoreApplication::sendEvent(w, &wheel);
+    seventhslide::test::wheel(w, pointer, 120);
     // Scrolled, come to rest, and the row under the mouse highlighted.
     REQUIRE(QTest::qWaitFor(
         [&] {
@@ -1277,7 +1262,7 @@ TEST_CASE("Deleting an image still on its way says it goes everywhere", "[ui][li
     const auto asked = [&] {
         call(panel, "toolDelete");
         QObject* confirm = nullptr;
-        REQUIRE(wait_until([&] { return (confirm = open_card(panel)) != nullptr; }, 5000));
+        REQUIRE(wait_until([&] { return (confirm = open_dialog(panel, "AppDialog")) != nullptr; }, 5000));
         const auto text = confirm->property("blurb").toString();
         call(confirm, "close");
         REQUIRE(wait_until([&] { return !confirm->property("open").toBool(); }, 5000));
@@ -2331,11 +2316,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     REQUIRE(folder >= 0);
 
     // A folder goes into a service as its pages, one item each.
-    const auto second = facade.webLibrary()
-                             ->savePage(-1, {{QStringLiteral("url"), QStringLiteral("example.com")}})
-                             .value(QStringLiteral("id"))
-                             .toLongLong();
-    REQUIRE(second >= 0);
+    const auto second = save_page(facade, QStringLiteral("example.com"));
     REQUIRE(QMetaObject::invokeMethod(browser, "selectFolder", Q_ARG(QVariant, QVariant(folder)),
                                       Q_ARG(QVariant, false)));
     CHECK(panel->property("canAdd").toBool());
@@ -2680,13 +2661,6 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     };
     auto* previous = transport("webBack");
     REQUIRE(previous != nullptr);
-    // A capital typed with Shift, as the keyboard sends it.
-    const auto type_text = [w](const QString& typed) {
-        for (const QChar c : typed) {
-            QTest::keyClick(w, c.toLatin1(),
-                            c.isUpper() ? Qt::ShiftModifier : Qt::NoModifier);
-        }
-    };
     const auto stack = facade.library_show().stacks()->focusedStackId();
     const auto& session = facade.library_show().session();
 
@@ -2698,7 +2672,10 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     REQUIRE(address->hasActiveFocus());
     CHECK(address->property("selectedText").toString()
           == QStringLiteral("https://example.com/countdown"));
-    type_text(QStringLiteral("example.org/1bfBF"));
+    type_text(w, QStringLiteral("example.org/1bf"));
+    // A capital typed with Shift, as the keyboard sends it.
+    QTest::keyClick(w, 'B', Qt::ShiftModifier);
+    QTest::keyClick(w, 'F', Qt::ShiftModifier);
     CHECK(text() == QStringLiteral("example.org/1bfBF"));
     CHECK_FALSE(facade.library_show().live()->global_blank());
     CHECK_FALSE(facade.library_show().live()->global_freeze());
@@ -2775,7 +2752,7 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     // Escape puts back where the page is.
     click(w, centre_of(address));
     REQUIRE(address->hasActiveFocus());
-    type_text(QStringLiteral("two words"));
+    type_text(w, QStringLiteral("two words"));
     QTest::keyClick(w, Qt::Key_Return);
     CHECK(live_page->navigations_.size() == 1);
     CHECK(address->hasActiveFocus());
@@ -2806,7 +2783,7 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     // cannot send that page where this one was meant to go.
     click(w, centre_of(address));
     REQUIRE(address->hasActiveFocus());
-    type_text(QStringLiteral("example.org"));
+    type_text(w, QStringLiteral("example.org"));
     REQUIRE(facade.library_show().live()->playWebPage(welcome));
     REQUIRE(wait_until(
         [&] {
@@ -2867,7 +2844,7 @@ TEST_CASE("A page cued in Preview is worked in the Preview well, the live one le
     // An address typed there sends the cued page, and only it.
     click(w, centre_of(address));
     REQUIRE(address->hasActiveFocus());
-    seventhslide::test::type_text(w, QStringLiteral("example.org"));
+    type_text(w, QStringLiteral("example.org"));
     QTest::keyClick(w, Qt::Key_Return);
     REQUIRE(cued_page->navigations_.size() == 1);
     CHECK(cued_page->navigations_.back() == QUrl(QStringLiteral("https://example.org")));
