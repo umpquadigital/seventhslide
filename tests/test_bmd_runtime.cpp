@@ -1,7 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "test_qt_app.hpp"
-
 #include <seventhslide/render/bmd_runtime.hpp>
 #include <seventhslide/render/frame_rate.hpp>
 
@@ -30,8 +28,6 @@ using namespace std::chrono_literals;
 
 TEST_CASE("Blackmagic probe is safe with no driver installed", "[render][bmd]")
 {
-    seventhslide::test::ensure_qt_application();
-
     const bool available = bmd_runtime_available();
     if (available) {
         // The driver answered, so it must have told us who it is.
@@ -62,8 +58,6 @@ TEST_CASE("Blackmagic messages tell the two failures apart", "[render][bmd]")
 
 TEST_CASE("enumerated Blackmagic devices are well formed", "[render][bmd]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // With a driver but no card this is empty and the loop does not run.
     QSet<QString> ids;
     for (const auto& d : bmd_list_devices()) {
@@ -77,8 +71,6 @@ TEST_CASE("enumerated Blackmagic devices are well formed", "[render][bmd]")
 
 TEST_CASE("display modes are only offered for a device that exists", "[render][bmd]")
 {
-    seventhslide::test::ensure_qt_application();
-
     REQUIRE(bmd_list_display_modes(QString()).empty());
     REQUIRE(bmd_list_display_modes(QStringLiteral("no-such-device")).empty());
 }

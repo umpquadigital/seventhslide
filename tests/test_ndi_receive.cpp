@@ -5,7 +5,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "ndi_test_receiver.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
@@ -29,7 +28,6 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
           "[render][ndi][live][receive]")
 {
     namespace audio = seventhslide::audio;
-    seventhslide::test::ensure_qt_application();
     if (!seventhslide::render::ndi_receive_available()) {
         SKIP("no NDI runtime that receives");
     }
@@ -108,7 +106,6 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
 
 TEST_CASE("NDI receiving without a runtime that receives finds nothing", "[render][ndi]")
 {
-    seventhslide::test::ensure_qt_application();
     if (seventhslide::render::ndi_receive_available()) {
         SKIP("this machine has an NDI runtime");
     }

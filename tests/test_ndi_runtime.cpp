@@ -1,7 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "test_qt_app.hpp"
-
 #include <seventhslide/render/ndi_abi.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 
@@ -24,8 +22,6 @@ using seventhslide::render::ndi_runtime_version;
 
 TEST_CASE("NDI runtime probe is safe with no runtime installed", "[render][ndi]")
 {
-    seventhslide::test::ensure_qt_application();
-
     const bool available = ndi_runtime_available();
 
     if (available) {
@@ -48,8 +44,6 @@ TEST_CASE("NDI runtime probe is safe with no runtime installed", "[render][ndi]"
 
 TEST_CASE("NDI probe result is stable across calls and refresh", "[render][ndi]")
 {
-    seventhslide::test::ensure_qt_application();
-
     const bool first = ndi_runtime_available();
     REQUIRE(ndi_runtime_available() == first);
 
@@ -63,7 +57,6 @@ TEST_CASE("NDI probe result is stable across calls and refresh", "[render][ndi]"
 TEST_CASE("The NDI runtime is looked for by whole paths, never from the current folder",
           "[render][ndi]")
 {
-    seventhslide::test::ensure_qt_application();
     // An installer's variable naming a relative folder would be looked in
     // from wherever the app was started.
     const bool had = qEnvironmentVariableIsSet("NDI_RUNTIME_DIR_V6");

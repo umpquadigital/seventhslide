@@ -4,7 +4,6 @@
 #include "file_test_helpers.hpp"
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/render/background_painter.hpp>
@@ -127,8 +126,6 @@ TEST_CASE("safe_static_url rejects unsafe paths", "[render]")
 
 TEST_CASE("paint_background color / transparent / image", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     SECTION("transparent leaves dest untouched")
     {
         const SceneBackground bg{.type = seventhslide::layout::BackgroundType::Transparent};
@@ -213,7 +210,6 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
 
 TEST_CASE("read_scaled fits a picture in the box asked for and never enlarges it", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto wide = dir.path / "wide.png";
     QImage picture = solid_image({300, 200}, Qt::blue, QImage::Format_RGB32);
@@ -242,8 +238,6 @@ TEST_CASE("read_scaled fits a picture in the box asked for and never enlarges it
 
 TEST_CASE("blank keeps background; resolve_static_asset", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     const seventhslide::test::TempDir root;
     save_picture(root.path / "images" / "t.png", {16, 16}, QColor(30, 30, 200));
 
@@ -259,8 +253,6 @@ TEST_CASE("blank keeps background; resolve_static_asset", "[render]")
 
 TEST_CASE("transparency checkerboard alternates and composites", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     using seventhslide::render::composite_on_transparency_checkerboard;
     using seventhslide::render::paint_transparency_checkerboard;
     using seventhslide::render::transparency_checkerboard_cell_px;
@@ -291,8 +283,6 @@ TEST_CASE("transparency checkerboard alternates and composites", "[render]")
 
 TEST_CASE("An exactly fitting background paints the pixels it paints alone", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // A frame image with structure, so a misplaced or rescaled draw would show.
     QImage video(160, 90, QImage::Format_ARGB32_Premultiplied);
     for (int y = 0; y < video.height(); ++y) {
@@ -353,8 +343,6 @@ TEST_CASE("An exactly fitting background paints the pixels it paints alone", "[r
 
 TEST_CASE("Letterbox bars show a colour background and nothing else of it", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     const seventhslide::test::TempDir root;
     save_picture(root.path / "images" / "bg.png", {160, 90}, QColor(0, 200, 0));
     BackgroundImageCache cache;
@@ -437,8 +425,6 @@ TEST_CASE("Letterbox bars show a colour background and nothing else of it", "[re
 
 TEST_CASE("A no-op top background leaves the stacks underneath visible", "[render][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // Green is the unpainted letterbox. A culled stack leaves it behind, so a
     // red lower stack cannot pass by accident.
     const QColor letterbox(0, 255, 0);

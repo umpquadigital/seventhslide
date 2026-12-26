@@ -5,7 +5,6 @@
 #include "font_fixtures.hpp"
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/layout/overlay_layout.hpp>
@@ -110,8 +109,6 @@ struct Fixture {
             ScenePresentation::still(frame), w, h, QColor(Qt::black), with);
     }
 
-    /// First member: the measurer below needs the application to exist.
-    seventhslide::test::QtBootstrap app;
     const seventhslide::test::TempDir root;
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer{fonts};

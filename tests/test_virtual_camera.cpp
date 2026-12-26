@@ -1,7 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "test_qt_app.hpp"
-
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/audio/pipewire_source.hpp>
 #include <seventhslide/render/pixel_pack.hpp>
@@ -50,8 +48,6 @@ TEST_CASE("encode_yuyv writes BT.601 limited YUYV", "[render][vcam]")
 
 TEST_CASE("virtual camera listing ignores capture-only webcams", "[render][vcam]")
 {
-    seventhslide::test::ensure_qt_application();
-
     const auto devices = list_virtual_camera_devices();
     for (const auto& d : devices) {
         REQUIRE(is_virtual_camera_device(d.path));
@@ -70,7 +66,6 @@ TEST_CASE("virtual camera listing ignores capture-only webcams", "[render][vcam]
 
 TEST_CASE("A virtual camera with no device offers no microphone", "[render][vcam][audio]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::audio::Mixer mixer;
     mixer.set_routing({{"main"}, {{"out", {"main"}}}});
     seventhslide::render::VirtualCameraSink sink;
@@ -86,7 +81,6 @@ TEST_CASE("A virtual camera with no device offers no microphone", "[render][vcam
 TEST_CASE("A virtual camera offers its output's sound as a microphone beside it",
           "[render][vcam][audio][pipewire]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto devices = list_virtual_camera_devices();
     if (devices.empty() || !seventhslide::audio::pipewire_available()) {
         SKIP("needs a v4l2loopback device and PipeWire");

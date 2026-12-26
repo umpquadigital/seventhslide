@@ -2,7 +2,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "pixel_compare.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/canvas/object.hpp>
 #include <seventhslide/freeform/compile.hpp>
@@ -31,7 +30,6 @@ using seventhslide::test::solid_image;
 
 TEST_CASE("A gradient fill runs from its first colour to its last", "[render][fill][gradient]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::canvas::Fill fill;
     fill.kind = seventhslide::canvas::FillKind::Gradient;
     CHECK_FALSE(seventhslide::canvas::fill_paints(fill));
@@ -99,7 +97,6 @@ TEST_CASE("A table's size keeps its cells where they were", "[freeform][properti
 
 TEST_CASE("A table paints its cells, header and borders", "[render][table]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::canvas::Object table;
     table.type = seventhslide::canvas::ObjectType::Table;
     table.w = 200;
@@ -160,7 +157,6 @@ TEST_CASE("A table's cells show fields", "[table][tokens]")
 
 TEST_CASE("A radial gradient starts at its centre", "[render][fill][gradient]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::canvas::Fill fill{
         .kind = seventhslide::canvas::FillKind::Gradient,
         .gradient = {.kind = seventhslide::canvas::GradientKind::Radial, .center_x = 0.0, .center_y = 0.0,

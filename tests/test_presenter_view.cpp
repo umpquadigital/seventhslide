@@ -7,7 +7,6 @@
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 #include "view_wake_count.hpp"
 
@@ -123,7 +122,6 @@ struct Shown {
 TEST_CASE("An output view with nothing moving stops waking, and wakes for a change",
           "[render][window][view]")
 {
-    seventhslide::test::ensure_qt_application();
     Shown out;
     out.presenter.present(seventhslide::scene::share_frame(still("#2040a0")));
     REQUIRE(out.shows_it());
@@ -147,7 +145,6 @@ TEST_CASE("An output view with nothing moving stops waking, and wakes for a chan
 
 TEST_CASE("An output view shows each change as its presenter composites it", "[render][window][view]")
 {
-    seventhslide::test::ensure_qt_application();
     Shown out;
     out.presenter.present(seventhslide::scene::share_frame(still("#2040a0")));
     REQUIRE(out.shows_it());
@@ -299,7 +296,6 @@ TEST_CASE("An output view shows each change as its presenter composites it", "[r
 TEST_CASE("An output's window at 60 steps a transition for each frame of a 60 Hz screen",
           "[render][window][view][fade][frame-rate]")
 {
-    seventhslide::test::ensure_qt_application();
     using seventhslide::render::frame_period;
     ScenePresenter presenter;
     seventhslide::render::OutputWindow window(
@@ -315,7 +311,6 @@ TEST_CASE("An output's window at 60 steps a transition for each frame of a 60 Hz
 
 TEST_CASE("An output view plays a slide's builds", "[render][window][view][builds]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
     seventhslide::model::OutputConfig main{.id = "out-main", .name = "Main"};
@@ -372,7 +367,6 @@ TEST_CASE("An output view plays a slide's builds", "[render][window][view][build
 
 TEST_CASE("An output view moved to another window shows its picture there", "[render][window][view]")
 {
-    seventhslide::test::ensure_qt_application();
     Shown out;
     out.presenter.present(seventhslide::scene::share_frame(still("#2040a0")));
     REQUIRE(out.shows_it());
@@ -397,7 +391,6 @@ TEST_CASE("An output view moved to another window shows its picture there", "[re
 TEST_CASE("An output view asks for its picture again once its window's graphics are lost",
           "[render][window][view]")
 {
-    seventhslide::test::ensure_qt_application();
     Shown out;
     out.presenter.present(seventhslide::scene::share_frame(still("#2040a0")));
     REQUIRE(out.shows_it());
@@ -410,7 +403,6 @@ TEST_CASE("An output view asks for its picture again once its window's graphics 
 
 TEST_CASE("An output view lets go of a presenter that has gone", "[render][window][view]")
 {
-    seventhslide::test::ensure_qt_application();
     QQuickWindow window;
     window.resize(k_view_w, k_view_h);
     auto* view = new PresenterView(window.contentItem());

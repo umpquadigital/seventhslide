@@ -4,7 +4,6 @@
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/render/fade.hpp>
@@ -272,8 +271,6 @@ TEST_CASE("BackgroundFadePresenter fades only on payload change", "[render][tran
 
 TEST_CASE("OutputWindow shows its presenter's frame", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     seventhslide::render::OutputWindow win(QStringLiteral("out-main"), QStringLiteral("Main"), nullptr,
                                            QStringLiteral("dest-main"));
     win.setGeometry(0, 0, 320, 180);
@@ -292,8 +289,6 @@ TEST_CASE("OutputWindow shows its presenter's frame", "[render]")
 
 TEST_CASE("paint_text_content multiplies outer painter opacity for fade", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     SceneTextContent text;
     text.box.width = 200;
     text.box.height = 80;
@@ -474,7 +469,6 @@ TEST_CASE("scene_frame_has_clock finds clocks on the frame and stacks below", "[
 
 TEST_CASE("Fade through black shows neither slide at its middle", "[render][transition]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto ink_at = [](seventhslide::model::TransitionType type, double t) {
         seventhslide::render::ScenePresenter presenter;
         auto first = make_frame(SceneMode::Song, true, 400, "One");
@@ -498,7 +492,6 @@ TEST_CASE("Fade through black shows neither slide at its middle", "[render][tran
 
 TEST_CASE("Each stack changes by its own transition", "[render][transition][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
     // Lyrics on the back stack, a title on the front one. The lyrics fade;
     // the title cuts, and it does not change.
     const auto output = [](const char* words) {
@@ -533,7 +526,6 @@ TEST_CASE("Each stack changes by its own transition", "[render][transition][stac
 
 TEST_CASE("A layered output's stacks are shown as shared, not copied", "[render][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
     auto lyrics = make_frame(SceneMode::Song, true, 400, "Words");
     lyrics.stack_id = "main";
     const auto below = seventhslide::scene::share_frame(lyrics);
@@ -576,7 +568,6 @@ QImage solid_picture(Qt::GlobalColor color)
 
 TEST_CASE("Another item's video fades out showing its own pictures", "[render][transition][video]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto video = video_frame(
         "", "content 1", {.enabled = true, .x = 0, .y = 0, .width = 200, .height = 100});
     auto song = make_frame(SceneMode::Song, true, 400, "");
@@ -606,7 +597,6 @@ TEST_CASE("Another item's video fades out showing its own pictures", "[render][t
 TEST_CASE("Each stack shows its own video, the one below as much as the top",
           "[render][video][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto half = [](int x) {
         return seventhslide::scene::SceneMediaArea{.enabled = true, .x = x, .y = 0,
                                                    .width = 100, .height = 100};
@@ -630,7 +620,6 @@ TEST_CASE("Each stack shows its own video, the one below as much as the top",
 
 TEST_CASE("One video gives way to another on a stack, both moving", "[render][transition][video]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::scene::SceneMediaArea whole{.enabled = true, .x = 0, .y = 0,
                                                     .width = 200, .height = 100};
     seventhslide::render::ScenePresenter presenter;
@@ -658,7 +647,6 @@ TEST_CASE("One video gives way to another on a stack, both moving", "[render][tr
 
 TEST_CASE("A change during a change fades from the picture as it stands", "[render][transition]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto slide = [](const char* words, const char* colour) {
         auto frame = make_frame(SceneMode::Song, true, 400, words);
         frame.text->box.color = colour;
@@ -685,7 +673,6 @@ TEST_CASE("A change during a change fades from the picture as it stands", "[rend
 
 TEST_CASE("Moving transitions put each slide where the motion has it", "[render][transition]")
 {
-    seventhslide::test::ensure_qt_application();
     using seventhslide::model::TransitionDirection;
     using seventhslide::model::TransitionType;
     const auto slide = [](const char* colour, TransitionType type) {

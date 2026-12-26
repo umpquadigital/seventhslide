@@ -9,7 +9,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "pixel_compare.hpp"
-#include "test_qt_app.hpp"
 
 #if SEVENTHSLIDE_RENDER_RHI
 
@@ -51,7 +50,6 @@ void commit(QRhi& rhi, PictureTexture& texture)
 TEST_CASE("A window's picture texture is kept while pictures fit it",
           "[render][window][texture]")
 {
-    seventhslide::test::ensure_qt_application();
     QRhiNullInitParams params;
     const std::unique_ptr<QRhi> rhi(QRhi::create(QRhi::Null, &params));
     REQUIRE(rhi != nullptr);

@@ -2,7 +2,6 @@
 
 #include "ndi_test_receiver.hpp"
 #include "scene_frame_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
@@ -36,7 +35,6 @@ namespace {
 /// Skip the test on a machine without an NDI runtime.
 void require_ndi_runtime()
 {
-    seventhslide::test::ensure_qt_application();
     if (!ndi_runtime_available()) {
         SKIP("no NDI runtime installed");
     }
@@ -79,8 +77,6 @@ TEST_CASE("NDI default source name is derived from the output", "[render][ndi]")
 
 TEST_CASE("NdiSink refuses to start without a source name", "[render][ndi]")
 {
-    seventhslide::test::ensure_qt_application();
-
     NdiSink sink;
     REQUIRE_FALSE(sink.start(QString(), QSize(640, 360)));
     REQUIRE_FALSE(sink.is_live());
@@ -90,8 +86,6 @@ TEST_CASE("NdiSink refuses to start without a source name", "[render][ndi]")
 
 TEST_CASE("NdiSink reports the missing runtime instead of crashing", "[render][ndi]")
 {
-    seventhslide::test::ensure_qt_application();
-
     if (ndi_runtime_available()) {
         SKIP("an NDI runtime is installed on this machine");
     }

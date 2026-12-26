@@ -3,7 +3,6 @@
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/render/media_painter.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
@@ -42,8 +41,6 @@ SceneFrame make_video_frame()
 
 TEST_CASE("paint_source_media honors video_enabled", "[render][video]")
 {
-    seventhslide::test::ensure_qt_application();
-
     QImage src = solid_image({40, 20}, QColor(255, 0, 0));
 
     SceneFrame frame = make_video_frame();
@@ -131,8 +128,6 @@ bool any_light(const QImage& img)
 // down the video of the frame it is in.
 TEST_CASE("a countdown clock object paints the remaining time of its own video", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     const SourceFrames frames{{"content 1", {QImage(), SourceClock{5.0, 65.0}}},
                               {"content 2", {QImage(), SourceClock{50.0, 65.0}}}};
     const QImage one = paint_objects(countdown_frame("content 1"), &frames);
@@ -155,8 +150,6 @@ TEST_CASE("a countdown clock object paints the remaining time of its own video",
 // object by object; each side's countdown still reads its own side's video.
 TEST_CASE("a countdown in a change counts down its own side's video", "[render][transition]")
 {
-    seventhslide::test::ensure_qt_application();
-
     const SourceFrames frames{{"content 1", {QImage(), SourceClock{5.0, 65.0}}},
                               {"content 2", {QImage(), SourceClock{50.0, 65.0}}}};
     const SceneFrame going = countdown_frame("content 1");

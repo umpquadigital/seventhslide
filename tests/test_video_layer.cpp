@@ -7,7 +7,6 @@
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/render/output_window.hpp>
@@ -285,7 +284,6 @@ TEST_CASE("A video is a layer when it is the one thing that moves", "[render][vi
 
 TEST_CASE("The layers together are the composite in one picture", "[render][video_layer]")
 {
-    seventhslide::test::ensure_qt_application();
     Asked out;
     // Sizes and shapes whose hole is on whole pixels, which the painter here
     // needs; the window's test has the others.
@@ -365,7 +363,6 @@ TEST_CASE("The layers together are the composite in one picture", "[render][vide
 
 TEST_CASE("A new picture of a video paints nothing else again", "[render][video_layer]")
 {
-    seventhslide::test::ensure_qt_application();
     Asked out;
     out.presenter.present(share_frame(own_video()));
     out.show(picture(100, 65));
@@ -413,7 +410,6 @@ TEST_CASE("A new picture of a video paints nothing else again", "[render][video_
 
 TEST_CASE("A live source that is let go of when lost, over another, shows what one picture does", "[render][video_layer]")
 {
-    seventhslide::test::ensure_qt_application();
     Asked out;
     ScenePresenter whole;  // asked for one picture throughout
     SceneFrame camera = own_camera();
@@ -457,7 +453,6 @@ TEST_CASE("A live source that is let go of when lost, over another, shows what o
 
 TEST_CASE("A clock over a video is painted again when it changes, not with each picture", "[render][video_layer]")
 {
-    seventhslide::test::ensure_qt_application();
     Asked out;
     const auto show_clock = [&out](std::shared_ptr<const Turning> timers) {
         SceneFrame frame = own_video();
@@ -497,7 +492,6 @@ TEST_CASE("A clock over a video is painted again when it changes, not with each 
 TEST_CASE("A change over a video that comes during another starts from the picture as it stood",
           "[render][video_layer]")
 {
-    seventhslide::test::ensure_qt_application();
     Asked out;
     ScenePresenter whole;  // asked for one picture throughout
     const auto both = [&](auto&& act) {
@@ -540,7 +534,6 @@ TEST_CASE("A change over a video that comes during another starts from the pictu
 
 TEST_CASE("Stacks put in another order are painted in it", "[render][video_layer]")
 {
-    seventhslide::test::ensure_qt_application();
     Asked out;
     const auto stack = [](const char* id, const char* color) {
         SceneFrame frame = plain_frame(SceneMode::Song, 320, 180, color);
@@ -562,7 +555,6 @@ TEST_CASE("Stacks put in another order are painted in it", "[render][video_layer
 
 TEST_CASE("A new picture of what a slide covers paints nothing, and shows once the slide goes", "[render][video_layer]")
 {
-    seventhslide::test::ensure_qt_application();
     Asked out;
     ScenePresenter& presenter = out.presenter;
     const auto song = [](const std::string& color) {
@@ -686,7 +678,6 @@ TEST_CASE("A new picture of what a slide covers paints nothing, and shows once t
 
 TEST_CASE("Words and the video under them are of one moment", "[render][video_layer]")
 {
-    seventhslide::test::ensure_qt_application();
     Asked out;
     out.presenter.present(share_frame(own_video()));
     out.show(picture(100, 65));
@@ -767,7 +758,6 @@ struct Shown {
 TEST_CASE("A window that draws a video itself shows the composite in one picture",
           "[render][window][view][video_layer]")
 {
-    seventhslide::test::ensure_qt_application();
     Shown out;
     out.presenter.present(share_frame(own_video()));
     out.play(slope(100, 65, 40));
@@ -808,7 +798,6 @@ TEST_CASE("A window that draws a video itself shows the composite in one picture
 TEST_CASE("A window drawn smaller than it is has no line round a video it draws itself",
           "[render][window][view][video_layer]")
 {
-    seventhslide::test::ensure_qt_application();
     Shown out;
     out.view->set_max_height(150);
     out.resize(1000, 563);
@@ -837,7 +826,6 @@ TEST_CASE("A window that draws a video itself keeps its frame rate, and paints t
           "[render][window][view][video_layer][frame-rate]")
 {
     using seventhslide::render::frame_period;
-    seventhslide::test::ensure_qt_application();
     Shown out;
     out.view->set_frame_rate(15);
     CHECK(out.presenter.grid() == frame_period(15));
@@ -868,7 +856,6 @@ TEST_CASE("A window that draws a video itself keeps its frame rate, and paints t
 
 TEST_CASE("An output window the CPU draws takes its video in the composite", "[render][window][video_layer]")
 {
-    seventhslide::test::ensure_qt_application();
     ScenePresenter presenter;
     presenter.present(share_frame(own_video()));
     seventhslide::render::OutputWindow window(QStringLiteral("out-main"), QStringLiteral("Main"), QRect(0, 0, 640, 360),

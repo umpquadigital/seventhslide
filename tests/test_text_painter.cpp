@@ -4,7 +4,6 @@
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/fonts/font_registry.hpp>
 #include <seventhslide/layout/chords.hpp>
@@ -185,8 +184,6 @@ struct PreviewInk {
 
 TEST_CASE("paint_text_content draws ink with clip/align/valign", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     SECTION("centered line produces ink")
     {
         const auto text = make_line_box({.width = 400, .height = 200}, "Hello");
@@ -233,8 +230,6 @@ TEST_CASE("paint_text_content draws ink with clip/align/valign", "[render]")
 
 TEST_CASE("A body box's fill and line paint behind its words", "[render][fill][line]")
 {
-    seventhslide::test::ensure_qt_application();
-
     auto frame = plain_frame(SceneMode::Song, 400, 200, "#000000");
     auto text = make_line_box({.x = 40, .y = 40, .width = 320, .height = 120, .font_size = 20}, "Hi");
     text.box.fill.color = "#0000ff";
@@ -275,8 +270,6 @@ TEST_CASE("A body box's fill and line paint behind its words", "[render][fill][l
 
 TEST_CASE("paint_text_content raises bible verse superscript spans", "[render][bible][verse]")
 {
-    seventhslide::test::ensure_qt_application();
-
     auto paint = [](int rise_pct) {
         SceneTextContent content;
         content.box = {.width = 400, .height = 120, .align = "left", .valign = "bottom"};
@@ -293,8 +286,6 @@ TEST_CASE("paint_text_content raises bible verse superscript spans", "[render][b
 
 TEST_CASE("Title boxes raise superscript spans", "[render][freeform][super]")
 {
-    seventhslide::test::ensure_qt_application();
-
     auto paint = [](int rise_pct) {
         OverlayBox box{{0, 0, 400, 120}, {.text_align = "left", .vertical_align = "bottom"}};
         const TextSpan verse{"3:16", {.size_pct = 50, .baseline_rise_pct = rise_pct}};
@@ -309,8 +300,6 @@ TEST_CASE("Title boxes raise superscript spans", "[render][freeform][super]")
 
 TEST_CASE("Title boxes paint in canvas-px boxes", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OverlayBox box{{20, 20, 200, 80}, {.font_size = 32}};
     box.lines = {RichLine{TextSpan{"Title", {}}}};
     const QImage img = paint_onto_black([&](QPainter& p) { paint_overlay_box(p, box); }, {400, 200});
@@ -321,8 +310,6 @@ TEST_CASE("Title boxes paint in canvas-px boxes", "[render]")
 
 TEST_CASE("Title boxes wrap long lines to their width", "[render][title]")
 {
-    seventhslide::test::ensure_qt_application();
-
     OverlayBox box{{10, 10, 120, 160}, {.font_size = 28, .text_align = "left", .vertical_align = "top"}};
     // Wider than one line at 28px in a 120px box - must wrap (word + break-word).
     box.lines = {RichLine{TextSpan{"Amazing Grace How Sweet the Sound That Saved", {}}}};
@@ -341,8 +328,6 @@ TEST_CASE("Title boxes wrap long lines to their width", "[render][title]")
 
 TEST_CASE("a frame's body paints, and a blank frame's does not", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     auto frame = plain_frame(SceneMode::Song, 400, 300, "#000000");
     frame.text = make_line_box({.width = 400, .height = 300}, "Live");
 
@@ -362,8 +347,6 @@ TEST_CASE("a frame's body paints, and a blank frame's does not", "[render]")
 
 TEST_CASE("a body span rgb() paints that color, not the box color", "[render][color]")
 {
-    seventhslide::test::ensure_qt_application();
-
     auto text = sample_text("Liberation Sans", 64, false, "M", 200, 80);
     text.box.color = "#0000ff";
     text.lines[0].runs[0].style.color = "rgb(255, 0, 0)";
@@ -377,8 +360,6 @@ TEST_CASE("a body span rgb() paints that color, not the box color", "[render][co
 // object stack - the same code a Freeform text box goes through.
 TEST_CASE("a themed text element paints in its box", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     auto frame = plain_frame(SceneMode::Bible, 400, 300, "#000000");
 
     OverlayBox box{{10, 220, 380, 70}, {.font_size = 28, .text_align = "left"}};
@@ -393,8 +374,6 @@ TEST_CASE("a themed text element paints in its box", "[render]")
 
 TEST_CASE("a clock object paints in its place", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     const auto frame = clock_frame(28);
 
     // Every clock is an object: it paints with the z-ordered stack, at its own
@@ -440,7 +419,6 @@ private:
 
 TEST_CASE("A clock paints its timer, in overtime in a color of its own", "[render][timers]")
 {
-    seventhslide::test::ensure_qt_application();
     using seventhslide::scene::ClockReading;
     const auto paint = [](std::optional<ClockReading> reading) {
         return render_scene_frame_image(timer_frame(std::make_shared<OneReading>(std::move(reading))), 400, 300);
@@ -494,8 +472,6 @@ TEST_CASE("The next change of a frame's clocks is the soonest of them", "[render
 
 TEST_CASE("clock objects honor bold, italic and underline", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     const QDateTime when(QDate(2026, 7, 30), QTime(14, 5, 9));
     auto render = [&](bool bold, bool italic, bool underline) {
         auto frame = clock_frame(40);
@@ -519,7 +495,6 @@ TEST_CASE("clock objects honor bold, italic and underline", "[render]")
 
 TEST_CASE("inline bold is heavier than regular without ghosting", "[render][bold]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
@@ -565,7 +540,6 @@ TEST_CASE("inline bold is heavier than regular without ghosting", "[render][bold
 
 TEST_CASE("mixed-weight runs paint heavier than plain at Main size", "[render][bold]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
@@ -581,7 +555,6 @@ TEST_CASE("mixed-weight runs paint heavier than plain at Main size", "[render][b
 
 TEST_CASE("preview-scale glyphs keep design-size advance", "[render][preview]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
@@ -610,7 +583,6 @@ TEST_CASE("preview-scale glyphs keep design-size advance", "[render][preview]")
 
 TEST_CASE("faux bold keeps weight under preview-scale transforms", "[render][bold][preview]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::fonts::FontRegistry fonts;
     seventhslide::test::use_fixture_fonts(fonts);
     seventhslide::layout::QtFontFaces faces(fonts);
@@ -659,7 +631,6 @@ TEST_CASE("preview-scale bold matches the downscaled output", "[render][bold][pr
     // named instance) only on the cached-glyph path - preview sizes - and our
     // own faux-bold thicken, a tenth of a device pixel there, dropped as too
     // thin to draw.
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
@@ -688,7 +659,6 @@ TEST_CASE("bold weight does not change with rendered size", "[render][bold]")
     // Bold instance and Core Text dilates every stem - and above it fills the
     // outlines. Painted the way slides paint, so what is checked is what the
     // audience sees.
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
@@ -712,7 +682,6 @@ TEST_CASE("preview weight matches the downscaled output for plain text", "[rende
     // and a glyph raster that small is grid-fit and darkened by the font
     // engine: a CFF face like Nimbus Sans drawn so has over twice the ink of
     // the audience screen, and reads as bold.
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
@@ -739,7 +708,6 @@ TEST_CASE("preview-scale text keeps its underline", "[render][preview]")
 {
     // Preview text is painted as glyph outlines, and outlines carry no
     // decorations - the underline has to be drawn beside them.
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
@@ -758,7 +726,6 @@ TEST_CASE("preview-scale text keeps its underline", "[render][preview]")
 // would have measured it itself (a clock or a hand-built frame).
 TEST_CASE("a measured frame paints exactly as paint would measure it", "[render][metrics]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const auto* faces = &measurer.faces();
@@ -790,7 +757,6 @@ TEST_CASE("a measured frame paints exactly as paint would measure it", "[render]
 // again.
 TEST_CASE("paint draws text where the frame's metrics put it", "[render][metrics]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const auto* faces = &measurer.faces();
@@ -817,8 +783,6 @@ TEST_CASE("paint draws text where the frame's metrics put it", "[render][metrics
 
 TEST_CASE("A still's clock shows the time it is given", "[render]")
 {
-    seventhslide::test::ensure_qt_application();
-
     seventhslide::render::StillPaint still;
     still.frame = seventhslide::scene::share_frame(clock_frame(28));
     still.size = QSize(400, 300);
@@ -832,7 +796,6 @@ TEST_CASE("A still's clock shows the time it is given", "[render]")
 
 TEST_CASE("A line's type paints over the box's", "[render][lines]")
 {
-    seventhslide::test::ensure_qt_application();
     SceneTextContent content;
     content.box = {.width = 400, .height = 200, .font_size = 40, .align = "left", .valign = "top"};
     content.lines = {
@@ -855,7 +818,6 @@ TEST_CASE("A line's type paints over the box's", "[render][lines]")
 
 TEST_CASE("A turned text box turns its words", "[render][text][rotation]")
 {
-    seventhslide::test::ensure_qt_application();
     OverlayBox box{{150, 150, 100, 100}, {.font_size = 40, .text_align = "left", .vertical_align = "top"}};
     box.lines = {RichLine{TextSpan{"MM", {}}}};
     const auto paint = [&] {
@@ -878,7 +840,6 @@ TEST_CASE("A turned text box turns its words", "[render][text][rotation]")
 TEST_CASE("A box's words paint in its case, and its chords as written", "[render][case]")
 {
     using seventhslide::canvas::TextCase;
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const auto* faces = &measurer.faces();

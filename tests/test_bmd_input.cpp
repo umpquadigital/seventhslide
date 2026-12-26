@@ -5,7 +5,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "pixel_compare.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/audio/stream_source.hpp>
 #include <seventhslide/render/bmd_input.hpp>
@@ -74,7 +73,6 @@ TEST_CASE("A DeckLink input's YUV becomes RGB in its standard's colours", "[rend
 TEST_CASE("Without Desktop Video there are no DeckLink inputs, and a receiver says why",
           "[render][bmd][live]")
 {
-    seventhslide::test::ensure_qt_application();
     if (seventhslide::render::bmd_runtime_available()) {
         SKIP("this machine has Desktop Video");
     }

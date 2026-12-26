@@ -6,7 +6,6 @@
 
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/render/background_painter.hpp>
@@ -84,7 +83,6 @@ struct CacheFixture {
 
     CacheFixture()
     {
-        seventhslide::test::ensure_qt_application();
         std::filesystem::create_directories(root.path / "images");
         for (const char* name : {"slow.png", "fast.png", "other.png"}) {
             std::ofstream(root.path / "images" / name) << "x";
@@ -234,7 +232,6 @@ TEST_CASE("Background image cache does not serve one file for another that exten
 {
     // "@" is legal in a file name: "photo.png@2x.png" is a common retina twin
     // of photo.png, and a picture of its own.
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir root;
     std::filesystem::create_directories(root.path / "images");
     for (const char* name : {"photo.png", "photo.png@2x.png"}) {
@@ -253,7 +250,6 @@ TEST_CASE("Background image cache does not serve one file for another that exten
 TEST_CASE("Background image cache drops what was asked for longest ago, never what is in use",
           "[render][image-cache]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir root;
     std::filesystem::create_directories(root.path / "images");
     const auto url = [](char name) { return "/static/images/" + std::string(1, name) + ".png"; };
@@ -352,7 +348,6 @@ TEST_CASE("Background image cache decodes again for a larger edge, not for a sma
 TEST_CASE("A presenter's media is what it shows, and what it changes from until that is over",
           "[render][image-cache]")
 {
-    seventhslide::test::ensure_qt_application();
     using seventhslide::layout::BackgroundType;
     const auto slide = [](const std::string& stack, const std::string& name) {
         seventhslide::scene::SceneFrame frame;

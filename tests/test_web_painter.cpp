@@ -6,7 +6,6 @@
 
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
@@ -42,7 +41,6 @@ QImage composite(const SceneFrame& frame, const SourceFrames& pictures)
 
 TEST_CASE("A web page's picture is contained in the canvas over black", "[render][web]")
 {
-    seventhslide::test::ensure_qt_application();
     const SceneFrame frame = web_frame("page");
     const SourceFrames pictures{{"page", {solid_image({1080, 1080}, Qt::red), {}}}};
     const QImage out = composite(frame, pictures);
@@ -67,7 +65,6 @@ TEST_CASE("A web page's picture is contained in the canvas over black", "[render
 
 TEST_CASE("A web page on a stack below shows its own picture", "[render][web]")
 {
-    seventhslide::test::ensure_qt_application();
     SceneFrame top;
     top.mode = SceneMode::Empty;
     top.stacked_below.push_back(seventhslide::scene::share_frame(web_frame("page")));
@@ -78,7 +75,6 @@ TEST_CASE("A web page on a stack below shows its own picture", "[render][web]")
 
 TEST_CASE("A presenter re-composites only when a page it shows draws", "[render][web]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::render::ScenePresenter presenter;
     REQUIRE(presenter.present(seventhslide::scene::share_frame(web_frame("page"))));
     const auto shown = presenter.revision();
@@ -102,7 +98,6 @@ TEST_CASE("A presenter re-composites only when a page it shows draws", "[render]
 TEST_CASE("A frozen output holds its page, and shows the page as it is on thawing",
           "[render][web]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::render::ScenePresenter presenter;
     SceneFrame frame = web_frame("page");
     REQUIRE(presenter.present(seventhslide::scene::share_frame(frame)));

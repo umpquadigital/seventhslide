@@ -2,7 +2,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "pixel_compare.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 #include "test_temp_dir.hpp"
 
@@ -41,7 +40,6 @@ TEST_CASE("format_video_countdown counts down with a minus sign", "[media]")
 
 TEST_CASE("MpvMediaPlayer constructs and idles", "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     MpvMediaPlayer p;
     REQUIRE_FALSE(p.has_media());
     REQUIRE_FALSE(p.is_playing());
@@ -52,7 +50,6 @@ TEST_CASE("The first picture a new player gives is the clip's own", "[media][mpv
 {
     // Asked for from the start, so its size is known before mpv has a frame
     // to draw at it.
-    seventhslide::test::ensure_qt_application();
     for (int i = 0; i < 5; ++i) {
         MpvMediaPlayer p;
         REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", false));
@@ -74,7 +71,6 @@ TEST_CASE("The first picture a new player gives is the clip's own", "[media][mpv
 // painters must still be opaque, in the format the painters expect.
 TEST_CASE("MpvMediaPlayer frames are opaque premultiplied ARGB", "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     MpvMediaPlayer p;
     REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", true));
     p.play();
@@ -271,7 +267,6 @@ Run time_player_calls()
 // as a file opens, after a seek, and as a looping clip goes round.
 TEST_CASE("No player call waits on mpv while a video starts, seeks or loops", "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     // A call can be slow with no wait of the player's: off Linux one set
     // aside counts, and anywhere one can wait a moment on a lock of mpv's
     // whose holder, one of mpv's threads, was set aside. Neither comes in
@@ -320,7 +315,6 @@ bool plays_until(const MpvMediaPlayer& p, Fn&& done, int ms = 10000)
 TEST_CASE("A player loaded at a place starts there, and loops round to the file's start",
           "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     MpvMediaPlayer p;
     REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", false, 8.0));
     // It stands there at once, and plays on from there.
@@ -339,7 +333,6 @@ TEST_CASE("A player loaded at a place starts there, and loops round to the file'
 
 TEST_CASE("A player answers at once what it was just told", "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     MpvMediaPlayer p;
     REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", false));
     CHECK_FALSE(p.is_playing());
@@ -384,7 +377,6 @@ TEST_CASE("A player answers at once what it was just told", "[media][mpv]")
 
 TEST_CASE("A file mpv cannot open is not media", "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto path = dir.path / "broken.mp4";
     {
@@ -418,7 +410,6 @@ struct CoresFail {
 // in the meantime is done, in order, once the core comes.
 TEST_CASE("A player told things before its core is made does them in order", "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     MpvMediaPlayer p;
     REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", true, 8.0));
     CHECK(p.making_core());
@@ -455,7 +446,6 @@ TEST_CASE("A player told things before its core is made does them in order", "[m
 TEST_CASE("A player restarted before its core is made plays from the file's start",
           "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     MpvMediaPlayer p;
     REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", false, 8.0));
     p.restart();
@@ -469,7 +459,6 @@ TEST_CASE("A player restarted before its core is made plays from the file's star
 // reach it through the event loop.
 TEST_CASE("A player takes up its core with no call to it", "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     MpvMediaPlayer p;
     REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", false, 2.0));
     REQUIRE(QTest::qWaitFor([&] { return !p.making_core(); }, 10000));
@@ -482,7 +471,6 @@ TEST_CASE("A player takes up its core with no call to it", "[media][mpv]")
 
 TEST_CASE("A load replaced before the core is made opens only the last file", "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     MpvMediaPlayer p;
     REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", false, 8.0));
     REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/tone_3366cc_64x36_3s_sound_at_500ms.mp4", true,
@@ -497,7 +485,6 @@ TEST_CASE("A load replaced before the core is made opens only the last file", "[
 
 TEST_CASE("A player unloaded before its core is made plays nothing", "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     MpvMediaPlayer p;
     REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", false));
     p.play();
@@ -524,7 +511,6 @@ TEST_CASE("A player unloaded before its core is made plays nothing", "[media][mp
 // only at its next call, which is the next load.
 TEST_CASE("A load after a core that did not start makes another", "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     MpvMediaPlayer p;
     {
         const CoresFail fail;
@@ -540,7 +526,6 @@ TEST_CASE("A load after a core that did not start makes another", "[media][mpv]"
 
 TEST_CASE("A player loads and plays after mpv is warmed up", "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     MpvMediaPlayer::warm_up();
     MpvMediaPlayer p;
     REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", false));
@@ -551,7 +536,6 @@ TEST_CASE("A player loads and plays after mpv is warmed up", "[media][mpv]")
 TEST_CASE("A player whose mpv cannot start is not media, and its next load tries again",
           "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     MpvMediaPlayer p;
     {
         const CoresFail fail;
@@ -575,7 +559,6 @@ TEST_CASE("A player whose mpv cannot start is not media, and its next load tries
 // be made for players already gone.
 TEST_CASE("A player destroyed while its core is being made goes quietly", "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto make_and_drop = [](int count) {
         for (int i = 0; i < count; ++i) {
             MpvMediaPlayer gone;
@@ -608,7 +591,6 @@ TEST_CASE("A player destroyed while its core is being made goes quietly", "[medi
 // being made, and the warm-up's. None is left once it is done.
 TEST_CASE("No mpv core is left once the core maker has finished", "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     REQUIRE(MpvMediaPlayer::wait_for_files_closed(10s));
     const int before = MpvMediaPlayer::mpv_cores_for_tests();
     {
@@ -638,7 +620,6 @@ TEST_CASE("No mpv core is left once the core maker has finished", "[media][mpv]"
 
 TEST_CASE("A player tells of each new frame, and of none once it has gone", "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     std::optional<MpvMediaPlayer> p;
     int told = 0;
     int taken = 0;
@@ -667,7 +648,6 @@ TEST_CASE("A player tells of each new frame, and of none once it has gone", "[me
 
 TEST_CASE("A player may be let go by its own call", "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     std::unique_ptr<MpvMediaPlayer> p;
     bool gone = false;
     p = std::make_unique<MpvMediaPlayer>([&] {
@@ -690,7 +670,6 @@ TEST_CASE("A player may be let go by its own call", "[media][mpv]")
 TEST_CASE("A player that played leaves its core and its file to the thread that makes cores",
           "[media][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     REQUIRE(MpvMediaPlayer::wait_for_files_closed(10s));
     const int before = MpvMediaPlayer::mpv_cores_for_tests();
     {

@@ -4,7 +4,6 @@
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/geom/shape_path.hpp>
@@ -64,7 +63,6 @@ seventhslide::canvas::Object shape_box(double x, double y, double w, double h, c
 /// Opaque ``left`` and ``right``, half and half.
 QImage halves(QSize size, const QColor& left, const QColor& right)
 {
-    seventhslide::test::ensure_qt_application();
     QImage picture = solid_image(size, left);
     QPainter p(&picture);
     p.fillRect(size.width() / 2, 0, size.width() / 2, size.height(), right);
@@ -73,7 +71,7 @@ QImage halves(QSize size, const QColor& left, const QColor& right)
 }
 
 /// A folder holding one picture, "/static/images/``name``", and a cache of it.
-struct OnePicture : private seventhslide::test::QtBootstrap {
+struct OnePicture {
     const seventhslide::test::TempDir root;
     BackgroundImageCache cache;
 
@@ -241,8 +239,6 @@ TEST_CASE("a frame's shapes and images are filled", "[render][freeform]")
 TEST_CASE("A text box's fill and line paint behind its words, where the words are",
           "[render][freeform][fill][line]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // A text object with a frame: the scene carries the object for the frame
     // and the laid-out box for the words.
     auto text = placed(ObjectType::Text, 20, 20, 160, 60);
@@ -378,8 +374,6 @@ TEST_CASE("A picture fill is fitted and clipped to the shape", "[render][freefor
 
 TEST_CASE("Freeform text and shapes stack by z, not by kind", "[render][freeform][zorder]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // Whichever has the higher z wins, a shape or a text box.
     const QImage text_on_top = render_scene_frame_image(shape_and_text(0, 1), 200, 100);
     const QImage shape_on_top = render_scene_frame_image(shape_and_text(1, 0), 200, 100);
@@ -391,8 +385,6 @@ TEST_CASE("Freeform text and shapes stack by z, not by kind", "[render][freeform
 
 TEST_CASE("Freeform stacking survives a content transition", "[render][freeform][zorder]")
 {
-    seventhslide::test::ensure_qt_application();
-
     // By z, not by id: "shape" sorts before "text".
     const auto in_transition = [](const SceneFrame& frame) {
         auto pres = seventhslide::render::ScenePresentation::still(frame);
