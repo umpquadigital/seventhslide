@@ -559,9 +559,7 @@ void from_json(const nlohmann::json& j, Object& v)
     if (const auto* timer = json::find(j, "clock_timer"); timer != nullptr && timer->is_object()) {
         v.clock_timer = timer->get<ClockTimer>();
     }
-    if (const auto* tr = json::find(j, "transition")) {
-        v.transition = model::optional_transition_from_json(*tr).value_or(model::Transition{});
-    }
+    v.transition = model::optional_transition(j, "transition").value_or(model::Transition{});
 }
 
 bool is_geometry_property(std::string_view name) noexcept

@@ -282,8 +282,12 @@ void to_json(nlohmann::json& j, const Slide& v)
     if (!v.background.is_none()) {
         j["background"] = v.background;
     }
-    model::optional_transition_to_json(j, "transition", v.transition);
-    model::optional_transition_to_json(j, "background_transition", v.background_transition);
+    if (v.transition) {
+        j["transition"] = *v.transition;
+    }
+    if (v.background_transition) {
+        j["background_transition"] = *v.background_transition;
+    }
     if (!v.notes.empty()) {
         j["notes"] = v.notes;
     }
@@ -299,12 +303,8 @@ void from_json(const nlohmann::json& j, Slide& v)
     v.notes = str_or(j, "notes");
     v.objects = records_in<Object>(j, "objects");
     seventhslide::json::read_object(j, "background", v.background);
-    if (j.contains("transition")) {
-        v.transition = model::optional_transition_from_json(j["transition"]);
-    }
-    if (j.contains("background_transition")) {
-        v.background_transition = model::optional_transition_from_json(j["background_transition"]);
-    }
+    v.transition = model::optional_transition(j, "transition");
+    v.background_transition = model::optional_transition(j, "background_transition");
 }
 
 void to_json(nlohmann::json& j, const Deck& v)
@@ -378,7 +378,9 @@ nlohmann::json Document::to_json() const
         {"fields", fields},
         {"decks", decks},
     };
-    model::optional_transition_to_json(out, "background_transition", background_transition);
+    if (background_transition) {
+        out["background_transition"] = *background_transition;
+    }
     return out;
 }
 
@@ -402,9 +404,7 @@ Document Document::from_json(const nlohmann::json& j)
         }
     }
     d.decks = records_in<Deck>(j, "decks");
-    if (j.contains("background_transition")) {
-        d.background_transition = model::optional_transition_from_json(j["background_transition"]);
-    }
+    d.background_transition = model::optional_transition(j, "background_transition");
     return d;
 }
 

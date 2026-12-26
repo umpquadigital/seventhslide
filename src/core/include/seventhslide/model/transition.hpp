@@ -110,11 +110,9 @@ struct TransitionBlend {
 void to_json(nlohmann::json& j, const Transition& spec);
 void from_json(const nlohmann::json& j, Transition& spec);
 
-/// Absent / null / empty object -> inherit (nullopt).
-[[nodiscard]] std::optional<Transition> optional_transition_from_json(const nlohmann::json& j);
-void optional_transition_to_json(nlohmann::json& parent,
-                                 const char* key,
-                                 const std::optional<Transition>& spec);
+/// The transition at ``j[key]``. Absent / null / of another type / empty
+/// object -> inherit (nullopt).
+[[nodiscard]] std::optional<Transition> optional_transition(const nlohmann::json& j, std::string_view key);
 
 /// What a stored ``enable`` / ``duration`` pair means: a fade when enabled
 /// with a positive duration, otherwise a cut.
