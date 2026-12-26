@@ -7,7 +7,6 @@
 #include <seventhslide/render/bmd_runtime.hpp>
 #include <seventhslide/render/ndi_output.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
-#include <seventhslide/render/output_window.hpp>
 #include <seventhslide/render/sound_device_sink.hpp>
 #include <seventhslide/render/srt_output.hpp>
 #include <seventhslide/render/virtual_camera.hpp>

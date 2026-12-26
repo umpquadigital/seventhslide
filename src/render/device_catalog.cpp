@@ -19,7 +19,9 @@
 #include <QStringList>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 namespace seventhslide::render {
