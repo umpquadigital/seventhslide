@@ -151,10 +151,9 @@ TEST_CASE("indicator shows a verse played twice running twice", "[scene][indicat
 {
     // A song ordered V1 V2 V3 V3 V4: one section each, two lines each, a slide
     // a section.
-    OutputRuntime rt;
-    rt.verse_codes = {"v1", "v2", "v3", "v3", "v4"};
-    rt.verse_indices = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4};
-    rt.line_to_slide = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4};
+    const OutputRuntime rt{.line_to_slide = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4},
+                           .verse_codes = {"v1", "v2", "v3", "v3", "v4"},
+                           .verse_indices = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4}};
 
     const auto first = order_indicator(rt, 2);
     REQUIRE(labels_of(first) == std::vector<std::string>{"V1", "V2", "V3", "V3", "V4"});

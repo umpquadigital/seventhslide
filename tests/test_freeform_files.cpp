@@ -50,21 +50,21 @@ void write_zip(const fs::path& path, const std::vector<std::pair<std::string_vie
 
 [[nodiscard]] ex::Manifest sample_manifest()
 {
-    ex::Manifest m;
-    m.freeform_schema_version = ff::k_schema_version;
-    m.made_by = "SeventhSlide test";
-    m.made_at = "2026-11-26T12:00:00Z";
-    m.source_library = "lib-1";
-    m.outputs = {{"main", "Main", {1920, 1080}}, {"stage", "Stage", {1024, 768}}};
-    m.folders = {{"f1", "Easter", ""}, {"f2", "Sunday", "f1"}};
-    m.items = {{"items/0001.json", "previews/0001.png", "Welcome", "f2", {"easter"}},
-               {"items/0002.json", "", "Notices", "", {}}};
-    m.media = {{"media/" + std::string(k_sha_a) + ".jpg", MediaRefKind::Picture, "Sunrise", 10, std::string(k_sha_a)}};
-    m.fonts = {{"fonts/" + std::string(k_sha_a) + ".ttf", "Lato", "Bold", true, false, 20, std::string(k_sha_a)}};
-    m.media_not_included = {"Gone.jpg"};
-    m.fonts_not_included = {"Gotham"};
-    m.has_rundown = true;
-    return m;
+    return {
+        .freeform_schema_version = ff::k_schema_version,
+        .made_by = "SeventhSlide test",
+        .made_at = "2026-11-26T12:00:00Z",
+        .source_library = "lib-1",
+        .outputs = {{"main", "Main", {1920, 1080}}, {"stage", "Stage", {1024, 768}}},
+        .folders = {{"f1", "Easter", ""}, {"f2", "Sunday", "f1"}},
+        .items = {{"items/0001.json", "previews/0001.png", "Welcome", "f2", {"easter"}},
+                  {"items/0002.json", "", "Notices", "", {}}},
+        .media = {{"media/" + std::string(k_sha_a) + ".jpg", MediaRefKind::Picture, "Sunrise", 10, std::string(k_sha_a)}},
+        .fonts = {{"fonts/" + std::string(k_sha_a) + ".ttf", "Lato", "Bold", true, false, 20, std::string(k_sha_a)}},
+        .media_not_included = {"Gone.jpg"},
+        .fonts_not_included = {"Gotham"},
+        .has_rundown = true,
+    };
 }
 
 /// ``j`` with ``value`` at ``pointer``, where it has something already.

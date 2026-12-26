@@ -1680,12 +1680,8 @@ TEST_CASE("A simple-mode edit changes every deck or none", "[freeform][edit]")
 
 TEST_CASE("a cue's Bible verse survives JSON, and one out of range is dropped", "[freeform][document][bible]")
 {
-    seventhslide::freeform::Cue cue;
-    cue.id = "c1";
-    cue.text = "For God so loved";
-    cue.chapter = 119;
-    cue.verse = 176;
-    cue.show_ref = true;
+    const seventhslide::freeform::Cue cue{
+        .id = "c1", .text = "For God so loved", .chapter = 119, .verse = 176, .show_ref = true};
     const nlohmann::json j = cue;
     REQUIRE(j.get<seventhslide::freeform::Cue>() == cue);
 

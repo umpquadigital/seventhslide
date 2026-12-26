@@ -963,21 +963,21 @@ TEST_CASE("build_scene_frame expands long song lines into visual wraps", "[scene
 TEST_CASE("build_scene_frame wraps long bible slide text", "[scene][wrap]")
 {
     ApproxTextMeasurer measurer;
-    seventhslide::build::OutputRuntime rt;
-    rt.name = "Main";
-    rt.output_id = "out-main";
-    rt.theme = seventhslide::test::resolved_from_flat({
-        {"show_bible_text", true},
-        {"bible_text_box_x", 0},
-        {"bible_text_box_y", 0},
-        {"bible_text_box_width", 120},
-        {"bible_text_box_height", 400},
-        {"bible_main_font_family", "X"},
-        {"bible_main_font_size", 40},
-        {"bible_text_color", "#ffffff"},
-    });
-    rt.slide_texts = {
-        "For God so loved the world that he gave his only Son"};
+    const seventhslide::build::OutputRuntime rt{
+        .output_id = "out-main",
+        .name = "Main",
+        .theme = seventhslide::test::resolved_from_flat({
+            {"show_bible_text", true},
+            {"bible_text_box_x", 0},
+            {"bible_text_box_y", 0},
+            {"bible_text_box_width", 120},
+            {"bible_text_box_height", 400},
+            {"bible_main_font_family", "X"},
+            {"bible_main_font_size", 40},
+            {"bible_text_color", "#ffffff"},
+        }),
+        .slide_texts = {"For God so loved the world that he gave his only Son"},
+    };
 
     auto frame = build_scene_frame({rt, SceneMode::Bible, 1920, 1080, 0, {}, &measurer});
     REQUIRE(frame.text.has_value());
@@ -1748,11 +1748,11 @@ TEST_CASE("Each slot of a theme carries its element's place in the stack onto th
     const auto media_frame = [&](SceneMode mode) {
         auto in = input_for(mode, {oc});
         const auto built = build_slides(in, measurer);
-        seventhslide::scene::SceneExtras extras;
-        extras.image = seventhslide::scene::SceneImageMedia{.url = "/static/images/a.png"};
-        extras.video = seventhslide::scene::SceneVideoMedia{.url = "/static/videos/a.mp4"};
-        extras.web = seventhslide::scene::SceneWebMedia{.url = "https://example.org"};
-        extras.live = seventhslide::scene::SceneLiveMedia{};
+        const seventhslide::scene::SceneExtras extras{
+            .image = seventhslide::scene::SceneImageMedia{.url = "/static/images/a.png"},
+            .video = seventhslide::scene::SceneVideoMedia{.url = "/static/videos/a.mp4"},
+            .web = seventhslide::scene::SceneWebMedia{.url = "https://example.org"},
+            .live = seventhslide::scene::SceneLiveMedia{}};
         return build_scene_frame({built.outputs[0], mode, 1920, 1080, 0, extras});
     };
     CHECK(media_frame(SceneMode::Image).image->area.z == 10);

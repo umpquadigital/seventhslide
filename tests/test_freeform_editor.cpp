@@ -625,9 +625,8 @@ TEST_CASE("Editor set_slide_background is per-slide and undoable", "[freeform][e
     REQUIRE(ed.insert_slide());
     ed.select_slide(0);
 
-    seventhslide::freeform::SlideBackground color;
-    color.kind = seventhslide::freeform::SlideBackgroundKind::Color;
-    color.color = "#aabbcc";
+    const seventhslide::freeform::SlideBackground color{
+        .kind = seventhslide::freeform::SlideBackgroundKind::Color, .color = "#aabbcc"};
     REQUIRE(ed.set_slide_background(color));
     REQUIRE(ed.current_slide()->background.kind == seventhslide::freeform::SlideBackgroundKind::Color);
     REQUIRE(ed.current_slide()->background.color == "#aabbcc");
@@ -945,10 +944,8 @@ TEST_CASE("Editor copies a background in and sets slide transitions", "[freeform
     const auto second = ed.document().decks[0].slides[1].id;
 
     // A copy lands on the slide it was asked for, whichever is current.
-    SlideBackground video;
-    video.kind = SlideBackgroundKind::Video;
-    video.video = "clip.mp4";
-    video.video_loop_fade_ms = 1200;
+    const SlideBackground video{
+        .kind = SlideBackgroundKind::Video, .video = "clip.mp4", .video_loop_fade_ms = 1200};
     REQUIRE(ed.set_background_of(second, video, Transition{TransitionType::Fade, 700}));
     CHECK(ed.current_slide()->background.is_none());
     const auto& slide = ed.document().decks[0].slides[1];
