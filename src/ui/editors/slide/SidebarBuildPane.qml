@@ -59,6 +59,7 @@ ColumnLayout {
             iconSource: Icons.url("trash", ink)
             enabled: buildPane.pickedIndex >= 0
             onClicked: {
+                buildPane.dialog.fieldLeaveRequested()
                 buildPane.dialog.report(buildPane.animations.remove(buildPane.picked.objectId, buildPane.picked.order))
                 buildPane.dialog.selectedAnimation = null
             }

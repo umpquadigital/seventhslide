@@ -63,28 +63,23 @@ QtObject {
     function selectAnimation(entry) {
         if (!entry)
             return
+        state.fieldLeaveRequested()
         state.endTextEdit(true)
         state.selectedAnimation = { objectId: entry.objectId, order: entry.order }
         state.edit.objects.selectObject(entry.objectId, false)
     }
     /// The gallery's pick: the current animation becomes ``effect`` when that is
-    /// of its kind (in, show or out); one of another kind is added beside it.
+    /// of its kind (in, show or out); one of another is added beside it, and picked.
     function pickEffect(effect) {
+        state.fieldLeaveRequested()
         const now = state.currentAnimation
         const type = state.edit.animations.effects.find(e => e.value === effect)
-        if (now && type && now.kind === type.kind)
+        if (now && type && now.kind === type.kind) {
             state.setAnimationField("effect", effect)
-        else
-            state.addAnimation(effect)
-    }
-    /// ``effect`` added to the selection, the one added picked.
-    function addAnimation(effect) {
-        const error = state.edit.animations.add(effect)
-        state.report(error)
-        const list = state.edit.animations.list || []
-        if (!error.length && list.length)
-            state.selectedAnimation = { objectId: list[list.length - 1].objectId,
-                                        order: list[list.length - 1].order }
+        } else if (state.report(state.edit.animations.add(effect))) {
+            const added = state.edit.animations.list[state.edit.animations.list.length - 1]
+            state.selectedAnimation = { objectId: added.objectId, order: added.order }
+        }
     }
     /// The Build pane's drag to reorder.
     readonly property ReorderDrag buildDrag: ReorderDrag {
@@ -95,12 +90,11 @@ QtObject {
     }
     /// Animation ``from`` to place ``to``, by the Build pane's drag or arrows.
     function moveAnimation(from, to) {
+        state.fieldLeaveRequested()
         const now = state.currentAnimation
-        const error = state.edit.animations.move(from, to)
-        state.report(error)
         // A move numbers the orders again from 1: the current one stays so at
         // its new place.
-        if (now && !error.length) {
+        if (state.report(state.edit.animations.move(from, to)) && now) {
             state.selectedAnimation = { objectId: now.objectId,
                                         order: Reorder.indexAfterMove(now.index, from, to) + 1 }
         }
@@ -146,6 +140,9 @@ QtObject {
     signal cuesAsked()
     signal cueShown(int cueIndex)
     signal keyFocusRequested()
+    /// Leave the field being typed in, so that its number is written before
+    /// anything else is selected. Words typed on the slide stay open.
+    signal fieldLeaveRequested()
     readonly property CanvasRichEdit richEdit: CanvasRichEdit {
         fonts: state.session.fonts
     }
@@ -272,7 +269,9 @@ QtObject {
     /// Put away the box typed in, its words kept with ``save``: before any change
     /// to the cues or the selection it was typed over, or they are refused.
     function endTextEdit(save) {
-        if (!state.textEditing)
+        if (save && state.textEditing)
+            state.fieldLeaveRequested()
+        if (!state.textEditing)  // a cue's number, left, has ended it itself
             return
         const id = state.textEditId
         if (save)
@@ -549,6 +548,7 @@ QtObject {
     /// Insert a kind: text | message | image | shape | indicator | clock, or a theme's
     /// insertKinds id (lyrics, bible_text, countdown, video_area, ...).
     function insert(kindId, shapeKind) {
+        state.fieldLeaveRequested()
         state.endTextEdit(true)
         let type = kindId
         let binding = "static"

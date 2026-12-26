@@ -128,9 +128,8 @@ ModalWindow {
     /// Keep the words typed as the cue's, each line past the first as a cue of
     /// its own after it. False, with why, when one was refused.
     function keep() {
-        // A chord being typed lands on its word first.
-        if (chordField.inputFocused)
-            words.forceActiveFocus()
+        // A chord or a number being typed lands on its cue first.
+        words.forceActiveFocus()
         if (root.draft === root.loaded)
             return true
         if (!root.error.report(root.splits ? root.cues.split(root.draft) : root.cues.rename(root.draft)))

@@ -40,6 +40,10 @@ Item {
             assetDialog.open()
         }
         onKeyFocusRequested: root.forceActiveFocus()
+        onFieldLeaveRequested: {
+            if (root.Window.activeFocusItem instanceof TextInput)
+                root.forceActiveFocus()
+        }
     }
 
     /// A file chooser's filters for pictures or videos: the files the
@@ -220,14 +224,14 @@ Item {
                         size: "compact"
                         iconSource: Icons.url("undo", ink, 2)
                         enabled: root.edit.canUndo
-                        onClicked: { dialog.closeEdits(); dialog.report(root.edit.undo()) }
+                        onClicked: { dialog.closeEdits(); dialog.fieldLeaveRequested(); dialog.report(root.edit.undo()) }
                     }
                     AppButton {
                         hint: qsTr("Redo")
                         size: "compact"
                         iconSource: Icons.url("redo", ink, 2)
                         enabled: root.edit.canRedo
-                        onClicked: { dialog.closeEdits(); dialog.report(root.edit.redo()) }
+                        onClicked: { dialog.closeEdits(); dialog.fieldLeaveRequested(); dialog.report(root.edit.redo()) }
                     }
                     Item { Layout.fillWidth: true }
                     Text {
