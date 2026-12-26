@@ -2177,6 +2177,216 @@ TEST_CASE("The build picked stays the one edited, in a group and as it is moved"
     }
 }
 
+// The length is written as its field is left, by when another build may be the
+// one the tab edits.
+TEST_CASE("A length being typed stays on its build, whatever is done next", "[ui][slide-editor][builds]")
+{
+    EditorWindow w;
+    w.open_freeform("Card");
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("animations")));
+    auto* anims = w.edit()->animations();
+    // The first shape comes in and goes out, both in half a second; the second
+    // comes in between.
+    REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
+    const auto first = w.sel("id").toString();
+    w.pick("ribbonAnimationEffect", QStringLiteral("fade"));
+    REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
+    w.pick("ribbonAnimationEffect", QStringLiteral("zoom"));
+    w.commit("ribbonAnimationMs", 900);
+    w.objects()->selectObject(first);
+    w.pick("ribbonAnimationEffect", QStringLiteral("fade_out"));
+    const auto lengths = [&] {
+        QStringList all;
+        for (const auto& build : anims->list()) {
+            all << build.toMap().value(QStringLiteral("effect")).toString() + QLatin1Char(' ')
+                       + build.toMap().value(QStringLiteral("durationMs")).toString();
+        }
+        return all.join(QStringLiteral(", ")).toStdString();
+    };
+    REQUIRE(lengths() == "fade 500, zoom 900, fade_out 500");
+
+    auto* quick = w.exposed();
+    activate(quick);
+    auto* editor = need(qobject_cast<QQuickItem*>(w.dialog));
+    auto* list = w.item("sideBuildList");
+    /// Pick build ``row`` and type a length of two seconds, not left yet.
+    const auto type_on = [&](int row) {
+        call(w.state, "selectAnimation", anims->list().at(row));
+        call(w.control("ribbonAnimationMs"), "focusInput");
+        QTest::keyClick(quick, Qt::Key_A, Qt::ControlModifier);
+        seventhslide::test::type_text(quick, QStringLiteral("2"));
+    };
+    // The editor has the keys after it, for Escape and Delete.
+    const auto press_on = [&](QQuickItem* item) {
+        QTest::mouseClick(quick, Qt::LeftButton, {}, seventhslide::test::centre_of(need(item)));
+        CHECK(quick->activeFocusItem() == editor);
+    };
+    const auto picked = [&] {
+        return w.state->property("currentAnimation").toMap().value(QStringLiteral("effect")).toString();
+    };
+
+    SECTION("one as long picked")
+    {
+        type_on(0);
+        press_on(seventhslide::test::row_of(list, 2));
+        CHECK(lengths() == "fade 2000, zoom 900, fade_out 500");
+        CHECK(picked() == QStringLiteral("fade_out"));
+    }
+    SECTION("one of another length picked")
+    {
+        type_on(0);
+        press_on(seventhslide::test::row_of(list, 1));
+        CHECK(lengths() == "fade 2000, zoom 900, fade_out 500");
+        CHECK(picked() == QStringLiteral("zoom"));
+    }
+    SECTION("an effect of another kind added")
+    {
+        type_on(0);
+        REQUIRE(QMetaObject::invokeMethod(w.control("ribbonAnimationKind"), "chosen", Q_ARG(int, 1)));
+        seventhslide::test::laid_out(quick);
+        press_on(seventhslide::test::visible_named(editor, QStringLiteral("ribbonAnimationEffect_pulse")));
+        CHECK(lengths() == "fade 2000, zoom 900, fade_out 500, pulse 500");
+        CHECK(picked() == QStringLiteral("pulse"));
+    }
+    SECTION("moved past one of its object's")
+    {
+        w.commit("ribbonAnimationMs", 700);
+        type_on(2);
+        press_on(w.item("sideBuildUp"));
+        CHECK(lengths() == "fade 500, fade_out 2000, zoom 900");
+        CHECK(picked() == QStringLiteral("fade_out"));
+    }
+    SECTION("removed")
+    {
+        type_on(0);
+        press_on(w.item("sideBuildRemove"));
+        CHECK(lengths() == "zoom 900, fade_out 500");
+    }
+    SECTION("a row picked from the keyboard keeps the keys")
+    {
+        call(w.state, "selectAnimation", anims->list().at(0));
+        auto* row = seventhslide::test::row_of(list, 1);
+        auto* keys = need(row->property("rowKeys").value<QQuickItem*>());
+        keys->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(quick, Qt::Key_Space);
+        CHECK(picked() == QStringLiteral("zoom"));
+        CHECK(keys->hasActiveFocus());
+    }
+}
+
+// These take no keys as they are pressed: a number being typed is written where
+// it belongs first, and words typed on the slide go on.
+TEST_CASE("What is typed stays with what it was typed for as another is added or undone", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Card");
+    const auto box = w.add_text(QStringLiteral("Welcome"));
+    auto* quick = w.exposed();
+    activate(quick);
+    auto* editor = need(qobject_cast<QQuickItem*>(w.dialog));
+    const auto press_on = [&](QQuickItem* item) {
+        QTest::mouseClick(quick, Qt::LeftButton, {}, seventhslide::test::centre_of(need(item)));
+    };
+    const auto press_hint = [&](const char* hint) {
+        for (QQuickItem* button : visible_qml_items_of(editor, "AppButton")) {
+            if (button->property("hint").toString() == QLatin1String(hint)) {
+                press_on(button);
+                return;
+            }
+        }
+        FAIL("no button " << hint);
+    };
+
+    SECTION("a number, and a shape")
+    {
+        REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("insert")));
+        REQUIRE(w.state->setProperty("sectionClosed", QVariantMap{}));
+        seventhslide::test::laid_out(quick);
+        const double full = w.sel("opacity").toDouble();
+        call(w.control("sideOpacity"), "focusInput");
+        QTest::keyClick(quick, Qt::Key_A, Qt::ControlModifier);
+        seventhslide::test::type_text(quick, QStringLiteral("50"));
+        press_on(visible_qml_items_of(w.item("ribbonInsertShape"), "Glyph").front());
+        REQUIRE(w.sel("type").toString() == QStringLiteral("shape"));
+        CHECK(quick->activeFocusItem() == editor);
+        CHECK_THAT(w.sel("opacity").toDouble(), WithinAbs(full, 1e-9));
+        CHECK_THAT(w.canvas_object(box).value(QStringLiteral("opacity")).toDouble(), WithinAbs(0.5, 1e-9));
+    }
+    SECTION("a cue's number, and the cue undone")
+    {
+        auto* cues = w.edit()->cues();
+        REQUIRE(cues->setLineControl(true).isEmpty());
+        cues->select(0);
+        REQUIRE(cues->setVerse(QStringLiteral("Verse"), 1).isEmpty());
+        REQUIRE(cues->insert(QStringLiteral("two")).isEmpty());
+        cues->select(0);
+        REQUIRE(cues->insert(QStringLiteral("one more")).isEmpty());
+        REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("cues")));
+        call(w.control("ribbonCueNumber"), "focusInput");
+        QTest::keyClick(quick, Qt::Key_A, Qt::ControlModifier);
+        seventhslide::test::type_text(quick, QStringLiteral("7"));
+        const auto codes = [&] { return values_of(cues->rows(), "code"); };
+        // The number is the last thing done, and goes first.
+        press_hint("Undo");
+        CHECK(codes() == QStringList{"V1", "V1", "V1"});
+        press_hint("Undo");
+        CHECK(codes() == QStringList{"V1", "V1"});
+        CHECK(quick->activeFocusItem() == editor);
+    }
+    SECTION("the size of a word, and the typing ended")
+    {
+        // An edit to redo.
+        REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("opacity"), 0.5).isEmpty());
+        REQUIRE(w.edit()->undo().isEmpty());
+        const double size = w.sel("font_size").toDouble();
+        REQUIRE(size != 33);
+        w.begin_typing();
+        REQUIRE(QMetaObject::invokeMethod(w.control("stageTextEdit"), "select", Q_ARG(int, 0), Q_ARG(int, 3)));
+        REQUIRE(w.state->property("rangeOpen").toBool());
+        call(w.control("ribbonFontSize"), "focusInput");
+        QTest::keyClick(quick, Qt::Key_A, Qt::ControlModifier);
+        seventhslide::test::type_text(quick, QStringLiteral("33"));
+
+        SECTION("by Undo, and done again")
+        {
+            press_hint("Undo");
+            CHECK(w.edit()->canRedo());
+            press_hint("Redo");
+        }
+        SECTION("by Redo")
+        {
+            press_hint("Redo");
+        }
+        SECTION("by a line to draw")
+        {
+            REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("insert")));
+            seventhslide::test::laid_out(quick);
+            press_on(visible_qml_items_of(w.item("ribbonInsertShape"), "Glyph").at(5));
+            REQUIRE(w.state->property("drawTool").toString() == QStringLiteral("line"));
+        }
+        CHECK_FALSE(w.state->property("textEditing").toBool());
+        CHECK_THAT(w.sel("font_size").toDouble(), WithinAbs(size, 1e-9));
+        call(w.state, "beginTextEdit", w.selection());
+        const auto size_at = [&](int at) {
+            return call(w.state, "styleAtOffset", at).toMap().value(QStringLiteral("size")).toDouble();
+        };
+        CHECK_THAT(size_at(1), WithinAbs(33, 0.5));
+        CHECK_THAT(size_at(5), WithinAbs(size, 0.5));
+    }
+    SECTION("words, and an effect")
+    {
+        w.begin_typing();
+        REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("animations")));
+        seventhslide::test::laid_out(quick);
+        auto* words = w.item("stageTextEdit");
+        REQUIRE(seventhslide::test::wait_until([&] { return words->hasActiveFocus(); }));
+        press_on(seventhslide::test::visible_named(editor, QStringLiteral("ribbonAnimationEffect_fade")));
+        CHECK(w.edit()->animations()->list().size() == 1);
+        CHECK(w.state->property("textEditing").toBool());
+        CHECK(words->hasActiveFocus());
+    }
+}
+
 TEST_CASE("Each build is a row of its click's number, its object and its effect",
           "[ui][slide-editor][builds]")
 {
@@ -4705,6 +4915,92 @@ TEST_CASE("The Edit cues window keeps its place and what is in hand", "[ui][slid
         CHECK(cues->index() == 2);
         CHECK(words->property("cursorPosition").toInt() == 6);
     }
+}
+
+// A number is written as its field is left, by when another cue may be the one
+// picked: with the same number, a different one or none.
+TEST_CASE("A number being typed in Edit cues stays on its cue, whatever is done next", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Cues");
+    auto* cues = w.edit()->cues();
+    REQUIRE(cues->setLineControl(true).isEmpty());
+    cues->select(0);
+    const bool bible = GENERATE(false, true);
+    CAPTURE(bible);
+    const auto label = [&](const char* type, int number) {
+        REQUIRE((bible ? cues->setScripture(3, number) : cues->setVerse(QString::fromLatin1(type), number)).isEmpty());
+    };
+    label("Verse", 1);
+    REQUIRE(cues->insert(QStringLiteral("That saved a wretch")).isEmpty());
+    REQUIRE(cues->insert(QStringLiteral("My chains are gone")).isEmpty());
+    label("Chorus", 1);
+    REQUIRE(cues->insert(QStringLiteral("'Twas grace")).isEmpty());
+    label("Verse", 2);
+    REQUIRE(cues->insert(QStringLiteral("Please be seated")).isEmpty());
+    REQUIRE(cues->setVerse(QString(), 1).isEmpty());
+    cues->select(0);
+    const auto codes = [&] { return values_of(cues->rows(), "code").join(QLatin1Char(' ')).toStdString(); };
+    // The first cue's number, then the others', the last with none.
+    const std::string before = bible ? "3:1" : "V1";
+    const std::string typed = bible ? "7:1" : "V7";
+    const std::string others = bible ? " 3:1 3:1 3:2 " : " V1 C1 V2 ";
+    REQUIRE(codes() == before + others);
+
+    auto* quick = w.exposed();
+    activate(quick);
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("cues")));
+    w.press("ribbonEditCues");
+    auto* words = w.item("cuesWords");
+    REQUIRE(seventhslide::test::wait_until([&] { return quick->activeFocusItem() == words; }));
+    const auto type_over = [&](const char* field, const char* text) {
+        call(w.control(field), "focusInput");
+        QTest::keyClick(quick, Qt::Key_A, Qt::ControlModifier);
+        seventhslide::test::type_text(quick, QString::fromLatin1(text));
+    };
+    // The verse of a section; the chapter of a Bible verse, which the others share.
+    type_over(bible ? "cuesLabelChapter" : "cuesLabelNumber", "7");
+    REQUIRE(codes() == before + others);
+
+    SECTION("another cue picked")
+    {
+        const int row = GENERATE(1, 2, 3, 4);
+        CAPTURE(row);
+        auto* cue = seventhslide::test::row_of(w.item("cuesList"), row);
+        QTest::mouseClick(quick, Qt::LeftButton, {}, seventhslide::test::centre_of(cue));
+        CHECK(cues->index() == row);
+        CHECK(codes() == typed + others);
+    }
+    SECTION("a new cue, which takes its label")
+    {
+        w.press("cuesAdd");
+        CHECK(codes() == typed + " " + typed + others);
+    }
+    SECTION("duplicated")
+    {
+        w.press("cuesDuplicate");
+        CHECK(codes() == typed + " " + typed + others);
+    }
+    SECTION("deleted")
+    {
+        w.press("cuesDelete");
+        CHECK(" " + codes() == others);
+    }
+    SECTION("stepped on")
+    {
+        QTest::keyClick(quick, Qt::Key_Up);
+        CHECK(codes() == (bible ? "8:1" : "V8") + others);
+    }
+    SECTION("kept with the window's Done, one step to undo")
+    {
+        call(need_qml_object(w.dialog, "SlideCuesWindow"), "done");
+        CHECK(codes() == typed + others);
+        REQUIRE(w.edit()->undo().isEmpty());
+        CHECK(codes() == before + others);
+    }
+    // The field shows the number of the cue in hand, not the one typed.
+    CHECK(w.control(bible ? "cuesLabelChapter" : "cuesLabelNumber")->property("text").toString().toInt()
+          == cues->current().value(bible ? QStringLiteral("chapter") : QStringLiteral("verse_number")).toInt());
 }
 
 // What the selection takes and the room its chords need are core's rules,
