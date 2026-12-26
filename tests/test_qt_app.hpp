@@ -22,6 +22,9 @@ void use_app_look();
 /// (off_gui.hpp) fails the test that runs it there. ``use_app_look`` does it.
 void fail_work_marked_off_gui();
 
+/// Start the application, unless it runs. In a program with
+/// test_qt_listener.cpp it runs before each test begins; in the others (core,
+/// sync, syncapp and bmd_driver) a test that needs it calls this.
 inline void ensure_qt_application()
 {
     if (QGuiApplication::instance() != nullptr) {
@@ -48,10 +51,11 @@ inline void ensure_qt_application()
     use_app_look();
 }
 
-/// The first base or member of a fixture whose other members need the application
-/// (a SessionFacade measures text as it is built): members are constructed
-/// before the fixture's own constructor runs, so calling
-/// ``ensure_qt_application`` there is too late when the test runs alone.
+/// In a program without test_qt_listener.cpp, the first base or member of a
+/// fixture whose other members need the application (a SessionFacade measures
+/// text as it is built): members are constructed before the fixture's own
+/// constructor runs, so calling ``ensure_qt_application`` there is too late
+/// when the test runs alone.
 struct QtBootstrap {
     QtBootstrap() { ensure_qt_application(); }
 };
