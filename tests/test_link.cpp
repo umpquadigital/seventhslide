@@ -1230,7 +1230,8 @@ TEST_CASE("Said missing, what was not asked for lets nothing go", "[link][harden
     CHECK(let_go == 0);
 }
 
-TEST_CASE("What a computer says it has is bounded, and what it says of computers no list here knows goes nowhere",
+TEST_CASE("However much a computer says it has, little is asked for at once, and what it says of computers no list "
+          "here knows goes nowhere",
           "[link][hardening]")
 {
     Computer church{"church", "Church PC"};
@@ -1254,15 +1255,18 @@ TEST_CASE("What a computer says it has is bounded, and what it says of computers
         REQUIRE(seventhslide::test::wait_until([&] { return said.has_value(); }, 5000));
         CHECK(*said == std::map<std::string, std::int64_t>{{"church", 1}, {"raw", 0}});
     }
-    SECTION("more computers than any library has")
+    SECTION("more computers than are asked for at once")
     {
-        nlohmann::json changes = nlohmann::json::object();
-        for (unsigned n = 0; n < 50000; ++n) {
-            changes[made_up_machine(n)] = 1;
+        // As many as joined on one code, or tried to.
+        nlohmann::json members = nlohmann::json::object();
+        for (unsigned n = 0; n < 5000; ++n) {
+            members[made_up_machine(n)] = 1;
         }
-        raw.send({{"type", "have"}, {"library", church.uid}, {"changes", changes}});
-        REQUIRE(seventhslide::test::wait_until([&] { return !raw.connected(); }, seventhslide::test::scaled(5000)));
-        CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("not one"));
+        raw.got.clear();
+        raw.send({{"type", "have"}, {"library", church.uid}, {"members", members}, {"changes", members}});
+        REQUIRE(raw.run_until("want"));
+        CHECK(raw.first("want")->at("members").size() == 200);
+        CHECK(raw.connected());
     }
     SECTION("more admin keys than are asked for at once")
     {

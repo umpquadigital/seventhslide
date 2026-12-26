@@ -31,8 +31,9 @@ Q_DECLARE_LOGGING_CATEGORY(lc_link)
 
 using nlohmann::json;
 
-/// The most computers a ``have`` names in each of its lists, and the most
-/// snapshots and admin keys: far more than any library has.
+/// The most snapshots, and the most admin keys, a ``have`` lists: far more than
+/// any library has. The computers it names have no such bound: whoever has a
+/// code can make thousands, and refusing it would stop every computer.
 inline constexpr std::size_t k_have_most = 4096;
 /// The most files of a library refused over one connection: each was asked
 /// for, and is not again but for what a change of who may write could let
