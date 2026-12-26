@@ -174,8 +174,7 @@ signals:
     /// The files of an ``addFiles`` have been dealt with: ``{ file, ok, text }``
     /// each, and what to add about them all, or "".
     void addFinished(const QVariantList& results, const QString& note);
-    /// An entry point failed and has no return value to carry the reason:
-    /// the shell shows ``message`` to the operator (see entry_error.hpp).
+    /// See entry_error.hpp.
     void errorOccurred(const QString& message);
 
 private:

@@ -472,9 +472,7 @@ signals:
     void shownShowChanged();
     /// The sound devices changed, or the device Listen is set to did.
     void listenDevicesChanged();
-    /// An entry point failed and has no return value to carry the reason (its
-    /// own, or one of its controllers'). The shell shows ``message`` to the
-    /// operator; see entry_error.hpp.
+    /// A failure of its own or of one of its controllers; see entry_error.hpp.
     void errorOccurred(const QString& message);
 
 private:

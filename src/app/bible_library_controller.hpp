@@ -160,8 +160,7 @@ signals:
     void biblesChanged();
     /// The Bible browse selection moved.
     void bibleBrowseChanged();
-    /// An entry point failed and has no return value to carry the reason:
-    /// the shell shows ``message`` to the operator (see entry_error.hpp).
+    /// See entry_error.hpp.
     void errorOccurred(const QString& message);
     /// What ``importBible`` request ``requestId`` came to.
     void bibleImported(qint64 requestId, const QVariantMap& result);

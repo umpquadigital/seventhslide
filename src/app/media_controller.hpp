@@ -292,8 +292,7 @@ signals:
     /// ``errors`` reads ``"<source name>: <reason>"``, one per file.
     void importFinished(qint64 requestId, const QVariantMap& result);
     void importProgressChanged();
-    /// An entry point failed and has no return value to carry the reason:
-    /// the shell shows ``message`` to the operator (see entry_error.hpp).
+    /// See entry_error.hpp.
     void errorOccurred(const QString& message);
     /// A library file arrived (``files_arrived``).
     void filesArrived();
