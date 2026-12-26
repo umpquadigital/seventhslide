@@ -80,7 +80,6 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
     const auto stats = receiver.stats();
     CHECK(stats.size == QSize(320, 180));
     CHECK(stats.frame_rate > 0.0);
-    CHECK(stats.frames > 0);
 
     // NDI's preview stream: smaller, at the source's frame rate.
     {

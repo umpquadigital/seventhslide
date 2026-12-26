@@ -4,6 +4,7 @@
 #include <seventhslide/render/ndi_abi.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 
+#include <cstdint>
 #include <utility>
 
 namespace seventhslide::render {
@@ -147,7 +148,6 @@ void NdiReceiver::take_video(const void* data)
     stats_.frame_rate = video.frame_rate_D > 0
                             ? static_cast<double>(video.frame_rate_N) / video.frame_rate_D
                             : 0.0;
-    ++stats_.frames;
 }
 
 void NdiReceiver::take_audio(const void* data)

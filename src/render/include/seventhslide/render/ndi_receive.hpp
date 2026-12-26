@@ -12,7 +12,6 @@
 #include <QSize>
 
 #include <atomic>
-#include <cstdint>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -60,7 +59,6 @@ public:
         QSize size;
         /// As the source declares it; 0 before the first picture.
         double frame_rate = 0.0;
-        std::uint64_t frames = 0;
     };
 
     /// What is asked of the source: all of it, or the small preview stream
