@@ -342,6 +342,11 @@ TEST_CASE("A picture is cropped, recoloured and made see-through as it is placed
     const QRgb tinted = render().pixel(40, 40);
     CHECK(qBlue(tinted) > 40);
     CHECK(qRed(tinted) < 10);
+    // Another tint of the picture is not the one before.
+    frame.objects[0].object->picture.tint = "#ff0000";
+    const QRgb reddened = render().pixel(40, 40);
+    CHECK(qRed(reddened) > 40);
+    CHECK(qBlue(reddened) < 10);
     frame.objects[0].object->picture.recolor = seventhslide::canvas::Recolor::None;
 
     // Half transparent over black: half as bright.

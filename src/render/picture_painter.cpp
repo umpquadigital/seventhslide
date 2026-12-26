@@ -3,8 +3,8 @@
 #include "seventhslide/render/css_color.hpp"
 #include "seventhslide/render/object_fit.hpp"
 
+#include <QCache>
 #include <QColor>
-#include <QHash>
 #include <QString>
 
 #include <algorithm>
@@ -21,17 +21,16 @@ namespace {
         return picture;
     }
     // Recolouring walks every pixel of the decoded picture, and the stage
-    // repaints on every drag: the last few are kept by the picture's
-    // identity and the recolour asked for.
-    static thread_local QHash<QString, QImage> kept;
+    // repaints on every drag: the last ones used are kept by the picture's
+    // identity and the recolor asked for. A thread keeps up to eight, however
+    // small, and up to so many bytes: five 3:2 photos at 4K.
+    constexpr qsizetype k_most_bytes = qsizetype{192} * 1024 * 1024;
+    static thread_local QCache<QString, QImage> kept(k_most_bytes);
     const QString key = QString::number(picture.cacheKey()) + QLatin1Char('\x1f')
         + QString::number(static_cast<int>(recolor)) + QLatin1Char('\x1f')
         + QString::fromUtf8(tint);
-    if (const auto it = kept.constFind(key); it != kept.constEnd()) {
-        return *it;
-    }
-    if (kept.size() >= 8) {
-        kept.clear();
+    if (const QImage* found = kept.object(key)) {
+        return *found;
     }
     QImage out = picture.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     const QColor color = recolor == canvas::Recolor::Tint ? css_color(tint) : QColor();
@@ -48,7 +47,8 @@ namespace {
                           static_cast<int>(grey * tb + 0.5), qAlpha(p));
         }
     }
-    return *kept.insert(key, out);
+    kept.insert(key, new QImage(out), std::max(out.sizeInBytes(), k_most_bytes / 8));
+    return out;
 }
 
 }  // namespace
