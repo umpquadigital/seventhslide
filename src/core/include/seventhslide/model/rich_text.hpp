@@ -5,7 +5,6 @@
 // converters read and write it. Chords ([C]) and forced breaks stay plain text here.
 // Seam: plain C++20 (no Qt).
 
-#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>

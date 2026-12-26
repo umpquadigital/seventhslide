@@ -7,7 +7,6 @@
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/rich_text.hpp"
-#include "seventhslide/model/transition.hpp"
 
 #include <map>
 #include <optional>

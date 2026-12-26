@@ -45,7 +45,6 @@
 #include "seventhslide/canvas/object.hpp"
 #include "seventhslide/canvas/object_list.hpp"
 #include "seventhslide/canvas/property_value.hpp"
-#include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/model/transition.hpp"
 

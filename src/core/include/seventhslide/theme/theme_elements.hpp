@@ -18,7 +18,7 @@
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/freeform/limits.hpp"
 #include "seventhslide/geom/canvas.hpp"
-#include "seventhslide/layout/chords.hpp"
+#include "seventhslide/layout/chord_style.hpp"
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/theme/conditions.hpp"
 

@@ -6,7 +6,6 @@
 #include "seventhslide/json/read.hpp"
 
 #include <openssl/crypto.h>
-#include <openssl/kdf.h>
 
 #include <cstdint>
 
