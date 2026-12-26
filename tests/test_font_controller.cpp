@@ -9,6 +9,7 @@
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
+#include "row_values.hpp"
 #include "shipped_fonts.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -42,6 +43,8 @@ using seventhslide::db::FontRepository;
 using seventhslide::layout::FontStyle;
 using seventhslide::test::files_in;
 using seventhslide::test::LibrariesFacade;
+using seventhslide::test::map_with;
+using seventhslide::test::values_of;
 using seventhslide::test::wait_until;
 
 namespace {
@@ -130,12 +133,7 @@ QString fixture_path(const char* file)
 /// The row of ``rows`` for ``family``.
 QVariantMap row_of(const FontController& fonts, const QString& family)
 {
-    for (const auto& row : fonts.rows()) {
-        if (row.toMap().value(QStringLiteral("name")).toString() == family) {
-            return row.toMap();
-        }
-    }
-    return {};
+    return map_with(fonts.rows(), "name", family);
 }
 
 }  // namespace
@@ -893,10 +891,7 @@ TEST_CASE("A font's file coming after its row is drawn once it is here", "[fonts
     settle();
     CHECK(fonts.missing() == QStringList{QStringLiteral("SSFixture Sans")});
     // One row for it, not another among the library's.
-    const auto rows = fonts.rows();
-    CHECK(std::ranges::count_if(rows, [](const QVariant& row) {
-        return row.toMap().value(QStringLiteral("name")).toString() == QStringLiteral("SSFixture Sans");
-    }) == 1);
+    CHECK(values_of(fonts.rows(), "name").count(QStringLiteral("SSFixture Sans")) == 1);
     const auto row = row_of(fonts, QStringLiteral("SSFixture Sans"));
     CHECK(row.value(QStringLiteral("state")).toString() == QStringLiteral("missing"));
     CHECK(row.value(QStringLiteral("faces")).toInt() == 1);

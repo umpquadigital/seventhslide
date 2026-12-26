@@ -49,6 +49,7 @@ using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::test::added_destination;
 using seventhslide::test::flush_deferred_deletes;
+using seventhslide::test::map_with;
 using seventhslide::test::plain_frame;
 using seventhslide::test::save_picture;
 using seventhslide::test::values_of;
@@ -513,14 +514,10 @@ TEST_CASE("OutputWindowHost destination names and type catalog", "[render]")
 
     const auto types = seventhslide::app::destination_type_rows();
     const auto available = [&types](const QString& type) {
-        for (const auto& v : types) {
-            const auto m = v.toMap();
-            if (m.value(QStringLiteral("type")).toString() == type) {
-                return m.value(QStringLiteral("available")).toBool();
-            }
-        }
-        FAIL("no such type: " << type.toStdString());
-        return false;
+        INFO("type " << type.toStdString());
+        const auto row = map_with(types, "type", type);
+        REQUIRE_FALSE(row.isEmpty());
+        return row.value(QStringLiteral("available")).toBool();
     };
     REQUIRE(available(QStringLiteral("display")));
     REQUIRE(available(QStringLiteral("window")));

@@ -22,4 +22,17 @@ namespace seventhslide::test {
     return out;
 }
 
+/// The first map in ``rows`` that holds ``value`` as ``key``, read as text;
+/// empty when none does.
+[[nodiscard]] inline QVariantMap map_with(const QVariantList& rows, const char* key, const QString& value)
+{
+    for (const QVariant& row : rows) {
+        const QVariantMap map = row.toMap();
+        if (map.value(QLatin1StringView(key)).toString() == value) {
+            return map;
+        }
+    }
+    return {};
+}
+
 }  // namespace seventhslide::test
