@@ -156,6 +156,16 @@ qsizetype empty_notes(const OperatorUi& ui, QQuickItem* root)
     });
 }
 
+/// Twelve names of books to suggest, ``name`` with 0 to 11 for its %1.
+QVariantList twelve_books(const QString& name)
+{
+    QVariantList out;
+    for (int i = 0; i < 12; ++i) {
+        out.push_back(name.arg(i));
+    }
+    return out;
+}
+
 /// The id of a web page saved for ``url``.
 qint64 save_page(SessionFacade& facade, const QString& url)
 {
@@ -669,10 +679,7 @@ TEST_CASE("The Bibles tab's book suggestions sit evenly in their list", "[ui][li
     CHECK(popup->property("height").toReal() - over_rows() - rows == over_rows());
 
     // As many as the search can suggest stop at the list's height and scroll.
-    QVariantList many;
-    for (int i = 0; i < 12; ++i) {
-        many.push_back(QStringLiteral("Book %1").arg(i));
-    }
+    const QVariantList many = twelve_books(QStringLiteral("Book %1"));
     tab->setProperty("suggestions", many);
     REQUIRE(QTest::qWaitFor([&] { return body->property("contentHeight").toReal() > rows; }, 2000));
     laid_out(ui.window());
@@ -752,10 +759,7 @@ TEST_CASE("The book suggestions open inside the window, clear of the field",
     REQUIRE(field != nullptr);
     auto* w = ui.window();
 
-    QVariantList many;
-    for (int i = 0; i < 12; ++i) {
-        many.push_back(QStringLiteral("Book %1").arg(i));
-    }
+    const QVariantList many = twelve_books(QStringLiteral("Book %1"));
     tab->setProperty("suggestions", many);
     REQUIRE(QTest::qWaitFor([&] { return popup->property("opened").toBool(); }, 2000));
     auto* overlay = popup->property("parent").value<QQuickItem*>();
@@ -939,14 +943,7 @@ TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][
     QObject* popup = tab->findChild<QObject*>(QStringLiteral("bookSuggestions"));
     REQUIRE(popup != nullptr);
 
-    const auto books = [](const QString& name) {
-        QVariantList out;
-        for (int i = 0; i < 12; ++i) {
-            out.push_back(name.arg(i));
-        }
-        return out;
-    };
-    tab->setProperty("suggestions", books(QStringLiteral("Book %1")));
+    tab->setProperty("suggestions", twelve_books(QStringLiteral("Book %1")));
     REQUIRE(QTest::qWaitFor([&] { return popup->property("opened").toBool(); }, 2000));
     auto* body = popup->findChild<QQuickItem*>(QStringLiteral("bookSuggestionsList"));
     REQUIRE(body != nullptr);
@@ -956,9 +953,11 @@ TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][
         QTest::keyClick(w, key);
         QTest::qWait(30);
     };
+    const auto highlighted_row = [&] {
+        return visible_text_under(w->contentItem(), QStringLiteral("Book %1").arg(index()));
+    };
     const auto highlighted_in_sight = [&] {
-        const QString name = QStringLiteral("Book %1").arg(index());
-        QQuickItem* row = visible_text_under(w->contentItem(), name);
+        QQuickItem* row = highlighted_row();
         if (row == nullptr) {
             return false;
         }
@@ -1000,13 +999,11 @@ TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][
     QTest::mouseMove(w, higher);
     QTest::mouseMove(w, higher + QPoint(2, 0));
     const QPointF pointer(higher + QPoint(2, 0));
-    REQUIRE(wait_until(
-        [&] {
-            QQuickItem* row =
-                visible_text_under(w->contentItem(), QStringLiteral("Book %1").arg(index()));
-            return index() < 11 && row != nullptr && row->contains(row->mapFromScene(pointer));
-        },
-        5000));
+    const auto highlight_under_pointer = [&] {
+        QQuickItem* row = highlighted_row();
+        return row != nullptr && row->contains(row->mapFromScene(pointer));
+    };
+    REQUIRE(wait_until([&] { return index() < 11 && highlight_under_pointer(); }, 5000));
 
     // The wheel scrolling the list under a still mouse does take it: Return
     // must not accept a book scrolled out of sight.
@@ -1015,15 +1012,13 @@ TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][
     // Scrolled, come to rest, and the row under the mouse highlighted.
     REQUIRE(QTest::qWaitFor(
         [&] {
-            QQuickItem* row =
-                visible_text_under(w->contentItem(), QStringLiteral("Book %1").arg(index()));
-            return top() < before_wheel && !body->property("moving").toBool() && row != nullptr
-                   && row->contains(row->mapFromScene(pointer));
+            return top() < before_wheel && !body->property("moving").toBool()
+                   && highlight_under_pointer();
         },
         2000));
 
     // Another list starts at its top.
-    tab->setProperty("suggestions", books(QStringLiteral("Other %1")));
+    tab->setProperty("suggestions", twelve_books(QStringLiteral("Other %1")));
     QTest::qWait(30);
     CHECK(popup->property("opened").toBool());
     CHECK(top() == 0);
