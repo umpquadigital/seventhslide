@@ -63,7 +63,6 @@ struct Repository {
     std::string name;
 };
 
-/// One file of a release.
 struct ReleaseFile {
     std::string name;
     /// Its download link, under the repository's releases.
@@ -101,7 +100,6 @@ struct Release {
 [[nodiscard]] std::string release_file_url(const Repository& repo, const Version& version,
                                            std::string_view name);
 
-/// The page of ``repo``'s release of ``version``.
 [[nodiscard]] std::string release_page_url(const Repository& repo, const Version& version);
 
 /// The releases in GitHub's reply to ``/repos/<owner>/<repo>/releases``,

@@ -222,7 +222,6 @@ signals:
     void serviceDateChanged(qint64 serviceId);
     /// A service's own timers changed.
     void timersChanged();
-    /// Service ``serviceId`` was deleted.
     void serviceDeleted(qint64 serviceId);
     /// See entry_error.hpp.
     void errorOccurred(const QString& message);

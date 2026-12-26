@@ -180,9 +180,7 @@ signals:
     void stacksChanged();
     void occupiedStacksChanged();
     void armedSendToChanged();
-    /// ``focusedId`` changed.
     void focusedIdChanged();
-    /// ``typeDefaults`` changed.
     void typeDefaultsChanged();
     void autoAdvanceChanged();
     void takeFadeMsChanged();

@@ -98,7 +98,7 @@ struct LibraryFile {
 /// ``owner``'s folder.
 [[nodiscard]] std::filesystem::path own_media_dir(const std::filesystem::path& media_root,
                                                   std::string_view owner);
-/// Where ``file`` is.
+
 [[nodiscard]] std::filesystem::path own_media_path(const std::filesystem::path& media_root,
                                                    const OwnMedia& file);
 

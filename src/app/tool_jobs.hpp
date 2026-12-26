@@ -94,7 +94,6 @@ public:
 
     /// Every job that has not reported, queued and running, oldest first.
     [[nodiscard]] std::vector<ToolJob> jobs() const;
-    /// The running job of ``tool``, if any.
     [[nodiscard]] std::optional<ToolJob> running(std::string_view tool) const;
     /// A job of ``tool`` has not reported yet: queued, running, or cancelled
     /// and still stopping.

@@ -94,7 +94,6 @@ void find_files(const MediaIndex& index, const freeform::Document& doc,
 void find_fonts(const std::vector<db::LibraryFont>& library, const std::filesystem::path& media_root,
                 exchange::BundleSource& source);
 
-/// The ids of ``outputs``.
 [[nodiscard]] std::set<std::string, std::less<>> output_ids(const std::vector<model::OutputConfig>& outputs);
 
 /// A document too large for a library record to hold, which no library

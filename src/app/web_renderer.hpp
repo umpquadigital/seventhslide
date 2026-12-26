@@ -74,7 +74,6 @@ public:
 signals:
     /// ``frame()`` is a new picture.
     void frameChanged();
-    /// ``problem()`` changed.
     void problemChanged();
     /// The page finished loading (again, after a reload or a link).
     void loaded();

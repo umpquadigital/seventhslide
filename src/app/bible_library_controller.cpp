@@ -322,7 +322,6 @@ QString BibleLibraryController::deleteBible(qint64 bible_id)
 
 namespace {
 
-/// The Bible in the file at ``path``.
 parse::ParsedBible read_bible_file(const std::filesystem::path& path)
 {
     SEVENTHSLIDE_EXPECT_OFF_GUI("Reading a Bible file");
