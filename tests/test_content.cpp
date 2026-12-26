@@ -9,6 +9,7 @@
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/music/key.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
+#include <seventhslide/util/word_list.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -69,12 +70,12 @@ TEST_CASE("Song topics keep their spelling, without repeats", "[model][content]"
     j["topics"] = nlohmann::json::array({"  Second   Coming ", "christmas", "", "Christmas", 7});
     REQUIRE(Song::from_json(j).topics == std::vector<std::string>{"Second Coming", "christmas"});
 
-    std::vector<std::string> many;
+    auto many = nlohmann::json::array();
     for (int i = 0; i < 30; ++i) {
         many.push_back("Topic " + std::to_string(i));
     }
-    REQUIRE(seventhslide::model::normalize_song_topics(many).size()
-            == seventhslide::model::k_max_song_topics);
+    j["topics"] = many;
+    REQUIRE(Song::from_json(j).topics.size() == seventhslide::util::k_max_list_words);
 }
 
 TEST_CASE("A song keeps how it is played as a move, a capo and a spelling", "[model][content]")

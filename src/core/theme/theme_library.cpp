@@ -191,9 +191,7 @@ std::vector<std::string> normalize_theme_tags(const nlohmann::json& raw)
         return {};
     }
 
-    return util::normalize_word_list(parts, {.max_words = k_max_theme_tags,
-                                             .max_bytes = k_max_theme_tag_bytes,
-                                             .lower_case = true});
+    return util::normalize_word_list(parts, /*lower_case=*/true);
 }
 
 nlohmann::json own_contexts_only(ThemeKind kind, const nlohmann::json& per_context)

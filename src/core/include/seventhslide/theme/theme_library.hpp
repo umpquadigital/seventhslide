@@ -20,14 +20,9 @@ namespace seventhslide::theme {
 
 [[nodiscard]] std::string new_theme_id();
 
-inline constexpr std::size_t k_max_theme_tags = 24;
-/// Longest tag kept, in bytes (cut back to a UTF-8 character boundary).
-inline constexpr std::size_t k_max_theme_tag_bytes = 40;
-
-/// The one tag rule, for storage and for display: trimmed, runs of whitespace
-/// collapsed to one space, lowercased (ASCII), capped at
-/// ``k_max_theme_tag_bytes``, deduplicated, and at most ``k_max_theme_tags``.
-/// ``raw`` is a comma-separated string or an array of strings.
+/// The one tag rule, for storage and for display: tidied by
+/// ``util::normalize_word_list``, in lower case (ASCII). ``raw`` is a
+/// comma-separated string or an array of strings.
 [[nodiscard]] std::vector<std::string> normalize_theme_tags(const nlohmann::json& raw);
 
 /// ``per_context`` (a text theme's ``elements`` or ``transitions``: one entry

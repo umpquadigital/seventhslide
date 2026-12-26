@@ -66,23 +66,14 @@ Song Song::from_json(const nlohmann::json& j)
     s.capo = music::capo_fret(int_or(j, "capo", 0));
     s.play_spelling = music::play_spelling_for(s.transpose, music::spelling_named(str_or(j, "play_spelling")));
     s.meter = util::trim(str_or(j, "meter"));
-    s.topics = normalize_song_topics(json::strings_or_empty(j, "topics"));
+    s.topics = util::normalize_word_list(json::strings_or_empty(j, "topics"));
     s.comments = str_or(j, "comments");
     return s;
 }
 
 std::vector<std::string> normalize_service_tags(const std::vector<std::string>& tags)
 {
-    return util::normalize_word_list(tags, {.max_words = k_max_service_tags,
-                                            .max_bytes = k_max_service_tag_bytes,
-                                            .lower_case = false});
-}
-
-std::vector<std::string> normalize_song_topics(const std::vector<std::string>& topics)
-{
-    return util::normalize_word_list(topics, {.max_words = k_max_song_topics,
-                                              .max_bytes = k_max_song_topic_bytes,
-                                              .lower_case = false});
+    return util::normalize_word_list(tags);
 }
 
 // ---- ServiceItem ------------------------------------------------------------

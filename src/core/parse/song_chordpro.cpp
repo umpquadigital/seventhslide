@@ -17,6 +17,7 @@
 #include <seventhslide/parse/song_sections.hpp>
 #include <seventhslide/util/find.hpp>
 #include <seventhslide/util/strings.hpp>
+#include <seventhslide/util/word_list.hpp>
 
 #include <algorithm>
 #include <initializer_list>
@@ -302,7 +303,7 @@ public:
         if (song.title.empty()) {
             song.title = first_line_.empty() ? fallback_title_ : first_line_;
         }
-        song.topics = model::normalize_song_topics(topics_);
+        song.topics = util::normalize_word_list(topics_);
         notes_.insert(notes_.begin(), info_.begin(), info_.end());
         song.comments = util::join(notes_, "\n");
         return std::move(imported_);

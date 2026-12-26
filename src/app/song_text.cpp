@@ -4,12 +4,12 @@
 
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/model/author.hpp>
-#include <seventhslide/model/content.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/music/chord.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/theme/song_theme_pack.hpp>
 #include <seventhslide/util/strings.hpp>
+#include <seventhslide/util/word_list.hpp>
 
 #include <QSet>
 #include <QVariantMap>
@@ -275,7 +275,7 @@ QStringList SongText::withTopic(const QStringList& topics, const QString& topic)
     }
     list.push_back(topic.toStdString());
     QStringList out;
-    for (const auto& t : model::normalize_song_topics(list)) {
+    for (const auto& t : util::normalize_word_list(list)) {
         out.push_back(QString::fromStdString(t));
     }
     return out;

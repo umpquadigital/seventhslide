@@ -22,6 +22,7 @@
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/parse/song_sections.hpp>
 #include <seventhslide/util/strings.hpp>
+#include <seventhslide/util/word_list.hpp>
 
 #include <utility>
 
@@ -102,7 +103,7 @@ std::vector<ImportedSong> read_songselect_usr(std::string_view text, std::string
     for (const auto topic : util::split(themes, "/t")) {
         topics.push_back(util::trim(topic));
     }
-    song.topics = model::normalize_song_topics(topics);
+    song.topics = util::normalize_word_list(topics);
 
     SongBuilder builder;
     const auto field_list = util::split(fields, "/t");

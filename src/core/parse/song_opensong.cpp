@@ -16,6 +16,7 @@
 #include <seventhslide/parse/xml_safe.hpp>
 #include <seventhslide/util/find.hpp>
 #include <seventhslide/util/strings.hpp>
+#include <seventhslide/util/word_list.hpp>
 
 #include <pugixml.hpp>
 
@@ -152,7 +153,7 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
     std::vector<std::string> topics;
     add_themes(child_text(root, "theme"), topics);
     add_themes(child_text(root, "alttheme"), topics);
-    song.topics = model::normalize_song_topics(topics);
+    song.topics = util::normalize_word_list(topics);
     // "Hymnal 123": the book, then its number.
     if (const auto hymn = child_text(root, "hymn_number"); !hymn.empty()) {
         const auto space = hymn.find_last_of(' ');

@@ -6,7 +6,7 @@
 #include "song_text.hpp"
 
 #include <seventhslide/model/author.hpp>
-#include <seventhslide/model/content.hpp>
+#include <seventhslide/util/word_list.hpp>
 
 #include <QString>
 #include <QStringList>
@@ -57,7 +57,7 @@ TEST_CASE("SongText: a topic is added as a save would store it", "[app][songtext
 
     // No more than a song may have.
     QStringList full;
-    for (std::size_t i = 0; i < seventhslide::model::k_max_song_topics; ++i) {
+    for (std::size_t i = 0; i < seventhslide::util::k_max_list_words; ++i) {
         full.push_back(QStringLiteral("Topic %1").arg(i));
     }
     CHECK(SongText::withTopic(full, QStringLiteral("One more")) == full);
