@@ -481,8 +481,7 @@ std::vector<std::string> install_command(Installer installer,
                                          std::string_view path,
                                          std::string_view sha256)
 {
-    const bool digest =
-        sha256.size() == 64 && std::all_of(sha256.begin(), sha256.end(), util::is_lower_hex_digit);
+    const bool digest = util::is_lower_hex(sha256, 64);
     const bool deb = installer == Installer::deb;
     if ((!deb && installer != Installer::rpm) || !path.starts_with('/') || !digest) {
         return {};

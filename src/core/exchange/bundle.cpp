@@ -161,11 +161,6 @@ private:
     bool ok_;
 };
 
-[[nodiscard]] bool is_sha256_hex(std::string_view s) noexcept
-{
-    return s.size() == 64 && std::all_of(s.begin(), s.end(), util::is_lower_hex_digit);
-}
-
 /// ``ext`` lower-cased when it is one an entry name may end in: a dot and one
 /// to ten letters or digits. Anything else is left off, so every name written
 /// is one ``is_entry_in`` takes.
@@ -396,7 +391,7 @@ std::optional<Manifest> read_manifest(const json& j, std::string& refusal)
         } else if (kind != "picture") {
             f.fail();
         }
-        if (!f.ok() || !entry_ok(media.entry, k_media_dir) || !is_sha256_hex(media.sha256)) {
+        if (!f.ok() || !entry_ok(media.entry, k_media_dir) || !util::is_lower_hex(media.sha256, 64)) {
             return damaged();
         }
         m.media.push_back(std::move(media));
@@ -414,7 +409,7 @@ std::optional<Manifest> read_manifest(const json& j, std::string& refusal)
         font.size = f.size("size");
         font.sha256 = f.text("sha256", true, 64);
         if (!f.ok() || font.family.empty() || !entry_ok(font.entry, k_fonts_dir)
-            || !is_sha256_hex(font.sha256)) {
+            || !util::is_lower_hex(font.sha256, 64)) {
             return damaged();
         }
         m.fonts.push_back(std::move(font));

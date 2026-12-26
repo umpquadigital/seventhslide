@@ -73,6 +73,11 @@ TEST_CASE("util's hex digits are ASCII, in either case or in lower case only", "
         CHECK_FALSE(util::is_hex_digit(c));
     }
     CHECK_FALSE(util::is_lower_hex_digit('A'));
+
+    CHECK(util::is_lower_hex("09af", 4));
+    CHECK_FALSE(util::is_lower_hex("09af", 3));
+    CHECK_FALSE(util::is_lower_hex("09af", 5));
+    CHECK_FALSE(util::is_lower_hex("09aF", 4));
 }
 
 TEST_CASE("A byte past ASCII is no letter, digit or space whatever the locale", "[util][strings]")

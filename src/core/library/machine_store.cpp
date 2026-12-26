@@ -5,7 +5,6 @@
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/util/strings.hpp"
 
-#include <algorithm>
 #include <string_view>
 #include <utility>
 
@@ -18,7 +17,7 @@ constexpr std::string_view k_what = "The file that keeps this computer's setting
 /// 32 lower-case hex digits: a machine id, or a library's uid.
 [[nodiscard]] bool is_id(std::string_view id)
 {
-    return id.size() == 32 && std::ranges::all_of(id, util::is_lower_hex_digit);
+    return util::is_lower_hex(id, 32);
 }
 
 }  // namespace
