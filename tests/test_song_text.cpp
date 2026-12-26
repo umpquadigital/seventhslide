@@ -127,8 +127,6 @@ TEST_CASE("SongText: a verse given another's number swaps with it, and the order
           == QStringLiteral("one"));
     CHECK(r.value(QStringLiteral("order")).toStringList()
           == QStringList{QStringLiteral("V2"), QStringLiteral("C1"), QStringLiteral("V1")});
-    CHECK(r.value(QStringLiteral("orderChanged")).toBool());
-    CHECK(r.value(QStringLiteral("swapped")).toInt() == 1);
 }
 
 TEST_CASE("SongText: a verse given a number another type has takes the next free one",
@@ -139,10 +137,10 @@ TEST_CASE("SongText: a verse given a number another type has takes the next free
     // Verse 1 made Chorus 1: Chorus 1 and 2 are taken, so it is Chorus 3.
     const auto r = SongText::renumberVerse(verses, order, 0, QStringLiteral("Chorus"), 1);
     REQUIRE(r.value(QStringLiteral("changed")).toBool());
-    CHECK(labels_of(r.value(QStringLiteral("verses")).toList()).at(0) == QStringLiteral("Chorus:3"));
+    CHECK(labels_of(r.value(QStringLiteral("verses")).toList())
+          == QStringList{QStringLiteral("Chorus:3"), QStringLiteral("Chorus:1"), QStringLiteral("Chorus:2")});
     CHECK(r.value(QStringLiteral("order")).toStringList()
           == QStringList{QStringLiteral("C3"), QStringLiteral("C1")});
-    CHECK(r.value(QStringLiteral("swapped")).toInt() == -1);
 
     // A number past the last is the last; the same label again changes nothing.
     CHECK(labels_of(SongText::renumberVerse(verses, order, 0, QStringLiteral("Verse"), 500)

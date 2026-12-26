@@ -70,13 +70,11 @@ public:
     Q_INVOKABLE [[nodiscard]] static QString verseNumbersTaken(const QString& type);
     /// Verse ``index`` of ``verses`` made ``type`` ``number`` (clamped to
     /// 1..maxVerseNumber), and the play order ``order`` (its codes) following
-    /// it: ``{changed, verses, order, orderChanged, swapped, error}``
-    /// (``orderChanged``: a code in ``order`` changed). Where another verse
-    /// of the same type has that number, the two swap numbers (``swapped``
-    /// is that verse's index, else -1); where one of another type has it, the
-    /// verse takes the next free number; ``error`` says why when none is
-    /// free. ``changed`` is false, and nothing else is set, when the label
-    /// stays as it is or ``index`` is no verse.
+    /// it: ``{changed, verses, order, error}``. Where another verse of the
+    /// same type has that number, the two swap numbers; where one of another
+    /// type has it, the verse takes the next free number; ``error`` says why
+    /// when none is free. ``changed`` is false, and nothing else is set, when
+    /// the label stays as it is or ``index`` is no verse.
     Q_INVOKABLE [[nodiscard]] static QVariantMap renumberVerse(const QVariantList& verses,
                                                                const QStringList& order,
                                                                int index,

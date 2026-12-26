@@ -218,9 +218,7 @@ QVariantMap SongText::renumberVerse(const QVariantList& verses,
     }
     return {{QStringLiteral("changed"), true},
             {QStringLiteral("verses"), next},
-            {QStringLiteral("order"), next_order},
-            {QStringLiteral("orderChanged"), next_order != order},
-            {QStringLiteral("swapped"), swap ? other : -1}};
+            {QStringLiteral("order"), next_order}};
 }
 
 QStringList SongText::orderTokens(const QString& order)
