@@ -37,7 +37,6 @@
 
 using seventhslide::app::ILibrarySwitcher;
 using seventhslide::app::read_shipped_bibles;
-using seventhslide::app::SessionFacade;
 using seventhslide::app::BibleWrite;
 using seventhslide::app::take_shipped_bibles_into;
 using seventhslide::db::BibleRepository;
@@ -70,18 +69,14 @@ struct ShippedFixtures {
     [[nodiscard]] QString dir() const { return QString::fromStdString(tmp.path.string()); }
 };
 
-/// The app, shipping those two, with a library open in a file called ``name``.
+/// The app, shipping those two, with a library open in ``file``.
 struct OpenWithShipped {
     ShippedFixtures shipped;
     seventhslide::test::TempDir tmp;
-    std::filesystem::path file;
-    SessionFacade facade;
+    std::filesystem::path file = tmp.path / "library.db";
+    DiskFacade facade{tmp.path};
 
-    explicit OpenWithShipped(const char* name = "library.db") : file(tmp.path / name)
-    {
-        REQUIRE(facade.open_database(file));
-        facade.bibles()->set_shipped_bibles_dir(shipped.dir());
-    }
+    OpenWithShipped() { facade.bibles()->set_shipped_bibles_dir(shipped.dir()); }
 };
 
 /// The library's write lock, held from a thread of its own (a connection is
@@ -280,7 +275,7 @@ TEST_CASE("A library only viewed here, or joined here, takes none of the shipped
 TEST_CASE("Shipped Bibles read for a library that has gone are not put in the next",
           "[bible][app]")
 {
-    OpenWithShipped open("first.db");
+    OpenWithShipped open;
     auto& library = *open.facade.bibles();
     library.take_shipped_bibles();
     // Another library opens before the read is back. It takes its own copy
@@ -325,7 +320,7 @@ TEST_CASE("The shipped Bibles are copied in while the window's thread runs", "[b
 
 TEST_CASE("A library closed while the shipped Bibles wait to go in gets none", "[bible][app]")
 {
-    OpenWithShipped open("first.db");
+    OpenWithShipped open;
     auto& library = *open.facade.bibles();
     {
         WriteLock lock(open.file);
@@ -403,8 +398,7 @@ TEST_CASE("The app quitting while the shipped Bibles wait to go in lets the libr
     // busy closing the session meanwhile.
     std::optional<WriteLock> lock;
     {
-        SessionFacade facade;
-        REQUIRE(facade.open_database(file));
+        DiskFacade facade(tmp.path);
         auto& library = *facade.bibles();
         library.set_shipped_bibles_dir(shipped.dir());
         lock.emplace(file);

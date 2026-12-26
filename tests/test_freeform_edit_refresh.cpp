@@ -7,7 +7,7 @@
 #include "canvas_test_helpers.hpp"
 #include "freeform_model_test_helpers.hpp"
 #include "freeform_library_controller.hpp"
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "row_signals.hpp"
 
 #include <seventhslide/model/output_config.hpp>
@@ -28,6 +28,7 @@ using seventhslide::app::SlideEditSession;
 using seventhslide::app::FreeformSlideListModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::model::OutputConfig;
+using seventhslide::test::MemoryFacade;
 using seventhslide::test::RowSignals;
 
 namespace {
@@ -50,7 +51,6 @@ std::vector<QVariantMap> dump(const QAbstractItemModel& model)
 /// Three slides of three boxes, with a field token in them, on slide 1.
 SlideEditSession& open_deck(SessionFacade& facade)
 {
-    REQUIRE(facade.open_memory_database());
     facade.set_outputs({OutputConfig{.id = "out-main", .name = "Main"}});
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Deck"));
     auto& edit = *facade.slideEdit();
@@ -86,7 +86,7 @@ SlideEditSession& open_deck(SessionFacade& facade)
 
 TEST_CASE("A geometry edit updates only the moved slide's thumbnail", "[app][freeform]")
 {
-    SessionFacade facade;
+    MemoryFacade facade;
     auto& edit = open_deck(facade);
     auto* objects = edit.objects();
     auto* slides = edit.slides()->list();
@@ -133,7 +133,7 @@ TEST_CASE("A geometry edit updates only the moved slide's thumbnail", "[app][fre
 
 TEST_CASE("After geometry edits the lists match a full rebuild", "[app][freeform]")
 {
-    SessionFacade facade;
+    MemoryFacade facade;
     auto& edit = open_deck(facade);
     auto* objects = edit.objects();
     REQUIRE(objects->nudge(7, -3).isEmpty());
@@ -158,7 +158,7 @@ TEST_CASE("After geometry edits the lists match a full rebuild", "[app][freeform
 
 TEST_CASE("Ending a gesture announces nothing more", "[app][freeform]")
 {
-    SessionFacade facade;
+    MemoryFacade facade;
     auto& edit = open_deck(facade);
     edit.objects()->beginGesture();
     REQUIRE(edit.objects()->nudge(12, 0).isEmpty());
@@ -179,7 +179,7 @@ TEST_CASE("Ending a gesture announces nothing more", "[app][freeform]")
 
 TEST_CASE("A gesture that changed nothing says so at its end", "[app][freeform]")
 {
-    SessionFacade facade;
+    MemoryFacade facade;
     auto& edit = open_deck(facade);
     auto* objects = edit.objects();
     QSignalSpy changed(&edit, &SlideEditSession::documentChanged);

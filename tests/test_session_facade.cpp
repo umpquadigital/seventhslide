@@ -949,18 +949,16 @@ TEST_CASE("Closing a library writes nothing to its style profile, and the next s
 
 namespace {
 
-/// A facade with two libraries, Kids open, and the default library as an
-/// older build left it: an output with the id of the one before it, one with
-/// no id and no themes, and no profile. Only the default library is one this
-/// computer views.
+/// A facade with two libraries, Kids open, and the default library holding
+/// what opening it would put right: an output with the id of the one before
+/// it, one with no id and no themes, and no profile. Only the default library
+/// is one this computer views.
 struct ViewedLibrary {
-    seventhslide::test::TempDir tmp;
-    SessionFacade facade;
+    InOwnFolder<LibrariesFacade> facade;
     std::filesystem::path file;
 
     ViewedLibrary()
     {
-        REQUIRE(facade.init_libraries(tmp.path));
         REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
         REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
         file = facade.open_library().registry()->find("default")->database_file();
@@ -1326,16 +1324,13 @@ TEST_CASE("A library switch tells of the profiles of the library it ends in", "[
 TEST_CASE("SessionFacade reports a database failure instead of throwing", "[app]")
 {
     const seventhslide::test::TempDir dir;
-    const auto path = dir.path / "broken.db";
-
-    SessionFacade facade;
-    REQUIRE(facade.open_database(path));
+    DiskFacade facade(dir.path);
     const auto service_id = facade.library()->createService(QStringLiteral("Sunday"));
     REQUIRE(service_id >= 0);
 
     // Break the schema behind the facade's back, as a failing disk or a
     // foreign tool would, so every service query now errors.
-    run_sql(path, {"DROP TABLE service_items", "DROP TABLE services"});
+    run_sql(dir.path / "library.db", {"DROP TABLE service_items", "DROP TABLE services"});
 
     REQUIRE(facade.library()->createService(QStringLiteral("Evening")) == -1);
     REQUIRE_FALSE(facade.library_show().rundown()->openService(service_id));

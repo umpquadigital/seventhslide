@@ -1598,12 +1598,11 @@ namespace {
 /// with a second stack, "Audio", that audio plays on by default.
 struct AudioFacade {
     seventhslide::test::TempDir dir;
-    SessionFacade facade;
+    DiskFacade facade{dir.path};
     QString audio_stack;
 
     AudioFacade()
     {
-        REQUIRE(facade.open_database(dir.path / "library.db"));
         for (const char* name : {"bed.wav", "lobby.wav", "prelude.wav"}) {
             add_tone(name, 1.0);
         }

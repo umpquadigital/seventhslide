@@ -852,8 +852,7 @@ TEST_CASE("A theme edited, undone and redone saves exactly as the same edits mad
 
 TEST_CASE("A clock is offered every timer by name, and follows one in one step", "[app][slide-edit][timers]")
 {
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto first = facade.library()->createService(QStringLiteral("Sabbath"));
     const auto second = facade.library()->createService(QStringLiteral("Vespers"));
     seventhslide::db::TimerRepository timers(*facade.open_library().database());

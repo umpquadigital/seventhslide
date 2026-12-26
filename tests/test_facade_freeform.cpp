@@ -385,13 +385,12 @@ namespace {
 /// A slide editor on a document store of its own: the facade's outputs,
 /// previews and themes, but the documents the test hands it.
 struct StoreEditor {
-    SessionFacade facade;
+    MemoryFacade facade;
     FakeDocumentStore host;
     std::unique_ptr<seventhslide::app::SlideEditSession> edit;
 
     explicit StoreEditor(std::vector<OutputConfig> outputs)
     {
-        REQUIRE(facade.open_memory_database());
         facade.set_outputs(std::move(outputs));
         edit = std::make_unique<seventhslide::app::SlideEditSession>(
             facade.previews(), host, *facade.library_show().themes(), *facade.media());

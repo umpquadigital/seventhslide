@@ -59,14 +59,13 @@ void settle()
 struct Library {
     seventhslide::test::TakingShippedFonts shipped;
     seventhslide::test::TempDir dir;
-    SessionFacade facade;
+    LibrariesFacade facade{dir.path / "data"};
 
     /// The shipped fonts' files, the library's from when it first opened.
     std::size_t shipped_files = 0;
 
     Library()
     {
-        REQUIRE(facade.init_libraries(dir.path / "data"));
         wait_for_shipped();
         shipped_files = files_in(font_folder()).size();
     }
