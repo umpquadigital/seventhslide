@@ -18,10 +18,12 @@ TEST_CASE("Transition from a stored fade", "[model][transition]")
     REQUIRE(off.type == TransitionType::Cut);
     REQUIRE_FALSE(off.plays());
     REQUIRE(off.duration_ms == 500);
+    REQUIRE(off.length_ms() == 0);
 
     const auto on = transition_from_fade(true, 250);
     REQUIRE(on.type == TransitionType::Fade);
     REQUIRE(on.duration_ms == 250);
+    REQUIRE(on.length_ms() == 250);
 
     // Zero duration is a cut even when enabled; a negative one is clamped.
     REQUIRE_FALSE(transition_from_fade(true, 0).plays());

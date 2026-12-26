@@ -16,7 +16,7 @@ FadeConfig fade_config_of(const scene::SceneFrame& frame) noexcept
 {
     FadeConfig cfg = fade_config_from_spec(frame.content_transition);
     if (frame.builds_end_ms > 0) {
-        cfg.duration_ms = std::max(cfg.enable ? cfg.duration_ms : 0, frame.builds_end_ms);
+        cfg.duration_ms = std::max(frame.content_transition.length_ms(), frame.builds_end_ms);
         cfg.enable = true;
     }
     return cfg;

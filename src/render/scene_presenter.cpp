@@ -811,9 +811,7 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
                                    res] { compositor->carry(was, generation, *res); });
             }
             layer.total_ms = layer.content.last_config().duration_ms;
-            layer.slide_ms = layer_frame->content_transition.plays()
-                                 ? layer_frame->content_transition.duration_ms
-                                 : 0;
+            layer.slide_ms = layer_frame->content_transition.length_ms();
             layer.elapsed_ms = 0.0;
             layer.content_clock.start(layer.content.last_config().duration_ms);
         } else if (content_action != FadePresentAction::Noop) {

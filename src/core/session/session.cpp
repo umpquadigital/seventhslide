@@ -1241,14 +1241,9 @@ int Session::transition_ms_on(std::string_view stack_id) const
     }
     int longest = 0;
     for (const auto& [output_id, timing] : stack->program.change_timing(build_context())) {
-        if (timing.content.plays()) {
-            longest = std::max(longest, timing.content.duration_ms);
-        }
         // A step's builds play to their end too.
-        longest = std::max(longest, timing.builds_end_ms);
-        if (timing.background.plays()) {
-            longest = std::max(longest, timing.background.duration_ms);
-        }
+        longest = std::max({longest, timing.content.length_ms(), timing.builds_end_ms,
+                            timing.background.length_ms()});
     }
     return longest;
 }
@@ -1261,7 +1256,7 @@ ByOutput<int> Session::content_change_ms_by_output(std::string_view stack_id) co
         return out;
     }
     for (const auto& [output_id, timing] : stack->program.change_timing(build_context())) {
-        out[output_id] = timing.content.plays() ? timing.content.duration_ms : 0;
+        out[output_id] = timing.content.length_ms();
     }
     return out;
 }

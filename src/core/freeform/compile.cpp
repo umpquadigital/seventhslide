@@ -465,9 +465,7 @@ struct SlideCompile {
 {
     int max_ms = 0;
     for (const auto& obj : objects) {
-        if (obj.transition.plays()) {
-            max_ms = std::max(max_ms, obj.transition.duration_ms);
-        }
+        max_ms = std::max(max_ms, obj.transition.length_ms());
     }
     return max_ms > 0 ? model::Transition{model::TransitionType::Fade, max_ms}
                       : model::Transition{};
