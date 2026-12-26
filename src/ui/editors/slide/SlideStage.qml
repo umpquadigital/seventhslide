@@ -91,10 +91,16 @@ Rectangle {
             return
         const at = stageEdit.selectionStart
         // The words selected go, and what was kept of the selection with them.
-        stageEdit.frozenSelStart = 0
-        stageEdit.frozenSelEnd = 0
+        stageEdit.frozenSel = Qt.point(0, 0)
         stageEdit.remove(at, stageEdit.selectionEnd)
         stageEdit.insert(at, text)
+    }
+    /// Select the words from ``from`` to ``to``, as far as there are any.
+    function selectWords(from, to) {
+        stageEdit.frozenSel = Qt.point(0, 0)
+        stageEdit.select(Math.min(from, stageEdit.length), Math.min(to, stageEdit.length))
+        // A selection that is as it was says nothing.
+        stageEdit.syncSelectionToRoot()
     }
     function selectedText() {
         return stage.dialog.textEditing ? stageEdit.selectedText : ""
@@ -502,8 +508,8 @@ Rectangle {
                 persistentSelection: true
                 horizontalAlignment: stage.dialog.objectAlign(stage.dialog.sel)
                 verticalAlignment: stage.dialog.objectValign(stage.dialog.sel)
-                property int frozenSelStart: 0
-                property int frozenSelEnd: 0
+                /// Where the selection starts (x) and ends (y), kept while the caret is elsewhere.
+                property point frozenSel: Qt.point(0, 0)
 
                 /// The caret takes the type of the words it sits in. A
                 /// TextEdit carries the last text's over new text, and only a
@@ -546,27 +552,21 @@ Rectangle {
                     Qt.callLater(function () {
                         stage.dialog.applyCanvasTextLayout(stageEdit)
                         stage.dialog.editHtmlSuppress = false
-                        if (keepB > keepA) {
-                            stageEdit.select(keepA, keepB)
-                            stageEdit.frozenSelStart = keepA
-                            stageEdit.frozenSelEnd = keepB
-                            stage.dialog.editSelStart = keepA
-                            stage.dialog.editSelEnd = keepB
-                        }
+                        if (keepB > keepA)
+                            stage.selectWords(keepA, keepB)
                     })
                 }
                 function syncSelectionToRoot() {
                     if (!stage.dialog.textEditing || stageEdit.refreshingCaret)
                         return
-                    if (!stageEdit.activeFocus && stageEdit.frozenSelEnd > stageEdit.frozenSelStart) {
-                        stage.dialog.editSelStart = stageEdit.frozenSelStart
-                        stage.dialog.editSelEnd = stageEdit.frozenSelEnd
+                    if (!stageEdit.activeFocus && stageEdit.frozenSel.y > stageEdit.frozenSel.x) {
+                        stage.dialog.editSelStart = stageEdit.frozenSel.x
+                        stage.dialog.editSelEnd = stageEdit.frozenSel.y
                         return
                     }
                     stage.dialog.editSelStart = stageEdit.selectionStart
                     stage.dialog.editSelEnd = stageEdit.selectionEnd
-                    stageEdit.frozenSelStart = stageEdit.selectionStart
-                    stageEdit.frozenSelEnd = stageEdit.selectionEnd
+                    stageEdit.frozenSel = Qt.point(stageEdit.selectionStart, stageEdit.selectionEnd)
                     stage.dialog.editSelTick = stage.dialog.editSelTick + 1
                 }
                 onTextChanged: {
@@ -591,8 +591,7 @@ Rectangle {
                 }
                 onVisibleChanged: {
                     if (visible) {
-                        stageEdit.frozenSelStart = 0
-                        stageEdit.frozenSelEnd = 0
+                        stageEdit.frozenSel = Qt.point(0, 0)
                         stageEdit.reloadHtmlFromRoot()
                         Qt.callLater(function () { stageEdit.forceActiveFocus() })
                     }

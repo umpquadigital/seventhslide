@@ -39,15 +39,28 @@ Item {
     function report(err) {
         return root.error.report(err)
     }
-    /// Make ``change`` to a field's name: whether it went through. It rewrites the
-    /// words that use the field, so a box typed in is kept first, and read again.
-    function changeField(change) {
+    /// Rename the field ``from``, or delete it when ``to`` is "": whether it went
+    /// through. It rewrites the words that use the field, so a box typed in is
+    /// kept first, and read again with the same words selected.
+    function changeField(from, to) {
+        const fields = root.edit.fields
         const typing = root.typing
+        // The words before each end of the selection.
+        let before = [root.dialog.editSelStart, root.dialog.editSelEnd].map(
+                at => root.dialog.textEditDraft.slice(0, at))
         if (typing)
             root.dialog.commitEditLines()
-        const done = root.report(change())
-        if (typing)
+        const done = root.report(to.length ? fields.rename(from, to) : fields.remove(from))
+        if (done) {
+            for (const hide of [false, true])
+                before = before.map(words => words.split(fields.tokenFor(from, hide))
+                                                  .join(to.length ? fields.tokenFor(to, hide) : ""))
+        }
+        if (typing) {
             root.dialog.beginTextEdit(root.dialog.sel)
+            // Once the words drawn again are in.
+            Qt.callLater(() => root.stage.selectWords(before[0].length, before[1].length))
+        }
         return done
     }
     /// ``{name}`` at the caret of the box being typed into; ``hide`` makes it
@@ -159,8 +172,7 @@ Item {
                 iconSource: Icons.url("trash", ink, 2)
                 enabled: root.selectedName.length > 0
                 onClicked: {
-                    const name = root.selectedName
-                    if (root.changeField(() => root.edit.fields.remove(name)))
+                    if (root.changeField(root.selectedName, ""))
                         root.selectedName = ""
                 }
             }
@@ -260,7 +272,7 @@ Item {
                                 const from = fieldRow.name
                                 if (!to.length || to === from)
                                     return
-                                if (root.changeField(() => root.edit.fields.rename(from, to)))
+                                if (root.changeField(from, to))
                                     root.selectedName = to
                             }
                         }
