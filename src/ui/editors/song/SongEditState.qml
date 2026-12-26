@@ -197,71 +197,45 @@ QtObject {
 
     /// Open on the song of rundown item ``id``; it saves to that service only.
     function openItem(id) {
-        if (!state.show || id < 0)
-            return
         const data = state.show.rundown.songItem(id)
-        if (!data || data.itemId === undefined)
-            return
-        state.libraryMode = false
-        state.itemShow = state.show
-        state.openUid = data.uid
-        state.loadFields(data.title || "", data.lyrics || "", data.verseOrder || "")
-        state.loadThemeMap(data)
-        state.loadDetails({})
-        // A service's copy edits its words and how it plays (its key and
-        // capo), not its details; the Key field says what the key moves from.
-        state.keyText = data.key ? String(data.key) : ""
-        state.loadPlay(data)
-        state.showLoaded()
+        if (data.itemId !== undefined)
+            state.openSong(data, false)
     }
 
     /// Open on library song ``id``.
     function openLibrary(id) {
-        if (!state.session || id < 0)
-            return
         const data = state.session.library.getSong(id)
-        if (!data || data.songId === undefined)
-            return
-        state.libraryMode = true
-        state.itemShow = null
-        state.openUid = data.uid
-        state.loadFields(data.title || "", data.lyrics || "", data.verseOrder || "")
-        state.loadDetails(data)
-        state.loadThemeMap(data)
-        state.showLoaded()
+        if (data.songId !== undefined)
+            state.openSong(data, true)
     }
 
     /// Open on a new, empty library song.
     function openNewLibrary() {
-        if (!state.session)
-            return
-        state.libraryMode = true
-        state.itemShow = null
-        state.openUid = ""
-        state.loadFields("", "", "")
-        state.loadDetails({})
-        state.loadThemeMap({})
-        state.showLoaded()
+        state.openSong({}, true)
     }
 
-    /// Open on what was just loaded.
-    function showLoaded() {
-        state.error.clear()
-        state.tab = "lyrics"
-        state.loadedForm = state.savedForm()
-        state.open = true
-    }
-
-    function loadFields(title, lyrics, order) {
+    /// Open on song ``data``, the library's or a service's copy; a new one
+    /// from {}. Of a copy's details only how it plays is shown and saved, and
+    /// its Key field says what its key moves from.
+    function openSong(data, library) {
+        state.libraryMode = library
+        state.itemShow = library ? null : state.show
+        state.openUid = data.uid || ""
         state.verseEditorLoading = true
         state.verseEditorEpoch += 1
-        state.titleText = title
-        state.rawLyrics = lyrics
-        state.rawOrder = order
+        state.titleText = data.title || ""
+        state.rawLyrics = data.lyrics || ""
+        state.rawOrder = data.verseOrder || ""
         state.selectedVerse = -1
         state.draftContent = ""
         state.lyricsMode = "guided"
         state.syncRawToGuided()
+        state.loadDetails(data)
+        state.loadThemeMap(data)
+        state.error.clear()
+        state.tab = "lyrics"
+        state.loadedForm = state.savedForm()
+        state.open = true
     }
 
     /// Details from song ``data``; none of them from {}.
@@ -271,18 +245,13 @@ QtObject {
         state.copyrightText = String(data.copyright || "")
         state.ccliSongNumber = String(data.ccliSongNumber || "")
         state.keyText = String(data.key || "")
-        state.loadPlay(data)
+        state.transposeSteps = Number(data.transpose || 0)
+        state.capoFret = Number(data.capo || 0)
+        state.playSpelling = String(data.playSpelling || "")
         state.meterText = String(data.meter || "")
         state.showCopyright = !!data.showCopyright
         state.topics = (data.topics || []).map(String)
         state.commentsText = String(data.comments || "")
-    }
-
-    /// How ``data`` (a song, or a service's copy of one) is played.
-    function loadPlay(data) {
-        state.transposeSteps = Number(data.transpose || 0)
-        state.capoFret = Number(data.capo || 0)
-        state.playSpelling = String(data.playSpelling || "")
     }
 
     /// Add topic ``text``, unless the song has it already (in any case): as a
