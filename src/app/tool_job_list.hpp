@@ -43,15 +43,14 @@ public:
 
     [[nodiscard]] Entry* find(qint64 id) const
     {
-        const auto it = position(id);
+        const auto it = std::ranges::find(entries_, id, &Entry::id);
         return it == entries_.end() ? nullptr : it->get();
     }
 
     /// Take ``id`` off the list; null when it is not on it.
     [[nodiscard]] std::unique_ptr<Entry> take(qint64 id)
     {
-        const auto it = std::find_if(entries_.begin(), entries_.end(),
-                                     [id](const auto& entry) { return entry->id == id; });
+        const auto it = std::ranges::find(entries_, id, &Entry::id);
         if (it == entries_.end()) {
             return nullptr;
         }
@@ -116,12 +115,6 @@ private:
         bool active = false;
         double fraction = 0.0;
     };
-
-    [[nodiscard]] auto position(qint64 id) const
-    {
-        return std::find_if(entries_.begin(), entries_.end(),
-                            [id](const auto& entry) { return entry->id == id; });
-    }
 
     /// Whether ``entry``'s tool job runs, and how far it has got.
     [[nodiscard]] Shown shown(const Entry& entry, const std::vector<ToolJob>& running) const

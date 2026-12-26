@@ -1,6 +1,7 @@
 #include "seventhslide/build/bible_layout.hpp"
 
 #include "seventhslide/layout/box_font.hpp"
+#include "seventhslide/util/find.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -91,13 +92,11 @@ struct CitationWidth {
     std::size_t from = 0;
     for_each_word(text, [&](std::size_t offset, std::size_t length, bool trailing_space) {
         const auto word = text.substr(offset, length);
-        const auto it = std::find_if(citations.begin(), citations.end(),
-                                     [word](const CitationWidth& c) { return c.ref == word; });
-        if (it != citations.end()) {
+        if (const auto* shown = util::find_by(citations, word, &CitationWidth::ref)) {
             if (offset > from) {
                 w += measurer.measure_width(text.substr(from, offset - from), style);
             }
-            w += it->width_px;
+            w += shown->width_px;
             from = offset + length + (trailing_space ? 1 : 0);
         }
     });
@@ -236,9 +235,7 @@ private:
         bool found = false;
         for_each_word(row, [&](std::size_t offset, std::size_t length, bool /*trailing_space*/) {
             const auto word = row.substr(offset, length);
-            found = found || std::ranges::any_of(citations_, [word](const CitationWidth& c) {
-                return c.ref == word;
-            });
+            found = found || util::find_by(citations_, word, &CitationWidth::ref) != nullptr;
         });
         return found;
     }

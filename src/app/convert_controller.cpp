@@ -525,8 +525,7 @@ void ConvertController::finish(qint64 conversion_id,
         return;
     }
     util::remove_quietly(done->staged);
-    const auto request = std::find_if(requests_.begin(), requests_.end(),
-                                      [&done](const Request& r) { return r.id == done->request_id; });
+    const auto request = std::ranges::find(requests_, done->request_id, &Request::id);
     if (request != requests_.end()) {
         if (filename) {
             request->filenames.push_back(QString::fromStdString(*filename));
