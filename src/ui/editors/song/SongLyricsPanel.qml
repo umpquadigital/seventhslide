@@ -72,39 +72,15 @@ Item {
             verseTools.chordInput.text = VerseEditor.chordAt(verseEditorPane.textEdit)
     }
 
+    /// Load the draft into the verse editor, the cursor at its start; nothing
+    /// with no verse picked.
     function hydrateVerseEditor() {
-        const epoch = ++panel.dialog.verseEditorEpoch
         panel.dialog.verseEditorLoading = true
-        if (!panel.dialog.hasVerseSelection) {
-            VerseEditor.load(verseEditorPane.textEdit, "", panel.dialog.verseBreakLabel())
-            verseEditorPane.chords.refresh()
-            panel.verseFmtBold = false
-            panel.verseFmtItalic = false
-            panel.verseFmtUnderline = false
-            Qt.callLater(function () {
-                if (epoch !== panel.dialog.verseEditorEpoch)
-                    return
-                panel.dialog.verseEditorLoading = false
-            })
-            return
-        }
-        const expected = String(panel.dialog.draftContent || "")
-        VerseEditor.load(verseEditorPane.textEdit, expected, panel.dialog.verseBreakLabel())
-        Qt.callLater(function () {
-            if (epoch !== panel.dialog.verseEditorEpoch)
-                return
-            if (expected.length) {
-                const got = String(VerseEditor.markup(verseEditorPane.textEdit) || "")
-                if (!got.length)
-                    VerseEditor.load(verseEditorPane.textEdit, expected, panel.dialog.verseBreakLabel())
-            }
-            Qt.callLater(function () {
-                if (epoch !== panel.dialog.verseEditorEpoch)
-                    return
-                panel.dialog.verseEditorLoading = false
-                panel.refreshVerseEditorChrome()
-            })
-        })
+        VerseEditor.load(verseEditorPane.textEdit,
+                         panel.dialog.hasVerseSelection ? panel.dialog.draftContent : "",
+                         panel.dialog.verseBreakLabel())
+        panel.dialog.verseEditorLoading = false
+        Qt.callLater(panel.refreshVerseEditorChrome)
     }
 
     function captureVerseEditor() {
