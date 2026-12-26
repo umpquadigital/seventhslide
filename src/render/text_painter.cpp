@@ -75,10 +75,7 @@ namespace {
 [[nodiscard]] double painter_design_scale(const QPainter& painter)
 {
     const QTransform t = painter.worldTransform();
-    const double world = std::hypot(t.m11(), t.m12());
-    const QPaintDevice* dev = painter.device();
-    const double dpr = (dev != nullptr) ? dev->devicePixelRatioF() : 1.0;
-    return world / dpr;
+    return std::hypot(t.m11(), t.m12()) / painter.device()->devicePixelRatioF();
 }
 
 /// Whether the font engine's glyph raster carries the outline's weight at
@@ -150,10 +147,9 @@ void apply_synthetic_embolden(QPainter& painter,
                               const QPainterPath& glyphs,
                               double width_px)
 {
-    // No lower cut-off beyond "does nothing": at preview scale the design-space
-    // thicken lands around a tenth of a device pixel, and dropping it there is
-    // what made faux-bold text vanish in the operator preview while the
-    // audience screen still showed it bold.
+    // No lower cut-off beyond "does nothing": at preview scale the thickening
+    // is around a tenth of a device pixel, and still what tells bold from
+    // regular there.
     if (width_px < 0.01 || glyphs.isEmpty()) {
         return;
     }
