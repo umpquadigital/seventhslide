@@ -104,13 +104,11 @@ ScrollPage {
                     }
                     TableGroove {}
                     // Its glyph, under the Name heading with its name.
-                    Image {
+                    Glyph {
                         Layout.leftMargin: 10
-                        Layout.preferredWidth: 16
-                        Layout.preferredHeight: 16
+                        side: 16
                         source: Icons.url(panel.dialog.priorityIcons[prioRow.modelData],
                                           Style.textSoft, 2)
-                        sourceSize: Qt.size(16, 16)
                     }
                     TableTextCell {
                         Layout.fillWidth: true

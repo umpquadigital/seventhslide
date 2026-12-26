@@ -37,15 +37,13 @@ Rectangle {
             font.pixelSize: Style.fontBody
             font.bold: true
         }
-        Image {
+        Glyph {
             anchors.right: parent.right
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            width: 10
-            height: 10
+            side: 10
             rotation: section.open ? 0 : -90
             source: Icons.url("chevronDown", Style.textCaption, 2)
-            sourceSize: Qt.size(10, 10)
         }
         MouseArea {
             anchors.fill: parent

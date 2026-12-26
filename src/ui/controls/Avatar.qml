@@ -32,14 +32,12 @@ Item {
                ? Qt.rgba(avatar.colour.r, avatar.colour.g, avatar.colour.b, Style.pictureTint)
                : Style.pictureInitialsBg
     }
-    Image {
+    Glyph {
         anchors.centerIn: parent
         visible: avatar.glyph.length > 0 && avatar.image.length === 0
         // About half the disc, and even when it is (odd when it is odd), so
         // the margins around it are whole pixels.
-        width: avatar.size - 2 * Math.floor(avatar.size * 0.225)
-        height: width
-        sourceSize: Qt.size(width, height)
+        side: avatar.size - 2 * Math.floor(avatar.size * 0.225)
         source: avatar.glyph.length ? Icons.url(avatar.glyph, avatar.colour, 2) : ""
     }
     BadgeText {

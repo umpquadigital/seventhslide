@@ -276,16 +276,14 @@ ModalWindow {
                                 Item {
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
-                                    Image {
+                                    Glyph {
                                         id: addressIcon
                                         anchors.left: parent.left
                                         anchors.leftMargin: 10
                                         anchors.verticalCenter: parent.verticalCenter
-                                        width: 14
-                                        height: 14
+                                        side: 14
                                         source: Icons.url("globe", addressRow.modelData.learned ? Style.textCaption
                                                                                                 : Style.textSoft, 2)
-                                        sourceSize: Qt.size(14, 14)
                                     }
                                     Text {
                                         anchors.left: addressIcon.right

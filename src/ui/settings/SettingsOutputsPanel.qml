@@ -139,12 +139,10 @@ Item {
                             Layout.preferredWidth: panel.iconW
                             Layout.fillHeight: true
                             opacity: output.isOn ? 1 : Style.offOpacity
-                            Image {
+                            Glyph {
                                 anchors.centerIn: parent
-                                width: 16
-                                height: 16
+                                side: 16
                                 source: Icons.url(output.icon, Style.textSoft, 2)
-                                sourceSize: Qt.size(16, 16)
                             }
                         }
                         TableGroove {}

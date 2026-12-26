@@ -239,13 +239,11 @@ Rectangle {
             // enough.
             spacing: root.closeUp || (root.squeezed && root.hasIcon && !root.iconOnly) ? 0 : 6
             layoutDirection: root.iconAfter ? Qt.RightToLeft : Qt.LeftToRight
-            Image {
+            Glyph {
                 visible: root.hasIcon
-                width: root._metrics.icon
-                height: root._metrics.icon
+                side: root._metrics.icon
                 anchors.verticalCenter: parent.verticalCenter
                 source: root.iconSource
-                sourceSize: Qt.size(root._metrics.icon, root._metrics.icon)
             }
             Text {
                 id: labelText
@@ -291,12 +289,10 @@ Rectangle {
             color: root.hovered ? Style.btnEdgeHover : Style.btnEdge
         }
 
-        Image {
+        Glyph {
             anchors.centerIn: parent
-            width: 10
-            height: 10
+            side: 10
             source: Icons.url("caret", root.ink)
-            sourceSize: Qt.size(10, 10)
         }
 
         MouseArea {

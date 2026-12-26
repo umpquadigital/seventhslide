@@ -52,13 +52,11 @@ Item {
                 anchors.rightMargin: 8
                 spacing: 6
 
-                Image {
+                Glyph {
                     visible: pane.iconSource.length > 0
-                    Layout.preferredWidth: 14
-                    Layout.preferredHeight: 14
+                    side: 14
                     Layout.alignment: Qt.AlignVCenter
                     source: pane.iconSource
-                    sourceSize: Qt.size(14, 14)
                 }
                 Text {
                     Layout.fillWidth: true

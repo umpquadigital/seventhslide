@@ -211,11 +211,9 @@ Rectangle {
                             border.width: iconBadge.lit ? 0 : 1
                             border.color: Style.cardEdge
 
-                            Image {
+                            Glyph {
                                 anchors.centerIn: parent
-                                width: 12
-                                height: 12
-                                sourceSize: Qt.size(12, 12)
+                                side: 12
                                 source: Icons.url(cardShell.icon,
                                                   iconBadge.lit ? Style.textOnAccent : Style.cardLabel,
                                                   2)

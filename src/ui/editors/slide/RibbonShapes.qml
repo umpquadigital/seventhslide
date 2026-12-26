@@ -37,12 +37,10 @@ Rectangle {
                 width: palette.cellSize
                 height: (palette.height - 2) / 2
                 color: cell.on ? Style.onTint : (hover.containsMouse ? Style.btnGhostHover : "transparent")
-                Image {
+                Glyph {
                     anchors.centerIn: parent
-                    width: palette.glyph
-                    height: palette.glyph
+                    side: palette.glyph
                     source: Icons.url(String(cell.modelData.icon), cell.on ? Style.onInk : Style.text, 2)
-                    sourceSize: Qt.size(palette.glyph, palette.glyph)
                 }
                 HintTip {
                     text: cell.hint

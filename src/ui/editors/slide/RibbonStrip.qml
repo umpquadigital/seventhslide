@@ -52,14 +52,12 @@ Rectangle {
                     height: parent.height
                     color: Style.btnEdge
                 }
-                Image {
+                Glyph {
                     visible: !!cell.modelData.icon
                     anchors.centerIn: parent
-                    width: strip.glyph
-                    height: strip.glyph
+                    side: strip.glyph
                     source: cell.modelData.icon
                             ? Icons.url(cell.modelData.icon, cell.on ? Style.onInk : Style.text, 2) : ""
-                    sourceSize: Qt.size(strip.glyph, strip.glyph)
                 }
                 BadgeText {
                     visible: !cell.modelData.icon

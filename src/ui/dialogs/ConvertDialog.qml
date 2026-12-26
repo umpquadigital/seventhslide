@@ -365,13 +365,11 @@ AppDialog {
                         asynchronous: true
                         sourceSize: Qt.size(192, 108)
                     }
-                    Image {
+                    Glyph {
                         anchors.centerIn: parent
                         visible: !root.thumbSource.length
-                        width: 22
-                        height: 22
+                        side: 22
                         source: Icons.url(root.kind, Style.textCaption)
-                        sourceSize: Qt.size(22, 22)
                     }
                     // Several files: how many, over the first one's picture.
                     Rectangle {

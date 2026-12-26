@@ -41,11 +41,9 @@ Rectangle {
         anchors.rightMargin: Style.menuInset
         spacing: Style.menuGap
 
-        Image {
-            Layout.preferredWidth: 14
-            Layout.preferredHeight: 14
+        Glyph {
+            side: 14
             source: row.iconSource
-            sourceSize: Qt.size(14, 14)
         }
         Text {
             Layout.fillWidth: true
@@ -75,12 +73,10 @@ Rectangle {
             text: qsTr("Frozen")
             tone: "freeze"
         }
-        Image {
+        Glyph {
             visible: row.chosen
-            Layout.preferredWidth: 14
-            Layout.preferredHeight: 14
+            side: 14
             source: Icons.url("check", Style.textBright, 2.5)
-            sourceSize: Qt.size(14, 14)
         }
     }
 

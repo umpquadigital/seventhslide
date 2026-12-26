@@ -77,15 +77,13 @@ ColumnLayout {
                     : address.activeFocus ? Style.focusEdge
                     : (firstClick.containsMouse ? Style.controlEdgeHover : Style.controlEdge)
 
-        Image {
+        Glyph {
             id: globe
             anchors.left: parent.left
             anchors.leftMargin: 10
             anchors.verticalCenter: parent.verticalCenter
-            width: 16
-            height: 16
+            side: 16
             source: Icons.url("globe", Style.textCaption)
-            sourceSize: Qt.size(16, 16)
         }
         TextInput {
             id: address

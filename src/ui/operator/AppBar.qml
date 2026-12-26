@@ -211,15 +211,13 @@ Rectangle {
             enabled: bar.session.ready
             onClicked: bar.syncRequested()
 
-            Image {
+            Glyph {
                 objectName: "syncIcon"
                 anchors.verticalCenter: parent.verticalCenter
-                width: 13
-                height: 13
+                side: 13
                 source: Icons.url("sync", bar.syncState.trouble ? Style.textWarning
                                           : bar.syncState.state === "uptodate" && !bar.syncing
                                             ? Style.runningDot : Style.textCaption)
-                sourceSize: Qt.size(13, 13)
                 // Turning while under way; a turn begun is finished.
                 RotationAnimation on rotation {
                     running: bar.syncing
@@ -583,15 +581,13 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
 
-            Image {
+            Glyph {
                 visible: button.icon.length > 0
                 anchors.verticalCenter: parent.verticalCenter
-                width: 13
-                height: 13
+                side: 13
                 source: button.icon.length
                         ? Icons.url(button.icon, button.on ? Style.onGlyph : button.ink)
                         : ""
-                sourceSize: Qt.size(13, 13)
 
                 // Over the corner, a ring of the button's own colour parting
                 // it from the glyph.
@@ -616,15 +612,13 @@ Rectangle {
                 font.pixelSize: Style.fontSmall
             }
         }
-        Image {
+        Glyph {
             visible: button.caret
             anchors.left: contentRow.right
             anchors.leftMargin: 2
             anchors.verticalCenter: parent.verticalCenter
-            width: 9
-            height: 9
+            side: 9
             source: Icons.url("chevronDown", button.on ? Style.onGlyph : Style.textCaption, 2.5)
-            sourceSize: Qt.size(9, 9)
         }
         MouseArea {
             id: buttonArea
@@ -711,13 +705,11 @@ Rectangle {
             height: 20
             radius: Style.radiusSmall
             color: stopArea.containsMouse ? Style.menuHover : "transparent"
-            Image {
+            Glyph {
                 anchors.centerIn: parent
-                width: 9
-                height: 9
+                side: 9
                 source: Icons.url("close", stopArea.containsMouse ? Style.text : Style.textCaption,
                                   2.5)
-                sourceSize: Qt.size(9, 9)
             }
             MouseArea {
                 id: stopArea

@@ -12,11 +12,9 @@ GroupRow {
     property bool checked: false
     signal toggled()
 
-    Image {
-        Layout.preferredWidth: 14
-        Layout.preferredHeight: 14
+    Glyph {
+        side: 14
         source: Icons.url(row.icon, Style.iconIdle, 2)
-        sourceSize: Qt.size(14, 14)
     }
     Text {
         Layout.fillWidth: true

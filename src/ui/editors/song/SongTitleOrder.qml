@@ -227,14 +227,12 @@ GroupList {
                                     font.pixelSize: Style.fontSmall
                                     font.bold: true
                                 }
-                                Image {
+                                Glyph {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: 10
-                                    height: 10
+                                    side: 10
                                     source: Icons.url("close", chip.themeChip ? Style.chipThemeInkFaint
                                                       : (chip.titleChip ? Style.chipTitleInkFaint
                                                                         : Style.chipVerseInkFaint), 3)
-                                    sourceSize: Qt.size(10, 10)
                                     MouseArea {
                                         anchors.fill: parent
                                         anchors.margins: -4

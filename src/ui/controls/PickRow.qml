@@ -96,13 +96,11 @@ Rectangle {
             visible: leadRow.children.length > 0
             Layout.alignment: Qt.AlignVCenter
         }
-        Image {
+        Glyph {
             visible: row.iconSource.length > 0
-            Layout.preferredWidth: 16
-            Layout.preferredHeight: 16
+            side: 16
             Layout.alignment: Qt.AlignVCenter
             source: row.iconSource
-            sourceSize: Qt.size(16, 16)
         }
         Column {
             id: lines
@@ -143,20 +141,16 @@ Rectangle {
                 elide: Text.ElideRight
             }
         }
-        Image {
+        Glyph {
             visible: row.checked
-            Layout.preferredWidth: 12
-            Layout.preferredHeight: 12
+            side: 12
             source: Icons.url("check", Style.textBright, 2.5)
-            sourceSize: Qt.size(12, 12)
         }
-        Image {
+        Glyph {
             visible: row.trailingArrow
-            Layout.preferredWidth: 10
-            Layout.preferredHeight: 10
+            side: 10
             source: Icons.url("chevronRight", row.selected || row.trail ? Style.textSoft
                                                                        : Style.textFaint, 2.5)
-            sourceSize: Qt.size(10, 10)
         }
     }
     Rectangle {

@@ -56,12 +56,10 @@ Rectangle {
         anchors.centerIn: parent
         spacing: 5
         opacity: button.enabled ? 1 : Style.offOpacity
-        Image {
+        Glyph {
             anchors.verticalCenter: parent.verticalCenter
-            width: 12
-            height: 12
+            side: 12
             source: Icons.url(button.icon, button._ink, 2)
-            sourceSize: Qt.size(12, 12)
         }
         Text {
             visible: button.label.length > 0
@@ -73,12 +71,10 @@ Rectangle {
             font.pixelSize: Style.fontBody
             elide: Text.ElideRight
         }
-        Image {
+        Glyph {
             anchors.verticalCenter: parent.verticalCenter
-            width: 8
-            height: 8
+            side: 8
             source: Icons.url("caret", button._ink)
-            sourceSize: Qt.size(8, 8)
         }
     }
     MouseArea {
