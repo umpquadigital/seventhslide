@@ -752,6 +752,8 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
         if (it != previous.end() && !kept[static_cast<std::size_t>(it - previous.begin())]) {
             kept[static_cast<std::size_t>(it - previous.begin())] = true;
             layer = std::move(*it);
+            // Over or under another than it was.
+            changed = changed || std::cmp_not_equal(it - previous.begin(), layers_.size());
         } else {
             layer.key = key;
             changed = true;

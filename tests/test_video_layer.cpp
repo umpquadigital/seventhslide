@@ -363,6 +363,28 @@ TEST_CASE("A change over a video that comes during another starts from the pictu
     CHECK(step(1.0));
 }
 
+TEST_CASE("Stacks put in another order are painted in it", "[render][video_layer]")
+{
+    seventhslide::test::ensure_qt_application();
+    Asked out;
+    const auto stack = [](const char* id, const char* color) {
+        SceneFrame frame = plain_frame(SceneMode::Song, 320, 180, color);
+        frame.stack_id = id;
+        return frame;
+    };
+    const auto over = [&out](SceneFrame top, const SceneFrame& below) {
+        top.stacked_below.push_back(share_frame(below));
+        return out.presenter.present(share_frame(std::move(top)));
+    };
+    const SceneFrame red = stack("red", "#ff0000");
+    const SceneFrame green = stack("green", "#00ff00");
+    CHECK(over(red, green));
+    CHECK(seventhslide::test::centre(out.layers().image) == QColor(Qt::red));
+    CHECK_FALSE(over(red, green));
+    CHECK(over(green, red));
+    CHECK(seventhslide::test::centre(out.layers().image) == QColor(Qt::green));
+}
+
 TEST_CASE("Words and the video under them are of one moment", "[render][video_layer]")
 {
     seventhslide::test::ensure_qt_application();
