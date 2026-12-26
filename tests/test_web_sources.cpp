@@ -121,11 +121,8 @@ TEST_CASE("A web page in a service plays as it was added", "[app][web]")
 
     REQUIRE(add_web_page(*facade.library_show().rundown(), id));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
-    const auto row = facade.library_show().rundown()->items()->index(0);
-    CHECK(facade.library_show().rundown()->items()->data(row, seventhslide::app::ServiceItemModel::TitleRole).toString()
-          == QStringLiteral("Welcome"));
-    CHECK(facade.library_show().rundown()->items()->data(row, seventhslide::app::ServiceItemModel::ItemTypeRole).toString()
-          == QStringLiteral("web"));
+    CHECK(rundown_row(facade, 0, ServiceItemModel::TitleRole).toString() == QStringLiteral("Welcome"));
+    CHECK(rundown_row(facade, 0, ServiceItemModel::ItemTypeRole).toString() == QStringLiteral("web"));
 
     // The library's page changes; the service keeps what it added.
     REQUIRE(facade.webLibrary()->savePage(id, {{QStringLiteral("url"),
@@ -143,10 +140,7 @@ TEST_CASE("A web page in a service plays as it was added", "[app][web]")
     REQUIRE(facade.webLibrary()->moveItems({QVariant(a), QVariant(b)}, folder).isEmpty());
     REQUIRE(add_web_folder(*facade.library_show().rundown(), folder));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 3);
-    CHECK(facade.library_show().rundown()->items()->data(facade.library_show().rundown()->items()->index(2),
-                                      seventhslide::app::ServiceItemModel::TitleRole)
-              .toString()
-          == QStringLiteral("b.example.com"));
+    CHECK(rundown_row(facade, 2, ServiceItemModel::TitleRole).toString() == QStringLiteral("b.example.com"));
 }
 
 TEST_CASE("The controller says why a live page is not showing", "[app][web]")

@@ -19,6 +19,8 @@
 
 #include <cmath>
 
+using seventhslide::test::call;
+
 namespace {
 
 constexpr const char* k_gallery_qml = R"QML(
@@ -76,16 +78,11 @@ struct GalleryWindow {
 
     [[nodiscard]] QString ids(const char* list) const
     {
-        QVariant out;
-        REQUIRE(QMetaObject::invokeMethod(window, "ids", Q_RETURN_ARG(QVariant, out),
-                                          Q_ARG(QVariant, view->property(list))));
-        return out.toString();
+        return call(window, "ids", view->property(list)).toString();
     }
     [[nodiscard]] bool call_bool(const char* method) const
     {
-        QVariant out;
-        REQUIRE(QMetaObject::invokeMethod(window, method, Q_RETURN_ARG(QVariant, out)));
-        return out.toBool();
+        return call(window, method).toBool();
     }
 };
 

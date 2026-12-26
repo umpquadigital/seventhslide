@@ -11,6 +11,7 @@
 #include "pixel_compare.hpp"
 #include "test_qml.hpp"
 #include "test_qt_app.hpp"
+#include "ui_test_helpers.hpp"
 
 #include <QColor>
 #include <QSet>
@@ -25,6 +26,7 @@
 #include <vector>
 
 using seventhslide::app::IconImageProvider;
+using seventhslide::test::call;
 namespace glyphs = seventhslide::app::glyphs;
 
 namespace {
@@ -45,20 +47,12 @@ public:
 
     QString url(const QString& kind, const QString& ink) const
     {
-        QVariant out;
-        const bool ok = QMetaObject::invokeMethod(
-            object_, "url", Q_RETURN_ARG(QVariant, out),
-            Q_ARG(QVariant, kind), Q_ARG(QVariant, ink));
-        REQUIRE(ok);
-        return out.toString();
+        return call(object_, "url", kind, ink).toString();
     }
 
     QString styled(const QString& kind) const
     {
-        QVariant out;
-        REQUIRE(QMetaObject::invokeMethod(object_, "styled", Q_RETURN_ARG(QVariant, out),
-                                          Q_ARG(QVariant, kind)));
-        return out.toString();
+        return call(object_, "styled", kind).toString();
     }
 
     seventhslide::test::QmlScene& scene() { return scene_; }
