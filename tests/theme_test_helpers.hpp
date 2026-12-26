@@ -81,13 +81,11 @@ inline nlohmann::json flat_style(nlohmann::json style)
     return style;
 }
 
-/// A resolved look from flat body keys.
-inline theme::ResolvedTheme resolved_from_flat(const nlohmann::json& flat,
-                                               int canvas_width = 1920,
-                                               int canvas_height = 1080)
+/// A resolved look from flat body keys, on the canvas they describe.
+inline theme::ResolvedTheme resolved_from_flat(const nlohmann::json& flat)
 {
     const auto text = flat_style(flat);
-    return theme::resolve_styles(text, text, {canvas_width, canvas_height});
+    return theme::resolve_styles(text, text, geom::k_reference_canvas);
 }
 
 /// The box fixed-size chrome gets: anchored top-left, wide enough for its text.
@@ -126,10 +124,10 @@ inline theme::Element clock_element(std::string id,
 }
 
 /// The song verse indicator.
-inline theme::Element indicator_element(double x = 10, double y = 1000, int font_size = 30)
+inline theme::Element indicator_element()
 {
     theme::Element el;
-    el.object = chrome_box(freeform::ObjectType::Indicator, x, y, font_size, 2.5);
+    el.object = chrome_box(freeform::ObjectType::Indicator, 10, 1000, 30, 2.5);
     el.object.id = "te_indicator";
     el.object.z = 10;
     el.binding = theme::ElementBinding::Indicator;
@@ -138,10 +136,10 @@ inline theme::Element indicator_element(double x = 10, double y = 1000, int font
 }
 
 /// The playing video's remaining-time countdown.
-inline theme::Element countdown_element(double x = 10, double y = 50, int font_size = 30)
+inline theme::Element countdown_element()
 {
     theme::Element el;
-    el.object = chrome_box(freeform::ObjectType::Clock, x, y, font_size, 3.0);
+    el.object = chrome_box(freeform::ObjectType::Clock, 10, 50, 30, 3.0);
     el.object.id = "te_countdown";
     el.object.z = 20;
     el.binding = theme::ElementBinding::Countdown;

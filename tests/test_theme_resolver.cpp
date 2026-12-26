@@ -59,23 +59,14 @@ OutputConfig make_fixture_output(const nlohmann::json& doc)
 ThemeSelection selection_from_json(const nlohmann::json& s)
 {
     ThemeSelection sel;
-    const auto mode = s.at("mode").get<std::string>();
-    sel.from_service = mode == "service";
-    if (sel.from_service) {
-        const auto item = s.value("service_item_type", std::string{});
-        sel.kind = seventhslide::model::content_kind_from_string(item);
-    } else {
-        sel.kind = seventhslide::model::content_kind_from_string(mode);
-    }
-    sel.service_themes = seventhslide::theme::service_themes_from_json(
-        s.value("service_theme_map", nlohmann::json::object()));
+    sel.from_service = s.at("mode") == "service";
+    sel.kind = seventhslide::model::content_kind_from_string(
+        s.at(sel.from_service ? "service_item_type" : "mode").get<std::string>());
+    sel.service_themes = seventhslide::theme::service_themes_from_json(s.at("service_theme_map"));
     // As the app reads a content's own map: only what that content may hold.
     sel.content_themes = seventhslide::theme::OutputThemeMap::from_json(
-        s.value("content_theme_map", nlohmann::json::object()),
-        seventhslide::theme::categories_for(sel.kind));
-    if (s.contains("theme_priority") && s["theme_priority"].is_array()) {
-        sel.theme_priority = s["theme_priority"].get<std::vector<std::string>>();
-    }
+        s.at("content_theme_map"), seventhslide::theme::categories_for(sel.kind));
+    sel.theme_priority = s.at("theme_priority").get<std::vector<std::string>>();
     return sel;
 }
 
@@ -117,11 +108,8 @@ TEST_CASE("ThemeResolver matches the golden fixture", "[theme]")
     }
 }
 
-TEST_CASE("a text theme's title-slide switch wins over the output's", "[theme][title]")
+TEST_CASE("a song theme's title-slide switch is on unless the theme turns it off", "[theme][title]")
 {
-    // The switch lives on the text theme - that is where the operator sets it -
-    // so the cascade has to let the theme layer override the output's default.
-    // The output value still applies to a theme that says nothing.
     OutputConfig oc{.name = "Main",
                     .song_themes = {ThemeEntry{"t_off", "Off", {{"show_title_slides", false}}},
                                     ThemeEntry{"t_quiet", "Quiet", {{"font_size", 48}}}},
