@@ -5,7 +5,7 @@ import "../js/Reorder.js" as Reorder
 // One drag-to-reorder over a list: the row held, the slot it would drop
 // into, and what its floating ghost shows. A row's press drives it (a
 // ReorderMouseArea, or a list's own); the list draws the insert line at
-// ``insertBefore`` and fades row ``from`` while ``active``. The drag keeps
+// ``insertBefore`` and fades the row held while ``active``. The drag keeps
 // ``ghost`` under the pointer; the list's owner moves the row on ``moved``.
 QtObject {
     id: drag
@@ -19,9 +19,11 @@ QtObject {
     /// content. Null for equal rows (``rowHeight``, ``rowGap``).
     property ListView view: null
 
-    /// The row pressed, or -1.
+    /// The row pressed, by its number then, or -1.
     property int from: -1
-    /// The slot it would drop into (0 to count), or -1.
+    /// The slot it would drop into (0 to count), or -1. As the ``view``'s
+    /// rows come and go it stays before the row it is before; other rows
+    /// altogether leave none.
     property int insertBefore: -1
     /// The pointer has left the row: a drag, not a click. The ghost shows.
     property bool active: false
@@ -37,6 +39,20 @@ QtObject {
 
     /// Row ``from`` was dropped where it lands at index ``to``.
     signal moved(int from, int to)
+
+    // A property, as a QtObject has no default property to hold it.
+    readonly property Connections rowsWatch: Connections {
+        target: drag.view ? drag.view.model : null
+        function onRowsInserted(parent, first, last) {
+            if (first <= drag.insertBefore)
+                drag.insertBefore += last - first + 1
+        }
+        function onRowsRemoved(parent, first, last) {
+            if (first < drag.insertBefore)
+                drag.insertBefore -= Math.min(last + 1, drag.insertBefore) - first
+        }
+        function onModelReset() { drag.insertBefore = -1 }
+    }
 
     function press(index) {
         drag.from = index
@@ -55,11 +71,16 @@ QtObject {
     /// The pointer is at ``along`` down the rows (across, in a horizontal
     /// ``view``), and at (x, y) in ``item``.
     function follow(along, item, itemX, itemY) {
+        if (drag.ghost)
+            drag.placeGhost(item, itemX, itemY)
+        // The rows as they are now: the drag ends when the one held is gone.
+        if (drag.view)
+            drag.view.forceLayout()
+        if (!drag.active)
+            return
         drag.insertBefore = drag.view
                 ? Reorder.slotInView(drag.view, along)
                 : Reorder.slotByPitch(drag.count, drag.rowHeight, drag.rowGap, along)
-        if (drag.ghost)
-            drag.placeGhost(item, itemX, itemY)
     }
 
     /// Put ``ghost`` under the pointer, at (x, y) in ``item``, held where the

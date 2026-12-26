@@ -88,6 +88,7 @@ ListView {
         }
         ListInsertGuard {
             view: itemList
+            keepsPressedRow: true
         }
 
         // Empty-list / container cue while dragging from the library.
@@ -167,7 +168,7 @@ ListView {
             width: ListView.view.width - Style.scrollGutter(ListView.view)
             readonly property bool isDivider: row.itemType === "divider"
             readonly property bool isDragging: itemList.dragActive
-                    && (itemList.reorder.from === row.itemIndex
+                    && (rowDrag.dragging
                         || (itemList.dragMoveCount > 1
                             && itemList.panel.itemSelection.contains(row.itemId)))
             readonly property bool uiSelected: itemList.panel.itemSelection.contains(row.itemId)
@@ -426,20 +427,22 @@ ListView {
                         if (rowDrag.dragging) {
                             // Over a stack's tab it goes there, or nowhere: no
                             // place in the list.
-                            if (itemList.panel.trackRowStackDrop(itemList.reorder.from, rowDrag,
+                            if (itemList.panel.trackRowStackDrop(row.itemId, rowDrag,
                                                                  mouse.x, mouse.y).length) {
                                 itemList.reorder.insertBefore = -1
                                 itemList.reorder.placeGhost(rowDrag, mouse.x, mouse.y)
                                 return
                             }
-                            itemList.reorder.follow(cy, rowDrag, mouse.x, mouse.y)
+                            // Read before the list may lay the row out anew.
                             const viewY = rowDrag.mapToItem(itemList, mouse.x, mouse.y).y
+                            itemList.reorder.follow(cy, rowDrag, mouse.x, mouse.y)
                             MultiSelect.autoScrollView(itemList, viewY)
                         }
                     }
                     onReleased: function(mouse) {
                         if (rowDrag.dragging) {
-                            itemList.panel.finishItemDrag(!!(mouse.modifiers & Qt.ShiftModifier),
+                            itemList.panel.finishItemDrag(row.itemId,
+                                                          !!(mouse.modifiers & Qt.ShiftModifier),
                                                           rowDrag, mouse.x, mouse.y)
                         } else {
                             itemList.endRowDrag()
