@@ -398,3 +398,34 @@ TEST_CASE("A machine's hardware reads back what it has, and leaves out what it i
     CHECK(read.ndi == std::vector<std::string>{"CAM"});
     CHECK(MachineHardware::from_json("nothing") == MachineHardware{});
 }
+
+TEST_CASE("A machine's report keeps 64 of each thing it lists, and no text over 256 bytes", "[db][signage]")
+{
+    using seventhslide::model::MachineHardware;
+    // What is left out does not count toward the 64.
+    json devices = json::array({{{"label", "no id"}}, {{"id", ""}}, 7});
+    json screens = json::array({{{"label", "no key"}}, {{"key", ""}}, 7});
+    json sources = json::array({"", 4, ""});
+    for (int i = 1; i <= 70; ++i) {
+        const auto name = std::to_string(i);
+        devices.push_back({{"id", name}});
+        screens.push_back({{"key", name}});
+        sources.push_back(name);
+    }
+    const auto many = MachineHardware::from_json({{"displays", screens}, {"sound", devices}, {"ndi", sources}});
+    REQUIRE(many.displays.size() == 64);
+    CHECK(many.displays.back().key == "64");
+    REQUIRE(many.sound.size() == 64);
+    CHECK(many.sound.back().id == "64");
+    REQUIRE(many.ndi.size() == 64);
+    CHECK(many.ndi.back() == "64");
+
+    const std::string longest(256, 'x');
+    const auto texts = MachineHardware::from_json(
+        {{"sound", json::array({{{"id", longest + "x"}}, {{"id", longest}, {"label", longest + "x"}}})},
+         {"ndi", json::array({longest + "x", longest})}});
+    REQUIRE(texts.sound.size() == 1);
+    CHECK(texts.sound.front().id == longest);
+    CHECK(texts.sound.front().label.empty());
+    CHECK(texts.ndi == std::vector<std::string>{longest});
+}
