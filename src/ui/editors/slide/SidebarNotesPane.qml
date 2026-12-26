@@ -21,13 +21,7 @@ Rectangle {
         width: parent.width - 2
         height: 26
         color: Style.wellHead
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: 1
-            color: Style.groupRule
-        }
+        EdgeRule {}
         Text {
             x: 10
             anchors.verticalCenter: parent.verticalCenter

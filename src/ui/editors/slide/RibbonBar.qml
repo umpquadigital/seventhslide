@@ -41,13 +41,7 @@ Rectangle {
         onShownWidthChanged: if (slot.shownWidth >= 0) bar.tabWidth = slot.shownWidth
     }
 
-    Rectangle {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        height: 1
-        color: Style.wellEdge
-    }
+    EdgeRule { color: Style.wellEdge }
     Flickable {
         id: strip
         anchors.fill: parent

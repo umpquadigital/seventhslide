@@ -21,12 +21,8 @@ Rectangle {
     opacity: row.lifted ? 0.4 : 1
     z: row.dropAbove || row.dropBelow ? 1 : 0
 
-    Rectangle {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        height: 1
-        color: Style.groupRule
+    EdgeRule {
+        atTop: true
         visible: !row.Positioner.isFirstItem
     }
     Rectangle {

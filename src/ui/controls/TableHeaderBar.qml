@@ -17,13 +17,7 @@ Rectangle {
     implicitHeight: 30
     color: Style.wellHead
 
-    Rectangle {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        height: 1
-        color: Style.groupRule
-    }
+    EdgeRule {}
     RowLayout {
         id: row
         anchors.fill: parent

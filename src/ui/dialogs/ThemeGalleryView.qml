@@ -334,13 +334,7 @@ Item {
                                         color: Style.textCaption
                                         font.pixelSize: Style.fontSmall
                                     }
-                                    Rectangle {
-                                        anchors.left: parent.left
-                                        anchors.right: parent.right
-                                        anchors.bottom: parent.bottom
-                                        height: 1
-                                        color: Style.groupEdge
-                                    }
+                                    EdgeRule { color: Style.groupEdge }
                                 }
 
                                 // The defaults it holds; under the pointer, the

@@ -45,13 +45,7 @@ Item {
             Layout.preferredHeight: 30
             color: Style.wellHead
 
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: 1
-                color: Style.groupRule
-            }
+            EdgeRule {}
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 10
