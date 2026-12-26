@@ -279,7 +279,7 @@ TEST_CASE("theme_library stamps created_at on create and duplicate", "[theme]")
     auto created = create_theme(oc, ThemeKind::Song, "Dated");
     REQUIRE(created.ok);
     const auto stamp = created.theme.created_at;
-    REQUIRE(stamp.size() >= 19);
+    REQUIRE(stamp.size() == 19);
     REQUIRE(stamp[10] == 'T');
 
     auto dup = create_theme(oc, ThemeKind::Song, "", nlohmann::json::object(), nlohmann::json(),
