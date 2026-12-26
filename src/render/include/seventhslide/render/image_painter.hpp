@@ -1,7 +1,8 @@
 #pragma once
 
-// Image-mode content painter - themed area + object-fit.
-// Distinct from background images (background_painter.hpp). Seam: Qt Gui.
+// The object stack, one object or one step of a change at a time, and the
+// Image-mode picture in its themed area. Distinct from background images
+// (background_painter.hpp). Seam: Qt Gui.
 
 #include "seventhslide/model/transition.hpp"
 #include "seventhslide/render/background_painter.hpp"
@@ -33,22 +34,14 @@ void paint_image_media(QPainter& painter,
                        const scene::SceneFrame& frame,
                        const PaintContext& ctx = {});
 
-/// Paint the whole object stack (design px), back to front in the frame's
-/// ``scene::paint_order``. Text, image, shape and clock objects all paint
-/// here - a theme's elements and a Freeform deck's alike.
-/// ``ctx.now``, ``ctx.video_clock`` and ``ctx.clock_timers`` only reach clock
-/// objects.
-/// Each object is one element of ``ctx.rasters``. As the frame is once its
-/// builds have played (an object going by an exit is gone), or with
-/// ``builds_at_ms``, each object with builds as they have it that far into
-/// the change into the frame, in its place in the stack.
-void paint_scene_objects(QPainter& painter,
-                         const scene::SceneFrame& frame,
-                         const PaintContext& ctx = {},
-                         std::optional<double> builds_at_ms = std::nullopt);
-
-/// One object of a frame on a ``canvas`` big, as ``paint_scene_objects``
-/// paints it. ``ctx.video_clock`` is its frame's (``video_clock_of``).
+/// One object of a frame, of any type (design px), on a ``canvas`` big: a
+/// theme's element and a Freeform deck's alike. What stands still of it is
+/// kept in ``ctx.rasters``. It is as its builds leave it (one going by an exit
+/// is gone), or with ``builds_at_ms``, as they have it that far into the
+/// change into the frame.
+/// ``ctx.now``, ``ctx.video_clock`` and ``ctx.clock_timers`` only reach a
+/// clock. The caller sets the last two to the frame's own (``video_clock_of``,
+/// ``SceneFrame::clock_timers``), and clips to the canvas.
 void paint_scene_object(QPainter& painter,
                         const scene::SceneObject& obj,
                         const QSizeF& canvas,

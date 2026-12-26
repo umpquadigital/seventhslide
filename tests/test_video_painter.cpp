@@ -5,7 +5,6 @@
 #include "scene_object_helpers.hpp"
 #include "test_qt_app.hpp"
 
-#include <seventhslide/render/image_painter.hpp>
 #include <seventhslide/render/media_painter.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/source_frames.hpp>
@@ -116,11 +115,9 @@ SceneFrame countdown_frame(const std::string& source)
 
 QImage paint_objects(const SceneFrame& frame, const SourceFrames* frames)
 {
-    QImage out = solid_image({200, 100}, QColor(0, 0, 0));
-    QPainter p(&out);
-    seventhslide::render::paint_scene_objects(p, frame, {.source_frames = frames});
-    p.end();
-    return out;
+    seventhslide::render::SceneResources res;
+    res.source_frames = frames;
+    return seventhslide::render::render_scene_frame_image(frame, 200, 100, Qt::black, res);
 }
 
 bool any_light(const QImage& img)

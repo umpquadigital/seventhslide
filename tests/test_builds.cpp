@@ -15,6 +15,7 @@
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/render/image_painter.hpp>
+#include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/render/source_frames.hpp>
 #include <seventhslide/session/player_controller.hpp>
@@ -629,12 +630,8 @@ TEST_CASE("A video object paints its player's picture in its box", "[builds][vid
     so.object = clip;
     so.plays = true;
     frame.objects = {so};
-    const auto paint = [&](const seventhslide::render::PaintContext& ctx) {
-        QImage img = solid_image({200, 100}, Qt::white);
-        QPainter p(&img);
-        seventhslide::render::paint_scene_objects(p, frame, ctx);
-        p.end();
-        return img;
+    const auto paint = [&](const seventhslide::render::SceneResources& res) {
+        return seventhslide::render::render_scene_frame_image(frame, 200, 100, Qt::white, res);
     };
     // Before its first picture: a black plate in its box, nothing beside it.
     QImage none = paint({});
@@ -644,9 +641,9 @@ TEST_CASE("A video object paints its player's picture in its box", "[builds][vid
     QImage red = solid_image({16, 9}, Qt::red, QImage::Format_RGB32);
     seventhslide::render::SourceFrames sources{
         {seventhslide::scene::video_object_key("/static/videos/clip.mp4"), {red, {}}}};
-    seventhslide::render::PaintContext ctx;
-    ctx.source_frames = &sources;
-    const QImage shown = paint(ctx);
+    seventhslide::render::SceneResources res;
+    res.source_frames = &sources;
+    const QImage shown = paint(res);
     CHECK(shown.pixelColor(150, 50) == QColor(Qt::red));
     CHECK(seventhslide::render::frame_sources_of(frame).size() == 1);
 }
@@ -713,7 +710,6 @@ TEST_CASE("A video's click comes before its exit, and a clip has one player", "[
 TEST_CASE("A Wipe holds for a text box's words", "[builds][render]")
 {
     seventhslide::test::ensure_qt_application();
-    auto frame = plain_frame(seventhslide::scene::SceneMode::Empty, 400, 100);
     seventhslide::scene::SceneObject so;
     so.id = "words";
     seventhslide::layout::OverlayBox box{{0, 0, 400, 100}, {.text_align = "left"}};
@@ -723,11 +719,10 @@ TEST_CASE("A Wipe holds for a text box's words", "[builds][render]")
                   .direction = seventhslide::model::TransitionDirection::Left,
                   .start_ms = 0,
                   .duration_ms = 1000}};
-    frame.objects = {so};
     QImage img = solid_image({400, 100}, Qt::black);
     {
         QPainter p(&img);
-        seventhslide::render::paint_scene_objects(p, frame, {}, 500.0);
+        seventhslide::render::paint_scene_object(p, so, {400, 100}, {}, 500.0);
     }
     const auto lit = [&](int from, int to) {
         return seventhslide::test::count_pixels_in(img, QRect(from, 0, to - from, 100),
