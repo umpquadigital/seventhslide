@@ -49,6 +49,8 @@ Rectangle {
             root.failed(err)
     }
 
+    // A layout leaves the list its size while the panel is hidden or collapsed
+    // in a column, so the cards are where they were scrolled to when it is back.
     ColumnLayout {
         anchors.fill: parent
         anchors.leftMargin: 8
