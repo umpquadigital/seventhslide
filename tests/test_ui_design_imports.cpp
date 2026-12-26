@@ -7,6 +7,7 @@
 #include "canvas_test_helpers.hpp"
 #include "facade_helpers.hpp"
 #include "file_test_helpers.hpp"
+#include "freeform_test_helpers.hpp"
 #include "slide_edit_session.hpp"
 #include "freeform_library_controller.hpp"
 #include "library_models.hpp"
@@ -57,6 +58,7 @@ using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::newest_freeform;
 using seventhslide::test::laid_out;
+using seventhslide::test::linked_doc;
 using seventhslide::test::list_view_of;
 using seventhslide::test::point_in;
 using seventhslide::test::qml_object;
@@ -1089,19 +1091,9 @@ TEST_CASE("The canvas draws a linked box as the output does", "[ui][freeform]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
-    auto doc = seventhslide::freeform::make_document("Gaps", {facade.library_show().session().primary_output()->id});
-    doc.line_control = true;
-    doc.cues = {seventhslide::freeform::Cue{.id = "c1", .text = "Verse one"},
-                seventhslide::freeform::Cue{.id = "c2", .text = "Verse two"}};
-    auto& deck = doc.decks[0];
-    deck.line_to_slide = {0, 0};
-    deck.cue_flow = {{.id = "c2", .gap_above = 30}};
-    seventhslide::freeform::Object text;
-    text.id = "t1";
-    text.w = 1600;
-    text.h = 900;
-    text.cue_linked = true;
-    deck.slides[0].objects.push_back(text);
+    auto doc = linked_doc({"Verse one", "Verse two"}, {0, 0});
+    doc.decks[0].output_id = facade.library_show().session().primary_output()->id;
+    doc.decks[0].cue_flow = {{.id = "c2", .gap_above = 30}};
     seventhslide::model::FreeformItem item{.name = "Gaps", .document = doc.to_json()};
     const auto id = facade.freeform_repo()->create_item(item);
 

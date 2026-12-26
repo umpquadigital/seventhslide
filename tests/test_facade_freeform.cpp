@@ -4,6 +4,7 @@
 
 #include "canvas_test_helpers.hpp"
 #include "fixture_files.hpp"
+#include "freeform_test_helpers.hpp"
 #include "session_facade_fixture.hpp"
 
 #include "freeform_model_test_helpers.hpp"
@@ -29,6 +30,7 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 using namespace seventhslide::test::facade;
 using seventhslide::app::finish_preview;
 using seventhslide::test::fixtures_dir;
+using seventhslide::test::linked_doc;
 using seventhslide::test::load_json;
 
 namespace {
@@ -1277,18 +1279,9 @@ TEST_CASE("The Freeform canvas leaves the room a linked box keeps between its li
           "[app][freeform]")
 {
     MemoryFacade facade;
-    auto doc = seventhslide::freeform::make_document("Gaps", {facade.library_show().session().primary_output()->id});
-    doc.line_control = true;
-    doc.cues = {seventhslide::freeform::Cue{.id = "c1", .text = "Verse one"},
-                seventhslide::freeform::Cue{.id = "c2", .text = "Verse two"}};
-    auto& deck = doc.decks[0];
-    deck.line_to_slide = {0, 0};
-    deck.cue_flow = {{.id = "c2", .gap_above = 30}};
-    seventhslide::freeform::Object box;
-    box.w = 1600;
-    box.h = 900;
-    box.cue_linked = true;
-    deck.slides[0].objects.push_back(box);
+    auto doc = linked_doc({"Verse one", "Verse two"}, {0, 0});
+    doc.decks[0].output_id = facade.library_show().session().primary_output()->id;
+    doc.decks[0].cue_flow = {{.id = "c2", .gap_above = 30}};
 
     const auto id = store_freeform(facade, "Gaps", doc.to_json());
     REQUIRE(facade.slideEdit()->openFreeform(id));
