@@ -213,9 +213,7 @@ TEST_CASE("A program's outputs, stacks and themes are its own, and the library's
 TEST_CASE("A program opened has its theme galleries' thumbs made ahead, as the library has",
           "[app][programs][previews]")
 {
-    const seventhslide::test::TempDir dir;
-    MemoryFacade facade;
-    facade.set_media_root(dir.path);
+    MediaFacade facade;
     facade.warm_galleries();
     REQUIRE(facade.openProgram(make_program(facade, QStringLiteral("Lobby"))).isEmpty());
     auto& themes = *facade.shown_show().themes();

@@ -533,8 +533,7 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
 TEST_CASE("The Build preview draws pictures from the library open now",
           "[app][slide-edit][builds]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Other")).isEmpty());
     auto* edit = facade.slideEdit();
     // Each library has a picture of the same name, of its own colour, on a
@@ -554,8 +553,7 @@ TEST_CASE("The Build preview draws pictures from the library open now",
 TEST_CASE("The Build preview draws a picture that arrives after it played without it",
           "[app][slide-edit][builds]")
 {
-    const seventhslide::test::TempDir dir;
-    LibrariesFacade facade(dir.path / "data");
+    InOwnFolder<LibrariesFacade> facade;
     auto* edit = facade.slideEdit();
     open_with_background(facade, edit, "late.png");
     // Not here yet: the slide plays without it.
@@ -971,8 +969,7 @@ TEST_CASE("The Fields window's new names and tokens come from the session",
 TEST_CASE("A background theme copy that fails at once is reported to the caller alone",
           "[app][slide-edit][freeform]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
     auto* edit = facade.slideEdit();
     REQUIRE(edit->openFreeform(id));

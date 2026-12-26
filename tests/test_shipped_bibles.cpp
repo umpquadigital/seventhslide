@@ -43,6 +43,7 @@ using seventhslide::app::take_shipped_bibles_into;
 using seventhslide::db::BibleRepository;
 using seventhslide::db::Database;
 using seventhslide::test::DiskFacade;
+using seventhslide::test::InOwnFolder;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::wait_until;
 
@@ -218,8 +219,7 @@ TEST_CASE("Every shipped Bible reads in full, named for its abbreviation", "[bib
 TEST_CASE("A library takes a copy of the shipped Bibles once, and its own stay", "[bible][app]")
 {
     const ShippedFixtures shipped;
-    const seventhslide::test::TempDir tmp;
-    DiskFacade facade(tmp.path);
+    InOwnFolder<DiskFacade> facade;
     BibleRepository bibles(*facade.open_library().database());
     // This program ships none: the library opened takes nothing, and has not
     // had its copy.

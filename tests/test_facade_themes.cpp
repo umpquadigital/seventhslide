@@ -1429,8 +1429,7 @@ TEST_CASE("A theme thumb kept on disk is drawn again once a font it names comes,
           "another font",
           "[app][themes][thumbs][fonts]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     REQUIRE_FALSE(facade.media_root().empty());
     facade.fonts()->set_may_reload([] { return true; });
     const std::string wide(seventhslide::test::k_fixture_wide);

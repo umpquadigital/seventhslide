@@ -4,7 +4,6 @@
 #include "facade_helpers.hpp"
 #include "file_test_helpers.hpp"
 #include "rundown_adds.hpp"
-#include "test_temp_dir.hpp"
 
 #include <seventhslide/freeform/media_refs.hpp>
 #include <seventhslide/db/database.hpp>
@@ -31,7 +30,7 @@ using seventhslide::db::MediaKind;
 using seventhslide::db::MediaRepository;
 using seventhslide::db::ServiceRepository;
 using seventhslide::test::memory_library;
-using seventhslide::test::MemoryFacade;
+using seventhslide::test::MediaFacade;
 using seventhslide::test::write_file;
 
 namespace {
@@ -254,10 +253,8 @@ TEST_CASE("Playback references answer per kind for a whole folder in one pass",
 
 TEST_CASE("Deleting images keeps files that a service or Freeform still shows", "[app][media][refs]")
 {
-    MemoryFacade facade;
-    const seventhslide::test::TempDir tmp;
-    const auto& root = tmp.path;
-    facade.set_media_root(root);
+    MediaFacade facade;
+    const auto root = facade.media_root();
     auto* media = facade.media_repo();
 
     for (const char* fn : {"in-folder-item.png", "in-freeform.png", "orphan.png", "solo.png", "in-fill.png",
@@ -329,10 +326,8 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
 TEST_CASE("Deleting a video folder hides a video a service plays until nothing does",
           "[app][media][refs]")
 {
-    MemoryFacade facade;
-    const seventhslide::test::TempDir tmp;
-    const auto& root = tmp.path;
-    facade.set_media_root(root);
+    MediaFacade facade;
+    const auto root = facade.media_root();
     auto* media = facade.media_repo();
 
     write_file(root / "videos" / "used.mp4", "x");
@@ -385,10 +380,8 @@ TEST_CASE("Deleting a video folder hides a video a service plays until nothing d
 TEST_CASE("Deleting a file a signage program shows or plays hides it, as for a service",
           "[app][media][refs][signage]")
 {
-    MemoryFacade facade;
-    const seventhslide::test::TempDir tmp;
-    const auto& root = tmp.path;
-    facade.set_media_root(root);
+    MediaFacade facade;
+    const auto root = facade.media_root();
     auto* media = facade.media_repo();
     for (const char* fn : {"lobby.png", "in-slides.png"}) {
         write_file(root / "images" / fn, "x");

@@ -908,8 +908,7 @@ TEST_CASE("A Freeform tile drawn before its font came is drawn again once it has
           "another font",
           "[app][freeform][thumbs][fonts]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     facade.fonts()->set_may_reload([] { return true; });
     const std::string wide(seventhslide::test::k_fixture_wide);
     // The library has no font of it: its text shows the stand-in.
@@ -1157,8 +1156,7 @@ TEST_CASE("A song saved as Freeform waits for a font still on its way", "[app][f
 TEST_CASE("A Bible passage saved as Freeform waits for its theme's font still on its way",
           "[app][freeform][fonts]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
+    InOwnFolder<DiskFacade> facade;
     facade.fonts()->set_may_reload([] { return true; });
 
     // The Bible theme in a font whose row has come and whose file has not.
