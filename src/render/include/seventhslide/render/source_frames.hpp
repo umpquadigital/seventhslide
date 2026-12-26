@@ -14,6 +14,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace seventhslide::render {
@@ -53,6 +54,9 @@ using SourceFrames = std::map<std::string, SourceFrame, std::less<>>;
 [[nodiscard]] const SourceClock* video_clock_of(const scene::SceneFrame& frame,
                                                 const SourceFrames* frames);
 
+/// The source of ``frame``'s own video, web page or live source; empty when its
+/// mode shows none. Points into ``frame``.
+[[nodiscard]] std::string_view media_source_of(const scene::SceneFrame& frame);
 /// The sources ``frame`` itself shows: its stack's layer alone.
 [[nodiscard]] std::vector<std::string> layer_sources_of(const scene::SceneFrame& frame);
 /// The sources ``frame`` and the stacks below it show.

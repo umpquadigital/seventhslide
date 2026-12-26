@@ -644,7 +644,7 @@ const QImage* video_layer_of(const ScenePresentation& pres, int width, int heigh
     if (pres.current == nullptr) {
         return nullptr;
     }
-    // What moves by itself, and a video among it that is itself not changing.
+    // What moves by itself, and a picture among it that is itself not changing.
     std::size_t moving = 0;
     const QImage* video = nullptr;
     const auto add = [&](const LayerPresentation& layer) {
@@ -653,9 +653,10 @@ const QImage* video_layer_of(const ScenePresentation& pres, int width, int heigh
                 moving += layer_sources_of(*frame).size() + (counts_video_down(*frame) ? 1 : 0);
             }
         }
-        if (!layer.content_fading() && layer.current->mode == scene::SceneMode::Video
-            && layer.current->video) {
-            video = source_image(res.source_frames, layer.current->video->source);
+        if (const QImage* own = source_image(res.source_frames, media_source_of(*layer.current));
+            own != nullptr && !layer.content_fading()
+            && !live_shown_clear(*layer.current, res.source_frames)) {
+            video = own;
         }
     };
     const auto is_video = [](const scene::SceneBackground& bg) {

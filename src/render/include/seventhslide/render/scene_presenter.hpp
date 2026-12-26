@@ -174,10 +174,11 @@ public:
     void request(PresenterSeat& seat, QSize size, const QColor& letterbox, const OutputView& view,
                  QObject* context, std::function<void(QImage)> done);
 
-    /// ``request`` for a window that, with ``draws_video``, draws a video
-    /// itself where it can (``video_layer_of``): a new picture of the video
-    /// then paints nothing else again. A shape another seat asks for in one
-    /// picture, or cuts a part from, is painted in one for both.
+    /// ``request`` for a window that, with ``draws_video``, draws a video, a
+    /// web page or a live source itself where it can (``video_layer_of``): a
+    /// new picture of it then paints nothing else again. A shape another seat
+    /// asks for in one picture, or cuts a part from, is painted in one for
+    /// both.
     void request_layers(PresenterSeat& seat, QSize size, const QColor& letterbox,
                         const OutputView& view, bool draws_video, QObject* context,
                         std::function<void(PresentedLayers)> done);

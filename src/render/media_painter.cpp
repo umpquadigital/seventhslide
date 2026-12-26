@@ -39,14 +39,15 @@ void paint_source_media(QPainter& painter, const scene::SceneFrame& frame, const
     if (frame.is_blank) {
         return;
     }
-    const auto paint = [&](const auto& media, std::string_view fit, VideoLayer* layer = nullptr) {
+    const auto paint = [&](const auto& media, std::string_view fit) {
         const QRectF area = media_area_rect(frame);
         if (media.area.enabled && area.isValid()) {
-            paint_plate(painter, area, source_image(ctx.source_frames, media.source), fit, layer);
+            paint_plate(painter, area, source_image(ctx.source_frames, media.source), fit,
+                        ctx.video_layer);
         }
     };
     if (frame.mode == scene::SceneMode::Video && frame.video && !frame.video->url.empty()) {
-        paint(*frame.video, "contain", ctx.video_layer);
+        paint(*frame.video, "contain");
     } else if (frame.mode == scene::SceneMode::Web && frame.web) {
         paint(*frame.web, frame.web->fit);
     } else if (frame.mode == scene::SceneMode::Live && frame.live

@@ -13,15 +13,7 @@ void add_layer_sources(const scene::SceneFrame& f, std::vector<std::string>& out
             out.push_back(source);
         }
     };
-    if (f.mode == scene::SceneMode::Video && f.video) {
-        add(f.video->source);
-    }
-    if (f.mode == scene::SceneMode::Web && f.web) {
-        add(f.web->source);
-    }
-    if (f.mode == scene::SceneMode::Live && f.live) {
-        add(f.live->source);
-    }
+    add(std::string(media_source_of(f)));
     for (const auto& obj : f.objects) {
         if (obj.object && obj.object->type == canvas::ObjectType::Video) {
             if (const auto url = canvas::object_media_url(*obj.object)) {
@@ -32,6 +24,20 @@ void add_layer_sources(const scene::SceneFrame& f, std::vector<std::string>& out
 }
 
 }  // namespace
+
+std::string_view media_source_of(const scene::SceneFrame& frame)
+{
+    if (frame.mode == scene::SceneMode::Video && frame.video) {
+        return frame.video->source;
+    }
+    if (frame.mode == scene::SceneMode::Web && frame.web) {
+        return frame.web->source;
+    }
+    if (frame.mode == scene::SceneMode::Live && frame.live) {
+        return frame.live->source;
+    }
+    return {};
+}
 
 std::vector<std::string> layer_sources_of(const scene::SceneFrame& frame)
 {
