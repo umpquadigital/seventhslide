@@ -42,20 +42,10 @@ Item {
     /// The tabs on the strip, in order, as Settings left them on this computer.
     readonly property list<string> shownTabIds:
         LibraryTabs.shown(root.session.libraryTabLayout.tabOrder, root.session.libraryTabLayout.hiddenTabs)
-    readonly property list<string> tabTitles: {
-        const titles = []
-        for (let i = 0; i < root.shownTabIds.length; ++i)
-            titles.push(root.tabs[root.tabIndexOf(root.shownTabIds[i])].title)
-        return titles
-    }
 
     /// The index of the tab ``id`` names; Songs for one there is not.
     function tabIndexOf(id) {
-        for (let i = 0; i < root.tabs.length; ++i) {
-            if (root.tabs[i].tabId === id)
-                return i
-        }
-        return 0
+        return Math.max(0, root.tabs.findIndex(tab => tab.tabId === id))
     }
 
     // The tab showing when the app last closed, on this computer; the strip's
@@ -91,8 +81,7 @@ Item {
     readonly property bool canAdd: root.activeTab.canAdd
 
     function clearSelection() {
-        for (let i = 0; i < root.tabs.length; ++i)
-            root.tabs[i].clearSelection()
+        root.tabs.forEach(tab => tab.clearSelection())
     }
 
     /// A tab-strip click: leave the tab showing and enter ``idx``, with
@@ -166,7 +155,7 @@ Item {
         // panel's heading.
         PanelTabStrip {
             Layout.fillWidth: true
-            titles: root.tabTitles
+            titles: root.shownTabIds.map(id => root.tabs[root.tabIndexOf(id)].title)
             pageLimit: root.stripTabCount
             currentIndex: root.shownTabIds.indexOf(root.activeTab.tabId)
             onTabClicked: index => root.selectTab(root.tabIndexOf(root.shownTabIds[index]))
@@ -217,37 +206,21 @@ Item {
                         icon: "plus"
                         enabled: root.sessionReady
                         menuOpen: createMenu.visible
-                        onClicked: {
-                            const choices = root.activeTab.createChoices
-                            if (choices.length === 1 && !root.activeTab.offersNewFolder)
-                                root.activeTab.createChosen(choices[0].id)
-                            else
-                                createMenu.toggle()
-                        }
+                        onClicked: createMenu.choose()
 
                         // The tab's ways to create (a new song, or one
                         // from this computer; media from this computer or
                         // the internet), then a new folder where it has
                         // folders.
-                        AppMenu {
+                        ChoiceMenu {
                             id: createMenu
                             objectName: "createMenu"
                             anchorItem: createButton
-                            Repeater {
-                                model: root.activeTab.createChoices
-                                delegate: MenuItemRow {
-                                    required property var modelData
-                                    icon: modelData.icon || ""
-                                    label: modelData.label
-                                    onTriggered: {
-                                        createMenu.close()
-                                        root.activeTab.createChosen(modelData.id)
-                                    }
-                                }
-                            }
+                            choices: root.activeTab.createChoices
+                            more: root.activeTab.offersNewFolder
+                            onChosen: id => root.activeTab.createChosen(id)
                             MenuRule {
                                 visible: root.activeTab.offersNewFolder
-                                         && root.activeTab.createChoices.length > 0
                             }
                             MenuItemRow {
                                 visible: root.activeTab.offersNewFolder
@@ -530,12 +503,15 @@ Item {
     component ChoiceMenu: AppMenu {
         id: choiceMenu
         property var choices: []
+        /// It has rows of its own after the choices, so it opens for one
+        /// choice too.
+        property bool more: false
         signal chosen(string id)
 
         /// Its button was pressed: run the only choice at once, or open or
         /// close the menu of them.
         function choose() {
-            if (choiceMenu.choices.length === 1)
+            if (choiceMenu.choices.length === 1 && !choiceMenu.more)
                 choiceMenu.chosen(choiceMenu.choices[0].id)
             else
                 choiceMenu.toggle()
