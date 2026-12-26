@@ -82,9 +82,7 @@ public:
     /// The window's dock layout (where its panels sit).
     [[nodiscard]] app::DockLayout* dock_layout() const
     {
-        auto* layout = window_->findChild<app::DockLayout*>();
-        REQUIRE(layout != nullptr);
-        return layout;
+        return need(window_->findChild<app::DockLayout*>());
     }
 
     // The first instance of a QML-defined component, by its file name. One
@@ -155,8 +153,7 @@ public:
     // Settings, opened at its page ``page`` and laid out.
     QQuickItem* open_settings(const char* page) const
     {
-        auto* settings = qobject_cast<QQuickItem*>(find_component("AppSettingsDialog"));
-        REQUIRE(settings != nullptr);
+        auto* settings = need(qobject_cast<QQuickItem*>(find_component("AppSettingsDialog")));
         call(settings, "openPage", QString::fromLatin1(page));
         laid_out(window());
         return settings;

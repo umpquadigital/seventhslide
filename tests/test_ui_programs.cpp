@@ -42,6 +42,7 @@ using namespace seventhslide::test::rundown_adds;
 
 using Catch::Matchers::ContainsSubstring;
 using seventhslide::db::SignageRepository;
+using seventhslide::test::need;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::call;
 using seventhslide::test::date_parts;
@@ -77,8 +78,7 @@ TEST_CASE("Configure Programs deletes a service or a program once asked", "[ui][
     OperatorUi ui(facade);
     QObject* window = ui.find_component("ServicePickerDialog");
     const auto say_yes = [window](const char* title) {
-        QObject* ask = seventhslide::test::dialog_titled(window, QString::fromLatin1(title));
-        REQUIRE(ask != nullptr);
+        QObject* ask = need(seventhslide::test::dialog_titled(window, QString::fromLatin1(title)));
         REQUIRE(ask->property("open").toBool());
         CHECK(ask->property("acceptLabel").toString() == QStringLiteral("Delete"));
         CHECK(ask->property("danger").toBool());
@@ -129,8 +129,7 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     CHECK(settings->property("open").toBool());
     settings->setProperty("draftName", QStringLiteral("Lobby"));
     settings->setProperty("draftZone", QStringLiteral("Europe/London"));
-    auto* auto_send = visible_named(qobject_cast<QQuickItem*>(settings), "programAutoSendSwitch");
-    REQUIRE(auto_send != nullptr);
+    auto* auto_send = need(visible_named(qobject_cast<QQuickItem*>(settings), "programAutoSendSwitch"));
     CHECK_FALSE(auto_send->property("checked").toBool());
     seventhslide::test::click(ui.window(), seventhslide::test::centre_of(auto_send));
     QTest::qWait(20);
@@ -160,7 +159,6 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     QTest::qWait(20);
     REQUIRE(facade.shown_show().stacks()->stacks().size() == 2);
     const QObject* panel = ui.find_component("ServicePanel");
-    REQUIRE(panel != nullptr);
     CHECK_FALSE(panel->property("itemStacksShown").toBool());
     CHECK(visible_named(content, "serviceSendButton") == nullptr);
     CHECK(visible_named(content, "stackTargetButton") == nullptr);
@@ -170,8 +168,7 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     QTest::qWait(20);
 
     // The menu beside its name has Configure programs, and nothing of a service's.
-    auto* name_menu = visible_named(content, "serviceMenuButton");
-    REQUIRE(name_menu != nullptr);
+    auto* name_menu = need(visible_named(content, "serviceMenuButton"));
     seventhslide::test::click(ui.window(), seventhslide::test::centre_of(name_menu));
     const auto menu_row = [&](const char* text) {
         return seventhslide::test::visible_text_under(content, QString::fromUtf8(text));
@@ -371,20 +368,17 @@ TEST_CASE("A program's service panel is its schedule: each entry says how it pla
     CHECK(panel->property("scheduleShown").toBool());
     auto* window_item = qobject_cast<QQuickItem*>(panel);
     // The entry's row says how long it plays, and when.
-    auto* line = visible_named(window_item, "entryLine");
-    REQUIRE(line != nullptr);
+    auto* line = need(visible_named(window_item, "entryLine"));
     CHECK(line->property("text").toString() == QStringLiteral("8 s a step · Now – Forever"));
     REQUIRE(visible_named(window_item, "entrySettingsButton") != nullptr);
     // Run is the Controller's, in Auto's place.
     QObject* controller = ui.find_component("ControllerColumn");
-    auto* run = visible_named(qobject_cast<QQuickItem*>(controller), "runScheduleButton");
-    REQUIRE(run != nullptr);
+    auto* run = need(visible_named(qobject_cast<QQuickItem*>(controller), "runScheduleButton"));
 
     // Entry Settings on the selected entry: a step of under a second is
     // refused as it is typed.
     const auto entry_id = show.session().service_items().front().item_id.value_or(-1);
-    QObject* selection = panel->property("itemSelection").value<QObject*>();
-    REQUIRE(selection != nullptr);
+    QObject* selection = need(panel->property("itemSelection").value<QObject*>());
     call(selection, "selectOnly", qint64{entry_id});
     CHECK(panel->property("canSetEntry").toBool());
     call(panel, "toolEntrySettings");
@@ -398,8 +392,7 @@ TEST_CASE("A program's service panel is its schedule: each entry says how it pla
     // A start typed as Service Settings' date is: today, at nine, until
     // changed; February 30 is no date, and a time left out is asked for. A
     // start gone by, so Run schedule plays it below.
-    auto* starts = settings->property("starts").value<QObject*>();
-    REQUIRE(starts != nullptr);
+    auto* starts = need(settings->property("starts").value<QObject*>());
     call(starts, "choose", true, call(settings, "today"));
     CHECK(starts->property("at").toString().endsWith(QStringLiteral("T09:00:00")));
     // Its day, month and year fields show.
@@ -505,8 +498,7 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
         return visible_named(card, row)->property("hint").toString().toStdString();
     };
     const auto press = [&](const char* name) {
-        auto* button = visible_named(card, name);
-        REQUIRE(button != nullptr);
+        auto* button = need(visible_named(card, name));
         seventhslide::test::click(ui.window(), seventhslide::test::centre_of(button));
     };
     const auto enabled = [&](const char* name) { return visible_named(card, name)->isEnabled(); };
@@ -672,8 +664,7 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
 
     // Settings › Signage: the machine, and its destinations.
     QQuickItem* app_settings = ui.open_settings("signage");
-    auto* machine_list = visible_named(app_settings, "machineList");
-    REQUIRE(machine_list != nullptr);
+    auto* machine_list = need(visible_named(app_settings, "machineList"));
     CHECK(machine_list->property("count").toInt() == 1);
     QObject* signage = need_qml_object(app_settings, "SettingsSignageState");
     // The search leaves the machines whose names have its words.
@@ -684,8 +675,7 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     QTest::qWait(20);
     CHECK(machine_list->property("count").toInt() == 1);
     // Picked: Edit, and nothing to stop.
-    auto* edit = visible_named(app_settings, "machineEditButton");
-    REQUIRE(edit != nullptr);
+    auto* edit = need(visible_named(app_settings, "machineEditButton"));
     CHECK_FALSE(edit->isEnabled());
     call(signage, "pick", QStringLiteral("lobby"));
     QTest::qWait(20);
@@ -762,8 +752,7 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     auto* page_item = qobject_cast<QQuickItem*>(page);
     // Its items under its name; and, sent nowhere, in use on no machine.
     CHECK(seventhslide::test::visible_text_under(page_item, QStringLiteral("1 item")) != nullptr);
-    auto* in_use = item_named(page_item, QStringLiteral("programInUse"));
-    REQUIRE(in_use != nullptr);
+    auto* in_use = need(item_named(page_item, QStringLiteral("programInUse")));
     CHECK_FALSE(in_use->property("checked").toBool());
     // The search leaves the programs it names; one it leaves out is not
     // picked.
@@ -773,19 +762,16 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     page->setProperty("search", QStringLiteral("lob"));
     CHECK(page->property("canOpen").toBool());
     // Send, by its glyph alone, between Delete and New.
-    auto* send_button = visible_named(page_item, "programSendButton");
-    REQUIRE(send_button != nullptr);
+    auto* send_button = need(visible_named(page_item, "programSendButton"));
     CHECK(send_button->property("label").toString().isEmpty());
     CHECK(send_button->x() > visible_named(page_item, "programDeleteButton")->x());
     CHECK(send_button->x() < visible_named(page_item, "programNewButton")->x());
-    auto* thumb = item_named(page_item, QStringLiteral("programThumb"));
-    REQUIRE(thumb != nullptr);
+    auto* thumb = need(item_named(page_item, QStringLiteral("programThumb")));
     CHECK(thumb->property("source").toString().startsWith(QStringLiteral("image://programthumb/")));
 
     // Send: the machine's screen shows the program's one output, as it was
     // never sent there.
-    QObject* send = OperatorUi::component_under(window, "SendProgramDialog");
-    REQUIRE(send != nullptr);
+    QObject* send = need(OperatorUi::component_under(window, "SendProgramDialog"));
     call(send, "openFor", QVariant::fromValue(program), QStringLiteral("Lobby"), QStringLiteral("lobby"));
     QTest::qWait(20);
     CHECK(send->property("open").toBool());
@@ -798,8 +784,7 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
                                                  screen.value(QStringLiteral("name")).toString())
           != nullptr);
     // Nothing picked for it: nothing to send.
-    auto* output_field = visible_named(qobject_cast<QQuickItem*>(send), "sendDestinationOutput");
-    REQUIRE(output_field != nullptr);
+    auto* output_field = need(visible_named(qobject_cast<QQuickItem*>(send), "sendDestinationOutput"));
     REQUIRE(QMetaObject::invokeMethod(output_field, "picked", Q_ARG(QVariant, QString())));
     CHECK(send->property("routes").toMap() == QVariantMap{{dest, QString()}});
     CHECK_FALSE(send->property("acceptEnabled").toBool());

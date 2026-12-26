@@ -25,6 +25,7 @@
 
 using seventhslide::test::DiskFacade;
 using seventhslide::test::LibrariesFacade;
+using seventhslide::test::need;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::call;
 using seventhslide::test::centre_of;
@@ -61,8 +62,7 @@ struct GeneralTab {
     {
         dialog = ui.find_component("OutputEditDialog");
         state = need_qml_object(dialog, "OutputEditState");
-        panel = qobject_cast<QQuickItem*>(qml_object(dialog, "OutputGeneralPanel"));
-        REQUIRE(panel != nullptr);
+        panel = need(qobject_cast<QQuickItem*>(qml_object(dialog, "OutputGeneralPanel")));
         open();
         shell = need_qml_object(dialog, "WindowShell");
     }
@@ -389,8 +389,7 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
     // Custom… puts the keyboard in the width, the size kept until it is typed.
     tab.pick("Custom…");
     CHECK(tab.canvas() == QStringLiteral("1080x1920"));
-    QQuickItem* typing = ui.window()->activeFocusItem();
-    REQUIRE(typing != nullptr);
+    QQuickItem* typing = need(ui.window()->activeFocusItem());
     CHECK(typing->inherits("QQuickTextInput"));
     CHECK(typing->property("text").toString() == QStringLiteral("1080"));
 
@@ -410,9 +409,7 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
     REQUIRE(tab.state->setProperty("canvasH", QStringLiteral("1080")));
 
     // Its button turns it on its side.
-    QQuickItem* swap = visible_button_under(tab.panel, QStringLiteral("canvasSwapSides"));
-    REQUIRE(swap != nullptr);
-    click(ui.window(), centre_of(swap));
+    click(ui.window(), centre_of(need(visible_button_under(tab.panel, QStringLiteral("canvasSwapSides")))));
     CHECK(tab.canvas() == QStringLiteral("1080x2560"));
     CHECK(tab.fields_show() == QStringLiteral("1080x2560"));
     CHECK(tab.field("detail") == QStringLiteral("0.42:1"));

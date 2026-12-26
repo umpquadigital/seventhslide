@@ -31,6 +31,7 @@
 using seventhslide::app::AudioMeterItem;
 using seventhslide::app::MixerController;
 using seventhslide::test::DiskFacade;
+using seventhslide::test::need;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
@@ -99,8 +100,7 @@ TEST_CASE("The Audio Mixer sits under Outputs, a strip per stack", "[ui][audio]"
 
     // The fader: pressed below the handle, it jumps there and the level falls;
     // a double-click is 0 dB again.
-    QQuickItem* fader = visible_qml_items_of(main, "VerticalFader").value(0);
-    REQUIRE(fader != nullptr);
+    QQuickItem* fader = need(visible_qml_items_of(main, "VerticalFader").value(0));
     const QPoint low = fader->mapToScene(QPointF(fader->width() / 2, fader->height() * 0.6)).toPoint();
     click(ui.window(), low);
     const double pressed = mixer.library_mix().stack("main").gain_db;
@@ -128,8 +128,7 @@ TEST_CASE("A mixer strip's fader and meter stand by the scale's own marks", "[ui
     OperatorUi ui(facade);
     MixerController& mixer = *facade.library_show().mixer();
     QQuickItem* main = strip_of(ui, mixer.stacks(), 0);
-    QQuickItem* fader = visible_qml_items_of(main, "VerticalFader").value(0);
-    REQUIRE(fader != nullptr);
+    QQuickItem* fader = need(visible_qml_items_of(main, "VerticalFader").value(0));
     const auto meters = visible_items_of(main, "seventhslide::app::AudioMeterItem");
     REQUIRE(meters.size() == 1);
     QQuickItem* meter = meters.front();
@@ -140,8 +139,7 @@ TEST_CASE("A mixer strip's fader and meter stand by the scale's own marks", "[ui
                                     std::pair{-std::numeric_limits<double>::infinity(), "−∞"}}) {
         INFO("mark " << label);
         REQUIRE(mixer.setGainDb(QStringLiteral("stack"), QStringLiteral("main"), db).isEmpty());
-        QQuickItem* mark = seventhslide::test::visible_text_under(main, QString::fromUtf8(label));
-        REQUIRE(mark != nullptr);
+        QQuickItem* mark = need(seventhslide::test::visible_text_under(main, QString::fromUtf8(label)));
         const double mark_y = mark->mapToScene(QPointF(0, mark->height() / 2)).y();
         // The line across the handle's middle.
         const double handle_y = fader->mapToScene(QPointF(0, fader->property("handleY").toReal()
@@ -186,14 +184,12 @@ TEST_CASE("Horizontal, the Audio Mixer's faders run left to right", "[ui][audio]
     CHECK_FALSE(mixer.library_mix().stack("main").muted);
 
     // The fader, the meter and the scale agree along the row.
-    QQuickItem* fader = visible_qml_items_of(main, "VerticalFader").value(0);
-    REQUIRE(fader != nullptr);
+    QQuickItem* fader = need(visible_qml_items_of(main, "VerticalFader").value(0));
     const auto meters = visible_items_of(main, "seventhslide::app::AudioMeterItem");
     REQUIRE(meters.size() == 1);
     QQuickItem* meter = meters.front();
     REQUIRE(mixer.setGainDb(QStringLiteral("stack"), QStringLiteral("main"), -20.0).isEmpty());
-    QQuickItem* mark = seventhslide::test::visible_text_under(main, QStringLiteral("−20"));
-    REQUIRE(mark != nullptr);
+    QQuickItem* mark = need(seventhslide::test::visible_text_under(main, QStringLiteral("−20")));
     const double mark_x = mark->mapToScene(QPointF(mark->width() / 2, 0)).x();
     const auto handle = [&] {
         return fader->mapToScene(QPointF(fader->width() / 2,
@@ -244,10 +240,8 @@ TEST_CASE("Horizontal, the Audio Mixer's faders run left to right", "[ui][audio]
             }
         }
         CHECK(marks == (size == std::string_view("narrow") ? 3 : 6));
-        QQuickItem* name = seventhslide::test::visible_text_under(main, QStringLiteral("Main"));
-        QQuickItem* level = seventhslide::test::visible_text_under(main, QStringLiteral("0.0 dB"));
-        REQUIRE(name != nullptr);
-        REQUIRE(level != nullptr);
+        QQuickItem* name = need(seventhslide::test::visible_text_under(main, QStringLiteral("Main")));
+        QQuickItem* level = need(seventhslide::test::visible_text_under(main, QStringLiteral("0.0 dB")));
         const QRectF lane = fader->mapRectToScene(QRectF(QPointF(), fader->size()));
         const QRectF level_at = level->mapRectToScene(QRectF(QPointF(), level->size()));
         const QPoint button = button_of(main, "audio");
@@ -293,8 +287,7 @@ TEST_CASE("The Audio Mixer's Outputs tab, and the tab kept for next time", "[ui]
         OperatorUi ui(facade);
         QTest::qWait(50);
         QQuickItem* panel = dock_panel(ui, QStringLiteral("mixer"));
-        QQuickItem* tab = seventhslide::test::visible_text_under(panel, QStringLiteral("Outputs"));
-        REQUIRE(tab != nullptr);
+        QQuickItem* tab = need(seventhslide::test::visible_text_under(panel, QStringLiteral("Outputs")));
         click(ui.window(), centre_of(tab));
         CHECK(mixer.shownTab() == QStringLiteral("outputs"));
         // Main's output strip, on Listen as a new library starts it.
@@ -325,8 +318,7 @@ TEST_CASE("The Audio Mixer's meters read the engine while they show", "[ui][audi
     QQuickItem* main = strip_of(ui, mixer.stacks(), 0);
     const auto meters = visible_items_of(main, "seventhslide::app::AudioMeterItem");
     REQUIRE(meters.size() == 1);
-    auto* meter = qobject_cast<AudioMeterItem*>(meters.front());
-    REQUIRE(meter != nullptr);
+    auto* meter = need(qobject_cast<AudioMeterItem*>(meters.front()));
     CHECK(std::isinf(meter->reading().level_db[0]));
 
     // Playing on Main, its meter rises.
@@ -353,8 +345,7 @@ TEST_CASE("The Audio Mixer's strips run down to the panel's foot", "[ui][audio]"
     DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     laid_out(ui.window());
-    auto* panel = qobject_cast<QQuickItem*>(ui.find_component("AudioMixerPanel"));
-    REQUIRE(panel != nullptr);
+    auto* panel = need(qobject_cast<QQuickItem*>(ui.find_component("AudioMixerPanel")));
     QQuickItem* strips = list_view_of(panel, facade.library_show().mixer()->stacks());
     REQUIRE(strips->height() > 0);
     const double foot = strips->mapToItem(panel, QPointF(0, strips->height())).y();

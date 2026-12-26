@@ -22,6 +22,7 @@
 #include <cmath>
 
 using seventhslide::test::call;
+using seventhslide::test::need;
 
 namespace {
 
@@ -74,8 +75,7 @@ struct GalleryWindow {
                          QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/")),
                          {{QStringLiteral("facade"), QVariant::fromValue(&facade)}}));
         REQUIRE(window != nullptr);
-        view = window->property("view").value<QObject*>();
-        REQUIRE(view != nullptr);
+        view = need(window->property("view").value<QObject*>());
     }
 
     [[nodiscard]] QString ids(const char* list) const
@@ -172,16 +172,13 @@ TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui
                       + row.value(QStringLiteral("count")).toString();
     }
     CHECK(counts == QStringList{QStringLiteral("live:2"), QStringLiteral("stage:1")});
-    QObject* menu = g.view->findChild<QObject*>(QStringLiteral("themeTagMenu"));
-    REQUIRE(menu != nullptr);
+    QObject* menu = need(g.view->findChild<QObject*>(QStringLiteral("themeTagMenu")));
     call(menu, "toggle");
     QTest::qWait(30);
     REQUIRE(g.view->property("menuOpen").toBool());
     CHECK(g.view->property("searchFocused").toBool());
-    auto* list = qobject_cast<QQuickItem*>(menu->findChild<QObject*>(QStringLiteral("tagMenuList")));
-    REQUIRE(list != nullptr);
-    QQuickItem* live = visible_text_under(list, QStringLiteral("live"));
-    REQUIRE(live != nullptr);
+    auto* list = need(qobject_cast<QQuickItem*>(menu->findChild<QObject*>(QStringLiteral("tagMenuList"))));
+    QQuickItem* live = need(visible_text_under(list, QStringLiteral("live")));
     CHECK(visible_text_under(list, QStringLiteral("2")) != nullptr);
 
     // A tag picked narrows the cards, leaves the list for a chip and keeps
@@ -191,8 +188,7 @@ TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui
     CHECK(g.view->property("filterTags").toStringList() == QStringList{QStringLiteral("live")});
     CHECK(g.ids("matches") == QStringLiteral("a,b"));
     CHECK(g.view->property("menuOpen").toBool());
-    auto* chips = qobject_cast<QQuickItem*>(menu->findChild<QObject*>(QStringLiteral("tagMenuChips")));
-    REQUIRE(chips != nullptr);
+    auto* chips = need(qobject_cast<QQuickItem*>(menu->findChild<QObject*>(QStringLiteral("tagMenuChips"))));
     CHECK(visible_text_under(chips, QStringLiteral("live")) != nullptr);
     CHECK(visible_text_under(list, QStringLiteral("live")) == nullptr);
     toggle("STAGE");  // any case: as the catalog spells it
@@ -276,11 +272,9 @@ TEST_CASE("Theme gallery view centres its empty state in the well", "[ui][galler
         }
     }
     REQUIRE(grid != nullptr);
-    QQuickItem* title = visible_text_under(window->contentItem(), QStringLiteral("No matches"));
-    QQuickItem* caption = visible_text_under(window->contentItem(),
-                                             QStringLiteral("Nothing matches the search or filter."));
-    REQUIRE(title != nullptr);
-    REQUIRE(caption != nullptr);
+    QQuickItem* title = need(visible_text_under(window->contentItem(), QStringLiteral("No matches")));
+    QQuickItem* caption = need(
+        visible_text_under(window->contentItem(), QStringLiteral("Nothing matches the search or filter.")));
 
     // Centred in the cards' area, both lines inside it: not centred in what
     // the area scrolls, which with no cards is only their padding tall.
@@ -297,8 +291,7 @@ TEST_CASE("Theme gallery view centres its empty state in the well", "[ui][galler
 TEST_CASE("Theme gallery view closes its tag menu when asked", "[ui][gallery]")
 {
     GalleryWindow g;
-    QObject* menu = g.view->findChild<QObject*>(QStringLiteral("themeTagMenu"));
-    REQUIRE(menu != nullptr);
+    QObject* menu = need(g.view->findChild<QObject*>(QStringLiteral("themeTagMenu")));
     const auto is_open = [&] { return g.view->property("menuOpen").toBool(); };
     call(menu, "toggle");
     REQUIRE(QTest::qWaitFor(is_open));
@@ -360,8 +353,7 @@ TEST_CASE("Theme gallery view: a card's Default chip makes it the default", "[ui
         2000));
     for (int i = 0; i < 10; ++i) {
         QTest::qWait(20);
-        QQuickItem* still = visible_text_under(alpha, QStringLiteral("DEFAULT"));
-        REQUIRE(still != nullptr);
+        QQuickItem* still = need(visible_text_under(alpha, QStringLiteral("DEFAULT")));
         REQUIRE(still->parentItem()->property("tone").toString() == QStringLiteral("accent"));
     }
     // Found again where it is now, and the click's effect waited for: on a

@@ -52,6 +52,16 @@ inline QObject* need_qml_object(QObject* parent, const char* type,
     return found;
 }
 
+/// ``found``, a look-up's answer that must be there: the test fails when it is
+/// null, and names the line that asked.
+template <class T>
+[[nodiscard]] T* need(T* found, std::source_location at = std::source_location::current())
+{
+    INFO("not found, asked for at " << at.file_name() << ':' << at.line());
+    REQUIRE(found != nullptr);
+    return found;
+}
+
 /// A date as typed in DateParts' three fields (``parts``).
 inline QVariantMap date_parts(const char* day, const char* month, const char* year)
 {

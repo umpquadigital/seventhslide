@@ -25,6 +25,7 @@ using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::item;
+using seventhslide::test::need;
 using seventhslide::test::point_in;
 using seventhslide::test::QmlScene;
 using seventhslide::test::row_of;
@@ -186,8 +187,7 @@ Window {
     }
 }
 )QML");
-    QObject* field = window->property("field").value<QObject*>();
-    REQUIRE(field != nullptr);
+    QObject* field = need(window->property("field").value<QObject*>());
     const auto summary = [&] { return call(field, "summary").toString(); };
     CHECK(summary().isEmpty());
     field->setProperty("checkedIds", QStringList{QStringLiteral("b")});
@@ -224,21 +224,18 @@ Window {
     }
 }
 )QML");
-    QObject* field = window->property("field").value<QObject*>();
-    REQUIRE(field != nullptr);
+    QObject* field = need(window->property("field").value<QObject*>());
     click(window, centre_of(qobject_cast<QQuickItem*>(field)));
     REQUIRE(field->property("open").toBool());
 
     // Popups sit in the window's overlay, under its content item.
     QQuickItem* overlay = window->contentItem();
-    QQuickItem* songs = visible_text_under(overlay, QStringLiteral("Songs"));
-    REQUIRE(songs != nullptr);
+    QQuickItem* songs = need(visible_text_under(overlay, QStringLiteral("Songs")));
     click(window, centre_of(songs));
     CHECK(window->property("ticked").toStringList() == QStringList{QStringLiteral("songs")});
     CHECK(field->property("open").toBool());
 
-    QQuickItem* bible = visible_text_under(overlay, QStringLiteral("Scripture"));
-    REQUIRE(bible != nullptr);
+    QQuickItem* bible = need(visible_text_under(overlay, QStringLiteral("Scripture")));
     click(window, centre_of(bible));
     CHECK(window->property("ticked").toStringList()
           == (QStringList{QStringLiteral("songs"), QStringLiteral("bible")}));
@@ -269,8 +266,7 @@ Window {
     }
 }
 )QML");
-    auto* picker = window->property("picker").value<QQuickItem*>();
-    REQUIRE(picker != nullptr);
+    auto* picker = need(window->property("picker").value<QQuickItem*>());
     click(window, centre_of(picker));
     REQUIRE(picker->property("menuOpen").toBool());
 
@@ -309,13 +305,11 @@ Window {
     }
 }
 )QML");
-    QObject* menu = window->property("menu").value<QObject*>();
-    REQUIRE(menu != nullptr);
+    QObject* menu = need(window->property("menu").value<QObject*>());
     call(menu, "openAt");
     REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 2000));
 
-    auto* longest = window->findChild<QQuickItem*>(QStringLiteral("long"));
-    REQUIRE(longest != nullptr);
+    auto* longest = need(window->findChild<QQuickItem*>(QStringLiteral("long")));
     CHECK(menu->property("width").toReal() > 196);
     // The item gets all the width it asks for, so its reason is not cut off.
     CHECK(longest->width() >= longest->implicitWidth());
@@ -343,10 +337,8 @@ Window {
     }
 }
 )QML");
-    QObject* menu = window->property("menu").value<QObject*>();
-    auto* opener = window->property("opener").value<QQuickItem*>();
-    REQUIRE(menu != nullptr);
-    REQUIRE(opener != nullptr);
+    QObject* menu = need(window->property("menu").value<QObject*>());
+    auto* opener = need(window->property("opener").value<QQuickItem*>());
     call(menu, "openAt");
     REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 2000));
     QTest::qWait(0);
@@ -410,10 +402,8 @@ Window {
     }
 }
 )QML");
-    QObject* menu = window->property("menu").value<QObject*>();
-    auto* opener = window->property("opener").value<QQuickItem*>();
-    REQUIRE(menu != nullptr);
-    REQUIRE(opener != nullptr);
+    QObject* menu = need(window->property("menu").value<QObject*>());
+    auto* opener = need(window->property("opener").value<QQuickItem*>());
     const auto open = [&] {
         call(menu, "openAt");
         REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 2000));
@@ -472,12 +462,9 @@ Window {
     }
 }
 )QML");
-    QObject* menu = window->property("menu").value<QObject*>();
-    auto* owner = window->property("owner").value<QQuickItem*>();
-    auto* other = window->property("other").value<QQuickItem*>();
-    REQUIRE(menu != nullptr);
-    REQUIRE(owner != nullptr);
-    REQUIRE(other != nullptr);
+    QObject* menu = need(window->property("menu").value<QObject*>());
+    auto* owner = need(window->property("owner").value<QQuickItem*>());
+    auto* other = need(window->property("other").value<QQuickItem*>());
     const auto open = [&] {
         call(menu, "openAt");
         REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 2000));
@@ -541,8 +528,7 @@ Window {
 }
 )QML");
     QQuickItem* root = window->contentItem();
-    QQuickItem* stacks = visible_text_under(root, QStringLiteral("Stacks"));
-    REQUIRE(stacks != nullptr);
+    QQuickItem* stacks = need(visible_text_under(root, QStringLiteral("Stacks")));
     click(window, centre_of(stacks));
     CHECK(window->property("page").toString() == QStringLiteral("stacks"));
 
@@ -552,17 +538,13 @@ Window {
     CHECK(at.x() >= 184 + 28);
     CHECK(at.y() >= 44 + 18);
 
-    QQuickItem* save = visible_text_under(root, QStringLiteral("Save"));
-    REQUIRE(save != nullptr);
-    click(window, centre_of(save));
+    click(window, centre_of(need(visible_text_under(root, QStringLiteral("Save")))));
     CHECK(window->property("saves").toInt() == 1);
 
     // A page whose changes apply at once shows Close alone, which cancels.
     window->property("shell").value<QObject*>()->setProperty("closeOnly", true);
     CHECK(visible_text_under(root, QStringLiteral("Save")) == nullptr);
-    QQuickItem* close = visible_text_under(root, QStringLiteral("Close"));
-    REQUIRE(close != nullptr);
-    click(window, centre_of(close));
+    click(window, centre_of(need(visible_text_under(root, QStringLiteral("Close")))));
     CHECK(window->property("cancels").toInt() == 1);
 }
 
@@ -593,8 +575,7 @@ Window {
     CHECK(window->property("labelledName").toString() == QStringLiteral("Save"));
     CHECK(window->property("labelledDescription").toString() == QStringLiteral("Save the song"));
 
-    auto* button = window->property("button").value<QQuickItem*>();
-    REQUIRE(button != nullptr);
+    auto* button = need(window->property("button").value<QQuickItem*>());
     // The tip's words, drawn on the overlay: a Text, not the HintTip that
     // carries them.
     const auto tip = [window]() -> QQuickItem* {
@@ -662,8 +643,7 @@ Window {
     }
 }
 )QML");
-    auto* filterField = window->property("filterField").value<QQuickItem*>();
-    REQUIRE(filterField != nullptr);
+    auto* filterField = need(window->property("filterField").value<QQuickItem*>());
     click(window, centre_of(filterField) - QPoint(60, 0));
     type_text(window, QStringLiteral("grace"));
     CHECK(window->property("query").toString() == QStringLiteral("grace"));
@@ -674,8 +654,7 @@ Window {
     const auto shown = [](QQuickItem* field) {
         return seventhslide::test::text_input_in(field)->property("text").toString();
     };
-    auto* plainField = window->property("plainField").value<QQuickItem*>();
-    REQUIRE(plainField != nullptr);
+    auto* plainField = need(window->property("plainField").value<QQuickItem*>());
     CHECK(shown(filterField).isEmpty());
     CHECK(shown(plainField).isEmpty());
 
@@ -722,10 +701,8 @@ Window {
     }
 }
 )QML");
-    auto* field = window->property("field").value<QQuickItem*>();
-    REQUIRE(field != nullptr);
-    auto* button = field->property("filterButton").value<QQuickItem*>();
-    REQUIRE(button != nullptr);
+    auto* field = need(window->property("field").value<QQuickItem*>());
+    auto* button = need(field->property("filterButton").value<QQuickItem*>());
     const QPoint origin = field->mapToScene(QPointF(0, 0)).toPoint();
     const QPoint magnifier = origin + QPoint(14, int(field->height() / 2));
     const QPoint words = origin + QPoint(60, int(field->height() / 2));
@@ -775,10 +752,8 @@ Window {
     }
 }
 )QML");
-    auto* list = window->property("rows").value<QQuickItem*>();
-    QObject* selection = window->property("chosen").value<QObject*>();
-    REQUIRE(list != nullptr);
-    REQUIRE(selection != nullptr);
+    auto* list = need(window->property("rows").value<QQuickItem*>());
+    QObject* selection = need(window->property("chosen").value<QObject*>());
     QQuickItem* marquee = item(window, "marquee");
 
     // The rows are laid out before the list is scrolled, so the scroll
