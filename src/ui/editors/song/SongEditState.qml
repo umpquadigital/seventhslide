@@ -895,43 +895,23 @@ QtObject {
     /// Write the song back; false (with ``errorText`` set) when it was
     /// refused.
     function save() {
-        if (!state.session)
-            return false
         if (state.lyricsMode === "guided")
             state.syncGuidedToRaw()
         if (state.libraryMode) {
+            const library = state.session.library
             const meta = Object.assign(state.detailFields(), { themeMap: state.packedThemeMap() })
-            if (state.openUid.length) {
-                const library = state.session.library
-                const err = library.updateSong(
-                            library.songIdFor(state.openUid),
-                            state.titleText, state.rawLyrics, state.rawOrder, meta)
-                if (err.length) {
-                    state.error.report(err)
-                    return false
-                }
-            } else {
-                const result = state.session.library.createSong(
-                            state.titleText, state.rawLyrics, state.rawOrder, meta)
-                if (result && result.error) {
-                    state.error.report(result.error)
-                    return false
-                }
-            }
-            return true
+            return state.error.report(
+                        state.openUid.length
+                        ? library.updateSong(library.songIdFor(state.openUid), state.titleText,
+                                             state.rawLyrics, state.rawOrder, meta)
+                        : library.createSong(state.titleText, state.rawLyrics, state.rawOrder,
+                                             meta).error)
         }
-        if (!state.itemShow) {
-            state.error.report(qsTr("The rundown this song came from has closed."))
-            return false
-        }
+        if (!state.itemShow)
+            return state.error.report(qsTr("The rundown this song came from has closed."))
         const rundown = state.itemShow.rundown
-        const err = rundown.updateSongItem(
+        return state.error.report(rundown.updateSongItem(
                     rundown.itemIdFor(state.openUid), state.titleText, state.rawLyrics, state.rawOrder,
-                    state.packedThemeMap(), state.playFields())
-        if (err.length) {
-            state.error.report(err)
-            return false
-        }
-        return true
+                    state.packedThemeMap(), state.playFields()))
     }
 }
