@@ -43,21 +43,13 @@ ScrollPage {
         height: 14 + Style.controlH + 10
         spacing: 6
 
-        AppButton {
-            objectName: "stackMoveUp"
-            hint: qsTr("Move forward")
-            size: "control"
-            iconSource: Icons.url("up", ink)
-            enabled: panel.dialog.canMoveStack(panel.dialog.shownStackId, -1)
-            onClicked: panel.moveShown(-1)
-        }
-        AppButton {
-            objectName: "stackMoveDown"
-            hint: qsTr("Move back")
-            size: "control"
-            iconSource: Icons.url("down", ink)
-            enabled: panel.dialog.canMoveStack(panel.dialog.shownStackId, 1)
-            onClicked: panel.moveShown(1)
+        MoveButtons {
+            namePrefix: "stackMove"
+            upHint: qsTr("Move forward")
+            downHint: qsTr("Move back")
+            canUp: panel.dialog.canMoveStack(panel.dialog.shownStackId, -1)
+            canDown: panel.dialog.canMoveStack(panel.dialog.shownStackId, 1)
+            onMoved: step => panel.moveShown(step)
         }
         Item { Layout.fillWidth: true }
         AppButton {
