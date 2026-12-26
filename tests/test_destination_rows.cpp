@@ -6,6 +6,7 @@
 
 #include "destination_rows.hpp"
 #include "destination_text.hpp"
+#include "row_values.hpp"
 #include "test_qt_app.hpp"
 
 #include <seventhslide/render/destination.hpp>
@@ -21,6 +22,7 @@ using seventhslide::app::destination_type_rows;
 using seventhslide::app::DestinationText;
 using seventhslide::app::stream_encoder_text;
 using seventhslide::render::DestinationKind;
+using seventhslide::test::values_of;
 
 TEST_CASE("The add-destination menu lists every kind in its order, each with its words",
           "[app][destinations]")
@@ -67,11 +69,7 @@ TEST_CASE("A sound is put on a pair or one channel of as many as its device has"
 {
     seventhslide::test::ensure_qt_application();
     const auto keys = [](int device_channels) {
-        QStringList out;
-        for (const QVariant& v : DestinationText::soundChannels(device_channels)) {
-            out << v.toMap().value(QStringLiteral("key")).toString();
-        }
-        return out;
+        return values_of(DestinationText::soundChannels(device_channels), "key");
     };
     // Pairs first, then each channel alone.
     CHECK(keys(4) == QStringList{QStringLiteral("0:2"), QStringLiteral("2:2"), QStringLiteral("0:1"),

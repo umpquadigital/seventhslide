@@ -14,6 +14,7 @@
 #include "open_library.hpp"
 #include "output_preview_controller.hpp"
 #include "pixel_compare.hpp"
+#include "row_values.hpp"
 #include "rundown_adds.hpp"
 #include "test_wait.hpp"
 
@@ -54,6 +55,7 @@ using seventhslide::model::LiveSource;
 using seventhslide::session::StackSide;
 using seventhslide::test::centre;
 using seventhslide::test::FakeLiveReceivers;
+using seventhslide::test::values_of;
 using seventhslide::test::wait_until;
 
 namespace {
@@ -593,13 +595,7 @@ TEST_CASE("The Live tab lists the sources found, by name", "[app][live]")
     std::vector<LiveSource> on_network = two_cameras();
     live->set_finder([&] { return on_network; });
     CHECK(live->unavailable().isEmpty());
-    const auto names = [&] {
-        QStringList out;
-        for (const auto& v : live->sources()) {
-            out.push_back(v.toMap().value(QStringLiteral("name")).toString());
-        }
-        return out;
-    };
+    const auto names = [&] { return values_of(live->sources(), "name"); };
     CHECK(names() == QStringList{QStringLiteral("STAGE (Camera 1)"), QStringLiteral("STAGE (Camera 2)")});
 
     // A source gone from the network leaves the list when it is looked at

@@ -7,6 +7,7 @@
 #include "file_test_helpers.hpp"
 #include "font_fixtures.hpp"
 #include "pixel_compare.hpp"
+#include "row_values.hpp"
 #include "scene_object_helpers.hpp"
 #include "session_facade_fixture.hpp"
 #include "test_temp_dir.hpp"
@@ -66,6 +67,7 @@ using seventhslide::test::facade::build_context;
 using seventhslide::test::facade::main_and_hall;
 using seventhslide::test::placed;
 using seventhslide::test::read_file;
+using seventhslide::test::values_of;
 using seventhslide::test::wait_for_export;
 using seventhslide::test::wait_for_reply;
 using seventhslide::test::wait_until;
@@ -1008,10 +1010,7 @@ TEST_CASE("An import keeps the library's own face in a slot it fills", "[freefor
 
     auto& import = *to.freeformImport();
     const auto summary = read_ok(import, file);
-    QStringList mapping;
-    for (const auto& o : summary.value(QStringLiteral("outputs")).toList()) {
-        mapping.push_back(o.toMap().value(QStringLiteral("suggested")).toString());
-    }
+    const auto mapping = values_of(summary.value(QStringLiteral("outputs")).toList(), "suggested");
     const auto result = import_ok(import, import.importRead({{QStringLiteral("items"), QVariantList{0}},
                                                              {QStringLiteral("mapping"), mapping}}));
     CHECK(result.value(QStringLiteral("notes")).toStringList().join(QStringLiteral(" ")).contains(QStringLiteral("kept")));

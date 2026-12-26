@@ -10,6 +10,7 @@
 #include "media_import_helpers.hpp"
 #include "fake_tool.hpp"
 #include "http_stub.hpp"
+#include "row_values.hpp"
 #include "test_temp_dir.hpp"
 #include "tool_jobs.hpp"
 #include "tools_controller.hpp"
@@ -37,6 +38,7 @@ using seventhslide::app::DownloadController;
 using seventhslide::db::MediaKind;
 using seventhslide::test::any_staging;
 using seventhslide::test::k_tool_wait_ms;
+using seventhslide::test::values_of;
 using seventhslide::test::wait_for_reply;
 
 namespace {
@@ -105,16 +107,9 @@ struct Library {
 TEST_CASE("The dialog offers the containers and sound formats a download takes",
           "[app][download]")
 {
-    const auto values = [](const QVariantList& options) {
-        QStringList out;
-        for (const QVariant& option : options) {
-            out << option.toMap().value(QStringLiteral("value")).toString();
-        }
-        return out;
-    };
-    CHECK(values(DownloadController::containers())
+    CHECK(values_of(DownloadController::containers(), "value")
           == QStringList{QStringLiteral("mp4"), QStringLiteral("webm"), QStringLiteral("mkv")});
-    CHECK(values(DownloadController::audioFormats())
+    CHECK(values_of(DownloadController::audioFormats(), "value")
           == QStringList{QStringLiteral("m4a"), QStringLiteral("mp3"), QStringLiteral("opus"),
                          QStringLiteral("flac"), QStringLiteral("wav")});
     CHECK(DownloadController::containers().at(1).toMap().value(QStringLiteral("label")).toString()

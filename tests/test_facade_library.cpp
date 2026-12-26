@@ -9,6 +9,7 @@
 #include "library_models.hpp"
 #include "refusals.hpp"
 #include "row_signals.hpp"
+#include "row_values.hpp"
 #include "song_text.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -42,6 +43,7 @@ using seventhslide::app::BibleLibraryController;
 using seventhslide::app::LibraryController;
 using seventhslide::app::SongListModel;
 using seventhslide::test::RowSignals;
+using seventhslide::test::values_of;
 using seventhslide::test::wait_for_reply;
 
 /// ``importSongs``, waited for: what it came to.
@@ -1340,11 +1342,7 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
     REQUIRE(rundown.setItemsStack({ids[4]}, lobby).isEmpty());
 
     const auto column = [](const QVariantMap& found, const char* list, const char* key) {
-        QStringList out;
-        for (const auto& entry : found.value(QString::fromLatin1(list)).toList()) {
-            out << entry.toMap().value(QString::fromLatin1(key)).toString();
-        }
-        return out;
+        return values_of(found.value(QString::fromLatin1(list)).toList(), key);
     };
     const auto action = [](const char* kind, const QString& target) {
         return QVariantMap{{QStringLiteral("kind"), QString::fromLatin1(kind)},

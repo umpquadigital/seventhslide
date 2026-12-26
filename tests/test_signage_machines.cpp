@@ -9,6 +9,7 @@
 
 #include "machine_destinations.hpp"
 #include "programs_controller.hpp"
+#include "row_values.hpp"
 #include "signage_machines_controller.hpp"
 #include "test_wait.hpp"
 
@@ -43,6 +44,7 @@ using seventhslide::app::SignageMachinesController;
 using seventhslide::db::SignageRepository;
 using seventhslide::model::MachineHardware;
 using seventhslide::sync::Role;
+using seventhslide::test::values_of;
 
 namespace {
 
@@ -83,11 +85,7 @@ QVariantList table_of(SignageMachinesController& machines, const QString& machin
 QStringList displays_of(SignageMachinesController& machines, const QString& machine)
 {
     machines.destinationEditor()->setMachine(machine);
-    QStringList out;
-    for (const auto& display : machines.destinationEditor()->displays()) {
-        out << display.toMap().value(QStringLiteral("label")).toString();
-    }
-    return out;
+    return values_of(machines.destinationEditor()->displays(), "label");
 }
 
 /// Give ``machine`` a destination of ``type``: its id, or empty when refused.
@@ -95,16 +93,6 @@ QString add_to(SignageMachinesController& machines, const QString& machine, cons
 {
     machines.destinationEditor()->setMachine(machine);
     return machines.destinationEditor()->add(machine, type).value(QStringLiteral("id")).toString();
-}
-
-/// The ids of ``list``'s maps, in order.
-QStringList ids_of(const QVariantList& list)
-{
-    QStringList out;
-    for (const auto& v : list) {
-        out << v.toMap().value(QStringLiteral("id")).toString();
-    }
-    return out;
 }
 
 /// A library in memory, and the Signage page's machines.
@@ -306,7 +294,7 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     CHECK(editor.setNdiName(ndi, QStringLiteral("Lobby Out")).isEmpty());
     CHECK(row(ndi).value(QStringLiteral("targetKey")) == QStringLiteral("Lobby Out"));
     // Titled as an output's are, in the order they were put in.
-    CHECK(ids_of(editor.list(machine)) == QStringList{screen, deck, ndi});
+    CHECK(values_of(editor.list(machine), "id") == QStringList{screen, deck, ndi});
     CHECK(row(screen).value(QStringLiteral("name")).toString().startsWith(QStringLiteral("Display")));
 
     // Kept in the shape the output host reads, a row each, in their order.
@@ -318,7 +306,7 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     CHECK_FALSE(records.at(0).contains("output"));
     CHECK(db.query_int("SELECT COUNT(*) FROM signage_destinations", -1) == 3);
     CHECK(editor.move(ndi, -1).isEmpty());
-    CHECK(ids_of(editor.list(machine)) == QStringList{screen, ndi, deck});
+    CHECK(values_of(editor.list(machine), "id") == QStringList{screen, ndi, deck});
     CHECK(repo.load_machine_destinations("lobby").at(1).value("id", std::string()) == ndi.toStdString());
 
     // What it has not: no other screen, device or sound output, no NDI name
@@ -548,7 +536,7 @@ TEST_CASE_METHOD(Lobby,
     record_lobby();
     REQUIRE_FALSE(add_to(machines, machine, QStringLiteral("display")).isEmpty());  // Screen 1
     REQUIRE_FALSE(add_to(machines, machine, QStringLiteral("display")).isEmpty());  // Screen 2
-    const auto dests = ids_of(table_of(machines, machine));
+    const auto dests = values_of(table_of(machines, machine), "id");
 
     const auto program = facade.programs()->createProgram(QStringLiteral("Lobby")).value(QStringLiteral("id")).toLongLong();
     auto outputs = repo.load_outputs(program);
@@ -560,9 +548,9 @@ TEST_CASE_METHOD(Lobby,
     // Never sent there: each destination takes the output in its place, in
     // order, until either runs out.
     auto plan = machines.sendPlan(program, machine);
-    CHECK(ids_of(plan.value(QStringLiteral("outputs")).toList()) == QStringList{main});
+    CHECK(values_of(plan.value(QStringLiteral("outputs")).toList(), "id") == QStringList{main});
     auto planned = plan.value(QStringLiteral("destinations")).toList();
-    REQUIRE(ids_of(planned) == dests);
+    REQUIRE(values_of(planned, "id") == dests);
     CHECK(planned.at(0).toMap().value(QStringLiteral("output")) == main);
     CHECK(planned.at(1).toMap().value(QStringLiteral("output")).toString().isEmpty());
 
