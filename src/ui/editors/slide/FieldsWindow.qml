@@ -263,6 +263,7 @@ Item {
                         // A field's name is typed; a token's is read.
                         DialogField {
                             objectName: "fieldName"
+                            accessibleName: qsTr("Name")
                             visible: !root.tokensOnly
                             width: well.nameW - 8
                             anchors.verticalCenter: parent.verticalCenter
@@ -291,6 +292,7 @@ Item {
                         Item { visible: !root.tokensOnly; width: 8; height: 1 }
                         DialogField {
                             objectName: "fieldValue"
+                            accessibleName: qsTr("%1, value").arg(fieldRow.name)
                             visible: !root.tokensOnly
                             width: well.valueW - 8
                             anchors.verticalCenter: parent.verticalCenter

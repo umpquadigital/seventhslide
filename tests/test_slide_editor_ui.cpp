@@ -1145,6 +1145,38 @@ TEST_CASE("A screen reader hears which of the ribbon's tabs is open, and can ope
     CHECK(open(insert));
 }
 
+TEST_CASE("A screen reader hears what the slide editor's fields are", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Card");
+    const auto told = [](QObject* field) {
+        const auto parts = field->findChildren<QQuickItem*>();
+        const auto input = std::ranges::find_if(parts, [](const QQuickItem* part) { return part->inherits("QQuickTextInput"); });
+        REQUIRE((input != parts.end()));
+        auto* heard = QAccessible::queryAccessibleInterface(*input);
+        REQUIRE(heard != nullptr);
+        return heard->text(QAccessible::Name);
+    };
+    CHECK(told(w.control("slideEditorName")) == QStringLiteral("Name"));
+
+    REQUIRE(w.objects()->insert(QStringLiteral("table")).isEmpty());
+    REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("table_columns"), 2).isEmpty());
+    QStringList cells;
+    for (QQuickItem* cell : w.item("sideTableCells")->childItems()) {
+        if (cell->property("index").isValid()) {
+            cells << told(cell);
+        }
+    }
+    REQUIRE(cells.size() == 6);
+    CHECK(cells.at(2) == QStringLiteral("Row 2, column 1"));
+
+    REQUIRE(w.edit()->fields()->add(QStringLiteral("speaker")).isEmpty());
+    REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
+    auto* row = seventhslide::test::row_of(w.item("fieldsList"), 0);
+    CHECK(told(row->findChild<QObject*>(QStringLiteral("fieldName"))) == QStringLiteral("Name"));
+    CHECK(told(row->findChild<QObject*>(QStringLiteral("fieldValue"))) == QStringLiteral("speaker, value"));
+}
+
 TEST_CASE("The ribbon's tabs and the sidebar's panes come and go without a warning", "[ui][slide-editor]")
 {
     QStringList warnings;

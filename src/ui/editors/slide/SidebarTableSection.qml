@@ -87,6 +87,8 @@ SidebarSection {
                 delegate: DialogField {
                     id: cellField
                     required property int index
+                    accessibleName: qsTr("Row %1, column %2").arg(Math.floor(cellField.index / cellGrid.cols) + 1)
+                                                             .arg(cellField.index % cellGrid.cols + 1)
                     width: cellGrid.cellW
                     text: String((sec.side.sel.table_cells || [])[cellField.index] || "")
                     onCommitted: function (value) {
