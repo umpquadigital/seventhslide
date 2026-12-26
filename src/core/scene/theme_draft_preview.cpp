@@ -383,7 +383,7 @@ namespace {
     const theme::ResolvedTheme resolved = context == DraftContext::Background
                                               ? theme::resolve_styles({}, draft, canvas)
                                               : theme::resolve_styles(draft, draft, canvas);
-    frame.background = background_of(resolved);
+    frame.background = resolved.background;
 
     // The raster is the real painter, so the designer sees what the audience
     // will, every element at its own place in the stack: the sample body and

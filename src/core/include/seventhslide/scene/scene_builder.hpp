@@ -150,11 +150,6 @@ void place_frame_media(SceneFrame& frame, const theme::ResolvedTheme& theme);
                                                 const canvas::BoxRect& at,
                                                 geom::CanvasSize canvas);
 
-/// Background layer ``theme`` paints, or ``fill`` when a slide brings its own.
-[[nodiscard]] SceneBackground background_of(
-    const theme::ResolvedTheme& theme,
-    const std::optional<layout::BackgroundFill>& fill = std::nullopt);
-
 /// ``box``, a resolved theme's body box, as painted: line height and letter
 /// spacing within what paint draws.
 [[nodiscard]] SceneTextBoxStyle painted_box(SceneTextBoxStyle box);
