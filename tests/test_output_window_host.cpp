@@ -140,6 +140,12 @@ TEST_CASE("present_all routes each frame by its output id", "[render]")
     REQUIRE(win->presenter()->current_frame() != nullptr);
     REQUIRE(win->presenter()->current_frame()->background.color == "#e04040");
     REQUIRE(win->title().contains(QStringLiteral("song")));
+
+    // With nothing on, the title says so.
+    auto nothing = color_frame("#000000");
+    nothing.mode = SceneMode::Empty;
+    host.present_all({seventhslide::scene::share_frame(nothing)});
+    REQUIRE(win->title().contains(QStringLiteral("empty")));
 }
 
 TEST_CASE("OutputWindowHost replays the last frame when a window opens later", "[render]")

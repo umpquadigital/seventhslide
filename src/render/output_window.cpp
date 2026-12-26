@@ -1,5 +1,6 @@
 #include <seventhslide/render/output_window.hpp>
 
+#include <seventhslide/model/content_kind.hpp>
 #include <seventhslide/render/device_catalog.hpp>
 #include <seventhslide/render/presenter_view.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
@@ -346,7 +347,9 @@ void OutputWindow::update_title()
     QString title = QStringLiteral("SeventhSlide - %1").arg(output_name_);
     if (const scene::SceneFrame* frame = current_frame()) {
         title += QStringLiteral(" [%1]").arg(
-            QString::fromUtf8(scene::to_string(frame->mode)));
+            frame->mode == scene::SceneMode::Empty
+                ? QStringLiteral("empty")
+                : QString::fromUtf8(model::to_string(frame->mode)));
     }
     setTitle(title);
 }
