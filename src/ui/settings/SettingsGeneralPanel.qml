@@ -68,8 +68,6 @@ ScrollPage {
 
         WellPane {
             TableHeaderBar {
-                // The places' column; the rows' inset from the well's edge
-                // with it, so the grooves line up.
                 TableColumnHead {
                     Layout.preferredWidth: Style.orderColumnW + prioList.leftMargin
                     label: qsTr("Order")

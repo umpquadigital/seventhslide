@@ -11,7 +11,6 @@ ModalWindow {
 
     required property SessionFacade session
     readonly property SignageMachinesController machines: card.session.signageMachines
-    /// The machine it shows, by id.
     property string machineId: ""
     /// The page showing: "destinations" or "updates".
     property string page: "destinations"

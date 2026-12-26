@@ -23,7 +23,6 @@ QtObject {
     readonly property bool searching: state.search.trim().length > 0
 
     signal reported(string error)
-    /// Edit was asked for, of machine ``machine``.
     signal editAsked(string machine)
 
     readonly property bool editable: state.machines.editable

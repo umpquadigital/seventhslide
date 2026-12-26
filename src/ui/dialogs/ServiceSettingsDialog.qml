@@ -16,7 +16,6 @@ ModalWindow {
     discardName: "serviceDiscardConfirm"
 
     required property SessionFacade session
-    /// The library show: services open in it, and are themed for its outputs.
     readonly property ShowConsole libraryShow: root.session.libraryShow
 
     property string errorText: ""

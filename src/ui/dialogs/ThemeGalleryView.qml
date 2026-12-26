@@ -18,7 +18,6 @@ import "../js/ThemeGallery.js" as ThemeGallery
 Item {
     id: view
 
-    /// The show whose outputs' themes it shows.
     required property ShowConsole show
     /// ``show.themes.list(outputName, kind)``, by name, their tags tidied.
     property var themes: []
@@ -284,7 +283,6 @@ Item {
                                     onDoubleClicked: view.activated(card.themeId)
                                 }
 
-                                // Preview.
                                 Rectangle {
                                     id: preview
                                     width: parent.width

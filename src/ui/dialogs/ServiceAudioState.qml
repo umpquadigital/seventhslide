@@ -48,7 +48,6 @@ QtObject {
         return out
     }
 
-    /// Whether anything differs from what was opened.
     function hasChanges() {
         return JSON.stringify(state.fadesSet()) !== state.loaded
     }

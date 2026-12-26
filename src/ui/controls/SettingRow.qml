@@ -10,9 +10,7 @@ GroupRow {
     id: setting
 
     required property string label
-    /// A quiet line under the label; none when empty.
     property alias hint: form.hint
-    /// Hint ink: the default, or Style.textWarning for what needs fixing.
     property alias hintInk: form.hintInk
     default property alias control: form.control
 
