@@ -25,6 +25,14 @@ AppButton {
     readonly property int choiceSize: 20
     readonly property int swatchSize: 14
 
+    // Each choice shows the picture it makes, so the chosen one is marked
+    // with the "on" tint rather than a fill that would hide its color.
+    component Choice: AppButton {
+        size: "standard"
+        ghost: true
+        toggledKind: "on"
+    }
+
     hint: qsTr("Picture")
     size: "control"
     splitMenu: true
@@ -48,8 +56,6 @@ AppButton {
         minWidth: 0
 
         MenuHeading { text: qsTr("Picture") }
-        // Each choice shows the picture it makes, so the chosen one is marked
-        // with the "on" tint rather than a fill that would hide its colour.
         Grid {
             leftPadding: 4
             rightPadding: 4
@@ -58,12 +64,9 @@ AppButton {
             spacing: 3
 
             // Initials: no picture.
-            AppButton {
+            Choice {
                 hint: qsTr("Initials")
-                size: "standard"
-                ghost: true
                 toggled: !button.glyph.length && !button.hasImage
-                toggledKind: "on"
                 Avatar {
                     anchors.centerIn: parent
                     size: button.choiceSize
@@ -76,13 +79,10 @@ AppButton {
             }
             Repeater {
                 model: Style.pictureGlyphs
-                delegate: AppButton {
+                delegate: Choice {
                     id: glyphChoice
                     required property string modelData
-                    size: "standard"
-                    ghost: true
                     toggled: glyphChoice.modelData === button.glyph && !button.hasImage
-                    toggledKind: "on"
                     Avatar {
                         anchors.centerIn: parent
                         size: button.choiceSize
@@ -106,14 +106,11 @@ AppButton {
 
             Repeater {
                 model: Style.pictureColours
-                delegate: AppButton {
+                delegate: Choice {
                     id: colourChoice
                     required property string modelData
-                    size: "standard"
-                    ghost: true
                     toggled: button.glyph.length > 0 && !button.hasImage
                              && Qt.colorEqual(colourChoice.modelData, button.colour)
-                    toggledKind: "on"
                     Rectangle {
                         anchors.centerIn: parent
                         width: button.swatchSize
