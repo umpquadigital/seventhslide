@@ -107,12 +107,20 @@ Row {
                     font.pixelSize: Style.ribbonCaption
                 }
                 DialogField {
+                    id: chordField
                     objectName: "ribbonCaretChord"
+                    /// Typed in since it last set a chord: Enter sets it, and
+                    /// leaving the field after it sets no other.
+                    property bool typed: false
                     anchors.verticalCenter: parent.verticalCenter
                     width: 70
                     text: tab.dialog.caretChord
-                    onCommitted: function (v) { tab.dialog.setCaretChord(v) }
-                    onSubmitted: function (v) { tab.dialog.setCaretChord(v) }
+                    onEdited: chordField.typed = true
+                    onCommitted: function (v) {
+                        if (chordField.typed)
+                            tab.dialog.setCaretChord(v)
+                        chordField.typed = false
+                    }
                 }
             }
         ]

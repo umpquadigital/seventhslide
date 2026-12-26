@@ -118,7 +118,6 @@ Row {
             }
         ]
     }
-    // The shapes: one strip of glyphs, and the drawing tools at its end.
     RibbonGroup {
         tall: [
             RibbonShapes {

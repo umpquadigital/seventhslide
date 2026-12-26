@@ -746,7 +746,7 @@ public:
     [[nodiscard]] SlideAnimationsSession* animations() noexcept { return animations_.get(); }
     [[nodiscard]] SlideThemeSession* theme() noexcept { return theme_.get(); }
 
-    /// Direct access for C++ callers and tests.
+    /// For tests: the Freeform document being edited.
     [[nodiscard]] const freeform::Editor& freeform_editor() const noexcept { return freeform_; }
     [[nodiscard]] geom::CanvasSize canvas() const;
 
