@@ -321,17 +321,22 @@ private:
     const layout::QtFontFaces* faces_;
 };
 
-/// A chord cell's lyric font: the box font with the cell's style, at the box
-/// size - chord rows have a fixed height, so ``<size>`` does not apply there.
-[[nodiscard]] layout::ResolvedQtFont chord_cell_font(const layout::QtFontFaces* faces,
-                                                     const layout::FontStyle& box,
-                                                     const model::TextStyle& cell_style)
+/// ``text`` at ``pos``, set in ``box`` with ``style`` over it: in the style's
+/// own color or else ``color``, underlined by the style or by ``underline``.
+void draw_span(QPainter& painter,
+               const QPointF& pos,
+               const std::string& text,
+               const model::TextStyle& style,
+               const layout::QtFontFaces* faces,
+               const layout::FontStyle& box,
+               const QColor& color,
+               const canvas::TextOutline& outline,
+               bool underline = false)
 {
-    model::TextStyle style = cell_style;
-    style.size_pct = 100;
     auto face = resolve_span_font(faces, layout::span_font_style(box, style));
-    face.font.setUnderline(cell_style.underline);
-    return face;
+    face.font.setUnderline(underline || style.underline);
+    painter.setPen(css_color_or(style.color, color));
+    draw_text(painter, pos, QString::fromStdString(text), face, outline);
 }
 
 /// ``runs`` at the offsets ``x`` holds for them, from ``left``.
@@ -348,12 +353,9 @@ void draw_runs(QPainter& painter,
 {
     for (std::size_t i = 0; i < runs.size(); ++i) {
         const auto& span = runs[i];
-        auto face = resolve_span_font(faces, layout::span_font_style(box, span.style));
-        face.font.setUnderline(underline || span.style.underline);
-        painter.setPen(span.style.color.empty() ? color : css_color_or(span.style.color, color));
         const double rise = box.size_px * (std::max(0, span.style.baseline_rise_pct) / 100.0);
-        draw_text(painter, QPointF(left + x[i], baseline_y - rise),
-                  QString::fromStdString(span.text), face, outline);
+        draw_span(painter, QPointF(left + x[i], baseline_y - rise), span.text, span.style, faces,
+                  box, color, outline, underline);
     }
 }
 
@@ -387,15 +389,12 @@ void draw_chord_line(QPainter& painter,
                       QString::fromStdString(*it.cell.chord), chord_face, outline);
         }
         if (!it.cell.syllable.empty()) {
-            painter.setPen(it.cell.style.color.empty()
-                               ? lyric_color
-                               : css_color_or(it.cell.style.color, lyric_color));
-            auto cell_face = chord_cell_font(faces, lyric_box, it.cell.style);
-            if (underline) {
-                cell_face.font.setUnderline(true);
-            }
-            draw_text(painter, QPointF(cx, lyric_baseline),
-                      QString::fromStdString(it.cell.syllable), cell_face, outline);
+            // At the box's size: chord rows have a fixed height, so
+            // ``<size>`` does not apply there.
+            model::TextStyle cell_style = it.cell.style;
+            cell_style.size_pct = 100;
+            draw_span(painter, QPointF(cx, lyric_baseline), it.cell.syllable, cell_style, faces,
+                      lyric_box, lyric_color, outline, underline);
         }
     }
     if (!metrics.hyphens.empty()) {
@@ -576,11 +575,8 @@ void paint_overlay_box_live(QPainter& painter,
                 left += (column_w - row.width) * 0.5;
             }
             for (const auto& run : row.runs) {
-                auto face = resolve_span_font(faces, layout::span_font_style(base, run.style));
-                face.font.setUnderline(run.style.underline);
-                p.setPen(run.style.color.empty() ? color : css_color_or(run.style.color, color));
-                draw_text(p, QPointF(left + run.x, top + row.y + run.baseline),
-                          QString::fromStdString(run.text), face, outline);
+                draw_span(p, QPointF(left + run.x, top + row.y + run.baseline), run.text, run.style,
+                          faces, base, color, outline);
             }
             if (!row.chords.empty()) {
                 p.setPen(css_color_or(box.chords.color,
