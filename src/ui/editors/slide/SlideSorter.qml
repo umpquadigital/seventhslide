@@ -161,26 +161,15 @@ Rectangle {
             opacity: (sorterPane.sorterDragging && sortRow.kind === "slide"
                       && sorterPane.sorterDragSlide === sortRow.slideIndex) ? 0.4 : 1
 
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                height: 2
+            // Where the drag would land: before a slide, or after a cue under
+            // line control.
+            DropLine {
                 z: 30
-                visible: sorterPane.sorterDragging && !sorterPane.lineControl
-                         && sorterPane.sorterDropInsertBefore === sortRow.slideIndex
-                color: Style.accent
-            }
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: 2
-                z: 30
-                visible: sorterPane.sorterDragging && sorterPane.lineControl
-                         && sortRow.kind === "cue"
-                         && sortRow.cueIndex === sorterPane.sorterDropLastCue
-                color: Style.accent
+                atFoot: sorterPane.lineControl
+                visible: sorterPane.sorterDragging
+                         && (sorterPane.lineControl
+                             ? sortRow.kind === "cue" && sortRow.cueIndex === sorterPane.sorterDropLastCue
+                             : sorterPane.sorterDropInsertBefore === sortRow.slideIndex)
             }
 
             Rectangle {
@@ -448,14 +437,10 @@ Rectangle {
             }
         }
 
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
+        // After the last slide.
+        DropLine {
             anchors.rightMargin: Style.scrollGutter(sorter)
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 4
-            height: 2
-            color: Style.accent
+            y: parent.height - height - 4
             z: 30
             visible: sorterPane.sorterDragging && !sorterPane.lineControl
                      && sorterPane.sorterDropInsertBefore >= sorterPane.dialog.edit.slides.count
