@@ -346,22 +346,18 @@ void from_json(const nlohmann::json& j, Deck& v)
     const auto canvas = seventhslide::json::object_or_empty(j, "canvas");
     v.canvas = geom::canvas_or_reference(int_or(canvas, "width", 0), int_or(canvas, "height", 0));
     v.slides = records_in<Slide>(j, "slides");
-    if (j.contains("line_to_slide") && j["line_to_slide"].is_array()) {
-        for (const auto& el : j["line_to_slide"]) {
-            if (el.is_number()) {
-                v.line_to_slide.push_back(seventhslide::json::int_value(el, 0));
-            }
+    for (const auto& el : seventhslide::json::array_or_empty(j, "line_to_slide")) {
+        if (el.is_number()) {
+            v.line_to_slide.push_back(seventhslide::json::int_value(el, 0));
         }
     }
     v.hide_verse_refs = bool_or(j, "hide_verse_refs", false);
-    if (j.contains("cue_flow") && j["cue_flow"].is_array()) {
-        for (const auto& el : j["cue_flow"]) {
-            if (el.is_object() && el.contains("id") && el["id"].is_string()) {
-                v.cue_flow.push_back({el["id"].get<std::string>(),
-                                      bool_or(el, "runs_on", false),
-                                      bool_or(el, "in_word", false),
-                                      std::max(0, int_or(el, "gap_above", 0))});
-            }
+    for (const auto& el : seventhslide::json::array_or_empty(j, "cue_flow")) {
+        if (el.is_object() && el.contains("id") && el["id"].is_string()) {
+            v.cue_flow.push_back({el["id"].get<std::string>(),
+                                  bool_or(el, "runs_on", false),
+                                  bool_or(el, "in_word", false),
+                                  std::max(0, int_or(el, "gap_above", 0))});
         }
     }
 }
