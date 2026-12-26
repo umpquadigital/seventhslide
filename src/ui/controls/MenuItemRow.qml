@@ -43,7 +43,8 @@ Rectangle {
 
     Accessible.role: Accessible.MenuItem
     Accessible.name: entry.label
-    Accessible.description: entry.detail.length ? entry.detail : entry.hint
+    Accessible.description: [entry.shortcut, entry.detail.length ? entry.detail : entry.hint]
+                            .filter(text => text.length).join(", ")
     Accessible.checkable: entry.checkable
     Accessible.checked: entry.checked
     Accessible.focusable: !Modals.keysLive

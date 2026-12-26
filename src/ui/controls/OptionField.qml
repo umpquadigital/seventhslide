@@ -12,6 +12,9 @@ DropdownField {
     property var options: []
     property var value
     property string emptyText: ""
+    /// The menu's right edge is under the field's, not its left: for a short
+    /// field at the right of a row, whose menu is wider than it.
+    property alias menuAlignRight: menu.alignRight
     readonly property var _chosen: field.options.find(o => o.value === field.value)
     signal picked(var value)
 

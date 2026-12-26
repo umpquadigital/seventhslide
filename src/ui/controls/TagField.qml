@@ -5,7 +5,8 @@ import SeventhSlide
 // A field of words someone types - a song's topics, a service's tags: the
 // words as removable chips, then room to type another. Enter or a comma adds
 // what is typed; Backspace in the empty slot takes the last chip off. The
-// field wraps onto more lines as chips are added.
+// field wraps onto more lines as chips are added. ``roomy`` leaves more
+// space round them, for a field that is a section of a page, not in a row.
 //
 // The caller owns the list: ``tags`` is what it shows, ``added(text)`` and
 // ``removed(index)`` ask it to change.
@@ -13,6 +14,9 @@ Rectangle {
     id: field
     property var tags: []
     property string placeholder: ""
+    property bool roomy: false
+    /// The space round the chips.
+    readonly property int pad: field.roomy ? 6 : 3
     signal added(string text)
     signal removed(int index)
     /// Words are typed that are not a chip yet.
@@ -29,7 +33,7 @@ Rectangle {
     }
 
     implicitWidth: Style.fieldLongW
-    implicitHeight: Math.max(Style.controlH, flow.implicitHeight + 6)
+    implicitHeight: Math.max(Style.controlH, flow.implicitHeight + 2 * field.pad)
     radius: Style.radiusSmall
     color: input.activeFocus ? Style.fieldFaceFocus : Style.fieldFace
     border.color: input.activeFocus ? Style.focusEdge
@@ -46,10 +50,10 @@ Rectangle {
 
     Flow {
         id: flow
-        x: 3
-        y: 3
-        width: parent.width - 6
-        spacing: 3
+        x: field.pad
+        y: field.pad
+        width: parent.width - 2 * field.pad
+        spacing: field.roomy ? 4 : 3
 
         Repeater {
             model: field.tags
@@ -69,7 +73,8 @@ Rectangle {
             readonly property real rest: Math.floor(flow.width - field._lastLineWidth())
             width: rest >= minWidth ? rest : flow.width
             height: 20
-            leftPadding: 6
+            // First in the field, its words start where another field's do.
+            leftPadding: field.tags.length ? 6 : 9 - field.pad
             verticalAlignment: TextInput.AlignVCenter
             color: Style.text
             font.pixelSize: Style.fontBody

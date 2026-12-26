@@ -52,7 +52,7 @@ NAMES = sorted([
     "Edit Computer", "Edit Invite",
     "Item Settings", "Program Settings", "Service Settings",
     "Libraries & Profiles", "Updates & Tools",
-    "Key & Capo", "Service List", "Signage Programs", "Topics & Comments",
+    "Key & Capo", "Service List", "Signage Programs",
     "Background Theme", "Bible Theme", "Media Theme", "Song Theme",
     "SeventhSlide Signage Status", "SeventhSlide Signage",
     # Theme tiers, and a setting and a button named in a sentence.
@@ -64,8 +64,8 @@ NAMES = sorted([
     "Riverside Community", "SeventhSlide Main", "SeventhSlide Remote",
 ], key=len, reverse=True)
 PROPER = {
-    "Bible", "Bibles", "Blackmagic", "Christmas", "Freeform",
-    "Thanksgiving", "Vizrt", "Zefania",
+    "Bible", "Bibles", "Blackmagic", "Freeform",
+    "Vizrt", "Zefania",
     # Units.
     "Mb",
     # The app's states and places.

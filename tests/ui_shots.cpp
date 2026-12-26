@@ -1852,7 +1852,7 @@ void chord_on_first_word(QObject* dialog, const char* chord)
 std::vector<Scene> song_editor_scenes()
 {
     std::vector<Scene> s;
-    for (const char* tab : {"lyrics", "authors", "topics"}) {
+    for (const char* tab : {"lyrics", "authors", "comments"}) {
         s.push_back({std::string("song_edit_") + tab, [tab](F&, OperatorUi& ui, const L& lib) {
                          QObject* dialog = component(ui, "SongEditDialog");
                          call(dialog, "openLibrary", QVariant::fromValue<qint64>(lib.first_song));
@@ -1910,12 +1910,12 @@ std::vector<Scene> song_editor_scenes()
                      QObject* state = seventhslide::test::need_qml_object(dialog, "SongEditState");
                      call(state, "toggleAuthorRole", 0, QStringLiteral("words"));
                  }});
-    // The Details page of a hymn credited in full: authors in their credit
-    // columns, three hymnals with their numbers and tunes, the meter. The page
-    // at its top, then at its end.
-    for (const bool end : {false, true}) {
-        s.push_back({end ? "song_edit_details_end" : "song_edit_details",
-                     [end](F& facade, OperatorUi& ui, const L&) {
+    // The Details page of a hymn credited in full: four authors, three
+    // hymnals with their numbers and tunes, the meter, the topics. As it
+    // opens, with the last author's credits open, and on its songbooks.
+    for (const char* shown : {"", "_credits", "_songbooks"}) {
+        s.push_back({std::string("song_edit_details") + shown,
+                     [shown = std::string(shown)](F& facade, OperatorUi& ui, const L&) {
                          using seventhslide::model::Author;
                          seventhslide::model::Song song;
                          song.title = "Amazing Grace";
@@ -1931,6 +1931,7 @@ std::vector<Scene> song_editor_scenes()
                          song.key = "G";
                          song.meter = "CM";
                          song.copyright = "Public domain";
+                         song.topics = {"Grace", "Redemption", "Assurance", "Thanksgiving"};
                          const auto id = facade.song_repo()->insert(song);
                          QObject* dialog = component(ui, "SongEditDialog");
                          call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
@@ -1938,10 +1939,19 @@ std::vector<Scene> song_editor_scenes()
                          QObject* state = seventhslide::test::need_qml_object(dialog, "SongEditState");
                          REQUIRE(QMetaObject::invokeMethod(state->property("songbookModel").value<QObject*>(),
                                                            "pick", Q_ARG(int, 0)));
-                         if (end) {
+                         if (shown == "_songbooks") {
+                             set(seventhslide::test::need_qml_object(dialog, "SongDetailsPanel"), "showsAuthors",
+                                 false);
+                         }
+                         if (shown == "_credits") {
                              Shooter::settle(*ui.window());
-                             QObject* page = seventhslide::test::need_qml_object(dialog, "SongDetailsPanel");
-                             to_foot(page);
+                             QQuickItem* view = seventhslide::test::list_view_of(
+                                 dialog, state->property("authorModel").value<QObject*>());
+                             REQUIRE(view != nullptr);
+                             QQuickItem* field = seventhslide::test::visible_named(
+                                 seventhslide::test::row_of(view, 3), QStringLiteral("authorCredits"));
+                             REQUIRE(field != nullptr);
+                             QTest::mouseClick(ui.window(), Qt::LeftButton, {}, seventhslide::test::centre_of(field));
                          }
                      }});
     }
@@ -1976,11 +1986,11 @@ std::vector<Scene> song_editor_scenes()
                      call(dialog, "openLibrary", QVariant::fromValue<qint64>(lib.first_song));
                      chord_on_first_word(dialog, "G");
                  }});
-    // The key a song is played in, on the Details page scrolled to its Music
-    // rows: written in G and played in A with a capo on 2 (moved); moved
-    // into a key with two names, F# or Gb (two_names); a blank key the
-    // chords suggest one for (suggest); a Key field that names no key, moved
-    // all the same (unread).
+    // The key a song is played in, on the Details page: written in G and
+    // played in A with a capo on 2 (moved); moved into a key with two names,
+    // F# or Gb (two_names); a blank key the chords suggest one for (suggest);
+    // a Key field that names no key, moved all the same (unread) or not
+    // (unread_as_written).
     struct MusicScene {
         const char* name;
         const char* key;
@@ -1988,7 +1998,8 @@ std::vector<Scene> song_editor_scenes()
         int capo;
     };
     for (const MusicScene m : {MusicScene{"moved", "G", 2, 2}, MusicScene{"two_names", "E", 2, 0},
-                               MusicScene{"suggest", "", 0, 0}, MusicScene{"unread", "Key of G", 3, 0}}) {
+                               MusicScene{"suggest", "", 0, 0}, MusicScene{"unread", "Key of G", 3, 0},
+                               MusicScene{"unread_as_written", "Key of G", 0, 0}}) {
         s.push_back({std::string("song_edit_music_") + m.name, [m](F& facade, OperatorUi& ui, const L&) {
                          seventhslide::model::Song song;
                          song.title = "Amazing Grace";
@@ -2002,12 +2013,27 @@ std::vector<Scene> song_editor_scenes()
                          call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
                          set(dialog, "tab", QStringLiteral("authors"));
                          Shooter::settle(*ui.window());
-                         // The Details page's: the Key & Capo page has one too.
-                         QObject* page = seventhslide::test::need_qml_object(dialog, "SongDetailsPanel");
-                         auto* key_row = page->findChild<QQuickItem*>(QStringLiteral("playUp"));
-                         REQUIRE(key_row != nullptr);
-                         // The Music rows, the Key field over Play in.
-                         seventhslide::test::scrolled_to(key_row, 120);
+                     }});
+    }
+    // The menus of the key it is played in and of its capo.
+    for (const char* field : {"playIn", "capoField"}) {
+        s.push_back({std::string("song_edit_music_menu_") + field, [field](F& facade, OperatorUi& ui, const L&) {
+                         seventhslide::model::Song song;
+                         song.title = "Amazing Grace";
+                         song.key = "G";
+                         song.transpose = 2;
+                         song.capo = 2;
+                         song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace, how [G]sweet the [D7]sound\n";
+                         song.verse_order = "v1";
+                         const auto id = facade.song_repo()->insert(song);
+                         QObject* dialog = component(ui, "SongEditDialog");
+                         call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
+                         set(dialog, "tab", QStringLiteral("authors"));
+                         Shooter::settle(*ui.window());
+                         QQuickItem* item = seventhslide::test::visible_named(
+                             ui.window()->contentItem(), QLatin1String(field));
+                         REQUIRE(item != nullptr);
+                         QTest::mouseClick(ui.window(), Qt::LeftButton, {}, seventhslide::test::centre_of(item));
                      }});
     }
     // Asked before the chords are written out in the key they are played in.

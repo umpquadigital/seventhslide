@@ -17,14 +17,12 @@ namespace {
 [[nodiscard]] model::Song key_song(const QString& key,
                                    const QString& lyrics,
                                    int transpose,
-                                   int capo,
                                    const QString& spelling)
 {
     model::Song song;
     song.key = key.toStdString();
     song.lyrics = lyrics.toStdString();
     song.transpose = music::transpose_amount(transpose);
-    song.capo = music::capo_fret(capo);
     song.play_spelling = music::spelling_named(spelling.toStdString());
     return song;
 }
@@ -34,74 +32,83 @@ namespace {
     return QString::fromStdString(music::key_display(key));
 }
 
-/// ``[{value, label}]`` for the two names of the key ``playing`` is, sharps
-/// first; empty when it has one.
-[[nodiscard]] QVariantList spelling_choices(const music::Key& playing)
-{
-    const int tonic = music::pitch_class(playing.tonic);
-    const auto sharp = music::conventional_key(tonic, playing.minor, music::Spelling::Sharps);
-    const auto flat = music::conventional_key(tonic, playing.minor, music::Spelling::Flats);
-    if (sharp == flat) {
-        return {};
-    }
-    const auto choice = [](music::Spelling spelling, const music::Key& key) {
-        return QVariantMap{{QStringLiteral("value"), QString::fromUtf8(music::spelling_name(spelling))},
-                           {QStringLiteral("label"), shown(key)}};
-    };
-    return {choice(music::Spelling::Sharps, sharp), choice(music::Spelling::Flats, flat)};
-}
-
 }  // namespace
-
-int SongKeys::maxCapo()
-{
-    return music::k_max_capo;
-}
 
 QVariantMap SongKeys::describe(const QString& key,
                                const QString& lyrics,
                                int transpose,
-                               int capo,
                                const QString& spelling)
 {
-    const auto song = key_song(key, lyrics, transpose, capo, spelling);
+    auto song = key_song(key, lyrics, transpose, spelling);
     const auto written = music::parse_key(song.key);
-    const bool moved = music::pitch_mod(song.transpose) != 0;
     QVariantMap out{
         {QStringLiteral("readable"), written.has_value()},
         {QStringLiteral("written"), written ? shown(*written) : QString()},
         {QStringLiteral("suggested"), QString()},
         {QStringLiteral("suggestedLabel"), QString()},
+        {QStringLiteral("from"), written ? key.trimmed() : QString()},
         {QStringLiteral("offset"), song.transpose},
-        {QStringLiteral("moved"), moved},
+        {QStringLiteral("moved"), music::pitch_mod(song.transpose) != 0},
         {QStringLiteral("playing"), QString()},
         {QStringLiteral("playingText"), QString()},
-        {QStringLiteral("spellings"), QVariantList{}},
-        {QStringLiteral("shapes"), QString()},
     };
     if (key.trimmed().isEmpty()) {
         const auto chords = layout::chords_in(song.lyrics);
         if (const auto guess = music::suggested_key(chords)) {
-            out.insert(QStringLiteral("suggested"), QString::fromStdString(music::key_text(*guess)));
+            song.key = music::key_text(*guess);
+            const auto text = QString::fromStdString(song.key);
+            out.insert(QStringLiteral("suggested"), text);
             out.insert(QStringLiteral("suggestedLabel"), shown(*guess));
+            out.insert(QStringLiteral("from"), text);
         }
     }
     if (const auto playing = layout::playing_key(song)) {
         out.insert(QStringLiteral("playing"), shown(*playing));
         out.insert(QStringLiteral("playingText"), QString::fromStdString(music::key_text(*playing)));
-        if (moved) {
-            out.insert(QStringLiteral("spellings"), spelling_choices(*playing));
-        }
-    }
-    if (const auto shapes = layout::capo_shapes_key(song)) {
-        out.insert(QStringLiteral("shapes"), shown(*shapes));
     }
     return out;
 }
 
-int SongKeys::transposeAmount(int semitones)
+QVariantList SongKeys::playChoices(const QString& key)
 {
-    return music::transpose_amount(semitones);
+    constexpr int k_highest = 6;
+    constexpr int k_lowest = -5;
+    const auto written = music::parse_key(key.toStdString());
+    QVariantList out;
+    const auto add = [&out](int steps, music::Spelling spelling, const QString& label) {
+        out.append(QVariantMap{
+            {QStringLiteral("steps"), steps},
+            {QStringLiteral("spelling"), QString::fromUtf8(music::spelling_name(spelling))},
+            {QStringLiteral("label"), label},
+        });
+    };
+    for (int steps = k_highest; steps >= k_lowest; --steps) {
+        if (!written) {
+            add(steps, music::Spelling::Auto, QString());
+            continue;
+        }
+        const auto sharp = music::transposed_key(*written, steps, music::Spelling::Sharps);
+        const auto flat = music::transposed_key(*written, steps, music::Spelling::Flats);
+        if (sharp == flat) {
+            add(steps, music::Spelling::Auto, shown(sharp));
+        } else {
+            add(steps, music::Spelling::Sharps, shown(sharp));
+            add(steps, music::Spelling::Flats, shown(flat));
+        }
+    }
+    return out;
+}
+
+QStringList SongKeys::capoShapes(const QString& key, int transpose, const QString& spelling)
+{
+    auto song = key_song(key, QString(), transpose, spelling);
+    QStringList out;
+    for (int fret = 0; fret <= music::k_max_capo; ++fret) {
+        song.capo = fret;
+        const auto shapes = layout::capo_shapes_key(song);
+        out.append(shapes ? shown(*shapes) : QString());
+    }
+    return out;
 }
 
 QString SongKeys::lyricsAsPlayed(const QString& key,
@@ -109,7 +116,7 @@ QString SongKeys::lyricsAsPlayed(const QString& key,
                                  int transpose,
                                  const QString& spelling)
 {
-    return QString::fromStdString(layout::lyrics_as_played(key_song(key, lyrics, transpose, 0, spelling)));
+    return QString::fromStdString(layout::lyrics_as_played(key_song(key, lyrics, transpose, spelling)));
 }
 
 bool SongKeys::isChord(const QString& text)

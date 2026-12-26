@@ -78,17 +78,17 @@ QQuickItem* focused_words(QObject* dialog, const QObject* state)
     return words;
 }
 
-/// Shows ``page`` ("lyrics", "authors", "topics", "play") of the song editor.
+/// Shows ``page`` ("lyrics", "authors", "comments", "play") of the song editor.
 void show_page(QObject* state, const char* page)
 {
     REQUIRE(state->setProperty("tab", QString::fromLatin1(page)));
     QTest::qWait(20);
 }
 
-/// Shows the topics page, the cursor in the field a topic is typed in.
+/// Shows the Details page, the cursor in the field a topic is typed in.
 void focus_topics(QObject* dialog, QObject* state)
 {
-    show_page(state, "topics");
+    show_page(state, "authors");
     REQUIRE(QMetaObject::invokeMethod(need_qml_object(dialog, "TagField"), "focusInput"));
 }
 
@@ -126,6 +126,62 @@ QQuickItem* chip_repeater(QObject* dialog)
     }
     REQUIRE(repeater != nullptr);
     return repeater;
+}
+
+/// Shows the Details page's list ``name`` ("Authors", "Songbooks"), by a
+/// click on its name over the well.
+void show_list(const OperatorUi& ui, const char* name)
+{
+    QQuickItem* option = visible_text_under(ui.window()->contentItem(), QLatin1String(name));
+    REQUIRE(option != nullptr);
+    QTest::mouseClick(ui.window(), Qt::LeftButton, {}, centre_of(option));
+    seventhslide::test::laid_out(ui.window());
+}
+
+/// The rows of the open menu that can be picked, in order.
+QList<QQuickItem*> menu_rows(const OperatorUi& ui)
+{
+    return seventhslide::test::visible_qml_items_of(ui.window()->contentItem(), "MenuItemRow");
+}
+
+/// The row labelled ``label`` in the open menu; null when it has none.
+QQuickItem* menu_row(const OperatorUi& ui, const QString& label)
+{
+    for (QQuickItem* row : menu_rows(ui)) {
+        if (row->property("label").toString() == label) {
+            return row;
+        }
+    }
+    return nullptr;
+}
+
+/// Opens the menu of the field on show named ``field``.
+void open_menu(const OperatorUi& ui, const char* field)
+{
+    QQuickItem* item = nullptr;
+    REQUIRE(QTest::qWaitFor([&] {
+        return (item = visible_named(ui.window()->contentItem(), QLatin1String(field))) != nullptr;
+    }));
+    QTest::mouseClick(ui.window(), Qt::LeftButton, {}, centre_of(seventhslide::test::scrolled_to(item)));
+    REQUIRE(QTest::qWaitFor([&] { return !menu_rows(ui).isEmpty(); }));
+}
+
+/// Picks ``label`` from the menu of ``field``, which closes.
+void pick_from(const OperatorUi& ui, const char* field, const QString& label)
+{
+    open_menu(ui, field);
+    QQuickItem* row = menu_row(ui, label);
+    INFO("picking " << label.toStdString());
+    REQUIRE(row != nullptr);
+    QTest::mouseClick(ui.window(), Qt::LeftButton, {}, centre_of(row));
+    REQUIRE(QTest::qWaitFor([&] { return menu_rows(ui).isEmpty(); }));
+}
+
+/// Closes the open menu, picking nothing.
+void close_menu(const OperatorUi& ui)
+{
+    QTest::keyClick(ui.window(), Qt::Key_Escape);
+    REQUIRE(QTest::qWaitFor([&] { return menu_rows(ui).isEmpty(); }));
 }
 
 }  // namespace
@@ -235,7 +291,7 @@ TEST_CASE("The song editor's error stays until an edit goes through", "[ui][song
     REQUIRE(QMetaObject::invokeMethod(state, "duplicateSelectedVerse"));
     REQUIRE(QMetaObject::invokeMethod(state, "selectVerse", Q_ARG(QVariant, 4)));
     CHECK(error() == taken);
-    show_page(state, "topics");
+    show_page(state, "authors");
     CHECK(error() == taken);
 
     // A topic added is an edit: it goes.
@@ -1286,9 +1342,9 @@ TEST_CASE("The actions dialog keeps what is chosen, once every action is finishe
     ui.check_no_warnings();
 }
 
-// Credits load from the song as check marks in their columns, toggle as a set
-// by a click there (which picks the author), move with their author, and save
-// as they read.
+// Credits load from the song into their author's field, in words, toggle as a
+// set in the checklist it opens (which picks the author and keeps a name being
+// typed), move with their author, and save as they read.
 TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
 {
     const seventhslide::test::TempDir dir;
@@ -1313,48 +1369,67 @@ TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
     };
     QQuickItem* view = seventhslide::test::list_view_of(dialog, authors);
     REQUIRE(view != nullptr);
-    // A row's check marks, in column order: Words, Music, Translation,
-    // Arrangement, Other.
-    const auto marks_of = [&](int row) {
+    const auto field_of = [&](int row) {
         QQuickItem* item = seventhslide::test::row_of(view, row);
         REQUIRE(item != nullptr);
-        return seventhslide::test::visible_qml_items_of(item, "CheckMark");
+        QQuickItem* field = visible_named(item, QStringLiteral("authorCredits"));
+        REQUIRE(field != nullptr);
+        return field;
     };
-    const auto checked_at = [&](int row) {
-        QList<bool> out;
-        for (QQuickItem* mark : marks_of(row)) {
-            out.push_back(mark->property("checked").toBool());
-        }
-        return out;
+    const auto credits_said = [&](int row) { return field_of(row)->property("text").toString(); };
+    // A click on the row's field, which opens its checklist (and picks its
+    // author) or closes it.
+    const auto click_field = [&](int row, bool opens) {
+        QQuickItem* field = field_of(row);
+        click(ui.window(), centre_of(field));
+        REQUIRE(QTest::qWaitFor([&] { return field->property("open").toBool() == opens; }));
+        REQUIRE(QTest::qWaitFor([&] { return state->property("selectedAuthorIndex").toInt() == row; }));
     };
-    const auto click_credit = [&](int row, int column) {
-        const auto marks = marks_of(row);
-        REQUIRE(marks.size() == 5);
-        seventhslide::test::click(ui.window(), seventhslide::test::centre_of(marks.at(column)));
-        QTest::qWait(10);
+    // The open checklist's row labelled ``label``.
+    const auto tick = [&](const char* label) {
+        QQuickItem* row = menu_row(ui, QLatin1String(label));
+        INFO("credit " << label);
+        REQUIRE(row != nullptr);
+        click(ui.window(), centre_of(row));
     };
 
-    CHECK(checked_at(0) == QList<bool>{true, false, false, false, false});
-    CHECK(checked_at(1) == QList<bool>{false, false, false, false, false});
+    CHECK(credits_said(0) == QStringLiteral("Words"));
+    CHECK(credits_said(1) == QStringLiteral("No credit"));
 
-    click_credit(0, 1);  // Music
-    click_credit(0, 4);  // Other
-    click_credit(0, 0);  // Words, off
+    // The checklist stays open from one tick to the next.
+    click_field(0, true);
+    tick("Music");
+    tick("Other");
+    tick("Words");  // off
     CHECK(types_at(0) == QStringList{QStringLiteral("music"), QStringLiteral("other")});
-    CHECK(checked_at(0) == QList<bool>{false, true, false, false, true});
-    CHECK(state->property("selectedAuthorIndex").toInt() == 0);
+    CHECK(credits_said(0) == QStringLiteral("Music, Other"));
+    click_field(0, false);
 
-    // A credit clicked on another row picks that author.
-    click_credit(1, 3);  // Arrangement
-    CHECK(state->property("selectedAuthorIndex").toInt() == 1);
+    // Opened on another row, it picks that author.
+    click_field(1, true);
+    tick("Arrangement");
     CHECK(types_at(1) == QStringList{QStringLiteral("arrangement")});
+    click_field(1, false);
+
+    // A name being typed is kept as its own credits open, and as another's do.
+    for (const int opened : {2, 0}) {
+        REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
+        REQUIRE(seventhslide::test::row_of(view, 2) != nullptr);  // made, open for its name
+        type_text(ui.window(), QStringLiteral("Dee"));
+        click_field(opened, true);
+        REQUIRE(authors->count() == 3);
+        CHECK(authors->name_at(2) == QStringLiteral("Dee"));
+        click_field(opened, false);
+        authors->remove(2);
+    }
+    authors->pick(1);
 
     // Up the list, credits and all: the order the song credits them in.
     REQUIRE(QMetaObject::invokeMethod(state, "moveAuthor", Q_ARG(QVariant, -1)));
     CHECK(state->property("selectedAuthorIndex").toInt() == 0);
     CHECK(authors->name_at(0) == QStringLiteral("Anon"));
     QTest::qWait(20);
-    CHECK(checked_at(0) == QList<bool>{false, false, false, true, false});
+    CHECK(credits_said(0) == QStringLiteral("Arrangement"));
 
     const auto saved = saved_song(facade, dialog, state, id);
     REQUIRE(saved.authors.size() == 2);
@@ -1366,9 +1441,10 @@ TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
     ui.check_no_warnings();
 }
 
-// The wells are as tall with one row as with many: more than they show
-// scroll within them, and the row picked is scrolled to.
-TEST_CASE("The song editor's wells keep their size", "[ui][song-edit]")
+// The well is as tall with one row as with many, and for either list: more
+// than it shows scroll within it, and the row picked is scrolled to. In a
+// narrow window the music goes from beside the well to under it.
+TEST_CASE("The song editor's well keeps its size", "[ui][song-edit]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
@@ -1385,13 +1461,10 @@ TEST_CASE("The song editor's wells keep their size", "[ui][song-edit]")
     REQUIRE(authors != nullptr);
     REQUIRE(books != nullptr);
     QQuickItem* author_view = seventhslide::test::list_view_of(dialog, authors);
-    QQuickItem* book_view = seventhslide::test::list_view_of(dialog, books);
     REQUIRE(author_view != nullptr);
-    REQUIRE(book_view != nullptr);
-    const qreal author_height = author_view->height();
-    const qreal book_height = book_view->height();
-    CHECK(author_height > 0);
-    CHECK(book_height > 0);
+    CHECK(seventhslide::test::list_view_of(dialog, books) == nullptr);
+    const qreal height = author_view->height();
+    CHECK(height > 0);
 
     for (int i = 0; i < 9; ++i) {
         authors->append(QStringLiteral("Author %1").arg(i));
@@ -1401,10 +1474,8 @@ TEST_CASE("The song editor's wells keep their size", "[ui][song-edit]")
         books->setField(i, QStringLiteral("name"), QStringLiteral("Hymnal %1").arg(i));
     }
     QTest::qWait(20);
-    CHECK(author_view->height() == author_height);
-    CHECK(book_view->height() == book_height);
-    CHECK(author_view->property("contentHeight").toReal() > author_height);
-    CHECK(book_view->property("contentHeight").toReal() > book_height);
+    CHECK(author_view->height() == height);
+    CHECK(author_view->property("contentHeight").toReal() > height);
 
     // Whether row ``row`` of ``view`` is wholly within the well's view.
     const auto in_view = [](QQuickItem* view, int row) {
@@ -1415,13 +1486,27 @@ TEST_CASE("The song editor's wells keep their size", "[ui][song-edit]")
                && item->y() + item->height() <= top + view->height() + 0.5;
     };
     authors->pick(9);
-    books->pick(7);
     QTest::qWait(20);
     CHECK(in_view(author_view, 9));
-    CHECK(in_view(book_view, 7));
     authors->pick(0);
     QTest::qWait(20);
     CHECK(in_view(author_view, 0));
+
+    show_list(ui, "Songbooks");
+    CHECK(seventhslide::test::list_view_of(dialog, authors) == nullptr);
+    QQuickItem* book_view = seventhslide::test::list_view_of(dialog, books);
+    REQUIRE(book_view != nullptr);
+    books->pick(7);
+    CHECK(in_view(book_view, 7));
+    CHECK(book_view->height() == height);
+    CHECK(book_view->property("contentHeight").toReal() > height);
+
+    QQuickItem* key = visible_named(ui.window()->contentItem(), QStringLiteral("keyField"));
+    REQUIRE(key != nullptr);
+    const auto well_foot = [&] { return book_view->mapToScene(QPointF(0, book_view->height())).y(); };
+    CHECK(centre_of(key).y() < well_foot());
+    ui.window()->resize(960, 720);
+    CHECK(QTest::qWaitFor([&] { return centre_of(key).y() > well_foot(); }));
     ui.check_no_warnings();
 }
 
@@ -1444,7 +1529,19 @@ TEST_CASE("The song editor keeps a song's songbooks and meter", "[ui][song-edit]
     REQUIRE(books != nullptr);
     REQUIRE(books->count() == 1);
     QQuickItem* root = ui.window()->contentItem();
+    // The authors show first, and the songbooks once picked over the well.
+    CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("Slane")) == nullptr);
+    show_list(ui, "Songbooks");
     CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("Slane")) != nullptr);
+    // From the keyboard, back and forth: the tabs keep the focus.
+    QQuickItem* tabs = visible_named(root, QStringLiteral("listTabs"));
+    REQUIRE(tabs != nullptr);
+    tabs->forceActiveFocus(Qt::TabFocusReason);
+    QTest::keyClick(ui.window(), Qt::Key_Left);
+    CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("Slane")) == nullptr);
+    QTest::keyClick(ui.window(), Qt::Key_Right);
+    CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("Slane")) != nullptr);
+    CHECK(tabs->hasActiveFocus());
 
     REQUIRE(QMetaObject::invokeMethod(state, "addSongbook"));
     QTest::qWait(20);
@@ -1478,8 +1575,8 @@ TEST_CASE("The song editor keeps a song's songbooks and meter", "[ui][song-edit]
     ui.check_no_warnings();
 }
 
-// The key a song is played in, set on its Details page: the buttons move it a
-// semitone a step and the capo says the shapes under it, while the chords in
+// The key a song is played in and its capo, each picked from a menu on its
+// Details page (the capo's says the shapes on each fret), while the chords in
 // the lyrics stay as written. Save keeps all three. Rewriting the chords, on
 // a yes, writes them as played and makes that the key.
 TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song-edit]")
@@ -1497,22 +1594,35 @@ TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song
     show_page(state, "authors");
     QQuickItem* root = ui.window()->contentItem();
     const auto view = [state] { return state->property("keyView").toMap(); };
-    CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("As the chords are written"))
-          != nullptr);
-    // Not moved: nothing to put back or rewrite.
-    CHECK(visible_button_under(root, QStringLiteral("playReset")) == nullptr);
-    CHECK(visible_button_under(root, QStringLiteral("rewriteChords")) == nullptr);
+    const auto field_says = [root](const char* field) {
+        return visible_named(root, QLatin1String(field))->property("text").toString();
+    };
+    CHECK(field_says("playIn") == QStringLiteral("G"));
+    CHECK(field_says("capoField") == QStringLiteral("None"));
+    // The key it is written in is picked. Not moved, there is nothing to rewrite.
+    open_menu(ui, "playIn");
+    REQUIRE(menu_row(ui, QStringLiteral("G")) != nullptr);
+    CHECK(menu_row(ui, QStringLiteral("G"))->property("checked").toBool());
+    CHECK(menu_row(ui, QStringLiteral("G"))->property("shortcut").toString() == QStringLiteral("As written"));
+    CHECK(menu_row(ui, QStringLiteral("Rewrite chords…")) == nullptr);
+    close_menu(ui);
+    for (const char* field : {"playIn", "capoField"}) {
+        INFO(field);
+        works_its_menu(ui.window(), visible_named(root, QLatin1String(field)),
+                       [&] { return !menu_rows(ui).isEmpty(); });
+    }
 
-    QQuickItem* up = visible_button_under(root, QStringLiteral("playUp"));
-    REQUIRE(up != nullptr);
-    click(ui.window(), centre_of(scrolled_to(up)));
-    click(ui.window(), centre_of(up));
+    pick_from(ui, "playIn", QStringLiteral("A"));
     CHECK(state->property("transposeSteps").toInt() == 2);
     CHECK(view().value(QStringLiteral("playing")).toString() == QStringLiteral("A"));
-    CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("+2 from G")) != nullptr);
-    REQUIRE(state->setProperty("capoFret", 2));
-    QTest::qWait(10);
-    CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("Plays G shapes")) != nullptr);
+    CHECK(field_says("playIn") == QStringLiteral("A"));
+    open_menu(ui, "capoField");
+    REQUIRE(menu_row(ui, QStringLiteral("2")) != nullptr);
+    CHECK(menu_row(ui, QStringLiteral("2"))->property("shortcut").toString() == QStringLiteral("G shapes"));
+    close_menu(ui);
+    pick_from(ui, "capoField", QStringLiteral("2"));
+    CHECK(state->property("capoFret").toInt() == 2);
+    CHECK(field_says("capoField") == QStringLiteral("2"));
 
     auto saved = saved_song(facade, dialog, state, id);
     CHECK(saved.key == "G");
@@ -1526,9 +1636,7 @@ TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song
     show_page(state, "authors");
     CHECK(state->property("transposeSteps").toInt() == 2);
     CHECK(state->property("capoFret").toInt() == 2);
-    QQuickItem* rewrite = visible_button_under(root, QStringLiteral("rewriteChords"));
-    REQUIRE(rewrite != nullptr);
-    click(ui.window(), centre_of(scrolled_to(rewrite)));
+    pick_from(ui, "playIn", QStringLiteral("Rewrite chords…"));
     QObject* confirm = dialog->findChild<QObject*>(QStringLiteral("songChordRewriteConfirm"));
     REQUIRE(confirm != nullptr);
     CHECK(confirm->property("open").toBool());
@@ -1547,7 +1655,7 @@ TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song
     ui.check_no_warnings();
 }
 
-// Replace base chords takes the song as it stands: the markup in XML, or in
+// Rewriting the chords takes the song as it stands: the markup in XML, or in
 // Guided the verse still being typed into.
 TEST_CASE("The song editor rewrites the chords from either view", "[ui][song-edit]")
 {
@@ -1607,8 +1715,32 @@ TEST_CASE("The song editor rewrites the chords from either view", "[ui][song-edi
     ui.check_no_warnings();
 }
 
-// A key moved into that has two names is named as picked, and saved so;
-// moved back to as written, there is no name to pick.
+// A song moved with its Key field blank is moved from the key its chords
+// suggest: rewritten, it is in the key it was played in.
+TEST_CASE("The song editor rewrites the chords of a song with no key", "[ui][song-edit]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    seventhslide::model::Song song;
+    song.title = "No key";
+    song.transpose = 2;
+    song.lyrics = "---[Verse:1]---\n[D]Amazing [G]grace how [A7]sweet the [D]sound\n";
+    song.verse_order = "v1";
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    const auto [dialog, state] = ui.open_song(id);
+    REQUIRE(state->property("keyText").toString().isEmpty());
+    REQUIRE(QMetaObject::invokeMethod(state, "rewriteChordsAsPlayed"));
+    const auto saved = saved_song(facade, dialog, state, id);
+    CHECK(saved.key == "E");
+    CHECK(saved.transpose == 0);
+    CHECK(saved.lyrics == "---[Verse:1]---\n[E]Amazing [A]grace how [B7]sweet the [E]sound\n");
+    ui.check_no_warnings();
+}
+
+// A key moved into that has two names is in the menu under each, and saved as
+// the one picked; moved back to as written, the choice goes.
 TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
 {
     const seventhslide::test::TempDir dir;
@@ -1621,48 +1753,38 @@ TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
     show_page(state, "authors");
-    QQuickItem* root = ui.window()->contentItem();
-    CHECK(visible_named(root, QStringLiteral("playSpelling")) == nullptr);
 
-    QQuickItem* up = visible_button_under(root, QStringLiteral("playUp"));
-    REQUIRE(up != nullptr);
-    click(ui.window(), centre_of(scrolled_to(up)));
-    click(ui.window(), centre_of(up));
+    pick_from(ui, "playIn", QStringLiteral("F♯"));
     CHECK(state->property("keyView").toMap().value(QStringLiteral("playing")).toString()
           == QStringLiteral("F♯"));
-    QQuickItem* names = visible_named(root, QStringLiteral("playSpelling"));
-    REQUIRE(names != nullptr);
-    // The second of the two: G♭.
-    click(ui.window(), seventhslide::test::point_in(scrolled_to(names), [](QSizeF size) {
-              return QPointF(size.width() * 0.75, size.height() / 2);
-          }));
+    pick_from(ui, "playIn", QStringLiteral("G♭"));
+    CHECK(state->property("transposeSteps").toInt() == 2);
     CHECK(state->property("playSpelling").toString() == QStringLiteral("flats"));
     CHECK(state->property("keyView").toMap().value(QStringLiteral("playing")).toString()
           == QStringLiteral("G♭"));
-    CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("+2 from E")) != nullptr);
+    // Only the name picked is ticked.
+    open_menu(ui, "playIn");
+    CHECK(menu_row(ui, QStringLiteral("G♭"))->property("checked").toBool());
+    CHECK_FALSE(menu_row(ui, QStringLiteral("F♯"))->property("checked").toBool());
+    close_menu(ui);
 
     auto saved = saved_song(facade, dialog, state, id);
     CHECK(saved.transpose == 2);
     CHECK(saved.play_spelling == seventhslide::music::Spelling::Flats);
 
-    // Down to as written: the choice goes with the move.
+    // Back to as written: the choice goes with the move.
     REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
                                       Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
     show_page(state, "authors");
     CHECK(state->property("playSpelling").toString() == QStringLiteral("flats"));
-    QQuickItem* down = visible_button_under(root, QStringLiteral("playDown"));
-    REQUIRE(down != nullptr);
-    click(ui.window(), centre_of(scrolled_to(down)));
-    CHECK(state->property("playSpelling").toString() == QStringLiteral("flats"));
-    click(ui.window(), centre_of(down));
+    pick_from(ui, "playIn", QStringLiteral("E"));
     CHECK(state->property("transposeSteps").toInt() == 0);
     CHECK(state->property("playSpelling").toString().isEmpty());
-    CHECK(visible_named(root, QStringLiteral("playSpelling")) == nullptr);
     ui.check_no_warnings();
 }
 
-// A blank Key field offers the key the chords suggest; text that names no
-// key is kept, with a word that it shows as typed.
+// A blank Key field shows the key the chords suggest, and takes it when the
+// song is moved from it; text that names no key is kept, and moved by steps.
 TEST_CASE("The song editor suggests a key from the chords", "[ui][song-edit]")
 {
     const seventhslide::test::TempDir dir;
@@ -1674,17 +1796,23 @@ TEST_CASE("The song editor suggests a key from the chords", "[ui][song-edit]")
     const auto [dialog, state] = ui.open_song(id);
     show_page(state, "authors");
     QQuickItem* root = ui.window()->contentItem();
-    CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("The chords suggest D")) != nullptr);
-    QQuickItem* use = visible_button_under(root, QStringLiteral("useSuggestedKey"));
-    REQUIRE(use != nullptr);
-    click(ui.window(), centre_of(scrolled_to(use)));
+    QQuickItem* key = visible_named(root, QStringLiteral("keyField"));
+    REQUIRE(key != nullptr);
+    CHECK(key->property("placeholder").toString() == QStringLiteral("D"));
+    // Shown, not filled in: looking at the page changes nothing.
+    CHECK(state->property("keyText").toString().isEmpty());
+    CHECK_FALSE(state->property("dirty").toBool());
+    pick_from(ui, "playIn", QStringLiteral("E"));
     CHECK(state->property("keyText").toString() == QStringLiteral("D"));
-    CHECK(visible_button_under(root, QStringLiteral("useSuggestedKey")) == nullptr);
+    CHECK(state->property("transposeSteps").toInt() == 2);
 
     REQUIRE(state->setProperty("keyText", QStringLiteral("Key of D")));
-    QTest::qWait(10);
-    CHECK(seventhslide::test::visible_text_under(
-              root, QStringLiteral("Not a key such as G or F♯m: it shows as typed")) != nullptr);
+    CHECK(QTest::qWaitFor([&] { return visible_text_under(root, QStringLiteral("Not a key")) != nullptr; }));
+    pick_from(ui, "playIn", QStringLiteral("+3"));
+    CHECK(state->property("transposeSteps").toInt() == 3);
+    CHECK(state->property("keyText").toString() == QStringLiteral("Key of D"));
+    pick_from(ui, "playIn", QStringLiteral("As written"));
+    CHECK(state->property("transposeSteps").toInt() == 0);
     ui.check_no_warnings();
 }
 
@@ -1715,35 +1843,25 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
     // As the library played it when it was added; the key is set on a page of
     // its own, not on Lyrics.
     CHECK(state->property("transposeSteps").toInt() == 2);
-    CHECK(visible_button_under(root, QStringLiteral("playUp")) == nullptr);
+    CHECK(visible_named(root, QStringLiteral("playIn")) == nullptr);
 
     QQuickItem* tab = seventhslide::test::visible_text_under(root, QStringLiteral("Key & Capo"));
     REQUIRE(tab != nullptr);
     click(ui.window(), centre_of(tab));
-    CHECK(QTest::qWaitFor(
-        [&] { return seventhslide::test::visible_text_under(root, QStringLiteral("+2 from G")) != nullptr; },
-        5000));
+    open_menu(ui, "playIn");
     CHECK(state->property("tab").toString() == QStringLiteral("play"));
+    REQUIRE(menu_row(ui, QStringLiteral("A")) != nullptr);
+    CHECK(menu_row(ui, QStringLiteral("A"))->property("checked").toBool());
     // Rewriting the chords is for the library's song.
-    CHECK(visible_button_under(root, QStringLiteral("rewriteChords")) == nullptr);
+    CHECK(menu_row(ui, QStringLiteral("Rewrite chords…")) == nullptr);
+    close_menu(ui);
 
-    QQuickItem* up = visible_button_under(root, QStringLiteral("playUp"));
-    REQUIRE(up != nullptr);
-    click(ui.window(), centre_of(up));
+    pick_from(ui, "playIn", QStringLiteral("B♭"));
     CHECK(state->property("transposeSteps").toInt() == 3);
     CHECK(state->property("keyView").toMap().value(QStringLiteral("playing")).toString()
           == QStringLiteral("B♭"));
-    // The capo is kept as it is typed, with no Enter before Save.
-    QObject* page = qml_object(dialog, "SongPlayPanel");
-    REQUIRE(page != nullptr);
-    auto* capo = page->findChild<QQuickItem*>(QStringLiteral("capoField"));
-    REQUIRE(capo != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(capo, "focusInput"));
-    QTest::keySequence(ui.window(), QKeySequence(QKeySequence::SelectAll));
-    QTest::keyClick(ui.window(), '3');
+    pick_from(ui, "capoField", QStringLiteral("3"));
     CHECK(state->property("capoFret").toInt() == 3);
-    QTest::qWait(10);
-    CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("Plays G shapes")) != nullptr);
     CHECK(state->property("dirty").toBool());
 
     REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
@@ -1767,12 +1885,17 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
     // Back to the chords as they are written.
     CHECK(state->property("tab").toString() == QStringLiteral("lyrics"));
     REQUIRE(state->setProperty("tab", QStringLiteral("play")));
-    QQuickItem* reset = nullptr;
-    REQUIRE(QTest::qWaitFor(
-        [&] { return (reset = visible_button_under(root, QStringLiteral("playReset"))) != nullptr; }, 5000));
-    click(ui.window(), centre_of(reset));
+    pick_from(ui, "playIn", QStringLiteral("G"));
     CHECK(state->property("transposeSteps").toInt() == 0);
     CHECK(state->property("capoFret").toInt() == 3);
+
+    // A song whose key the library does not say.
+    const auto written = [root] {
+        return visible_named(root, QStringLiteral("writtenKey"))->property("text").toString();
+    };
+    CHECK(written() == QStringLiteral("G"));
+    REQUIRE(state->setProperty("keyText", QString()));
+    CHECK(written() == QStringLiteral("No key"));
     ui.check_no_warnings();
 }
 
@@ -1843,9 +1966,23 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
     CHECK(authors->credits_at(2).isEmpty());
     CHECK(panel->property("editingIndex").toInt() == -1);
 
+    // A name being typed is kept when the songbooks are shown in the authors'
+    // place, and one left empty goes.
+    REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
+    REQUIRE(seventhslide::test::list_view_of(dialog, authors) != nullptr);
+    seventhslide::test::laid_out(ui.window());
+    type_text(ui.window(), QStringLiteral("Eve"));
+    show_list(ui, "Songbooks");
+    CHECK(authors->name_at(4) == QStringLiteral("Eve"));
+    CHECK(panel->property("editingIndex").toInt() == -1);
+    show_list(ui, "Authors");
+    REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
+    seventhslide::test::laid_out(ui.window());
+    show_list(ui, "Songbooks");
+    CHECK(authors->count() == 5);
+
     // A songbook's name being typed is kept when Add is pressed for the
-    // next, which opens in its turn. The songbooks are under the Music rows,
-    // past the page's edge in a short window: scrolled to, as a user would.
+    // next, which opens in its turn.
     QQuickItem* book_add = seventhslide::test::visible_button_under(root, QStringLiteral("songbookAdd"));
     REQUIRE(book_add != nullptr);
     scrolled_to(book_add);
@@ -2037,10 +2174,17 @@ TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][son
     QTest::keyClick(ui.window(), Qt::Key_Backspace);
     CHECK(state->property("topics").toStringList().size() == 2);
 
-    REQUIRE(state->setProperty("commentsText", QStringLiteral("Choir sings v2.")));
+    // The comments are typed on a page of their own.
+    show_page(state, "comments");
+    const auto areas = [&] {
+        return seventhslide::test::visible_qml_items_of(ui.window()->contentItem(), "DialogTextArea");
+    };
+    REQUIRE(QTest::qWaitFor([&] { return areas().size() == 1; }));
+    QTest::mouseClick(ui.window(), Qt::LeftButton, {}, centre_of(areas().front()));
+    type_text(ui.window(), QStringLiteral("choir sings v2."));
     const auto saved = saved_song(facade, dialog, state, id);
     CHECK(saved.topics == std::vector<std::string>{"Christmas", "Advent"});
-    CHECK(saved.comments == "Choir sings v2.");
+    CHECK(saved.comments == "choir sings v2.");
     ui.check_no_warnings();
 }
 

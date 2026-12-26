@@ -29,11 +29,9 @@ ScrollPage {
         // What Play in moves from. It is not changed here, only shown.
         SettingRow {
             label: qsTr("Written in")
-            hint: panel.dialog.keyView.readable
-                  ? "" : qsTr("The song names no key, so the chords move by semitones")
             Text {
                 objectName: "writtenKey"
-                text: panel.dialog.keyView.written
+                text: panel.dialog.keyView.readable ? panel.dialog.keyView.written : qsTr("No key")
                 color: Style.textBright
                 font.pixelSize: Style.fontBody
                 font.bold: true
