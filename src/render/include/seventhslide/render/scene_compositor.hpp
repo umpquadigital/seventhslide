@@ -129,7 +129,7 @@ inline constexpr std::size_t k_fade_run_pictures = 4;
  * the pair cross-fades together rather than each fading on its own.
  */
 struct SceneFadeLayers {
-    /// One picture per run, in the order the change paints them, at most
+    /// One picture per run, in the order of ``held``, at most
     /// ``k_fade_run_pictures``.
     std::vector<QImage> runs;
     /// The steps each picture holds.
@@ -167,9 +167,9 @@ struct SceneResources : PaintContext {
 /**
  * Paint ``presentation`` into ``painter`` over ``viewport``.
  *
- * ``fit`` places the design canvas inside the viewport.
- * Sets its own render hints, and leaves the painter's transform and opacity as
- * it found them. A null ``presentation.current`` paints nothing.
+ * ``fit`` places the design canvas inside the viewport. Sets its own render
+ * hints, and leaves the painter's transform and opacity as it found them. A
+ * null ``presentation.current`` paints nothing.
  */
 void paint_scene_presentation(QPainter& painter,
                               const ScenePresentation& presentation,
@@ -197,7 +197,7 @@ void paint_layer_content(QPainter& painter,
  *
  * Reuse is safe even if a caller keeps a shallow copy: QImage is
  * copy-on-write, so painting here detaches instead of corrupting it, at the
- * cost of a new buffer.
+ * cost of a new buffer and a copy into it.
  */
 void render_scene_presentation_into(QImage& target,
                                     const ScenePresentation& presentation,

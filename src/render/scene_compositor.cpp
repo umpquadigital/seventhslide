@@ -18,6 +18,7 @@
 #include <cmath>
 #include <iterator>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::render {
@@ -211,6 +212,8 @@ struct ChangeOp {
     std::vector<scene::PaintStep> run;
     bool outgoing_run = false;
     scene::PaintStep live;
+    /// The run's picture; none when it is drawn anew on every frame.
+    const QImage* picture = nullptr;
 };
 
 /**
@@ -250,7 +253,7 @@ template <class IsLive>
 
 /// A run to draw, and the frame its steps are of.
 struct RunSource {
-    const ChangeOp* op = nullptr;
+    ChangeOp* op = nullptr;
     const FrameSide* side = nullptr;
 };
 
@@ -291,41 +294,34 @@ void render_run(QImage& target,
     });
 }
 
-/// Make ``layers`` hold pictures of the first ``k_fade_run_pictures`` of
-/// ``runs``, in order, drawing them unless it already holds those runs at this
-/// size. Returns how many runs have a picture; the rest are drawn anew each
-/// frame (``draw_run``), as they would be with no scratch at all, so the
-/// memory a change holds is bounded.
-[[nodiscard]] std::size_t prepare_runs(SceneFadeLayers& layers,
-                                       const std::vector<RunSource>& runs,
-                                       const CanvasFit& fit,
-                                       const QRectF& viewport)
+/// Give the first ``k_fade_run_pictures`` of ``runs`` their pictures, held in
+/// ``layers`` in that order, drawing them unless it already holds those runs at
+/// this size. The rest are drawn anew each frame (``draw_run``), as they would
+/// be with no scratch at all, so the memory a change holds is bounded.
+void prepare_runs(SceneFadeLayers& layers,
+                  std::vector<RunSource> runs,
+                  const CanvasFit& fit,
+                  const QRectF& viewport)
 {
-    const std::size_t pictured = std::min(runs.size(), k_fade_run_pictures);
+    runs.resize(std::min(runs.size(), k_fade_run_pictures));
     const QSize want(static_cast<int>(std::ceil(viewport.width())),
                      static_cast<int>(std::ceil(viewport.height())));
-    const auto holds = [&] {
-        if (layers.size != want || layers.held.size() != pictured) {
-            return false;
+    const bool held =
+        layers.size == want
+        && std::equal(layers.held.begin(), layers.held.end(), runs.begin(), runs.end(),
+                      [](const auto& steps, const RunSource& run) { return steps == run.op->run; });
+    if (!held) {
+        layers.runs.resize(runs.size());
+        layers.held.resize(runs.size());
+        for (std::size_t i = 0; i < runs.size(); ++i) {
+            render_run(layers.runs[i], *runs[i].side, runs[i].op->run, fit, viewport);
+            layers.held[i] = runs[i].op->run;
         }
-        for (std::size_t i = 0; i < pictured; ++i) {
-            if (layers.held[i] != runs[i].op->run) {
-                return false;
-            }
-        }
-        return true;
-    };
-    if (holds()) {
-        return pictured;
+        layers.size = want;
     }
-    layers.runs.resize(pictured);
-    layers.held.resize(pictured);
-    for (std::size_t i = 0; i < pictured; ++i) {
-        render_run(layers.runs[i], *runs[i].side, runs[i].op->run, fit, viewport);
-        layers.held[i] = runs[i].op->run;
+    for (std::size_t i = 0; i < runs.size(); ++i) {
+        runs[i].op->picture = &layers.runs[i];
     }
-    layers.size = want;
-    return pictured;
 }
 
 /// ``op``'s run: its picture when it has one, else its steps painted live.
@@ -336,13 +332,12 @@ void render_run(QImage& target,
 void draw_run(QPainter& painter,
               const ChangeOp& op,
               const FrameSide& side,
-              const QImage* picture,
               QImage& spare,
               const CanvasFit& fit,
               const QRectF& viewport)
 {
-    if (picture != nullptr) {
-        painter.drawImage(viewport.topLeft(), *picture);
+    if (op.picture != nullptr) {
+        painter.drawImage(viewport.topLeft(), *op.picture);
         return;
     }
     if (op.run.size() > 1 && painter.opacity() < 1.0) {
@@ -453,8 +448,7 @@ void paint_moving(QPainter& painter,
                   const LayerPresentation& layer,
                   const CanvasFit& fit,
                   const QRectF& viewport,
-                  const SceneResources& res,
-                  SceneFadeLayers* scratch)
+                  const SceneResources& res)
 {
     const scene::SceneFrame& current = *layer.current;
     const scene::SceneFrame& outgoing = *layer.outgoing;
@@ -466,33 +460,30 @@ void paint_moving(QPainter& painter,
     // it, in their places in the stack. The media is live on both sides.
     const bool builds = std::any_of(current.objects.begin(), current.objects.end(),
                                     [](const scene::SceneObject& o) { return !o.builds.empty(); });
-    const auto out_ops =
+    auto out_ops =
         carried_out ? std::vector<ChangeOp>{}
                     : plan_change(scene::paint_order(outgoing), [](const scene::PaintStep& step) {
                           return step.part == scene::PaintPart::Media;
                       });
-    const auto in_ops = plan_change(scene::paint_order(current), [&](const scene::PaintStep& step) {
+    auto in_ops = plan_change(scene::paint_order(current), [&](const scene::PaintStep& step) {
         return step.part == scene::PaintPart::Media
                || (builds && step.part == scene::PaintPart::Object);
     });
 
     std::vector<RunSource> runs;
     for (const auto& [ops, side] : {std::pair{&out_ops, &out}, std::pair{&in_ops, &in}}) {
-        for (const auto& op : *ops) {
+        for (auto& op : *ops) {
             if (!op.run.empty()) {
                 runs.push_back({.op = &op, .side = side});
             }
         }
     }
     SceneFadeLayers local;
-    SceneFadeLayers& pictures = scratch != nullptr ? *scratch : local;
-    const std::size_t pictured = prepare_runs(pictures, runs, fit, viewport);
+    SceneFadeLayers& pictures = layer.fade_layers != nullptr ? *layer.fade_layers : local;
+    prepare_runs(pictures, std::move(runs), fit, viewport);
 
     const Motion motion = motion_at(layer.content_type, current.content_transition.direction,
                                     layer.content_progress, viewport);
-    // The runs are stored outgoing side first.
-    const std::size_t outgoing_runs = static_cast<std::size_t>(std::count_if(
-        out_ops.begin(), out_ops.end(), [](const ChangeOp& op) { return !op.run.empty(); }));
     const auto side = [&](bool incoming) {
         const SidePlace& place = incoming ? motion.incoming : motion.outgoing;
         painter.save();
@@ -510,13 +501,9 @@ void paint_moving(QPainter& painter,
             live.ctx.rasters = nullptr;
             live.ctx.effects = nullptr;
         }
-        std::size_t run = incoming ? outgoing_runs : 0;
         for (const auto& op : incoming ? in_ops : out_ops) {
             if (!op.run.empty()) {
-                draw_run(painter, op, live,
-                         run < pictured ? &pictures.runs[run] : nullptr, pictures.spare, fit,
-                         viewport);
-                ++run;
+                draw_run(painter, op, live, pictures.spare, fit, viewport);
                 continue;
             }
             in_canvas(painter, fit, [&] {
@@ -543,8 +530,7 @@ void paint_dissolving(QPainter& painter,
                       const LayerPresentation& layer,
                       const CanvasFit& fit,
                       const QRectF& viewport,
-                      const SceneResources& res,
-                      SceneFadeLayers* scratch)
+                      const SceneResources& res)
 {
     const scene::SceneFrame& current = *layer.current;
     const scene::SceneFrame& outgoing = *layer.outgoing;
@@ -558,7 +544,7 @@ void paint_dissolving(QPainter& painter,
     const auto order =
         scene::paint_order(outgoing, current,
                            {.match_objects = per_object, .same_media = media_plays_on(layer, res)});
-    const auto ops = plan_change(order, [&](const scene::PaintStep& step) {
+    auto ops = plan_change(order, [&](const scene::PaintStep& step) {
         return step.part == scene::PaintPart::Media
                || (per_object && step.part == scene::PaintPart::Object);
     });
@@ -566,30 +552,26 @@ void paint_dissolving(QPainter& painter,
     const FrameSide in = side_of(current, res);
     // Without scratch, each run is drawn anew every frame: the same, and
     // dearer.
-    std::size_t pictured = 0;
     QImage local_spare;
-    QImage& spare = scratch != nullptr ? scratch->spare : local_spare;
-    if (scratch != nullptr) {
+    QImage& spare = layer.fade_layers != nullptr ? layer.fade_layers->spare : local_spare;
+    if (layer.fade_layers != nullptr) {
         std::vector<RunSource> runs;
-        for (const auto& op : ops) {
+        for (auto& op : ops) {
             if (!op.run.empty()) {
                 runs.push_back({.op = &op, .side = op.outgoing_run ? &out : &in});
             }
         }
-        pictured = prepare_runs(*scratch, runs, fit, viewport);
+        prepare_runs(*layer.fade_layers, std::move(runs), fit, viewport);
     }
 
     const double base = painter.opacity();
-    std::size_t run = 0;
     for (const auto& op : ops) {
         if (!op.run.empty()) {
             if (!op.outgoing_run || going) {
                 painter.setOpacity(base * (op.outgoing_run ? blend.outgoing : blend.incoming));
-                draw_run(painter, op, op.outgoing_run ? out : in,
-                         run < pictured ? &scratch->runs[run] : nullptr, spare, fit, viewport);
+                draw_run(painter, op, op.outgoing_run ? out : in, spare, fit, viewport);
                 painter.setOpacity(base);
             }
-            ++run;
             continue;
         }
         const scene::PaintStep& step = op.live;
@@ -710,9 +692,8 @@ void paint_layer_content(QPainter& painter,
         return;
     }
 
-    SceneFadeLayers* scratch = layer.fade_layers;
     if (model::transition_moves(layer.content_type)) {
-        paint_moving(painter, layer, fit, viewport, res, scratch);
+        paint_moving(painter, layer, fit, viewport, res);
         return;
     }
     // A change during a change: the outgoing side is the picture as it stood
@@ -737,7 +718,7 @@ void paint_layer_content(QPainter& painter,
             // Coming in, the slide blends as one, as a dissolve's sides do:
             // what is over something else still hides it.
             QImage local;
-            QImage& picture = scratch != nullptr ? scratch->spare : local;
+            QImage& picture = layer.fade_layers != nullptr ? layer.fade_layers->spare : local;
             render_picture(picture, fit, viewport, [&](QPainter& p) {
                 paint_frame(p, in, layer.elapsed_ms);
             });
@@ -748,7 +729,7 @@ void paint_layer_content(QPainter& painter,
         painter.restore();
         return;
     }
-    paint_dissolving(painter, layer, fit, viewport, res, scratch);
+    paint_dissolving(painter, layer, fit, viewport, res);
 }
 
 
