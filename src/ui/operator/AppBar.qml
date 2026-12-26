@@ -313,12 +313,10 @@ Rectangle {
                     if (bar.workKinds > 1)
                         return bar.workKinds === 2 && bar.converting && bar.downloading
                                ? qsTr("Converting and downloading") : qsTr("Working")
-                    if (bar.importing)
+                    if (bar.importing || bar.bringing || bar.presenting)
                         return qsTr("Importing")
                     if (bar.exporting)
                         return qsTr("Exporting")
-                    if (bar.bringing || bar.presenting)
-                        return qsTr("Importing")
                     if (bar.converting) {
                         const n = bar.session.convert.jobs.length
                         return n > 1 ? qsTr("Converting %n file(s)", "", n) : qsTr("Converting")

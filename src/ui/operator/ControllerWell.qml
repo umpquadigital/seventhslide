@@ -44,8 +44,8 @@ ColumnLayout {
     // Another side's lines are put in place as they are listed: its next move
     // is a move, not other content.
     onViewChanged: {
-        well.lastFollowedCursor = well.view ? well.view.lineCursor : -1
-        well.lastFollowedItem = well.view ? well.view.serviceItemId : -1
+        well.lastFollowedCursor = well.view.lineCursor
+        well.lastFollowedItem = well.view.serviceItemId
     }
     /// Set by local line/thumb clicks so the follow scroll leaves the list in place.
     property bool skipFollowOnce: false
