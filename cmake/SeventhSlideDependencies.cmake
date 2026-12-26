@@ -24,17 +24,17 @@ find_package(OpenSSL 3.0 REQUIRED)
 message(STATUS "SeventhSlide: OpenSSL ${OPENSSL_VERSION}")
 
 # libmpv and FFmpeg are found by pkg-config where there is one (Linux,
-# Homebrew, MSYS2, vcpkg's pkgconf), else by their headers and libraries
-# under CMAKE_PREFIX_PATH (the usual Windows builds ship no .pc files: point
-# it at the folders holding include/ and lib/). Either way the rest of the
-# build links SeventhSlide::mpv and SeventhSlide::ffmpeg.
+# Homebrew, MSYS2), else by their headers and libraries under
+# CMAKE_PREFIX_PATH (point it at the folders holding include/ and lib/).
+# Either way the rest of the build links SeventhSlide::mpv and
+# SeventhSlide::ffmpeg.
 find_package(PkgConfig QUIET)
 
 # Each name in ``libs`` as one library found under ``hint``, else a fatal
 # error that says what was looked for.
 function(seventhslide_find_libraries target hint)
     foreach(lib IN LISTS ARGN)
-        find_library(SEVENTHSLIDE_${lib}_LIBRARY NAMES ${lib} lib${lib}
+        find_library(SEVENTHSLIDE_${lib}_LIBRARY NAMES ${lib}
             HINTS "${hint}" PATH_SUFFIXES lib)
         if(NOT SEVENTHSLIDE_${lib}_LIBRARY)
             message(FATAL_ERROR "SeventhSlide: library ${lib} not found. Add "
@@ -44,70 +44,8 @@ function(seventhslide_find_libraries target hint)
     endforeach()
 endfunction()
 
-# MSVC's libmpv: an import library under ``hint`` (an mpv.lib, as vcpkg's or
-# one made by hand), else one made here from the mpv-dev archive's mpv.def,
-# as mpv says to for MSVC. CMake's MSVC search never matches the archive's
-# libmpv.dll.a, the MinGW import library, which is the last resort.
-function(seventhslide_mpv_msvc_library out hint)
-    find_library(SEVENTHSLIDE_mpv_LIBRARY NAMES mpv libmpv
-        HINTS "${hint}" PATH_SUFFIXES lib)
-    if(SEVENTHSLIDE_mpv_LIBRARY)
-        set(${out} "${SEVENTHSLIDE_mpv_LIBRARY}" PARENT_SCOPE)
-        return()
-    endif()
-    find_file(SEVENTHSLIDE_MPV_DEF NAMES mpv.def libmpv.def
-        HINTS "${hint}" PATH_SUFFIXES lib NO_DEFAULT_PATH)
-    if(SEVENTHSLIDE_MPV_DEF)
-        # The import library names the DLL it stands for: the one beside the
-        # .def (libmpv-2.dll in current archives, mpv-2.dll or mpv-1.dll in
-        # older ones).
-        get_filename_component(def_dir "${SEVENTHSLIDE_MPV_DEF}" DIRECTORY)
-        file(GLOB dlls "${def_dir}/libmpv-*.dll" "${def_dir}/mpv-*.dll"
-            "${def_dir}/../bin/libmpv-*.dll" "${def_dir}/../bin/mpv-*.dll")
-        if(NOT dlls)
-            message(FATAL_ERROR "SeventhSlide: found ${SEVENTHSLIDE_MPV_DEF} but no "
-                "libmpv-*.dll beside it to make an import library for.")
-        endif()
-        list(GET dlls 0 dll)
-        get_filename_component(dll_name "${dll}" NAME)
-        # Named for the DLL, and made again when the .def changes.
-        get_filename_component(lib_name "${dll}" NAME_WLE)
-        set(lib "${CMAKE_BINARY_DIR}/mpv/${lib_name}.lib")
-        if("${SEVENTHSLIDE_MPV_DEF}" IS_NEWER_THAN "${lib}")
-            file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/mpv")
-            # CMAKE_AR is MSVC's lib.exe.
-            execute_process(
-                COMMAND "${CMAKE_AR}" /nologo "/def:${SEVENTHSLIDE_MPV_DEF}"
-                        "/name:${dll_name}" "/machine:${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}"
-                        "/out:${lib}"
-                RESULT_VARIABLE result
-                OUTPUT_VARIABLE output
-                ERROR_VARIABLE output)
-            if(NOT result EQUAL 0)
-                message(FATAL_ERROR "SeventhSlide: making ${lib_name}.lib from "
-                    "${SEVENTHSLIDE_MPV_DEF} failed:\n${output}")
-            endif()
-        endif()
-        message(STATUS "SeventhSlide: ${lib_name}.lib made from ${SEVENTHSLIDE_MPV_DEF}")
-        set(${out} "${lib}" PARENT_SCOPE)
-        return()
-    endif()
-    # find_file: find_library takes a name as given only when it ends in one
-    # of the platform's library suffixes, and .dll.a is not MSVC's.
-    find_file(SEVENTHSLIDE_mpv_GNU_LIBRARY NAMES libmpv.dll.a
-        HINTS "${hint}" PATH_SUFFIXES lib NO_DEFAULT_PATH)
-    if(SEVENTHSLIDE_mpv_GNU_LIBRARY)
-        set(${out} "${SEVENTHSLIDE_mpv_GNU_LIBRARY}" PARENT_SCOPE)
-        return()
-    endif()
-    message(FATAL_ERROR "SeventhSlide: no import library for libmpv under ${hint}: "
-        "no mpv.lib, no mpv.def to make one from, no libmpv.dll.a. Add "
-        "the unpacked mpv-dev archive to CMAKE_PREFIX_PATH.")
-endfunction()
-
 # libmpv is required for video. Install mpv-devel / libmpv-dev; on Windows
-# the mpv-dev builds (include/mpv, libmpv-2.dll, mpv.def and libmpv.dll.a):
-# MSVC links a library made from the .def (above), MinGW libmpv.dll.a.
+# MSYS2's mpv.
 add_library(seventhslide_mpv INTERFACE)
 add_library(SeventhSlide::mpv ALIAS seventhslide_mpv)
 if(PKG_CONFIG_FOUND)
@@ -132,16 +70,9 @@ else()
             "folder to CMAKE_PREFIX_PATH.")
     endif()
     target_include_directories(seventhslide_mpv SYSTEM INTERFACE "${SEVENTHSLIDE_MPV_INCLUDE_DIR}")
-    # The library is in the folder above include/, or its lib/. The mpv-dev
-    # archives keep it in the folder itself, which a CMAKE_PREFIX_PATH search
-    # alone does not look in.
+    # The library is in the folder above include/, or its lib/.
     get_filename_component(_ss_mpv_hint "${SEVENTHSLIDE_MPV_INCLUDE_DIR}" DIRECTORY)
-    if(MSVC)
-        seventhslide_mpv_msvc_library(_ss_mpv_lib "${_ss_mpv_hint}")
-        target_link_libraries(seventhslide_mpv INTERFACE "${_ss_mpv_lib}")
-    else()
-        seventhslide_find_libraries(seventhslide_mpv "${_ss_mpv_hint}" mpv)
-    endif()
+    seventhslide_find_libraries(seventhslide_mpv "${_ss_mpv_hint}" mpv)
     message(STATUS "SeventhSlide: libmpv from ${SEVENTHSLIDE_MPV_INCLUDE_DIR}")
 endif()
 
@@ -150,7 +81,7 @@ endif()
 # and streams (src/app/ffmpeg_live_input.cpp, through libavdevice). 5.1 is the
 # floor: the AVChannelLayout API (swr_alloc_set_opts2). Install ffmpeg-devel /
 # libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libswscale-dev
-# libavdevice-dev; on Windows a shared ("-shared") build.
+# libavdevice-dev; on Windows MSYS2's ffmpeg.
 add_library(seventhslide_ffmpeg INTERFACE)
 add_library(SeventhSlide::ffmpeg ALIAS seventhslide_ffmpeg)
 if(PKG_CONFIG_FOUND)

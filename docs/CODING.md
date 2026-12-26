@@ -298,10 +298,10 @@ CI runs clang-tidy with the two checks in `.clang-tidy`:
 
 ## Platforms
 
-- CI builds Windows with MSYS2 only, never MSVC. If you change Windows-specific
-  code (`_WIN32` and `Q_OS_WIN` branches, `packaging/windows`, the Windows
-  CMake files), build it on Windows or run the release workflow on your branch.
-  If you couldn't, say so in the commit message.
+- Windows is built with MSYS2 only. If you change Windows-specific code
+  (`_WIN32` and `Q_OS_WIN` branches, `packaging/windows`, the Windows CMake
+  files), build it on Windows or run the release workflow on your branch. If
+  you couldn't, say so in the commit message.
 - Libraries loaded at run time are loaded by full path.
 
 ## CI and dependencies

@@ -143,9 +143,6 @@ QSize VirtualCameraSink::negotiate_size(QSize want) const
 
 bool VirtualCameraSink::on_start(QSize size)
 {
-    // One branch per platform, decided here rather than by
-    // virtual_camera_implemented() at run time: a check that is always false
-    // leaves the rest unreachable, which MSVC warns about (C4702).
 #if defined(__linux__)
     const QString device_path = target();
     if (!is_virtual_camera_device(device_path)) {

@@ -139,14 +139,14 @@ a clean shell.
 | `SEVENTHSLIDE_NDI_VERIFY_ABI`     | `OFF`   | Build the NDI ABI check (see [NDI](#ndi)) |
 | `SEVENTHSLIDE_UPDATE_CHECK`       | `ON`    | Check GitHub for new releases. Turn off for distribution packages |
 
-If pkg-config isn't available (usually on Windows), add the folders of libmpv
-and FFmpeg to `CMAKE_PREFIX_PATH`.
+If pkg-config isn't available, add the folders of libmpv and FFmpeg to
+`CMAKE_PREFIX_PATH`.
 
 ### Presets
 
 `CMakePresets.json` has:
 
-- `linux`, `macos`, `windows-msvc`, `windows-mingw`: Debug builds in `build`.
+- `linux`, `macos`, `windows-mingw`: Debug builds in `build`.
 - `linux-ci`, `macos-ci`, `windows-ci`: Release builds with warnings as
   errors, as CI builds them. Their test presets set the parallelism and
   timeouts CI uses. No test preset but `linux-ci-worlds` runs the seeded

@@ -111,7 +111,7 @@ void write_stderr(const Text<N>& text)
     write_stderr(text.data, text.size);
 }
 
-#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
+#if defined(_WIN32) && defined(__x86_64__)
 #define SEVENTHSLIDE_WATCHDOG_STACKS 1
 #endif
 
