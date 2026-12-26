@@ -306,6 +306,26 @@ bool scene_objects_have_ids(const scene::SceneFrame& frame)
     return false;
 }
 
+QRectF wiped_part(const QRectF& whole, model::TransitionDirection from, double share)
+{
+    QRectF part = whole;
+    switch (from) {
+    case model::TransitionDirection::Left:
+        part.setRight(whole.left() + whole.width() * share);
+        break;
+    case model::TransitionDirection::Right:
+        part.setLeft(whole.right() - whole.width() * share);
+        break;
+    case model::TransitionDirection::Up:
+        part.setBottom(whole.top() + whole.height() * share);
+        break;
+    case model::TransitionDirection::Down:
+        part.setTop(whole.bottom() - whole.height() * share);
+        break;
+    }
+    return part;
+}
+
 namespace {
 
 /// ``obj``'s rectangle on the canvas.
@@ -394,25 +414,9 @@ void paint_one_build(QPainter& painter,
         move = off(build.direction, 1.0 - in);
         break;
     case AnimationEffect::Wipe:
-    case AnimationEffect::WipeOut: {
-        QRectF shown = r;
-        switch (build.direction) {
-        case TransitionDirection::Left:
-            shown.setRight(r.left() + r.width() * in);
-            break;
-        case TransitionDirection::Right:
-            shown.setLeft(r.right() - r.width() * in);
-            break;
-        case TransitionDirection::Up:
-            shown.setBottom(r.top() + r.height() * in);
-            break;
-        case TransitionDirection::Down:
-            shown.setTop(r.bottom() - r.height() * in);
-            break;
-        }
-        clip = shown;
+    case AnimationEffect::WipeOut:
+        clip = wiped_part(r, build.direction, in);
         break;
-    }
     case AnimationEffect::Zoom:
     case AnimationEffect::ZoomOut:
         move = scaled(std::max(0.01, in));

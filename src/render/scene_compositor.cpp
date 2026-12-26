@@ -406,20 +406,9 @@ struct Motion {
         m.outgoing.transform = shifted(-p);
         m.incoming_under = true;
         break;
-    case TransitionType::Wipe: {
-        QRectF clip = viewport;
-        if (from == TransitionDirection::Right) {
-            clip.setLeft(viewport.right() - w * p);
-        } else if (from == TransitionDirection::Left) {
-            clip.setRight(viewport.left() + w * p);
-        } else if (from == TransitionDirection::Down) {
-            clip.setTop(viewport.bottom() - h * p);
-        } else {
-            clip.setBottom(viewport.top() + h * p);
-        }
-        m.incoming.clip = clip;
+    case TransitionType::Wipe:
+        m.incoming.clip = wiped_part(viewport, from, p);
         break;
-    }
     case TransitionType::Split: {
         QRectF clip = viewport;
         const QPointF c = viewport.center();

@@ -535,3 +535,16 @@ TEST_CASE("A rotated or flipped object paints about its own centre, live or cach
         CHECK(nearly_rgb(out.pixel(185, 50), 0, 0, 255));   // blue right
     }
 }
+
+TEST_CASE("A wipe uncovers its share from the side it comes from", "[render][image_painter]")
+{
+    using enum seventhslide::model::TransitionDirection;
+    const QRectF whole(10, 20, 100, 40);
+    const auto part = [&whole](seventhslide::model::TransitionDirection from) {
+        return seventhslide::render::wiped_part(whole, from, 0.25);
+    };
+    CHECK(part(Left) == QRectF(10, 20, 25, 40));
+    CHECK(part(Right) == QRectF(85, 20, 25, 40));
+    CHECK(part(Up) == QRectF(10, 20, 100, 10));
+    CHECK(part(Down) == QRectF(10, 50, 100, 10));
+}
