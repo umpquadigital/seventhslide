@@ -52,13 +52,7 @@ Item {
         color: titleArea.containsMouse ? Style.dockHeaderHover : Style.dockHeaderBg
 
         // Ruled off from what is under it.
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: 1
-            color: Style.border
-        }
+        EdgeRule { color: Style.border }
 
         Text {
             anchors.left: parent.left

@@ -88,21 +88,11 @@ AppDialog {
         Layout.fillWidth: true
         spacing: 6
 
-        AppButton {
-            objectName: "actionMoveUp"
-            hint: qsTr("Move up")
-            size: "control"
-            icon: "up"
-            enabled: root.picked > 0
-            onClicked: root.movePicked(-1)
-        }
-        AppButton {
-            objectName: "actionMoveDown"
-            hint: qsTr("Move down")
-            size: "control"
-            icon: "down"
-            enabled: root.picked >= 0 && root.picked < root.draft.length - 1
-            onClicked: root.movePicked(1)
+        MoveButtons {
+            namePrefix: "actionMove"
+            canUp: root.picked > 0
+            canDown: root.picked >= 0 && root.picked < root.draft.length - 1
+            onMoved: step => root.movePicked(step)
         }
         Item { Layout.fillWidth: true }
         AppButton {
