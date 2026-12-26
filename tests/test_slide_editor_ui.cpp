@@ -3612,6 +3612,60 @@ TEST_CASE("Superscript takes a linked box whose line starts with chords alone", 
     CHECK(w.edit()->freeform_editor().document().cues == doc.cues);
 }
 
+// A linked box shows its cues' characters: a key that would change one never
+// reaches it, and only its line breaks are the box's own.
+TEST_CASE("A linked box takes the keys that move and break its lines, and none that change them", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_document(seventhslide::test::linked_doc({"Amazing\ngrace"}, {0}));
+    auto* quick = w.exposed();
+    w.begin_typing();
+    auto* words = w.control("stageTextEdit");
+    REQUIRE(seventhslide::test::wait_until([&] {
+        return quick->activeFocusItem() == words && !w.state->property("editHtmlSuppress").toBool();
+    }));
+    const auto draft = [&] { return w.state->property("textEditDraft").toString(); };
+    const auto reloads = [&] { return w.state->property("editHtmlRev").toInt(); };
+    const QString both = QStringLiteral("Amazing\ngrace");
+    REQUIRE(draft() == both);
+
+    // The text put back after a key would count one more here: the key is stopped before.
+    const int before = reloads();
+    const auto stopped = [&](Qt::Key key, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+        QTest::keyClick(quick, key, modifiers);
+        INFO("key " << static_cast<int>(key) << ", modifiers " << modifiers.toInt());
+        CHECK(draft() == both);
+        CHECK(reloads() == before);
+    };
+    REQUIRE(words->setProperty("cursorPosition", 3));
+    stopped(Qt::Key_X);
+    stopped(Qt::Key_Space);
+    stopped(Qt::Key_Backspace);
+    stopped(Qt::Key_Delete);
+    stopped(Qt::Key_H, Qt::MetaModifier);
+    REQUIRE(words->setProperty("cursorPosition", 8));
+    stopped(Qt::Key_Backspace, Qt::AltModifier);
+    REQUIRE(QMetaObject::invokeMethod(words, "select", Q_ARG(int, 5), Q_ARG(int, 9)));
+    stopped(Qt::Key_X, Qt::ControlModifier);
+    stopped(Qt::Key_Backspace);
+
+    QTest::keyClick(quick, Qt::Key_A, Qt::ControlModifier);
+    CHECK(words->property("selectedText").toString().size() == both.size());
+    REQUIRE(words->setProperty("cursorPosition", 3));
+    QTest::keyClick(quick, Qt::Key_Left, Qt::ControlModifier);
+    CHECK(words->property("cursorPosition").toInt() == 0);
+    // A line break goes and comes back.
+    REQUIRE(words->setProperty("cursorPosition", 8));
+    QTest::keyClick(quick, Qt::Key_Backspace);
+    CHECK(draft() == QStringLiteral("Amazinggrace"));
+    QTest::keyClick(quick, Qt::Key_Return);
+    CHECK(draft() == both);
+    REQUIRE(words->setProperty("cursorPosition", 7));
+    QTest::keyClick(quick, Qt::Key_Delete);
+    CHECK(draft() == QStringLiteral("Amazinggrace"));
+    CHECK(reloads() == before);
+}
+
 // The ribbon's button lights for the box as a whole, as B, I and U do: when every
 // word is superscript. A press then takes it off again.
 TEST_CASE("Superscript goes on and off a box whose text is not open", "[ui][slide-editor]")

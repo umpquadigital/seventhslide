@@ -606,58 +606,34 @@ Rectangle {
                     if (flag.length) {
                         stage.dialog.toggleFlag(flag)
                         event.accepted = true
-                        return
+                    } else if (stage.dialog.sel.cue_linked) {
+                        event.accepted = !stageEdit.keyAllowed(event)
                     }
-                    if (!stage.dialog.sel.cue_linked)
-                        return
-                    // A linked box keeps its cues' characters: only line
-                    // breaks may change.
-                    const nav = event.key === Qt.Key_Left || event.key === Qt.Key_Right
-                              || event.key === Qt.Key_Up || event.key === Qt.Key_Down
-                              || event.key === Qt.Key_Home || event.key === Qt.Key_End
-                              || event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab
-                    if (nav || event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                        return
-                    if (event.modifiers & Qt.ControlModifier) {
-                        if (event.key === Qt.Key_C || event.key === Qt.Key_A || event.key === Qt.Key_Insert)
-                            return
-                        event.accepted = true
-                        return
-                    }
+                }
+                /// Whether a linked box takes the key ``event``: it keeps its
+                /// cues' characters, so only line breaks may change.
+                function keyAllowed(event) {
+                    if ([Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down, Qt.Key_Home, Qt.Key_End,
+                         Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Return, Qt.Key_Enter].includes(event.key))
+                        return true
+                    if (event.modifiers & Qt.ControlModifier)
+                        return [Qt.Key_C, Qt.Key_A, Qt.Key_Insert].includes(event.key)
                     // Meta is macOS's Control key, whose Emacs keys (^K, ^H, ^D)
                     // cut and delete.
-                    if (event.modifiers & Qt.MetaModifier) {
-                        event.accepted = true
-                        return
-                    }
-                    const draft = String(stage.dialog.textEditDraft || "")
-                    const a = Math.min(stageEdit.selectionStart, stageEdit.selectionEnd)
-                    const b = Math.max(stageEdit.selectionStart, stageEdit.selectionEnd)
+                    if (event.modifiers & Qt.MetaModifier)
+                        return false
+                    // The characters the key puts in or takes out.
+                    let changed = event.text
                     if (event.key === Qt.Key_Backspace || event.key === Qt.Key_Delete) {
+                        const draft = stage.dialog.textEditDraft
+                        const at = stageEdit.selectionStart
+                        const selected = draft.slice(at, stageEdit.selectionEnd)
                         // Alt (macOS's Option) deletes a word, not a line break.
-                        if ((event.modifiers & Qt.AltModifier) && b === a) {
-                            event.accepted = true
-                            return
-                        }
-                        if (b > a) {
-                            if (/[^\n\r]/.test(draft.slice(a, b)))
-                                event.accepted = true
-                            return
-                        }
-                        if (event.key === Qt.Key_Backspace && a > 0
-                                && draft.charAt(a - 1) !== "\n" && draft.charAt(a - 1) !== "\r") {
-                            event.accepted = true
-                            return
-                        }
-                        if (event.key === Qt.Key_Delete && a < draft.length
-                                && draft.charAt(a) !== "\n" && draft.charAt(a) !== "\r") {
-                            event.accepted = true
-                            return
-                        }
-                        return
+                        if (!selected.length && (event.modifiers & Qt.AltModifier))
+                            return false
+                        changed = selected || draft.charAt(event.key === Qt.Key_Delete ? at : at - 1)
                     }
-                    if (event.text && event.text.length && event.text !== "\n" && event.text !== "\r")
-                        event.accepted = true
+                    return !/[^\n\r]/.test(changed)
                 }
             }
 
