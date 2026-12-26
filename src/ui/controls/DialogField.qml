@@ -99,7 +99,6 @@ Rectangle {
         color: Style.text
         font.pixelSize: Style.fontBody
         echoMode: field.echoMode
-        selectByMouse: true
         clip: true
         // Tab moves on to the next control, in the modal on top.
         activeFocusOnTab: !Modals.open || Modals.tabReaches(input)
