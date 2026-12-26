@@ -1124,6 +1124,51 @@ TEST_CASE("Library toolbar on images", "[ui][library-tools]")
     ui.check_no_warnings();
 }
 
+TEST_CASE("Edit on an image renames its title, and Import asks for the tab's own files",
+          "[ui][library-tools]")
+{
+    const seventhslide::test::TempDir dir;
+    BuiltFacade facade(dir.path);
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel->setProperty("tabIndex", 4));
+    laid_out(ui.window());
+    QObject* browser = active_tab(panel);
+
+    // The prompt holds the title without its extension, which it keeps.
+    REQUIRE(QMetaObject::invokeMethod(browser, "selectFile", Q_ARG(QVariant, QStringLiteral("b.png")),
+                                      Q_ARG(QVariant, false)));
+    REQUIRE(panel->property("canEdit").toBool());
+    call(browser, "editSelected");
+    QObject* prompt = opened(browser, "AppPromptDialog");
+    CHECK(prompt->property("title").toString() == QStringLiteral("Rename image"));
+    CHECK(prompt->property("value").toString() == QStringLiteral("b"));
+    CHECK(prompt->property("suffix").toString() == QStringLiteral(".png"));
+    REQUIRE(prompt->setProperty("value", QStringLiteral("Sunrise")));
+    call(prompt, "submit");
+    CHECK_FALSE(prompt->property("open").toBool());
+    const auto file = facade.media_repo()->get_file(seventhslide::db::MediaKind::Image, "b.png");
+    REQUIRE(file.has_value());
+    CHECK(file->title() == "Sunrise.png");
+    CHECK(browser->property("selectedFilenames").toStringList() == QStringList{QStringLiteral("b.png")});
+
+    // A new folder has no extension to keep.
+    call(browser, "newFolder");
+    REQUIRE(prompt->property("open").toBool());
+    CHECK(prompt->property("title").toString() == QStringLiteral("New folder"));
+    CHECK(prompt->property("suffix").toString().isEmpty());
+    call(prompt, "close");
+
+    // The file chooser, made and not shown.
+    QObject* chooser = OperatorUi::component_under(browser, "FileDialog");
+    REQUIRE(chooser != nullptr);
+    CHECK(chooser->property("title").toString() == QStringLiteral("Import images"));
+    const auto filters = chooser->property("nameFilters").toStringList();
+    REQUIRE(filters.size() == 2);
+    CHECK(filters.front().startsWith(QStringLiteral("Images (*")));
+    ui.check_no_warnings();
+}
+
 TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone for a folder",
           "[ui][library-tools][convert]")
 {

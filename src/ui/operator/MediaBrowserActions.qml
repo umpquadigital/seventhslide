@@ -66,14 +66,10 @@ MediaBrowserEntries {
     // ---- Library actions: the library toolbar, on this tab ----
 
     /// Freeform: a new, untitled item, open in the editor. A web page: its
-    /// dialog, empty. Media: import files.
+    /// dialog, empty.
     function createItem() {
         if (root.isWeb) {
             root.webPageDialog().openNew()
-            return
-        }
-        if (!root.isFreeform) {
-            root.importDialog().open()
             return
         }
         const id = root.session.freeformLibrary.createFreeform(qsTr("Untitled"))
@@ -83,8 +79,6 @@ MediaBrowserEntries {
 
     /// Copy media files ``paths`` (urls) into the folder showing, in the background.
     function importFiles(paths, folderId) {
-        if (root.isItemLibrary)
-            return
         root.session.media.importMedia(root.kind, paths, folderId)
     }
 
@@ -152,11 +146,11 @@ MediaBrowserEntries {
         else if (id === "importFile")
             root.freeformImportDialog().start()
         else if (id === "computer")
-            root.importDialog().open()
+            (importLoader.load() as FileDialog).open()
         else if (id === "internet")
-            root.downloadDialog().openDialog(root.isAudio)
+            (downloadLoader.load() as DownloadDialog).openDialog(root.isAudio)
         else if (id === "powerPoint")
-            root.powerPointDialog().open()
+            (powerPointLoader.load() as FileDialog).open()
     }
 
     /// The PowerPoint imports this tab started, whose ends it reports.
@@ -203,7 +197,7 @@ MediaBrowserEntries {
                                   exporter.suggestedFile(name, suffix),
                                   file => exporter.exportFreeformFile(items, folders, file))
             }
-        } else if (id === "files" && !root.isItemLibrary) {
+        } else if (id === "files") {
             const files = root.keysInListOrder("file")
             root.exportToFolder(qsTr("Export to a folder"), folder =>
                                 exporter.exportMediaFiles(root.kind, files, folders, folder))
@@ -280,27 +274,22 @@ MediaBrowserEntries {
 
     function newFolder() {
         folderNameMode = "create"
-        root.renameLockedExt = ""
         folderNameDialog.ask(qsTr("New folder"))
     }
 
     function promptRenameFolder() {
-        if (root.selectedFolderId < 0)
-            return
-        root.renameLockedExt = ""
         folderNameMode = "rename"
         folderNameDialog.ask(root.entryName("folder", root.selectedFolderId) || qsTr("Folder"))
     }
 
     function promptRenameFile() {
-        if (!root.selectedFilename.length)
-            return
         const title = root.session.media.mediaFileTitleParts(root.kind, root.selectedFilename)
         root.renameLockedExt = title.extension
         if (root.isAudio) {
             // An audio file's name, and the fades it sets for itself.
-            root.audioFileDialog().openFor(root.selectedFilename, title.stem, root.renameLockedExt,
-                                           root.session.media.audioFileFades(root.selectedFilename))
+            const ask = audioFileLoader.load() as AudioFileDialog
+            ask.openFor(root.selectedFilename, title.stem, root.renameLockedExt,
+                        root.session.media.audioFileFades(root.selectedFilename))
             return
         }
         folderNameMode = "renameFile"
@@ -311,18 +300,18 @@ MediaBrowserEntries {
     /// fades.
     function saveAudioFile(filename, stem, fades) {
         const result = root.session.media.renameMediaFile(root.kind, filename, stem)
-        if (root.reportActionError(qsTr("Could not rename"), result ? result.error : ""))
+        if (root.reportActionError(qsTr("Could not rename"), result.error))
             return
         root.reportActionError(qsTr("Could not save the fades"),
                                root.session.media.setAudioFileFades(filename, fades))
     }
 
+    /// Ask for a new name for the one entry selected: a folder, or a media
+    /// file.
     function promptRename() {
         if (root.selectedFolderId >= 0)
             root.promptRenameFolder()
-        else if (root.isItemLibrary)
-            return
-        else if (root.selectedFilename.length)
+        else
             root.promptRenameFile()
     }
 
@@ -338,8 +327,6 @@ MediaBrowserEntries {
 
     function submitFolderName() {
         const name = folderNameDialog.trimmedValue
-        if (!name.length)
-            return
         if (folderNameMode === "rename") {
             const err = root.library.renameFolder(root.selectedFolderId, name)
             root.reportActionError(qsTr("Could not rename folder"), err)
@@ -347,11 +334,7 @@ MediaBrowserEntries {
         }
         if (folderNameMode === "renameFile") {
             const result = root.session.media.renameMediaFile(root.kind, root.selectedFilename, name)
-            if (root.reportActionError(qsTr("Could not rename"), result ? result.error : ""))
-                return
-            const next = (result && result.filename) ? result.filename : root.selectedFilename
-            if (next && next.length)
-                root.selectFile(next, false)
+            root.reportActionError(qsTr("Could not rename"), result.error)
             return
         }
         const id = root.library.createFolder(name)
@@ -378,27 +361,16 @@ MediaBrowserEntries {
         acknowledge: true
     }
 
-    // The kind's dialogs, each made the first time it is asked for.
-    function downloadDialog(): DownloadDialog {
-        return downloadLoader.load() as DownloadDialog
-    }
+    // The dialogs asked for in more places than one, or by the tests, each
+    // made the first time.
     function webPageDialog(): WebPageDialog {
         return webPageLoader.load() as WebPageDialog
     }
     function convertDialog(): ConvertDialog {
         return convertLoader.load() as ConvertDialog
     }
-    function importDialog(): FileDialog {
-        return importLoader.load() as FileDialog
-    }
     function freeformImportDialog(): FreeformImportDialog {
         return freeformImportLoader.load() as FreeformImportDialog
-    }
-    function audioFileDialog(): AudioFileDialog {
-        return audioFileLoader.load() as AudioFileDialog
-    }
-    function powerPointDialog(): FileDialog {
-        return powerPointLoader.load() as FileDialog
     }
 
     // Import a Freeform file or a service's package.
@@ -490,13 +462,11 @@ MediaBrowserEntries {
         id: importLoader
         objectName: "FileDialog"
         sourceComponent: FileDialog {
-            title: root.kindText.importTitle ?? ""
+            title: root.kindText.importTitle
             fileMode: FileDialog.OpenFiles
-            nameFilters: root.isItemLibrary
-                         ? []
-                         : ["%1 (%2)".arg(root.contentType.label)
-                                    .arg(root.session.media.mediaFilePatterns(root.kind)),
-                            qsTr("All files (*)")]
+            nameFilters: ["%1 (%2)".arg(root.contentType.label)
+                                   .arg(root.session.media.mediaFilePatterns(root.kind)),
+                          qsTr("All files (*)")]
             onAccepted: root.importFiles(selectedFiles.map(function (u) { return u.toString() }),
                                          root.currentFolderId)
         }
