@@ -1,6 +1,7 @@
 import QtQuick
 import SeventhSlide
 import "../js/InSight.js" as InSight
+import "../js/RowLabels.js" as RowLabels
 
 // Single-line text field in a dialog. Callers bind ``text`` to their value and
 // write it back from ``edited``, which fires on every keystroke.
@@ -33,6 +34,9 @@ Rectangle {
     property alias maximumLength: input.maximumLength
     /// A secret: shown as dots, even while it is typed.
     property bool password: false
+    /// What a screen reader calls the field: its row's label, or else its
+    /// placeholder.
+    property string accessibleName: RowLabels.of(field) || field.placeholder
     /// Fixed words at the field's end, not typed (a file's extension).
     property string suffix: ""
     /// Where the words start: past what a field draws before them (SearchField).
@@ -91,6 +95,7 @@ Rectangle {
         clip: true
         // Tab moves on to the next control, in the modal on top.
         activeFocusOnTab: !Modals.open || Modals.tabReaches(input)
+        Accessible.name: field.accessibleName
         Component.onCompleted: text = field.text
         onTextChanged: {
             if (text === field.text)

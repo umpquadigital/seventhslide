@@ -323,6 +323,7 @@ Item {
                         TableGroove {}
                         DialogField {
                             objectName: "timerLength"
+                            accessibleName: qsTr("%1, length").arg(row.rowLabel)
                             Layout.preferredWidth: table.timeW - 12
                             Layout.leftMargin: 6
                             Layout.rightMargin: 6
