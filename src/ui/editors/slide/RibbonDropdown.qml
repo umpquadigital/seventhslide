@@ -51,7 +51,6 @@ Row {
         fontSize: drop.compact || drop.bar ? Style.fontBody : Style.ribbonFont
         open: menu.visible
         accessibleName: drop.accessibleName
-        enabled: drop.enabled
         onClicked: menu.toggle()
     }
     AppMenu {

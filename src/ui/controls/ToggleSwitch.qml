@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import SeventhSlide
 import "../js/RowLabels.js" as RowLabels
 
@@ -41,7 +40,6 @@ Item {
 
     implicitWidth: 36
     implicitHeight: 18
-    Layout.alignment: Qt.AlignVCenter
     // Faded while it alone is off; inside something off, fading is that one's.
     opacity: enabled || !parent || !parent.enabled ? 1 : Style.offOpacity
 

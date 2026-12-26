@@ -28,7 +28,6 @@ RowLayout {
         Layout.fillWidth: true
         Layout.minimumWidth: section.minRule
         Layout.preferredHeight: 1
-        Layout.alignment: Qt.AlignVCenter
         color: Style.rule
     }
 }

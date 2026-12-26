@@ -74,7 +74,6 @@ FocusScope {
             font.pixelSize: Style.fontBody
             wrapMode: TextEdit.Wrap
             textFormat: TextEdit.PlainText
-            selectByMouse: true
             Component.onCompleted: text = area.text
             // Only typing is an edit: setting the text can change it too (a
             // line break written as \r\n reads back as \n).

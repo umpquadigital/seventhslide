@@ -156,9 +156,7 @@ Row {
             verticalAlignment: TextInput.AlignVCenter
             color: Style.text
             font.pixelSize: field.compact ? Style.fontBody : Style.ribbonFont
-            selectByMouse: true
             activeFocusOnTab: field.tabFocus && (!Modals.open || Modals.tabReaches(input))
-            enabled: field.enabled
             Binding on text {
                 when: !input.activeFocus
                 value: field.shown()

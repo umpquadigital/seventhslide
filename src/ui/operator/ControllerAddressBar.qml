@@ -75,7 +75,6 @@ ColumnLayout {
         Layout.bottomMargin: 3
         radius: Style.radiusSmall
         color: address.activeFocus ? Style.fieldFaceFocus : Style.fieldFace
-        border.width: 1
         border.color: addressRow.problem.length ? Style.textDanger
                     : address.activeFocus ? Style.focusEdge
                     : (firstClick.containsMouse ? Style.controlEdgeHover : Style.controlEdge)
@@ -101,7 +100,6 @@ ColumnLayout {
             anchors.right: parent.right
             anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
-            selectByMouse: true
             clip: true
             color: Style.text
             selectionColor: Style.focusEdge

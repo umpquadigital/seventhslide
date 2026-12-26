@@ -19,7 +19,6 @@ Rectangle {
 
     visible: holder.wanted && !holder.here
     color: Style.thumbWell
-    border.width: 1
     border.color: Style.controlEdge
 
     ArrivalMark {

@@ -21,7 +21,6 @@ Rectangle {
     height: Math.abs(root.selection.marqueeY2 - root.selection.marqueeY1)
     z: 80
     color: Style.marqueeFill
-    border.width: 1
     border.color: Style.marqueeEdge
     radius: 1
 }

@@ -168,7 +168,6 @@ ScrollBar {
         enabled: control.barShown
         hoverEnabled: true
         preventStealing: true
-        acceptedButtons: Qt.LeftButton
 
         property real grabOffset: 0
         property bool overThumb: false

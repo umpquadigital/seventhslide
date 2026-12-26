@@ -78,7 +78,6 @@ Rectangle {
             verticalAlignment: TextInput.AlignVCenter
             color: Style.text
             font.pixelSize: Style.fontBody
-            selectByMouse: true
             clip: true
             activeFocusOnTab: Modals.tabReaches(input)
             onAccepted: field._addTyped()

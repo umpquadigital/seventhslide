@@ -19,7 +19,6 @@ MouseArea {
     anchors.fill: parent
     anchors.margins: -area.bleed
     z: 20
-    acceptedButtons: Qt.LeftButton
     preventStealing: true
 
     onPressed: function (mouse) {

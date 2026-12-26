@@ -54,8 +54,6 @@ Popup {
 
     parent: Overlay.overlay
     padding: Style.menuPad
-    modal: false
-    dim: false
     // Holds the keyboard while open (unless ``typedIn`` does), so Escape closes
     // the menu and not the window under it; focus goes back where it was on close.
     focus: !menu.typedIn

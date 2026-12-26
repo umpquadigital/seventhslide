@@ -21,7 +21,6 @@ ColumnLayout {
 
         Text {
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
             text: header.title
             textFormat: Text.PlainText
             color: Style.textStrong
@@ -31,7 +30,6 @@ ColumnLayout {
         }
         Row {
             id: toolRow
-            Layout.alignment: Qt.AlignVCenter
             spacing: 8
         }
     }

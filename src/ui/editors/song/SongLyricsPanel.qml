@@ -390,7 +390,6 @@ Item {
                         font.family: Platform.monoFamily
                         font.pixelSize: Style.fontBody
                         wrapMode: TextEdit.NoWrap
-                        selectByMouse: true
                         text: panel.dialog.rawLyrics
                         onTextChanged: panel.dialog.rawLyrics = text
                     }

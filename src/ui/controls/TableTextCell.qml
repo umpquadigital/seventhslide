@@ -88,7 +88,6 @@ Item {
             clip: true
             color: Style.text
             font.pixelSize: Style.fontBody
-            selectByMouse: true
             selectionColor: Style.accent
             Keys.onReturnPressed: cell.committed(input.text)
             Keys.onEnterPressed: cell.committed(input.text)

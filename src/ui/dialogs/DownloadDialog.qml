@@ -199,7 +199,6 @@ AppDialog {
             }
             Text {
                 Layout.leftMargin: 12
-                Layout.alignment: Qt.AlignVCenter
                 visible: text.length > 0
                 text: root.info && !root.info.playlist
                       ? ConvertText.durationText(root.info.duration || 0) : ""

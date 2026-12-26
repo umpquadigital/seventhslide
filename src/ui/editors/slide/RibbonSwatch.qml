@@ -67,7 +67,6 @@ Row {
         id: picker
         visible: false
         anchorItem: button
-        enabled: swatch.enabled
         onEdited: function (v) { swatch.edited(v) }
     }
 }

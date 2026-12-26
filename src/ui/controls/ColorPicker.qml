@@ -271,7 +271,6 @@ Item {
                                     radius: width / 2
                                     color: "transparent"
                                     border.color: Style.pickerRingOuter
-                                    border.width: 1
                                 }
                             }
 

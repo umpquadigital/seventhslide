@@ -129,7 +129,6 @@ Rectangle {
         }
         ColumnLayout {
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
             spacing: 2
             Text {
                 id: labelText
@@ -164,7 +163,6 @@ Rectangle {
             Layout.preferredWidth: 10
             Layout.preferredHeight: 10
             Layout.leftMargin: 8
-            Layout.alignment: Qt.AlignVCenter
             source: visible ? Icons.url("chevronRight", entry._glyphInk, 2.5) : ""
             sourceSize: Qt.size(10, 10)
         }

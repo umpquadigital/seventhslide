@@ -71,7 +71,6 @@ Item {
         height: fader.handleHeight
         radius: Style.radiusSmall
         color: area.containsMouse || area.pressed ? Style.faderHandleHover : Style.faderHandle
-        border.width: 1
         border.color: Style.faderHandleEdge
         // The cap's line, where the level is read.
         Rectangle {
