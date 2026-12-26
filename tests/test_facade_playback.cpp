@@ -9,6 +9,7 @@
 #include "freeform_picture_item.hpp"
 #include "output_preview_item.hpp"
 #include "overlay_text_item.hpp"
+#include "pixel_compare.hpp"
 #include "session_remote_bridge.hpp"
 #include "show_engine.hpp"
 #include "show_events.hpp"
@@ -55,6 +56,7 @@ namespace refusal = seventhslide::app::refusal;
 using namespace seventhslide::test::facade;
 using seventhslide::audio::StripKind;
 using seventhslide::session::StackSide;
+using seventhslide::test::centre;
 using seventhslide::test::copy_video;
 
 TEST_CASE("SessionFacade video and preview notifications are their own signals", "[app][signals]")
@@ -2752,6 +2754,43 @@ TEST_CASE("A video played in Preview is heard only on its cue strip, and carries
     // Cleared, the cued one stops and lets go.
     REQUIRE(facade.library_show().stacks()->clearPreview(main).isEmpty());
     CHECK(playback->cued_count() == 0);
+}
+
+TEST_CASE("A video sent back to Preview shows its own picture there, not the one the outputs hold",
+          "[app][mpv][preview]")
+{
+    // Red, then blue.
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    copy_video("red_then_blue_64x36_2s.mp4", facade.media_root() / "videos" / "clip.mp4");
+    REQUIRE(facade.updateAppSettings({{QStringLiteral("autoplayVideos"), false}}).isEmpty());
+    auto& show = facade.library_show();
+    const auto main = QStringLiteral("main");
+    REQUIRE(show.stacks()->setStackPreview(main, true).isEmpty());
+    const auto held = [&] {
+        const auto& frames = show.playback()->content_frames();
+        return frames.empty() || frames.begin()->second.image.isNull()
+                   ? QColor()
+                   : centre(frames.begin()->second.image);
+    };
+
+    // Live, held on its first picture; then a song taken over it. The clip is
+    // not playing, so it is cued at once, its picture kept for the fade.
+    REQUIRE(show.live()->playVideo(QStringLiteral("clip.mp4"), /*loop=*/false, /*live=*/true));
+    REQUIRE(QTest::qWaitFor([&] { return held().red() > 200; }, 10000));
+    auto song = demo_song();
+    REQUIRE(show.live()->playSong(facade.song_repo()->insert(song)));
+    take(facade, main, "fade", 60000);
+    REQUIRE(show.preview()->videoMode());
+
+    // Moved there to its blue half: the Preview's slide follows it.
+    REQUIRE(show.preview()->mediaSeek(1.5));
+    const auto slide = [&] {
+        return centre(finish_preview(show.outputPreviews()->prepare_output_preview(
+            first_output_id(facade), QSize(160, 90), 0, StackSide::Preview)));
+    };
+    CHECK(QTest::qWaitFor([&] { return slide().blue() > 200; }, 10000));
+    CHECK(held().red() > 200);
 }
 
 TEST_CASE("Audio played in Preview is heard only on its cue strip, and taken onto its stack",
