@@ -40,43 +40,9 @@ using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
 using seventhslide::test::row_of;
 using seventhslide::test::visible_items_of;
+using seventhslide::test::visible_qml_items_of;
 
 namespace {
-
-/// The first visible item under ``root`` whose ``property`` is ``value``.
-QQuickItem* item_with(QQuickItem* root, const char* property, const QVariant& value)
-{
-    for (QQuickItem* item : root->childItems()) {
-        if (!item->isVisible()) {
-            continue;
-        }
-        if (item->property(property) == value) {
-            return item;
-        }
-        if (QQuickItem* found = item_with(item, property, value)) {
-            return found;
-        }
-    }
-    return nullptr;
-}
-
-/// The first visible QML item of type ``type`` under ``root``.
-QQuickItem* drawn(QQuickItem* root, const char* type)
-{
-    const QString prefix = QString::fromLatin1(type) + QStringLiteral("_QMLTYPE_");
-    for (QQuickItem* item : root->childItems()) {
-        if (!item->isVisible()) {
-            continue;
-        }
-        if (QString::fromLatin1(item->metaObject()->className()).startsWith(prefix)) {
-            return item;
-        }
-        if (QQuickItem* found = drawn(item, type)) {
-            return found;
-        }
-    }
-    return nullptr;
-}
 
 /// Strip ``index`` of the tab showing ``model``.
 QQuickItem* strip_of(const OperatorUi& ui, QObject* model, int index)
@@ -88,10 +54,13 @@ QQuickItem* strip_of(const OperatorUi& ui, QObject* model, int index)
 /// A strip's button, by the glyph it shows.
 QPoint button_of(QQuickItem* strip, const char* icon)
 {
-    QQuickItem* button = item_with(strip, "icon", QString::fromUtf8(icon));
-    INFO("button " << icon);
-    REQUIRE(button != nullptr);
-    return centre_of(button);
+    for (QQuickItem* item : visible_items_of(strip, "QQuickItem")) {
+        if (item->property("icon").toString() == QLatin1StringView(icon)) {
+            return centre_of(item);
+        }
+    }
+    FAIL("no button " << icon);
+    return {};
 }
 
 }  // namespace
@@ -130,7 +99,7 @@ TEST_CASE("The Audio Mixer sits under Outputs, a strip per stack", "[ui][audio]"
 
     // The fader: pressed below the handle, it jumps there and the level falls;
     // a double-click is 0 dB again.
-    QQuickItem* fader = drawn(main, "VerticalFader");
+    QQuickItem* fader = visible_qml_items_of(main, "VerticalFader").value(0);
     REQUIRE(fader != nullptr);
     const QPoint low = fader->mapToScene(QPointF(fader->width() / 2, fader->height() * 0.6)).toPoint();
     click(ui.window(), low);
@@ -159,7 +128,7 @@ TEST_CASE("A mixer strip's fader and meter stand by the scale's own marks", "[ui
     OperatorUi ui(facade);
     MixerController& mixer = *facade.library_show().mixer();
     QQuickItem* main = strip_of(ui, mixer.stacks(), 0);
-    QQuickItem* fader = drawn(main, "VerticalFader");
+    QQuickItem* fader = visible_qml_items_of(main, "VerticalFader").value(0);
     REQUIRE(fader != nullptr);
     const auto meters = visible_items_of(main, "seventhslide::app::AudioMeterItem");
     REQUIRE(meters.size() == 1);
@@ -217,7 +186,7 @@ TEST_CASE("Horizontal, the Audio Mixer's faders run left to right", "[ui][audio]
     CHECK_FALSE(mixer.library_mix().stack("main").muted);
 
     // The fader, the meter and the scale agree along the row.
-    QQuickItem* fader = drawn(main, "VerticalFader");
+    QQuickItem* fader = visible_qml_items_of(main, "VerticalFader").value(0);
     REQUIRE(fader != nullptr);
     const auto meters = visible_items_of(main, "seventhslide::app::AudioMeterItem");
     REQUIRE(meters.size() == 1);

@@ -30,32 +30,16 @@ using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::dialog_titled;
+using seventhslide::test::visible_named;
 using seventhslide::test::visible_text_under;
 
 namespace {
 
 using seventhslide::test::wait_until;
 
-/// The first item on screen under ``root`` called ``name``.
-QQuickItem* named(QQuickItem* root, const char* name)
-{
-    for (QQuickItem* item : root->childItems()) {
-        if (!item->isVisible()) {
-            continue;
-        }
-        if (item->objectName() == QLatin1StringView(name)) {
-            return item;
-        }
-        if (QQuickItem* found = named(item, name)) {
-            return found;
-        }
-    }
-    return nullptr;
-}
-
 void press(const OperatorUi& ui, const char* name)
 {
-    QQuickItem* item = named(ui.window()->contentItem(), name);
+    QQuickItem* item = visible_named(ui.window()->contentItem(), name);
     INFO("button " << name);
     REQUIRE(item != nullptr);
     click(ui.window(), centre_of(item));
@@ -70,7 +54,7 @@ void keys(const OperatorUi& ui, const char* text)
 /// Type ``text`` over what the field ``name`` holds, and stay in it.
 void start_typing(const OperatorUi& ui, const char* name, const char* text)
 {
-    QQuickItem* field = named(ui.window()->contentItem(), name);
+    QQuickItem* field = visible_named(ui.window()->contentItem(), name);
     INFO("field " << name);
     REQUIRE(field != nullptr);
     REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
@@ -99,7 +83,7 @@ void start_renaming(const OperatorUi& ui, int row, const char* text)
 {
     const auto rows = seventhslide::test::visible_qml_items_of(ui.window()->contentItem(), "TableRow");
     REQUIRE(row < static_cast<int>(rows.size()));
-    QQuickItem* name = named(rows[static_cast<std::size_t>(row)], "timerName");
+    QQuickItem* name = visible_named(rows[static_cast<std::size_t>(row)], "timerName");
     REQUIRE(name != nullptr);
     QTest::mouseDClick(ui.window(), Qt::LeftButton, {}, centre_of(name));
     REQUIRE(name->property("open").toBool());
@@ -137,7 +121,7 @@ TEST_CASE("The Timers panel is hidden until asked for, and works the timer picke
         return timers.globalList()->picked().value(QStringLiteral("name")).toString().toStdString();
     };
     timers.setShownTab(QStringLiteral("service"));
-    CHECK(named(ui.window()->contentItem(), "timerStart") == nullptr);
+    CHECK(visible_named(ui.window()->contentItem(), "timerStart") == nullptr);
     CHECK_FALSE(timers.listed());
 
     // In the Audio Mixer's place, so there is room for its list.
@@ -146,13 +130,13 @@ TEST_CASE("The Timers panel is hidden until asked for, and works the timer picke
     REQUIRE(wait_until([&] { return timers.listed(); }));
     // It opens on the service's, and none is open.
     CHECK(shows(ui, "No service open"));
-    CHECK_FALSE(named(ui.window()->contentItem(), "timerSettings")->isEnabled());
-    QQuickItem* tab = visible_text_under(named(ui.window()->contentItem(), "timerTabs"), QStringLiteral("Global"));
+    CHECK_FALSE(visible_named(ui.window()->contentItem(), "timerSettings")->isEnabled());
+    QQuickItem* tab = visible_text_under(visible_named(ui.window()->contentItem(), "timerTabs"), QStringLiteral("Global"));
     REQUIRE(tab != nullptr);
     click(ui.window(), centre_of(tab));
     CHECK(timers.shownTab() == QStringLiteral("global"));
     CHECK(shows(ui, "No timers yet"));
-    CHECK_FALSE(named(ui.window()->contentItem(), "timerStart")->isEnabled());
+    CHECK_FALSE(visible_named(ui.window()->contentItem(), "timerStart")->isEnabled());
 
     for (const char* name : {"Doors", "Break"}) {
         auto fields = timers.newFields();
@@ -179,7 +163,7 @@ TEST_CASE("The Timers panel is hidden until asked for, and works the timer picke
 
     // The gear opens where the global ones are set.
     press(ui, "timerSettings");
-    CHECK(wait_until([&] { return named(ui.window()->contentItem(), "timerNew") != nullptr; }));
+    CHECK(wait_until([&] { return visible_named(ui.window()->contentItem(), "timerNew") != nullptr; }));
     REQUIRE(QMetaObject::invokeMethod(ui.find_component("AppSettingsDialog"), "close"));
 
     // Folded away, its times need not run.
@@ -201,7 +185,7 @@ TEST_CASE("Settings' Timers page keeps each change to a global timer as it is ma
         return timers.globalFields().at(row).toMap().value(QLatin1StringView(key)).toString().toStdString();
     };
     QObject* settings = ui.open_settings("timers");
-    REQUIRE(wait_until([&] { return named(ui.window()->contentItem(), "timerNew") != nullptr; }));
+    REQUIRE(wait_until([&] { return visible_named(ui.window()->contentItem(), "timerNew") != nullptr; }));
 
     // New, with its name open to type over.
     press(ui, "timerNew");
@@ -262,7 +246,7 @@ TEST_CASE("Service Settings' Timers are kept on Save, and dropped on Cancel", "[
     using Values = std::vector<std::string>;
     const auto open = [&] {
         REQUIRE(QMetaObject::invokeMethod(settings, "openDialog", Q_ARG(QVariant, QStringLiteral("timers"))));
-        REQUIRE(wait_until([&] { return named(ui.window()->contentItem(), "timerNew") != nullptr; }));
+        REQUIRE(wait_until([&] { return visible_named(ui.window()->contentItem(), "timerNew") != nullptr; }));
     };
     const auto add = [&](const char* name) {
         press(ui, "timerNew");

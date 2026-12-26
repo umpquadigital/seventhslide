@@ -82,25 +82,6 @@ inline QObject* open_dialog(QObject* root, const char* type)
     return nullptr;
 }
 
-/// The first item on screen under ``root`` showing ``text``, found the way a
-/// user finds a row. Walks the visual tree: a view's delegates are not
-/// QObject children of the view.
-inline QQuickItem* visible_text_under(QQuickItem* root, const QString& text)
-{
-    for (QQuickItem* item : root->childItems()) {
-        if (!item->isVisible()) {
-            continue;
-        }
-        if (item->property("text").toString() == text && item->width() > 0) {
-            return item;
-        }
-        if (QQuickItem* found = visible_text_under(item, text)) {
-            return found;
-        }
-    }
-    return nullptr;
-}
-
 /// Every visible item under ``root`` whose class inherits ``type``, walking
 /// the visual tree (delegates are visual children, not QObject children).
 inline QList<QQuickItem*> visible_items_of(QQuickItem* root, const char* type)
@@ -116,6 +97,18 @@ inline QList<QQuickItem*> visible_items_of(QQuickItem* root, const char* type)
         out += visible_items_of(item, type);
     }
     return out;
+}
+
+/// The first item on screen under ``root`` showing ``text``, found the way a
+/// user finds a row; null when there is none.
+inline QQuickItem* visible_text_under(QQuickItem* root, const QString& text)
+{
+    for (QQuickItem* item : visible_items_of(root, "QQuickItem")) {
+        if (item->property("text").toString() == text && item->width() > 0) {
+            return item;
+        }
+    }
+    return nullptr;
 }
 
 /// The visible texts under ``root`` that hold a "<b>", each checked to show it
@@ -138,18 +131,12 @@ inline QStringList marks_as_written(QQuickItem* root)
 /// declared in QML, which ``inherits`` cannot name), walking the visual tree.
 inline QList<QQuickItem*> visible_qml_items_of(QQuickItem* root, const char* type)
 {
-    QList<QQuickItem*> out;
     const QByteArray prefix = QByteArray(type) + "_QMLTYPE_";
-    for (QQuickItem* item : root->childItems()) {
-        if (!item->isVisible()) {
-            continue;
-        }
-        if (QByteArray(item->metaObject()->className()).startsWith(prefix)) {
-            out.push_back(item);
-        }
-        out += visible_qml_items_of(item, type);
-    }
-    return out;
+    auto items = visible_items_of(root, "QQuickItem");
+    items.removeIf([&](const QQuickItem* item) {
+        return !QByteArray(item->metaObject()->className()).startsWith(prefix);
+    });
+    return items;
 }
 
 /// The first control of QML type ``type`` on the row of ``panel`` labelled
