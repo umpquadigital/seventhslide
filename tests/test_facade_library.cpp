@@ -1074,10 +1074,8 @@ TEST_CASE("SessionFacade service-level themeMap round-trip", "[app][service_sett
 
 TEST_CASE("SessionFacade round-trips the title-slide switch", "[app][title]")
 {
-    // The Titles context's Slide tab writes ``show_title_slides`` into the theme
-    // style and saves through updateTheme. It is a text-theme key, so it has to
-    // survive the style filter that drops geometry and background keys - if it
-    // ever falls out of that set the chip silently stops sticking.
+    // show_title_slides is a text theme key: it has to come through the style
+    // filter that drops geometry and background keys.
     MemoryFacade facade;
 
     const auto created = facade.library_show().themes()->create(
