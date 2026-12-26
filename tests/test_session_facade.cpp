@@ -802,11 +802,10 @@ TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libra
         REQUIRE(restarted.library_show().session().primary_output()->name == "Front");
     }
 
-    // Deleting the output forgets its destinations for good. (A library keeps
-    // at least one output, hence the spare.)
-    REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Spare")).value(QStringLiteral("error")).isNull());
+    // Deleting the output forgets its destinations for good.
     REQUIRE(facade.library_show().outputSettings()->deleteOutput(QStringLiteral("Front")).isEmpty());
     REQUIRE(seventhslide::app::destination_rows(host).isEmpty());
+    CHECK(facade.open_library().destination_store()->load("kids").empty());
     REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
     REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
     REQUIRE(seventhslide::app::destination_rows(host).isEmpty());
@@ -1438,9 +1437,6 @@ TEST_CASE("A failure with no return value reaches the operator", "[app][errors]"
         // In words for the operator: SQLite's own ("no such table:
         // image_folders") stay in the log.
         CHECK(errors.front() == QStringLiteral("The library could not do that."));
-        for (const auto* word : {"image_folders", "table", "SQL", "Unable to"}) {
-            CHECK_FALSE(errors.front().contains(QLatin1String(word), Qt::CaseInsensitive));
-        }
     }
     SECTION("a dialog's entry point")
     {

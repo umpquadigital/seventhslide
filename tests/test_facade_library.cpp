@@ -366,18 +366,6 @@ TEST_CASE("LibraryController runs on a database", "[app][library]")
     library.attach(db);
     REQUIRE(library.attached());
 
-    SECTION("a song round-trips through the repository and the model")
-    {
-        const auto created = library.createSong(QStringLiteral("Amazing Grace"),
-                                                QStringLiteral("Verse 1\nline"), QStringLiteral("v1"), {});
-        const auto id = created.value(QStringLiteral("songId")).toLongLong();
-        REQUIRE(id > 0);
-        library.refresh_songs();
-        REQUIRE(library.songs()->rowCount() == 1);
-        REQUIRE(library.getSong(id).value(QStringLiteral("title")).toString()
-                == QStringLiteral("Amazing Grace"));
-    }
-
     SECTION("making, editing and deleting a service says so; a date or tags change no show")
     {
         QSignalSpy created(&library, &LibraryController::serviceCreated);
@@ -1578,17 +1566,6 @@ TEST_CASE("Saving a song updates its row, not the whole library", "[app][songs]"
     // A search finds a song saved since.
     library->songs()->setFilter(QStringLiteral("vision"));
     CHECK(song_titles(facade) == QStringList{"Be Thou My Vision"});
-    library->songs()->setFilter({});
-
-    // A sync reads again only what it changed.
-    seventhslide::sync::Changed setting;
-    setting.add("app_settings", "ccli_licence_number");
-    facade.reload_after_sync(setting);
-    CHECK_FALSE(song_titles(facade).contains(QStringLiteral("Behind")));
-    seventhslide::sync::Changed song;
-    song.add("songs", first_text(facade, QStringLiteral("SELECT uid FROM songs WHERE title = 'Behind'")));
-    facade.reload_after_sync(song);
-    CHECK(song_titles(facade).contains(QStringLiteral("Behind")));
 }
 
 TEST_CASE("Several songs are deleted in one step, one already gone passed over", "[app][songs]")

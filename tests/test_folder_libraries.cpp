@@ -133,6 +133,9 @@ TEST_CASE("Every library tab files its rows in folders by the same calls", "[app
         CHECK(listed(lib).mid(0, 2) == QStringList{"folder:Seasonal", "folder:Hymns"});
         CHECK(lib.moveFolder(spare, hymns));
         CHECK_FALSE(lib.moveFolder(hymns, spare));  // not into itself
+        CHECK(lib.moveFolder(spare, -1));
+        CHECK(lib.browser()->entryIds(QStringLiteral("folder")).size() == 2);
+        CHECK(lib.moveFolder(spare, hymns));
         lib.setFolder(spare);
         CHECK(lib.deleteItems({}, {hymns}).isEmpty());
         CHECK(lib.folderId() == -1);

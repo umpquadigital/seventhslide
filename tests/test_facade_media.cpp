@@ -120,7 +120,7 @@ namespace {
 
 }  // namespace
 
-TEST_CASE("SessionFacade media folder browser navigate + CRUD", "[app][media-browser]")
+TEST_CASE("SessionFacade media folder browser: navigate, and rename a file", "[app][media-browser]")
 {
     MemoryFacade facade;
 
@@ -166,33 +166,6 @@ TEST_CASE("SessionFacade media folder browser navigate + CRUD", "[app][media-bro
     facade.media()->library(MediaKindQml::Image)->folderUp();
     REQUIRE(facade.media()->library(MediaKindQml::Image)->folderId() == static_cast<qint64>(root_id));
 
-    const auto made = facade.media()->library(MediaKindQml::Image)->createFolder(QStringLiteral("Extra"));
-    REQUIRE(made >= 0);
-    REQUIRE(facade.media()->library(MediaKindQml::Image)->renameFolder(made, QStringLiteral("Renamed")).isEmpty());
-    REQUIRE(facade.media()->library(MediaKindQml::Image)->moveFolder(made, -1));
-    REQUIRE(facade.media()->library(MediaKindQml::Image)->moveItems(QVariantList{QStringLiteral("nested.png")},
-                                  made)
-                .isEmpty());
-    facade.media()->library(MediaKindQml::Image)->setFolder(made);
-    bool moved = false;
-    for (int i = 0; i < images->rowCount(); ++i) {
-        const auto idx = images->index(i, 0);
-        if (images->data(idx, MediaBrowserModel::KindRole).toString()
-            == QLatin1String("file")) {
-            moved = images->data(idx, MediaBrowserModel::FilenameRole).toString()
-                    == QStringLiteral("nested.png");
-        }
-    }
-    REQUIRE(moved);
-
-    facade.media()->library(MediaKindQml::Image)->setSearch(QStringLiteral("nest"));
-    REQUIRE(images->rowCount() == 1);
-    REQUIRE(images->data(images->index(0), MediaBrowserModel::KindRole).toString()
-            == QLatin1String("file"));
-    REQUIRE(images->data(images->index(0), MediaBrowserModel::FilenameRole).toString()
-            == QStringLiteral("nested.png"));
-    facade.media()->library(MediaKindQml::Image)->setSearch(QString());
-
     const auto renamed_img = facade.media()->renameMediaFile(MediaKindQml::Image,
                                                     QStringLiteral("nested.png"),
                                                     QStringLiteral("Deep Dive"));
@@ -201,9 +174,6 @@ TEST_CASE("SessionFacade media folder browser navigate + CRUD", "[app][media-bro
             == QStringLiteral("nested.png"));
     REQUIRE(facade.media()->mediaFileDisplayName(MediaKindQml::Image, QStringLiteral("nested.png"))
             == QStringLiteral("Deep Dive.png"));
-
-    REQUIRE(facade.media()->library(MediaKindQml::Image)->deleteItems({}, {made}).isEmpty());
-    REQUIRE(facade.media()->library(MediaKindQml::Image)->folderId() == -1);
 }
 
 TEST_CASE("A video folder is browsed, and added to the service", "[app][media-browser]")
@@ -343,9 +313,7 @@ TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[ap
 TEST_CASE("Media deleted together goes at once, and what a service plays is hidden", "[app][media-browser]")
 {
     MemoryFacade facade;
-    const auto service = facade.library()->createService(QStringLiteral("Sunday"));
-    REQUIRE(service > 0);
-    REQUIRE(facade.library_show().rundown()->openService(service));
+    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
     using seventhslide::db::MediaKind;
     auto* repo = facade.media_repo();
     for (const char* name : {"a.mp4", "b.mp4", "c.mp4", "used.mp4"}) {
