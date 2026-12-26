@@ -26,6 +26,10 @@ void quiet_ffmpeg();
 /// FFmpeg's words for error ``code``.
 [[nodiscard]] std::string av_error_text(int code);
 
+/// ``avformat_open_input`` for a file of the library: only as one of
+/// ``media::k_media_containers``.
+[[nodiscard]] int open_media_file(AVFormatContext** context, const std::string& path);
+
 /// Closes an input opened with ``avformat_open_input``; an output (a muxer's
 /// context) is freed with ``avformat_free_context`` instead, so it is not one
 /// of these.

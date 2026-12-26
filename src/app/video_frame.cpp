@@ -92,7 +92,7 @@ QImage grab_video_frame(const std::filesystem::path& path, int max_edge)
     audio::quiet_ffmpeg();
 
     AVFormatContext* opened = nullptr;
-    if (avformat_open_input(&opened, path.string().c_str(), nullptr, nullptr) < 0) {
+    if (audio::open_media_file(&opened, path.string()) < 0) {
         return {};
     }
     const audio::FormatPtr format(opened);

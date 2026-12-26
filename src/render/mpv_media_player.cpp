@@ -1,5 +1,6 @@
 #include <seventhslide/render/mpv_media_player.hpp>
 
+#include <seventhslide/media/containers.hpp>
 #include <seventhslide/render/application_end.hpp>
 #include <seventhslide/util/serial_worker.hpp>
 
@@ -389,6 +390,12 @@ std::atomic<bool> g_fail_cores{false};
     // The picture only: the sound is decoded and mixed by the app, and
     // without an audio track mpv times the frames by the system clock.
     mpv_set_option_string(mpv, "aid", "no");
+    // No file that lists others (media::k_media_containers): mpv reads some
+    // of those itself, and FFmpeg the rest.
+    mpv_set_option_string(mpv, "access-references", "no");
+    const std::string containers =
+        "format_whitelist=[" + std::string(media::k_media_containers) + "]";
+    mpv_set_option_string(mpv, "demuxer-lavf-o", containers.c_str());
 #if defined(__APPLE__)
     // On a Mac one thread scales a picture for less processor time than several.
     mpv_set_option_string(mpv, "zimg-threads", "1");

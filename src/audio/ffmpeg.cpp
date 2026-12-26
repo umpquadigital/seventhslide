@@ -1,10 +1,13 @@
 #include "seventhslide/audio/ffmpeg.hpp"
 
+#include "seventhslide/media/containers.hpp"
+
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavcodec/bsf.h>
 #include <libavformat/avformat.h>
 #include <libavutil/buffer.h>
+#include <libavutil/dict.h>
 #include <libavutil/error.h>
 #include <libavutil/frame.h>
 #include <libavutil/log.h>
@@ -31,6 +34,15 @@ std::string av_error_text(int code)
     char text[AV_ERROR_MAX_STRING_SIZE] = {};
     av_strerror(code, text, sizeof text);
     return text;
+}
+
+int open_media_file(AVFormatContext** context, const std::string& path)
+{
+    AVDictionary* options = nullptr;
+    av_dict_set(&options, "format_whitelist", std::string(media::k_media_containers).c_str(), 0);
+    const int opened = avformat_open_input(context, path.c_str(), nullptr, &options);
+    av_dict_free(&options);
+    return opened;
 }
 
 void FormatClose::operator()(AVFormatContext* f) const noexcept

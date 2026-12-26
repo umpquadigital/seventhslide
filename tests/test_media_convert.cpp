@@ -5,12 +5,15 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "fake_ffmpeg.hpp"
+#include "file_test_helpers.hpp"
 #include "real_ffmpeg.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/media/convert.hpp>
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/platform/tools.hpp>
+
+#include <QByteArray>
 
 #include <algorithm>
 #include <variant>
@@ -894,6 +897,14 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
                       "sine=duration=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
                       "-shortest", source.string()}));
 
+    // A list of other files, whatever it is called, is not read as them.
+    const fs::path list = tmp.path / "list.mp4";
+    seventhslide::test::write_file(list, "ffconcat version 1.0\nfile src.mp4\n");
+    const fs::path taken = tmp.path / "taken.part";
+    CHECK_FALSE(run_tool(ffprobe->path, ffprobe_args(list)));
+    CHECK_FALSE(run_tool(ffmpeg->path, frame_args(list, 0.0, 90, taken)));
+    CHECK_FALSE(run_tool(ffmpeg->path, ffmpeg_args(VideoConvert{}, probed(source), list, taken)));
+
     // Converts ``from``, whose probe is ``of``, into ``name``, and probes the new file.
     const auto convert = [&](const ConvertChoice& choice, const MediaProbe& of, const fs::path& from,
                              const char* name) {
@@ -962,4 +973,23 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     const auto still = convert(image, probe, source, ".import-png.part");
     CHECK(still.height == 48);
     CHECK(still.width == 64);
+
+    // A picture's own kinds of file are read too.
+    image.format = ImageFormat::Jpeg;
+    CHECK(convert(image, still, tmp.path / ".import-png.part", ".import-jpg.part").height == 48);
+
+    // A phone's photo: a JPEG with an index of the pictures in it, here of one.
+    std::string photo = seventhslide::test::read_file(tmp.path / ".import-jpg.part");
+    REQUIRE(photo.size() < 0x10000);
+    QByteArray index = QByteArray::fromHex(
+        "ffe2003c4d50460049492a0008000000020001b00400010000000100000002b0070010000000"
+        "260000000000000000000320");
+    index.append(static_cast<char>(photo.size() & 0xff));
+    index.append(static_cast<char>(photo.size() >> 8));
+    index.append(10, '\0');
+    photo.insert(2, index.toStdString());
+    seventhslide::test::write_file(tmp.path / "photo.jpg", photo);
+    image.format = ImageFormat::Png;
+    CHECK(convert(image, probed(tmp.path / "photo.jpg"), tmp.path / "photo.jpg", ".import-photo.part").height
+          == 48);
 }

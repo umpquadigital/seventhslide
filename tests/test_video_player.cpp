@@ -15,6 +15,7 @@
 #include <QThread>
 
 #include <chrono>
+#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <optional>
@@ -392,6 +393,25 @@ TEST_CASE("A file mpv cannot open is not media", "[media][mpv]")
     REQUIRE(QTest::qWaitFor([&] { return !p.is_playing() && !p.has_media(); }, 10000));
     CHECK(p.current_frame().isNull());
     CHECK(p.duration_sec() == 0.0);
+}
+
+TEST_CASE("A video that names another file does not play it", "[media][mpv]")
+{
+    const seventhslide::test::TempDir dir;
+    const std::string other = (dir.path / "other.mp4").string();
+    std::filesystem::copy_file(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", other);
+    for (const std::string& list : {"# mpv EDL v0\n" + other + "\n", "#EXTM3U\n" + other + "\n",
+                                    std::string("ffconcat version 1.0\nfile other.mp4\n")}) {
+        INFO(list);
+        const auto path = dir.path / "list.mp4";
+        std::ofstream(path, std::ios::binary) << list;
+        MpvMediaPlayer p;
+        REQUIRE(p.load(path.string(), false));
+        p.play();
+        REQUIRE(QTest::qWaitFor([&] { return !p.has_media() || !p.current_frame().isNull(); }, 10000));
+        CHECK_FALSE(p.has_media());
+        CHECK(p.current_frame().isNull());
+    }
 }
 
 namespace {
