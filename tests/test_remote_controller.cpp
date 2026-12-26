@@ -142,6 +142,12 @@ struct Program {
     {
         return at(type, [](const nlohmann::json&) { return true; });
     }
+    /// Wait to be sent a patch that ``shows`` is true of; whether it came.
+    template <class Shows>
+    [[nodiscard]] bool waited_patch(Shows shows) const
+    {
+        return seventhslide::test::wait_until([&] { return at("patch", shows) < received.size(); });
+    }
     /// Where event ``name`` is; past the end when it was not sent.
     [[nodiscard]] std::size_t event(std::string_view name) const
     {
@@ -176,6 +182,18 @@ bool shows_live(const nlohmann::json& patch)
                                     nlohmann::json::array());
     return std::ranges::any_of(
         stacks, [](const nlohmann::json& stack) { return stack.at("live") == true; });
+}
+
+/// A test of a patch: it has ``section``, with ``want`` at ``path`` in it.
+/// A patch without the section is passed over; a section without the path
+/// throws.
+auto showing(const std::string& section, const std::string& path, const nlohmann::json& want)
+{
+    return [section, where = nlohmann::json::json_pointer(path), want](const nlohmann::json& patch) {
+        const auto& sections = patch.at("sections");
+        const auto found = sections.find(section);
+        return found != sections.end() && found->at(where) == want;
+    };
 }
 
 }  // namespace
@@ -395,8 +413,7 @@ TEST_CASE("A program that subscribes hears what the console does, after the stat
 
     // One that did not subscribe has the patches, and no events: anything
     // sent it before its answer here came first.
-    REQUIRE(seventhslide::test::wait_until(
-        [&] { return other.at("patch", shows_live) < other.received.size(); }));
+    REQUIRE(other.waited_patch(shows_live));
     REQUIRE(other.subscribe(nlohmann::json::array()));
     CHECK(other.events().empty());
 }
@@ -409,18 +426,12 @@ TEST_CASE("A program is sent the Audio Mixer as a fader moves on the console", "
     auto& show = api.facade.library_show();
     const std::string stack = show.session().stack_defs().front().id;
     const std::string output = show.session().outputs().front().id;
-    const auto shown = [&](const char* tab, const std::string& id, double db) {
-        return program.at("patch", [&](const nlohmann::json& m) {
-            const auto mixer = m.at("sections").find("mixer");
-            return mixer != m.at("sections").end() && mixer->at(tab).at(id).at("gainDb") == db;
-        }) < program.received.size();
-    };
     REQUIRE(show.mixer()->setGainDb(QStringLiteral("stack"), QString::fromStdString(stack), -6.0)
                 .isEmpty());
-    REQUIRE(seventhslide::test::wait_until([&] { return shown("stacks", stack, -6.0); }));
+    REQUIRE(program.waited_patch(showing("mixer", "/stacks/" + stack + "/gainDb", -6.0)));
     REQUIRE(show.mixer()->setGainDb(QStringLiteral("output"), QString::fromStdString(output), -9.0)
                 .isEmpty());
-    REQUIRE(seventhslide::test::wait_until([&] { return shown("outputs", output, -9.0); }));
+    REQUIRE(program.waited_patch(showing("mixer", "/outputs/" + output + "/gainDb", -9.0)));
 }
 
 TEST_CASE("A program is sent the open service's new name as it is renamed", "[app][remote]")
@@ -432,13 +443,7 @@ TEST_CASE("A program is sent the open service's new name as it is renamed", "[ap
     Program program(api.port, api.token(QStringLiteral("Planner")));
 
     REQUIRE(library->updateService(service, {{QStringLiteral("name"), QStringLiteral("Evening")}}).isEmpty());
-    REQUIRE(seventhslide::test::wait_until([&] {
-        return program.at("patch", [](const nlohmann::json& m) {
-            const auto rundown = m.at("sections").find("rundown");
-            return rundown != m.at("sections").end()
-                   && rundown->at("service").at("name") == "Evening";
-        }) < program.received.size();
-    }));
+    REQUIRE(program.waited_patch(showing("rundown", "/service/name", "Evening")));
 }
 
 TEST_CASE("A program is sent a destination as it is switched on the console", "[app][remote]")
@@ -452,18 +457,12 @@ TEST_CASE("A program is sent a destination as it is switched on the console", "[
     const QString dest = host.add_destination(output, QStringLiteral("window"));
     Program program(api.port, api.token(QStringLiteral("Rack")));
 
-    const auto shown = [&](const char* state) {
-        return program.at("patch", [&](const nlohmann::json& m) {
-            const auto section = m.at("sections").find("destinations");
-            return section != m.at("sections").end()
-                   && section->at("outputs").at(0).at("destinations").at(0).at("state") == state;
-        }) < program.received.size();
-    };
+    const std::string state = "/outputs/0/destinations/0/state";
     REQUIRE(facade.library_show().destinations()->setEnabled(dest, true).isEmpty());
-    REQUIRE(seventhslide::test::wait_until([&] { return shown("sending"); }));
+    REQUIRE(program.waited_patch(showing("destinations", state, "sending")));
     // Its window closed at the computer: nothing else of the show changes.
     QTest::keyClick(host.window(output), Qt::Key_Escape);
-    REQUIRE(seventhslide::test::wait_until([&] { return shown("closed"); }));
+    REQUIRE(program.waited_patch(showing("destinations", state, "closed")));
 }
 
 TEST_CASE("Closing the library: a subscriber gets the patch that shows it, then service.opened and stack.cleared",
@@ -481,12 +480,7 @@ TEST_CASE("Closing the library: a subscriber gets the patch that shows it, then 
     REQUIRE(seventhslide::test::wait_until(
         [&] { return listening.event("stack.cleared") < listening.received.size(); }));
     CHECK(listening.events() == std::vector<std::string>{"service.opened", "stack.cleared"});
-    const auto closed = [](const nlohmann::json& patch) {
-        const auto& sections = patch.at("sections");
-        const auto rundown = sections.find("rundown");
-        return rundown != sections.end() && rundown->at("service").is_null();
-    };
-    const std::size_t shown = listening.at("patch", closed);
+    const std::size_t shown = listening.at("patch", showing("rundown", "/service", nullptr));
     CHECK(shown < listening.event("service.opened"));
     CHECK(listening.received[listening.event("service.opened")].at("data")
           == nlohmann::json{{"service", nullptr}, {"name", nullptr}});
