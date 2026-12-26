@@ -90,9 +90,6 @@ namespace {
     const double world = std::hypot(t.m11(), t.m12());
     const QPaintDevice* dev = painter.device();
     const double dpr = (dev != nullptr) ? dev->devicePixelRatioF() : 1.0;
-    if (!(dpr > 0.0)) {
-        return world;
-    }
     return world / dpr;
 }
 
@@ -634,16 +631,6 @@ void paint_overlay_box_live(QPainter& painter,
     painter.restore();
 }
 
-/// A text block clipped to ``rect``: its raster covers the rect, and the copy
-/// replaces the clip with the rect exactly as the direct draw does.
-[[nodiscard]] ElementPlacement clipped_to(const QRectF& rect)
-{
-    ElementPlacement placement;
-    placement.bounds = rect;
-    placement.replace_clip = [rect](QPainter& p) { p.setClipRect(rect); };
-    return placement;
-}
-
 }  // namespace
 
 void paint_text_content(QPainter& painter,
@@ -656,7 +643,8 @@ void paint_text_content(QPainter& painter,
     const QRectF box_rect = body_bounds(text.box);
     const QImage picture = fill_picture(text.box.fill, ctx);
     draw_element(painter, ctx.rasters, text, ElementInputs{ctx.faces, picture.cacheKey()},
-                 clipped_to(box_rect),
+                 {.bounds = box_rect,
+                  .replace_clip = [box_rect](QPainter& p) { p.setClipRect(box_rect); }},
                  [&](QPainter& p) { paint_text_content_live(p, text, ctx.faces, &picture); });
 }
 
@@ -668,11 +656,10 @@ void paint_overlay_box(QPainter& painter, const layout::OverlayBox& box, const P
     const double reach = overlay_reach(box);
     const QRectF bounds =
         overlay_turn(box).mapRect(QRectF(box.x, box.y, box.w, box.h).adjusted(-reach, -reach, reach, reach));
-    ElementPlacement placement;
-    placement.bounds = bounds;
-    placement.replace_clip = [bounds](QPainter& p) { p.setClipRect(bounds, Qt::IntersectClip); };
     EffectsCache* const kept = ctx.fading_effects(painter);
-    draw_element(painter, ctx.rasters, box, ElementInputs{ctx.faces}, placement,
+    draw_element(painter, ctx.rasters, box, ElementInputs{ctx.faces},
+                 {.bounds = bounds,
+                  .replace_clip = [bounds](QPainter& p) { p.setClipRect(bounds, Qt::IntersectClip); }},
                  [&](QPainter& p) { paint_overlay_box_live(p, box, ctx.faces, kept); });
 }
 
