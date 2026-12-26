@@ -92,6 +92,13 @@ std::string focused(QQuickWindow* window)
     return {};
 }
 
+/// Press ``key``, and give what is focused after it.
+std::string focused_after(QQuickWindow* window, Qt::Key key)
+{
+    QTest::keyClick(window, key);
+    return focused(window);
+}
+
 /// What a screen reader is told of ``control``.
 QAccessibleInterface* said(QQuickItem* control)
 {
@@ -157,8 +164,7 @@ Window {
     auto* last = item(window, "last");
     const QSignalSpy presses(first, SIGNAL(clicked()));
 
-    QTest::keyClick(window, Qt::Key_Tab);
-    CHECK(focused(window) == "first");
+    CHECK(focused_after(window, Qt::Key_Tab) == "first");
     CHECK(ringed(first));
     for (const auto key : {Qt::Key_Space, Qt::Key_Return, Qt::Key_Enter}) {
         INFO("key " << key);
@@ -171,14 +177,11 @@ Window {
     CHECK(presses.count() == 3);
 
     // One that is off is passed over.
-    QTest::keyClick(window, Qt::Key_Tab);
-    CHECK(focused(window) == "icons");
+    CHECK(focused_after(window, Qt::Key_Tab) == "icons");
     CHECK_FALSE(ringed(first));
-    QTest::keyClick(window, Qt::Key_Tab);
-    CHECK(focused(window) == "last");
+    CHECK(focused_after(window, Qt::Key_Tab) == "last");
     CHECK(ringed(last));
-    QTest::keyClick(window, Qt::Key_Backtab);
-    CHECK(focused(window) == "icons");
+    CHECK(focused_after(window, Qt::Key_Backtab) == "icons");
 }
 
 TEST_CASE("A key held down presses a button once, as it is let go", "[ui][keyboard]")
@@ -319,10 +322,8 @@ Window {
     const QSignalSpy accepted(item(window, "footer"), SIGNAL(accepted()));
     const QSignalSpy canceled(item(window, "footer"), SIGNAL(canceled()));
     CHECK(centre_of(item(window, "cancel")).x() < centre_of(item(window, "accept")).x());
-    QTest::keyClick(window, Qt::Key_Tab);
-    CHECK(focused(window) == "cancel");
-    QTest::keyClick(window, Qt::Key_Tab);
-    CHECK(focused(window) == "accept");
+    CHECK(focused_after(window, Qt::Key_Tab) == "cancel");
+    CHECK(focused_after(window, Qt::Key_Tab) == "accept");
     QTest::keyClick(window, Qt::Key_Space);
     CHECK(accepted.count() == 1);
     CHECK(canceled.count() == 0);
@@ -354,9 +355,8 @@ Window {
 )QML");
     auto* page = item(window, "page");
     for (const char* name : {"b0", "b1", "b2", "b3", "b4", "b5", "b6", "b7", "field"}) {
-        QTest::keyClick(window, Qt::Key_Tab);
         INFO("at " << name);
-        CHECK(focused(window) == name);
+        CHECK(focused_after(window, Qt::Key_Tab) == name);
         auto* at = window->activeFocusItem();
         REQUIRE(at != nullptr);
         const auto top = at->mapToItem(page, QPointF(0, 0)).y();
@@ -488,26 +488,21 @@ Window {
         REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 5000));
     };
     const auto picked = [&] { return window->property("picked").toString().toStdString(); };
-    const auto press = [&](Qt::Key key) {
-        QTest::keyClick(window, key);
-        return focused(window);
-    };
-    QTest::keyClick(window, Qt::Key_Tab);
-    REQUIRE(focused(window) == "opener");
+    REQUIRE(focused_after(window, Qt::Key_Tab) == "opener");
     open();
 
     // On no row until a key puts it there: the key that opened it picks none.
     QTest::keyClick(window, Qt::Key_Return);
     CHECK(picked().empty());
-    CHECK(press(Qt::Key_Down) == "one");
-    CHECK(press(Qt::Key_Down) == "two");
-    CHECK(press(Qt::Key_Down) == "three");
-    CHECK(press(Qt::Key_Down) == "three");
-    CHECK(press(Qt::Key_Home) == "one");
-    CHECK(press(Qt::Key_Up) == "one");
-    CHECK(press(Qt::Key_End) == "three");
-    CHECK(press(Qt::Key_Up) == "two");
-    CHECK(press(Qt::Key_Tab) == "two");
+    CHECK(focused_after(window, Qt::Key_Down) == "one");
+    CHECK(focused_after(window, Qt::Key_Down) == "two");
+    CHECK(focused_after(window, Qt::Key_Down) == "three");
+    CHECK(focused_after(window, Qt::Key_Down) == "three");
+    CHECK(focused_after(window, Qt::Key_Home) == "one");
+    CHECK(focused_after(window, Qt::Key_Up) == "one");
+    CHECK(focused_after(window, Qt::Key_End) == "three");
+    CHECK(focused_after(window, Qt::Key_Up) == "two");
+    CHECK(focused_after(window, Qt::Key_Tab) == "two");
     QTest::keyClick(window, Qt::Key_Space);
     CHECK(picked() == "two");
     REQUIRE(QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }, 5000));
@@ -517,7 +512,7 @@ Window {
     open();
     QTest::keyClick(window, Qt::Key_Return);
     CHECK(picked() == "two");
-    CHECK(press(Qt::Key_Up) == "three");
+    CHECK(focused_after(window, Qt::Key_Up) == "three");
     QTest::keyClick(window, Qt::Key_Escape);
     REQUIRE(QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }, 5000));
     CHECK(picked() == "two");
@@ -879,8 +874,7 @@ Window {
         QTest::keyClick(window, key);
         return window->property("segment").toInt();
     };
-    QTest::keyClick(window, Qt::Key_Tab);
-    REQUIRE(focused(window) == "kind");
+    REQUIRE(focused_after(window, Qt::Key_Tab) == "kind");
     CHECK(after(Qt::Key_Down) == 1);
     CHECK(after(Qt::Key_Right) == 1);
     CHECK(after(Qt::Key_Down) == 2);
@@ -930,10 +924,6 @@ Window {
     auto* sound = item(window, "sound");
     auto* view = item(window, "view");
     auto* output = item(window, "output");
-    const auto at = [&](Qt::Key key) {
-        QTest::keyClick(window, key);
-        return focused(window);
-    };
 
     CHECK(said(sound)->role() == QAccessible::CheckBox);
     CHECK(name_of(sound) == "Sound");
@@ -963,29 +953,29 @@ Window {
     CHECK(window->property("opened").toInt() == 1);
     CHECK(window->activeFocusItem() == before);
 
-    CHECK(at(Qt::Key_Tab) == "sound");
+    CHECK(focused_after(window, Qt::Key_Tab) == "sound");
     CHECK(ringed(sound));
     QTest::keyClick(window, Qt::Key_Space);
     CHECK_FALSE(window->property("on").toBool());
 
-    CHECK(at(Qt::Key_Tab) == "view");
+    CHECK(focused_after(window, Qt::Key_Tab) == "view");
     CHECK(ringed(view));
     for (const int segment : {2, 2}) {
-        CHECK(at(Qt::Key_Right) == "view");
+        CHECK(focused_after(window, Qt::Key_Right) == "view");
         CHECK(window->property("segment").toInt() == segment);
     }
     for (const int segment : {1, 0, 0}) {
-        CHECK(at(Qt::Key_Left) == "view");
+        CHECK(focused_after(window, Qt::Key_Left) == "view");
         CHECK(window->property("segment").toInt() == segment);
     }
 
-    CHECK(at(Qt::Key_Tab) == "output");
+    CHECK(focused_after(window, Qt::Key_Tab) == "output");
     CHECK(ringed(output));
     QTest::keyClick(window, Qt::Key_Down);
     CHECK(window->property("opened").toInt() == 2);
     QTest::keyClick(window, Qt::Key_Return);
     CHECK(window->property("opened").toInt() == 3);
-    CHECK(at(Qt::Key_Tab) == "bare");
+    CHECK(focused_after(window, Qt::Key_Tab) == "bare");
 
     press_said(sound);
     CHECK(window->property("on").toBool());
@@ -1073,20 +1063,16 @@ Window {
 )QML");
     auto* list = window->property("list").value<QQuickItem*>();
     REQUIRE(list != nullptr);
-    const auto at = [&](Qt::Key key) {
-        QTest::keyClick(window, key);
-        return focused(window);
-    };
     const auto on = [&] { return window->property("on").toList(); };
 
-    CHECK(at(Qt::Key_Tab) == "before");
-    CHECK(at(Qt::Key_Tab) == "row1");
+    CHECK(focused_after(window, Qt::Key_Tab) == "before");
+    CHECK(focused_after(window, Qt::Key_Tab) == "row1");
     auto* row = window->activeFocusItem();
     CHECK(ringed(row));
     CHECK(said(row)->role() == QAccessible::ListItem);
     CHECK(name_of(row) == "Name 1");
     CHECK(said(row)->state().selected);
-    CHECK(at(Qt::Key_Tab) == "switch1");
+    CHECK(focused_after(window, Qt::Key_Tab) == "switch1");
     CHECK(name_of(window->activeFocusItem()) == "Name 1");
 
     // The switch remakes the rows, and the keys are on it again each time.
@@ -1096,15 +1082,15 @@ Window {
         REQUIRE(QTest::qWaitFor([&] { return focused(window) == "switch1"; }, 5000));
         CHECK(ringed(window->activeFocusItem()));
     }
-    CHECK(at(Qt::Key_Down) == "switch2");
-    CHECK(at(Qt::Key_Tab) == "after");
-    CHECK(at(Qt::Key_Backtab) == "row1");
-    CHECK(at(Qt::Key_Backtab) == "before");
-    CHECK(at(Qt::Key_Tab) == "row1");
+    CHECK(focused_after(window, Qt::Key_Down) == "switch2");
+    CHECK(focused_after(window, Qt::Key_Tab) == "after");
+    CHECK(focused_after(window, Qt::Key_Backtab) == "row1");
+    CHECK(focused_after(window, Qt::Key_Backtab) == "before");
+    CHECK(focused_after(window, Qt::Key_Tab) == "row1");
 
     // Space is the click; Return goes on to the window.
-    CHECK(at(Qt::Key_Up) == "row0");
-    CHECK(at(Qt::Key_Up) == "row0");
+    CHECK(focused_after(window, Qt::Key_Up) == "row0");
+    CHECK(focused_after(window, Qt::Key_Up) == "row0");
     QTest::keyClick(window, Qt::Key_Space);
     CHECK(window->property("picked").toInt() == 0);
     CHECK(focused(window) == "row0");
@@ -1112,20 +1098,20 @@ Window {
     CHECK(window->property("returns").toInt() == 1);
 
     // The ends, each in sight, and Tab out from a row far down.
-    CHECK(at(Qt::Key_End) == "row39");
+    CHECK(focused_after(window, Qt::Key_End) == "row39");
     row = window->activeFocusItem();
     const auto y = row->mapToItem(list, QPointF(0, 0)).y();
     CHECK(y >= 0);
     CHECK(y + row->height() <= list->height());
-    CHECK(at(Qt::Key_Down) == "row39");
-    CHECK(at(Qt::Key_Tab) == "switch39");
+    CHECK(focused_after(window, Qt::Key_Down) == "row39");
+    CHECK(focused_after(window, Qt::Key_Tab) == "switch39");
     QTest::keyClick(window, Qt::Key_Space);
     REQUIRE(on().size() == 2);
     REQUIRE(QTest::qWaitFor([&] { return focused(window) == "switch39"; }, 5000));
-    CHECK(at(Qt::Key_Tab) == "after");
+    CHECK(focused_after(window, Qt::Key_Tab) == "after");
     // The row picked is out of sight: the one the keys were on.
-    CHECK(at(Qt::Key_Backtab) == "row39");
-    CHECK(at(Qt::Key_Home) == "row0");
+    CHECK(focused_after(window, Qt::Key_Backtab) == "row39");
+    CHECK(focused_after(window, Qt::Key_Home) == "row0");
 
     // Taken away by the wheel, the row does not pull the list back to it; the
     // arrows go on from it.
@@ -1137,14 +1123,14 @@ Window {
         QCoreApplication::processEvents();
         CHECK(list->property("contentY").toReal() == 900);
     };
-    CHECK(at(Qt::Key_Down) == "row1");
+    CHECK(focused_after(window, Qt::Key_Down) == "row1");
     scroll_away();
-    CHECK(at(Qt::Key_Down) == "row2");
+    CHECK(focused_after(window, Qt::Key_Down) == "row2");
     // The first, which the view keeps made.
-    CHECK(at(Qt::Key_Home) == "row0");
+    CHECK(focused_after(window, Qt::Key_Home) == "row0");
     REQUIRE(list->setProperty("contentY", 900));
     laid_out(window);
-    CHECK(at(Qt::Key_Down) == "row1");
+    CHECK(focused_after(window, Qt::Key_Down) == "row1");
     scroll_away();
 
     // A row clicked shows no outline; a key goes on from it.
@@ -1153,7 +1139,7 @@ Window {
     REQUIRE(clicked > 5);
     CHECK(focused(window) == "row" + std::to_string(clicked));
     CHECK_FALSE(window->activeFocusItem()->activeFocusOnTab());
-    CHECK(at(Qt::Key_Up) == "row" + std::to_string(clicked - 1));
+    CHECK(focused_after(window, Qt::Key_Up) == "row" + std::to_string(clicked - 1));
     CHECK(ringed(window->activeFocusItem()));
 
     // Nor does any other show one when the rows are made again after a click.
@@ -1217,8 +1203,7 @@ Window {
             return menu->property("visible").toBool();
         };
         // The dropdown's field, or the button itself, has the keys.
-        QTest::keyClick(window, Qt::Key_Tab);
-        REQUIRE(focused(window) == name);
+        REQUIRE(focused_after(window, Qt::Key_Tab) == name);
         QQuickItem* const face = window->activeFocusItem();
         works_its_menu(window, face, is_open);
 
@@ -1361,14 +1346,12 @@ Window {
     CHECK(chosen() == 1);
     CHECK_FALSE(said(focus())->state().checkable);
 
-    QTest::keyClick(window, Qt::Key_Tab);
-    CHECK(focused(window) == "more");
+    CHECK(focused_after(window, Qt::Key_Tab) == "more");
     CHECK(said(focus())->role() == QAccessible::Button);
     CHECK(name_of(focus()) == "Advanced");
     QTest::keyClick(window, Qt::Key_Return);
     CHECK(focus()->property("open").toBool());
-    QTest::keyClick(window, Qt::Key_Tab);
-    CHECK(focused(window) == "head");
+    CHECK(focused_after(window, Qt::Key_Tab) == "head");
     CHECK(said(focus())->role() == QAccessible::ColumnHeader);
     QTest::keyClick(window, Qt::Key_Space);
     CHECK(focus()->property("clicks").toInt() == 1);
