@@ -228,6 +228,7 @@ Item {
                     DialogField {
                         id: nameField
                         objectName: "slideEditorName"
+                        accessibleName: qsTr("Name")
                         Layout.preferredWidth: 220
                         text: root.edit.name
                         onCommitted: function (v) { dialog.report(root.edit.setName(v)) }
