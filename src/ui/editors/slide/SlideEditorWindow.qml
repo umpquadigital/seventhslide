@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import QtQuick.Window
 import SeventhSlide
 
 // The slide editor: one window for a Freeform item, a text theme and a
