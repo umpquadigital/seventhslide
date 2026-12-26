@@ -129,7 +129,7 @@ FileLabel label_from_json(const json& body, std::string_view library, const File
     out.schema = static_cast<int>(number_in(body, "schema", 0, most));
     const bool later = is_later(out);
     out.origin = {text_of(member(body, "library")), text_of(member(body, "computer")), text_of(member(body, "time"))};
-    out.file = {text_of(member(body, "machine")), number_in(body, "sequence", 1, k_max_counter)};
+    out.file = {text_of(member(body, "machine")), number_in(body, "sequence", 1, k_max_sequence)};
     if (out.origin.library != library || out.file != file) {
         refuse("It says it is another file");
     }
@@ -143,7 +143,7 @@ FileLabel label_from_json(const json& body, std::string_view library, const File
         refuse("It names no library, or no computer");
     }
     out.last = number_in(body, "last", file.sequence,
-                         std::min(file.sequence + k_most_files_in_one_go, k_max_counter));
+                         std::min(file.sequence + k_most_files_in_one_go, k_max_sequence));
     out.counter = number_in(body, "counter", 1, k_max_counter);
     if (const auto* seen = held(body, "seen", json::value_t::object)) {
         out.seen = counts_from_json(*seen);

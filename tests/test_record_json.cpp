@@ -496,6 +496,16 @@ TEST_CASE("Counts of files are of computers, from 1", "[sync][record]")
         INFO(odd);
         CHECK_THROWS_AS(sync::counts_from_json(odd), std::invalid_argument);
     }
+
+    json many;
+    for (std::size_t i = 0; i < sync::k_most_computers; ++i) {
+        many["m" + std::to_string(i)] = 1;
+    }
+    CHECK(sync::counts_from_json(many).size() == sync::k_most_computers);
+    refuses(topics({{"remove", {{"Joy", many}}}}), "its writer had not seen");
+    many["one-more"] = 1;
+    CHECK_THROWS_AS(sync::counts_from_json(many), std::invalid_argument);
+    refuses(topics({{"remove", {{"Joy", many}}}}), "more computers than a library has");
 }
 
 TEST_CASE("A record its own computer could not send is told before it is", "[sync][record]")
