@@ -76,7 +76,6 @@ using seventhslide::test::ui::image_folder;
 
 TEST_CASE("The dialog on a library that does not open comes back after it was closed", "[ui][library]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto damaged = seventhslide::library::database_file(dir.path / "libraries" / "default");
     seventhslide::test::write_file(damaged, "no database");

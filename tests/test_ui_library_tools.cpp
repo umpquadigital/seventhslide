@@ -24,7 +24,6 @@
 #include "media_import_helpers.hpp"
 #include "operator_ui.hpp"
 #include "rundown_adds.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "tools_controller.hpp"
@@ -1900,7 +1899,6 @@ TEST_CASE("The service toolbar edits, deletes and adds a divider, then Live", "[
 TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab closes",
           "[ui][library-tools][settings]")
 {
-    seventhslide::test::ensure_qt_application();
     // QSettings outlives a test: another's strip must not be arranged by this.
     struct Forget {
         Forget() { forget(); }

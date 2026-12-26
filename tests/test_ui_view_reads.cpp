@@ -26,7 +26,6 @@
 #include "service_thumbs.hpp"
 #include "stack_controller.hpp"
 #include "facade_all.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "ui_library_fixture.hpp"
@@ -372,7 +371,6 @@ TEST_CASE("The output editor names each destination type", "[ui][output-edit]")
 
 TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "[ui][settings][fonts]")
 {
-    seventhslide::test::ensure_qt_application();
     // The library's own fonts, listed beside the missing one.
     const seventhslide::test::TakingShippedFonts taking;
     InOwnFolder<LibrariesFacade> facade;

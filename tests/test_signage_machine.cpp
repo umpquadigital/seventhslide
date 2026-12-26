@@ -10,7 +10,6 @@
 #include "signage_machine_test_helpers.hpp"
 #include "signage_update_test_helpers.hpp"
 #include "store_file_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "ui_test_helpers.hpp"
@@ -371,7 +370,6 @@ TEST_CASE("A computer sends its invite only to a machine that committed once, to
     using seventhslide::signage::new_pairing_nonce;
     using seventhslide::signage::pairing_code;
     using seventhslide::test::wait_until;
-    seventhslide::test::ensure_qt_application();
     Computer church{"church", "Church PC"};
     // A machine with a script of its own.
     Computer hostile{"hostile", "Lobby screen"};
@@ -488,7 +486,6 @@ TEST_CASE("A signage machine shows a new code only twice as long after a wrong o
     STATIC_REQUIRE(PairingHost::wait_after(3000, 1000) == PairingHost::k_most_between_ms);
     STATIC_REQUIRE(PairingHost::wait_after(0, 5) == 0);
 
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto hardware = screens(1);
     auto options = options_in(dir.path / "machine", &hardware);
@@ -535,7 +532,6 @@ TEST_CASE("A computer that has not typed the code gives way to another after a w
 {
     using seventhslide::link::PairingGuest;
     using seventhslide::test::wait_until;
-    seventhslide::test::ensure_qt_application();
     Computer screen{"screen", "Lobby screen"};
     screen.link.shared().pairs = [] { return true; };
     std::vector<std::string> invites;
@@ -591,7 +587,6 @@ TEST_CASE("A computer that has not typed the code gives way to another after a w
 
 TEST_CASE("A machine shows a computer a new code only so often", "[signage][machine]")
 {
-    seventhslide::test::ensure_qt_application();
     Computer church{"church", "Church PC"};
     const seventhslide::test::TempDir dir;
     const auto hardware = screens(1);
@@ -622,7 +617,6 @@ TEST_CASE("A machine shows a computer a new code only so often", "[signage][mach
 
 TEST_CASE("A signage machine's PIN, kept salted and hashed, guards nothing until set", "[signage][machine]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto hardware = screens(1);
     auto options = options_in(dir.path / "machine", &hardware);
@@ -662,7 +656,6 @@ TEST_CASE("A signage machine does not start with a file of its own it cannot rea
           "[signage][machine]")
 {
     using seventhslide::test::write_file_bytes;
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto hardware = screens(1);
     const auto data = dir.path / "machine";
@@ -698,7 +691,6 @@ TEST_CASE("A signage machine does not start with a file of its own it cannot rea
 TEST_CASE("A signage machine whose library's folder cannot be read says so, and syncs it once it can",
           "[signage][machine]")
 {
-    seventhslide::test::ensure_qt_application();
     OnNetwork net;
     const auto data = net.dir.path / "machine";
     const auto members = data / "libraries" / net.uid() / "sync" / "members";
@@ -722,7 +714,6 @@ TEST_CASE("A signage machine whose library's folder cannot be read says so, and 
 
 TEST_CASE("A signage machine answers its commands over its control socket", "[signage][machine]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto hardware = screens(1);
     auto options = options_in(dir.path / "machine", &hardware, true);
@@ -835,7 +826,6 @@ TEST_CASE("A signage machine's screens: how it is added, with its name and where
           "behind its PIN",
           "[signage][machine][ui]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto hardware = screens(1);
     auto options = at_address(dir.path / "machine", &hardware, "192.168.1.40");
@@ -904,7 +894,6 @@ TEST_CASE("A signage machine's screens: how it is added, with its name and where
 
 TEST_CASE("A signage machine's status screen is worked from the keyboard", "[signage][machine][ui][keyboard]")
 {
-    seventhslide::test::ensure_qt_application();
     OnNetwork net;
     MachineController controller(*net.machine);
     MachineWindow shown(controller);
@@ -941,7 +930,6 @@ TEST_CASE("A signage machine joins no computer that has not typed its code, and 
           "until it has",
           "[signage][machine][ui]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto hardware = screens(1);
     auto options = options_in(dir.path / "machine", &hardware);
@@ -984,7 +972,6 @@ TEST_CASE("A signage machine in a library that plays nothing says so on its scre
           "while it plays",
           "[signage][machine][ui]")
 {
-    seventhslide::test::ensure_qt_application();
     OnNetwork net;
     MachineController controller(*net.machine);
     MachineWindow shown(controller);
@@ -1000,7 +987,6 @@ TEST_CASE("A signage machine in a library that plays nothing says so on its scre
 
 TEST_CASE("A signage machine says on its screens how its updates stand", "[signage][machine][ui][update]")
 {
-    seventhslide::test::ensure_qt_application();
     OlderMachine older;
     older.releases.publish(OlderMachine::k_newer);
     OnNetwork net(nullptr, older.options());
@@ -1028,7 +1014,6 @@ TEST_CASE("Signage machine shots", "[.signageshots]")
     const char* out = std::getenv("SEVENTHSLIDE_SHOTS_DIR");
     REQUIRE(out != nullptr);
     std::filesystem::create_directories(out);
-    seventhslide::test::ensure_qt_application();
     const auto shoot = [&](QQuickWindow* window, const char* name) {
         QTest::qWait(100);
         const auto path = std::filesystem::path(out) / (std::string(name) + ".png");
@@ -1168,7 +1153,6 @@ TEST_CASE("The program runs as a signage machine, and ends cleanly when the syst
 TEST_CASE("Signals end the program however many come at once, and its sockets for them are its own",
           "[signage][platform]")
 {
-    seventhslide::test::ensure_qt_application();
     const auto sockets = [] {
         std::vector<int> out;
         for (int fd = 0; fd < 1024; ++fd) {

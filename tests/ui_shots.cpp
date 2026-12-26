@@ -41,7 +41,6 @@
 #include "signed_release.hpp"
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 #include "test_wait.hpp"
@@ -3682,7 +3681,6 @@ void shoot(std::vector<Scene> (*make)())
         QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
         software = true;
     }
-    seventhslide::test::ensure_qt_application();
     // Libraries as the app's are, with the shipped fonts.
     const seventhslide::test::TakingShippedFonts shipped;
     // A caret that blinks would never let a grab settle.

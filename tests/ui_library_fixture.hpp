@@ -13,7 +13,6 @@
 #include "service_item_model.hpp"
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "ui_test_helpers.hpp"
 
 #include <seventhslide/db/bible_repository.hpp>
@@ -96,7 +95,7 @@ inline Library build(SessionFacade& facade, const std::filesystem::path& dir)
 }
 
 /// A facade on ``build``'s library, made in ``dir``; ``lib`` holds its ids.
-struct BuiltFacade : private QtBootstrap, app::SessionFacade {
+struct BuiltFacade : app::SessionFacade {
     explicit BuiltFacade(const std::filesystem::path& dir) : lib(build(*this, dir)) {}
 
     const Library lib;
