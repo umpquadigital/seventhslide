@@ -171,22 +171,7 @@ std::int64_t media_bytes(const fs::path& media, bool coming)
 
 std::string slugify(std::string_view name)
 {
-    std::string out;
-    out.reserve(name.size());
-    bool pending_dash = false;
-    for (const char c : name) {
-        if (util::is_alnum(c)) {
-            if (pending_dash && !out.empty()) {
-                out.push_back('-');
-            }
-            pending_dash = false;
-            out.push_back(util::to_lower(c));
-        } else {
-            // Collapse every run of punctuation / whitespace into one dash, and
-            // never emit a leading or trailing one.
-            pending_dash = true;
-        }
-    }
+    auto out = util::slug(name, '-');
     if (out.size() > 48) {
         out.resize(48);
         if (out.back() == '-') {

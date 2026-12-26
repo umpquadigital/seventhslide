@@ -130,6 +130,27 @@ namespace seventhslide::util {
     return out;
 }
 
+/// ``name``'s ASCII letters and digits, lower-cased, with one ``separator``
+/// for each run of anything else between them: "Second  Campus!" is
+/// "second-campus". Empty when ``name`` has neither.
+[[nodiscard]] inline std::string slug(std::string_view name, char separator)
+{
+    std::string out;
+    bool gap = false;
+    for (const char c : name) {
+        if (!is_alnum(c)) {
+            gap = !out.empty();
+            continue;
+        }
+        if (gap) {
+            out.push_back(separator);
+            gap = false;
+        }
+        out.push_back(to_lower(c));
+    }
+    return out;
+}
+
 [[nodiscard]] constexpr bool iequals(std::string_view a, std::string_view b) noexcept
 {
     return std::ranges::equal(a, b, [](char x, char y) { return to_lower(x) == to_lower(y); });

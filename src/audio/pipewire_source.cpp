@@ -30,20 +30,8 @@ void init_pipewire()
 /// Main" is seventhslide_main).
 std::string node_name_for(std::string_view name)
 {
-    std::string out;
-    bool gap = false;
-    for (const char c : name) {
-        if (!util::is_alnum(c)) {
-            gap = !out.empty();
-            continue;
-        }
-        if (gap) {
-            out += '_';
-            gap = false;
-        }
-        out += util::to_lower(c);
-    }
-    return out.empty() ? std::string("seventhslide") : out;
+    const auto out = util::slug(name, '_');
+    return out.empty() ? "seventhslide" : out;
 }
 
 } // namespace
