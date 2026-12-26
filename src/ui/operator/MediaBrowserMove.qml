@@ -43,7 +43,10 @@ MediaBrowserActions {
     // An entry's press (MediaBrowserEntryArea): its drag moves entries here,
     // or carries them out. ``item`` is the entry's press.
     function rowDragMoved(item, mx, my) {
-        root.updateDragAt(item, mx, my)
+        const p = item.mapToItem(root, mx, my)
+        root.dragPointerRootX = p.x
+        root.dragPointerRootY = p.y
+        root.refreshDragHover()
     }
     function rowCanceled() {
         root.clearDrag()
@@ -79,11 +82,11 @@ MediaBrowserActions {
     /// only while the pointer is over the service list (or collapsed header)
     /// or a stack's tab. Clicks and in-library reorders must not flash a
     /// service ghost.
-    function hoverServiceAddFrom(mapItem, mx, my) {
+    function hoverServiceAdd(mx, my) {
         // Where first, then what.
-        const overStack = root.serviceHost.stackTabAt(mapItem, mx, my).length > 0
+        const overStack = root.serviceHost.stackTabAt(root, mx, my).length > 0
         const at = !overStack && root.show.rundown.open
-                 ? root.serviceHost.serviceDropIndexAt(mapItem, mx, my) : -1
+                 ? root.serviceHost.serviceDropIndexAt(root, mx, my) : -1
         const payload = overStack || at >= 0 ? root.dragPayload() : null
         if (!payload || (overStack && !root.serviceHost.stackSendable(payload))) {
             root.serviceHost.cancelLibAddDrag()
@@ -99,7 +102,7 @@ MediaBrowserActions {
             if (!overStack)
                 root.serviceHost.requestServiceDrop()
         }
-        root.serviceHost.updateLibAddDragFrom(mapItem, mx, my)
+        root.serviceHost.updateLibAddDragFrom(root, mx, my)
         return true
     }
 
@@ -133,6 +136,7 @@ MediaBrowserActions {
             root.refreshDragHover()
     }
 
+    /// Show the ghost under the pointer, and where a drop there would go.
     function refreshDragHover() {
         if (!root.pendingMove || !root.dragging)
             return
@@ -140,16 +144,17 @@ MediaBrowserActions {
         const my = root.dragPointerRootY
         root.placeGhost(mx, my)
 
-        if (root.hoverServiceAddFrom(root, mx, my)) {
+        if (root.hoverServiceAdd(mx, my)) {
             root.setDrop(null, "")
+            // The service's ghost follows the pointer there.
             dragGhost.hide()
             return
         }
-        root.updateDropHighlightAt(root, mx, my)
+        root.updateDropHighlightAt(mx, my)
     }
 
-    function updateDropHighlightAt(mapItem, mx, my) {
-        const hit = root.hitTestDropTarget(mapItem, mx, my)
+    function updateDropHighlightAt(mx, my) {
+        const hit = root.hitTestDropTarget(mx, my)
         const move = root.pendingMove
         if (hit?.kind === "parent")
             root.setDrop("parent", "")
@@ -177,31 +182,12 @@ MediaBrowserActions {
                  edge: at < 0.35 ? "before" : at > 0.65 ? "after" : "on" }
     }
 
-    /// The entry of the view showing at (``mx``, ``my``) in ``mapItem``, as
+    /// The entry of the view showing at (``mx``, ``my``) in the browser, as
     /// entryAt() gives it.
-    function hitTestDropTarget(mapItem, mx, my) {
+    function hitTestDropTarget(mx, my) {
         const view = root.shownView
-        const p = mapItem.mapToItem(view.contentItem, mx, my)
+        const p = root.mapToItem(view.contentItem, mx, my)
         return root.entryAt(view.itemAt(p.x, p.y), p)
-    }
-
-    function updateDragAt(mapItem, mx, my) {
-        if (!root.pendingMove)
-            return
-        root.libDragging = true
-        const g = mapItem.mapToItem(root, mx, my)
-        root.dragPointerRootX = g.x
-        root.dragPointerRootY = g.y
-        root.placeGhost(g.x, g.y)
-
-        if (root.hoverServiceAddFrom(mapItem, mx, my)) {
-            root.setDrop(null, "")
-            // Hide local ghost while the service host ghost tracks the cursor.
-            dragGhost.hide()
-            return
-        }
-
-        root.updateDropHighlightAt(root, g.x, g.y)
     }
 
     /// ``orderedIds`` with ``movingIds`` moved as a block to the ``edge``
@@ -215,34 +201,23 @@ MediaBrowserActions {
         return Reorder.movedBlock(orderedIds, movingIds, edge === "after" ? at + 1 : at)
     }
 
+    /// Move what is dragged beside the sibling ``insertKey`` names (see
+    /// ``dropInsertKey``).
     function applyReorderDrop(insertKey) {
         const [kind, targetId, edge] = insertKey.split(":")
         const moving = kind === "folder" ? root.pendingMove.folders : root.pendingMove.fileIds
         const next = root.reorderIdsMoving(root.browserModel.entryIds(kind), moving, targetId, edge)
         if (!next)
-            return false
+            return
         if (kind === "folder")
             root.library.reorderFolders(root.currentFolderId, next)
         else
             root.library.reorderItems(root.currentFolderId, next)
         root.clearSelection()
-        return true
     }
 
-    function applyDropOn(targetKind, targetEntryId) {
-        if (!root.pendingMove)
-            return
-        let dest = -1
-        if (targetKind === "parent") {
-            dest = root.library.folderParentId()
-        } else if (targetKind === "folder") {
-            dest = Number(targetEntryId)
-            if (isNaN(dest))
-                return
-        } else {
-            return
-        }
-
+    /// Move what is dragged into the folder ``dest`` (-1: the root).
+    function applyDropOn(dest) {
         const folders = root.pendingMove.folders
         // Each library keys its rows its own way: media files by name.
         const items = root.isItemLibrary ? root.pendingMove.fileIds : root.pendingMove.files
@@ -268,26 +243,16 @@ MediaBrowserActions {
             root.clearDrag()
             return
         }
-        // Where it is let go, read while the row held is still made (it may
-        // be ``mapItem``); then the row and the drag are let go before the
-        // rows change, so the view, moving again, keeps its rows close up
-        // (ListInsertGuard).
-        const hit = root.hitTestDropTarget(mapItem, mx, my)
+        // The row and the drag are let go before the rows change, so the
+        // view, moving again, keeps its rows close up (ListInsertGuard).
         root.holdRow(-1)
         root.libDragging = false
-        if (root.dropInsertKey && root.dropInsertKey.length) {
-            if (root.applyReorderDrop(root.dropInsertKey)) {
-                root.clearDrag()
-                root.shownView.cancelFlick()
-                return
-            }
-        }
-        if (hit && (hit.kind === "folder" || hit.kind === "parent"))
-            root.applyDropOn(hit.kind, hit.entryId)
-        else if (root.dropHighlightId === "parent")
-            root.applyDropOn("parent", -1)
-        else if (root.dropHighlightId !== null && root.dropHighlightId !== undefined)
-            root.applyDropOn("folder", root.dropHighlightId)
+        // Where it was shown to go, whatever is under the pointer by now.
+        if (root.dropInsertKey.length)
+            root.applyReorderDrop(root.dropInsertKey)
+        else if (root.dropHighlightId !== null)
+            root.applyDropOn(root.dropHighlightId === "parent" ? root.library.folderParentId()
+                                                               : root.dropHighlightId)
         root.clearDrag()
         root.shownView.cancelFlick()
     }
@@ -300,9 +265,7 @@ MediaBrowserActions {
     }
 
     function insertMarkerFor(kind, entryId, edge) {
-        if (!root.dropInsertKey.length)
-            return false
-        return root.dropInsertKey === (kind + ":" + entryId + ":" + edge)
+        return root.dropInsertKey === kind + ":" + entryId + ":" + edge
     }
 
     Timer {

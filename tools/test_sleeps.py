@@ -160,7 +160,7 @@ ALLOWED = {
     "test_ui_dock.cpp": (1150, 0, "settles after clicks, keys and drags, its own and the click and "
                                   "drag helpers' (ui_test_helpers.hpp), a window let draw, and the "
                                   "time a submenu waits before it closes"),
-    "test_ui_far_drags.cpp": (1770, 0, UI_SETTLES),
+    "test_ui_far_drags.cpp": (1930, 0, UI_SETTLES),
     "test_ui_gallery_size.cpp": (110, 0, "settles after clicks and drags, the click and drag "
                                          "helpers' (ui_test_helpers.hpp)"),
     "test_ui_keyboard.cpp": (240, 0, "the click helper's settles"),
