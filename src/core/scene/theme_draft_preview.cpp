@@ -8,7 +8,6 @@
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/layout/song_key.hpp"
 #include "seventhslide/model/content.hpp"
-#include "seventhslide/model/output_config.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
 #include "seventhslide/parse/section_labels.hpp"
 #include "seventhslide/scene/chrome_text.hpp"

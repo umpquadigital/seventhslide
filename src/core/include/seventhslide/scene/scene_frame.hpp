@@ -6,7 +6,6 @@
 #include "seventhslide/canvas/box.hpp"
 #include "seventhslide/canvas/object.hpp"
 #include "seventhslide/geom/canvas.hpp"
-#include "seventhslide/geom/shape_path.hpp"
 #include "seventhslide/layout/background_fill.hpp"
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/layout/overlays.hpp"
