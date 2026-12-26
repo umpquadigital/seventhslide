@@ -116,15 +116,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
     const auto& it = lib.items;
     using seventhslide::app::ServiceItemModel;
     const auto* items = facade.library_show().rundown()->items();
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower"), QStringLiteral("layers")).isEmpty());
-    QString lower;
-    for (const auto& row : facade.library_show().stacks()->stacks()) {
-        const auto m = row.toMap();
-        if (m.value(QStringLiteral("name")).toString() == QLatin1String("Lower")) {
-            lower = m.value(QStringLiteral("id")).toString();
-        }
-    }
-    REQUIRE_FALSE(lower.isEmpty());
+    const QString lower = new_stack(facade, "Lower", "layers");
     REQUIRE(facade.library_show().rundown()->setItemsStack({it[1]}, lower).isEmpty());
     OperatorUi ui(facade);
     seventhslide::test::laid_out(ui.window());
