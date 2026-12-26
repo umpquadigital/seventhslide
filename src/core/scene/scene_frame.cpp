@@ -50,6 +50,28 @@ std::string content_video_key(std::uint64_t media_instance)
     return "content " + std::to_string(media_instance);
 }
 
+const SceneMediaArea* media_area(const SceneFrame& frame) noexcept
+{
+    const auto area_of = [](const auto& media) { return media ? &media->area : nullptr; };
+    switch (frame.mode) {
+    case SceneMode::Image:
+        return area_of(frame.image);
+    case SceneMode::Video:
+        return area_of(frame.video);
+    case SceneMode::Web:
+        return area_of(frame.web);
+    case SceneMode::Live:
+        return area_of(frame.live);
+    case SceneMode::Empty:
+    case SceneMode::Song:
+    case SceneMode::Bible:
+    case SceneMode::Freeform:
+    case SceneMode::Audio:
+        break;
+    }
+    return nullptr;
+}
+
 void note_frame_media(const SceneFrame& frame, std::set<std::string>& urls)
 {
     const auto note = [&](const std::string& url) {

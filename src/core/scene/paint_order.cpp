@@ -41,38 +41,8 @@ namespace {
 
 [[nodiscard]] std::optional<int> media_z(const SceneFrame& frame) noexcept
 {
-    if (frame.is_blank) {
-        return std::nullopt;
-    }
-    switch (frame.mode) {
-    case SceneMode::Image:
-        if (frame.image && frame.image->area.enabled) {
-            return frame.image->area.z;
-        }
-        break;
-    case SceneMode::Video:
-        if (frame.video && frame.video->area.enabled) {
-            return frame.video->area.z;
-        }
-        break;
-    case SceneMode::Web:
-        if (frame.web && frame.web->area.enabled) {
-            return frame.web->area.z;
-        }
-        break;
-    case SceneMode::Live:
-        if (frame.live && frame.live->area.enabled) {
-            return frame.live->area.z;
-        }
-        break;
-    case SceneMode::Empty:
-    case SceneMode::Song:
-    case SceneMode::Bible:
-    case SceneMode::Freeform:
-    case SceneMode::Audio:
-        break;
-    }
-    return std::nullopt;
+    const auto* area = frame.is_blank ? nullptr : media_area(frame);
+    return area != nullptr && area->enabled ? std::optional(area->z) : std::nullopt;
 }
 
 /// ``frame``'s body, title boxes and media as ``side``'s steps; its media

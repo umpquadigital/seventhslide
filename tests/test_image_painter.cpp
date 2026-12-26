@@ -467,9 +467,9 @@ TEST_CASE("Image and video areas cover the canvas on an axis whose size is not p
     SceneFrame frame;
     frame.canvas_width = 1280;
     frame.canvas_height = 720;
-    // No media at all: the whole canvas.
-    CHECK(area_as(frame, SceneMode::Image) == QRectF(0, 0, 1280, 720));
-    CHECK(area_as(frame, SceneMode::Video) == QRectF(0, 0, 1280, 720));
+    // No media at all: no area.
+    CHECK(area_as(frame, SceneMode::Image) == QRectF());
+    CHECK(area_as(frame, SceneMode::Video) == QRectF());
 
     SceneImageMedia image;
     image.area = {.enabled = true, .x = 10, .y = 20, .width = -5, .height = 30};

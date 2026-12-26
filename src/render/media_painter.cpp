@@ -8,28 +8,12 @@ namespace seventhslide::render {
 
 QRectF media_area_rect(const scene::SceneFrame& frame)
 {
-    const auto placed = [&frame](const auto& media) {
-        const auto area = (media ? media->area : scene::SceneMediaArea{})
-                              .on_canvas(frame.canvas_width, frame.canvas_height);
-        return QRectF(area.x, area.y, area.width, area.height);
-    };
-    switch (frame.mode) {
-    case scene::SceneMode::Image:
-        return placed(frame.image);
-    case scene::SceneMode::Video:
-        return placed(frame.video);
-    case scene::SceneMode::Web:
-        return placed(frame.web);
-    case scene::SceneMode::Live:
-        return placed(frame.live);
-    case scene::SceneMode::Empty:
-    case scene::SceneMode::Song:
-    case scene::SceneMode::Bible:
-    case scene::SceneMode::Freeform:
-    case scene::SceneMode::Audio:
-        break;
+    const auto* media = scene::media_area(frame);
+    if (media == nullptr) {
+        return {};
     }
-    return {};
+    const auto area = media->on_canvas(frame.canvas_width, frame.canvas_height);
+    return QRectF(area.x, area.y, area.width, area.height);
 }
 
 void paint_plate(QPainter& painter,

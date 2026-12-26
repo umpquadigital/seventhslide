@@ -19,7 +19,8 @@
 namespace seventhslide::render {
 
 /// The area ``frame``'s media paints in, in canvas pixels (see
-/// SceneMediaArea::on_canvas); empty when its mode shows none.
+/// SceneMediaArea::on_canvas); empty when its mode shows none or the media is
+/// missing.
 [[nodiscard]] QRectF media_area_rect(const scene::SceneFrame& frame);
 
 /// Fill ``area`` black and draw ``picture`` fitted into it (``fit``, as

@@ -406,12 +406,8 @@ SceneFrame build_theme_draft_frame(const nlohmann::json& style,
             label = "Live video";
         }
         place_frame_media(frame, resolved);
-        const auto& area = frame.image   ? frame.image->area
-                           : frame.video ? frame.video->area
-                           : frame.web   ? frame.web->area
-                                         : frame.live->area;
-        if (area.enabled) {
-            const auto placed = area.on_canvas(canvas.width, canvas.height);
+        if (const auto* area = media_area(frame); area != nullptr && area->enabled) {
+            const auto placed = area->on_canvas(canvas.width, canvas.height);
             SceneMediaStandIn stand_in;
             // A picture or video shows as colour bars, the area's size and
             // shape at a glance; a page or live source as the plain plate.
