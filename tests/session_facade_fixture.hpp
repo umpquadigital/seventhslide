@@ -62,6 +62,7 @@
 #include <chrono>
 #include <filesystem>
 #include <optional>
+#include <source_location>
 #include <string>
 #include <vector>
 
@@ -164,6 +165,17 @@ inline QString add_text(SessionFacade& facade, const QString& text)
 inline QString first_output_id(const SessionFacade& facade)
 {
     return QString::fromStdString(facade.library_show().session().outputs().front().id);
+}
+
+/// Save ``fields`` in the settings of the output called ``output``.
+inline void set_output(SessionFacade& facade, const QString& output, const QVariantMap& fields,
+                       std::source_location at = std::source_location::current())
+{
+    const auto answer = facade.library_show().outputSettings()->updateOutputSettings(output, fields);
+    const auto error = answer.value(QStringLiteral("error")).toString().toStdString();
+    INFO("output " << output.toStdString() << " set to " << app::to_json(QVariant(fields)).dump() << " at "
+                   << at.file_name() << ':' << at.line() << ": " << error);
+    REQUIRE(error.empty());
 }
 
 inline Song demo_song()

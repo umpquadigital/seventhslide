@@ -780,11 +780,8 @@ TEST_CASE("Freeform library tiles follow theme and canvas edits, the same in eve
         const auto themed = freeform_tile_url(facade, QStringLiteral("Card"));
         CHECK(themed != first);
 
-        REQUIRE(facade.library_show().outputSettings()
-                    ->updateOutputSettings(QStringLiteral("Main"),
-                                           {{QStringLiteral("canvasWidth"), 1080},
-                                            {QStringLiteral("canvasHeight"), 1920}})
-                    .contains(QStringLiteral("name")));
+        set_output(facade, QStringLiteral("Main"),
+                   {{QStringLiteral("canvasWidth"), 1080}, {QStringLiteral("canvasHeight"), 1920}});
         edited = freeform_tile_url(facade, QStringLiteral("Card"));
         CHECK(edited != themed);
 
