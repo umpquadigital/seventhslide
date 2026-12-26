@@ -405,6 +405,10 @@ inline bool StackedFrames::operator==(const StackedFrames& other) const
                       });
 }
 
+/// The area of the picture, video, page or live source ``frame``'s mode shows,
+/// enabled or not. Null in any other mode, and when the frame has none.
+[[nodiscard]] const SceneMediaArea* media_area(const SceneFrame& frame) noexcept;
+
 /// Add to ``urls`` the library files ``frame`` paints from, as ``/static/...``
 /// URLs: its background, its picture or video, its objects' and their fills',
 /// and the frames below it.
