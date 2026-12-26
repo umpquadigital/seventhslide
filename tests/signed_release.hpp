@@ -35,8 +35,9 @@ public:
     /// The public half, as the app takes it.
     [[nodiscard]] crypto::MinisignKey key() const
     {
-        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): the id is 8 bytes
-        return *crypto::MinisignKey::from_key(secret_.public_key(), id_);
+        const auto line = crypto::to_base64("Ed" + id_ + secret_.public_key().bytes());
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): a key's line, its id 8 bytes
+        return *crypto::MinisignKey::from_base64(line);
     }
 
     /// A minisign signature file for ``message``: prehashed ("ED"), as

@@ -31,8 +31,6 @@ public:
     /// The key as a minisign public key file's second line gives it: base64
     /// of "Ed", the 8-byte id and the 32-byte key. Anything else is refused.
     [[nodiscard]] static std::optional<MinisignKey> from_base64(std::string_view line);
-    /// ``key`` named by ``id``; nullopt for an id that is not 8 bytes.
-    [[nodiscard]] static std::optional<MinisignKey> from_key(PublicKey key, std::string_view id);
 
     /// The trusted comment of ``signature_file`` (the text of a minisign
     /// signature file) when it is this key's prehashed signature of

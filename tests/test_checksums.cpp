@@ -10,7 +10,6 @@
 #include <seventhslide/crypto/encoding.hpp>
 #include <seventhslide/crypto/minisign.hpp>
 #include <seventhslide/crypto/sha256.hpp>
-#include <seventhslide/crypto/signing.hpp>
 
 #include <atomic>
 #include <string>
@@ -148,5 +147,4 @@ TEST_CASE("A minisign key is read only from its own line", "[crypto][minisign]")
     CHECK_FALSE(MinisignKey::from_base64(""));
     CHECK_FALSE(MinisignKey::from_base64(std::string(k_minisign_key) + "\n"));
     CHECK_FALSE(MinisignKey::from_base64(seventhslide::crypto::to_base64("Ed12345678short")));
-    CHECK_FALSE(MinisignKey::from_key(SigningKey::generate().public_key(), "short"));
 }
