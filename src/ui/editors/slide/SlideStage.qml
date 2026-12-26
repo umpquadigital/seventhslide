@@ -27,7 +27,6 @@ Rectangle {
         return Math.max(40, width - 2 * stage.inset) * stage.dialog.canvasH / Math.max(1, stage.dialog.canvasW)
                + 2 * stage.inset
     }
-    readonly property var slideBg: stage.dialog.isFreeform ? stage.edit.slides.background : ({})
     readonly property real stageScale: stage.dialog.zoom > 0 ? stage.dialog.zoom : stage.fitScale
     onStageScaleChanged: stage.dialog.stageScale = stage.stageScale
     Component.onCompleted: stage.dialog.stageScale = stage.stageScale
@@ -183,6 +182,10 @@ Rectangle {
                     height: slide.height
                     visible: stage.dialog.isTheme && whole !== stage.dialog.draftLifted
                     cache: false
+                    // A video's still can take seconds to read. A background
+                    // theme has nothing to drag, so no layer waits on it.
+                    asynchronous: stage.dialog.isBgTheme
+                    retainWhileLoading: true
                     // Painted at the size it shows, words and all: a full-size
                     // raster squeezed by the GPU shimmers and goes jagged.
                     sourceSize: Qt.size(slide.width * Screen.devicePixelRatio, slide.height * Screen.devicePixelRatio)
@@ -192,55 +195,9 @@ Rectangle {
                             ? stage.dialog.show.themes.draftUrl(revision, modelData) : ""
                 }
             }
-            Rectangle {
+            SlideStageBackground {
                 anchors.fill: parent
-                visible: stage.dialog.isFreeform && stage.slideBg.kind === "color"
-                color: visible ? String(stage.slideBg.color) : "transparent"
-            }
-            // The slide's picture, read off the window's thread at the size it
-            // shows. While the next one loads, the last stays if it is the
-            // same picture (the stage resized), and none shows if it is
-            // another, so a slide never shows the one before it.
-            Image {
-                id: slidePicture
-                objectName: "stageBackgroundImage"
-                readonly property string name: stage.dialog.isFreeform && stage.slideBg.kind === "image"
-                                               ? String(stage.slideBg.image || "") : ""
-                /// The picture shown when the image last loaded.
-                property string shownName: ""
-                function commit() {
-                    if (slidePicture.status === Image.Ready)
-                        slidePicture.shownName = slidePicture.name
-                }
-                anchors.fill: parent
-                visible: name.length > 0 && (status === Image.Ready || shownName === name)
-                source: name.length > 0 && width > 0
-                        ? stage.session.media.mediaFileUrl(MediaKind.Image, name, stage.session.media.filesRevision)
-                        : ""
-                sourceSize: Qt.size(Math.max(1, Math.round(width * Screen.devicePixelRatio)),
-                                    Math.max(1, Math.round(height * Screen.devicePixelRatio)))
-                asynchronous: true
-                retainWhileLoading: true
-                fillMode: Image.PreserveAspectCrop
-                mipmap: true
-                onStatusChanged: commit()
-                // A picture already in the cache is ready at once, with no
-                // change of status to say so.
-                onSourceChanged: Qt.callLater(slidePicture.commit)
-            }
-            // A video background shows its still on the stage.
-            Image {
-                anchors.fill: parent
-                visible: stage.dialog.isFreeform && stage.slideBg.kind === "video" && String(stage.slideBg.video || "").length > 0
-                source: visible ? stage.session.media.mediaThumbUrl(MediaKind.Video, stage.slideBg.video,
-                                                                    stage.session.media.filesRevision) : ""
-                fillMode: Image.PreserveAspectCrop
-            }
-            PicturePlaceholder {
-                anchors.fill: parent
-                session: stage.session
-                wanted: stage.dialog.isFreeform && stage.slideBg.kind === "image"
-                filename: String(stage.slideBg.image || "")
+                dialog: stage.dialog
             }
 
             // ---- the objects: rows kept by id, so an edit redraws only what

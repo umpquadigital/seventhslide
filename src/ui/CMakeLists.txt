@@ -166,6 +166,7 @@ qt_add_qml_module(seventhslide_ui
         editors/slide/SlideEditState.qml
         editors/slide/SlideMediaImports.qml
         editors/slide/SlideStage.qml
+        editors/slide/SlideStageBackground.qml
         editors/slide/SlideSorter.qml
         editors/slide/SlideSidebar.qml
         editors/slide/SidebarLyricLinesSection.qml

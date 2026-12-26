@@ -245,6 +245,8 @@ struct StillPaint {
     BackgroundImageCache* cache = nullptr;
     /// See ``PaintContext::now``.
     QDateTime now;
+    /// The background video's picture as it plays; without one, ``cache``'s
+    /// still of the file.
     QImage background_video_frame;
     /// The sources it shows: every video's picture and clock, pages, live
     /// sources, video objects.

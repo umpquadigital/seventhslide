@@ -847,8 +847,14 @@ QImage paint_still(const StillPaint& still)
     res.cache = still.cache;
     res.now = still.now;
     res.faces = still.faces;
-    res.background_video_frame =
-        still.background_video_frame.isNull() ? nullptr : &still.background_video_frame;
+    // A background video that is not playing shows its still.
+    QImage video_frame = still.background_video_frame;
+    const auto& background = still.frame->background;
+    if (video_frame.isNull() && still.cache != nullptr
+        && background.type == layout::BackgroundType::Video) {
+        video_frame = still.cache->get(background.video);
+    }
+    res.background_video_frame = video_frame.isNull() ? nullptr : &video_frame;
     res.source_frames = still.source_frames.empty() ? nullptr : &still.source_frames;
     QImage img = render_scene_frame_image(*still.frame, still.size.width(), still.size.height(),
                                           still.letterbox, res);

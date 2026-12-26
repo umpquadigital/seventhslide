@@ -129,7 +129,9 @@ TEST_CASE("A picture brought into a Freeform item is its own, not the library's"
     CHECK(facade.media()->mediaFileDisplayName(MediaKindQml::Image, qurl)
           == QStringLiteral("Sunrise over the lake.png"));
     CHECK_FALSE(facade.media()->mediaFileUrl(MediaKindQml::Image, qurl).isEmpty());
-    CHECK(facade.media()->mediaThumbUrl(MediaKindQml::Image, qurl).startsWith(QStringLiteral("image://mediathumb/")));
+    // Its address names the whole of its URL, slashes and all.
+    CHECK(QUrl::fromPercentEncoding(facade.media()->mediaThumbUrl(MediaKindQml::Image, qurl).toUtf8())
+              .startsWith(QStringLiteral("image://mediathumb/images/") + qurl + QStringLiteral("?v=")));
     CHECK(facade.open_library().resolve_media_path("images", url)
           == ff::own_media_path(facade.media_root(), *own));
 

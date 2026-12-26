@@ -433,10 +433,12 @@ QString MediaController::thumb_url(db::MediaKind kind, const std::string& id) co
 {
     // ``v`` busts both the QML pixmap cache and the provider LRU when the active
     // library changes - two libraries can hold different files under one name.
+    // In one pass: a second arg() would take the "%2F" an encoded "/" leaves
+    // for a place marker.
     return QStringLiteral("image://mediathumb/%1/%2?v=%3")
         .arg(QString::fromUtf8(db::media_subdir(kind)),
-             QString::fromUtf8(QUrl::toPercentEncoding(QString::fromStdString(id))))
-        .arg(library_revision_);
+             QString::fromUtf8(QUrl::toPercentEncoding(QString::fromStdString(id))),
+             QString::number(library_revision_));
 }
 
 QString MediaController::listed_thumb_url(db::MediaKind kind, const std::string& filename) const

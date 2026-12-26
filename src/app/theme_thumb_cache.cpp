@@ -1,7 +1,9 @@
 #include "theme_thumb_cache.hpp"
 
 #include "media_thumb_cache.hpp"
+#include "video_frame.hpp"
 
+#include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/render/background_painter.hpp>
 #include <seventhslide/render/static_assets.hpp>
 #include <seventhslide/version.hpp>
@@ -22,7 +24,7 @@ namespace seventhslide::app {
 namespace {
 
 /// Bump when thumbs change in a way the version and the style do not show.
-constexpr int k_theme_thumb_format = 1;
+constexpr int k_theme_thumb_format = 2;
 
 void add_text(QCryptographicHash& hash, std::string_view text)
 {
@@ -174,8 +176,10 @@ std::shared_ptr<render::BackgroundImageCache> theme_thumb_pictures(
     const QSize& paint_size)
 {
     auto pictures = std::make_shared<render::BackgroundImageCache>(
-        [paint_size](const std::filesystem::path& path, int) {
-            return decode_theme_thumb_picture(path, paint_size);
+        [paint_size](const std::filesystem::path& path, int edge) {
+            return db::is_media_filename(db::MediaKind::Video, path.filename().string())
+                       ? grab_video_frame(path, edge)
+                       : decode_theme_thumb_picture(path, paint_size);
         });
     pictures->set_static_root(media_dir);
     return pictures;

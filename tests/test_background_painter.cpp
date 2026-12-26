@@ -341,6 +341,35 @@ TEST_CASE("An exactly fitting background paints the pixels it paints alone", "[r
     }
 }
 
+TEST_CASE("A still of a video background shows the file's picture until one plays", "[render]")
+{
+    const seventhslide::test::TempDir root;
+    write_file(root.path / "theme_backgrounds" / "loop.mp4", "a video");
+    BackgroundImageCache cache([](const std::filesystem::path& path, int) {
+        return path.filename() == "loop.mp4" ? solid_image({80, 45}, QColor(0, 180, 0)) : QImage();
+    });
+    cache.set_static_root(root.path);
+
+    auto frame = plain_frame(SceneMode::Image, 160, 90, "#004080");
+    frame.background.type = seventhslide::layout::BackgroundType::Video;
+    frame.background.video = "/static/theme_backgrounds/loop.mp4";
+    seventhslide::render::StillPaint still;
+    still.size = QSize(160, 90);
+    still.cache = &cache;
+    const auto middle = [&] {
+        still.frame = seventhslide::scene::share_frame(SceneFrame(frame));
+        return paint_still(still).pixel(80, 45);
+    };
+    CHECK(nearly_rgb(middle(), 0, 180, 0, 2));
+    still.background_video_frame = solid_image({80, 45}, QColor(200, 0, 0));
+    CHECK(nearly_rgb(middle(), 200, 0, 0, 2));
+
+    // A file that is not here leaves its colour.
+    still.background_video_frame = {};
+    frame.background.video = "/static/theme_backgrounds/gone.mp4";
+    CHECK(nearly_rgb(middle(), 0, 64, 128, 2));
+}
+
 TEST_CASE("Letterbox bars show a colour background and nothing else of it", "[render]")
 {
     const seventhslide::test::TempDir root;

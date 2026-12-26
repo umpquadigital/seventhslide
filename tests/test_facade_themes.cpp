@@ -1,6 +1,7 @@
 // Themes, the theme designer and its text tools through the facade (ThemeController, SlideEditSession).
 
 #include "canvas_test_helpers.hpp"
+#include "fixture_files.hpp"
 #include "flat_style.hpp"
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
@@ -558,6 +559,28 @@ TEST_CASE("An edited background theme shows in its next preview", "[app]")
     REQUIRE_FALSE(after.isNull());
     REQUIRE(after.size() == first.size());
     CHECK(after.pixelColor(80, 45) == QColor(QStringLiteral("#ff00aa")));
+}
+
+TEST_CASE("A background theme's video shows as a still in its thumb and in the editor", "[app][theme]")
+{
+    MediaFacade facade;
+    auto* themes = facade.library_show().themes();
+    seventhslide::test::copy_video("solid_3366cc_64x36.mp4",
+                                   facade.media_root() / "theme_backgrounds" / "loop.mp4");
+    const auto tid = make_bg(facade, "Loop", "#000000");
+    REQUIRE(themes->update_theme(QStringLiteral("Main"), QStringLiteral("bg"), tid, QStringLiteral("Loop"),
+                                 {{"background_type", "video"},
+                                  {"background_video", "/static/theme_backgrounds/loop.mp4"}},
+                                 QString())
+                .isEmpty());
+    const auto shown = [&](const QString& id) {
+        const QImage img = finish_preview(themes->prepare_preview(id, QSize(160, 90)));
+        REQUIRE_FALSE(img.isNull());
+        return img.pixel(80, 45);
+    };
+    CHECK(seventhslide::test::nearly_rgb(shown(QStringLiteral("theme/Main/bg/") + tid), 0x33, 0x66, 0xcc, 8));
+    REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("bg"), tid));
+    CHECK(seventhslide::test::nearly_rgb(shown(QStringLiteral("draft")), 0x33, 0x66, 0xcc, 8));
 }
 
 TEST_CASE("ThemeController writes the URL of each theme picture it paints", "[app][theme]")
