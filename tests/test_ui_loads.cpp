@@ -56,6 +56,7 @@ using seventhslide::test::MemoryFacade;
 using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
+using seventhslide::test::need;
 using seventhslide::test::point_in;
 using seventhslide::test::dialog_titled;
 using seventhslide::test::drag;
@@ -82,8 +83,7 @@ TEST_CASE("The dialog on a library that does not open comes back after it was cl
     REQUIRE_FALSE(facade.init_libraries(dir.path));
 
     OperatorUi ui(facade);
-    QObject* dialog = dialog_titled(ui.window(), QStringLiteral("Could not open the library"));
-    REQUIRE(dialog != nullptr);
+    QObject* dialog = need(dialog_titled(ui.window(), QStringLiteral("Could not open the library")));
     CHECK(dialog->property("open").toBool());
     CHECK(dialog->property("blurb").toString() == facade.databaseError());
     call(dialog, "close");
@@ -103,8 +103,7 @@ TEST_CASE("Of failures close together, each is shown once until they are closed"
 {
     MemoryFacade facade;
     OperatorUi ui(facade);
-    QObject* dialog = dialog_titled(ui.window(), QStringLiteral("That did not work"));
-    REQUIRE(dialog != nullptr);
+    QObject* dialog = need(dialog_titled(ui.window(), QStringLiteral("That did not work")));
     const auto fails = [&facade](const char* why) { emit facade.errorOccurred(QString::fromLatin1(why)); };
     const auto shown = [dialog] { return dialog->property("blurb").toString(); };
     fails("The file could not be read.");
@@ -277,10 +276,8 @@ TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[u
     OperatorUi ui(facade);
     QQuickItem* dialog = ui.open_settings("general");
 
-    QQuickItem* up = visible_button_under(dialog, QStringLiteral("priorityMoveUp"));
-    QQuickItem* down = visible_button_under(dialog, QStringLiteral("priorityMoveDown"));
-    REQUIRE(up != nullptr);
-    REQUIRE(down != nullptr);
+    QQuickItem* up = need(visible_button_under(dialog, QStringLiteral("priorityMoveUp")));
+    QQuickItem* down = need(visible_button_under(dialog, QStringLiteral("priorityMoveDown")));
     QObject* general = need_qml_object(dialog, "SettingsGeneralState");
 
     // Each tier is named in its row, beside a glyph the app has.
@@ -303,8 +300,7 @@ TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[u
     CHECK(up->isEnabled());
 
     // Pick Global, now in the middle, and move it down one.
-    QQuickItem* global = visible_text_under(dialog, QStringLiteral("Global"));
-    REQUIRE(global != nullptr);
+    QQuickItem* global = need(visible_text_under(dialog, QStringLiteral("Global")));
     click(ui.window(), centre_of(global));
     CHECK(general->property("priority").toStringList()
           == QStringList{QStringLiteral("service"), QStringLiteral("global"),
@@ -422,19 +418,15 @@ TEST_CASE("Settings: the arrows move the picked stack up and down", "[ui][settin
     OperatorUi ui(facade);
     QQuickItem* dialog = ui.open_settings("stacks");
 
-    QQuickItem* up = visible_button_under(dialog, QStringLiteral("stackMoveUp"));
-    QQuickItem* down = visible_button_under(dialog, QStringLiteral("stackMoveDown"));
-    REQUIRE(up != nullptr);
-    REQUIRE(down != nullptr);
+    QQuickItem* up = need(visible_button_under(dialog, QStringLiteral("stackMoveUp")));
+    QQuickItem* down = need(visible_button_under(dialog, QStringLiteral("stackMoveDown")));
     // None picked: the front one is shown picked, and can only go back.
     CHECK_FALSE(up->isEnabled());
     CHECK(down->isEnabled());
 
     // Pick the middle row (in the sheet: the main window shows stack names
     // too) and send it to the back, where it can go no further.
-    QQuickItem* middle = visible_text_under(dialog, before.at(1));
-    REQUIRE(middle != nullptr);
-    click(ui.window(), centre_of(middle));
+    click(ui.window(), centre_of(need(visible_text_under(dialog, before.at(1)))));
     click(ui.window(), centre_of(down));
     QStringList expected = before;
     expected.move(1, 0);
@@ -481,8 +473,7 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
     facade.library_show().session().play_song(song, main);
     REQUIRE(facade.library_show().stacks()->previewCued(QString::fromStdString(main)));
     click(ui.window(), centre_of(seventhslide::test::scrolled_to(toggle())));
-    QObject* confirm = dialog_titled(dialog, QStringLiteral("Turn Preview off"));
-    REQUIRE(confirm != nullptr);
+    QObject* confirm = need(dialog_titled(dialog, QStringLiteral("Turn Preview off")));
     CHECK(confirm->property("open").toBool());
     CHECK(facade.library_show().session().preview_stack_ids().contains(main));
     call(confirm, "submit");
@@ -502,8 +493,7 @@ TEST_CASE("Settings deletes an output, a stack or a profile once asked", "[ui][s
     OperatorUi ui(facade);
     QObject* dialog = ui.open_settings("general");
     const auto say_yes = [dialog](const char* title) {
-        QObject* ask = dialog_titled(dialog, QString::fromLatin1(title));
-        REQUIRE(ask != nullptr);
+        QObject* ask = need(dialog_titled(dialog, QString::fromLatin1(title)));
         REQUIRE(ask->property("open").toBool());
         CHECK(ask->property("acceptLabel").toString() == QStringLiteral("Delete"));
         CHECK(ask->property("danger").toBool());
@@ -572,12 +562,9 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
     /// closes.
     const auto check = [&](QObject* window, const char* confirm_name,
                            const std::function<void()>& open, const std::function<void()>& change) {
-        QObject* confirm = window->findChild<QObject*>(QString::fromLatin1(confirm_name));
-        REQUIRE(confirm != nullptr);
-        QObject* scrim = own(window, "ModalScrim_QMLTYPE_");
-        QObject* shell = own(window, "WindowShell_QMLTYPE_");
-        REQUIRE(scrim != nullptr);
-        REQUIRE(shell != nullptr);
+        QObject* confirm = need(window->findChild<QObject*>(QString::fromLatin1(confirm_name)));
+        QObject* scrim = need(own(window, "ModalScrim_QMLTYPE_"));
+        QObject* shell = need(own(window, "WindowShell_QMLTYPE_"));
         open();
         REQUIRE(is_open(window));
         invoke(window, "requestCancel");
@@ -663,10 +650,8 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
         open();
         REQUIRE(state->setProperty("canvasW", changed));
         invoke(state, "switchTab", QStringLiteral("destinations"));
-        QObject* confirm = dialog->findChild<QObject*>(QStringLiteral("outputDiscardConfirm"));
-        REQUIRE(confirm != nullptr);
-        QObject* shell = own(dialog, "WindowShell_QMLTYPE_");
-        REQUIRE(shell != nullptr);
+        QObject* confirm = need(dialog->findChild<QObject*>(QStringLiteral("outputDiscardConfirm")));
+        QObject* shell = need(own(dialog, "WindowShell_QMLTYPE_"));
         CHECK(shell->property("closeOnly").toBool());
         REQUIRE(QMetaObject::invokeMethod(shell, "canceled"));
         QTest::qWait(20);
@@ -729,8 +714,7 @@ TEST_CASE("A window reopens with the keys on itself", "[ui][settings]")
     OperatorUi ui(facade);
     REQUIRE(QTest::qWaitForWindowExposed(ui.window()));
 
-    auto* dialog = qobject_cast<QQuickItem*>(ui.find_component("ServiceSettingsDialog"));
-    REQUIRE(dialog != nullptr);
+    auto* dialog = need(qobject_cast<QQuickItem*>(ui.find_component("ServiceSettingsDialog")));
     const auto open = [&] {
         call(dialog, "openFor", service_id, false);
         QTest::qWait(20);
@@ -772,8 +756,7 @@ TEST_CASE("The output editor's theme bar acts on the selected theme", "[ui][outp
     QObject* state = need_qml_object(dialog, "OutputEditState");
     ui.open_output(QStringLiteral("Main"), QStringLiteral("song"));
     QTest::qWait(50);
-    auto* gallery = qobject_cast<QQuickItem*>(qml_object(dialog, "OutputThemeGallery"));
-    REQUIRE(gallery != nullptr);
+    auto* gallery = need(qobject_cast<QQuickItem*>(qml_object(dialog, "OutputThemeGallery")));
     const auto button = [gallery](const QString& name) {
         QQuickItem* found = visible_button_under(gallery, name);
         INFO("button " << name.toStdString());
@@ -799,8 +782,7 @@ TEST_CASE("The output editor's theme bar acts on the selected theme", "[ui][outp
     REQUIRE(state->setProperty("selectedId", theme));
     QTest::qWait(20);
     click(ui.window(), centre_of(remove));
-    QObject* confirm = dialog_titled(dialog, QStringLiteral("Delete theme"));
-    REQUIRE(confirm != nullptr);
+    QObject* confirm = need(dialog_titled(dialog, QStringLiteral("Delete theme")));
     CHECK(confirm->property("open").toBool());
     REQUIRE(confirm->setProperty("open", false));
 
@@ -828,13 +810,10 @@ TEST_CASE("Dragging an output card reorders the outputs", "[ui][drag]")
     REQUIRE(before.size() == 2);
 
     OperatorUi ui(facade);
-    auto* column = qobject_cast<QQuickItem*>(ui.find_component("OutputsPanel"));
-    REQUIRE(column != nullptr);
+    auto* column = need(qobject_cast<QQuickItem*>(ui.find_component("OutputsPanel")));
     QTest::qWait(50);
-    QQuickItem* first = visible_text_under(column, before[0]);
-    QQuickItem* second = visible_text_under(column, before[1]);
-    REQUIRE(first != nullptr);
-    REQUIRE(second != nullptr);
+    QQuickItem* first = need(visible_text_under(column, before[0]));
+    QQuickItem* second = need(visible_text_under(column, before[1]));
     // A name with marks in it is shown as it is written.
     CHECK(first->property("textFormat").toInt() == Qt::PlainText);
     // Down past the middle of the second card: the first goes after it.
@@ -869,8 +848,7 @@ TEST_CASE("Previews take their output's shape", "[ui][outputs]")
     };
 
     OperatorUi ui(facade);
-    auto* column = qobject_cast<QQuickItem*>(ui.find_component("OutputsPanel"));
-    REQUIRE(column != nullptr);
+    auto* column = need(qobject_cast<QQuickItem*>(ui.find_component("OutputsPanel")));
     QTest::qWait(50);
     const auto previews =
         seventhslide::test::visible_items_of(column, "seventhslide::app::OutputPreviewItem");
@@ -909,8 +887,7 @@ TEST_CASE("The Send to menu lists every stack and arms the one picked", "[ui][st
 
     OperatorUi ui(facade);
     auto* w = ui.window();
-    auto* target = qobject_cast<QQuickItem*>(ui.find_component("StackTargetButton"));
-    REQUIRE(target != nullptr);
+    auto* target = need(qobject_cast<QQuickItem*>(ui.find_component("StackTargetButton")));
     REQUIRE(target->isVisible());
     // A row of the open menu (in the popup overlay), not the stack strip's.
     const auto menu_row = [w](const QString& text) -> QQuickItem* {
@@ -926,8 +903,7 @@ TEST_CASE("The Send to menu lists every stack and arms the one picked", "[ui][st
     QTest::qWait(20);
     REQUIRE(menu_row(QStringLiteral("Send to")) != nullptr);
     CHECK(menu_row(QStringLiteral("Type default")) != nullptr);
-    QQuickItem* lobby = menu_row(QStringLiteral("Lobby"));
-    REQUIRE(lobby != nullptr);
+    QQuickItem* lobby = need(menu_row(QStringLiteral("Lobby")));
     click(w, centre_of(lobby));
     QTest::qWait(20);
     CHECK(facade.library_show().stacks()->armedSendToId() == lobby_id);
@@ -935,8 +911,7 @@ TEST_CASE("The Send to menu lists every stack and arms the one picked", "[ui][st
 
     click(w, centre_of(target));
     QTest::qWait(20);
-    lobby = menu_row(QStringLiteral("Lobby"));
-    REQUIRE(lobby != nullptr);
+    lobby = need(menu_row(QStringLiteral("Lobby")));
     click(w, centre_of(lobby));
     QTest::qWait(20);
     CHECK(facade.library_show().stacks()->armedSendToId().isEmpty());
@@ -949,11 +924,9 @@ TEST_CASE("The controller's message button sends the stage message and takes it 
     auto* live = facade.library_show().live();
     OperatorUi ui(facade);
     auto* w = ui.window();
-    auto* button = w->findChild<QQuickItem*>(QStringLiteral("messageButton"));
-    REQUIRE(button != nullptr);
+    auto* button = need(w->findChild<QQuickItem*>(QStringLiteral("messageButton")));
     REQUIRE(button->isVisible());
-    auto* menu = w->findChild<QObject*>(QStringLiteral("messageMenu"));
-    REQUIRE(menu != nullptr);
+    auto* menu = need(w->findChild<QObject*>(QStringLiteral("messageMenu")));
     const auto open = [&] { return menu->property("visible").toBool(); };
     const auto field_text = [&] {
         return menu->findChild<QObject*>(QStringLiteral("messageField"))->property("text").toString();
@@ -1031,8 +1004,7 @@ TEST_CASE("The rundown's type default names the stack the type plays on now", "[
 
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("ServicePanel");
-    QObject* menu = seventhslide::test::OperatorUi::component_under(panel, "StackSendMenu");
-    REQUIRE(menu != nullptr);
+    QObject* menu = need(seventhslide::test::OperatorUi::component_under(panel, "StackSendMenu"));
     REQUIRE(panel->setProperty("stackMenuIds", QVariantList{item_id}));
     const QString first = menu->property("defaultLabel").toString();
     CHECK(first.startsWith(QStringLiteral("Type default (")));
@@ -1052,8 +1024,7 @@ TEST_CASE("The controller's options menu opens and its toggles apply", "[ui][con
     OperatorUi ui(facade);
     auto* w = ui.window();
     QObject* menu = ui.find_component("ControllerOptionsMenu");
-    auto* button = menu->property("button").value<QQuickItem*>();
-    REQUIRE(button != nullptr);
+    auto* button = need(menu->property("button").value<QQuickItem*>());
     const auto stack = facade.library_show().stacks()->focusedStackId();
     const auto loop = [&] {
         return facade.library_show().stacks()->autoAdvanceFor(stack).value(QStringLiteral("loop")).toBool();
@@ -1063,9 +1034,7 @@ TEST_CASE("The controller's options menu opens and its toggles apply", "[ui][con
     click(w, centre_of(button));
     QTest::qWait(20);
     REQUIRE(menu->property("visible").toBool());
-    QQuickItem* row = seventhslide::test::visible_text_under(w->contentItem(), QStringLiteral("Loop"));
-    REQUIRE(row != nullptr);
-    click(w, centre_of(row));
+    click(w, centre_of(need(seventhslide::test::visible_text_under(w->contentItem(), QStringLiteral("Loop")))));
     QTest::qWait(20);
     CHECK(loop());
     CHECK(menu->property("visible").toBool());  // a toggle leaves it open
@@ -1104,9 +1073,8 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     QQuickWindow* window = ui.window();
     activate(window);
     QObject* controller = ui.find_component("ControllerColumn");
-    auto* preview_well = window->findChild<QQuickItem*>(QStringLiteral("previewWell"));
+    auto* preview_well = need(window->findChild<QQuickItem*>(QStringLiteral("previewWell")));
     auto* program_well = seventhslide::test::program_well(window);
-    REQUIRE(preview_well != nullptr);
     const auto shown = [&](const QString& name) {
         return visible_named(window->contentItem(), name);
     };
@@ -1122,8 +1090,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     CHECK(program_well->isVisible());
     CHECK(controller->property("minimumWidth").toInt() > narrow);
     // Nothing on either side: nothing can be taken.
-    auto* take = shown(QStringLiteral("takeTransition"));
-    REQUIRE(take != nullptr);
+    auto* take = need(shown(QStringLiteral("takeTransition")));
     CHECK_FALSE(take->isEnabled());
 
     // Cued: the Preview has it, the outputs not.
@@ -1139,8 +1106,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     QTest::keyClick(window, Qt::Key_Right);
     CHECK(facade.library_show().preview()->lineCursor() == 0);
     // Its face's corner, clear of the thumbnails.
-    auto* face = preview_well->findChild<QQuickItem*>(QStringLiteral("wellFace"));
-    REQUIRE(face != nullptr);
+    auto* face = need(preview_well->findChild<QQuickItem*>(QStringLiteral("wellFace")));
     click(window, point_in(face, QPointF(3, 3)));
     CHECK(preview_well->property("keyed").toBool());
     CHECK_FALSE(program_well->property("keyed").toBool());
@@ -1175,14 +1141,11 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     };
     open_take_menu();
     // Its + (the top of the field's right edge) adds a tenth of a second.
-    auto* length = shown(QStringLiteral("takeFadeLength"));
-    REQUIRE(length != nullptr);
+    auto* length = need(shown(QStringLiteral("takeFadeLength")));
     click(window, point_in(length, [](QSizeF s) { return QPointF(s.width() - 6, s.height() / 4); }));
     QTest::qWait(20);
     CHECK(facade.library_show().stacks()->takeFadeMs() == 600);
-    auto* fade = shown(QStringLiteral("takeFade"));
-    REQUIRE(fade != nullptr);
-    click(window, centre_of(fade));
+    click(window, centre_of(need(shown(QStringLiteral("takeFade")))));
     QTest::qWait(20);
     CHECK(facade.library_show().program()->lineCursor() == 0);
     CHECK(facade.library_show().preview()->lineCursor() == was_live);
@@ -1193,9 +1156,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
 
     // By a Cut, and back again by Transition, the theme's way.
     open_take_menu();
-    auto* cut = shown(QStringLiteral("takeCut"));
-    REQUIRE(cut != nullptr);
-    click(window, centre_of(cut));
+    click(window, centre_of(need(shown(QStringLiteral("takeCut")))));
     QTest::qWait(20);
     CHECK(facade.library_show().program()->lineCursor() == was_live);
     CHECK(content_transition().type == seventhslide::model::TransitionType::Cut);
@@ -1207,10 +1168,8 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     // Blanked in its own well, what is cued goes live blanked, and what was
     // live comes back as it was; taken back, each blank goes with its side.
     const std::string stack = main.toStdString();
-    auto* cued_blank = visible_named(preview_well, QStringLiteral("transport_blank"));
-    auto* live_blank = visible_named(program_well, QStringLiteral("transport_blank"));
-    REQUIRE(cued_blank != nullptr);
-    REQUIRE(live_blank != nullptr);
+    auto* cued_blank = need(visible_named(preview_well, QStringLiteral("transport_blank")));
+    auto* live_blank = need(visible_named(program_well, QStringLiteral("transport_blank")));
     REQUIRE(cued_blank->isEnabled());
     click(window, centre_of(cued_blank));
     QTest::qWait(20);
@@ -1237,9 +1196,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     // Cleared in its own well: what is live stays and the keys go back to
     // it; T sends it back to the Preview, and T again takes it live.
     click(window, point_in(face, QPointF(3, 3)));
-    auto* clear = shown(QStringLiteral("transport_clear"));
-    REQUIRE(clear != nullptr);
-    click(window, centre_of(clear));
+    click(window, centre_of(need(shown(QStringLiteral("transport_clear")))));
     QTest::qWait(20);
     CHECK_FALSE(facade.library_show().preview()->occupied());
     CHECK_FALSE(facade.library_show().session().preview_is_blank(stack));
@@ -1266,8 +1223,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     CHECK_FALSE(facade.library_show().program()->occupied());
     CHECK(facade.library_show().session().stack_is_frozen(stack));
     CHECK(shown(QStringLiteral("takeHeld")) != nullptr);
-    auto* live_freeze = visible_named(program_well, QStringLiteral("transport_freeze"));
-    REQUIRE(live_freeze != nullptr);
+    auto* live_freeze = need(visible_named(program_well, QStringLiteral("transport_freeze")));
     CHECK(live_freeze->isEnabled());
     CHECK(live_freeze->property("toggled").toBool());
     click(window, centre_of(live_freeze));
@@ -1358,12 +1314,9 @@ TEST_CASE("A take puts each well's lines where the other well's stood, not scrol
     QQuickWindow* window = ui.window();
     QObject* controller = ui.find_component("ControllerColumn");
     auto* program_well = seventhslide::test::program_well(window);
-    auto* preview_well = window->findChild<QQuickItem*>(QStringLiteral("previewWell"));
-    REQUIRE(preview_well != nullptr);
-    auto* live_lines = program_well->findChild<QQuickItem*>(QStringLiteral("wellLines"));
-    auto* cued_lines = preview_well->findChild<QQuickItem*>(QStringLiteral("wellLines"));
-    REQUIRE(live_lines != nullptr);
-    REQUIRE(cued_lines != nullptr);
+    auto* preview_well = need(window->findChild<QQuickItem*>(QStringLiteral("previewWell")));
+    auto* live_lines = need(program_well->findChild<QQuickItem*>(QStringLiteral("wellLines")));
+    auto* cued_lines = need(preview_well->findChild<QQuickItem*>(QStringLiteral("wellLines")));
     REQUIRE(QTest::qWaitFor([&] { return program_well->height() > 100; }));
     REQUIRE(live_lines->isVisible());
     REQUIRE(cued_lines->isVisible());
@@ -1439,8 +1392,7 @@ TEST_CASE("With Follow live line off the line list stays where it is", "[ui][scr
 
     OperatorUi ui(facade);
     auto* well = seventhslide::test::program_well(ui.window());
-    auto* lines = well->findChild<QQuickItem*>(QStringLiteral("wellLines"));
-    REQUIRE(lines != nullptr);
+    auto* lines = need(well->findChild<QQuickItem*>(QStringLiteral("wellLines")));
     REQUIRE(QTest::qWaitFor([&] { return well->height() > 100; }));
     REQUIRE(settled_y(lines) == 0);
 
@@ -1482,8 +1434,7 @@ TEST_CASE("The line list stays where it is after a program was open", "[ui][scro
 
     OperatorUi ui(facade);
     auto* well = seventhslide::test::program_well(ui.window());
-    auto* lines = well->findChild<QQuickItem*>(QStringLiteral("wellLines"));
-    REQUIRE(lines != nullptr);
+    auto* lines = need(well->findChild<QQuickItem*>(QStringLiteral("wellLines")));
     REQUIRE(QTest::qWaitFor([&] { return well->height() > 100; }));
     REQUIRE(ui.find_component("ControllerColumn")->setProperty("autoScroll", false));
     REQUIRE(show.live()->selectServiceItem(0, true));
@@ -1527,12 +1478,9 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
     QQuickWindow* window = ui.window();
     QObject* controller = ui.find_component("ControllerColumn");
     auto* program_well = seventhslide::test::program_well(window);
-    auto* preview_well = window->findChild<QQuickItem*>(QStringLiteral("previewWell"));
-    REQUIRE(preview_well != nullptr);
-    auto* live_thumbs = program_well->findChild<QQuickItem*>(QStringLiteral("wellGallery"));
-    auto* cued_thumbs = preview_well->findChild<QQuickItem*>(QStringLiteral("wellGallery"));
-    REQUIRE(live_thumbs != nullptr);
-    REQUIRE(cued_thumbs != nullptr);
+    auto* preview_well = need(window->findChild<QQuickItem*>(QStringLiteral("previewWell")));
+    auto* live_thumbs = need(program_well->findChild<QQuickItem*>(QStringLiteral("wellGallery")));
+    auto* cued_thumbs = need(preview_well->findChild<QQuickItem*>(QStringLiteral("wellGallery")));
 
     // Laid out: the wells have their size.
     REQUIRE(QTest::qWaitFor([&] { return program_well->height() > 100; }));
@@ -1562,10 +1510,8 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
 
     // Lines cued over thumbnails live: each well turns to the other's kind
     // of list, and each list is where it stood in the other well.
-    auto* live_lines = program_well->findChild<QQuickItem*>(QStringLiteral("wellLines"));
-    auto* cued_lines = preview_well->findChild<QQuickItem*>(QStringLiteral("wellLines"));
-    REQUIRE(live_lines != nullptr);
-    REQUIRE(cued_lines != nullptr);
+    auto* live_lines = need(program_well->findChild<QQuickItem*>(QStringLiteral("wellLines")));
+    auto* cued_lines = need(preview_well->findChild<QQuickItem*>(QStringLiteral("wellLines")));
     facade.library_show().live()->play_song(long_song("Cued", "Rise"));
     REQUIRE(facade.library_show().preview()->jumpToLine(20));
     const qreal song_y = settled_y(cued_lines);
@@ -1613,11 +1559,9 @@ TEST_CASE("The operator window builds no window until it is opened", "[ui]")
     const auto first = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
     const auto second = facade.freeformLibrary()->createFreeform(QStringLiteral("Offering"));
     REQUIRE(edit->openFreeform(first));
-    auto* editor = qobject_cast<QQuickItem*>(ui.built_component("SlideEditorWindow"));
-    REQUIRE(editor != nullptr);
+    auto* editor = need(qobject_cast<QQuickItem*>(ui.built_component("SlideEditorWindow")));
     QObject* editState = need_qml_object(editor, "SlideEditState");
-    const auto* name = editor->findChild<QObject*>(QStringLiteral("slideEditorName"));
-    REQUIRE(name != nullptr);
+    const auto* name = need(editor->findChild<QObject*>(QStringLiteral("slideEditorName")));
     CHECK(editor->isVisible());
     CHECK(editor->parentItem() == ui.window()->contentItem());
     CHECK(editor->width() == ui.window()->width());
@@ -1636,8 +1580,7 @@ TEST_CASE("The operator window builds no window until it is opened", "[ui]")
     // The bar's Settings makes Settings, with the page it opens on.
     QObject* bar = ui.find_component("AppBar");
     REQUIRE(QMetaObject::invokeMethod(bar, "settingsRequested"));
-    QObject* settings = ui.built_component("AppSettingsDialog");
-    REQUIRE(settings != nullptr);
+    QObject* settings = need(ui.built_component("AppSettingsDialog"));
     CHECK(settings->property("open").toBool());
     CHECK(ui.built_component("SettingsGeneralPanel") != nullptr);
     CHECK(ui.built_component("SettingsSyncPanel") == nullptr);
@@ -1656,11 +1599,9 @@ TEST_CASE("A PIN is shown as dots while it is typed", "[ui][settings]")
     REQUIRE(QTest::qWaitForWindowExposed(ui.window()));
 
     QObject* settings = ui.open_settings("remote");
-    auto* pin_switch = settings->findChild<QQuickItem*>(QStringLiteral("remotePinSwitch"));
-    REQUIRE(pin_switch != nullptr);
+    auto* pin_switch = need(settings->findChild<QQuickItem*>(QStringLiteral("remotePinSwitch")));
     REQUIRE(QMetaObject::invokeMethod(pin_switch, "toggled"));
-    auto* pin = settings->findChild<QQuickItem*>(QStringLiteral("remotePin"));
-    REQUIRE(pin != nullptr);
+    auto* pin = need(settings->findChild<QQuickItem*>(QStringLiteral("remotePin")));
     QQuickItem* input = text_input_in(pin);
     input->forceActiveFocus();
     REQUIRE(input->hasActiveFocus());
