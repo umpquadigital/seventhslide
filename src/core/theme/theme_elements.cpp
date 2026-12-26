@@ -406,49 +406,44 @@ Element make_element(freeform::ObjectType type,
     el.object.id = std::move(id);
     el.object.type = type;
 
+    // A one-line box, sized to type of ``px`` pixels.
+    const auto chrome = [&el](int px) {
+        el.object.font_size = px;
+        el.object.w = px * k_chrome_width_per_pt;
+        el.object.h = px + k_chrome_height_pad;
+    };
+
     switch (binding) {
     case ElementBinding::Lyrics:
     case ElementBinding::BibleText:
         el.object.w = cw * 2.0 / 3.0;
         el.object.h = ch * 0.37;
         el.object.font_size = 48;
-        el.object.text_align = "center";
-        el.object.vertical_align = "middle";
         break;
     case ElementBinding::Upcoming:
         // Under the stock lyrics box, its words shrunk to fit.
         el.object.w = cw * 2.0 / 3.0;
         el.object.h = ch * 0.2;
         el.object.font_size = 40;
-        el.object.text_align = "center";
         el.object.vertical_align = "top";
         el.object.paragraph.shrink_to_fit = true;
         break;
     case ElementBinding::VideoArea:
     case ElementBinding::ImageArea:
     case ElementBinding::WebArea:
-        el.object.x = 0;
-        el.object.y = 0;
         el.object.w = cw;
         el.object.h = ch;
-        el.object.object_fit = "contain";
         break;
     case ElementBinding::Countdown:
-        el.object.font_size = 30;
-        el.object.w = 30 * k_chrome_width_per_pt;
-        el.object.h = 30 + k_chrome_height_pad;
+        chrome(30);
         break;
     case ElementBinding::Indicator:
     case ElementBinding::Static:
-        break;
-    }
-
-    if (binding == ElementBinding::Static || binding == ElementBinding::Indicator) {
         switch (type) {
         case freeform::ObjectType::Text:
             el.object.w = cw / 3.0;
             el.object.h = ch / 8.0;
-            el.object.text = "Text";
+            el.object.text = "New text";
             break;
         case freeform::ObjectType::Shape:
             el.object.fill.color = freeform::k_default_shape_fill;
@@ -466,27 +461,18 @@ Element make_element(freeform::ObjectType type,
             el.object.h = ch / 4.0;
             break;
         case freeform::ObjectType::Clock:
-            el.object.font_size = 48;
-            el.object.w = 48 * k_chrome_width_per_pt;
-            el.object.h = 48 + k_chrome_height_pad;
-            el.object.text_align = "left";
-            el.object.vertical_align = "top";
-            break;
         case freeform::ObjectType::Indicator:
-            el.object.font_size = 30;
-            el.object.w = 30 * k_chrome_width_per_pt;
-            el.object.h = 30 + k_chrome_height_pad;
+            chrome(type == freeform::ObjectType::Clock ? 48 : 30);
             el.object.text_align = "left";
             el.object.vertical_align = "top";
             break;
         }
+        break;
     }
 
-    if (binding != ElementBinding::VideoArea && binding != ElementBinding::ImageArea
-        && binding != ElementBinding::WebArea) {
-        el.object.x = std::round((cw - el.object.w) / 2.0);
-        el.object.y = std::round((ch - el.object.h) / 2.0);
-    }
+    // Centered; a media area, as large as the canvas, stays at 0, 0.
+    el.object.x = std::round((cw - el.object.w) / 2.0);
+    el.object.y = std::round((ch - el.object.h) / 2.0);
     if (binding == ElementBinding::Upcoming) {
         el.object.y = std::round(ch * 0.7);
     }
@@ -538,30 +524,18 @@ ElementSet default_elements(geom::CanvasSize canvas)
                              std::string align) {
         Element el;
         el.object.id = std::move(id);
-        el.object.type = freeform::ObjectType::Text;
-        el.object.z = 0;
         static_cast<canvas::BoxRect&>(el.object) = frame;
-        el.object.font_family = canvas::k_default_font_family;
         el.object.font_size = font_size;
-        el.object.bold = false;
-        el.object.italic = false;
-        el.object.font_color = "#ffffff";
         el.object.text_align = std::move(align);
-        el.object.vertical_align = "middle";
-        el.object.opacity = 1.0;
         return el;
     };
-    const auto media_area = [cw, ch](std::string id, ElementBinding binding, int z) {
+    const auto media_area = [cw, ch](std::string id, ElementBinding binding) {
         Element el;
         el.object.id = std::move(id);
         el.object.type = freeform::ObjectType::Image;
         el.binding = binding;
-        el.object.z = z;
-        el.object.x = 0;
-        el.object.y = 0;
         el.object.w = cw;
         el.object.h = ch;
-        el.object.object_fit = "contain";
         return el;
     };
 
@@ -570,8 +544,7 @@ ElementSet default_elements(geom::CanvasSize canvas)
     // Song: the lyrics box, and the copyright notice the per-song toggle governs.
     Element lyrics = text_box("te_lyrics", at.body, 48, "center");
     lyrics.binding = ElementBinding::Lyrics;
-    lyrics.object.line_height = layout::clamp_overlay_line_height(1.2);
-    lyrics.object.letter_spacing = layout::clamp_overlay_letter_spacing(0.0);
+    lyrics.object.line_height = 1.2;
     set.song.push_back(std::move(lyrics));
 
     Element copyright = text_box("te_copyright", at.copyright, 20, "left");
@@ -583,8 +556,7 @@ ElementSet default_elements(geom::CanvasSize canvas)
     // Bible: the passage and its reference.
     Element passage = text_box("te_bible_text", at.body, 48, "center");
     passage.binding = ElementBinding::BibleText;
-    passage.object.line_height = layout::clamp_overlay_line_height(1.2);
-    passage.object.letter_spacing = layout::clamp_overlay_letter_spacing(0.0);
+    passage.object.line_height = 1.2;
     set.bible.push_back(std::move(passage));
 
     Element reference = text_box("te_bible_ref", at.reference, 30, "left");
@@ -593,17 +565,16 @@ ElementSet default_elements(geom::CanvasSize canvas)
     set.bible.push_back(std::move(reference));
 
     // Pictures, videos, web pages and live sources each fill the canvas.
-    set.image.push_back(media_area("te_image_area", ElementBinding::ImageArea, 0));
-    set.video.push_back(media_area("te_video_area", ElementBinding::VideoArea, 0));
-    set.web.push_back(media_area("te_web_area", ElementBinding::WebArea, 0));
-    set.live.push_back(media_area("te_live_area", ElementBinding::VideoArea, 0));
+    set.image.push_back(media_area("te_image_area", ElementBinding::ImageArea));
+    set.video.push_back(media_area("te_video_area", ElementBinding::VideoArea));
+    set.web.push_back(media_area("te_web_area", ElementBinding::WebArea));
+    set.live.push_back(media_area("te_live_area", ElementBinding::VideoArea));
 
     // Titles: the same notice, under whatever title boxes the designer adds.
     copyright.object.id = "te_title_copyright";
     copyright.object.z = 0;
     set.titles.push_back(std::move(copyright));
 
-    set.next_id = 1;
     set.canvas = at.canvas;
     if (canvas.valid() && canvas != at.canvas) {
         for (const auto ctx : k_element_contexts) {

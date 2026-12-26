@@ -137,9 +137,6 @@ EditResult Editor::insert(ObjectType type, ElementBinding binding, std::string_v
             el.object.shape_adjust =
                 geom::clamp_adjust(el.object.shape_kind, el.object.shape_adjust);
         }
-        if (type == ObjectType::Text && binding == ElementBinding::Static) {
-            el.object.text = "New text";
-        }
         return el;
     });
 }
