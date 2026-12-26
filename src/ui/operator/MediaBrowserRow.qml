@@ -1,110 +1,43 @@
-pragma ComponentBehavior: Bound
-
 import QtQuick
 import SeventhSlide
 
 // One entry of a MediaBrowser in list view: a row, its thumbnail and name.
-Item {
-    id: rowWrap
-    /// The browser this entry belongs to: its selection, drag and actions.
-    /// Typed as the layer MediaBrowser is built on, since MediaBrowser makes
-    /// this type and Qt refuses the cycle.
-    required property MediaBrowserMove browser
-    required property string kind
-    required property var entryId
-    required property string name
-    required property string filename
-    required property string thumbUrl
-    required property int index
+MediaBrowserItem {
+    id: row
     width: ListView.view.width - Style.scrollGutter(ListView.view)
     height: Style.listRowH
+    border.width: row.dropHere ? 1 : 0
+    border.color: Style.listAccentSel
 
-    Rectangle {
-        id: row
-        anchors.fill: parent
-        radius: Style.radiusSmall
-        readonly property bool selected: rowWrap.kind === "parent"
-            ? rowWrap.browser.selectedParent
-            : rowWrap.browser.isSelected(rowWrap.kind, rowWrap.entryId, rowWrap.filename)
-        readonly property bool dropHere: rowWrap.browser.dropsInto(rowWrap.kind, rowWrap.entryId)
-        color: row.dropHere ? Style.panelRowSelHover
-             : Style.panelRowBg(row.selected, rowHover.containsMouse)
-        border.width: row.dropHere ? 1 : 0
-        border.color: row.dropHere ? Style.listAccentSel : "transparent"
+    thumbWell.x: Style.listRowInset
+    thumbWell.y: (row.height - row.thumbWell.height) / 2
+    thumbWell.width: Style.listRowThumbW
+    thumbWell.height: Style.listRowThumbH
+    pictureSize: Qt.size(Style.listRowThumbW * 2, Style.listRowThumbH * 2)
+    glyphSize: 18
 
-        // 16:9 thumb / folder / parent glyph
-        Rectangle {
-            id: listThumbBox
-            anchors.left: parent.left
-            anchors.leftMargin: Style.listRowInset
-            anchors.verticalCenter: parent.verticalCenter
-            width: Style.listRowThumbW
-            height: Style.listRowThumbH
-            radius: 2
-            color: Style.thumbWell
-            clip: true
+    // A file not here yet says where it is, at the end of its row.
+    ArrivalMark {
+        id: rowArrival
+        anchors.right: parent.right
+        anchors.rightMargin: Style.listRowInset
+        anchors.verticalCenter: parent.verticalCenter
+        maxWidth: parent.width / 2
+        arrival: row.kind === "file" ? row.browser.arrivalOf(row.filename) : ({})
+    }
 
-            Image {
-                id: rowThumb
-                anchors.fill: parent
-                visible: status === Image.Ready
-                source: rowWrap.kind === "file" ? rowWrap.thumbUrl : ""
-                fillMode: Image.PreserveAspectFit
-                asynchronous: true
-                sourceSize: Qt.size(Style.listRowThumbW * 2, Style.listRowThumbH * 2)
-            }
-            // The glyph until the thumbnail is in, and in its place when
-            // there is none (sound, or a file that cannot be read).
-            Image {
-                anchors.centerIn: parent
-                visible: rowThumb.status !== Image.Ready
-                width: Math.min(18, parent.height - 4)
-                height: width
-                source: {
-                    if (rowWrap.kind === "parent")
-                        return Icons.url("tile/parent", Style.parentGlyph)
-                    if (rowWrap.kind === "folder")
-                        return Icons.url("tile/folder", Style.iconIdle)
-                    return Icons.url("tile/" + rowWrap.browser.contentType.key, Style.textCaption)
-                }
-                fillMode: Image.PreserveAspectFit
-                sourceSize: Qt.size(18, 18)
-            }
-        }
-
-        // A file not here yet says where it is, at the end of its row.
-        ArrivalMark {
-            id: rowArrival
-            anchors.right: parent.right
-            anchors.rightMargin: Style.listRowInset
-            anchors.verticalCenter: parent.verticalCenter
-            maxWidth: parent.width / 2
-            arrival: rowWrap.kind === "file" ? rowWrap.browser.arrivalOf(rowWrap.filename) : ({})
-        }
-
-        Text {
-            anchors.left: listThumbBox.right
-            anchors.leftMargin: Style.listRowLeadGap
-            anchors.right: rowArrival.visible ? rowArrival.left : parent.right
-            anchors.rightMargin: Style.listRowInset
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            verticalAlignment: Text.AlignVCenter
-            text: rowWrap.kind === "parent" ? ".." : rowWrap.name
-            textFormat: Text.PlainText
-            color: row.selected ? Style.textStrong : Style.text
-            font.pixelSize: Style.fontBody
-            elide: Text.ElideRight
-        }
-
-        MediaBrowserEntryArea {
-            id: rowHover
-            browser: rowWrap.browser
-            kind: rowWrap.kind
-            entryId: rowWrap.entryId
-            filename: rowWrap.filename
-            name: rowWrap.name
-            index: rowWrap.index
-        }
+    Text {
+        anchors.left: row.thumbWell.right
+        anchors.leftMargin: Style.listRowLeadGap
+        anchors.right: rowArrival.visible ? rowArrival.left : parent.right
+        anchors.rightMargin: Style.listRowInset
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        verticalAlignment: Text.AlignVCenter
+        text: row.kind === "parent" ? ".." : row.name
+        textFormat: Text.PlainText
+        color: row.selected ? Style.textStrong : Style.text
+        font.pixelSize: Style.fontBody
+        elide: Text.ElideRight
     }
 }

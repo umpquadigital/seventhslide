@@ -16,14 +16,12 @@ LibraryRowPress {
     required property string kind
     required property var entryId
     required property string filename
-    required property string name
     required property int index
 
     libraryTab: area.browser
     key: area.browser.entryKey(area.kind, area.entryId, area.filename)
     canDrag: area.kind !== "parent" && !!area.browser.pendingMove
     activatesAlone: false
-    acceptedButtons: Qt.LeftButton
     cursorShape: area.browser.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
 
     onRowPressed: function (mode) {
