@@ -1612,6 +1612,7 @@ TEST_CASE("The Import window asks where a service and its items go", "[ui][libra
         laid_out(ui.window());
     };
     show();
+    CHECK(shown("Service"));
     CHECK(shown("Easter Sunday"));
     CHECK(shown("1 of 2"));
     CHECK(shown("It is damaged."));
