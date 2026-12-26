@@ -43,6 +43,7 @@ using seventhslide::test::click;
 using seventhslide::test::control_on_row;
 using seventhslide::test::is_qml_type;
 using seventhslide::test::laid_out;
+using seventhslide::test::need;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::open_on_first_display;
 using seventhslide::test::qml_object;
@@ -71,9 +72,7 @@ QQuickItem* enclosing(QQuickItem* item, const char* type)
 QQuickItem* confirm_button(QQuickItem* confirm, const QString& label)
 {
     REQUIRE(confirm->property("open").toBool());
-    QQuickItem* text = visible_text_under(confirm, label);
-    REQUIRE(text != nullptr);
-    return text;
+    return need(visible_text_under(confirm, label));
 }
 
 /// Click ``option`` in the menu open in ``window``.
@@ -96,10 +95,8 @@ struct DestinationsTab {
     {
         dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
         QObject* state = need_qml_object(dialog, "OutputEditState");
-        dests = state->property("destState").value<QObject*>();
-        REQUIRE(dests != nullptr);
-        panel = qobject_cast<QQuickItem*>(qml_object(dialog, "DestinationsTable"));
-        REQUIRE(panel != nullptr);
+        dests = need(state->property("destState").value<QObject*>());
+        panel = need(qobject_cast<QQuickItem*>(qml_object(dialog, "DestinationsTable")));
         REQUIRE(dests->setProperty("shown", false));
         QTest::qWait(20);
     }
@@ -356,15 +353,12 @@ TEST_CASE("The New menu offers each kind as this computer has it when the menu o
     REQUIRE(tab.dests->setProperty("destTypes", stale));
     REQUIRE(call(tab.dests, "destTypeAvailable", QStringLiteral("ndi")).toBool() == !ndi_here);
 
-    QObject* button = tab.panel->findChild<QObject*>(QStringLiteral("destinationsNewButton"));
-    REQUIRE(button != nullptr);
+    QObject* button = need(tab.panel->findChild<QObject*>(QStringLiteral("destinationsNewButton")));
     REQUIRE(QMetaObject::invokeMethod(button, "clicked"));
     QTest::qWait(20);
-    QObject* menu = tab.panel->findChild<QObject*>(QStringLiteral("destinationsNewMenu"));
-    REQUIRE(menu != nullptr);
+    QObject* menu = need(tab.panel->findChild<QObject*>(QStringLiteral("destinationsNewMenu")));
     REQUIRE(menu->property("visible").toBool());
-    auto* content = menu->property("contentItem").value<QQuickItem*>();
-    REQUIRE(content != nullptr);
+    auto* content = need(menu->property("contentItem").value<QQuickItem*>());
     const QQuickItem* ndi =
         enclosing(visible_text_under(content, QStringLiteral("NDI")), "MenuItemRow");
     CHECK(ndi->isEnabled() == ndi_here);
@@ -376,8 +370,7 @@ TEST_CASE_METHOD(HostedDestinations,
 {
     tab.show({fake("display")}, QStringLiteral("d1"));
 
-    const auto* menu = tab.panel->findChild<QObject*>(QStringLiteral("destinationsNewMenu"));
-    REQUIRE(menu != nullptr);
+    const auto* menu = need(tab.panel->findChild<QObject*>(QStringLiteral("destinationsNewMenu")));
     // New takes the keys from the field being typed in, to the table.
     works_its_menu(ui.window(), visible_button_under(tab.panel, QStringLiteral("destinationsNewButton")),
                    [&] { return menu->property("visible").toBool(); }, tab.panel);
@@ -525,9 +518,8 @@ TEST_CASE_METHOD(HostedDestinations,
         CHECK(row(shown)->property("checked").toBool());
 
         // The menu's face is behind every row, not a sliver above them.
-        const auto* face = DestinationsTab::menu_of(tab.picker("display"))
-                               ->property("background").value<QQuickItem*>();
-        REQUIRE(face != nullptr);
+        const auto* face = need(DestinationsTab::menu_of(tab.picker("display"))
+                                ->property("background").value<QQuickItem*>());
         const QRectF rowArea = row(shown)->mapRectToItem(face, row(shown)->boundingRect());
         CHECK(face->height() >= rowArea.bottom());
         CHECK(rowArea.top() >= 0);
@@ -699,8 +691,7 @@ TEST_CASE("A destination's menu closes with its page, Escape, another destinatio
     SECTION("a press elsewhere, after which one click opens it again")
     {
         open();
-        QQuickItem* label = visible_text_under(tab.panel, QStringLiteral("Monitor"));
-        REQUIRE(label != nullptr);
+        QQuickItem* label = need(visible_text_under(tab.panel, QStringLiteral("Monitor")));
         click(w, centre_of(label));
         closed();
         click(w, centre_of(picker));
@@ -858,8 +849,7 @@ TEST_CASE_METHOD(HostedDestinations,
 
     // An edit the session makes itself still reloads the list shown.
     reloads.clear();
-    auto* editor = tab.dests->property("editor").value<QObject*>();
-    REQUIRE(editor != nullptr);
+    auto* editor = need(tab.dests->property("editor").value<QObject*>());
     REQUIRE(QMetaObject::invokeMethod(editor, "changed"));
     CHECK(reloads.count() == 1);
 
@@ -876,10 +866,8 @@ TEST_CASE_METHOD(HostedDestinations,
     const QStringList ids = tab.add_booth_and_stage();
 
     const auto count = [&] { return tab.dests->property("destinations").toList().size(); };
-    QQuickItem* remove = visible_button_under(tab.panel, QStringLiteral("destinationRemove"));
-    REQUIRE(remove != nullptr);
-    auto* confirm = ui.window()->findChild<QQuickItem*>(QStringLiteral("destinationRemoveConfirm"));
-    REQUIRE(confirm != nullptr);
+    QQuickItem* remove = need(visible_button_under(tab.panel, QStringLiteral("destinationRemove")));
+    auto* confirm = need(ui.window()->findChild<QQuickItem*>(QStringLiteral("destinationRemoveConfirm")));
     const auto press = [&](QQuickItem* item) {
         click(ui.window(), centre_of(item));
         QTest::qWait(20);
@@ -922,8 +910,7 @@ TEST_CASE_METHOD(HostedDestinations,
                                                      tab.record("d1", "display", silent),
                                                      tab.record("b1", "bmd", silent)}));
     const auto stored = [this](const char* id) {
-        const auto* d = host.registry().find(QString::fromLatin1(id));
-        REQUIRE(d != nullptr);
+        const auto* d = need(host.registry().find(QString::fromLatin1(id)));
         return *d;
     };
     tab.select("n1");
@@ -1011,8 +998,7 @@ TEST_CASE_METHOD(HostedDestinations,
     // One typed when another destination is picked goes to the one it was
     // typed for.
     enter_rate("48");
-    QQuickItem* other = visible_text_under(tab.panel, QStringLiteral("d1"));
-    REQUIRE(other != nullptr);
+    QQuickItem* other = need(visible_text_under(tab.panel, QStringLiteral("d1")));
     click(w, centre_of(other));
     CHECK(tab.dests->property("selectedDestId") == QStringLiteral("d1"));
     CHECK(rate_shown() == QStringLiteral("30 fps"));
@@ -1223,10 +1209,8 @@ TEST_CASE("The bar's Live sends the enabled destinations and asks before stoppin
     REQUIRE(host.set_destination_enabled(dest, true));
     CHECK_FALSE(host.is_open(out));
 
-    auto* live = ui.window()->findChild<QQuickItem*>(QStringLiteral("liveButton"));
-    auto* confirm = ui.window()->findChild<QQuickItem*>(QStringLiteral("liveOffConfirm"));
-    REQUIRE(live != nullptr);
-    REQUIRE(confirm != nullptr);
+    auto* live = need(ui.window()->findChild<QQuickItem*>(QStringLiteral("liveButton")));
+    auto* confirm = need(ui.window()->findChild<QQuickItem*>(QStringLiteral("liveOffConfirm")));
     const auto press = [&](QQuickItem* item) {
         click(ui.window(), centre_of(item));
         QTest::qWait(20);
@@ -1345,8 +1329,7 @@ TEST_CASE_METHOD(HostedDestinations,
     CHECK(reason() == too_old);
 
     // In the menu the reason is the row's tip, though the row is off.
-    QObject* button = tab.panel->findChild<QObject*>(QStringLiteral("destinationsNewButton"));
-    REQUIRE(button != nullptr);
+    QObject* button = need(tab.panel->findChild<QObject*>(QStringLiteral("destinationsNewButton")));
     REQUIRE(QMetaObject::invokeMethod(button, "clicked"));
     laid_out(ui.window());
     // Opening it reads the drivers again, so the reason is what it is now.
