@@ -7,17 +7,11 @@ import SeventhSlide
 import "../js/ListKeys.js" as ListKeys
 import "../js/MultiSelect.js" as MultiSelect
 
-// The open service's items: one row each, selected, reordered by drag, and
-// taking drops from the library. The row live on the focused stack is blue;
-// one cued in its Preview is not marked here (the Preview's well shows it).
-// A double-click sends a row to its stack (cued, where the stack has a
-// Preview); Shift+double-click sends it straight live. A row dragged onto one
-// of the Controller's stack tabs is sent there instead, once (the panel's
-// trackRowStackDrop and finishItemDrag), with Shift held at the drop: live. A
-// schedule's entry says beneath its title how long it plays and when, or what
-// keeps it from playing. A press gives the list the keys (ListKeys): Return
-// is a double-click on the current row, F2 edits it. Delete is not a key
-// here: an entry taken out of the rundown cannot be put back.
+// The open rundown's rows. The one live on the focused stack is blue; one cued in
+// its Preview is not marked here (the Preview's well shows it). A double-click
+// sends a row to its stack; with Shift, straight live. A press gives the list the
+// keys (ListKeys). Delete is not a key here: an entry taken out of the rundown
+// cannot be put back.
 ListView {
         id: itemList
     /// Divider id -> true, for the sections collapsed.

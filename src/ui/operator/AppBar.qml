@@ -3,18 +3,10 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// The bar along the bottom of the operator window: the open library and
-// profile (opens Libraries & Profiles), a synced library's sync in a word or
-// two, its icon turning while something is under way (opens Settings ›
-// Sync), Live (on, the enabled destinations send; off, only those that
-// ignore it), how many fonts the library is missing (opens Settings › Fonts),
-// a ring while media imports, exports, converts or downloads, or a library
-// joined here is still coming (opens the list of them); then Layout ▾ (Edit
-// mode, which panels show and which way they run, Reset layout), Collaboration
-// (while the open library syncs, a dot on its icon for a message not read
-// yet), Update available (while a newer SeventhSlide is out; opens Settings ›
-// Updates & Tools) and Settings.
-// An output's state is its card's coloured border, not here.
+// The bar along the bottom of the operator window: at the left the open library
+// and profile, its sync, Live, missing fonts and what is under way; then Layout,
+// Collaboration, the updates waiting and Settings. An output's state shows on its
+// card in the Outputs panel, not here.
 Rectangle {
     id: bar
 

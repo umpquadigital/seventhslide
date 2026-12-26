@@ -16,7 +16,6 @@ import "../js/Reorder.js" as Reorder
 // rows are entries: each says how it plays, its settings are the toolbar's
 // (Run schedule is the Controller's), and its Freeform copy opens in the
 // Freeform editor. An audio row's own name and fades are edited in either.
-// The panel's frame and title are DockPanel's.
 Rectangle {
     id: root
     color: Style.panelBg
