@@ -651,6 +651,13 @@ inline constexpr std::array<std::string_view, 1> k_sync_names_nothing = {"signag
     return {};
 }
 
+/// Whether ``table``'s ``field``, which holds one value, keeps both of two
+/// changed on two computers at once, one of them in a copy.
+[[nodiscard]] constexpr bool keeps_both(std::string_view table, std::string_view field)
+{
+    return !copy_name_field(table).empty() && !latest_wins(table, field);
+}
+
 /// A file's own name, safe to use under a folder: no folders in it, nothing
 /// that leaves the folder, and no ':' (on Windows, a drive or a stream of
 /// another file; no name SeventhSlide makes has one).

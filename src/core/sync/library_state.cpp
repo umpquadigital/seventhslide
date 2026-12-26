@@ -54,6 +54,16 @@ LeftRecords worked_on(const std::vector<FileChanges>& files)
     return out;
 }
 
+/// What ``files`` say.
+ReplicatedState said_by(const std::vector<FileChanges>& files)
+{
+    ReplicatedState out;
+    for (const auto& file : files) {
+        join(out, changes_of(file));
+    }
+    return out;
+}
+
 bool deleted_in(const std::vector<FileChanges>& files, const RecordId& id)
 {
     return std::ranges::any_of(
@@ -111,7 +121,7 @@ std::set<RecordId> LibraryState::begin(ThisComputer computer, std::vector<FileCh
     end_last(own);
     const auto before = view_;
     ReplicatedState folded;
-    fold(own, folded);
+    fold(said_by(own), folded);
     keep_media(folded);
     view_ = view_of(state_);
     auto written = write_projection(
@@ -266,7 +276,7 @@ std::set<RecordId> LibraryState::take(const std::vector<FileChanges>& files, std
     if (done) {
         const auto sent = split(std::move(*done), file_bytes_);
         store_files_(sent);
-        fold(sent, folded);
+        fold(said_by(sent), folded);
         view_ = view_of(state_);
     }
     if (!files.empty()) {
@@ -283,12 +293,8 @@ std::set<RecordId> LibraryState::take(const std::vector<FileChanges>& files, std
     return written;
 }
 
-void LibraryState::fold(const std::vector<FileChanges>& files, ReplicatedState& folded)
+void LibraryState::fold(const ReplicatedState& changes, ReplicatedState& folded)
 {
-    ReplicatedState changes;
-    for (const auto& file : files) {
-        join(changes, changes_of(file));
-    }
     storage_.fold(state_, changes);
     join(folded, changes);
 }
@@ -298,10 +304,11 @@ void LibraryState::fold(const std::vector<FileChanges>& files, ReplicatedState& 
 void LibraryState::fold_with_copies(const std::vector<FileChanges>& files, std::int64_t counter_read,
                                     ReplicatedState& folded)
 {
+    const auto changes = said_by(files);
     std::set<RecordId> kept_both;
-    for (const auto& file : files) {
-        for (const auto& [id, change] : file.records) {
-            if (computer_.edits && !db::copy_name_field(id.table).empty() && view_.shows(id)) {
+    if (computer_.edits) {
+        for (const auto& [id, record] : changes.records) {
+            if (!db::copy_name_field(id.table).empty() && view_.shows(id)) {
                 kept_both.insert(id);
             }
         }
@@ -310,6 +317,7 @@ void LibraryState::fold_with_copies(const std::vector<FileChanges>& files, std::
     storage_.load_contexts(state_, kept_both);
     ReplicatedState before;
     if (!kept_both.empty()) {
+        before.absorbed = state_.absorbed;
         before.contexts = state_.contexts;
     }
     std::map<std::string, json> defaults;
@@ -319,12 +327,12 @@ void LibraryState::fold_with_copies(const std::vector<FileChanges>& files, std::
         before.values.emplace(id, state_.values.at(id));
         defaults.try_emplace(id.table, rows.defaults(id.table));
     }
-    fold(files, folded);
+    fold(changes, folded);
     const auto shown_before = std::exchange(view_, view_of(state_));
     if (kept_both.empty()) {
         return;
     }
-    auto copies = copies_of({before, shown_before}, {state_, view_}, files, computer_, defaults);
+    auto copies = copies_of({before, shown_before}, {state_, view_}, changes, computer_, defaults);
     if (copies.empty()) {
         return;
     }
@@ -336,7 +344,7 @@ void LibraryState::fold_with_copies(const std::vector<FileChanges>& files, std::
     made.seen.erase(machine);
     const auto sent = split(std::move(made), file_bytes_);
     store_files_(sent);
-    fold(sent, folded);
+    fold(said_by(sent), folded);
     view_ = view_of(state_);
 }
 
