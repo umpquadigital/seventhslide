@@ -4,7 +4,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "already_running.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -45,7 +44,6 @@ QStringList g_warnings;
 /// ``act`` with it once it is. Nothing is warned of meanwhile.
 OtherCopy wait_and(const std::function<void(QQuickWindow&)>& act)
 {
-    seventhslide::test::ensure_qt_application();
     QTimer look;
     QObject::connect(&look, &QTimer::timeout, [&] {
         auto* window = shown_window();
@@ -95,7 +93,6 @@ void press(QQuickWindow& window, const QString& name)
 
 TEST_CASE("A copy that goes while a second starts is followed with nothing shown", "[already_running]")
 {
-    seventhslide::test::ensure_qt_application();
     int tries = 0;
     bool shown = false;
     const auto came = wait_for_other_copy(
@@ -112,7 +109,6 @@ TEST_CASE("A copy that goes while a second starts is followed with nothing shown
 TEST_CASE("The window that says SeventhSlide is already running goes on by itself once the other copy has gone",
           "[already_running]")
 {
-    seventhslide::test::ensure_qt_application();
     bool shown = false;
     const auto came = wait_for_other_copy(
         [&] {
@@ -127,7 +123,6 @@ TEST_CASE("The window that says SeventhSlide is already running goes on by itsel
 
 TEST_CASE("Waiting for a copy known to be there, a try that fails is not its going", "[already_running]")
 {
-    seventhslide::test::ensure_qt_application();
     int tries = 0;
     const auto came = wait_for_other_copy([&] { return ++tries > 3 ? Got::Taken : Got::Failed; }, hours(1),
                                           milliseconds(5));
@@ -154,7 +149,6 @@ TEST_CASE("A second copy told to quit as it waits does not open", "[already_runn
 
 TEST_CASE("A copy opened beside another takes the lock once it is free, and keeps it", "[already_running]")
 {
-    seventhslide::test::ensure_qt_application();
     QObject parent;
     int tries = 0;
     seventhslide::app::keep_taking(

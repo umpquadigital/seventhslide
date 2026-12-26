@@ -15,7 +15,6 @@
 #include "rundown_adds.hpp"
 #include "session_remote_bridge.hpp"
 #include "scene_object_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "theme_test_helpers.hpp"
@@ -209,7 +208,6 @@ seventhslide::model::BiblePassage long_passage()
 
 TEST_CASE("bench: live session hot paths", "[.bench]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     Session session(measurer);
@@ -325,7 +323,6 @@ TEST_CASE("bench: text paint", "[.bench]")
 {
     // What one output pays to draw text each frame: the lyrics box, a title
     // overlay that wraps, and a clock (whose text only exists at paint time).
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     Session session(measurer);
@@ -394,7 +391,6 @@ TEST_CASE("bench: effects paint", "[.bench]")
 {
     // What a shadow, a glow and a text shadow cost at 1080p: once when the
     // element is drawn into its raster, and per composite while it is copied.
-    seventhslide::test::ensure_qt_application();
     namespace sc = seventhslide::scene;
     seventhslide::fonts::FontRegistry fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
@@ -464,7 +460,6 @@ TEST_CASE("bench: rich frame composite", "[.bench]")
 {
     // What one output pays per tick while a background video plays (or a
     // clock runs): the whole slide composited again.
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
@@ -534,7 +529,6 @@ TEST_CASE("bench: output preview paint", "[.bench]")
     // decoded images and rasters; scaling the 1080p composite down is what
     // it could do instead. A card is about 320x180; 640x360 is the same card
     // on a 2x screen.
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
@@ -642,7 +636,6 @@ TEST_CASE("bench: video playback frame", "[.bench]")
     // QImage (mpv decodes on its own threads), then each output window, as it
     // polishes, and each card composites the slide again. Uploading the
     // textures is the scene graph's render thread's, and is not counted.
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir root;
     const auto clip = root.path / "motion.mp4";
     QProcess ffmpeg;
@@ -800,7 +793,6 @@ TEST_CASE("bench: background image cache", "[.bench]")
 {
     // Every picture element and background asks this cache on each draw it
     // is not retained for, from the GUI and render threads.
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir root;
     save_pattern(root.path, "photo.png", 1600, 1067);
     seventhslide::render::BackgroundImageCache images;
@@ -823,7 +815,6 @@ TEST_CASE("bench: remote", "[.bench]")
     // each broad sessionChanged marks every section, and each is built and
     // serialized to find out whether it changed. A new frame's preview
     // thumbnail is rendered and PNG-encoded inside the HTTP request.
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 4), make_output("Stage", 1920, 1080, 2, 4),
@@ -873,7 +864,6 @@ TEST_CASE("bench: preview text across a service", "[.bench]")
     // runs. Walk a long service at preview scale the way an operator does and
     // compare against a cache that is always warm, to see whether the
     // emptying costs anything worth an LRU.
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     Session session(measurer);
@@ -939,7 +929,6 @@ TEST_CASE("bench: preview text across a service", "[.bench]")
 
 TEST_CASE("bench: bible layout", "[.bench]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
 
@@ -985,7 +974,6 @@ TEST_CASE("bench: bible layout", "[.bench]")
 
 TEST_CASE("bench: library refresh", "[.bench]")
 {
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
 
@@ -1029,7 +1017,6 @@ TEST_CASE("bench: window thread load", "[.bench]")
     // sync has come in, and what other threads do beside it: the encoder probe,
     // and the sync's own reading and sending. Run alone, so the probe is the
     // process's first.
-    seventhslide::test::ensure_qt_application();
     std::printf("\nwindow thread load\n");
 
     // Encoders: the first look opens every candidate.
@@ -1183,7 +1170,6 @@ TEST_CASE("bench: theme designer drag", "[.bench]")
     // Everything here is measured WARM. The first preview of a session pays a
     // one-off font-resolution cost (reported separately); averaging that over a
     // timed loop makes a cheap steady-state tick look like an expensive one.
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     SessionFacade facade;
@@ -1250,7 +1236,6 @@ TEST_CASE("bench: freeform canvas refresh", "[.bench]")
 {
     // A Freeform slide with a clock on it calls refreshCanvas() once a second,
     // which replaces the whole object list. This is what that replace costs.
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 5)});
@@ -1289,7 +1274,6 @@ TEST_CASE("bench: freeform geometry edits", "[.bench]")
 {
     // Moving an object changes only its own slide's thumbnail. This is what a
     // nudge, a drag release and a ribbon geometry edit cost on a full deck.
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 5)});
@@ -1419,7 +1403,6 @@ TEST_CASE("bench: freeform edits on a large document", "[.bench]")
                   REQUIRE(ed.redo());
               }));
 
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 5), make_output("Stage", 1920, 1080, 0, 5),
@@ -1448,7 +1431,6 @@ TEST_CASE("bench: theme edits", "[.bench]")
 {
     // Editing one theme rewrites every output row. Whether that matters depends
     // on how big an output's serialized theme library actually gets.
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 60),
@@ -1476,7 +1458,6 @@ TEST_CASE("bench: previews", "[.bench]")
 {
     // What one thumbnail costs the thread that renders it. Image providers run
     // this for every visible gallery tile and preview strip.
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 30)});
@@ -1509,7 +1490,6 @@ TEST_CASE("bench: freeform rebuild", "[.bench]")
     // A Freeform deck live on three outputs is rebuilt on every output, theme
     // or settings change. This is that rebuild, and the document copies and
     // normalize pass that come with it beside the compile itself.
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     Session session(measurer);
@@ -1585,7 +1565,6 @@ TEST_CASE("bench: bible book lookup", "[.bench]")
               }));
 
     // Both callers read the book list from the database first, each keystroke.
-    seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     std::vector<seventhslide::model::BibleVerse> verses;
@@ -1671,7 +1650,6 @@ TEST_CASE("bench: effects per frame", "[.bench]")
     // one by one into twelve others.
     namespace sc = seventhslide::scene;
     using seventhslide::canvas::Effects;
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
@@ -1825,7 +1803,6 @@ TEST_CASE("bench: compositing per video frame", "[.bench]")
     // behind lyrics on two outputs, each with its card, a new picture every
     // frame. Composited on the window's thread and waited for, then asked of
     // the workers, as windows and cards do.
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir root;
     const auto frames = seventhslide::test::colored_pictures(QSize(1920, 1080), QImage::Format_RGB32);
     seventhslide::test::ShippedFonts fonts;
@@ -2133,7 +2110,6 @@ TEST_CASE("bench: destinations at their frame rates", "[.bench]")
     // the presenter's worker, as NDI and streams ask for them (each picture
     // copied once, as they do).
     using seventhslide::model::TransitionType;
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
@@ -2208,7 +2184,6 @@ TEST_CASE("bench: transition frames", "[.bench]")
     // transition over 30 frames at 1080p; the background change also in a
     // 1366x768 window.
     using seventhslide::model::TransitionType;
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
@@ -2467,7 +2442,6 @@ TEST_CASE("bench: destination regions", "[.bench]")
     // is in.
     using seventhslide::render::EdgeBlend;
     using seventhslide::render::OutputView;
-    seventhslide::test::ensure_qt_application();
     const auto view = [](double left, double top, double right, double bottom,
                          EdgeBlend blend) {
         return OutputView{.region = {left, top, right, bottom}, .blend = blend};

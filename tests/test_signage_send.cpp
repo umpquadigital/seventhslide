@@ -8,7 +8,6 @@
 
 #include "output_host_test_helpers.hpp"
 #include "signage_machine_test_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "theme_test_helpers.hpp"
 
 #include "preview_resources.hpp"
@@ -231,7 +230,6 @@ Peer* connection_to(seventhslide::link::Link& from, const std::string& uid, cons
 TEST_CASE("A computer of the library sends a machine a program, and it plays it on its screens",
           "[signage][machine][send]")
 {
-    seventhslide::test::ensure_qt_application();
     Screens screens;
     OnNetwork net(&screens.player);
     const auto display = seventhslide::test::first_display_key(screens.host);
@@ -391,7 +389,6 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
 TEST_CASE("A machine shows each step of what it plays on its screens: a song's lines, one after another",
           "[signage][machine][send]")
 {
-    seventhslide::test::ensure_qt_application();
     Screens screens;
     OnNetwork net(&screens.player);
     const auto display = seventhslide::test::first_display_key(screens.host);
@@ -424,7 +421,6 @@ TEST_CASE("A machine shows each step of what it plays on its screens: a song's l
 
 TEST_CASE("A clock that follows a timer shows nothing on a machine, which has none", "[signage][machine][send]")
 {
-    seventhslide::test::ensure_qt_application();
     Screens screens;
     OnNetwork net(&screens.player);
     const auto display = seventhslide::test::first_display_key(screens.host);
@@ -461,7 +457,6 @@ TEST_CASE("A clock that follows a timer shows nothing on a machine, which has no
 TEST_CASE("A song copied into a program plays on a machine with the program's theme its chip names",
           "[signage][machine][send]")
 {
-    seventhslide::test::ensure_qt_application();
     Screens screens;
     OnNetwork net(&screens.player);
     const auto display = seventhslide::test::first_display_key(screens.host);
@@ -507,7 +502,6 @@ TEST_CASE("A song copied into a program plays on a machine with the program's th
 TEST_CASE("A signage machine takes only the newest Send, sealed by an editor of its library, for itself",
           "[signage][machine][send]")
 {
-    seventhslide::test::ensure_qt_application();
     OnNetwork net;
     put(net, "images/red.png", red_png());
     const auto made = program_of(net, net.id(), "image", "red.png", QStringLiteral("serial:1"));
@@ -583,7 +577,6 @@ TEST_CASE("A signage machine takes only the newest Send, sealed by an editor of 
 TEST_CASE("A Send made on a computer the machine never reaches comes to it through the server, and plays",
           "[signage][machine][send]")
 {
-    seventhslide::test::ensure_qt_application();
     OnNetwork net;
     put(net, "images/red.png", red_png());
     const auto made = program_of(net, net.id(), "image", "red.png", QStringLiteral("serial:1"));
@@ -615,7 +608,6 @@ TEST_CASE("A Send made on a computer the machine never reaches comes to it throu
 TEST_CASE("A Send sealed by a computer the machine's list does not name yet is taken once it does",
           "[signage][machine][send]")
 {
-    seventhslide::test::ensure_qt_application();
     OnNetwork net;
     put(net, "images/red.png", red_png());
     const auto made = program_of(net, net.id(), "image", "red.png", QStringLiteral("serial:1"));
@@ -638,7 +630,6 @@ TEST_CASE("A Send sealed by a computer the machine's list does not name yet is t
 TEST_CASE("What one computer has not got of an edition comes from another that offers it",
           "[signage][machine][send]")
 {
-    seventhslide::test::ensure_qt_application();
     OnNetwork net;
     put(net, "images/red.png", red_png());
     const auto made = program_of(net, net.id(), "image", "red.png", QStringLiteral("serial:1"));
@@ -670,7 +661,6 @@ TEST_CASE("What one computer has not got of an edition comes from another that o
 
 TEST_CASE("A program's transfer cut off goes on from where it stopped", "[signage][machine][send]")
 {
-    seventhslide::test::ensure_qt_application();
     OnNetwork net;
     // Three pieces' worth.
     std::string video(static_cast<std::size_t>(2 * seventhslide::sync::k_media_piece_bytes + 1000), '\0');
@@ -716,7 +706,6 @@ TEST_CASE("A program's transfer cut off goes on from where it stopped", "[signag
 
 TEST_CASE("A program's transfer goes on when the sender's sync pauses part way", "[signage][machine][send]")
 {
-    seventhslide::test::ensure_qt_application();
     OnNetwork net;
     // Six pieces' worth: more than is on its way at once.
     std::string video(static_cast<std::size_t>(5 * seventhslide::sync::k_media_piece_bytes + 1000), '\0');

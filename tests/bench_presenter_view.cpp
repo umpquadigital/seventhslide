@@ -7,7 +7,6 @@
 
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_wait.hpp"
 #include "view_wake_count.hpp"
 
@@ -15,6 +14,7 @@
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
+#include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QEvent>
 #include <QImage>
@@ -57,7 +57,6 @@ TEST_CASE("bench: presenter view while nothing moves", "[.bench]")
     // Windows showing a still picture: how often each view is woken, and what
     // a wake costs the window's thread (its timer's event and the look at the
     // presenter that finds nothing new; the system's own wake is not in it).
-    seventhslide::test::ensure_qt_application();
     std::printf("\npresenter view while nothing moves (2 s, a still picture)\n");
     for (const int count : {1, 4, 16}) {
         ScenePresenter presenter;
@@ -114,7 +113,6 @@ TEST_CASE("bench: presenter view new pictures", "[.bench]")
     // to the end of the swap (where a driver may do the upload). Through whichever renderer the platform gives: under
     // Xvfb (SEVENTHSLIDE_TEST_WEBENGINE=1 QT_QPA_PLATFORM=xcb xvfb-run -a),
     // OpenGL; offscreen, the software one.
-    seventhslide::test::ensure_qt_application();
     ScenePresenter presenter;
     auto frame = plain_frame(seventhslide::scene::SceneMode::Video, 1920, 1080, "#000000");
     frame.video = seventhslide::scene::SceneVideoMedia{.source = "content 1",
@@ -181,7 +179,6 @@ TEST_CASE("bench: presenter view texture per picture", "[.bench]")
     // OpenGL where there is one (under Xvfb, llvmpipe), and Qt's Null
     // backend, which counts Qt's own work alone. Each frame waits for the
     // graphics to finish, so the upload is in it.
-    seventhslide::test::ensure_qt_application();
     std::printf("\npresenter view texture per picture\n");
     std::unique_ptr<QOffscreenSurface> surface(QRhiGles2InitParams::newFallbackSurface());
     for (const QRhi::Implementation backend : {QRhi::OpenGLES2, QRhi::Null}) {

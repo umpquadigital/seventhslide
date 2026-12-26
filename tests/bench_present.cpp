@@ -8,7 +8,6 @@
 
 #include "font_fixtures.hpp"
 #include "session_stacks.hpp"
-#include "test_qt_app.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/layout/overlay_layout.hpp>
@@ -101,7 +100,6 @@ SceneFrame layered_frame(seventhslide::session::Session& session)
 
 TEST_CASE("bench: presenting a frame", "[.bench]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     seventhslide::session::Session session(measurer);
