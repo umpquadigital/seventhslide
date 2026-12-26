@@ -775,7 +775,7 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
                     }
                 }
             }
-        } else if (sound && packet->stream_index == audio_index) {
+        } else {  // the sound's: any other was passed over above
             if (avcodec_send_packet(sound.get(), packet.get()) >= 0) {
                 while (avcodec_receive_frame(sound.get(), decoded.get()) >= 0) {
                     if (!resampler.set_up(*decoded)) {

@@ -379,7 +379,7 @@ void lay(const Node& n, DockState::Rect r, bool in_row, const std::string& path,
             fixed += size[k];
         }
         const int room = std::max(0, len - folded_total - controller_min);
-        if (fixed > room && fixed > 0) {
+        if (fixed > room) {
             const double scale = static_cast<double>(room) / fixed;
             for (int k = 0; k < count; ++k) {
                 if (k != flex && !folded(n.children[vis[k]])) {

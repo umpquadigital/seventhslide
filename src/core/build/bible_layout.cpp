@@ -510,15 +510,13 @@ std::vector<std::string> bible_upcoming_lines(const BibleChunkPlan& plan,
                                               bool citations_shown)
 {
     const std::size_t n = std::min(plan.plain_lines.size(), line_to_slide.size());
-    std::size_t from = 0;
-    bool own = false;
+    std::size_t from = 0;  // past the slide's last line; 0 when it has none
     for (std::size_t i = 0; i < n; ++i) {
         if (line_to_slide[i] == slide_index) {
             from = i + 1;
-            own = true;
         }
     }
-    if (!own || from >= n) {
+    if (from == 0 || from >= n) {
         return {};
     }
     std::size_t to = n;
