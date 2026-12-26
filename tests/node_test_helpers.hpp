@@ -37,7 +37,7 @@ namespace seventhslide::test::node_fixture {
 using seventhslide::link::LibrarySync;
 using seventhslide::link::SyncNode;
 using seventhslide::sync::Identity;
-using seventhslide::sync::MemberLog;
+using seventhslide::test::MemberLog;
 
 /// How a node's libraries go, beyond what every test node shares.
 struct NodeTimes {
@@ -172,11 +172,18 @@ public:
         return at && node_ && node_->hold(uid, *at) != nullptr;
     }
     /// Hold ``uid`` under a machine id new to it, in ``root``: as this
-    /// computer founds or joins it. Kept there from now on.
+    /// computer founds it. Kept there from now on.
     LibrarySync* hold_new(const std::string& uid, const std::filesystem::path& root)
     {
         roots_.insert_or_assign(uid, root);
         return node_->hold_new(uid, root);
+    }
+    /// Hold the library ``invite`` is for, as this computer joins it, in
+    /// ``root``. Kept there from now on.
+    LibrarySync* hold_joining(const seventhslide::sync::Invite& invite, const std::filesystem::path& root)
+    {
+        roots_.insert_or_assign(invite.library, root);
+        return node_->hold_joining(invite, root);
     }
     /// Let go of ``uid`` for good (``SyncNode::forget``): its folder is left
     /// as it is, and kept nowhere from now on.
@@ -242,7 +249,7 @@ struct Joined {
 
 /// ``founder`` invites with ``admin`` as the app does (on the library's
 /// thread), and ``joiner`` joins by that invite in a new library folder at
-/// ``root``, as the app does: held under a new machine id, its join entry
+/// ``root``, as the app does: held under the machine id the invite gives it, its join entry
 /// written on its library's thread, then Reach looks for the computers the
 /// invite names. Each wait is ``ms`` at most.
 inline Joined join_by_invite(NodeHost& founder, const std::string& uid, const seventhslide::crypto::SigningKey& admin,
@@ -263,12 +270,12 @@ inline Joined join_by_invite(NodeHost& founder, const std::string& uid, const se
     if (!invited || !invited->value("ok", false)) {
         return {nullptr, "the invite failed: " + (invited ? invited->value("error", std::string()) : "no answer")};
     }
-    auto* lib = joiner.hold_new(uid, root);
+    const auto code = invited->value("code", std::string());
+    auto* lib = joiner.hold_joining(seventhslide::sync::read_invite(code).invite, root);
     if (lib == nullptr) {
         joiner.forget(uid);
         return {nullptr, "the joiner could not hold the library"};
     }
-    const auto code = invited->value("code", std::string());
     const auto joined = run_on(
         *lib,
         [uid, code](seventhslide::sync::SyncStore& store, const Identity& me) {

@@ -452,9 +452,10 @@ TEST_CASE("A signage machine takes only the newest Send, sealed by an editor of 
     REQUIRE(settle_all({&net.church, &viewer}, net.host));
     REQUIRE(seventhslide::test::wait_until([&] {
         auto* lib = net.machine->node().library(net.uid());
-        return lib != nullptr && seventhslide::sync::read_members(lib->store(), net.uid()).find("viewer") != nullptr;
+        return lib != nullptr
+               && seventhslide::sync::read_members(lib->store(), net.uid()).find(viewer.me.machine) != nullptr;
     }));
-    offer(*from_server, net.uid(), send_of(net, mine.get(), "viewer"), viewer.me.key, mine);
+    offer(*from_server, net.uid(), send_of(net, mine.get(), viewer.me.machine), viewer.me.key, mine);
     CHECK(taken_nothing());
 
     // Sealed by an editor, and handed on by the server, which made none of it.
@@ -524,7 +525,7 @@ TEST_CASE("A Send sealed by a computer the machine's list does not name yet is t
     const auto edition = edition_of(net, net.host->node(), program.uid, net.id());
     auto* from_server = connection_to(net.host->node().link(), net.uid(), net.id());
     Computer late{"late", "Late PC"};
-    const auto send = send_of(net, edition.get(), "late");
+    const auto send = send_of(net, edition.get(), late.me.machine);
     offer(*from_server, net.uid(), send, late.me.key, edition);
     seventhslide::test::run_events_for(150);
     CHECK_FALSE(net.machine->node().editions()->taken(net.uid()));
@@ -534,7 +535,7 @@ TEST_CASE("A Send sealed by a computer the machine's list does not name yet is t
                  net.host.key(), net.host->port());
     REQUIRE(seventhslide::test::wait_until(
         [&] { return net.machine->playing() && net.machine->playing()->send == send.uid; }, 30000));
-    CHECK(net.machine->playing()->from == "late");
+    CHECK(net.machine->playing()->from == late.me.machine);
 }
 
 TEST_CASE("What one computer has not got of an edition comes from another that offers it",

@@ -493,8 +493,8 @@ void Machine::join(const std::string& code, std::function<void(json)> done)
     const auto root = options_.data / library::k_libraries_dirname / uid;
     std::error_code ec;
     const bool was_there = fs::exists(root, ec);
-    // Under a machine id new to the library, as any computer joins.
-    auto* lib = node_->hold_new(uid, root);
+    // Under the machine id its invite gives it, as any computer joins.
+    auto* lib = node_->hold_joining(invite.invite, root);
     if (lib == nullptr) {
         done(link::failure("This machine's id in the library could not be written in " + machines_->file().string() + "."));
         return;

@@ -22,6 +22,7 @@
 #include <seventhslide/sync/sync_store.hpp>
 
 #include "fault_store.hpp"
+#include "member_test_helpers.hpp"
 #include "sync_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -50,6 +51,7 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::test::link_fixture {
@@ -59,7 +61,9 @@ using seventhslide::db::Database;
 using seventhslide::link::Link;
 using seventhslide::sync::FolderStore;
 using seventhslide::sync::Identity;
-using seventhslide::sync::MemberLog;
+using seventhslide::test::machine_of;
+using seventhslide::test::MemberLog;
+using seventhslide::test::named;
 using seventhslide::sync::Numbered;
 using seventhslide::sync::Role;
 using seventhslide::sync::SyncEngine;
@@ -135,7 +139,7 @@ struct Computer {
     std::int64_t size = 0;
 
     Computer(const std::string& machine, const std::string& name, const QHostAddress& listen_on = QHostAddress::LocalHost)
-        : me{machine, name, SigningKey::generate()}, db(new_library()),
+        : me(named(machine, name)), db(new_library()),
           engine(db, store, media, me), link(me)
     {
         engine.set_piece_hashes(pieces);
@@ -456,6 +460,20 @@ inline void join_library(Computer& joiner, Computer& church, const MemberLog::Fo
 {
     join_through(joiner, church.uid, church.members().invite(role, k_expires, founded.admin), church.key(),
                  church.port());
+}
+
+/// ``work`` done with ``library``'s store, on its thread.
+inline void work_in(seventhslide::link::LibrarySync& library,
+                    std::function<void(seventhslide::sync::SyncStore&, const Identity&)> work)
+{
+    bool done = false;
+    library.run(
+        [work = std::move(work)](seventhslide::sync::SyncStore& store, const Identity& who) {
+            work(store, who);
+            return nlohmann::json{{"ok", true}, {"wrote", true}};
+        },
+        [&done](const nlohmann::json& reply) { done = reply.value("ok", false); });
+    REQUIRE(wait_until([&done] { return done; }));
 }
 
 }  // namespace seventhslide::test::link_fixture

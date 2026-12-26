@@ -70,7 +70,7 @@ ALLOWED = {
     "tests/test_signage_send.cpp": (5, "a Send that must not play, and a window that must not close"),
     "tests/test_signage_updates.cpp": (10, "the updater's looks, after which nothing must be asked for, installed, kept or said"),
     "tests/test_slide_editor_ui.cpp": (14, UI_SETTLES),
-    "tests/test_sync_app.cpp": (30, "the sync's holds, what must not come or end, a slow write, settles, and hidden shots"),
+    "tests/test_sync_app.cpp": (29, "the sync's holds, what must not come or end, a slow write, settles, and hidden shots"),
     "tests/test_theme_assets.cpp": (1, "a fourth finish that must not come"),
     "tests/test_theme_gallery_view.cpp": (12, UI_SETTLES),
     "tests/test_throttle.cpp": (3, "a call that must not come, and a rate over a second"),

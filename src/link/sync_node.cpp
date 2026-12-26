@@ -925,7 +925,16 @@ LibrarySync* SyncNode::hold(const std::string& uid, const std::filesystem::path&
 
 LibrarySync* SyncNode::hold_new(const std::string& uid, const std::filesystem::path& root)
 {
-    auto machine = library::new_machine_id();
+    return hold_under(uid, root, library::new_machine_id());
+}
+
+LibrarySync* SyncNode::hold_joining(const sync::Invite& invite, const std::filesystem::path& root)
+{
+    return hold_under(invite.library, root, sync::joined_id(invite.proof, identity().key.public_key()));
+}
+
+LibrarySync* SyncNode::hold_under(const std::string& uid, const std::filesystem::path& root, std::string machine)
+{
     if (!options_.machines.set_machine_id_in(uid, machine)) {
         qCWarning(lc_node).noquote() << "This computer's machine id in library" << q(uid.substr(0, 8))
                                      << "could not be kept in" << q(options_.machines.file().string());
@@ -1063,7 +1072,7 @@ void SyncNode::refresh(const std::string& uid, std::optional<std::filesystem::pa
         // under way beside it (``hold``). One that had moved already is only
         // taken, and keeps its id (``LibrarySync::start_over``).
         const auto from = now->machine();
-        const auto machine = library::new_machine_id();
+        const auto machine = sync::moved_id(from, identity().key.public_key());
         if (!options_.machines.start_move_in(uid, from, machine)) {
             finish(false, "This computer's machine id in the library could not be kept in "
                               + options_.machines.file().string() + ".");
@@ -1322,6 +1331,16 @@ try {
     const auto& list = *view->members.now();
     const auto* self = list.find(me.machine);
     if (self == nullptr || self->removed) {
+        return;
+    }
+    // A code used again after this computer's copy was deleted gives it the
+    // machine id it had. What it wrote under that comes first: an entry
+    // written here before would take a number used already.
+    const auto own = list.heads.find(me.machine);
+    if (std::ranges::any_of(link_->peers(), [&](const Peer* peer) {
+            return peer->their_last(uid, sync::Numbered::Members, me.machine)
+                   > (own != list.heads.end() ? own->second : 0);
+        })) {
         return;
     }
     const auto wrote = [this](const QString& what) {

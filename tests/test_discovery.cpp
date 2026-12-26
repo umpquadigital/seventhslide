@@ -346,7 +346,7 @@ TEST_CASE("Keys announced by the thousand push out no computer of a library, onl
         office = gone.key().fingerprint();
     }
     REQUIRE(settle({&church, &laptop}));
-    REQUIRE(laptop.list().find("office") != nullptr);
+    REQUIRE(laptop.list().find(machine_of("office")) != nullptr);
     auto* to_church = laptop.link.peer_with(church.key());
     REQUIRE(to_church != nullptr);
 
@@ -454,7 +454,7 @@ TEST_CASE("An address that answers with another key is tried again only after a 
     pretend.members().set_addresses({"127.0.0.1:" + std::to_string(church.port())});
     pretend.changed(church.uid);
     REQUIRE(settle({&church, &laptop, &pretend}));
-    REQUIRE(laptop.list().find("pretend") != nullptr);
+    REQUIRE(laptop.list().find(machine_of("pretend")) != nullptr);
     drop_all({&church, &laptop, &pretend});
     church.link.remove_library(church.uid);  // the church itself is not wanted here
 
@@ -640,7 +640,7 @@ TEST_CASE("A computer invited at an address is reached out to, and nothing else 
         REQUIRE(wait_until([&] { return far.store.sequences(Numbered::Changes, "church").size() == 1; }));
         REQUIRE(settle({&church, &far}));
         INFO("church closed: " << why(church) << "; far closed: " << why(far));
-        CHECK(church.list().find("far") != nullptr);
+        CHECK(church.list().find(machine_of("far")) != nullptr);
         CHECK(far.file("images/ab12.png") == "lilies");
         // Nobody is waited for there now (at its next look), and it stays so
         // after a restart.
@@ -696,7 +696,7 @@ TEST_CASE("A computer invited at an address is still waited for after a restart"
     church.share(church.uid);
     REQUIRE(wait_until([&] { return far.store.sequences(Numbered::Changes, "church").size() == 1; }));
     REQUIRE(settle({&church, &far}));
-    CHECK(church.list().find("far") != nullptr);
+    CHECK(church.list().find(machine_of("far")) != nullptr);
     CHECK(wait_until([&] { return here.invite_addresses(church.uid, invite_id).empty(); }));
 }
 
@@ -715,8 +715,8 @@ TEST_CASE("An old computer's entry at an invited address leaves room for the one
     old.members().set_addresses({far_address});
     old.changed(church.uid);
     REQUIRE(settle({&church, &old}));
-    REQUIRE(church.list().find("old") != nullptr);
-    REQUIRE(church.list().find("old")->addresses == std::vector<std::string>{far_address});
+    REQUIRE(church.list().find(machine_of("old")) != nullptr);
+    REQUIRE(church.list().find(machine_of("old"))->addresses == std::vector<std::string>{far_address});
     church.link.peers().front()->close(QStringLiteral("the old server stops"));
     REQUIRE(settle({&church, &old}));
 
@@ -728,7 +728,7 @@ TEST_CASE("An old computer's entry at an invited address leaves room for the one
     here.set_invite_addresses(church.uid, invite_id, k_expires, {far_address});
     INFO("church closed: " << why(church));
     REQUIRE(wait_until([&] { return far.store.sequences(Numbered::Changes, "church").size() == 1; }));
-    REQUIRE(wait_until([&] { return church.list().find("far") != nullptr; }));
+    REQUIRE(wait_until([&] { return church.list().find(machine_of("far")) != nullptr; }));
     // Its invite used: nothing is waited for at its next look.
     CHECK(wait_until([&] { return here.invite_addresses(church.uid, invite_id).empty(); }));
 }
@@ -742,7 +742,7 @@ TEST_CASE("A computer of the library answering at an invited address is not the 
     const auto address = "127.0.0.1:" + std::to_string(there_already.port());
     join_library(there_already, church, founded, Role::Viewer);
     REQUIRE(settle({&church, &there_already}));
-    REQUIRE(church.list().find("there") != nullptr);
+    REQUIRE(church.list().find(machine_of("there")) != nullptr);
     church.link.peers().front()->close(QStringLiteral("to be reached again"));
     REQUIRE(settle({&church, &there_already}));
 
@@ -766,7 +766,7 @@ TEST_CASE("A computer of the library answering at an invited address is not the 
     join_through(late, church.uid, code, church.key(), church.port());
     REQUIRE(settle({&church, &late}));
     REQUIRE(wait_until([&] { return here->invite_addresses(church.uid, id).empty(); }));
-    CHECK(church.list().find("late") != nullptr);
+    CHECK(church.list().find(machine_of("late")) != nullptr);
 }
 
 TEST_CASE("A computer reaching out for an invite stops only for the library that came", "[discovery]")
@@ -958,7 +958,7 @@ TEST_CASE("Addresses further off wait for the network at the start, and give way
     church.members().set_addresses({"127.0.0.1:" + std::to_string(church.port())});
     church.changed();
     REQUIRE(settle({&church, &laptop, &far}));
-    REQUIRE(laptop.list().find("far")->addresses == std::vector<std::string>{"192.0.2.1:9"});
+    REQUIRE(laptop.list().find(machine_of("far"))->addresses == std::vector<std::string>{"192.0.2.1:9"});
     drop_all({&church, &laptop, &far});
 
     SECTION("at the start")
@@ -1102,7 +1102,7 @@ TEST_CASE("An address typed for a computer is tried first, kept, and checked", "
         }
         CHECK(Reach(laptop.link, file, quick_reach()).typed_addresses(fingerprint) == std::vector<std::string>{right});
         // On no list.
-        CHECK(laptop.list().find("server")->addresses == std::vector<std::string>{"192.0.2.1:9"});
+        CHECK(laptop.list().find(machine_of("server"))->addresses == std::vector<std::string>{"192.0.2.1:9"});
 
         // Cleared: gone, and not gone back to by way of where it was last reached.
         Reach again(laptop.link, file, quick_reach());
@@ -1187,8 +1187,8 @@ struct Apart {
         join(stage, church, founded, Role::Viewer);
         home.link.connect_to("127.0.0.1", church.port(), church.key());
         REQUIRE(settle({&church, &home, &stage}));
-        REQUIRE(home.list().find("stage") != nullptr);
-        REQUIRE(stage.list().find("home") != nullptr);
+        REQUIRE(home.list().find(machine_of("stage")) != nullptr);
+        REQUIRE(stage.list().find(machine_of("home")) != nullptr);
         drop_all({&church, &home, &stage});
     }
 };
@@ -1224,8 +1224,8 @@ TEST_CASE("Two members connected to a third are told where the other is, and rea
           == std::vector<std::string>{"127.0.0.1:" + std::to_string(home.port())});
     // Never put on a list.
     REQUIRE(settle({&church, &home, &stage}));
-    CHECK(home.list().find("stage")->addresses.empty());
-    CHECK(church.list().find("home")->addresses.empty());
+    CHECK(home.list().find(machine_of("stage"))->addresses.empty());
+    CHECK(church.list().find(machine_of("home"))->addresses.empty());
 }
 
 TEST_CASE("A computer that does not share its address is introduced to nobody, nor told of anyone",

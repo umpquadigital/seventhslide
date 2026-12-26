@@ -287,7 +287,7 @@ std::int64_t FolderStore::dropped_through(std::string_view machine)
     // fails until it is mended (each ``have`` closes its connection, and its
     // sync stops, saying why). As 0 it would let files let go of come back,
     // and sign a removed computer's ``files_kept`` from the wrong base
-    // (``MemberLog::files_here``).
+    // (``files_here``).
     const auto file = folder(Numbered::Changes) / std::string(machine) / "dropped";
     std::error_code ec;
     if (const auto status = std::filesystem::status(file, ec); status.type() == std::filesystem::file_type::not_found) {

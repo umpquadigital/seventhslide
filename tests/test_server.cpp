@@ -112,23 +112,23 @@ TEST_CASE("A computer joins a second library over its connection to the server",
     const auto second = std::make_shared<FolderStore>(laptop.root.path / "second" / "sync");
     FolderStore& second_store = *second;
     const auto second_media = laptop.root.path / "second" / "media";
-    laptop.link.add_library({school.uid, "laptop", second, second_media, {}, {}, {}});
+    laptop.link.add_library({school.uid, machine_of("laptop"), second, second_media, {}, {}, {}});
     MemberLog(second_store, laptop.me, school.uid).join(seventhslide::sync::read_invite(code));
     const auto read = seventhslide::sync::member_list(second_store, school.uid);
     REQUIRE(read.now() != nullptr);
-    const auto own = seventhslide::sync::own_invite(*read.now(), "laptop");
+    const auto own = seventhslide::sync::own_invite(*read.now(), machine_of("laptop"));
     REQUIRE(own.has_value());
     CHECK(laptop.link.connect_to("127.0.0.1", host->port(), host.key(), {{school.uid, own->entry}}) == connection);
     REQUIRE(settle_all({&laptop, &church, &school}, host));
     INFO("laptop closed: " << why(laptop));
     CHECK(laptop.link.peers().size() == 1);
-    CHECK(second_store.sequences(Numbered::Changes, "school") == std::vector<std::int64_t>{1});
+    CHECK(second_store.sequences(Numbered::Changes, machine_of("school")) == std::vector<std::int64_t>{1});
     CHECK(std::filesystem::exists(second_media / "videos" / "cd34.mp4"));
     CHECK(second_store.admin_keys().empty());  // a viewer's
     REQUIRE(host->library(school.uid) != nullptr);
     const auto held_list = seventhslide::sync::read_members(host->library(school.uid)->store(), school.uid);
-    REQUIRE(held_list.find("laptop") != nullptr);
-    CHECK(held_list.find("laptop")->role == Role::Viewer);
+    REQUIRE(held_list.find(machine_of("laptop")) != nullptr);
+    CHECK(held_list.find(machine_of("laptop"))->role == Role::Viewer);
 }
 
 TEST_CASE("The server hears the SeventhSlides on its network, and says which", "[server]")
@@ -516,7 +516,7 @@ TEST_CASE("The server's status shows what other computers named, with no control
              {"not_applied", list("Change file 2 from")},
              {"computers", json::array({json{{"name", "Pew" + escape},
                                              {"role", "viewer"},
-                                             {"machine", "pew"},
+                                             {"machine", machine_of("pew")},
                                              {"connected", true},
                                              {"typed_addresses", list("10.0.0.9:8766")}}})},
              {"invites", json::array({json{{"id", "1234" + escape},
@@ -528,7 +528,7 @@ TEST_CASE("The server's status shows what other computers named, with no control
     CHECK_THAT(state, ContainsSubstring("Problem: Change file 2 from]52;c;cm0gLXJmIH4K[2J"));
     CHECK(std::ranges::none_of(state, [](char c) { return static_cast<unsigned char>(c) < 0x20; }));
 
-    lib["waiting_on"] = json::array({json{{"machine", "laptop"}, {"name", "Laptop" + escape}}});
+    lib["waiting_on"] = json::array({json{{"machine", machine_of("laptop")}, {"name", "Laptop" + escape}}});
     const json status{{"server", json{{"name", "Server" + escape},
                                       {"version", "1.0"},
                                       {"started", ""},
@@ -597,8 +597,8 @@ TEST_CASE("Computers that never meet sync through the server", "[server]")
     REQUIRE(settle_all({&church, &laptop}, host));
     CHECK(church.sync().files_applied >= 1);
     CHECK(church.text("SELECT key FROM songs WHERE title = 'Amazing Grace'") == "A");
-    CHECK(host.computer(church.uid, "laptop")["connected"] == true);
-    CHECK_FALSE(host.computer(church.uid, "laptop")["last_heard"].get<std::string>().empty());
+    CHECK(host.computer(church.uid, machine_of("laptop"))["connected"] == true);
+    CHECK_FALSE(host.computer(church.uid, machine_of("laptop"))["last_heard"].get<std::string>().empty());
     // It passed all of that on, and wrote none of it.
     const auto holder = host.machine(church.uid);
     CHECK(church.store.sequences(Numbered::Changes, holder).empty());
@@ -704,8 +704,8 @@ TEST_CASE("Admin work at the server reaches the computers", "[server]")
     join_via(stage, uid, invite["code"], host);
     REQUIRE(settle_all({&church, &stage}, host));
     INFO("stage closed: " << why(stage));
-    REQUIRE(church.list().find("stage") != nullptr);
-    CHECK(church.list().find("stage")->role == Role::Viewer);
+    REQUIRE(church.list().find(machine_of("stage")) != nullptr);
+    CHECK(church.list().find(machine_of("stage"))->role == Role::Viewer);
     CHECK(stage.store.admin_keys().empty());
 
     const auto editor_code = church.members().invite(Role::Editor, k_expires, founded.admin);
@@ -714,10 +714,11 @@ TEST_CASE("Admin work at the server reaches the computers", "[server]")
 
     // A role, a removal and the size limit, each reaching the church.
     CHECK(host.admin(uid, {{"action", "role"}, {"computer", "Laptop"}, {"role", "viewer"}, {"password", k_passphrase}})["ok"] == true);
-    CHECK(host.admin(uid, {{"action", "role"}, {"computer", "laptop"}, {"role", "viewer"}, {"password", k_passphrase}})["error"]
+    CHECK(host.admin(uid, {{"action", "role"}, {"computer", machine_of("laptop")}, {"role", "viewer"},
+                           {"password", k_passphrase}})["error"]
           == "Laptop is a viewer already.");
     // The role and the admin key in one, as the Sync page's Edit card asks.
-    CHECK(host.admin(uid, {{"action", "role"}, {"computer", "laptop"}, {"role", "viewer"}, {"holds", true},
+    CHECK(host.admin(uid, {{"action", "role"}, {"computer", machine_of("laptop")}, {"role", "viewer"}, {"holds", true},
                            {"password", k_passphrase}})["ok"]
           == true);
     // A signage machine's invite; its role, once joined, is its for good,
@@ -725,11 +726,12 @@ TEST_CASE("Admin work at the server reaches the computers", "[server]")
     const auto for_sign = host.admin(uid, {{"action", "invite"}, {"role", "signage"}, {"password", k_passphrase}});
     REQUIRE(for_sign["ok"] == true);
     CHECK(seventhslide::sync::read_invite(for_sign["code"].get<std::string>()).invite.role == Role::Signage);
-    CHECK(host.admin(uid, {{"action", "role"}, {"computer", "stage"}, {"role", "signage"}, {"password", k_passphrase}})
+    CHECK(host.admin(uid, {{"action", "role"}, {"computer", machine_of("stage")}, {"role", "signage"},
+                           {"password", k_passphrase}})
               ["error"]
               .get<std::string>()
               .starts_with("A computer that holds the library does not become a signage machine"));
-    CHECK(host.admin(uid, {{"action", "role"}, {"computer", "stage"}, {"role", "projectionist"},
+    CHECK(host.admin(uid, {{"action", "role"}, {"computer", machine_of("stage")}, {"role", "projectionist"},
                            {"password", k_passphrase}})["error"]
           == "A computer is an editor, a viewer or a signage machine.");
     // An invite waiting, withdrawn by the start of its id.
@@ -745,21 +747,22 @@ TEST_CASE("Admin work at the server reaches the computers", "[server]")
                                             {"password", k_passphrase}});
     CHECK(withdrawn["invite"] == unused_id);
     CHECK(host.admin(uid, {{"action", "remove"}, {"computer", "Nobody"}, {"password", k_passphrase}})["error"].get<std::string>().starts_with("No computer"));
-    CHECK(host.admin(uid, {{"action", "remove"}, {"computer", "stage"}, {"password", k_passphrase}})["ok"] == true);
+    CHECK(host.admin(uid, {{"action", "remove"}, {"computer", machine_of("stage")}, {"password", k_passphrase}})["ok"]
+          == true);
     CHECK(host.admin(uid, {{"action", "limit"}, {"bytes", 50'000'000'000}, {"password", k_passphrase}})["ok"] == true);
     REQUIRE(settle_all({&church, &laptop}, host));
     const auto list = church.list();
-    CHECK(list.find("laptop")->role == Role::Viewer);
-    CHECK(list.find("laptop")->holds_admin_key);
+    CHECK(list.find(machine_of("laptop"))->role == Role::Viewer);
+    CHECK(list.find(machine_of("laptop"))->holds_admin_key);
     CHECK(list.invites_withdrawn.contains(unused_id));
-    CHECK(list.find("stage")->removed);
+    CHECK(list.find(machine_of("stage"))->removed);
     CHECK(list.size_limit == 50'000'000'000);
     CHECK(list.refused.empty());
     // Kept on the list for what it sent, and shown no more.
     const auto status = host->status();
     REQUIRE(status["libraries"].size() == 1);
     for (const auto& c : status["libraries"][0]["computers"]) {
-        CHECK(c["machine"] != "stage");
+        CHECK(c["machine"] != machine_of("stage"));
     }
     // Among the library's computers, that is: a connection still open is
     // said apart from them.
@@ -791,6 +794,43 @@ TEST_CASE("Admin work at the server reaches the computers", "[server]")
     CHECK_FALSE(church.members().unlock_admin(k_passphrase).has_value());
     CHECK(church.members().unlock_admin("the sparrows are fed").has_value());
     CHECK(church.list().refused.empty());
+}
+
+TEST_CASE("Admin work at the server says how many of each computer's files the server has", "[server]")
+{
+    KeptAtServer kept;
+    auto& church = kept.church;
+    auto& host = kept.host;
+    const auto& uid = church.uid;
+    Computer laptop{"laptop", "Laptop"};
+    join_via(laptop, uid, church.members().invite(Role::Editor, k_expires, kept.founded.admin), host);
+    REQUIRE(settle_all({&church, &laptop}, host));
+    laptop.engine.join(uid);
+    laptop.sync();
+    for (const auto* key : {"A", "B"}) {
+        laptop.db.exec(std::string("UPDATE songs SET key = '") + key + "' WHERE title = 'Amazing Grace'");
+        laptop.sync();
+        laptop.changed();
+    }
+    REQUIRE(settle_all({&church, &laptop}, host));
+    const auto machine = machine_of("laptop");
+    REQUIRE(host->library(uid)->store().sequences(Numbered::Changes, machine) == std::vector<std::int64_t>{1, 2});
+
+    const auto invite = host.admin(uid, {{"action", "invite"}, {"role", "editor"}, {"password", k_passphrase}});
+    REQUIRE(invite["ok"] == true);
+    CHECK(seventhslide::sync::read_invite(invite["code"].get<std::string>()).invite.files
+          == std::map<std::string, std::int64_t>{{"church", 1}, {machine, 2}});
+    const auto counted = [&] { return church.list().counted(machine); };
+    CHECK(counted() == seventhslide::sync::k_all_files);
+    REQUIRE(host.admin(uid, {{"action", "role"}, {"computer", machine}, {"role", "viewer"},
+                             {"password", k_passphrase}})["ok"]
+            == true);
+    REQUIRE(settle_all({&church, &laptop}, host));
+    CHECK(counted() == 2);
+    REQUIRE(host.admin(uid, {{"action", "remove"}, {"computer", machine}, {"password", k_passphrase}})["ok"] == true);
+    REQUIRE(settle_all({&church}, host));
+    CHECK(church.list().find(machine)->removed);
+    CHECK(counted() == 2);
 }
 
 TEST_CASE("The server comes back as it was, and lets a library go", "[server]")
@@ -1593,7 +1633,7 @@ namespace {
 /// song "It Is Well". Stopped.
 struct ApartServer {
     Computer church{"church", "Church PC"};
-    seventhslide::sync::Identity laptop{"laptop", "Laptop", SigningKey::generate()};
+    Identity laptop{named("laptop", "Laptop")};
     ServerHost host;
     std::optional<MemberLog::Founded> founded;
     std::string uid;
@@ -1618,13 +1658,14 @@ struct ApartServer {
         auto snapshot = seventhslide::test::read_snapshot(church.store, held);
         seventhslide::test::write_snapshot(store(), held, snapshot, church.me.key);
         store().drop_changes_through("church", church.store.sequences(Numbered::Changes, "church").back());
-        snapshot.machine = "laptop";
-        snapshot.files = {{"laptop", held.files + 1}};
-        snapshot.stamps = {{"laptop", seventhslide::sync::stamp_file(laptop.key, uid, "laptop", held.files + 1)}};
+        snapshot.machine = machine_of("laptop");
+        snapshot.files = {{machine_of("laptop"), held.files + 1}};
+        snapshot.stamps = {{machine_of("laptop"),
+                            seventhslide::sync::stamp_file(laptop.key, uid, machine_of("laptop"), held.files + 1)}};
         std::erase_if(snapshot.records, [](const auto& r) {
             return r.table == "songs" && r.document && r.document->value("title", std::string()) == "It Is Well";
         });
-        newer = {"laptop", held.files + 1};
+        newer = {machine_of("laptop"), held.files + 1};
         seventhslide::test::write_snapshot(store(), newer, snapshot, laptop.key);
         host.apart_retry_ms = 200;
     }

@@ -40,7 +40,6 @@ using seventhslide::sync::k_signed_as_computer;
 using seventhslide::sync::LogBook;
 using seventhslide::sync::LogEntry;
 using seventhslide::sync::LogReader;
-using seventhslide::sync::MemberLog;
 using seventhslide::sync::Numbered;
 using seventhslide::sync::Picture;
 using seventhslide::sync::read_invite;
@@ -54,7 +53,7 @@ const std::string k_library = "0123456789abcdef0123456789abcdef";
 
 Identity who(const std::string& machine)
 {
-    return {machine, machine, SigningKey::generate()};
+    return named(machine);
 }
 
 /// A store with a founded library in it, and its computers.
@@ -97,14 +96,14 @@ TEST_CASE("A computer's picture goes on the list with its name, and a later name
     MemberLog(lib.store, laptop, k_library).rename("Jane's PC", Picture{"song", "#2fb3a0", {}});
     auto list = read_members(lib.store, k_library);
     CHECK(list.refused.empty());
-    CHECK(list.find("laptop")->name == "Jane's PC");
-    CHECK(list.find("laptop")->picture == Picture{"song", "#2fb3a0", {}});
+    CHECK(list.find(machine_of("laptop"))->name == "Jane's PC");
+    CHECK(list.find(machine_of("laptop"))->picture == Picture{"song", "#2fb3a0", {}});
 
     MemberLog(lib.store, laptop, k_library).rename("Jane's PC", Picture{{}, {}, "iVBORw0KGgo="});
-    CHECK(read_members(lib.store, k_library).find("laptop")->picture.image == "iVBORw0KGgo=");
+    CHECK(read_members(lib.store, k_library).find(machine_of("laptop"))->picture.image == "iVBORw0KGgo=");
 
     MemberLog(lib.store, laptop, k_library).rename("Jane's PC");
-    CHECK(read_members(lib.store, k_library).find("laptop")->picture.empty());
+    CHECK(read_members(lib.store, k_library).find(machine_of("laptop"))->picture.empty());
 
     // A picture that is not one is none, and refuses nothing.
     CHECK(seventhslide::sync::picture_from_json({{"glyph", "song"}, {"colour", "red"}}).empty());
@@ -151,7 +150,7 @@ TEST_CASE("An answer comes after what it answers, whatever the clocks say", "[sy
     auto read = reader.read_new(lib.store);
     REQUIRE(read.size() == 2);
     CHECK(read[0].machine == "church");
-    CHECK(read[1].machine == "laptop");
+    CHECK(read[1].machine == machine_of("laptop"));
     CHECK(read[1].order == read[0].order + 1);
     CHECK(answer.order == 2);
 }
@@ -167,14 +166,14 @@ TEST_CASE("An entry ordered at the ceiling stops no later entry, and none larger
                                         {{k_signed_as_computer, &laptop.key}});
     };
     LogEntry ceiling;
-    ceiling.machine = "laptop";
+    ceiling.machine = machine_of("laptop");
     ceiling.sequence = 1;
     ceiling.order = seventhslide::sync::k_max_counter - 1;
     ceiling.time = "2026-11-05T15:00:00Z";
     ceiling.kind = "message";
     ceiling.text = "At the ceiling";
-    REQUIRE_NOTHROW(lib.gate().log_entry("laptop", 1, written(ceiling)));
-    lib.store.write(Numbered::Log, "laptop", 1, written(ceiling));
+    REQUIRE_NOTHROW(lib.gate().log_entry(machine_of("laptop"), 1, written(ceiling)));
+    lib.store.write(Numbered::Log, machine_of("laptop"), 1, written(ceiling));
 
     // Every computer's next entries are read, after it.
     const auto answer = LogBook(lib.store, lib.church, k_library).post_message("Below it");
@@ -192,14 +191,17 @@ TEST_CASE("An entry ordered at the ceiling stops no later entry, and none larger
     large.sequence = 4;
     large.order = 1;
     large.text = std::string(100 * 1000, 'a');
-    CHECK_THROWS_WITH(lib.gate().log_entry("laptop", 4, written(large)), ContainsSubstring("longer than any"));
+    CHECK_THROWS_WITH(lib.gate().log_entry(machine_of("laptop"), 4, written(large)),
+                      ContainsSubstring("longer than any"));
     large.kind = "changes";
     large.text.clear();
     large.items.assign(seventhslide::sync::k_most_log_items + 1, {"song", "u1", "Song", "changed", {}});
-    CHECK_THROWS_WITH(lib.gate().log_entry("laptop", 4, written(large)), ContainsSubstring("more items than any"));
+    CHECK_THROWS_WITH(lib.gate().log_entry(machine_of("laptop"), 4, written(large)),
+                      ContainsSubstring("more items than any"));
     large.items.assign(1, {"song", "u1", std::string(seventhslide::sync::k_largest_log_entry, 'a'), "changed", {}});
-    CHECK_THROWS_WITH(lib.gate().log_entry("laptop", 4, written(large)), ContainsSubstring("larger than any"));
-    lib.store.write(Numbered::Log, "laptop", 4, written(large));
+    CHECK_THROWS_WITH(lib.gate().log_entry(machine_of("laptop"), 4, written(large)),
+                      ContainsSubstring("larger than any"));
+    lib.store.write(Numbered::Log, machine_of("laptop"), 4, written(large));
     CHECK(LogReader(k_library).read_new(lib.store).size() == 3);
 
     // What a note names is cut to what any entry holds.
@@ -298,19 +300,22 @@ TEST_CASE("The gate lets in a log entry only from an editor that signed it", "[s
     lib.admit(sign, Role::Signage);
     auto gate = lib.gate();
 
-    CHECK_NOTHROW(gate.log_entry("laptop", 1, entry_text(laptop, 1)));
-    CHECK_THROWS_WITH(gate.log_entry("pew", 1, entry_text(pew, 1)), ContainsSubstring("may not"));
+    CHECK_NOTHROW(gate.log_entry(machine_of("laptop"), 1, entry_text(laptop, 1)));
+    CHECK_THROWS_WITH(gate.log_entry(machine_of("pew"), 1, entry_text(pew, 1)), ContainsSubstring("may not"));
     // A signage machine says nothing there either.
-    CHECK_THROWS_WITH(gate.log_entry("sign", 1, entry_text(sign, 1)), ContainsSubstring("may not"));
+    CHECK_THROWS_WITH(gate.log_entry(machine_of("sign"), 1, entry_text(sign, 1)), ContainsSubstring("may not"));
     // Not the computer it says; not the entry its name says; another library.
-    CHECK_THROWS_WITH(gate.log_entry("laptop", 1, entry_text(Identity{"laptop", "x", SigningKey::generate()}, 1)),
+    CHECK_THROWS_WITH(gate.log_entry(machine_of("laptop"), 1,
+                                     entry_text(Identity{machine_of("laptop"), "x", SigningKey::generate()}, 1)),
                       ContainsSubstring("not that computer's"));
-    CHECK_THROWS_WITH(gate.log_entry("laptop", 2, entry_text(laptop, 1)), ContainsSubstring("its name says"));
-    CHECK_THROWS_WITH(gate.log_entry("laptop", 1, entry_text(laptop, 1, "ffffffffffffffffffffffffffffffff")),
+    CHECK_THROWS_WITH(gate.log_entry(machine_of("laptop"), 2, entry_text(laptop, 1)),
+                      ContainsSubstring("its name says"));
+    CHECK_THROWS_WITH(gate.log_entry(machine_of("laptop"), 1,
+                                     entry_text(laptop, 1, "ffffffffffffffffffffffffffffffff")),
                       ContainsSubstring("another library"));
     // One this computer does not know yet may be let in later.
     const auto stranger = who("stranger");
-    CHECK_THROWS_AS(gate.log_entry("stranger", 1, entry_text(stranger, 1)), seventhslide::sync::NotYet);
+    CHECK_THROWS_AS(gate.log_entry(machine_of("stranger"), 1, entry_text(stranger, 1)), seventhslide::sync::NotYet);
 }
 
 TEST_CASE("A computer's notes under a machine id it left count while it may write under another", "[sync][log]")
@@ -319,22 +324,22 @@ TEST_CASE("A computer's notes under a machine id it left count while it may writ
     const auto laptop = who("laptop");
     lib.admit(laptop);
     const auto note = entry_text(laptop, 1);
-    const Identity again{"laptop-2", "laptop", laptop.key};
+    const Identity again = named("laptop-2", "laptop");
     SECTION("back as an editor: let in")
     {
         lib.admit(again);
-        CHECK_NOTHROW(lib.gate().log_entry("laptop", 1, note));
+        CHECK_NOTHROW(lib.gate().log_entry(machine_of("laptop"), 1, note));
     }
     SECTION("back as a viewer: refused, as a viewer's own")
     {
         lib.admit(again, Role::Viewer);
-        CHECK_THROWS_WITH(lib.gate().log_entry("laptop", 1, note), ContainsSubstring("may not"));
+        CHECK_THROWS_WITH(lib.gate().log_entry(machine_of("laptop"), 1, note), ContainsSubstring("may not"));
     }
     SECTION("off the list under every id: refused")
     {
         lib.admit(again);
-        lib.log.remove("laptop-2", lib.founded.admin);
-        CHECK_THROWS_WITH(lib.gate().log_entry("laptop", 1, note), ContainsSubstring("may not"));
+        lib.log.remove(machine_of("laptop-2"), lib.founded.admin);
+        CHECK_THROWS_WITH(lib.gate().log_entry(machine_of("laptop"), 1, note), ContainsSubstring("may not"));
     }
 }
 
@@ -459,7 +464,7 @@ TEST_CASE("The shared log moves while syncing is paused, and nothing else does",
     LogBook(laptop.store, laptop.me, laptop.uid).post_message("Thanks!");
     laptop.changed();
     REQUIRE(settle({&church, &laptop}));
-    CHECK(church.store.sequences(Numbered::Log, "laptop") == std::vector<std::int64_t>{1});
+    CHECK(church.store.sequences(Numbered::Log, machine_of("laptop")) == std::vector<std::int64_t>{1});
     LogReader reader(church.uid);
     const auto read = reader.read_new(church.store);
     REQUIRE(read.size() == 2);
@@ -481,8 +486,8 @@ TEST_CASE("The shared log is read again where it could not be: an entry that wil
     Library lib;
     const auto laptop = who("laptop");
     lib.admit(laptop);
-    lib.store.write(Numbered::Log, "laptop", 1, entry_text(laptop, 1));
-    const auto file = lib.dir.path / "sync" / "log" / "laptop" / "0000000001.json";
+    lib.store.write(Numbered::Log, machine_of("laptop"), 1, entry_text(laptop, 1));
+    const auto file = lib.dir.path / "sync" / "log" / laptop.machine / "0000000001.json";
     REQUIRE(std::filesystem::exists(file));
     LogReader reader(k_library);
     {
@@ -497,7 +502,7 @@ TEST_CASE("The shared log is read again where it could not be: an entry that wil
     REQUIRE(first.size() == 1);
     CHECK(first.front().sequence == 1);
 
-    lib.store.write(Numbered::Log, "laptop", 2, entry_text(laptop, 2));
+    lib.store.write(Numbered::Log, machine_of("laptop"), 2, entry_text(laptop, 2));
     {
         seventhslide::test::UnlistableFolder unlistable(lib.dir.path / "sync" / "log");
         REQUIRE(unlistable.unlistable());

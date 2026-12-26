@@ -529,28 +529,28 @@ TEST_CASE("A library's work, from the forms, reaches the computers", "[server][c
 
     // A computer: this one has nothing done to it, the others do.
     CHECK(model.computer_actions(now, uid, host.machine(uid)).empty());
-    auto of_stage = model.computer_actions(now, uid, "stage");
+    auto of_stage = model.computer_actions(now, uid, stage.me.machine);
     CHECK(labels_of(of_stage) == std::vector<std::string>{"Addresses…", "Make an Editor…", "Give the Admin Key…", "Remove…"});
-    CHECK(labels_of(model.computer_actions(now, uid, "laptop"))
+    CHECK(labels_of(model.computer_actions(now, uid, laptop.me.machine))
           == std::vector<std::string>{"Addresses…", "Make a Viewer…", "Remove…"});
 
     // The key, there and back.
     REQUIRE(submit(action_named(of_stage, "Give the Admin Key…")->form, {k_passphrase}).ok);
     REQUIRE(settle_all({&church, &laptop, &stage}, host));
-    CHECK(church.list().find("stage")->holds_admin_key);
+    CHECK(church.list().find(stage.me.machine)->holds_admin_key);
     now = look();
-    of_stage = model.computer_actions(now, uid, "stage");
+    of_stage = model.computer_actions(now, uid, stage.me.machine);
     CHECK(action_named(of_stage, "Give the Admin Key…") == nullptr);
     REQUIRE(submit(action_named(of_stage, "Stop Sending the Admin Key…")->form, {k_passphrase}).ok);
     REQUIRE(settle_all({&church, &laptop, &stage}, host));
-    CHECK_FALSE(church.list().find("stage")->holds_admin_key);
+    CHECK_FALSE(church.list().find(stage.me.machine)->holds_admin_key);
 
     // An address, here alone, and gone again.
     REQUIRE(submit(action_named(of_stage, "Addresses…")->form, {"stage.example.org"}).ok);
     now = look();
     const auto stage_row = [&] {
         for (const auto& row : seventhslide::server::computer_rows(now, uid)) {
-            if (row.machine == "stage") {
+            if (row.machine == stage.me.machine) {
                 return row;
             }
         }
@@ -559,14 +559,16 @@ TEST_CASE("A library's work, from the forms, reaches the computers", "[server][c
     };
     CHECK(stage_row().typed_addresses == std::vector<std::string>{"stage.example.org:8766"});
     CHECK(stage_row().role == "Viewer");
-    CHECK(action_named(model.computer_actions(now, uid, "stage"), "Addresses…")->form.fields.at(0).value == "stage.example.org:8766");
+    CHECK(action_named(model.computer_actions(now, uid, stage.me.machine), "Addresses…")->form.fields.at(0).value
+          == "stage.example.org:8766");
     REQUIRE(submit(action_named(of_stage, "Addresses…")->form, {""}).ok);
     now = look();
     CHECK(stage_row().typed_addresses.empty());
-    CHECK(church.list().find("stage")->addresses.empty());
+    CHECK(church.list().find(stage.me.machine)->addresses.empty());
 
     // A role, a size limit, a removal.
-    REQUIRE(submit(action_named(model.computer_actions(now, uid, "laptop"), "Make a Viewer…")->form, {k_passphrase}).ok);
+    REQUIRE(submit(action_named(model.computer_actions(now, uid, laptop.me.machine), "Make a Viewer…")->form,
+                   {k_passphrase}).ok);
     const auto& limit = action_named(of_library, "Size Limit…")->form;
     CHECK(limit.fields.at(0).value == "none");
     CHECK_THAT(submit(limit, {"lots", k_passphrase}).message, ContainsSubstring("is not a size"));
@@ -574,14 +576,14 @@ TEST_CASE("A library's work, from the forms, reaches the computers", "[server][c
     REQUIRE(submit(action_named(of_stage, "Remove…")->form, {k_passphrase}).ok);
     REQUIRE(settle_all({&church, &laptop}, host));
     auto list = church.list();
-    CHECK(list.find("laptop")->role == Role::Viewer);
+    CHECK(list.find(laptop.me.machine)->role == Role::Viewer);
     CHECK(list.size_limit == 50'000'000'000);
-    CHECK(list.find("stage")->removed);
+    CHECK(list.find(stage.me.machine)->removed);
     now = look();
     CHECK(action_named(model.library_actions(now, uid), "Size Limit…")->form.fields.at(0).value == "50.0 GB");
-    CHECK(model.computer_actions(now, uid, "stage").empty());  // removed
+    CHECK(model.computer_actions(now, uid, stage.me.machine).empty());  // removed
     CHECK(std::ranges::none_of(seventhslide::server::computer_rows(now, uid),
-                               [](const auto& row) { return row.machine == "stage"; }));
+                               [&](const auto& row) { return row.machine == stage.me.machine; }));
 
     // The password: its checks, then with the current one, then forgotten.
     const auto& change = action_named(of_library, "Change Password…")->form;

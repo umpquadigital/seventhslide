@@ -30,8 +30,8 @@
 //
 // A snapshot's index is let in when each count of a computer's change files
 // in it is that computer's word: the stamp of the last file counted, by the
-// key of a computer the list knows of, on it or off it, or one whose joining
-// it refused (``Members::key_of``; ``NotYet`` while none is known). Its
+// key of a computer the list knows of, on it, off it or never let on it
+// (``Members::key_of``; ``NotYet`` while none is known). Its
 // writer may have let go of every file it counts, and so may every computer
 // it reached: the stamps still say they were written. So every computer goes
 // by the newest snapshot, catching up, being apart, letting old files go and
@@ -49,14 +49,15 @@
 // A member list entry is let in when it is genuine: signed by the computer
 // it is from (a joining or moving one by the key the entry gives), of a size
 // an honest one is (``k_largest_member_entry``), a name entry naming a name
-// a computer may go by. A computer the list does not know joins by an invite
-// signed by an admin key given the list (``Members::admins``) that the
-// entry proves it holds; it moves from a machine id of its own; or, while the
-// list here is not founded, it founds the library its own invite names
+// a computer may go by. A computer the list does not know comes in by its
+// first entry alone (``detail::added_by``): it joins by an invite signed by an
+// admin key given the list (``Members::admins``) that the entry proves it
+// holds; it moves from a machine id known here as its own; or, while the list
+// here is not founded, it founds the library its own invite names
 // (``Invite::founding``). Whether an entry counts is the list's to resolve
 // (``read_members``), the same on every computer; the gate does not judge it
 // by the list as this computer has it now. So it lets in what a computer
-// wrote whose join or move does not count (``Members::key_of``), too: other
+// wrote whose join or move does not count (``Members::never_on``), too: other
 // computers may have counted it, and what they wrote since waits for it.
 //
 // A shared log entry (``shared_log.hpp``) is let in when its writer signed
@@ -113,9 +114,18 @@ struct NotYet : std::runtime_error {
 /// Reading is ``refresh``'s alone, each file's label once, and may take a
 /// while (a store holds many files): it runs off the window's thread, so a
 /// gate asking ``up_to`` on any thread reads nothing.
+///
+/// Of a snapshot it knows also what each writer's files in it were made on top
+/// of (``WriterFiles::built_on``): that is its word for the last of them, as
+/// long as the list counts that one.
 class Vouches {
 public:
     explicit Vouches(SyncStore& store) : store_(store) {}
+
+    /// What a change file, or a snapshot, says its files were made on top of.
+    /// Safe on any thread.
+    void add(const FileLabel& label);
+    void add(const SnapshotLabel& label);
 
     /// Read the files stored since the last refresh. On any thread, one at a
     /// time; it does not throw.
@@ -138,6 +148,9 @@ private:
         std::map<std::int64_t, Seen> files;
         /// The highest of all its snapshots'.
         Seen snapshots;
+        /// What its snapshots say others' files were made on top of, by the
+        /// last of them.
+        std::map<FileId, Seen> built_on;
     };
     using Found = std::map<std::string, Writer>;
     /// What the files not read yet vouch for, into ``found``.
@@ -173,8 +186,11 @@ public:
 
     [[nodiscard]] const Members& members() const noexcept { return members_; }
 
-    /// Whether ``machine``'s change file ``sequence`` would count: by the
-    /// list, or on another computer's word.
+    /// How many of ``machine``'s change files count, from the first: by the
+    /// list, or on another computer's word. A signage machine's count on no
+    /// one's. Reads the vouches.
+    [[nodiscard]] std::int64_t counted(std::string_view machine) const;
+    /// Whether ``machine``'s change file ``sequence`` is one of them.
     [[nodiscard]] bool may_count(std::string_view machine, std::int64_t sequence) const;
 
     /// ``machine``'s change file ``sequence``, read and checked (of a newer
@@ -230,10 +246,10 @@ public:
     void admin_key(std::string_view fingerprint, std::string_view text) const;
 
 private:
-    /// The member ``machine``. Throws ``NotYet``, for ``what``, while it is
-    /// not known here.
-    [[nodiscard]] const Member& writer(std::string_view machine, std::string_view what) const;
-    /// Refuse ``what`` unless ``machine`` is a member and signed it.
+    /// The key of ``machine``, on the list, off it, or never let on it. Throws
+    /// ``NotYet``, for ``what``, while none is known here.
+    [[nodiscard]] const crypto::PublicKey& writer(std::string_view machine, std::string_view what) const;
+    /// Refuse ``what`` unless ``machine`` is known here and signed it.
     void check_writer(const Envelope& envelope, std::string_view machine,
                       std::string_view what) const;
 

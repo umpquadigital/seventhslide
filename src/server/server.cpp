@@ -260,7 +260,7 @@ void Server::join(const std::string& code, std::function<void(json)> done)
     const auto root = options_.data / library::k_libraries_dirname / uid;
     std::error_code ec;
     const bool was_there = fs::exists(root, ec);
-    auto* lib = node_->hold_new(uid, root);
+    auto* lib = node_->hold_joining(invite.invite, root);
     if (lib == nullptr) {
         done({{"ok", false},
               {"error", "The server's id in the library could not be written in " + machines_->file().string() + "."}});
