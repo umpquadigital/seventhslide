@@ -187,7 +187,7 @@ Item {
                 topLeftRadius: Style.radiusLarge - 1
                 topRightRadius: Style.radiusLarge - 1
                 z: 10
-                Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: Style.border }
+                EdgeRule { color: Style.border }
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 16
@@ -272,7 +272,7 @@ Item {
                 Layout.preferredHeight: 34
                 color: Style.libraryTabsBg
                 z: 9
-                Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: Style.border }
+                EdgeRule { color: Style.border }
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 8
@@ -383,7 +383,7 @@ Item {
                 color: Style.headerBg
                 bottomLeftRadius: Style.radiusLarge - 1
                 bottomRightRadius: Style.radiusLarge - 1
-                Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 1; color: Style.border }
+                EdgeRule { atTop: true; color: Style.border }
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 8

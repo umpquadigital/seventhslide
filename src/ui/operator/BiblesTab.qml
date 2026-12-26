@@ -449,11 +449,8 @@ LibraryTab {
                     font.pixelSize: Style.fontSmall
                     elide: Text.ElideRight
                 }
-                MouseArea {
+                ClickArea {
                     id: suggestHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
                     onEntered: tab.pointAtSuggestion(suggestHover, suggestRow.index)
                     onPositionChanged: tab.pointAtSuggestion(suggestHover, suggestRow.index)
                     onClicked: tab.acceptSuggestion(String(suggestRow.modelData))

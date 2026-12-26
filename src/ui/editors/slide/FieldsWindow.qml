@@ -217,7 +217,7 @@ Item {
                     Text { visible: !root.tokensOnly; width: well.usedW; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Used"); color: Style.textSoft; font.pixelSize: Style.fontBody; font.bold: true }
                     Text { width: well.plusW; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Insert"); color: Style.textSoft; font.pixelSize: Style.fontBody; font.bold: true }
                 }
-                Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: Style.groupRule }
+                EdgeRule {}
             }
 
             ListView {

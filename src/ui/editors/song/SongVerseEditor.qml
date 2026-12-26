@@ -46,7 +46,6 @@ WellPane {
             color: Style.text
             font.pixelSize: Style.fontBody
             wrapMode: TextEdit.Wrap
-            selectByMouse: true
             textFormat: TextEdit.RichText
             onTopPaddingChanged: Qt.callLater(verseEditor.panel.refreshVerseEditorChrome)
             // Keep the cursor in view as it moves past either edge.

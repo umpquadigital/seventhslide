@@ -372,12 +372,10 @@ Flickable {
                 x: 9
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
-                Image {
+                Glyph {
+                    side: 13
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 13
-                    height: 13
                     source: tag.row ? Icons.url(tag.row.icon, tag.isPicked ? words.ink : tag.tint, 2.2) : ""
-                    sourceSize: Qt.size(13, 13)
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
