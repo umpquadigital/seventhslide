@@ -9,7 +9,6 @@
 #include "seventhslide/render/static_assets.hpp"
 #include "seventhslide/scene/scene_frame.hpp"
 
-#include <QColor>
 #include <QImage>
 #include <QMutex>
 #include <QWaitCondition>

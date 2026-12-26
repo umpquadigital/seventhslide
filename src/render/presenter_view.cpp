@@ -6,6 +6,7 @@
 #endif
 #include <seventhslide/render/scene_presenter.hpp>
 
+#include <QImage>
 #include <QMetaObject>
 #include <QQuickWindow>
 #include <QSGSimpleRectNode>

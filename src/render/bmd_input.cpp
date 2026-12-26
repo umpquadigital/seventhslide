@@ -7,9 +7,7 @@
 
 #include <QCoreApplication>
 
-#include <algorithm>
 #include <atomic>
-#include <cmath>
 #include <cstring>
 #include <mutex>
 #include <utility>

@@ -14,20 +14,13 @@
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/scene/paint_order.hpp>
 
-#include <QBrush>
 #include <QPainter>
-#include <QPainterPath>
-#include <QPen>
-#include <QString>
 #include <QTransform>
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
 
 namespace seventhslide::render {
 

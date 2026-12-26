@@ -5,6 +5,7 @@
 #include <seventhslide/render/element_raster_cache.hpp>
 #include <seventhslide/render/media_painter.hpp>
 
+#include <QColor>
 #include <QImageReader>
 #include <QString>
 

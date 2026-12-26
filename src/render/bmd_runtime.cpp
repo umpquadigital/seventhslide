@@ -4,7 +4,6 @@
 
 #include "DeckLinkAPIVersion.h"
 
-#include <algorithm>
 #include <mutex>
 #include <string_view>
 #include <utility>
