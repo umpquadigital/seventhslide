@@ -438,7 +438,8 @@ TEST_CASE("Images and image folders saved as Freeform show as they play", "[app]
         QImage last;
         // Its picture is decoded off this thread: until it is in, black.
         REQUIRE(seventhslide::test::wait_until([&] {
-            last = facade.library_show().outputPreviews()->render_output_preview(out, QSize(320, 180), slide);
+            last = finish_preview(
+                facade.library_show().outputPreviews()->prepare_output_preview(out, QSize(320, 180), slide));
             return !last.isNull() && !seventhslide::test::near_black(last.pixel(160, 90), 12);
         }, 5000));
         return last;

@@ -136,8 +136,8 @@ TEST_CASE("Qt WebEngine draws a page off screen for the outputs", "[webengine][.
     REQUIRE(facade.library_show().live()->playWebPage(saved.value(QStringLiteral("id")).toLongLong()));
     const auto out_id = QString::fromStdString(facade.library_show().session().primary_output()->id);
     REQUIRE(wait_until([&] {
-        const QImage preview =
-            facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90));
+        const QImage preview = finish_preview(
+            facade.library_show().outputPreviews()->prepare_output_preview(out_id, QSize(160, 90)));
         return !preview.isNull() && preview.pixelColor(80, 45) == QColor(Qt::blue);
     }));
 }

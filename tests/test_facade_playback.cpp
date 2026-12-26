@@ -1289,8 +1289,8 @@ TEST_CASE("SessionFacade playVideo loads mpv frames", "[app][mpv]")
     // The centre of the contain-fitted clip turns from the black plate to the
     // clip's blue once mpv has decoded a frame.
     const auto centre_is_clip = [&] {
-        const QImage preview = facade.library_show().outputPreviews()->render_output_preview(
-            QStringLiteral("out-main"), QSize(160, 90));
+        const QImage preview = finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(
+            QStringLiteral("out-main"), QSize(160, 90)));
         if (preview.isNull()) {
             return false;
         }
@@ -2594,8 +2594,8 @@ TEST_CASE("A video object plays in its box, on show or on a click", "[app][mpv][
     // Its picture comes into its box: the right half blue, the left not.
     const auto shows_clip = [&] {
         QCoreApplication::processEvents();
-        const QImage preview = facade.library_show().outputPreviews()->render_output_preview(
-            QStringLiteral("out-main"), QSize(160, 90));
+        const QImage preview = finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(
+            QStringLiteral("out-main"), QSize(160, 90)));
         if (preview.isNull()) {
             return false;
         }

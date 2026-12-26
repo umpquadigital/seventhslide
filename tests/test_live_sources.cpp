@@ -459,7 +459,7 @@ QColor shown_on_main(SessionFacade& facade)
 {
     auto& show = facade.library_show();
     const auto id = QString::fromStdString(show.session().primary_output()->id);
-    return centre(show.outputPreviews()->render_output_preview(id, QSize(160, 90)));
+    return centre(finish_preview(show.outputPreviews()->prepare_output_preview(id, QSize(160, 90))));
 }
 
 }  // namespace
@@ -528,7 +528,8 @@ TEST_CASE("Each output's theme says what a lost live source shows there", "[app]
         return facade.library_show().outputSettings()->getOutputSettings(name).value(QStringLiteral("id")).toString();
     };
     const auto shown = [&](const QString& name) {
-        return centre(facade.library_show().outputPreviews()->render_output_preview(output_id(name), QSize(160, 90)));
+        return centre(finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(
+            output_id(name), QSize(160, 90))));
     };
     // The stream lets go of a lost source; the room holds it.
     set_signal_loss(facade, QStringLiteral("Stream"), QStringLiteral("clear"));
