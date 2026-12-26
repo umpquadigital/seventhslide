@@ -160,7 +160,7 @@ ALLOWED = {
     "test_ui_dock.cpp": (1150, 0, "settles after clicks, keys and drags, its own and the click and "
                                   "drag helpers' (ui_test_helpers.hpp), a window let draw, and the "
                                   "time a submenu waits before it closes"),
-    "test_ui_far_drags.cpp": (1930, 0, UI_SETTLES),
+    "test_ui_far_drags.cpp": (1880, 0, UI_SETTLES),
     "test_ui_gallery_size.cpp": (110, 0, "settles after clicks and drags, the click and drag "
                                          "helpers' (ui_test_helpers.hpp)"),
     "test_ui_keyboard.cpp": (240, 0, "the click helper's settles"),
@@ -171,10 +171,10 @@ ALLOWED = {
     "test_ui_mixer.cpp": (470, 0, UI_SETTLES),
     "test_ui_output_general.cpp": (120, 0, UI_SETTLES),
     "test_ui_programs.cpp": (1630, 0, UI_SETTLES),
-    "test_ui_selection.cpp": (910, 0, UI_SETTLES),
+    "test_ui_selection.cpp": (710, 0, UI_SETTLES),
     "test_ui_shows.cpp": (150, 0, UI_SETTLES),
     "test_ui_song_editor.cpp": (1560, 0, UI_SETTLES),
-    "test_ui_stack_drop.cpp": (680, 0, UI_SETTLES),
+    "test_ui_stack_drop.cpp": (530, 0, UI_SETTLES),
     "test_ui_timers.cpp": (210, 0, "settles after clicks (the click helper's, "
                                    "ui_test_helpers.hpp)"),
     "test_ui_unified_controls.cpp": (150, 0, UI_SETTLES),

@@ -44,9 +44,7 @@ TEST_CASE("Selecting songs in the library", "[ui][selection]")
     BuiltFacade facade(dir.path);
     const Library& lib = facade.lib;
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 0));
-    QTest::qWait(50);
+    QObject* panel = ui.open_library_tab(0);
     QQuickItem* list = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
     REQUIRE(list != nullptr);
     auto* w = ui.window();
@@ -105,9 +103,7 @@ TEST_CASE("Selecting Bible verses in the library", "[ui][selection]")
     const seventhslide::test::TempDir dir;
     BuiltFacade facade(dir.path);
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 2));
-    QTest::qWait(50);
+    QObject* panel = ui.open_library_tab(2);
     QQuickItem* list =
         list_view_of(panel, facade.bibles()->property("bibleVerses").value<QObject*>());
     REQUIRE(list != nullptr);
@@ -202,9 +198,7 @@ TEST_CASE("Selecting images in the media browser", "[ui][selection]")
     facade.media()->setMediaViewMode(mode);
     INFO("view " << mode.toStdString());
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 4));
-    QTest::qWait(50);
+    QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
     QObject* model = facade.media()->browser(seventhslide::db::MediaKind::Image);
     QQuickItem* list = list_view_of(browser, model);
@@ -279,9 +273,7 @@ TEST_CASE("Selecting Freeform items in the library", "[ui][selection]")
     }
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 1));
-    QTest::qWait(50);
+    QObject* panel = ui.open_library_tab(1);
     QQuickItem* list = list_view_of(panel, facade.freeformLibrary()->property("browser").value<QObject*>());
     REQUIRE(list != nullptr);
     REQUIRE(list->property("count").toInt() == 3);

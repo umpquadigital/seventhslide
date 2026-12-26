@@ -134,16 +134,13 @@ TEST_CASE("A media browser entry dragged far from where it was still drops", "[u
     facade.refresh_library();
     facade.media()->setMediaViewMode(mode);
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 4));
-    QTest::qWait(50);
+    QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     REQUIRE(list != nullptr);
     REQUIRE(list->inherits(icons ? "QQuickGridView" : "QQuickListView"));
     // The folder, then the files.
     REQUIRE(list->property("count").toInt() == count + 1);
-    laid_out(ui.window());
     if (icons) {
         // The icon view makes the tiles it shows, not one per file.
         const auto tiles = seventhslide::test::visible_qml_items_of(list, "MediaBrowserTile").size();
@@ -193,8 +190,7 @@ TEST_CASE("A media browser's entry shows a line where a drag beside it would lan
     facade.refresh_library();
     facade.media()->setMediaViewMode(mode);
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 4));
+    QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     REQUIRE(list != nullptr);
@@ -237,9 +233,7 @@ TEST_CASE("A media row dragged out of the Library shows its ghost over the panel
     facade.refresh_library();
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 4));
-    laid_out(qobject_cast<QQuickItem*>(panel)->window());
+    QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     REQUIRE(list != nullptr);
@@ -282,9 +276,7 @@ TEST_CASE("Several media rows dragged over the service say how many they are", "
     BuiltFacade facade(dir.path);
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 4));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     REQUIRE(list != nullptr);
@@ -327,9 +319,7 @@ TEST_CASE("A media entry held at the edge of its view scrolls it, and lands wher
     facade.refresh_library();
     facade.media()->setMediaViewMode(mode);
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 4));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
     auto* model = facade.media()->browser(seventhslide::db::MediaKind::Image);
     QQuickItem* list = list_view_of(browser, model);
@@ -394,9 +384,7 @@ TEST_CASE("A media entry let go goes into the folder that is lit, whatever slid 
     facade.refresh_library();
     facade.media()->setMediaViewMode(mode);
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 4));
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list = list_view_of(browser, facade.media()->browser(kind));
     REQUIRE(list != nullptr);

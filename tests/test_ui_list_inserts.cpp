@@ -341,12 +341,10 @@ TEST_CASE("A media row dragged to another place in its scrolled list moves there
     facade.media()->library_for(kind).setFolder(folder);
 
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel->setProperty("tabIndex", 4));
     auto* model = facade.media()->browser(kind);
     // Tall enough that the list shows rows clear of both edges that scroll a drag.
     ui.window()->resize(ui.window()->width(), 1400);
-    laid_out(ui.window());
+    QObject* panel = ui.open_library_tab(4);
     QQuickItem* list = list_view_of(panel, model);
     REQUIRE(list != nullptr);
     // The way up, then the files.

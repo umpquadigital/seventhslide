@@ -141,6 +141,16 @@ public:
         return {dialog, state};
     }
 
+    // The Library panel, showing its tab ``tab`` (an index into its ``tabs``) and
+    // laid out.
+    QObject* open_library_tab(int tab) const
+    {
+        QObject* panel = find_component("LibraryPanel");
+        REQUIRE(panel->setProperty("tabIndex", tab));
+        laid_out(window());
+        return panel;
+    }
+
     // The first instance of a QML-defined component made so far.
     [[nodiscard]] QObject* built_component(const char* name) const
     {
