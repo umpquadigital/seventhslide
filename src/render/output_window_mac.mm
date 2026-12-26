@@ -16,11 +16,6 @@ namespace seventhslide::render {
 
 namespace {
 
-/// Qt's NSWindow for ``window``; nil before Qt has made it (asking for its
-/// view would make it then, out of turn), until it is shown, or not under
-/// Cocoa.
-[[nodiscard]] NSWindow* ns_window(QWindow& window);
-
 /// Only Qt's Cocoa platform is the real desktop. Under another (offscreen, as
 /// the tests and a headless run use) winId() is not an NSView, and nothing is
 /// on a screen to keep awake.
@@ -29,7 +24,10 @@ namespace {
     return QGuiApplication::platformName() == QLatin1String("cocoa");
 }
 
-NSWindow* ns_window(QWindow& window)
+/// Qt's NSWindow for ``window``; nil before Qt has made it (asking for its
+/// view would make it then, out of turn), until it is shown, or not under
+/// Cocoa.
+[[nodiscard]] NSWindow* ns_window(QWindow& window)
 {
     if (!on_cocoa() || window.handle() == nullptr) {
         return nil;
