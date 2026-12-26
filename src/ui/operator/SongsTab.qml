@@ -58,8 +58,7 @@ LibraryTab {
     }
 
     function editSelected() {
-        if (tab.canEdit)
-            tab.songEditor().openLibrary(tab.selectedSongId)
+        tab.songEditor().openLibrary(tab.selectedSongId)
     }
 
     function convertChosen(id) {
@@ -113,22 +112,8 @@ LibraryTab {
         return qsTr("Permanently delete this song from the library?")
     }
 
-    /// Delete the selected songs, all of them or none: "" when they went,
-    /// else the refusal.
     function deleteSelected() {
-        if (!tab.canDelete)
-            return ""
-        const err = tab.session.library.deleteSongs(tab.selectedSongIds.slice())
-        if (err.length)
-            return err
-        tab.songSelection.clear()
-        return ""
-    }
-
-    function addToService() {
-        if (!tab.canAdd)
-            return
-        tab.applyLibraryPayload(tab.dragPayload())
+        return tab.session.library.deleteSongs(tab.selectedSongIds.slice())
     }
 
     function syncSongTitle() {
@@ -234,7 +219,7 @@ LibraryTab {
                 libraryTab: tab
                 key: songDelegate.songId
                 onDragStarted: function (x, y) {
-                    tab.beginLibAdd(tab.dragPayload(), tab.dragLabel(), songHover, x, y)
+                    tab.serviceHost.beginLibAddDrag(tab.dragPayload(), tab.dragLabel(), x, y)
                 }
                 onActivated: function (live) { tab.show.live.playSong(songDelegate.songId, live) }
             }

@@ -254,9 +254,24 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     REQUIRE(QMetaObject::invokeMethod(editor, "close"));
     REQUIRE(wait_until([&] { return !editor->property("visible").toBool(); }, 5000));
 
-    // Delete asks first, then deletes the selection.
+    // Delete asks first. Refused, it says why, and the song stays selected.
     click(w, centre_of(row_of(list, 4)));
     REQUIRE(panel->property("canDelete").toBool());
+    auto* database = facade.open_library().database();
+    database->exec("CREATE TEMP TRIGGER refuse BEFORE DELETE ON songs "
+                   "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
+    delete_confirmed(panel);
+    QObject* why = seventhslide::test::open_dialog(panel, "AppDialog");
+    REQUIRE(why != nullptr);
+    CHECK(why->property("title").toString() == QStringLiteral("Could not delete"));
+    CHECK_FALSE(why->property("blurb").toString().isEmpty());
+    const auto selected = active_tab(panel)->property("selectedSongIds").toList();
+    REQUIRE(selected.size() == 1);
+    CHECK(selected.front().toLongLong() == echo);
+    call(why, "close");
+    database->exec("DROP TRIGGER refuse");
+
+    // It deletes the selection, and nothing is selected then.
     delete_confirmed(panel);
     REQUIRE(wait_until(
         [&] {
@@ -2325,7 +2340,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
                                       Q_ARG(QVariant, false)));
     CHECK(panel->property("canAdd").toBool());
     QVariant payload;
-    REQUIRE(QMetaObject::invokeMethod(browser, "serviceAddPayload", Q_RETURN_ARG(QVariant, payload)));
+    REQUIRE(QMetaObject::invokeMethod(browser, "dragPayload", Q_RETURN_ARG(QVariant, payload)));
     CHECK(payload.toMap().value(QStringLiteral("kind")).toString() == QStringLiteral("web_folder"));
 
     // A drag of two pages says how many move.
@@ -2343,7 +2358,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
                                       Q_ARG(QVariant, QStringLiteral("Countdown"))));
     CHECK(browser->property("dragGhostLabel").toString() == QStringLiteral("2 items"));
     REQUIRE(QMetaObject::invokeMethod(browser, "clearDrag"));
-    // Duplicated and deleted from the tab, as its toolbar does.
+    // Duplicated and deleted from the tab.
     const int had = pages->rowCount();
     REQUIRE(QMetaObject::invokeMethod(browser, "selectItem", Q_ARG(QVariant, QVariant(second)),
                                       Q_ARG(QVariant, false)));

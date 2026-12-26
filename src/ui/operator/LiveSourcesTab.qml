@@ -117,11 +117,6 @@ LibraryTab {
                                             : root.selectedName
     }
 
-    function addToService() {
-        if (root.selectedKeys.length)
-            root.applyLibraryPayload(root.dragPayload())
-    }
-
     function createItem() {
         root.streamDialog().openNew()
     }
@@ -134,8 +129,7 @@ LibraryTab {
     }
 
     function editSelected() {
-        if (root.streamSelected)
-            root.streamDialog().openFor(root.selectedName, root.selectedUrl)
+        root.streamDialog().openFor(root.selectedName, root.selectedUrl)
     }
 
     function deleteText() {
@@ -145,14 +139,9 @@ LibraryTab {
     }
 
     function deleteSelected() {
-        if (!(root.streamSelected || root.deviceSpecificSelected))
-            return ""
-        const err = root.deviceSpecificSelected
+        return root.deviceSpecificSelected
                 ? root.session.liveLibrary.deleteDeviceSpecific(root.selectedName)
                 : root.session.liveLibrary.deleteStream(root.selectedUrl)
-        if (!err.length)
-            root.selection.clear()
-        return err
     }
 
     /// The stream dialog, made the first time it is asked for.
@@ -281,7 +270,7 @@ LibraryTab {
                 libraryTab: root
                 key: row.key
                 onDragStarted: function (x, y) {
-                    root.beginLibAdd(root.dragPayload(), root.dragLabel(), hover, x, y)
+                    root.serviceHost.beginLibAddDrag(root.dragPayload(), root.dragLabel(), x, y)
                 }
                 onActivated: function (live) {
                     root.play(row.key, live)
