@@ -1462,7 +1462,7 @@ TEST_CASE("The song editor's well keeps its size", "[ui][song-edit]")
     REQUIRE(books != nullptr);
     QQuickItem* author_view = seventhslide::test::list_view_of(dialog, authors);
     REQUIRE(author_view != nullptr);
-    CHECK(seventhslide::test::list_view_of(dialog, books) == nullptr);
+    CHECK(seventhslide::test::shown_view_of(dialog, books) == nullptr);
     const qreal height = author_view->height();
     CHECK(height > 0);
 
@@ -1493,7 +1493,7 @@ TEST_CASE("The song editor's well keeps its size", "[ui][song-edit]")
     CHECK(in_view(author_view, 0));
 
     show_list(ui, "Songbooks");
-    CHECK(seventhslide::test::list_view_of(dialog, authors) == nullptr);
+    CHECK(seventhslide::test::shown_view_of(dialog, authors) == nullptr);
     QQuickItem* book_view = seventhslide::test::list_view_of(dialog, books);
     REQUIRE(book_view != nullptr);
     books->pick(7);

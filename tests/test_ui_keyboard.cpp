@@ -1594,7 +1594,6 @@ TEST_CASE("Space plays and pauses the Controller's video or audio", "[ui][keyboa
     auto* service = qobject_cast<QQuickItem*>(ui.find_component("ServicePanel"));
     REQUIRE(service != nullptr);
     auto* rows = list_view_of(service, rundown.items());
-    REQUIRE(rows != nullptr);
     click(window, centre_of(row_of(rows, 1)));
     REQUIRE(service->property("hasListKeys").toBool());
     QTest::keyClick(window, Qt::Key_Space);

@@ -231,7 +231,6 @@ TEST_CASE("A file that comes into the Audio list above the rows showing leaves n
     auto* model = facade.media()->browser(seventhslide::db::MediaKind::Audio);
     laid_out(ui.window());
     QQuickItem* list = list_view_of(browser, model);
-    REQUIRE(list != nullptr);
 
     check_insert_above_view(list, *model, [&](int index) {
         const auto title = "Track " + three_digits(index - 1) + " a";
@@ -262,11 +261,9 @@ TEST_CASE("A song that comes into the Songs list above the rows showing leaves n
 
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    auto* model = facade.library()->property("songs").value<QAbstractItemModel*>();
-    REQUIRE(model != nullptr);
+    auto* model = facade.library()->songs();
     laid_out(ui.window());
     QQuickItem* list = list_view_of(panel, model);
-    REQUIRE(list != nullptr);
 
     SECTION("a new song")
     {
@@ -346,7 +343,6 @@ TEST_CASE("A media row dragged to another place in its scrolled list moves there
     ui.window()->resize(ui.window()->width(), 1400);
     QObject* panel = ui.open_library_tab(4);
     QQuickItem* list = list_view_of(panel, model);
-    REQUIRE(list != nullptr);
     // The way up, then the files.
     REQUIRE(model->rowCount() == 121);
     scroll_to(list, most_of(list) / 2);

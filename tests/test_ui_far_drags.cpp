@@ -137,7 +137,6 @@ TEST_CASE("A media browser entry dragged far from where it was still drops", "[u
     QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
-    REQUIRE(list != nullptr);
     REQUIRE(list->inherits(icons ? "QQuickGridView" : "QQuickListView"));
     // The folder, then the files.
     REQUIRE(list->property("count").toInt() == count + 1);
@@ -193,7 +192,6 @@ TEST_CASE("A media browser's entry shows a line where a drag beside it would lan
     QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
-    REQUIRE(list != nullptr);
     QQuickItem* entry = row_of(list, 0);
     const auto* line = entry->findChild<QQuickItem*>(QStringLiteral("mediaDropLine"));
     const auto* beside = row_of(list, 1)->findChild<QQuickItem*>(QStringLiteral("mediaDropLine"));
@@ -236,7 +234,6 @@ TEST_CASE("A media row dragged out of the Library shows its ghost over the panel
     QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
-    REQUIRE(list != nullptr);
     REQUIRE(list->property("count").toInt() == 3);
     auto* controller = qobject_cast<QQuickItem*>(ui.find_component("ControllerColumn"));
     REQUIRE(controller != nullptr);
@@ -279,11 +276,9 @@ TEST_CASE("Several media rows dragged over the service say how many they are", "
     QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
-    REQUIRE(list != nullptr);
     QObject* service = ui.find_component("ServicePanel");
     auto* rundown = facade.library_show().rundown();
     QQuickItem* rows = list_view_of(service, rundown->items());
-    REQUIRE(rows != nullptr);
 
     QQuickWindow* w = ui.window();
     seventhslide::test::click(w, centre_of(row_of(list, 1)));
@@ -323,7 +318,6 @@ TEST_CASE("A media entry held at the edge of its view scrolls it, and lands wher
     QObject* browser = browser_of(panel, "isImage");
     auto* model = facade.media()->browser(seventhslide::db::MediaKind::Image);
     QQuickItem* list = list_view_of(browser, model);
-    REQUIRE(list != nullptr);
     REQUIRE(list->property("count").toInt() == 40);
     const auto top = [&] { return list->property("contentY").toReal(); };
     const auto below = [&] { return list->property("contentHeight").toReal() - list->height() - top(); };
@@ -387,7 +381,6 @@ TEST_CASE("A media entry let go goes into the folder that is lit, whatever slid 
     QObject* panel = ui.open_library_tab(4);
     QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list = list_view_of(browser, facade.media()->browser(kind));
-    REQUIRE(list != nullptr);
     REQUIRE(list->property("count").toInt() == 4);
 
     const QPoint to = centre_of(row_of(list, 1));

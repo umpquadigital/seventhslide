@@ -225,9 +225,7 @@ TEST_CASE("Horizontal, the Outputs' cards stand side by side, scroll and reorder
     CHECK(now[2].name == "Lobby");
 
     // In a low panel the cards are lower, not cut off at its foot.
-    QQuickItem* list =
-        seventhslide::test::list_view_of(ui.window(), facade.library_show().outputsOn());
-    REQUIRE(list != nullptr);
+    QQuickItem* list = seventhslide::test::list_view_of(ui.window(), facade.library_show().outputsOn());
     const int total = static_cast<int>(panel->parentItem()->height()) - 1;
     layout->resizeLine(QString(), 0, 1, total - 120, total);
     seventhslide::test::laid_out(ui.window());

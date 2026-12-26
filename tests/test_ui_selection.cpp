@@ -45,8 +45,7 @@ TEST_CASE("Selecting songs in the library", "[ui][selection]")
     const Library& lib = facade.lib;
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(0);
-    QQuickItem* list = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
-    REQUIRE(list != nullptr);
+    QQuickItem* list = list_view_of(panel, facade.library()->songs());
     auto* w = ui.window();
     QObject* tab = need_qml_object(panel, "SongsTab");
     const auto selected = [tab] { return id_set(tab->property("selectedSongIds")); };
@@ -104,9 +103,7 @@ TEST_CASE("Selecting Bible verses in the library", "[ui][selection]")
     BuiltFacade facade(dir.path);
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(2);
-    QQuickItem* list =
-        list_view_of(panel, facade.bibles()->property("bibleVerses").value<QObject*>());
-    REQUIRE(list != nullptr);
+    QQuickItem* list = list_view_of(panel, facade.bibles()->bibleVerses());
     REQUIRE(list->property("count").toInt() == 5);
     auto* w = ui.window();
     const auto selected = [panel] {
@@ -152,7 +149,6 @@ TEST_CASE("Selecting items in the service", "[ui][selection]")
     QObject* column = ui.find_component("ServicePanel");
     QTest::qWait(50);
     QQuickItem* list = list_view_of(column, facade.library_show().rundown()->items());
-    REQUIRE(list != nullptr);
     auto* w = ui.window();
     const auto selected = [column] { return id_set(column->property("selectedItemIds")); };
     const auto current = [column] { return column->property("selectedItemId").toLongLong(); };
@@ -202,7 +198,6 @@ TEST_CASE("Selecting images in the media browser", "[ui][selection]")
     QObject* browser = browser_of(panel, "isImage");
     QObject* model = facade.media()->browser(seventhslide::db::MediaKind::Image);
     QQuickItem* list = list_view_of(browser, model);
-    REQUIRE(list != nullptr);
     // The folder, then a.png .. d.png.
     REQUIRE(list->property("count").toInt() == 5);
     // Tiles exist only for the icon view.
@@ -274,8 +269,7 @@ TEST_CASE("Selecting Freeform items in the library", "[ui][selection]")
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(1);
-    QQuickItem* list = list_view_of(panel, facade.freeformLibrary()->property("browser").value<QObject*>());
-    REQUIRE(list != nullptr);
+    QQuickItem* list = list_view_of(panel, facade.freeformLibrary()->browser());
     REQUIRE(list->property("count").toInt() == 3);
     QObject* browser = browser_of(panel, "isFreeform");
     auto* w = ui.window();
@@ -308,7 +302,6 @@ TEST_CASE("Dragging rundown rows reorders the service", "[ui][selection][drag]")
     QObject* column = ui.find_component("ServicePanel");
     QTest::qWait(50);
     QQuickItem* list = list_view_of(column, facade.library_show().rundown()->items());
-    REQUIRE(list != nullptr);
     auto* w = ui.window();
     const auto order = [&facade] {
         std::vector<qint64> out;

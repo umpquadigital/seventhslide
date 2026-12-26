@@ -82,7 +82,6 @@ QQuickItem* drawn(QQuickItem* root, const char* type)
 QQuickItem* strip_of(const OperatorUi& ui, QObject* model, int index)
 {
     QQuickItem* view = list_view_of(ui.window(), model);
-    REQUIRE(view != nullptr);
     return row_of(view, index);
 }
 
@@ -248,7 +247,6 @@ TEST_CASE("Horizontal, the Audio Mixer's faders run left to right", "[ui][audio]
 
     // The wheel over it scrolls the list: the level stays.
     QQuickItem* list = seventhslide::test::list_view_of(ui.window(), mixer.stacks());
-    REQUIRE(list != nullptr);
     REQUIRE(list->property("contentHeight").toReal() > list->height());
     seventhslide::test::wheel(ui.window(), centre_of(fader), -120);
     CHECK(QTest::qWaitFor([&] { return list->property("contentY").toReal() > 0; }, 5000));
@@ -389,7 +387,6 @@ TEST_CASE("The Audio Mixer's strips run down to the panel's foot", "[ui][audio]"
     auto* panel = qobject_cast<QQuickItem*>(ui.find_component("AudioMixerPanel"));
     REQUIRE(panel != nullptr);
     QQuickItem* strips = list_view_of(panel, facade.library_show().mixer()->stacks());
-    REQUIRE(strips != nullptr);
     REQUIRE(strips->height() > 0);
     const double foot = strips->mapToItem(panel, QPointF(0, strips->height())).y();
     CHECK(std::abs(foot - panel->height()) < 1.0);
