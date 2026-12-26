@@ -512,10 +512,13 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
         seventhslide::test::click(ui.window(), seventhslide::test::centre_of(button));
     };
     const auto enabled = [&](const char* name) { return visible_named(card, name)->isEnabled(); };
-    const auto heard = [&](nlohmann::json update) {
-        lobby.status["update"] = std::move(update);
+    const auto hear_again = [&] {
         facade.signageMachines()->refresh();
         QTest::qWait(20);
+    };
+    const auto heard = [&](nlohmann::json update) {
+        lobby.status["update"] = std::move(update);
+        hear_again();
     };
     CHECK(version() == "0.0.1");
     CHECK_THAT(hint("machineCheckRow"), ContainsSubstring("Up to date. Last checked"));
@@ -555,16 +558,14 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     CHECK_FALSE(updates->property("hoursSet").toBool());
     CHECK(visible_named(card, "updateHoursFrom") == nullptr);
     call(updates, "chooseHours", true);
-    facade.signageMachines()->refresh();
-    QTest::qWait(20);
+    hear_again();
     CHECK(told.back() == R"({"automatic":true,"hours":{"from":"02:00","to":"05:00"}})");
     REQUIRE(visible_named(card, "updateHoursFrom") != nullptr);
     // What is typed holds while the machine is heard again, and what is no
     // time is not sent.
     const auto sent = told.size();
     call(updates, "typeFrom", QStringLiteral("soon"));
-    facade.signageMachines()->refresh();
-    QTest::qWait(20);
+    hear_again();
     CHECK(updates->property("draftFrom") == QStringLiteral("soon"));
     call(updates, "keepHours");
     CHECK(told.size() == sent);
@@ -576,21 +577,18 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     call(updates, "keepHours");
     CHECK(told.size() == sent + 1);
     call(updates, "typeTo", QStringLiteral("6"));
-    facade.signageMachines()->refresh();
-    QTest::qWait(20);
+    hear_again();
     CHECK(updates->property("draftTo") == QStringLiteral("6"));
     CHECK(updates->property("hoursKept") == QStringLiteral("23:15-05:00"));
     call(updates, "resetHours");
     call(updates, "chooseHours", false);
-    facade.signageMachines()->refresh();
-    QTest::qWait(20);
+    hear_again();
     CHECK(told.back() == R"({"automatic":true,"hours":null})");
     CHECK_FALSE(updates->property("hoursSet").toBool());
 
     // Not by itself: no hours to set.
     press("machineAutoUpdateSwitch");
-    facade.signageMachines()->refresh();
-    QTest::qWait(20);
+    hear_again();
     CHECK(told.back() == R"({"automatic":false,"hours":null})");
     CHECK(visible_named(card, "updateHoursChoice") == nullptr);
 
@@ -622,8 +620,7 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     lobby.status = {{"app", "0.0.1"}};
     lobby.connected = false;
     lobby.other_protocol = true;
-    facade.signageMachines()->refresh();
-    QTest::qWait(20);
+    hear_again();
     CHECK(version() == "0.0.1");
     CHECK(hint("machineCheckRow") == "Too old to sync with this computer until it has updated.");
     CHECK_FALSE(enabled("machineCheckButton"));
@@ -637,8 +634,7 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     CHECK(visible_named(card, "updateHoursChoice") == nullptr);
     // One newer: this computer is what is updated.
     lobby.status = {{"app", "99.0.0"}};
-    facade.signageMachines()->refresh();
-    QTest::qWait(20);
+    hear_again();
     CHECK(version() == "99.0.0");
     CHECK(hint("machineCheckRow") == "Update SeventhSlide on this computer to sync with it.");
     CHECK(visible_named(card, "machineRelease") == nullptr);
@@ -646,8 +642,7 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     lobby.other_protocol = false;
     lobby.connected = true;
     lobby.status = {{"app", std::string(seventhslide::version_string())}, {"update", {{"state", "current"}}}};
-    facade.signageMachines()->refresh();
-    QTest::qWait(20);
+    hear_again();
     CHECK(version() == std::string(seventhslide::version_string()));
     CHECK(hint("machineCheckRow") == "Not checked yet.");
     CHECK(enabled("machineCheckButton"));
