@@ -52,17 +52,13 @@ ShowConsole::ShowConsole(QString id,
                                                     engine.advance(), library, this))
     , output_settings_(std::make_unique<OutputSettingsController>(engine.session(), engine.setup(),
                                                                   library, this))
-    , live_(std::make_unique<LiveController>(engine.session(), tabs.library, tabs.bibles,
-                                             tabs.freeform, tabs.media, tabs.web, tabs.live,
-                                             this))
+    , live_(std::make_unique<LiveController>(engine.session(), tabs, this))
     , output_previews_(std::make_unique<OutputPreviewController>(engine.session(), engine.playback(),
                                                                  engine.web_sources(),
                                                                  engine.live_sources(),
                                                                  engine.resources().previews(),
                                                                  id_, this))
-    , rundown_(std::make_unique<RundownController>(engine.session(), tabs.library, tabs.bibles,
-                                                   tabs.media, tabs.freeform, tabs.web, tabs.live,
-                                                   this))
+    , rundown_(std::make_unique<RundownController>(engine.session(), tabs, this))
     , sections_(std::make_unique<SectionController>(engine.session(), engine.advance(), this))
 {
     wire_controllers();

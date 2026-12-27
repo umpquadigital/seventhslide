@@ -15,22 +15,10 @@
 
 namespace seventhslide::app {
 
-LiveController::LiveController(session::Session& session,
-                               const LibraryController& library,
-                               const BibleLibraryController& bibles,
-                               FreeformLibraryController& freeform_library,
-                               const MediaController& media,
-                               const WebLibraryController& web_library,
-                               const LiveLibraryController& live_library,
-                               QObject* parent)
+LiveController::LiveController(session::Session& session, LibraryTabs tabs, QObject* parent)
     : QObject(parent)
     , session_(session)
-    , library_(library)
-    , bibles_(bibles)
-    , freeform_library_(freeform_library)
-    , media_(media)
-    , web_library_(web_library)
-    , live_library_(live_library)
+    , tabs_(tabs)
 {
 }
 
@@ -151,7 +139,7 @@ try {
 bool LiveController::playFreeform(qint64 freeform_id, bool live, const QString& stack_id)
 try {
     const auto stack = send_target(session_, stack_id);
-    auto content = stack ? freeform_library_.live_content(freeform_id) : std::nullopt;
+    auto content = stack ? tabs_.freeform.live_content(freeform_id) : std::nullopt;
     if (!content) {
         return false;
     }
@@ -166,7 +154,7 @@ try {
 bool LiveController::playSong(qint64 song_id, bool live, const QString& stack_id)
 try {
     const auto stack = send_target(session_, stack_id);
-    auto song = stack ? library_.song(song_id) : std::nullopt;
+    auto song = stack ? tabs_.library.song(song_id) : std::nullopt;
     if (!song) {
         return false;
     }
@@ -196,13 +184,13 @@ bool LiveController::playImageFolder(qint64 folder_id,
                                      const QString& stack_id)
 {
     return play_item(__func__, model::ContentKind::Image, live, stack_id,
-                     [&] { return media_.image_folder_data(folder_id); }, start_index);
+                     [&] { return tabs_.media.image_folder_data(folder_id); }, start_index);
 }
 
 bool LiveController::playWebPage(qint64 page_id, bool live, const QString& stack_id)
 {
     return play_item(__func__, model::ContentKind::Web, live, stack_id,
-                     [&] { return web_library_.item_data(page_id); });
+                     [&] { return tabs_.web.item_data(page_id); });
 }
 
 bool LiveController::playLiveSource(const QString& kind,
@@ -211,7 +199,7 @@ bool LiveController::playLiveSource(const QString& kind,
                                     const QString& stack_id)
 {
     return play_item(__func__, model::ContentKind::Live, live, stack_id,
-                     [&] { return live_library_.item_data(kind, name); });
+                     [&] { return tabs_.live.item_data(kind, name); });
 }
 
 bool LiveController::playVideo(const QString& filename,
@@ -242,7 +230,9 @@ bool LiveController::play_media_file(const char* entry,
         return false;
     }
     return play_item(entry, model::content_kind_from_string(db::media_item_type(kind)), live, stack_id,
-                     [&]() -> std::optional<nlohmann::json> { return media_.item_data(kind, fn, loop); });
+                     [&]() -> std::optional<nlohmann::json> {
+                         return tabs_.media.item_data(kind, fn, loop);
+                     });
 }
 
 bool LiveController::play_item(const char* entry,
@@ -278,8 +268,8 @@ bool LiveController::playBible(int verse_start,
     if (!stack) {
         return false;
     }
-    return play_bible_ref(bibles_.selectedBibleId(), bibles_.selectedBibleBook(),
-                          bibles_.selectedBibleChapter(), verse_start, verse_end,
+    return play_bible_ref(tabs_.bibles.selectedBibleId(), tabs_.bibles.selectedBibleBook(),
+                          tabs_.bibles.selectedBibleChapter(), verse_start, verse_end,
                           land_of(live), *stack);
 }
 
@@ -291,7 +281,7 @@ bool LiveController::play_bible_ref(qint64 bible_id,
                                     session::Land land,
                                     std::string stack_id)
 try {
-    auto passage = bibles_.bible_passage(bible_id, book_name, chapter, verse_start, verse_end);
+    auto passage = tabs_.bibles.bible_passage(bible_id, book_name, chapter, verse_start, verse_end);
     if (!passage) {
         return false;
     }
