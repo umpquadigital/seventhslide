@@ -36,7 +36,6 @@
 #include "signage_setup.hpp"
 #include "media_thumb_cache.hpp"
 #include "theme_thumb_cache.hpp"
-#include "output_settings_controller.hpp"
 #include "pointer_confinement.hpp"
 #include "profile_controller.hpp"
 #include "qvariant_json.hpp"

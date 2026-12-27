@@ -72,7 +72,6 @@ nlohmann::json SessionRemoteBridge::section_destinations() const
 CommandResult SessionRemoteBridge::invoke_setup_command(remote::Command command,
                                                         const nlohmann::json& a)
 {
-    using remote::Command;
     auto& show = facade_.library_show();
     const bool on = qb(a, "on");
     if (command == Command::OutputSetOn) {

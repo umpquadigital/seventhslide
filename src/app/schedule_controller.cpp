@@ -348,12 +348,12 @@ std::optional<freeform::Document> ScheduleController::load_freeform_document(std
     }
     const auto name = model::freeform_name_or_untitled(json::str_or(e->data, "name"));
     const auto* stored = json::member(e->data, "document");
-    auto doc = freeform::load_document(stored != nullptr ? *stored : nlohmann::json::object(), name);
+    const auto document = stored != nullptr ? *stored : nlohmann::json::object();
+    auto doc = freeform::load_document(document, name);
     if (!doc) {
         emit errorOccurred(tr("Cannot open \"%1\". %2")
                                .arg(QString::fromStdString(name),
-                                    QString::fromStdString(freeform::document_refusal(
-                                        stored != nullptr ? *stored : nlohmann::json::object()))));
+                                    QString::fromStdString(freeform::document_refusal(document))));
     }
     return doc;
 }

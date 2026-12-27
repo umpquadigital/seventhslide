@@ -92,7 +92,6 @@ QString sent_or(const nlohmann::json& args, const char* key, const std::string& 
 CommandResult SessionRemoteBridge::invoke_song_command(remote::Command command,
                                                        const nlohmann::json& a)
 {
-    using remote::Command;
     auto* library = facade_.library();
     WireIds ids(facade_.open_library().database());
 

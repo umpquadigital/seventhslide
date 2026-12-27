@@ -89,7 +89,6 @@ QVariantMap section_args(const nlohmann::json& args)
 CommandResult SessionRemoteBridge::invoke_service_command(remote::Command command,
                                                           const nlohmann::json& a)
 {
-    using remote::Command;
     // The library show's rundown, whatever the console shows.
     auto& show = facade_.library_show();
     const auto& session = show.session();

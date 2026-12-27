@@ -62,7 +62,7 @@ signals:
     void changed();
 
 private:
-    void on_reply(QNetworkReply* reply, const QString& version);
+    void on_reply(QNetworkReply* reply);
 
     QNetworkAccessManager network_;
     QUrl base_;

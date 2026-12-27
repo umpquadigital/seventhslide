@@ -18,17 +18,14 @@ nlohmann::json to_json(const QVariant& value)
         return value.toBool();
     case QMetaType::Int:
     case QMetaType::Short:
-        return value.toInt();
-    case QMetaType::UInt:
-    case QMetaType::UShort:
-        return value.toUInt();
-    // ``long`` is 64 bits on Linux and macOS, 32 on Windows.
     case QMetaType::Long:
     case QMetaType::LongLong:
-        return static_cast<std::int64_t>(value.toLongLong());
+        return value.toLongLong();
+    case QMetaType::UInt:
+    case QMetaType::UShort:
     case QMetaType::ULong:
     case QMetaType::ULongLong:
-        return static_cast<std::uint64_t>(value.toULongLong());
+        return value.toULongLong();
     case QMetaType::Float:
     case QMetaType::Double:
         return value.toDouble();
@@ -71,8 +68,6 @@ nlohmann::json to_json(const QVariant& value)
 QVariant to_qvariant(const nlohmann::json& value)
 {
     switch (value.type()) {
-    case nlohmann::json::value_t::null:
-        return {};
     case nlohmann::json::value_t::boolean:
         return value.get<bool>();
     case nlohmann::json::value_t::number_integer:
