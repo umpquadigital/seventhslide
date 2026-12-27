@@ -4702,6 +4702,25 @@ TEST_CASE("The Edit cues window keeps its place and what is in hand", "[ui][slid
         QTest::keyClick(quick, Qt::Key_Return);
         CHECK(draft() == "[D]Amazing grace");
     }
+    SECTION("The chord field shows the word the caret is in once a selection is let go of")
+    {
+        REQUIRE(cues->rename(QStringLiteral("[G]This [E]is")).isEmpty());
+        open();
+        QTest::keyClick(quick, Qt::Key_End, Qt::ShiftModifier);
+        REQUIRE(words->property("selectionEnd").toInt() == 7);
+        REQUIRE(chord->property("text").toString() == QStringLiteral("G"));
+        QTest::keyClick(quick, Qt::Key_Right);
+        CHECK(chord->property("text").toString() == QStringLiteral("E"));
+        for (int i = 0; i < 3; ++i) {
+            QTest::keyClick(quick, Qt::Key_Left, Qt::ShiftModifier);
+        }
+        REQUIRE(chord->property("text").toString() == QStringLiteral("E"));
+        QTest::keyClick(quick, Qt::Key_Left);
+        CHECK(chord->property("text").toString() == QStringLiteral("G"));
+        QTest::keyClick(quick, Qt::Key_Tab);
+        QTest::keyClick(quick, Qt::Key_Return);
+        CHECK(draft() == "[G]This [E]is");
+    }
     SECTION("A chord cleared takes no other with it")
     {
         REQUIRE(cues->rename(QStringLiteral("[E2] [F#m7] [A]")).isEmpty());

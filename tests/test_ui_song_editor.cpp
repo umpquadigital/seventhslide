@@ -891,6 +891,12 @@ TEST_CASE("The song editor's chord field takes Escape first", "[ui][song-edit]")
     CHECK(chord->property("text").toString() == QStringLiteral("G"));
     CHECK(text->property("activeFocus").toBool());
     CHECK(dialog->property("open").toBool());
+
+    // It shows the word the cursor is in once a selection is let go of.
+    REQUIRE(QMetaObject::invokeMethod(text, "select", Q_ARG(int, 0), Q_ARG(int, 13)));
+    REQUIRE(chord->property("text").toString() == QStringLiteral("G"));
+    QTest::keyClick(ui.window(), Qt::Key_Right);
+    CHECK(chord->property("text").toString().isEmpty());
 }
 
 TEST_CASE("The song editor's verse picker is worked by the mouse and from the keyboard", "[ui][song-edit]")

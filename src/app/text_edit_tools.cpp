@@ -285,7 +285,8 @@ QString VerseEditor::chordAt(QObject* edit) const
     if (!doc) {
         return {};
     }
-    return verse_chord_at(doc, edit->property("selectionStart").toInt());
+    const auto [start, end] = selection_range(edit);
+    return verse_chord_at(doc, start, end);
 }
 
 QVariantList VerseEditor::chordMarks(QObject* edit) const

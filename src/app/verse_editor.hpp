@@ -45,7 +45,8 @@ void delete_verse_break_at(QTextDocument* doc, int pos);
 [[nodiscard]] int place_after_verse_break(QTextDocument* doc, int pos);
 /// The whole slide break ``pos`` is in; ``pos`` .. ``pos`` when it is in none.
 [[nodiscard]] std::pair<int, int> verse_break_selection(const QTextDocument* doc, int pos);
-[[nodiscard]] QString verse_chord_at(const QTextDocument* doc, int pos);
+/// The chord that ``set_verse_chord`` changes, given the same ``start`` and ``end``.
+[[nodiscard]] QString verse_chord_at(const QTextDocument* doc, int start, int end);
 /// `{chord, label, color, position, length, bare}` - map to pixels with
 /// TextEdit.positionToRectangle. ``label`` shows ♯/♭; ``bare`` is a chord with
 /// no word under it.

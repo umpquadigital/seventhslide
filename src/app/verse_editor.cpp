@@ -855,20 +855,25 @@ std::pair<int, int> verse_break_selection(const QTextDocument* doc, int pos)
     return {block.position(), block.position() + block.length() - 1};
 }
 
-QString verse_chord_at(const QTextDocument* doc, int pos)
+QString verse_chord_at(const QTextDocument* doc, int start, int end)
 {
-    const QTextBlock block = doc->findBlock(pos);
+    const QTextBlock block = doc->findBlock(start);
     if (!block.isValid() || is_break_block(block)) {
         return {};
     }
-    for (const int at : {pos - 1, pos}) {
-        if (const QString chord = chord_on(doc, at); !chord.isEmpty()) {
+    if (start != end) {
+        trim_range(doc, start, end);
+        return start < end ? chord_on(doc, start) : QString();
+    }
+    if (const int holder = chord_holder_at(doc, start); holder >= 0) {
+        return chord_on(doc, holder);
+    }
+    for (const int at : {start - 1, start}) {
+        if (const QString chord = chord_on(doc, at); !chord.isEmpty() && !doc->characterAt(at).isSpace()) {
             return chord;
         }
     }
-    QTextCursor cursor(const_cast<QTextDocument*>(doc));
-    cursor.setPosition(std::max(0, pos));
-    return chord_of(cursor.charFormat());
+    return {};
 }
 
 QVariantList verse_chord_marks(const QTextDocument* doc)
