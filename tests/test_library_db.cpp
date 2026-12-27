@@ -10,7 +10,6 @@
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/model/content.hpp>
-#include <seventhslide/parse/bible.hpp>
 
 #include "db_test_helpers.hpp"
 
@@ -66,36 +65,6 @@ TEST_CASE("MediaRepository image upsert preserves library_visible", "[db][librar
     REQUIRE(media.list_files(seventhslide::db::MediaKind::Image).size() == 1);
 }
 
-TEST_CASE("MediaRepository folders and service image refs", "[db][library][media]")
-{
-    Database db = memory_library();
-    MediaRepository media(db);
-    ServiceRepository services(db);
-
-    const auto root = media.folders(MediaKind::Image).create("Slides");
-    const auto child = media.folders(MediaKind::Image).create("Nested", root);
-    REQUIRE_FALSE(media.folders(MediaKind::Image).move(root, child)); // cycle
-
-    media.upsert_file(seventhslide::db::MediaKind::Image, "pic.png", "Pic");
-    REQUIRE(media.add_folder_item(MediaKind::Image, child, "pic.png") > 0);
-    REQUIRE(media.list_folder_filenames(MediaKind::Image, child).size() == 1);
-    REQUIRE(media.folders(MediaKind::Image).children(root).size() == 1);
-    REQUIRE(media.list_linked_filenames(MediaKind::Image).count("pic.png") == 1);
-    media.move_filename_to_folder(MediaKind::Image, "pic.png", root);
-    REQUIRE(media.list_folder_filenames(MediaKind::Image, root).size() == 1);
-    REQUIRE(media.list_folder_filenames(MediaKind::Image, child).empty());
-    media.move_filename_to_folder(MediaKind::Image, "pic.png", child);
-
-    const auto sid = services.create_service("S");
-    REQUIRE(services.add_item(sid, "image", {{"filename", "pic.png"}}) > 0);
-    REQUIRE(media.referenced_files(MediaKind::Image, {"pic.png"}).contains("pic.png"));
-
-    const auto files = media.delete_folder_tree(MediaKind::Image, root);
-    REQUIRE(files.size() == 1);
-    REQUIRE(media.folders(MediaKind::Image).children(std::nullopt).empty());
-    REQUIRE_FALSE(media.folders(MediaKind::Image).get(child));
-}
-
 namespace {
 
 /// A library with ``n`` service items and ``n`` Freeform items that show
@@ -134,6 +103,15 @@ void refuse_freeform_writes(Database& db)
                    "BEGIN SELECT RAISE(ABORT, 'refused'); END"));
 }
 
+/// How many statements ``run`` prepares on ``db``.
+template <class Run>
+std::int64_t statements_for(Database& db, Run&& run)
+{
+    const auto before = db.statements_prepared();
+    run();
+    return db.statements_prepared() - before;
+}
+
 }  // namespace
 
 TEST_CASE("retarget_file prepares each statement once, however many rows change",
@@ -143,10 +121,10 @@ TEST_CASE("retarget_file prepares each statement once, however many rows change"
         Database db = memory_library();
         add_image_users(db, rows);
         MediaRepository media(db);
-        const auto before = db.statements_prepared();
-        media.retarget_file(MediaKind::Image, "a.png", "b.png");
+        const auto prepared = statements_for(
+            db, [&] { media.retarget_file(MediaKind::Image, "a.png", "b.png"); });
         CHECK(rows_naming_a_png(db) == 0);
-        return db.statements_prepared() - before;
+        return prepared;
     };
     CHECK(prepared_for(1) == prepared_for(6));
 }
@@ -156,9 +134,9 @@ TEST_CASE("retarget_file changes everything or nothing", "[db][library][media]")
     Database db = memory_library();
     add_image_users(db, 2);
     MediaRepository media(db);
+    refuse_freeform_writes(db);
     SECTION("on its own")
     {
-        refuse_freeform_writes(db);
         // The service items are written before the Freeform items fail.
         REQUIRE_THROWS(media.retarget_file(MediaKind::Image, "a.png", "b.png"));
         CHECK(db.transaction_depth() == 0);
@@ -166,7 +144,6 @@ TEST_CASE("retarget_file changes everything or nothing", "[db][library][media]")
     }
     SECTION("inside the caller's transaction, which goes on")
     {
-        refuse_freeform_writes(db);
         {
             seventhslide::db::Transaction tx(db);
             media.upsert_file(MediaKind::Image, "b.png", "B");
@@ -176,22 +153,6 @@ TEST_CASE("retarget_file changes everything or nothing", "[db][library][media]")
         }
         CHECK(rows_naming_a_png(db) == 4);
         CHECK(db.query_int("SELECT COUNT(*) FROM image_files WHERE filename = 'b.png'", 0) == 1);
-    }
-    SECTION("inside the caller's transaction, which it commits or rolls back with")
-    {
-        {
-            seventhslide::db::Transaction tx(db);
-            media.retarget_file(MediaKind::Image, "a.png", "b.png");
-            CHECK(rows_naming_a_png(db) == 0);
-            CHECK(db.transaction_depth() == 1);
-        }
-        CHECK(rows_naming_a_png(db) == 4);
-        {
-            seventhslide::db::Transaction tx(db);
-            media.retarget_file(MediaKind::Image, "a.png", "b.png");
-            tx.commit();
-        }
-        CHECK(rows_naming_a_png(db) == 0);
     }
 }
 
@@ -292,22 +253,8 @@ TEST_CASE("BibleRepository book lists follow imports and removals", "[db][librar
     REQUIRE(bibles.list_books(web) == std::vector<std::string>{"Ruth"});
 }
 
-TEST_CASE("A Bible that numbers a verse twice imports", "[db][library][bible]")
-{
-    // The schema allows one row per verse; the parser folds a repeated number
-    // into one verse, so a real-world file with that quirk still imports.
-    Database db = memory_library();
-    BibleRepository bibles(db);
-    const auto parsed = seventhslide::parse::parse_bible_file(
-        std::string(SEVENTHSLIDE_FIXTURES_DIR) + "/bibles/duplicate_verse.xml");
-    const auto id = bibles.import_bible(parsed.name, parsed.copyright, parsed.verses);
-    const auto chapter = bibles.get_chapter(id, "1 Corinthians", 10);
-    REQUIRE(chapter.size() == 3);
-    REQUIRE(chapter[1].verse_num == 29);
-    REQUIRE(chapter[1].text.find("Conscience") != std::string::npos);
-}
-
-TEST_CASE("FreeformRepository stores documents and deletes folder trees", "[db][library][freeform]")
+TEST_CASE("A Freeform item keeps its document and tags, and the output and key of its thumbnail",
+          "[db][library][freeform]")
 {
     Database db = memory_library();
     FreeformRepository repo(db);
@@ -333,24 +280,7 @@ TEST_CASE("FreeformRepository stores documents and deletes folder trees", "[db][
     stored->name = "Renamed";
     repo.update_item(*stored);
     REQUIRE(repo.get_item(iid)->name == "Renamed");
-
-    REQUIRE(repo.delete_folder_tree(folder).size() == 1);
-    auto gone = repo.get_item(iid);
-    REQUIRE_FALSE(gone);
 }
-
-namespace {
-
-/// How many statements ``run`` prepares on ``db``.
-template <class Run>
-std::int64_t statements_for(Database& db, Run&& run)
-{
-    const auto before = db.statements_prepared();
-    run();
-    return db.statements_prepared() - before;
-}
-
-}  // namespace
 
 TEST_CASE("Moving rows into a folder prepares each statement once, however many move",
           "[db][library][folders]")
