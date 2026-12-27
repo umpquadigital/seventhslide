@@ -224,63 +224,38 @@ Rectangle {
                             maximumLineCount: 1
                         }
 
-                        MouseArea {
+                        PressDragArea {
                             id: titleDrag
                             anchors.left: parent.left
                             anchors.right: ctrlRow.left
                             anchors.top: parent.top
                             anchors.bottom: parent.bottom
-                            hoverEnabled: true
-                            cursorShape: titleDrag.dragging ? Qt.ClosedHandCursor
+                            cursorShape: cardShell.isDragging ? Qt.ClosedHandCursor
                                          : (containsMouse ? Qt.OpenHandCursor : Qt.ArrowCursor)
-                            preventStealing: true
-                            property bool dragging: false
-                            property real pressAlong: 0
-                            property real pressLocalX: 0
-                            property real pressLocalY: 0
 
-                            /// Where ``mouse`` is along the list, in its content.
-                            function along(mouse) {
-                                const p = titleDrag.mapToItem(outputList.contentItem, mouse.x, mouse.y)
-                                return root.horizontal ? p.x : p.y
-                            }
-
-                            onPressed: function (mouse) {
+                            onPressed: {
                                 root.interacted()
-                                titleDrag.dragging = false
-                                titleDrag.pressLocalX = mouse.x
-                                titleDrag.pressLocalY = mouse.y
-                                titleDrag.pressAlong = titleDrag.along(mouse)
                                 outputList.currentIndex = cardShell.index
                                 outputList.reorder.press(cardShell.index)
                             }
-                            onPositionChanged: function (mouse) {
-                                if (!pressed)
-                                    return
-                                const at = titleDrag.along(mouse)
-                                if (!titleDrag.dragging
-                                        && Math.abs(at - titleDrag.pressAlong) > Style.dragStart) {
-                                    titleDrag.dragging = true
-                                    outputList.reorder.start(cardShell.name, "", 0,
-                                                             titleDrag.pressLocalX,
-                                                             titleDrag.pressLocalY)
-                                }
-                                if (titleDrag.dragging) {
-                                    outputList.reorder.follow(at, titleDrag, mouse.x, mouse.y)
-                                    const p = titleDrag.mapToItem(outputList, mouse.x, mouse.y)
-                                    MultiSelect.autoScrollView(outputList, root.horizontal ? p.x : p.y,
-                                                               28, 14, root.horizontal)
-                                }
+                            onDragStarted: outputList.reorder.start(cardShell.name, "", 0,
+                                                                    titleDrag.pressX, titleDrag.pressY)
+                            onDragMoved: function (x, y) {
+                                const inCards = titleDrag.mapToItem(outputList.contentItem, x, y)
+                                outputList.reorder.follow(root.horizontal ? inCards.x : inCards.y,
+                                                          titleDrag, x, y)
+                                const inView = titleDrag.mapToItem(outputList, x, y)
+                                MultiSelect.autoScrollView(outputList,
+                                                           root.horizontal ? inView.x : inView.y,
+                                                           28, 14, root.horizontal)
                             }
                             onReleased: {
                                 // Let go of the card held before the cards change.
                                 outputList.currentIndex = -1
                                 outputList.reorder.finish()
-                                titleDrag.dragging = false
                             }
                             onCanceled: {
                                 outputList.reorder.cancel()
-                                titleDrag.dragging = false
                                 outputList.currentIndex = -1
                             }
                         }
