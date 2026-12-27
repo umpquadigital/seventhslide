@@ -50,7 +50,6 @@ namespace seventhslide::signage {
 /// When an entry is due and how long it plays: what the Runner needs of an
 /// entry beside its row.
 struct EntryTiming {
-    std::int64_t id = 0;
     std::optional<Instant> starts;
     std::optional<Instant> ends;
     std::int64_t speed_ms = 0;
@@ -89,10 +88,11 @@ public:
     /// outlive it.
     Runner(session::Session& session, session::IStepTimer& timer);
 
-    /// Each entry's times and speed, and the stacks with Loop on. A new
-    /// speed of an entry playing applies from its next step. ``run`` next
-    /// to follow the rest.
-    void set_schedule(std::vector<EntryTiming> timings, std::set<std::string, std::less<>> looping);
+    /// Each entry's times and speed, by its id, and the stacks with Loop on.
+    /// A new speed of an entry playing applies from its next step. ``run``
+    /// next to follow the rest.
+    void set_schedule(std::map<std::int64_t, EntryTiming> timings,
+                      std::set<std::string, std::less<>> looping);
     /// The steps the show's advance clock took: an entry whose stack ran out
     /// has ended its turn.
     void stepped(const std::vector<session::StackAdvance>& steps);

@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <exception>
 #include <functional>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -44,10 +45,9 @@ void SchedulePlayer::set_schedule(const model::SignageProgram& program,
                                   const std::vector<model::SignageEntry>& entries,
                                   std::set<std::int64_t> ready)
 {
-    std::vector<signage::EntryTiming> timings;
-    timings.reserve(entries.size());
+    std::map<std::int64_t, signage::EntryTiming> timings;
     for (const auto& e : entries) {
-        timings.push_back({e.id, instant_in(zone, e.starts_at), instant_in(zone, e.ends_at), e.speed_ms});
+        timings[e.id] = {instant_in(zone, e.starts_at), instant_in(zone, e.ends_at), e.speed_ms};
     }
     std::set<std::string, std::less<>> looping;
     for (const auto& stack : engine_.session().stack_defs()) {
