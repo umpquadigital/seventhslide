@@ -82,7 +82,6 @@ struct Updating {
         options.key = releases.key.key();
         options.installer = &installer;
         options.releases_url = releases.list_url();
-        options.repository = seventhslide::app::AppUpdater::repository();
         options.file_url = releases.url();
         options.kept = dir.path / "updates.json";
         options.busy = [this] { return busy; };

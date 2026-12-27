@@ -199,9 +199,20 @@ bool is_rule(std::string_view line)
            && std::all_of(line.begin(), line.end(), [mark](char c) { return c == mark || c == ' '; });
 }
 
-/// ``text`` with each link to ``repo``'s own pull request or issue as its
-/// number (``#41``), and each comparing two of its versions as the two.
-std::string shorten_links(std::string_view text, const Repository& repo)
+/// What follows the repository in ``url``, a link into it on github.com; empty
+/// for any other.
+std::string_view path_in_repository(std::string_view url)
+{
+    if (!url.starts_with(k_github) || !util::starts_with_ci(url.substr(k_github.size()), k_repository)) {
+        return {};
+    }
+    url.remove_prefix(k_github.size() + k_repository.size());
+    return url.starts_with('/') ? url.substr(1) : std::string_view{};
+}
+
+/// ``text`` with each link to the repository's own pull request or issue as
+/// its number (``#41``), and each comparing two of its versions as the two.
+std::string shorten_links(std::string_view text)
 {
     std::string out;
     while (true) {
@@ -217,14 +228,13 @@ std::string shorten_links(std::string_view text, const Repository& repo)
             --end;
         }
         const std::string_view url = text.substr(at, end - at);
-        const auto parts = util::split(url.substr(k_github.size()), "/");
+        const auto parts = util::split(path_in_repository(url), "/");
         std::string shown{url};
-        if (parts.size() == 4 && util::iequals(parts[0], repo.owner)
-            && util::iequals(parts[1], repo.name)) {
-            if ((parts[2] == "pull" || parts[2] == "issues") && util::all_digits(parts[3])) {
-                shown = "#" + std::string(parts[3]);
-            } else if (parts[2] == "compare" && parts[3].find("...") != std::string_view::npos) {
-                shown = std::string(parts[3]);
+        if (parts.size() == 2) {
+            if ((parts[0] == "pull" || parts[0] == "issues") && util::all_digits(parts[1])) {
+                shown = "#" + std::string(parts[1]);
+            } else if (parts[0] == "compare" && parts[1].find("...") != std::string_view::npos) {
+                shown = std::string(parts[1]);
             }
         }
         out += shown;
@@ -319,18 +329,13 @@ const ReleaseFile* Release::file(std::string_view name) const
     return util::find_by(files, name, &ReleaseFile::name);
 }
 
-bool is_release_url(std::string_view url, const Repository& repo)
+bool is_release_url(std::string_view url)
 {
-    if (repo.owner.empty() || repo.name.empty() || !url.starts_with(k_github)) {
+    const auto parts = util::split(path_in_repository(url), "/");
+    if (parts.size() < 2 || parts[0] != "releases") {
         return false;
     }
-    const auto parts = util::split(url.substr(k_github.size()), "/");
-    // owner / name / releases / at least one more part.
-    if (parts.size() < 4 || !util::iequals(parts[0], repo.owner) || !util::iequals(parts[1], repo.name)
-        || parts[2] != "releases") {
-        return false;
-    }
-    return std::all_of(parts.begin() + 3, parts.end(), [](std::string_view part) {
+    return std::all_of(parts.begin() + 1, parts.end(), [](std::string_view part) {
         return !part.empty() && part != "." && part != ".."
                && std::all_of(part.begin(), part.end(), [](char c) {
                       return util::is_alnum(c) || c == '.' || c == '-' || c == '_';
@@ -338,21 +343,21 @@ bool is_release_url(std::string_view url, const Repository& repo)
     });
 }
 
-std::string release_file_url(const Repository& repo, const Version& version, std::string_view name)
+std::string release_file_url(const Version& version, std::string_view name)
 {
-    return std::string(k_github) + repo.owner + "/" + repo.name + "/releases/download/v"
-           + version.text() + "/" + std::string(name);
+    return std::string(k_github) + std::string(k_repository) + "/releases/download/v" + version.text() + "/"
+           + std::string(name);
 }
 
-std::string release_page_url(const Repository& repo, const Version& version)
+std::string release_page_url(const Version& version)
 {
-    return std::string(k_github) + repo.owner + "/" + repo.name + "/releases/tag/v" + version.text();
+    return std::string(k_github) + std::string(k_repository) + "/releases/tag/v" + version.text();
 }
 
 namespace {
 
 /// The release ``el`` of GitHub's reply is; none for one that is left out.
-std::optional<Release> release_of(const nlohmann::json& el, const Repository& repo)
+std::optional<Release> release_of(const nlohmann::json& el)
 {
     if (!el.is_object() || json::bool_or(el, "draft", false)) {
         return std::nullopt;
@@ -361,7 +366,7 @@ std::optional<Release> release_of(const nlohmann::json& el, const Repository& re
     r.tag = json::str_or(el, "tag_name");
     const auto version = parse_version(r.tag);
     r.page_url = json::str_or(el, "html_url");
-    if (!version || !is_release_url(r.page_url, repo)) {
+    if (!version || !is_release_url(r.page_url)) {
         return std::nullopt;
     }
     r.version = *version;
@@ -373,7 +378,7 @@ std::optional<Release> release_of(const nlohmann::json& el, const Repository& re
         f.url = json::str_or(asset, "browser_download_url");
         // An upload still under way is "open"; GitHub lists it anyway.
         if (f.name.empty() || json::str_or(asset, "state", "uploaded") != "uploaded"
-            || !is_release_url(f.url, repo) || !f.url.ends_with("/" + f.name)) {
+            || !is_release_url(f.url) || !f.url.ends_with("/" + f.name)) {
             continue;
         }
         f.size = size_of(asset);
@@ -389,8 +394,7 @@ constexpr util::Named<Channel> k_channel_names[] = {
 
 } // namespace
 
-std::optional<std::vector<Release>> parse_releases(std::string_view json_text,
-                                                   const Repository& repo)
+std::optional<std::vector<Release>> parse_releases(std::string_view json_text)
 {
     const auto j = json::parse_limited(json_text, json::k_max_depth);
     if (!j || !j->is_array()) {
@@ -398,17 +402,17 @@ std::optional<std::vector<Release>> parse_releases(std::string_view json_text,
     }
     std::vector<Release> out;
     for (const auto& el : *j) {
-        if (auto release = release_of(el, repo)) {
+        if (auto release = release_of(el)) {
             out.push_back(std::move(*release));
         }
     }
     return out;
 }
 
-std::optional<Release> parse_release(std::string_view json_text, const Repository& repo)
+std::optional<Release> parse_release(std::string_view json_text)
 {
     const auto j = json::parse_limited(json_text, json::k_max_depth);
-    return j ? release_of(*j, repo) : std::nullopt;
+    return j ? release_of(*j) : std::nullopt;
 }
 
 std::string_view channel_name(Channel channel) noexcept
@@ -473,7 +477,7 @@ std::vector<std::string> install_command(Installer installer,
             deb ? "deb" : "rpm"};
 }
 
-std::vector<NotesBlock> notes_blocks(std::string_view markdown, const Repository& repo)
+std::vector<NotesBlock> notes_blocks(std::string_view markdown)
 {
     using Kind = NotesBlock::Kind;
     const std::string text = without_comments(markdown);
@@ -563,7 +567,7 @@ std::vector<NotesBlock> notes_blocks(std::string_view markdown, const Repository
     }
     for (auto& block : blocks) {
         if (block.kind != Kind::code) {
-            block.text = util::trim(shorten_links(block.text, repo));
+            block.text = util::trim(shorten_links(block.text));
         }
     }
     std::erase_if(blocks, [](const NotesBlock& block) { return util::trim_view(block.text).empty(); });

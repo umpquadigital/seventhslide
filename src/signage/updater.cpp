@@ -301,7 +301,7 @@ void MachineUpdater::listed(QNetworkReply* reply)
     if (reply->error() == QNetworkReply::NoError) {
         const QByteArray body = reply->readAll();
         const std::string_view text{body.constData(), static_cast<std::size_t>(body.size())};
-        if (auto releases = update::parse_releases(text, options_.repository)) {
+        if (auto releases = update::parse_releases(text)) {
             listed_ = std::move(releases);
             list_due_ = false;
             list_trouble_.clear();

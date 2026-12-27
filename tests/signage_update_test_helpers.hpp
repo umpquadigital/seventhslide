@@ -4,7 +4,6 @@
 // (file:// folders, signed with a throwaway key, and GitHub's list of them),
 // and an installer that installs nothing.
 
-#include "app_updater.hpp"
 #include "signed_release.hpp"
 #include "test_temp_dir.hpp"
 
@@ -71,7 +70,6 @@ struct Releases {
     /// Write GitHub's list of what is listed, as its API answers.
     void list_all() const
     {
-        const auto repo = app::AppUpdater::repository();
         auto out = nlohmann::json::array();
         for (const auto& [text, names] : listed) {
             const auto release = v(text);
@@ -79,10 +77,10 @@ struct Releases {
             for (const auto& name : names) {
                 assets.push_back({{"name", name},
                                   {"size", 1},
-                                  {"browser_download_url", update::release_file_url(repo, release, name)}});
+                                  {"browser_download_url", update::release_file_url(release, name)}});
             }
             out.push_back({{"tag_name", "v" + text},
-                           {"html_url", update::release_page_url(repo, release)},
+                           {"html_url", update::release_page_url(release)},
                            {"prerelease", release.is_beta()},
                            {"assets", std::move(assets)}});
         }
@@ -147,7 +145,6 @@ struct OlderMachine {
                 .key = releases.key.key(),
                 .installer = &installer,
                 .releases_url = releases.list_url(),
-                .repository = app::AppUpdater::repository(),
                 .file_url = releases.url(),
                 .look_ms = 100};
     }

@@ -257,23 +257,22 @@ TEST_CASE("Hostile names of Bible books and references are read in time", "[host
 
 TEST_CASE("A release nested too deep to copy is refused", "[hostile]")
 {
-    const update::Repository repo{"owner", "name"};
     const auto release = [](std::size_t depth) {
-        return R"({"tag_name": "v1.3.0", "html_url": "https://github.com/owner/name/releases/tag/v1.3.0", "assets": )"
+        return R"({"tag_name": "v1.3.0", "html_url": "https://github.com/umpquadigital/seventhslide/releases/tag/v1.3.0",)"
+               R"( "assets": )"
                + std::string(depth, '[') + std::string(depth, ']') + "}";
     };
-    CHECK(update::parse_release(release(2), repo));
-    CHECK_FALSE(update::parse_release(release(200000), repo));
-    CHECK(update::parse_releases("[" + release(2) + "]", repo));
-    CHECK_FALSE(update::parse_releases("[" + release(200000) + "]", repo));
+    CHECK(update::parse_release(release(2)));
+    CHECK_FALSE(update::parse_release(release(200000)));
+    CHECK(update::parse_releases("[" + release(2) + "]"));
+    CHECK_FALSE(update::parse_releases("[" + release(200000) + "]"));
 }
 
 TEST_CASE("Hostile release notes are read in time", "[hostile]")
 {
-    const update::Repository repo{"owner", "name"};
-    reads_each_in_time([&](std::string_view text) {
-        keep(update::notes_blocks(text, repo).size());
-        keep(update::notes_blocks("- " + std::string(text), repo).size());
+    reads_each_in_time([](std::string_view text) {
+        keep(update::notes_blocks(text).size());
+        keep(update::notes_blocks("- " + std::string(text)).size());
     });
 }
 

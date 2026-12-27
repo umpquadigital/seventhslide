@@ -53,11 +53,8 @@ struct Version {
 /// including a number with a leading zero.
 [[nodiscard]] std::optional<Version> parse_version(std::string_view text);
 
-/// The repository the releases come from.
-struct Repository {
-    std::string owner;
-    std::string name;
-};
+/// The repository on GitHub the releases come from.
+inline constexpr std::string_view k_repository = "umpquadigital/seventhslide";
 
 struct ReleaseFile {
     std::string name;
@@ -84,33 +81,30 @@ struct Release {
     [[nodiscard]] const ReleaseFile* file(std::string_view name) const;
 };
 
-/// Whether ``url`` is a page or a file of ``repo``'s releases:
+/// Whether ``url`` is a page or a file of the repository's releases:
 /// ``https://github.com/<owner>/<repo>/releases/...``, with no query,
 /// fragment, port, user name, ``..`` or other characters a release's tag
 /// and file names never hold. The owner and repository match in any case,
 /// as GitHub matches them.
-[[nodiscard]] bool is_release_url(std::string_view url, const Repository& repo);
+[[nodiscard]] bool is_release_url(std::string_view url);
 
-/// Where ``repo``'s release of ``version`` keeps its file ``name``, as GitHub
-/// places a release's files: nothing there when no such release is published.
-[[nodiscard]] std::string release_file_url(const Repository& repo, const Version& version,
-                                           std::string_view name);
+/// Where the release of ``version`` keeps its file ``name``, as GitHub places
+/// a release's files: nothing there when no such release is published.
+[[nodiscard]] std::string release_file_url(const Version& version, std::string_view name);
 
-[[nodiscard]] std::string release_page_url(const Repository& repo, const Version& version);
+[[nodiscard]] std::string release_page_url(const Version& version);
 
 /// The releases in GitHub's reply to ``/repos/<owner>/<repo>/releases``,
 /// in its order. Left out: drafts, a release whose tag is not a version, and
-/// one whose page is not under ``repo``'s releases. A file whose link is not
-/// under them, or whose upload did not finish, is left out of its release.
+/// one whose page is not under the repository's releases. A file whose link is
+/// not under them, or whose upload did not finish, is left out of its release.
 /// Nullopt when the reply is not a list of releases.
-[[nodiscard]] std::optional<std::vector<Release>> parse_releases(std::string_view json_text,
-                                                                 const Repository& repo);
+[[nodiscard]] std::optional<std::vector<Release>> parse_releases(std::string_view json_text);
 
 /// The one release in GitHub's reply to
 /// ``/repos/<owner>/<repo>/releases/tags/<tag>``. Nullopt when that is not
 /// one, or is one that ``parse_releases`` leaves out.
-[[nodiscard]] std::optional<Release> parse_release(std::string_view json_text,
-                                                   const Repository& repo);
+[[nodiscard]] std::optional<Release> parse_release(std::string_view json_text);
 
 /// Which releases are offered.
 enum class Channel {
@@ -197,11 +191,9 @@ struct NotesBlock {
 /// Release notes in blocks of plain text. Bold, struck-through and code
 /// marks, pictures, rules and HTML comments are taken out (a single ``*`` or
 /// ``_`` stays: it is as often a file_name or 2 * 3), and a link keeps only
-/// its text. A
-/// link to ``repo``'s own pull request or issue becomes its number
-/// (``#41``), and one comparing two of its versions becomes the two
+/// its text. A link to the repository's own pull request or issue becomes its
+/// number (``#41``), and one comparing two of its versions becomes the two
 /// (``v1.3.0...v1.3.1``).
-[[nodiscard]] std::vector<NotesBlock> notes_blocks(std::string_view markdown,
-                                                   const Repository& repo);
+[[nodiscard]] std::vector<NotesBlock> notes_blocks(std::string_view markdown);
 
 } // namespace seventhslide::update

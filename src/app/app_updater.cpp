@@ -41,11 +41,6 @@ constexpr const char* k_install_log = "install.log";
 
 } // namespace
 
-update::Repository AppUpdater::repository()
-{
-    return {"umpquadigital", "seventhslide"};
-}
-
 AppUpdater::AppUpdater(QObject* parent)
     : QObject(parent)
     , package_file_(package_file())
@@ -344,7 +339,7 @@ void AppUpdater::on_releases(QNetworkReply* reply)
     }
     const QByteArray body = reply->readAll();
     auto releases = update::parse_releases(
-        std::string_view{body.constData(), static_cast<std::size_t>(body.size())}, repository());
+        std::string_view{body.constData(), static_cast<std::size_t>(body.size())});
     if (!releases) {
         fail_check(tr("GitHub’s list of releases could not be read."));
         return;

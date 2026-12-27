@@ -107,10 +107,8 @@ public:
         std::optional<crypto::MinisignKey> key;
         /// Outlives this; none on a system that has no unattended install.
         IUpdateInstaller* installer = nullptr;
-        /// Where GitHub lists the releases (app::AppUpdater::k_releases_url),
-        /// and the repository its links must point into.
+        /// Where GitHub lists the releases (app::AppUpdater::k_releases_url).
         QUrl releases_url;
-        update::Repository repository;
         /// Where a release keeps its file ``name`` (update::release_file_url).
         std::function<QUrl(const update::Version& version, std::string_view name)> file_url;
         /// Where its settings are kept. A file there that cannot be read, or
