@@ -56,11 +56,7 @@ QString SlideThemeSession::setTags(const QStringList& tags)
     if (!owner_.theme_mode()) {
         return refusal::nothing_open();
     }
-    auto normalized = theme::normalize_theme_tags(to_json(tags));
-    if (normalized == owner_.theme_editor_.design().tags) {
-        return {};
-    }
-    return owner_.apply(owner_.theme_editor_.set_tags(std::move(normalized)));
+    return owner_.apply(owner_.theme_editor_.set_tags(theme::normalize_theme_tags(to_json(tags))));
 }
 
 QString SlideThemeSession::setSetting(const QString& key, const QVariant& value)

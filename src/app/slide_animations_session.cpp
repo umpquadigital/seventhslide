@@ -1,6 +1,5 @@
 #include "slide_edit_session.hpp"
 
-#include "refusals.hpp"
 #include "qvariant_json.hpp"
 
 #include <seventhslide/canvas/parts.hpp>
@@ -152,9 +151,6 @@ QVariantMap SlideAnimationsSession::ranges()
 
 QString SlideAnimationsSession::add(const QString& effect)
 {
-    if (!owner_.freeform_mode()) {
-        return refusal::nothing_open();
-    }
     return owner_.apply(owner_.freeform_.add_animation(
         canvas::from_string<canvas::AnimationEffect>(effect.toStdString())));
 }
@@ -162,9 +158,6 @@ QString SlideAnimationsSession::add(const QString& effect)
 QString SlideAnimationsSession::set(const QString& object_id, int order, const QString& field,
                                     const QVariant& value)
 {
-    if (!owner_.freeform_mode()) {
-        return refusal::nothing_open();
-    }
     std::optional<canvas::Animation> now;
     for (const auto& [id, a] : owner_.freeform_.slide_animations()) {
         if (id == object_id.toStdString() && a.order == order) {
@@ -193,17 +186,11 @@ QString SlideAnimationsSession::set(const QString& object_id, int order, const Q
 
 QString SlideAnimationsSession::remove(const QString& object_id, int order)
 {
-    if (!owner_.freeform_mode()) {
-        return refusal::nothing_open();
-    }
     return owner_.apply(owner_.freeform_.remove_animation(object_id.toStdString(), order));
 }
 
 QString SlideAnimationsSession::move(int from, int to)
 {
-    if (!owner_.freeform_mode()) {
-        return refusal::nothing_open();
-    }
     return owner_.apply(owner_.freeform_.move_animation(from, to));
 }
 

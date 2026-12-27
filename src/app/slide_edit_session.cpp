@@ -176,7 +176,7 @@ void SlideEditSession::close_document()
 {
     ++opened_;
     // Saved or not, the files brought into the item that it does not name go.
-    if (mode_ == SlideEditMode::Freeform && item_id_ >= 0) {
+    if (freeform_mode()) {
         documents_->freeform_document_closed(item_id_);
     }
     // Saved or not, the background files the theme does not name go: a
@@ -211,7 +211,7 @@ bool SlideEditSession::openFreeform(qint64 freeform_id)
 
 bool SlideEditSession::openEntry(ScheduleController* schedule, qint64 entry_id)
 {
-    if (schedule == nullptr || schedule->themes() == nullptr) {
+    if (schedule == nullptr) {
         return false;
     }
     // An entry's decks are its program's outputs'.
@@ -222,9 +222,6 @@ bool SlideEditSession::open_freeform(IFreeformDocumentStore& documents,
                                      ThemeController& themes,
                                      qint64 freeform_id)
 try {
-    if (freeform_id < 0) {
-        return false;
-    }
     auto doc = documents.load_freeform_document(freeform_id);
     if (!doc) {
         return false;
@@ -343,32 +340,24 @@ void SlideEditSession::setContext(const QString& context)
 
 QString SlideEditSession::save()
 try {
+    QString error;
     if (freeform_mode()) {
-        if (item_id_ < 0) {
-            return tr("There is nothing to save: this is not a Freeform item of the library.");
-        }
         freeform_.prune_on_save();
         // The document store owns what saving entails beyond the document
         // itself: the library row and its thumbnails, the listing, and
         // re-sending the item to the outputs when it is the one live.
-        const QString error = documents_->commit_freeform_document(item_id_, freeform_.document());
-        if (!error.isEmpty()) {
-            return error;
-        }
-        cancel();
-        return {};
-    }
-    if (theme_mode()) {
-        const QString error = themes_->update_theme(
+        error = documents_->commit_freeform_document(item_id_, freeform_.document());
+    } else if (theme_mode()) {
+        error = themes_->update_theme(
             theme_output_, theme_kind_, theme_id_, name(), style_with_elements(),
             theme_->tags().join(QStringLiteral(", ")));
-        if (!error.isEmpty()) {
-            return error;
-        }
-        cancel();
-        return {};
+    } else {
+        return refusal::nothing_open();
     }
-    return refusal::nothing_open();
+    if (error.isEmpty()) {
+        cancel();
+    }
+    return error;
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -389,8 +378,7 @@ qint64 SlideEditSession::importMedia(bool video, const QString& url)
     const auto kind = video ? db::MediaKind::Video : db::MediaKind::Image;
     // An empty owner (no item open) has the import refused, reported as any
     // other import's end.
-    const auto owner =
-        freeform_mode() && item_id_ >= 0 ? documents_->freeform_media_owner(item_id_) : std::string();
+    const auto owner = freeform_mode() ? documents_->freeform_media_owner(item_id_) : std::string();
     return media_.importer().import_freeform_media(kind, {url}, owner);
 }
 

@@ -1,7 +1,6 @@
 #include "slide_edit_session.hpp"
 
 #include "freeform_editor_models.hpp"
-#include "refusals.hpp"
 #include "linked_chords.hpp"
 #include "qvariant_json.hpp"
 #include "text_offsets.hpp"
@@ -184,9 +183,6 @@ QVariantMap SlideCuesSession::linkedEditInfo() const
 QString SlideCuesSession::setLinkedEdit(const QString& markup, int upcoming,
                                         const QVariantList& cues)
 {
-    if (!owner_.freeform_mode()) {
-        return refusal::nothing_open();
-    }
     const auto& editor = owner_.freeform_;
     const auto* deck = editor.current_deck();
     if (!deck) {
