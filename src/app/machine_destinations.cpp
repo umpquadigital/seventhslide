@@ -253,9 +253,8 @@ try {
 
 QVariantMap MachineDestinations::add(const QString& output_id, const QString& type)
 try {
-    const auto refuse = [](const QString& why) { return QVariantMap{{QStringLiteral("error"), why}}; };
     if (const auto why = machines_.why_not_change(); !why.isEmpty()) {
-        return refuse(why);
+        return refusal_map(why);
     }
     const auto kind = render::destination_kind_from_name(type);
     const auto kinds = types();
@@ -264,11 +263,11 @@ try {
         return m.value(QStringLiteral("type")).toString() == type && m.value(QStringLiteral("available")).toBool();
     });
     if (!kind || !available) {
-        return refuse(tr("A signage machine shows a program on its screens and DeckLink devices, plays its "
-                         "sound on its sound outputs, and sends it as NDI sources and SRT streams."));
+        return refusal_map(tr("A signage machine shows a program on its screens and DeckLink devices, plays its "
+                              "sound on its sound outputs, and sends it as NDI sources and SRT streams."));
     }
     if (output_id != machine_ || !load()) {
-        return refuse(tr("That machine is gone."));
+        return refusal_map(tr("That machine is gone."));
     }
     const auto hardware = machines_.hardware(machine_.toStdString());
     auto& d = registry_.add(machine_, *kind);
@@ -302,7 +301,7 @@ try {
     save();
     return {{QStringLiteral("id"), id}};
 } catch (const std::exception& ex) {
-    return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
+    return refusal_map(report_entry_error(__func__, ex));
 }
 
 QString MachineDestinations::remove(const QString& dest_id)

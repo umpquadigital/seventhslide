@@ -57,6 +57,7 @@
 #include "seventhslide/util/error_text.hpp"
 
 #include <QString>
+#include <QVariantMap>
 
 #include <QtGlobal>
 
@@ -82,6 +83,12 @@ namespace seventhslide::app {
 {
     qWarning("SeventhSlide: %s failed: %s", entry, ex.what());
     return message_for_operator(ex);
+}
+
+/// The map an entry point refuses with: ``why``, as its "error".
+[[nodiscard]] inline QVariantMap refusal_map(const QString& why)
+{
+    return {{QStringLiteral("error"), why}};
 }
 
 /// Entry point ``entry`` on ``owner``: run ``change``; when it returns true,
