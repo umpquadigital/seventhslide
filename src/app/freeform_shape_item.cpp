@@ -36,7 +36,7 @@ void FreeformShapeItem::paint(QPainter* painter)
     const qreal pad = padding_ > 0 ? padding_ : 0.0;
     const qreal box_w = width() - pad * 2.0;
     const qreal box_h = height() - pad * 2.0;
-    if (!painter || box_w <= 0 || box_h <= 0) {
+    if (box_w <= 0 || box_h <= 0) {
         return;
     }
     const auto value = [this](const char* key) { return object_.value(QLatin1StringView(key)); };
@@ -74,7 +74,7 @@ void FreeformShapeItem::paint(QPainter* painter)
     QImage picture;
     if (SessionFacade* facade = session(); facade != nullptr && fill.kind == canvas::FillKind::Picture) {
         if (const auto url = canvas::fill_picture_url(fill); url) {
-            const qreal dpr = painter->device() != nullptr ? painter->device()->devicePixelRatioF() : 1.0;
+            const qreal dpr = painter->device()->devicePixelRatioF();
             picture = render::shrunk_to_show(facade->previews().image_cache()->get(*url), box_w * dpr,
                                              box_h * dpr);
         }

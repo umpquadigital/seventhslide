@@ -474,7 +474,7 @@ qint64 LibraryController::duplicate_service(qint64 service_id, const QString& na
 
 QString LibraryController::updateService(qint64 service_id, const QVariantMap& change)
 try {
-    if (!service_repo_ || db_ == nullptr) {
+    if (!service_repo_) {
         return refusal::no_library();
     }
     if (service_id < 0) {

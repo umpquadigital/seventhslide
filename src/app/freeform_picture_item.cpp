@@ -35,7 +35,7 @@ void FreeformPictureItem::paint(QPainter* painter)
     const double pad = std::max(0.0, padding_);
     const double box_w = width() - 2 * pad;
     const double box_h = height() - 2 * pad;
-    if (painter == nullptr || facade == nullptr || filename_.isEmpty() || box_w <= 0 || box_h <= 0) {
+    if (facade == nullptr || filename_.isEmpty() || box_w <= 0 || box_h <= 0) {
         return;
     }
     const auto url = model::media_ref_url(model::k_images_subdir, filename_.toStdString());
@@ -46,7 +46,7 @@ void FreeformPictureItem::paint(QPainter* painter)
     if (full.isNull()) {
         return;
     }
-    const qreal dpr = painter->device() != nullptr ? painter->device()->devicePixelRatioF() : 1.0;
+    const qreal dpr = painter->device()->devicePixelRatioF();
     const QImage picture = render::shrunk_to_show(full, box_w * dpr, box_h * dpr);
     canvas::Picture adjust;
     if (!picture_.isEmpty()) {
