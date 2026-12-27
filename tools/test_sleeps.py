@@ -84,7 +84,6 @@ ALLOWED = {
                                                "flight"),
     "test_bmd_driver.cpp": (200, 0, "a picture painted over black given time to reach a keyed "
                             "card, which must never show it"),
-    "test_color_picker.cpp": (60, 0, "the picker's clicks, through the click helper"),
     "test_destination_format.cpp": (360, 0, "keepalive ticks that must send nothing new"),
     "test_discovery.cpp": (27500, 0, "Reach's forgetting, on intervals the tests shorten, what must "
                                      "not be heard, tried or introduced, and the settles of its "
