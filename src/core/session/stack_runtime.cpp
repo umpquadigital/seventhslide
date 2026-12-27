@@ -80,7 +80,7 @@ scene::SceneFrameRequest frame_request(const build::OutputRuntime& rt,
 
 bool StackRuntime::occupied() const noexcept
 {
-    return scene_mode_for_frames() != scene::SceneMode::Empty;
+    return scene::scene_mode_for(kind_) != scene::SceneMode::Empty;
 }
 
 std::optional<scene::SceneWebMedia> StackRuntime::reset_live_blobs()
@@ -484,7 +484,7 @@ build::SlideBuildInput StackRuntime::make_build_input(const StackBuildContext& c
 
 void StackRuntime::sync_values(const StackBuildContext& ctx)
 {
-    const auto mode = scene_mode_for_frames();
+    const auto mode = scene::scene_mode_for(kind_);
     if (mode == scene::SceneMode::Song) {
         scene_extras_.values = layout::song_template_vars(song_, ctx.ccli_licence_number);
     } else if (mode == scene::SceneMode::Bible) {
@@ -549,17 +549,12 @@ bool StackRuntime::jump_to_step(int line_index, int step)
     return player_.jump_to_step(line_index, step);
 }
 
-scene::SceneMode StackRuntime::scene_mode_for_frames() const noexcept
-{
-    return scene::scene_mode_for(kind_);
-}
-
 std::vector<scene::SceneFrame> StackRuntime::scene_frames(const StackBuildContext& ctx,
                                                           std::string_view only_output_id) const
 {
     auto extras = scene_extras_;
     extras.message = ctx.message;
-    const auto mode = scene_mode_for_frames();
+    const auto mode = scene::scene_mode_for(kind_);
     auto& cache = frame_cache_;
     const auto revision = ctx.measurer.revision();
     if (cache.build_id != build_id_ || cache.measurer != &ctx.measurer
@@ -599,7 +594,7 @@ std::vector<scene::SceneFrame> StackRuntime::scene_frames(const StackBuildContex
 ByOutput<scene::FrameTiming> StackRuntime::change_timing(const StackBuildContext& ctx) const
 {
     ByOutput<scene::FrameTiming> out;
-    const auto mode = scene_mode_for_frames();
+    const auto mode = scene::scene_mode_for(kind_);
     for (const auto& rt : last_build_.outputs) {
         out.emplace(rt.output_id,
                     scene::frame_timing(frame_request(rt, ctx.outputs, player_, {}, mode, nullptr)));
@@ -618,7 +613,7 @@ std::optional<scene::SceneFrame> StackRuntime::scene_frame_at(const StackBuildCo
     const geom::CanvasSize canvas = model::output_canvas(ctx.outputs, output_id);
     return scene::build_scene_frame({
         .runtime = *rt,
-        .mode = scene_mode_for_frames(),
+        .mode = scene::scene_mode_for(kind_),
         .canvas_width = canvas.width,
         .canvas_height = canvas.height,
         .slide_index = slide_index,

@@ -20,6 +20,7 @@
 #include <seventhslide/theme/song_theme_pack.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 #include <seventhslide/util/find.hpp>
+#include <seventhslide/util/word_list.hpp>
 
 #include <QCollator>
 #include <QDateTime>
@@ -584,7 +585,7 @@ QStringList LibraryController::withServiceTag(const QStringList& tags, const QSt
 {
     auto list = ids_from_list(tags);
     list.push_back(tag.toStdString());
-    return to_qt_list(model::normalize_service_tags(list));
+    return to_qt_list(util::normalize_word_list(list));
 }
 
 QVariantMap LibraryController::serviceDetails(qint64 service_id)

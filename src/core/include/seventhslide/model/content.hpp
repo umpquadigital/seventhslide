@@ -60,15 +60,12 @@ struct Song {
     [[nodiscard]] bool operator==(const Song&) const = default;
 };
 
-/// ``tags`` as stored: tidied, without repeats (ignoring case), as typed.
-[[nodiscard]] std::vector<std::string> normalize_service_tags(const std::vector<std::string>& tags);
-
 struct Service {
     std::optional<std::int64_t> id;
     std::string name;
     nlohmann::json theme_map = nlohmann::json::object();
     /// Words that group services (Communion, Youth), as typed and tidied by
-    /// normalize_service_tags.
+    /// ``util::normalize_word_list``.
     std::vector<std::string> tags;
     /// Local ISO ``yyyy-MM-ddTHH:mm:ss``; empty if unset.
     std::string created_at;

@@ -127,7 +127,7 @@ public:
     /// when it is gone.
     Q_INVOKABLE qint64 serviceIdFor(const QString& uid);
     /// ``tags`` with ``tag`` added, as a save stores them
-    /// (model::normalize_service_tags): tidied, a repeat in any case left
+    /// (util::normalize_word_list): tidied, a repeat in any case left
     /// out, no more than a service may have.
     Q_INVOKABLE [[nodiscard]] static QStringList withServiceTag(const QStringList& tags,
                                                                 const QString& tag);

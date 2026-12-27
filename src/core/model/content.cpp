@@ -72,11 +72,6 @@ Song Song::from_json(const nlohmann::json& j)
     return s;
 }
 
-std::vector<std::string> normalize_service_tags(const std::vector<std::string>& tags)
-{
-    return util::normalize_word_list(tags);
-}
-
 // ---- ServiceItem ------------------------------------------------------------
 
 Song ServiceItem::song() const
