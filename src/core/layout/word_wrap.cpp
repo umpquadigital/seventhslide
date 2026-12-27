@@ -127,23 +127,6 @@ template <typename Row>
     return runs;
 }
 
-template <typename Row>
-[[nodiscard]] int count_rows(WrapRun range, Row& row, double max_width_px)
-{
-    int rows = 1;
-    if (range.start >= range.end) {
-        return rows;
-    }
-    row.start(range.start);
-    for (std::size_t i = range.start + 1; i < range.end; ++i) {
-        if (row.extend(i) > max_width_px) {
-            ++rows;
-            row.start(i);
-        }
-    }
-    return rows;
-}
-
 // What splitting asks of a line: whether a run of words fits (``fits``), and
 // the run packed a word at a time into pieces that do (``by_words``).
 
@@ -156,7 +139,10 @@ public:
         , max_rows_(max_rows)
     {
     }
-    [[nodiscard]] bool fits(WrapRun run) { return count_rows(run, row_, max_width_px_) <= max_rows_; }
+    [[nodiscard]] bool fits(WrapRun run)
+    {
+        return static_cast<int>(wrap_runs(run, row_, max_width_px_, max_width_px_).size()) <= max_rows_;
+    }
     [[nodiscard]] std::vector<WrapRun> by_words(WrapRun run)
     {
         std::vector<WrapRun> out;
@@ -645,16 +631,6 @@ int row_size_pct(const model::RichLine& runs) noexcept
     return pct > 0 ? pct : 100;
 }
 
-int wrapped_row_count(const StyledWords& words,
-                      WrapRun run,
-                      const RunMeasurer& measure,
-                      double max_width_px)
-{
-    run.end = std::min(run.end, words.size());
-    StyledRow row(words, measure);
-    return count_rows(run, row, max_width_px);
-}
-
 std::vector<WrapRun> chunk_word_runs(const LineWords& words,
                                      WrapRun range,
                                      std::string_view delimiters)
@@ -682,13 +658,12 @@ std::vector<WrapRun> split_word_runs_to_fit(const PlainWords& words,
                                             double max_height_px)
 {
     PlainRow row(words, measure);
+    BuiltRows runs(row, max_width_px,
+                   std::max(1, static_cast<int>(max_height_px / std::max(1, line_height_px))));
     range.end = std::min(range.end, words.size());
-    const int lh = std::max(1, line_height_px);
-    if (range.start >= range.end
-        || static_cast<double>(count_rows(range, row, max_width_px)) * lh <= max_height_px) {
+    if (range.start >= range.end || runs.fits(range)) {
         return {range};
     }
-    BuiltRows runs(row, max_width_px, std::max(1, static_cast<int>(max_height_px / lh)));
     return split_runs_to_fit(words, range, runs);
 }
 

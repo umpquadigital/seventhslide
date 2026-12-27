@@ -32,11 +32,11 @@ namespace {
             .text_case = box.text_case};
 }
 
-/// ``spans`` (one logical line, sizes filled in) as rows of words with their
-/// chords over them, the chord row on top of each row's own line box
-/// (``wrap_chord_line``, as a song's chord lines are). ``line_size`` is the
-/// style with the line's size: chord rows have a fixed height, so no cell has
-/// another. Returns whether a word is cut across rows.
+/// ``spans`` (one logical line) as rows of words with their chords over them,
+/// the chord row on top of each row's own line box (``wrap_chord_line``, as a
+/// song's chord lines are). ``line_size`` is the style with the line's size:
+/// chord rows have a fixed height, so no cell has another. Returns whether a
+/// word is cut across rows.
 [[nodiscard]] bool lay_out_chord_line(const OverlayBox& box,
                                       const model::RichLine& spans,
                                       const model::TextStyle& line_size,
@@ -225,22 +225,8 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
             }
         }
         after_previous = own(format.after_pct, para.space_after);
-        // A run with no size of its own takes the line's first size.
-        const int line_scale = !line.empty() && line.front().style.size_pct > 0
-                                   ? line.front().style.size_pct
-                                   : 100;
-        model::RichLine spans;
-        spans.reserve(line.size());
-        for (const auto& span : line) {
-            if (span.text.empty()) {
-                continue;
-            }
-            auto copy = span;
-            if (copy.style.size_pct <= 0) {
-                copy.style.size_pct = line_scale;
-            }
-            spans.push_back(std::move(copy));
-        }
+        model::RichLine spans = line;
+        std::erase_if(spans, [](const model::TextSpan& span) { return span.text.empty(); });
 
         // A chord line keeps the margins; a bullet or an indent is not for a
         // line with chords over it.
@@ -262,10 +248,8 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
             OverlayRow row;
             row.y = y;
             row.align = format.align;
-            model::TextStyle blank;
-            blank.size_pct = line_scale;
-            blank.size_px = line.empty() ? 0.0 : line.front().style.size_px;
-            row.height = line_box_height_px(run_size_px(box, blank), line_height);
+            row.height = line_box_height_px(
+                run_size_px(box, line.empty() ? model::TextStyle{} : line.front().style), line_height);
             y += row.height;
             out.rows.push_back(std::move(row));
             continue;

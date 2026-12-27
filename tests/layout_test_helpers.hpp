@@ -43,7 +43,8 @@ namespace seventhslide::test {
     const int max_rows = std::max(1, static_cast<int>(max_height_px / line_height_px));
     const auto runs = layout::split_word_runs_to_fit(
         words, {0, words.size()}, [&](layout::WrapRun run) {
-            return layout::wrapped_row_count(words, run, measure, max_width_px) <= max_rows;
+            const auto rows = layout::wrap_word_runs(words, run.start, run.end, measure, max_width_px);
+            return static_cast<int>(rows.size()) <= max_rows;
         });
     if (runs.size() <= 1) {
         return {std::string(markup)};

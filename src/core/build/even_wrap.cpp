@@ -6,9 +6,11 @@ namespace seventhslide::build {
 
 namespace {
 
+/// The rows ``words`` take at ``width``: at least one, for a line without words.
 [[nodiscard]] int rows_at(const layout::StyledWords& words, const layout::RunMeasurer& measure, double width)
 {
-    return layout::wrapped_row_count(words, {0, words.size()}, measure, width);
+    const auto rows = layout::wrap_word_runs(words, 0, words.size(), measure, width);
+    return std::max(1, static_cast<int>(rows.size()));
 }
 
 /// The least width in ``[lo, hi]``, to half a pixel, that ``fits``, for a

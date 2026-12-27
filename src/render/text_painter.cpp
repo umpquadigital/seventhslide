@@ -266,11 +266,7 @@ void draw_text(QPainter& painter,
 
 [[nodiscard]] double span_advance(const layout::ResolvedQtFont& face, const QString& text)
 {
-    double w = QFontMetricsF(face.font).horizontalAdvance(text);
-    if (face.needs_synthetic_embolden()) {
-        w += face.synthetic_embolden_px;
-    }
-    return w;
+    return QFontMetricsF(face.font).horizontalAdvance(text) + face.synthetic_embolden_px;
 }
 
 /**

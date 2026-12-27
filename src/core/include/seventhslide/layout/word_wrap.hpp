@@ -189,12 +189,6 @@ private:
 /// largest run. Every box opens a row up, or closes it down, to this.
 [[nodiscard]] int row_size_pct(const model::RichLine& runs) noexcept;
 
-/// Rows ``wrap_word_runs`` would give, without keeping them (at least 1).
-[[nodiscard]] int wrapped_row_count(const StyledWords& words,
-                                    WrapRun run,
-                                    const RunMeasurer& measure,
-                                    double max_width_px);
-
 /// Words of ``range`` cut after every word ending in one of ``delimiters``
 /// (closing quotes and brackets may follow it): sentences with ``".!?"``,
 /// clauses with ``";,"``. The tiers ``split_word_runs_to_fit`` prefers.
