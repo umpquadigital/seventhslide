@@ -113,7 +113,6 @@ Rectangle {
                 // preview is black. Its icon's box is not: an open output's
                 // green is the same on every card.
                 readonly property real dim: cardShell.isBlank ? 0.7 : 1
-                readonly property real previewAspect: cardShell.aspect > 0 ? cardShell.aspect : 16 / 9
                 // The title band, its hairline and the frame.
                 readonly property int chromeH: topbarH + 1 + 2 * frameW
                 // In a horizontal list the preview takes the height there is.
@@ -126,17 +125,17 @@ Rectangle {
                 // name and buttons, and no wider than the list.
                 readonly property int horizontalCardW:
                     Math.min(outputList.width,
-                             Math.max(170, Math.round(previewRoomH * previewAspect) + 2 * frameW))
+                             Math.max(170, Math.round(previewRoomH * cardShell.aspect) + 2 * frameW))
                 // The well is inside the frame.
                 readonly property int wellW: width - 2 * cardShell.frameW
                 // In a vertical list the preview is no taller than the well is
                 // wide: a portrait output's stands in the middle of a square.
                 readonly property int previewH: root.horizontal
-                    ? Math.min(previewRoomH, Math.round(cardShell.wellW / cardShell.previewAspect))
+                    ? Math.min(previewRoomH, Math.round(cardShell.wellW / cardShell.aspect))
                     : Math.max(72, Math.round(Math.min(cardShell.wellW,
-                                                     cardShell.wellW / cardShell.previewAspect)))
+                                                     cardShell.wellW / cardShell.aspect)))
                 readonly property int previewW:
-                    Math.round(Math.min(cardShell.wellW, cardShell.previewH * cardShell.previewAspect))
+                    Math.round(Math.min(cardShell.wellW, cardShell.previewH * cardShell.aspect))
                 height: previewH + chromeH
                 readonly property bool isDragging: outputList.reorder.from === cardShell.index
                                                   && outputList.dragActive

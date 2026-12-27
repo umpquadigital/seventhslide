@@ -44,8 +44,7 @@ QVariantMap OutputSettingsController::getOutputSettings(const QString& output_na
     QVariantMap m;
     m.insert(QStringLiteral("id"), QString::fromStdString(oc->id));
     m.insert(QStringLiteral("name"), QString::fromStdString(oc->name));
-    // As it paints: a size that is no canvas is the reference one.
-    const auto canvas = geom::canvas_or_reference(oc->canvas_width, oc->canvas_height);
+    const auto canvas = model::output_canvas(*oc);
     m.insert(QStringLiteral("canvasWidth"), canvas.width);
     m.insert(QStringLiteral("canvasHeight"), canvas.height);
     m.insert(QStringLiteral("enabledStackIds"), to_qt_list(oc->enabled_stack_ids));

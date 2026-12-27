@@ -36,9 +36,8 @@ OutputPreviewController::OutputPreviewController(const session::Session& session
 void OutputPreviewController::refresh_slide_aspect()
 {
     const auto* primary = session_.primary_output();
-    const qreal aspect = primary != nullptr && primary->canvas_width > 0 && primary->canvas_height > 0
-                             ? static_cast<qreal>(primary->canvas_width) / primary->canvas_height
-                             : 16.0 / 9.0;
+    const auto canvas = primary != nullptr ? model::output_canvas(*primary) : geom::k_reference_canvas;
+    const qreal aspect = static_cast<qreal>(canvas.width) / canvas.height;
     if (!qFuzzyCompare(aspect, slide_aspect_)) {
         slide_aspect_ = aspect;
         emit slideAspectChanged();
@@ -47,11 +46,8 @@ void OutputPreviewController::refresh_slide_aspect()
 
 QSize OutputPreviewController::preview_size(const QString& output_id, int width) const
 {
-    const auto* oc = model::find_output_by_id(session_.outputs(), output_id.toStdString());
-    if (oc == nullptr || oc->canvas_width <= 0 || oc->canvas_height <= 0) {
-        return {width, width * 9 / 16};
-    }
-    return {width, std::max(1, width * oc->canvas_height / oc->canvas_width)};
+    const auto canvas = model::output_canvas(session_.outputs(), output_id.toStdString());
+    return {width, std::max(1, width * canvas.height / canvas.width)};
 }
 
 QString OutputPreviewController::slideThumbUrl(SideView* view,
