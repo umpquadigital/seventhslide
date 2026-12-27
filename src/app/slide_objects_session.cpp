@@ -1,7 +1,3 @@
-// SlideObjectsSession: the objects on the slide or theme open, and the
-// canvas commands that are the same for either editor, through
-// canvas::EditorCommands (see slide_edit_session.hpp).
-
 #include "slide_edit_session.hpp"
 
 #include "slide_edit_internal.hpp"

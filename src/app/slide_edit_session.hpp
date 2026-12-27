@@ -321,7 +321,6 @@ public:
     /// comes from.
     Q_INVOKABLE QString setSlideTransition(const QString& type, int duration_ms,
                                            const QString& direction = {});
-    /// The current slide's speaker notes.
     Q_INVOKABLE QString setNotes(const QString& notes);
     /// The outputs whose deck can be edited, by name, in the outputs' own
     /// order: the one edited and every other on with a deck. A menu of them
