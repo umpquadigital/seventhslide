@@ -2,6 +2,9 @@
 
 // How the QML engine frees memory, set before the first engine is made.
 
+#include <QByteArrayView>
+#include <QtGlobal>
+
 namespace seventhslide::app {
 
 /// The QML engine collects its garbage in one go rather than in steps
@@ -12,6 +15,12 @@ namespace seventhslide::app {
 /// find member data", and calling their functions fails. That was seen on
 /// Windows' Qt 6.12. Collecting in one go is what Qt did before 6.8. Before
 /// the first QML engine.
-void collect_qml_garbage_whole();
+inline void collect_qml_garbage_whole()
+{
+    // Qt reads it as each engine starts; 0 turns the steps off.
+    if (!qEnvironmentVariableIsSet("QV4_GC_TIMELIMIT")) {
+        qputenv("QV4_GC_TIMELIMIT", "0");
+    }
+}
 
 }  // namespace seventhslide::app

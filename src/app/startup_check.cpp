@@ -105,7 +105,11 @@ void StartupCheck::watch_engine(QQmlEngine& engine)
 
 void StartupCheck::watch_window(QQuickWindow& window)
 {
-    connect(&window, &QQuickWindow::frameSwapped, this, &StartupCheck::drew,
+    connect(&window, &QQuickWindow::frameSwapped, this,
+            [this] {
+                timer_.stop();
+                settling_.start();
+            },
             Qt::SingleShotConnection);
     // Connected, so Qt leaves it to us rather than showing it and stopping.
     connect(&window, &QQuickWindow::sceneGraphError, this,
@@ -113,12 +117,6 @@ void StartupCheck::watch_window(QQuickWindow& window)
                 add_problem(QStringLiteral("The window cannot draw: ") + message);
                 finish();
             });
-}
-
-void StartupCheck::drew()
-{
-    timer_.stop();
-    settling_.start();
 }
 
 void StartupCheck::finish()

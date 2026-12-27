@@ -7,7 +7,8 @@
 
 namespace seventhslide::app {
 
-/// Set up the numeric locale, the font and the controls' style. The font.
+/// Set up the English plurals, the program's names, the numeric locale, the
+/// controls' style and the font, which it returns.
 QFont set_up_interface();
 
 }  // namespace seventhslide::app
