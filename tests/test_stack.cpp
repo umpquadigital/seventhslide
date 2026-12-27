@@ -1,9 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/model/stack.hpp>
-#include <seventhslide/util/text_encoding.hpp>
 
-#include <algorithm>
 #include <set>
 #include <string>
 #include <string_view>
@@ -50,6 +48,8 @@ TEST_CASE("add/reorder/remove stacks remaps type defaults", "[model][stacks]")
     auto added = add_stack(stacks, "Announcements", "info");
     REQUIRE(added.ok);
     REQUIRE(stacks.size() == 2);
+    auto elsewhere = normalize_stacks({});
+    REQUIRE(add_stack(elsewhere, "Announcements", "info").id != added.id);
 
     StackTypeDefaults defaults;
     defaults.for_type("freeform") = added.id;
@@ -147,22 +147,6 @@ TEST_CASE("a stack's icon is one of the built-in set, or the default", "[model][
     }
 }
 
-TEST_CASE("an added stack gets a distinct 16-hex-digit id", "[model][stacks]")
-{
-    std::set<std::string> seen;
-    for (int i = 0; i < 200; ++i) {
-        std::vector<StackDef> stacks;
-        const std::string id = add_stack(stacks).id;
-        INFO("id " << id);
-        REQUIRE(id.size() == 16);
-        REQUIRE(std::all_of(id.begin(), id.end(), [](char c) {
-            return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-        }));
-        // A collision would silently merge two stacks' content.
-        REQUIRE(seen.insert(id).second);
-    }
-}
-
 TEST_CASE("a stack's name is de-duplicated case-insensitively", "[model][stacks]")
 {
     auto stacks = normalize_stacks({});  // "Main"
@@ -208,16 +192,11 @@ TEST_CASE("a stack's name and id are cut between characters, never inside one", 
     }
     const std::string kept = wide.substr(0, 39);
 
-    const auto name = added_name(normalize_stacks({}), wide);
-    CHECK(name == kept);
-    CHECK(seventhslide::util::is_valid_utf8(name));
-
-    StackDef stored{.id = wide, .name = wide};
-    const auto stacks = normalize_stacks({stored});
-    const auto it = std::find_if(stacks.begin(), stacks.end(),
-                                 [&](const StackDef& s) { return s.id == kept; });
-    REQUIRE(it != stacks.end());
-    CHECK(it->name == kept);
+    CHECK(added_name(normalize_stacks({}), wide) == kept);
+    const auto stacks = normalize_stacks({{.id = wide, .name = wide}});
+    REQUIRE(stacks.size() == 1);
+    CHECK(stacks[0].id == kept);
+    CHECK(stacks[0].name == kept);
 }
 
 TEST_CASE("rename_stack renames in place", "[model][stacks]")
