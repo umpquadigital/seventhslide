@@ -5,6 +5,7 @@
 #include "verse_helpers.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/output_config.hpp>
@@ -404,7 +405,8 @@ TEST_CASE("A take leaves an item that waits for Play waiting; one played in Prev
     REQUIRE(session.transition(t.main_id));
     CHECK_FALSE(t.program().playback().is_playing);
 
-    // Played while cued: it plays on into Program.
+    // Played while cued: it plays on into Program, also where videos wait.
+    session.set_autoplay_videos(false);
     session.play_media(video("intro.mp4", /*autoplay=*/false), t.main_id);
     REQUIRE(t.preview().media_play());
     REQUIRE(session.transition(t.main_id));
@@ -458,8 +460,6 @@ TEST_CASE("Whether videos wait for Play is asked at the take, and moves nothing 
 {
     PreviewSession t;
     auto& session = t.session;
-    Players players;
-    session.set_players(players.source());
 
     // Cued while videos played by themselves: the take asks again.
     session.play_media(video("intro.mp4"), t.main_id);
@@ -473,24 +473,6 @@ TEST_CASE("Whether videos wait for Play is asked at the take, and moves nothing 
     REQUIRE(session.transition(t.main_id));
     session.set_autoplay_videos(false);
     CHECK(t.program().playback().is_playing);
-
-    // Played in Preview, it plays on into Program.
-    session.play_media(video("intro.mp4"), t.main_id);
-    REQUIRE(t.preview().media_play());
-    REQUIRE(session.transition(t.main_id));
-    CHECK(t.program().playback().is_playing);
-
-    // Played to its end there, it waits at its start.
-    session.play_media(video("intro.mp4"), t.main_id);
-    session.attach_players();
-    auto& intro = players.video_of(t.preview());
-    REQUIRE(intro.load("intro.mp4", false, 0.0));
-    REQUIRE(t.preview().media_play());
-    intro.position = 30.0;
-    intro.end();
-    REQUIRE(session.transition(t.main_id));
-    CHECK_FALSE(t.program().playback().is_playing);
-    CHECK(t.program().playback().position_sec == 0.0);
 }
 
 TEST_CASE("The service's selected row is what is live; its actions run at the take",
@@ -528,25 +510,6 @@ TEST_CASE("The service's selected row is what is live; its actions run at the ta
     CHECK(session.service_item_index() == 1);
 }
 
-TEST_CASE("A service row taken off the air drops the selection, and taken back has it again",
-          "[session][preview][service]")
-{
-    PreviewSession t;
-    auto& session = t.session;
-    session.open_service(1, {}, {song_item(1, "First"), song_item(2, "Second")});
-    REQUIRE(session.select_service_item(1, true, Land::Live));
-    REQUIRE(session.service_item_index() == 1);
-
-    REQUIRE(session.transition(t.main_id));
-    CHECK_FALSE(t.program().occupied());
-    CHECK(t.preview().service_item_id() == 2);
-    CHECK(session.service_item_index() == -1);
-
-    REQUIRE(session.transition(t.main_id));
-    CHECK(t.program().service_item_id() == 2);
-    CHECK(session.service_item_index() == 1);
-}
-
 TEST_CASE("Auto-advance waits while its stack is taken off the air", "[session][preview][auto]")
 {
     PreviewSession t;
@@ -557,6 +520,7 @@ TEST_CASE("Auto-advance waits while its stack is taken off the air", "[session][
     const seventhslide::session::AutoAdvanceState state{.enabled = true};
     session.set_auto_advance(t.main_id, state);
     REQUIRE(session.transition(t.main_id));
+    CHECK(session.service_item_index() == -1);
 
     // Nothing live, the row cued: no row goes on air, and it stays on.
     for (int i = 0; i < 4; ++i) {
@@ -610,10 +574,14 @@ TEST_CASE("A freeze stays with the stack across a take", "[session][preview]")
     CHECK(session.scene_frames() != held);
 }
 
-TEST_CASE("A clip played to its end in Preview starts over at the take", "[session][preview][video]")
+TEST_CASE("A clip played to its end in Preview is at its start at the take, and plays unless videos wait",
+          "[session][preview][video]")
 {
+    const bool autoplay = GENERATE(true, false);
+    CAPTURE(autoplay);
     PreviewSession t;
     auto& session = t.session;
+    session.set_autoplay_videos(autoplay);
     Players players;
     session.set_players(players.source());
     session.play_media(video("intro.mp4"), t.main_id);
@@ -624,10 +592,9 @@ TEST_CASE("A clip played to its end in Preview starts over at the take", "[sessi
     intro.position = 30.0;
     intro.end();
 
-    // As Play would have it: over again, not held at its end.
     REQUIRE(session.transition(t.main_id));
-    CHECK(intro.restarts == 1);
-    CHECK(t.program().is_playing());
+    CHECK(intro.restarts == (autoplay ? 1 : 0));
+    CHECK(t.program().playback().is_playing == autoplay);
     CHECK(t.program().playback().position_sec == 0.0);
 }
 
