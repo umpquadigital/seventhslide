@@ -15,7 +15,6 @@ Rectangle {
     id: root
     color: Style.panelBg
 
-    /// The show whose outputs it shows.
     required property ShowConsole show
     /// The card whose number was just pressed, waiting for B or F; -1 for none.
     property int armedIndex: -1
@@ -24,7 +23,6 @@ Rectangle {
     property bool horizontal: false
     /// A press in the panel: the window ends a search being typed elsewhere.
     signal interacted()
-    /// Output ``name``'s gear: open its settings.
     signal outputSettingsRequested(string name)
     /// The new order was not saved: why.
     signal failed(string message)
@@ -86,7 +84,6 @@ Rectangle {
                         root.failed(err)
                 }
             }
-            /// A card is being dragged.
             readonly property bool dragActive: outputList.reorder.active
 
             delegate: Item {
@@ -99,7 +96,6 @@ Rectangle {
                 required property bool isOpen
                 required property real aspect
                 required property int index
-                /// Its number (1 to 9) was just pressed: the next B or F is this output's.
                 readonly property bool armed: root.armedIndex === cardShell.index
 
                 width: root.horizontal ? cardShell.horizontalCardW
@@ -328,7 +324,6 @@ Rectangle {
         onPressed: root.interacted()
     }
 
-    // Floating drag ghost for output card reorder (title-bar grab).
     Rectangle {
         id: outputGhost
         visible: outputList.dragActive

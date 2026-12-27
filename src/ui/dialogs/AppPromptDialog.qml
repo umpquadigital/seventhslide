@@ -48,8 +48,6 @@ AppDialog {
             Qt.callLater(root._forgetPassword)
     }
 
-    /// Deferred so it lands after AppDialog's own _ensureFocus grab, which
-    /// runs in the same frame and would otherwise keep the caret on the card.
     function _takeFieldFocus() {
         if (!root.open)
             return

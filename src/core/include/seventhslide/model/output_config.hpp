@@ -57,15 +57,9 @@ inline constexpr OutputThemeList k_output_theme_lists[] = {
     {"bg_themes", "bg"},
 };
 
-/**
- * One audience output: identity, canvas, and the theme libraries it draws from.
- *
- * What it paints (boxes, fonts, fades, background) lives on the resolved text
- * and background themes, not on this struct. Everything here is saved; what the
- * operator does to the output during a show (blank, freeze) is live state that
- * ``session::Session`` holds by ``id``, as is whether the output is on, which
- * each computer keeps for itself (library::DestinationStore).
- */
+/// One audience output, as it is saved. Blank and freeze are
+/// ``session::Session``'s, by ``id``; whether it is on is each computer's own
+/// (library::DestinationStore).
 struct OutputConfig {
     /// Stable identity. Everything that stores a reference to an output (song,
     /// service and item theme maps, style profiles, Freeform decks) keys it by

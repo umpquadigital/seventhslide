@@ -31,8 +31,6 @@ Item {
                        + "output that is turned off keeps its settings until you turn it back on.")
         }
 
-        // Up and Down for the one picked, then Edit, Delete and New, over
-        // the well.
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
@@ -130,7 +128,6 @@ Item {
                             dim: !output.isOn
                         }
                         TableGroove {}
-                        // Its glyph, a column of its own.
                         Item {
                             Layout.preferredWidth: Style.iconColumnW
                             Layout.fillHeight: true

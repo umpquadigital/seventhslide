@@ -1,9 +1,5 @@
-// Live input through FFmpeg (capture devices), read for real from
-// FFmpeg's own test sources (lavfi) and from files a test writes: a picture
-// at its size and rate, paced to real time, its sound at its level, also as
-// the sound's rate and channels change; an input that cannot be read says
-// why and is tried again; and a capture device is waited for until it is
-// plugged in.
+// Live input through FFmpeg, read from its own test sources (lavfi) and from
+// files a test writes.
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -166,12 +162,10 @@ struct OutputFile {
     }
 };
 
-/// Writes ``path``: a NUT file with a small grey picture 10 times a second,
-/// and MP2 sound of ``tones`` one after another in one stream, each made by
-/// an encoder of its own. MP2 says its rate and channels in each frame, so
-/// the decoded sound changes them where the tones change, as a stream that
-/// switches programme does. Empty when written; what this FFmpeg lacks when
-/// it cannot write or read such a file.
+/// Writes ``path``: a NUT file of small gray pictures and MP2 sound, each of
+/// ``tones`` by an encoder of its own. MP2 says its rate and channels in each
+/// frame, so the decoded sound changes as the tones do. Returns what this
+/// FFmpeg lacks for it, or empty.
 std::string write_tones(const std::filesystem::path& path, const std::vector<Tone>& tones)
 {
     const AVCodec* mp2 = avcodec_find_encoder(AV_CODEC_ID_MP2);
@@ -536,7 +530,6 @@ std::vector<double> paced_delays(int packets, Arrive arrive, Stamp stamp, Reader
     return delays;
 }
 
-/// The longest of ``delays`` from the ``from``-th on.
 double longest_from(const std::vector<double>& delays, int from)
 {
     return *std::max_element(delays.begin() + from, delays.end());

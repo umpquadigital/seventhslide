@@ -1085,9 +1085,6 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& want
             return {};
         }
         draft = style_of(theme);
-        // Bg thumbs stay surface-only - this same image is the Freeform
-        // editor's canvas backdrop, and any chrome baked in here ghosts under
-        // the document's own objects.
         if (*parsed != theme::ThemeKind::Bg) {
             draft = scene::isolate_text_preview_style(std::move(draft));
         }

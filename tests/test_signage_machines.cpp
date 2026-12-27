@@ -1,10 +1,3 @@
-// Settings › Signage's machines (SignageMachinesController): those found on
-// this network and those known to the library only, each one's destinations
-// (MachineDestinations, the destinations table's editor), set against what it
-// last said it has, and what sending a program to it asks: the output that
-// drives each destination, and the machine's own device for each live source
-// that wants one.
-
 #include "session_facade_fixture.hpp"
 
 #include "machine_destinations.hpp"
@@ -46,7 +39,6 @@ using seventhslide::test::values_of;
 
 namespace {
 
-/// Member ``machine`` of ``list``, called ``name``, in ``role``.
 void add_member(seventhslide::sync::Members& list, const std::string& machine, const std::string& name, Role role)
 {
     list.members.emplace(machine, seventhslide::sync::Member{

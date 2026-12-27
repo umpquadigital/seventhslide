@@ -1,9 +1,3 @@
-// Live sources: a source found, played and put in a service; one
-// receiver per source live, its pictures on the outputs' previews and the
-// Controller, placed by the theme's Video area; its sound on its stack's
-// strip. With a stand-in receiver (fake_live_receiver.hpp), and with NDI
-// from this machine's own NDI output where the runtime is installed.
-
 #include "session_facade_fixture.hpp"
 
 #include "fake_live_receiver.hpp"

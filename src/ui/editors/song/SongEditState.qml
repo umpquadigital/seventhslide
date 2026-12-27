@@ -18,8 +18,6 @@ QtObject {
     /// The show whose outputs the song's themes are picked for, and whose
     /// rundown holds a service item's copy.
     property ShowConsole show
-    /// The theme map editor the Lyrics page edits a chip's map in: the
-    /// selected theme chip's per-output overrides, { outputId: { text?, bg? } }.
     property ThemeMapEditor themeMapEditor
     readonly property AuthorListModel authorModel: AuthorListModel {}
     readonly property SongbookListModel songbookModel: SongbookListModel {}
@@ -132,7 +130,7 @@ QtObject {
     readonly property int selectedAuthorIndex: state.authorModel.picked
     /// The songbook picked in the Details table, or -1.
     readonly property int selectedSongbookIndex: state.songbookModel.picked
-    property alias chipMaps: playOrder.maps          // { TH1: { outputId: { text?, bg? } } }
+    property alias chipMaps: playOrder.maps
     property var arrangements: []        // [{id, name, order, chips}]
     property string activeArrangementId: ""
     readonly property alias selectedThemeCode: playOrder.themeCode

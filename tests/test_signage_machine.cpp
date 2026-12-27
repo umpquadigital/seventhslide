@@ -1,9 +1,3 @@
-// A signage machine (``seventhslide --signage``) as the program runs it: it
-// joins a library over real connections, keeps nothing of it but the member
-// list, tells the editors on its network what it has, and its screens and
-// commands do what they say. Its screens' shots are taken by hand
-// ("[.signageshots]").
-
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -947,10 +941,8 @@ TEST_CASE("A signage machine says on its screens how its updates stand", "[signa
     CHECK(shown.warnings.isEmpty());
 }
 
-// Run by hand, as the operator UI's are (ui_shots.cpp):
+// Run by hand:
 //     SEVENTHSLIDE_SHOTS_DIR=out ./seventhslide_tests_ui "[.signageshots]"
-// The machine's own screen waiting to be added, showing the code while a
-// computer pairs with it, in its library playing nothing, and updating.
 TEST_CASE("Signage machine shots", "[.signageshots]")
 {
     const char* out = std::getenv("SEVENTHSLIDE_SHOTS_DIR");

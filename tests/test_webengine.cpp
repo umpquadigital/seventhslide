@@ -1,8 +1,4 @@
-// Qt WebEngine's renderer drawing a real page off screen, and that page on an
-// output's preview. It needs a display and Qt WebEngine's set-up before the
-// application exists, so it runs only when asked:
-//
-//   SEVENTHSLIDE_TEST_WEBENGINE=1 ./build/bin/seventhslide_tests_app "[webengine]"
+// These need a display: docs/BUILDING.md, "Hidden tests".
 
 #include <catch2/catch_test_macros.hpp>
 

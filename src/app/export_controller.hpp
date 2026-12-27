@@ -107,9 +107,9 @@ public:
     // exported; empty for every output, each in a folder of the ZIP when there
     // are several. ``file`` and ``folder`` are paths or file:// URLs.
 
-    /// The rows of service ``serviceId`` as images, under ``themeMap`` (the
-    /// service's per-output themes, ``{outputId: {text?, bg?}}``: Service
-    /// Settings passes the map it is editing, saved or not).
+    /// The rows of service ``serviceId`` as images, under ``themeMap`` (as
+    /// LibraryController::updateService takes it): Service Settings passes the
+    /// map it is editing, saved or not.
     Q_INVOKABLE qint64 exportServiceImages(qint64 serviceId,
                                            const QVariant& themeMap,
                                            const QString& outputId,

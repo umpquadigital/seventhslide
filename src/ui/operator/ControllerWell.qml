@@ -356,9 +356,8 @@ ColumnLayout {
             }
 
             function followLiveLine(animated) {
-                // Read the session cursor, not ListView.currentIndex: a
-                // follow from onFocusedStackChanged can run before the
-                // binding has applied and would scroll to the previous line.
+                // Not currentIndex, which is still the old line's while the
+                // lines are listed anew.
                 const index = well.view.lineCursor
                 if (index < 0 || count <= 0 || height <= 0)
                     return

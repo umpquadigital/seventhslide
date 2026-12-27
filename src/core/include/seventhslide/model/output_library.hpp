@@ -22,19 +22,13 @@ inline constexpr std::size_t k_max_outputs = 64;
 /// or a damaged one). Returns true when any went.
 bool trim_outputs(std::vector<OutputConfig>& outputs);
 
-/// A fresh random output id.
 [[nodiscard]] std::string new_output_id();
 
-/// Give every output a non-empty id that no other output uses: an output with
-/// none, or with one already taken earlier in the list, gets a new one. The
-/// new id comes from the output's place in the list and the id it had, so a
-/// list put right again gets the same ids: a library this computer only views
-/// is put right on every open and never written, and an editor that writes it
-/// gives the ids the viewer used. Returns true when any id changed (the caller
-/// persists the list).
+/// Give every output a non-empty id that no other output uses. Every computer
+/// gives the same new ones: a library this computer only views is put right on
+/// every open and never written. Returns true when any id changed.
 bool ensure_output_ids(std::vector<OutputConfig>& outputs);
 
-/// Output with ``id``, or null.
 [[nodiscard]] const OutputConfig* find_output_by_id(const std::vector<OutputConfig>& outputs,
                                                     std::string_view id) noexcept;
 
@@ -52,7 +46,6 @@ bool ensure_output_ids(std::vector<OutputConfig>& outputs);
 [[nodiscard]] geom::CanvasSize output_canvas(const std::vector<OutputConfig>& outputs,
                                              std::string_view id) noexcept;
 
-/// Position of the output named ``name``, or nullopt.
 [[nodiscard]] std::optional<std::size_t> find_output_index(
     const std::vector<OutputConfig>& outputs,
     std::string_view name) noexcept;
