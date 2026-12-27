@@ -94,7 +94,7 @@ QSize OffscreenSink::wanted_size() const
 void OffscreenSink::follow_size()
 {
     const QSize want = wanted_size();
-    if (!live_ || !video_ || want == asked_size_) {
+    if (!seat_ || want == asked_size_) {
         return;
     }
     asked_size_ = want;
@@ -105,12 +105,14 @@ void OffscreenSink::follow_size()
     }
 }
 
-void OffscreenSink::sync_timer()
+void OffscreenSink::sync_pictures()
 {
     if (live_ && video_) {
+        seat_ = presenter_->seat(period());
         timer_->start();
     } else {
         timer_->stop();
+        seat_.reset();
     }
 }
 
@@ -159,16 +161,10 @@ void OffscreenSink::set_video_enabled(bool on)
         return;
     }
     video_ = on;
-    sync_timer();
+    sync_pictures();
     if (!on) {
-        // Sound alone paints nothing: its size no longer counts, and there
-        // is no picture to key.
-        seat_.reset();
         set_solid_key(false);
         return;
-    }
-    if (live_) {
-        seat_ = presenter_->seat(period());
     }
     // Back to the current picture, at the size it has now.
     mark_dirty();
@@ -191,11 +187,8 @@ bool OffscreenSink::start(const QString& target, QSize size)
     live_ = true;
     dirty_ = true;
     timer_->set_period(tick_interval());
-    if (video_) {
-        seat_ = presenter_->seat(period());
-    }
+    sync_pictures();
     tick();
-    sync_timer();
     return true;
 }
 
@@ -251,7 +244,7 @@ void OffscreenSink::set_solid_key(bool solid)
 
 void OffscreenSink::tick()
 {
-    if (!live_ || !video_ || !seat_) {
+    if (!seat_) {
         return;
     }
     // While a transition runs the presentation moves on every step, so
@@ -286,7 +279,7 @@ void OffscreenSink::take_picture(const Asked& asked, QImage image)
     // Anything else waits for the timer.
     const bool stale = asked.size != size_ || asked.view != view_;
     const bool again = std::exchange(again_, false) || stale;
-    if (!live_ || !video_ || stale || image.isNull()) {
+    if (!seat_ || stale || image.isNull()) {
         // Not delivered: the next one counts as changed.
         dirty_ = true;
     } else {

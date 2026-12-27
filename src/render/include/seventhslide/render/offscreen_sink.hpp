@@ -130,7 +130,7 @@ public:
     /// How long a picture lasts on this sink as it runs.
     [[nodiscard]] std::chrono::nanoseconds period() const { return timer_->period(); }
     /// Live, and sending pictures rather than sound alone.
-    [[nodiscard]] bool sending_pictures() const noexcept { return live_ && video_; }
+    [[nodiscard]] bool sending_pictures() const noexcept { return seat_ != nullptr; }
 
     /// Draw no taller than ``max_height`` (0: the size of the output, or of
     /// its view's part), in that shape: see ``destination_send_size``. The transport's own
@@ -242,8 +242,9 @@ private:
     [[nodiscard]] QSize wanted_size() const;
     /// A live sink is asked for ``wanted_size`` when that changed.
     void follow_size();
-    /// The keepalive timer runs while live and sending pictures.
-    void sync_timer();
+    /// Take the seat and run the keepalive timer while live and sending
+    /// pictures; let both go otherwise.
+    void sync_pictures();
 
     /// The keepalive, every ``tick_interval``: its own beat alone, whatever
     /// ticks a change asks for besides.
