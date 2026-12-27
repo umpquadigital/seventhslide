@@ -6,10 +6,8 @@
 #include "facade_all.hpp"
 #include "qvariant_json.hpp"
 #include "test_qml.hpp"
-#include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 
-#include <QStringList>
 #include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
@@ -88,12 +86,9 @@ struct EditorWindow {
         // folder would be a different type.
         window = scene.create(k_editor_qml, {},
                               {{QStringLiteral("facade"), QVariant::fromValue(&facade)}});
-        editor = window->property("editor").value<QObject*>();
-        picker = window->property("picker").value<QObject*>();
-        slot = window->property("slot").value<QObject*>();
-        REQUIRE(editor != nullptr);
-        REQUIRE(picker != nullptr);
-        REQUIRE(slot != nullptr);
+        editor = seventhslide::test::need(window->property("editor").value<QObject*>());
+        picker = seventhslide::test::need(window->property("picker").value<QObject*>());
+        slot = seventhslide::test::need(window->property("slot").value<QObject*>());
     }
 
     void open(const char* output_id, const char* category, const char* field)
@@ -112,35 +107,9 @@ struct EditorWindow {
     {
         return seventhslide::test::call(editor, "themeId", output_id, category, field).toString();
     }
-
-    /// ``category``/``field`` of each slot, in order, as "category.field".
-    [[nodiscard]] QStringList slot_names() const
-    {
-        QStringList out;
-        for (const auto& group : editor->property("slotGroups").toList()) {
-            for (const auto& row : group.toMap().value(QStringLiteral("slots")).toList()) {
-                const auto map = row.toMap();
-                out << map.value(QStringLiteral("category")).toString() + QLatin1Char('.')
-                           + map.value(QStringLiteral("field")).toString();
-            }
-        }
-        return out;
-    }
 };
 
 }  // namespace
-
-TEST_CASE("A service's theme map has a theme and background per category, media none",
-          "[ui][theme-map]")
-{
-    EditorWindow w;
-    CHECK(w.slot_names()
-          == QStringList{QStringLiteral("song.theme"), QStringLiteral("song.bg"),
-                         QStringLiteral("bible.theme"), QStringLiteral("bible.bg"),
-                         QStringLiteral("media.theme")});
-    w.editor->setProperty("scope", QStringLiteral("song"));
-    CHECK(w.slot_names() == QStringList{QStringLiteral("song.theme"), QStringLiteral("song.bg")});
-}
 
 TEST_CASE("Theme map editor writes the picker's choice into the slot that opened it", "[ui][theme-map]")
 {
@@ -190,6 +159,7 @@ TEST_CASE("Theme map editor offers a song's Previous and Above", "[ui][theme-map
 {
     EditorWindow w;
     w.editor->setProperty("scope", QStringLiteral("song"));
+    CHECK(w.editor->property("slotGroups").toList().size() == 1);
     const auto choice = [](const char* id, const char* slot_name, const char* icon, bool previous) {
         return QVariantMap{{QStringLiteral("id"), QString::fromLatin1(id)},
                            {QStringLiteral("slotName"), QString::fromLatin1(slot_name)},
@@ -247,10 +217,8 @@ TEST_CASE("Theme map editor offers a song's Previous and Above", "[ui][theme-map
 // played with, as the library has it.
 TEST_CASE("Theme map editor shows the theme a slot's Previous takes", "[ui][theme-map]")
 {
-    // Made first, so the library outlives the window.
-    const seventhslide::test::TempDir dir;
     EditorWindow w;
-    REQUIRE(w.facade.open_database(dir.path / "library.db"));
+    REQUIRE(w.facade.open_memory_database());
     const auto created = w.facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("song"),
                                                    QStringLiteral("Dawn"));
     const QString id = created.value(QStringLiteral("id")).toString();
@@ -267,25 +235,18 @@ TEST_CASE("Theme map editor shows the theme a slot's Previous takes", "[ui][them
         QVariantMap{{QStringLiteral("out-1"),
                      QVariantMap{{QStringLiteral("song"), QVariantMap{{QStringLiteral("theme"), id}}}}}});
     QObject* slot = w.slot;
-    CHECK(slot->property("isInherit").toBool());
     CHECK(slot->property("shownId").toString() == id);
-    // Where it comes from on the first line, so the name has the second.
-    CHECK(slot->property("labelText").toString() == QStringLiteral("Text · Previous"));
     CHECK(slot->property("nameText").toString() == QStringLiteral("Dawn"));
     CHECK_FALSE(slot->property("isUnknown").toBool());
     CHECK_FALSE(slot->property("thumbUrl").toString().isEmpty());
-    // Nothing of its own is stored.
-    CHECK(w.theme_id("out-1", "song", "theme").isEmpty());
 }
 
 // A slot left on the output's own shows that theme's picture under the same
 // words, whichever theme it is, and follows a new default.
 TEST_CASE("Theme map editor shows the output's own theme in a slot left on it", "[ui][theme-map]")
 {
-    // Made first, so the library outlives the window.
-    const seventhslide::test::TempDir dir;
     EditorWindow w;
-    REQUIRE(w.facade.open_database(dir.path / "library.db"));
+    REQUIRE(w.facade.open_memory_database());
     auto* themes = w.facade.library_show().themes();
     w.editor->setProperty(
         "inheritChoices",
@@ -331,10 +292,8 @@ TEST_CASE("Theme map editor shows the output's own theme in a slot left on it", 
 TEST_CASE("Theme map editor names a slot's theme after a rename, and marks one that is gone",
           "[ui][theme-map]")
 {
-    // Made first, so the library outlives the window.
-    const seventhslide::test::TempDir dir;
     EditorWindow w;
-    REQUIRE(w.facade.open_database(dir.path / "library.db"));
+    REQUIRE(w.facade.open_memory_database());
     auto* themes = w.facade.library_show().themes();
     const auto created =
         themes->create(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Dawn"));

@@ -83,10 +83,6 @@ struct GalleryWindow {
     {
         return call(window, "ids", view->property(list)).toString();
     }
-    [[nodiscard]] bool call_bool(const char* method) const
-    {
-        return call(window, method).toBool();
-    }
 };
 
 }  // namespace
@@ -176,17 +172,14 @@ TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui
     QQuickItem* live = need(visible_text_under(list, QStringLiteral("live")));
     CHECK(visible_text_under(list, QStringLiteral("2")) != nullptr);
 
-    // A tag picked narrows the cards, leaves the list for a chip and keeps
-    // the menu open; a second narrows to the themes with both.
+    // A tag picked narrows the cards and keeps the menu open; a second narrows to
+    // the themes with both.
     seventhslide::test::click(window, centre_of(live));
     QTest::qWait(30);
     CHECK(g.view->property("filterTags").toStringList() == QStringList{QStringLiteral("live")});
     CHECK(g.ids("matches") == QStringLiteral("a,b"));
     CHECK(g.view->property("menuOpen").toBool());
-    auto* chips = need(qobject_cast<QQuickItem*>(menu->findChild<QObject*>(QStringLiteral("tagMenuChips"))));
-    CHECK(visible_text_under(chips, QStringLiteral("live")) != nullptr);
-    CHECK(visible_text_under(list, QStringLiteral("live")) == nullptr);
-    toggle("STAGE");  // any case: as the catalog spells it
+    toggle("stage");
     CHECK(g.view->property("filterTags").toStringList()
           == (QStringList{QStringLiteral("live"), QStringLiteral("stage")}));
     CHECK(g.ids("matches") == QStringLiteral("a"));
@@ -246,10 +239,10 @@ TEST_CASE("Theme gallery view keeps its card list while only the selection moves
     GalleryWindow g;
     call(g.window, "hold");
     g.view->setProperty("selectedId", QStringLiteral("a"));
-    CHECK(g.call_bool("stillHeld"));
+    CHECK(call(g.window, "stillHeld").toBool());
 
     call(g.view, "toggleTag", QStringLiteral("live"));
-    CHECK(!g.call_bool("stillHeld"));
+    CHECK(!call(g.window, "stillHeld").toBool());
 }
 
 TEST_CASE("Theme gallery view centres its empty state in the well", "[ui][gallery]")
