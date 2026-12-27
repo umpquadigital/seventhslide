@@ -84,16 +84,12 @@ TEST_CASE("QtTextMeasurer measures real fonts", "[layout][metrics]")
 
     const std::string family = "Liberation Sans";
 
-    SECTION("empty and monotonic widths")
+    SECTION("each letter by its own width")
     {
-        FontStyle style{.family = family, .size_px = 48.0};
-        REQUIRE(measurer.measure_width("", style) == 0.0);
-        const double a = measurer.measure_width("A", style);
-        const double aa = measurer.measure_width("AA", style);
-        const double hello = measurer.measure_width("Hello world", style);
-        REQUIRE(a > 0.0);
-        REQUIRE(aa > a);
-        REQUIRE(hello > aa);
+        const FontStyle style{.family = family, .size_px = 48.0};
+        CHECK(measurer.measure_width("", style) == 0.0);
+        // Counted by the letter, as without a font, the two would be alike.
+        CHECK(measurer.measure_width("iiii", style) * 2 < measurer.measure_width("WWWW", style));
     }
 
     SECTION("bold face is at least as wide as regular for typical glyphs")
