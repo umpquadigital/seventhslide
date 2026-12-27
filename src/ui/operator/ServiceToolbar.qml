@@ -137,8 +137,7 @@ Rectangle {
                     onTriggered: {
                         svcEditMenu.close()
                         svcToolbar.panel.stackMenuIds = svcToolbar.panel.stackableIds()
-                        if (svcToolbar.panel.stackMenuIds.length)
-                            stackMenu.openAt()
+                        stackMenu.openAt()
                     }
                 }
                 MenuItemRow {
@@ -165,7 +164,7 @@ Rectangle {
         ServiceToolButton {
             icon: "trash"
             hint: qsTr("Delete")
-            enabled: svcToolbar.panel.hasItemSelection
+            enabled: svcToolbar.panel.itemSelectionCount > 0
             onClicked: svcToolbar.panel.toolDeleteItem()
         }
         // A schedule's: the selected item's settings, and Exit.
