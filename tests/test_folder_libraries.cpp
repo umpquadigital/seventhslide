@@ -26,7 +26,7 @@ using seventhslide::app::FolderLibrary;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 using seventhslide::db::MediaKind;
 using seventhslide::test::facade::rows_of;
-namespace refusal = seventhslide::app::refusal;
+using seventhslide::app::refusal;
 
 namespace {
 

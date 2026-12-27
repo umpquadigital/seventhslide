@@ -51,7 +51,7 @@
 using namespace seventhslide::test::rundown_adds;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
-namespace refusal = seventhslide::app::refusal;
+using seventhslide::app::refusal;
 
 using namespace seventhslide::test::facade;
 using seventhslide::app::LineMapModel;

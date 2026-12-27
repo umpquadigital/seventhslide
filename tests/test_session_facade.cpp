@@ -54,7 +54,7 @@ using namespace seventhslide::test::facade;
 using seventhslide::test::map_with;
 using seventhslide::test::values_of;
 namespace fs = std::filesystem;
-namespace refusal = seventhslide::app::refusal;
+using seventhslide::app::refusal;
 
 namespace {
 

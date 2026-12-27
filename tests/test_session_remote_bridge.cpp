@@ -103,7 +103,7 @@ using seventhslide::test::make_output;
 using seventhslide::test::placed;
 using seventhslide::test::record_uid;
 namespace protocol = seventhslide::remote::protocol;
-namespace refusal = seventhslide::app::refusal;
+using seventhslide::app::refusal;
 
 namespace {
 

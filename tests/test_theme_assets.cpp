@@ -30,7 +30,7 @@ using seventhslide::test::LibrariesFacade;
 using seventhslide::test::url_of;
 using seventhslide::test::write_filler_file;
 namespace fs = std::filesystem;
-namespace refusal = seventhslide::app::refusal;
+using seventhslide::app::refusal;
 
 namespace {
 
