@@ -14,6 +14,10 @@ test.describe('pictures', () => {
   });
 
   test('a folder opens on a double-click, and ".." comes back', async ({ remote }) => {
+    // A click only selects a folder.
+    await remote.libraryRow('Seasons').click();
+    await expect(remote.libraryRow('Seasons')).toHaveClass(/\bmarquee-selected\b/);
+
     await remote.libraryRow('Backgrounds').dblclick();
     // A folder keeps its own order.
     await expect(remote.libraryTitles).toHaveText(['..', 'ocean.png', 'forest.png']);
@@ -22,6 +26,7 @@ test.describe('pictures', () => {
 
     await remote.libraryRow('Seasons').dblclick();
     await expect(remote.libraryList).toContainText('No media in this folder');
+    await expect(remote.libraryTitles).toHaveText(['..']);
   });
 
   test('a picture plays on its own, shown whole', async ({ remote, observer }) => {

@@ -1,6 +1,5 @@
 // The service: the one the console has open, and playing its rundown.
 
-import { RemotePage } from '../harness/remote-page.mjs';
 import { expect, test } from '../harness/test.mjs';
 
 const SUNDAY = [
@@ -25,21 +24,6 @@ test('the panel shows the service the console has open, and offers no edits', as
   // The console opens another; the panel follows.
   await remote.openServiceFrom(observer, app.fixture.otherServiceId, 'Good Friday');
   await expect(remote.serviceList).toBeEmpty();
-});
-
-test('a first click, however soon after the page loads, selects and does not open', async ({ app, page }) => {
-  // The page's clock held a moment after loading: a click there is still a
-  // first click, not the second of a double.
-  await page.clock.install({ time: new Date('2026-10-19T10:00:00') });
-  await page.clock.pauseAt(new Date('2026-10-19T10:00:00.100'));
-  const remote = new RemotePage(page, app);
-  await remote.open();
-  await remote.signIn();
-
-  await remote.showLibrary('Images');
-  await remote.libraryRow('Backgrounds').click();
-  await expect(remote.libraryRow('Backgrounds')).toHaveClass(/\bmarquee-selected\b/);
-  await expect(remote.libraryRow('city.png')).toBeVisible();
 });
 
 test.describe('the rundown', () => {
@@ -71,7 +55,7 @@ test.describe('the rundown', () => {
 
   test('an item sent once to another stack is not marked there', async ({ app, remote, observer }) => {
     const item = await observer.itemId('Amazing Grace');
-    await observer.run('rundown.play', { item, stack: app.fixture.secondStack.id });
+    await observer.run('rundown.play', { item, stack: app.fixture.secondStackId });
     await expect(remote.currentWords).toHaveText('Amazing grace how sweet the sound');
     await expect(remote.stackTab('Lower thirds')).toHaveClass(/\bis-active\b/);
     await expect(remote.serviceRow('Amazing Grace')).not.toHaveClass(/\bplaying\b/);

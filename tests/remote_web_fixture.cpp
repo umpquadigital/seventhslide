@@ -47,14 +47,13 @@ using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::insert_song;
+using seventhslide::test::new_stack;
 
 namespace {
 
 namespace fs = std::filesystem;
 
 constexpr const char* k_pin = "246810";
-constexpr const char* k_second_stack = "Lower thirds";
-constexpr const char* k_preview_stack = "Stage";
 
 /// Build the library in ``data_dir`` and answer what the tests need to know
 /// of it.
@@ -99,27 +98,13 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
     editor->cancel();
 
     // A second stack, so two things can be live at once and the tabs show.
-    REQUIRE(facade.library_show().stacks()->addStack(QString::fromUtf8(k_second_stack)).isEmpty());
-    std::string second_stack;
-    for (const auto& def : facade.open_library().settings().stacks) {
-        if (def.name == k_second_stack) {
-            second_stack = def.id;
-        }
-    }
-    REQUIRE_FALSE(second_stack.empty());
+    const QString second_stack = new_stack(facade, "Lower thirds");
 
     // A third with a Preview (this computer's setting): what is sent to it
     // is cued, for Transition to take. Nothing is sent to it unless a test
     // names it, or plays the one row of "Stage cues" (below).
-    REQUIRE(facade.library_show().stacks()->addStack(QString::fromUtf8(k_preview_stack)).isEmpty());
-    std::string preview_stack;
-    for (const auto& def : facade.open_library().settings().stacks) {
-        if (def.name == k_preview_stack) {
-            preview_stack = def.id;
-        }
-    }
-    REQUIRE_FALSE(preview_stack.empty());
-    REQUIRE(facade.library_show().stacks()->setStackPreview(QString::fromStdString(preview_stack), true).isEmpty());
+    const QString preview_stack = new_stack(facade, "Stage");
+    REQUIRE(facade.library_show().stacks()->setStackPreview(preview_stack, true).isEmpty());
 
     // Scripture on the second stack, as a lower third: playing the song and
     // then the reading puts something on both.
@@ -131,7 +116,7 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
         }
     }
     REQUIRE(reading > 0);
-    REQUIRE(rundown->setItemsStack({reading}, QString::fromStdString(second_stack)).isEmpty());
+    REQUIRE(rundown->setItemsStack({reading}, second_stack).isEmpty());
 
     // Audio and video in a service of their own, so the sample's rundown stays
     // as it is.
@@ -147,9 +132,7 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
     REQUIRE(add_song(*rundown, lib.first_song));
     const auto stage_rows = facade.service_repo()->list_items(stage_service);
     REQUIRE(stage_rows.size() == 1);
-    REQUIRE(rundown->setItemsStack({static_cast<qint64>(*stage_rows.front().item_id)},
-                                   QString::fromStdString(preview_stack))
-                .isEmpty());
+    REQUIRE(rundown->setItemsStack({static_cast<qint64>(*stage_rows.front().item_id)}, preview_stack).isEmpty());
 
     // A stream on the Live tab: kept by the library, so it is listed with no
     // network to look on. (The sample library has the Browser tab's pages.)
@@ -173,8 +156,8 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
     return {
         {"pin", k_pin},
         {"observerToken", observer->secret},
-        {"secondStack", {{"id", second_stack}, {"name", k_second_stack}}},
-        {"previewStack", {{"id", preview_stack}, {"name", k_preview_stack}}},
+        {"secondStackId", second_stack.toStdString()},
+        {"previewStackId", preview_stack.toStdString()},
         {"firstSongId", record_uid(facade, "songs", lib.first_song)},
         {"serviceId", record_uid(facade, "services", lib.service)},
         {"mediaServiceId", record_uid(facade, "services", media_service)},

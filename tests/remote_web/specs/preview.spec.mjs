@@ -17,7 +17,7 @@ const HOLY_FIRST = 'Holy holy holy';
  *  the page: it is cued there. The observer, which has a tab of its own,
  *  looks at Stage too. */
 async function cueGrace(app, remote, observer) {
-  const stack = app.fixture.previewStack.id;
+  const stack = app.fixture.previewStackId;
   await remote.openServiceFrom(observer, app.fixture.serviceId, 'Sunday Service');
   for (const title of ['Amazing Grace', 'Holy Holy Holy']) {
     await observer.run('rundown.setStack', { item: await observer.itemId(title), stack });
@@ -29,7 +29,7 @@ async function cueGrace(app, remote, observer) {
 
 /** What the observer holds of Stage: a stack with a tab, or nothing. */
 function held(app) {
-  const { id } = app.fixture.previewStack;
+  const id = app.fixture.previewStackId;
   return (s) => s.stacks.list.find((e) => e.id === id && (e.live || e.cued));
 }
 
@@ -63,7 +63,7 @@ test('a song sent to a stack with a Preview is cued, worked there, and taken whe
   await observer.waitFor((s) => s.program.line === 1 && !s.preview.content,
     'the song live on its second line');
   expect(remote.commands('stack.take')).toEqual([
-    { name: 'stack.take', args: { stack: app.fixture.previewStack.id } },
+    { name: 'stack.take', args: { stack: app.fixture.previewStackId } },
   ]);
 });
 
@@ -72,7 +72,7 @@ test('a web page is cued by its address, with no picture of it', async ({ app, r
   const pictures = remote.outputPictures();
   const listed = await remote.page.request.get(`${app.url}/api/v1/library/web-pages`);
   const page = (await listed.json()).rows.find((row) => row.name === 'Countdown').id;
-  await observer.run('webPage.play', { page, stack: app.fixture.previewStack.id });
+  await observer.run('webPage.play', { page, stack: app.fixture.previewStackId });
   await expect(remote.previewWebAddress).toHaveText('https://example.com/countdown');
   await expect(remote.preview.locator('img')).toHaveCount(0);
   expect(pictures).toEqual([]);
@@ -107,7 +107,7 @@ test('a Fade length that was not taken goes back to the one kept', async ({ app,
 });
 
 test('Transition\'s menu takes by a Cut or a Fade of this computer\'s length; Clear drops what is cued', async ({ app, remote, observer }) => {
-  const stage = app.fixture.previewStack.id;
+  const stage = app.fixture.previewStackId;
   await cueGrace(app, remote, observer);
   await remote.takeMenuButton.click();
   await expect(remote.takeMenu).toBeVisible();
@@ -242,7 +242,7 @@ test('a blank goes with its side at the take', async ({ app, remote, observer })
   await remote.previewBlank.click();
   await expect(remote.previewBlank).not.toHaveClass(/\bis-blank\b/);
   expect(remote.commands('stack.blank').at(-1).args).toEqual({
-    stack: app.fixture.previewStack.id, side: 'preview',
+    stack: app.fixture.previewStackId, side: 'preview',
   });
   await observer.waitFor((s) => stage(s) && !stage(s).previewBlank, 'nothing blanked');
 });
@@ -259,7 +259,7 @@ test('a take onto a frozen stack says it will not show', async ({ app, remote, o
 });
 
 test('Shift+click on a tab clears what is live, then what is cued; middle-click the same', async ({ app, remote, observer }) => {
-  const stageId = app.fixture.previewStack.id;
+  const stageId = app.fixture.previewStackId;
   const stage = held(app);
   await cueGrace(app, remote, observer);
   await remote.transition.click();

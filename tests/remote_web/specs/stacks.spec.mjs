@@ -95,7 +95,7 @@ test('Blank acts on every output whichever tab shows; Shift+B on the device\'s s
   await expect(remote.stackTab('Lower thirds')).toHaveClass(/\bis-frozen\b/);
   await expect(remote.stackTab('Main')).not.toHaveClass(/\bis-blank\b/);
   await expect(remote.blank).not.toHaveClass(/\bis-blank\b/);
-  const second = app.fixture.secondStack.id;
+  const second = app.fixture.secondStackId;
   await observer.waitFor((s) => held(s).find((st) => st.id === second)?.blank
     && !held(s).find((st) => st.id === 'main').blank, 'only Lower thirds blank');
 
