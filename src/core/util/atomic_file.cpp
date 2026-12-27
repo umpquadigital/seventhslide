@@ -44,12 +44,12 @@ enum class Flush { None, InOrder, Full };
     return CloseHandle(file) != 0 && ok;
 }
 
-/// ``detail::write_fresh_file`` on Windows. ``access`` changes nothing here:
-/// the file takes its folder's rules.
-[[nodiscard]] detail::Fresh write_contents(const std::filesystem::path& path,
-                                           std::string_view contents,
-                                           Flush flush,
-                                           FileAccess /*access*/)
+/// Write ``contents`` to a file made new at ``path``. ``access`` changes
+/// nothing on Windows: the file takes its folder's rules.
+[[nodiscard]] NewFile write_contents(const std::filesystem::path& path,
+                                     std::string_view contents,
+                                     Flush flush,
+                                     FileAccess /*access*/)
 {
     // CREATE_NEW: whatever is at the name already, a link included, is not
     // opened.
@@ -57,8 +57,7 @@ enum class Flush { None, InOrder, Full };
                               FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) {
         const DWORD error = GetLastError();
-        return error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS ? detail::Fresh::Taken
-                                                                            : detail::Fresh::Failed;
+        return error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS ? NewFile::There : NewFile::Failed;
     }
     bool ok = true;
     const char* data = contents.data();
@@ -71,7 +70,7 @@ enum class Flush { None, InOrder, Full };
         left -= written;
     }
     ok = ok && (flush == Flush::None || FlushFileBuffers(file) != 0);
-    return CloseHandle(file) != 0 && ok ? detail::Fresh::Written : detail::Fresh::Failed;
+    return CloseHandle(file) != 0 && ok ? NewFile::Written : NewFile::Failed;
 }
 
 using detail::patiently;
@@ -166,19 +165,19 @@ using detail::patiently;
     return ok;
 }
 
-/// ``detail::write_fresh_file`` on POSIX. ``OwnerOnly`` is the mode the file
-/// is made with, so it holds before a byte is written.
-[[nodiscard]] detail::Fresh write_contents(const std::filesystem::path& path,
-                                           std::string_view contents,
-                                           Flush flush,
-                                           FileAccess access)
+/// Write ``contents`` to a file made new at ``path``. ``OwnerOnly`` is the
+/// mode it is made with, so it holds before a byte is written.
+[[nodiscard]] NewFile write_contents(const std::filesystem::path& path,
+                                     std::string_view contents,
+                                     Flush flush,
+                                     FileAccess access)
 {
     // O_EXCL: whatever is at the name already, a link included, is not
     // opened (O_NOFOLLOW says so for a link as well).
     const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
                           access == FileAccess::OwnerOnly ? 0600 : 0666);
     if (fd < 0) {
-        return errno == EEXIST || errno == ELOOP ? detail::Fresh::Taken : detail::Fresh::Failed;
+        return errno == EEXIST || errno == ELOOP ? NewFile::There : NewFile::Failed;
     }
     bool ok = true;
     const char* data = contents.data();
@@ -195,7 +194,7 @@ using detail::patiently;
         }
     }
     ok = ok && (flush == Flush::None || (flush == Flush::InOrder ? order_fd(fd) : sync_fd(fd)));
-    return ::close(fd) == 0 && ok ? detail::Fresh::Written : detail::Fresh::Failed;
+    return ::close(fd) == 0 && ok ? NewFile::Written : NewFile::Failed;
 }
 
 [[nodiscard]] bool replace_file(const std::filesystem::path& from,
@@ -324,11 +323,11 @@ using detail::patiently;
             return std::nullopt;
         }
         switch (write_contents(*temp_path, contents, flush, access)) {
-        case detail::Fresh::Written:
+        case NewFile::Written:
             return temp_path;
-        case detail::Fresh::Taken:
+        case NewFile::There:
             continue;
-        case detail::Fresh::Failed:
+        case NewFile::Failed:
             remove_quietly(*temp_path);
             return std::nullopt;
         }
@@ -476,12 +475,9 @@ bool write_cache_file(const std::filesystem::path& path, std::string_view conten
     return write_then_replace(path, contents, false);
 }
 
-detail::Fresh detail::write_fresh_file(const std::filesystem::path& path,
-                                       std::string_view contents,
-                                       bool sync,
-                                       FileAccess access)
+NewFile detail::write_fresh_file(const std::filesystem::path& path, std::string_view contents)
 {
-    return write_contents(path, contents, sync ? Flush::Full : Flush::None, access);
+    return write_contents(path, contents, Flush::None, FileAccess::Default);
 }
 
 NewFile detail::place_new_file(const std::filesystem::path& from,

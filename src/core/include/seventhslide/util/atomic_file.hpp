@@ -26,7 +26,7 @@ enum class FileAccess { Default, OwnerOnly };
                                          std::string_view contents,
                                          FileAccess access = FileAccess::Default);
 
-/// What ``write_new_file_atomically`` did.
+/// What came of making a new file.
 enum class NewFile { Written, There, Failed };
 
 /// Write ``contents`` to ``path``, which is not there yet, for good: to a temp
@@ -53,17 +53,11 @@ enum class NewFile { Written, There, Failed };
 
 namespace detail {
 
-/// What ``write_fresh_file`` did.
-enum class Fresh { Written, Taken, Failed };
-
 /// Write ``contents`` to ``path`` as a file made new by this call: when
 /// anything is at that name already, a link included, it is left as it is
-/// and ``Taken`` returned. With ``sync``, flushed to the disk before this
-/// returns. ``Failed`` leaves whatever was written to the caller to remove.
-[[nodiscard]] Fresh write_fresh_file(const std::filesystem::path& path,
-                                     std::string_view contents,
-                                     bool sync,
-                                     FileAccess access);
+/// and ``There`` returned. ``Failed`` leaves whatever was written to the
+/// caller to remove.
+[[nodiscard]] NewFile write_fresh_file(const std::filesystem::path& path, std::string_view contents);
 
 /// How ``place_new_file`` puts a file in place: the best way the filesystem
 /// has, or (for tests) one of the ways a filesystem without it falls back
