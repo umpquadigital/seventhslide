@@ -25,14 +25,12 @@ QtObject {
 
     /// Output ``outputId``'s fields, all of them, as typed.
     function setFades(outputId, typed) {
-        state.draft = Object.assign({}, state.draft,
-                                    { [outputId]: Object.assign(Fades.typed(null), typed || {}) })
+        state.draft = Object.assign({}, state.draft, { [outputId]: typed })
     }
 
     /// Whether output ``outputId``'s fields set anything of their own.
     function adjusted(outputId) {
-        const typed = state.draft[outputId]
-        return !!typed && Fades.setsAny(typed)
+        return !!state.fadesSet()[outputId]
     }
 
     /// The fades typed, as numbers, by output id: only the fields set, and

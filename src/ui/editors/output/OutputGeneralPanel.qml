@@ -170,8 +170,8 @@ ScrollPage {
         SettingRow {
             label: qsTr("Fades apply to play/pause")
             ToggleSwitch {
-                checked: panel.dialog.audioFadesOnPlayPause
-                onToggled: panel.dialog.audioFadesOnPlayPause = !panel.dialog.audioFadesOnPlayPause
+                checked: panel.dialog.audioFades.on_play_pause === "on"
+                onToggled: panel.dialog.setAudioFade("on_play_pause", checked ? "off" : "on")
             }
         }
     }
