@@ -1,6 +1,5 @@
 #include "release_notes.hpp"
 
-#include "app_updater.hpp"
 #include "signed_release_fetch.hpp"
 #include "verified_download.hpp"
 
@@ -29,7 +28,7 @@ constexpr util::Named<Kind> k_kind_names[] = {
 QVariantList notes_list(std::string_view markdown)
 {
     QVariantList out;
-    for (const auto& block : update::notes_blocks(markdown, AppUpdater::repository())) {
+    for (const auto& block : update::notes_blocks(markdown)) {
         out.append(QVariantMap{{QStringLiteral("kind"), QString::fromUtf8(util::name_of(k_kind_names, block.kind))},
                                {QStringLiteral("text"), QString::fromStdString(block.text)},
                                {QStringLiteral("marker"), QString::fromStdString(block.marker)},
@@ -40,9 +39,8 @@ QVariantList notes_list(std::string_view markdown)
 
 ReleaseNotes::ReleaseNotes(QObject* parent) : QObject(parent), asks_(update_check_enabled())
 {
-    const auto repo = AppUpdater::repository();
-    base_ = QUrl(QStringLiteral("https://api.github.com/repos/%1/%2/releases/tags/")
-                     .arg(QString::fromStdString(repo.owner), QString::fromStdString(repo.name)));
+    base_ = QUrl(QStringLiteral("https://api.github.com/repos/%1/releases/tags/")
+                     .arg(QLatin1StringView(update::k_repository)));
 }
 
 ReleaseNotes::~ReleaseNotes()
@@ -84,7 +82,7 @@ void ReleaseNotes::on_reply(QNetworkReply* reply, const QString& version)
     if (reply->error() != QNetworkReply::NoError) {
         return;
     }
-    const auto release = update::parse_release(reply->readAll().toStdString(), AppUpdater::repository());
+    const auto release = update::parse_release(reply->readAll().toStdString());
     if (!release || release->version != update::parse_version(version.toStdString())) {
         return;
     }
@@ -95,7 +93,7 @@ void ReleaseNotes::on_reply(QNetworkReply* reply, const QString& version)
 QString ReleaseNotes::pageUrl() const
 {
     const auto version = update::parse_version(version_.toStdString());
-    return version ? QString::fromStdString(update::release_page_url(AppUpdater::repository(), *version)) : QString();
+    return version ? QString::fromStdString(update::release_page_url(*version)) : QString();
 }
 
 } // namespace seventhslide::app

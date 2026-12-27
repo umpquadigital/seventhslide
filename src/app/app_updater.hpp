@@ -123,8 +123,6 @@ public:
     /// Where GitHub lists the releases.
     static constexpr const char* k_releases_url =
         "https://api.github.com/repos/umpquadigital/seventhslide/releases?per_page=30";
-    /// The repository every link must point into.
-    static update::Repository repository();
 
     explicit AppUpdater(QObject* parent = nullptr);
     ~AppUpdater() override;

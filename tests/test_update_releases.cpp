@@ -31,14 +31,12 @@ using seventhslide::test::write_file;
 
 namespace {
 
-const Repository k_repo{"umpquadigital", "seventhslide"};
-
 std::vector<Release> fixture_releases()
 {
     const auto text = seventhslide::util::read_file(std::filesystem::path(SEVENTHSLIDE_FIXTURES_DIR)
                                                     / "updates" / "releases.json");
     REQUIRE(text);
-    auto releases = parse_releases(*text, k_repo);
+    auto releases = parse_releases(*text);
     REQUIRE(releases);
     return *releases;
 }
@@ -139,15 +137,15 @@ TEST_CASE("GitHub's list of releases reads without drafts and stray tags", "[upd
 
 TEST_CASE("A reply that is not a list of releases is refused", "[update]")
 {
-    CHECK_FALSE(parse_releases("", k_repo));
-    CHECK_FALSE(parse_releases("{\"message\": \"API rate limit exceeded\"}", k_repo));
-    CHECK_FALSE(parse_releases("[{\"tag_name\": \"v1.0.0\"", k_repo));
-    CHECK_FALSE(parse_releases("<html>Unicorn!</html>", k_repo));
+    CHECK_FALSE(parse_releases(""));
+    CHECK_FALSE(parse_releases("{\"message\": \"API rate limit exceeded\"}"));
+    CHECK_FALSE(parse_releases("[{\"tag_name\": \"v1.0.0\""));
+    CHECK_FALSE(parse_releases("<html>Unicorn!</html>"));
 
-    const auto empty = parse_releases("[]", k_repo);
+    const auto empty = parse_releases("[]");
     REQUIRE(empty);
     CHECK(empty->empty());
-    const auto junk = parse_releases(R"([1, "two", null, {"tag_name": 3}])", k_repo);
+    const auto junk = parse_releases(R"([1, "two", null, {"tag_name": 3}])");
     REQUIRE(junk);
     CHECK(junk->empty());
 }
@@ -155,18 +153,17 @@ TEST_CASE("A reply that is not a list of releases is refused", "[update]")
 TEST_CASE("One release is read by its tag, as the list reads it", "[update]")
 {
     const auto release = parse_release(R"({"tag_name": "v2.0.0", "body": "New",
-        "html_url": "https://github.com/umpquadigital/seventhslide/releases/tag/v2.0.0"})",
-                                       k_repo);
+        "html_url": "https://github.com/umpquadigital/seventhslide/releases/tag/v2.0.0"})");
     REQUIRE(release);
     CHECK(release->version.text() == "2.0.0");
     CHECK(release->notes == "New");
-    CHECK(release_page_url(k_repo, release->version) == release->page_url);
+    CHECK(release_page_url(release->version) == release->page_url);
     for (const char* other : {"", "[]", R"({"message": "Not Found"})",
                               R"({"tag_name": "v2.0.0", "html_url": "https://example.com/"})",
                               R"({"tag_name": "v2.0.0", "draft": true,
                                   "html_url": "https://github.com/umpquadigital/seventhslide/releases/tag/v2.0.0"})"}) {
         INFO(other);
-        CHECK_FALSE(parse_release(other, k_repo));
+        CHECK_FALSE(parse_release(other));
     }
 }
 
@@ -185,8 +182,7 @@ TEST_CASE("A file must be named as its link names it", "[update]")
              "browser_download_url": "https://github.com/umpquadigital/seventhslide/releases/download/v2.0.0/other.rpm"},
             {"name": "", "size": 10,
              "browser_download_url": "https://github.com/umpquadigital/seventhslide/releases/download/v2.0.0/"}
-        ]}])",
-                                         k_repo);
+        ]}])");
     REQUIRE(releases);
     REQUIRE(releases->size() == 1);
     const Release& r = releases->front();
@@ -205,7 +201,7 @@ TEST_CASE("Only links under the repository's releases on github.com are trusted"
              "https://github.com/umpquadigital/seventhslide/releases/latest",
          }) {
         INFO(url);
-        CHECK(is_release_url(url, k_repo));
+        CHECK(is_release_url(url));
     }
     for (const char* url : {
              "",
@@ -231,10 +227,8 @@ TEST_CASE("Only links under the repository's releases on github.com are trusted"
              "javascript:alert(1)//https://github.com/umpquadigital/seventhslide/releases/x",
          }) {
         INFO(url);
-        CHECK_FALSE(is_release_url(url, k_repo));
+        CHECK_FALSE(is_release_url(url));
     }
-    CHECK_FALSE(is_release_url("https://github.com/umpquadigital/seventhslide/releases/latest",
-                               Repository{}));
 }
 
 TEST_CASE("The stable channel offers final versions, the beta channel betas too", "[update]")
@@ -314,7 +308,7 @@ NotesBlock paragraph(std::string text)
 
 std::vector<NotesBlock> blocks(std::string_view markdown)
 {
-    return notes_blocks(markdown, k_repo);
+    return notes_blocks(markdown);
 }
 
 /// The words of notes that are one block.
