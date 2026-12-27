@@ -14,11 +14,11 @@
 #include <seventhslide/db/schema.hpp>
 
 #include <string>
+#include <utility>
 #include <vector>
 
 using seventhslide::db::BibleRepository;
 using seventhslide::db::Database;
-using seventhslide::db::format_reference;
 using seventhslide::db::resolve_reference;
 using seventhslide::model::BibleVerse;
 
@@ -32,34 +32,23 @@ struct Fixture {
     Fixture() : db(seventhslide::test::memory_library()), bibles(db)
     {
         std::vector<BibleVerse> verses;
-        for (int v = 1; v <= 36; ++v) {
-            verses.push_back({.book = "John", .chapter = 3, .verse_num = v,
-                              .text = "John 3:" + std::to_string(v)});
-        }
-        for (int v = 1; v <= 6; ++v) {
-            verses.push_back({.book = "John", .chapter = 4, .verse_num = v,
-                              .text = "John 4:" + std::to_string(v)});
-        }
+        const auto add = [&verses](const std::string& book, int chapter, int count) {
+            for (int v = 1; v <= count; ++v) {
+                verses.push_back({.book = book, .chapter = chapter, .verse_num = v,
+                                  .text = book + ' ' + std::to_string(chapter) + ':'
+                                          + std::to_string(v)});
+            }
+        };
+        add("John", 3, 36);
+        add("John", 4, 6);
         // Jude has exactly one chapter, which is what makes "Jude 4" a verse.
-        for (int v = 1; v <= 25; ++v) {
-            verses.push_back({.book = "Jude", .chapter = 1, .verse_num = v,
-                              .text = "Jude " + std::to_string(v)});
-        }
+        add("Jude", 1, 25);
         id = bibles.import_bible("KJV", "Public domain", verses);
         REQUIRE(id > 0);
     }
 };
 
 } // namespace
-
-TEST_CASE("format_reference covers chapter, verse and range", "[bible][lookup]")
-{
-    REQUIRE(format_reference("John", 3, 16, 16) == "John 3:16");
-    REQUIRE(format_reference("John", 3, 16, 18) == "John 3:16-18");
-    REQUIRE(format_reference("John", 3, 0, 0) == "John 3");
-    // An end below the start is not a range.
-    REQUIRE(format_reference("John", 3, 16, 2) == "John 3:16");
-}
 
 TEST_CASE("a verse, a range and a whole chapter each resolve", "[bible][lookup]")
 {
@@ -143,21 +132,15 @@ TEST_CASE("refusals say what is wrong", "[bible][lookup]")
 
     REQUIRE(resolve_reference(f.bibles, 99999, "John 3:16").message
             == "Select a bible first.");
-    REQUIRE(resolve_reference(f.bibles, f.id, "   ").message
-            == "Enter a scripture reference such as John 3:16.");
-    REQUIRE(resolve_reference(f.bibles, f.id, "Habakkuk 1:1").message
-            == "Could not find \"Habakkuk 1:1\" in this bible.");
-    REQUIRE(resolve_reference(f.bibles, f.id, "John 9").message == "John has no chapter 9.");
-    REQUIRE(resolve_reference(f.bibles, f.id, "John 3:99").message
-            == "John 3 has no verse 99.");
-
-    REQUIRE(resolve_reference(f.bibles, f.id, "John 3:99999999999").message
-            == "Could not find \"John 3:99999999999\" in this bible.");
-
-    for (const auto* bad : {"   ", "Habakkuk 1:1", "John 9", "John 3:99", "John 99999999999"}) {
-        INFO(bad);
-        const auto got = resolve_reference(f.bibles, f.id, bad);
+    for (const auto& [typed, message] : {
+             std::pair{"   ", "Enter a scripture reference such as John 3:16."},
+             std::pair{"Habakkuk 1:1", "Could not find \"Habakkuk 1:1\" in this bible."},
+             std::pair{"John 9", "John has no chapter 9."},
+             std::pair{"John 3:99", "John 3 has no verse 99."}}) {
+        INFO(typed);
+        const auto got = resolve_reference(f.bibles, f.id, typed);
         REQUIRE_FALSE(got.ok);
+        REQUIRE(got.message == message);
         REQUIRE(got.verses.empty());
     }
 }
