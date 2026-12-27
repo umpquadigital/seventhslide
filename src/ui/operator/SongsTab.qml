@@ -257,7 +257,7 @@ LibraryTab {
     }
 
     /// The requests of the one-file imports under way.
-    property var songImportRequests: []
+    readonly property var songImportRequests: new Set()
 
     /// One file imports at once (told of once it is read). Several open the
     /// window that asks which.
@@ -266,16 +266,14 @@ LibraryTab {
             const chooser = songImportLoader.load() as SongImportDialog
             chooser.openFor(paths)
         } else
-            tab.songImportRequests = tab.songImportRequests.concat(
-                        [tab.session.library.importSongs(paths)])
+            tab.songImportRequests.add(tab.session.library.importSongs(paths))
     }
 
     readonly property Connections _songImports: Connections {
         target: tab.session.library
         function onSongsImported(requestId, result) {
-            if (tab.songImportRequests.indexOf(requestId) < 0)
+            if (!tab.songImportRequests.delete(requestId))
                 return
-            tab.songImportRequests = tab.songImportRequests.filter(id => id !== requestId)
             tab.reportImport(result)
         }
     }

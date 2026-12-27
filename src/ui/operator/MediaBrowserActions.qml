@@ -83,7 +83,7 @@ MediaBrowserEntries {
     /// The probe the Convert dialog waits for, and the conversions it asked
     /// for whose errors this tab reports.
     property var convertProbeId: -1
-    property var convertRequests: []
+    readonly property var convertRequests: new Set()
 
     function convertChosen(id) {
         if (!root.canConvert)
@@ -129,10 +129,8 @@ MediaBrowserEntries {
             root.convertDialog().setProbe(result, result.ok ? "" : result.error)
         }
         function onConvertFinished(requestId, result) {
-            const at = root.convertRequests.indexOf(requestId)
-            if (at < 0)
+            if (!root.convertRequests.delete(requestId))
                 return
-            root.convertRequests = root.convertRequests.filter(id => id !== requestId)
             if (!result.ok)
                 root.reportActionError(qsTr("Convert"), result.errors.join("\n"))
         }
@@ -152,14 +150,13 @@ MediaBrowserEntries {
     }
 
     /// The PowerPoint imports this tab started, whose ends it reports.
-    property var powerPointRequests: []
+    readonly property var powerPointRequests: new Set()
 
     Connections {
         target: root.session.powerPoint
         function onImportFinished(requestId, result) {
-            if (root.powerPointRequests.indexOf(requestId) < 0)
+            if (!root.powerPointRequests.delete(requestId))
                 return
-            root.powerPointRequests = root.powerPointRequests.filter(id => id !== requestId)
             if (!root.reportActionError(qsTr("Could not import the presentation"), result.error)
                     && root.currentFolderId === result.parentId)
                 root.selectFolder(result.folderId, false)
@@ -203,14 +200,13 @@ MediaBrowserEntries {
     }
 
     /// The downloads this tab started, whose errors it reports.
-    property var downloadRequests: []
+    readonly property var downloadRequests: new Set()
 
     Connections {
         target: root.session.download
         function onDownloadFinished(requestId, result) {
-            if (root.downloadRequests.indexOf(requestId) < 0)
+            if (!root.downloadRequests.delete(requestId))
                 return
-            root.downloadRequests = root.downloadRequests.filter(id => id !== requestId)
             if (!result.ok)
                 root.reportActionError(qsTr("Download"), result.errors.join("\n"))
         }
@@ -383,9 +379,7 @@ MediaBrowserEntries {
         objectName: "DownloadDialog"
         sourceComponent: DownloadDialog {
             session: root.session
-            onStarted: function (requestId) {
-                root.downloadRequests = root.downloadRequests.concat([requestId])
-            }
+            onStarted: requestId => root.downloadRequests.add(requestId)
         }
     }
 
@@ -419,7 +413,7 @@ MediaBrowserEntries {
                 const id = root.session.convert.convertMedia(root.kind,
                                                              convert.sources.map(f => f.filename),
                                                              choice, folder, replaceOriginal, name)
-                root.convertRequests = root.convertRequests.concat([id])
+                root.convertRequests.add(id)
             }
         }
     }
@@ -433,8 +427,8 @@ MediaBrowserEntries {
             title: qsTr("Import a PowerPoint presentation")
             nameFilters: root.session.powerPoint.nameFilters
             onAccepted: {
-                const id = root.session.powerPoint.importSlides(selectedFile.toString(), root.currentFolderId)
-                root.powerPointRequests = root.powerPointRequests.concat([id])
+                root.powerPointRequests.add(
+                            root.session.powerPoint.importSlides(selectedFile.toString(), root.currentFolderId))
             }
         }
     }
