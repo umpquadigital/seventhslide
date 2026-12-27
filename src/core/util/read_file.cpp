@@ -18,14 +18,15 @@ namespace seventhslide::util {
 
 #if defined(_WIN32)
 
-std::optional<std::string> read_file(const std::filesystem::path& path, std::uintmax_t max_bytes)
+std::optional<std::string> read_file(const std::filesystem::path& path, std::uintmax_t max_bytes, Links links)
 {
     // Not tried again for what is not a file: a folder refuses to open as
     // one, as a file held a moment does, and would hold up every read of it
     // for as long as the tries take.
+    const DWORD refused = FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_DEVICE
+                          | (links == Links::Refuse ? FILE_ATTRIBUTE_REPARSE_POINT : 0);
     const DWORD attributes = GetFileAttributesW(path.c_str());
-    if (attributes != INVALID_FILE_ATTRIBUTES
-        && (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_DEVICE)) != 0) {
+    if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & refused) != 0) {
         return std::nullopt;
     }
     // Open sharing everything, so this read refuses no writer that replaces
@@ -66,10 +67,11 @@ std::optional<std::string> read_file(const std::filesystem::path& path, std::uin
 
 #else
 
-std::optional<std::string> read_file(const std::filesystem::path& path, std::uintmax_t max_bytes)
+std::optional<std::string> read_file(const std::filesystem::path& path, std::uintmax_t max_bytes, Links links)
 {
     // Not held up by what is not a file: a pipe opens at once, and is let be.
-    const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+    const int fd = ::open(path.c_str(),
+                          O_RDONLY | O_CLOEXEC | O_NONBLOCK | (links == Links::Refuse ? O_NOFOLLOW : 0));
     if (fd < 0) {
         return std::nullopt;
     }

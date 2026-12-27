@@ -3,6 +3,7 @@
 // nothing staged at its word.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "file_test_helpers.hpp"
 #include "signed_release.hpp"
@@ -18,10 +19,6 @@
 #include <optional>
 #include <string>
 #include <vector>
-
-#if !defined(_WIN32)
-#include <sys/stat.h>
-#endif
 
 namespace fs = std::filesystem;
 using nlohmann::json;
@@ -136,18 +133,29 @@ TEST_CASE("A staged package counts only with the digest its signed checksums giv
 }
 
 #if !defined(_WIN32)
-TEST_CASE("Only a plain file is read from a folder a user may change", "[update][signage]")
+TEST_CASE("A staged request, checksums or signature that is a link is refused", "[update][signage]")
 {
+    const std::string deb = "seventhslide-ubuntu-24.04-amd64.deb";
     const seventhslide::test::TempDir dir;
-    write_file(dir.path / "file", "here");
-    CHECK(read_plain_file(dir.path / "file", 4) == "here");
-    CHECK_FALSE(read_plain_file(dir.path / "file", 3).has_value());
-    CHECK_FALSE(read_plain_file(dir.path / "none", 4).has_value());
-    CHECK_FALSE(read_plain_file(dir.path, 4).has_value());
-    fs::create_symlink(dir.path / "file", dir.path / "link");
-    CHECK_FALSE(read_plain_file(dir.path / "link", 4).has_value());
-    // Nothing waits for who would write to it.
-    REQUIRE(::mkfifo((dir.path / "pipe").c_str(), 0600) == 0);
-    CHECK_FALSE(read_plain_file(dir.path / "pipe", 4).has_value());
+    const seventhslide::test::TestReleaseKey key;
+    write_file(dir.path / "update.json", UpdateRequest{v("1.4.0"), std::nullopt}.to_text());
+    key.publish_sums(dir.path / "1.4.0", "1.4.0", {{deb, std::string(64, 'a')}});
+    REQUIRE(staged_request(dir.path).has_value());
+    REQUIRE(check_staged(dir.path, v("1.4.0"), deb, key.key()).has_value());
+
+    const auto replace_by_link = [&dir](const fs::path& file) {
+        fs::rename(file, dir.path / "elsewhere");
+        fs::create_symlink(dir.path / "elsewhere", file);
+    };
+    SECTION("the request")
+    {
+        replace_by_link(dir.path / "update.json");
+        CHECK_FALSE(staged_request(dir.path).has_value());
+    }
+    SECTION("the checksums or their signature")
+    {
+        replace_by_link(dir.path / "1.4.0" / GENERATE("SHA2-256SUMS", "SHA2-256SUMS.sig"));
+        CHECK_FALSE(check_staged(dir.path, v("1.4.0"), deb, key.key()).has_value());
+    }
 }
 #endif

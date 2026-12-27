@@ -6,6 +6,7 @@
 #include <seventhslide/update/signed_release.hpp>
 #include <seventhslide/update/staged_update.hpp>
 #include <seventhslide/util/atomic_file.hpp>
+#include <seventhslide/util/read_file.hpp>
 #include <seventhslide/util/strings.hpp>
 #include <seventhslide/version.hpp>
 
@@ -36,7 +37,7 @@ constexpr std::size_t k_max_text = 4096;
 /// none.
 [[nodiscard]] std::optional<update::Version> version_in(const fs::path& file)
 {
-    const auto text = update::read_plain_file(file, k_max_text);
+    const auto text = util::read_file(file, k_max_text, util::Links::Refuse);
     return text ? update::parse_version(util::first_line(*text)) : std::nullopt;
 }
 
@@ -186,7 +187,7 @@ void ServiceInstaller::install(std::function<void(std::string)> done)
             done({});
             return;
         }
-        const auto why = update::read_plain_file(options_.kept / "failed", k_max_text);
+        const auto why = util::read_file(options_.kept / "failed", k_max_text, util::Links::Refuse);
         std::string line{why ? util::first_line(*why) : std::string_view{}};
         done(line.empty() ? "The update could not be installed." : std::move(line));
     });
