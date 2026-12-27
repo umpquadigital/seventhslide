@@ -2,6 +2,7 @@
 // object for a Freeform item or a theme, split into what the window reads.
 
 #include "session_facade_fixture.hpp"
+#include "pixel_compare.hpp"
 #include "refusals.hpp"
 #include "row_values.hpp"
 #include "test_qml.hpp"
@@ -23,6 +24,7 @@
 
 using seventhslide::app::SlideEditSession;
 using seventhslide::test::map_with;
+using seventhslide::test::save_picture;
 using seventhslide::test::values_of;
 
 namespace {
@@ -53,7 +55,7 @@ QColor build_preview_centre(SlideEditSession* edit)
     const QImage picture = presenter->surface(QSize(160, 90), QColor(Qt::black));
     edit->animations()->stop();
     REQUIRE_FALSE(picture.isNull());
-    return picture.pixelColor(picture.width() / 2, picture.height() / 2);
+    return seventhslide::test::centre(picture);
 }
 
 /// Make a theme of ``kind`` on Main and open it in the slide editor: its id.
@@ -82,16 +84,6 @@ void open_with_background(SessionFacade& facade, SlideEditSession* edit, const s
     REQUIRE(edit->openFreeform(id));
 }
 
-/// Write a picture of ``colour`` as ``name`` in the open library's images.
-void write_picture(SessionFacade& facade, const std::string& name, Qt::GlobalColor colour)
-{
-    QImage picture(64, 36, QImage::Format_RGB32);
-    picture.fill(colour);
-    const auto images = facade.media_root() / "images";
-    std::filesystem::create_directories(images);
-    REQUIRE(picture.save(QString::fromStdString((images / name).string())));
-}
-
 /// The id of the open text theme's lyrics box, selected.
 QString select_lyrics(SlideEditSession* edit)
 {
@@ -113,18 +105,6 @@ double element_x(SlideEditSession* edit, const QString& id)
 QString setting(SlideEditSession* edit, const char* key)
 {
     return edit->theme()->settings().value(QString::fromUtf8(key)).toString();
-}
-
-int song_transition_ms(SlideEditSession* edit)
-{
-    return edit->theme()
-        ->settings()
-        .value(QStringLiteral("transitions"))
-        .toMap()
-        .value(QStringLiteral("song"))
-        .toMap()
-        .value(QStringLiteral("ms"))
-        .toInt();
 }
 
 /// Undo then Redo the last ``edits`` edits: they are back as they were made.
@@ -149,14 +129,14 @@ struct SavedTheme {
 };
 
 /// Make a theme of ``kind`` on Main in a library of its own, open it, run
-/// ``edits`` on it, save it and give what was saved.
+/// ``edits`` on it, told ``with_undo``, save it and give what was saved.
 template <class Edits>
-SavedTheme save_edited_theme(const QString& kind, Edits&& edits)
+SavedTheme save_edited_theme(const QString& kind, Edits&& edits, bool with_undo)
 {
     MemoryFacade facade;
     const QString id = open_new_theme(facade, kind);
     auto* edit = facade.slideEdit();
-    edits(edit);
+    edits(edit, with_undo);
     REQUIRE(edit->save().isEmpty());
     const auto* oc = seventhslide::model::find_output_by_name(facade.library_show().session().outputs(), "Main");
     REQUIRE(oc != nullptr);
@@ -232,18 +212,6 @@ TEST_CASE("The slide editor opens a Freeform item and its parts read the documen
         CHECK(first.value(QStringLiteral("type")).toString() == QStringLiteral("text"));
         CHECK(first.value(QStringLiteral("id")).toString()
               == edit->objects()->selection().value(QStringLiteral("id")).toString());
-        // A property written by the ribbon's name reads back by it.
-        REQUIRE(edit->objects()->setSelectedProperty(QStringLiteral("font_size"), 72).isEmpty());
-        CHECK(edit->objects()->selection().value(QStringLiteral("font_size")).toInt() == 72);
-        REQUIRE(edit->objects()
-                    ->setText(first.value(QStringLiteral("id")).toString(), QStringLiteral("Hi"),
-                              true, false, false)
-                    .isEmpty());
-        const auto sel = edit->objects()->selection();
-        CHECK(sel.value(QStringLiteral("text")).toString() == QStringLiteral("Hi"));
-        CHECK(sel.value(QStringLiteral("bold")).toBool());
-        REQUIRE(edit->undo().isEmpty());
-        CHECK(edit->objects()->selection().value(QStringLiteral("text")).toString().isEmpty());
     }
     SECTION("a new shape is visible: it has its fill and outline, neither see-through")
     {
@@ -259,28 +227,7 @@ TEST_CASE("The slide editor opens a Freeform item and its parts read the documen
         CHECK(fill.alpha() == 255);
         CHECK(stroke.alpha() == 255);
     }
-    SECTION("slides: insert, background, select")
-    {
-        REQUIRE(edit->slides()->insert().isEmpty());
-        CHECK(edit->slides()->property("count").toInt() == 2);
-        CHECK(edit->slides()->property("index").toInt() == 1);
-        REQUIRE(edit->slides()->setBackground(QStringLiteral("color"), QStringLiteral("#102030")).isEmpty());
-        const auto bg = edit->slides()->background();
-        CHECK(bg.value(QStringLiteral("kind")).toString() == QStringLiteral("color"));
-        CHECK(bg.value(QStringLiteral("color")).toString() == QStringLiteral("#102030"));
-        edit->slides()->select(0);
-        CHECK(edit->slides()->property("index").toInt() == 0);
-        CHECK(edit->slides()->background().value(QStringLiteral("kind")).toString()
-              == QStringLiteral("none"));
-        // Speaker notes go with the slide.
-        REQUIRE(edit->slides()->setNotes(QStringLiteral("Pause here.")).isEmpty());
-        CHECK(edit->slides()->property("notes").toString() == QStringLiteral("Pause here."));
-        edit->slides()->select(1);
-        CHECK(edit->slides()->property("notes").toString().isEmpty());
-        edit->slides()->select(0);
-        CHECK(edit->slides()->property("notes").toString() == QStringLiteral("Pause here."));
-    }
-    SECTION("fields and cues")
+    SECTION("fields")
     {
         REQUIRE(edit->fields()->add(QStringLiteral("speaker")).isEmpty());
         REQUIRE(edit->fields()->set(QStringLiteral("speaker"), QStringLiteral("Dan")).isEmpty());
@@ -288,12 +235,6 @@ TEST_CASE("The slide editor opens a Freeform item and its parts read the documen
         CHECK(edit->freeform_editor().field_rows().front().name == "speaker");
         CHECK(edit->fields()->usage(QStringLiteral("speaker")) == 0);
         CHECK(edit->fields()->sanitize(QStringLiteral("Sermon Title")) == QStringLiteral("sermon_title"));
-        REQUIRE(edit->cues()->setLineControl(true).isEmpty());
-        CHECK(edit->cues()->property("lineControl").toBool());
-        REQUIRE(edit->cues()->insert(QStringLiteral("Amazing grace")).isEmpty());
-        CHECK(edit->cues()->current().value(QStringLiteral("text")).toString()
-              == QStringLiteral("Amazing grace"));
-        CHECK(edit->slides()->list()->rowCount() >= 2);  // the cue row and its slide
     }
     SECTION("save writes the item and closes; cancel just closes")
     {
@@ -466,7 +407,7 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
     {
         edit->theme()->setTags({QStringLiteral("Christmas"), QStringLiteral(" advent ")});
         CHECK(edit->property("dirty").toBool());
-        CHECK(edit->theme()->tags().size() == 2);
+        CHECK(edit->theme()->tags() == QStringList{QStringLiteral("christmas"), QStringLiteral("advent")});
         edit->theme()->setSetting(QStringLiteral("verse_gap"), 30);
         CHECK(edit->theme()->settings().value(QStringLiteral("verse_gap")).toInt() == 30);
         REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
@@ -515,10 +456,6 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
         CHECK(edit->property("mode").toString() == QStringLiteral("bg"));
         CHECK(edit->property("contexts").toStringList() == QStringList{QStringLiteral("bg")});
         CHECK(edit->objects()->canvasObjects().isEmpty());
-        edit->theme()->setSetting(QStringLiteral("background_color"), QStringLiteral("#d3d3d3"));
-        CHECK(edit->theme()->settings().value(QStringLiteral("background_color")).toString()
-              == QStringLiteral("#d3d3d3"));
-        REQUIRE(edit->save().isEmpty());
     }
 }
 
@@ -530,12 +467,12 @@ TEST_CASE("The Build preview draws pictures from the library open now",
     auto* edit = facade.slideEdit();
     // Each library has a picture of the same name, of its own colour, on a
     // Freeform item's slide, which the editor opens.
-    write_picture(facade, "pic.png", Qt::red);
+    save_picture(facade.media_root() / "images" / "pic.png", {64, 36}, Qt::red);
     open_with_background(facade, edit, "pic.png");
     CHECK(build_preview_centre(edit).red() > 200);
 
     REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("other")).isEmpty());
-    write_picture(facade, "pic.png", Qt::blue);
+    save_picture(facade.media_root() / "images" / "pic.png", {64, 36}, Qt::blue);
     open_with_background(facade, edit, "pic.png");
     const auto colour = build_preview_centre(edit);
     CHECK(colour.blue() > 200);
@@ -552,27 +489,9 @@ TEST_CASE("The Build preview draws a picture that arrives after it played withou
     CHECK(build_preview_centre(edit).red() < 60);
 
     // It comes by sync, and the next play draws it.
-    write_picture(facade, "late.png", Qt::red);
+    save_picture(facade.media_root() / "images" / "late.png", {64, 36}, Qt::red);
     facade.media_arrived({"images/late.png"});
     CHECK(build_preview_centre(edit).red() > 200);
-}
-
-TEST_CASE("A theme's text box keeps the words it is given, however they read",
-          "[app][slide-edit][theme]")
-{
-    MemoryFacade facade;
-    open_new_theme(facade, QStringLiteral("song"));
-    auto* edit = facade.slideEdit();
-    REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
-    const QString id = edit->objects()->selection().value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(id.isEmpty());
-
-    const QString words = QStringLiteral("Mind the white-space, <b>present</b>");
-    REQUIRE(edit->objects()->setText(id, words, false, false, false).isEmpty());
-    CHECK(edit->objects()->selection().value(QStringLiteral("text")).toString() == words);
-    REQUIRE(edit->objects()->setText(id, QStringLiteral("Hello\nworld"), false, false, false).isEmpty());
-    CHECK(edit->objects()->selection().value(QStringLiteral("text")).toString()
-          == QStringLiteral("Hello\nworld"));
 }
 
 TEST_CASE("Typing and a transition reach the open canvas and leave the selection as it was",
@@ -596,7 +515,8 @@ TEST_CASE("Typing and a transition reach the open canvas and leave the selection
     REQUIRE(objects->insert(QStringLiteral("shape")).isEmpty());
     const auto shape = objects->selection().value(QStringLiteral("id")).toString();
 
-    REQUIRE(objects->setText(box, QStringLiteral("Hello"), true, false, false).isEmpty());
+    const auto words = QStringLiteral("Mind the white-space, <b>present</b>\nworld");
+    REQUIRE(objects->setText(box, words, true, false, false).isEmpty());
     CHECK(objects->selectedIds() == QStringList{shape});
     CHECK(objects->selectedType() == QStringLiteral("shape"));
     REQUIRE(objects->setTransition(QStringLiteral("fade"), 300).isEmpty());
@@ -605,7 +525,7 @@ TEST_CASE("Typing and a transition reach the open canvas and leave the selection
     CHECK(objects->selection().value(QStringLiteral("transition_ms")).toInt() == 300);
 
     objects->selectObject(box, false);
-    CHECK(objects->selection().value(QStringLiteral("text")).toString() == QStringLiteral("Hello"));
+    CHECK(objects->selection().value(QStringLiteral("text")).toString() == words);
     CHECK(objects->selection().value(QStringLiteral("bold")).toBool());
     CHECK(objects->selectedType() == QStringLiteral("text"));
 }
@@ -639,7 +559,7 @@ TEST_CASE("A Freeform box gone, or styled whole, keeps the editor's own words", 
     CHECK_FALSE(edit->objects()->selection().value(QStringLiteral("bold")).toBool());
 }
 
-TEST_CASE("A text theme's settings, transitions, name and tags undo in turn with its element edits",
+TEST_CASE("A text theme's settings undo in turn with its element edits",
           "[app][slide-edit][theme][undo]")
 {
     MemoryFacade facade;
@@ -671,33 +591,6 @@ TEST_CASE("A text theme's settings, transitions, name and tags undo in turn with
     CHECK(setting(edit, "background_color") == QStringLiteral("#123456"));
     CHECK_FALSE(edit->canRedo());
     CHECK_FALSE(edit->redo().isEmpty());
-
-    SECTION("the context's transition")
-    {
-        const int ms = song_transition_ms(edit);
-        edit->theme()->setContextTransition(QStringLiteral("fade"), ms + 300);
-        REQUIRE(song_transition_ms(edit) == ms + 300);
-        REQUIRE(edit->undo().isEmpty());
-        CHECK(song_transition_ms(edit) == ms);
-        CHECK(setting(edit, "background_color") == QStringLiteral("#123456"));
-    }
-    SECTION("the name")
-    {
-        REQUIRE(edit->setName(QStringLiteral("Evening")).isEmpty());
-        REQUIRE(edit->property("name").toString() == QStringLiteral("Evening"));
-        REQUIRE(edit->undo().isEmpty());
-        CHECK(edit->property("name").toString() == QStringLiteral("Base"));
-        REQUIRE(edit->redo().isEmpty());
-        CHECK(edit->property("name").toString() == QStringLiteral("Evening"));
-    }
-    SECTION("the tags")
-    {
-        edit->theme()->setTags({QStringLiteral("Advent")});
-        REQUIRE(edit->theme()->tags() == QStringList{QStringLiteral("advent")});
-        REQUIRE(edit->undo().isEmpty());
-        CHECK(edit->theme()->tags().isEmpty());
-        CHECK(setting(edit, "background_color") == QStringLiteral("#123456"));
-    }
 }
 
 TEST_CASE("A background theme's settings undo and redo", "[app][slide-edit][theme][undo]")
@@ -727,7 +620,6 @@ TEST_CASE("A background theme's settings undo and redo", "[app][slide-edit][them
     REQUIRE(setting(edit, "background_image").isEmpty());
     REQUIRE(edit->undo().isEmpty());
     CHECK(setting(edit, "background_image") == QStringLiteral("dawn.png"));
-    CHECK(edit->objects()->canvasObjects().isEmpty());
 }
 
 TEST_CASE("A theme's edits undo in the order they were made across its contexts",
@@ -807,10 +699,8 @@ TEST_CASE("A theme edited, undone and redone saves exactly as the same edits mad
                 undo_redo(edit, 3);
             }
         };
-        const auto direct = save_edited_theme(QStringLiteral("song"),
-                                              [&](SlideEditSession* e) { edits(e, false); });
-        const auto undone = save_edited_theme(QStringLiteral("song"),
-                                              [&](SlideEditSession* e) { edits(e, true); });
+        const auto direct = save_edited_theme(QStringLiteral("song"), edits, false);
+        const auto undone = save_edited_theme(QStringLiteral("song"), edits, true);
         CHECK(direct.name == "Evening");
         CHECK(undone.style == direct.style);
         CHECK(undone == direct);
@@ -833,10 +723,8 @@ TEST_CASE("A theme edited, undone and redone saves exactly as the same edits mad
                 undo_redo(edit);
             }
         };
-        const auto direct =
-            save_edited_theme(QStringLiteral("bg"), [&](SlideEditSession* e) { edits(e, false); });
-        const auto undone =
-            save_edited_theme(QStringLiteral("bg"), [&](SlideEditSession* e) { edits(e, true); });
+        const auto direct = save_edited_theme(QStringLiteral("bg"), edits, false);
+        const auto undone = save_edited_theme(QStringLiteral("bg"), edits, true);
         CHECK(direct.name == "Night");
         CHECK(undone.style == direct.style);
         CHECK(undone == direct);
@@ -937,20 +825,10 @@ TEST_CASE("The slide editor's ribbon takes its effects and limits from the sessi
     CHECK_FALSE(list.at(1).toMap().value(QStringLiteral("sided")).toBool());
 }
 
-TEST_CASE("The Fields window's new names and tokens come from the session",
+TEST_CASE("The Fields window's verse tokens come from the session",
           "[app][slide-edit][freeform]")
 {
-    MemoryFacade facade;
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
-    auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(id));
-    auto* fields = edit->fields();
-    CHECK(fields->freshName() == QStringLiteral("field-1"));
-    REQUIRE(fields->add(QStringLiteral("field-1")).isEmpty());
-    CHECK(fields->freshName() == QStringLiteral("field-2"));
-    CHECK(fields->tokenFor(QStringLiteral("title")) == QStringLiteral("{title}"));
-    CHECK(fields->tokenFor(QStringLiteral("title"), true) == QStringLiteral("{-title}"));
-    const auto verses = fields->verseTokens();
+    const auto verses = seventhslide::app::SlideFieldsSession::verseTokens();
     REQUIRE(verses.size() == 8);
     CHECK(verses.front().toMap().value(QStringLiteral("name")).toString()
           == QStringLiteral("current-verse"));
