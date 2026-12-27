@@ -30,8 +30,6 @@ protected:
     /// The folder's files, as ``MediaController::media_file_rows`` lists
     /// them.
     [[nodiscard]] std::vector<MediaBrowserEntry> file_rows(const db::SearchQuery& query) override;
-    /// Through ``session.media``, so what binds to it hears too.
-    void announce() override;
     /// ``items`` are filenames; folders go with the files in them, as
     /// ``MediaController::delete_media`` describes.
     QString delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders) override;

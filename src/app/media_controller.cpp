@@ -95,8 +95,8 @@ void MediaController::refresh()
     emit audioFileFadesChanged();
     for (auto* lib : libraries_) {
         lib->rebuild_browser();
+        emit lib->changed();
     }
-    emit changed();
 }
 
 void MediaController::refresh(db::MediaKind kind)
@@ -141,8 +141,9 @@ void MediaController::refresh_listing(db::MediaKind kind, Reread what)
     if (what == Reread::Files) {
         ++files_generation_[db::media_index(kind)];
     }
-    library_for(kind).rebuild_browser();
-    emit changed();
+    auto& lib = library_for(kind);
+    lib.rebuild_browser();
+    emit lib.changed();
 }
 
 void MediaController::attach(db::Database& db)
@@ -171,14 +172,11 @@ MediaController::MediaController(OpenLibrary& library, QObject* parent)
     , library_(library)
     , media_view_mode_(normalized_view_mode(QSettings().value(k_view_mode_setting).toString()))
 {
-    // Parented, so QML never takes ownership of one it is handed. What a
-    // library says goes out as the controller's, and the controller's
-    // ``changed`` reaches every library's ``folderId``.
+    // Parented, so QML never takes ownership of one it is handed.
     for (const auto kind : db::k_media_kinds) {
         auto* lib = new MediaLibrary(*this, kind, this);
         libraries_[db::media_index(kind)] = lib;
         connect(lib, &FolderLibrary::errorOccurred, this, &MediaController::errorOccurred);
-        connect(this, &MediaController::changed, lib, &FolderLibrary::changed);
     }
     probe_pool_.setMaxThreadCount(1);
     connect(&library_.arrivals(), &MediaArrivals::changed, this, &MediaController::arrivalsChanged);

@@ -114,7 +114,8 @@ AppDialog {
             playlist: !!root.info.playlist,
             container: root.container,
             audioFormat: root.audioFormat
-        }, root.info.title, root.session.media.videoFolderId, root.session.media.audioFolderId)
+        }, root.info.title, root.session.media.library(MediaKind.Video).folderId,
+           root.session.media.library(MediaKind.Audio).folderId)
         root.started(id)
     }
 

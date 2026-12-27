@@ -99,8 +99,6 @@ protected:
     /// The shown folder's own rows that match ``query``. Thumbnails it asks
     /// for must be told of later, not in the call: the rows are not shown yet.
     [[nodiscard]] virtual std::vector<MediaBrowserEntry> file_rows(const db::SearchQuery& query) = 0;
-    /// Say that ``folderId`` or the rows may have moved.
-    virtual void announce() { emit changed(); }
     /// Delete ``items`` and ``folders`` (ids >= 0), each folder with the
     /// folders under it and what is in them, all or none, and rebuild. Empty
     /// on success, else why not.

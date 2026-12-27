@@ -144,11 +144,11 @@ TEST_CASE("SessionFacade audio library: browse rename move delete", "[app][media
     const auto rows = [&] { return rows_of(media.browser(MediaKind::Audio)); };
 
     // The root: the folder and the one unfiled file.
-    REQUIRE(media.audioFolderId() == -1);
+    REQUIRE(media.library(kind)->folderId() == -1);
     REQUIRE(rows() == QStringList{QStringLiteral("folder:Hymns"), QStringLiteral("file:loose.flac")});
 
     media.library(kind)->setFolder(hymns);
-    REQUIRE(media.audioFolderId() == hymns);
+    REQUIRE(media.library(kind)->folderId() == hymns);
     REQUIRE(rows()
             == QStringList{QStringLiteral("parent:.."), QStringLiteral("file:c.flac"),
                            QStringLiteral("file:a.mp3"), QStringLiteral("file:b.wav")});

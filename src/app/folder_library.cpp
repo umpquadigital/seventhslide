@@ -98,7 +98,7 @@ bool FolderLibrary::changed_by(const char* entry, const std::function<bool()>& c
 {
     return guarded_change(*this, entry, change, [this] {
         rebuild_browser();
-        announce();
+        emit changed();
     });
 }
 
@@ -141,7 +141,7 @@ try {
     }
     const auto id = tree_->create(trimmed.toStdString(), folder_);
     rebuild_browser();
-    announce();
+    emit changed();
     return static_cast<qint64>(id);
 } catch (const std::exception& ex) {
     emit errorOccurred(report_entry_error(__func__, ex));
@@ -161,7 +161,7 @@ try {
         return refusal::folder_gone();
     }
     rebuild_browser();
-    announce();
+    emit changed();
     return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
@@ -203,7 +203,7 @@ try {
     auto error = move_items(items, dest);
     if (error.isEmpty()) {
         rebuild_browser();
-        announce();
+        emit changed();
     }
     return error;
 } catch (const std::exception& ex) {
