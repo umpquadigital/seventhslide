@@ -424,6 +424,9 @@ QtObject {
     readonly property color sliderKnobEdge: "#002a58"
     /// Its track.
     readonly property color sliderTrack: "#2a2a2a"
+    /// The track up to the knob, and a mixer fader's groove up to its handle:
+    /// lighter than the accent, which looks too dark in a line this thin.
+    readonly property color sliderFill: style.btnPrimaryHoverTop
     /// Its track's outline.
     readonly property color sliderTrackEdge: "#1a1a1a"
     /// Ribbon stepper button under the pointer.
@@ -552,7 +555,7 @@ QtObject {
     /// Its faders: the groove, the part of it under the handle (the level
     /// let through), and the handle.
     readonly property color faderTrack: "#262626"
-    readonly property color faderFill: style.onEdge
+    readonly property color faderFill: style.sliderFill
     readonly property color faderHandle: "#bdbdbd"
     readonly property color faderHandleHover: "#dddddd"
     readonly property color faderHandleEdge: "#0a0a0a"
