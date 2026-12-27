@@ -140,9 +140,6 @@ TEST_CASE("A window that draws nothing by the deadline fails the startup check",
 
 TEST_CASE("The program does not start beside the copy that has its data folder", "[startup_check]")
 {
-#ifndef SEVENTHSLIDE_APP_PROGRAM
-    SKIP("The program is not built here");
-#else
     const seventhslide::test::TempDir tmp;
     const auto folder = [&](const char* name) { return QString::fromStdString((tmp.path / name).string()); };
     std::filesystem::create_directories(tmp.path / "data");
@@ -165,5 +162,4 @@ TEST_CASE("The program does not start beside the copy that has its data folder",
     CHECK(said.find("SeventhSlide is already running with this data folder") != std::string::npos);
     // It left the folder as it was.
     CHECK(std::distance(std::filesystem::directory_iterator(tmp.path / "data"), {}) == 1);
-#endif
 }

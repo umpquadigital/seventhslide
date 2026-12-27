@@ -5,7 +5,7 @@
 # A pre-release's label (SEVENTHSLIDE_VERSION_LABEL) sorts before its
 # release in both: 1.3.0~beta.2 for apt, release 0.beta.2 of 1.3.0 for rpm.
 
-if(NOT SEVENTHSLIDE_BUILD_APP OR NOT SEVENTHSLIDE_PACKAGE MATCHES "^(deb|rpm)$")
+if(NOT SEVENTHSLIDE_PACKAGE MATCHES "^(deb|rpm)$")
     return()
 endif()
 
