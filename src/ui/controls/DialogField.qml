@@ -128,27 +128,16 @@ Rectangle {
                     && field.nextKeys.indexOf(event.text) >= 0) {
                 event.accepted = true
                 field.nextTyped()
+            } else if (event.key === Qt.Key_Escape && field.escapeClearsFocus) {
+                event.accepted = true
+                field.clearFocus()
+                field.escaped()
+            } else if (field.stepsKeys && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+                event.accepted = true
+                field.stepped(event.key === Qt.Key_Up ? -1 : 1)
             } else if (event.key === Qt.Key_Backspace && !input.text.length && !event.isAutoRepeat) {
                 field.erasedPast()
             }
-        }
-        Keys.onEscapePressed: function (event) {
-            if (!field.escapeClearsFocus) {
-                event.accepted = false
-                return
-            }
-            field.clearFocus()
-            field.escaped()
-        }
-        Keys.onUpPressed: function (event) {
-            event.accepted = field.stepsKeys
-            if (field.stepsKeys)
-                field.stepped(-1)
-        }
-        Keys.onDownPressed: function (event) {
-            event.accepted = field.stepsKeys
-            if (field.stepsKeys)
-                field.stepped(1)
         }
     }
     Text {
@@ -177,11 +166,7 @@ Rectangle {
     // The whole field's, a button fused to its end with it.
     HoverHandler {
         id: fieldHover
-    }
-    // TextInput sets no cursor of its own.
-    MouseArea {
-        anchors.fill: parent
-        acceptedButtons: Qt.NoButton
+        // TextInput sets no cursor of its own.
         cursorShape: Qt.IBeamCursor
     }
 

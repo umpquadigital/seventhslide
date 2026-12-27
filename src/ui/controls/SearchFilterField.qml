@@ -26,6 +26,7 @@ SearchField {
     MouseArea {
         z: -1
         anchors.fill: parent
+        cursorShape: Qt.IBeamCursor
         onPressed: field.focusInput()
     }
 

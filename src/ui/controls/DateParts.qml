@@ -19,18 +19,12 @@ Row {
     required property var parts
     /// Each field's objectName is this and its part: "D", "M" or "Y".
     property string namePrefix: ""
-    /// The order of the fields, "MDY", "DMY" or "YMD", and what shows
-    /// between them: the app's locale's short date.
-    readonly property string order: DateText.dateOrder
-    readonly property string separator: DateText.dateSeparator
 
     /// A field was typed in or left: ``parts`` as they are to be.
     signal edited(var parts)
 
     /// The fields, in the order shown.
     property var fields: []
-    /// True while focusPart moves the caret, which selects at once.
-    property bool _moving: false
 
     /// Part ``part`` ("D", "M" or "Y") is now ``text``.
     function _edit(part, text) {
@@ -42,14 +36,12 @@ Row {
         const next = row.fields[index]
         if (!next)
             return
-        row._moving = true
         next.focusInput()
-        row._moving = false
         next.selectAll()
     }
 
     Repeater {
-        model: row.order.split("")
+        model: DateText.dateOrder.split("")
         delegate: Row {
             id: part
             required property string modelData
@@ -60,7 +52,7 @@ Row {
             Text {
                 visible: part.index > 0
                 anchors.verticalCenter: parent.verticalCenter
-                text: row.separator
+                text: DateText.dateSeparator
                 color: Style.textCaption
                 font.pixelSize: Style.fontBody
             }
@@ -71,7 +63,7 @@ Row {
                 maximumLength: part.isYear ? 4 : 2
                 validator: RegularExpressionValidator { regularExpression: /\d*/ }
                 inputMethodHints: Qt.ImhDigitsOnly
-                nextKeys: "/.-, " + row.separator
+                nextKeys: "/.-, " + DateText.dateSeparator
                 placeholder: part.modelData === "D" ? qsTr("DD")
                            : part.modelData === "M" ? qsTr("MM") : qsTr("YYYY")
                 text: row.parts[part.modelData]
@@ -88,10 +80,9 @@ Row {
                 }
                 // Clicked or tabbed into: selected once the click has placed
                 // the caret, unless something was typed first (it would
-                // select that digit, and the next replace it). Not when moved
-                // to, which selects at once.
+                // select that digit, and the next replace it).
                 onInputFocusedChanged: {
-                    if (!partField.inputFocused || row._moving)
+                    if (!partField.inputFocused)
                         return
                     const held = partField.text
                     Qt.callLater(function () {

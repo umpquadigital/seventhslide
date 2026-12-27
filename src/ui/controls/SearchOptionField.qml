@@ -128,9 +128,7 @@ DropdownField {
             font.pixelSize: field.fontSize
             elide: Text.ElideRight
         }
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.NoButton
+        HoverHandler {
             cursorShape: Qt.IBeamCursor
         }
     }

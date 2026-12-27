@@ -59,16 +59,12 @@ Item {
 
     signal edited(string value)
 
-    readonly property color previewColor: {
-        const hex = CssColor.canonical(root.value)
-        return hex.length ? hex : Qt.rgba(0, 0, 0, 0)
-    }
+    readonly property color previewColor: CssColor.canonical(root.value) || "transparent"
 
     function openDialog() {
         if (!root.enabled)
             return
-        const typed = CssColor.canonical(root.value)
-        sheet.loadColor(typed.length ? typed : "#ffffff")
+        sheet.loadColor(CssColor.canonical(root.value) || "#ffffff")
         sheet.focusBefore = root.Window.activeFocusItem
         sheet.open = true
         Qt.callLater(function () {
@@ -80,18 +76,12 @@ Item {
         placeAgain.restart()
     }
 
-    /// ``c`` as CSS: ``#rrggbb``, or ``#aarrggbb`` when it is translucent and
-    /// the picker offers opacity. (QML colour channels are 0-1.)
+    /// ``c`` as CSS: ``#rrggbb``, or ``#aarrggbb`` when it is translucent.
+    /// (QML color channels are 0-1.)
     function toHtmlHex(c) {
-        const toByte = function (n) {
-            return Math.max(0, Math.min(255, Math.round(Number(n) * 255)))
-        }
-        const hex = function (n) {
-            const h = toByte(n).toString(16)
-            return h.length < 2 ? "0" + h : h
-        }
-        const rgb = hex(c.r) + hex(c.g) + hex(c.b)
-        return (root.alpha && toByte(c.a) < 255) ? "#" + hex(c.a) + rgb : "#" + rgb
+        const hex = n => Math.round(n * 255).toString(16).padStart(2, "0")
+        const alpha = hex(c.a)
+        return (alpha === "ff" ? "#" : "#" + alpha) + hex(c.r) + hex(c.g) + hex(c.b)
     }
 
     /// A checkerboard of ``cell``-pixel squares: what shows through a
@@ -139,8 +129,7 @@ Item {
         /// The pick's alpha (0-1); 1 unless the picker offers opacity.
         property real pickOpacity: 1
         readonly property color opaqueColor: Qt.hsva(sheet.hue, sheet.sat, sheet.val, 1)
-        readonly property color liveColor: Qt.rgba(sheet.opaqueColor.r, sheet.opaqueColor.g,
-                                                   sheet.opaqueColor.b,
+        readonly property color liveColor: Qt.hsva(sheet.hue, sheet.sat, sheet.val,
                                                    root.alpha ? sheet.pickOpacity : 1)
 
         // Typed, so a CSS string arrives as a color. A gray's hue is -1.
@@ -156,21 +145,11 @@ Item {
             if (!win)
                 return
             const ci = win.contentItem
-            const gap = 6
             const under = root.anchorItem || root
             const p = under.mapToItem(ci, 0, 0)
-            let cx = p.x
-            let cy = p.y + under.height + gap
-            if (cx + card.width > ci.width - 8)
-                cx = Math.max(8, ci.width - card.width - 8)
-            if (cy + card.height > ci.height - 8)
-                cy = p.y - card.height - gap
-            if (cx < 8)
-                cx = 8
-            if (cy < 8)
-                cy = 8
-            card.x = cx
-            card.y = cy
+            const below = p.y + under.height + 6
+            card.x = Math.max(8, Math.min(p.x, ci.width - card.width - 8))
+            card.y = Math.max(8, below + card.height > ci.height - 8 ? p.y - card.height - 6 : below)
         }
 
         Timer {
@@ -330,8 +309,7 @@ Item {
                                         orientation: Gradient.Horizontal
                                         GradientStop {
                                             position: 0
-                                            color: Qt.rgba(sheet.opaqueColor.r, sheet.opaqueColor.g,
-                                                           sheet.opaqueColor.b, 0)
+                                            color: Qt.hsva(sheet.hue, sheet.sat, sheet.val, 0)
                                         }
                                         GradientStop { position: 1; color: sheet.opaqueColor }
                                     }
@@ -374,19 +352,14 @@ Item {
                             }
                         }
 
-                        Item {
-                            width: parent.width
-                            height: 28
-
-                            FooterButtons {
-                                anchors.right: parent.right
-                                acceptLabel: qsTr("Select")
-                                onAccepted: {
-                                    root.edited(root.toHtmlHex(sheet.liveColor))
-                                    sheet.open = false
-                                }
-                                onCanceled: sheet.open = false
+                        FooterButtons {
+                            anchors.right: parent.right
+                            acceptLabel: qsTr("Select")
+                            onAccepted: {
+                                root.edited(root.toHtmlHex(sheet.liveColor))
+                                sheet.open = false
                             }
+                            onCanceled: sheet.open = false
                         }
                     }
                 }

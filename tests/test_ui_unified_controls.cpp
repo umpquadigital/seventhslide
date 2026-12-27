@@ -188,8 +188,8 @@ Window {
 }
 )QML");
     QObject* field = need(window->property("field").value<QObject*>());
-    const auto summary = [&] { return call(field, "summary").toString(); };
-    CHECK(summary().isEmpty());
+    const auto summary = [&] { return field->property("text").toString(); };
+    CHECK(summary() == QStringLiteral("Nothing"));
     field->setProperty("checkedIds", QStringList{QStringLiteral("b")});
     CHECK(summary() == QStringLiteral("Scripture"));
     field->setProperty("checkedIds", QStringList{QStringLiteral("c"), QStringLiteral("d")});
