@@ -129,10 +129,10 @@ try {
 void StackController::apply_settings()
 {
     applied_ = setup_.stacks();
+    const auto advancing = session_.advancing_stack_ids().size();
     session_.set_stacks(applied_.defs, applied_.type_defaults);
     apply_previews();
-    // A removed stack must not leave a timer running against an id that is gone.
-    if (session_.prune_auto_advance()) {
+    if (session_.advancing_stack_ids().size() != advancing) {
         emit autoAdvanceChanged();
     }
     advance_.follow();

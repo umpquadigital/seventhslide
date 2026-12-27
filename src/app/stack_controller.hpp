@@ -163,7 +163,7 @@ public:
     [[nodiscard]] QStringList advancingStackIds() const;
 
     /// Push the setup's stacks into the session, with this computer's
-    /// Previews for them, and drop the auto-advance of removed stacks.
+    /// Previews for them.
     void apply_settings();
     /// The session changed underneath (anything that may add, clear, focus or
     /// arm a stack): notify the properties whose values moved.
