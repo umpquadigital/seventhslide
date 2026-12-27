@@ -24,13 +24,6 @@ namespace seventhslide::db {
 /// app_settings key for the active style profile id.
 inline constexpr std::string_view k_active_profile_setting = "active_profile_id";
 
-/// Profile blob keys beside ``outputs`` / ``songs``.
-inline constexpr std::string_view k_profile_key_theme_priority = "theme_priority";
-inline constexpr std::string_view k_profile_key_song_verse_orders = "song_verse_orders";
-
-/// Every profile key present with a well-formed value (defaults for missing ones).
-[[nodiscard]] nlohmann::json normalize_profile_data(const nlohmann::json& data);
-
 /// Capture live assignment stores into a profile ``data`` blob.
 /// Only non-empty song theme_maps and verse orders are stored. Here and in the
 /// deltas, a song with no id is passed over.
@@ -53,9 +46,6 @@ void apply_output_defaults(std::vector<model::OutputConfig>& outputs,
 /// Snapshot keys are string ids. A song it keeps no order for keeps its own.
 [[nodiscard]] std::vector<std::pair<std::int64_t, std::string>> verse_order_deltas(
     const std::vector<model::Song>& songs, const nlohmann::json& snapshot_by_str_id);
-
-/// Theme priority stored in ``data``, normalized (the default when absent).
-[[nodiscard]] std::vector<std::string> profile_theme_priority(const nlohmann::json& data);
 
 /// Owns switching between named style profiles.
 ///

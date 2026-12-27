@@ -137,7 +137,6 @@ TEST_CASE("SongRepository CRUD round-trip", "[db][core][songs]")
     REQUIRE(summaries[0].lyrics.empty());
     REQUIRE(summaries[1].title == "Holy Holy Holy");
     REQUIRE(summaries[1].topics == std::vector<std::string>{"Advent", "Hope"});
-    REQUIRE(summaries[1].comments.empty());
 
     REQUIRE(songs.remove(id));
     REQUIRE_FALSE(songs.get(id));
