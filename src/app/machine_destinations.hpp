@@ -115,7 +115,6 @@ public:
     /// The machine's sound outputs, those named like its screen first.
     [[nodiscard]] QVariantList soundDevices(const QString& dest_id) const override;
     /// The machine's own: not known here, so taken to be there.
-    [[nodiscard]] QVariantMap ndiRuntimeInfo() const override;
     QVariantMap refreshNdiRuntime() override;
     QString setBmdDevice(const QString& dest_id, const QString& device_id) override;
     /// Only "": the device picks.

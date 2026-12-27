@@ -73,13 +73,12 @@ QtObject {
         state.reloadList()
     }
 
-    /// What destinations can go to: this computer's virtual cameras,
-    /// Blackmagic devices and NDI runtime, probed now; a machine's as it
-    /// last said. The editor tells of its displays by itself.
+    /// What destinations can go to: this computer's virtual cameras and
+    /// Blackmagic devices, probed now; a machine's as it last said. The
+    /// editor tells of its displays by itself.
     function loadDevices() {
         state.cameras = state.editor.virtualCameras()
         state.bmdDevices = state.editor.blackmagicDevices()
-        state.ndiRuntime = state.editor.ndiRuntimeInfo()
     }
 
     /// The list again, after a change. This computer's devices are not asked
