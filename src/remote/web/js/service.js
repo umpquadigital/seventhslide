@@ -63,17 +63,12 @@ function makeServiceRow(item, stackIcon) {
   row.dataset.itemId = uid;
   row.setAttribute('role', 'option');
 
-  const glyphName = TYPE_GLYPH[item.type] || '';
+  const glyphName = TYPE_GLYPH[item.type];
   if (item.number) row.appendChild(el('span', 'row-num', `${item.number}.`));
   if (glyphName) row.appendChild(glyph(glyphName, 'row-ic'));
   row.appendChild(el('span', 'row-title', item.title || item.type));
   if (item.actions.length) row.appendChild(glyph('bolt', 'svc-mark'));
   if (stackIcon) row.appendChild(picture(stackIcon, 'svc-mark-img'));
-  bindServiceRow(row, uid);
-  return row;
-}
-
-function bindServiceRow(row, uid) {
   row.onclick = (e) => {
     selectOrActivate(e, `svc:${uid}`,
       () => rundown.selected === uid,
@@ -83,9 +78,10 @@ function bindServiceRow(row, uid) {
       },
       () => send('rundown.play', { item: uid }));
   };
+  return row;
 }
 
 function paintRundownSelection() {
-  paintSelected($('serviceItems').querySelectorAll('.list-item[data-item-id]'),
+  paintSelected($('serviceItems').querySelectorAll('.list-item'),
     (row) => !!rundown.selected && row.dataset.itemId === rundown.selected);
 }

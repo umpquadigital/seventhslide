@@ -24,19 +24,15 @@ export function selectOrActivate(e, key, isSelected, select, activate) {
   }
 }
 
-// The rows of a list that can be chosen: the rundown's items, the library's
-// rows, a chapter's verses.
-const CHOOSABLE = '.list-item';
-
 /* A list given the focus from the keyboard (role="listbox") takes the
    arrow keys, which move the row chosen, and Enter, which plays (or opens)
    it, as a click on it would. A list a tap or click focused leaves them to
    the Controller. Answers whether it took the key. */
 export function listKeydown(e) {
-  const list = e.target instanceof Element ? e.target.closest('[role="listbox"]') : null;
-  if (!list || !list.matches(':focus-visible')) return false;
+  const list = e.target.closest('[role="listbox"]:focus-visible');
+  if (!list) return false;
   if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) return false;
-  const rows = [...list.querySelectorAll(CHOOSABLE)];
+  const rows = [...list.querySelectorAll('.list-item')];
   if (!rows.length) return false;
   const at = rows.findIndex((row) => row.classList.contains('marquee-selected'));
   e.preventDefault();
@@ -48,7 +44,6 @@ export function listKeydown(e) {
   const to = at < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, at + step));
   // A click on a row not chosen only chooses it.
   if (to !== at) rows[to].click();
-  const chosen = list.querySelectorAll(CHOOSABLE)[to];
-  if (chosen) chosen.scrollIntoView({ block: 'nearest' });
+  rows[to].scrollIntoView({ block: 'nearest' });
   return true;
 }

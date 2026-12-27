@@ -70,10 +70,10 @@ test('a passage opens at its first verse, and stays where it was in another Bibl
   expect(await scrolled(remote)).toBe(0);
 
   await scrollList(remote, 20);
-  const drawn = await remote.libraryList.elementHandle();
+  const drawn = await remote.verses.first().elementHandle();
   await remote.bibleSelect.click();
   await remote.bibleMenu.getByText('Sample Bible').click();
-  await expect.poll(() => drawn.evaluate((list) => list.isConnected)).toBe(false);
+  await expect.poll(() => drawn.evaluate((verse) => verse.isConnected)).toBe(false);
   await expect(remote.verses).toHaveCount(2);
   expect(await scrolled(remote)).toBe(20);
 });

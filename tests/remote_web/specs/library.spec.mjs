@@ -24,6 +24,7 @@ test.describe('a long list', () => {
   });
 
   test('starts at the top again for a new search', async ({ remote }) => {
+    await expect(remote.libraryRows).toHaveCount(100);
     await remote.libraryList.evaluate((el) => { el.scrollTop = el.scrollHeight; });
     await expect(remote.libraryRows).not.toHaveCount(100);
     await remote.librarySearch.fill('hymn');

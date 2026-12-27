@@ -55,15 +55,14 @@ const TABS = [
 const STRIP_TABS = 5;
 
 // The tab shown, each tab's search, the rows read so far of how many, the
-// folder shown ('' the top) and the way back up, and the row chosen (its
-// key: see the row functions).
+// ids of the folders gone into (the last is the one shown), and the row chosen
+// (its key: see the row functions).
 const lib = {
   kind: 'songs',
   queries: {},
   rows: [],
   total: 0,
-  folder: '',
-  crumbs: [],
+  path: [],
   sel: '',
 };
 
@@ -77,7 +76,6 @@ const reading = { gen: 0, busy: false, failed: false, watcher: null };
 // The Live tab's list is read again this often while it shows: sources come
 // and go, and the server looks for them only while someone reads it.
 const LIVE_REFRESH_MS = 2000;
-let liveTimer = null;
 // The strip shows the tabs behind the arrow.
 let stripOnMore = false;
 
@@ -94,8 +92,7 @@ function savedKind() {
 function showTab(kind) {
   if (kind === lib.kind) return;
   lib.kind = kind;
-  lib.folder = '';
-  lib.crumbs = [];
+  lib.path = [];
   keepSessionValue('ss_lib_tab', kind);
   renderLibTabs();
   loadLibrary(true);
@@ -138,13 +135,11 @@ export function renderLibTabs() {
   const more = TABS.slice(STRIP_TABS);
   stripOnMore = more.some((t) => t.kind === lib.kind);
 
-  const pages = el('div', 'tab-pages');
   const page = el('div', 'tab-page');
   page.append(...first.map(tabButton), arrowButton('chevronRight', 'More tabs', true));
   const back = el('div', 'tab-page is-more');
   back.append(arrowButton('chevronLeft', 'Back to the first tabs', false), ...more.map(tabButton));
-  pages.append(page, back);
-  nav.replaceChildren(pages);
+  nav.replaceChildren(page, back);
   syncStripPage();
 }
 
@@ -173,7 +168,8 @@ function listParams(offset, limit) {
     offset: String(offset),
     limit: String(limit),
   });
-  if (lib.folder) params.set('folder', lib.folder);
+  const folder = lib.path.at(-1);
+  if (folder) params.set('folder', folder);
   return params;
 }
 
@@ -192,7 +188,6 @@ async function loadLibrary(reset) {
   reading.failed = false;
   if (reset) {
     syncLibToolbar();
-    syncLiveTimer();
   } else {
     syncMore();
   }
@@ -206,10 +201,9 @@ async function loadLibrary(reset) {
       return;
     }
     const params = listParams(lib.rows.length, PAGE_ROWS);
-    const body = await api(`/api/v1/library/${lib.kind}?${params.toString()}`);
+    const { rows, total } = await api(`/api/v1/library/${lib.kind}?${params.toString()}`);
     if (gen !== reading.gen) return;
-    const { rows } = body;
-    lib.total = body.total;
+    lib.total = total;
     reading.busy = false;
     if (reset) {
       lib.rows = rows;
@@ -226,8 +220,8 @@ async function loadLibrary(reset) {
     if (reset) {
       // The rows drawn are of the list before; the way back up stays.
       const list = $('libList');
-      list?.setAttribute('aria-label', tab().label);
-      list?.replaceChildren(...(lib.folder ? [parentRow()] : []));
+      list.setAttribute('aria-label', tab().label);
+      list.replaceChildren(...(lib.path.length ? [parentRow()] : []));
       toast('Could not load library', 'error');
     } else {
       syncMore();
@@ -237,29 +231,20 @@ async function loadLibrary(reset) {
 
 /* The Live tab: its list read again while it shows and the page is seen, in
    place (where it was scrolled, with the row chosen still chosen). */
-function syncLiveTimer() {
-  const want = tab().live && document.visibilityState === 'visible';
-  if (want && !liveTimer) {
-    liveTimer = setInterval(refreshLive, LIVE_REFRESH_MS);
-  } else if (!want && liveTimer) {
-    clearInterval(liveTimer);
-    liveTimer = null;
-  }
-}
-
 async function refreshLive() {
-  // Not while a page is coming, or while the device is asked for the PIN.
-  if (!tab().live || reading.busy || $('app').hidden) return;
+  if (!tab().live || document.hidden) return;
+  // Not while a page is coming, while the device is asked for the PIN, or
+  // before the server's hello, whose ``boot`` the stills are asked for with.
+  if (reading.busy || $('app').hidden || !state.boot) return;
   const gen = reading.gen;
   try {
-    const body = await api(`/api/v1/library/${lib.kind}?${listParams(0, 200).toString()}`);
-    if (gen !== reading.gen || !tab().live) return;
-    const { rows } = body;
+    const { rows, total } = await api(`/api/v1/library/${lib.kind}?${listParams(0, 200).toString()}`);
+    if (gen !== reading.gen) return;
     // A list that could not be read is drawn, if only to say it is empty.
     if (!reading.failed && JSON.stringify(rows) === JSON.stringify(lib.rows)) return;
     reading.failed = false;
     lib.rows = rows;
-    lib.total = body.total;
+    lib.total = total;
     if (!rows.some((row) => `live:${row.id}` === lib.sel)) lib.sel = '';
     renderLibrary();
   } catch { /* the next one tries again */ }
@@ -269,48 +254,33 @@ async function refreshLive() {
 
 function emptyText() {
   const t = tab();
-  return lib.folder && t.emptyFolder ? t.emptyFolder : t.empty;
+  return lib.path.length && t.emptyFolder ? t.emptyFolder : t.empty;
 }
 
 /* Draw the list. ``top`` puts it at its start (a new tab, folder or
    search); otherwise it stays where it was scrolled. */
 function renderLibrary({ top = false } = {}) {
-  const body = $('libBody');
-  const prev = $('libList');
-  const scroll = prev && !top ? prev.scrollTop : 0;
-  if (reading.watcher) reading.watcher.disconnect();
-  reading.watcher = null;
-  syncLibToolbar();
-
-  const list = el('div', 'scroll-list');
-  list.id = 'libList';
-  list.setAttribute('role', 'listbox');
-  list.tabIndex = 0;
+  const list = $('libList');
+  const scroll = top ? 0 : list.scrollTop;
+  reading.watcher.disconnect();
   list.setAttribute('aria-label', tab().label);
-  // Drawn again, the list keeps the keyboard if it had it.
-  const focused = prev && prev.contains(document.activeElement);
+  list.replaceChildren();
 
   if (lib.kind === 'bibles') {
     renderBibleVerses(list);
   } else {
     // A search that finds nothing leaves the list empty, with no note.
     const searching = (lib.queries[lib.kind] || '').trim().length > 0;
-    if (lib.folder && !searching) list.appendChild(parentRow());
+    if (lib.path.length && !searching) list.appendChild(parentRow());
     if (!lib.rows.length && !searching) list.appendChild(emptyNote(emptyText()));
     list.append(...lib.rows.map(entryRow));
     // The end of what has been read: in view (or nearly), the next page.
     const end = el('div', 'lib-more');
     end.id = 'libMore';
     list.appendChild(end);
+    syncMore();
   }
-  body.replaceChildren(list);
   list.scrollTop = scroll;
-  if (focused) list.focus();
-  if (lib.kind === 'bibles') return;
-  reading.watcher = new IntersectionObserver((entries) => {
-    if (entries.some((e) => e.isIntersecting) && !reading.failed) loadLibrary(false);
-  }, { root: list, rootMargin: READ_AHEAD });
-  syncMore();
 }
 
 /* Draw the list for the Bibles tab, unless another tab shows by now: what a
@@ -496,19 +466,21 @@ export function clearChosen() {
 }
 
 function enterFolder(folderId) {
-  lib.crumbs.push(lib.folder);
-  lib.folder = folderId;
+  lib.path.push(folderId);
   loadLibrary(true);
 }
 
 function goUp() {
-  lib.folder = lib.crumbs.pop() ?? '';
+  lib.path.pop();
   loadLibrary(true);
 }
 
 export function wireLibrary() {
   lib.kind = savedKind();
   syncLibToolbar();
+  reading.watcher = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting) && !reading.failed) loadLibrary(false);
+  }, { root: $('libList'), rootMargin: READ_AHEAD });
   let searchTimer = null;
   $('libSearch').addEventListener('input', (e) => {
     lib.queries[lib.kind] = e.target.value;
@@ -517,11 +489,10 @@ export function wireLibrary() {
   });
   $('libSearchClear').onclick = () => {
     lib.queries[lib.kind] = '';
-    $('libSearch').value = '';
     $('libSearch').focus();
     loadLibrary(true);
   };
-  document.addEventListener('visibilitychange', syncLiveTimer);
+  setInterval(refreshLive, LIVE_REFRESH_MS);
 }
 
 /* Read the library when there is nothing of it yet (signing in again keeps

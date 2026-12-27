@@ -120,12 +120,9 @@ async function bibleBooksFor(reference) {
 }
 
 function renderBibleSuggest() {
+  closeBibleSuggest();
+  if (!bible.suggestions.length) return;
   const box = $('bibleSuggest');
-  box.textContent = '';
-  if (!bible.suggestions.length) {
-    closeBibleSuggest();
-    return;
-  }
   bible.suggestions.forEach((book, i) => {
     const btn = el('button', 'menu-item' + (i === bible.suggestIndex ? ' is-current' : ''), book.name);
     btn.setAttribute('role', 'option');
@@ -157,7 +154,6 @@ async function acceptBibleSuggestion(book) {
   if (picked) input.value = picked.reference;
   input.focus();
   bible.suggestions = [];
-  closeBibleSuggest();
   liveBibleSearch();
 }
 
@@ -206,11 +202,9 @@ async function quickBibleSearch() {
     if (offered) acceptBibleSuggestion(offered);
     return;
   }
-  const start = bible.verses[0].verse;
-  const end = bible.verses[bible.verses.length - 1].verse;
   send('bible.play', {
     bible: bible.current.id, book: bible.current.book, chapter: bible.current.chapter,
-    verseStart: start, verseEnd: end,
+    verseStart: bible.verses[0].verse, verseEnd: bible.verses.at(-1).verse,
   });
 }
 
@@ -220,14 +214,10 @@ export function wireBible() {
     bibleSearchTimer = setTimeout(liveBibleSearch, TYPING_PAUSE_MS);
   });
   $('bibleQuickRef').addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' && bible.suggestions.length) {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && bible.suggestions.length) {
       e.preventDefault();
-      bible.suggestIndex = Math.min(
-        bible.suggestions.length - 1, bible.suggestIndex + 1);
-      renderBibleSuggest();
-    } else if (e.key === 'ArrowUp' && bible.suggestions.length) {
-      e.preventDefault();
-      bible.suggestIndex = Math.max(0, bible.suggestIndex - 1);
+      const to = bible.suggestIndex + (e.key === 'ArrowDown' ? 1 : -1);
+      bible.suggestIndex = Math.max(0, Math.min(bible.suggestions.length - 1, to));
       renderBibleSuggest();
     } else if (e.key === 'Tab' && e.shiftKey) {
       // Back a field, as the browser takes it.
