@@ -19,6 +19,10 @@
 #endif
 #if defined(__APPLE__)
 #include "mac_quit.hpp"
+
+#include <sys/resource.h>
+
+#include <algorithm>
 #endif
 
 #include <seventhslide/audio/device_watch.hpp>
@@ -37,7 +41,6 @@
 #include <seventhslide/server/run.hpp>
 #include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/file_lock.hpp>
-#include <seventhslide/util/open_files.hpp>
 #include <seventhslide/version.hpp>
 
 #include <QFont>
@@ -65,6 +68,30 @@ Q_IMPORT_QML_PLUGIN(SeventhSlidePlugin)
 Q_IMPORT_QML_PLUGIN(SeventhSlide_NativePlugin)
 Q_IMPORT_QML_PLUGIN(SeventhSlide_SignagePlugin)
 
+#if defined(__APPLE__)
+namespace {
+
+/// macOS starts an app from Finder with room for 256 open files. Each library
+/// open costs about 5, so a few dozen of them and sync's connections would run
+/// out.
+void raise_open_file_limit()
+{
+    // OPEN_MAX: setrlimit refuses more, whatever the hard limit says.
+    constexpr rlim_t k_most = 10240;
+    rlimit limit{};
+    if (getrlimit(RLIMIT_NOFILE, &limit) != 0) {
+        return;
+    }
+    const rlim_t wanted = std::min(limit.rlim_max, k_most);
+    if (limit.rlim_cur < wanted) {
+        limit.rlim_cur = wanted;
+        (void)setrlimit(RLIMIT_NOFILE, &limit);
+    }
+}
+
+}  // namespace
+#endif
+
 int main(int argc, char* argv[])
 {
     // Before anything loads a library by name, the server included.
@@ -73,10 +100,9 @@ int main(int argc, char* argv[])
     // First, so it goes last: a log out or restart that asked the app to quit
     // hears it has once everything here is closed.
     const seventhslide::app::MacQuitAnswer answer_quit;
+    // Before any library or socket opens, the server's included.
+    raise_open_file_limit();
 #endif
-    // Before any library or socket opens, the server's included: macOS starts
-    // an app from Finder with room for only 256 open files.
-    seventhslide::util::raise_open_file_limit();
 
     // The server first, before anything of the interface is set up: no
     // QGuiApplication, no window, no video (docs/SERVER.md).

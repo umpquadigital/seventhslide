@@ -27,7 +27,6 @@ add_library(seventhslide_core STATIC
     util/file_lock.cpp
     util/file_name.cpp
     util/hash.cpp
-    util/open_files.cpp
     util/read_file.cpp
     util/serial_worker.cpp
     util/text_encoding.cpp
