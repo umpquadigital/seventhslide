@@ -95,8 +95,6 @@ private:
     void hold_pointer(QQuickWindow& win);
     /// Hold the pointer where the page is now, if the layout moved it.
     void follow_area();
-    /// The page's place on its window (its logical pixels).
-    [[nodiscard]] QRectF area_in_window() const;
 
     /// The page's source, as last shown.
     QString source_;
@@ -112,8 +110,6 @@ private:
     std::unique_ptr<PointerHold> hold_;
     /// Where it is held, as last told.
     QRectF held_area_;
-    /// Which hold ``lost`` speaks of: it comes queued, maybe after the next.
-    quint64 hold_serial_ = 0;
     /// Each of the window's frames, while it is held.
     QMetaObject::Connection follow_;
 };
