@@ -13,6 +13,8 @@ Row {
     readonly property bool bible: Number(numbers.cue.chapter) > 0
     /// ``change``, called, makes the change and answers as the session does.
     signal asked(var change)
+    /// Enter was pressed in a field.
+    signal submitted()
 
     spacing: 6
     // A cue with no label keeps the number's room, so what follows stays put.
@@ -28,6 +30,7 @@ Row {
         onCommit: function (n) {
             numbers.asked(() => numbers.cues.setVerse(String(numbers.cue.verse_type), n))
         }
+        onSubmitted: numbers.submitted()
     }
     NumberField {
         objectName: numbers.named + "Chapter"
@@ -38,6 +41,7 @@ Row {
         maxValue: numbers.ranges.chapter.max
         value: Number(numbers.cue.chapter)
         onCommit: function (n) { numbers.asked(() => numbers.cues.setScripture(n, Number(numbers.cue.verse))) }
+        onSubmitted: numbers.submitted()
     }
     NumberField {
         objectName: numbers.named + "Verse"
@@ -49,5 +53,6 @@ Row {
         maxValue: numbers.ranges.verse.max
         value: Number(numbers.cue.verse)
         onCommit: function (n) { numbers.asked(() => numbers.cues.setScripture(Number(numbers.cue.chapter), n)) }
+        onSubmitted: numbers.submitted()
     }
 }
