@@ -127,39 +127,19 @@ SidebarSection {
             unit: "px"
         }
     }
-    SidebarRow {
+    SidebarPairRow {
         visible: sec.side.type === "text"
         label: qsTr("Margins")
-        SidebarNumber {
-            objectName: "sideMarginLeft"
-            dialog: sec.dialog
-            prop: "margin_left"
-            label: "L"
-            fieldWidth: 56
-        }
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "margin_right"
-            label: "R"
-            fieldWidth: 56
-        }
+        dialog: sec.dialog
+        props: ["margin_left", "margin_right"]
+        labels: ["L", "R"]
     }
-    SidebarRow {
+    SidebarPairRow {
         visible: sec.side.type === "text"
         label: ""
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "margin_top"
-            label: "T"
-            fieldWidth: 56
-        }
-        SidebarNumber {
-            objectName: "sideMarginBottom"
-            dialog: sec.dialog
-            prop: "margin_bottom"
-            label: "B"
-            fieldWidth: 56
-        }
+        dialog: sec.dialog
+        props: ["margin_top", "margin_bottom"]
+        labels: ["T", "B"]
     }
     SidebarRow {
         visible: sec.side.type === "indicator"

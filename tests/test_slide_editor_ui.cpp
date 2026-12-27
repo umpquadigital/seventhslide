@@ -290,8 +290,8 @@ TEST_CASE("The ribbon and sidebar edit a Freeform text box", "[ui][slide-editor]
     w.add_text(QStringLiteral("Welcome"));
     REQUIRE(w.state->property("hasSel").toBool());
 
-    w.commit("sideX", 300);
-    w.commit("sideWidth", 640);
+    w.commit("side_x", 300);
+    w.commit("side_width", 640);
     w.commit("ribbonFontSize", 60);
     w.strip("ribbonTypeStrip", "bold");
     w.strip("ribbonAlignStrip", "left");
@@ -308,7 +308,7 @@ TEST_CASE("The ribbon and sidebar edit a Freeform text box", "[ui][slide-editor]
     CHECK_THAT(sel.value(QStringLiteral("opacity")).toDouble(), WithinAbs(0.5, 1e-9));
 
     // The controls read the same values back.
-    CHECK(w.shown("sideX").toDouble() == 300);
+    CHECK(w.shown("side_x").toDouble() == 300);
     CHECK(w.shown("ribbonFontSize").toInt() == 60);
     CHECK(w.shown("sideOpacity").toInt() == 50);
 }
@@ -607,8 +607,8 @@ TEST_CASE("The ribbon and sidebar set a text box's paragraphs, drawn as the outp
     w.commit("sideIndent", 24);
     w.toggle("sideShrinkToFit");
     w.toggle("sideGrowToFit");
-    w.commit("sideMarginLeft", 10);
-    w.commit("sideMarginBottom", 6);
+    w.commit("side_margin_left", 10);
+    w.commit("side_margin_bottom", 6);
 
     const QVariantMap sel = w.selection();
     CHECK(sel.value(QStringLiteral("bullets")).toString() == QStringLiteral("number"));
@@ -639,19 +639,19 @@ TEST_CASE("The sidebar crops, recolours and fades a picture, and fills a shape w
     REQUIRE(w.objects()->insert(QStringLiteral("image"), {{QStringLiteral("filename"), QStringLiteral("sunrise.png")}}).isEmpty());
     REQUIRE(w.state->property("selType").toString() == QStringLiteral("image"));
 
-    w.commit("sideCropLeft", 25);
-    w.commit("sideCropBottom", 10);
+    w.commit("side_crop_left", 25);
+    w.commit("side_crop_bottom", 10);
     w.pick("sideRecolor", QStringLiteral("tint"));
     w.swatch("sideTint", "#ffcc00");
     w.commit("sidePictureTransparency", 40);
-    CHECK(w.visible("sideCropLeft"));
+    CHECK(w.visible("side_crop_left"));
     QVariantMap sel = w.selection();
     CHECK_THAT(sel.value(QStringLiteral("crop_left")).toDouble(), WithinAbs(0.25, 1e-9));
     CHECK_THAT(sel.value(QStringLiteral("crop_bottom")).toDouble(), WithinAbs(0.10, 1e-9));
     CHECK(sel.value(QStringLiteral("recolor")).toString() == QStringLiteral("tint"));
     CHECK(sel.value(QStringLiteral("tint")).toString() == QStringLiteral("#ffcc00"));
     CHECK_THAT(sel.value(QStringLiteral("picture_transparency")).toDouble(), WithinAbs(0.4, 1e-9));
-    CHECK(w.shown("sideCropLeft").toInt() == 25);
+    CHECK(w.shown("side_crop_left").toInt() == 25);
     CHECK(w.shown("sidePictureTransparency").toInt() == 40);
     // The stage's picture item carries the adjustments whole.
     CHECK(w.drawn("seventhslide::app::FreeformPictureItem", [](const QQuickItem* item) {
@@ -2553,7 +2553,7 @@ TEST_CASE("Insert Table places a table, its cells written in the sidebar", "[ui]
     REQUIRE(sel.value(QStringLiteral("type")).toString() == QStringLiteral("table"));
     CHECK(sel.value(QStringLiteral("table_rows")).toInt() == 3);
     CHECK(sel.value(QStringLiteral("table_cells")).toList().size() == 9);
-    w.commit("sideTableColumns", 2);
+    w.commit("side_table_columns", 2);
     w.toggle("sideTableBanding");
     sel = w.selection();
     CHECK(sel.value(QStringLiteral("table_columns")).toInt() == 2);
@@ -3365,7 +3365,7 @@ TEST_CASE("A value typed and not yet left is saved with its slide, or asked abou
     const QString before = number ? QStringLiteral("3") : QString();
     QObject* field = nullptr;
     if (number) {
-        field = w.control("sideTableColumns");
+        field = w.control("side_table_columns");
     } else {
         for (QQuickItem* cell : w.item("sideTableCells")->childItems()) {
             if (cell->property("index").isValid() && cell->property("index").toInt() == 0) {

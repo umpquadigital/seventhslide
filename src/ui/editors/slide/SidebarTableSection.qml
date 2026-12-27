@@ -8,21 +8,11 @@ SidebarSection {
     visible: sec.side.has && sec.side.type === "table"
     sectionId: "table"
     title: qsTr("Table")
-    SidebarRow {
+    SidebarPairRow {
         label: qsTr("Size")
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "table_rows"
-            label: qsTr("Rows")
-            fieldWidth: 56
-        }
-        SidebarNumber {
-            objectName: "sideTableColumns"
-            dialog: sec.dialog
-            prop: "table_columns"
-            label: qsTr("Cols")
-            fieldWidth: 56
-        }
+        dialog: sec.dialog
+        props: ["table_rows", "table_columns"]
+        labels: [qsTr("Rows"), qsTr("Cols")]
     }
     SidebarRow {
         label: qsTr("Header row")

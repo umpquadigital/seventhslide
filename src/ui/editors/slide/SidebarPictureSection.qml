@@ -26,43 +26,21 @@ SidebarSection {
         }
     }
     // The crop: what is cut off each edge, as a share of the picture.
-    SidebarRow {
+    SidebarPairRow {
         visible: sec.side.binding === "static"
         label: qsTr("Crop")
-        SidebarNumber {
-            objectName: "sideCropLeft"
-            dialog: sec.dialog
-            prop: "crop_left"
-            percent: true
-            label: "L"
-            fieldWidth: 56
-        }
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "crop_right"
-            percent: true
-            label: "R"
-            fieldWidth: 56
-        }
+        dialog: sec.dialog
+        props: ["crop_left", "crop_right"]
+        labels: ["L", "R"]
+        percent: true
     }
-    SidebarRow {
+    SidebarPairRow {
         visible: sec.side.binding === "static"
         label: ""
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "crop_top"
-            percent: true
-            label: "T"
-            fieldWidth: 56
-        }
-        SidebarNumber {
-            objectName: "sideCropBottom"
-            dialog: sec.dialog
-            prop: "crop_bottom"
-            percent: true
-            label: "B"
-            fieldWidth: 56
-        }
+        dialog: sec.dialog
+        props: ["crop_top", "crop_bottom"]
+        labels: ["T", "B"]
+        percent: true
     }
     SidebarRow {
         visible: sec.side.binding === "static"

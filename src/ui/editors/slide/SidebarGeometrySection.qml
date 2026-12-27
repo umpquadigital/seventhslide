@@ -7,37 +7,19 @@ SidebarSection {
     visible: sec.side.has
     sectionId: "geometry"
     title: qsTr("Size and position")
-    SidebarRow {
+    SidebarPairRow {
         label: qsTr("Position")
-        SidebarNumber {
-            objectName: "sideX"
-            dialog: sec.dialog
-            prop: "x"
-            label: "X"
-            fieldWidth: 64
-        }
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "y"
-            label: "Y"
-            fieldWidth: 64
-        }
+        dialog: sec.dialog
+        props: ["x", "y"]
+        labels: ["X", "Y"]
+        fieldWidth: 64
     }
-    SidebarRow {
+    SidebarPairRow {
         label: qsTr("Size")
-        SidebarNumber {
-            objectName: "sideWidth"
-            dialog: sec.dialog
-            prop: "width"
-            label: "W"
-            fieldWidth: 64
-        }
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "height"
-            label: "H"
-            fieldWidth: 64
-        }
+        dialog: sec.dialog
+        props: ["width", "height"]
+        labels: ["W", "H"]
+        fieldWidth: 64
     }
     SidebarRow {
         label: qsTr("Rotation")
