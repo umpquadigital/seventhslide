@@ -508,7 +508,7 @@ TEST_CASE("A media design's draft places its area as a frame that plays does",
           "[theme][draft_preview][paint_order]")
 {
     // The image area off the canvas's corner at 10, a shape over it at 20.
-    auto set = th::design_of(nlohmann::json{{"font_size", 36}});
+    auto set = th::elements_from_flat_style({{"font_size", 36}});
     auto& image = set.at(ElementContext::Image);
     for (auto& el : image) {
         if (el.binding == seventhslide::theme::ElementBinding::ImageArea) {

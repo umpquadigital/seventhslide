@@ -13,6 +13,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <optional>
 #include <stdexcept>
@@ -133,18 +134,6 @@ inline theme::Element indicator_element()
     return el;
 }
 
-/// The playing video's remaining-time countdown.
-inline theme::Element countdown_element()
-{
-    theme::Element el;
-    el.object = chrome_box(freeform::ObjectType::Clock, 10, 50, 30, 3.0);
-    el.object.id = "te_countdown";
-    el.object.z = 20;
-    el.binding = theme::ElementBinding::Countdown;
-    el.object.font_family = "Helvetica";
-    return el;
-}
-
 inline theme::Element& element_in(std::vector<theme::Element>& list, std::string_view id)
 {
     for (auto& el : list) {
@@ -179,42 +168,6 @@ inline void load_design(theme::Editor& ed, const theme::ElementSet& set)
                   theme::ElementContext::Song);
 }
 
-/// The design ``flat`` describes, or the stock design when it is empty.
-inline theme::ElementSet design_of(const nlohmann::json& flat = nlohmann::json::object())
-{
-    return elements_from_flat_style(flat);
-}
-
-/// One of the text themes the look helpers below keep, and its kind.
-struct LookTheme {
-    theme::ThemeKind kind;
-    model::ThemeEntry* entry;
-};
-
-/// The text themes the look helpers below keep, one per kind, each holding
-/// its kind's contexts of the one design (as ``install_flat_style`` installs
-/// them).
-inline std::vector<LookTheme> look_themes(model::OutputConfig& oc)
-{
-    std::vector<LookTheme> out;
-    for (const auto kind : theme::k_theme_kinds) {
-        if (kind == theme::ThemeKind::Bg) {
-            continue;
-        }
-        auto& themes = theme::theme_list(oc, kind);
-        if (!themes.empty()) {
-            out.push_back({kind, &themes.front()});
-        }
-    }
-    return out;
-}
-
-/// ``set`` as a ``kind`` theme stores it: its own contexts only.
-inline nlohmann::json design_json_for(theme::ThemeKind kind, const theme::ElementSet& set)
-{
-    return theme::own_contexts_only(kind, set.to_json());
-}
-
 /// The design already installed on ``oc``, put back together from each kind's
 /// contexts of it, or the stock design when none is.
 inline theme::ElementSet design_of(const model::OutputConfig& oc)
@@ -243,41 +196,30 @@ inline theme::ElementSet design_of(const model::OutputConfig& oc)
 /// Describe ``oc``'s look with the retired flat keys.
 ///
 /// The first call installs a theme of each kind. A later call merges the keys
-/// into each text theme and, when they include body geometry, rebuilds the
-/// element model from the merged style. Element edits made with
+/// into each theme and, when they include body geometry, rebuilds the text
+/// themes' element models from the merged style. Element edits made with
 /// ``use_design`` after this are kept until the next call that carries a body key.
 inline void set_look(model::OutputConfig& oc, const nlohmann::json& flat)
 {
-    if (!flat.is_object()) {
+    if (!flat.is_object() || install_flat_style(oc, flat)) {
         return;
     }
-    if (look_themes(oc).empty()) {
-        install_flat_style(oc, flat);
-        return;
-    }
-    for (const auto& look : look_themes(oc)) {
-        auto& style = look.entry->style;
-        const bool had_elements = theme::has_elements(style);
-        for (auto it = flat.begin(); it != flat.end(); ++it) {
-            style[it.key()] = it.value();
+    constexpr std::array body_keys{"font_size", "width_px", "box_x", "bible_text_box_width",
+                                   "show_lyrics", "show_bible_text", "bible_main_font_size",
+                                   "show_chords"};
+    const bool body =
+        std::ranges::any_of(body_keys, [&](const char* key) { return flat.contains(key); });
+    for (const auto kind : theme::k_theme_kinds) {
+        auto& themes = theme::theme_list(oc, kind);
+        if (themes.empty()) {
+            continue;
         }
-        const bool body = flat.contains("font_size") || flat.contains("width_px")
-                          || flat.contains("box_x") || flat.contains("bible_text_box_width")
-                          || flat.contains("show_lyrics") || flat.contains("show_bible_text")
-                          || flat.contains("bible_main_font_size") || flat.contains("show_chords");
-        if (!had_elements || body) {
+        auto& style = themes.front().style;
+        const bool rebuild = body || !theme::has_elements(style);
+        style.update(flat);
+        if (kind != theme::ThemeKind::Bg && rebuild) {
             style[std::string(theme::k_elements_key)] =
-                design_json_for(look.kind, elements_from_flat_style(style));
-        }
-    }
-    if (!oc.bg_themes.empty()) {
-        auto& bg = oc.bg_themes.front().style;
-        for (const char* key : {"background_type", "background_color", "background_image",
-                                "background_video", "background_video_loop_fade",
-                                "bg_enable_fade", "bg_fade_duration"}) {
-            if (flat.contains(key)) {
-                bg[key] = flat.at(key);
-            }
+                theme::own_contexts_only(kind, elements_from_flat_style(style).to_json());
         }
     }
 }
@@ -325,9 +267,10 @@ inline void use_design(model::OutputConfig& oc, const theme::ElementSet& set)
             themes.push_back({.id = kind == theme::ThemeKind::Bg ? "design-bg" : "design",
                               .name = "Design", .style = nlohmann::json::object()});
         }
-    }
-    for (const auto& look : look_themes(oc)) {
-        look.entry->style[std::string(theme::k_elements_key)] = design_json_for(look.kind, set);
+        if (kind != theme::ThemeKind::Bg) {
+            themes.front().style[std::string(theme::k_elements_key)] =
+                theme::own_contexts_only(kind, set.to_json());
+        }
     }
     if (!oc.category_defaults.is_object() || oc.category_defaults.empty()) {
         oc.category_defaults = theme::first_category_defaults(oc);
