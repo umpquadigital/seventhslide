@@ -565,10 +565,6 @@ public:
 
     [[nodiscard]] const ScratchDoc& doc() const noexcept { return doc_; }
 
-    /// Whether the stack has a place (``here()``); with none, an edit of it
-    /// keeps the whole document.
-    bool placed = true;
-
     /// An edit of the whole document: write ``note``, then end as told.
     [[nodiscard]] EditResult write_note(std::string note, Ends ends)
     {
@@ -578,16 +574,18 @@ public:
         });
     }
 
-    /// An edit of the selected box: its text, written by the property table.
+    /// An edit of the stack: write the box's text, then end as told.
     [[nodiscard]] EditResult write_text(const std::string& text, Ends ends)
     {
-        return set_property(k_names[static_cast<int>(ends)], text);
+        return commit_stack([&](std::vector<seventhslide::canvas::Object>& objects) {
+            objects.front().text = text;
+            return ending(ends);
+        });
     }
 
 private:
     friend class seventhslide::canvas::ObjectEditor<ScratchEditor, ScratchDoc,
                                                     seventhslide::canvas::Object, ScratchPart>;
-    static constexpr const char* k_names[] = {"text", "text_refused", "text_throws"};
     static constexpr auto k_units = seventhslide::canvas::GeometryUnits::Exact;
     static constexpr int k_z_step = 1;
 
@@ -596,25 +594,19 @@ private:
     {
         return &doc_.objects;
     }
-    [[nodiscard]] std::optional<int> here() const noexcept
-    {
-        return placed ? std::optional<int>{0} : std::nullopt;
-    }
+    [[nodiscard]] static std::optional<int> here() noexcept { return 0; }
     [[nodiscard]] static seventhslide::geom::CanvasSize canvas() noexcept { return {1920, 1080}; }
     [[nodiscard]] static EditResult within_limits() noexcept { return EditResult::success(); }
-    static void after_edit() noexcept {}
-    static void after_restore() noexcept {}
+    static void clamp_view() noexcept {}
     [[nodiscard]] std::string mint_id(char kind) { return kind + std::to_string(doc_.next_id++); }
     static void prepare_copy(seventhslide::canvas::Object&) noexcept {}
+    /// Every property is refused, once it has written.
     [[nodiscard]] static EditResult apply_property(seventhslide::canvas::Object& obj,
-                                                   std::string_view name,
+                                                   std::string_view /*name*/,
                                                    const nlohmann::json& value)
     {
         obj.text = value.get<std::string>();
-        if (name == "text_throws") {
-            return ending(Ends::Throws);
-        }
-        return ending(name == "text_refused" ? Ends::Refused : Ends::Done);
+        return ending(Ends::Refused);
     }
 };
 
@@ -657,7 +649,8 @@ TEST_CASE("an edit that fails partway inside a gesture leaves the gesture's edit
     CHECK(ed.doc() == kept);
 }
 
-TEST_CASE("an edit that throws changes nothing and leaves no undo step", "[canvas_editor]")
+TEST_CASE("an edit that throws or is refused changes nothing and leaves no undo step",
+          "[canvas_editor]")
 {
     ScratchEditor ed;
     const auto start = ed.doc();
@@ -666,6 +659,8 @@ TEST_CASE("an edit that throws changes nothing and leaves no undo step", "[canva
     CHECK_FALSE(ed.can_undo());
     CHECK_FALSE(ed.dirty());
     CHECK_THROWS(ed.write_text("half", Ends::Throws));
+    CHECK(ed.doc() == start);
+    CHECK_FALSE(ed.set_property("text", "half"));
     CHECK(ed.doc() == start);
     CHECK_FALSE(ed.can_undo());
 
@@ -735,14 +730,13 @@ TEST_CASE("a refused edit with the undo stack full drops no step", "[canvas_edit
     CHECK(ed.doc() == start);
 }
 
-TEST_CASE("an edit that changes nothing leaves no step where the stack has no place",
-          "[canvas_editor]")
+TEST_CASE("an edit of a slide is refused in a document without decks", "[canvas_editor]")
 {
-    ScratchEditor ed;
-    ed.placed = false;
-    REQUIRE(ed.write_text("start", Ends::Done));
+    seventhslide::freeform::Editor ed;
+    ed.load(seventhslide::freeform::make_document("Doc", {}));
+    const auto start = ed.document();
+    CHECK(ed.add_text().error == "no slide selected");
+    CHECK(ed.set_slide_transition({}).error == "no slide selected");
     CHECK_FALSE(ed.can_undo());
-    REQUIRE(ed.write_text("typed", Ends::Done));
-    REQUIRE(ed.undo());
-    CHECK(ed.doc().objects.front().text == "start");
+    CHECK(ed.document() == start);
 }

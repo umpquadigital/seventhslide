@@ -49,9 +49,6 @@ public:
         group_pushed_ = false;
     }
 
-    /// Forget everything, baseline included.
-    void clear() { reset(Doc{}); }
-
     [[nodiscard]] bool can_undo() const noexcept { return !undo_.empty(); }
     [[nodiscard]] bool can_redo() const noexcept { return !redo_.empty(); }
     [[nodiscard]] bool dirty() const noexcept { return dirty_; }
@@ -96,7 +93,7 @@ public:
      */
     [[nodiscard]] bool push(const Doc& doc)
     {
-        if (grouping_ && group_pushed_) {
+        if (group_pushed_) {
             widen(doc);
             return false;
         }
@@ -110,8 +107,8 @@ public:
     /// place has its step made the whole document first.
     [[nodiscard]] bool push(Part& part, const Doc& doc)
     {
-        if (grouping_ && group_pushed_) {
-            const auto* held = undo_.empty() ? nullptr : std::get_if<Part>(&undo_.back());
+        if (group_pushed_) {
+            const auto* held = std::get_if<Part>(&undo_.back());
             if (held != nullptr && !held->same_place(part)) {
                 widen(doc);
             }
@@ -138,9 +135,7 @@ public:
     {
         trade(undo_.back(), doc);
         undo_.pop_back();
-        if (grouping_) {
-            group_pushed_ = false;
-        }
+        group_pushed_ = false;
     }
 
     /// Restore the previous state into ``doc``. False when there was nothing to
@@ -152,14 +147,7 @@ public:
 
     /// Coalesce every ``push`` until ``end_gesture`` into one undo step.
     /// Re-entrant calls are ignored, so a nested begin cannot split a drag.
-    void begin_gesture() noexcept
-    {
-        if (grouping_) {
-            return;
-        }
-        grouping_ = true;
-        group_pushed_ = false;
-    }
+    void begin_gesture() noexcept { grouping_ = true; }
 
     void end_gesture() noexcept
     {
@@ -171,7 +159,7 @@ public:
     /// nothing left to undo or redo of it. False when nothing was edited in it.
     bool cancel_gesture(Doc& doc)
     {
-        const bool edited = grouping_ && group_pushed_;
+        const bool edited = group_pushed_;
         if (edited) {
             rollback(doc);
             refresh_dirty(doc);
@@ -194,16 +182,14 @@ private:
     void add(Value&& value)
     {
         undo_.emplace_back(std::in_place_type<T>, std::forward<Value>(value));
-        if (grouping_) {
-            group_pushed_ = true;
-        }
+        group_pushed_ = grouping_;
     }
 
     /// The gesture's step as the whole document, for an edit beyond its place.
     /// Only that place has changed since the gesture began.
     void widen(const Doc& doc)
     {
-        auto* held = undo_.empty() ? nullptr : std::get_if<Part>(&undo_.back());
+        auto* held = std::get_if<Part>(&undo_.back());
         if (held == nullptr) {
             return;
         }
@@ -246,6 +232,7 @@ private:
     bool dirty_ = false;
     std::optional<Rest> rest_;
     bool grouping_ = false;
+    /// True only in a gesture, whose step is then on ``undo_``.
     bool group_pushed_ = false;
 };
 
