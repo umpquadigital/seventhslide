@@ -109,7 +109,7 @@ ALLOWED = {
                                  "lock"),
     "test_modal_scrim.cpp": (30, 0, "the click helper's settles"),
     "test_ndi_output.cpp": (650, 0, "the keepalive ticks of a real NDI sender, which say nothing"),
-    "test_off_gui.cpp": (150, 0, "a report that must not come back after its pool is done"),
+    "test_off_gui.cpp": (50, 0, "a report that must not come back after its pool is done"),
     "test_offscreen_fade.cpp": (40, 0, "ticks holding one video frame, which must change nothing"),
     "test_presenter_view.cpp": (300, 0, "ticks over which the view must not draw again"),
     "test_release_notes.cpp": (150, 0, "a fetch that must bring no notes"),

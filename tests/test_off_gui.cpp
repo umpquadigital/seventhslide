@@ -1,7 +1,6 @@
 // Work done off the window's thread (off_gui.hpp): its result told back on
 // the window's thread, its exception too, nothing once the one it was for is
-// gone or a later request has passed it; and the mark that work never runs
-// on the window's thread.
+// gone; and the mark that work never runs on the window's thread.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -22,7 +21,6 @@
 #include <vector>
 
 using seventhslide::app::OffGui;
-using seventhslide::app::OffGuiLatest;
 using seventhslide::app::run_off_gui;
 
 TEST_CASE("Work off the window's thread tells its result back on it", "[app][threads]")
@@ -85,32 +83,6 @@ TEST_CASE("Work off the window's thread is not told back once its context is gon
     pool.waitForDone();
     QTest::qWait(50);
     CHECK_FALSE(*told);
-}
-
-TEST_CASE("Only the latest request of a kind is told what it came to", "[app][threads]")
-{
-    QObject context;
-    QThreadPool pool;
-    pool.setMaxThreadCount(1);
-    OffGuiLatest latest;
-    std::vector<int> told;
-    for (int i = 1; i <= 3; ++i) {
-        run_off_gui(&context, pool, latest, [i] { return i; },
-                    [&told](OffGui<int> result) { told.push_back(*result.value); });
-    }
-    pool.waitForDone();
-    REQUIRE(seventhslide::test::wait_until([&] { return !told.empty(); }, 5000));
-    QTest::qWait(50);
-    CHECK(told == std::vector<int>{3});
-
-    // Dropped: the one in flight is not told either.
-    told.clear();
-    run_off_gui(&context, pool, latest, [] { return 4; },
-                [&told](OffGui<int> result) { told.push_back(*result.value); });
-    latest.drop();
-    pool.waitForDone();
-    QTest::qWait(50);
-    CHECK(told.empty());
 }
 
 TEST_CASE("Work marked never to run on the window's thread is caught there, and only there",

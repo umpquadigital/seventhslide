@@ -987,6 +987,33 @@ TEST_CASE("readSongFiles holds songs until importReadSongs saves those asked for
     CHECK(library->songs()->rowCount() == 2);
 }
 
+TEST_CASE("Only the latest read of song files is told and held, and none once let go", "[app]")
+{
+    MemoryFacade facade;
+    const auto dir = std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "songs" / "import";
+    const QStringList passed{QString::fromStdString((dir / "environments.cho").string())};
+    const QStringList wanted{QString::fromStdString((dir / "holy_holy.usr").string())};
+    auto* library = facade.library();
+    QSignalSpy told(library, &LibraryController::songFilesRead);
+
+    // Song files are read one job at a time, so an import of nothing is told
+    // after the reads before it.
+    (void)library->readSongFiles(passed);
+    const auto latest = library->readSongFiles(wanted);
+    (void)import_songs(*library, {});
+    REQUIRE(told.count() == 1);
+    CHECK(told.front().front().toLongLong() == latest);
+    CHECK(library->importReadSongs({0, 1}).value(QStringLiteral("count")).toInt() == 1);
+    CHECK(cell(*library->songs(), 0, SongListModel::TitleRole).toString()
+          == QStringLiteral("Holy, Holy, Holy"));
+
+    (void)library->readSongFiles(wanted);
+    library->discardReadSongs();
+    (void)import_songs(*library, {});
+    CHECK(told.count() == 1);
+    CHECK(library->importReadSongs({0}).value(QStringLiteral("count")).toInt() == 0);
+}
+
 TEST_CASE("Imported songs are listed as a full refresh lists them", "[app][songs]")
 {
     const auto dir = std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "songs" / "import";

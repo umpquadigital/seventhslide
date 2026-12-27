@@ -343,10 +343,13 @@ qint64 LibraryController::readSongFiles(const QStringList& local_paths)
 {
     read_songs_.clear();
     const qint64 id = ++last_request_;
+    reading_ = id;
     run_off_gui(
-        this, imports_, song_reads_, [local_paths] { return read_song_files(local_paths); },
+        this, imports_, [local_paths] { return read_song_files(local_paths); },
         [this, id, generation = generation_](const OffGui<std::vector<parse::SongFile>>& files) {
-            emit songFilesRead(id, hold_song_files(files, generation));
+            if (id == reading_) {
+                emit songFilesRead(id, hold_song_files(files, generation));
+            }
         });
     return id;
 }
@@ -425,7 +428,7 @@ try {
 void LibraryController::discardReadSongs()
 {
     // A read still under way holds nothing either.
-    song_reads_.drop();
+    reading_ = 0;
     read_songs_.clear();
 }
 

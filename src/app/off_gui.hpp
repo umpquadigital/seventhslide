@@ -6,9 +6,7 @@
 // ``run_off_gui`` runs ``work()`` on a pool, then ``done`` with what it came
 // to, on ``context``'s thread; not at all once ``context`` is gone, so
 // ``done`` may use whatever ``context`` goes with. What ``work`` throws
-// reaches ``done`` as the result's ``error``. Given an ``OffGuiLatest`` (one
-// of ``context``'s own), a call that a later one, or ``drop``, has passed is
-// not told at all.
+// reaches ``done`` as the result's ``error``.
 //
 // ``SEVENTHSLIDE_EXPECT_OFF_GUI`` marks work that never runs on the window's
 // thread. Run there, it calls the handler ``set_off_gui_violation_handler``
@@ -26,7 +24,6 @@
 #include <QThreadPool>
 
 #include <atomic>
-#include <cstdint>
 #include <exception>
 #include <optional>
 #include <type_traits>
@@ -58,19 +55,6 @@ struct OffGui {
     }
 };
 
-/// Requests of one kind, counted on the window's thread: only the latest is
-/// told what it came to.
-class OffGuiLatest {
-public:
-    [[nodiscard]] std::uint64_t next() noexcept { return ++serial_; }
-    [[nodiscard]] bool is_latest(std::uint64_t serial) const noexcept { return serial == serial_; }
-    /// No request made so far is told what it came to.
-    void drop() noexcept { ++serial_; }
-
-private:
-    std::uint64_t serial_ = 0;
-};
-
 template <typename Work, typename Done>
 void run_off_gui(QObject* context, QThreadPool& pool, Work work, Done done)
 {
@@ -95,20 +79,6 @@ void run_off_gui(QObject* context, QThreadPool& pool, Work work, Done done)
                 (void)report_entry_error("run_off_gui", ex);
             }
         });
-}
-
-/// As above; ``done`` is left out once a later request of ``latest``'s
-/// kind, or its ``drop``, has passed this one.
-template <typename Work, typename Done>
-void run_off_gui(QObject* context, QThreadPool& pool, OffGuiLatest& latest, Work work, Done done)
-{
-    const auto serial = latest.next();
-    run_off_gui(context, pool, std::move(work),
-                [&latest, serial, done = std::move(done)](auto told) mutable {
-                    if (latest.is_latest(serial)) {
-                        done(std::move(told));
-                    }
-                });
 }
 
 /// Called with what ran on the window's thread although marked not to.
