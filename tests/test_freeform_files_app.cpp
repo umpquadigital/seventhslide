@@ -770,10 +770,9 @@ TEST_CASE("A package leaves out a file whose name has a drive in it", "[freeform
     CHECK(opened->manifest.media.empty());
 }
 
-TEST_CASE("An import stopped, or whose library changes, leaves nothing", "[freeform-files][app]")
+TEST_CASE("An import stopped, or whose library closes, leaves nothing", "[freeform-files][app]")
 {
     const seventhslide::test::TempDir out;
-    const seventhslide::test::TempDir other_root;
     MediaFacade facade;
     const auto root = facade.media_root();
     std::vector<std::string> ids;
@@ -791,9 +790,7 @@ TEST_CASE("An import stopped, or whose library changes, leaves nothing", "[freef
     auto& import = *facade.freeformImport();
     const QVariantMap choices{{QStringLiteral("items"), QVariantList{0}},
                               {QStringLiteral("mapping"), QStringList{QString::fromStdString(ids.front())}}};
-    const auto nothing_left = [&] {
-        CHECK(facade.freeformLibrary()->repo()->list_items().empty());
-        CHECK(facade.media_repo()->list_files(MediaKind::Image).empty());
+    const auto no_files_left = [&] {
         std::error_code ec;
         for (const auto& e : fs::recursive_directory_iterator(root / "images", ec)) {
             CHECK_FALSE(e.is_regular_file());  // no copy, staged or adopted
@@ -810,17 +807,18 @@ TEST_CASE("An import stopped, or whose library changes, leaves nothing", "[freef
     const auto stopped = wait_for_import(import, stopped_id);
     CHECK_FALSE(stopped.value(QStringLiteral("ok")).toBool());
     CHECK(stopped.value(QStringLiteral("error")).toString().contains(QStringLiteral("stopped")));
-    nothing_left();
+    CHECK(facade.freeformLibrary()->repo()->list_items().empty());
+    CHECK(facade.media_repo()->list_files(MediaKind::Image).empty());
+    no_files_left();
 
-    // The library's media folder changes before it commits.
+    // The library closes before it commits.
     read_ok(import, file);
-    const auto moved_id = import.importRead(choices);
-    facade.set_media_root(other_root.path);
-    const auto moved = wait_for_import(import, moved_id);
-    CHECK_FALSE(moved.value(QStringLiteral("ok")).toBool());
-    CHECK(moved.value(QStringLiteral("error")).toString().contains(QStringLiteral("library changed")));
-    facade.set_media_root(root);
-    nothing_left();
+    const auto closed_id = import.importRead(choices);
+    static_cast<seventhslide::app::ILibrarySwitcher&>(facade).close_library();
+    const auto closed = wait_for_import(import, closed_id);
+    CHECK_FALSE(closed.value(QStringLiteral("ok")).toBool());
+    CHECK(closed.value(QStringLiteral("error")).toString().contains(QStringLiteral("stopped")));
+    no_files_left();
 }
 
 TEST_CASE("An import the library refuses takes back the library's files and the items' own",

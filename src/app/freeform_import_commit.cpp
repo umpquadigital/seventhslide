@@ -12,7 +12,6 @@
 #include "media_controller.hpp"
 #include "media_importer.hpp"
 #include "open_library.hpp"
-#include "refusals.hpp"
 
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/db/freeform_repository.hpp>
@@ -581,18 +580,12 @@ void FreeformImportController::commit(qint64 id, const std::shared_ptr<Extracted
     if (!plan->error.isEmpty()) {
         return fail(plan->error);
     }
-    if (plan->library != library_key() || !why_not_here().isEmpty()) {
-        return fail(tr("The library changed while the file was imported."));
-    }
-    auto* db = open_library_.database();
-    auto* freeform_repo = freeform_.repo();
-    auto* media_repo = media_.media_repo();
-    auto* service_repo = library_.service_repo();
-    if (db == nullptr || freeform_repo == nullptr || media_repo == nullptr || service_repo == nullptr) {
-        return fail(refusal::no_library());
+    if (const auto why = why_not_here(); !why.isEmpty()) {
+        return fail(why);
     }
 
-    Committer committer(*plan, *db, *freeform_repo, *media_repo, *service_repo, media_, session_.stack_defs());
+    Committer committer(*plan, *open_library_.database(), *freeform_.repo(), *media_.media_repo(),
+                        *library_.service_repo(), media_, session_.stack_defs());
     try {
         committer.run();
     } catch (const std::exception& ex) {

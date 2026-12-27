@@ -13,7 +13,6 @@
 #include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/schema.hpp>
 #include <seventhslide/exchange/adapt.hpp>
 #include <seventhslide/exchange/bundle.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
@@ -126,19 +125,6 @@ void FreeformImportController::set_progress(double progress)
     }
 }
 
-std::string FreeformImportController::library_key() const
-{
-    auto* db = open_library_.database();
-    if (db == nullptr) {
-        return {};
-    }
-    try {
-        return db::library_uid(*db) + "|" + open_library_.media_root().string();
-    } catch (const std::exception&) {
-        return {};
-    }
-}
-
 QString FreeformImportController::freeformFilePatterns() const
 {
     return QStringLiteral("*%1 *%2").arg(QString::fromUtf8(exchange::k_single_extension),
@@ -185,7 +171,6 @@ void FreeformImportController::discardRead()
 {
     read_.reset();
     read_name_.clear();
-    read_library_.clear();
     read_previews_.clear();
 }
 
@@ -216,7 +201,7 @@ qint64 FreeformImportController::readFile(const QString& url)
     discardRead();
     const qint64 id = ++last_request_id_;
     set_busy(true);
-    pool_.start([this, id, path, key = library_key(), cancelled = cancelled_] {
+    pool_.start([this, id, path, cancelled = cancelled_] {
         std::string refusal;
         std::shared_ptr<exchange::OpenedFile> file;
         QStringList previews;
@@ -234,7 +219,7 @@ qint64 FreeformImportController::readFile(const QString& url)
         }
         QMetaObject::invokeMethod(
             this,
-            [this, id, path, key, cancelled, file = std::move(file), refusal = std::move(refusal),
+            [this, id, path, cancelled, file = std::move(file), refusal = std::move(refusal),
              previews = std::move(previews)] {
                 set_busy(false);
                 const auto fail = [this, id](const QString& why) {
@@ -243,15 +228,11 @@ qint64 FreeformImportController::readFile(const QString& url)
                 if (cancelled->load()) {
                     return fail(stopped_text());
                 }
-                if (key != library_key()) {
-                    return fail(tr("The library changed while the file was read."));
-                }
                 if (!file) {
                     return fail(q(refusal));
                 }
                 read_ = file;
                 read_name_ = path.stem().string();
-                read_library_ = key;
                 read_previews_ = previews;
                 emit fileRead(id, summary());
             },
@@ -266,21 +247,16 @@ qint64 FreeformImportController::readFile(const QString& url)
 QVariantMap FreeformImportController::summary() const
 {
     QVariantMap out;
-    if (!read_) {
-        out.insert(QStringLiteral("error"), tr("Nothing has been read."));
-        return out;
-    }
     const auto& m = read_->manifest;
     out.insert(QStringLiteral("defaultFolderName"),
                m.items.size() == 1 && !read_->rundown ? QString() : q(read_name_));
 
     QVariantList items;
     for (std::size_t i = 0; i < m.items.size(); ++i) {
-        const auto at = static_cast<qsizetype>(i);
         items.push_back(QVariantMap{
             {QStringLiteral("index"), static_cast<int>(i)},
             {QStringLiteral("name"), q(m.items[i].name)},
-            {QStringLiteral("preview"), at < read_previews_.size() ? read_previews_[at] : QString()},
+            {QStringLiteral("preview"), read_previews_[static_cast<qsizetype>(i)]},
             {QStringLiteral("refusal"), q(read_->items[i].refusal)},
         });
     }
@@ -370,16 +346,11 @@ try {
     if (const auto why = why_not_here(); !why.isEmpty()) {
         return refuse_import(why);
     }
-    if (read_library_ != library_key()) {
-        discardRead();
-        return refuse_import(tr("The library changed after the file was read. Choose it again."));
-    }
     const auto& m = read_->manifest;
     const auto outputs = exchange::outputs_of(session_.outputs());
 
     auto plan = std::make_shared<Extracted>();
     plan->file = read_;
-    plan->library = read_library_;
     plan->media_root = open_library_.media_root();
     plan->add_items = choices.value(QStringLiteral("addItemsToLibrary"), true).toBool();
     plan->add_service = read_->rundown && choices.value(QStringLiteral("addService"), true).toBool();
@@ -512,12 +483,10 @@ try {
             plan->notes.push_back(tr("The library's own font “%1” is kept.").arg(q(k)));
         }
     }
-    if (auto* repo = media_.media_repo()) {
-        for (const auto kind : db::k_media_kinds) {
-            auto& names = plan->library_files[kind];
-            for (const auto& file : repo->list_files(kind)) {
-                names.push_back(file.filename);
-            }
+    for (const auto kind : db::k_media_kinds) {
+        auto& names = plan->library_files[kind];
+        for (const auto& file : media_.media_repo()->list_files(kind)) {
+            names.push_back(file.filename);
         }
     }
     if (!plan->fonts.empty()) {
