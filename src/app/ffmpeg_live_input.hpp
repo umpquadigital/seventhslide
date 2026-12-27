@@ -21,6 +21,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -151,10 +152,8 @@ private:
     /// of ``slack_at_``.
     double slack_ = 0.0;
     Clock::time_point slack_at_;
-    /// Packets waited for have come later than the slack since
-    /// ``late_since_``.
-    bool late_ = false;
-    Clock::time_point late_since_;
+    /// Since when packets waited for have come later than the slack.
+    std::optional<Clock::time_point> late_since_;
 };
 
 class FfmpegLiveInput {
