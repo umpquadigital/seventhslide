@@ -139,12 +139,13 @@ struct MeterReading {
  *
  * Everything ``process`` changes stays where it is while a plan points at
  * it, so a plan is made beside running blocks and nothing is carried from one
- * to the next at a swap: strips are never erased, and a source or a fade-out
- * is a node of its own, freed only once no plan names it. A fade changes a
- * level's target in place under ``block_mu_``, so it reaches the next block
- * whichever plan is in. Only levels and fade-outs a plan brings into being are
- * filled at its swap, since they must start from where the blocks before it
- * left their source.
+ * to the next at a swap: strips are never erased, and a source is a node of
+ * its own, which goes on as its own fade-out once removed and is freed only
+ * when no plan names it. A fade changes a level's target in place under
+ * ``block_mu_``, so it reaches the next block whichever plan is in. Only the
+ * levels a plan brings into being and a removed source's last block are filled
+ * at its swap, since they must start from where the blocks before it left
+ * their source.
  *
  * A plan keeps the fade-outs still ``pending`` when it is made, on a stack it
  * has, and drops the rest. Old plans, sources and fade-outs are freed on the
@@ -278,11 +279,14 @@ private:
         return kind == StripKind::Stack ? stacks_ : outputs_;
     }
 
-    /// A source on a stack. Its levels are a block's (``block_mu_``); the
-    /// rest is the app's side's, and a block reads only ``source``.
+    /// A source on a stack, or one removed that plays its last block there.
+    /// Its levels and ``last`` are a block's (``block_mu_``); the rest is the
+    /// app's side's, of which a block reads ``source`` and clears ``pending``.
     struct Placed {
         std::string stack_id;
-        AudioSource* source;
+        /// Null once removed: set under both locks, so either is enough to
+        /// read it.
+        AudioSource* source = nullptr;
         std::string type;
         /// Its level on an output it has none of its own for.
         Level rest;
@@ -290,35 +294,19 @@ private:
         /// (``replan_locked``), and any ``fade_source`` named since. Only
         /// ever added to, so each level keeps its address.
         std::deque<std::pair<std::string, Level>> outputs;
+        /// Once removed: what it would have played next, fading out.
+        std::array<float, k_block_frames * k_channels> last{};
+        /// Removed, until a block plays ``last``. Atomic so a plan being made
+        /// may look without ``block_mu_``.
+        std::atomic<bool> pending{false};
 
         [[nodiscard]] Level* on(std::string_view output_id) noexcept;
     };
-    /// What a source removed would have played next (one block), fading out
-    /// across the next block on its stack, at the level each output carried
-    /// it at as it went. Made before the swap that fills it; a block reads
-    /// its sound and gains and clears ``pending``.
-    struct Tail {
-        std::string stack_id;
-        std::string type;
-        std::array<float, k_block_frames * k_channels> frames{};
-        /// Its stack's strip's level for it, its level on outputs not named,
-        /// and on each output, in the order of its source's levels.
-        float stack_level = 1.0f;
-        float rest = 1.0f;
-        std::vector<std::pair<std::string, float>> outputs;
-        /// Until a block plays it. Atomic so a plan being made may look
-        /// without ``block_mu_``.
-        std::atomic<bool> pending{true};
-
-        /// Where its gain on output ``output_id`` is kept.
-        [[nodiscard]] const float* on(std::string_view output_id) const noexcept;
-    };
 
     // What process() walks. Blocks are numbered within ``Plan::blocks``.
-    /// One source's sound on a stack, or one tail's: a block of its own.
+    /// One source's sound on a stack: a block of its own.
     struct SoundPlan {
-        Placed* placed;  ///< a source's
-        Tail* tail;      ///< a tail's
+        Placed* placed;
         std::size_t block;
         /// The source's level on each output carrying it: the stack's strip
         /// hears it at the loudest (its ``rest`` level when none do).
@@ -336,8 +324,7 @@ private:
     /// A sound an output carries, at its level there.
     struct Carried {
         std::size_t block;
-        const Level* level;  ///< a source's level there
-        const float* gain;   ///< a tail's (``level`` null)
+        const Level* level;
     };
     struct OutputPlan {
         Strip* strip;
@@ -349,8 +336,8 @@ private:
         /// finds one), then the cue strips'.
         std::vector<StackPlan> stacks;
         std::vector<OutputPlan> outputs;
-        /// Every level of every source, carried or not, which each block
-        /// moves on.
+        /// Every level of every source not removed, carried or not, which
+        /// each block moves on.
         std::vector<Level*> levels;
         /// A block for each stack and each of their sounds.
         std::vector<float> blocks;
@@ -365,11 +352,9 @@ private:
         /// Levels the plan brings in, each to start where its source's rest
         /// level is.
         std::vector<std::pair<Level*, const Level*>> seeds;
-        /// The tail a source just taken out of ``sources_`` fades out into,
-        /// and its sound in the plan in, until the swap; null if no stack
-        /// plays it.
-        Tail* tail = nullptr;
-        const SoundPlan* sound = nullptr;
+        /// A source just moved to ``tails_``: its last block is read and its
+        /// levels stay where they are.
+        Placed* leaving = nullptr;
     };
 
     /// Under ``change_mu_``: give every source a level on every output
@@ -380,7 +365,7 @@ private:
     void replan_locked(Swap swap) noexcept;
     /// The plan as it stands. Tails that have played or whose stack is not
     /// planned leave ``tails_`` for ``dropped``.
-    [[nodiscard]] std::unique_ptr<Plan> make_plan_locked(std::vector<std::unique_ptr<Tail>>& dropped);
+    [[nodiscard]] std::unique_ptr<Plan> make_plan_locked(std::vector<std::unique_ptr<Placed>>& dropped);
     /// Plan ``id``'s strip and the sounds on it into ``plan``; returns how
     /// many blocks are numbered now.
     std::size_t plan_strip(Plan& plan, const std::string& id, std::size_t blocks);
@@ -391,17 +376,17 @@ private:
     /// The app's side (see the class's comment). Taken before ``block_mu_``.
     mutable std::mutex change_mu_;
     /// A block's: the plan in, what it points at that a block changes, and
-    /// ``scratch_`` and ``output_block_``.
+    /// ``output_block_``.
     mutable std::mutex block_mu_;
     Routing routing_;
     Strips stacks_;
     Strips outputs_;
     std::vector<std::unique_ptr<Placed>> sources_;
     std::vector<std::pair<std::string, OutputAudioSink*>> sinks_;
-    std::vector<std::unique_ptr<Tail>> tails_;
+    /// Sources removed, until their last block has played.
+    std::vector<std::unique_ptr<Placed>> tails_;
     /// Changed under both locks, so either is enough to read it.
     std::unique_ptr<Plan> plan_;
-    std::vector<float> scratch_;
     std::vector<float> output_block_;
     /// Under ``change_mu_`` (``set_planned_hook_for_tests``).
     std::function<void()> planned_hook_;
