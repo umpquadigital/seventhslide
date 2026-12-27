@@ -34,7 +34,6 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -104,11 +103,12 @@ public:
     /// ``document``, stored as library item ``id``, as live content.
     [[nodiscard]] static session::LiveFreeformContent live_content(std::int64_t id,
                                                                    freeform::Document document);
-    /// Store ``doc`` as a new item in the library root, with its thumbnails,
+    /// Store ``doc`` as a new item in ``folder`` (none: the library root),
     /// every file it names its own. ``owner`` is the uid it is stored under
     /// when files were brought into it for it already (freeform/own_media.hpp);
     /// empty, it takes a new one. Returns its id, or -1 without a library.
-    [[nodiscard]] qint64 add_document(freeform::Document doc, std::string owner = {});
+    [[nodiscard]] qint64 add_document(freeform::Document doc, std::string owner = {},
+                                      std::optional<std::int64_t> folder = std::nullopt);
 
     /// ``doc`` naming only ``owner``'s own files (freeform::take_own_media),
     /// a library file taken in under the title the library gives it: an
@@ -139,8 +139,6 @@ protected:
                        const std::vector<std::int64_t>& ids) override;
 
 private:
-    [[nodiscard]] std::set<std::string> item_uids();
-
     OpenLibrary& library_;
     const session::Session& show_;
     PreviewResources& previews_;

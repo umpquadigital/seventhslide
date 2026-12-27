@@ -26,10 +26,8 @@
 #include <QUrl>
 #include <QVariantList>
 
-#include <algorithm>
 #include <cstdint>
 #include <filesystem>
-#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -206,13 +204,15 @@ session::LiveFreeformContent FreeformLibraryController::live_content(std::int64_
     return live;
 }
 
-qint64 FreeformLibraryController::add_document(freeform::Document doc, std::string owner)
+qint64 FreeformLibraryController::add_document(freeform::Document doc, std::string owner,
+                                               std::optional<std::int64_t> folder)
 {
     if (!repo_) {
         return -1;
     }
     model::FreeformItem item;
     item.name = model::freeform_name_or_untitled(doc.name);
+    item.folder_id = folder;
     if (owner.empty()) {
         owner = freeform::new_own_media_owner();
     }
@@ -274,15 +274,6 @@ void FreeformLibraryController::own_files(freeform::Document& doc, const std::st
     }
 }
 
-std::set<std::string> FreeformLibraryController::item_uids()
-{
-    std::set<std::string> uids;
-    for (const auto& item : repo_->list_items()) {
-        uids.insert(item.uid);
-    }
-    return uids;
-}
-
 void FreeformLibraryController::prune_own_media(const std::vector<std::string>& owners)
 {
     const auto root = library_.media_root();
@@ -332,22 +323,12 @@ void FreeformLibraryController::detach()
 
 qint64 FreeformLibraryController::createFreeform(const QString& name)
 try {
-    if (!repo_) {
-        return -1;
-    }
     std::vector<std::string> outputs;
     for (const auto& oc : show_.outputs()) {
         outputs.push_back(oc.id);
     }
-    model::FreeformItem item;
-    item.name = model::freeform_name_or_untitled(name.trimmed().toStdString());
-    item.folder_id = folders_.folder();
-    auto doc = freeform::make_document(item.name, outputs);
-    freeform::normalize(doc);
-    item.document = doc.to_json();
-    const auto id = repo_->create_item(item);
-    rebuild_browser();
-    return static_cast<qint64>(id);
+    const auto item_name = model::freeform_name_or_untitled(name.trimmed().toStdString());
+    return add_document(freeform::make_document(item_name, outputs), {}, folders_.folder());
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return -1;
@@ -389,7 +370,6 @@ FolderLibrary::FileRows FreeformLibraryController::file_rows(const db::SearchQue
             continue;
         }
         MediaBrowserEntry e;
-        e.kind = MediaBrowserEntry::Kind::File;
         e.id = item.id;
         e.name = item.name;
         // The URL only. The image provider renders the thumb when the browser
@@ -417,7 +397,6 @@ QString FreeformLibraryController::delete_items(const QVariantList& items,
     }
     // The owners of the files the items took in (each item's uid).
     std::vector<std::string> owners;
-    const auto before = folders.empty() ? std::set<std::string>() : item_uids();
     std::vector<std::int64_t> removed;
     {
         db::Transaction tx(*library_.database());
@@ -431,6 +410,12 @@ QString FreeformLibraryController::delete_items(const QVariantList& items,
             owners.push_back(std::move(owner));
         }
         for (const auto folder_id : folders) {
+            // The items in a folder go with it, and so do their files.
+            for (const auto below : repo_->folders().subtree_ids(folder_id)) {
+                for (auto& item : repo_->list_items_in_folder(below)) {
+                    owners.push_back(std::move(item.uid));
+                }
+            }
             const auto in_tree = repo_->delete_folder_tree(folder_id);
             removed.insert(removed.end(), in_tree.begin(), in_tree.end());
         }
@@ -442,14 +427,7 @@ QString FreeformLibraryController::delete_items(const QVariantList& items,
     for (const auto id : removed) {
         remove_freeform_thumbs(library_.media_root(), id);
     }
-    if (!folders.empty()) {
-        // The items the folders held, as deleting each would.
-        const auto after = item_uids();
-        std::ranges::set_difference(before, after, std::back_inserter(owners));
-    }
     // Their files go, but for those a service's copy of one still shows.
-    std::ranges::sort(owners);
-    owners.erase(std::unique(owners.begin(), owners.end()), owners.end());
     std::erase(owners, std::string());
     if (!owners.empty()) {
         prune_own_media(owners);

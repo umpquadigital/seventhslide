@@ -83,7 +83,6 @@ FolderLibrary::FileRows WebLibraryController::file_rows(const db::SearchQuery& q
             continue;
         }
         MediaBrowserEntry e;
-        e.kind = MediaBrowserEntry::Kind::File;
         e.id = *page.id;
         e.name = page.name;
         e.thumb_url = thumbs_.url_for(page).toStdString();
