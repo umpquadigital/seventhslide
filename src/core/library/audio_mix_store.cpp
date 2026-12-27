@@ -91,15 +91,6 @@ LibraryMix LibraryMix::from_json(const nlohmann::json& j)
     return out;
 }
 
-LibraryMix LibraryMix::first_use(const std::vector<std::string>& output_ids)
-{
-    LibraryMix out;
-    if (!output_ids.empty() && !output_ids.front().empty()) {
-        out.outputs[output_ids.front()].listen = true;
-    }
-    return out;
-}
-
 AudioMixStore::AudioMixStore(const std::filesystem::path& data_dir)
     : PerLibraryStore(data_dir / "audio_mixer.json")
 {

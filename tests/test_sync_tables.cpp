@@ -165,7 +165,7 @@ void fill_every_text_column(Database& db)
     sdb::SignageRepository programs(db);
     auto program = signage::new_program("Lobby", "UTC");
     program.stack_loops = {{"main", true}};
-    program.mix = seventhslide::library::LibraryMix::first_use({"main"});
+    program.mix.outputs["main"].listen = true;
     model::OutputConfig window;
     window.id = model::new_program_output_id();
     window.name = "Window";

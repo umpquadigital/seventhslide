@@ -76,7 +76,7 @@ public:
     /// when nothing of it ever was, or the show keeps none.
     [[nodiscard]] virtual std::optional<library::LibraryMix> mix() = 0;
     /// Whether this computer has kept which of the show's strips it listens
-    /// to. When not, it listens as new (``library::LibraryMix::first_use``).
+    /// to. When not, the show's first output Listens.
     [[nodiscard]] virtual bool listen_kept() const = 0;
     /// Keep ``mix`` as the show's. Nothing when it was kept, or the show
     /// keeps none; otherwise what to tell the operator, empty when they have

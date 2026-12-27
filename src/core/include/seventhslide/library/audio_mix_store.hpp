@@ -18,7 +18,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 
 namespace seventhslide::library {
 
@@ -55,24 +54,18 @@ struct LibraryMix {
     /// strips at the defaults.
     [[nodiscard]] nlohmann::json to_json() const;
     static LibraryMix from_json(const nlohmann::json& j);
-
-    /// A library's mixer the first time it opens on this computer: the first
-    /// of ``output_ids`` (the Outputs panel's order) on Listen, so the
-    /// speakers play what the main output carries; everything else at the
-    /// defaults.
-    static LibraryMix first_use(const std::vector<std::string>& output_ids);
 };
 
 class AudioMixStore : public PerLibraryStore {
 public:
     explicit AudioMixStore(const std::filesystem::path& data_dir);
 
-    /// ``library_id``'s mixer, or nullopt when none is kept for it here
-    /// (then ``LibraryMix::first_use`` applies).
+    /// ``library_id``'s mixer, or nullopt when none is kept for it here.
     [[nodiscard]] std::optional<LibraryMix> load(std::string_view library_id) const;
 
     /// Replace ``library_id``'s mixer. The library stays known even when every
-    /// strip is at the defaults, so first use is not applied to it again.
+    /// strip is at the defaults, so its first output is not put on Listen
+    /// again.
     bool save(std::string_view library_id, const LibraryMix& mix) const;
 };
 
