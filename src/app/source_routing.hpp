@@ -122,6 +122,8 @@ public:
 
     /// Every source's latest picture, live or cued: what the previews paint.
     [[nodiscard]] const render::SourceFrames& frames() const noexcept { return frames_; }
+    /// ``source``'s latest picture; null while it has none.
+    [[nodiscard]] QImage picture(std::string_view source) const;
     /// What the outputs are given: the pictures of the sources on a Program,
     /// and of those still going out with a change.
     [[nodiscard]] const render::SourceFrames& output_frames() const noexcept

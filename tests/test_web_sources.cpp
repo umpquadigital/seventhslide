@@ -74,7 +74,7 @@ TEST_CASE("A web page plays live, drawn by one renderer at its own size", "[app]
     CHECK(centre(finish_preview(
               facade.library_show().outputPreviews()->prepare_output_preview(out_id, QSize(160, 90))))
           == QColor(Qt::red));
-    CHECK(facade.library_show().outputPreviews()->live_web_frame(facade.library_show().program()->webSource()).size()
+    CHECK(facade.library_show().web_sources()->routing().picture(frames[0].web->source).size()
           == QSize(1280, 720));
 
     ShownPage well;
@@ -332,7 +332,7 @@ TEST_CASE("A page cued in Preview is on no output, and the same tab goes live at
     CHECK_FALSE(routing.output_frames().contains(cued));
     CHECK(routing.output_frames().contains(live));
     CHECK(routing.sound_strip(cued) == seventhslide::audio::cue_strip_id(main_stack));
-    CHECK_FALSE(facade.library_show().outputPreviews()->live_web_frame(facade.library_show().preview()->webSource()).isNull());
+    CHECK_FALSE(routing.picture(cued).isNull());
     // The Preview's slide shows it, and the output still the page live.
     page->draw(QColor(Qt::blue));
     const auto* previews = facade.library_show().outputPreviews();

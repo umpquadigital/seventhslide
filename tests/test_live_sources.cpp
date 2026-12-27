@@ -473,9 +473,7 @@ TEST_CASE("A live source whose signal is lost holds its last picture, or shows c
     CHECK(sources->routing().output_frames().at(key).lost);
     CHECK(shown() == QColor(Qt::blue));
     // The Controller holds it whatever the outputs do, its rim saying lost.
-    auto& show = facade.library_show();
-    CHECK(show.outputPreviews()->live_source_frame(show.program()->live_source_key()).size()
-          == QSize(1280, 720));
+    CHECK(sources->routing().picture(key).size() == QSize(1280, 720));
 
     // The theme set to let go of it while it is lost: the output does at once.
     set_signal_loss(facade, main, QStringLiteral("clear"));
@@ -938,7 +936,7 @@ TEST_CASE("A live source plays, received once, and shows where its frame does", 
     CHECK(frames[0].live->area.enabled);  // the default theme's Video area
     CHECK(shown_on_main(facade) == QColor(Qt::blue));
     auto& show = facade.library_show();
-    CHECK(show.outputPreviews()->live_source_frame(show.program()->live_source_key()).size()
+    CHECK(show.live_sources()->routing().picture(show.program()->live_source_key().toStdString()).size()
           == QSize(1280, 720));
 
     // Played again: the same receiver. Something else on that stack: it stops.
@@ -1033,7 +1031,7 @@ TEST_CASE("A source cued in Preview is on no output; the take puts the same rece
     CHECK(routing.output_frames().contains(one));
     CHECK(routing.sound_strip(two) == seventhslide::audio::cue_strip_id(stack));
     CHECK(routing.sound_strip(one) == stack);
-    CHECK_FALSE(facade.library_show().outputPreviews()->live_source_frame(facade.library_show().preview()->live_source_key()).isNull());
+    CHECK_FALSE(routing.picture(facade.library_show().preview()->live_source_key().toStdString()).isNull());
     // The Preview's slide shows it, and the output still the camera live.
     CHECK(centre(finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(
               first_output_id(facade), QSize(160, 90), 0, StackSide::Preview)))

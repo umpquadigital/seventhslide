@@ -123,6 +123,12 @@ std::string SourceRouting::sound_strip(std::string_view source) const
     return it != placed_.end() ? it->second.strip : std::string();
 }
 
+QImage SourceRouting::picture(std::string_view source) const
+{
+    const QImage* image = render::source_image(&frames_, source);
+    return image != nullptr ? *image : QImage();
+}
+
 render::SourceFrames SourceRouting::select()
 {
     const qint64 now = clock_.elapsed();
