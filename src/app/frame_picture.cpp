@@ -51,7 +51,6 @@ QSGNode* FramePicture::paint(QQuickItem& item, QSGNode* old)
     auto* node = static_cast<QSGImageNode*>(old);
     if (frame_.isNull() || item.width() <= 0 || item.height() <= 0) {
         delete node;
-        upload_ = true;
         return nullptr;
     }
     auto* window = item.window();

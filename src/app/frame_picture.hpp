@@ -23,7 +23,7 @@ public:
 
 private:
     QImage frame_;
-    /// ``frame_`` is not on the GPU yet.
+    /// The node does not show ``frame_`` yet.
     bool upload_ = false;
 };
 
