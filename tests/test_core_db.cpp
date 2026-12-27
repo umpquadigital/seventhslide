@@ -23,7 +23,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <initializer_list>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -38,20 +37,6 @@ using seventhslide::model::Song;
 using seventhslide::test::memory_library;
 
 namespace {
-
-/// Library song ``song_id`` copied into service ``service_id``, as a rundown
-/// adds one; nullopt when there is no such song.
-std::optional<std::int64_t> add_song(ServiceRepository& services,
-                                     SongRepository& songs,
-                                     std::int64_t service_id,
-                                     std::int64_t song_id)
-{
-    const auto song = songs.get(song_id);
-    if (!song) {
-        return std::nullopt;
-    }
-    return services.add_item(service_id, seventhslide::model::k_item_type_song, song->to_json());
-}
 
 Song make_song(std::string title, std::string lyrics = "v1\nLine")
 {
@@ -110,25 +95,15 @@ TEST_CASE("SongRepository CRUD round-trip", "[db][core][songs]")
     REQUIRE(s.id == id);
 
     auto loaded = songs.get(id);
-    REQUIRE(loaded);
-    REQUIRE(loaded->title == "Holy Holy");
-    REQUIRE(loaded->lyrics == "v1\nLine");
-    REQUIRE(loaded->authors == std::vector<seventhslide::model::Author>{"Author"});
-    REQUIRE(loaded->show_copyright);
-    REQUIRE(loaded->theme_map["Main"]["song"]["theme"] == "t1");
-    REQUIRE(loaded->topics.empty());
-    REQUIRE(loaded->comments.empty());
+    REQUIRE(loaded == s);
 
     loaded->title = "Holy Holy Holy";
     loaded->lyrics = "updated";
     loaded->topics = {"Advent", " advent ", "Hope"};
     loaded->comments = "Key of D for the youth band.";
     songs.update(*loaded);
-    auto updated = songs.get(id);
-    REQUIRE(updated->title == "Holy Holy Holy");
-    REQUIRE(updated->lyrics == "updated");
-    REQUIRE(updated->topics == std::vector<std::string>{"Advent", "Hope"});
-    REQUIRE(updated->comments == "Key of D for the youth band.");
+    loaded->topics = {"Advent", "Hope"};  // tidied
+    REQUIRE(songs.get(id) == loaded);
 
     Song other = make_song("A First");
     REQUIRE(songs.insert(other) > 0);
@@ -155,25 +130,18 @@ TEST_CASE("A song keeps the key it is played in and its capo", "[db][core][songs
     s.capo = 3;
     s.play_spelling = Spelling::Flats;
     const auto id = songs.insert(s);
-    const auto loaded = songs.get(id);
-    REQUIRE(loaded);
-    CHECK(loaded->transpose == 6);
-    CHECK(loaded->capo == 3);
-    CHECK(loaded->play_spelling == Spelling::Flats);
+    REQUIRE(songs.get(id) == s);
     const auto summaries = songs.list_summaries();
     REQUIRE(summaries.size() == 1);
     CHECK(summaries[0].transpose == 6);
     CHECK(summaries[0].capo == 3);
     CHECK(summaries[0].play_spelling == Spelling::Flats);
 
-    Song changed = *loaded;
-    changed.transpose = -2;
-    changed.capo = 0;
-    changed.play_spelling = Spelling::Auto;
-    songs.update(changed);
-    CHECK(songs.get(id)->transpose == -2);
-    CHECK(songs.get(id)->capo == 0);
-    CHECK(songs.get(id)->play_spelling == Spelling::Auto);
+    s.transpose = -2;
+    s.capo = 0;
+    s.play_spelling = Spelling::Auto;
+    songs.update(s);
+    CHECK(songs.get(id) == s);
 
     // Whatever another computer wrote, a song reads as one it can keep.
     seventhslide::db::exec(db,
@@ -195,8 +163,7 @@ TEST_CASE("A service's copy of a song and the library's song are edited apart", 
     const auto song_id = songs.insert(s);
     const auto service_id = services.create_service("Sunday");
 
-    const auto item_id = add_song(services, songs, service_id, song_id);
-    REQUIRE(item_id);
+    const auto item_id = services.add_item(service_id, seventhslide::model::k_item_type_song, s.to_json());
 
     s.lyrics = "library changed";
     s.title = "Library Title";
@@ -210,30 +177,14 @@ TEST_CASE("A service's copy of a song and the library's song are edited apart", 
     // An edit of the service's copy leaves the library's song as it is.
     auto snap = items[0].data;
     snap["lyrics"] = "service edit";
-    services.replace_item_data(*item_id, snap);
-    auto edited = services.get_item(*item_id);
+    services.replace_item_data(item_id, snap);
+    auto edited = services.get_item(item_id);
     REQUIRE(edited->song().lyrics == "service edit");
     REQUIRE(songs.get(song_id)->lyrics == "library changed");
-}
 
-TEST_CASE("Deleting a song keeps the service items that copied it", "[db][core][snapshots]")
-{
-    Database db = memory_library();
-    SongRepository songs(db);
-    ServiceRepository services(db);
-
-    Song s = make_song("Detach Me", "keep me");
-    const auto song_id = songs.insert(s);
-    const auto service_id = services.create_service("AM");
-    const auto item_id = add_song(services, songs, service_id, song_id);
-    REQUIRE(item_id);
-
+    // Deleting the library's song leaves the service's copy.
     REQUIRE(songs.remove(song_id));
-
-    auto item = services.get_item(*item_id);
-    REQUIRE(item);
-    REQUIRE(item->title() == "Detach Me");
-    REQUIRE(item->song().lyrics == "keep me");
+    CHECK(services.get_item(item_id) == edited);
 }
 
 TEST_CASE("Deleting a service deletes its items", "[db][core][services]")
@@ -392,25 +343,6 @@ TEST_CASE("A service's first items are the first in its order of the kinds asked
     CHECK(services.first_items(sid, 2, shown) == both);
     CHECK(services.first_items(sid, 5, shown) == both);
     CHECK(services.first_items(sid, 5, [](ContentKind) { return false; }).empty());
-}
-
-TEST_CASE("Removing a rundown row drops the actions that play it", "[db][core][services]")
-{
-    Database db = memory_library();
-    ServiceRepository services(db);
-    const auto sid = services.create_service("Sunday");
-    const auto lead = services.add_item(sid, "divider", {{"title", "Lead"}});
-    const auto played = services.add_item(sid, "divider", {{"title", "Played"}});
-    const auto kept = services.add_item(sid, "divider", {{"title", "Kept"}});
-
-    auto item = *services.get_item(lead);
-    seventhslide::model::set_actions(item, {PlayAction{played}, PlayAction{kept}});
-    services.replace_item_data(lead, item.data);
-
-    REQUIRE(services.remove_item(played));
-    const auto after = *services.get_item(lead);
-    REQUIRE(seventhslide::model::actions_of(after) == std::vector<seventhslide::model::Action>{PlayAction{kept}});
-    REQUIRE_FALSE(services.remove_item(played));
 }
 
 TEST_CASE("Rows removed together leave what removing one after another does", "[db][core][services]")

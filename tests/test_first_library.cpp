@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "facade_helpers.hpp"
+#include "file_test_helpers.hpp"
 #include "fixture_files.hpp"
 #include "scene_test_helpers.hpp"
 #include "test_temp_dir.hpp"
@@ -14,12 +15,12 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <set>
 #include <string>
 #include <vector>
 
 using seventhslide::app::SessionFacade;
+using seventhslide::test::files_in;
 using seventhslide::test::TempDir;
 using seventhslide::test::output_names;
 
@@ -53,29 +54,13 @@ struct Started : SessionFacade {
     }
 };
 
-/// The name of ``oc``'s default theme of ``kind``.
-[[nodiscard]] std::string default_theme(const model::OutputConfig& oc, theme::ThemeKind kind)
-{
-    const auto defaults = theme::first_category_defaults(oc);
-    CHECK(oc.category_defaults == defaults);
-    const auto& list = theme::theme_list(oc, kind);
-    REQUIRE_FALSE(list.empty());
-    return list.front().name;
-}
-
-[[nodiscard]] std::size_t file_count(const fs::path& dir)
-{
-    return fs::exists(dir) ? static_cast<std::size_t>(std::distance(fs::directory_iterator(dir), {}))
-                           : 0;
-}
-
 /// Its one output is a plain Main, and Main its one stack.
 void check_plain(Started& facade)
 {
     CHECK(output_names(facade.outputs()) == std::vector<std::string>{"Main"});
     CHECK(facade.outputs().front().disabled_content_types.empty());
     CHECK(facade.open_library().settings().stacks.size() == 1);
-    CHECK(file_count(facade.pictures_dir()) == 0);
+    CHECK(files_in(facade.pictures_dir()).empty());
 }
 
 }  // namespace
@@ -90,9 +75,6 @@ TEST_CASE("The first library starts with the shipped outputs, and a later one wi
         first = facade.outputs();
         REQUIRE(output_names(first) == std::vector<std::string>{"Main", "Foldback", "Lower Thirds"});
 
-        CHECK(default_theme(first[0], theme::ThemeKind::Song) == "SeventhSlide");
-        CHECK(default_theme(first[1], theme::ThemeKind::Song) == "Current & Next");
-        CHECK(default_theme(first[2], theme::ThemeKind::Song) == "Lower Third");
         CHECK(first[0].disabled_content_types.empty());
         CHECK(first[1].disabled_content_types.empty());
         auto off = first[2].disabled_content_types;
@@ -105,11 +87,13 @@ TEST_CASE("The first library starts with the shipped outputs, and a later one wi
         for (const auto& oc : first) {
             CAPTURE(oc.name);
             CHECK_FALSE(oc.id.empty());
+            CHECK(oc.category_defaults == theme::first_category_defaults(oc));
             ids.insert(oc.id);
             ++made;
             for (const auto kind : theme::k_theme_kinds) {
-                (void)default_theme(oc, kind);
-                for (const auto& entry : theme::theme_list(oc, kind)) {
+                const auto& themes = theme::theme_list(oc, kind);
+                REQUIRE_FALSE(themes.empty());
+                for (const auto& entry : themes) {
                     ids.insert(entry.id);
                     ++made;
                 }
@@ -117,7 +101,10 @@ TEST_CASE("The first library starts with the shipped outputs, and a later one wi
         }
         CHECK(ids.size() == made);
         CHECK_FALSE(ids.contains(""));
-        CHECK(file_count(facade.pictures_dir()) == 2);
+        CHECK(first[0].song_themes.front().name == "SeventhSlide");
+        CHECK(first[1].song_themes.front().name == "Current & Next");
+        CHECK(first[2].song_themes.front().name == "Lower Third");
+        CHECK(files_in(facade.pictures_dir()).size() == 2);
         for (const auto i : {0, 2}) {
             const auto& bg = first[i].bg_themes.front();
             const auto url = theme::theme_asset_url(bg, "bg");
