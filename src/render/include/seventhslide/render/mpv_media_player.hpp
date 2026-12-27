@@ -30,9 +30,7 @@ public:
     /// ``on_frame`` is called on the window's thread soon after a new
     /// ``current_frame``, once for several close together, and never once the
     /// player has gone. A file's first picture is drawn only once
-    /// ``current_frame`` has asked for it, so ask until it comes. Ask at one
-    /// size everywhere: a frame asked for at another is drawn, and told of,
-    /// again.
+    /// ``current_frame`` has asked for it, so ask until it comes.
     explicit MpvMediaPlayer(std::function<void()> on_frame = {});
     ~MpvMediaPlayer() override;
 
@@ -48,11 +46,10 @@ public:
     [[nodiscard]] double duration_sec() const override;
     [[nodiscard]] bool loop() const override;
 
-    /// The newest frame (ARGB32_Premultiplied), at most ``max_w`` by
-    /// ``max_h``; null until the first. Frames are rendered on a thread of
-    /// the player's own as mpv makes them; this only takes the newest. A
-    /// size other than the last asked for comes a moment later.
-    [[nodiscard]] QImage current_frame(int max_w = 1920, int max_h = 1080) const;
+    /// The newest frame (ARGB32_Premultiplied), at most 1920 by 1080; null
+    /// until the first. Frames are rendered on a thread of the player's own
+    /// as mpv makes them; this only takes the newest.
+    [[nodiscard]] QImage current_frame() const;
 
     /// Play faster or slower than real time (1 is real time), so the picture
     /// can follow its sound's clock.

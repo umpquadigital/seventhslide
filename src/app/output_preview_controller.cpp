@@ -133,8 +133,7 @@ PreviewJob OutputPreviewController::prepare_output_preview(const QString& output
     }
     if (const auto* player = playback_.background_player();
         still.background_video_frame.isNull() && player->has_media()) {
-        still.background_video_frame =
-            player->current_frame(still.size.width() * 2, still.size.height() * 2);
+        still.background_video_frame = player->current_frame();
     }
     return {.still = std::move(still)};
 }

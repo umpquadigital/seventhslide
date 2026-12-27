@@ -85,6 +85,9 @@ constexpr ObservedProperty k_observed[] = {
     {k_core_idle, "core-idle", MPV_FORMAT_FLAG},
 };
 
+constexpr int k_max_frame_w = 1920;
+constexpr int k_max_frame_h = 1080;
+
 /// A seek whose end mpv never reports stops holding the clock after this.
 /// VideoWithSound gives up waiting sooner.
 constexpr auto k_restart_limit = std::chrono::seconds(2);
@@ -1111,7 +1114,7 @@ void MpvMediaPlayer::set_speed(double speed)
     (void)impl_->set("speed", number_text(speed));
 }
 
-QImage MpvMediaPlayer::current_frame(int max_w, int max_h) const
+QImage MpvMediaPlayer::current_frame() const
 {
     if (!impl_->has) {
         return {};
@@ -1131,13 +1134,13 @@ QImage MpvMediaPlayer::current_frame(int max_w, int max_h) const
     if (w <= 0 || h <= 0) {
         return frames.latest();
     }
-    if (w > max_w) {
-        h = h * max_w / w;
-        w = max_w;
+    if (w > k_max_frame_w) {
+        h = h * k_max_frame_w / w;
+        w = k_max_frame_w;
     }
-    if (h > max_h) {
-        w = w * max_h / h;
-        h = max_h;
+    if (h > k_max_frame_h) {
+        w = w * k_max_frame_h / h;
+        h = k_max_frame_h;
     }
     // Rendered on the renderer's thread as mpv makes each frame; this takes
     // the newest, and nothing else is done here.
