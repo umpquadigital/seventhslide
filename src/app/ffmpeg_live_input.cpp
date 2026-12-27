@@ -170,8 +170,7 @@ private:
 [[nodiscard]] QImage picture_for(std::vector<QImage>& spares, int w, int h)
 {
     for (auto it = spares.begin(); it != spares.end(); ++it) {
-        if (it->width() == w && it->height() == h && it->format() == QImage::Format_RGB32
-            && it->isDetached()) {
+        if (it->width() == w && it->height() == h && it->isDetached()) {
             // What the last holder did with it is done before it is drawn on.
             std::atomic_thread_fence(std::memory_order_acquire);
             QImage picture = std::move(*it);
@@ -245,7 +244,7 @@ void StampPacer::start(double stamp, Clock::time_point now) noexcept
     stamp_start_ = stamp;
     slack_ = k_real_time_slack;
     slack_at_ = now;
-    late_ = false;
+    late_since_.reset();
 }
 
 void StampPacer::stop(Clock::time_point now) noexcept
@@ -319,7 +318,7 @@ std::chrono::milliseconds StampPacer::wait(double stamp, Clock::time_point now,
     const auto gap = due(stamp) - now;
     if (gap > Clock::duration::zero()) {
         if (waited && latest) {
-            late_ = false;
+            late_since_.reset();
         }
         return std::chrono::duration_cast<milliseconds>(gap);
     }
@@ -330,14 +329,13 @@ std::chrono::milliseconds StampPacer::wait(double stamp, Clock::time_point now,
         if (-gap <= slack) {
             wall_start_ -= gap;
             slack_ -= Seconds(-gap).count();
-            late_ = false;
+            late_since_.reset();
         } else {
             wall_start_ += slack;
             slack_ = 0.0;
-            if (!late_) {
-                late_ = true;
+            if (!late_since_) {
                 late_since_ = now;
-            } else if (now - late_since_ >= k_real_time_late) {
+            } else if (now - *late_since_ >= k_real_time_late) {
                 start(stamp, now);  // stamped late by the sender: paced from here
             }
         }
@@ -393,15 +391,14 @@ std::vector<CaptureDevice> capture_devices()
     return tell_apart(std::move(listed));
 #else
     register_devices();
-    std::vector<CaptureDevice> out;
     const AVInputFormat* format = av_find_input_format(capture_input_format());
     if (format == nullptr) {
-        return out;
+        return {};
     }
     AVDeviceInfoList* list = nullptr;
     if (avdevice_list_input_sources(format, nullptr, nullptr, &list) < 0 || list == nullptr) {
         avdevice_free_list_devices(&list);
-        return out;
+        return {};
     }
     std::vector<ListedDevice> found;
     for (int i = 0; i < list->nb_devices; ++i) {
@@ -443,17 +440,15 @@ std::vector<CaptureDevice> capture_devices_recent()
 {
     struct Recent {
         std::mutex mu;
-        bool listed = false;
-        std::chrono::steady_clock::time_point at;
+        std::optional<std::chrono::steady_clock::time_point> listed;
         std::vector<CaptureDevice> devices;
     };
     // Never destroyed: a reader let go of may list as the program ends.
     static auto* recent = new Recent;
     const std::lock_guard lock(recent->mu);
-    if (!recent->listed || std::chrono::steady_clock::now() - recent->at > std::chrono::seconds(1)) {
+    if (!recent->listed || std::chrono::steady_clock::now() - *recent->listed > std::chrono::seconds(1)) {
         recent->devices = capture_devices();
-        recent->at = std::chrono::steady_clock::now();
-        recent->listed = true;
+        recent->listed = std::chrono::steady_clock::now();
     }
     return recent->devices;
 }
