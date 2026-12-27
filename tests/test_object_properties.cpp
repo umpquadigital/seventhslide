@@ -362,6 +362,7 @@ TEST_CASE("element properties read back by the names they are written by", "[the
         {"stroke", "#505050"},
         {"stroke_width", 3.0},
         {"line_dash", "dot"},
+        {"line_start", "arrow"},
         {"shadow_on", true},
         {"shadow_color", "#40000000"},
         {"shadow_blur", 12.0},
@@ -403,6 +404,7 @@ TEST_CASE("element properties read back by the names they are written by", "[the
         {"upcoming_font_size", 36},
         {"shape_kind", "star"},
         {"shape_points", 7},
+        {"shape_path", {{0.1, 0.2, 0}, {0.5, 0.9, 1}}},
     };
     Element el;
     for (const auto& [name, value] : written.items()) {

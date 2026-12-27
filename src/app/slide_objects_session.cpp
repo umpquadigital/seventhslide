@@ -43,17 +43,14 @@ void add_identity(QVariantMap& m, const canvas::Object& o)
     m.insert(QStringLiteral("flip_v"), o.flip_v);
     m.insert(QStringLiteral("transition_type"), transition_type_label(o.transition));
     m.insert(QStringLiteral("transition_ms"), o.transition.duration_ms);
-    // The effects whole, for the stage's items, which paint them as the
-    // output does; and how far they reach past the box, for their room.
-    m.insert(QStringLiteral("effects"), to_qvariant(nlohmann::json(o.effects)));
+    // The object whole, for the stage's items to paint as the output does.
+    m.insert(QStringLiteral("canvas_object"), QVariant::fromValue(o));
+    // How far the effects reach past the box, for their room.
     m.insert(QStringLiteral("effects_reach"), canvas::effects_reach(o.effects));
-    // The paragraphs the same way, and whether they are anything but the
-    // default (the stage then draws the words as the output does).
-    m.insert(QStringLiteral("paragraph"), to_qvariant(nlohmann::json(o.paragraph)));
+    // Whether the paragraphs are anything but the default (the stage then
+    // draws the words as the output does).
     m.insert(QStringLiteral("paragraph_set"),
              o.paragraph != canvas::Paragraph{} || o.text.find("<p=") != std::string::npos);
-    // A picture's adjustments whole, for the stage's picture item.
-    m.insert(QStringLiteral("picture"), to_qvariant(nlohmann::json(o.picture)));
 }
 
 /// A Freeform object by the names the property table takes, as it paints.
@@ -424,7 +421,9 @@ QVariantList SlideObjectsSession::build_canvas_objects() const
                 }
                 m.insert(QStringLiteral("gaps_above"), gaps);
             }
-            m.insert(QStringLiteral("paragraph"), to_qvariant(nlohmann::json(resolved.paragraph)));
+            canvas::Object shown = obj;
+            shown.paragraph = resolved.paragraph;
+            m.insert(QStringLiteral("canvas_object"), QVariant::fromValue(shown));
         } else {
             text = obj.text;
         }

@@ -24,6 +24,7 @@
 #include "timers_controller.hpp"
 #include "ui_test_helpers.hpp"
 
+#include <seventhslide/canvas/object.hpp>
 #include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/model/content.hpp>
@@ -55,6 +56,7 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
+namespace canvas = seventhslide::canvas;
 using seventhslide::test::activate;
 using seventhslide::test::call;
 using seventhslide::test::insert_song;
@@ -483,10 +485,10 @@ TEST_CASE("The sidebar gives a text box a fill and a line", "[ui][slide-editor][
     // The stage draws the frame the output paints: the text box's own shape
     // item.
     CHECK(w.drawn("seventhslide::app::FreeformShapeItem", [](const QQuickItem* item) {
-        const auto object = item->property("object").toMap();
-        return object.value(QStringLiteral("stroke")).toString() == QStringLiteral("#ffffff")
-               && object.value(QStringLiteral("line_dash")).toString() == QStringLiteral("dash")
-               && object.value(QStringLiteral("fill_kind")).toString() == QStringLiteral("none");
+        const auto value = item->property("object");
+        const auto object = value.value<canvas::Object>();
+        return object.line.color == "#ffffff" && object.line.dash == canvas::LineDash::Dash
+               && object.fill.kind == canvas::FillKind::None;
     }));
 }
 
@@ -584,14 +586,13 @@ TEST_CASE("The sidebar gives a text box its effects, and the stage draws them as
     // Words with effects are drawn by the output's painter on the stage, with
     // the effects handed over whole.
     CHECK(w.drawn("seventhslide::app::OverlayTextItem", [](const QQuickItem* item) {
-        const auto effects = item->property("object").toMap().value(QStringLiteral("effects")).toMap();
-        return effects.value(QStringLiteral("text_shadow")).toMap().value(QStringLiteral("on")).toBool()
-               && item->property("padding").toDouble() > 0;
+        const auto object = item->property("object").toMap().value(QStringLiteral("canvas_object"));
+        return object.value<canvas::Object>().effects.text_shadow.on && item->property("padding").toDouble() > 0;
     }));
     // And the shape item behind them takes the frame's effects.
     CHECK(w.drawn("seventhslide::app::FreeformShapeItem", [](const QQuickItem* item) {
-        const auto effects = item->property("object").toMap().value(QStringLiteral("effects")).toMap();
-        return effects.value(QStringLiteral("glow")).toMap().value(QStringLiteral("on")).toBool();
+        const auto object = item->property("object");
+        return object.value<canvas::Object>().effects.glow.on;
     }));
 }
 
@@ -627,8 +628,8 @@ TEST_CASE("The ribbon and sidebar set a text box's paragraphs, drawn as the outp
     CHECK(w.sel("bullets").toString() == QStringLiteral("none"));
 
     CHECK(w.drawn("seventhslide::app::OverlayTextItem", [](const QQuickItem* item) {
-        const auto paragraph = item->property("object").toMap().value(QStringLiteral("paragraph")).toMap();
-        return paragraph.value(QStringLiteral("indent")).toDouble() == 24;
+        const auto object = item->property("object").toMap().value(QStringLiteral("canvas_object"));
+        return object.value<canvas::Object>().paragraph.indent == 24;
     }));
 }
 
@@ -656,8 +657,8 @@ TEST_CASE("The sidebar crops, recolours and fades a picture, and fills a shape w
     CHECK(w.shown("sidePictureTransparency").toInt() == 40);
     // The stage's picture item carries the adjustments whole.
     CHECK(w.drawn("seventhslide::app::FreeformPictureItem", [](const QQuickItem* item) {
-        return item->property("picture").toMap().value(QStringLiteral("recolor")).toString()
-               == QStringLiteral("tint");
+        const auto object = item->property("object");
+        return object.value<canvas::Object>().picture.recolor == canvas::Recolor::Tint;
     }));
 
     // A shape filled with a picture: a file chosen for a fill, once in the

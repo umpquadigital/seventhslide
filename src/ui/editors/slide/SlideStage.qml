@@ -260,7 +260,7 @@ Rectangle {
                                 anchors.margins: -pad
                                 opacity: box.objectOpacity
                                 session: stage.session
-                                object: box.obj
+                                object: box.obj.canvas_object
                                 scaleFactor: box.sc
                                 padding: pad
                                 transform: Scale {
@@ -294,8 +294,7 @@ Rectangle {
                                 session: stage.session
                                 filename: String(box.obj.filename || "")
                                 fit: String(box.obj.object_fit)
-                                picture: box.obj.picture || ({})
-                                effects: box.obj.effects || ({})
+                                object: box.obj.canvas_object
                                 scaleFactor: box.sc
                                 padding: pad
                             }

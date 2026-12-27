@@ -10,16 +10,16 @@
 #include "session_bound_item.hpp"
 
 #include <QtQml/qqmlregistration.h>
-#include <QVariantMap>
+#include <QVariant>
 
 namespace seventhslide::app {
 
 class FreeformShapeItem : public SessionBoundPaintedItem {
     Q_OBJECT
     QML_ELEMENT
-    /// The object, as the editor's object list has it (CanvasObjectModel): its
-    /// outline, fill, line and effects, whose sizes are design px.
-    Q_PROPERTY(QVariantMap object MEMBER object_ NOTIFY shapeChanged)
+    /// The canvas::Object: its outline, fill, line and effects, whose sizes are
+    /// design px.
+    Q_PROPERTY(QVariant object MEMBER object_ NOTIFY shapeChanged)
     /// Stage zoom (canvas px -> item px): the line and the effects are painted
     /// at it. The outline is built from shares of the box and is scale-free.
     Q_PROPERTY(qreal scaleFactor MEMBER scale_factor_ NOTIFY shapeChanged)
@@ -37,7 +37,7 @@ signals:
     void shapeChanged();
 
 private:
-    QVariantMap object_;
+    QVariant object_;
     qreal scale_factor_ = 1.0;
     qreal padding_ = 0.0;
 };
