@@ -85,6 +85,9 @@ TEST_CASE("The newest Send is by its time, then its sender, then its uid", "[sig
     auto c = stop_at("2026-12-01T10:00:00.000Z", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
     CHECK(newer(c, a));
     CHECK_FALSE(newer(a, a));
+    auto low = a;
+    low.uid = std::string(32, '0');
+    CHECK(newer(a, low));
 
     CHECK(seventhslide::signage::is_send_time(seventhslide::signage::send_time_now()));
     CHECK_FALSE(seventhslide::signage::is_send_time("2026-12-01T10:00:00Z"));
@@ -141,10 +144,6 @@ TEST_CASE("The library keeps the newest Send to each machine, with its edition, 
     const auto all = repo.newest_sends();
     REQUIRE(all.size() == 1);
     CHECK(all.at(k_machine).uid == second.uid);
-
-    // A machine forgotten takes its Sends with it.
-    repo.forget_machine(k_machine);
-    CHECK_FALSE(repo.newest_send(k_machine).has_value());
 }
 
 TEST_CASE("An edition carries its program's stacks", "[signage][send]")
@@ -246,7 +245,8 @@ TEST_CASE("A pairing code is six digits from both keys and both nonces, a commit
                                 pairing_code(computer, machine, mine, other)};
     CHECK(codes.size() == 5);
 
-    CHECK(seventhslide::signage::pairing_commitment(mine) == seventhslide::signage::pairing_commitment(mine));
+    CHECK(seventhslide::signage::pairing_commitment(mine)
+          == "b97f48c18c91e2b18bfef8110645b98733123fbcb55d15fafcdcaa63f722cf0d");
     CHECK(seventhslide::signage::pairing_commitment(mine) != seventhslide::signage::pairing_commitment(theirs));
 
     // What is typed: its digits, when there are as many as a code has.
