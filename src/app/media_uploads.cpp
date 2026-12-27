@@ -6,10 +6,10 @@
 #include "refusals.hpp"
 #include "session_facade.hpp"
 
+#include <seventhslide/crypto/random.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/remote/remote_protocol.hpp>
 #include <seventhslide/util/atomic_file.hpp>
-#include <seventhslide/util/random_id.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <QByteArray>
@@ -130,7 +130,7 @@ CommandResult MediaUploads::start(db::MediaKind kind, const std::string& name, d
     if (!has_room(upload)) {
         return no_room(title);
     }
-    std::string id = util::random_hex_id(2);
+    std::string id = crypto::random_hex(16);
     uploads_[id] = std::move(upload);
     idle_timer_.start();
     return CommandResult::good({{"upload", std::move(id)}, {"partBytes", remote::protocol::k_max_upload_part}});

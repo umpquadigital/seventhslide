@@ -1,11 +1,11 @@
 #include "seventhslide/freeform/own_media.hpp"
 
+#include "seventhslide/crypto/random.hpp"
 #include "seventhslide/freeform/media_refs.hpp"
 #include "seventhslide/library/library.hpp"
 #include "seventhslide/model/static_media.hpp"
 #include "seventhslide/platform/paths.hpp"
 #include "seventhslide/util/leaf_filename.hpp"
-#include "seventhslide/util/random_id.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -135,7 +135,7 @@ std::string new_own_media_name(std::string_view title, std::string_view extensio
     while (!safe.empty() && safe.back() == '_') {
         safe.pop_back();
     }
-    std::string name = util::random_hex_id(1).substr(0, k_tag_digits);
+    std::string name = crypto::random_hex(k_tag_digits / 2);
     if (!safe.empty()) {
         name += "-" + safe;
     }
@@ -162,7 +162,7 @@ std::string own_media_title(std::string_view name)
 
 std::string new_own_media_owner()
 {
-    return util::random_hex_id(2);
+    return crypto::random_hex(16);
 }
 
 fs::path own_media_dir(const fs::path& media_root, std::string_view owner)

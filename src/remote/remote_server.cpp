@@ -2,6 +2,7 @@
 
 #include "remote_failure_internal.hpp"
 
+#include <seventhslide/crypto/random.hpp>
 #include <seventhslide/remote/remote_http_util.hpp>
 #include <seventhslide/remote/remote_protocol.hpp>
 #include <seventhslide/util/find.hpp>
@@ -11,7 +12,6 @@
 #include <QHttpServerRequest>
 #include <QHttpServerWebSocketUpgradeResponse>
 #include <QLoggingCategory>
-#include <QRandomGenerator>
 #include <QStringList>
 #include <QTcpServer>
 #include <QUrlQuery>
@@ -100,7 +100,7 @@ RemoteServer::RemoteServer(IRemoteBridge& bridge, Tokens tokens)
     : bridge_(bridge)
     , tokens_(std::move(tokens))
 {
-    boot_ = QString::number(QRandomGenerator::system()->generate64(), 16).toStdString();
+    boot_ = crypto::random_hex(8);
     flush_timer_.setSingleShot(true);
     flush_timer_.setInterval(k_flush_interval_ms);
     meter_timer_.setInterval(k_meter_interval_ms);

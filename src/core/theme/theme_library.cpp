@@ -1,5 +1,6 @@
 #include <seventhslide/theme/theme_library.hpp>
 
+#include <seventhslide/crypto/random.hpp>
 #include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/model/output_library.hpp>
@@ -10,7 +11,6 @@
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/util/find.hpp>
 #include <seventhslide/util/hash.hpp>
-#include <seventhslide/util/random_id.hpp>
 #include <seventhslide/util/strings.hpp>
 #include <seventhslide/util/word_list.hpp>
 
@@ -142,7 +142,7 @@ std::string now_iso_local()
 
 std::string new_theme_id()
 {
-    return util::random_hex_id(2);
+    return crypto::random_hex(16);
 }
 
 std::vector<std::string> normalize_theme_tags(const nlohmann::json& raw)
@@ -437,7 +437,7 @@ std::string new_owned_asset_name(std::string_view theme_id,
                                  std::string_view slot,
                                  std::string_view extension)
 {
-    return owned_prefix(theme_id, slot) + new_theme_id().substr(0, 8) + util::trim(extension);
+    return owned_prefix(theme_id, slot) + crypto::random_hex(4) + util::trim(extension);
 }
 
 ThemeMutationResult set_owned_theme_asset(model::ThemeEntry& theme,

@@ -6,13 +6,13 @@
 #include "media_thumb_cache.hpp"
 #include "refusals.hpp"
 
+#include <seventhslide/crypto/random.hpp>
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/util/atomic_file.hpp>
 
 #include <QMetaObject>
-#include <QUuid>
 #include <QVariantMap>
 
 #include <map>
@@ -83,7 +83,7 @@ std::optional<MediaImporter::Placed> MediaImporter::place_file(db::MediaKind kin
     // one file on every computer the library is shared with.
     Placed placed;
     placed.kind = kind;
-    placed.filename = QUuid::createUuid().toString(QUuid::Id128).toStdString() + std::string(extension);
+    placed.filename = crypto::random_hex(16) + std::string(extension);
     placed.path = media_.library_.media_root() / db::media_subdir(kind) / placed.filename;
     placed.title = std::string(title);
     std::error_code ec;

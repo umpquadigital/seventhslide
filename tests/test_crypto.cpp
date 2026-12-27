@@ -6,6 +6,7 @@
 #include <seventhslide/crypto/random.hpp>
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/crypto/signing.hpp>
+#include <seventhslide/util/strings.hpp>
 
 #include <stdexcept>
 #include <string>
@@ -66,6 +67,9 @@ TEST_CASE("SHA-256 and random bytes", "[crypto]")
     const auto a = random_bytes(32);
     CHECK(a.size() == 32);
     CHECK(a != random_bytes(32));
+    CHECK(random_hex(0).empty());
+    CHECK(seventhslide::util::is_lower_hex(random_hex(8), 16));
+    CHECK(random_hex(8) != random_hex(8));
 }
 
 TEST_CASE("A signing key signs, and only its public key verifies", "[crypto]")
