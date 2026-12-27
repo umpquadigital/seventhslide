@@ -2,24 +2,11 @@
 
 // One show playing: its session, what plays it and where its frames go.
 //
-// A show is one session with its own outputs, stacks, themes and rundown.
-// The engine owns the session and everything that follows what is live on
-// it: the video and audio players (PlaybackController), the web pages
-// (WebSources), the live sources (LiveSources), the strips of its Audio
-// Mixer (MixerController), and its stacks' auto-advance (AdvanceTimer). It
-// composes every output and presents the frames
-// to its output host: the present pass, queued once however many changes ask
-// for it, and the clock that recomposes the outputs showing a clock. A step of
-// its auto-advance that moves what is live is followed and presented here.
+// The engine owns the show's session and everything that follows what is live
+// on it, composes every output and presents the frames to its output host.
 //
 // The engine needs no operator: a show can play with nothing to work it. The
 // operator works a show through its ShowConsole (show_console.hpp).
-//
-// The show that plays on this computer's outputs has the AudioEngine's own
-// mixer, and is handed the audience output host. Any other show runs beside
-// it without reaching a screen, a device or a sound output: its mixer is
-// Listen only (``Sound::ListenOnly``), added to the AudioEngine while the
-// show runs, and its host is a preview-only one.
 //
 // SessionFacade owns the library show's, and one for a second show while it
 // is open.

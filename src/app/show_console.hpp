@@ -4,13 +4,6 @@
 // themes, destinations, previews, rundown and Audio Mixer. QML binds a show's
 // panels to one (``show.live``, ``show.stacks``, ...).
 //
-// The console's controllers act on its ShowEngine's session and announce
-// what changed; ``after_mutation`` is what follows: the engine follows what
-// is live, the models reload, and the outputs are presented again. The
-// console also keeps the show's output host in step with its outputs (which
-// are open, their names, which are off) and keeps this computer's
-// destinations for them under the show's store key.
-//
 // A second view of the show (the web remote) works it through
 // ``run_in_view``.
 //
@@ -215,12 +208,10 @@ signals:
     /// The focused stack changed, or its content did. Properties describing the
     /// controller's view (mode, line cursor, gallery kind) notify on this.
     void focusedStackChanged();
-    /// A take traded the focused stack's Program and Preview (on this
-    /// computer or from the web remote). Comes before the sides' lines are
-    /// reloaded and before the focusedStackChanged that shows them traded.
-    /// The sides already answer for what they now hold; only the views on
-    /// them (where their lists stand) are still as they were. The
-    /// Controller's wells trade those, so each lands where the other was.
+    /// A take traded the focused stack's Program and Preview. Comes before the
+    /// sides' lines reload and before focusedStackChanged, so the wells can
+    /// trade where their lists stand. The sides already answer for what they
+    /// now hold.
     void focusedSidesSwapping();
     /// Video or audio position / duration / play state. Fires on every
     /// playback tick (about 30 Hz while anything plays), on focus switches,

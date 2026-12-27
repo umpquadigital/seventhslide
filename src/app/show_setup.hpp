@@ -9,12 +9,6 @@
 // The theme priority is only read here: the library's is edited in Settings,
 // and a signage program's is the one it was made with.
 //
-// This computer keeps some things of its own for each show: which outputs
-// are off, where each output paints and which stacks have a Preview. Those
-// stores outlive any one show, and keep each show's under the key
-// ``store_key`` gives. Where the show's Audio Mixer is kept is the setup's
-// to say (``mix``).
-//
 // LibrarySetup (library_setup.hpp) is the library's, SignageSetup
 // (signage_setup.hpp) a signage program's.
 //

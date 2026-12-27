@@ -114,11 +114,7 @@ private:
     [[nodiscard]] static nlohmann::json side_images(const SideView& side);
 
     SessionFacade& facade_;
-    /// Counts note_source_frame.
     std::uint64_t source_frames_ = 0;
-    /// Reuses the operator UI's provider, which already knows about the on-disk
-    /// JPEG pyramids written at import time. Owned rather than function-static
-    /// so it cannot outlive, or be bound to, the wrong facade.
     std::unique_ptr<MediaThumbProvider> media_thumbs_;
     std::unique_ptr<MediaUploads> uploads_;
 };
