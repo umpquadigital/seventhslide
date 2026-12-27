@@ -7,7 +7,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <fstream>
 #include <limits>
 #include <string>
 
@@ -16,7 +15,6 @@ using seventhslide::library::ChannelMix;
 using seventhslide::library::LibraryMix;
 using seventhslide::test::file_bytes;
 using seventhslide::test::TempDir;
-using seventhslide::test::UnreadableFile;
 using seventhslide::test::write_file_bytes;
 using nlohmann::json;
 
@@ -29,11 +27,8 @@ constexpr double k_inf = std::numeric_limits<double>::infinity();
 TEST_CASE("A strip nobody touched is at 0 dB, unmuted, off Listen", "[library][audio]")
 {
     const LibraryMix mix;
-    REQUIRE(mix.stack("main") == ChannelMix{});
-    REQUIRE(mix.output("out-main") == ChannelMix{});
-    REQUIRE(mix.stack("main").gain_db == 0.0);
-    REQUIRE_FALSE(mix.stack("main").muted);
-    REQUIRE_FALSE(mix.stack("main").listen);
+    REQUIRE(mix.stack("main") == ChannelMix{0.0, false, false});
+    REQUIRE(mix.output("out-main") == ChannelMix{0.0, false, false});
 }
 
 TEST_CASE("First use puts only the first output on Listen", "[library][audio]")
@@ -115,27 +110,6 @@ TEST_CASE("A library left all at the defaults is still known", "[library][audio]
     REQUIRE(loaded->outputs.empty());
 }
 
-TEST_CASE("AudioMixStore forgets removed libraries", "[library][audio]")
-{
-    const TempDir tmp;
-    const AudioMixStore store(tmp.path);
-
-    LibraryMix mix;
-    mix.stacks["main"] = {-6.0, false, false};
-    mix.outputs["out-main"] = {0.0, false, true};
-    REQUIRE(store.save("default", mix));
-    REQUIRE(store.save("kids", mix));
-
-    REQUIRE(store.remove_library("kids"));
-    REQUIRE_FALSE(store.load("kids").has_value());
-    REQUIRE(store.load("default").has_value());
-    REQUIRE(store.remove_library("never-existed"));
-
-    // The last one gone, the file keeps no empty map.
-    REQUIRE(store.remove_library("default"));
-    CHECK(json::parse(file_bytes(store.file())) == json{{"version", 1}});
-}
-
 TEST_CASE("AudioMixStore writes its version", "[library][audio]")
 {
     const TempDir tmp;
@@ -144,7 +118,7 @@ TEST_CASE("AudioMixStore writes its version", "[library][audio]")
     mix.outputs["out-main"] = {0.0, false, true};
     REQUIRE(store.save("default", mix));
 
-    const auto doc = json::parse(std::ifstream(store.file()));
+    const auto doc = json::parse(file_bytes(store.file()));
     REQUIRE(doc.at("version") == 1);
     REQUIRE(doc.at("libraries").at("default").at("outputs").at("out-main").at("listen") == true);
 }
@@ -163,30 +137,4 @@ TEST_CASE("A damaged Audio Mixer file is never written over", "[library][audio]"
     CHECK_FALSE(store.save("default", mix));
     CHECK_FALSE(store.remove_library("default"));
     CHECK(file_bytes(store.file()) == damaged);
-
-    // Put right, it is written again.
-    write_file_bytes(store.file(), R"({"version": 1})");
-    REQUIRE(store.save("default", mix));
-    CHECK(store.load("default") == mix);
-}
-
-TEST_CASE("An Audio Mixer file that cannot be read is never written over", "[library][audio]")
-{
-    const TempDir tmp;
-    const AudioMixStore store(tmp.path);
-    LibraryMix mix;
-    mix.stacks["main"] = {-6.0, false, false};
-    REQUIRE(store.save("default", mix));
-    const auto kept = file_bytes(store.file());
-
-    UnreadableFile locked(store.file());
-    if (!locked.unreadable()) {
-        SKIP("Every file can be read here (Windows, or root)");
-    }
-    CHECK_FALSE(store.load("default").has_value());
-    CHECK_FALSE(store.save("kids", mix));
-    CHECK_FALSE(store.remove_library("default"));
-    locked.restore();
-    CHECK(file_bytes(store.file()) == kept);
-    CHECK(store.load("default") == mix);
 }

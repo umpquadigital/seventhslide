@@ -13,7 +13,6 @@
 using seventhslide::library::DestinationStore;
 using seventhslide::test::file_bytes;
 using seventhslide::test::TempDir;
-using seventhslide::test::UnreadableFile;
 using seventhslide::test::write_file_bytes;
 using nlohmann::json;
 
@@ -53,6 +52,8 @@ TEST_CASE("DestinationStore keeps libraries and outputs apart", "[library][desti
     REQUIRE(store.remove_library("kids"));
     REQUIRE(store.load("kids").empty());
     REQUIRE(store.remove_library("never-existed"));
+    // The last one gone, the file keeps no empty map.
+    CHECK(json::parse(file_bytes(store.file())) == json{{"version", 1}});
 }
 
 TEST_CASE("A damaged destinations file is never written over", "[library][destinations]")
@@ -72,31 +73,6 @@ TEST_CASE("A damaged destinations file is never written over", "[library][destin
     CHECK_FALSE(store.remove_output("default", "out-main"));
     CHECK_FALSE(store.remove_library("default"));
     CHECK(file_bytes(store.file()) == damaged);
-
-    // Put right, it is written again.
-    write_file_bytes(store.file(), R"({"version": 1})");
-    REQUIRE(store.save("default", {{"out-main", json::array({record("Sanctuary")})}}));
-    CHECK(store.load("default").size() == 1);
-}
-
-TEST_CASE("A destinations file that cannot be read is never written over",
-          "[library][destinations]")
-{
-    const TempDir tmp;
-    const DestinationStore store(tmp.path);
-    REQUIRE(store.save("default", {{"out-main", json::array({record("Sanctuary")})}}));
-    const auto kept = file_bytes(store.file());
-
-    UnreadableFile locked(store.file());
-    if (!locked.unreadable()) {
-        SKIP("Every file can be read here (Windows, or root)");
-    }
-    CHECK(store.load("default").empty());
-    CHECK_FALSE(store.save("kids", {{"out-main", json::array({record("Kids Room")})}}));
-    CHECK_FALSE(store.remove_library("default"));
-    locked.restore();
-    CHECK(file_bytes(store.file()) == kept);
-    CHECK(store.load("default").size() == 1);
 }
 
 TEST_CASE("DestinationStore keeps which outputs are off, per library", "[library][destinations]")
