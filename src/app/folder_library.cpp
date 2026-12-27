@@ -21,7 +21,8 @@ FolderLibrary::FolderLibrary(QObject* parent)
 void FolderLibrary::rebuild_browser()
 {
     if (folders_.follow_folder()) {
-        folder_moved();
+        // ``folderId`` moved, and not every caller announces a change.
+        emit changed();
     }
     if (!folders_.attached()) {
         browser_model_.set_entries({});
@@ -33,13 +34,8 @@ void FolderLibrary::rebuild_browser()
         return !query.matches(std::string_view(f.name));
     });
     auto entries = folders_.folder_entries(folders);
-    auto files = file_rows(query);
-    entries.reserve(entries.size() + files.rows.size());
-    std::ranges::move(files.rows, std::back_inserter(entries));
+    std::ranges::move(file_rows(query), std::back_inserter(entries));
     browser_model_.set_entries(std::move(entries), folders_.view());
-    if (files.then) {
-        files.then();
-    }
 }
 
 bool FolderLibrary::changed_by(const char* entry, const std::function<bool()>& change)

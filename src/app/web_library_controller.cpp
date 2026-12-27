@@ -64,7 +64,7 @@ void WebLibraryController::detach()
     emit changed();
 }
 
-FolderLibrary::FileRows WebLibraryController::file_rows(const db::SearchQuery& query)
+std::vector<MediaBrowserEntry> WebLibraryController::file_rows(const db::SearchQuery& query)
 {
     const auto matches = [&](const std::string& text) {
         return query.matches(std::string_view(text));
@@ -88,8 +88,8 @@ FolderLibrary::FileRows WebLibraryController::file_rows(const db::SearchQuery& q
         }
         entries.push_back(std::move(e));
     }
-    return {.rows = std::move(entries),
-            .then = [this, pages = std::move(unthumbed)] { thumbs_.want(pages); }};
+    thumbs_.want(unthumbed);
+    return entries;
 }
 
 QVariantMap WebLibraryController::page(qint64 page_id)

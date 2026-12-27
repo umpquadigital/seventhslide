@@ -42,14 +42,6 @@ class FolderLibrary : public QObject {
     Q_PROPERTY(qint64 folderId READ folderId NOTIFY changed)
 
 public:
-    /// A library's own rows of the shown folder, after its folders.
-    struct FileRows {
-        std::vector<MediaBrowserEntry> rows;
-        /// Run once the browser shows them (thumbnails asked for); may be
-        /// empty.
-        std::function<void()> then;
-    };
-
     [[nodiscard]] MediaBrowserModel* browser() noexcept { return &browser_model_; }
     [[nodiscard]] qint64 folderId() const noexcept { return qml_id(folders_.folder()); }
     /// The folder shown and the search, for the library's own code.
@@ -95,11 +87,9 @@ signals:
 protected:
     explicit FolderLibrary(QObject* parent = nullptr);
 
-    /// The shown folder's own rows that match ``query``.
-    [[nodiscard]] virtual FileRows file_rows(const db::SearchQuery& query) = 0;
-    /// The shown folder has another id or went, so ``folderId`` moved: say
-    /// so, as not every caller of ``rebuild_browser`` announces a change.
-    virtual void folder_moved() { emit changed(); }
+    /// The shown folder's own rows that match ``query``. Thumbnails it asks
+    /// for must be told of later, not in the call: the rows are not shown yet.
+    [[nodiscard]] virtual std::vector<MediaBrowserEntry> file_rows(const db::SearchQuery& query) = 0;
     /// Say that ``folderId`` or the rows may have moved.
     virtual void announce() { emit changed(); }
     /// Delete ``items`` and ``folders`` (ids >= 0), each folder with the

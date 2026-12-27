@@ -335,7 +335,7 @@ private:
     /// The shown folder's files of ``kind`` that match the search, as
     /// ``db::list_media`` lists them; then the ones not known since the
     /// registry was last read are looked at and their thumbnails warmed.
-    [[nodiscard]] FolderLibrary::FileRows media_file_rows(db::MediaKind kind);
+    [[nodiscard]] std::vector<MediaBrowserEntry> media_file_rows(db::MediaKind kind);
 
     /// Rebuild one browser, after reading ``what`` again.
     void refresh_listing(db::MediaKind kind, Reread what);
