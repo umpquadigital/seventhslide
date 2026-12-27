@@ -230,11 +230,6 @@ void BmdSink::set_premultiplied_fill(bool on)
     }
 }
 
-bool BmdSink::keying_active() const noexcept
-{
-    return d_->keying.load();
-}
-
 void BmdSink::set_audio(audio::Mixer* mixer, std::string output_id, bool on)
 {
     if (!link_.set(mixer, std::move(output_id), on)) {
@@ -256,7 +251,7 @@ OffscreenSink::Status BmdSink::status() const
 {
     Status s;
     s.mode_name = active_mode().name;
-    s.keying = keying_active();
+    s.keying = d_->keying;
     if (!is_live()) {
         return s;
     }

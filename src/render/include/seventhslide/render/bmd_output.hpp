@@ -95,11 +95,6 @@ public:
     /// The mixer's clock thread: ``count`` interleaved stereo frames.
     void push(const float* frames, std::size_t count) override;
 
-    // ---- For tests ----------------------------------------------------
-    /// The card's keyer is on now: alpha is asked for, the card and its mode
-    /// can key, and the keyer turned on.
-    [[nodiscard]] bool keying_active() const noexcept;
-
 protected:
     bool on_start(QSize size) override;
     void on_stop() override;

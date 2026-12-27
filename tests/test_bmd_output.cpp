@@ -43,7 +43,7 @@ TEST_CASE("a Blackmagic sink with no device fails cleanly", "[render][bmd]")
 
     // No card, so no mode and no keyer, and the canvas size made even.
     CHECK(sink.active_mode().key.isEmpty());
-    CHECK_FALSE(sink.keying_active());
+    CHECK_FALSE(sink.status().keying);
     CHECK(sink.output_size() == QSize(3840, 2160));
 }
 
