@@ -13,7 +13,6 @@
 #include <QString>
 
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -92,15 +91,10 @@ SampleLibrary fill_sample_library(app::SessionFacade& facade)
     // One real video, which has a thumbnail, and one that cannot be read,
     // which shows the glyph in its place.
     copy_video("tone_3366cc_64x36_8s.mp4", videos / "welcome loop.mp4");
-    std::ofstream(videos / "countdown.mp4") << "not a real video";
-    for (const char* name : {"countdown.mp4", "welcome loop.mp4"}) {
-        media->upsert_file(MediaKind::Video, name, name);
-    }
-    const fs::path audio = root / "audio";
-    fs::create_directories(audio);
+    media->upsert_file(MediaKind::Video, "welcome loop.mp4", "welcome loop.mp4");
+    add_file(facade, MediaKind::Video, "countdown.mp4", "countdown.mp4", "not a real video");
     for (const char* name : {"Gathering pad.wav", "Postlude.flac", "Prelude in G.mp3"}) {
-        std::ofstream(audio / name) << "not real audio";
-        media->upsert_file(MediaKind::Audio, name, name);
+        add_file(facade, MediaKind::Audio, name, name, "not real audio");
     }
     const auto preludes = media->folders(MediaKind::Audio).create("Preludes");
     (void)media->add_folder_item(MediaKind::Audio, preludes, "Prelude in G.mp3");

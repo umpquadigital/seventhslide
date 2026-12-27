@@ -26,8 +26,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <filesystem>
-#include <fstream>
 #include <functional>
 #include <sstream>
 #include <string>
@@ -196,15 +194,11 @@ TEST_CASE("A file that comes into the Audio list above the rows showing leaves n
           "[ui][library-tools][audio]")
 {
     InOwnFolder<BuiltFacade> facade;
-    const auto audio = facade.media_root() / "audio";
-    std::filesystem::create_directories(audio);
     // "Track 000" .. "Track 119": row n is "Track n", and "Track n a" comes
     // after it.
     // Titled without the extension, so "Track 017" sorts before "Track 017 a".
     const auto add_file = [&](const std::string& title) {
-        const auto name = title + ".mp3";
-        std::ofstream(audio / name) << name;
-        facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, name, title);
+        seventhslide::test::add_file(facade, seventhslide::db::MediaKind::Audio, title + ".mp3", title, title);
     };
     for (int n = 0; n < 120; ++n) {
         add_file("Track " + three_digits(n));
