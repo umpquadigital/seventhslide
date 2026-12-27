@@ -11,9 +11,6 @@ import "../js/MultiSelect.js" as MultiSelect
 LibraryTab {
     id: tab
 
-    /// Save the song ``songId`` as a new Freeform item named ``name``.
-    signal saveAsFreeformRequested(int songId, string name)
-
     searchPlaceholder: qsTr("Search songs…")
     onSearchChanged: tab.session.library.songs.filter = tab.search
 
@@ -67,7 +64,8 @@ LibraryTab {
         const name = tab.selectedSongTitle.length
                      ? (tab.selectedSongTitle + qsTr(" (edit)"))
                      : qsTr("Untitled")
-        tab.saveAsFreeformRequested(tab.selectedSongId, name)
+        const songId = tab.selectedSongId
+        tab.panel.saveAsFreeformRequested(name, title => tab.session.saveSongAsFreeform(songId, title))
     }
 
     /// The selected songs in the order the list shows them.

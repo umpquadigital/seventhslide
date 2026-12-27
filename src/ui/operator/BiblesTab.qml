@@ -14,9 +14,6 @@ LibraryTab {
     /// The search field, for the suggestions to drop down from.
     property Item searchAnchor: null
 
-    /// Save verses ``verseStart``-``verseEnd`` as a new Freeform item.
-    signal saveAsFreeformRequested(int verseStart, int verseEnd, string name)
-
     searchPlaceholder: qsTr("Search a reference…")
     onSearchChanged: {
         if (tab.current) {
@@ -107,7 +104,8 @@ LibraryTab {
         if (!tab.canConvert)
             return
         const run = tab.verseRuns[0]
-        tab.saveAsFreeformRequested(run.verseStart, run.verseEnd, tab.dragLabel() + qsTr(" (edit)"))
+        tab.panel.saveAsFreeformRequested(tab.dragLabel() + qsTr(" (edit)"), name =>
+                                          tab.session.saveBibleAsFreeform(run.verseStart, run.verseEnd, name))
     }
 
     /// The selected verses as images: a passage per run of verses, as Add

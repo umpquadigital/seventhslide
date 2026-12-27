@@ -37,7 +37,6 @@
 #include <QQuickItem>
 #include <QSet>
 #include <QSettings>
-#include <QSignalSpy>
 #include <QVariantList>
 #include <QFileInfo>
 #include <QUrl>
@@ -73,6 +72,7 @@ using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
 using seventhslide::app::MediaBrowserModel;
 using seventhslide::test::need;
+using seventhslide::test::newest_freeform;
 using seventhslide::test::open_dialog;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
@@ -117,6 +117,16 @@ QObject* opened(QObject* root, const char* type)
         },
         5000));
     return made;
+}
+
+/// Accept the Save as Freeform prompt; the document of the item it makes.
+QString saved_as_freeform(SessionFacade& facade, QObject* prompt)
+{
+    const auto before = newest_freeform(facade);
+    call(prompt, "submit");
+    REQUIRE(wait_until([&] { return newest_freeform(facade) > before; }, 5000));
+    const auto item = facade.freeform_repo()->get_item(newest_freeform(facade));
+    return QString::fromStdString(item.value().document.dump());
 }
 
 /// Ask the toolbar to delete, and accept the confirm it shows.
@@ -225,9 +235,9 @@ private:
 TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
 {
     InOwnFolder<BuiltFacade> facade;
-    const Library& lib = facade.lib;
     // Not in the service, so it can be deleted.
     const auto echo = insert_song(facade, "Echo", "[V1]\nLine", "");
+    insert_song(facade, "Foxtrot", "[V1]\nWords of its own", "");
     facade.refresh_library();
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(0);
@@ -276,15 +286,13 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
         },
         5000));
 
-    // Save as Freeform: one song, named after it. (It opens the save dialog.)
-    click(w, centre_of(row_of(list, 1)));
+    // Save as Freeform: one song, named after it.
+    click(w, centre_of(row_of(list, 4)));
     REQUIRE(panel->property("canConvert").toBool());
-    QSignalSpy convert(panel, SIGNAL(requestSaveAsFreeform(int, QString)));
     call(active_tab(panel), "convertChosen", QStringLiteral("freeform"));
-    REQUIRE(wait_until([&] { return !convert.isEmpty(); }, 5000));
-    REQUIRE(convert.size() == 1);
-    CHECK(convert.front().at(0).toLongLong() == lib.songs[1]);
-    CHECK(convert.front().at(1).toString() == QStringLiteral("Bravo (edit)"));
+    QObject* prompt = opened(w, "SaveAsFreeformDialog");
+    CHECK(prompt->property("value").toString() == QStringLiteral("Foxtrot (edit)"));
+    CHECK(saved_as_freeform(facade, prompt).contains(QStringLiteral("Words of its own")));
 }
 
 // Every list of the library answers the same keys once a press gives it them:
@@ -621,13 +629,13 @@ TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
     click(w, centre_of(row_of(list, 0)));
     click(w, centre_of(row_of(list, 1)), k_shift);
     REQUIRE(panel->property("canConvert").toBool());
-    QSignalSpy convert(panel, SIGNAL(requestSaveBibleAsFreeform(int, int, QString)));
     call(active_tab(panel), "convertChosen", QStringLiteral("freeform"));
-    REQUIRE(wait_until([&] { return !convert.isEmpty(); }, 5000));
-    REQUIRE(convert.size() == 1);
-    CHECK(convert.front().at(0).toInt() == 16);
-    CHECK(convert.front().at(1).toInt() == 17);
-    CHECK(convert.front().at(2).toString().endsWith(QStringLiteral(" (edit)")));
+    QObject* prompt = opened(w, "SaveAsFreeformDialog");
+    CHECK(prompt->property("value").toString().endsWith(QStringLiteral(" (edit)")));
+    const QString saved = saved_as_freeform(facade, prompt);
+    CHECK(saved.contains(QStringLiteral("Verse 16")));
+    CHECK(saved.contains(QStringLiteral("Verse 17")));
+    CHECK_FALSE(saved.contains(QStringLiteral("Verse 18")));
 }
 
 TEST_CASE("The Bibles tab's book suggestions sit evenly in their list", "[ui][library-tools]")
@@ -1116,8 +1124,6 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
 
     CHECK_FALSE(convert->isEnabled());
     QObject* menu = need(w->findChild<QObject*>(QStringLiteral("convertMenu")));
-    QSignalSpy save(panel, SIGNAL(requestSaveImagesAsFreeform(QVariant, QVariant, QString)));
-    REQUIRE(save.isValid());
 
     // The folder is the first row, the files after it. A file: a menu of the
     // two ways.
@@ -1130,19 +1136,21 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
     CHECK(menu->property("visible").toBool());
     CHECK(values_of(browser->property("convertChoices").toList(), "id")
           == QStringList{QStringLiteral("files"), QStringLiteral("freeform")});
-    CHECK(save.isEmpty());
+    CHECK(ui.built_component("SaveAsFreeformDialog") == nullptr);
     REQUIRE(wait_until([&] { return menu->property("opened").toBool(); }, 5000));
     laid_out(w);
     auto* ways_shown = need(menu->property("contentItem").value<QQuickItem*>());
     click(w, centre_of(need(visible_text_under(ways_shown, QStringLiteral("Save as Freeform…")))));
     REQUIRE(wait_until([&] { return !menu->property("visible").toBool(); }, 5000));
-    REQUIRE(save.size() == 1);
-    CHECK(save.front().at(0).value<QVariant>().toStringList() == QStringList{file});
-    CHECK(save.front().at(2).toString() == QFileInfo(file).completeBaseName() + QStringLiteral(" (edit)"));
     QObject* prompt = need(ui.built_component("SaveAsFreeformDialog"));
-    CHECK(prompt->property("open").toBool());
-    call(prompt, "close");
-    REQUIRE(wait_until([&] { return !prompt->property("open").toBool(); }, 5000));
+    REQUIRE(prompt->property("open").toBool());
+    CHECK(prompt->property("value").toString() == QFileInfo(file).completeBaseName() + QStringLiteral(" (edit)"));
+    // The item's copy of a picture ends in the picture's name.
+    const QString file_copy = QLatin1Char('-') + file;
+    const QString folder_copy = QStringLiteral("-c.png");
+    QString saved = saved_as_freeform(facade, prompt);
+    CHECK(saved.contains(file_copy));
+    CHECK_FALSE(saved.contains(folder_copy));
 
     // A folder with a file: both, as one item.
     laid_out(w);
@@ -1150,11 +1158,10 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
     click(w, centre_of(row_of(list, 1)), Qt::ControlModifier);
     CHECK(convert->property("hint").toString() == QStringLiteral("Save as Freeform"));
     click(w, centre_of(convert));
-    REQUIRE(save.size() == 2);
-    CHECK(save.back().at(0).value<QVariant>().toStringList() == QStringList{file});
-    CHECK(save.back().at(1).value<QVariant>().toList().size() == 1);
-    call(prompt, "close");
-    REQUIRE(wait_until([&] { return !prompt->property("open").toBool(); }, 5000));
+    REQUIRE(prompt->property("open").toBool());
+    saved = saved_as_freeform(facade, prompt);
+    CHECK(saved.contains(file_copy));
+    CHECK(saved.contains(folder_copy));
 
     // A folder: Save as Freeform, at once, named for it.
     laid_out(w);
@@ -1164,13 +1171,10 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
     REQUIRE(convert->isEnabled());
     click(w, centre_of(convert));
     CHECK_FALSE(menu->property("visible").toBool());
-    REQUIRE(save.size() == 3);
-    CHECK(save.back().at(1).value<QVariant>().toList().size() == 1);
-    CHECK(save.back().at(2).toString() == QStringLiteral("Backgrounds (edit)"));
-    CHECK(prompt->property("open").toBool());
-    // Accepted, it is a Freeform item with a slide for the folder's image.
-    call(prompt, "submit");
-    REQUIRE(wait_until([&] { return !facade.freeform_repo()->list_items().empty(); }, 5000));
+    REQUIRE(prompt->property("open").toBool());
+    saved = saved_as_freeform(facade, prompt);
+    CHECK_FALSE(saved.contains(file_copy));
+    CHECK(saved.contains(folder_copy));
     const auto items = facade.freeform_repo()->list_items();
     CHECK(std::ranges::any_of(items, [](const auto& item) { return item.name == "Backgrounds (edit)"; }));
 }

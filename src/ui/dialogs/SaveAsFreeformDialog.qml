@@ -4,15 +4,8 @@ import SeventhSlide
 AppPromptDialog {
     id: root
 
-    required property SessionFacade session
-    /// Library song to snapshot; negative unless a song conversion is armed.
-    property int songId: -1
-    /// Browse-selection verse range; both zero unless a Bible conversion is armed.
-    property int bibleVerseStart: 0
-    property int bibleVerseEnd: 0
-    /// Images and image folders; both empty unless an image conversion is armed.
-    property var imageFiles: []
-    property var imageFolders: []
+    /// Saves what was asked about under the name it is given; "" or why not.
+    property var save: null
 
     /// The save failed; ``message`` says why. This prompt has closed by then,
     /// so the owner shows it.
@@ -22,38 +15,14 @@ AppPromptDialog {
     label: qsTr("Name")
     acceptLabel: qsTr("Create")
 
-    function prepareSong(id) {
-        root.prepare(id, 0, 0, [], [])
-    }
-
-    function prepareBible(verseStart, verseEnd) {
-        root.prepare(-1, verseStart, verseEnd, [], [])
-    }
-
-    function prepareImages(files, folders) {
-        root.prepare(-1, 0, 0, files, folders)
-    }
-
-    /// Arm one conversion, and no other.
-    function prepare(song, verseStart, verseEnd, files, folders) {
-        root.songId = song
-        root.bibleVerseStart = verseStart
-        root.bibleVerseEnd = verseEnd
-        root.imageFiles = files
-        root.imageFolders = folders
+    function askFor(name, save) {
+        root.save = save
+        root.ask(name)
     }
 
     onAccepted: {
-        let why
-        if (root.songId >= 0)
-            why = root.session.saveSongAsFreeform(root.songId, root.value)
-        else if (root.bibleVerseStart > 0)
-            why = root.session.saveBibleAsFreeform(root.bibleVerseStart,
-                                                   root.bibleVerseEnd, root.value)
-        else if (root.imageFiles.length || root.imageFolders.length)
-            why = root.session.saveImagesAsFreeform(root.imageFiles, root.imageFolders, root.value)
-        else
-            return
+        const save = root.save
+        const why = save(root.value)
         if (why.length)
             root.failed(why)
     }
