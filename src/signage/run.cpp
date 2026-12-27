@@ -223,11 +223,7 @@ int play(QGuiApplication& app, const SignageCommandLine& cl, bool& restart)
     // end waits for the thread that makes mpv's cores, and one that cannot start
     // would wait for it for nothing.
     render::MpvMediaPlayer::warm_up();
-    // Asked by its command, it ends as when the system asks.
     QObject::connect(machine.get(), &Machine::quit_asked, &app, &QCoreApplication::quit, Qt::QueuedConnection);
-    // Updated, it ends, and the service that keeps it running starts the new
-    // version.
-    QObject::connect(machine.get(), &Machine::updated, &app, &QCoreApplication::quit, Qt::QueuedConnection);
     // A screen plugged in or taken away is said at once.
     QObject::connect(&app, &QGuiApplication::screenAdded, machine.get(), &Machine::refresh_hardware);
     QObject::connect(&app, &QGuiApplication::screenRemoved, machine.get(), &Machine::refresh_hardware);

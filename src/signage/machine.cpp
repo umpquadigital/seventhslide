@@ -129,25 +129,8 @@ struct Prepared {
             out.error = "A file of the program is missing on this machine.";
             return out;
         }
-        ec.clear();
-        fs::create_hard_link(from, to, ec);
-        if (ec) {
-            // No hard links here: copied under another name, put in place
-            // once whole, so a copy cut short is never taken for the file.
-            auto part = to;
-            part += ".part";
-            ec.clear();
-            fs::copy_file(from, part, fs::copy_options::overwrite_existing, ec);
-            if (!ec && whole(part, file.size)) {
-                fs::rename(part, to, ec);
-            } else if (!ec) {
-                ec = std::make_error_code(std::errc::io_error);
-            }
-            util::remove_quietly(part);
-        }
-        if (ec || !whole(to, file.size)) {
-            out.error = "A file of the program could not be laid out on this machine: "
-                        + (ec ? ec.message() : std::string("it is not whole"));
+        if (!library::link_or_copy(from, to) || !whole(to, file.size)) {
+            out.error = "A file of the program could not be laid out on this machine: its disk may be full.";
             return out;
         }
     }
@@ -347,10 +330,8 @@ void Machine::play_kept()
         return;
     }
     play(std::move(*was), *index, [this](const std::string& why) {
-        if (!why.empty()) {
-            qCWarning(lc_machine).noquote() << "What it played before cannot play now:" << q(why);
-            set_problem(problem_.empty() ? why : problem_);
-        }
+        qCWarning(lc_machine).noquote() << "What it played before cannot play now:" << q(why);
+        set_problem(problem_.empty() ? why : problem_);
     });
 }
 
@@ -402,7 +383,7 @@ void Machine::start_updates()
         play_kept();
         go_on();
     });
-    connect(updater_.get(), &MachineUpdater::installed, this, &Machine::updated);
+    connect(updater_.get(), &MachineUpdater::installed, this, &Machine::quit_asked);
 
     auto& link = node_->link();
     connect(&link, &link::Link::update_asked, this, [this](link::Peer* peer, const std::string& version) {
@@ -549,13 +530,8 @@ json Machine::leave()
         return link::failure("This machine belongs to no library.");
     }
     const auto uid = held_->uid;
-    auto* lib = node_->library(uid);
-    bool still_listed = false;
-    fs::path root = options_.data / library::k_libraries_dirname / uid;
-    if (lib != nullptr) {
-        still_listed = !removed();
-        root = lib->root();
-    }
+    const bool still_listed = node_->library(uid) != nullptr && !removed();
+    const auto root = options_.data / library::k_libraries_dirname / uid;
     node_->forget(uid);  // waits for its thread; its machine id there goes with it
     held_.reset();
     unheld_.clear();
@@ -731,9 +707,6 @@ void Machine::edition_arrived(const std::string& uid, const signage::Send& send,
     }
     play(std::move(next), index, [this](const std::string& why) {
         set_problem(why);
-        if (why.empty()) {
-            return;
-        }
         // Tried again later; what played before it plays meanwhile.
         play_again_.start();
         if (!shows_ && updater_->state() != MachineUpdater::State::installing) {
@@ -754,7 +727,7 @@ void Machine::now_playing(Playing now)
     emit changed();
 }
 
-void Machine::play(Playing next, const signage::EditionIndex& index, std::function<void(std::string)> done)
+void Machine::play(Playing next, const signage::EditionIndex& index, std::function<void(std::string)> failed)
 {
     // The newest asked for wins: a Stop or Leave of its library, or another
     // edition, while this one is made ready takes its place, and this one
@@ -769,13 +742,13 @@ void Machine::play(Playing next, const signage::EditionIndex& index, std::functi
     };
     link::run_off_thread(
         this, editions_pool_, std::move(lay_out),
-        [this, turn, next = std::move(next), done = std::move(done)](Prepared prepared) mutable {
+        [this, turn, next = std::move(next), failed = std::move(failed)](Prepared prepared) mutable {
             if (turn != turn_) {
                 return;
             }
             preparing_ = false;
             if (!prepared.error.empty()) {
-                done(prepared.error);
+                failed(prepared.error);
                 if (prepared.lacking) {
                     go_on();
                 }
@@ -785,7 +758,7 @@ void Machine::play(Playing next, const signage::EditionIndex& index, std::functi
             // that takes its place, or by this one when none does.
             if (options_.player != nullptr && updater_->state() != MachineUpdater::State::installing) {
                 if (auto why = show(*prepared.content, prepared.media); !why.empty()) {
-                    done(why);
+                    failed(why);
                     return;
                 }
             }
@@ -794,7 +767,6 @@ void Machine::play(Playing next, const signage::EditionIndex& index, std::functi
             qCInfo(lc_machine).noquote() << QStringLiteral("Playing \"%1\", sent by %2")
                                                 .arg(q(next.name), q(next.from_name));
             now_playing(std::move(next));
-            done({});
         });
 }
 
