@@ -2396,6 +2396,26 @@ TEST_CASE("Settings > Bibles follows the translations as they come and go", "[ui
         5000));
 }
 
+// An import that ends meanwhile picks the Bible it brought.
+TEST_CASE("Settings > Bibles deletes the translation it asked about", "[ui][settings]")
+{
+    SampleFacade facade;
+    const qint64 other = facade.bible_repo()->import_bible("Another Bible", "", {});
+    facade.bibles()->refresh_bibles();
+    OperatorUi ui(facade);
+    QQuickItem* settings = ui.open_settings("bibles");
+    QObject* state = need_qml_object(settings, "SettingsBiblesState");
+
+    call(state, "beginDeleteBible", QVariant::fromValue(static_cast<qint64>(facade.lib.bible)));
+    REQUIRE(state->setProperty("importRequest", 1));
+    emit facade.bibles()->bibleImported(1, {{QStringLiteral("id"), other}});
+    REQUIRE(state->property("selectedBibleId").toLongLong() == other);
+    call(need(seventhslide::test::dialog_titled(settings, QStringLiteral("Delete translation"))), "submit");
+
+    CHECK_FALSE(facade.bible_repo()->get(facade.lib.bible));
+    CHECK(facade.bible_repo()->get(other));
+}
+
 TEST_CASE("Settings > Bibles: abbreviation, search and switching one off", "[ui][settings]")
 {
     SampleFacade facade;

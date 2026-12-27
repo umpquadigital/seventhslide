@@ -155,8 +155,9 @@ ModalWindow {
                 root.failedClosed(error)
         }
         onDeleteAsked: function (message) {
+            const id = bibleState.selectedBibleId
             confirm.askThen(qsTr("Delete translation"), qsTr("Delete"), true, message,
-                            () => bibleState.performDeleteBible(bibleState.selectedBibleId))
+                            () => bibleState.performDeleteBible(id))
         }
         onImportAsked: bibleDialog.open()
     }

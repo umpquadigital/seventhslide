@@ -27,7 +27,7 @@ QtObject {
     /// A result to show: an error, or "" to clear the last one.
     signal reported(string error)
     /// Deleting the open translation needs the operator's word. On yes, call
-    /// performDeleteBible(selectedBibleId).
+    /// performDeleteBible with the id picked when this was sent.
     signal deleteAsked(string message)
     /// The operator wants to pick a file to import; pass it to importBible.
     signal importAsked()
