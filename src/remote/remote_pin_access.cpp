@@ -1,8 +1,6 @@
 // What the web remote may do, and the one check of what anyone may.
 //
-// The list is what the bundled client (src/remote/web/js) does, and no more.
-// tests/remote_web/commands.mjs holds the commands to the client's source, and
-// a test holds the list to fixtures/remote/pin_access.json.
+// tests/remote_web/commands.mjs holds the list's commands to the client's source.
 
 #include <seventhslide/remote/remote_access.hpp>
 #include <seventhslide/util/enum_names.hpp>

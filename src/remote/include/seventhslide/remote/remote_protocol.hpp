@@ -3,11 +3,6 @@
 // Wire protocol - the command whitelist, what each section and each event
 // holds, and the message builders.
 //
-// The table below is the security boundary as well as the scope boundary. The
-// app has hundreds of Q_INVOKABLEs; a client may reach the commands listed
-// here and nothing else. Dispatch is by explicit table lookup - never by
-// reflection over the metaobject.
-//
 // Everything in this file is a pure function of a bridge, so it tests against a
 // fake with no sockets.
 
@@ -17,6 +12,7 @@
 #include <chrono>
 #include <cstddef>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -72,7 +68,8 @@ struct CommandSpec {
     std::string_view description;
 };
 
-/// The whitelist: one entry per Command, in Command order.
+/// The whitelist, and the security boundary: a client may reach these commands
+/// and nothing else. One entry per Command, in Command order.
 [[nodiscard]] const std::vector<CommandSpec>& command_table();
 [[nodiscard]] const CommandSpec& command_spec(Command command);
 /// Null when ``name`` is not whitelisted.
@@ -170,8 +167,7 @@ struct DecodedMessage {
 
 /// The events a ``subscribe`` message names.
 struct Subscription {
-    /// Each once, in the order first named.
-    std::vector<Event> events;
+    std::set<Event> events;
     /// Client-facing reason (``invalid_args``) when the message names none
     /// rightly; then ``events`` is empty.
     std::string error;

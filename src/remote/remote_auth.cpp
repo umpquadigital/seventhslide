@@ -59,13 +59,13 @@ bool Auth::check_pin(const QString& candidate) const
     return constant_time_equal(digest(candidate), digest(pin_));
 }
 
-QString Auth::mint_token()
+QString Auth::mint_token(std::chrono::seconds ttl)
 {
     const QString token = QString::fromStdString(crypto::to_hex(crypto::random_bytes(32)));
     if (tokens_.size() >= k_max_tokens) {
         tokens_.erase(std::min_element(tokens_.begin(), tokens_.end()));
     }
-    tokens_.insert(token, now_() + ttl_);
+    tokens_.insert(token, now_() + ttl);
     return token;
 }
 

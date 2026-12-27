@@ -25,8 +25,7 @@
 
 namespace seventhslide::remote {
 
-/// The app's tokens, as the server reaches them: both, or neither, and then
-/// no token is known.
+/// The app's tokens, as the server reaches them.
 struct Tokens {
     /// The token whose secret this is; none for one that is not a token's.
     /// Looks only: it notes no use.

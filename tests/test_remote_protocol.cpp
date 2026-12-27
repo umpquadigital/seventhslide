@@ -475,7 +475,7 @@ TEST_CASE("Protocol: a subscription names events there are, or says which it doe
     };
     const protocol::Subscription two = read(R"(["slide.changed", "item.live", "slide.changed"])");
     CHECK(two.error.empty());
-    CHECK(two.events == std::vector<Event>{Event::SlideChanged, Event::ItemLive});
+    CHECK(two.events == std::set<Event>{Event::SlideChanged, Event::ItemLive});
 
     const protocol::Subscription none = read("[]");
     CHECK(none.error.empty());
@@ -483,7 +483,7 @@ TEST_CASE("Protocol: a subscription names events there are, or says which it doe
 
     for (const protocol::EventSpec& spec : protocol::event_table()) {
         const std::string name(event_name(spec.event));
-        CHECK(protocol::read_subscription(nlohmann::json::array({name})).events == std::vector<Event>{spec.event});
+        CHECK(protocol::read_subscription(nlohmann::json::array({name})).events == std::set<Event>{spec.event});
     }
 
     for (const char* text : {R"("item.live")", R"({"item.live": true})", "null", "3",

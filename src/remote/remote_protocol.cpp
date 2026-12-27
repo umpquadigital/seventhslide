@@ -557,9 +557,7 @@ DecodedMessage decode_client_message(std::string_view text)
         msg.args = *args;
     }
     // Kept as sent too: read_subscription says what is wrong with it.
-    if (const auto* events = json::find(doc, "events"); events != nullptr) {
-        msg.events = *events;
-    }
+    msg.events = doc.value("events", nlohmann::json());
     if (const auto* on = json::find(doc, "on"); on != nullptr && on->is_boolean()) {
         msg.on = on->get<bool>();
     }
@@ -579,9 +577,7 @@ Subscription read_subscription(const nlohmann::json& names)
             // A typing mistake does not go unseen, as with arguments.
             return {{}, "No event is named \"" + text + "\"."};
         }
-        if (std::ranges::find(out.events, *event) == out.events.end()) {
-            out.events.push_back(*event);
-        }
+        out.events.insert(*event);
     }
     return out;
 }

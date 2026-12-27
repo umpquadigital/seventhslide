@@ -34,7 +34,7 @@ class Auth {
 public:
     using Clock = std::chrono::steady_clock;
 
-    /// How long an issued token stays valid, unless set_token_ttl says.
+    /// How long a token stays valid, unless mint_token is told otherwise.
     static constexpr std::chrono::seconds k_token_ttl{12 * 60 * 60};
     /// Tokens held at once. Minting one more drops the one that ends first.
     static constexpr int k_max_tokens = 64;
@@ -60,10 +60,8 @@ public:
     /// time, so a timing observer learns nothing about the prefix.
     [[nodiscard]] bool check_pin(const QString& candidate) const;
 
-    /// How long tokens minted from now on stay valid.
-    void set_token_ttl(std::chrono::seconds ttl) noexcept { ttl_ = ttl; }
-
-    [[nodiscard]] QString mint_token();
+    /// A new token, which stays valid for ``ttl``.
+    [[nodiscard]] QString mint_token(std::chrono::seconds ttl = k_token_ttl);
     /// End every token issued: the web remote was turned off.
     void forget_tokens() { tokens_.clear(); }
     /// True when the token is known and has not ended.
@@ -92,7 +90,6 @@ private:
 
     std::function<Clock::time_point()> now_;
     QString pin_;
-    std::chrono::seconds ttl_ = k_token_ttl;
     QHash<QString, Clock::time_point> tokens_;  ///< token -> when it ends
     /// By http::sender_key. An entry is made only by a wrong PIN that was
     /// allowed, so with failures_ this holds at most an hour's allowance.

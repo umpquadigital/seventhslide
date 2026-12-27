@@ -69,8 +69,7 @@ TEST_CASE("Auth: a token ends when Auth's clock has run its lifetime", "[remote]
     // The clock the rate limit reads, not the computer's: setting the
     // computer's clock neither ends a token early nor keeps it longer.
     Clocked c;
-    c.auth.set_token_ttl(1h);
-    const QString token = c.auth.mint_token();
+    const QString token = c.auth.mint_token(1h);
     CHECK(c.auth.token_remaining(token) == Auth::Clock::duration(1h));
     c.now += 1h - 1s;
     CHECK(c.auth.valid_token(token));

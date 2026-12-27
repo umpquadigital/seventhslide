@@ -1,13 +1,5 @@
 // The HTTP routes: the web remote's page, and the public API under /api/v1/
 // (docs/API.md).
-//
-// A client that follows the show does so on the WebSocket. Over HTTP it signs
-// in, pages through the library and fetches thumbnails, and one that cannot
-// keep a socket runs single commands and reads the state now and then.
-//
-// A request with a token (``Authorization: Bearer``) may come from any page. Any
-// other is the web remote's, which only this server's own page may make: a
-// browser would send this device's cookie from any page.
 
 #include <seventhslide/remote/remote_http_util.hpp>
 #include <seventhslide/remote/remote_protocol.hpp>
@@ -20,6 +12,7 @@
 #include <seventhslide/util/find.hpp>
 #include <seventhslide/util/strings.hpp>
 
+#include <QByteArray>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -305,7 +298,12 @@ void RemoteServer::register_asset_routes()
         serve(QString::fromLatin1(route.path), file_at(QString::fromLatin1(route.file)));
     }
     for (const char* path : {"/", "/index.html"}) {
-        serve(QString::fromLatin1(path), [this] { return index_page(); });
+        serve(QString::fromLatin1(path), [this] {
+            const QString file = QStringLiteral("index.html");
+            const QByteArray sprite = QByteArray::fromStdString(bridge_.glyph_sprite());
+            return QHttpServerResponse(http::mime_for(file),
+                                       read_asset(file).replace("<!-- glyphs -->", sprite));
+        });
     }
     // The client's modules (index.html loads js/main.js, which imports the
     // rest) and its stylesheets: every file the resources hold there, at its
@@ -317,15 +315,6 @@ void RemoteServer::register_asset_routes()
             serve(QLatin1Char('/') + file, file_at(file));
         }
     }
-}
-
-QHttpServerResponse RemoteServer::index_page()
-{
-    if (index_html_.isEmpty()) {
-        const QByteArray sprite = QByteArray::fromStdString(bridge_.glyph_sprite());
-        index_html_ = read_asset(QStringLiteral("index.html")).replace("<!-- glyphs -->", sprite);
-    }
-    return QHttpServerResponse(http::mime_for(QStringLiteral("index.html")), index_html_);
 }
 
 void RemoteServer::register_api_routes()
@@ -412,7 +401,8 @@ void RemoteServer::register_api_routes()
         QHttpServerResponse response = http::json_response(nlohmann::json{{"ok", true}});
         QHttpHeaders headers = response.headers();
         headers.append(QHttpHeaders::WellKnownHeader::SetCookie,
-                       QString::fromLatin1(http::k_cookie_name) + "=" + auth_.mint_token()
+                       QString::fromLatin1(http::k_cookie_name) + "="
+                           + auth_.mint_token(cfg_.token_ttl)
                            + "; Path=/; HttpOnly; SameSite=Strict; Max-Age="
                            + QString::number(cfg_.token_ttl.count()));
         response.setHeaders(std::move(headers));
@@ -706,7 +696,7 @@ QFuture<QHttpServerResponse> RemoteServer::serve_thumb(const QHttpServerRequest&
     if (const auto waiting = waiting_.find(key); waiting != waiting_.end()) {
         return add_waiter(waiting->second);  // that encode answers this one too
     }
-    // The bridge draws these here, on the GUI thread, so every miss queues
+    // The bridge prepares these here, on the GUI thread, so every miss queues
     // for the budget and is drawn in turn (render_waiting).
     const bool budgeted = r.kind == "output" || r.kind == "freeform";
     if (budgeted && render_queue_.size() >= cfg_.max_waiting_renders) {
@@ -723,32 +713,15 @@ QFuture<QHttpServerResponse> RemoteServer::serve_thumb(const QHttpServerRequest&
     return answer;
 }
 
-bool RemoteServer::take_render()
-{
-    const auto now = std::chrono::steady_clock::now();
-    const auto earned = (now - render_refilled_) / cfg_.render_interval;
-    if (earned > 0) {
-        render_refilled_ += earned * cfg_.render_interval;
-        render_tokens_ = static_cast<int>(
-            std::min<decltype(earned)>(cfg_.render_burst, render_tokens_ + earned));
-    }
-    if (render_tokens_ <= 0) {
-        return false;
-    }
-    --render_tokens_;
-    return true;
-}
-
 void RemoteServer::render_waiting()
 {
-    while (!render_queue_.empty() && take_render()) {
+    while (!render_queue_.empty() && render_tokens_ > 0) {
+        --render_tokens_;
         ThumbDraw next = std::move(render_queue_.front());
         render_queue_.pop_front();
         draw(next);
     }
-    if (render_queue_.empty()) {
-        render_timer_.stop();
-    } else if (!render_timer_.isActive()) {
+    if (render_tokens_ < cfg_.render_burst && !render_timer_.isActive()) {
         render_timer_.start();
     }
 }
@@ -769,7 +742,7 @@ void RemoteServer::draw(const ThumbDraw& job)
     }
     // By value: ``job`` is gone when these run.
     encode_pool_.start([this, key = job.key, revision = job.revision,
-                        generation = thumb_generation_, encode = std::move(pending.encode)] {
+                        encode = std::move(pending.encode)] {
         ThumbResult thumb;
         try {
             thumb = encode();
@@ -781,10 +754,7 @@ void RemoteServer::draw(const ThumbDraw& job)
         // still queued at destruction is dropped with it.
         QMetaObject::invokeMethod(
             this,
-            [this, key, revision, generation, thumb = std::move(thumb)] {
-                if (generation != thumb_generation_) {
-                    return;  // stop() dropped the cache and the requests meanwhile
-                }
+            [this, key, revision, thumb = std::move(thumb)] {
                 thumbs_.put(key, thumb);
                 answer_waiting(key, [&] { return thumb_response(thumb, revision); });
             },
