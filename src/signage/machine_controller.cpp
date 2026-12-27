@@ -1,5 +1,7 @@
 #include "machine_controller.hpp"
 
+#include "qvariant_json.hpp"
+
 #include <seventhslide/sync/member_list.hpp>
 #include <seventhslide/version.hpp>
 
@@ -92,18 +94,7 @@ bool MachineController::joined() const
 
 QVariantMap MachineController::library() const
 {
-    const auto lib = machine_.status().value("library", nlohmann::json());
-    if (!lib.is_object()) {
-        return {};
-    }
-    QStringList connected;
-    for (const auto& who : lib.value("connected", nlohmann::json::array())) {
-        connected << QString::fromStdString(who.get<std::string>());
-    }
-    return {{QStringLiteral("uid"), QString::fromStdString(lib.value("uid", std::string()))},
-            {QStringLiteral("name"), QString::fromStdString(lib.value("name", std::string()))},
-            {QStringLiteral("removed"), lib.value("removed", false)},
-            {QStringLiteral("connected"), connected}};
+    return app::to_qvariant(machine_.status().at("library")).toMap();
 }
 
 bool MachineController::hasPin() const
