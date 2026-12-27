@@ -49,6 +49,12 @@ struct TwoStacks {
         REQUIRE(f.has_value());
         return *f;
     }
+
+    void show_image_on(const std::string& stack_id)
+    {
+        LiveMediaContent media{.kind = ContentKind::Image, .data = {{"filename", "pic.jpg"}}};
+        session.play_media(media, stack_id);
+    }
 };
 
 /// Two outputs: a song live on Main, and a Top stack that has never shown
@@ -63,12 +69,6 @@ struct Show : TwoStacks {
         const Song song{.title = "Hymn", .lyrics = "---[Verse:1]---\nPraise\n",
                         .verse_order = "v1"};
         session.play_song(song, k_main);
-    }
-
-    void show_image_on(const std::string& stack_id)
-    {
-        LiveMediaContent media{.kind = ContentKind::Image, .data = {{"filename", "pic.jpg"}}};
-        session.play_media(media, stack_id);
     }
 };
 
@@ -119,7 +119,7 @@ TEST_CASE("A blanked output stays blank when a stack that never played goes live
 {
     Show show;
     REQUIRE(show.session.toggle_output_blank(k_projector));
-    show.show_image_on(show.top);
+    show.show_image_on(add_stack(show.session, "Lower thirds", "text"));
 
     const auto blanked = show.frame(k_projector);
     REQUIRE(blanked.stacked_below.size() == 1);
@@ -153,7 +153,7 @@ TEST_CASE("A frozen output keeps its picture when a stack that never played goes
 {
     Show show;
     REQUIRE(show.session.toggle_output_freeze(k_projector));
-    show.show_image_on(show.top);
+    show.show_image_on(add_stack(show.session, "Lower thirds", "text"));
 
     auto projector = show.frame(k_projector);
     CHECK(projector.is_frozen);
@@ -165,58 +165,6 @@ TEST_CASE("A frozen output keeps its picture when a stack that never played goes
     projector = show.frame(k_projector);
     CHECK_FALSE(projector.is_frozen);
     CHECK(shows_image(projector));
-}
-
-TEST_CASE("Global blank and freeze hold when a stack that never played goes live", "[session][display]")
-{
-    Show show;
-    const auto lifted = [&show] {
-        for (const char* output : {k_projector, k_stage}) {
-            INFO(output);
-            const auto frame = show.frame(output);
-            CHECK_FALSE(frame.is_blank);
-            CHECK_FALSE(frame.is_frozen);
-            CHECK(shows_image(frame));
-        }
-    };
-
-    SECTION("blank")
-    {
-        show.session.set_global_blank(true);
-        show.show_image_on(show.top);
-        CHECK(fully_blank(show.frame(k_projector)));
-        CHECK(fully_blank(show.frame(k_stage)));
-        show.session.set_global_blank(false);
-        lifted();
-    }
-    SECTION("freeze")
-    {
-        show.session.set_global_freeze(true);
-        show.show_image_on(show.top);
-        for (const char* output : {k_projector, k_stage}) {
-            INFO(output);
-            const auto frame = show.frame(output);
-            CHECK(frame.is_frozen);
-            CHECK_FALSE(shows_image(frame));
-            CHECK(lyrics(frame) == "Praise");
-        }
-        show.session.set_global_freeze(false);
-        lifted();
-    }
-}
-
-TEST_CASE("Blank and freeze hold on a stack added during the service", "[session][display]")
-{
-    Show show;
-    REQUIRE(show.session.toggle_output_blank(k_projector));
-    REQUIRE(show.session.toggle_output_freeze(k_stage));
-
-    show.show_image_on(add_stack(show.session, "Lower thirds", "text"));
-
-    CHECK(fully_blank(show.frame(k_projector)));
-    const auto stage = show.frame(k_stage);
-    CHECK(stage.is_frozen);
-    CHECK_FALSE(shows_image(stage));
 }
 
 TEST_CASE("A frozen output keeps a layer whose stack is cleared while frozen", "[session][display]")
@@ -355,16 +303,20 @@ TEST_CASE("An output's button lifts a global blank or freeze on that output", "[
     Show show;
     show.session.set_global_blank(true);
     show.session.set_global_freeze(true);
+    show.show_image_on(show.top);
 
     REQUIRE(show.session.toggle_output_blank(k_projector));
     REQUIRE(show.session.toggle_output_freeze(k_projector));
-    show.show_image_on(show.top);
     CHECK(shows_image(show.frame(k_projector)));
     CHECK_FALSE(show.frame(k_projector).is_frozen);
     CHECK(fully_blank(show.frame(k_stage)));
     CHECK(show.frame(k_stage).is_frozen);
     CHECK_FALSE(show.session.global_blank());
     CHECK_FALSE(show.session.global_freeze());
+
+    REQUIRE(show.session.toggle_output_blank(k_stage));
+    CHECK_FALSE(shows_image(show.frame(k_stage)));
+    CHECK(lyrics(show.frame(k_stage)) == "Praise");
 }
 
 TEST_CASE("Clearing blank and freeze lifts every output's and every stack's", "[session][display]")
@@ -570,16 +522,13 @@ TEST_CASE("A blank takes background themes only: a Freeform slide's own and medi
 
     SECTION("a picture is over black")
     {
-        const LiveMediaContent media{.kind = ContentKind::Image, .data = {{"filename", "pic.jpg"}}};
-        show.session.play_media(media, k_main);
+        show.show_image_on(k_main);
     }
     SECTION("a Freeform slide has its own")
     {
         seventhslide::session::LiveFreeformContent live{
             .name = "Welcome",
             .document = seventhslide::freeform::make_document("Welcome", {k_projector})};
-        REQUIRE_FALSE(live.document.decks.empty());
-        REQUIRE_FALSE(live.document.decks.front().slides.empty());
         auto& own = live.document.decks.front().slides.front().background;
         own.kind = seventhslide::freeform::SlideBackgroundKind::Color;
         own.color = "#00ff00";
