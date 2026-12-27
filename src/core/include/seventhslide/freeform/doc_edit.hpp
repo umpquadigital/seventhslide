@@ -284,12 +284,6 @@ bool resize_output_deck(Document& doc, std::string_view output_id, geom::CanvasS
 /// ``fit_deck_to_canvas`` for every deck whose output is in ``canvases``.
 void fit_decks_to_canvases(Document& doc, const DeckCanvases& canvases);
 
-/// True when ``fit_decks_to_canvases`` would move nothing: every deck whose
-/// output is in ``canvases`` is already on that canvas, or the canvas is not
-/// usable.
-[[nodiscard]] bool decks_fit_canvases(const Document& doc, const DeckCanvases& canvases);
-
-
 /// Copy slide ``index``, all it has, to ``index + 1``. Simple: every deck.
 /// Line control: one deck, and the copy holds no lines.
 [[nodiscard]] EditResult duplicate_slide(Document& doc, int index,

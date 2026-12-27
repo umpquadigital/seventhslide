@@ -131,7 +131,6 @@ TEST_CASE("only a deck whose output names another valid canvas needs a fit", "[f
         // out-main matches, out-stage is not a usable canvas, out-gone is not listed.
         const freeform::DeckCanvases canvases{{"out-main", k_reference_canvas},
                                               {"out-stage", CanvasSize{0, 720}}};
-        REQUIRE(freeform::decks_fit_canvases(doc, canvases));
         const auto before = doc;
         freeform::fit_decks_to_canvases(doc, canvases);
         REQUIRE(doc == before);
@@ -141,12 +140,10 @@ TEST_CASE("only a deck whose output names another valid canvas needs a fit", "[f
     {
         const freeform::DeckCanvases canvases{{"out-main", k_reference_canvas},
                                               {"out-stage", CanvasSize{1280, 720}}};
-        REQUIRE_FALSE(freeform::decks_fit_canvases(doc, canvases));
         freeform::fit_decks_to_canvases(doc, canvases);
         REQUIRE(doc.decks[0].canvas == k_reference_canvas);
         REQUIRE(doc.decks[1].canvas == CanvasSize{1280, 720});
         REQUIRE(doc.decks[2].canvas == k_reference_canvas);
-        REQUIRE(freeform::decks_fit_canvases(doc, canvases));
     }
 }
 

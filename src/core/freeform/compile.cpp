@@ -135,11 +135,8 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
     const bool space =
         spaced && !model::plain_text(into).empty() && !model::plain_text(more.front()).empty();
     if (space) {
-        model::RichLine gap{{" ", {}}};
         const auto flags = line_flags(obj, upcoming);
-        gap.front().style.bold = flags.bold;
-        gap.front().style.italic = flags.italic;
-        gap.front().style.underline = flags.underline;
+        auto gap = layout::styled_line({{" ", {}}}, flags.bold, flags.italic, flags.underline);
         if (upcoming) {
             apply_upcoming_style(gap, obj);
         }
@@ -238,6 +235,8 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
         std::max(0.0, box.h - box.paragraph.margins.top - box.paragraph.margins.bottom);
     const double gap = layout::overlay_line_gap_px(box);
     double used = layout::lay_out_overlay(box, measurer).height;
+    auto probe = box;  // one cue at a time, without the gaps between the slide's own
+    probe.gaps_above.clear();
     for (int c = span.last_cue + 1, end = c; c < cues; c = end + 1) {
         auto lines = cue_lines(c, cues - 1, true, end);
         if (lines.empty()) {
@@ -246,21 +245,15 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
             }
             continue;
         }
-        const bool after_lines = !box.lines.empty();
-        // The box's gaps are for its lines so far, not for these.
-        std::vector<int> gaps;
-        std::swap(box.lines, lines);
-        std::swap(box.gaps_above, gaps);
-        const double h = layout::lay_out_overlay(box, measurer).height;
-        std::swap(box.lines, lines);
-        std::swap(box.gaps_above, gaps);
+        probe.lines = std::move(lines);
+        const double h = layout::lay_out_overlay(probe, measurer).height;
         const int room = gap_above(doc.cues[static_cast<std::size_t>(c)]);
-        const double added = (after_lines ? gap + room : 0.0) + h;
+        const double added = (box.lines.empty() ? 0.0 : gap + room) + h;
         if (used > 0 && used + added > box_h) {
             break;
         }
         used += added;
-        add_lines(std::move(lines), room);
+        add_lines(std::move(probe.lines), room);
         if (last_shown) {
             *last_shown = end;
         }
@@ -550,28 +543,27 @@ ResolvedText resolved_object_text(const Document& doc, const Deck& deck, int sli
     return {model::format_markup_lines(box.lines), std::move(box.gaps_above), std::move(box.paragraph)};
 }
 
-CompiledPlayback compile(const Document& doc,
+CompiledPlayback compile(Document doc,
                          layout::ITextMeasurer* measurer,
                          const std::set<std::string, std::less<>>* only_outputs)
 {
-    Document working = doc;
-    normalize(working);
+    normalize(doc);
 
     layout::ApproxTextMeasurer approx;
     layout::ITextMeasurer& measure = measurer ? *measurer : static_cast<layout::ITextMeasurer&>(approx);
 
     CompiledPlayback out;
-    out.line_control = working.line_control;
-    auto values = token_values(working);
+    out.line_control = doc.line_control;
+    auto values = token_values(doc);
     std::size_t copies_left = k_max_section_copies;
 
-    if (working.line_control) {
-        out.lines.reserve(working.cues.size());
-        out.line_labels.reserve(working.cues.size());
-        auto sections = cue_sections(working.cues);
+    if (doc.line_control) {
+        out.lines.reserve(doc.cues.size());
+        out.line_labels.reserve(doc.cues.size());
+        auto sections = cue_sections(doc.cues);
         out.verse_codes = std::move(sections.codes);
         out.verse_indices = std::move(sections.cue_section);
-        for (const auto& cue : working.cues) {
+        for (const auto& cue : doc.cues) {
             const auto code = cue_label_code(cue);
             // The line list reads a cue's words; chords are for its boxes. A cue
             // of a verse number alone reads as that.
@@ -582,7 +574,7 @@ CompiledPlayback compile(const Document& doc,
             out.line_labels.push_back(code);
         }
     } else {
-        const int n = working.decks.empty() ? 0 : working.decks.front().slide_count();
+        const int n = doc.decks.empty() ? 0 : doc.decks.front().slide_count();
         for (int i = 0; i < n; ++i) {
             const std::string label = std::to_string(i + 1);
             out.lines.push_back(label);
@@ -590,7 +582,7 @@ CompiledPlayback compile(const Document& doc,
         }
     }
 
-    for (const auto& deck : working.decks) {
+    for (const auto& deck : doc.decks) {
         if (only_outputs != nullptr && !only_outputs->contains(deck.output_id)) {
             continue;
         }
@@ -603,11 +595,11 @@ CompiledPlayback compile(const Document& doc,
             cs.background = slide.background;
             cs.background_transition = slide.background_transition
                 ? slide.background_transition
-                : working.background_transition;
+                : doc.background_transition;
             cs.objects.reserve(slide.objects.size());
             const int slide_index = static_cast<int>(cd.slides.size());
             SlideCompile at{
-                .doc = working,
+                .doc = doc,
                 .deck = deck,
                 .slide_index = slide_index,
                 .codes = out.verse_codes,

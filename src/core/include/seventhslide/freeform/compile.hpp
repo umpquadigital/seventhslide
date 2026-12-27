@@ -96,7 +96,7 @@ struct CompiledPlayback {
 /// ``only_outputs``: compile only the decks of these output ids (the outputs a
 /// build lays out); null compiles every deck.
 [[nodiscard]] CompiledPlayback compile(
-    const Document& doc,
+    Document doc,
     layout::ITextMeasurer* measurer = nullptr,
     const std::set<std::string, std::less<>>* only_outputs = nullptr);
 
