@@ -318,20 +318,16 @@ struct StyleWords {
 /// The face ``s`` is, all but its bytes; or why it is refused.
 [[nodiscard]] FontFileRead face_of(const Sfnt& s)
 {
-    FontFileRead read;
     if (!has_usable_tables(s)) {
-        read.refusal = k_damaged;
-        return read;
+        return {.refusal = std::string(k_damaged)};
     }
     if (!has_outlines(s)) {
-        read.refusal = "This font holds pictures of its letters and no outlines, so it cannot "
-                       "be drawn at any size.";
-        return read;
+        return {.refusal = "This font holds pictures of its letters and no outlines, so it cannot "
+                           "be drawn at any size."};
     }
     auto [family, style] = names_in(s.table("name"));
     if (family.empty() || has_control_character(family) || has_control_character(style)) {
-        read.refusal = "This font file does not say what the font is called.";
-        return read;
+        return {.refusal = "This font file does not say what the font is called."};
     }
     FontFileFace face;
     const auto words = read_style_words(family, style);
@@ -358,6 +354,7 @@ struct StyleWords {
     face.style = says_what_it_is ? std::move(style) : style_named(face.bold, face.italic);
     face.variable = !s.table("fvar").empty();
     face.extension = s.version == "OTTO" ? ".otf" : ".ttf";
+    FontFileRead read;
     read.faces.push_back(std::move(face));
     return read;
 }
@@ -456,9 +453,7 @@ struct Checked {
 
 [[nodiscard]] Checked refuse(std::string_view why)
 {
-    Checked refused;
-    refused.read.refusal = why;
-    return refused;
+    return {.read = {.refusal = std::string(why)}};
 }
 
 [[nodiscard]] Checked check_collection(std::string_view file)

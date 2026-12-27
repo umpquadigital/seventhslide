@@ -23,7 +23,7 @@ constexpr std::size_t k_title_bytes = 80;
 
 [[nodiscard]] std::string own_prefix()
 {
-    return "/static/" + std::string(model::k_freeform_media_subdir) + "/";
+    return std::string(model::k_static_prefix) + std::string(model::k_freeform_media_subdir) + "/";
 }
 
 [[nodiscard]] bool is_part_char(char c) noexcept
@@ -42,11 +42,6 @@ constexpr std::size_t k_title_bytes = 80;
         return {};
     }
     return "." + util::to_lower(extension);
-}
-
-[[nodiscard]] std::string fallback_title(canvas::MediaRefKind kind)
-{
-    return kind == canvas::MediaRefKind::Video ? "Video" : "Picture";
 }
 
 }  // namespace
@@ -212,9 +207,6 @@ namespace {
 /// theme's background. Empty for anything else, or for a file not here.
 fs::path media_ref_file(const fs::path& media_root, std::string_view ref, canvas::MediaRefKind kind)
 {
-    if (media_root.empty() || ref.empty()) {
-        return {};
-    }
     fs::path path;
     if (const auto own = own_media_of(ref)) {
         path = own_media_path(media_root, *own);
@@ -259,7 +251,7 @@ int take_own_media(Document& doc, std::string_view owner, const fs::path& media_
         } else {
             auto title = title_of ? title_of(ref, kind) : std::string();
             if (title.empty()) {
-                title = fallback_title(kind);
+                title = kind == canvas::MediaRefKind::Video ? "Video" : "Picture";
             }
             name = new_own_media_name(title, from.extension().string());
         }
