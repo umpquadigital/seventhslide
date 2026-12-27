@@ -254,7 +254,6 @@ private:
 
     const QString id_;
     ShowEngine& engine_;
-    const MediaController& media_;
     OpenLibrary& library_;
 
     std::unique_ptr<OutputListModel> outputs_model_;

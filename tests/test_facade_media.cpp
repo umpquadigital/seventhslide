@@ -575,7 +575,7 @@ TEST_CASE("A media file not here says what sync knows of it", "[app][media]")
     CHECK(e.value(QStringLiteral("text")).toString() == QStringLiteral("On its way to Church server"));
     CHECK(media->arrival(MediaKindQml::Image, QStringLiteral("f.png")).value(QStringLiteral("text")).toString()
           == QStringLiteral("On its way to another computer"));
-    CHECK(media->on_its_way("images/e.png"));
+    CHECK(facade.open_library().arrivals().on_its_way("images/e.png"));
     media->set_arrivals(arrivals);
     changed.clear();
 

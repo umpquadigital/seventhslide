@@ -7,7 +7,6 @@
 #include "advance_timer.hpp"
 #include "destinations_controller.hpp"
 #include "live_controller.hpp"
-#include "media_controller.hpp"
 #include "mixer_controller.hpp"
 #include "open_library.hpp"
 #include "output_list_model.hpp"
@@ -38,7 +37,6 @@ ShowConsole::ShowConsole(QString id,
     : QObject(parent)
     , id_(std::move(id))
     , engine_(engine)
-    , media_(tabs.media)
     , library_(library)
     , outputs_model_(std::make_unique<OutputListModel>(engine.session(), false, this))
     , outputs_on_model_(std::make_unique<OutputListModel>(engine.session(), true, this))
@@ -156,7 +154,7 @@ void ShowConsole::wire_controllers()
             &ShowConsole::mediaStateChanged);
     // What is live says what of it is still on its way, as that changes.
     connect(&engine_, &ShowEngine::composed, this, &ShowConsole::follow_live_arrivals);
-    connect(&media_, &MediaController::arrivalsChanged, this, &ShowConsole::follow_live_arrivals);
+    connect(&library_.arrivals(), &MediaArrivals::changed, this, &ShowConsole::follow_live_arrivals);
     for (auto* side : sides()) {
         wire_side(*side);
     }
@@ -310,9 +308,9 @@ void ShowConsole::follow_live_arrivals()
 {
     // Most of the time every file is here: nothing to look through.
     QVariantList arrivals;
-    if (media_.has_arrivals()) {
+    if (!library_.arrivals().empty()) {
         for (const auto& path : engine_.live_media()) {
-            auto arrival = media_.arrival_at(path);
+            auto arrival = library_.arrivals().at(path);
             if (!arrival.isEmpty()) {
                 arrival.insert(QStringLiteral("file"),
                                QString::fromStdString(std::string(model::media_basename(path))));

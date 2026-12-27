@@ -219,7 +219,9 @@ QString FontController::arrivingRemoveNote(const QString& family, const QStringL
         }
         std::erase_if(coming, [&](const std::string& path) { return !picked.contains(path); });
     }
-    if (std::ranges::none_of(coming, on_its_way_)) {
+    if (std::ranges::none_of(coming, [this](const std::string& path) {
+            return library_.arrivals().on_its_way(path);
+        })) {
         return {};
     }
     return tr("Its files are still on their way to this computer: the computers that have them "

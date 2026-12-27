@@ -120,7 +120,7 @@ void MediaController::files_arrived(db::MediaKind kind, const std::vector<std::s
         status.present = true;
         status.generation = files_generation_[k];
     }
-    arrivals_.arrived(paths);
+    library_.arrivals().arrived(paths);
     ++files_revision_;
     refresh_listing(kind, Reread::FoldersOnly);
     emit filesArrived();
@@ -180,7 +180,7 @@ MediaController::MediaController(OpenLibrary& library, QObject* parent)
         connect(this, &MediaController::changed, lib, &FolderLibrary::changed);
     }
     probe_pool_.setMaxThreadCount(1);
-    connect(&arrivals_, &MediaArrivals::changed, this, &MediaController::arrivalsChanged);
+    connect(&library_.arrivals(), &MediaArrivals::changed, this, &MediaController::arrivalsChanged);
     connect(&warmer_, &MediaThumbWarmer::videoThumbsMade, this,
             &MediaController::video_thumbs_made_for);
     connect(&warmer_, &MediaThumbWarmer::ownThumbsMade, this, &MediaController::own_media_arrived);
@@ -679,7 +679,7 @@ QString MediaController::arrivingDeleteNote(MediaKindQml::Kind kind, const QStri
                                             const QVariantList& folder_ids) const
 try {
     const auto mk = MediaKindQml::to_db(kind);
-    if (!mk || arrivals_.empty()) {
+    if (!mk || library_.arrivals().empty()) {
         return {};
     }
     std::set<std::string> names;
@@ -695,7 +695,7 @@ try {
     }
     const auto subdir = std::string(db::media_subdir(*mk)) + "/";
     const auto coming = std::ranges::count_if(names, [&](const std::string& fn) {
-        return !fn.empty() && on_its_way(subdir + fn);
+        return !fn.empty() && library_.arrivals().on_its_way(subdir + fn);
     });
     if (coming == 0) {
         return {};
@@ -720,11 +720,11 @@ QVariantMap MediaController::arrival(MediaKindQml::Kind kind, const QString& fil
                                      int /*revision*/) const
 {
     const auto mk = MediaKindQml::to_db(kind);
-    if (!mk || arrivals_.empty()) {
+    if (!mk || library_.arrivals().empty()) {
         return {};
     }
     const auto place = place_of(*mk, filename.toStdString());
-    return place ? arrival_at(place->sync_path) : QVariantMap{};
+    return place ? library_.arrivals().at(place->sync_path) : QVariantMap{};
 }
 
 QString MediaController::mediaFilePatterns(MediaKindQml::Kind kind) const

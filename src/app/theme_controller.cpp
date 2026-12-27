@@ -468,7 +468,7 @@ QString ThemeController::why_still_coming(const model::ThemeEntry& theme,
                                           const std::vector<std::string>& held) const
 {
     for (const auto& path : theme::shared_assets_not_here(theme, library_.media_root())) {
-        if (std::ranges::find(held, path) == held.end() && on_its_way_(path)) {
+        if (std::ranges::find(held, path) == held.end() && library_.arrivals().on_its_way(path)) {
             return tr("Its background is still on its way from another computer. Try again once it "
                       "has come, so this theme gets a copy of its own.");
         }

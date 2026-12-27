@@ -1092,11 +1092,12 @@ namespace {
 
 /// The library's files on their way from another computer among
 /// ``sync_paths`` (``images/<name>``) and ``fonts``' own.
-[[nodiscard]] QString still_coming(MediaController& media, const std::vector<std::string>& sync_paths,
-                                   const std::vector<db::LibraryFont>& fonts, const fs::path& media_root)
+[[nodiscard]] QString still_coming(const OpenLibrary& library,
+                                   const std::vector<std::string>& sync_paths,
+                                   const std::vector<db::LibraryFont>& fonts)
 {
     for (const auto& path : sync_paths) {
-        if (media.on_its_way(path)) {
+        if (library.arrivals().on_its_way(path)) {
             return ExportController::tr("Some of its pictures or videos are still on their way from another computer. "
                                          "Export once they have come.");
         }
@@ -1104,7 +1105,7 @@ namespace {
     for (const auto& font : fonts) {
         std::error_code ec;
         const auto sync_path = std::string(model::k_fonts_subdir) + "/" + font.filename;
-        if (!fs::exists(media_root / sync_path, ec) && media.on_its_way(sync_path)) {
+        if (!fs::exists(library.media_root() / sync_path, ec) && library.arrivals().on_its_way(sync_path)) {
             return ExportController::tr("The library's font “%1” is still on its way from another computer. "
                                          "Export once it has come, so any words in it are laid out in it.")
                 .arg(QString::fromStdString(font.family));
@@ -1238,7 +1239,7 @@ try {
     for (const auto& f : source.fonts) {
         named_fonts.push_back(f.font);
     }
-    if (const auto coming = still_coming(media_, missing, named_fonts, index.media_root); !coming.isEmpty()) {
+    if (const auto coming = still_coming(open_library_, missing, named_fonts); !coming.isEmpty()) {
         return refuse(coming);
     }
     for (const auto& [ref, media] : source.media) {
@@ -1317,7 +1318,7 @@ try {
             }
         }
     }
-    if (const auto coming = still_coming(media_, sync_paths, job->fonts, job->media.media_root); !coming.isEmpty()) {
+    if (const auto coming = still_coming(open_library_, sync_paths, job->fonts); !coming.isEmpty()) {
         return refuse(coming);
     }
     return start(job->file.parent_path(), [job, &previews = previews_](const ExportProgress& progress) {

@@ -512,9 +512,6 @@ void SessionFacade::wire_show(ShowConsole& show)
 {
     connect(&show, &ShowConsole::errorOccurred, this, &SessionFacade::errorOccurred);
     show.set_pointer_confinement(pointer_confinement_.get());
-    // A theme sharing a background still on its way waits for it, rather
-    // than share it for good.
-    show.themes()->set_on_its_way([this](const std::string& path) { return media_->on_its_way(path); });
     // A font waiting for nothing to be live tries again whenever that may
     // have changed, in any show.
     connect(&show, &ShowConsole::sessionChanged, fonts_.get(), &FontController::retry_waiting);
@@ -584,7 +581,6 @@ void SessionFacade::wire_controllers()
             reload_program();
         }
     });
-    programs_->set_still_coming([this](const std::string& path) { return media_->on_its_way(path); });
     report_errors(*freeform_library_);
     report_errors(*web_library_);
     report_errors(*live_library_);
@@ -665,8 +661,6 @@ void SessionFacade::wire_controllers()
     // A font changing under text moves it, so that waits until nothing is
     // live in any show: fonts are the whole program's.
     fonts_->set_may_reload([this] { return !anything_live_in_any_show(); });
-    // Removing a font still coming says so.
-    fonts_->set_on_its_way([this](const std::string& path) { return media_->on_its_way(path); });
     // The themes' revision and the Freeform tiles follow library_changed.
     connect(fonts_.get(), &FontController::fontsReloaded, this, [this] {
         for (auto* show : shows()) {
