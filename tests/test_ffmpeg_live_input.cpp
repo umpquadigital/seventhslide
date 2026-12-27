@@ -63,7 +63,7 @@ TEST_CASE("A live input's picture and sound arrive, paced to real time", "[live]
                           [&] { ++told; }, sound);
     REQUIRE(wait_until([&] { return !input.frame().isNull(); }, 10000));
     CHECK(input.frame().size() == QSize(320, 180));
-    CHECK(input.stats().frame_rate == Catch::Approx(30.0));
+    CHECK(input.frame_rate() == Catch::Approx(30.0));
     CHECK(input.problem().empty());
 
     // Paced: about 30 pictures a second, not as fast as they can be made.
@@ -442,7 +442,6 @@ TEST_CASE("A capture device not plugged in is read once it is", "[live][ffmpeg]"
                           {}, sound);
     REQUIRE(wait_until([&] { return input.device_missing(); }, 5000));
     CHECK(input.frame().isNull());
-    CHECK(input.stats().size.isEmpty());
     {
         const std::lock_guard lock(fake->mu);
         fake->devices.push_back({"Test camera", "testsrc2=size=160x90:rate=30", {}});

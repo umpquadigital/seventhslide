@@ -10,7 +10,6 @@
 #include <seventhslide/render/bmd_runtime.hpp>
 
 #include <QImage>
-#include <QSize>
 #include <QString>
 
 #include <cstdint>
@@ -40,11 +39,6 @@ class BmdReceiver {
 public:
     using FrameReady = std::function<void()>;
 
-    struct Stats {
-        QSize size;
-        double frame_rate = 0.0;
-    };
-
     /// ``sound`` outlives this receiver, so a stack's strip can keep it
     /// across receivers.
     BmdReceiver(QString device_name, FrameReady on_frame, audio::StreamSource& sound);
@@ -55,7 +49,7 @@ public:
     /// Why not, or why there are no pictures (no signal); empty while there are.
     [[nodiscard]] QString problem() const;
     [[nodiscard]] QImage frame() const;
-    [[nodiscard]] Stats stats() const;
+    [[nodiscard]] double frame_rate() const;
 
     struct Impl;
 

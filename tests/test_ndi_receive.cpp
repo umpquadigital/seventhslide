@@ -74,15 +74,13 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
                        10000));
     CHECK(receiver.frame().size() == QSize(320, 180));
     CHECK(told > 0);
-    const auto stats = receiver.stats();
-    CHECK(stats.size == QSize(320, 180));
-    CHECK(stats.frame_rate > 0.0);
+    CHECK(receiver.frame_rate() > 0.0);
 
     // NDI's preview stream: smaller, at the source's frame rate.
     {
         NdiReceiver preview(name, {}, NdiReceiver::Bandwidth::Preview);
         REQUIRE(wait_until([&] { return !preview.frame().isNull(); }, 10000));
-        CHECK(preview.stats().frame_rate == stats.frame_rate);
+        CHECK(preview.frame_rate() == receiver.frame_rate());
     }
 
     // And its sound, each side at its level.

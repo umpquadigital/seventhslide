@@ -15,7 +15,6 @@
 #include <seventhslide/audio/stream_source.hpp>
 
 #include <QImage>
-#include <QSize>
 
 #include <chrono>
 #include <functional>
@@ -175,10 +174,6 @@ public:
         /// StampPacer.
         bool real_time = false;
     };
-    struct Stats {
-        QSize size;
-        double frame_rate = 0.0;
-    };
     using FrameReady = std::function<void()>;
 
     /// How long between tries of an input that cannot be read.
@@ -191,7 +186,7 @@ public:
 
     /// The latest picture (RGB32); null before one.
     [[nodiscard]] QImage frame() const;
-    [[nodiscard]] Stats stats() const;
+    [[nodiscard]] double frame_rate() const;
     /// Why there are no pictures (FFmpeg's words); empty while there are.
     [[nodiscard]] std::string problem() const;
     /// The device named by ``Spec::device`` was not found the last time it

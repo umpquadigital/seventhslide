@@ -492,7 +492,7 @@ struct FfmpegLiveInput::State {
     audio::StreamSource& sink_;
     mutable std::mutex mu_;
     QImage frame_;
-    Stats stats_;
+    double frame_rate_ = 0.0;
     std::string problem_;
     bool missing_ = false;
     std::atomic<bool> stop_{false};
@@ -541,10 +541,10 @@ QImage FfmpegLiveInput::frame() const
     return state_->frame_;
 }
 
-FfmpegLiveInput::Stats FfmpegLiveInput::stats() const
+double FfmpegLiveInput::frame_rate() const
 {
     std::lock_guard lock(state_->mu_);
-    return state_->stats_;
+    return state_->frame_rate_;
 }
 
 std::string FfmpegLiveInput::problem() const
@@ -580,7 +580,7 @@ std::optional<CaptureDevice> FfmpegLiveInput::State::find_device()
     missing_ = true;
     problem_.clear();
     frame_ = QImage();
-    stats_ = {};
+    frame_rate_ = 0.0;
     return std::nullopt;
 }
 
@@ -755,8 +755,7 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
                     {
                         std::lock_guard lock(mu_);
                         replaced = std::exchange(frame_, std::move(picture));
-                        stats_.size = QSize(w, h);
-                        stats_.frame_rate = rate.den > 0 ? av_q2d(rate) : 0.0;
+                        frame_rate_ = rate.den > 0 ? av_q2d(rate) : 0.0;
                         problem_.clear();
                     }
                     if (!replaced.isNull()) {

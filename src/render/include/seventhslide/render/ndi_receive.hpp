@@ -9,7 +9,6 @@
 #include <seventhslide/render/ndi_abi.hpp>
 
 #include <QImage>
-#include <QSize>
 
 #include <atomic>
 #include <functional>
@@ -55,12 +54,6 @@ public:
     /// Called on the receiving thread after each new picture.
     using FrameReady = std::function<void()>;
 
-    struct Stats {
-        QSize size;
-        /// As the source declares it; 0 before the first picture.
-        double frame_rate = 0.0;
-    };
-
     /// What is asked of the source: all of it, or the small preview stream
     /// NDI makes for multiviewers (a thumbnail's worth, little network).
     enum class Bandwidth { Full, Preview };
@@ -74,7 +67,8 @@ public:
     [[nodiscard]] bool available() const noexcept { return receiver_ != nullptr; }
     /// The latest picture (premultiplied ARGB32 or RGB32); null before one.
     [[nodiscard]] QImage frame() const;
-    [[nodiscard]] Stats stats() const;
+    /// As the source declares it; 0 before the first picture.
+    [[nodiscard]] double frame_rate() const;
     [[nodiscard]] audio::StreamSource& sound() noexcept { return sound_; }
 
 private:
@@ -89,7 +83,7 @@ private:
     std::vector<float> interleaved_;
     mutable std::mutex mu_;
     QImage frame_;
-    Stats stats_;
+    double frame_rate_ = 0.0;
     std::atomic<bool> stop_{false};
     std::thread thread_;
 };

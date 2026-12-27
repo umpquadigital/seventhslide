@@ -33,7 +33,7 @@ struct BmdReceiver::Impl final : public IDeckLinkInputCallback {
     std::atomic<ULONG> refs{1};
     mutable std::mutex mu;
     QImage frame;
-    Stats stats;
+    double frame_rate = 0.0;
     QString problem;
     std::vector<float> samples;
 
@@ -74,7 +74,7 @@ struct BmdReceiver::Impl final : public IDeckLinkInputCallback {
         BMDTimeScale scale = 0;
         if (mode->GetFrameRate(&duration, &scale) == S_OK && duration > 0) {
             std::lock_guard lock(mu);
-            stats.frame_rate = double(scale) / double(duration);
+            frame_rate = double(scale) / double(duration);
         }
         return S_OK;
     }
@@ -123,7 +123,6 @@ struct BmdReceiver::Impl final : public IDeckLinkInputCallback {
         {
             std::lock_guard lock(mu);
             frame = std::move(picture);
-            stats.size = QSize(w, h);
             problem.clear();
         }
         if (on_frame) {
@@ -222,10 +221,10 @@ QImage BmdReceiver::frame() const
     return impl_->frame;
 }
 
-BmdReceiver::Stats BmdReceiver::stats() const
+double BmdReceiver::frame_rate() const
 {
     std::lock_guard lock(impl_->mu);
-    return impl_->stats;
+    return impl_->frame_rate;
 }
 
 } // namespace seventhslide::render
