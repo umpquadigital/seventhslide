@@ -177,6 +177,7 @@ signals:
     void errorOccurred(const QString& message);
 
 private:
+    [[nodiscard]] const session::StackRuntime& shown() const;
     [[nodiscard]] session::StackRuntime* runtime_mut();
     /// The page's renderer; null outside web mode, or when the page is not
     /// drawn.
