@@ -49,10 +49,7 @@ public:
     [[nodiscard]] bool add(std::uint64_t bytes)
     {
         done_ += bytes;
-        if (!progress_) {
-            return true;
-        }
-        if (!progress_(std::min(done_, total_), total_)) {
+        if (progress_ && !progress_(std::min(done_, total_), total_)) {
             stopped_ = true;
         }
         return !stopped_;
@@ -177,9 +174,7 @@ WriteOutcome write_bundle(const BundleSource& source, const fs::path& file, cons
         }
     }
     for (const auto& font : source.fonts) {
-        if (paths.insert(font.path).second) {
-            total += size_of(font.path);
-        }
+        total += size_of(font.path);
     }
     total *= 2;
     Tally tally(progress, total);
@@ -233,7 +228,6 @@ WriteOutcome write_bundle(const BundleSource& source, const fs::path& file, cons
     }
     m.media_not_included.assign(missing_titles.begin(), missing_titles.end());
 
-    std::map<std::string, Packed, std::less<>> packed_fonts;
     for (const auto& font : source.fonts) {
         const auto hash = hash_file(font.path, tally, Naming::ByBytes);
         if (tally.stopped()) {
@@ -245,10 +239,9 @@ WriteOutcome write_bundle(const BundleSource& source, const fs::path& file, cons
             continue;
         }
         const auto entry = font_entry(hash->sha256, font.path.extension().string());
-        if (packed_fonts.contains(entry)) {
+        if (!packed.emplace(entry, Packed{font.path, *hash}).second) {
             continue;
         }
-        packed_fonts.emplace(entry, Packed{font.path, *hash});
         m.fonts.push_back({entry, font.font.family, font.font.style, font.font.bold, font.font.italic,
                            hash->size, hash->sha256});
     }
@@ -266,19 +259,13 @@ WriteOutcome write_bundle(const BundleSource& source, const fs::path& file, cons
         }
     }
 
-    std::vector<std::string> documents;
     for (std::size_t i = 0; i < source.items.size(); ++i) {
         const auto& item = source.items[i];
-        auto doc = item.document;
-        point_at_entries(doc, entry_of);
-        documents.push_back(doc.to_json().dump());
-        BundleItem listed;
-        listed.entry = item_entry(i + 1);
-        listed.preview = item.preview_png.empty() ? std::string() : preview_entry(i + 1);
-        listed.name = item.name;
-        listed.folder = item.folder;
-        listed.tags = item.tags;
-        m.items.push_back(std::move(listed));
+        m.items.push_back({.entry = item_entry(i + 1),
+                           .preview = item.preview_png.empty() ? std::string() : preview_entry(i + 1),
+                           .name = item.name,
+                           .folder = item.folder,
+                           .tags = item.tags});
     }
 
     outcome.media_not_included = m.media_not_included;
@@ -296,15 +283,17 @@ WriteOutcome write_bundle(const BundleSource& source, const fs::path& file, cons
         if (source.rundown && !zip.add(k_rundown_entry, to_json(*source.rundown).dump(2))) {
             return false;
         }
-        for (std::size_t i = 0; i < documents.size(); ++i) {
-            if (!zip.add(m.items[i].entry, documents[i])) {
+        for (std::size_t i = 0; i < source.items.size(); ++i) {
+            auto doc = source.items[i].document;
+            point_at_entries(doc, entry_of);
+            if (!zip.add(m.items[i].entry, doc.to_json().dump())) {
                 return false;
             }
             if (!m.items[i].preview.empty() && !zip.add(m.items[i].preview, source.items[i].preview_png)) {
                 return false;
             }
         }
-        if (!pack_all(zip, tally, packed) || !pack_all(zip, tally, packed_fonts)) {
+        if (!pack_all(zip, tally, packed)) {
             return false;
         }
         if (progress) {

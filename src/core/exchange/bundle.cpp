@@ -52,13 +52,9 @@ public:
 
     std::vector<std::string> labels(const char* key, std::size_t max = 200)
     {
-        std::vector<std::string> out;
-        for (const auto& v : list(key)) {
-            if (!v.is_string()) {
-                ok_ = false;
-                return {};
-            }
-            out.emplace_back(util::utf8_prefix(v.get_ref<const std::string&>(), max));
+        auto out = texts(key, std::string::npos);
+        for (auto& v : out) {
+            v.resize(util::utf8_prefix(v, max).size());
         }
         return out;
     }
@@ -112,7 +108,7 @@ public:
         return *v;
     }
 
-    std::vector<std::string> texts(const char* key, std::size_t max = 4096)
+    std::vector<std::string> texts(const char* key, std::size_t max)
     {
         std::vector<std::string> out;
         for (const auto& v : list(key)) {
@@ -140,9 +136,6 @@ public:
 private:
     [[nodiscard]] const json* find(const char* key) const
     {
-        if (!j_.is_object()) {
-            return nullptr;
-        }
         const auto it = j_.find(key);
         return it == j_.end() || it->is_null() ? nullptr : &*it;
     }

@@ -41,10 +41,6 @@ OutputMapping suggest_mapping(const std::vector<BundleOutput>& file, const std::
 {
     OutputMapping mapping(file.size());
     std::vector<bool> given(outputs.size(), false);
-    const auto give = [&](std::size_t from, std::size_t to) {
-        mapping[from] = outputs[to].id;
-        given[to] = true;
-    };
     const auto rule = [&](auto&& matches) {
         for (std::size_t f = 0; f < file.size(); ++f) {
             if (!mapping[f].empty()) {
@@ -52,7 +48,8 @@ OutputMapping suggest_mapping(const std::vector<BundleOutput>& file, const std::
             }
             for (const auto to : outputs_that_fit(file[f], outputs)) {
                 if (!given[to] && matches(file[f], outputs[to])) {
-                    give(f, to);
+                    mapping[f] = outputs[to].id;
+                    given[to] = true;
                     break;
                 }
             }
