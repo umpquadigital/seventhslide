@@ -90,9 +90,8 @@ void paint_picture(QPainter& painter, const QImage& picture, const QRectF& box,
     const QImage shown = recolored(picture, adjust.recolor, adjust.tint);
     painter.save();
     painter.setClipRect(box, Qt::IntersectClip);
-    const double transparency = std::clamp(adjust.transparency, 0.0, 1.0);
-    if (transparency > 0.0) {
-        painter.setOpacity(painter.opacity() * (1.0 - transparency));
+    if (adjust.transparency > 0.0) {
+        painter.setOpacity(painter.opacity() * (1.0 - adjust.transparency));
     }
     painter.drawImage(place.target, shown, place.source.translated(sx, sy));
     painter.restore();

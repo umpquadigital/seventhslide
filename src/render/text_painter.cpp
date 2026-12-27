@@ -416,8 +416,7 @@ void draw_chord_line(QPainter& painter,
     const double reach = line_reach(box.line) + 1.0 + canvas::effects_reach(box.effects);
     const auto& m = box.margins;
     return QRectF(box.x, box.y, box.width, box.height)
-        .adjusted(-std::max(0.0, m.left) - reach, -std::max(0.0, m.top) - reach,
-                  std::max(0.0, m.right) + reach, std::max(0.0, m.bottom) + reach);
+        .adjusted(-m.left - reach, -m.top - reach, m.right + reach, m.bottom + reach);
 }
 
 /// The text box drawn directly. Callers have checked it has lines and area.
@@ -448,17 +447,16 @@ void paint_text_content_live(QPainter& painter,
     }
 
     painter.save();
-    painter.setOpacity(painter.opacity() * std::clamp(box.opacity, 0.0, 1.0));
+    painter.setOpacity(painter.opacity() * box.opacity);
     // The box replaces the clip with everything it paints (its raster is
     // copied under the same clip: ElementPlacement::replace_clip), then the
     // frame behind the words, with its effects; then the words, clipped to
     // their rectangle, over their shadow.
     painter.setClipRect(body_bounds(box));
     // The frame is the element's rectangle: the words' plus the margins.
-    const QRectF outer = inner.adjusted(-std::max(0.0, box.margins.left),
-                                        -std::max(0.0, box.margins.top),
-                                        std::max(0.0, box.margins.right),
-                                        std::max(0.0, box.margins.bottom));
+    const auto& margins = box.margins;
+    const QRectF outer =
+        inner.adjusted(-margins.left, -margins.top, margins.right, margins.bottom);
     paint_rect_frame(painter, outer, box.fill, box.line, box.effects, picture);
 
     const QColor box_color = css_color_or(box.color, QColor(Qt::white));
@@ -531,9 +529,8 @@ void paint_overlay_box_live(QPainter& painter,
     // their shadow falls past it.
     const auto& margins = box.paragraph.margins;
     const QRectF outer(box.x, box.y, box.w, box.h);
-    const QRectF rect = outer.adjusted(std::max(0.0, margins.left), std::max(0.0, margins.top),
-                                       -std::max(0.0, margins.right),
-                                       -std::max(0.0, margins.bottom));
+    const QRectF rect =
+        outer.adjusted(margins.left, margins.top, -margins.right, -margins.bottom);
     const double reach = overlay_reach(box);
     const QColor color = css_color_or(box.font_color, QColor(Qt::white));
     // Box bold and italic are already on the runs; fitting the box may have
@@ -674,9 +671,7 @@ void paint_clock_object(QPainter& painter, const canvas::Object& clock,
                                             clock.bold, clock.italic, clock.underline));
 
     painter.save();
-    if (clock.opacity < 1.0) {
-        painter.setOpacity(std::clamp(painter.opacity() * clock.opacity, 0.0, 1.0));
-    }
+    painter.setOpacity(painter.opacity() * clock.opacity);
     // The clock's text is part of the box, so each second is its own raster.
     paint_overlay_box(painter, box, ctx);
     painter.restore();

@@ -79,7 +79,7 @@ void to_object_space(Target& target, const canvas::BoxFrame& box)
 
 void apply_object_transform(QPainter& painter, const canvas::BoxFrame& box)
 {
-    painter.setOpacity(painter.opacity() * std::clamp(box.opacity, 0.0, 1.0));
+    painter.setOpacity(painter.opacity() * box.opacity);
     to_object_space(painter, box);
 }
 

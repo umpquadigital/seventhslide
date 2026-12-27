@@ -111,10 +111,10 @@ void apply_scene_box_style(freeform::Object& obj, const SceneTextBoxStyle& box)
     // The body box's rectangle is its words'; the element's is that plus
     // the margins, which the object keeps as its own.
     const auto& m = box.margins;
-    obj.x = box.x - std::max(0.0, m.left);
-    obj.y = box.y - std::max(0.0, m.top);
-    obj.w = box.width + std::max(0.0, m.left) + std::max(0.0, m.right);
-    obj.h = box.height + std::max(0.0, m.top) + std::max(0.0, m.bottom);
+    obj.x = box.x - m.left;
+    obj.y = box.y - m.top;
+    obj.w = box.width + m.left + m.right;
+    obj.h = box.height + m.top + m.bottom;
     obj.paragraph.margins = m;
     obj.fill = box.fill;
     obj.line = box.line;
