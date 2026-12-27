@@ -146,8 +146,7 @@ TEST_CASE("Folders, Freeform documents and a folder's files move one row at a ti
     seventhslide::db::FreeformRepository freeform(db);
     std::vector<std::int64_t> documents;
     for (const auto* name : {"One", "Two", "Three"}) {
-        seventhslide::model::FreeformItem item;
-        item.name = name;
+        seventhslide::model::FreeformItem item{.name = name};
         documents.push_back(freeform.create_item(item));
     }
     db.exec("DELETE FROM sync_outbox");
@@ -207,12 +206,10 @@ TEST_CASE_METHOD(Sabbath, "A list numbered past what 32 bits hold still adds at 
     CHECK(db.query_int64("SELECT MAX(sort_order) FROM image_folder_items") > high);
 
     seventhslide::db::FreeformRepository freeform(db);
-    seventhslide::model::FreeformItem one;
-    one.name = "One";
+    seventhslide::model::FreeformItem one{.name = "One"};
     (void)freeform.create_item(one);
     db.exec("UPDATE freeform_items SET sort_order = " + std::to_string(high));
-    seventhslide::model::FreeformItem two;
-    two.name = "Two";
+    seventhslide::model::FreeformItem two{.name = "Two"};
     (void)freeform.create_item(two);
     const auto placed = db.query_int64("SELECT MAX(sort_order) FROM freeform_items");
     CHECK(placed > high);

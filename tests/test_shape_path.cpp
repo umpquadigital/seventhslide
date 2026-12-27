@@ -179,8 +179,7 @@ TEST_CASE("outlines reflow with the box instead of translating", "[geom][shape]"
 
 TEST_CASE("rounded corners stay circular in a lopsided box", "[geom][shape]")
 {
-    ShapeAdjust adjust;
-    adjust.corner = 0.25;
+    const ShapeAdjust adjust{.corner = 0.25};
     const auto path = build_shape_path(ShapeKind::RoundedRect, 800, 100, adjust);
     // radius = corner * min(w, h) = 25 on both axes, not 200 x 25.
     const auto pts = vertices(path);
@@ -193,8 +192,7 @@ TEST_CASE("rounded corners stay circular in a lopsided box", "[geom][shape]")
 
 TEST_CASE("zero corner radius degenerates to a plain rectangle", "[geom][shape]")
 {
-    ShapeAdjust adjust;
-    adjust.corner = 0.0;
+    const ShapeAdjust adjust{.corner = 0.0};
     const auto rounded = build_shape_path(ShapeKind::RoundedRect, 120, 80, adjust);
     const auto plain = build_shape_path(ShapeKind::Rectangle, 120, 80, adjust);
     REQUIRE(rounded == plain);
@@ -202,8 +200,7 @@ TEST_CASE("zero corner radius degenerates to a plain rectangle", "[geom][shape]"
 
 TEST_CASE("polygon and star vertex counts follow the points adjustment", "[geom][shape]")
 {
-    ShapeAdjust adjust;
-    adjust.points = 6;
+    const ShapeAdjust adjust{.points = 6};
     REQUIRE(vertices(build_shape_path(ShapeKind::Polygon, 200, 200, adjust)).size() == 6);
     // A star alternates outer and inner vertices.
     const auto star = vertices(build_shape_path(ShapeKind::Star, 200, 200, adjust));
@@ -234,8 +231,7 @@ TEST_CASE("arrow shaft and head track their adjustments", "[geom][shape]")
 
 TEST_CASE("double arrow heads do not overlap at max adjustment", "[geom][shape]")
 {
-    ShapeAdjust adjust;
-    adjust.head = 5.0; // clamped to 0.5
+    const ShapeAdjust adjust{.head = 5.0};  // clamped to 0.5
     const auto pts = vertices(build_shape_path(ShapeKind::DoubleArrow, 400, 200, adjust));
     REQUIRE(pts.size() == 10);
     REQUIRE(pts[1].x == Approx(200.0));
@@ -281,8 +277,7 @@ TEST_CASE("css_color parses functional notation", "[render][color]")
 
 TEST_CASE("shape painter fills the outline and leaves the outside alone", "[render][shape]")
 {
-    seventhslide::canvas::Fill fill;
-    fill.color = "#ff0000";
+    const seventhslide::canvas::Fill fill{.color = "#ff0000"};
     const QImage img = outline(ShapeKind::Ellipse, 100, 100, {}, fill, {});
     // Centre is inside the ellipse; the corner is not.
     REQUIRE(qRed(img.pixel(50, 50)) > 200);
@@ -303,11 +298,8 @@ TEST_CASE("A fill of kind none paints only the line, and a dashed line leaves ga
         return outline(ShapeKind::Rectangle, 180, 80, {}, fill, line, 10);
     };
 
-    Fill fill;
-    fill.color = "#0000ff";
-    Line line;
-    line.color = "#ff0000";
-    line.width = 4;
+    Fill fill{.color = "#0000ff"};
+    Line line{.color = "#ff0000", .width = 4};
 
     SECTION("solid fill and solid line")
     {
@@ -362,26 +354,12 @@ TEST_CASE("A fill of kind none paints only the line, and a dashed line leaves ga
 // The stage must paint through the same geometry as the audience output; these
 // pin the property wiring that makes that true.
 
-TEST_CASE("FreeformShapeItem paints the selected kind", "[app][shape]")
+TEST_CASE("FreeformShapeItem frames a text box as a rectangle, whatever outline it has stored",
+          "[app][shape]")
 {
     seventhslide::app::FreeformShapeItem item;
-    item.setWidth(100);
-    item.setHeight(100);
+    item.setSize({100, 100});
     auto obj = shape(ShapeKind::Ellipse, "rgba(255,0,0,1)");
-    show(item, obj);
-
-    const QImage ellipse = painted(item);
-    REQUIRE(qRed(ellipse.pixel(50, 50)) > 200);
-    // Outside the ellipse, inside the box.
-    REQUIRE(qRed(ellipse.pixel(2, 2)) < 40);
-
-    // A rectangle of the same box covers the corner the ellipse missed.
-    obj.shape_kind = ShapeKind::Rectangle;
-    show(item, obj);
-    REQUIRE(qRed(painted(item).pixel(2, 2)) > 200);
-
-    // A text box's frame is a rectangle, whatever outline it has stored.
-    obj.shape_kind = ShapeKind::Ellipse;
     obj.type = seventhslide::canvas::ObjectType::Text;
     show(item, obj);
     CHECK(qRed(painted(item).pixel(2, 2)) > 200);
@@ -434,10 +412,14 @@ TEST_CASE("FreeformShapeItem paints every part of a shape as an output does", "[
         obj.fill.gradient.angle = 30;
         obj.fill.gradient.stops = {{0.0, "#00ff00"}, {1.0, "#0000ff"}};
     }
+    SECTION("a closed line that nothing fills")
+    {
+        obj.shape_adjust.closed = true;
+        obj.fill.kind = FillKind::None;
+    }
 
     seventhslide::app::FreeformShapeItem item;
-    item.setWidth(240);
-    item.setHeight(160);
+    item.setSize({240, 160});
     REQUIRE(item.setProperty("padding", 20));
     show(item, obj);
     const QImage output = outline(obj.shape_kind, 200, 120, obj.shape_adjust, obj.fill, obj.line, 20);
@@ -445,49 +427,15 @@ TEST_CASE("FreeformShapeItem paints every part of a shape as an output does", "[
     CHECK(seventhslide::test::largest_diff(painted(item), output) <= 2);
 }
 
-TEST_CASE("FreeformShapeItem takes the fill's kind and the line's dash", "[app][shape]")
+TEST_CASE("FreeformShapeItem draws a glow out into its padding", "[app][shape]")
 {
     seventhslide::app::FreeformShapeItem item;
-    item.setWidth(200);
-    item.setHeight(100);
-    REQUIRE(item.setProperty("padding", 10));
-    auto obj = shape(ShapeKind::Rectangle, "#0000ff");
-    obj.line.color = "#ff0000";
-    obj.line.width = 6;
-    show(item, obj);
-
-    CHECK(qBlue(painted(item).pixel(100, 50)) > 200);
-    CHECK(red_along_top(painted(item)).first == 160);
-
-    // None: nothing fills, whatever the color.
-    obj.fill.kind = seventhslide::canvas::FillKind::None;
-    show(item, obj);
-    CHECK(qBlue(painted(item).pixel(100, 50)) < 40);
-
-    obj.line.dash = seventhslide::canvas::LineDash::Dash;
-    show(item, obj);
-    const int dashed = red_along_top(painted(item)).first;
-    CHECK(dashed > 40);
-    CHECK(dashed < 150);
-}
-
-TEST_CASE("FreeformShapeItem insets the shape box by its padding", "[app][shape]")
-{
-    seventhslide::app::FreeformShapeItem item;
-    item.setWidth(120);
-    item.setHeight(120);
+    item.setSize({120, 120});
     REQUIRE(item.setProperty("padding", 10));
     auto obj = shape(ShapeKind::Rectangle, "#ff0000");
     show(item, obj);
 
-    const QImage img = painted(item);
-    // The padding band stays background; the inset box is filled.
-    REQUIRE(qRed(img.pixel(4, 4)) < 40);
-    REQUIRE(qRed(img.pixel(60, 60)) > 200);
-    REQUIRE(qRed(img.pixel(115, 115)) < 40);
-
-    // A glow reaches out into it.
-    REQUIRE(qRed(img.pixel(60, 8)) < 40);
+    REQUIRE(qRed(painted(item).pixel(60, 8)) < 40);
     obj.effects.glow.on = true;
     obj.effects.glow.color = "#ff0000";
     show(item, obj);
@@ -498,8 +446,7 @@ TEST_CASE("FreeformShapeItem scales the border with the stage zoom", "[app][shap
 {
     const auto border_thickness = [](qreal scale) {
         seventhslide::app::FreeformShapeItem item;
-        item.setWidth(200);
-        item.setHeight(200);
+        item.setSize({200, 200});
         REQUIRE(item.setProperty("scaleFactor", scale));
         auto obj = shape(ShapeKind::Rectangle, "none");
         obj.line.color = "#ff0000";
@@ -533,8 +480,7 @@ TEST_CASE("A drawn outline goes through its points, curved where they are smooth
           "[geom][shape][drawn]")
 {
     using seventhslide::geom::SegmentKind;
-    ShapeAdjust adjust;
-    adjust.path = {{0, 0}, {1, 0}, {1, 1}};
+    ShapeAdjust adjust{.path = {{0, 0}, {1, 0}, {1, 1}}};
     // Open: two straight segments, its corners where they were put.
     auto path = build_shape_path(ShapeKind::Drawn, 200, 100, adjust);
     REQUIRE(path.subpaths.size() == 1);
@@ -581,15 +527,11 @@ TEST_CASE("A drawn shape keeps its points through its stored form", "[geom][shap
 
 TEST_CASE("An open outline paints no fill, and its end an arrow", "[render][shape][drawn]")
 {
-    ShapeAdjust adjust;
     // A V from the top left, down to the middle, up to the top right.
-    adjust.path = {{0, 0}, {0.5, 1}, {1, 0}};
-    seventhslide::canvas::Fill fill;
-    fill.color = "#ff0000";
-    seventhslide::canvas::Line line;
-    line.color = "#00ff00";
-    line.width = 4;
-    line.end = seventhslide::canvas::LineEnd::Arrow;
+    const ShapeAdjust adjust{.path = {{0, 0}, {0.5, 1}, {1, 0}}};
+    const seventhslide::canvas::Fill fill{.color = "#ff0000"};
+    const seventhslide::canvas::Line line{
+        .color = "#00ff00", .width = 4, .end = seventhslide::canvas::LineEnd::Arrow};
     const QImage img = outline(ShapeKind::Drawn, 200, 100, adjust, fill, line);
     // Inside the V: no fill.
     CHECK(qRed(img.pixel(100, 30)) < 40);
