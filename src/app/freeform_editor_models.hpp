@@ -125,7 +125,6 @@ class CanvasObjectModel : public QAbstractListModel {
     QML_ANONYMOUS
 public:
     enum Roles { ObjectRole = Qt::UserRole + 1 };
-    using QAbstractListModel::QAbstractListModel;
     [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;

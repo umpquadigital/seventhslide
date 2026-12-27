@@ -41,8 +41,6 @@ class MediaArrivals final : public QObject {
     Q_OBJECT
 
 public:
-    using QObject::QObject;
-
     /// What sync knows, in place of what it knew.
     void set(std::map<std::string, FileArrival> arrivals);
     /// What is on its way is held while something is live.

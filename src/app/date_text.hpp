@@ -26,8 +26,6 @@ class DateText : public QObject {
     Q_PROPERTY(QString dateSeparator READ dateSeparator CONSTANT)
 
 public:
-    using QObject::QObject;
-
     [[nodiscard]] static QString dateOrder();
     [[nodiscard]] static QString dateSeparator();
 

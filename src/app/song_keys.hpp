@@ -20,8 +20,6 @@ class SongKeys : public QObject {
     QML_SINGLETON
 
 public:
-    using QObject::QObject;
-
     /// A song with Key field ``key``, moved ``transpose`` semitones and
     /// named by ``spelling`` ("", "sharps" or "flats"), as the editor shows
     /// it:

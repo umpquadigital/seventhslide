@@ -32,8 +32,6 @@ class SongText : public QObject {
     Q_PROPERTY(QVariantList authorRoles READ authorRoles CONSTANT)
 
 public:
-    using QObject::QObject;
-
     [[nodiscard]] static QStringList verseTypes();
     [[nodiscard]] static QString defaultArrangementName();
     [[nodiscard]] static QString inheritAboveId();

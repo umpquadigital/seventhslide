@@ -48,8 +48,6 @@ public:
         bool operator==(const Row&) const = default;
     };
 
-    using QAbstractListModel::QAbstractListModel;
-
     [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;

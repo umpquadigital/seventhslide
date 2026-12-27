@@ -47,8 +47,6 @@ class SongPlayOrder : public QObject {
     Q_PROPERTY(QVariantList themeChips READ themeChips NOTIFY chipsChanged)
 
 public:
-    using QObject::QObject;
-
     [[nodiscard]] QStringList chips() const { return chips_; }
     void setChips(QStringList chips);
     [[nodiscard]] int picked() const { return picked_; }

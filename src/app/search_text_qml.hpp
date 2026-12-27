@@ -18,8 +18,6 @@ class SearchText : public QObject {
     QML_SINGLETON
 
 public:
-    using QObject::QObject;
-
     /// ``text`` holds ``query`` by the library search rule. An empty query
     /// matches everything.
     Q_INVOKABLE [[nodiscard]] bool matches(const QString& text, const QString& query) const;

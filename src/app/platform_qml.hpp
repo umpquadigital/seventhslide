@@ -25,8 +25,6 @@ class PlatformQml : public QObject {
     Q_PROPERTY(QString showFolderText READ showFolderText CONSTANT)
 
 public:
-    using QObject::QObject;
-
     [[nodiscard]] QString monoFamily() const;
     [[nodiscard]] QString showFolderText() const;
 

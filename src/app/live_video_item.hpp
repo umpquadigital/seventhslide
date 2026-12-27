@@ -15,9 +15,6 @@ class LiveVideoItem : public LiveFrameItem {
     Q_OBJECT
     QML_ELEMENT
 
-public:
-    using LiveFrameItem::LiveFrameItem;
-
 protected:
     void connect_show(ShowConsole& show) override;
 

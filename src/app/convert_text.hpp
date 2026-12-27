@@ -39,8 +39,6 @@ class ConvertText : public QObject {
     Q_PROPERTY(int maxHeight READ maxHeight CONSTANT)
 
 public:
-    using QObject::QObject;
-
     [[nodiscard]] static QList<int> heights();
     [[nodiscard]] static QList<int> frameRates();
     [[nodiscard]] static QList<int> audioBitrates();
