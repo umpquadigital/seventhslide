@@ -1858,9 +1858,7 @@ TEST_CASE("A theme's background video plays from the frames the outputs are give
     REQUIRE(facade.updateAppSettings({{QStringLiteral("autoplayVideos"), false}}).isEmpty());
     facade.library_show().live()->play_song(demo_song());
     REQUIRE(QTest::qWaitFor(playing, 5000));
-    REQUIRE(QTest::qWaitFor([&] {
-        return !facade.library_show().playback()->background_frame().isNull();
-    }, 5000));
+    REQUIRE(QTest::qWaitFor([&] { return !facade.library_show().playback()->background_frame().isNull(); }));
 
     // An output shown from now on has its picture before the next tick.
     CHECK(first_picture(facade).pixelColor(2, 2).blue() > 150);
@@ -2029,8 +2027,7 @@ TEST_CASE("A background video plays beside a content video an output leaves out"
     REQUIRE(facade.library_show().program()->videoMode());
     QTest::qWait(200);
     REQUIRE(background());
-    REQUIRE(QTest::qWaitFor(
-        [&] { return !facade.library_show().playback()->background_frame().isNull(); }, 5000));
+    REQUIRE(QTest::qWaitFor([&] { return !facade.library_show().playback()->background_frame().isNull(); }));
 
     // Pausing the video leaves the background moving.
     REQUIRE(facade.library_show().program()->mediaPause());

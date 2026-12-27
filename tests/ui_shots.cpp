@@ -561,8 +561,7 @@ void to_foot(QObject* page)
 /// Wait until the tools have been looked for and asked what they are.
 void tools_probed(SessionFacade& facade)
 {
-    REQUIRE(QTest::qWaitFor(
-        [&facade] { return facade.tools()->refreshed() && !facade.tools()->probing(); }, 5000));
+    REQUIRE(QTest::qWaitFor([&facade] { return facade.tools()->refreshed() && !facade.tools()->probing(); }));
 }
 
 /// One shot: what it is called, the window size, and the state it shows.
@@ -1111,12 +1110,10 @@ std::vector<Scene> main_window_scenes()
                      REQUIRE(mixer.setGainDb(QStringLiteral("stack"), lobby, -18.0).isEmpty());
                      REQUIRE(mixer.setMuted(QStringLiteral("stack"), lobby, true).isEmpty());
                      REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("Tone.wav")));
-                     REQUIRE(QTest::qWaitFor(
-                         [&] {
-                             return mixer.meter(seventhslide::audio::StripKind::Stack, "main")
-                                        .level_db[0] > -30.0f;
-                         },
-                         5000));
+                     REQUIRE(QTest::qWaitFor([&] {
+                         return mixer.meter(seventhslide::audio::StripKind::Stack, "main")
+                                    .level_db[0] > -30.0f;
+                     }));
                  }});
     s.push_back({"main_mixer_outputs", [](F& facade, OperatorUi&, const L&) {
                      add_stage(facade);
@@ -1176,13 +1173,11 @@ std::vector<Scene> main_window_scenes()
                      QQuickItem* row = need(seventhslide::test::visible_text_under(
                          menu->property("contentItem").value<QQuickItem*>(), QStringLiteral("Outputs")));
                      QTest::mouseMove(ui.window(), seventhslide::test::centre_of(row));
-                     REQUIRE(QTest::qWaitFor(
-                         [&ui] {
-                             return seventhslide::test::visible_text_under(
-                                        ui.window()->contentItem(), QStringLiteral("Horizontal"))
-                                    != nullptr;
-                         },
-                         5000));
+                     REQUIRE(QTest::qWaitFor([&ui] {
+                         return seventhslide::test::visible_text_under(
+                                    ui.window()->contentItem(), QStringLiteral("Horizontal"))
+                                != nullptr;
+                     }));
                  }});
     // Both panels horizontal, with one portrait output: in their default
     // column, then along the bottom.
@@ -1341,12 +1336,10 @@ std::vector<Scene> main_window_scenes()
                          -1, false);
                      facade.download()->downloadUrl(QStringLiteral("https://v.example/abc"), {},
                                                     QStringLiteral("Sunday Highlights"), -1, -1);
-                     REQUIRE(QTest::qWaitFor(
-                         [&facade] {
-                             return facade.convert()->progress() > 0.0
-                                    && facade.download()->progress() > 0.0;
-                         },
-                         5000));
+                     REQUIRE(QTest::qWaitFor([&facade] {
+                         return facade.convert()->progress() > 0.0
+                                && facade.download()->progress() > 0.0;
+                     }));
                      open_menu(ui, "jobsMenu");
                  }});
     s.push_back({"main_outputs_left", [](F&, OperatorUi& ui, const L&) {
@@ -2300,8 +2293,7 @@ std::vector<Scene> settings_scenes()
                                  .isEmpty());
                      ui.open_settings("remote");
                      QObject* state = state_of(ui, "AppSettingsDialog", "SettingsRemoteState");
-                     REQUIRE(QTest::qWaitFor(
-                         [&] { return !state->property("address").toString().isEmpty(); }, 5000));
+                     REQUIRE(QTest::qWaitFor([&] { return !state->property("address").toString().isEmpty(); }));
                  }});
     // The library's own timers.
     s.push_back({"settings_timers_open", [](F& facade, OperatorUi& ui, const L& lib) {

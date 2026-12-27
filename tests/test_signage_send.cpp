@@ -174,16 +174,14 @@ void offer(Peer& peer, const std::string& uid, const Send& send, const SigningKe
 Peer* connection_to(seventhslide::link::Link& from, const std::string& uid, const std::string& machine)
 {
     Peer* out = nullptr;
-    REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            for (auto* peer : from.peers()) {
-                if (peer->ready() && peer->machine_in(uid) == machine) {
-                    out = peer;
-                }
+    REQUIRE(seventhslide::test::wait_until([&] {
+        for (auto* peer : from.peers()) {
+            if (peer->ready() && peer->machine_in(uid) == machine) {
+                out = peer;
             }
-            return out != nullptr;
-        },
-        20000));
+        }
+        return out != nullptr;
+    }));
     return out;
 }
 
@@ -217,43 +215,39 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
     REQUIRE(newest != nullptr);
     CHECK(net.machine->playing()->send == newest->send.send.uid);
     CHECK(net.machine->playing()->from == net.host->node().identity(net.uid()).machine);
-    REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            const auto found = net.host->node().found_machines(net.uid());
-            if (!found.contains(net.id())) {
-                return false;
-            }
-            const auto playing = found.at(net.id()).status.value("playing", nlohmann::json());
-            return playing.is_object() && playing.value("edition", std::string()) == edition->hash;
-        },
-        20000));
+    REQUIRE(seventhslide::test::wait_until([&] {
+        const auto found = net.host->node().found_machines(net.uid());
+        if (!found.contains(net.id())) {
+            return false;
+        }
+        const auto playing = found.at(net.id()).status.value("playing", nlohmann::json());
+        return playing.is_object() && playing.value("edition", std::string()) == edition->hash;
+    }));
     // On its screen: the picture, over the whole output.
     REQUIRE(screens.player.engine() != nullptr);
     CHECK(screens.player.engine()->anything_live());
     CHECK(screens.player.engine()->session().organization_name() == "Grace");
-    REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            auto* window = screens.host.window(output);
-            if (window == nullptr) {
-                return false;
-            }
-            const auto image = window->snapshot();
-            if (image.isNull()) {
-                return false;
-            }
-            // The output's frame, 16:9, fitted in its window: its middle and
-            // each of its corners.
-            const QSize frame = QSize(16, 9).scaled(image.size(), Qt::KeepAspectRatio);
-            const QRect in(QPoint((image.width() - frame.width()) / 2, (image.height() - frame.height()) / 2), frame);
-            const QRect inset = in.adjusted(2, 2, -2, -2);
-            return std::ranges::all_of(std::vector<QPoint>{inset.center(), inset.topLeft(), inset.topRight(),
-                                                           inset.bottomLeft(), inset.bottomRight()},
-                                       [&](const QPoint& at) {
-                                           const auto px = image.pixel(at);
-                                           return qRed(px) > 200 && qGreen(px) < 60 && qBlue(px) < 60;
-                                       });
-        },
-        20000));
+    REQUIRE(seventhslide::test::wait_until([&] {
+        auto* window = screens.host.window(output);
+        if (window == nullptr) {
+            return false;
+        }
+        const auto image = window->snapshot();
+        if (image.isNull()) {
+            return false;
+        }
+        // The output's frame, 16:9, fitted in its window: its middle and
+        // each of its corners.
+        const QSize frame = QSize(16, 9).scaled(image.size(), Qt::KeepAspectRatio);
+        const QRect in(QPoint((image.width() - frame.width()) / 2, (image.height() - frame.height()) / 2), frame);
+        const QRect inset = in.adjusted(2, 2, -2, -2);
+        return std::ranges::all_of(std::vector<QPoint>{inset.center(), inset.topLeft(), inset.topRight(),
+                                                       inset.bottomLeft(), inset.bottomRight()},
+                                   [&](const QPoint& at) {
+                                       const auto px = image.pixel(at);
+                                       return qRed(px) > 200 && qGreen(px) < 60 && qBlue(px) < 60;
+                                   });
+    }));
     // Nobody at the machine opens a window again: Esc and the system's close
     // leave it open.
     {
@@ -330,17 +324,15 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
         repo.replace_entry_data(program.entries.front().id, {{"filename", "blue.png"}, {"title", "blue.png"}});
         CHECK(send_and_wait(net, edition_of(net, net.host->node(), program.uid, net.id())).empty());
         CHECK(net.machine->playing()->name == "During the service");
-        REQUIRE(seventhslide::test::wait_until(
-            [&] {
-                auto* window = screens.host.window(output);
-                const auto image = window != nullptr ? window->snapshot() : QImage();
-                if (image.isNull()) {
-                    return false;
-                }
-                const auto px = image.pixel(image.width() / 2, image.height() / 2);
-                return qBlue(px) > 200 && qRed(px) < 60 && qGreen(px) < 60;
-            },
-            20000));
+        REQUIRE(seventhslide::test::wait_until([&] {
+            auto* window = screens.host.window(output);
+            const auto image = window != nullptr ? window->snapshot() : QImage();
+            if (image.isNull()) {
+                return false;
+            }
+            const auto px = image.pixel(image.width() / 2, image.height() / 2);
+            return qBlue(px) > 200 && qRed(px) < 60 && qGreen(px) < 60;
+        }));
     }
     SECTION("sent a Stop, it plays nothing")
     {
@@ -415,13 +407,11 @@ TEST_CASE("A clock that follows a timer shows nothing on a machine, which has no
     CHECK(send_and_wait(net, edition_of(net, net.host->node(), program.uid, net.id())).empty());
 
     const seventhslide::scene::SceneFrame* frame = nullptr;
-    REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            auto* window = screens.host.window(QString::fromStdString(program.outputs.front().id));
-            frame = window != nullptr ? window->presenter()->current_frame() : nullptr;
-            return frame != nullptr && !frame->objects.empty();
-        },
-        20000));
+    REQUIRE(seventhslide::test::wait_until([&] {
+        auto* window = screens.host.window(QString::fromStdString(program.outputs.front().id));
+        frame = window != nullptr ? window->presenter()->current_frame() : nullptr;
+        return frame != nullptr && !frame->objects.empty();
+    }));
     REQUIRE(frame->objects.front().object);
     CHECK_FALSE(seventhslide::render::clock_face(*frame->objects.front().object,
                                                  {.clock_timers = frame->clock_timers.get()}));
@@ -460,12 +450,10 @@ TEST_CASE("A signage machine takes only the newest Send, sealed by an editor of 
     join_through(viewer, net.uid(), net.church.members().invite(Role::Viewer, k_expires, net.founded.admin),
                  net.host.key(), net.host->port());
     REQUIRE(settle_all({&net.church, &viewer}, net.host));
-    REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            auto* lib = net.machine->node().library(net.uid());
-            return lib != nullptr && seventhslide::sync::read_members(lib->store(), net.uid()).find("viewer") != nullptr;
-        },
-        20000));
+    REQUIRE(seventhslide::test::wait_until([&] {
+        auto* lib = net.machine->node().library(net.uid());
+        return lib != nullptr && seventhslide::sync::read_members(lib->store(), net.uid()).find("viewer") != nullptr;
+    }));
     offer(*from_server, net.uid(), send_of(net, mine.get(), "viewer"), viewer.me.key, mine);
     CHECK(taken_nothing());
 
@@ -515,12 +503,10 @@ TEST_CASE("A Send made on a computer the machine never reaches comes to it throu
     REQUIRE(settle_all({&net.church}, net.host));
 
     // The server has it, and hands it on.
-    REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            const auto newest = net.host->node().newest_send(net.uid(), net.id());
-            return newest && newest->send.send.uid == send.uid;
-        },
-        20000));
+    REQUIRE(seventhslide::test::wait_until([&] {
+        const auto newest = net.host->node().newest_send(net.uid(), net.id());
+        return newest && newest->send.send.uid == send.uid;
+    }));
     REQUIRE(seventhslide::test::wait_until(
         [&] { return net.machine->playing() && net.machine->playing()->send == send.uid; }, 30000));
     CHECK(net.machine->playing()->from == net.church.me.machine);
@@ -568,13 +554,11 @@ TEST_CASE("What one computer has not got of an edition comes from another that o
     const auto send = send_of(net, edition.get(), net.church.me.machine);
     offer(*from_server, net.uid(), send, net.church.me.key, edition);
     const auto progress = [&] { return net.machine->node().editions()->progress(net.uid()); };
-    REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            const auto now = progress();
-            return now.is_object() && now.value("parts", -1) == 0 && now.value("files", -1) == 1
-                   && !now.value("source", true);
-        },
-        20000));
+    REQUIRE(seventhslide::test::wait_until([&] {
+        const auto now = progress();
+        return now.is_object() && now.value("parts", -1) == 0 && now.value("files", -1) == 1
+               && !now.value("source", true);
+    }));
     CHECK_FALSE(net.machine->playing().has_value());
 
     offer(*from_church, net.uid(), send, net.church.me.key, edition);

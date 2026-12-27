@@ -76,16 +76,14 @@ TEST_CASE("A live input's picture and sound arrive, paced to real time", "[live]
     // Its sound, at its level (mono, on both sides at full level).
     std::vector<float> block(audio::k_block_frames * audio::k_channels);
     float loudest = 0.0f;
-    REQUIRE(wait_until(
-        [&] {
-            sound.read(block.data(), audio::k_block_frames);
-            loudest = 0.0f;
-            for (const float v : block) {
-                loudest = std::max(loudest, std::abs(v));
-            }
-            return loudest > 0.1f;
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        sound.read(block.data(), audio::k_block_frames);
+        loudest = 0.0f;
+        for (const float v : block) {
+            loudest = std::max(loudest, std::abs(v));
+        }
+        return loudest > 0.1f;
+    }));
     CHECK(loudest == Catch::Approx(0.125f).margin(0.01f));
 }
 
@@ -420,8 +418,7 @@ TEST_CASE("A capture device is looked for off the window's thread", "[live][ffmp
     since.start();
     tick.start(10);
     // None of that name: it waits for it to be plugged in.
-    REQUIRE(wait_until(
-        [&] { return receiver->problem().contains(QStringLiteral("to be plugged in")); }, 5000));
+    REQUIRE(wait_until([&] { return receiver->problem().contains(QStringLiteral("to be plugged in")); }));
     tick.stop();
     CHECK(longest < 1000);
     {

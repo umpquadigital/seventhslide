@@ -330,12 +330,10 @@ TEST_CASE("Theme gallery view: a card's Default chip makes it the default", "[ui
         return chip != nullptr && chip->parentItem()->property("tone").toString() == QStringLiteral("accent");
     };
     int stir = 0;
-    REQUIRE(QTest::qWaitFor(
-        [&] {
-            QTest::mouseMove(window, centre_of(song) + QPoint(++stir % 2, 0));
-            return blue();
-        },
-        2000));
+    REQUIRE(QTest::qWaitFor([&] {
+        QTest::mouseMove(window, centre_of(song) + QPoint(++stir % 2, 0));
+        return blue();
+    }));
     for (int i = 0; i < 10; ++i) {
         QTest::qWait(20);
         QQuickItem* still = need(visible_text_under(alpha, QStringLiteral("DEFAULT")));

@@ -182,12 +182,10 @@ TEST_CASE("A signage machine joins over real peers, and an editor connected to i
         REQUIRE(machine.rename("Foyer screen").empty());
         REQUIRE(wait_until([&] { return row_of(library, id)->name == "Foyer screen"; }, 20000));
         REQUIRE(settle_all({&church}, host));
-        REQUIRE(wait_until(
-            [&] {
-                const auto now = church.list();
-                return now.find(id) != nullptr && now.find(id)->name == "Foyer screen";
-            },
-            20000));
+        REQUIRE(wait_until([&] {
+            const auto now = church.list();
+            return now.find(id) != nullptr && now.find(id)->name == "Foyer screen";
+        }));
     }
     SECTION("left, it belongs to the library no more, and says it is still listed")
     {
@@ -209,8 +207,7 @@ TEST_CASE("A signage machine joins over real peers, and an editor connected to i
                              }
                          });
         CHECK(machine.rename("Porch screen").empty());
-        REQUIRE(wait_until(
-            [&] { return std::ranges::find(through, "Porch screen") != through.end(); }, 20000));
+        REQUIRE(wait_until([&] { return std::ranges::find(through, "Porch screen") != through.end(); }));
         CHECK(std::ranges::none_of(church.link.peers(),
                                    [&](const auto* peer) { return peer->machine_in(church.uid) == id; }));
     }
@@ -218,12 +215,10 @@ TEST_CASE("A signage machine joins over real peers, and an editor connected to i
     {
         QSignalSpy told(&church.link, &seventhslide::link::Link::signage_status);
         church.link.connect_to("127.0.0.1", machine.port(), std::nullopt);
-        REQUIRE(wait_until(
-            [&] {
-                return std::ranges::any_of(church.link.peers(),
-                                           [&](const auto* peer) { return peer->machine_in(church.uid) == id; });
-            },
-            20000));
+        REQUIRE(wait_until([&] {
+            return std::ranges::any_of(church.link.peers(),
+                                       [&](const auto* peer) { return peer->machine_in(church.uid) == id; });
+        }));
         CHECK(wait_until([&] { return !told.isEmpty(); }, 20000));
     }
 }
@@ -587,12 +582,10 @@ TEST_CASE("A machine shows a computer a new code only so often", "[signage][mach
     CHECK_FALSE(guest.showing());
     CHECK(machine.pairing().code().isEmpty());
     // Asked again once it may be.
-    REQUIRE(wait_until(
-        [&] {
-            guest.begin();
-            return guest.showing();
-        },
-        20000));
+    REQUIRE(wait_until([&] {
+        guest.begin();
+        return guest.showing();
+    }));
 }
 
 TEST_CASE("A signage machine's PIN, kept salted and hashed, guards nothing until set", "[signage][machine]")
@@ -799,8 +792,7 @@ TEST_CASE("A signage machine's screens: how it is added, with its name and where
     auto* window = shown.window;
     // The project's logo, how it is added, and under that the machine.
     REQUIRE(shown.item("logo") != nullptr);
-    REQUIRE(wait_until(
-        [&] { return shown.item("logo")->property("status").toInt() == 1; }, 5000));  // Image.Ready
+    REQUIRE(wait_until([&] { return shown.item("logo")->property("status").toInt() == 1; }));  // Image.Ready
     CHECK_THAT(shown.text("headline").toStdString(), ContainsSubstring("Sync settings"));
     CHECK(shown.text("machineLine") == QStringLiteral("Lobby screen @ 192.168.1.40"));
     CHECK_FALSE(shown.item("pairingCode")->isVisible());
@@ -985,8 +977,7 @@ TEST_CASE("Signage machine shots", "[.signageshots]")
     MachineWindow shown(controller);
     shown.window->setVisibility(QWindow::Windowed);
     shown.window->resize(1280, 720);
-    REQUIRE(wait_until(
-        [&] { return shown.item("logo")->property("status").toInt() == 1; }, 5000));  // Image.Ready
+    REQUIRE(wait_until([&] { return shown.item("logo")->property("status").toInt() == 1; }));  // Image.Ready
     shoot(shown.window, "signage_machine_waiting");
 
     const seventhslide::link::Discovery::Pairable here{machine.identity().key.public_key().fingerprint(),

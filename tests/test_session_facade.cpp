@@ -1145,12 +1145,10 @@ TEST_CASE("A library opened while another is active keeps its own outputs' setti
     CHECK_FALSE(destinations->outputs_off("default").contains(side_output->id));
 
     REQUIRE(facade.library_show().mixer()->setGainDb(QStringLiteral("stack"), main, -12.0).isEmpty());
-    CHECK(QTest::qWaitFor(
-        [&] {
-            const auto mix = seventhslide::library::AudioMixStore(tmp.path).load("kids");
-            return mix && mix->stack(main.toStdString()).gain_db == -12.0;
-        },
-        3000));
+    CHECK(QTest::qWaitFor([&] {
+        const auto mix = seventhslide::library::AudioMixStore(tmp.path).load("kids");
+        return mix && mix->stack(main.toStdString()).gain_db == -12.0;
+    }));
 }
 
 TEST_CASE("Profile commands refuse bad input and announce what changed", "[app][library]")

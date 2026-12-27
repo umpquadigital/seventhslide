@@ -1128,12 +1128,10 @@ TEST_CASE("NDI from this machine plays live on the outputs", "[app][live][ndi][r
     }
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("ndi"), name));
     QColor seen;
-    const bool green_shown = wait_until(
-        [&] {
-            seen = shown_on_main(facade);
-            return seen.green() > 230 && seen.red() < 40 && seen.blue() < 40;
-        },
-        10000);
+    const bool green_shown = wait_until([&] {
+        seen = shown_on_main(facade);
+        return seen.green() > 230 && seen.red() < 40 && seen.blue() < 40;
+    });
     INFO("preview center " << seen.name().toStdString());
     REQUIRE(green_shown);
     CHECK(facade.library_show().program()->liveSourceProblem().isEmpty());
@@ -1146,12 +1144,10 @@ TEST_CASE("A capture device not plugged in is waited for", "[app][live]")
     // it has looked, it waits for it to be plugged in.
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("device"), QStringLiteral("No Such Webcam 9000")));
     CHECK(facade.library_show().program()->liveSourceMode());
-    CHECK(wait_until(
-        [&] {
-            return facade.library_show().program()->liveSourceProblem().contains(
-                QStringLiteral("plugged in"));
-        },
-        10000));
+    CHECK(wait_until([&] {
+        return facade.library_show().program()->liveSourceProblem().contains(
+            QStringLiteral("plugged in"));
+    }));
     CHECK(facade.library_show().live_sources()->keys().size() == 1);
 }
 
