@@ -146,7 +146,7 @@ Flickable {
         if (place < 0 || place >= stage.rows.length)
             return
         const id = stage.rows[place].id
-        stage.dialog.selectStack(id)
+        stage.dialog.selectedStackId = id
         stage.show(id)
     }
     /// Scroll so all of stack ``id`` is in sight.
@@ -201,7 +201,7 @@ Flickable {
         cursorShape: grip.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
         onPressed: function (mouse) {
             grip._pressY = grip.mapToItem(stage.contentItem, mouse.x, mouse.y).y
-            stage.dialog.selectStack(grip.stackId)
+            stage.dialog.selectedStackId = grip.stackId
         }
         onPositionChanged: function (mouse) {
             if (!grip.pressed || stage.rows.length < 2)
@@ -269,7 +269,7 @@ Flickable {
                     anchors.margins: 9
                     spacing: stage._glyphGap
                     Repeater {
-                        model: stage.dialog.receivedGlyphs(sheet.stackId)
+                        model: stage.dialog.received(sheet.stackId).map(item => item.icon)
                         delegate: Image {
                             required property string modelData
                             width: stage._glyph

@@ -2065,7 +2065,7 @@ TEST_CASE("Settings > Stacks keeps the name being typed, for the stack it was ty
     QQuickItem* dialog = ui.open_settings("stacks");
     REQUIRE(wait_until([&] { return stage_laid_out(dialog); }, 5000));
     QObject* state = need_qml_object(dialog, "SettingsStacksState");
-    call(state, "selectStack", lower);
+    REQUIRE(state->setProperty("selectedStackId", lower));
 
     QObject* details = need_qml_object(dialog, "SettingsStackDetails");
     call(details, "editName");

@@ -112,24 +112,23 @@ QtObject {
     /// stays the one it was.
     readonly property bool canSetChannel: state.editable && state.found && state.channel.length > 0
                                           && !state.busy
-    /// Its update hours, and each end as its field shows it: as the machine
-    /// has it, unless it is being typed.
     readonly property var hours: state.machine ? state.machine.updateHours : null
-    property string draftFrom: ""
-    property string draftTo: ""
-    property bool fromTyped: false
-    property bool toTyped: false
+    /// Each end as it is being typed; null while it is not.
+    property var typedFrom: null
+    property var typedTo: null
+    /// Each end as its field shows it; a new pair starts as 2 to 5 in the morning.
+    readonly property string fromText: state.typedFrom ?? DateText.timeText(
+                                           state.hoursTold?.from || state.hours?.from || "02:00")
+    readonly property string toText: state.typedTo ?? DateText.timeText(
+                                         state.hoursTold?.to || state.hours?.to || "05:00")
     /// In text, so that a machine heard again with the same ones changes
     /// nothing here.
     readonly property string hoursKept: state.hours ? state.hours.from + "-" + state.hours.to : ""
-    /// The hours it was told to keep and has not said it does ("-" for none);
-    /// empty when there is nothing it has not said.
-    property string hoursTold: ""
-    readonly property bool hoursSet: state.hoursTold.length ? state.hoursTold !== "-" : !!state.hours
-    onHoursKeptChanged: {
-        state.hoursTold = ""
-        state.showHours()
-    }
+    /// The hours it was told to keep and has not said it does: {from, to}, both
+    /// empty for none; null when there is nothing it has not said.
+    property var hoursTold: null
+    readonly property bool hoursSet: state.hoursTold ? state.hoursTold.from.length > 0 : !!state.hours
+    onHoursKeptChanged: state.hoursTold = null
 
     // checkNow, install, setAutomatic and setChannel are asked for by controls
     // that are off without a machine.
@@ -147,28 +146,11 @@ QtObject {
     function setChannel(beta) {
         state.reported(state.machines.setUpdateChannel(state.machine.machine, beta))
     }
-    /// The fields not being typed, as the machine's own hours are; a new pair
-    /// starts as 2 to 5 in the morning.
-    function showHours() {
-        if (!state.fromTyped)
-            state.draftFrom = DateText.timeText(state.hours ? state.hours.from : "02:00")
-        if (!state.toTyped)
-            state.draftTo = DateText.timeText(state.hours ? state.hours.to : "05:00")
-    }
     /// Nothing typed, and nothing asked.
     function resetHours() {
-        state.fromTyped = false
-        state.toTyped = false
-        state.hoursTold = ""
-        state.showHours()
-    }
-    function typeFrom(text) {
-        state.draftFrom = text
-        state.fromTyped = true
-    }
-    function typeTo(text) {
-        state.draftTo = text
-        state.toTyped = true
+        state.typedFrom = null
+        state.typedTo = null
+        state.hoursTold = null
     }
     /// Update between the two times, or (``between`` off) at any time.
     function chooseHours(between) {
@@ -184,17 +166,18 @@ QtObject {
     function keepHours() {
         if (!state.machine)
             return
-        const from = DateText.parseTime(state.draftFrom)
-        const to = DateText.parseTime(state.draftTo)
+        const from = DateText.parseTime(state.fromText)
+        const to = DateText.parseTime(state.toText)
         if (!from || !to) {
-            const typed = from ? state.draftTo : state.draftFrom
+            const typed = from ? state.toText : state.fromText
             state.reported(qsTr("“%1” is not a time. Try %2.").arg(typed.trim())
                                                               .arg(DateText.timeExample(2, 0)))
             return
         }
-        state.fromTyped = false
-        state.toTyped = false
-        if (from + "-" + to !== (state.hoursTold || state.hoursKept))
+        state.typedFrom = null
+        state.typedTo = null
+        const kept = state.hoursTold ?? state.hours
+        if (from !== kept?.from || to !== kept?.to)
             state.tell(from, to)
     }
     /// Have the machine keep the hours ``from`` to ``to``, or none (both
@@ -205,6 +188,6 @@ QtObject {
         if (error.length)
             state.resetHours()
         else
-            state.hoursTold = from + "-" + to
+            state.hoursTold = { from: from, to: to }
     }
 }

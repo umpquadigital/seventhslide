@@ -49,16 +49,9 @@ QtObject {
         return i >= 0 ? String(state.stackRows[i].name || id) : ""
     }
 
-    /// The type keys that play on ``stackId``.
-    function receivedKeys(stackId) {
-        const td = state.typeDefaults
-        return ContentTypes.items.filter(item => td[item.key] === stackId).map(item => item.key)
-    }
-
-    /// The glyphs of the types that play on ``stackId``.
-    function receivedGlyphs(stackId) {
-        const td = state.typeDefaults
-        return ContentTypes.items.filter(item => td[item.key] === stackId).map(item => item.icon)
+    /// The types that play on ``stackId``.
+    function received(stackId) {
+        return ContentTypes.items.filter(item => state.typeDefaults[item.key] === stackId)
     }
 
     /// Which of Style's stack colors each stack has, by id: given as a stack
@@ -91,7 +84,7 @@ QtObject {
         return Style.stackColors[state.colorIndices[id] ?? 0]
     }
 
-    /// The Receives checklist for ``stackId``: { id, label, glyph, locked }
+    /// The Receives checklist for ``stackId``: { id, label, icon, locked }
     /// per type. On the fallback stack a type it has cannot be unticked: there
     /// is nowhere else for it to go.
     function receivesModel(stackId) {
@@ -101,7 +94,7 @@ QtObject {
             return {
                 id: item.key,
                 label: item.label,
-                glyph: item.icon,
+                icon: Icons.url(item.icon, Style.iconIdle, 2),
                 locked: fallback && td[item.key] === stackId
             }
         })
@@ -119,10 +112,6 @@ QtObject {
     /// The page opens fresh: no row picked.
     function reset() {
         state.selectedStackId = ""
-    }
-
-    function selectStack(id) {
-        state.selectedStackId = id
     }
 
     /// Add a stack in front and pick it. Whether it was added.

@@ -22,7 +22,7 @@ QtObject {
     readonly property string problem: state.pinOn && !state.remotePin.trim().length
                                       ? qsTr("The web remote's PIN needs six digits or more.") : ""
     required property SessionFacade session
-    property int remotePort: state.session.defaultRemotePort
+    property int remotePort: 0
     required property RemoteController remote
 
     /// The addresses a phone can open (one per network this computer is on),
@@ -30,11 +30,10 @@ QtObject {
     /// web remote is served, as saved.
     readonly property var addresses: state.remote.running && state.session.webRemoteEnabled
                                      ? state.remote.joinUrls : []
-    property int addressIndex: 0
-    readonly property string address: state.addresses.length
-                                      ? state.addresses[Math.min(state.addressIndex,
-                                                                 state.addresses.length - 1)]
-                                      : ""
+    /// The one picked; the first shows once its network is gone.
+    property string pickedAddress: ""
+    readonly property string address: state.addresses.indexOf(state.pickedAddress) >= 0
+                                      ? state.pickedAddress : state.addresses[0] ?? ""
 
     /// The tokens, as the controller lists them, and why none can be made or
     /// revoked now ("" when they can).

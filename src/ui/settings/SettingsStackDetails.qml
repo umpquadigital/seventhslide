@@ -59,11 +59,8 @@ GroupList {
             objectName: "stackReceives"
             width: Style.fieldLongW
             manyText: qsTr("%n item type(s)", "", receivesField.checkedCount)
-            model: details.dialog.receivesModel(details.stackId).map(function (item) {
-                item.icon = Icons.url(item.glyph, Style.iconIdle, 2)
-                return item
-            })
-            checkedIds: details.dialog.receivedKeys(details.stackId)
+            model: details.dialog.receivesModel(details.stackId)
+            checkedIds: details.dialog.received(details.stackId).map(item => item.key)
             onToggled: function (key) { details.dialog.toggleReceives(details.stackId, key) }
         }
     }
