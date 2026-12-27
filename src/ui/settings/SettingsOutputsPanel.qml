@@ -39,8 +39,8 @@ Item {
 
             MoveButtons {
                 namePrefix: "outputMove"
-                canUp: panel.dialog.canMoveShown(-1)
-                canDown: panel.dialog.canMoveShown(1)
+                pickedIndex: panel.dialog.shownIndex
+                count: panel.dialog.ids.length
                 onMoved: step => panel.moveShown(step)
             }
             Item { Layout.fillWidth: true }

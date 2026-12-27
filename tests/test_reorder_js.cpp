@@ -41,11 +41,7 @@ QtObject {
             ["shownPicked", Reorder.shownIndex(["a", "b", "c"], "b"), 1],
             ["shownNonePicked", Reorder.shownIndex(["a", "b", "c"], ""), 0],
             ["shownGone", Reorder.shownIndex(["a", "b", "c"], "x"), 0],
-            ["shownEmpty", Reorder.shownIndex([], ""), -1],
-            ["stepUpFirst", Reorder.canStep(0, 3, -1), false],
-            ["stepDownFirst", Reorder.canStep(0, 3, 1), true],
-            ["stepDownLast", Reorder.canStep(2, 3, 1), false],
-            ["stepNone", Reorder.canStep(-1, 0, 1), false]
+            ["shownEmpty", Reorder.shownIndex([], ""), -1]
         ]
     }
 }

@@ -88,8 +88,8 @@ AppDialog {
 
         MoveButtons {
             namePrefix: "actionMove"
-            canUp: root.picked > 0
-            canDown: root.picked >= 0 && root.picked < root.draft.length - 1
+            pickedIndex: root.picked
+            count: root.draft.length
             onMoved: step => root.movePicked(step)
         }
         Item { Layout.fillWidth: true }

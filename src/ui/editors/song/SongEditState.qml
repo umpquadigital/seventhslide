@@ -394,11 +394,6 @@ QtObject {
         state.authorAdded(state.selectedAuthorIndex)
     }
 
-    /// Whether the picked author can move ``delta`` places (-1 up, 1 down).
-    function canMoveAuthor(delta) {
-        return Reorder.canStep(state.selectedAuthorIndex, state.authorModel.count, delta)
-    }
-
     /// Move the picked author ``delta`` places: the order the song credits
     /// its authors in.
     function moveAuthor(delta) {

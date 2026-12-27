@@ -64,15 +64,8 @@ QtObject {
                             () => state.reported(state.show.outputSettings.deleteOutput(name)))
     }
 
-    /// Whether the output picked can move ``step`` rows (-1 up, 1 down).
-    function canMoveShown(step) {
-        return Reorder.canStep(state.shownIndex, state.ids.length, step)
-    }
-
     /// Move the output picked ``step`` rows (-1 up, 1 down).
     function moveShown(step) {
-        if (!state.canMoveShown(step))
-            return
         const names = state.outputs.names
         const from = state.shownIndex
         state.selectedId = state.shownId

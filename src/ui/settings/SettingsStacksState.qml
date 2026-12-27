@@ -165,18 +165,6 @@ QtObject {
                             () => state.reported(state.show.stacks.removeStack(id)))
     }
 
-    /// Whether stack ``id`` can move ``step`` rows (-1 up, toward the front;
-    /// 1 down) and stay in the list.
-    function canMoveStack(id, step) {
-        return Reorder.canStep(state.stackDisplayIndex(id), state.stackRows.length, step)
-    }
-
-    /// Move stack ``id`` ``step`` rows (-1 up, 1 down).
-    function moveStack(id, step) {
-        if (state.canMoveStack(id, step))
-            state.moveStackTo(id, state.stackDisplayIndex(id) + step)
-    }
-
     /// Move stack ``id`` to row ``to``. Core wants the reversed
     /// (back-to-front) id list.
     function moveStackTo(id, to) {

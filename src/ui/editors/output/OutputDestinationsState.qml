@@ -272,12 +272,6 @@ QtObject {
         state.reloadIfChanged(err)
     }
 
-    /// Destination ``id`` has a neighbour to pass ``step`` (-1 up, 1 down).
-    function canMoveDestination(id, step) {
-        const at = state.destinationIndex(id)
-        return at >= 0 && at + step >= 0 && at + step < state.destinations.length
-    }
-
     /// The position of destination ``id`` in the list, or -1.
     function destinationIndex(id) {
         return state.destinations.findIndex(function (d) { return d.id === id })

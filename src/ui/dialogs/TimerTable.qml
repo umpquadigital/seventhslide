@@ -178,8 +178,8 @@ Item {
             MoveButtons {
                 namePrefix: "timerMove"
                 takesFocus: true
-                canUp: table.shownIndex > 0
-                canDown: table.shownIndex >= 0 && table.shownIndex < table.rows.length - 1
+                pickedIndex: table.shownIndex
+                count: table.rows.length
                 onMoved: step => table.moveShown(step)
             }
             Item { Layout.fillWidth: true }

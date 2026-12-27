@@ -50,8 +50,8 @@ ScrollPage {
         text: qsTr("Theme priority")
         tools: MoveButtons {
             namePrefix: "priorityMove"
-            canUp: panel.dialog.canMovePriority(-1)
-            canDown: panel.dialog.canMovePriority(1)
+            pickedIndex: panel.dialog.shownPriorityIndex
+            count: panel.dialog.priority.length
             onMoved: step => panel.dialog.movePriority(step)
         }
     }

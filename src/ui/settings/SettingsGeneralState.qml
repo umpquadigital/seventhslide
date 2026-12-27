@@ -34,14 +34,8 @@ QtObject {
     property string selectedPriority: ""
     readonly property int shownPriorityIndex: Reorder.shownIndex(state.priority, state.selectedPriority)
 
-    function canMovePriority(step) {
-        return Reorder.canStep(state.shownPriorityIndex, state.priority.length, step)
-    }
-
     /// Move the priority picked ``step`` places (-1 up, 1 down).
     function movePriority(step) {
-        if (!state.canMovePriority(step))
-            return
         const from = state.shownPriorityIndex
         state.selectedPriority = state.priority[from]
         state.priority = Reorder.moved(state.priority, from, from + step)

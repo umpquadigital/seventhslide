@@ -21,7 +21,7 @@ ScrollPage {
     /// in view.
     function moveShown(step) {
         const id = panel.dialog.shownStackId
-        panel.dialog.moveStack(id, step)
+        panel.dialog.moveStackTo(id, panel.dialog.stackDisplayIndex(id) + step)
         stage.show(id)
     }
 
@@ -42,8 +42,8 @@ ScrollPage {
             namePrefix: "stackMove"
             upHint: qsTr("Move forward")
             downHint: qsTr("Move back")
-            canUp: panel.dialog.canMoveStack(panel.dialog.shownStackId, -1)
-            canDown: panel.dialog.canMoveStack(panel.dialog.shownStackId, 1)
+            pickedIndex: panel.dialog.stackDisplayIndex(panel.dialog.shownStackId)
+            count: panel.dialog.stackRows.length
             onMoved: step => panel.moveShown(step)
         }
         Item { Layout.fillWidth: true }
