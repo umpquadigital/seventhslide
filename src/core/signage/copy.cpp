@@ -4,6 +4,8 @@
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/model/content_kind.hpp"
+#include "seventhslide/model/output_library.hpp"
+#include "seventhslide/signage/schedule.hpp"
 #include "seventhslide/theme/song_theme_pack.hpp"
 #include "seventhslide/theme/theme_kind.hpp"
 #include "seventhslide/theme/theme_library.hpp"
@@ -11,45 +13,20 @@
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
-#include <array>
 #include <map>
 #include <utility>
 
 namespace seventhslide::signage {
 namespace {
 
-/// What a copy leaves behind: the library's own, and how it played.
-constexpr std::array<const char*, 4> k_dropped = {"actions", "stack_id", "autoplay", "loop"};
-
-/// For each of ``program``'s outputs, by place, the library output whose
-/// theme picks it takes, by the header's rules; each is given at most once.
-/// Null for none.
-[[nodiscard]] std::vector<const model::OutputConfig*> pick_sources(
-    const std::vector<model::OutputConfig>& library,
-    const std::vector<model::OutputConfig>& program)
+/// ``outputs`` for ``exchange::suggest_mapping``, surrounding spaces and shape aside.
+[[nodiscard]] std::vector<exchange::BundleOutput> one_shape(const std::vector<model::OutputConfig>& outputs)
 {
-    std::vector<const model::OutputConfig*> out(program.size(), nullptr);
-    std::vector<bool> given(library.size(), false);
-    const auto rule = [&](auto&& matches) {
-        for (std::size_t to = 0; to < program.size(); ++to) {
-            if (out[to] != nullptr) {
-                continue;
-            }
-            for (std::size_t from = 0; from < library.size(); ++from) {
-                if (!given[from] && matches(library[from], program[to])) {
-                    out[to] = &library[from];
-                    given[from] = true;
-                    break;
-                }
-            }
-        }
-    };
-    rule([](const model::OutputConfig& a, const model::OutputConfig& b) { return a.id == b.id; });
-    rule([](const model::OutputConfig& a, const model::OutputConfig& b) {
-        return !util::trim_view(a.name).empty()
-               && util::iequals(util::trim_view(a.name), util::trim_view(b.name));
-    });
-    rule([](const model::OutputConfig&, const model::OutputConfig&) { return true; });
+    auto out = exchange::outputs_of(outputs);
+    for (auto& each : out) {
+        each.name = util::trim(each.name);
+        each.canvas = geom::k_reference_canvas;
+    }
     return out;
 }
 
@@ -79,15 +56,16 @@ constexpr std::array<const char*, 4> k_dropped = {"actions", "stack_id", "autopl
 
 /// ``chip`` (``{<library output id>: picks}``) on the program's outputs,
 /// each taking those of its library output in ``sources``
-/// (``pick_sources``).
+/// (``exchange::suggest_mapping``).
 [[nodiscard]] nlohmann::json program_chip(const nlohmann::json& chip,
-                                          const std::vector<const model::OutputConfig*>& sources,
+                                          const exchange::OutputMapping& sources,
+                                          const std::vector<model::OutputConfig>& library,
                                           const std::vector<model::OutputConfig>& program)
 {
     auto out = nlohmann::json::object();
     const auto allowed = theme::categories_for(model::ContentKind::Song);
     for (std::size_t to = 0; to < program.size(); ++to) {
-        const auto* from = sources[to];
+        const auto* from = model::find_output_by_id(library, sources[to]);
         const auto* picked = from != nullptr ? json::member(chip, from->id) : nullptr;
         if (picked == nullptr) {
             continue;
@@ -121,10 +99,10 @@ constexpr std::array<const char*, 4> k_dropped = {"actions", "stack_id", "autopl
     if (arrangements == nullptr) {
         return out;
     }
-    const auto sources = pick_sources(library_outputs, program_outputs);
+    const auto sources = exchange::suggest_mapping(one_shape(program_outputs), one_shape(library_outputs));
     for (auto& arrangement : *arrangements) {
         for (auto& chip : arrangement["chips"]) {
-            chip = program_chip(chip, sources, program_outputs);
+            chip = program_chip(chip, sources, library_outputs, program_outputs);
         }
     }
     return out;
@@ -155,8 +133,7 @@ constexpr std::array<const char*, 4> k_dropped = {"actions", "stack_id", "autopl
     const auto mapping = exchange::suggest_mapping(from, to);
     const bool any_goes = std::ranges::any_of(loaded->decks, [&](const freeform::Deck& deck) {
         const auto it = std::ranges::find(from, deck.output_id, &exchange::BundleOutput::id);
-        const auto place = static_cast<std::size_t>(it - from.begin());
-        return it != from.end() && place < mapping.size() && !mapping[place].empty();
+        return it != from.end() && !mapping[static_cast<std::size_t>(it - from.begin())].empty();
     });
     if (!any_goes) {
         return "None of this Freeform item's slides are for an output of this program's shape.";
@@ -186,16 +163,12 @@ ProgramCopy copy_for_program(std::string_view item_type,
         out.refusal = "There is nothing to play.";
         return out;
     }
-    if (!data.is_object()) {
-        data = nlohmann::json::object();
-    }
-    for (const char* key : k_dropped) {
-        data.erase(key);
-    }
+    data = content_data(std::move(data));
+    data.erase("actions");
+    data.erase("stack_id");
     if (kind == model::ContentKind::Song) {
-        const auto* theme_map = json::member(data, "theme_map");
-        data["theme_map"] = program_theme_map(theme_map != nullptr ? *theme_map : nlohmann::json::object(),
-                                              library_outputs, program_outputs);
+        data["theme_map"] = program_theme_map(json::object_or_empty(data, "theme_map"), library_outputs,
+                                              program_outputs);
     } else {
         data.erase("theme_map");
     }
