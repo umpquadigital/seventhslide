@@ -7,8 +7,7 @@
 //
 // The everyday looks run with the rest of the tests. The full audit is hidden
 // ([.audit]): real fonts over some tens of thousands of slides. Run it after a
-// change to song layout, chords, Freeform conversion or text paint. With
-// SEVENTHSLIDE_CHORD_AUDIT_DIR set it also paints a few slides there as PNGs.
+// change to song layout, chords, Freeform conversion or text paint.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -23,22 +22,16 @@
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/layout/overlay_layout.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
-#include <seventhslide/render/text_painter.hpp>
 #include <seventhslide/scene/freeform_convert.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/scene/text_metrics.hpp>
 #include <seventhslide/util/strings.hpp>
 
-#include <QImage>
-#include <QPainter>
-
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <map>
-#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -193,13 +186,9 @@ struct Look {
 }
 
 void audit_song_fit(const std::vector<Look>& audited,
-                    seventhslide::layout::ITextMeasurer& measurer,
-                    const seventhslide::layout::QtFontFaces* faces)
+                    seventhslide::layout::ITextMeasurer& measurer)
 {
-    const char* shots = faces != nullptr ? std::getenv("SEVENTHSLIDE_CHORD_AUDIT_DIR") : nullptr;
-    int shot = 0;
     int slides = 0;
-    int too_tall_words = 0;
 
     for (const auto& look : audited) {
         const auto theme = seventhslide::test::resolved_from_flat(flat_of(look));
@@ -299,35 +288,10 @@ void audit_song_fit(const std::vector<Look>& audited,
                     INFO("line: " << first.text);
                     CHECK(painted <= theme.song.height);
                 }
-                if (text.lines.size() > 1 && one_word && painted > theme.song.height) {
-                    ++too_tall_words;
-                }
-
-                if (shots != nullptr && s == 1 && look.width == 700 && look.height == 900
-                    && look.font_size == 60 && shot < 12) {
-                    QImage image(look.width + 40, look.height + 40, QImage::Format_ARGB32);
-                    image.fill(QColor(20, 24, 32));
-                    QPainter painter(&image);
-                    painter.setRenderHint(QPainter::Antialiasing);
-                    painter.setPen(QColor(90, 160, 255));
-                    painter.drawRect(20, 20, look.width, look.height);
-                    text.box.x = 20;
-                    text.box.y = 20;
-                    seventhslide::render::PaintContext ctx;
-                    ctx.faces = faces;
-                    seventhslide::render::paint_text_content(painter, text, ctx);
-                    painter.end();
-                    const auto path = std::filesystem::path(shots)
-                        / ("chords_" + std::to_string(shot++) + ".png");
-                    image.save(QString::fromStdString(path.string()));
-                }
             }
         }
     }
     CHECK(slides > 0);
-    if (faces != nullptr) {
-        WARN(slides << " slides; a word alone taller than its box on " << too_tall_words);
-    }
 }
 
 /// Every slide of ``built``'s output ``o``, saved in ``doc``, against song mode.
@@ -455,14 +419,14 @@ TEST_CASE("Songs paint as planned, inside their box, with every line and chord",
           "[song][chords]")
 {
     seventhslide::layout::ApproxTextMeasurer measurer;
-    audit_song_fit(everyday_looks(), measurer, nullptr);
+    audit_song_fit(everyday_looks(), measurer);
 }
 
 TEST_CASE("Songs paint as planned with real fonts in every look", "[.audit][song][chords]")
 {
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
-    audit_song_fit(looks(), measurer, &measurer.faces());
+    audit_song_fit(looks(), measurer);
 }
 
 TEST_CASE("A song saved as Freeform paints as it did in song mode",
