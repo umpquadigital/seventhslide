@@ -83,24 +83,20 @@ DuplicatedProgram duplicate_program(const model::SignageProgram& from,
     }
     // Every background is here, or will never be, before any file is made.
     for (const auto& output : program.outputs) {
-        for (const auto kind : theme::k_theme_kinds) {
-            for (const auto& each : theme::theme_list(output, kind)) {
-                const auto missing = theme::shared_assets_not_here(each, media_dir);
-                if (std::ranges::any_of(missing, still_coming)) {
-                    out.refusal = "A background of its themes is still on its way from another "
-                                  "computer. Try again once it has come, so the copy gets one of "
-                                  "its own.";
-                    return out;
-                }
+        for (const auto& each : output.bg_themes) {
+            const auto missing = theme::shared_assets_not_here(each, media_dir);
+            if (std::ranges::any_of(missing, still_coming)) {
+                out.refusal = "A background of its themes is still on its way from another "
+                              "computer. Try again once it has come, so the copy gets one of "
+                              "its own.";
+                return out;
             }
         }
     }
     for (auto& output : program.outputs) {
-        for (const auto kind : theme::k_theme_kinds) {
-            for (auto& each : theme::theme_list(output, kind)) {
-                for (auto& copy : theme::sync_theme_owned_assets(each, media_dir)) {
-                    out.copies.push_back({output.id, each.id, std::move(copy)});
-                }
+        for (auto& each : output.bg_themes) {
+            for (auto& copy : theme::sync_theme_owned_assets(each, media_dir)) {
+                out.copies.push_back({output.id, each.id, std::move(copy)});
             }
         }
     }
@@ -119,10 +115,8 @@ DuplicatedProgram duplicate_program(const model::SignageProgram& from,
 void delete_theme_files(const model::SignageProgram& program, const std::filesystem::path& media_dir)
 {
     for (const auto& output : program.outputs) {
-        for (const auto kind : theme::k_theme_kinds) {
-            for (const auto& each : theme::theme_list(output, kind)) {
-                theme::delete_theme_owned_files(each.id, media_dir);
-            }
+        for (const auto& each : output.bg_themes) {
+            theme::delete_theme_owned_files(each.id, media_dir);
         }
     }
 }
