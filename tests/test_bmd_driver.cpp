@@ -141,7 +141,7 @@ void check_unkeyed(const FakeDeckLinkControls& fake, const QString& reason, bool
     // The driver's log holds the frames of the outputs before this one too.
     const int before = fake.log().frames_shown;
     REQUIRE(sink.start(k_device, QSize(1920, 1080)));
-    CHECK_FALSE(sink.keying_active());
+    CHECK_FALSE(sink.status().keying);
     CHECK(sink.status().error == reason);
     sink.present(empty());
     REQUIRE(wait_until([&] {
@@ -250,7 +250,7 @@ TEST_CASE("A Blackmagic output sends BGRA keyed over the card's input, with its 
         sink.set_audio(&mixer.engine.mixer(), "out", true);
         REQUIRE(sink.start(k_device, QSize(1024, 768)));
         CHECK(sink.output_size() == QSize(1920, 1080));
-        CHECK(sink.keying_active());
+        CHECK(sink.status().keying);
         CHECK(sink.sending_audio());
         CHECK(sink.status().mode_name == QStringLiteral("1080p59.94"));
 
@@ -331,7 +331,7 @@ TEST_CASE("A mode the card plays only in YUV is sent as 8-bit YUV, unkeyed", "[r
         sink.set_alpha_enabled(true);
         REQUIRE(sink.start(k_device, QSize(1920, 1080)));
         // Alpha needs BGRA, which this mode is not played in.
-        CHECK_FALSE(sink.keying_active());
+        CHECK_FALSE(sink.status().keying);
         CHECK(sink.status().error
               == QStringLiteral("This Blackmagic device cannot key in 1080i59.94."));
         CHECK(fake.log().output_mode == k_1080i5994);
@@ -405,7 +405,7 @@ TEST_CASE("A Blackmagic output keys and stops keying while it runs, never openin
         BmdSink sink;
         sink.set_mode_key(QStringLiteral("Hp59"));
         REQUIRE(sink.start(k_device, QSize(1920, 1080)));
-        CHECK_FALSE(sink.keying_active());
+        CHECK_FALSE(sink.status().keying);
         CHECK(fake.log().keyer == 0);
 
         // Not keyed, nothing on it is opaque black.
@@ -416,7 +416,7 @@ TEST_CASE("A Blackmagic output keys and stops keying while it runs, never openin
         sink.set_alpha_enabled(true);
         REQUIRE(wait_until([&] {
             const auto log = fake.log();
-            return log.keyer == 1 && shows(log, 0, 0, 0, 0) && sink.keying_active();
+            return log.keyer == 1 && shows(log, 0, 0, 0, 0) && sink.status().keying;
         }));
         CHECK(fake.log().keyer_level == 255);
         sink.present(solid("#ff0000"));
@@ -439,7 +439,7 @@ TEST_CASE("A Blackmagic output keys and stops keying while it runs, never openin
         sink.set_alpha_enabled(false);
         REQUIRE(wait_until([&] {
             const auto log = fake.log();
-            return log.keyer == 0 && shows(log, 0, 0, 0, 0xff) && !sink.keying_active();
+            return log.keyer == 0 && shows(log, 0, 0, 0, 0xff) && !sink.status().keying;
         }));
 
         // No picture painted over black was ever keyed over the program, and
@@ -476,7 +476,7 @@ TEST_CASE("A Blackmagic output sends fill and key, shaped or not, and turns to k
         CHECK(fake.log().ancillary_source == k_ancillary_from_input);
         sink.present(empty());
         REQUIRE(wait_until([&] {
-            return fake.log().keyer == 2 && sink.keying_active() && shows(fake.log(), 0, 0, 0, 0);
+            return fake.log().keyer == 2 && sink.status().keying && shows(fake.log(), 0, 0, 0, 0);
         }));
 
         // Shaped: half see-through red is half red over black, at half key.
@@ -491,7 +491,7 @@ TEST_CASE("A Blackmagic output sends fill and key, shaped or not, and turns to k
         // Over the card's input instead, at once: straight alpha, whatever
         // the fill's shape.
         sink.set_external_key(false);
-        REQUIRE(wait_until([&] { return fake.log().keyer == 1 && sink.keying_active() && red(255, 128); }));
+        REQUIRE(wait_until([&] { return fake.log().keyer == 1 && sink.status().keying && red(255, 128); }));
         CHECK(sink.status().error.isEmpty());
 
         // Each way, a picture with nothing on it stays clear: nothing opaque
@@ -514,11 +514,11 @@ TEST_CASE("A Blackmagic output sends fill and key, shaped or not, and turns to k
         sink.set_alpha_enabled(true);
         sink.set_external_key(true);
         REQUIRE(sink.start(k_device, QSize(1920, 1080)));
-        CHECK_FALSE(sink.keying_active());
+        CHECK_FALSE(sink.status().keying);
         CHECK(sink.status().error
               == QStringLiteral("The Blackmagic device's keyer would not turn on."));
         sink.set_external_key(false);
-        REQUIRE(wait_until([&] { return fake.log().keyer == 1 && sink.keying_active(); }));
+        REQUIRE(wait_until([&] { return fake.log().keyer == 1 && sink.status().keying; }));
         CHECK(sink.status().error.isEmpty());
         sink.stop();
     }
@@ -556,7 +556,7 @@ TEST_CASE("A Blackmagic output keying over its input says when there is nothing 
         input(1, k_1080p5994);
         REQUIRE(sink.start(k_device, QSize(1920, 1080)));
         sink.present(empty());
-        REQUIRE(wait_until([&] { return fake.log().keyer == 1 && sink.keying_active(); }, 10000));
+        REQUIRE(wait_until([&] { return fake.log().keyer == 1 && sink.status().keying; }, 10000));
         CHECK(sink.status().error.isEmpty());
 
         // The signal goes: said, and the list told; gone once it is back.
@@ -576,7 +576,7 @@ TEST_CASE("A Blackmagic output keying over its input says when there is nothing 
         // Fill and key does not take the input.
         input(0, k_mode_unknown);
         sink.set_external_key(true);
-        REQUIRE(wait_until([&] { return fake.log().keyer == 2 && sink.keying_active(); }, 10000));
+        REQUIRE(wait_until([&] { return fake.log().keyer == 2 && sink.status().keying; }, 10000));
         CHECK(sink.status().error.isEmpty());
         sink.stop();
     }
@@ -591,7 +591,7 @@ TEST_CASE("A Blackmagic output keying over its input says when there is nothing 
         REQUIRE(wait_until([&] { return sink.status().error == not_in("1080p29.97"); }, 10000));
         input(1, k_1080i5994);
         REQUIRE(wait_until([&] { return sink.status().error.isEmpty(); }, 10000));
-        CHECK(sink.keying_active());
+        CHECK(sink.status().keying);
         sink.stop();
     }
 }

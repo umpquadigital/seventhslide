@@ -121,11 +121,6 @@ void BmdSink::set_premultiplied_fill(bool on)
     Q_UNUSED(on);
 }
 
-bool BmdSink::keying_active() const noexcept
-{
-    return false;
-}
-
 OffscreenSink::Status BmdSink::status() const
 {
     return {};
