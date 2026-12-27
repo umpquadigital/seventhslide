@@ -16,6 +16,11 @@ ThumbResult make(std::size_t bytes)
     return {.ok = true, .mime = "image/png", .bytes = std::string(bytes, 'x')};
 }
 
+std::string slide_key(int slide)
+{
+    return ThumbCache::key_for({.kind = "output", .name = "Main", .slide_index = slide}, "1");
+}
+
 } // namespace
 
 TEST_CASE("Thumbnails: only allowlisted widths are served", "[remote]")
@@ -28,7 +33,7 @@ TEST_CASE("Thumbnails: only allowlisted widths are served", "[remote]")
     REQUIRE(clamp_width(3840) == 640);
 }
 
-TEST_CASE("Thumbnails: the revision is the cache key", "[remote]")
+TEST_CASE("Thumbnails: the revision and all that is asked for are the cache key", "[remote]")
 {
     const ThumbRequest r{.kind = "output", .name = "Main", .slide_index = 2};
 
@@ -39,14 +44,19 @@ TEST_CASE("Thumbnails: the revision is the cache key", "[remote]")
     // A bumped revision misses naturally; no explicit invalidation needed.
     REQUIRE_FALSE(cache.get(ThumbCache::key_for(r, "8")).has_value());
 
-    ThumbRequest other = r;
-    other.slide_index = 3;
-    REQUIRE_FALSE(cache.get(ThumbCache::key_for(other, "7")).has_value());
-
-    // The same slide of another stack's deck is another picture.
-    ThumbRequest lobby = r;
-    lobby.stack = "lobby";
-    REQUIRE_FALSE(cache.get(ThumbCache::key_for(lobby, "7")).has_value());
+    // Any other field, another picture.
+    for (const ThumbRequest& other :
+         {ThumbRequest{.kind = "freeform", .name = "Main", .slide_index = 2},
+          ThumbRequest{.kind = "output", .name = "Stage", .slide_index = 2},
+          ThumbRequest{.kind = "output", .name = "Main", .sub = "images", .slide_index = 2},
+          ThumbRequest{.kind = "output", .name = "Main", .stack = "lobby", .slide_index = 2},
+          ThumbRequest{.kind = "output", .name = "Main", .side = "preview", .slide_index = 2},
+          ThumbRequest{.kind = "output", .name = "Main", .slide_index = 3},
+          ThumbRequest{.kind = "output", .name = "Main", .slide_index = 2, .width = 640}}) {
+        const std::string key = ThumbCache::key_for(other, "7");
+        INFO(key);
+        CHECK_FALSE(cache.get(key).has_value());
+    }
 }
 
 TEST_CASE("Thumbnails: the cache evicts by bytes and keeps recent entries", "[remote]")
@@ -54,48 +64,37 @@ TEST_CASE("Thumbnails: the cache evicts by bytes and keeps recent entries", "[re
     ThumbCache cache;
     const std::size_t chunk = ThumbCache::k_max_bytes / 4;
 
-    ThumbRequest r{.kind = "output", .name = "Main"};
-
     for (int i = 0; i < 4; ++i) {
-        r.slide_index = i;
-        cache.put(ThumbCache::key_for(r, "1"), make(chunk));
+        cache.put(slide_key(i), make(chunk));
     }
 
     // Touch the oldest so it is no longer the eviction victim.
-    r.slide_index = 0;
-    REQUIRE(cache.get(ThumbCache::key_for(r, "1")).has_value());
+    REQUIRE(cache.get(slide_key(0)).has_value());
 
-    r.slide_index = 99;
-    cache.put(ThumbCache::key_for(r, "1"), make(chunk));
+    cache.put(slide_key(99), make(chunk));
 
     // One too many by its bytes: the least recently used went, and no other.
     for (const int slide : {0, 1, 2, 3, 99}) {
         INFO("slide " << slide);
-        r.slide_index = slide;
-        CHECK(cache.get(ThumbCache::key_for(r, "1")).has_value() == (slide != 1));
+        CHECK(cache.get(slide_key(slide)).has_value() == (slide != 1));
     }
 
     // One larger than all the room is not kept, and nothing goes for it.
-    r.slide_index = 100;
-    cache.put(ThumbCache::key_for(r, "1"), make(4 * chunk + 1));
-    CHECK_FALSE(cache.get(ThumbCache::key_for(r, "1")).has_value());
-    r.slide_index = 0;
-    CHECK(cache.get(ThumbCache::key_for(r, "1")).has_value());
+    cache.put(slide_key(100), make(4 * chunk + 1));
+    CHECK_FALSE(cache.get(slide_key(100)).has_value());
+    CHECK(cache.get(slide_key(0)).has_value());
 }
 
 TEST_CASE("Thumbnails: the cache holds only so many, however small", "[remote]")
 {
     ThumbCache cache;
-    ThumbRequest r{.kind = "output", .name = "Main"};
     for (int i = 0; i <= ThumbCache::k_max_entries; ++i) {
-        r.slide_index = i;
-        cache.put(ThumbCache::key_for(r, "1"), make(64));
+        cache.put(slide_key(i), make(64));
     }
     // The first went for the last, and no other.
     for (const int slide : {0, 1, static_cast<int>(ThumbCache::k_max_entries)}) {
         INFO("slide " << slide);
-        r.slide_index = slide;
-        CHECK(cache.get(ThumbCache::key_for(r, "1")).has_value() == (slide != 0));
+        CHECK(cache.get(slide_key(slide)).has_value() == (slide != 0));
     }
 }
 

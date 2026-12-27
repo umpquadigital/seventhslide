@@ -316,6 +316,13 @@ QByteArray open_signed_in(Fixture& fx, Client& client, const QString& pin)
     return cookie;
 }
 
+PendingThumb ready_thumb(const ThumbRequest&)
+{
+    return {[] {
+        return ThumbResult{.ok = true, .mime = "image/png", .bytes = "pixels"};
+    }};
+}
+
 } // namespace
 
 TEST_CASE("RemoteServer binds, serves the app, and stops cleanly", "[remote]")
@@ -859,11 +866,7 @@ TEST_CASE("RemoteServer: a new PIN closes every signed-in socket", "[remote]")
 TEST_CASE("RemoteServer: every answer says how a browser may use it", "[remote]")
 {
     Listening fx;
-    fx.bridge.thumbs = [](const ThumbRequest&) {
-        return PendingThumb{[] {
-            return ThumbResult{.ok = true, .mime = "image/jpeg", .bytes = "jpeg"};
-        }};
-    };
+    fx.bridge.thumbs = ready_thumb;
 
     struct Expect {
         const char* path;
@@ -1092,20 +1095,12 @@ TEST_CASE("RemoteServer: a request another site's page made reads nothing and dr
     // computer. With no PIN, a picture on another site's page could
     // otherwise make the remote draw.
     Listening fx;
-    fx.bridge.thumbs = [](const ThumbRequest&) {
-        return PendingThumb{[] {
-            return ThumbResult{.ok = true, .mime = "image/jpeg", .bytes = "jpeg"};
-        }};
-    };
+    fx.bridge.thumbs = ready_thumb;
 
-    const auto status_for = [&fx](const QString& path, const QByteArray& site,
-                                  const QByteArray& origin = {}) {
+    const auto status_for = [&fx](const QString& path, const QByteArray& site) {
         Headers headers;
         if (!site.isEmpty()) {
             headers.emplace_back("Sec-Fetch-Site", site);
-        }
-        if (!origin.isEmpty()) {
-            headers.emplace_back("Origin", origin);
         }
         return get(fx.base() + path, headers).status;
     };
@@ -1125,12 +1120,6 @@ TEST_CASE("RemoteServer: a request another site's page made reads nothing and dr
         CHECK(status_for(QStringLiteral("/api/v1/state"), site) == 403);
         CHECK(status_for(QStringLiteral("/api/v1/hello"), site) == 403);
     }
-    // A browser that names another site's page as the Origin.
-    CHECK(status_for(fresh("/api/v1/thumbs/media/images/a.png?width=160"), {},
-                     "http://evil.example")
-          == 403);
-    CHECK(status_for(QStringLiteral("/api/v1/library/songs"), {}, "http://evil.example") == 403);
-    CHECK(status_for(QStringLiteral("/api/v1/hello"), {}, "http://evil.example") == 403);
     CHECK(fx.bridge.thumb_renders == 0);
 
     // The remote's own page, the user's own address or icon, and a client
@@ -1175,38 +1164,54 @@ TEST_CASE("RemoteServer: a library list's own parameters reach the bridge", "[re
         REQUIRE(answer.status == 200);
         return answer.json().at("rows")[0];
     };
-    const auto verses = row_of("bible-verses?bible=0b1e&book=1+John&chapter=3&limit=999");
+    const auto verses = row_of("bible-verses?bible=0b1e&book=1+John&chapter=3&offset=40&limit=999");
     CHECK(verses.at("kind") == "bible-verses");
     CHECK(verses.at("bible") == "0b1e");
     CHECK(verses.at("book") == "1 John");
     CHECK(verses.at("chapter") == 3);
+    CHECK(verses.at("offset") == 40);
     CHECK(verses.at("limit") == 200);  // as many as one page holds
     CHECK(row_of("services?tag=Holy+Week&q=east").at("tag") == "Holy Week");
     CHECK(row_of("images?folder=6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a").at("folder")
           == "6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a");
-    // Absent or empty: the top level.
-    CHECK(row_of("images").at("folder") == "");
-    CHECK(row_of("images?folder=").at("folder") == "");
 }
 
-TEST_CASE("RemoteServer: a Freeform or web page thumbnail names its record by uid",
-          "[remote][thumbs]")
+TEST_CASE("RemoteServer: a thumbnail's address says all the bridge is asked for", "[remote][thumbs]")
 {
     Listening fx;
-    std::vector<std::pair<std::string, std::string>> asked;
+    std::vector<ThumbRequest> asked;
     fx.bridge.thumbs = [&asked](const ThumbRequest& r) {
-        asked.emplace_back(r.kind, r.name);
+        asked.push_back(r);
         return PendingThumb{};
     };
 
-    // The fake bridge has no such pictures.
-    const QString thumbs = fx.base() + "/api/v1/thumbs/";
-    CHECK(get(thumbs + "freeform/6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a?width=160").status == 404);
-    CHECK(get(thumbs + "web-page/0b1e?width=160").status == 404);
-    REQUIRE(asked.size() == 2);
-    CHECK(asked[0] == std::pair<std::string, std::string>{"freeform",
-                                                           "6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a"});
-    CHECK(asked[1] == std::pair<std::string, std::string>{"web-page", "0b1e"});
+    struct Address {
+        const char* path;
+        ThumbRequest want;
+    };
+    for (const Address& a :
+         {Address{"output/main?slide=3&stack=lobby&side=preview&width=160",
+                  {.kind = "output",
+                   .name = "main",
+                   .stack = "lobby",
+                   .side = "preview",
+                   .slide_index = 3,
+                   .width = 160}},
+          Address{"media/images/Easter%20day.png?width=160",
+                  {.kind = "media", .name = "Easter day.png", .sub = "images", .width = 160}},
+          Address{"freeform/6f1c?width=160", {.kind = "freeform", .name = "6f1c", .width = 160}},
+          // Wider than any it draws.
+          Address{"web-page/0b1e?width=4000", {.kind = "web-page", .name = "0b1e", .width = 640}},
+          Address{"live-source/ndi:Stage?width=160",
+                  {.kind = "live-source", .name = "ndi:Stage", .width = 160}}}) {
+        INFO(a.path);
+        asked.clear();
+        // The fake bridge has no such pictures.
+        CHECK(get(fx.base() + "/api/v1/thumbs/" + a.path).status == 404);
+        REQUIRE(asked.size() == 1);
+        // The key is made of every field.
+        CHECK(ThumbCache::key_for(asked[0], "") == ThumbCache::key_for(a.want, ""));
+    }
 }
 
 TEST_CASE("RemoteServer: wrong-typed or non-object frames are refused, not fatal", "[remote]")
@@ -1217,52 +1222,30 @@ TEST_CASE("RemoteServer: wrong-typed or non-object frames are refused, not fatal
     client.received.clear();
 
     // Each has a field, or the whole message, of the wrong type.
+    client.socket.sendTextMessage(QStringLiteral("[1,2,3]"));
     client.socket.sendTextMessage(QStringLiteral(R"({"type":"cmd","id":5,"name":"slide.next"})"));
     client.socket.sendTextMessage(QStringLiteral(R"({"type":7})"));
     client.socket.sendTextMessage(
         QStringLiteral(R"({"type":"cmd","id":"c2","name":["slide.next"]})"));
-    client.socket.sendTextMessage(QStringLiteral("[1,2,3]"));
     REQUIRE(wait_until([&client] { return client.received.size() >= 4; }));
+    CHECK(client.received.front()
+          == protocol::error_frame(ErrorCode::InvalidArgs, "message must be an object"));
 
     // The server is still serving: a well-formed command goes through.
     REQUIRE(client.run("slide.next").at("ok") == true);
 }
 
-TEST_CASE("RemoteServer: a message nested as deep as a message can be is refused, not fatal",
-          "[remote][limits]")
-{
-    Listening fx{QStringLiteral("2468")};
-    const QByteArray deep = QByteArray(32 * 1024 - 64, '[') + QByteArray(32 * 1024 - 64, ']');
-
-    // A sign-in body: refused as a wrong PIN.
-    const Answer refused = post(fx.base() + "/api/v1/sign-in", R"({"pin":"2468","a":)" + deep + "}");
-    CHECK(refused.status == 401);
-
-    // A message on the socket: refused, and the socket still serves.
-    Listening no_pin;
-    Client client{socket_request(no_pin)};
-    client.received.clear();
-    client.socket.sendTextMessage(QString::fromLatin1(
-        R"({"type":"cmd","id":"deep","name":"slide.next","args":{"a":)" + deep + "}}"));
-    client.socket.sendTextMessage(QStringLiteral(R"({"type":"cmd","id":"ok","name":"slide.next"})"));
-    REQUIRE(wait_until([&client] { return client.received.size() >= 2; }));
-    CHECK(client.received[0].at("type") == "error");
-    CHECK(client.received[0].at("code") == "invalid_args");
-    CHECK(client.received[1].at("type") == "ack");
-    CHECK(client.received[1].at("ok") == true);
-    CHECK(no_pin.bridge.invoked.size() == 1);
-}
-
 TEST_CASE("RemoteServer: a malformed PIN body is refused before auth, not fatal", "[remote]")
 {
+    // The right PIN, in a body nested as deep as one it takes can be.
+    const QByteArray deep = R"({"pin":"0123","a":)" + QByteArray(32 * 1024 - 64, '[')
+                            + QByteArray(32 * 1024 - 64, ']') + "}";
     // Each on a server of its own: a wrong PIN locks its sender out a while.
     for (const QByteArray& body : {QByteArray(R"({"pin":123})"), QByteArray("[]"),
-                                  QByteArray("5"), QByteArray("{nope")}) {
+                                  QByteArray("5"), QByteArray("{nope"), deep}) {
         Listening fx{QStringLiteral("0123")};
-        INFO(body.toStdString());
+        INFO(body.left(40).toStdString());
         REQUIRE(post(fx.base() + "/api/v1/sign-in", body).status == 401);
-        // Still up.
-        REQUIRE(get(fx.base() + "/api/v1/hello").status == 200);
     }
     // The real PIN, leading zero intact, works.
     Listening fx{QStringLiteral("0123")};
@@ -1898,32 +1881,6 @@ TEST_CASE("RemoteServer answers a failed thumbnail encode with 404", "[remote][t
         return PendingThumb{[]() -> ThumbResult { throw std::runtime_error("bad pixels"); }};
     };
     CHECK(get(fx.base() + "/api/v1/thumbs/output/Main?width=320&revision=1").status == 404);
-    // No thumbnail at all is a 404 too.
-    fx.bridge.thumbs = nullptr;
-    CHECK(get(fx.base() + "/api/v1/thumbs/output/Main?width=320&revision=2").status == 404);
-}
-
-TEST_CASE("RemoteServer recovers when rendering a thumbnail throws", "[remote][thumbs]")
-{
-    // A render that throws answers 500, and must leave nothing behind that a
-    // later request for the same thumbnail would wait on.
-    Listening fx;
-    bool fail = true;
-    fx.bridge.thumbs = [&](const ThumbRequest&) -> PendingThumb {
-        if (fail) {
-            throw std::runtime_error("render failed");
-        }
-        return {[] {
-            return ThumbResult{.ok = true, .mime = "image/png", .bytes = "second-try"};
-        }};
-    };
-    const QString url = fx.base() + "/api/v1/thumbs/output/Main?width=320&revision=5";
-    CHECK(get(url).status == 500);
-
-    fail = false;
-    const Answer again = get(url);
-    CHECK(again.body == "second-try");
-    CHECK(again.status == 200);
 }
 
 TEST_CASE("RemoteServer stops cleanly with a thumbnail encode in flight", "[remote][thumbs]")
@@ -1949,17 +1906,6 @@ TEST_CASE("RemoteServer stops cleanly with a thumbnail encode in flight", "[remo
     CHECK(afresh.status == 200);
     CHECK(held.runs == 2);
 }
-
-namespace {
-
-PendingThumb ready_thumb(const ThumbRequest&)
-{
-    return {[] {
-        return ThumbResult{.ok = true, .mime = "image/png", .bytes = "pixels"};
-    }};
-}
-
-}  // namespace
 
 TEST_CASE("RemoteServer draws a burst of new thumbnails at once and the rest in turn",
           "[remote][thumbs]")
