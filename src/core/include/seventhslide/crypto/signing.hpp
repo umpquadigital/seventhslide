@@ -38,6 +38,8 @@ public:
     friend auto operator<=>(const PublicKey&, const PublicKey&) = default;
 
 private:
+    friend class SigningKey;
+
     std::string bytes_;
 };
 
@@ -82,7 +84,7 @@ public:
     friend bool operator==(const SigningKey& a, const SigningKey& b) { return a.seed_ == b.seed_; }
 
 private:
-    SigningKey(std::string seed, PublicKey public_key);
+    explicit SigningKey(std::string seed);
 
     std::string seed_;
     PublicKey public_;

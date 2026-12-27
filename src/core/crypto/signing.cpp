@@ -33,17 +33,6 @@ Owned<EVP_PKEY> public_key_handle(std::string_view bytes)
     return key;
 }
 
-std::string raw_public(EVP_PKEY* key)
-{
-    std::string out(PublicKey::k_size, '\0');
-    std::size_t size = out.size();
-    openssl::check(EVP_PKEY_get_raw_public_key(key, reinterpret_cast<unsigned char*>(out.data()),
-                                               &size),
-                   "The public key could not be read from the signing key");
-    out.resize(size);
-    return out;
-}
-
 }  // namespace
 
 std::optional<PublicKey> PublicKey::from_bytes(std::string_view bytes)
@@ -104,9 +93,15 @@ bool PublicKey::verify(std::string_view message, std::string_view signature) con
     return result == 1;
 }
 
-SigningKey::SigningKey(std::string seed, PublicKey public_key)
-    : seed_(std::move(seed)), public_(std::move(public_key))
+SigningKey::SigningKey(std::string seed)
+    : seed_(std::move(seed))
 {
+    public_.bytes_.resize(PublicKey::k_size);
+    std::size_t size = PublicKey::k_size;
+    openssl::check(EVP_PKEY_get_raw_public_key(private_key(seed_).get(),
+                                               reinterpret_cast<unsigned char*>(public_.bytes_.data()),
+                                               &size),
+                   "The public key could not be read from the signing key");
 }
 
 SigningKey::~SigningKey()
@@ -116,11 +111,7 @@ SigningKey::~SigningKey()
 
 SigningKey SigningKey::generate()
 {
-    auto key = from_seed(random_bytes(k_seed_size));
-    if (!key) {
-        openssl::fail("A signing key could not be made");
-    }
-    return *key;
+    return SigningKey(random_bytes(k_seed_size));
 }
 
 std::optional<SigningKey> SigningKey::from_seed(std::string_view seed)
@@ -128,12 +119,7 @@ std::optional<SigningKey> SigningKey::from_seed(std::string_view seed)
     if (seed.size() != k_seed_size) {
         return std::nullopt;
     }
-    const auto key = private_key(seed);
-    auto public_key = PublicKey::from_bytes(raw_public(key.get()));
-    if (!public_key) {
-        return std::nullopt;
-    }
-    return SigningKey(std::string(seed), std::move(*public_key));
+    return SigningKey(std::string(seed));
 }
 
 std::optional<SigningKey> SigningKey::from_pem(std::string_view pem)
