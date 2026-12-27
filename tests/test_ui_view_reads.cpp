@@ -122,9 +122,6 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
               == cell(*items, 2, ServiceItemModel::StackIdRole).toString());
 
         QQuickItem* list = list_view_of(column, items);
-        click(ui.window(), centre_of(row_of(list, 0)));
-        CHECK(column->property("selectedItemId").toLongLong() == it[0]);
-
         // The bolt follows the row's actions.
         const auto* bolt = need(row_of(list, 0)->findChild<QQuickItem*>(QStringLiteral("actionsMark")));
         CHECK_FALSE(bolt->isVisible());

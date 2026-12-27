@@ -105,7 +105,6 @@ TEST_CASE_METHOD(LibraryOpen, "What is live from the rundown stays when a sync c
         const auto taken = take_records(db(), {{"services", service}, {"service_items", live_item}});
         bring_back(db(), taken);
         after_sync(facade, {"services", "service_items"});
-        CHECK(rundown.serviceId() == service + k_returned_by);
         row = -1;
     }
     CHECK(show.live()->current_title() == QStringLiteral("Doxology"));

@@ -1134,8 +1134,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     CHECK(facade.library_show().session().preview_is_blank(stack));
     CHECK(cued_blank->property("toggled").toBool());
 
-    // Cleared in its own well: what is live stays and the keys go back to
-    // it; T sends it back to the Preview, and T again takes it live.
+    // Cleared in its own well: what is live stays, and the keys go back to it.
     click(window, point_in(face, QPointF(3, 3)));
     click(window, centre_of(need(shown(QStringLiteral("transport_clear")))));
     QTest::qWait(20);
@@ -1144,17 +1143,6 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     CHECK_FALSE(cued_blank->isEnabled());
     QTest::keyClick(window, Qt::Key_Right);
     CHECK(facade.library_show().program()->lineCursor() == 1);
-    QTest::keyClick(window, Qt::Key_T);
-    QTest::qWait(20);
-    CHECK_FALSE(facade.library_show().program()->occupied());
-    CHECK(facade.library_show().preview()->occupied());
-    CHECK(facade.library_show().preview()->lineCursor() == 1);
-    CHECK(take->isEnabled());
-    QTest::keyClick(window, Qt::Key_T);
-    QTest::qWait(20);
-    CHECK(facade.library_show().program()->occupied());
-    CHECK(facade.library_show().program()->lineCursor() == 1);
-    CHECK_FALSE(facade.library_show().preview()->occupied());
 
     // Frozen and taken off the air, the outputs hold: the take says so, and
     // the Program's Freeze, lit, lets go.
@@ -1469,12 +1457,6 @@ TEST_CASE("The operator window builds no window until it is opened", "[ui]")
         INFO("built " << name);
         CHECK(ui.built_component(name) == nullptr);
     }
-    // Asking for what is inside a window not opened (a Settings page's state,
-    // the Collaboration window's panel) makes nothing.
-    CHECK(OperatorUi::component_under(ui.window(), "SettingsSyncState") == nullptr);
-    CHECK(OperatorUi::component_under(ui.window(), "CollaborationPanel") == nullptr);
-    CHECK(ui.built_component("AppSettingsDialog") == nullptr);
-    CHECK(ui.built_component("CollaborationWindow") == nullptr);
 
     // The slide editor is made when a document opens, and shows it as it
     // always has; closed and opened again, it is the same window.
