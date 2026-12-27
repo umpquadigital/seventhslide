@@ -164,10 +164,10 @@ void StackRuntime::load_playback_from_media()
 
 void StackRuntime::sync_playback()
 {
-    if (!playback_.empty() && media_player_ && media_player_->has_media()) {
-        playback_.position_sec = media_player_->position_sec();
-        playback_.is_playing = media_player_->is_playing();
-        if (const double length = media::shown_duration_sec(media_player_); length > 0.0) {
+    if (const auto* player = loaded_player()) {
+        playback_.position_sec = player->position_sec();
+        playback_.is_playing = player->is_playing();
+        if (const double length = media::shown_duration_sec(player); length > 0.0) {
             playback_.duration_sec = length;
         }
     }
@@ -190,43 +190,20 @@ bool StackRuntime::has_transport() const noexcept
 
 bool StackRuntime::is_playing() const noexcept
 {
-    if (playback_.empty()) {
-        return false;
-    }
-    if (media_player_ && media_player_->has_media()) {
-        return media_player_->is_playing();
-    }
-    return playback_.is_playing;
+    const auto* player = loaded_player();
+    return player != nullptr ? player->is_playing() : playback_.is_playing;
 }
 
 double StackRuntime::media_position_sec() const noexcept
 {
-    if (playback_.empty()) {
-        return 0.0;
-    }
-    if (media_player_ && media_player_->has_media()) {
-        return media::shown_position_sec(media_player_);
-    }
-    return playback_.position_sec;
+    const auto* player = loaded_player();
+    return player != nullptr ? media::shown_position_sec(player) : playback_.position_sec;
 }
 
 double StackRuntime::media_duration_sec() const noexcept
 {
-    if (playback_.empty()) {
-        return 0.0;
-    }
-    if (media_player_ && media_player_->has_media()) {
-        return media::shown_duration_sec(media_player_);
-    }
-    return playback_.duration_sec;
-}
-
-void StackRuntime::set_media_playing(bool playing)
-{
-    if (playback_.empty()) {
-        return;
-    }
-    playback_.is_playing = playing;
+    const auto* player = loaded_player();
+    return player != nullptr ? media::shown_duration_sec(player) : playback_.duration_sec;
 }
 
 bool StackRuntime::media_play()
@@ -235,12 +212,14 @@ bool StackRuntime::media_play()
         return false;
     }
     playback_.is_playing = true;
-    if (media_ended()) {
-        // Played to its end, it starts over, as a player's Play does.
-        playback_.position_sec = 0.0;
-        media_player_->restart();
-    } else if (media_player_ && media_player_->has_media()) {
-        media_player_->play();
+    if (auto* player = loaded_player()) {
+        if (player->ended()) {
+            // Played to its end, it starts over, as a player's Play does.
+            playback_.position_sec = 0.0;
+            player->restart();
+        } else {
+            player->play();
+        }
     }
     sync_playback();
     return true;
@@ -248,8 +227,8 @@ bool StackRuntime::media_play()
 
 bool StackRuntime::media_ended() const
 {
-    return !playback_.empty() && media_player_ != nullptr
-        && media_player_->has_media() && media_player_->ended();
+    const auto* player = loaded_player();
+    return player != nullptr && player->ended();
 }
 
 bool StackRuntime::media_pause()
@@ -271,8 +250,8 @@ bool StackRuntime::media_seek(double position_sec)
         return false;
     }
     playback_.position_sec = position_sec < 0.0 ? 0.0 : position_sec;
-    if (media_player_ && media_player_->has_media()) {
-        media_player_->seek(playback_.position_sec);
+    if (auto* player = loaded_player()) {
+        player->seek(playback_.position_sec);
     }
     sync_playback();
     return true;
@@ -285,8 +264,8 @@ bool StackRuntime::media_restart()
     }
     playback_.position_sec = 0.0;
     playback_.is_playing = true;
-    if (media_player_ && media_player_->has_media()) {
-        media_player_->restart();
+    if (auto* player = loaded_player()) {
+        player->restart();
     }
     sync_playback();
     return true;
@@ -449,7 +428,6 @@ void StackRuntime::build(const StackBuildContext& ctx, bool keep_position)
     const int cursor = player_.line_cursor();
     const auto steps = player_.steps();
     last_build_ = build::build_slides(make_build_input(ctx), ctx.outputs, ctx.measurer);
-    has_build_ = true;
     build_id_ = next_id();
     player_.apply_build_result(last_build_);
     if (keep_position) {
@@ -579,9 +557,6 @@ scene::SceneMode StackRuntime::scene_mode_for_frames() const noexcept
 std::vector<scene::SceneFrame> StackRuntime::scene_frames(const StackBuildContext& ctx,
                                                           std::string_view only_output_id) const
 {
-    if (!has_build_) {
-        return {};
-    }
     auto extras = scene_extras_;
     extras.message = ctx.message;
     const auto mode = scene_mode_for_frames();
@@ -621,17 +596,13 @@ std::vector<scene::SceneFrame> StackRuntime::scene_frames(const StackBuildContex
     return frames;
 }
 
-std::vector<OutputChange> StackRuntime::change_timing(const StackBuildContext& ctx) const
+ByOutput<scene::FrameTiming> StackRuntime::change_timing(const StackBuildContext& ctx) const
 {
-    std::vector<OutputChange> out;
-    if (!has_build_) {
-        return out;
-    }
-    out.reserve(last_build_.outputs.size());
+    ByOutput<scene::FrameTiming> out;
     const auto mode = scene_mode_for_frames();
     for (const auto& rt : last_build_.outputs) {
-        out.push_back({rt.output_id,
-                       scene::frame_timing(frame_request(rt, ctx.outputs, player_, {}, mode, nullptr))});
+        out.emplace(rt.output_id,
+                    scene::frame_timing(frame_request(rt, ctx.outputs, player_, {}, mode, nullptr)));
     }
     return out;
 }
@@ -640,9 +611,6 @@ std::optional<scene::SceneFrame> StackRuntime::scene_frame_at(const StackBuildCo
                                                               std::string_view output_id,
                                                               int slide_index) const
 {
-    if (!has_build_) {
-        return std::nullopt;
-    }
     const auto* rt = util::find_by(last_build_.outputs, output_id, &build::OutputRuntime::output_id);
     if (rt == nullptr) {
         return std::nullopt;
@@ -664,9 +632,6 @@ std::optional<scene::SceneFrame> StackRuntime::scene_frame_at(const StackBuildCo
 std::vector<scene::SceneObjectVideo> StackRuntime::object_videos() const
 {
     std::vector<scene::SceneObjectVideo> out;
-    if (!has_build_) {
-        return out;
-    }
     for (const auto& rt : last_build_.outputs) {
         const auto* nav = player_.find_output(rt.output_id);
         if (nav == nullptr) {

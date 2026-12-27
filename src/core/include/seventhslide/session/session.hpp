@@ -30,10 +30,6 @@
 
 namespace seventhslide::session {
 
-/// Something each output has its own of, by output id.
-template <class T>
-using ByOutput = std::map<std::string, T, std::less<>>;
-
 /// Where content sent to a stack goes.
 enum class Land {
     /// Its Preview, when it has one, else its Program: anything the operator

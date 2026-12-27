@@ -347,7 +347,7 @@ bool Session::starts_by_itself(const StackRuntime& live, Land land) const noexce
 void Session::arrive(StackRuntime& runtime, StackSide side, Land land) const
 {
     if (side == StackSide::Preview || !starts_by_itself(runtime, land)) {
-        runtime.set_media_playing(false);
+        runtime.hold_media();
     }
 }
 
@@ -608,9 +608,9 @@ bool Session::transition(std::string_view stack_id, std::optional<model::Transit
         if (live.media_ended()) {
             (void)live.media_seek(0.0);
         }
-        live.set_media_playing(false);
+        live.hold_media();
     }
-    cued.set_media_playing(false);
+    cued.hold_media();
 
     // The selected row is what is live, and its actions run.
     const auto item_id = live.service_item_id();
