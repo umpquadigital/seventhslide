@@ -167,7 +167,7 @@ QVariantList OutputSettingsController::canvasPresets(int width, int height) cons
         }
         presets.push_back(QVariantMap{
             {QStringLiteral("name"), QString::fromUtf8(preset.name)},
-            {QStringLiteral("shape"), QString::fromUtf8(geom::canvas_shape_tag(preset.shape))},
+            {QStringLiteral("shape"), QString::fromUtf8(preset.shape)},
             {QStringLiteral("current"), preset.size == current},
             {QStringLiteral("width"), preset.size.width},
             {QStringLiteral("height"), preset.size.height}});

@@ -39,28 +39,11 @@ constexpr NamedRatio k_named_ratios[] = {
 
 } // namespace
 
-std::string_view canvas_shape_tag(CanvasShape shape) noexcept
-{
-    switch (shape) {
-    case CanvasShape::Widescreen:
-        return "16:9";
-    case CanvasShape::Widescreen16x10:
-        return "16:10";
-    case CanvasShape::Standard:
-        return "4:3";
-    case CanvasShape::Vertical:
-        return "Vertical";
-    case CanvasShape::Square:
-        return "Square";
-    }
-    return {};
-}
-
 std::string canvas_preset_title(const CanvasPreset& preset)
 {
     std::string out(preset.name);
     out += ' ';
-    out += canvas_shape_tag(preset.shape);
+    out += preset.shape;
     return out;
 }
 
