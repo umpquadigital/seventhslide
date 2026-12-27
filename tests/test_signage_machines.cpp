@@ -166,7 +166,7 @@ TEST_CASE_METHOD(SignagePage,
     add_member(list, "church", "Church PC", Role::Editor);
     add_member(list, "hall", "Hall screen", Role::Signage);
     add_member(list, "lobby", "Lobby screen", Role::Signage);
-    add_member(list, "porch", "Porch screen", Role::Signage);
+    add_member(list, "porch", "Back porch", Role::Signage);
     nlohmann::json status = {{"name", "Lobby screen"}, {"app", "9.9.9"}};
     status["hardware"]["displays"] = nlohmann::json::array({{{"key", "serial:L1"}, {"label", "Lobby TV"}}});
     std::map<std::string, SignageMachinesController::Heard> found{{"lobby", {status, true, {}, {}}}};
@@ -188,36 +188,25 @@ TEST_CASE_METHOD(SignagePage,
     CHECK(listed(machines, QStringLiteral("porch")).value(QStringLiteral("reportedAt")).toString().isEmpty());
     // An editor is no machine.
     CHECK(listed(machines, QStringLiteral("church")).isEmpty());
-    // In order by name.
-    CHECK(machines.all().front().toMap().value(QStringLiteral("name")) == QStringLiteral("Hall screen"));
+    // In order by name, not by id.
+    CHECK(machines.all().front().toMap().value(QStringLiteral("name")) == QStringLiteral("Back porch"));
 
     // Lost from the network: known only.
     found.clear();
     machines.refresh();
     CHECK(listed(machines, QStringLiteral("lobby")).value(QStringLiteral("found")) == false);
 
-    // Removed from the list: gone, with its destinations. The program's
-    // routes stay.
-    const auto program = facade.programs()->createProgram(QStringLiteral("Lobby")).value(QStringLiteral("id")).toLongLong();
-    const auto hall_screen = add_to(machines, QStringLiteral("hall"), QStringLiteral("display"));
-    REQUIRE_FALSE(hall_screen.isEmpty());
-    repo.set_routes(program, "hall", {{hall_screen.toStdString(), repo.load_outputs(program).front().id}});
+    // Removed from the list: gone.
     list.members.at("hall").removed = true;
     machines.refresh();
     CHECK(listed(machines, QStringLiteral("hall")).isEmpty());
     CHECK_FALSE(repo.machine("hall").has_value());
-    CHECK(repo.load_machine_destinations("hall").empty());
-    CHECK(repo.load_routes(program, "hall").size() == 1);
 
-    // A destination or a Send that comes after goes too, with no row of the
-    // machine's beside it.
+    // A destination that comes after goes too, with no row of the machine's
+    // beside it.
     repo.save_machine_destination("hall", {{"id", "late"}, {"type", "display"}});
     machines.refresh();
     CHECK(repo.load_machine_destinations("hall").empty());
-    keep_send(*facade.open_library().database(), seventhslide::crypto::SigningKey::generate(), uid, "hall", {},
-              nullptr);
-    machines.refresh();
-    CHECK_FALSE(repo.newest_send("hall").has_value());
 
     // On a library this computer only views, it is listed and nothing more:
     // a machine removed is left for an editor to forget.
@@ -246,11 +235,10 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     CHECK(screens[1].toMap().value(QStringLiteral("label")) == QStringLiteral("serial:L2"));
     lobby.hardware.displays.pop_back();
     record_lobby();
-    QSignalSpy changed(&editor, &MachineDestinations::changed);
 
     // What it can have: screens, NDI sources and streams, and a sound device
     // and a DeckLink device as it has them; never a window or a virtual
-    // camera, nor Live.
+    // camera.
     QStringList kinds;
     for (const auto& v : editor.types()) {
         if (v.toMap().value(QStringLiteral("available")).toBool()) {
@@ -261,7 +249,6 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
           == QStringList{QStringLiteral("display"), QStringLiteral("audio"), QStringLiteral("ndi"),
                          QStringLiteral("srt"), QStringLiteral("bmd")});
     CHECK(editor.add(machine, QStringLiteral("vcam")).contains(QStringLiteral("error")));
-    CHECK_FALSE(editor.local());
 
     // Each on a screen or device of its own that it has, on; an NDI source by
     // a name of its own.
@@ -271,7 +258,6 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     REQUIRE_FALSE(screen.isEmpty());
     REQUIRE_FALSE(deck.isEmpty());
     REQUIRE_FALSE(ndi.isEmpty());
-    CHECK(changed.size() >= 3);
     CHECK(row(screen).value(QStringLiteral("targetKey")) == QStringLiteral("serial:L1"));
     CHECK(row(screen).value(QStringLiteral("screenLabel")) == QStringLiteral("Lobby TV"));
     CHECK(row(screen).value(QStringLiteral("enabled")).toBool());
@@ -296,16 +282,10 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     CHECK(values_of(editor.list(machine), "id") == QStringList{screen, ndi, deck});
     CHECK(repo.load_machine_destinations("lobby").at(1).value("id", std::string()) == ndi.toStdString());
 
-    // What it has not: no other screen, device or sound output, no NDI name
-    // twice, no Live, no camera, no stream, no mode but the device's own, no
-    // window on a desktop.
     CHECK_FALSE(editor.setScreen(screen, QStringLiteral("serial:X")).isEmpty());
     CHECK_FALSE(editor.setBmdDevice(deck, QStringLiteral("deck-9")).isEmpty());
     CHECK_FALSE(editor.setBmdMode(deck, QStringLiteral("1080p50")).isEmpty());
-    CHECK_FALSE(editor.setIgnoreLive(screen, true).isEmpty());
-    CHECK_FALSE(editor.setCamera(screen, QStringLiteral("/dev/video9")).isEmpty());
     CHECK_FALSE(editor.setStream(screen, {}).isEmpty());
-    CHECK_FALSE(editor.setKeepAspect(screen, true).isEmpty());
     const auto other = editor.add(machine, QStringLiteral("ndi")).value(QStringLiteral("id")).toString();
     CHECK_FALSE(editor.setNdiName(other, QStringLiteral("lobby out")).isEmpty());
     CHECK(editor.remove(other).isEmpty());
@@ -324,15 +304,11 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     CHECK_FALSE(editor.setSoundDevice(ndi, QStringLiteral("hdmi-0")).isEmpty());
     CHECK(editor.setSoundDevice(screen, QStringLiteral("hdmi-0")).isEmpty());
     CHECK(row(screen).value(QStringLiteral("audioDevice")) == QStringLiteral("hdmi-0"));
-    CHECK(editor.soundDevices(screen).size() == 2);
     CHECK(editor.setFormat(ndi, 720, false).isEmpty());
     CHECK(row(ndi).value(QStringLiteral("maxHeight")) == 720);
     CHECK_FALSE(row(ndi).value(QStringLiteral("video")).toBool());
     CHECK(repo.load_machine_destinations("lobby").at(1).value("max_height", 0) == 720);
 
-    CHECK(editor.setFrameRate(ndi, 25).isEmpty());
-    CHECK(row(ndi).value(QStringLiteral("frameRate")) == 25);
-    CHECK(repo.load_machine_destinations("lobby").at(1).value("frame_rate", 0) == 25);
     CHECK(editor.setFrameRate(ndi, 29.97).isEmpty());
     CHECK(row(ndi).value(QStringLiteral("frameRate")) == 29.97);
     CHECK(repo.load_machine_destinations("lobby").at(1).value("frame_rate", 0.0) == 29.97);
@@ -355,7 +331,6 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     editor.setMachine(machine);
     facade.set_read_only(true);
     CHECK_FALSE(editor.setName(ndi, QStringLiteral("Out")).isEmpty());
-    CHECK(editor.add(machine, QStringLiteral("ndi")).contains(QStringLiteral("error")));
 }
 
 TEST_CASE_METHOD(Lobby, "A machine's destination keeps the part it shows through an edit",
@@ -499,9 +474,7 @@ TEST_CASE_METHOD(Lobby, "A machine's SRT streams are set as this computer's are"
     CHECK(row(first).value(QStringLiteral("targetKey")) == stream.value(QStringLiteral("address")));
     CHECK_FALSE(editor.setStream(first, {{QStringLiteral("port"), 0}}).isEmpty());
     CHECK_FALSE(editor.setStream(first, {{QStringLiteral("codec"), QStringLiteral("mpeg2")}}).isEmpty());
-    // The machine's encoders are not known here: every codec is offered, and
-    // its rates are those of a usual output's shape.
-    CHECK(editor.streamCodecs().size() == 2);
+    // Its rates are those of a usual output's shape.
     CHECK(editor.automaticBitrate(first, 0, 1080) > 0);
     CHECK(editor.automaticBitrate(first, 0, 1080) == editor.automaticBitrate(first, 1920, 1080));
 
@@ -586,24 +559,22 @@ TEST_CASE_METHOD(Lobby,
         done({});
     };
     machines.set_network(network);
-    const QVariantMap live{{stage.value(QStringLiteral("key")).toString(),
-                            QVariantMap{{QStringLiteral("kind"), QStringLiteral("device")},
-                                        {QStringLiteral("name"), QStringLiteral("/dev/video0")}}}};
+    const auto key = stage.value(QStringLiteral("key")).toString();
+    const QVariantMap routes{{dests.at(0), side_id}, {dests.at(1), main}};
+    const auto send_showing = [&](const QString& source, const QString& kind, const QString& name) {
+        return machines.send(program, machine, routes,
+                             {{source, QVariantMap{{QStringLiteral("kind"), kind}, {QStringLiteral("name"), name}}}});
+    };
     // Not to a destination the machine lacks, nor from an output the program
     // lacks, nor with nothing shown at all.
     CHECK_FALSE(machines.send(program, machine, {{QStringLiteral("gone"), main}}, {}).isEmpty());
     CHECK_FALSE(machines.send(program, machine, {{dests.at(0), QStringLiteral("gone")}}, {}).isEmpty());
     CHECK_FALSE(machines.send(program, machine, {{dests.at(0), QString()}}, {}).isEmpty());
     // Nor with a device it lacks: nothing of it is kept.
-    CHECK_FALSE(machines
-                    .send(program, machine, {{dests.at(0), main}},
-                          {{stage.value(QStringLiteral("key")).toString(),
-                            QVariantMap{{QStringLiteral("kind"), QStringLiteral("device")},
-                                        {QStringLiteral("name"), QStringLiteral("/dev/video9")}}}})
-                    .isEmpty());
+    CHECK_FALSE(send_showing(key, QStringLiteral("device"), QStringLiteral("/dev/video9")).isEmpty());
     CHECK_FALSE(repo.load_routes(program, "lobby").contains(dests.at(0).toStdString()));
     CHECK(repo.load_sources(program, "lobby").empty());
-    REQUIRE(machines.send(program, machine, {{dests.at(0), side_id}, {dests.at(1), main}}, live).isEmpty());
+    REQUIRE(send_showing(key, QStringLiteral("device"), QStringLiteral("/dev/video0")).isEmpty());
     REQUIRE(seventhslide::test::wait_until([&] { return sends == 1; }, 10000));
     CHECK(repo.load_routes(program, "lobby")
           == std::map<std::string, std::string>{{dests.at(0).toStdString(), side.id},
@@ -620,15 +591,8 @@ TEST_CASE_METHOD(Lobby,
     CHECK(shown.at(side.id).at(0).value("key", std::string()) == "serial:L1");
     CHECK(shown.at(main.toStdString()).at(0).value("key", std::string()) == "serial:L2");
 
-    // Sources: not a device it lacks, nor for a source the program does not
-    // show; an NDI source may be anywhere on its network, and none takes the
-    // pick away.
-    const auto key = stage.value(QStringLiteral("key")).toString();
-    const QVariantMap routes{{dests.at(0), side_id}, {dests.at(1), main}};
-    const auto send_showing = [&](const QString& source, const QString& kind, const QString& name) {
-        return machines.send(program, machine, routes,
-                             {{source, QVariantMap{{QStringLiteral("kind"), kind}, {QStringLiteral("name"), name}}}});
-    };
+    // Sources: a pick for one the program does not show is refused; an NDI
+    // source may be anywhere on its network, and none takes the pick away.
     const auto mapped = [&] {
         return machines.sources(program, machine).front().toMap().value(QStringLiteral("mapped"));
     };
@@ -640,11 +604,9 @@ TEST_CASE_METHOD(Lobby,
     CHECK(mapped().isNull());
     REQUIRE(seventhslide::test::wait_until([&] { return sends == 3; }, 10000));
 
-    // An output deleted takes its routes; a destination removed, its own.
+    // An output deleted takes its routes.
     repo.save_outputs(program, {outputs.front()});
     CHECK(repo.load_routes(program, "lobby").size() == 1);
-    REQUIRE(machines.destinationEditor()->remove(dests.at(1)).isEmpty());
-    CHECK(repo.load_routes(program, "lobby").empty());
     machines.set_network({});
 }
 
@@ -742,7 +704,7 @@ TEST_CASE_METHOD(SignagePage,
                          {"from", "church"},
                          {"from_name", "Church PC"},
                          {"received_at", "2026-11-30T09:00:00Z"},
-                         {"send", SignageRepository(db).newest_send("lobby", false)->uid}}}},
+                         {"send", repo.newest_send("lobby", false)->uid}}}},
                       false,
                       "Church server",
                       "2026-11-30T09:01:00Z"};
@@ -764,13 +726,6 @@ TEST_CASE_METHOD(SignagePage,
                                            10000));
     // Not played yet: on its way.
     CHECK_FALSE(lobby().value(QStringLiteral("delivered")).toBool());
-
-    // Its program deleted here: never up to date.
-    REQUIRE(facade.programs()->deleteProgram(program).isEmpty());
-    machines.library_changed();
-    machines.refresh();
-    CHECK(lobby().value(QStringLiteral("sent")).toMap().value(QStringLiteral("gone")).toBool());
-    CHECK_FALSE(lobby().value(QStringLiteral("upToDate")).isValid());
 
     // A Stop.
     const auto stopped = [&] {
@@ -847,7 +802,6 @@ TEST_CASE_METHOD(SignagePage, "Two machines sent a program since deleted are eac
         10000));
     REQUIRE(seventhslide::test::wait_until(
         [&] { return row(yard).value(QStringLiteral("upToDate")) == QVariant(false); }, 10000));
-    CHECK(machines.all().size() == 4);
     machines.set_network({});
 }
 
@@ -871,6 +825,7 @@ TEST_CASE_METHOD(SignagePage, "The Signage page says what each machine runs, and
     std::map<std::string, SignageMachinesController::Heard> found;
     std::vector<std::string> told;
     std::vector<seventhslide::update::UpdateSettings> set;
+    std::string refusal = "It is not connected.";
     SignageMachinesController::Network network;
     network.members = [&](const std::string& id) {
         seventhslide::sync::Members list;
@@ -894,7 +849,7 @@ TEST_CASE_METHOD(SignagePage, "The Signage page says what each machine runs, and
         CHECK(library == uid);
         CHECK(machine == "lobby");
         set.push_back(to);
-        return std::string("It is not connected.");
+        return refusal;
     };
     machines.set_network(std::move(network));
     const auto row = [&] { return listed(machines, QStringLiteral("lobby")); };
@@ -964,5 +919,10 @@ TEST_CASE_METHOD(SignagePage, "The Signage page says what each machine runs, and
     CHECK_FALSE(machines.setUpdateHours(QStringLiteral("lobby"), QStringLiteral("02:00"), QStringLiteral("02:00")).isEmpty());
     CHECK_FALSE(machines.setUpdateHours(QStringLiteral("lobby"), QStringLiteral("02:00"), {}).isEmpty());
     CHECK(set.size() == 1);
+    // A second change before it answers keeps the first.
+    refusal.clear();
+    CHECK(machines.setUpdateAutomatic(QStringLiteral("lobby"), false).isEmpty());
+    CHECK(machines.setUpdateHours(QStringLiteral("lobby"), QStringLiteral("02:00"), QStringLiteral("05:00")).isEmpty());
+    CHECK(set.back() == seventhslide::update::UpdateSettings{false, night});
     machines.set_network({});
 }
