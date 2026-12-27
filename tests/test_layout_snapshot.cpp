@@ -44,7 +44,6 @@ using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::model::ContentKind;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ThemeEntry;
-using seventhslide::scene::DraftContext;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneLineRole;
 using seventhslide::scene::SceneMode;
@@ -52,6 +51,7 @@ using seventhslide::scene::SceneTextContent;
 using seventhslide::scene::SceneTextLine;
 using seventhslide::test::input_for;
 using seventhslide::test::song_input;
+using seventhslide::theme::ElementContext;
 
 namespace {
 
@@ -377,14 +377,14 @@ json previews()
     const auto audience = outputs().front();
     ApproxTextMeasurer measurer;
     json out = json::object();
-    const std::pair<const char*, DraftContext> contexts[] = {
-        {"song", DraftContext::Song},
-        {"bible", DraftContext::Bible},
-        {"titles", DraftContext::Titles},
+    const std::pair<const char*, ElementContext> contexts[] = {
+        {"song", ElementContext::Song},
+        {"bible", ElementContext::Bible},
+        {"titles", ElementContext::Titles},
     };
     for (const auto& [name, context] : contexts) {
-        const auto& style = context == DraftContext::Bible ? audience.bible_themes.front().style
-                                                           : audience.song_themes.front().style;
+        const auto& style = context == ElementContext::Bible ? audience.bible_themes.front().style
+                                                             : audience.song_themes.front().style;
         out[name] = frame_json(seventhslide::scene::build_theme_draft_frame(
             seventhslide::scene::isolate_text_preview_style(style), context, measurer,
             audience.canvas_width, audience.canvas_height));

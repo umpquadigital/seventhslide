@@ -12,7 +12,6 @@
 #include "seventhslide/parse/section_labels.hpp"
 #include "seventhslide/scene/chrome_text.hpp"
 #include "seventhslide/scene/paint_order.hpp"
-#include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/scene/scene_builder.hpp"
 #include "seventhslide/scene/text_metrics.hpp"
 #include "seventhslide/theme/resolved_theme.hpp"
@@ -120,15 +119,9 @@ constexpr const char* k_surface_keys[] = {
 
 /// The sample song's first slide, laid out and painted the way the
 /// audience frame would be.
-[[nodiscard]] SceneTextContent sample_song_text_laid_out(theme::ResolvedTheme theme,
-                                                         bool follow_demo,
+[[nodiscard]] SceneTextContent sample_song_text_laid_out(const theme::ResolvedTheme& theme,
                                                          layout::ITextMeasurer& measurer)
 {
-    // The behavior demo shows follow lines even when the theme has none.
-    if (follow_demo && theme.behavior.follow_lines <= 0) {
-        theme.behavior.follow_lines = 1;
-    }
-
     model::Song sample;
     sample.key = std::string(k_sample_song_key);
     sample.capo = k_sample_song_capo;
@@ -171,19 +164,6 @@ constexpr const char* k_surface_keys[] = {
 }
 
 }  // namespace
-
-std::optional<DraftContext> draft_context_from_string(std::string_view context) noexcept
-{
-    static constexpr util::Named<DraftContext> k_names[] = {
-        {DraftContext::Song, "song"},         {DraftContext::Bible, "bible"},
-        {DraftContext::Image, "image"},       {DraftContext::Video, "video"},
-        {DraftContext::Web, "web"},           {DraftContext::Live, "live"},
-        {DraftContext::Behavior, "behavior"}, {DraftContext::Titles, "titles"},
-        {DraftContext::Background, "bg"},
-    };
-    static_assert(std::size(k_names) == static_cast<std::size_t>(DraftContext::Background) + 1);
-    return util::find_value(k_names, context);
-}
 
 nlohmann::json isolate_text_preview_style(nlohmann::json text_style)
 {
@@ -264,32 +244,8 @@ namespace {
 
 }  // namespace
 
-std::optional<theme::ElementContext> element_context_of(DraftContext context) noexcept
-{
-    switch (context) {
-    case DraftContext::Song:
-    case DraftContext::Behavior:
-        return theme::ElementContext::Song;
-    case DraftContext::Bible:
-        return theme::ElementContext::Bible;
-    case DraftContext::Image:
-        return theme::ElementContext::Image;
-    case DraftContext::Video:
-        return theme::ElementContext::Video;
-    case DraftContext::Web:
-        return theme::ElementContext::Web;
-    case DraftContext::Live:
-        return theme::ElementContext::Live;
-    case DraftContext::Titles:
-        return theme::ElementContext::Titles;
-    case DraftContext::Background:
-        break;
-    }
-    return std::nullopt;
-}
-
 SceneFrame build_theme_draft_frame(const nlohmann::json& style,
-                                   DraftContext context,
+                                   std::optional<theme::ElementContext> context,
                                    layout::ITextMeasurer& measurer,
                                    int canvas_width,
                                    int canvas_height,
@@ -304,16 +260,37 @@ SceneFrame build_theme_draft_frame(const nlohmann::json& style,
     frame.canvas_width = canvas.width;
     frame.canvas_height = canvas.height;
 
-    // ``Behavior`` is the song design with the wrap / follow controls in front
-    // of it, so it previews the song elements.
-    const auto elements_ctx = element_context_of(context);
     // The draft, resolved the way a live build resolves a theme: elements fitted
     // to this canvas, body boxes and behaviour flags read once.
     nlohmann::json draft = style.is_object() ? style : nlohmann::json::object();
-    const theme::ResolvedTheme resolved = context == DraftContext::Background
-                                              ? theme::resolve_styles({}, draft, canvas)
-                                              : theme::resolve_styles(draft, draft, canvas);
+    const theme::ResolvedTheme resolved = context ? theme::resolve_styles(draft, draft, canvas)
+                                                  : theme::resolve_styles({}, draft, canvas);
     frame.background = resolved.background;
+    if (!context) {
+        return frame;
+    }
+
+    // A picture not chosen yet shows where it is on the stage, the one
+    // place it can be picked; a card shows what will paint, which is none.
+    const auto picture_stand_in =
+        designer_stage ? std::optional(PictureStandIn{k_picture_stand_in, canvas}) : std::nullopt;
+    // A song's and a passage's designs hold Upcoming boxes.
+    UpcomingSource upcoming;
+    if (*context == theme::ElementContext::Song || *context == theme::ElementContext::Titles) {
+        upcoming.lines = [follow_lines = resolved.behavior.follow_lines,
+                          title_slide = *context == theme::ElementContext::Titles](
+                             const theme::BodyOptions& options) {
+            return sample_upcoming_lines(options, follow_lines, title_slide);
+        };
+    } else if (*context == theme::ElementContext::Bible) {
+        upcoming.lines = [cited = resolved.bible.show_verse_numbers](const theme::BodyOptions&) {
+            return sample_bible_upcoming_lines(cited);
+        };
+    }
+    const IndicatorSource indicators = [&sections = sample_sections(*context)](
+                                           const freeform::IndicatorLook& look) {
+        return indicator_items(sections, k_sample_section, look, 0, 2);
+    };
 
     // Everything is painted here but the one box being typed into, which QML
     // draws, with the selection outlines, the handles and the caret. On the
@@ -325,74 +302,44 @@ SceneFrame build_theme_draft_frame(const nlohmann::json& style,
     // Every element shows on the stage, whatever slides and values it is for,
     // to be edited. A card has those that show for its sample. The body is on
     // both.
-    if (elements_ctx) {
-        // A picture not chosen yet shows where it is on the stage, the one
-        // place it can be picked; a card shows what will paint, which is none.
-        const auto picture_stand_in =
-            designer_stage ? std::optional(PictureStandIn{k_picture_stand_in, canvas})
-                           : std::nullopt;
-        // A song's and a passage's designs hold Upcoming boxes.
-        UpcomingSource upcoming;
-        if (*elements_ctx == theme::ElementContext::Song
-            || *elements_ctx == theme::ElementContext::Titles) {
-            upcoming.lines = [follow_lines = resolved.behavior.follow_lines,
-                              title_slide = *elements_ctx == theme::ElementContext::Titles](
-                                 const theme::BodyOptions& options) {
-                return sample_upcoming_lines(options, follow_lines, title_slide);
-            };
-        } else if (*elements_ctx == theme::ElementContext::Bible) {
-            upcoming.lines = [cited = resolved.bible.show_verse_numbers](
-                                 const theme::BodyOptions&) {
-                return sample_bible_upcoming_lines(cited);
-            };
-        }
-        const IndicatorSource indicators = [&sections = sample_sections(*elements_ctx)](
-                                               const freeform::IndicatorLook& look) {
-            return indicator_items(sections, k_sample_section, look, 0, 2);
-        };
-        const auto& all = resolved.elements.at(*elements_ctx);
-        const auto sample = designer_stage ? std::map<std::string, std::string>{}
-                                           : sample_token_pool(*elements_ctx, output_name,
-                                                               organization_name);
-        frame.objects = build_theme_element_objects(
-            designer_stage ? all : theme::visible_elements(all, 0, 1, sample), sample, indicators,
-            false, suppress_id, picture_stand_in, upcoming);
-    }
+    const auto& all = resolved.elements.at(*context);
+    const auto sample = designer_stage
+                            ? std::map<std::string, std::string>{}
+                            : sample_token_pool(*context, output_name, organization_name);
+    frame.objects = build_theme_element_objects(
+        designer_stage ? all : theme::visible_elements(all, 0, 1, sample), sample, indicators,
+        false, suppress_id, picture_stand_in, upcoming);
 
-    switch (context) {
-    case DraftContext::Titles:
+    switch (*context) {
+    case theme::ElementContext::Titles:
         // Playback routes title boxes through the overlay, in place of the
         // song's opening lines; here they paint as objects like everything
         // else, so the designer can select them the same way.
-    case DraftContext::Background:
-        // Surface only. The clock is a text-theme element, so a bg preview never
-        // paints one - the Freeform editor uses this image as its backdrop under
-        // the document's own Clock objects.
         break;
-    case DraftContext::Bible:
+    case theme::ElementContext::Bible:
         frame.mode = SceneMode::Bible;
         if (resolved.bible.shown) {
             frame.text = sample_bible_text_laid_out(resolved, measurer);
         }
         break;
-    case DraftContext::Image:
-    case DraftContext::Video:
-    case DraftContext::Web:
-    case DraftContext::Live: {
+    case theme::ElementContext::Image:
+    case theme::ElementContext::Video:
+    case theme::ElementContext::Web:
+    case theme::ElementContext::Live: {
         // A media frame like the one that plays, placed by the same code, so
         // its area paints at its own place among the elements. What plays
         // there is only known at showtime: a labelled stand-in takes its
         // place, on the plate the output paints.
         std::string_view label;
-        if (context == DraftContext::Image) {
+        if (context == theme::ElementContext::Image) {
             frame.mode = SceneMode::Image;
             frame.image.emplace();
             label = "Picture";
-        } else if (context == DraftContext::Video) {
+        } else if (context == theme::ElementContext::Video) {
             frame.mode = SceneMode::Video;
             frame.video.emplace();
             label = "Video";
-        } else if (context == DraftContext::Web) {
+        } else if (context == theme::ElementContext::Web) {
             frame.mode = SceneMode::Web;
             frame.web.emplace();
             label = "Web page";
@@ -424,17 +371,12 @@ SceneFrame build_theme_draft_frame(const nlohmann::json& style,
         }
         break;
     }
-    case DraftContext::Song:
-    case DraftContext::Behavior: {
+    case theme::ElementContext::Song:
         frame.mode = SceneMode::Song;
-        const bool follow_demo = context == DraftContext::Behavior;
-        // ``Behavior`` is a settings demo, not a proxy for a live slide: its wrap /
-        // follow controls need the sample body even when the song context hides it.
-        if (follow_demo || resolved.song.shown) {
-            frame.text = sample_song_text_laid_out(resolved, follow_demo, measurer);
+        if (resolved.song.shown) {
+            frame.text = sample_song_text_laid_out(resolved, measurer);
         }
         break;
-    }
     }
     // Measured once, like a live frame: the designer repaints this raster on
     // every drag tick.

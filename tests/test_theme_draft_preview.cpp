@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -25,7 +26,6 @@
 
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::scene::SceneMode;
-using seventhslide::scene::draft_context_from_string;
 using seventhslide::scene::isolate_text_preview_style;
 using seventhslide::scene::text_over_background_style;
 using seventhslide::theme::ElementContext;
@@ -35,17 +35,21 @@ namespace {
 
 /// The theme draft of ``style``, whose flat body keys (when it has no element
 /// model) describe the design: a gallery card's, or with ``stage`` the
-/// designer's, which leaves out the element ``typing`` names.
+/// designer's, which leaves out the element ``typing`` names. ``context`` is
+/// a design context's name, or ``bg``.
 [[nodiscard]] seventhslide::scene::SceneFrame draft_frame(const nlohmann::json& style,
                                                           std::string_view context,
                                                           bool stage = false,
                                                           std::string_view typing = {})
 {
-    const auto ctx = draft_context_from_string(context);
-    REQUIRE(ctx.has_value());
+    std::optional<ElementContext> design;
+    if (context != "bg") {
+        design = seventhslide::theme::element_context_from_string(context);
+        REQUIRE(seventhslide::theme::to_string(*design) == context);
+    }
     ApproxTextMeasurer measurer;
     return seventhslide::scene::build_theme_draft_frame(
-        th::flat_style(style), *ctx, measurer, seventhslide::geom::k_reference_canvas.width,
+        th::flat_style(style), design, measurer, seventhslide::geom::k_reference_canvas.width,
         seventhslide::geom::k_reference_canvas.height, "preview", stage, typing);
 }
 
@@ -107,24 +111,6 @@ using seventhslide::test::element_text;
 }  // namespace
 
 
-TEST_CASE("theme draft contexts", "[theme][draft_preview]")
-{
-    using seventhslide::scene::DraftContext;
-    REQUIRE(draft_context_from_string("song") == DraftContext::Song);
-    REQUIRE(draft_context_from_string("bible") == DraftContext::Bible);
-    REQUIRE(draft_context_from_string("image") == DraftContext::Image);
-    REQUIRE(draft_context_from_string("video") == DraftContext::Video);
-    REQUIRE(draft_context_from_string("web") == DraftContext::Web);
-    REQUIRE(draft_context_from_string("live") == DraftContext::Live);
-    // Audio is not a context: it paints nothing, and its fades are each
-    // output's.
-    REQUIRE_FALSE(draft_context_from_string("audio"));
-    REQUIRE(draft_context_from_string("behavior") == DraftContext::Behavior);
-    REQUIRE(draft_context_from_string("bg") == DraftContext::Background);
-    REQUIRE(draft_context_from_string("titles") == DraftContext::Titles);
-    REQUIRE_FALSE(draft_context_from_string("title"));
-}
-
 TEST_CASE("theme draft song sample paints text + chrome", "[theme][draft_preview]")
 {
     nlohmann::json style = {
@@ -140,7 +126,7 @@ TEST_CASE("theme draft song sample paints text + chrome", "[theme][draft_preview
     ApproxTextMeasurer measurer;
     const auto frame = seventhslide::scene::build_theme_draft_frame(
         designed(style, {{ElementContext::Song, th::indicator_element()}}),
-        seventhslide::scene::DraftContext::Song, measurer, 1280, 720);
+        ElementContext::Song, measurer, 1280, 720);
     REQUIRE(frame.mode == SceneMode::Song);
     REQUIRE(frame.canvas_width == 1280);
     REQUIRE(frame.canvas_height == 720);
@@ -230,7 +216,6 @@ TEST_CASE("theme draft clock follows the edited context", "[theme][draft_preview
         return has_clock(draft_frame(style, context));
     };
     REQUIRE(lit("song"));
-    REQUIRE(lit("behavior"));
     REQUIRE(lit("video"));
     REQUIRE_FALSE(lit("image"));
     REQUIRE_FALSE(lit("bible"));
@@ -416,10 +401,7 @@ TEST_CASE("theme draft honors the element switches", "[theme][draft_preview][sho
     {
         REQUIRE(draft_frame(style, "song").text.has_value());
         style["show_lyrics"] = false;
-        const auto off = draft_frame(style, "song");
-        REQUIRE_FALSE(off.text.has_value());
-        // Behavior is a settings demo - its wrap / follow controls need a body.
-        REQUIRE(draft_frame(style, "behavior").text.has_value());
+        REQUIRE_FALSE(draft_frame(style, "song").text.has_value());
     }
 
     SECTION("each media stand-in follows its own area's switch")
@@ -565,8 +547,7 @@ TEST_CASE("A media design's draft places its area as a frame that plays does",
     CHECK(playing.image->area.width == 800);
 
     const auto frame =
-        seventhslide::scene::build_theme_draft_frame(style, seventhslide::scene::DraftContext::Image,
-                                                     measurer);
+        seventhslide::scene::build_theme_draft_frame(style, ElementContext::Image, measurer);
     REQUIRE(frame.image.has_value());
     CHECK(frame.image->area == playing.image->area);
     CHECK(frame.image->fit == playing.image->fit);
@@ -621,14 +602,14 @@ TEST_CASE("A theme's card shows the organization's name", "[theme][draft_preview
     const auto style = designed({{"font_size", 36}},
                                 {{ElementContext::Song, box}, {ElementContext::Image, box}});
     ApproxTextMeasurer measurer;
-    const auto card = [&](const char* context, std::string_view name) {
+    const auto card = [&](ElementContext context, std::string_view name) {
         const auto frame = seventhslide::scene::build_theme_draft_frame(
-            style, *draft_context_from_string(context), measurer, 1920, 1080, "Main", false, {}, name);
+            style, context, measurer, 1920, 1080, "Main", false, {}, name);
         return element_text(frame, "te_name");
     };
-    CHECK(card("song", "Grace") == "Grace");
-    CHECK(card("image", "Grace") == "Grace");
-    CHECK(card("song", "").empty());
+    CHECK(card(ElementContext::Song, "Grace") == "Grace");
+    CHECK(card(ElementContext::Image, "Grace") == "Grace");
+    CHECK(card(ElementContext::Song, "").empty());
 }
 
 TEST_CASE("On the designer stage a picture not chosen yet stands in at its place",

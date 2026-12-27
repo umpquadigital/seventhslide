@@ -49,8 +49,6 @@ inline constexpr std::string_view k_default_bible_ref_template =
 /// Titles is the design of a song's title slides, which are Song slides for
 /// everything but their elements. Audio is not a context: it paints nothing,
 /// and its fades are each output's own (``model::AudioFades``).
-/// ``bg`` and ``behavior`` are not contexts: the first is the background
-/// theme, the second the song design with its layout controls in front.
 enum class ElementContext {
     Song,
     Bible,
@@ -82,7 +80,7 @@ inline constexpr ElementContext k_content_contexts[] = {
 };
 
 [[nodiscard]] std::string_view to_string(ElementContext ctx) noexcept;
-/// ``behavior`` shares the song design. Unknown names become ``Song``.
+/// Unknown names become ``Song``.
 [[nodiscard]] ElementContext element_context_from_string(std::string_view s) noexcept;
 /// The context whose settings a context uses: Titles uses the Song's, the
 /// rest their own.
