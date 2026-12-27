@@ -413,8 +413,7 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
           "[ui][settings][preview]")
 {
     InOwnFolder<DiskFacade> facade;
-    const auto main = facade.library_show().stacks()->stacks().front().toMap().value(QStringLiteral("id"))
-                          .toString().toStdString();
+    const std::string main = facade.library_show().stacks()->focusedStackId().toStdString();
     OperatorUi ui(facade);
     QQuickItem* dialog = ui.open_settings("stacks");
     const auto toggle = [dialog] { return visible_named(dialog, QStringLiteral("stackPreview")); };
@@ -580,11 +579,7 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
         QObject* dialog = ui.find_component("ServiceSettingsDialog");
         QObject* general = need_qml_object(dialog, "ServiceGeneralState");
         check(
-            dialog, "serviceDiscardConfirm",
-            [&] {
-                call(dialog, "openFor", service_id, false);
-                QTest::qWait(20);
-            },
+            dialog, "serviceDiscardConfirm", [&] { invoke(dialog, "openFor", service_id, false); },
             [&] { REQUIRE(general->setProperty("draftName", QStringLiteral("Sunday Evening"))); });
     }
 
@@ -755,20 +750,13 @@ TEST_CASE("The output editor's theme bar acts on the selected theme", "[ui][outp
                               .front().toMap().value(QStringLiteral("id")).toString();
 
     OperatorUi ui(facade);
-    QObject* dialog = ui.find_component("OutputEditDialog");
+    QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("song"));
     QObject* state = need_qml_object(dialog, "OutputEditState");
-    ui.open_output(QStringLiteral("Main"), QStringLiteral("song"));
     QTest::qWait(50);
     auto* gallery = need(qobject_cast<QQuickItem*>(qml_object(dialog, "OutputThemeGallery")));
-    const auto button = [gallery](const QString& name) {
-        QQuickItem* found = visible_button_under(gallery, name);
-        INFO("button " << name.toStdString());
-        REQUIRE(found != nullptr);
-        return found;
-    };
-    QQuickItem* edit = button(QStringLiteral("themeEditDesign"));
-    QQuickItem* duplicate = button(QStringLiteral("themeDuplicate"));
-    QQuickItem* remove = button(QStringLiteral("themeDelete"));
+    QQuickItem* edit = need(visible_button_under(gallery, QStringLiteral("themeEditDesign")));
+    QQuickItem* duplicate = need(visible_button_under(gallery, QStringLiteral("themeDuplicate")));
+    QQuickItem* remove = need(visible_button_under(gallery, QStringLiteral("themeDelete")));
 
     // Nothing selected: nothing to act on.
     REQUIRE(state->setProperty("selectedId", QString()));
@@ -809,14 +797,6 @@ TEST_CASE("Previews take their output's shape", "[ui][outputs]")
     outputs[1].canvas_width = 1920;
     outputs[1].canvas_height = 1080;
     facade.set_outputs(outputs);
-    const auto aspect_of = [&facade](const QString& id) {
-        for (const auto& oc : facade.library_show().session().outputs()) {
-            if (QString::fromStdString(oc.id) == id) {
-                return static_cast<double>(oc.canvas_width) / oc.canvas_height;
-            }
-        }
-        return 0.0;
-    };
 
     OperatorUi ui(facade);
     auto* column = need(qobject_cast<QQuickItem*>(ui.find_component("OutputsPanel")));
@@ -828,19 +808,16 @@ TEST_CASE("Previews take their output's shape", "[ui][outputs]")
         const auto id = preview->property("outputId").toString();
         INFO("output " << id.toStdString() << ": " << preview->width() << " x " << preview->height());
         REQUIRE(preview->height() > 0);
-        CHECK(std::abs(preview->width() / preview->height() - aspect_of(id)) < 0.02);
+        const double aspect = id == seventhslide::test::first_output_id(facade) ? 1080.0 / 1920.0
+                                                                                : 1920.0 / 1080.0;
+        CHECK(std::abs(preview->width() / preview->height() - aspect) < 0.02);
         // No taller than the card is wide.
         CHECK(preview->height() <= preview->parentItem()->width() + 0.5);
     }
 
     // The slide gallery's cells, in the primary output's shape.
-    QObject* gallery = nullptr;
-    for (QObject* o : ui.find_component("ControllerColumn")->findChildren<QObject*>()) {
-        if (o->property("slideAspect").isValid() && o->property("thumbH").isValid()) {
-            gallery = o;
-        }
-    }
-    REQUIRE(gallery != nullptr);
+    const auto* gallery = need(seventhslide::test::program_well(ui.window())
+                                   ->findChild<QObject*>(QStringLiteral("wellGallery")));
     const double thumb_w = gallery->property("thumbW").toDouble();
     const double thumb_h = gallery->property("thumbH").toDouble();
     REQUIRE(thumb_h > 0);
