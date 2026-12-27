@@ -16,8 +16,8 @@ namespace seventhslide::test {
     return {QVariantMap{{QStringLiteral("id"), object_id},
                         {QStringLiteral("x"), x},
                         {QStringLiteral("y"), y},
-                        {QStringLiteral("w"), w},
-                        {QStringLiteral("h"), h},
+                        {QStringLiteral("width"), w},
+                        {QStringLiteral("height"), h},
                         {QStringLiteral("rotation"), rotation}}};
 }
 

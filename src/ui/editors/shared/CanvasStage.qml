@@ -33,7 +33,7 @@ Item {
             return null
         const u = tools.unionBounds(rects)
         const sc = root.stageScale()
-        return { x: u.x * sc, y: u.y * sc, w: u.w * sc, h: u.h * sc }
+        return { x: u.x * sc, y: u.y * sc, w: u.width * sc, h: u.height * sc }
     }
 
     signal interactionBegan()

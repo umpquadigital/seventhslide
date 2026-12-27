@@ -12,20 +12,19 @@
 
 namespace seventhslide::app {
 
-/// ``{id, x, y, w, h, rotation, locked, flipH, flipV}``, or the names of a
-/// canvas object: ``width``, ``height``, ``flip_h``, ``flip_v``.
+/// ``{id, x, y, width, height, rotation, locked, flip_h, flip_v}``.
 [[nodiscard]] inline canvas::Rect rect_from_map(const QVariantMap& m)
 {
     canvas::Rect r;
     r.id = m.value(QStringLiteral("id")).toString().toStdString();
     r.x = m.value(QStringLiteral("x")).toDouble();
     r.y = m.value(QStringLiteral("y")).toDouble();
-    r.w = m.value(QStringLiteral("w"), m.value(QStringLiteral("width"))).toDouble();
-    r.h = m.value(QStringLiteral("h"), m.value(QStringLiteral("height"))).toDouble();
+    r.w = m.value(QStringLiteral("width")).toDouble();
+    r.h = m.value(QStringLiteral("height")).toDouble();
     r.rotation = m.value(QStringLiteral("rotation")).toDouble();
     r.locked = m.value(QStringLiteral("locked")).toBool();
-    r.flip_h = m.value(QStringLiteral("flipH"), m.value(QStringLiteral("flip_h"))).toBool();
-    r.flip_v = m.value(QStringLiteral("flipV"), m.value(QStringLiteral("flip_v"))).toBool();
+    r.flip_h = m.value(QStringLiteral("flip_h")).toBool();
+    r.flip_v = m.value(QStringLiteral("flip_v")).toBool();
     return r;
 }
 
