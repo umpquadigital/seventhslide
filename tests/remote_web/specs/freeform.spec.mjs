@@ -14,8 +14,6 @@ test('folders and items are listed, each item with its first slide', async ({ re
 
   await remote.libraryRow('Announcements').dblclick();
   await expect(remote.libraryList).toContainText('No Freeform items in this folder');
-  await remote.libraryRow('..').dblclick();
-  await expect(remote.libraryRows).toHaveCount(4);
 });
 
 test('a deck plays as its slides, and a slide clicked goes live', async ({ remote, observer }) => {

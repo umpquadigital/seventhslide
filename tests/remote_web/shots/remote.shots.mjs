@@ -103,7 +103,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       await observer.run('show.clear');
       const cue = async (title) => {
         const item = await observer.itemId(title);
-        await observer.run('rundown.setStack', { item, stack: app.fixture.previewStack.id });
+        await observer.run('rundown.setStack', { item, stack: app.fixture.previewStackId });
         await observer.run('rundown.play', { item });
       };
       await cue('Amazing Grace');
