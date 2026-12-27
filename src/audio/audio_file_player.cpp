@@ -320,9 +320,6 @@ AudioFilePlayer::~AudioFilePlayer()
 bool AudioFilePlayer::do_load(std::string_view path, bool loop, double start_sec)
 {
     unload();
-    if (path.empty()) {
-        return false;
-    }
     const std::string file(path);
     // A file that cannot be read fails now rather than a moment later.
     if (!std::ifstream(file, std::ios::binary).is_open()) {

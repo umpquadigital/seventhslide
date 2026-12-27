@@ -85,9 +85,6 @@ constexpr ObservedProperty k_observed[] = {
     {k_core_idle, "core-idle", MPV_FORMAT_FLAG},
 };
 
-/// Requests are numbered from here, apart from the observed properties.
-constexpr std::uint64_t k_first_request = 1u << 16;
-
 /// A seek whose end mpv never reports stops holding the clock after this.
 /// VideoWithSound gives up waiting sooner.
 constexpr auto k_restart_limit = std::chrono::seconds(2);
@@ -237,7 +234,7 @@ private:
             QImage img;
             // Before its first frame mpv would draw black. Whether the frame is
             // new is not asked: one this thread was late for no longer is.
-            if (has_frame && size.isValid() && !size.isEmpty()) {
+            if (has_frame && !size.isEmpty()) {
                 img = render(size);
             }
 
@@ -493,7 +490,7 @@ struct MpvMediaPlayer::Impl {
     /// Changes not sent yet, in order, and the one mpv has not answered.
     std::deque<Request> requests;
     std::optional<Request> sent;
-    std::uint64_t next_request = k_first_request;
+    std::uint64_t next_request = 1;
 
     /// While it lasts the clock does not run, and the asked-for place stands.
     std::optional<Restart> restart;
@@ -964,10 +961,6 @@ std::thread::id MpvMediaPlayer::last_core_gone_on_for_tests()
 
 bool MpvMediaPlayer::do_load(std::string_view path, bool loop, double start_sec)
 {
-    if (path.empty()) {
-        impl_->clear_media();
-        return false;
-    }
     const std::string path_str(path);
     // A file that cannot be read fails now rather than as a later mpv event.
     if (!std::ifstream(path_str, std::ios::binary).is_open()) {
@@ -1060,10 +1053,7 @@ bool MpvMediaPlayer::is_playing() const
     // frames nobody pulls would never learn that mpv could not open its file,
     // and would report playing forever.
     impl_->pump_events();
-    if (!impl_->has) {
-        return false;
-    }
-    return !impl_->state.paused && !impl_->state.eof;
+    return impl_->has && !impl_->state.paused && !impl_->state.eof;
 }
 
 bool MpvMediaPlayer::ended() const
