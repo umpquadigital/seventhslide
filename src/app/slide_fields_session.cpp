@@ -1,5 +1,7 @@
 #include "slide_edit_session.hpp"
 
+#include "qml_ids.hpp"
+
 #include <seventhslide/freeform/tokens.hpp>
 #include <seventhslide/parse/section_labels.hpp>
 #include <seventhslide/theme/show_values.hpp>
@@ -74,20 +76,11 @@ int SlideFieldsSession::usage(const QString& name) const
 QStringList SlideFieldsSession::tokenNames(const QString& context,
                                            const QStringList& songbooks) const
 {
-    QStringList out;
     if (!owner_.text_theme_mode()) {
-        return out;
-    }
-    std::vector<std::string> books;
-    books.reserve(static_cast<std::size_t>(songbooks.size()));
-    for (const auto& book : songbooks) {
-        books.push_back(book.toStdString());
+        return {};
     }
     const auto ctx = theme::element_context_from_string(context.toStdString());
-    for (const auto& name : theme::token_names(ctx, books)) {
-        out.push_back(QString::fromStdString(name));
-    }
-    return out;
+    return to_qt_list(theme::token_names(ctx, ids_from_list(songbooks)));
 }
 
 }  // namespace seventhslide::app

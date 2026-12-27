@@ -637,11 +637,7 @@ QString SlideObjectsSession::setSelectedProperty(const QString& name, const QVar
 
 QStringList SlideObjectsSession::selectedIds() const
 {
-    QStringList out;
-    for (const auto& id : canvas_->selected_ids()) {
-        out.push_back(QString::fromStdString(id));
-    }
-    return out;
+    return to_qt_list(canvas_->selected_ids());
 }
 
 bool SlideObjectsSession::canRaise() const

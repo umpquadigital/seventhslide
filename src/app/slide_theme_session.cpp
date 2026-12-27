@@ -3,6 +3,7 @@
 #include "slide_edit_internal.hpp"
 #include "refusals.hpp"
 #include "object_geometry_qml.hpp"
+#include "qml_ids.hpp"
 #include "qvariant_json.hpp"
 #include "theme_controller.hpp"
 
@@ -222,13 +223,7 @@ QString SlideThemeSession::kind() const
 
 QStringList SlideThemeSession::tags() const
 {
-    QStringList out;
-    if (owner_.theme_mode()) {
-        for (const auto& tag : owner_.theme_editor_.design().tags) {
-            out.push_back(QString::fromStdString(tag));
-        }
-    }
-    return out;
+    return owner_.theme_mode() ? to_qt_list(owner_.theme_editor_.design().tags) : QStringList{};
 }
 
 QVariantMap SlideThemeSession::settings() const
