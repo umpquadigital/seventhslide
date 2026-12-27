@@ -104,10 +104,7 @@ ModalWindow {
             id: modalClickAway
             anchors.fill: parent
             focus: true
-            onClicked: {
-                themeGallery.closeMenus()
-                root.clearFieldFocus()
-            }
+            onClicked: root.clearFieldFocus()
 
             // ========== BROWSE: General ==========
             OutputGeneralPanel {
