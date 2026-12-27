@@ -91,6 +91,7 @@ TEST_CASE("The newest Send is by its time, then its sender, then its uid", "[sig
 
     CHECK(seventhslide::signage::is_send_time(seventhslide::signage::send_time_now()));
     CHECK_FALSE(seventhslide::signage::is_send_time("2026-12-01T10:00:00Z"));
+    CHECK_FALSE(seventhslide::signage::is_send_time(""));
 
     // A new Send's time is after the newest one's, even one dated ahead.
     using seventhslide::signage::next_send_time;
