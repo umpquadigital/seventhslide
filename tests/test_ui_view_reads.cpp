@@ -115,7 +115,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
     {
         QObject* column = ui.find_component("ServicePanel");
         CHECK(call(column, "serviceItemIdAtRow", 2).toLongLong() == it[2]);
-        CHECK(call(column, "serviceItemTypeAtRow", 2).toString() == QStringLiteral("song"));
+        CHECK(call(column, "itemTypeForId", it[2]).toString() == QStringLiteral("song"));
         // it[1] was moved to the Lower stack above.
         CHECK(call(column, "stackIdForItemId", it[1]).toString() == lower);
         CHECK(call(column, "stackIdForItemId", it[2]).toString()
