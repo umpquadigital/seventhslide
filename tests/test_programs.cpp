@@ -293,16 +293,21 @@ TEST_CASE("A program with levels opened on a computer that has never opened it l
     MemoryFacade facade;
     const auto id = make_program(facade, QStringLiteral("Lobby"));
     auto repo = programs_of(facade);
-    const auto output = repo.load_outputs(id).front().id;
+    auto outputs = repo.load_outputs(id);
+    outputs.push_back(seventhslide::theme::new_output("Stage", outputs,
+                                                      seventhslide::model::new_program_output_id()));
+    repo.save_outputs(id, outputs);
+    const auto& output = outputs.front().id;
     // Its levels as another computer set them, synced here.
     auto mix = repo.program_settings(id)->mix;
     mix.outputs[output].gain_db = -6.0;
     repo.set_mix(id, mix);
 
     REQUIRE(facade.openProgram(id).isEmpty());
-    const auto strip = facade.shown_show().mixer()->library_mix().output(output);
-    CHECK(strip.gain_db == -6.0);
-    CHECK(strip.listen);
+    const auto& opened = facade.shown_show().mixer()->library_mix();
+    CHECK(opened.output(output).gain_db == -6.0);
+    CHECK(opened.output(output).listen);
+    CHECK_FALSE(opened.output(outputs.back().id).listen);
 }
 
 TEST_CASE("An output a program changes canvas on fits its Freeform entries' slides",

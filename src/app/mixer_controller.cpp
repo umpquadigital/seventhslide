@@ -79,12 +79,8 @@ void MixerController::open(IShowSetup& setup)
     mix_ = setup.mix().value_or(library::LibraryMix{});
     if (!setup.listen_kept()) {
         // Listening as new, whatever levels the show has.
-        std::vector<std::string> ids;
-        for (const auto& output : session_.outputs()) {
-            ids.push_back(output.id);
-        }
-        for (const auto& [id, strip] : library::LibraryMix::first_use(ids).outputs) {
-            mix_.outputs[id].listen = strip.listen;
+        if (const auto& outputs = session_.outputs(); !outputs.empty()) {
+            mix_.outputs[outputs.front().id].listen = true;
         }
         // Kept at once: closing the library before any change must not
         // bring the first-use rule back next time.

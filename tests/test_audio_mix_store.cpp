@@ -31,19 +31,6 @@ TEST_CASE("A strip nobody touched is at 0 dB, unmuted, off Listen", "[library][a
     REQUIRE(mix.output("out-main") == ChannelMix{0.0, false, false});
 }
 
-TEST_CASE("First use puts only the first output on Listen", "[library][audio]")
-{
-    const auto mix = LibraryMix::first_use({"out-main", "out-stage", "out-stream"});
-    REQUIRE(mix.output("out-main").listen);
-    REQUIRE(mix.output("out-main").gain_db == 0.0);
-    REQUIRE_FALSE(mix.output("out-main").muted);
-    REQUIRE_FALSE(mix.output("out-stage").listen);
-    REQUIRE_FALSE(mix.output("out-stream").listen);
-    REQUIRE(mix.stacks.empty());
-
-    REQUIRE(LibraryMix::first_use({}) == LibraryMix{});
-}
-
 TEST_CASE("A strip reads back what it wrote, levels normalized", "[library][audio]")
 {
     const ChannelMix strip{-12.5, true, true};
@@ -67,7 +54,6 @@ TEST_CASE("AudioMixStore keeps each library's mixer apart", "[library][audio]")
     const TempDir tmp;
     const AudioMixStore store(tmp.path);
 
-    // Nothing kept yet: the caller applies first use.
     REQUIRE_FALSE(store.load("default").has_value());
 
     LibraryMix sunday;
@@ -98,9 +84,9 @@ TEST_CASE("A library left all at the defaults is still known", "[library][audio]
     const AudioMixStore store(tmp.path);
 
     // The operator turned the first output's Listen off again: that is a
-    // choice, and first use must not undo it at the next start.
-    auto mix = LibraryMix::first_use({"out-main"});
-    mix.outputs["out-main"].listen = false;
+    // choice, and the next start must not undo it.
+    LibraryMix mix;
+    mix.outputs["out-main"] = {};
     REQUIRE(store.save("default", mix));
 
     const auto loaded = store.load("default");

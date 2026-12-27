@@ -169,6 +169,14 @@ TEST_CASE("A second show opens only over an open library", "[app][shows]")
     CHECK(facade.anything_live());
 }
 
+TEST_CASE("A show without outputs opens, with nothing on Listen", "[app][shows][audio]")
+{
+    MemoryFacade facade;
+    auto* show = facade.open_show(std::make_unique<MemoryShowSetup>());
+    REQUIRE(show != nullptr);
+    CHECK(show->mixer()->library_mix() == seventhslide::library::LibraryMix{});
+}
+
 TEST_CASE("A second show that fails to open part-way is never the open one", "[app][shows]")
 {
     MemoryFacade facade;
