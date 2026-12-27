@@ -31,12 +31,6 @@
 #include <utility>
 #include <vector>
 
-// QRhi is in Qt's GuiPrivate, which the texture bench needs.
-#if SEVENTHSLIDE_RENDER_RHI
-#include <QOffscreenSurface>
-#include <rhi/qrhi.h>
-#endif
-
 using seventhslide::render::PresenterView;
 using seventhslide::render::ScenePresenter;
 using seventhslide::test::ms_since;
@@ -169,84 +163,3 @@ TEST_CASE("bench: presenter view new pictures", "[.bench]")
                 static_cast<double>(swap_ns.load()) / 1e6 / std::max(1, rendered));
     view->set_presenter(nullptr);
 }
-
-#if SEVENTHSLIDE_RENDER_RHI
-TEST_CASE("bench: presenter view texture per picture", "[.bench]")
-{
-    // What the view's texture costs the render thread for each new picture,
-    // as Qt's image texture does it (a new texture each time, the old one
-    // released) and kept (the picture uploaded into the same one). Through
-    // OpenGL where there is one (under Xvfb, llvmpipe), and Qt's Null
-    // backend, which counts Qt's own work alone. Each frame waits for the
-    // graphics to finish, so the upload is in it.
-    std::printf("\npresenter view texture per picture\n");
-    std::unique_ptr<QOffscreenSurface> surface(QRhiGles2InitParams::newFallbackSurface());
-    for (const QRhi::Implementation backend : {QRhi::OpenGLES2, QRhi::Null}) {
-        std::unique_ptr<QRhi> rhi;
-        if (backend == QRhi::OpenGLES2) {
-            QRhiGles2InitParams params;
-            params.fallbackSurface = surface.get();
-            rhi.reset(QRhi::create(backend, &params));
-        } else {
-            QRhiNullInitParams params;
-            rhi.reset(QRhi::create(backend, &params));
-        }
-        if (!rhi) {
-            std::printf("  %s: none here\n", backend == QRhi::Null ? "Null" : "OpenGL");
-            continue;
-        }
-        std::printf("  %s (%s)\n", rhi->backendName(), rhi->driverInfo().deviceName.constData());
-        // Without mipmaps, as a window shows a picture at its own size, and
-        // with them, as a preview shows one several times its item's.
-        for (const auto& [size, mipmaps] : {std::pair{QSize(1920, 1080), false},
-                                            {QSize(320, 180), false},
-                                            {QSize(1920, 1080), true},
-                                            {QSize(320, 180), true}}) {
-            const auto pictures = seventhslide::test::colored_pictures(size);
-            // As QSGPlainTexture picks: BGRA where it can, as it is.
-            const bool bgra = rhi->isTextureFormatSupported(QRhiTexture::BGRA8);
-            const QRhiTexture::Format format = bgra ? QRhiTexture::BGRA8 : QRhiTexture::RGBA8;
-            const QRhiTexture::Flags flags =
-                mipmaps ? QRhiTexture::MipMapped | QRhiTexture::UsedWithGenerateMips
-                        : QRhiTexture::Flags();
-            const auto upload = [&, mip = mipmaps](QRhiTexture* texture, const QImage& picture) {
-                QRhiCommandBuffer* cb = nullptr;
-                REQUIRE(rhi->beginOffscreenFrame(&cb) == QRhi::FrameOpSuccess);
-                QRhiResourceUpdateBatch* batch = rhi->nextResourceUpdateBatch();
-                batch->uploadTexture(texture, bgra ? picture
-                                                   : picture.convertToFormat(
-                                                         QImage::Format_RGBA8888_Premultiplied));
-                if (mip) {
-                    batch->generateMips(texture);
-                }
-                cb->resourceUpdate(batch);
-                rhi->endOffscreenFrame();
-                rhi->finish();
-            };
-            constexpr int k_pictures = 120;
-            std::size_t next = 0;
-            // Kept first, then a new one each time: neither is helped by
-            // coming second.
-            QRhiTexture* shown = rhi->newTexture(format, size, 1, flags);
-            REQUIRE(shown->create());
-            const auto kept = std::chrono::steady_clock::now();
-            for (int i = 0; i < k_pictures; ++i) {
-                upload(shown, pictures[++next % pictures.size()]);
-            }
-            const double kept_ms = ms_since(kept) / k_pictures;
-            const auto each = std::chrono::steady_clock::now();
-            for (int i = 0; i < k_pictures; ++i) {
-                QRhiTexture* texture = rhi->newTexture(format, size, 1, flags);
-                REQUIRE(texture->create());
-                upload(texture, pictures[++next % pictures.size()]);
-                shown->deleteLater();
-                shown = texture;
-            }
-            const double each_ms = ms_since(each) / k_pictures;
-            shown->deleteLater();
-            std::printf("    %4dx%-4d%s a new texture each picture %8.3f ms, one kept %8.3f ms\n",
-                        size.width(), size.height(), mipmaps ? ", mipmaps," : "", each_ms, kept_ms);
-        }
-    }
-}
-#endif

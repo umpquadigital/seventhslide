@@ -557,7 +557,7 @@ seventhslide_add_tests(syncapp QML SOURCES test_sync_app.cpp)
 
 # Run by hand: the benchmarks ("[.bench]", "[.startup]") and the screenshots
 # ("[.shots]").
-seventhslide_add_tests(dev QML DEV LIBS seventhslide_flat_style Qt6::Svg SOURCES
+seventhslide_add_tests(dev QML DEV LIBS seventhslide_flat_style SOURCES
         bench_hot_paths.cpp
         bench_present.cpp
         bench_presenter_view.cpp
@@ -566,10 +566,6 @@ seventhslide_add_tests(dev QML DEV LIBS seventhslide_flat_style Qt6::Svg SOURCES
         test_qt_listener.cpp
         ui_shots.cpp
 )
-# The view's texture benchmark goes through QRhi, in Qt's GuiPrivate.
-if(TARGET seventhslide_tests_dev AND TARGET Qt6::GuiPrivate)
-    target_link_libraries(seventhslide_tests_dev PRIVATE Qt6::GuiPrivate)
-endif()
 
 # The memory joining and catching up take (bench_sync_memory.cpp): a program
 # of its own, with only core in it, so little else counts. Run by hand, so

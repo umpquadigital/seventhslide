@@ -129,20 +129,6 @@ TEST_CASE("bench: presenting a frame", "[.bench]")
             busy.objects.push_back(box);
         }
     }
-    const auto copy_us = [](const SceneFrame& frame) {
-        const auto copies = make_frames(frame, 50, [](SceneFrame&, int) {});
-        std::size_t sink = 0;
-        const auto start = std::chrono::steady_clock::now();
-        for (int i = 0; i < 1000; ++i) {
-            const SceneFrame copy = *copies[static_cast<std::size_t>(i) % copies.size()];
-            sink += copy.objects.size();
-        }
-        const auto end = std::chrono::steady_clock::now();
-        REQUIRE(sink > 0);
-        return std::chrono::duration<double, std::micro>(end - start).count() / 1000.0;
-    };
-    report_us("copying the layered frame (for scale)", copy_us(layered));
-    report_us("copying the busy layered frame (for scale)", copy_us(busy));
     std::printf("  (the passage's frame has %zu objects; the busy one %zu)\n",
                 layered.objects.size(), busy.objects.size());
     report_us("two stacks, a busy slide on top, the same again",
