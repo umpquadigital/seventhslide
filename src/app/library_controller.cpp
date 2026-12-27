@@ -599,6 +599,8 @@ try {
          at.isValid() ? QLocale().toString(at.time(), QLocale::ShortFormat) : QString()},
         {QStringLiteral("tags"), to_qt_list(svc->tags)},
         {QStringLiteral("audioFades"), to_qvariant(svc->audio_fades).toMap()},
+        {QStringLiteral("themeMap"),
+         to_qvariant(theme::service_themes_from_json(svc->theme_map).to_json()).toMap()},
     };
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
@@ -623,18 +625,6 @@ try {
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return 0;
-}
-
-QVariantMap LibraryController::getServiceThemeMap(qint64 service_id)
-try {
-    const auto svc = service(service_id);
-    if (!svc) {
-        return {};
-    }
-    return to_qvariant(theme::service_themes_from_json(svc->theme_map).to_json()).toMap();
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return {};
 }
 
 QString LibraryController::deleteService(qint64 service_id)

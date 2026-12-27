@@ -49,7 +49,7 @@ ModalWindow {
             return
         root.serviceUid = details.uid
         general.load(details)
-        root.themeMap = root.session.library.getServiceThemeMap(which)
+        root.themeMap = details.themeMap
         root.loadedThemeMap = JSON.stringify(root.themeMap)
         audio.load(details.audioFades)
         ownTimers.load(which)

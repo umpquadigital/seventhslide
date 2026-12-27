@@ -106,22 +106,23 @@ public:
     /// output id, each any of fade_in_ms, fade_out_ms and overlap_ms, in ms,
     /// each clamped, and on_play_pause; one left out follows that output's
     /// own), ``themeMap`` (per-output theme overrides, ``{outputId:
-    /// {text?, bg?}}``; ``{}`` for none) and ``timers`` (``{kept, removed}``:
-    /// its timers' settings in order, as timer_fields.hpp has them, and the
-    /// uids of those deleted; TimerRepository::save_service). All of it is
-    /// checked first and kept in one step, so a refusal or a failure keeps
-    /// none of it. The open service's name, fades and themes take effect at
-    /// once. Empty = ok.
+    /// {category: {theme?, bg?}}}``; ``{}`` for none) and ``timers``
+    /// (``{kept, removed}``: its timers' settings in order, as timer_fields.hpp
+    /// has them, and the uids of those deleted; TimerRepository::save_service).
+    /// All of it is checked first and kept in one step, so a refusal or a
+    /// failure keeps none of it. The open service's name, fades and themes take
+    /// effect at once. Empty = ok.
     Q_INVOKABLE QString updateService(qint64 service_id, const QVariantMap& change);
 
     /// Delete a service and its items. Empty = ok.
     Q_INVOKABLE QString deleteService(qint64 service_id);
 
     /// Service ``service_id``'s details, for Service Settings: ``{uid, name,
-    /// date, time, timeLabel, tags, audioFades}`` (``date`` ``yyyy-MM-dd`` and
-    /// ``time`` ``HH:mm``, both "" for no date; ``timeLabel`` as the locale
-    /// writes it; ``audioFades`` by output id, only the fields each sets).
-    /// Empty when it is gone.
+    /// date, time, timeLabel, tags, audioFades, themeMap}`` (``date``
+    /// ``yyyy-MM-dd`` and ``time`` ``HH:mm``, both "" for no date;
+    /// ``timeLabel`` as the locale writes it; ``audioFades`` by output id, only
+    /// the fields each sets; ``themeMap`` as updateService takes it). Empty
+    /// when it is gone.
     Q_INVOKABLE QVariantMap serviceDetails(qint64 service_id);
     /// The id now of the service of uid ``uid``; 0, which no service has,
     /// when it is gone.
@@ -136,13 +137,9 @@ public:
     /// Services window's line under each name); 0 when it is gone.
     Q_INVOKABLE int serviceItemCount(qint64 service_id);
 
-    /// Per-output service theme overrides (``{outputId: {text?, bg?}}``). Empty map if missing.
-    Q_INVOKABLE QVariantMap getServiceThemeMap(qint64 service_id);
-
-    /// Library song fields for the editor; empty map if missing.
-    /// Includes authors, songbooks, copyright, ccli, key, transpose, capo,
-    /// playSpelling, meter, showCopyright, themeMap, topics and comments, and
-    /// the song's uid.
+    /// The song's fields for the editor, as createSong's title, lyrics, verse
+    /// order and ``meta`` name them, and its songId and uid; empty map if
+    /// missing.
     Q_INVOKABLE QVariantMap getSong(qint64 song_id);
     /// The id now of the song of uid ``uid``; 0, which no song has, when it
     /// is gone.
@@ -152,8 +149,7 @@ public:
     /// (``[{name, entry, tune}]``), copyright, ccliSongNumber, key, transpose
     /// (semitones from the written chords), capo (a fret), playSpelling
     /// (``""``, ``"sharps"`` or ``"flats"``), meter, showCopyright, themeMap
-    /// (``{outputId: {text?, bg?}}``; empty ids omitted), topics (list) and
-    /// comments.
+    /// (as theme::SongThemeMap stores it), topics (list) and comments.
     /// Returns {songId} or {error}.
     Q_INVOKABLE QVariantMap createSong(const QString& title,
                                               const QString& lyrics,
