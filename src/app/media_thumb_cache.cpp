@@ -5,6 +5,7 @@
 #include <seventhslide/canvas/box.hpp>
 #include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/model/static_media.hpp>
+#include <seventhslide/render/background_painter.hpp>
 #include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/strings.hpp>
 
@@ -12,9 +13,7 @@
 
 #include <QBuffer>
 #include <QByteArray>
-#include <QImageReader>
 #include <QImageWriter>
-#include <QString>
 
 #include <algorithm>
 #include <array>
@@ -25,12 +24,6 @@ namespace seventhslide::app {
 namespace {
 
 constexpr int k_thumb_jpeg_quality = 82;
-
-[[nodiscard]] std::string thumb_stem(std::string_view image_filename)
-{
-    const auto leaf = std::filesystem::path(image_filename).filename();
-    return leaf.stem().string();
-}
 
 [[nodiscard]] bool thumb_fresh(const std::filesystem::path& thumb,
                                const std::filesystem::path& source)
@@ -58,23 +51,6 @@ constexpr int k_thumb_jpeg_quality = 82;
     }
     const qreal s = qreal(max_edge) / qreal(longest);
     return QSize(std::max(1, int(orig.width() * s)), std::max(1, int(orig.height() * s)));
-}
-
-/// Decode with the longest edge capped at ``max_edge``, letting the reader scale
-/// during decode when the format reports its size up front.
-[[nodiscard]] QImage decode_fitted(QImageReader& reader, int max_edge)
-{
-    const QSize orig = reader.size();
-    if (orig.isValid()) {
-        reader.setScaledSize(fit_longest_edge(orig, max_edge));
-        return reader.read();
-    }
-    QImage full = reader.read();
-    if (full.isNull()) {
-        return full;
-    }
-    return full.scaled(fit_longest_edge(full.size(), max_edge), Qt::IgnoreAspectRatio,
-                       Qt::SmoothTransformation);
 }
 
 /// The smallest of ``tiers`` (smallest first) that covers ``edge``, else the
@@ -157,7 +133,7 @@ std::filesystem::path media_thumb_path(const std::filesystem::path& media_dir,
     if (media_dir.empty()) {
         return {};
     }
-    const auto stem = thumb_stem(image_filename);
+    const auto stem = std::filesystem::path(image_filename).stem().string();
     if (stem.empty() || stem == "." || stem == "..") {
         return {};
     }
@@ -202,11 +178,7 @@ bool ensure_image_tiers(const std::filesystem::path& media_dir,
 {
     return ensure_tiers(
         source, tiers, [&](int tier) { return media_thumb_path(media_dir, filename, tier); },
-        [&](int edge) {
-            QImageReader reader(QString::fromStdString(source.string()));
-            reader.setAutoTransform(true);
-            return reader.canRead() ? decode_fitted(reader, edge) : QImage();
-        });
+        [&](int edge) { return render::read_scaled(source, QSize(edge, edge)); });
 }
 
 }  // namespace
