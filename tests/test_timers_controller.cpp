@@ -4,6 +4,7 @@
 
 #include "facade_helpers.hpp"
 #include "row_signals.hpp"
+#include "row_values.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "timers_controller.hpp"
@@ -28,7 +29,6 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <vector>
 
 using seventhslide::app::SessionFacade;
 using seventhslide::app::TimerListModel;
@@ -40,6 +40,7 @@ using seventhslide::session::TimerState;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::role_values;
+using seventhslide::test::values_of;
 
 namespace {
 
@@ -535,14 +536,8 @@ TEST_CASE("The library's own timers are added, edited, moved and deleted at once
 {
     MemoryFacade facade;
     auto& timers = *facade.timers();
-    using Names = std::vector<std::string>;
-    const auto names = [&] {
-        Names out;
-        for (const auto& fields : timers.globalFields()) {
-            out.push_back(fields.toMap().value(QStringLiteral("name")).toString().toStdString());
-        }
-        return out;
-    };
+    using Names = QStringList;
+    const auto names = [&] { return values_of(timers.globalFields(), "name"); };
     const auto fields = [&](const char* name) {
         auto out = timers.newFields();
         out[QStringLiteral("name")] = QString::fromUtf8(name);

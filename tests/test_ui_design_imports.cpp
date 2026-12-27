@@ -48,6 +48,7 @@ using seventhslide::test::need_qml_object;
 using seventhslide::test::newest_freeform;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
+using seventhslide::test::map_with;
 using seventhslide::test::point_in;
 using seventhslide::test::row_of;
 using seventhslide::test::values_of;
@@ -698,13 +699,10 @@ TEST_CASE("Each row of the Arrange menus does what it says", "[ui][design][arran
                                                                    at.height())).isEmpty());
     }
     const auto box = [&](const QString& id) {
-        for (const auto& o : objects->canvasObjects()) {
-            if (o.toMap().value(QStringLiteral("id")).toString() == id) {
-                return o.toMap();
-            }
-        }
-        FAIL("no box " << id.toStdString());
-        return QVariantMap{};
+        INFO("box " << id.toStdString());
+        const auto found = map_with(objects->canvasObjects(), "id", id);
+        REQUIRE_FALSE(found.isEmpty());
+        return found;
     };
     const auto at = [&](const QString& id, const char* side) {
         return box(id).value(QString::fromLatin1(side)).toDouble();

@@ -44,22 +44,11 @@ using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::drag;
 using seventhslide::test::laid_out;
+using seventhslide::test::shown_named;
 using seventhslide::test::wait_until;
 using seventhslide::test::ui::image_folder;
 
 namespace {
-
-/// Every item shown under ``root`` that is named ``name``.
-std::vector<QQuickItem*> shown_named(QQuickItem* root, const QString& name)
-{
-    std::vector<QQuickItem*> found;
-    for (QQuickItem* item : seventhslide::test::visible_items_of(root, "QQuickItem")) {
-        if (item->objectName() == name) {
-            found.push_back(item);
-        }
-    }
-    return found;
-}
 
 /// The picture of each thumb shown under ``root``.
 QList<QQuickItem*> thumb_pictures(QQuickItem* root)

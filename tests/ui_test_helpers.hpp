@@ -30,6 +30,16 @@
 
 namespace seventhslide::test {
 
+/// ``found``, a look-up's answer that must be there: the test fails when it is
+/// null, and names the line that asked.
+template <class T>
+[[nodiscard]] T* need(T* found, std::source_location at = std::source_location::current())
+{
+    INFO("not found, asked for at " << at.file_name() << ':' << at.line());
+    REQUIRE(found != nullptr);
+    return found;
+}
+
 /// A QML-defined object (not only an item) under ``parent``, by its type name.
 inline QObject* qml_object(QObject* parent, const char* type)
 {
@@ -46,20 +56,8 @@ inline QObject* qml_object(QObject* parent, const char* type)
 inline QObject* need_qml_object(QObject* parent, const char* type,
                                 std::source_location at = std::source_location::current())
 {
-    QObject* found = qml_object(parent, type);
-    INFO(type << ", asked for at " << at.file_name() << ':' << at.line());
-    REQUIRE(found != nullptr);
-    return found;
-}
-
-/// ``found``, a look-up's answer that must be there: the test fails when it is
-/// null, and names the line that asked.
-template <class T>
-[[nodiscard]] T* need(T* found, std::source_location at = std::source_location::current())
-{
-    INFO("not found, asked for at " << at.file_name() << ':' << at.line());
-    REQUIRE(found != nullptr);
-    return found;
+    INFO(type);
+    return need(qml_object(parent, type), at);
 }
 
 /// A date as typed in DateParts' three fields (``parts``).
@@ -192,18 +190,16 @@ inline bool is_qml_type(const QObject* object, const char* type)
 
 /// The MediaBrowser under ``root`` whose ``is_kind`` flag (isImage, isAudio,
 /// isFreeform...) is set. The test fails when there is none.
-inline QObject* browser_of(QObject* root, const char* is_kind)
+inline QObject* browser_of(QObject* root, const char* is_kind,
+                           std::source_location at = std::source_location::current())
 {
-    QObject* found = nullptr;
     for (QObject* o : root->findChildren<QObject*>()) {
         if (is_qml_type(o, "MediaBrowser") && o->property(is_kind).toBool()) {
-            found = o;
-            break;
+            return o;
         }
     }
-    INFO("media browser " << is_kind);
-    REQUIRE(found != nullptr);
-    return found;
+    FAIL("no media browser " << is_kind << ", asked for at " << at.file_name() << ':' << at.line());
+    return nullptr;
 }
 
 /// The first dialog under ``root`` titled ``title`` (an object that has both a
@@ -220,12 +216,11 @@ inline QObject* dialog_titled(QObject* root, const QString& title)
 
 /// The item of ``window`` whose objectName is ``name``. The test fails when
 /// there is none.
-inline QQuickItem* item(QQuickWindow* window, const char* name)
+inline QQuickItem* item(QQuickWindow* window, const char* name,
+                        std::source_location at = std::source_location::current())
 {
-    auto* found = window->findChild<QQuickItem*>(QString::fromLatin1(name));
     INFO(name);
-    REQUIRE(found != nullptr);
-    return found;
+    return need(window->findChild<QQuickItem*>(QString::fromLatin1(name)), at);
 }
 
 /// The Controller's well of what is live (its Program's), under ``root``
@@ -235,22 +230,21 @@ inline QQuickItem* item(QQuickWindow* window, const char* name)
 inline QQuickItem* program_well(QObject* root,
                                 std::source_location at = std::source_location::current())
 {
-    auto* well = root->findChild<QQuickItem*>(QStringLiteral("programWell"));
-    INFO("the Controller's live well, asked for at " << at.file_name() << ':' << at.line());
-    REQUIRE(well != nullptr);
-    return well;
+    return need(root->findChild<QQuickItem*>(QStringLiteral("programWell")), at);
 }
 
-/// The visible item under ``root`` whose objectName is ``name``; null when
-/// there is none.
+/// Every visible item under ``root`` whose objectName is ``name``.
+inline QList<QQuickItem*> shown_named(QQuickItem* root, const QString& name)
+{
+    auto items = visible_items_of(root, "QQuickItem");
+    items.removeIf([&](const QQuickItem* item) { return item->objectName() != name; });
+    return items;
+}
+
+/// The first of them; null when there is none.
 inline QQuickItem* visible_named(QQuickItem* root, const QString& name)
 {
-    for (QQuickItem* item : visible_items_of(root, "QQuickItem")) {
-        if (item->objectName() == name) {
-            return item;
-        }
-    }
-    return nullptr;
+    return shown_named(root, name).value(0);
 }
 
 /// The visible button (an AppButton, or a type built on it) under ``root``
@@ -297,10 +291,7 @@ inline QQuickItem* shown_view_of(QObject* root, const QObject* model)
 inline QQuickItem* list_view_of(QObject* root, const QObject* model,
                                 std::source_location at = std::source_location::current())
 {
-    QQuickItem* view = shown_view_of(root, model);
-    INFO("a view that shows the model, asked for at " << at.file_name() << ':' << at.line());
-    REQUIRE(view != nullptr);
-    return view;
+    return need(shown_view_of(root, model), at);
 }
 
 /// Wait until ``window`` has laid out what changed. A Column, a Row or a
