@@ -506,6 +506,8 @@ TEST_CASE("a song's key is guessed from its chords", "[music][key]")
     // Named as the song spells it.
     CHECK(key_text(guess({"Gb", "Cb", "Db", "Gb"}).key) == "Gb");
     CHECK(key_text(guess({"C#", "F#", "G#", "C#"}).key) == "C#");
+    // Without its tonic chord, it is named the way the others lean.
+    CHECK(key_text(guess({"Cb", "Db", "Bbm", "Abm", "Db"}).key) == "Gb");
 
     const auto loose = guess({"G", "Bb", "F", "C#"});
     CHECK(loose.fit < 1.0);

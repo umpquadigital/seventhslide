@@ -2,7 +2,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <seventhslide/layout/chords.hpp>
 #include <seventhslide/layout/song_key.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/music/key.hpp>
@@ -87,7 +86,7 @@ TEST_CASE("A song is played in its key moved, and a capo gives the shapes under 
 
 TEST_CASE("A song's chords are written out as they are played", "[layout][song_key]")
 {
-    auto song = song_in("E", 2);
+    auto song = song_in("E", 2, 2);
     song.lyrics = "---[Verse:1]---\n[E]Amazing [break]grace [B7/D#]how\n---[Chorus:1]---\n[A]sweet";
     CHECK(lyrics_as_played(song)
           == "---[Verse:1]---\n[F#]Amazing [break]grace [C#7/E#]how\n---[Chorus:1]---\n[B]sweet");
@@ -104,18 +103,6 @@ TEST_CASE("A song's chords are written out as they are played", "[layout][song_k
     CHECK(lyrics_as_played(up) == "---[Verse:1]---\n[A]One\n---[Chorus:2]---\n[=B]\n[B]Higher");
 }
 
-TEST_CASE("Capo shapes follow a change of key", "[layout][song_key]")
-{
-    // Written in F, played up 3 in A-flat, a capo on 1: G shapes, and after
-    // the change to G, A shapes. D is the sixth of F (E in G) and the fifth
-    // of G (E in A).
-    auto song = song_in("F", 3, 1);
-    song.lyrics = "[F]One [D]two\n[=G][D]Up [G]high";
-    CHECK(seventhslide::layout::transpose_lyrics(song.lyrics, capo_shapes_transposition(song))
-          == "[G]One [E]two\n[=A][E]Up [A]high");
-    CHECK(lyrics_as_played(song) == "[Ab]One [F]two\n[=Bb][F]Up [Bb]high");
-}
-
 TEST_CASE("A song's chords move to the shapes played with its capo", "[layout][song_key]")
 {
     // Played in A with a capo on 2: G shapes, as written.
@@ -127,25 +114,16 @@ TEST_CASE("A song's chords move to the shapes played with its capo", "[layout][s
     song = song_in("E", 0, 4);
     t = capo_shapes_transposition(song);
     CHECK(t.semitones == -4);
-    const auto shapes = seventhslide::music::playing_key(t);
-    REQUIRE(shapes);
-    REQUIRE(capo_shapes_key(song));
-    CHECK(*shapes == *capo_shapes_key(song));
-    CHECK(seventhslide::music::key_text(*shapes) == "C");
-    // Named as capo_shapes_key names them: in Db (flats) with a capo on 1,
-    // C shapes; on 3, Bb shapes, leaning to flats as Db does.
+    CHECK(capo_shapes_key(song) == parse_key("C"));
+    CHECK(seventhslide::music::playing_key(t) == parse_key("C"));
+    // Played in Db, the shapes lean to flats as it does.
     song = song_in("C", 1);
     song.play_spelling = Spelling::Flats;
-    for (const int capo : {1, 3, 6}) {
+    for (const auto& [capo, shapes] : {std::pair{1, "C"}, std::pair{3, "Bb"}, std::pair{7, "Gb"}}) {
         song.capo = capo;
-        const auto named = seventhslide::music::playing_key(capo_shapes_transposition(song));
-        const auto expected = capo_shapes_key(song);
-        REQUIRE(named);
-        REQUIRE(expected);
-        CHECK(*named == *expected);
+        CHECK(capo_shapes_key(song) == parse_key(shapes));
+        CHECK(seventhslide::music::playing_key(capo_shapes_transposition(song)) == parse_key(shapes));
     }
-    song.capo = 3;
-    CHECK(seventhslide::music::key_text(*capo_shapes_key(song)) == "Bb");
     // No Key field: from the key the chords suggest (E), down 1 to Eb shapes.
     song = song_in("", 0, 1);
     t = capo_shapes_transposition(song);

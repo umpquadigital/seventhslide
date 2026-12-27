@@ -189,11 +189,11 @@ TEST_CASE("A song sheet prints chords in the key the song is played in", "[song_
     const auto sheet = song_sheet(song, {});
     CHECK(sheet.key_line == "Key - E");
     CHECK(chords_of(sheet, 0) == std::vector<std::string>{"E", "C#m", "B7", "E", "E7/G#"});
-    song.transpose = 3;
-    CHECK(song_sheet(song, {}).key_line == "Key - F");
+    song.transpose = 4;
+    CHECK(song_sheet(song, {}).key_line == "Key - F#");
     song.key = "Bm";
-    song.transpose = 0;
-    CHECK(song_sheet(song, {}).key_line == "Key - Bm");
+    song.transpose = -1;
+    CHECK(song_sheet(song, {}).key_line == "Key - Bbm");
 }
 
 TEST_CASE("A sheet raises a chord's extension and keeps its root and bass", "[song_sheet]")
