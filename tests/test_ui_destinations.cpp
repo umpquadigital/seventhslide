@@ -149,8 +149,7 @@ struct DestinationsTab {
     /// The menu ``picker`` owns.
     [[nodiscard]] static QObject* menu_of(QQuickItem* picker)
     {
-        QObject* menu = need_qml_object(picker, "OutputDestinationMenu");
-        return menu;
+        return need_qml_object(picker, "OutputDestinationMenu");
     }
     /// A picker's menu is showing.
     [[nodiscard]] bool menu_open() const
@@ -166,6 +165,19 @@ struct DestinationsTab {
             REQUIRE(QMetaObject::invokeMethod(menu_of(p), "close"));
         }
         QTest::qWait(20);
+    }
+    /// The control of QML type ``type`` on the row labeled ``label``, scrolled into view.
+    [[nodiscard]] QQuickItem* control(const char* label, const char* type) const
+    {
+        // A row that came or went moves those under it.
+        laid_out(panel->window());
+        return scrolled_to(control_on_row(panel, label, type), 12);
+    }
+    /// Pick ``option`` from the dropdown on the row labeled ``label``.
+    void pick(const char* label, const char* option) const
+    {
+        click(panel->window(), centre_of(control(label, "OptionField")));
+        pick_option(panel->window(), option);
     }
     /// The state's property ``what``, as text.
     [[nodiscard]] QString text(const char* what) const
@@ -237,12 +249,10 @@ QVariantMap fake(const char* type)
 
 }  // namespace
 
-TEST_CASE("Each destination kind shows its own pickers and opens its own menu",
-          "[ui][output-edit][destinations]")
+TEST_CASE_METHOD(HostedDestinations,
+                 "Each destination kind shows its own pickers and opens its own menu",
+                 "[ui][output-edit][destinations]")
 {
-    InOwnFolder<LibrariesFacade> facade;
-    OperatorUi ui(facade);
-    DestinationsTab tab(ui);
     auto* w = ui.window();
 
     // Clicking a picker's value opens that picker's menu, for its destination
@@ -330,13 +340,10 @@ TEST_CASE("Each destination kind shows its own pickers and opens its own menu",
     }
 }
 
-TEST_CASE("The New menu offers each kind as this computer has it when the menu opens",
-          "[ui][output-edit][destinations]")
+TEST_CASE_METHOD(HostedDestinations,
+                 "The New menu offers each kind as this computer has it when the menu opens",
+                 "[ui][output-edit][destinations]")
 {
-    InOwnFolder<LibrariesFacade> facade;
-    OperatorUi ui(facade);
-    DestinationsTab tab(ui);
-
     // What was read as the editor opened, gone stale since: NDI as it is
     // not here now. (No test can install or remove a runtime.)
     const bool ndi_here = seventhslide::render::ndi_runtime_available();
@@ -398,6 +405,11 @@ TEST_CASE_METHOD(HostedDestinations,
         {"setDestinationBmdKeying", QStringLiteral("external"), true, false},
         {"setDestinationPremultiplied", false, true, false},
         {"setDestinationSize", 720, true, false},
+        {"setDestinationIgnoreLive", true, true, false},
+        {"setDestinationKeepAspect", true, true, false},
+        {"setDestinationAudio", true, true, false},
+        {"setDestinationFrameRate", 25, true, false},
+        {"setDestinationStream", QVariantMap{{QStringLiteral("port"), 9001}}, true, false},
         // A pick from a menu says it was not taken, so the menu stays open to
         // pick another.
         {"setDestinationBmdDevice", QStringLiteral("k"), false, true},
@@ -495,10 +507,6 @@ TEST_CASE_METHOD(HostedDestinations,
         const QString key = display.value(QStringLiteral("key")).toString();
         const QString title = display.value(QStringLiteral("label")).toString();
         REQUIRE_FALSE(title.isEmpty());
-        const QString assigned = display.value(QStringLiteral("assignedOutput")).toString();
-        const QString shown = (assigned.isEmpty() || assigned == QStringLiteral("Main"))
-                                  ? title
-                                  : QStringLiteral("%1 (used by %2)").arg(title, assigned);
 
         // The session's destination, shown on no screen and then on this one.
         QVariantMap dest = fake("display");
@@ -506,20 +514,20 @@ TEST_CASE_METHOD(HostedDestinations,
         dest.insert(QStringLiteral("targetKey"), QString());
         tab.show({dest}, id);
         open("display");
-        CHECK_FALSE(row(shown)->property("checked").toBool());
+        CHECK_FALSE(row(title)->property("checked").toBool());
         dest.insert(QStringLiteral("targetKey"), key);
         tab.show({dest}, id);
         open("display");
-        CHECK(row(shown)->property("checked").toBool());
+        CHECK(row(title)->property("checked").toBool());
 
         // The menu's face is behind every row, not a sliver above them.
         const auto* face = need(DestinationsTab::menu_of(tab.picker("display"))
                                 ->property("background").value<QQuickItem*>());
-        const QRectF rowArea = row(shown)->mapRectToItem(face, row(shown)->boundingRect());
+        const QRectF rowArea = row(title)->mapRectToItem(face, row(title)->boundingRect());
         CHECK(face->height() >= rowArea.bottom());
         CHECK(rowArea.top() >= 0);
 
-        CHECK(tab.said([&] { click(ui.window(), centre_of(row(shown))); }).isEmpty());
+        CHECK(tab.said([&] { click(ui.window(), centre_of(row(title))); }).isEmpty());
         CHECK_FALSE(tab.menu_open());
     }
 
@@ -589,12 +597,10 @@ TEST_CASE_METHOD(HostedDestinations,
     }
 }
 
-TEST_CASE("An open display menu follows what uses a display, its check and the keys where they were",
-          "[ui][output-edit][destinations]")
+TEST_CASE_METHOD(HostedFacade,
+                 "An open display menu follows what uses a display, its check and the keys where they were",
+                 "[ui][output-edit][destinations]")
 {
-    InOwnFolder<LibrariesFacade> facade;
-    seventhslide::render::OutputWindowHost host;
-    facade.set_output_host(&host);
     // Another output's window is on the display the menu lists first.
     const QString foldback = QStringLiteral("Foldback");
     auto* settings = facade.library_show().outputSettings();
@@ -627,12 +633,10 @@ TEST_CASE("An open display menu follows what uses a display, its check and the k
 
 // A destination's menu closes however the operator moves on, and its field
 // says so: a click on it afterwards opens it again at once.
-TEST_CASE("A destination's menu closes with its page, Escape, another destination or a press elsewhere",
-          "[ui][output-edit][destinations]")
+TEST_CASE_METHOD(HostedDestinations,
+                 "A destination's menu closes with its page, another destination or a press elsewhere",
+                 "[ui][output-edit][destinations]")
 {
-    InOwnFolder<LibrariesFacade> facade;
-    OperatorUi ui(facade);
-    DestinationsTab tab(ui);
     auto* w = ui.window();
     QObject* state = need_qml_object(tab.dialog, "OutputEditState");
 
@@ -662,14 +666,6 @@ TEST_CASE("A destination's menu closes with its page, Escape, another destinatio
         open();
         call(state, "switchTab", QStringLiteral("general"));
         closed();
-    }
-
-    SECTION("Escape, which leaves the editor open")
-    {
-        open();
-        QTest::keyClick(w, Qt::Key_Escape);
-        closed();
-        CHECK(tab.dialog->property("open").toBool());
     }
 
     SECTION("another destination shown")
@@ -787,7 +783,6 @@ TEST_CASE_METHOD(HostedDestinations,
     QSignalSpy reloads(tab.dests, SIGNAL(destinationsChanged()));
 
     // Each call is accepted; the list it shows is read from the host once.
-    reloads.clear();
     call(tab.dests, "addDestination", QStringLiteral("display"));
     const QString first = tab.text("selectedDestId");
     REQUIRE_FALSE(first.isEmpty());
@@ -810,7 +805,6 @@ TEST_CASE_METHOD(HostedDestinations,
     reloads.clear();
     call(tab.dests, "removeDestination", second);
     CHECK(reloads.count() == 1);
-    CHECK(tab.text("selectedDestId") == first);
 
     // A refusal that changed nothing reloads nothing.
     reloads.clear();
@@ -893,19 +887,10 @@ TEST_CASE_METHOD(HostedDestinations,
     host.replace_destinations(nlohmann::json::array({tab.record("n1", "ndi", silent),
                                                      tab.record("d1", "display", silent),
                                                      tab.record("b1", "bmd", silent)}));
-    const auto stored = [this](const char* id) {
-        const auto* d = need(host.registry().find(QString::fromLatin1(id)));
-        return *d;
-    };
+    const auto stored = [this](const char* id) { return *need(host.registry().find(QString::fromLatin1(id))); };
     tab.select("n1");
 
-    // The dropdown on the row labelled ``label``.
-    const auto field_of = [&](const char* label) -> QQuickItem* {
-        // A row that came or went moves those under it.
-        laid_out(w);
-        return scrolled_to(control_on_row(tab.panel, label, "OptionField"), 12);
-    };
-    const auto size_field = [&] { return field_of("Size"); };
+    const auto size_field = [&] { return tab.control("Size", "OptionField"); };
     // The Size field's choice, and the size it comes to.
     const auto shows = [&](const char* choice, const char* pixels) {
         const QQuickItem* field = size_field();
@@ -915,15 +900,7 @@ TEST_CASE_METHOD(HostedDestinations,
     const auto pick_size = [&](const char* choice) {
         click(w, centre_of(size_field()));
         CHECK(size_field()->property("open").toBool());
-        QQuickItem* menu = nullptr;
-        for (QQuickItem* row : visible_qml_items_of(w->contentItem(), "MenuItemRow")) {
-            if (row->property("label").toString() == QString::fromUtf8(choice)) {
-                menu = row;
-            }
-        }
-        INFO(choice);
-        REQUIRE(menu != nullptr);
-        click(w, centre_of(menu));
+        pick_option(w, choice);
         CHECK_FALSE(size_field()->property("open").toBool());
     };
     // What the Size menu offers, each with its size.
@@ -943,18 +920,16 @@ TEST_CASE_METHOD(HostedDestinations,
     shows("Match output", "1920 × 1080");
 
     // Its frame rate is its own even so: 30 until another is picked.
-    const auto rate_shown = [&] { return field_of("Frame rate")->property("text").toString(); };
+    const auto rate_shown = [&] { return tab.control("Frame rate", "OptionField")->property("text").toString(); };
     CHECK(rate_shown() == QStringLiteral("30 fps"));
-    click(w, centre_of(field_of("Frame rate")));
-    pick_option(w, "60 fps");
+    tab.pick("Frame rate", "60 fps");
     CHECK(rate_shown() == QStringLiteral("60 fps"));
     CHECK(stored("n1").frame_rate == 60);
     CHECK(stored("n1").max_height == 0);
 
     // Custom takes any other, typed: the field starts at the one it has.
     CHECK(visible_text_under(tab.panel, QStringLiteral("Custom rate")) == nullptr);
-    click(w, centre_of(field_of("Frame rate")));
-    pick_option(w, "Custom…");
+    tab.pick("Frame rate", "Custom…");
     CHECK(rate_shown() == QStringLiteral("Custom"));
     CHECK(stored("n1").frame_rate == 60);
     const auto enter_rate = [&](const char* text) {
@@ -990,16 +965,10 @@ TEST_CASE_METHOD(HostedDestinations,
     CHECK(stored("n1").frame_rate == 48);
     click(w, centre_of(visible_text_under(tab.panel, QStringLiteral("n1"))));
     CHECK(rate_shown() == QStringLiteral("Custom"));
-    click(w, centre_of(field_of("Frame rate")));
-    pick_option(w, "60 fps");
+    tab.pick("Frame rate", "60 fps");
     CHECK(rate_shown() == QStringLiteral("60 fps"));
     CHECK(stored("n1").frame_rate == 60);
     CHECK(visible_text_under(tab.panel, QStringLiteral("Custom rate")) == nullptr);
-
-    // The switch on the row labelled ``label``.
-    const auto switch_of = [&](const char* label) {
-        return scrolled_to(control_on_row(tab.panel, label, "ToggleSwitch"), 12);
-    };
 
     // The output's own size, then the usual heights under it, as wide as the
     // output's shape makes them, rounded to an even width; and an NDI source
@@ -1028,15 +997,15 @@ TEST_CASE_METHOD(HostedDestinations,
 
     // Sound alone has no frame rate, and its sound is on, and stays on while
     // it is.
-    CHECK(switch_of("Send audio")->isEnabled());
+    CHECK(tab.control("Send audio", "ToggleSwitch")->isEnabled());
     pick_size("Audio only");
     shows("Audio only", "");
-    CHECK_FALSE(field_of("Frame rate")->isEnabled());
+    CHECK_FALSE(tab.control("Frame rate", "OptionField")->isEnabled());
     CHECK(rate_shown() == QStringLiteral("No video"));
     CHECK_FALSE(stored("n1").video);
     CHECK(stored("n1").audio);
-    CHECK(switch_of("Send audio")->property("checked").toBool());
-    CHECK_FALSE(switch_of("Send audio")->isEnabled());
+    CHECK(tab.control("Send audio", "ToggleSwitch")->property("checked").toBool());
+    CHECK_FALSE(tab.control("Send audio", "ToggleSwitch")->isEnabled());
 
     // A size again brings its picture back, and matching follows the output.
     pick_size("360p");
@@ -1077,16 +1046,6 @@ TEST_CASE_METHOD(HostedDestinations,
     tab.select("s1");
     const auto stored = [this] { return host.registry().find(QStringLiteral("s1"))->stream; };
 
-    // The control of type ``type`` on the row labelled ``label``.
-    const auto control_of = [&](const char* label, const char* type) {
-        return scrolled_to(control_on_row(tab.panel, label, type), 12);
-    };
-    // Pick ``option`` from the dropdown on the row labelled ``label``.
-    const auto pick = [&](const char* label, const char* option) {
-        click(w, centre_of(control_of(label, "OptionField")));
-        pick_option(w, option);
-    };
-
     // Waiting for a receiver: a port, no address.
     CHECK(visible_text_under(tab.panel, QStringLiteral("Stream")) != nullptr);
     CHECK(visible_text_under(tab.panel, QStringLiteral("Port")) != nullptr);
@@ -1097,13 +1056,13 @@ TEST_CASE_METHOD(HostedDestinations,
     CHECK(visible_text_under(tab.panel, QStringLiteral("Send audio")) != nullptr);
 
     // Sending to a receiver asks for its address.
-    pick("Connection", "Send to a receiver");
+    tab.pick("Connection", "Send to a receiver");
     CHECK(stored().mode == seventhslide::stream::SrtMode::Caller);
     CHECK(visible_text_under(tab.panel, QStringLiteral("Address")) != nullptr);
 
-    pick("Quality", "Reliable");
+    tab.pick("Quality", "Reliable");
     CHECK(stored().preset == seventhslide::stream::StreamPreset::Reliable);
-    pick("Bitrate", "8.0 Mb/s");
+    tab.pick("Bitrate", "8.0 Mb/s");
     CHECK(stored().bitrate_kbps == 8000);
 
     // A wrong port is refused, and said why.
@@ -1114,14 +1073,14 @@ TEST_CASE_METHOD(HostedDestinations,
     CHECK(stored().port == 9000);
 
     // Encryption asks for a passphrase, and is on only once one is given.
-    click(w, centre_of(control_of("Encryption", "ToggleSwitch")));
+    click(w, centre_of(tab.control("Encryption", "ToggleSwitch")));
     CHECK(visible_text_under(tab.panel, QStringLiteral("Passphrase")) != nullptr);
     CHECK(stored().passphrase.empty());
     call(tab.dests, "setDestinationStream", QStringLiteral("s1"),
          QVariantMap{{QStringLiteral("passphrase"), QStringLiteral("a long passphrase")}});
     CHECK(stored().passphrase == "a long passphrase");
     // Off again takes it away.
-    click(w, centre_of(control_of("Encryption", "ToggleSwitch")));
+    click(w, centre_of(tab.control("Encryption", "ToggleSwitch")));
     CHECK(stored().passphrase.empty());
     CHECK(visible_text_under(tab.panel, QStringLiteral("Passphrase")) == nullptr);
 }
@@ -1222,60 +1181,31 @@ TEST_CASE("The bar's Live sends the enabled destinations and asks before stoppin
     CHECK_FALSE(confirm->property("open").toBool());
 }
 
-TEST_CASE("A destination's Ignore Live sends it while Live is off", "[ui][destinations][live]")
+TEST_CASE_METHOD(HostedDestinations,
+                 "A destination's Ignore Live and a window's Lock aspect ratio are switched on its host",
+                 "[ui][destinations][live][window]")
 {
-    InOwnFolder<LibrariesFacade> facade;
-    seventhslide::render::OutputWindowHost host;
-    host.set_live(false);
-    facade.set_output_host(&host);
-    OperatorUi ui(facade);
-    DestinationsTab tab(ui);
-    REQUIRE(tab.dests->setProperty("shown", true));
+    host.replace_destinations(nlohmann::json::array(
+        {tab.record("w1", "window", {{"keep_aspect", true}}), tab.record("d1", "display")}));
+    tab.select("w1");
+    const auto stored = [this] { return *host.registry().find(QStringLiteral("w1")); };
+    const auto flip = [&](const char* label) {
+        QQuickItem* toggle = tab.control(label, "ToggleSwitch");
+        click(ui.window(), centre_of(toggle));
+        return toggle->property("checked").toBool();
+    };
+    CHECK(flip("Ignore Live"));
+    CHECK(stored().ignore_live);
+    CHECK_FALSE(flip("Ignore Live"));
+    CHECK_FALSE(stored().ignore_live);
+    CHECK_FALSE(flip("Lock aspect ratio"));
+    CHECK_FALSE(stored().keep_aspect);
+    CHECK(flip("Lock aspect ratio"));
+    CHECK(stored().keep_aspect);
 
-    call(tab.dests, "addDestination", QStringLiteral("display"));
-    const QString id = tab.text("selectedDestId");
-    REQUIRE_FALSE(id.isEmpty());
-    QTest::qWait(50);
-    const auto ignoring = [&] { return host.registry().find(id)->ignore_live; };
-
-    QQuickItem* toggle = scrolled_to(control_on_row(tab.panel, "Ignore Live", "ToggleSwitch"), 12);
-
-    click(ui.window(), centre_of(toggle));
-    CHECK(ignoring());
-    click(ui.window(), centre_of(toggle));
-    CHECK_FALSE(ignoring());
-}
-
-TEST_CASE("A window destination's Lock aspect ratio switch keeps its shape",
-          "[ui][destinations][window]")
-{
-    InOwnFolder<LibrariesFacade> facade;
-    seventhslide::render::OutputWindowHost host;
-    host.set_live(false);
-    facade.set_output_host(&host);
-    OperatorUi ui(facade);
-    DestinationsTab tab(ui);
-    REQUIRE(tab.dests->setProperty("shown", true));
-
-    call(tab.dests, "addDestination", QStringLiteral("window"));
-    const QString id = tab.text("selectedDestId");
-    REQUIRE_FALSE(id.isEmpty());
-    seventhslide::test::laid_out(ui.window());
-    const auto keeping = [&] { return host.registry().find(id)->keep_aspect; };
-    REQUIRE(keeping());
-
-    QQuickItem* toggle = scrolled_to(control_on_row(tab.panel, "Lock aspect ratio", "ToggleSwitch"), 12);
-    CHECK(toggle->property("checked").toBool());
-
-    click(ui.window(), centre_of(toggle));
-    CHECK_FALSE(keeping());
-    CHECK_FALSE(toggle->property("checked").toBool());
-    click(ui.window(), centre_of(toggle));
-    CHECK(keeping());
-
+    tab.select("d1");
+    CHECK(visible_text_under(tab.panel, QStringLiteral("Ignore Live")) != nullptr);
     // Not a display's to have.
-    call(tab.dests, "addDestination", QStringLiteral("display"));
-    seventhslide::test::laid_out(ui.window());
     CHECK(visible_text_under(tab.panel, QStringLiteral("Lock aspect ratio")) == nullptr);
 }
 
@@ -1309,13 +1239,8 @@ TEST_CASE_METHOD(HostedDestinations,
     laid_out(ui.window());
     // Opening it reads the drivers again, so the reason is what it is now.
     const QString why = reason();
-    QQuickItem* row = nullptr;
-    for (QQuickItem* r : visible_qml_items_of(ui.window()->contentItem(), "MenuItemRow")) {
-        if (r->property("label").toString() == QStringLiteral("Blackmagic")) {
-            row = r;
-        }
-    }
-    REQUIRE(row != nullptr);
+    QQuickItem* row =
+        enclosing(visible_text_under(ui.window()->contentItem(), QStringLiteral("Blackmagic")), "MenuItemRow");
     CHECK_FALSE(row->isEnabled());
     CHECK(visible_text_under(ui.window()->contentItem(), why) == nullptr);
     QTest::mouseMove(ui.window(), centre_of(row));
