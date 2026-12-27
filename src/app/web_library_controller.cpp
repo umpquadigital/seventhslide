@@ -228,22 +228,4 @@ QString WebLibraryController::delete_items(const QVariantList& items,
     return {};
 }
 
-QString WebLibraryController::move_items(const QVariantList& items,
-                                         std::optional<std::int64_t> folder)
-{
-    const auto ids = parse_id_list(items);
-    if (!ids) {
-        return refusal::items_gone();
-    }
-    repo_->move_items(*ids, folder);
-    return {};
-}
-
-bool WebLibraryController::reorder_items(std::optional<std::int64_t> folder,
-                                         const std::vector<std::int64_t>& ids)
-{
-    repo_->reorder_items(folder, ids);
-    return true;
-}
-
 } // namespace seventhslide::app
