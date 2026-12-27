@@ -32,6 +32,7 @@ using seventhslide::freeform::SlideBackgroundKind;
 using seventhslide::freeform::span_of;
 using seventhslide::scene::document_from_build;
 using seventhslide::scene::document_from_pictures;
+using seventhslide::test::bible_input;
 using seventhslide::test::compiled_box;
 using seventhslide::test::editor_of;
 using seventhslide::test::linked_box;
@@ -46,7 +47,6 @@ using seventhslide::build::BuildKind;
 using seventhslide::build::SlideBuildInput;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
-using seventhslide::test::input_for;
 using seventhslide::test::song_input;
 namespace th = seventhslide::test;
 
@@ -284,9 +284,7 @@ TEST_CASE("document_from_build stamps bible_ref dissolve separately from body", 
     auto design = th::design_of(oc);
     th::element_in(design.bible, "te_bible_ref").object.transition = {TransitionType::Fade, 180};
     th::use_design(oc, design);
-    auto in = input_for(ContentKind::Bible, {oc});
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "For God so loved the world."}};
+    const auto in = bible_input(3, {{16, "For God so loved the world."}}, {oc});
 
     const auto doc = saved_from(in, {.values = seventhslide::scene::bible_ref_token_values(
                                          {.ref = "John 3:16", .version = "KJV"})});
@@ -307,9 +305,7 @@ TEST_CASE("document_from_build keeps bible verse superscript in the text box", "
                       {"bible_verse_color", "#ffcc00"},
                       {"bible_text_box_width", 1600},
                       {"bible_text_box_height", 600}});
-    auto in = input_for(ContentKind::Bible, {oc});
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "For God so loved the world."}};
+    const auto in = bible_input(3, {{16, "For God so loved the world."}}, {oc});
 
     const auto doc = saved_from(in);
     const auto body = the_one(doc.decks[0].slides[0], says("God so loved"));
@@ -716,9 +712,8 @@ TEST_CASE("document_from_build gives a passage's cues their verses", "[freeform]
                           {"show_bible_verse_numbers", numbers},
                           {"bible_text_box_width", 1600},
                           {"bible_text_box_height", 600}});
-        auto in = input_for(ContentKind::Bible, {oc});
-        in.bible.chapter = 3;
-        in.bible.verses = {{16, "For God so loved the world."}, {17, "For God sent not his Son."}};
+        const auto in = bible_input(
+            3, {{16, "For God so loved the world."}, {17, "For God sent not his Son."}}, {oc});
 
         const auto doc = saved_from(in);
         REQUIRE(doc.cues.size() == 2);
@@ -754,12 +749,11 @@ namespace {
 
 [[nodiscard]] SlideBuildInput passage_on(std::vector<OutputConfig> outputs)
 {
-    auto in = input_for(ContentKind::Bible, std::move(outputs));
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "For God so loved the world, and gave his only begotten Son, that "
-                            "whosoever believeth should not perish but have everlasting life."},
-                       {17, "For God sent not his Son."}};
-    return in;
+    return bible_input(3,
+                       {{16, "For God so loved the world, and gave his only begotten Son, that "
+                             "whosoever believeth should not perish but have everlasting life."},
+                        {17, "For God sent not his Son."}},
+                       std::move(outputs));
 }
 
 }  // namespace
@@ -901,9 +895,7 @@ TEST_CASE("Saved as Freeform, a verse number alone in its cue keeps its look",
                       {"bible_verse_margin_right_pct", 60},
                       {"bible_text_box_width", 300},
                       {"bible_text_box_height", 100}});
-    auto in = input_for(ContentKind::Bible, {oc});
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "Understanding comes."}};
+    const auto in = bible_input(3, {{16, "Understanding comes."}}, {oc});
     const auto built = build_slides(in, measurer);
     REQUIRE(built.player.all_lines.front() == "3:16");
     const auto doc = document_from_build(built, in.outputs, measurer, {});
@@ -940,9 +932,9 @@ using seventhslide::freeform::Editor;
 
 [[nodiscard]] seventhslide::freeform::Document short_passage(std::vector<OutputConfig> outputs)
 {
-    auto in = passage_on(std::move(outputs));
-    in.bible.verses = {{16, "For God so loved the world."}, {17, "For God sent not his Son."}};
-    return saved_from(in);
+    return saved_from(bible_input(
+        3, {{16, "For God so loved the world."}, {17, "For God sent not his Son."}},
+        std::move(outputs)));
 }
 
 /// The box selected, with its text as ``from`` replaced by ``to``, as selecting
@@ -1105,8 +1097,8 @@ TEST_CASE("Saved as Freeform, an underlined passage with verse numbers stays und
 
 TEST_CASE("A run of spaces in a verse's source is one space in its lines", "[freeform][convert][bible]")
 {
-    auto in = passage_on({passage_output("main", {{"show_bible_verse_numbers", true}})});
-    in.bible.verses = {{16, "For God so loved the world.  He gave his Son."}};
+    const auto in = bible_input(3, {{16, "For God so loved the world.  He gave his Son."}},
+                                {passage_output("main", {{"show_bible_verse_numbers", true}})});
     CHECK(painted_lines(saved_from(in), 0, measurer)
           == std::vector<std::string>{"3:16 For God so loved the world. He gave his Son."});
 }

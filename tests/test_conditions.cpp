@@ -424,10 +424,7 @@ TEST_CASE("Hidden lyrics leave the song's slides as they are", "[scene][conditio
 
 TEST_CASE("A passage and a media area hide by their conditions", "[scene][conditions]")
 {
-    auto in = song_input("v1");
-    in.selection.kind = ContentKind::Bible;
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "For God so loved"}};
+    auto in = th::bible_input(3, {{16, "For God so loved"}}, song_input("v1").outputs);
     const auto never = when("current-verse-num", Comparison::Is, "17");
     const auto passage = [&](ShowConditions conditions) {
         auto design = th::design_of(in.outputs[0]);
