@@ -55,7 +55,6 @@ Rectangle {
     /// The items the toolbar's Edit stack sets the stack of.
     property var stackMenuIds: []
 
-    readonly property bool hasItemSelection: root.selectedItemIds.length > 0
     readonly property int itemSelectionCount: root.selectedItemIds.length
     readonly property bool canEditItem: root.itemSelectionCount === 1
                                         && (root.selectedItemType === "song"
@@ -63,13 +62,11 @@ Rectangle {
                                             || root.selectedItemType === "audio"
                                             || (root.scheduleShown
                                                 && root.selectedItemType === "freeform"))
-    readonly property bool stacksActive: root.show.stacks.all.length >= 2
-    readonly property int stackableCount: root.stackableIds().length
     /// A service item's stack is set from the toolbar; a program entry's is in
     /// its Item Settings, with when it plays.
-    readonly property bool itemStacksShown: root.stacksActive && !root.scheduleShown
+    readonly property bool itemStacksShown: root.show.stacks.all.length >= 2 && !root.scheduleShown
     readonly property bool canSetItemStack: root.serviceOpen && root.itemStacksShown
-                                            && root.stackableCount > 0
+                                            && root.stackableIds().length > 0
     readonly property bool canEditActions: root.serviceOpen && root.itemStacksShown
                                            && root.itemSelectionCount === 1
     /// The rundown is a signage program's schedule.
@@ -84,7 +81,7 @@ Rectangle {
 
     /// ``error`` from a command: "" is done; anything else, the window shows.
     function report(error) {
-        if (error && error.length)
+        if (error)
             root.failed(error)
     }
 
@@ -127,13 +124,10 @@ Rectangle {
 
     /// The selected entry's settings.
     function toolEntrySettings() {
-        if (root.canSetEntry)
-            root.entrySettings().openFor(root.selectedItemId)
+        root.entrySettings().openFor(root.selectedItemId)
     }
 
     function toolDeleteItem() {
-        if (!root.hasItemSelection)
-            return
         const err = root.show.rundown.removeItems(root.selectedItemIds.slice())
         if (!err.length)
             root.itemSelection.clear()
@@ -174,8 +168,7 @@ Rectangle {
     }
 
     function openDividerDialog() {
-        if (root.serviceOpen)
-            dividerDialog.openToAdd()
+        dividerDialog.openToAdd()
     }
 
     function stackName(id) {
@@ -205,13 +198,11 @@ Rectangle {
     }
 
     function stackableIds() {
-        return root.selectedItemIds.map(Number)
-                   .filter(id => id >= 0 && root.itemTypeForId(id) !== "divider")
+        return root.selectedItemIds.filter(id => root.itemTypeForId(id) !== "divider")
     }
 
     function openActions() {
-        if (root.canEditActions)
-            actionsDialog.openFor(Number(root.selectedItemId))
+        actionsDialog.openFor(Number(root.selectedItemId))
     }
 
     function selectionStackPin() {
@@ -235,13 +226,6 @@ Rectangle {
     function iconUrl(kind, ink) {
         const type = ContentTypes.of(kind)
         return Icons.url(type ? type.icon : kind, ink, 2)
-    }
-
-    /// What iconUrl draws a row of ``itemType`` with; "" for nothing.
-    function typeIconKind(itemType) {
-        if (itemType === "divider" || ContentTypes.of(itemType))
-            return itemType
-        return ""
     }
 
     // Library -> service drag-to-add.

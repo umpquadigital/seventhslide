@@ -126,7 +126,7 @@ ListView {
             itemList.dragIsDivider = n > 1 ? false : rowItem.isDivider
             itemList.dragIsLive = rowItem.selected
             itemList.reorder.start(n > 1 ? qsTr("%n item(s)", "", n) : rowItem.title,
-                                   n > 1 ? "" : rowItem.iconKind,
+                                   n > 1 ? "" : rowItem.itemType,
                                    n > 1 ? 0 : rowItem.displayNumber, grabX, grabY)
         }
 
@@ -170,12 +170,11 @@ ListView {
                         || (itemList.dragMoveCount > 1
                             && itemList.panel.itemSelection.contains(row.itemId)))
             readonly property bool uiSelected: itemList.panel.itemSelection.contains(row.itemId)
-            readonly property bool hasStackPin: !!(row.stackId && row.stackId.length)
+            readonly property bool hasStackPin: row.stackId.length > 0
             /// Where the lines end: short of the stack pin or a divider's
             /// play button, while there is one.
             readonly property int endInset: sectionPlay.visible ? Style.sectionPlayInset + 14
                                           : row.hasStackPin ? 10 + 14 + 6 : 10
-            readonly property string iconKind: itemList.panel.typeIconKind(row.itemType)
             /// What the schedule says of the row, when it is an entry's.
             readonly property var entry: itemList.panel.scheduleEntries[String(row.itemId)] || null
             readonly property string entryNote: {
@@ -274,13 +273,12 @@ ListView {
                         text: row.displayNumber + "."
                         color: row.selected || row.uiSelected ? Style.textStrong : Style.textMuted
                         font.pixelSize: Style.fontBody
-                        Layout.preferredWidth: implicitWidth
                     }
 
                     Glyph {
-                        visible: !row.isDivider && row.iconKind.length > 0
+                        visible: !row.isDivider
                         side: 14
-                        source: itemList.panel.iconUrl(row.iconKind,
+                        source: itemList.panel.iconUrl(row.itemType,
                                              row.selected || row.uiSelected ? Style.textStrong : Style.iconIdle)
                     }
 
@@ -309,7 +307,6 @@ ListView {
 
                     // A file not here yet says where it is.
                     ArrivalMark {
-                        Layout.maximumWidth: row.width / 2
                         maxWidth: row.width / 2
                         arrival: row.mediaKind >= 0
                                  ? itemList.panel.session.media.arrival(row.mediaKind, row.mediaFile,
