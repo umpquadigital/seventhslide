@@ -283,12 +283,11 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
                 actions.emplace_back(model::ClearAction{std::move(cleared)});
                 continue;
             }
-            const int row = session.service_row_of(ids.id(k_items, json::str_or(action, "play")));
-            if (row < 0) {
+            const auto play = ids.id(k_items, json::str_or(action, "play"));
+            if (session.service_row_of(play) < 0) {
                 return not_found(refusal::service_item_gone());
             }
-            actions.emplace_back(
-                model::PlayAction{items[static_cast<std::size_t>(row)].item_id.value_or(-1)});
+            actions.emplace_back(model::PlayAction{play});
         }
         return from_error(rundown->set_item_actions(item, actions));
     }

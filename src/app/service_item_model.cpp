@@ -8,6 +8,7 @@
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/stack.hpp>
+#include <seventhslide/util/find.hpp>
 
 #include <algorithm>
 
@@ -29,15 +30,12 @@ int ServiceItemModel::rowCount(const QModelIndex& parent) const
 
 QVariant ServiceItemModel::data(const QModelIndex& index, int role) const
 {
-    if (!index.isValid()) {
+    const auto* found = util::at(session_.service_items(), index.row());
+    if (found == nullptr) {
         return {};
     }
-    const auto& items = session_.service_items();
+    const auto& item = *found;
     const auto row = static_cast<std::size_t>(index.row());
-    if (row >= items.size()) {
-        return {};
-    }
-    const auto& item = items[row];
     switch (role) {
     case TitleRole: {
         return QString::fromStdString(item.title());

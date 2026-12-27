@@ -169,9 +169,8 @@ nlohmann::json content_name(model::ContentKind kind)
 /// the console's narrow column); null for none.
 nlohmann::json line_label(const session::StackRuntime& st, int line)
 {
-    const auto& labels = st.last_build().player.all_line_labels;
-    const auto at = static_cast<std::size_t>(line);
-    return at < labels.size() ? or_null(labels[at]) : nlohmann::json();
+    const auto* label = util::at(st.last_build().player.all_line_labels, line);
+    return label != nullptr ? or_null(*label) : nlohmann::json();
 }
 
 std::string line_text(const LineMapModel& lines, int line)

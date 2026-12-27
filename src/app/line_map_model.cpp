@@ -3,6 +3,7 @@
 #include "canvas_rich_edit.hpp"
 
 #include <seventhslide/parse/lyrics_blocks.hpp>
+#include <seventhslide/util/find.hpp>
 
 #include <QRegularExpression>
 
@@ -54,10 +55,8 @@ bool LineMapModel::line_is_visible(int line) const
 {
     const auto& player = shown().player();
     for (const auto& oc : player.outputs()) {
-        if (line < 0 || static_cast<std::size_t>(line) >= oc.line_to_slide.size()) {
-            continue;
-        }
-        if (oc.line_to_slide[static_cast<std::size_t>(line)] == oc.index) {
+        if (const auto* slide = util::at(oc.line_to_slide, line);
+            slide != nullptr && *slide == oc.index) {
             return true;
         }
     }
@@ -86,15 +85,12 @@ std::vector<bool> LineMapModel::find_section_starts() const
             if (a == b) {
                 return false;
             }
-            const auto& codes = sections->verse_codes;
-            const auto in_codes = [&codes](int i) {
-                return i >= 0 && static_cast<std::size_t>(i) < codes.size();
-            };
+            const auto* before = util::at(sections->verse_codes, a);
+            const auto* here = util::at(sections->verse_codes, b);
             // A verse's lettered sections (v1a, v1b) are one verse, as the
             // layout keeps them.
-            return !(in_codes(a) && in_codes(b)
-                     && parse::same_verse_sections(codes[static_cast<std::size_t>(a)],
-                                                   codes[static_cast<std::size_t>(b)]));
+            return before == nullptr || here == nullptr
+                   || !parse::same_verse_sections(*before, *here);
         }
         return row < labels.size() && labels[row] != labels[row - 1];
     };

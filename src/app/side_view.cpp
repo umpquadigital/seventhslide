@@ -5,6 +5,7 @@
 #include "web_sources.hpp"
 
 #include <seventhslide/model/web_page.hpp>
+#include <seventhslide/util/find.hpp>
 
 #include <QUrl>
 
@@ -143,10 +144,8 @@ QString SideView::currentImageFilename() const
         return {};
     }
     const auto& pl = st->image_playlist();
-    if (pl.empty() || pl.index < 0 || pl.index >= pl.count()) {
-        return {};
-    }
-    return QString::fromStdString(pl.images[static_cast<std::size_t>(pl.index)]);
+    const auto* picture = util::at(pl.images, pl.index);
+    return picture != nullptr ? QString::fromStdString(*picture) : QString();
 }
 
 bool SideView::freeformGallery() const
