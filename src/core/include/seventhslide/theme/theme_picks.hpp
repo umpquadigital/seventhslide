@@ -139,8 +139,6 @@ private:
 struct PickSlot {
     ThemeCategory category;
     ThemeField field;
-
-    [[nodiscard]] bool operator==(const PickSlot&) const noexcept = default;
 };
 
 /// Every choice a tier picking for ``categories`` can make, by category: each
