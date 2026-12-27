@@ -364,8 +364,7 @@ std::optional<OpenedFile> open_freeform_file(const fs::path& path, std::string& 
         if (inner == nullptr) {
             return refuse(refusal, k_not_ours);
         }
-        bundle = util::ZipReader::open_range(outer->path(), outer->base() + inner->data_offset, inner->size,
-                                             refusal);
+        bundle = util::ZipReader::open_range(path, inner->data_offset, inner->size, refusal);
         if (!bundle) {
             return std::nullopt;
         }
