@@ -110,15 +110,14 @@ public:
     void follow_header();
     /// Service ``service_id`` was deleted: when it is the one open, it closes.
     void service_deleted(std::int64_t service_id);
-    /// The library is closing: no service is open, and the stacks are
-    /// cleared. What follows is the closing's to announce.
+    /// No rundown is open, and the stacks are cleared. ``liveChanged`` is the
+    /// caller's to announce.
     void clear();
     /// Make ``rows`` the rundown open, named ``id`` in the session (a
     /// service's id, or a program's for its schedule), with the name, theme
-    /// picks and audio fades its header gives; or close it: ``rows`` is
-    /// null exactly when ``id`` is none. ``openService`` opens a
+    /// picks and audio fades its header gives. ``openService`` opens a
     /// service's own rows.
-    void open_rundown(std::optional<std::int64_t> id, std::unique_ptr<IRundownRows> rows);
+    void open_rundown(std::int64_t id, std::unique_ptr<IRundownRows> rows);
     /// Read the rows again after a change to what they show. Nothing goes
     /// live and live stacks stay where they are; ``edited_item_id``, if it is
     /// live, is shown again in place. False when no rundown is open.
@@ -239,11 +238,6 @@ private:
     QString name_;
     /// The rundown open is a schedule (RundownHeader::schedule).
     bool schedule_ = false;
-    /// The open rundown's theme picks and audio fades as the session has
-    /// them, as its header gave them: ``follow_header`` passes on only a
-    /// change.
-    nlohmann::json applied_theme_map_ = nlohmann::json::object();
-    nlohmann::json applied_audio_fades_ = nlohmann::json::object();
 };
 
 }  // namespace seventhslide::app

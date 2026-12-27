@@ -346,8 +346,7 @@ TEST_CASE("A library add is one write and one reading of the rundown", "[app][ru
     }
     SECTION("no rundown open")
     {
-        t.rundown.open_rundown(std::nullopt, nullptr);
-        changed.clear();
+        t.rundown.clear();
         CHECK_FALSE(t.rundown.addPayload(pictures({"B"})));
         CHECK(changed.count() == 0);
     }
