@@ -28,6 +28,7 @@ using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::dialog_titled;
+using seventhslide::test::type_over;
 using seventhslide::test::type_text;
 using seventhslide::test::values_of;
 using seventhslide::test::visible_named;
@@ -48,12 +49,8 @@ void press(const OperatorUi& ui, const char* name)
 /// Type ``text`` over what the field ``name`` holds, and stay in it.
 void start_typing(const OperatorUi& ui, const char* name, const char* text)
 {
-    QQuickItem* field = visible_named(ui.window()->contentItem(), name);
     INFO("field " << name);
-    REQUIRE(field != nullptr);
-    call(field, "focusInput");
-    call(field, "selectAll");
-    type_text(ui.window(), text);
+    type_over(visible_named(ui.window()->contentItem(), name), text);
 }
 
 /// ``start_typing``, then Enter.

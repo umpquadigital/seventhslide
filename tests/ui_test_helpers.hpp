@@ -470,6 +470,18 @@ inline void type_text(QWindow* window, const QString& text)
     }
 }
 
+/// Replace what ``field`` (a DialogField or a NumberField) holds with ``text``,
+/// typed, and stay in it.
+inline void type_over(QQuickItem* field, const QString& text,
+                      std::source_location at = std::source_location::current())
+{
+    QQuickWindow* window = need(field, at)->window();
+    call(field, "focusInput");
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_Backspace);
+    type_text(window, text);
+}
+
 /// Roll the wheel over ``at``: 120 is a notch up, -120 one down.
 inline void wheel(QQuickWindow* window, QPointF at, int delta)
 {

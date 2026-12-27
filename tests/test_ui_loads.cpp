@@ -61,6 +61,7 @@ using seventhslide::test::new_stack;
 using seventhslide::test::qml_object;
 using seventhslide::test::rundown_row;
 using seventhslide::test::text_input_in;
+using seventhslide::test::type_over;
 using seventhslide::test::type_text;
 using seventhslide::test::values_of;
 using seventhslide::test::visible_text_under;
@@ -984,18 +985,15 @@ TEST_CASE("The controller's options menu opens and its toggles apply", "[ui][con
 
     // An hour, the longest interval: a longer one is cut to it. Only the digits
     // are taken.
-    QObject* field = seventhslide::test::control_on_row(w->contentItem(), "Interval", "DialogField");
-    call(field, "focusInput");
-    call(field, "selectAll");
+    QQuickItem* field = seventhslide::test::control_on_row(w->contentItem(), "Interval", "DialogField");
     const auto interval = [&] {
         return facade.library_show().stacks()->autoAdvanceFor(stack).value(QStringLiteral("intervalSec")).toInt();
     };
-    type_text(w, QStringLiteral("1,800"));
+    type_over(field, QStringLiteral("1,800"));
     QTest::keyClick(w, Qt::Key_Return);
     CHECK(interval() == 1800);
     CHECK(loop());
-    call(field, "selectAll");
-    type_text(w, QStringLiteral("5000"));
+    type_over(field, QStringLiteral("5000"));
     QTest::keyClick(w, Qt::Key_Return);
     CHECK(interval() == 3600);
 

@@ -170,7 +170,7 @@ ALLOWED = {
                                         "(ui_test_helpers.hpp)"),
     "test_ui_loads.cpp": (2220, 0, UI_SETTLES),
     "test_ui_mixer.cpp": (470, 0, UI_SETTLES),
-    "test_ui_output_general.cpp": (120, 0, UI_SETTLES),
+    "test_ui_output_general.cpp": (110, 0, UI_SETTLES),
     "test_ui_programs.cpp": (1300, 0, UI_SETTLES),
     "test_ui_selection.cpp": (660, 0, UI_SETTLES),
     "test_ui_shows.cpp": (150, 0, UI_SETTLES),
@@ -179,7 +179,7 @@ ALLOWED = {
     "test_ui_timers.cpp": (210, 0, "settles after clicks (the click helper's, "
                                    "ui_test_helpers.hpp)"),
     "test_ui_unified_controls.cpp": (150, 0, UI_SETTLES),
-    "test_ui_view_reads.cpp": (1120, 0, UI_SETTLES),
+    "test_ui_view_reads.cpp": (1030, 0, UI_SETTLES),
     "test_video_player.cpp": (460, 0, "a beat between a playing video's timed calls, a settle, and the "
                                      "moment a failing or a destroyed player is left alone"),
     "test_video_with_sound.cpp": (2099, 0, "a second of play after each settling, over which the "
