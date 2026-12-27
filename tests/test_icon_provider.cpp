@@ -10,7 +10,6 @@
 #include "icon_image_provider.hpp"
 #include "pixel_compare.hpp"
 #include "test_qml.hpp"
-#include "ui_test_helpers.hpp"
 
 #include <QColor>
 #include <QSet>
@@ -25,41 +24,9 @@
 #include <vector>
 
 using seventhslide::app::IconImageProvider;
-using seventhslide::test::call;
 namespace glyphs = seventhslide::app::glyphs;
 
 namespace {
-
-/// Icons.url() as QML calls it: the module's singleton, through a real engine.
-class IconUrls {
-public:
-    IconUrls()
-        : object_(scene_.create("import QtQuick\n"
-                                "import SeventhSlide\n"
-                                "QtObject {\n"
-                                "    function url(kind, ink) { return Icons.url(kind, ink) }\n"
-                                "    function styled(kind) { return Icons.url(kind, Style.textSoft, 2) }\n"
-                                "}\n"))
-    {
-        REQUIRE(object_ != nullptr);
-    }
-
-    QString url(const QString& kind, const QString& ink) const
-    {
-        return call(object_, "url", kind, ink).toString();
-    }
-
-    QString styled(const QString& kind) const
-    {
-        return call(object_, "styled", kind).toString();
-    }
-
-    seventhslide::test::QmlScene& scene() { return scene_; }
-
-private:
-    seventhslide::test::QmlScene scene_;
-    QObject* object_;
-};
 
 bool has_ink(const QImage& img)
 {
@@ -68,21 +35,24 @@ bool has_ink(const QImage& img)
 
 } // namespace
 
-TEST_CASE("icon urls are provider-backed, not data: URLs", "[icons]")
+TEST_CASE("an icon's url holds its color, stroke width and alpha", "[icons]")
 {
-    IconUrls urls;
+    const seventhslide::app::Icons icons;
 
-    const QString gear = urls.url(QStringLiteral("settings"), QStringLiteral("#888888"));
-    CHECK(gear.startsWith(QStringLiteral("image://ssicon/")));
-    CHECK_FALSE(gear.contains(QStringLiteral("data:")));
-
+    const QString gear = icons.url(QStringLiteral("settings"), QStringLiteral("#888888"));
     // Ink is still part of the id, so the cache keys one entry per colour.
-    const QString hovered = urls.url(QStringLiteral("settings"), QStringLiteral("#dddddd"));
+    const QString hovered = icons.url(QStringLiteral("settings"), QStringLiteral("#dddddd"));
     CHECK(hovered != gear);
 
     // A Style colour is written as SVG reads it; the stroke width as given.
     const QString soft = glyphs::svg("settings", QStringLiteral("#a8a8a8"), 2);
-    CHECK(urls.styled(QStringLiteral("settings")) == seventhslide::app::svg_icon_url(soft));
+    seventhslide::test::QmlScene scene;
+    const QObject* styled = scene.create("import QtQuick\n"
+                                         "import SeventhSlide\n"
+                                         "QtObject {\n"
+                                         "    property string url: Icons.url('settings', Style.textSoft, 2)\n"
+                                         "}\n");
+    CHECK(styled->property("url").toString() == seventhslide::app::svg_icon_url(soft));
     CHECK(soft.contains(QStringLiteral("stroke-width=\"2\"")));
     // A see-through colour keeps its alpha.
     CHECK(seventhslide::app::Icons::ink_name(QVariant::fromValue(QColor(255, 0, 0, 128)))
@@ -93,7 +63,7 @@ TEST_CASE("icon urls are provider-backed, not data: URLs", "[icons]")
 
 TEST_CASE("every glyph rasterises", "[icons]")
 {
-    IconUrls urls;
+    const seventhslide::app::Icons icons;
     IconImageProvider provider;
 
     QStringList kinds;
@@ -106,7 +76,7 @@ TEST_CASE("every glyph rasterises", "[icons]")
 
     for (const QString& kind : kinds) {
         INFO("glyph: " << kind.toStdString());
-        const QString url = urls.url(kind, QStringLiteral("#888888"));
+        const QString url = icons.url(kind, QStringLiteral("#888888"));
         REQUIRE(url.startsWith(QStringLiteral("image://ssicon/")));
 
         const QString id = url.mid(QStringLiteral("image://ssicon/").size());
@@ -137,18 +107,19 @@ TEST_CASE("icon provider falls back cleanly on a bad id", "[icons]")
 
 TEST_CASE("icon images load synchronously", "[icons]")
 {
-    IconUrls urls;
+    const seventhslide::app::Icons icons;
+    seventhslide::test::QmlScene scene;
 
-    QObject* img = urls.scene().create(
+    QObject* img = scene.create(
         "import QtQuick\n"
         "Image { sourceSize: Qt.size(13, 13) }\n");
 
     // The whole point of the provider: Ready before control returns, so the old
     // glyph is never dropped for a frame while a recoloured copy is fetched.
-    img->setProperty("source", urls.url(QStringLiteral("settings"), QStringLiteral("#888888")));
+    img->setProperty("source", icons.url(QStringLiteral("settings"), QStringLiteral("#888888")));
     CHECK(img->property("status").toInt() == 1 /* Image.Ready */);
 
-    img->setProperty("source", urls.url(QStringLiteral("settings"), QStringLiteral("#dddddd")));
+    img->setProperty("source", icons.url(QStringLiteral("settings"), QStringLiteral("#dddddd")));
     CHECK(img->property("status").toInt() == 1 /* Image.Ready */);
 }
 

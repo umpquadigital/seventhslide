@@ -4,9 +4,6 @@
 
 #include "held_pictures.hpp"
 
-#include <QColor>
-#include <QImage>
-
 using seventhslide::app::HeldPictures;
 using seventhslide::render::SourceFrames;
 
@@ -14,12 +11,7 @@ namespace {
 
 SourceFrames two_pictures()
 {
-    QImage picture(4, 4, QImage::Format_RGB32);
-    picture.fill(QColor(10, 20, 30));
-    SourceFrames frames;
-    frames["a"].image = picture;
-    frames["b"].image = picture;
-    return frames;
+    return {{"a", {}}, {"b", {}}};
 }
 
 }  // namespace
