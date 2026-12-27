@@ -444,7 +444,6 @@ theme::ThemeSelection StackRuntime::theme_selection(const StackBuildContext& ctx
     sel.service_themes = ctx.service_themes;
 
     sel.kind = kind_;
-    sel.from_service = from_service_;
     // A song's picks are its theme chips', which the build reads off the song
     // it lays out, one run of the play order at a time. A rundown item's own
     // picks are the content tier; library content has none.
@@ -462,23 +461,13 @@ theme::ThemeSelection StackRuntime::theme_selection(const StackBuildContext& ctx
 
 build::SlideBuildInput StackRuntime::make_build_input(const StackBuildContext& ctx) const
 {
-    build::SlideBuildInput in;
-    in.selection = theme_selection(ctx);
-    in.kind = kind_;
-    switch (in.kind) {
-    case build::BuildKind::Song:
-        in.song = song_;
-        break;
-    case build::BuildKind::Bible:
-        in.bible = bible_;
-        break;
-    case build::BuildKind::Freeform:
-        in.freeform = freeform_.document;
-        freeform::set_organization_name(in.freeform, ctx.organization_name);
-        break;
-    default:
-        break;
-    }
+    build::SlideBuildInput in{
+        .selection = theme_selection(ctx),
+        .song = song_,
+        .bible = bible_,
+        .freeform = freeform_.document,
+    };
+    freeform::set_organization_name(in.freeform, ctx.organization_name);
     return in;
 }
 

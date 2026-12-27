@@ -1,7 +1,7 @@
 #pragma once
 
 // Compile a Freeform document into a playback snapshot.
-// ``build_slides(BuildKind::Freeform)`` maps this onto ``SlideBuildResult``.
+// ``build_slides`` maps this onto ``SlideBuildResult``.
 
 #include "seventhslide/canvas/object.hpp"
 #include "seventhslide/freeform/builds.hpp"

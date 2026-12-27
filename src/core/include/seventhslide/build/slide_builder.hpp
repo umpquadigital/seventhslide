@@ -21,9 +21,8 @@ namespace seventhslide::build {
 /// Which payload ``build_slides`` fills. Media and dividers build no slides.
 using BuildKind = model::ContentKind;
 
-/// Explicit rebuild request (Session fills this; no global state).
+/// What to build: the content of ``selection.kind``.
 struct SlideBuildInput {
-    BuildKind kind = BuildKind::Empty;
     theme::ThemeSelection selection;
     /// Base output configs (theme libraries + category_defaults). Not mutated.
     std::vector<model::OutputConfig> outputs;

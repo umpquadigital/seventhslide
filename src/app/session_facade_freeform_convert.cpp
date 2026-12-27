@@ -60,7 +60,6 @@ try {
         return refusal::song_gone();
     }
     build::SlideBuildInput in;
-    in.kind = build::BuildKind::Song;
     in.selection.kind = model::ContentKind::Song;
     in.song = *song;
     return save_built(
@@ -86,7 +85,6 @@ try {
         return refusal::passage_not_found();
     }
     build::SlideBuildInput in;
-    in.kind = build::BuildKind::Bible;
     in.selection.kind = model::ContentKind::Bible;
     in.bible = *live;
     return save_built(std::move(in), scene::bible_ref_token_values(*live), name, live->ref);
