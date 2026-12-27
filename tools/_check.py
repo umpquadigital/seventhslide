@@ -19,16 +19,15 @@ CPP = {".cpp", ".hpp", ".h", ".mm"}
 ROOT_OBJECT = re.compile(r"^([A-Z]\w*)\s*\{", re.M)
 
 
-def source_files(dirs: Iterable[str], suffixes: Iterable[str] | None,
+def source_files(dirs: Iterable[str], suffixes: Iterable[str],
                  skip: Iterable[str] = ()) -> Iterator[tuple[str, str]]:
-    """Each file under ``dirs`` (of ROOT) with one of ``suffixes``, or any
-    file when ``suffixes`` is None, in order: its path from ROOT and its
-    text. A file is left out when ``skip`` holds its path from ROOT."""
-    wanted = None if suffixes is None else set(suffixes)
-    skip = set(skip)
+    """Each file under ``dirs`` (of ROOT) with one of ``suffixes``, in order:
+    its path from ROOT and its text. A file is left out when ``skip`` holds
+    its path from ROOT."""
+    suffixes, skip = set(suffixes), set(skip)
     for d in dirs:
         for path in sorted((ROOT / d).rglob("*")):
-            if (wanted is not None and path.suffix not in wanted) or not path.is_file():
+            if path.suffix not in suffixes or not path.is_file():
                 continue
             rel = path.relative_to(ROOT)
             if rel.as_posix() in skip:
@@ -48,61 +47,25 @@ def problem_at(rel: str, text: str, pos: int) -> str:
     return f"{rel}:{n}: {text.split(chr(10))[n - 1].strip()}"
 
 
-def in_number(text: str, pos: int) -> bool:
-    """Whether the ``'`` at ``pos`` is inside a number (1'000, 0xFF'FF), not
-    the start of a character (u'.', L'x')."""
-    k = pos
-    while k and (text[k - 1].isalnum() or text[k - 1] in "_'"):
-        k -= 1
-    return k < pos and text[k].isdigit()
+# What blank() reads as one piece. A quote left open ends with its line, as it
+# may open none (JavaScript's /'/g).
+PIECE = re.compile(r"""
+    (?P<comment> //[^\n]* | /\*.*?(?:\*/|\Z) )
+  | (?<!\w)R"(?P<raw> (?P<delim>[^(]*) \(.*?\) (?P=delim) )"
+  | \b\d[\w']*                       # a number: its ' is no quote, 1'000
+  | "(?P<string> (?:\\.|[^"\\\n])* )"?
+  | '(?P<char> (?:\\.|[^'\\\n])* )'?
+""", re.S | re.X)
 
 
 def blank(text: str, strings: bool = True) -> str:
     """``text`` with its comments blanked, and the insides of its strings and
     characters too unless ``strings`` is False; lengths and lines kept."""
-    out = list(text)
-    i, n = 0, len(text)
+    def blanked(m: re.Match[str]) -> str:
+        inside = m["comment"] or strings and (m["raw"] or m["string"] or m["char"])
+        return m[0].replace(inside, re.sub(r"[^\n]", " ", inside), 1) if inside else m[0]
 
-    def clear(a: int, b: int, comment: bool = False) -> None:
-        if not comment and not strings:
-            return  # a string's inside, kept
-        for k in range(a, b):
-            if out[k] != "\n":
-                out[k] = " "
-
-    while i < n:
-        c = text[i]
-        if text.startswith("//", i):
-            end = text.find("\n", i)
-            end = n if end < 0 else end
-            clear(i, end, comment=True)
-            i = end
-        elif text.startswith("/*", i):
-            end = text.find("*/", i + 2)
-            end = n if end < 0 else end + 2
-            clear(i, end, comment=True)
-            i = end
-        elif c == "R" and text.startswith('R"', i) and not (i and (text[i - 1].isalnum() or text[i - 1] == "_")):
-            open_paren = text.find("(", i + 2)
-            delim = text[i + 2:open_paren]
-            end = text.find(")" + delim + '"', open_paren)
-            end = n if end < 0 else end + len(delim) + 2
-            clear(i + 2, end - 1)
-            i = end
-        elif c in "\"'":
-            if c == "'" and in_number(text, i):
-                i += 1  # a digit separator, 1'000
-                continue
-            # A string ends at its line's end at the latest: a quote that
-            # opens none (JavaScript's /'/g) blanks no more than that line.
-            k = i + 1
-            while k < n and text[k] != c and text[k] != "\n":
-                k += 2 if text[k] == "\\" else 1
-            clear(i + 1, k)
-            i = k + 1
-        else:
-            i += 1
-    return "".join(out)
+    return PIECE.sub(blanked, text)
 
 
 def closing(code: str, at: int) -> int:
@@ -162,6 +125,15 @@ def built_on(bases: Iterable[tuple[str, str]], found: set[str]) -> set[str]:
     while more := {name for name, base in bases if base in found} - found:
         found = found | more
     return found
+
+
+def section(text: str, heading: str) -> str:
+    """The part of a Markdown ``text`` under ``heading``, to the next heading
+    of its level or above. ValueError when it has none."""
+    level = heading.split()[0]
+    start = text.index("\n" + heading + "\n")
+    end = re.compile(r"\n#{1,%d} " % len(level)).search(text, start + 1)
+    return text[start:end.start() if end else len(text)]
 
 
 def unused(script: str, entries: Iterable[str]) -> list[str]:

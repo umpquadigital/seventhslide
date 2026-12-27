@@ -11,12 +11,10 @@ This fails when a list names a package another copy of it lacks, apart from
 what LISTS lets a copy add: what a job needs beyond building (git for its
 checkout, the packaging tools).
 """
-from __future__ import annotations
-
 import re
 import sys
 
-from _check import ROOT, report
+from _check import ROOT, report, section
 
 BUILDING = "docs/BUILDING.md"
 RELEASE = ".github/workflows/release.yml"
@@ -52,15 +50,6 @@ LISTS = {
         (RELEASE, "exe", {}),
     ],
 }
-
-
-def section(text: str, heading: str) -> str:
-    """The part of a Markdown ``text`` under ``heading``, to the next heading
-    of its level or above."""
-    level = heading.split()[0]
-    start = text.index("\n" + heading + "\n")
-    end = re.compile(r"\n#{1,%d} " % len(level)).search(text, start + 1)
-    return text[start:end.start() if end else len(text)]
 
 
 def job(text: str, name: str) -> str:
