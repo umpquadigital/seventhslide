@@ -5,7 +5,6 @@
 
 #include <seventhslide/media/convert.hpp>
 
-#include <array>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -60,23 +59,6 @@ QStringList codec_keys(const std::vector<Codec>& codecs)
     return out;
 }
 
-template <typename Format, std::size_t N, typename Offered>
-QVariantList format_options(const std::array<Format, N>& formats, const Offered& offered)
-{
-    QVariantList out;
-    for (const auto format : formats) {
-        if (!offered(format)) {
-            continue;
-        }
-        const auto extension = media::extension_of(format);
-        out.push_back(QVariantMap{
-            {QStringLiteral("value"), QString::fromUtf8(extension.substr(1))},
-            {QStringLiteral("label"),
-             QString::fromStdString(media::format_display_name(extension))}});
-    }
-    return out;
-}
-
 } // namespace
 
 QList<int> ConvertText::heights()
@@ -106,23 +88,14 @@ int ConvertText::maxHeight()
 
 QVariantList ConvertText::formats(const QString& kind, const QStringList& missing, bool silent)
 {
-    const media::MissingEncoders lacks = ids_from_list(missing);
-    if (kind == QLatin1String("video")) {
-        return format_options(media::k_video_formats, [&](media::VideoFormat f) {
-            return media::format_offered(f, lacks, silent);
-        });
+    QVariantList out;
+    for (const auto format :
+         media::offered_formats(kind.toStdString(), ids_from_list(missing), silent)) {
+        out.push_back(QVariantMap{
+            {QStringLiteral("value"), QString::fromUtf8(format)},
+            {QStringLiteral("label"), QString::fromStdString(media::format_display_name(format))}});
     }
-    if (kind == QLatin1String("audio")) {
-        return format_options(media::k_audio_formats, [&](media::AudioFormat f) {
-            return media::format_offered(f, lacks);
-        });
-    }
-    if (kind == QLatin1String("image")) {
-        return format_options(media::k_image_formats, [&](media::ImageFormat f) {
-            return media::format_offered(f, lacks);
-        });
-    }
-    return {};
+    return out;
 }
 
 QString ConvertText::newTitle(const QString& kind,

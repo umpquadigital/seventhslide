@@ -16,9 +16,11 @@
 #include <QByteArray>
 
 #include <algorithm>
+#include <array>
 #include <variant>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -29,6 +31,16 @@ using seventhslide::test::has;
 using seventhslide::test::run_tool;
 
 namespace {
+
+using Formats = std::vector<std::string_view>;
+
+constexpr std::array k_video_formats = {VideoFormat::Mp4, VideoFormat::Webm, VideoFormat::Mov,
+                                        VideoFormat::Mkv};
+constexpr std::array k_audio_formats = {AudioFormat::Mp3, AudioFormat::M4a, AudioFormat::Wav,
+                                        AudioFormat::Flac, AudioFormat::Ogg};
+constexpr std::array k_audio_codecs = {
+    AudioCodec::Auto, AudioCodec::Copy, AudioCodec::Aac, AudioCodec::Mp3, AudioCodec::Opus,
+    AudioCodec::Vorbis, AudioCodec::Flac, AudioCodec::Pcm, AudioCodec::Alac};
 
 constexpr std::string_view k_video_json = R"({
     "streams": [
@@ -62,8 +74,9 @@ MediaProbe hd_video()
 /// Whether a choice of ``format`` with these codecs is taken.
 bool takes(VideoFormat format, VideoCodec video, AudioCodec audio = AudioCodec::Auto)
 {
+    const auto extension = extension_of(VideoConvert{.format = format});
     return convert_choice_from_json("video",
-                                    nlohmann::json{{"format", extension_of(format).substr(1)},
+                                    nlohmann::json{{"format", extension.substr(1)},
                                                    {"videoCodec", codec_key(video)},
                                                    {"audioCodec", codec_key(audio)}})
         .has_value();
@@ -71,8 +84,9 @@ bool takes(VideoFormat format, VideoCodec video, AudioCodec audio = AudioCodec::
 
 bool takes(AudioFormat format, AudioCodec codec)
 {
+    const auto extension = extension_of(AudioConvert{.format = format});
     return convert_choice_from_json("audio",
-                                    nlohmann::json{{"format", extension_of(format).substr(1)},
+                                    nlohmann::json{{"format", extension.substr(1)},
                                                    {"codec", codec_key(codec)}})
         .has_value();
 }
@@ -392,8 +406,8 @@ TEST_CASE("The new file is titled after the source and what changed", "[convert]
     const MediaProbe picture = *parse_probe(k_image_json);
     CHECK(converted_title("sunrise.jpeg", image, picture, ".jpeg") == "sunrise (640 \u00d7 480).jpg");
     CHECK(converted_title("sunrise.png", image, picture, ".png") == "sunrise (640 \u00d7 480, JPEG).jpg");
-    CHECK(format_display_name(extension_of(ImageFormat::Webp)) == "WebP");
-    CHECK(format_display_name(extension_of(AudioFormat::Ogg)) == "Ogg");
+    CHECK(format_display_name("webp") == "WebP");
+    CHECK(format_display_name("ogg") == "Ogg");
 }
 
 TEST_CASE("A dialog's choice reads from JSON", "[convert]")
@@ -668,7 +682,7 @@ TEST_CASE("Every encoder a command names is one that is looked for", "[convert]"
             use(AudioConvert{.format = format, .codec = codec});
         }
     }
-    for (const ImageFormat format : k_image_formats) {
+    for (const ImageFormat format : {ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::Webp}) {
         use(ImageConvert{.format = format});
     }
     for (const auto& encoder : all) {
@@ -680,10 +694,14 @@ TEST_CASE("Every encoder a command names is one that is looked for", "[convert]"
 TEST_CASE("With every encoder, everything is offered and nothing changes", "[convert]")
 {
     const MissingEncoders none;
+    CHECK(offered_formats("video", none, false) == Formats{"mp4", "webm", "mov", "mkv"});
+    CHECK(offered_formats("audio", none, false) == Formats{"mp3", "m4a", "wav", "flac", "ogg"});
+    CHECK(offered_formats("image", none, false) == Formats{"jpg", "png", "webp"});
     for (const VideoFormat format : k_video_formats) {
-        CHECK(format_offered(format, none, false));
         std::vector<VideoCodec> video;
-        for (const VideoCodec c : k_video_codecs) {
+        for (const VideoCodec c : {VideoCodec::Auto, VideoCodec::Copy, VideoCodec::H264,
+                                   VideoCodec::H265, VideoCodec::Vp9, VideoCodec::Av1,
+                                   VideoCodec::ProRes}) {
             CHECK(made_codec(format, c, none) == c);
             if (takes(format, c)) {
                 video.push_back(c);
@@ -700,7 +718,6 @@ TEST_CASE("With every encoder, everything is offered and nothing changes", "[con
         CHECK(offered_audio_codecs(format, none) == audio);
     }
     for (const AudioFormat format : k_audio_formats) {
-        CHECK(format_offered(format, none));
         CHECK(made_codec(format, AudioCodec::Auto, none) == AudioCodec::Auto);
         std::vector<AudioCodec> audio;
         for (const AudioCodec c : k_audio_codecs) {
@@ -710,9 +727,6 @@ TEST_CASE("With every encoder, everything is offered and nothing changes", "[con
         }
         CHECK(offered_audio_codecs(format, none) == audio);
     }
-    for (const ImageFormat format : k_image_formats) {
-        CHECK(format_offered(format, none));
-    }
     VideoConvert mp4;
     CHECK(made_choice(mp4, none) == ConvertChoice{mp4});
     CHECK(unmet_encoders(mp4, hd_video(), none).empty());
@@ -721,9 +735,9 @@ TEST_CASE("With every encoder, everything is offered and nothing changes", "[con
 TEST_CASE("Without libx264 and libx265, H.264 and H.265 are not offered", "[convert]")
 {
     const MissingEncoders fedora{"libx264", "libx265"};
+    // Each format still has a codec it can be made with.
+    CHECK(offered_formats("video", fedora, false) == Formats{"mp4", "webm", "mov", "mkv"});
     for (const VideoFormat format : k_video_formats) {
-        // Each still has a codec it can be made with.
-        CHECK(format_offered(format, fedora, false));
         const auto codecs = offered_video_codecs(format, fedora);
         CHECK(std::ranges::count(codecs, VideoCodec::H264) == 0);
         CHECK(std::ranges::count(codecs, VideoCodec::H265) == 0);
@@ -761,11 +775,10 @@ TEST_CASE("A format none of whose codecs can be made is not offered", "[convert]
     // No picture codec for MP4; Copy needs no encoder, and alone does not
     // make it one to offer.
     const MissingEncoders no_mp4{"libx264", "libx265", "libsvtav1"};
-    CHECK_FALSE(format_offered(VideoFormat::Mp4, no_mp4, false));
-    CHECK_FALSE(format_offered(VideoFormat::Mp4, no_mp4, true));
+    CHECK(offered_formats("video", no_mp4, false) == Formats{"webm", "mov", "mkv"});
+    CHECK(offered_formats("video", no_mp4, true) == Formats{"webm", "mov", "mkv"});
     CHECK(offered_video_codecs(VideoFormat::Mp4, no_mp4)
           == std::vector<VideoCodec>{VideoCodec::Copy});
-    CHECK(format_offered(VideoFormat::Webm, no_mp4, false));
     CHECK(made_codec(VideoFormat::Mkv, VideoCodec::Auto, no_mp4) == VideoCodec::Vp9);
     // One that gets through is named by its usual codec.
     CHECK(unmet_encoders(made_choice(VideoConvert{}, no_mp4), hd_video(), no_mp4)
@@ -774,10 +787,9 @@ TEST_CASE("A format none of whose codecs can be made is not offered", "[convert]
     // No sound codec for WebM: not for a source with sound, which is not
     // left out of what it makes.
     const MissingEncoders no_webm_sound{"libopus", "libvorbis"};
-    CHECK_FALSE(format_offered(VideoFormat::Webm, no_webm_sound, false));
-    CHECK(format_offered(VideoFormat::Webm, no_webm_sound, true));
-    CHECK(format_offered(VideoFormat::Mp4, no_webm_sound, false));
-    CHECK_FALSE(format_offered(AudioFormat::Ogg, no_webm_sound));
+    CHECK(offered_formats("video", no_webm_sound, false) == Formats{"mp4", "mov", "mkv"});
+    CHECK(offered_formats("video", no_webm_sound, true) == Formats{"mp4", "webm", "mov", "mkv"});
+    CHECK(offered_formats("audio", no_webm_sound, false) == Formats{"mp3", "m4a", "wav", "flac"});
     const VideoConvert webm{.format = VideoFormat::Webm};
     MediaProbe silent = hd_video();
     silent.has_audio = false;
@@ -792,14 +804,13 @@ TEST_CASE("A format none of whose codecs can be made is not offered", "[convert]
     CHECK(offered_audio_codecs(AudioFormat::M4a, {"aac"})
           == std::vector<AudioCodec>{AudioCodec::Auto, AudioCodec::Copy, AudioCodec::Alac});
     // MP3 has one alone.
-    CHECK_FALSE(format_offered(AudioFormat::Mp3, {"libmp3lame"}));
+    CHECK(offered_formats("audio", {"libmp3lame"}, false) == Formats{"m4a", "wav", "flac", "ogg"});
     CHECK(made_codec(AudioFormat::Mp3, AudioCodec::Auto, {"libmp3lame"}) == AudioCodec::Auto);
     CHECK(unmet_encoders(AudioConvert{}, hd_video(), {"libmp3lame"})
           == std::vector<NeededEncoder>{{"MP3", "libmp3lame"}});
 
     const ImageConvert webp{.format = ImageFormat::Webp};
-    CHECK_FALSE(format_offered(ImageFormat::Webp, {"libwebp"}));
-    CHECK(format_offered(ImageFormat::Png, {"libwebp"}));
+    CHECK(offered_formats("image", {"libwebp"}, false) == Formats{"jpg", "png"});
     CHECK(unmet_encoders(webp, hd_video(), {"libwebp"})
           == std::vector<NeededEncoder>{{"WebP", "libwebp"}});
 }
