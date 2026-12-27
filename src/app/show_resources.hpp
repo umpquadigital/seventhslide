@@ -2,11 +2,7 @@
 
 // What a show draws and plays with, from wherever its content is kept.
 //
-// A show (ShowEngine) paints its outputs with the fonts, text measurer and
-// image cache every preview shares, finds the files it plays under a media
-// folder, and draws web pages and receives live sources the way this program
-// was started with. None of that is the show's own: two shows running side by
-// side share it, and a show never reaches the library for it.
+// None of it is a show's own: two shows running side by side share it.
 //
 // LibraryResources (library_resources.hpp) is the open library's.
 //
