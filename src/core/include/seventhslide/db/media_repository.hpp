@@ -82,10 +82,10 @@ public:
     /// the service items that play or show it, Freeform documents (in services
     /// and in the library), and ``kind``'s folder links, each keeping its
     /// place, and an audio file's own fades. The registry rows are the
-    /// caller's. Returns how many rows changed. All of it or none: it is a
-    /// transaction of its own, or a savepoint inside the caller's (where the
-    /// registry change it goes with belongs).
-    std::size_t retarget_file(MediaKind kind, std::string_view old_name, std::string_view new_name);
+    /// caller's. All of it or none: it is a transaction of its own, or a
+    /// savepoint inside the caller's (where the registry change it goes with
+    /// belongs).
+    void retarget_file(MediaKind kind, std::string_view old_name, std::string_view new_name);
 
     // --- folders (each kind its own tree) ---
     /// The ``kind`` folders. Deleting one goes through ``delete_folder_tree``.

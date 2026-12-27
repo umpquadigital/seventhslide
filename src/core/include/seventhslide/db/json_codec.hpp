@@ -7,7 +7,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <string_view>
@@ -48,12 +47,10 @@ namespace seventhslide::db {
 /// JSON, ``{}`` for text that is none); ``edit`` says whether it changed it.
 /// Once every row is read, the changed ones are written with ``update`` (the
 /// JSON, then the id), so no query is open over a table while it changes.
-/// Returns how many were written. A failure is a DatabaseError with
-/// ``context``.
+/// A failure is a DatabaseError with ``context``.
 template <class Edit>
-std::size_t edit_json_rows(Database& db, const QString& select,
-                           std::initializer_list<QVariant> binds, const QString& update,
-                           std::string_view context, Edit edit)
+void edit_json_rows(Database& db, const QString& select, std::initializer_list<QVariant> binds,
+                    const QString& update, std::string_view context, Edit edit)
 {
     std::vector<std::pair<std::int64_t, nlohmann::json>> changed;
     {
@@ -71,7 +68,6 @@ std::size_t edit_json_rows(Database& db, const QString& select,
             exec(write, {json_to_qstring(value), sql_id(id)}, context);
         }
     }
-    return changed.size();
 }
 
 }  // namespace seventhslide::db

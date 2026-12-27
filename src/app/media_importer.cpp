@@ -164,7 +164,7 @@ std::optional<std::string> MediaImporter::adopt_staged(
             return std::nullopt;
         }
         if (replacing) {
-            (void)media_.media_repo_->retarget_file(kind, *replacing, placed->filename);
+            media_.media_repo_->retarget_file(kind, *replacing, placed->filename);
             media_.media_repo_->remove_file(kind, *replacing);
         }
         tx.commit();
