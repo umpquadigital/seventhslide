@@ -106,13 +106,16 @@ ScrollPage {
         SettingRow {
             visible: panel.updates.checks
             label: qsTr("Release channel")
-            SegmentedControl {
+            OptionField {
                 // The release being downloaded or installed stays the one
                 // it was.
                 enabled: !panel.updates.busy
-                options: [qsTr("Stable"), qsTr("Beta")]
-                current: panel.updates.channel === "beta" ? 1 : 0
-                onChosen: index => panel.updates.channel = index === 1 ? "beta" : "stable"
+                options: [
+                    { value: "stable", label: qsTr("Stable") },
+                    { value: "beta", label: qsTr("Beta") }
+                ]
+                value: panel.updates.channel
+                onPicked: v => panel.updates.channel = v
             }
         }
     }
