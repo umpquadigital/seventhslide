@@ -349,7 +349,6 @@ Item {
                         size: "compact"
                         iconSource: Icons.url("sidebar", ink, 2)
                         toggled: dialog.sidebarOpen
-                        toggledKind: "on"
                         onClicked: dialog.sidebarOpen = !dialog.sidebarOpen
                     }
                 }
@@ -460,7 +459,7 @@ Item {
                         Layout.leftMargin: 12
                         text: dialog.errorText.length ? dialog.errorText : dialog.statusMessage
                         textFormat: Text.PlainText
-                        color: dialog.errorText.length ? Style.btnDangerInk : Style.textMuted
+                        color: dialog.errorText.length ? Style.textDanger : Style.textMuted
                         font.pixelSize: Style.fontSmall
                         elide: Text.ElideRight
                     }

@@ -1,7 +1,7 @@
 import QtQuick
 import SeventhSlide
 
-// A search field fused with a tag button at its right end, tinted while
+// A search field fused with a tag button at its right end, blue while
 // ``filtering``, showing ``filterLabel`` (TagFilterMenu's ``summary``).
 // ``filterClicked`` asks the owner to open its filter menu, anchored on
 // ``filterButton``.

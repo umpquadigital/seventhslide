@@ -23,7 +23,6 @@ Grid {
         size: "compact"
         icon: "headphones"
         toggled: buttons.channel.listen
-        toggledKind: "on"
         onClicked: buttons.channel.toggleListen()
     }
 }

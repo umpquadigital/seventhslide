@@ -79,16 +79,15 @@
   --signal-lost: #e8912d;
   --field-placeholder: #8a8a8a;
 
-  /* Accent, focus, switched on */
+  /* Accent, focus */
   --accent: #004791;
   --focus-edge: #3a8ad8;
   --tab-hover-bg: rgba(255, 255, 255, 0.03);
   --ghost-hover: rgba(255, 255, 255, 0.035);
-  --on-tint: rgba(0, 71, 145, 0.28);
-  --on-edge: #2a5a8a;
-  --on-ink: #dbe9f8;
   --status-tag-bg: #0e2c4d;
   --status-tag-ink: #8dbdf0;
+  --badge-danger-bg: #2a1818;
+  --badge-danger-ink: #d88888;
 
   /* Fields and switches */
   --field-face: #101010;
@@ -110,9 +109,6 @@
   --btn-neutral-hover-bot: #282828;
   --btn-neutral-press-top: #1f1f1f;
   --btn-neutral-press-bot: #1c1c1c;
-  --btn-danger-hover: #2a1818;
-  --btn-danger-edge: #5a3030;
-  --btn-danger-ink-hover: #d88888;
   --btn-primary-top: #05509c;
   --btn-primary-bot: #004791;
   --btn-primary-hover-top: #0a5cad;

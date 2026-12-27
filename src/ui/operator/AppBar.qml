@@ -267,6 +267,8 @@ Rectangle {
             ProgressRing {
                 anchors.verticalCenter: parent.verticalCenter
                 value: bar.workProgress
+                track: jobsButton.on ? Style.btnEdgeHover : Style.controlEdge
+                ink: jobsButton.on ? Style.textOnAccent : Style.focusEdge
             }
             // What is going on, without how far: the list says that, where it is
             // known.
@@ -291,7 +293,7 @@ Rectangle {
                     const n = bar.session.download.jobs.length
                     return n > 1 ? qsTr("Downloading %n link(s)", "", n) : qsTr("Downloading")
                 }
-                color: jobsButton.on ? Style.onInk : Style.textCaption
+                color: jobsButton.on ? Style.textOnAccent : Style.textCaption
                 font.pixelSize: Style.fontSmall
             }
         }
@@ -520,7 +522,7 @@ Rectangle {
     }
 
     // A flat button for the bar: an icon and ``label`` in ``ink``, what is
-    // declared inside, and a caret when it opens a menu; tinted while ``on``.
+    // declared inside, and a caret when it opens a menu; blue while ``on``.
     // ``dot`` marks the icon's corner, for something waiting behind it.
     component BarButton: Rectangle {
         id: button
@@ -540,9 +542,9 @@ Rectangle {
         implicitHeight: Style.btnCompactH
         radius: Style.radiusSmall
         opacity: enabled ? 1 : 0.5
-        color: button.on ? Style.onTint
+        color: button.on ? Style.accent
              : (button.lit ? Style.ghostHover : "transparent")
-        border.color: button.on ? Style.onEdge : "transparent"
+        border.color: button.on ? Style.btnPrimaryEdge : "transparent"
 
         Row {
             id: contentRow
@@ -555,7 +557,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 side: 13
                 source: button.icon.length
-                        ? Icons.url(button.icon, button.on ? Style.onGlyph : button.ink)
+                        ? Icons.url(button.icon, button.on ? Style.textOnAccent : button.ink)
                         : ""
 
                 // Over the corner, a ring of the button's own colour parting
@@ -577,7 +579,7 @@ Rectangle {
             Text {
                 visible: button.label.length > 0
                 text: button.label
-                color: button.on ? Style.onInk : button.ink
+                color: button.on ? Style.textOnAccent : button.ink
                 font.pixelSize: Style.fontSmall
             }
         }
@@ -587,7 +589,7 @@ Rectangle {
             anchors.leftMargin: 2
             anchors.verticalCenter: parent.verticalCenter
             side: 9
-            source: Icons.url("chevronDown", button.on ? Style.onGlyph : Style.textCaption, 2.5)
+            source: Icons.url("chevronDown", button.on ? Style.textOnAccent : Style.textCaption, 2.5)
         }
         ClickArea {
             id: buttonArea
