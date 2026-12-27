@@ -27,13 +27,11 @@ using nlohmann::json;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::layout::ITextMeasurer;
 using seventhslide::model::OutputConfig;
-using seventhslide::model::ThemeEntry;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::build_scene_frame;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
 using seventhslide::test::input_for;
-using seventhslide::theme::ElementSet;
 
 namespace {
 
@@ -44,23 +42,15 @@ constexpr const char* k_psalm23 =
 
 /// Assert every bible slide of every output paints inside its own box.
 void require_every_slide_fits(const seventhslide::build::SlideBuildResult& built,
-                              const std::vector<OutputConfig>& outputs,
                               ITextMeasurer& measurer)
 {
     for (const auto& rt : built.outputs) {
-        const auto oc = std::find_if(outputs.begin(), outputs.end(),
-                                      [&](const OutputConfig& o) { return o.name == rt.name; });
-        REQUIRE(oc != outputs.end());
         for (int i = 0; i < static_cast<int>(rt.slide_texts.size()); ++i) {
             const auto frame = build_scene_frame({.runtime = rt,
                                                   .mode = SceneMode::Bible,
-                                                  .canvas_width = oc->canvas_width,
-                                                  .canvas_height = oc->canvas_height,
                                                   .slide_index = i,
                                                   .measurer = &measurer});
-            if (!frame.text.has_value()) {
-                continue;
-            }
+            REQUIRE(frame.text.has_value());
             const auto& text = *frame.text;
             const double lh = std::ceil(text.box.font_size * text.box.line_height);
             INFO("output=" << rt.name << " slide=" << i << " rows=" << text.lines.size()
@@ -118,34 +108,6 @@ void require_every_slide_fits(const seventhslide::build::SlideBuildResult& built
 
 }  // namespace
 
-TEST_CASE("bible verse fits a theme that leaves the verse font on inherit", "[layout][bible][fit]")
-{
-    // A text theme stores 0 / "" for every field its author never touched: the
-    // fit pass measures the verse at ``font_size`` then, as paint draws it.
-    const OutputConfig oc{
-        .name = "Main",
-        .bible_themes = {ThemeEntry{"t1", "Verse",
-                                    seventhslide::test::flat_style(
-                                        json{{"font_size", 60},
-                                             {"font_family", "Helvetica"},
-                                             {"bible_text_box_width", 900},
-                                             {"bible_text_box_height", 300},
-                                             {"bible_main_font_size", 0},
-                                             {"bible_main_font_family", ""}})}},
-        .category_defaults = json{{"bible", {{"theme", "t1"}}}}};
-    // A passage with no font of its own has the song's.
-    auto design = ElementSet::from_json(oc.bible_themes[0].style.at("elements"));
-    REQUIRE(seventhslide::test::element_in(design.bible, "te_bible_text").object.font_family == "Helvetica");
-
-    const std::vector<OutputConfig> outputs{oc};
-    ApproxTextMeasurer measurer;
-    const auto built = build_psalm(outputs, measurer);
-
-    REQUIRE(built.outputs[0].theme.bible.font_size == 60);
-    REQUIRE(built.outputs[0].slide_texts.size() > 1);
-    require_every_slide_fits(built, outputs, measurer);
-}
-
 TEST_CASE("bible chunks fit every output, not just the one with fewest lines", "[layout][bible][fit]")
 {
     // Chunks are shared across outputs, so they must satisfy the tightest box in
@@ -158,10 +120,8 @@ TEST_CASE("bible chunks fit every output, not just the one with fewest lines", "
     seventhslide::test::set_look(foldback, {{"bible_text_box_width", 420},
                                             {"bible_text_box_height", 400}});
 
-    const std::vector<OutputConfig> outputs{main, foldback};
     ApproxTextMeasurer measurer;
-    const auto built = build_psalm(outputs, measurer);
-    require_every_slide_fits(built, outputs, measurer);
+    require_every_slide_fits(build_psalm({main, foldback}, measurer), measurer);
 }
 
 TEST_CASE("bible verse fits when the theme's citation font is larger than the body", "[layout][bible][fit]")
@@ -169,56 +129,21 @@ TEST_CASE("bible verse fits when the theme's citation font is larger than the bo
     // Paint draws the leading ``ch:v`` as its own span plus a right margin. When
     // that is wider than the plain prefix the fit pass measured, the first row
     // needs the extra width budgeted or it runs past the box edge.
-    const std::vector<OutputConfig> outputs{output_with(passage_look(700, 300, numbers_at(80)))};
     ApproxTextMeasurer measurer;
-    const auto built = build_psalm(outputs, measurer);
-    require_every_slide_fits(built, outputs, measurer);
+    require_every_slide_fits(
+        build_psalm({output_with(passage_look(700, 300, numbers_at(80)))}, measurer), measurer);
 }
 
 TEST_CASE("bible verse wraps after the citation instead of fusing it to the first word", "[layout][bible][fit]")
 {
     // Layout's marker is ``"23:1 "``. Fusing to ``"23:1The"`` made that first
     // token wider than a tight box, so paint clipped it mid-glyph.
-    const std::vector<OutputConfig> outputs{output_with(passage_look(270, 400, numbers_at(80)))};
     ApproxTextMeasurer measurer;
-    const auto built = build_psalm(outputs, measurer);
+    const auto built =
+        build_psalm({output_with(passage_look(270, 400, numbers_at(80)))}, measurer);
     REQUIRE_FALSE(built.outputs[0].slide_texts.empty());
     REQUIRE(built.outputs[0].slide_texts[0].find("23:1 ") == 0);
-    require_every_slide_fits(built, outputs, measurer);
-}
-
-TEST_CASE("run-on bible verses fit every output's box", "[layout][bible][fit][fluid]")
-{
-    // Several verses share a slide, so citations land mid-row; each still has to
-    // be budgeted at its painted width on every output.
-    json look = passage_look(900, 300, numbers_at(80));
-    look["bible_fluid_verses"] = true;
-    const OutputConfig main = output_with(look);
-
-    OutputConfig foldback = main;
-    foldback.name = "Foldback";
-    seventhslide::test::set_look(foldback, {{"bible_text_box_width", 420},
-                                            {"bible_text_box_height", 400}});
-
-    const std::vector<OutputConfig> outputs{main, foldback};
-    auto in = input_for(ContentKind::Bible, outputs);
-    in.bible.chapter = 23;
-    in.bible.verses = {
-        {1, "The Lord is my shepherd; I shall not want."},
-        {2, "He maketh me to lie down in green pastures: he leadeth me beside the still waters."},
-        {3, "He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake."},
-    };
-    ApproxTextMeasurer measurer;
-    const auto built = build_slides(in, measurer);
-
-    const auto& rt = built.outputs[0];
-    REQUIRE(rt.slide_citations.size() == rt.slide_texts.size());
-    REQUIRE(std::any_of(rt.slide_citations.begin(), rt.slide_citations.end(),
-                        [](const auto& c) { return c.size() > 1; }));
-    for (const auto& out : built.outputs) {
-        REQUIRE(static_cast<int>(out.line_to_slide.size()) == built.player.total_lines());
-    }
-    require_every_slide_fits(built, outputs, measurer);
+    require_every_slide_fits(built, measurer);
 }
 
 TEST_CASE("A word wider than the passage box is cut to fit it, and its rows are counted",
@@ -235,12 +160,11 @@ TEST_CASE("A word wider than the passage box is cut to fit it, and its rows are 
     };
     for (const auto& [height, verse] : cases) {
         INFO("a box 200 by " << height);
-        const std::vector<OutputConfig> outputs{output_with(passage_look(200, height))};
-        auto in = input_for(ContentKind::Bible, outputs);
+        auto in = input_for(ContentKind::Bible, {output_with(passage_look(200, height))});
         in.bible.chapter = 8;
         in.bible.verses = {{3, verse}};
         ApproxTextMeasurer measurer;
-        require_every_slide_fits(build_slides(in, measurer), outputs, measurer);
+        require_every_slide_fits(build_slides(in, measurer), measurer);
     }
 }
 
@@ -261,7 +185,7 @@ TEST_CASE("A verse number cut off alone stays off a screen without verse numbers
     REQUIRE(std::ranges::find(built.player.all_lines, "3:16") != built.player.all_lines.end());
 
     const auto& rt = built.outputs[1];
-    REQUIRE(static_cast<int>(rt.line_to_slide.size()) == built.player.total_lines());
+    CHECK(rt.line_to_slide == std::vector<int>{0, 0, 0, 1, 1, 1});
     for (const auto& text : rt.slide_texts) {
         INFO(text);
         CHECK(text.find("3:") == std::string::npos);

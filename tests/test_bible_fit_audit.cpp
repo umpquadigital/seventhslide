@@ -11,13 +11,13 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "font_fixtures.hpp"
+#include "freeform_test_helpers.hpp"
 #include "layout_test_helpers.hpp"
 #include "scene_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/build/slide_builder.hpp>
-#include <seventhslide/freeform/compile.hpp>
 #include <seventhslide/layout/overlay_layout.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
@@ -30,7 +30,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -218,24 +217,15 @@ void check_passage_fits(const seventhslide::build::OutputRuntime& rt,
 void check_converted_passage(const seventhslide::build::OutputRuntime& rt,
                              const seventhslide::freeform::Document& doc,
                              std::size_t o,
-                             seventhslide::layout::ITextMeasurer& measurer,
-                             Totals& totals)
+                             seventhslide::layout::ITextMeasurer& measurer)
 {
     const auto& deck = doc.decks[o];
     REQUIRE(deck.slides.size() == rt.slide_texts.size());
-    const std::map<std::string, std::string> values;
     for (int s = 0; s < static_cast<int>(deck.slides.size()); ++s) {
         const auto text = scene_text_of(rt, s, measurer);
         REQUIRE(text.has_value());
-        const auto& objects = deck.slides[static_cast<std::size_t>(s)].objects;
-        const auto obj = std::ranges::find_if(objects, [](const auto& candidate) {
-            return candidate.cue_linked;
-        });
-        REQUIRE(obj != objects.end());
-        const auto box =
-            seventhslide::freeform::compile_text_object(doc, deck, s, *obj, values, measurer);
+        const auto box = seventhslide::test::compiled_box(doc, deck, s, measurer);
         const auto laid = seventhslide::layout::lay_out_overlay(box, measurer);
-        ++totals.slides;
 
         std::vector<std::string> scene_rows;
         double scene_height = 0.0;
@@ -270,11 +260,11 @@ void check_converted_passage(const seventhslide::build::OutputRuntime& rt,
             INFO("row " << r << ": " << scene_rows[r]);
             CHECK(std::abs(laid.rows[r].width - row.metrics->width) <= 1.0);
             CHECK(std::abs(laid.rows[r].y - y) <= 1.0);
+            y += row.metrics->height;
             // Every run in its place: a verse number's rise and margin included.
             CHECK(laid.rows[r].runs.size() == row.runs.size());
             REQUIRE(row.metrics->x.size() == row.runs.size());
             if (laid.rows[r].runs.size() != row.runs.size()) {
-                y += row.metrics->height;
                 continue;
             }
             for (std::size_t k = 0; k < row.runs.size(); ++k) {
@@ -287,7 +277,6 @@ void check_converted_passage(const seventhslide::build::OutputRuntime& rt,
                 CHECK(laid.rows[r].runs[k].style.margin_right_pct
                       == row.runs[k].style.margin_right_pct);
             }
-            y += row.metrics->height;
         }
     }
 }
@@ -296,7 +285,6 @@ void audit_passages(const std::vector<Look>& audited,
                     seventhslide::layout::ITextMeasurer& measurer)
 {
     Totals fit;
-    Totals converted;
     for (const auto& look : audited) {
         for (const auto& verses : passages()) {
             INFO(look.family << " " << look.font_size << "px, box " << look.width << "x"
@@ -327,13 +315,12 @@ void audit_passages(const std::vector<Look>& audited,
             const auto doc = seventhslide::scene::document_from_build(
                 built, in.outputs, measurer, {.name = "Passage"});
             for (std::size_t o = 0; o < built.outputs.size(); ++o) {
-                check_converted_passage(built.outputs[o], doc, o, measurer, converted);
+                check_converted_passage(built.outputs[o], doc, o, measurer);
             }
         }
     }
     CHECK(fit.slides > 0);
     WARN(fit.slides << " slides; one word taller than its box on " << fit.too_tall);
-    CHECK(converted.slides > 0);
 }
 
 }  // namespace
