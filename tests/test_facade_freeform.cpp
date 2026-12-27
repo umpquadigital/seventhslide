@@ -595,12 +595,8 @@ TEST_CASE("SessionFacade freeform library thumbs match output canvas aspect", "[
     REQUIRE(tile.width() == 160);
     REQUIRE(tile.height() == 90);
 
-    REQUIRE(facade.library_show().outputSettings()->updateOutputSettings(QStringLiteral("Main"),
-                                        {{QStringLiteral("canvasWidth"), 1080},
-                                         {QStringLiteral("canvasHeight"), 1920}})
-                .value(QStringLiteral("name"))
-                .toString()
-            == QStringLiteral("Main"));
+    set_output(facade, QStringLiteral("Main"),
+               {{QStringLiteral("canvasWidth"), 1080}, {QStringLiteral("canvasHeight"), 1920}});
     facade.refresh_library();
 
     const QImage portrait = finish_preview(

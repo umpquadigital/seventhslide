@@ -331,12 +331,8 @@ TEST_CASE("An edited background theme shows in its next preview", "[app]")
     // The fill alone: Freeform's editor lays it under a slide's own objects.
     CHECK(first == seventhslide::test::solid_image(size, QColor(QStringLiteral("#112233")), first.format()));
 
-    const auto stored = themes->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), tid);
-    auto style = seventhslide::app::to_json(stored.value(QStringLiteral("style")));
-    style["background_color"] = "#ff00aa";
-    REQUIRE(themes->update_theme(QStringLiteral("Main"), QStringLiteral("bg"), tid,
-                                 QStringLiteral("Cached"), style, QString())
-                .isEmpty());
+    change_style(facade, QStringLiteral("Main"), QStringLiteral("bg"), tid,
+                 {{QStringLiteral("background_color"), QStringLiteral("#ff00aa")}});
 
     const QImage after = finish_preview(themes->prepare_preview(
         QStringLiteral("theme/Main/bg/") + tid + QStringLiteral("?r=1"), size));

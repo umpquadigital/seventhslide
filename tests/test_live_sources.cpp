@@ -117,13 +117,7 @@ void set_signal_loss(SessionFacade& facade, const QString& output, const QString
     REQUIRE_FALSE(themes.isEmpty());
     for (const auto& row : themes) {
         const auto id = row.toMap().value(QStringLiteral("id")).toString();
-        const auto theme = facade.library_show().themes()->theme_map(output, media, id);
-        auto style = theme.value(QStringLiteral("style")).toMap();
-        style.insert(QStringLiteral("live_signal_loss"), loss);
-        REQUIRE(facade.library_show().themes()
-                    ->update_theme(output, media, id, theme.value(QStringLiteral("name")).toString(),
-                                   seventhslide::app::to_json(QVariant(style)), {})
-                    .isEmpty());
+        change_style(facade, output, media, id, {{QStringLiteral("live_signal_loss"), loss}});
     }
 }
 

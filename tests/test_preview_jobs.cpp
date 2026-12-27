@@ -304,15 +304,9 @@ TEST_CASE("A theme thumb painted once comes back from the disk", "[app][previews
     const auto listed = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"))
                             .front()
                             .toMap();
-    const auto theme = facade.library_show().themes()->theme_map(
-        QStringLiteral("Main"), QStringLiteral("song"), listed.value(QStringLiteral("id")).toString());
-    QVariantMap style = theme.value(QStringLiteral("style")).toMap();
-    style.insert(QStringLiteral("balance_wrapped_strength"), 12.0);
-    REQUIRE(facade.library_show().themes()
-                ->update_theme(QStringLiteral("Main"), QStringLiteral("song"),
-                         theme.value(QStringLiteral("id")).toString(),
-                         theme.value(QStringLiteral("name")).toString(), seventhslide::app::to_json(QVariant(style)), QString())
-                .isEmpty());
+    change_style(facade, QStringLiteral("Main"), QStringLiteral("song"),
+                 listed.value(QStringLiteral("id")).toString(),
+                 {{QStringLiteral("balance_wrapped_strength"), 12.0}});
     CHECK(painted_for(size));
     CHECK(stored_theme_thumbs(facade.media_root()) == 2);
 
@@ -360,11 +354,8 @@ TEST_CASE("Gallery thumbs are made ahead of being asked for", "[app][previews]")
 
     // So does another shape for the output, at its size and from its address.
     const auto was = themes.galleryThumbUrl(main, song, id);
-    REQUIRE_FALSE(facade.library_show()
-                      .outputSettings()
-                      ->updateOutputSettings(main, {{QStringLiteral("canvasWidth"), 1080},
-                                                    {QStringLiteral("canvasHeight"), 1920}})
-                      .contains(QStringLiteral("error")));
+    set_output(facade, main,
+               {{QStringLiteral("canvasWidth"), 1080}, {QStringLiteral("canvasHeight"), 1920}});
     CHECK_FALSE(ready());
     REQUIRE(QTest::qWaitFor(ready, 30000));
     const QUrlQuery now(QUrl(themes.galleryThumbUrl(main, song, id)));
@@ -372,11 +363,8 @@ TEST_CASE("Gallery thumbs are made ahead of being asked for", "[app][previews]")
     CHECK(now.queryItemValue(QStringLiteral("size")).endsWith(QStringLiteral("x512")));
 
     // And back: its themes were fitted both ways, so none is as it was before.
-    REQUIRE_FALSE(facade.library_show()
-                      .outputSettings()
-                      ->updateOutputSettings(main, {{QStringLiteral("canvasWidth"), 1920},
-                                                    {QStringLiteral("canvasHeight"), 1080}})
-                      .contains(QStringLiteral("error")));
+    set_output(facade, main,
+               {{QStringLiteral("canvasWidth"), 1920}, {QStringLiteral("canvasHeight"), 1080}});
     CHECK_FALSE(ready());
 
     // A library closing meanwhile stops it, and nothing is kept.
@@ -422,17 +410,13 @@ TEST_CASE("A stored theme thumb shows the picture as it is now", "[app][previews
 {
     MediaFacade facade;
     const auto folder = facade.media_root() / "theme_backgrounds";
-    const auto created = facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("bg"),
-                                                 QStringLiteral("Pictured"));
-    const auto id = created.value(QStringLiteral("id")).toString();
+    const auto id = facade.library_show().themes()
+                        ->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Pictured"))
+                        .value(QStringLiteral("id")).toString();
     const auto set_picture = [&](const QString& url) {
-        QVariantMap style = created.value(QStringLiteral("style")).toMap();
-        style.insert(QStringLiteral("background_type"), QStringLiteral("image"));
-        style.insert(QStringLiteral("background_image"), url);
-        REQUIRE(facade.library_show().themes()
-                    ->update_theme(QStringLiteral("Main"), QStringLiteral("bg"), id,
-                             QStringLiteral("Pictured"), seventhslide::app::to_json(QVariant(style)), QString())
-                    .isEmpty());
+        change_style(facade, QStringLiteral("Main"), QStringLiteral("bg"), id,
+                     {{QStringLiteral("background_type"), QStringLiteral("image")},
+                      {QStringLiteral("background_image"), url}});
         return facade.library_show().themes()
             ->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), id)
             .value(QStringLiteral("style"))
