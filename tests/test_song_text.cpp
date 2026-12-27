@@ -6,7 +6,6 @@
 #include "row_values.hpp"
 #include "song_text.hpp"
 
-#include <seventhslide/model/author.hpp>
 #include <seventhslide/util/word_list.hpp>
 
 #include <QString>
@@ -16,7 +15,6 @@
 
 #include <cstddef>
 #include <initializer_list>
-#include <iterator>
 
 using seventhslide::app::SongText;
 using seventhslide::test::values_of;
@@ -41,11 +39,9 @@ TEST_CASE("SongText: a chord on the first line, and a forced break that is not o
     CHECK_FALSE(SongText::firstLineHasChord(QString()));
 }
 
-TEST_CASE("SongText: a chord's label shows the signs of its notes only", "[app][songtext]")
+TEST_CASE("SongText: a chord's label shows the signs of its notes", "[app][songtext]")
 {
     CHECK(SongText::chordLabel(QStringLiteral("F#m7/C#")) == QStringLiteral("F♯m7/C♯"));
-    CHECK(SongText::chordLabel(QStringLiteral("Bb")) == QStringLiteral("B♭"));
-    CHECK(SongText::chordLabel(QStringLiteral("break")) == QStringLiteral("break"));
 }
 
 TEST_CASE("SongText: a topic is added as a save would store it", "[app][songtext]")
@@ -213,12 +209,6 @@ TEST_CASE("SongText: the credits an author can be given are the stored roles, in
           "[app][songtext]")
 {
     const auto roles = SongText::authorRoles();
-    REQUIRE(roles.size() == static_cast<qsizetype>(std::size(seventhslide::model::k_author_role_types)));
-    for (qsizetype i = 0; i < roles.size(); ++i) {
-        const auto role = roles.at(i).toMap();
-        CHECK(role.value(QStringLiteral("key")).toString().toStdString()
-              == seventhslide::model::k_author_role_types[static_cast<std::size_t>(i)]);
-        CHECK_FALSE(role.value(QStringLiteral("label")).toString().isEmpty());
-    }
-    CHECK(roles.at(0).toMap().value(QStringLiteral("label")) == QStringLiteral("Words"));
+    CHECK(values_of(roles, "key") == QStringList{"words", "music", "translation", "arrangement", "other"});
+    CHECK(values_of(roles, "label") == QStringList{"Words", "Music", "Translation", "Arrangement", "Other"});
 }

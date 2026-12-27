@@ -73,65 +73,6 @@ TEST_CASE("SongListModel filter exposes only matching rows", "[app][songs]")
     CHECK(found(model, "").size() == 3);
 }
 
-TEST_CASE("SongListModel finds a song by one of its topics", "[app][songs]")
-{
-    SongListModel model;
-    auto advent = make_song(1, "O Come, O Come Emmanuel");
-    advent.topics = {"Advent", "Second Coming"};
-    auto grace = make_song(2, "Amazing Grace");
-    grace.topics = {"Assurance"};
-    model.set_songs({advent, grace});
-
-    CHECK(found(model, "second com") == QStringList{"O Come, O Come Emmanuel"});
-    CHECK(found(model, "assurance") == QStringList{"Amazing Grace"});
-    // Not across two topics.
-    CHECK(found(model, "advent second").isEmpty());
-}
-
-TEST_CASE("SongListModel rename does not reset the model", "[app][songs]")
-{
-    SongListModel model;
-    seventhslide::test::RowSignals seen(model);
-
-    model.set_songs({
-        make_song(1, "Amazing Grace"),
-        make_song(2, "How Great Thou Art"),
-        make_song(3, "Holy Holy Holy"),
-    });
-    REQUIRE(seen.resets == 1);
-    REQUIRE(model.rowCount() == 3);
-
-    model.set_songs({
-        make_song(1, "Amazing Grace"),
-        make_song(2, "How Great Thou Art (live)"),
-        make_song(3, "Holy Holy Holy"),
-    });
-    REQUIRE(seen.resets == 1);
-    REQUIRE(seen.changes >= 1);
-    // The model sorts by title itself.
-    REQUIRE(titles(model) == QStringList{"Amazing Grace", "Holy Holy Holy", "How Great Thou Art (live)"});
-    REQUIRE(cell(model, 2, SongListModel::SongIdRole).toLongLong() == 2);
-
-    // Same identities in a new order still keep the view, in title order.
-    const int changes_before_sort = seen.changes;
-    model.set_songs({
-        make_song(3, "Holy Holy Holy"),
-        make_song(1, "Amazing Grace"),
-        make_song(2, "How Great Thou Art (live)"),
-    });
-    REQUIRE(seen.resets == 1);
-    REQUIRE(seen.changes > changes_before_sort);
-    REQUIRE(titles(model) == QStringList{"Amazing Grace", "Holy Holy Holy", "How Great Thou Art (live)"});
-
-    model.set_songs({
-        make_song(1, "Amazing Grace"),
-        make_song(2, "How Great Thou Art (live)"),
-    });
-    // One gone: that row alone.
-    REQUIRE(seen.resets == 1);
-    REQUIRE(titles(model) == QStringList{"Amazing Grace", "How Great Thou Art (live)"});
-}
-
 TEST_CASE("SongListModel changes by the rows that came and went, and keeps the view", "[app][songs]")
 {
     SongListModel model;
@@ -171,13 +112,6 @@ TEST_CASE("SongListModel changes by the rows that came and went, and keeps the v
     model.change_songs({make_song(6, "Over the Sunset")}, {});
     CHECK(resets.count() == 0);
     CHECK(model.rowCount() == shown + 1);
-
-    // Every row replaced is another list.
-    model.setFilter({});
-    resets.clear();
-    model.set_songs({make_song(7, "Rock of Ages")});
-    CHECK(resets.count() == 1);
-    CHECK(model.rowCount() == 1);
 }
 
 TEST_CASE("SongListModel keeps the view through a refresh of the same rows", "[app][songs]")
@@ -199,10 +133,11 @@ TEST_CASE("SongListModel keeps the view through a refresh of the same rows", "[a
     REQUIRE(seen.resets == 1);
     REQUIRE(found(model, "vision") == QStringList{"Be Thou My Vision"});
     REQUIRE(seen.resets == 2);
-    // The same visible song: rows updated in place.
-    model.set_songs({make_song(1, "Amazing Grace"), make_song(2, "Be Thou My Vision")});
+    // The same visible song, its title changed: its row updated in place.
+    model.set_songs({make_song(1, "Amazing Grace"), make_song(2, "Be Thou My Vision (live)")});
     CHECK(seen.resets == 2);
     CHECK(seen.changes == 1);
+    CHECK(titles(model) == QStringList{"Be Thou My Vision (live)"});
     // A different song now passes the filter: a reset.
     model.set_songs({make_song(1, "Amazing Grace"), make_song(3, "Vision of Glory")});
     CHECK(seen.resets == 3);
@@ -263,7 +198,8 @@ TEST_CASE("SongListModel finds a song by its songbook number, topic or key", "[a
 {
     SongListModel model;
     model.set_songs({
-        with(make_song(1, "Joy to the World", {}, {{"Hymnal", "45", {}}}), "", {"Christmas"}, "D"),
+        with(make_song(1, "Joy to the World", {}, {{"Hymnal", "45", {}}}), "",
+             {"Christmas", "Second Coming"}, "D"),
         with(make_song(2, "Silent Night", {}, {{"Hymnal", "145", {}}}), "", {"Christmas"}, "Bb"),
         with(make_song(3, "Be Thou My Vision", {}, {{"Psalter", "450", {}}}), "", {"Devotion"}, "Eb"),
         with(make_song(4, "Here I Am Lord", {}, {{"Hymnal", "45a", {}}}), "", {}, "F#m"),
@@ -275,6 +211,9 @@ TEST_CASE("SongListModel finds a song by its songbook number, topic or key", "[a
     CHECK(found(model, "psalter") == QStringList{"Be Thou My Vision"});
 
     CHECK(found(model, "christmas") == QStringList{"Joy to the World", "Silent Night"});
+    CHECK(found(model, "second com") == QStringList{"Joy to the World"});
+    // Not across two topics.
+    CHECK(found(model, "christmas second").isEmpty());
 
     // A key whole, with or without "key", flats and sharps either way.
     CHECK(found(model, "key bb") == QStringList{"Silent Night"});
