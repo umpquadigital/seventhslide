@@ -40,9 +40,6 @@ template <typename Fn>
 [[nodiscard]] std::invoke_result_t<Fn> call_on_gui_thread(QObject* context, Fn fn)
 {
     using Result = std::invoke_result_t<Fn>;
-    if (context == nullptr) {
-        return Result{};
-    }
     if (QThread::currentThread() == context->thread()) {
         return fn();
     }
