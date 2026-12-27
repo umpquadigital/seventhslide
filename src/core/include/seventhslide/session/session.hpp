@@ -553,22 +553,22 @@ private:
     /// Something new was cued on stack ``stack_id``: it is not blanked, as
     /// what it replaced may have been.
     void lift_preview_blank(std::string_view stack_id);
-    /// Stack ``stack_id`` shows row ``index`` live; ``selected``: as the
-    /// service's own play, so it is the selected row too.
-    void show_service_row(const std::string& stack_id, int index, bool selected);
-    /// Stack ``stack_id`` no longer shows its row: it has none, and when that
-    /// was the selected row, nothing is selected. Another stack's row is
-    /// left alone.
-    void drop_service_row(std::string_view stack_id);
+    /// ``stack`` shows ``item``'s row live; ``selected``: as the service's own
+    /// play, so it is the selected row too.
+    void show_service_row(Stack& stack, const model::ServiceItem& item, bool selected);
+    /// ``stack`` no longer shows its row: it has none, and when that was the
+    /// selected row, nothing is selected.
+    void drop_service_row(Stack& stack);
     /// ``stack`` was just cleared on a side: focused and left with nothing
     /// on either, the focus goes to ``frontmost_holding`` (the last stack
     /// with none).
     void refocus_if_emptied(const Stack& stack);
     [[nodiscard]] const model::OutputConfig* find_output(std::string_view output_id) const;
     [[nodiscard]] Stack& stack_or_focused(std::string_view stack_id);
-    /// Land rundown row ``index`` (in range) on ``stack``: select_service_item
-    /// and send_service_item_to.
-    std::optional<Slot> land_service_item(int index, Stack& stack, bool focus_target, Land land, Actions actions);
+    /// Land ``item`` of the open service on ``stack``: select_service_item and
+    /// send_service_item_to.
+    std::optional<Slot> land_service_item(const model::ServiceItem& item, Stack& stack, bool focus_target,
+                                          Land land, Actions actions);
     /// The stack ``item`` plays on by plan (its pin, else its type default).
     [[nodiscard]] std::string planned_stack_of(const model::ServiceItem& item) const;
     /// Whether ``action`` clears stack ``stack_id``, or plays an item planned
@@ -614,9 +614,6 @@ private:
     std::vector<model::ServiceItem> service_items_;
     /// What ``service_items_revision`` reads.
     std::uint64_t service_items_revision_ = 0;
-    /// The row each stack's Program shows, by stack id; a stack showing
-    /// none has no entry.
-    std::map<std::string, int, std::less<>> service_rows_;
     /// stack id -> auto-advance config. Absent means "off, defaults".
     std::map<std::string, AutoAdvanceState, std::less<>> auto_advance_;
 };
