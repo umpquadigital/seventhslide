@@ -980,6 +980,7 @@ TEST_CASE("build_scene_frame wraps long bible slide text", "[scene][wrap]")
             {"bible_text_color", "#ffffff"},
         }),
         .slide_texts = {"For God so loved the world that he gave his only Son"},
+        .slide_citations = {{}},
     };
 
     auto frame = build_scene_frame({rt, SceneMode::Bible, 1920, 1080, 0, {}, &measurer});
