@@ -326,13 +326,21 @@ TEST_CASE("A fill of kind none paints only the line, and a dashed line leaves ga
     }
     SECTION("a color that cannot be read paints nothing")
     {
+        using seventhslide::canvas::LineEnd;
         const QImage white = seventhslide::test::solid_image({40, 40}, Qt::white);
-        QImage img = white;
-        QPainter painter(&img);
-        seventhslide::render::paint_shape_outline(painter, ShapeKind::Rectangle, 40, 40, {},
-                                                  {.color = "none"}, {.color = "none", .width = 4});
-        painter.end();
-        CHECK(img == white);
+        const auto check_nothing = [&white](ShapeKind kind, const ShapeAdjust& adjust, const Fill& none,
+                                            const Line& no_line) {
+            QImage img = white;
+            QPainter painter(&img);
+            seventhslide::render::paint_shape_outline(painter, kind, 40, 40, adjust, none, no_line);
+            painter.end();
+            CHECK(img == white);
+        };
+        check_nothing(ShapeKind::Rectangle, {}, {.color = "none"}, {.color = "none", .width = 4});
+        check_nothing(ShapeKind::Rectangle, {},
+                      {.kind = FillKind::Gradient, .gradient = {.stops = {{0.0, "none"}, {1.0, "none"}}}}, {});
+        check_nothing(ShapeKind::Drawn, {.path = {{0.2, 0.5}, {0.8, 0.5}}}, {},
+                      {.color = "none", .width = 4, .start = LineEnd::Dot, .end = LineEnd::Arrow});
     }
     SECTION("each dash leaves gaps along the edge, a dotted line the most")
     {

@@ -34,7 +34,7 @@ void paint_table_object(QPainter& painter, const canvas::Object& table, const Pa
     const QColor border = css_color_or(t.border_color, QColor(Qt::white));
     const QRectF whole(0, 0, table.w, table.h);
     if (table.fill.kind == canvas::FillKind::Solid && canvas::fill_paints(table.fill)) {
-        painter.fillRect(whole, css_color(table.fill.color));
+        painter.fillRect(whole, css_color_or(table.fill.color, Qt::transparent));
     }
     const double pad = std::max(4.0, table.font_size * 0.3);
     for (int r = 0; r < t.rows; ++r) {

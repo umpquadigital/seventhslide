@@ -111,6 +111,22 @@ TEST_CASE("A table paints its cells, header and borders", "[render][table]")
     CHECK(qGreen(img.pixel(50, 75)) < 20);
 }
 
+TEST_CASE("A table's fill whose color cannot be read paints nothing", "[render][table]")
+{
+    seventhslide::canvas::Object table;
+    table.type = seventhslide::canvas::ObjectType::Table;
+    table.w = 40;
+    table.h = 40;
+    table.fill.color = "none";
+    table.table = {.rows = 1, .columns = 1, .cells = {""}, .border_width = 0, .header = false};
+    const QImage white = solid_image({40, 40}, Qt::white);
+    QImage img = white;
+    QPainter painter(&img);
+    seventhslide::render::paint_table_object(painter, table);
+    painter.end();
+    CHECK(img == white);
+}
+
 TEST_CASE("Words in columns fill one column, then the next", "[layout][columns]")
 {
     seventhslide::layout::ApproxTextMeasurer measurer;
