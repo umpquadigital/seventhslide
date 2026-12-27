@@ -216,26 +216,17 @@ void append_inner_xml(pugi::xml_node node, std::string& out, const InlineRead& r
     return util::join(lines, "\n");
 }
 
-void collect_by_local_name(pugi::xml_node root,
-                           std::string_view want,
-                           std::vector<pugi::xml_node>& out)
-{
-    for (pugi::xml_node n = root.first_child(); n; n = n.next_sibling()) {
-        if (n.type() != pugi::node_element) {
-            continue;
-        }
-        if (local_name_is(n, want)) {
-            out.push_back(n);
-        }
-        collect_by_local_name(n, want, out);
-    }
-}
-
 [[nodiscard]] std::vector<pugi::xml_node> find_all_local(pugi::xml_node root,
                                                          std::string_view want)
 {
     std::vector<pugi::xml_node> out;
-    collect_by_local_name(root, want, out);
+    // Taking none, the search goes through every node, in document order.
+    root.find_node([&](pugi::xml_node n) {
+        if (local_name_is(n, want)) {
+            out.push_back(n);
+        }
+        return false;
+    });
     return out;
 }
 

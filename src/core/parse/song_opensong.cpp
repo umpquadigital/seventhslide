@@ -89,21 +89,9 @@ void add_words(Section& section, std::string markup)
     }
 }
 
-/// A child element's text as written: a lyric line's first character is
-/// what kind of line it is, so nothing is trimmed.
-[[nodiscard]] std::string_view raw_child_text(pugi::xml_node song, const char* name)
-{
-    for (auto child = song.first_child(); child; child = child.next_sibling()) {
-        if (xml_local_name(child.name()) == name) {
-            return child.child_value();
-        }
-    }
-    return {};
-}
-
 [[nodiscard]] std::string child_text(pugi::xml_node song, const char* name)
 {
-    return util::trim(raw_child_text(song, name));
+    return util::trim(child_named(song, name).child_value());
 }
 
 /// "God: Awe/Wonder; Church: Unity" -> Awe, Wonder, Unity.
@@ -195,7 +183,8 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
         auto* const found = util::find_by(sections, h, &Section::heading);
         return found != nullptr ? *found : sections.emplace_back(Section{h, {}, false});
     };
-    for (const auto raw : split_lines(raw_child_text(root, "lyrics"))) {
+    // Not trimmed: a line's first character is what kind of line it is.
+    for (const auto raw : split_lines(child_named(root, "lyrics").child_value())) {
         if (util::trim_view(raw).empty() || raw.front() == ';' || raw.substr(0, 3) == "---"
             || raw.substr(0, 3) == "-!!") {
             continue;
