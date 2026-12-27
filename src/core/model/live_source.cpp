@@ -54,9 +54,7 @@ std::string stream_display_name(std::string_view url)
     }
     const auto scheme = util::to_lower(url.substr(0, sep));
     auto rest = url.substr(sep + 3);
-    if (const auto hash = rest.find('#'); hash != std::string_view::npos) {
-        rest = rest.substr(0, hash);
-    }
+    rest = rest.substr(0, rest.find('#'));
     std::string_view query;
     if (const auto q = rest.find('?'); q != std::string_view::npos) {
         query = rest.substr(q + 1);
@@ -91,16 +89,10 @@ std::string stream_display_name(std::string_view url)
     }
     out += path;
     if (!query.empty()) {
-        out += "?";
-        bool first = true;
-        while (!query.empty()) {
-            const auto amp = query.find('&');
-            const auto part = query.substr(0, amp);
-            query = amp == std::string_view::npos ? std::string_view{} : query.substr(amp + 1);
-            if (!first) {
-                out += "&";
-            }
-            first = false;
+        char before = '?';
+        for (const auto part : util::split(query, "&")) {
+            out += before;
+            before = '&';
             const auto eq = part.find('=');
             if (eq != std::string_view::npos && secret_parameter(part.substr(0, eq))) {
                 out += part.substr(0, eq + 1);

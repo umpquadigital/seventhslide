@@ -12,9 +12,6 @@ std::vector<SongbookEntry> songbooks_from_json(const nlohmann::json& value)
         return out;
     }
     for (const auto& el : value) {
-        if (!el.is_object()) {
-            continue;
-        }
         // Names and numbers: surrounding whitespace is never meant.
         SongbookEntry book{util::trim(json::str_or(el, "name")),
                            util::trim(json::str_or(el, "entry")),

@@ -1244,6 +1244,7 @@ TEST_CASE("A stream's address is one of the kinds a stream has", "[live]")
     CHECK(stream_display_name("rtmp://live.example.com/app") == "rtmp://live.example.com/app");
     CHECK(stream_display_name("https://cdn.example.com/live/index.m3u8?Token=xyz&lang=en#t=5")
           == "https://cdn.example.com/live/index.m3u8?Token=" + dots + "&lang=en");
+    CHECK(stream_display_name("srt://a:1?&&token=x&") == "srt://a:1?&&token=" + dots + "&");
     CHECK(stream_display_name("udp://@:1234") == "udp://@:1234");
     const auto unnamed = seventhslide::model::live_source_from_item_data(
         {{"kind", "stream"}, {"name", "rtsp://u:p@cam/1"}, {"url", "rtsp://u:p@cam/1"}});

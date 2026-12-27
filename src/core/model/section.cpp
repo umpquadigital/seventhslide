@@ -9,7 +9,7 @@ namespace seventhslide::model {
 Section section_of(const ServiceItem& item)
 {
     Section s;
-    if (item.item_type != k_item_type_divider || !item.data.is_object()) {
+    if (item.item_type != k_item_type_divider) {
         return s;
     }
     s.advance_ms = std::clamp(json::int_or(item.data, "advance_ms", k_section_advance_ms),
