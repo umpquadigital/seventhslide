@@ -86,21 +86,16 @@ enum class Placement { Best, Link, LookThenRename };
 [[nodiscard]] NewFile move_new_file_durably(const std::filesystem::path& from,
                                             const std::filesystem::path& to);
 
-/// Remove the file at ``path``: true once it is gone, or was never there. On
-/// Windows a file that something has open (a reader, a virus scanner) refuses
-/// to go; it is tried again for about a second. False when it still stays.
+/// Remove the file at ``path``: true once it is gone, or was never there. (On
+/// Windows, tried for about a second while something has it open.)
 [[nodiscard]] bool remove_file(const std::filesystem::path& path);
 
 /// Remove the file or the empty folder at ``path``: tried once, a failure
 /// ignored.
 void remove_quietly(const std::filesystem::path& path);
 
-/// For a file that can be rebuilt (a cache): ``path`` still changes in one
-/// step, but nothing is flushed to the disk, and each call writes its own
-/// uniquely named temp file, so several threads may write the same ``path``
-/// at once. The last rename wins and no reader sees a partial file. (On
-/// Windows a replace is refused while the file is held open, by another
-/// writer's replace too; it is tried again for about a second.)
+/// ``write_file_atomically`` for a file that can be rebuilt (a cache): nothing
+/// is flushed to the disk.
 [[nodiscard]] bool write_cache_file(const std::filesystem::path& path,
                                     std::string_view contents);
 

@@ -18,7 +18,6 @@ inline constexpr std::string_view k_data_dir_env = "SEVENTHSLIDE_DATA_DIR";
 /// Under ``data_dir()``: the copies of ffmpeg and yt-dlp the app manages.
 inline constexpr std::string_view k_tools_dirname = "tools";
 
-
 /// What ``Paths`` asks the system for, all three given: by ``system()`` in the
 /// app, by hand in a unit test.
 struct PathEnvironment {
@@ -38,7 +37,6 @@ struct PathEnvironment {
  * Resolves SeventhSlide's data directories.
  *
  * Writable state belongs under ``data_dir()``; bundled assets ship as Qt resources.
- * Callers (app / logging) own any "Data directory: ..." messages - this type stays quiet.
  */
 class Paths {
 public:
