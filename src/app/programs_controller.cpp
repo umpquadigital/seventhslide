@@ -254,12 +254,8 @@ void ProgramsController::own_background(std::int64_t program_id,
     db::SignageRepository repo(*library_.database());
     auto outputs = repo.load_outputs(program_id);
     auto output = std::ranges::find(outputs, copy.output_id, &model::OutputConfig::id);
-    model::ThemeEntry* theme = nullptr;
-    for (const auto kind : theme::k_theme_kinds) {
-        if (output != outputs.end() && theme == nullptr) {
-            theme = theme::find_theme(*output, kind, copy.theme_id);
-        }
-    }
+    auto* theme = output != outputs.end() ? theme::find_theme(*output, theme::ThemeKind::Bg, copy.theme_id)
+                                          : nullptr;
     // Gone, or the slot moved on while the file copied: not needed.
     if (theme == nullptr || theme::theme_asset_url(*theme, copy.copy.slot) != copy.copy.url) {
         return;
