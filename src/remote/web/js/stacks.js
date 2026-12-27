@@ -50,8 +50,6 @@ function showDot(btn, on) {
   else if (!on && dot) dot.remove();
 }
 
-/// Gap between tabs and before "+N more". Mirrors .stack-strip / .stack-tabs.
-const STACK_TAB_GAP = 3;
 /// The stacks behind "+N more", in stack order, from the last fit.
 let stackOverflow = [];
 
@@ -59,26 +57,16 @@ let stackOverflow = [];
 /// the strip's width and stack order only, never focus, so focusing a tab
 /// restyles it without moving anything.
 function layoutStackTabs() {
-  const strip = $('stackStrip');
+  const nav = $('stackTabs');
   const more = $('stackMore');
-  const tabs = [...$('stackTabs').children];
+  const tabs = [...nav.children];
   tabs.forEach((t) => { t.hidden = false; });
   more.hidden = false;
-  const moreWidth = more.offsetWidth + STACK_TAB_GAP;
-  const widths = tabs.map((t) => t.offsetWidth);
-  const avail = strip.clientWidth;
-  const total = widths.reduce((a, w) => a + w, 0) + STACK_TAB_GAP * (widths.length - 1);
-  let count = widths.length;
-  if (total > avail) {
-    count = 0;
-    let used = 0;
-    for (const w of widths) {
-      const next = used + w + (count ? STACK_TAB_GAP : 0);
-      if (next > avail - moreWidth) break;
-      used = next;
-      count += 1;
-    }
-  }
+  const ends = tabs.map((t) => t.offsetLeft - nav.offsetLeft + t.offsetWidth);
+  const fitting = (room) => ends.filter((end) => end <= room).length;
+  let count = fitting($('stackStrip').clientWidth);
+  // The tabs' box is what "+N more", shown beside it, leaves them.
+  if (count < tabs.length) count = fitting(nav.clientWidth);
   tabs.forEach((t, i) => { t.hidden = i >= count; });
   // The tabs are these stacks, in this order: every change of them draws the tabs.
   stackOverflow = heldStacks().slice(count);

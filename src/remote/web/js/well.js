@@ -5,7 +5,7 @@
 // programImages, or preview / previewLines / previewImages, which the server
 // sends alike).
 
-import { $, el, emptyNote, glyph, placeChildren, retryPicture } from './dom.js';
+import { $, el, emptyNote, glyph, placeChildren, retryPicture, setText } from './dom.js';
 import { focusedStackId, isAdvancing, state } from './state.js';
 import { send } from './connection.js';
 
@@ -122,11 +122,6 @@ export function makeWell(box, side) {
     if (img && img.isConnected) swapImage(img, src);
   }
 
-  function setText(node, text) {
-    node.hidden = !text;
-    if (node.textContent !== text) node.textContent = text;
-  }
-
   /* A live source: its picture, and over it why it does not show. One whose
      picture stopped is rimmed in orange, as on the console. */
   function renderLiveSource() {
@@ -200,7 +195,6 @@ export function makeWell(box, side) {
   }
 
   function fillLineEl(div, row, line, active) {
-    div.dataset.lineIndex = String(line);
     div.className = lineClass(line, active);
     // The label as it comes: its narrow column ends a long one with an ellipsis.
     const label = div.querySelector('.line-label > span');
@@ -332,15 +326,8 @@ export function makeWell(box, side) {
 
   function followCurrent(animated) {
     if (!$('autoScroll').checked) return;
-    const mode = box.dataset.mode;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let target = null;
-    if (mode === 'lines') {
-      const idx = cursor();
-      if (idx >= 0) target = box.querySelector(`.lyric-line[data-line-index="${idx}"]`);
-    } else if (mode === 'images' || mode === 'freeform') {
-      target = box.querySelector('.img-thumb-ctrl.active');
-    }
+    const target = box.querySelector('.lyric-line.current, .img-thumb-ctrl.active');
     if (target) scrollToFollow(target, animated && !reduce);
   }
 

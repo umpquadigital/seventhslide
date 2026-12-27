@@ -15,7 +15,6 @@ export function wireMenu(button, menu, onOpen) {
     if (open) return;
     onOpen();
     menu.classList.add('open');
-    button.classList.add('open');
     button.setAttribute('aria-expanded', 'true');
     shown = { menu, button };
   });
@@ -29,7 +28,6 @@ export function closeMenu() {
   if (!shown) return;
   const { menu, button } = shown;
   menu.classList.remove('open');
-  button.classList.remove('open');
   button.setAttribute('aria-expanded', 'false');
   shown = null;
 }

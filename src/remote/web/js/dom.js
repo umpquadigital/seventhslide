@@ -71,6 +71,12 @@ export function glyph(name, cls) {
   return svg;
 }
 
+/* Show ``text`` in ``node``, or hide it when there is none. */
+export function setText(node, text) {
+  node.hidden = !text;
+  if (node.textContent !== text) node.textContent = text;
+}
+
 /* A transport's Play / Pause: its glyph and label say what a press does. */
 export function setPlayButton(btn, playing) {
   const want = playing ? 'pause' : 'play';
