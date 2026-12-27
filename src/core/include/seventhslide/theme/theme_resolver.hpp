@@ -15,12 +15,9 @@
 
 namespace seventhslide::theme {
 
-/// Explicit selection inputs for cascade. Session fills these; no global state.
 /// What is playing (``kind``) says whose picks it takes (``theme_needs``).
 struct ThemeSelection {
     model::ContentKind kind = model::ContentKind::Empty;
-    /// Played from the open service's rundown.
-    bool from_service = false;
     /// The open service's picks.
     OutputThemeMap service_themes;
     /// The content's own picks: a rundown item's (a Bible passage, a picture),

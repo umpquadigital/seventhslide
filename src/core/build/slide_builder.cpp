@@ -508,20 +508,9 @@ void apply_compiled_playback(SlideBuildResult& result,
     result.player.all_lines = compiled.lines;
     result.player.all_line_labels = compiled.line_labels;
 
-    theme::ThemeSelection sel = input.selection;
-    // A library song or bible retargeted through a Freeform build is resolved
-    // as Freeform: it takes no theme. A rundown row keeps its own kind so the
-    // service's picks for that kind still apply.
-    if (!sel.from_service) {
-        sel.kind = model::ContentKind::Freeform;
-    }
-    // Freeform fill is per-slide: neither the item's themes nor a song's
-    // theme chips apply.
-    sel.content_themes = {};
-
     const int total_lines = result.player.total_lines();
     for (const auto& base : outputs) {
-        OutputRuntime rt = make_runtime_shell(working_output(base, sel));
+        OutputRuntime rt = make_runtime_shell(working_output(base, input.selection));
         const auto* deck =
             util::find_by(compiled.decks, rt.output_id, &freeform::CompiledDeck::output_id);
         if (deck == nullptr) {
@@ -628,9 +617,9 @@ SlideBuildResult build_slides(const SlideBuildInput& input,
                               layout::ITextMeasurer& measurer)
 {
     SlideBuildResult result;
-    result.kind = input.kind;
+    result.kind = input.selection.kind;
 
-    switch (input.kind) {
+    switch (result.kind) {
     case BuildKind::Song:
         build_song(result, input, outputs, measurer);
         break;

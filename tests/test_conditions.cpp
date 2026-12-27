@@ -25,7 +25,6 @@
 namespace th = seventhslide::test;
 
 using nlohmann::json;
-using seventhslide::build::BuildKind;
 using seventhslide::build::SlideBuildInput;
 using seventhslide::build::SlideBuildResult;
 using seventhslide::freeform::ObjectType;
@@ -426,7 +425,6 @@ TEST_CASE("Hidden lyrics leave the song's slides as they are", "[scene][conditio
 TEST_CASE("A passage and a media area hide by their conditions", "[scene][conditions]")
 {
     auto in = song_input("v1");
-    in.kind = BuildKind::Bible;
     in.selection.kind = ContentKind::Bible;
     in.bible.chapter = 3;
     in.bible.verses = {{16, "For God so loved"}};

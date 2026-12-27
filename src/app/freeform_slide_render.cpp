@@ -16,7 +16,6 @@ build::SlideBuildResult build_freeform_slides(const freeform::Document& doc,
                                               PreviewResources& previews)
 {
     build::SlideBuildInput in;
-    in.kind = build::BuildKind::Freeform;
     in.selection.kind = model::ContentKind::Freeform;
     in.selection.theme_priority = theme_priority;
     in.freeform = doc;

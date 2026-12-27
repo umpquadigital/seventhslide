@@ -59,9 +59,9 @@ OutputConfig make_fixture_output(const nlohmann::json& doc)
 ThemeSelection selection_from_json(const nlohmann::json& s)
 {
     ThemeSelection sel;
-    sel.from_service = s.at("mode") == "service";
+    const bool from_service = s.at("mode") == "service";
     sel.kind = seventhslide::model::content_kind_from_string(
-        s.at(sel.from_service ? "service_item_type" : "mode").get<std::string>());
+        s.at(from_service ? "service_item_type" : "mode").get<std::string>());
     sel.service_themes = seventhslide::theme::service_themes_from_json(s.at("service_theme_map"));
     // As the app reads a content's own map: only what that content may hold.
     sel.content_themes = seventhslide::theme::OutputThemeMap::from_json(
