@@ -154,14 +154,10 @@ TEST_CASE("SessionFacade audio library: browse rename move delete", "[app][media
 
     // Retitle; the file keeps its name, and the folder keeps it in its place.
     // A typed extension is dropped. Two files may share a title.
-    auto renamed = media.renameMediaFile(kind, QStringLiteral("a.mp3"), QStringLiteral("Alpha"));
-    REQUIRE_FALSE(renamed.contains(QStringLiteral("error")));
-    REQUIRE(renamed.value(QStringLiteral("filename")).toString() == QStringLiteral("a.mp3"));
+    REQUIRE(media.renameMediaFile(kind, QStringLiteral("a.mp3"), QStringLiteral("Alpha")).isEmpty());
     REQUIRE(std::filesystem::exists(audio / "a.mp3"));
-    renamed = media.renameMediaFile(kind, QStringLiteral("b.wav"), QStringLiteral("Beta.wav"));
-    REQUIRE(renamed.value(QStringLiteral("filename")).toString() == QStringLiteral("b.wav"));
-    renamed = media.renameMediaFile(kind, QStringLiteral("c.flac"), QStringLiteral("loose"));
-    REQUIRE(renamed.value(QStringLiteral("filename")).toString() == QStringLiteral("c.flac"));
+    REQUIRE(media.renameMediaFile(kind, QStringLiteral("b.wav"), QStringLiteral("Beta.wav")).isEmpty());
+    REQUIRE(media.renameMediaFile(kind, QStringLiteral("c.flac"), QStringLiteral("loose")).isEmpty());
     REQUIRE(rows()
             == QStringList{QStringLiteral("parent:.."), QStringLiteral("file:loose.flac"),
                            QStringLiteral("file:Alpha.mp3"), QStringLiteral("file:Beta.wav")});
@@ -171,8 +167,6 @@ TEST_CASE("SessionFacade audio library: browse rename move delete", "[app][media
             == QVariantMap{{QStringLiteral("stem"), QStringLiteral("Alpha")},
                            {QStringLiteral("extension"), QStringLiteral(".mp3")}});
     REQUIRE(media.renameMediaFile(kind, QStringLiteral("missing.mp3"), QStringLiteral("x"))
-                .value(QStringLiteral("error"))
-                .toString()
             == refusal::media_file_gone());
 
     // A nested folder, then a file moved out to the root.

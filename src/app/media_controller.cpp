@@ -564,33 +564,33 @@ void MediaController::setMediaViewMode(const QString& mode)
     emit viewModeChanged();
 }
 
-QVariantMap MediaController::renameMediaFile(MediaKindQml::Kind kind,
-                                             const QString& filename,
-                                             const QString& new_stem)
+QString MediaController::renameMediaFile(MediaKindQml::Kind kind,
+                                         const QString& filename,
+                                         const QString& new_stem)
 try {
     const auto mk = MediaKindQml::to_db(kind);
     if (!media_repo_) {
-        return {{QStringLiteral("error"), refusal::no_library()}};
+        return refusal::no_library();
     }
     const auto old_fn = util::leaf_filename(filename.toStdString());
     if (old_fn.empty()) {
-        return {{QStringLiteral("error"), refusal::media_file_gone()}};
+        return refusal::media_file_gone();
     }
 
     const auto file = media_repo_->get_file(mk, old_fn);
     if (!file) {
-        return {{QStringLiteral("error"), refusal::media_file_gone()}};
+        return refusal::media_file_gone();
     }
     // The file keeps its name.
     const auto title = renamed_media_title(file->title(), file->filename, new_stem);
     if (!title) {
-        return {{QStringLiteral("error"), refusal::name_required()}};
+        return refusal::name_required();
     }
     media_repo_->set_display_name(mk, old_fn, *title);
     refresh_listing(mk, Reread::Files);
-    return {{QStringLiteral("filename"), QString::fromStdString(old_fn)}};
+    return {};
 } catch (const std::exception& ex) {
-    return {{QStringLiteral("error"), app::report_entry_error(__func__, ex)}};
+    return app::report_entry_error(__func__, ex);
 }
 
 QVariantMap MediaController::audioFileFades(const QString& filename)

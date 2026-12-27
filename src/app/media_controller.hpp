@@ -125,11 +125,10 @@ public:
 
     /// Retitle a library file. ``new_stem`` is the title without extension
     /// (the extension is kept). The file keeps its name on disk, and service
-    /// items already made keep the title they were made with. Returns
-    /// ``{filename}`` on success or ``{error}``.
-    Q_INVOKABLE QVariantMap renameMediaFile(seventhslide::app::MediaKindQml::Kind kind,
-                                            const QString& filename,
-                                            const QString& new_stem);
+    /// items already made keep the title they were made with. Empty = ok.
+    Q_INVOKABLE QString renameMediaFile(seventhslide::app::MediaKindQml::Kind kind,
+                                        const QString& filename,
+                                        const QString& new_stem);
 
     /// The audio fades audio file ``filename`` sets for itself: only the
     /// fields it sets ({fade_in_ms?, fade_out_ms?, overlap_ms?}).

@@ -1792,9 +1792,9 @@ TEST_CASE("Audio service items keep playing their files through renames", "[app]
 
     // Renaming a file the service plays retitles it in the library; the file
     // and the item playing it are untouched.
-    const auto renamed = media.renameMediaFile(MediaKindQml::Audio, QStringLiteral("bed.wav"),
-                                               QStringLiteral("Gathering"));
-    REQUIRE(renamed.value(QStringLiteral("filename")).toString() == QStringLiteral("bed.wav"));
+    REQUIRE(media.renameMediaFile(MediaKindQml::Audio, QStringLiteral("bed.wav"),
+                                  QStringLiteral("Gathering"))
+                .isEmpty());
     REQUIRE(facade.library_show().session().service_items()[0].data.value("filename", "") == "bed.wav");
     REQUIRE(facade.library_show().session().service_items()[0].title() == "bed.wav");
     // An item added now is titled by the new title.

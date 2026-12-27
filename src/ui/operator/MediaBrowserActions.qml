@@ -289,8 +289,8 @@ MediaBrowserEntries {
     /// Keep what the audio file dialog says of ``filename``: its title and its
     /// fades.
     function saveAudioFile(filename, stem, fades) {
-        const result = root.session.media.renameMediaFile(root.kind, filename, stem)
-        if (root.reportActionError(qsTr("Could not rename"), result.error))
+        const err = root.session.media.renameMediaFile(root.kind, filename, stem)
+        if (root.reportActionError(qsTr("Could not rename"), err))
             return
         root.reportActionError(qsTr("Could not save the fades"),
                                root.session.media.setAudioFileFades(filename, fades))
@@ -313,8 +313,8 @@ MediaBrowserEntries {
             return
         }
         if (folderNameMode === "renameFile") {
-            const result = root.session.media.renameMediaFile(root.kind, root.renameTarget, name)
-            root.reportActionError(qsTr("Could not rename"), result.error)
+            const err = root.session.media.renameMediaFile(root.kind, root.renameTarget, name)
+            root.reportActionError(qsTr("Could not rename"), err)
             return
         }
         const id = root.library.createFolder(name)
