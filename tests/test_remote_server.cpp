@@ -1,6 +1,5 @@
 // End-to-end transport test: a real listening socket, a real WebSocket client,
-// and a fake bridge. Everything above the socket is covered by
-// test_remote_protocol; this proves the wiring.
+// and a fake bridge.
 
 #include "fake_remote_bridge.hpp"
 #include "file_test_helpers.hpp"
@@ -931,6 +930,7 @@ TEST_CASE("RemoteServer: a request that fails says why, under its status and its
     const auto says = [](const Answer& answer, int status, const char* code) {
         INFO(answer.body.toStdString());
         CHECK(answer.status == status);
+        CHECK(answer.headers.value("content-type") == "application/json; charset=utf-8");
         const auto body = answer.json();
         REQUIRE(body.is_object());
         CHECK(body.at("code") == code);
@@ -973,7 +973,7 @@ TEST_CASE("RemoteServer: a request that fails says why, under its status and its
           == "Nothing is live on that stack.");
     fx.bridge.refuses = false;
     fx.bridge.throws = true;
-    command_says("slide.next", "", 500, "failed");
+    CHECK(command_says("slide.next", "", 500, "failed").at("error") == "database is locked");
     CHECK(says(get(api("library/songs"), signed_in), 500, "failed").at("error") == "internal error");
     // It keeps serving.
     fx.bridge.throws = false;
