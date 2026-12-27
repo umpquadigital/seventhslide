@@ -132,10 +132,9 @@ QString saved_as_freeform(SessionFacade& facade, QObject* prompt)
 void delete_confirmed(QObject* panel)
 {
     call(panel, "toolDelete");
-    REQUIRE(wait_until([&] { return open_dialog(panel, "ConfirmDialog") != nullptr; }, 5000));
-    QObject* confirm = open_dialog(panel, "ConfirmDialog");
+    QObject* confirm = need(open_dialog(panel, "ConfirmDialog"));
     call(confirm, "submit");
-    REQUIRE(wait_until([&] { return !confirm->property("open").toBool(); }, 5000));
+    REQUIRE_FALSE(confirm->property("open").toBool());
 }
 
 /// How many notes that a list is empty show under ``root``, once ``ui`` has
@@ -239,7 +238,7 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     REQUIRE(panel->property("canAdd").toBool());
     const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
-    REQUIRE(wait_until([&] { return rundown_titles(facade).size() == before + 2; }, 5000));
+    REQUIRE(rundown_titles(facade).size() == before + 2);
     const QStringList titles = rundown_titles(facade);
     CHECK(titles.mid(before) == (QStringList{"Alpha", "Charlie"}));
 
@@ -266,12 +265,8 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
 
     // It deletes the selection, and nothing is selected then.
     delete_confirmed(panel);
-    REQUIRE(wait_until([&] {
-        return facade.library()->getSong(echo).value(QStringLiteral("title")).toString().isEmpty()
-               && panel->property("activeTab").value<QObject*>()->property("selectedSongIds")
-                      .toList()
-                      .isEmpty();
-    }));
+    CHECK(facade.library()->getSong(echo).value(QStringLiteral("title")).toString().isEmpty());
+    CHECK(active_tab(panel)->property("selectedSongIds").toList().isEmpty());
 
     // Save as Freeform: one song, named after it.
     click(w, centre_of(row_of(list, 4)));
@@ -314,11 +309,10 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
 
     // Delete asks first, and nothing goes until it is answered.
     QTest::keyClick(w, Qt::Key_Delete);
-    REQUIRE(wait_until([&] { return open_dialog(panel, "ConfirmDialog") != nullptr; }, 5000));
-    QObject* confirm = open_dialog(panel, "ConfirmDialog");
+    QObject* confirm = need(open_dialog(panel, "ConfirmDialog"));
     CHECK(songs->rowCount() == songs_before);
     call(confirm, "close");
-    REQUIRE(wait_until([&] { return !confirm->property("open").toBool(); }, 5000));
+    REQUIRE_FALSE(confirm->property("open").toBool());
     CHECK(songs->rowCount() == songs_before);
 
     // F2 edits the song.
@@ -326,7 +320,7 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
     QTest::keyClick(w, Qt::Key_F2);
     QObject* editor = opened(panel, "SongEditDialog");
     call(editor, "close");
-    REQUIRE(wait_until([&] { return !editor->property("visible").toBool(); }, 5000));
+    REQUIRE_FALSE(editor->property("visible").toBool());
 
     // Ctrl+Return in the search field adds, as it does in the list.
     auto* search = need(panel->findChild<QQuickItem*>(QStringLiteral("librarySearch")));
@@ -418,7 +412,7 @@ TEST_CASE("The rundown answers Return and F2, not Delete", "[ui][library-tools][
     QTest::keyClick(w, Qt::Key_F2);
     QObject* editor = opened(column, "SongEditDialog");
     call(editor, "close");
-    REQUIRE(wait_until([&] { return !editor->property("visible").toBool(); }, 5000));
+    REQUIRE_FALSE(editor->property("visible").toBool());
 }
 
 TEST_CASE("One song file imports at once, several ask which", "[ui][library-tools]")
@@ -608,7 +602,7 @@ TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
     REQUIRE(panel->property("canAdd").toBool());
     const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
-    REQUIRE(wait_until([&] { return facade.library_show().rundown()->items()->rowCount() == before + 2; }));
+    REQUIRE(facade.library_show().rundown()->items()->rowCount() == before + 2);
 
     click(w, centre_of(row_of(list, 0)));
     click(w, centre_of(row_of(list, 1)), k_shift);
@@ -969,10 +963,9 @@ TEST_CASE("Library toolbar on images", "[ui][library-tools]")
     click(w, centre_of(row_of(list, 1)), k_ctrl);
     const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
-    REQUIRE(wait_until([&] {
-        const QString added = rundown_titles(facade).mid(before).join(' ');
-        return added.contains(QStringLiteral("a.png")) && added.contains(QStringLiteral("b.png"));
-    }));
+    const QString added = rundown_titles(facade).mid(before).join(' ');
+    REQUIRE(added.contains(QStringLiteral("a.png")));
+    REQUIRE(added.contains(QStringLiteral("b.png")));
 
     click(w, centre_of(row_of(list, 2)));
     REQUIRE(panel->property("canDelete").toBool());
@@ -1189,11 +1182,10 @@ TEST_CASE("Deleting an image still on its way says it goes everywhere", "[ui][li
     // What the confirm asks.
     const auto asked = [&] {
         call(panel, "toolDelete");
-        QObject* confirm = nullptr;
-        REQUIRE(wait_until([&] { return (confirm = open_dialog(panel, "ConfirmDialog")) != nullptr; }, 5000));
+        QObject* confirm = need(open_dialog(panel, "ConfirmDialog"));
         const auto text = confirm->property("blurb").toString();
         call(confirm, "close");
-        REQUIRE(wait_until([&] { return !confirm->property("open").toBool(); }, 5000));
+        REQUIRE_FALSE(confirm->property("open").toBool());
         return text;
     };
     CHECK_FALSE(asked().contains(QStringLiteral("every computer")));
@@ -1240,7 +1232,7 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
     REQUIRE(panel->property("canAdd").toBool());
     const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
-    REQUIRE(wait_until([&] { return facade.library_show().rundown()->items()->rowCount() == before + 1; }));
+    REQUIRE(facade.library_show().rundown()->items()->rowCount() == before + 1);
     CHECK(rundown_row(facade, before, seventhslide::app::ServiceItemModel::TitleRole).toString()
           == QStringLiteral("hymn.mp3"));
     CHECK(rundown_row(facade, before, seventhslide::app::ServiceItemModel::ItemTypeRole).toString()
@@ -1363,9 +1355,10 @@ TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
 
     // New: an untitled item, open in the editor.
     call(active_tab(panel), "createItem");
-    REQUIRE(wait_until([&] { return model->rowCount() == 1 && facade.slideEdit()->active(); }, 5000));
+    REQUIRE(model->rowCount() == 1);
+    REQUIRE(facade.slideEdit()->active());
     facade.slideEdit()->cancel();
-    REQUIRE(wait_until([&] { return !facade.slideEdit()->active(); }, 5000));
+    REQUIRE_FALSE(facade.slideEdit()->active());
     laid_out(ui.window());
 
     QObject* browser = browser_of(panel, "isFreeform");
@@ -1375,7 +1368,7 @@ TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
     CHECK(browser->property("selectedFilenames").toStringList().isEmpty());
     REQUIRE(panel->property("canDuplicate").toBool());
     call(active_tab(panel), "duplicateSelected");
-    REQUIRE(wait_until([&] { return model->rowCount() == 2; }, 5000));
+    REQUIRE(model->rowCount() == 2);
 
     // Both deleted from the tab.
     for (int r = 0; r < model->rowCount(); ++r) {
@@ -2043,10 +2036,9 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     dialog->setProperty("name", QStringLiteral("Countdown"));
     REQUIRE(dialog->property("acceptEnabled").toBool());
     call(dialog, "submit");
-    REQUIRE(wait_until([&] {
-        return pages->rowCount() == 1 && panel->property("canEdit").toBool()
-               && panel->property("canAdd").toBool();
-    }));
+    REQUIRE(pages->rowCount() == 1);
+    REQUIRE(panel->property("canEdit").toBool());
+    REQUIRE(panel->property("canAdd").toBool());
     CHECK(cell(*pages, 0, MediaBrowserModel::NameRole).toString() == QStringLiteral("Countdown"));
     const auto id = cell(*pages, 0, MediaBrowserModel::IdRole).toLongLong();
     const auto stored = facade.webLibrary()->page(id);
@@ -2057,14 +2049,12 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     // service under its name.
     const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
-    REQUIRE(wait_until([&] { return rundown_titles(facade).size() == before + 1; }, 5000));
+    REQUIRE(rundown_titles(facade).size() == before + 1);
     CHECK(rundown_titles(facade).last() == QStringLiteral("Countdown"));
 
     call(panel->property("activeTab").value<QObject*>(), "editSelected");
-    REQUIRE(wait_until([&] {
-        return dialog->property("open").toBool()
-               && dialog->property("pageUid").toString() == stored.value(QStringLiteral("uid")).toString();
-    }));
+    REQUIRE(dialog->property("open").toBool());
+    CHECK(dialog->property("pageUid") == stored.value(QStringLiteral("uid")));
     CHECK(dialog->property("url").toString() == QStringLiteral("https://example.com/countdown"));
     dialog->setProperty("customSize", true);
     // Larger than 4K is allowed, with a warning of its cost.
@@ -2085,12 +2075,9 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     call(height, "focusInput");
     REQUIRE(height->property("inputFocused").toBool());
     QTest::keyClick(ui.window(), Qt::Key_Return);
-    REQUIRE(wait_until([&] {
-        const auto saved = facade.webLibrary()->page(id);
-        return saved.value(QStringLiteral("width")).toInt() == 1080
-               && saved.value(QStringLiteral("height")).toInt() == 1920;
-    }));
     const auto edited = facade.webLibrary()->page(id);
+    CHECK(edited.value(QStringLiteral("width")).toInt() == 1080);
+    CHECK(edited.value(QStringLiteral("height")).toInt() == 1920);
     CHECK(edited.value(QStringLiteral("zoom")).toDouble() == 1.5);
     CHECK(pages->rowCount() == 1);
 
@@ -2340,7 +2327,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     // Deleted with the toolbar.
     call(browser, "selectItem", id, false);
     delete_confirmed(panel);
-    REQUIRE(wait_until([&] { return facade.webLibrary()->page(id).isEmpty(); }, 5000));
+    CHECK(facade.webLibrary()->page(id).isEmpty());
 }
 
 TEST_CASE("The controller's address bar sends the live page where it is typed",
@@ -2646,7 +2633,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     REQUIRE(panel->property("canAdd").toBool());
     const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
-    REQUIRE(wait_until([&] { return rundown_titles(facade).size() == before + 1; }, 5000));
+    REQUIRE(rundown_titles(facade).size() == before + 1);
     CHECK(rundown_titles(facade).last() == QStringLiteral("STAGE (Camera 1)"));
 
     // Ctrl adds a row to the selection, as on every library tab; Service adds
@@ -2654,7 +2641,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     click(w, centre_of(row_of(list, 1)), Qt::ControlModifier);
     CHECK(tab->property("selectedKeys").toList().size() == 2);
     call(panel, "toolAdd");
-    REQUIRE(wait_until([&] { return rundown_titles(facade).size() == before + 3; }, 5000));
+    REQUIRE(rundown_titles(facade).size() == before + 3);
     CHECK(rundown_titles(facade).mid(before + 1)
           == QStringList{QStringLiteral("STAGE (Camera 1)"), QStringLiteral("STAGE (Camera 2)")});
 
@@ -2767,7 +2754,7 @@ TEST_CASE("Library toolbar on Live: a source that is no longer found leaves the 
     REQUIRE(panel->property("canAdd").toBool());
     const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
-    REQUIRE(wait_until([&] { return rundown_titles(facade).size() == before + 1; }, 5000));
+    REQUIRE(rundown_titles(facade).size() == before + 1);
     CHECK(rundown_titles(facade).last() == QStringLiteral("STAGE (Camera 1)"));
 
     // Camera 1 goes too: there is nothing to add.
