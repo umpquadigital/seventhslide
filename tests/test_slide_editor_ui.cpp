@@ -4190,8 +4190,8 @@ TEST_CASE("The ribbon sets a cue's label, its repeat and its Bible verse", "[ui]
     REQUIRE(cues->insert(QStringLiteral("Sung again")).isEmpty());
     w.exposed();
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("cues")));
-    auto* picker = w.control("ribbonCueLabel");
-    const auto shown = [&] { return picker->property("currentLabel").toString().toStdString(); };
+    auto* picker = need_qml_object(w.control("ribbonCueLabel"), "OptionField");
+    const auto shown = [&] { return picker->property("text").toString().toStdString(); };
     const auto cue = [&](const char* key) { return cues->current().value(QString::fromLatin1(key)); };
 
     CHECK(shown() == "Chorus");
