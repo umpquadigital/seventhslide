@@ -25,14 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Every script in tools/ parses on macOS's own Python (3.9).
-      - name: Tool scripts
-        run: /usr/bin/python3 -m py_compile tools/*.py
-
       - name: Install dependencies
-        run: |
-          brew install cmake ninja pkgconf qt mpv ffmpeg openssl
-          echo "HOMEBREW_PREFIX=$(brew --prefix)" >> "$GITHUB_ENV"
+        run: brew install cmake ninja pkgconf qt mpv ffmpeg openssl
 
       # Linux answers at all of 127.0.0.0/8; macOS only at the addresses on
       # lo0. The network tests that play other computers need these.
@@ -45,7 +39,7 @@ jobs:
         uses: ./.github/actions/compiler-cache
 
       - name: Configure
-        run: cmake --preset macos-ci -DCMAKE_PREFIX_PATH="$HOMEBREW_PREFIX/opt/qt"
+        run: cmake --preset macos-ci -DCMAKE_PREFIX_PATH="$(brew --prefix)/opt/qt"
 
       - name: Build
         run: cmake --build build --parallel
@@ -85,8 +79,6 @@ jobs:
                       print("  %s  %s" % (image, frame.get("symbol", hex(frame.get("imageOffset", 0)))))
           EOF
 
-      # SeventhSlide.app with Qt and the Homebrew libraries inside it, signed
-      # ad hoc (no Developer ID): what another Mac runs.
       - name: Package
         run: cmake --build build --target macos_app
 

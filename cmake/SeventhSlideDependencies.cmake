@@ -5,21 +5,6 @@
 # OpenSSL's libcrypto signs and checks what synced libraries trade and locks
 # the admin key (src/core/crypto). Qt's TLS loads the same library at run
 # time. Install openssl-devel / libssl-dev.
-# macOS: Homebrew's openssl is keg-only, so the macos preset points at it
-# through $HOMEBREW_PREFIX. A configure started without that set (an IDE
-# opened from the Dock) gets /opt/openssl; look where Homebrew puts it.
-if(APPLE AND (NOT OPENSSL_ROOT_DIR OR NOT EXISTS "${OPENSSL_ROOT_DIR}"))
-    find_program(_ss_brew brew HINTS /opt/homebrew/bin /usr/local/bin)
-    if(_ss_brew)
-        execute_process(COMMAND "${_ss_brew}" --prefix openssl
-                        OUTPUT_VARIABLE _ss_brew_openssl OUTPUT_STRIP_TRAILING_WHITESPACE
-                        ERROR_QUIET RESULT_VARIABLE _ss_brew_failed)
-    endif()
-    if(_ss_brew AND NOT _ss_brew_failed AND EXISTS "${_ss_brew_openssl}")
-        set(OPENSSL_ROOT_DIR "${_ss_brew_openssl}")
-        message(STATUS "SeventhSlide: OpenSSL from ${OPENSSL_ROOT_DIR}")
-    endif()
-endif()
 find_package(OpenSSL 3.0 REQUIRED)
 message(STATUS "SeventhSlide: OpenSSL ${OPENSSL_VERSION}")
 
