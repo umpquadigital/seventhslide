@@ -362,8 +362,10 @@ TEST_CASE("Remembered preview keys match the keys worked out afresh", "[freeform
     same();
 }
 
-TEST_CASE("compile and SlideBuilder honor per-slide backgrounds", "[freeform][compile][bg]")
+TEST_CASE("Each Freeform slide is built with its own background, or none", "[freeform][compile][bg]")
 {
+    using seventhslide::layout::BackgroundFill;
+    using seventhslide::layout::BackgroundType;
     auto doc = make_document("Deck", {"out-main"});
     auto& slide0 = doc.decks[0].slides[0];
     slide0.background.kind = seventhslide::freeform::SlideBackgroundKind::Color;
@@ -371,41 +373,20 @@ TEST_CASE("compile and SlideBuilder honor per-slide backgrounds", "[freeform][co
     REQUIRE(insert_slide(doc, 1));
     doc.decks[0].slides[1].background.kind = seventhslide::freeform::SlideBackgroundKind::Video;
     doc.decks[0].slides[1].background.video = "clip.mp4";
+    doc.decks[0].slides[1].background.video_loop_fade_ms = 1200;
     REQUIRE(insert_slide(doc, 2));
     doc.decks[0].slides[2].background.kind = seventhslide::freeform::SlideBackgroundKind::Image;
     doc.decks[0].slides[2].background.image = "photo.png";
     REQUIRE(insert_slide(doc, 3));
 
-    const auto compiled = compile(doc);
-    REQUIRE(compiled.decks[0].slides[0].background.kind
-            == seventhslide::freeform::SlideBackgroundKind::Color);
-    REQUIRE(compiled.decks[0].slides[1].background.video == "clip.mp4");
-    REQUIRE(compiled.decks[0].slides[2].background.kind
-            == seventhslide::freeform::SlideBackgroundKind::Image);
-    REQUIRE(compiled.decks[0].slides[3].background.is_none());
-
-    const OutputConfig oc{
-        .id = "out-main", .name = "Main",
-        .bg_themes = {ThemeEntry{
-            "night", "Night",
-            nlohmann::json{{"background_type", "color"}, {"background_color", "#010203"}}}}};
-
-    const auto built = built_on(doc, {oc});
-    REQUIRE(built.outputs[0].slide_bg_overrides.size() == 4);
-    REQUIRE(built.outputs[0].slide_bg_overrides[0].type
-            == seventhslide::layout::BackgroundType::Color);
-    REQUIRE(built.outputs[0].slide_bg_overrides[0].color == "#ff0000");
-    REQUIRE(built.outputs[0].slide_bg_overrides[1].type
-            == seventhslide::layout::BackgroundType::Video);
-    REQUIRE(built.outputs[0].slide_bg_overrides[1].video == "/static/videos/clip.mp4");
-    REQUIRE(built.outputs[0].slide_bg_overrides[2].type
-            == seventhslide::layout::BackgroundType::Image);
-    REQUIRE(built.outputs[0].slide_bg_overrides[2].image == "/static/images/photo.png");
-    // A slide with no background of its own paints none: not the
-    // background theme's.
-    REQUIRE(built.outputs[0].slide_bg_overrides[3].type
-            == seventhslide::layout::BackgroundType::Transparent);
-    REQUIRE(built.outputs[0].theme.background.color == "#000000");
+    CHECK(built_on(doc).outputs[0].slide_bg_overrides
+          == std::vector<BackgroundFill>{
+              {.type = BackgroundType::Color, .color = "#ff0000"},
+              {.type = BackgroundType::Video,
+               .video = "/static/videos/clip.mp4",
+               .video_loop_fade_ms = 1200},
+              {.type = BackgroundType::Image, .image = "/static/images/photo.png"},
+              {.type = BackgroundType::Transparent}});
 }
 
 TEST_CASE("compile content clock is max dissolving object", "[freeform][compile][transition]")
@@ -901,7 +882,6 @@ TEST_CASE("A Freeform takes nothing of a theme's: its own transitions, or cuts",
     REQUIRE(add_object(doc, "out-main", 1, text_object("Again")));
     doc.decks[0].slides[2].background.kind = seventhslide::freeform::SlideBackgroundKind::Video;
     doc.decks[0].slides[2].background.video = "clip.mp4";
-    doc.decks[0].slides[2].background.video_loop_fade_ms = 1200;
 
     const auto compiled = compile(doc);
     const auto& second = compiled.decks[0].slides[1];
@@ -911,7 +891,7 @@ TEST_CASE("A Freeform takes nothing of a theme's: its own transitions, or cuts",
     CHECK_FALSE(compiled.decks[0].slides[0].transition.plays());
 
     // A background theme that fades does not reach it: an unset background
-    // transition is a cut; a video background plays from the library.
+    // transition is a cut.
     const OutputConfig oc{
         .id = "out-main", .name = "Main",
         .bg_themes = {ThemeEntry{"night", "Night",
@@ -921,10 +901,6 @@ TEST_CASE("A Freeform takes nothing of a theme's: its own transitions, or cuts",
                                                 {"bg_fade_duration", 900}}}},
         .category_defaults = {{"song", {{"bg", "night"}}}, {"bible", {{"bg", "night"}}}}};
     const auto built = built_on(doc, {oc});
-    REQUIRE(built.outputs[0].slide_bg_overrides[2].type
-            == seventhslide::layout::BackgroundType::Video);
-    CHECK(built.outputs[0].slide_bg_overrides[2].video == "/static/videos/clip.mp4");
-    CHECK(built.outputs[0].slide_bg_overrides[2].video_loop_fade_ms == 1200);
     for (int s = 0; s < 3; ++s) {
         const auto frame = frame_at(built, s);
         CAPTURE(s);
