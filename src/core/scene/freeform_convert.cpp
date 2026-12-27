@@ -561,9 +561,6 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
         // A line split into cues for another output, shown whole on this one,
         // still wraps as one line here.
         const auto& row_lines = rt.layout.row_lines;
-        const auto plain_of = [](std::string_view markup) {
-            return model::plain_text(model::parse_inline_markup(markup));
-        };
         std::size_t read = 0;  // how much of the line the rows so far have read
         int line_above = -1;
         for (std::size_t row = 0; row < row_lines.size() && row < doc.cues.size(); ++row) {
@@ -574,8 +571,9 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
             freeform::CueFlow flow{.id = doc.cues[row].id};
             const auto& ln = rt.layout.lines[static_cast<std::size_t>(line)];
             // With its chords: they are as much of its spacing as its words.
-            const std::string whole = plain_of(ln.chord_text.empty() ? ln.text : ln.chord_text);
-            const std::string text = plain_of(doc.cues[row].text);
+            const std::string whole =
+                model::strip_markup_tags(ln.chord_text.empty() ? ln.text : ln.chord_text);
+            const std::string text = model::strip_markup_tags(doc.cues[row].text);
             if (line != line_above) {
                 read = 0;
                 // The room a song keeps between verses, when both are shown.

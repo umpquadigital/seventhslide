@@ -250,8 +250,7 @@ void collect_by_local_name(pugi::xml_node root,
 /// formatting (a ``<span style>``) would otherwise show as words.
 [[nodiscard]] bool is_formatting_only(std::string_view markup)
 {
-    return model::plain_text(model::parse_inline_markup(model::normalize_imported_markup(markup)))
-        .empty();
+    return model::strip_markup_tags(model::normalize_imported_markup(markup)).empty();
 }
 
 /// The formatting tags ``song`` defines in its ``<format>`` (OpenLyrics
