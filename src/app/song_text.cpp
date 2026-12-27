@@ -181,7 +181,7 @@ QVariantMap SongText::renumberVerse(const QVariantList& verses,
     const int old_number = verseNumber(old_label);
     const QString old_code = code_of(old_label);
     const int other = parse::find_verse_label(labels, new_type.toStdString(), n, index);
-    const bool swap = other >= 0 && old_type.compare(new_type, Qt::CaseInsensitive) == 0;
+    const bool swap = other >= 0 && old_type == new_type;
     if (other >= 0 && !swap) {
         n = parse::next_free_verse_number(labels, new_type.toStdString(), n, index);
         if (n < 0) {
@@ -207,7 +207,7 @@ QVariantMap SongText::renumberVerse(const QVariantList& verses,
     // and with a swap the other way round too.
     const QString new_code = code_of(new_label);
     QStringList next_order = order;
-    if (!old_code.isEmpty() && old_code != new_code) {
+    if (old_code != new_code) {
         for (auto& code : next_order) {
             const QString upper = code.toUpper();
             if (upper == old_code) {
