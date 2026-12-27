@@ -36,6 +36,23 @@ namespace {
     return piece;
 }
 
+[[nodiscard]] bool opens_verse(const BibleChunkPlan& plan, std::size_t i)
+{
+    return i == 0 || plan.line_labels[i] != plan.line_labels[i - 1];
+}
+
+/// Chunk ``i`` of ``plan`` as a slide shows it: without its verse's number
+/// where those are hidden. None for a hidden number alone (``without_ref``).
+[[nodiscard]] std::optional<std::string_view> shown_piece(const BibleChunkPlan& plan,
+                                                          std::size_t i,
+                                                          bool citations_shown)
+{
+    if (citations_shown || !opens_verse(plan, i)) {
+        return plan.plain_lines[i];
+    }
+    return without_ref(plan.plain_lines[i], plan.line_labels[i]);
+}
+
 /**
  * Call ``on_word(offset, length, trailing_space)`` for every space-delimited word
  * of ``text``. This is the word boundary a citation marker must sit on.
@@ -345,7 +362,11 @@ layout::WidthMeasurer bible_text_measurer(
     };
 }
 
-std::vector<std::string> chunk_bible_verse(
+namespace {
+
+/// One verse in chunks that fit every one of ``bible_themes``' boxes; with no
+/// box, one chunk.
+[[nodiscard]] std::vector<std::string> chunk_bible_verse(
     int chapter,
     int verse_num,
     std::string_view verse_text,
@@ -394,22 +415,20 @@ std::vector<std::string> chunk_bible_verse(
     return chunks;
 }
 
+}  // namespace
+
 BibleChunkPlan plan_bible_chunks(
     int chapter,
-    const std::vector<BibleVerseInput>& verses,
+    const std::vector<model::PassageVerse>& verses,
     const std::vector<const theme::ResolvedTheme*>& bible_themes,
     layout::ITextMeasurer& measurer)
 {
     BibleChunkPlan plan;
-    plan.chapter = chapter;
     for (const auto& v : verses) {
-        BibleVerseChunks vc;
-        vc.verse_num = v.verse_num;
-        vc.chunks = chunk_bible_verse(chapter, v.verse_num, v.text, bible_themes, measurer);
-        plan.plain_lines.insert(plan.plain_lines.end(), vc.chunks.begin(), vc.chunks.end());
+        auto chunks = chunk_bible_verse(chapter, v.verse_num, v.text, bible_themes, measurer);
         plan.line_labels.insert(
-            plan.line_labels.end(), vc.chunks.size(), verse_ref(chapter, v.verse_num));
-        plan.verses.push_back(std::move(vc));
+            plan.line_labels.end(), chunks.size(), verse_ref(chapter, v.verse_num));
+        std::ranges::move(chunks, std::back_inserter(plan.plain_lines));
     }
     return plan;
 }
@@ -424,12 +443,13 @@ BibleOutputSlides build_bible_slides_for_output(
     SlidePacker packer(metrics, citation_look, measurer);
 
     std::vector<std::string_view> pieces;
-    for (const auto& vc : plan.verses) {
-        if (vc.chunks.empty()) {
-            continue;
-        }
-        const std::string ref = verse_ref(plan.chapter, vc.verse_num);
-        pieces.assign(vc.chunks.begin(), vc.chunks.end());
+    for (std::size_t at = 0; at < plan.plain_lines.size();) {
+        const std::string& ref = plan.line_labels[at];
+        pieces.clear();
+        do {
+            pieces.emplace_back(plan.plain_lines[at]);
+            ++at;
+        } while (at < plan.plain_lines.size() && !opens_verse(plan, at));
 
         // Shown citations keep the ``"ch:v "`` marker so paint wraps where this
         // pass did (fused to ``"ch:vThe"``, the first row could not break and
@@ -465,33 +485,20 @@ BibleOutputSlides bible_slides_following(const BibleChunkPlan& plan,
     BibleOutputSlides out;
     out.slides.resize(static_cast<std::size_t>(std::max(1, slide_count)));
     out.line_to_slide = line_to_slide;
-    std::size_t at = 0;
-    for (const auto& vc : plan.verses) {
-        const std::string ref = verse_ref(plan.chapter, vc.verse_num);
-        for (std::size_t i = 0; i < vc.chunks.size(); ++i, ++at) {
-            if (at >= line_to_slide.size()) {
-                return out;
-            }
-            const auto slide_index = static_cast<std::size_t>(line_to_slide[at]);
-            if (slide_index >= out.slides.size()) {
-                continue;
-            }
-            auto& slide = out.slides[slide_index];
-            std::string_view piece = vc.chunks[i];
-            if (i == 0 && citations_shown) {
-                slide.citations.push_back(ref);
-            } else if (i == 0) {
-                if (const auto words = without_ref(piece, ref)) {
-                    piece = *words;
-                } else if (vc.chunks.size() > 1) {
-                    continue;
-                }
-            }
-            if (!slide.text.empty()) {
-                slide.text += ' ';
-            }
-            slide.text += piece;
+    const std::size_t n = std::min(plan.plain_lines.size(), line_to_slide.size());
+    for (std::size_t i = 0; i < n; ++i) {
+        auto* slide = util::at(out.slides, line_to_slide[i]);
+        const auto piece = shown_piece(plan, i, citations_shown);
+        if (slide == nullptr || !piece) {
+            continue;
         }
+        if (citations_shown && opens_verse(plan, i)) {
+            slide->citations.push_back(plan.line_labels[i]);
+        }
+        if (!slide->text.empty()) {
+            slide->text += ' ';
+        }
+        slide->text += *piece;
     }
     return out;
 }
@@ -536,28 +543,21 @@ std::vector<std::string> bible_upcoming_lines(const BibleChunkPlan& plan,
     };
     std::size_t verses = 0;
     for (std::size_t i = from; i < to; ++i) {
-        const auto& label = plan.line_labels[i];
-        const bool opens_verse = i == 0 || label != plan.line_labels[i - 1];
-        if (i == from || opens_verse) {
+        if (i == from || opens_verse(plan, i)) {
             if (verses == most) {
                 break;
             }
             flush();
             ++verses;
         }
-        std::string_view piece = plan.plain_lines[i];
-        if (opens_verse && !citations_shown) {
-            // As the slide shows it: without its number.
-            const auto words = without_ref(piece, label);
-            if (!words) {
-                continue;
-            }
-            piece = *words;
+        const auto piece = shown_piece(plan, i, citations_shown);
+        if (!piece) {
+            continue;
         }
         if (!verse.empty()) {
             verse += ' ';
         }
-        verse += piece;
+        verse += *piece;
     }
     flush();
     return out;

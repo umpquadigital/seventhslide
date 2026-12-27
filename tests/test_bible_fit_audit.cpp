@@ -39,7 +39,7 @@ using seventhslide::test::words_only;
 
 namespace {
 
-using Verses = std::vector<seventhslide::build::BibleVerseInput>;
+using Verses = std::vector<seventhslide::model::PassageVerse>;
 
 [[nodiscard]] std::vector<Verses> passages()
 {

@@ -7,6 +7,7 @@
 
 #include <seventhslide/build/bible_layout.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
+#include <seventhslide/util/strings.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -18,14 +19,12 @@ using nlohmann::json;
 using seventhslide::build::bible_upcoming_lines;
 using seventhslide::build::BibleChunkPlan;
 using seventhslide::build::BibleOutputSlides;
-using seventhslide::build::BibleVerseChunks;
-using seventhslide::build::BibleVerseInput;
 using seventhslide::layout::FontStyle;
 using seventhslide::build::bible_text_measurer;
 using seventhslide::build::build_bible_slides_for_output;
-using seventhslide::build::chunk_bible_verse;
 using seventhslide::build::find_bible_citation_markers;
 using seventhslide::build::plan_bible_chunks;
+using seventhslide::model::PassageVerse;
 using seventhslide::theme::ResolvedTheme;
 using seventhslide::theme::UpcomingShows;
 
@@ -52,14 +51,12 @@ BibleChunkPlan plan_of(int chapter,
                        const std::vector<std::pair<int, std::vector<std::string>>>& verses)
 {
     BibleChunkPlan plan;
-    plan.chapter = chapter;
     for (const auto& [num, chunks] : verses) {
         const std::string label = std::to_string(chapter) + ':' + std::to_string(num);
         for (const auto& chunk : chunks) {
             plan.plain_lines.push_back(chunk);
             plan.line_labels.push_back(label);
         }
-        plan.verses.push_back(BibleVerseChunks{.verse_num = num, .chunks = chunks});
     }
     return plan;
 }
@@ -84,7 +81,7 @@ std::vector<std::string> slide_texts(const BibleOutputSlides& built)
 
 }  // namespace
 
-TEST_CASE("chunk_bible_verse matches the golden fixture", "[layout][bible]")
+TEST_CASE("A verse's chunks match the golden fixture", "[layout][bible]")
 {
     const auto doc = load_json(fixtures_dir("layout") / "bible_chunk.expected.json");
     LenTextMeasurer measurer;
@@ -95,13 +92,12 @@ TEST_CASE("chunk_bible_verse matches the golden fixture", "[layout][bible]")
         for (const auto& g : c.at("outputs")) {
             ocs.push_back(theme_from_geom(g));
         }
-        const auto chunks = chunk_bible_verse(
+        const auto plan = plan_bible_chunks(
             c.at("chapter").get<int>(),
-            c.at("v").get<int>(),
-            c.at("text").get<std::string>(),
+            {{c.at("v").get<int>(), c.at("text").get<std::string>()}},
             pointers_to(ocs),
             measurer);
-        REQUIRE(chunks == c.at("chunks").get<std::vector<std::string>>());
+        REQUIRE(plan.plain_lines == c.at("chunks").get<std::vector<std::string>>());
     }
 }
 
@@ -137,9 +133,9 @@ TEST_CASE("plan_bible_chunks matches the golden fixture", "[layout][bible]")
         for (const auto& g : c.at("outputs")) {
             ocs.push_back(theme_from_geom(g));
         }
-        std::vector<BibleVerseInput> verses;
+        std::vector<PassageVerse> verses;
         for (const auto& v : c.at("verses")) {
-            verses.push_back(BibleVerseInput{
+            verses.push_back(PassageVerse{
                 .verse_num = v.at("verse_num").get<int>(),
                 .text = v.at("text").get<std::string>(),
             });
@@ -149,11 +145,6 @@ TEST_CASE("plan_bible_chunks matches the golden fixture", "[layout][bible]")
             c.at("chapter").get<int>(), verses, pointers_to(ocs), measurer);
         REQUIRE(plan.plain_lines == c.at("plain_lines").get<std::vector<std::string>>());
         REQUIRE(plan.line_labels == c.at("line_labels").get<std::vector<std::string>>());
-        REQUIRE(plan.verses.size() == c.at("verse_chunks").size());
-        for (std::size_t i = 0; i < plan.verses.size(); ++i) {
-            REQUIRE(plan.verses[i].chunks
-                    == c.at("verse_chunks")[i].at("chunks").get<std::vector<std::string>>());
-        }
 
         ResolvedTheme oc = ocs.front();
         oc.bible.show_verse_numbers = false;
@@ -167,9 +158,7 @@ TEST_CASE("build_bible_slides empty plan yields blank slide", "[layout][bible]")
 {
     LenTextMeasurer measurer;
     ResolvedTheme oc = theme_from_geom(json{{"w", 40}, {"h", 40}, {"size", 10}});
-    BibleChunkPlan plan;
-    plan.chapter = 1;
-    const auto built = build_bible_slides_for_output(oc, plan, measurer);
+    const auto built = build_bible_slides_for_output(oc, BibleChunkPlan{}, measurer);
     REQUIRE(built.slides.size() == 1);
     REQUIRE(built.slides[0].text.empty());
     REQUIRE(built.line_to_slide.empty());
@@ -339,7 +328,7 @@ TEST_CASE("A passage laid out shows its next verses as its slides carry them",
     // A short box, so verses are cut across slides and run on together.
     auto theme = theme_from_geom({{"size", 10}, {"w", 30}, {"h", 24}}, shown);
     theme.behavior.bible_fluid_verses = fluid;
-    const std::vector<BibleVerseInput> verses{
+    const std::vector<PassageVerse> verses{
         {.verse_num = 1, .text = "In the beginning God created the heavens and the earth."},
         {.verse_num = 2, .text = "The earth was without form, and void."},
         {.verse_num = 3, .text = "Then God said, Let there be light."}};
@@ -351,11 +340,7 @@ TEST_CASE("A passage laid out shows its next verses as its slides carry them",
         INFO("slide " << i << " shown " << shown << " fluid " << fluid);
         const auto next = bible_upcoming_lines(plan, slides.line_to_slide, static_cast<int>(i),
                                                UpcomingShows::NextSlide, 1, shown);
-        std::string joined;
-        for (const auto& line : next) {
-            joined += (joined.empty() ? "" : " ") + line;
-        }
-        CHECK(joined == slides.slides[i + 1].text);
+        CHECK(seventhslide::util::join(next, " ") == slides.slides[i + 1].text);
     }
 }
 

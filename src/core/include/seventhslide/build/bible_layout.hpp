@@ -16,21 +16,12 @@
 
 namespace seventhslide::build {
 
-/// One verse to lay out.
-using BibleVerseInput = model::PassageVerse;
-
-/// Shared chunks for one verse (text includes ``{chapter}:{verse} `` prefix).
-struct BibleVerseChunks {
-    int verse_num = 0;
-    std::vector<std::string> chunks;
-};
-
 /// Unified chunk plan across all verses (player ``plain_lines`` / labels).
 struct BibleChunkPlan {
-    int chapter = 0;
-    std::vector<BibleVerseChunks> verses;
+    /// The chunks; a verse's first starts with its ``"ch:v "``.
     std::vector<std::string> plain_lines;
-    std::vector<std::string> line_labels;  // ``"{chapter}:{verse}"``
+    /// The ``"ch:v"`` of each chunk's verse. A verse starts where it changes.
+    std::vector<std::string> line_labels;
 };
 
 /// One audience bible slide for a single output.
@@ -98,26 +89,12 @@ struct BibleCitationMarker {
     double max_width_px = std::numeric_limits<double>::infinity());
 
 /**
- * Split one verse into chunks that fit *every* bible output's box.
- *
- * Chunks are shared across outputs (player line indices are global), so each
- * output's box constrains the split in turn. Empty ``bible_themes`` -> single
- * prefixed chunk.
- */
-[[nodiscard]] std::vector<std::string> chunk_bible_verse(
-    int chapter,
-    int verse_num,
-    std::string_view verse_text,
-    const std::vector<const theme::ResolvedTheme*>& bible_themes,
-    layout::ITextMeasurer& measurer);
-
-/**
  * Chunk all verses and build flat ``plain_lines`` / ``line_labels``
  * (shared across outputs).
  */
 [[nodiscard]] BibleChunkPlan plan_bible_chunks(
     int chapter,
-    const std::vector<BibleVerseInput>& verses,
+    const std::vector<model::PassageVerse>& verses,
     const std::vector<const theme::ResolvedTheme*>& bible_themes,
     layout::ITextMeasurer& measurer);
 

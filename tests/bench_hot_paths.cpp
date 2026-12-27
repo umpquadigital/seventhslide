@@ -766,7 +766,7 @@ TEST_CASE("bench: bible layout", "[.bench]")
     // ``tag`` makes every verse unique, so a run measures text the width cache
     // has not seen. The same tag twice is the warm case.
     const auto passage = [](int tag) {
-        std::vector<seventhslide::build::BibleVerseInput> verses;
+        std::vector<seventhslide::model::PassageVerse> verses;
         for (int v = 1; v <= 176; ++v) {
             verses.push_back({v,
                               "Blessed are the undefiled in the way, who walk in the law of "
@@ -775,7 +775,7 @@ TEST_CASE("bench: bible layout", "[.bench]")
         }
         return verses;
     };
-    const auto layout = [&](const std::vector<seventhslide::build::BibleVerseInput>& verses) {
+    const auto layout = [&](const std::vector<seventhslide::model::PassageVerse>& verses) {
         seventhslide::theme::ThemeSelection sel;
         sel.kind = seventhslide::model::ContentKind::Bible;
         const auto theme = seventhslide::theme::resolve_theme(
