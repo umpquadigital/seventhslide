@@ -101,12 +101,11 @@ std::optional<std::filesystem::path> shared_source(std::string_view url,
     return path;
 }
 
-/// Delete this theme/slot's owned files except ``keep`` (a basename; empty
-/// keeps nothing).
+/// Delete this theme/slot's owned files except those ``keep`` names, by URL.
 void prune_theme_owned_files(std::string_view theme_id,
                              std::string_view slot,
                              const std::filesystem::path& media_dir,
-                             std::string_view keep)
+                             const std::vector<std::string>& keep)
 {
     if (media_dir.empty() || theme_id.empty()) {
         return;
@@ -120,7 +119,7 @@ void prune_theme_owned_files(std::string_view theme_id,
             continue;
         }
         const auto fn = entry.path().filename().string();
-        if (fn != keep && fn.starts_with(prefix)) {
+        if (fn.starts_with(prefix) && std::ranges::find(keep, theme_bg_url(fn)) == keep.end()) {
             // A file that will not go is left behind, not a reason to stop.
             std::filesystem::remove(entry.path(), entry_ec);
         }
@@ -458,7 +457,8 @@ ThemeMutationResult set_owned_theme_asset(model::ThemeEntry& theme,
     return ThemeMutationResult::success();
 }
 
-void prune_unused_theme_assets(const model::ThemeEntry& theme,
+void prune_unused_theme_assets(const model::OutputConfig& oc,
+                               std::string_view theme_id,
                                const std::filesystem::path& media_dir,
                                std::string_view only_slot)
 {
@@ -466,11 +466,11 @@ void prune_unused_theme_assets(const model::ThemeEntry& theme,
         if (!only_slot.empty() && slot.name != only_slot) {
             continue;
         }
-        const std::string url = slot_url(theme.style, slot);
-        const std::string keep = url_owned_by(url, theme.id, slot.name)
-                                     ? url.substr(k_theme_bg_url_prefix.size())
-                                     : std::string{};
-        prune_theme_owned_files(theme.id, slot.name, media_dir, keep);
+        std::vector<std::string> named;
+        for (const auto& theme : oc.bg_themes) {
+            named.push_back(slot_url(theme.style, slot));
+        }
+        prune_theme_owned_files(theme_id, slot.name, media_dir, named);
     }
 }
 

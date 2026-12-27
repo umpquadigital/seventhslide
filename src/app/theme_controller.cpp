@@ -448,10 +448,10 @@ try {
         }
     }
     auto why = save_or_put_back(*oc, std::move(before));
-    // The files the theme does not name can go: saved, those it named before;
+    // The files no theme names can go: saved, those this one named before;
     // not saved and put back, those just made for it.
-    if (const auto* t = bg ? theme::find_theme(*oc, *parsed, id) : nullptr) {
-        theme::prune_unused_theme_assets(*t, library_.media_root());
+    if (bg) {
+        theme::prune_unused_theme_assets(*oc, id, library_.media_root());
     }
     if (!why.isEmpty()) {
         return why;
@@ -499,7 +499,7 @@ try {
     }
     // Saved without it: its files can go.
     if (*parsed == theme::ThemeKind::Bg) {
-        theme::delete_theme_owned_files(theme_id.toStdString(), library_.media_root());
+        theme::prune_unused_theme_assets(*oc, theme_id.toStdString(), library_.media_root());
     }
     emit outputsEdited();
     library_changed();
@@ -793,7 +793,7 @@ QString ThemeController::commit_asset(const QString& output_name,
         return why;
     }
     // Saved with the new one: the slot's others can go.
-    theme::prune_unused_theme_assets(*theme, media_dir, slot);
+    theme::prune_unused_theme_assets(*oc, theme_id, media_dir, slot);
     emit outputsEdited();
     library_changed();
     return {};
@@ -805,7 +805,7 @@ try {
     const auto* theme =
         oc != nullptr ? theme::find_theme(*oc, theme::ThemeKind::Bg, theme_id.toStdString()) : nullptr;
     if (theme != nullptr) {
-        theme::prune_unused_theme_assets(*theme, library_.media_root());
+        theme::prune_unused_theme_assets(*oc, theme->id, library_.media_root());
     }
 } catch (const std::exception& ex) {
     emit errorOccurred(report_entry_error(__func__, ex));

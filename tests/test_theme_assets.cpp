@@ -389,6 +389,30 @@ TEST_CASE_METHOD(ThemeAssets, "A theme's background changed by an edit goes only
     CHECK(rebuilt.count() == 1);
 }
 
+TEST_CASE_METHOD(ThemeAssets, "A theme's background file stays while a copy of the theme still shows it",
+                 "[app][theme][import]")
+{
+    const auto original = new_bg_theme(themes, QStringLiteral("Original"));
+    give_background(themes, original, dir.path / "bg.png", 1000);
+    const auto url = bg_image(themes, original);
+    const auto file = owned_file(url);
+    // Its file away as it is duplicated, the copy gets none of its own.
+    fs::rename(file, dir.path / "aside.png");
+    const auto copy = themes.create(k_output, k_bg, QStringLiteral("Copy"), {}, {}, original);
+    fs::rename(dir.path / "aside.png", file);
+    REQUIRE(bg_image(themes, copy.value(QStringLiteral("id")).toString()) == url);
+
+    SECTION("the theme deleted")
+    {
+        REQUIRE(themes.remove(k_output, k_bg, original).isEmpty());
+    }
+    SECTION("its background taken off")
+    {
+        REQUIRE(themes.update_theme(k_output, k_bg, original, QStringLiteral("Original"), {}, {}).isEmpty());
+    }
+    CHECK(fs::exists(file));
+}
+
 TEST_CASE_METHOD(ThemeAssets, "A theme made while the outputs cannot be saved leaves no file", "[app][theme][import]")
 {
     const auto original = first_bg_theme(themes);
