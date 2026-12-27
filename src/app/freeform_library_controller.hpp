@@ -47,12 +47,15 @@ public:
     /// The Freeform documents live or cued anywhere: the files of their own
     /// they name stay when the rest are pruned.
     using LiveDocuments = std::function<std::vector<nlohmann::json>()>;
+    /// The uid of the item open in the slide editor; empty for none.
+    using OpenItem = std::function<std::string()>;
 
     /// Tiles are drawn for ``show``'s outputs, in its theme priority.
     FreeformLibraryController(OpenLibrary& library,
                               const session::Session& show,
                               PreviewResources& previews,
                               LiveDocuments live_documents,
+                              OpenItem open_item,
                               QObject* parent = nullptr);
 
     void attach(db::Database& db);
@@ -131,7 +134,7 @@ protected:
     /// The folder's items found by name, each with its thumbnail's URL.
     [[nodiscard]] std::vector<MediaBrowserEntry> file_rows(const db::SearchQuery& query) override;
     /// Items and folders with the items in them, their thumbnails and their
-    /// own files.
+    /// own files. Refused while one of them is open in the slide editor.
     QString delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders) override;
     [[nodiscard]] db::FolderedRepository* item_rows() override { return repo_.get(); }
 
@@ -140,6 +143,7 @@ private:
     const session::Session& show_;
     PreviewResources& previews_;
     LiveDocuments live_documents_;
+    OpenItem open_item_;
     std::uint64_t browser_builds_ = 0;
     std::unique_ptr<db::FreeformRepository> repo_;
 };

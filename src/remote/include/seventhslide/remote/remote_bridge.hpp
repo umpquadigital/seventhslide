@@ -132,6 +132,7 @@ enum class Command {
     WebPageCreate,
     WebPageUpdate,
     WebPageDelete,
+    WebPageFolderDelete,
     // The library's media files, and folders of them: delete
     ImageDelete,
     ImageFolderDelete,
@@ -139,6 +140,9 @@ enum class Command {
     VideoFolderDelete,
     AudioDelete,
     AudioFolderDelete,
+    // The library's Freeform items, and folders of them: delete
+    FreeformDelete,
+    FreeformFolderDelete,
     // Files sent to the library
     UploadStart,
     UploadCancel,

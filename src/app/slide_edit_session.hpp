@@ -706,6 +706,8 @@ public:
     /// The show whose themes ``themes`` are is closing: whatever is open in
     /// it goes unsaved, and the editor is the library show's again.
     void let_go_of(const ThemeController& themes);
+    /// The uid of the library item or schedule entry open; empty for none, or a theme.
+    [[nodiscard]] const std::string& open_item_uid() const noexcept { return item_uid_; }
     /// A sync changed Freeform items: the one open may have another id.
     void items_changed();
     Q_INVOKABLE QString setName(const QString& name);

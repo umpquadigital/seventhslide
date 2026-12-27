@@ -26,6 +26,7 @@
 #include <QUrl>
 #include <QVariantList>
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -130,12 +131,14 @@ FreeformLibraryController::FreeformLibraryController(OpenLibrary& library,
                                                      const session::Session& show,
                                                      PreviewResources& previews,
                                                      LiveDocuments live_documents,
+                                                     OpenItem open_item,
                                                      QObject* parent)
     : FolderLibrary(parent)
     , library_(library)
     , show_(show)
     , previews_(previews)
     , live_documents_(std::move(live_documents))
+    , open_item_(std::move(open_item))
 {
 }
 
@@ -415,6 +418,12 @@ QString FreeformLibraryController::delete_items(const QVariantList& items,
             }
             const auto in_tree = repo_->delete_folder_tree(folder_id);
             removed.insert(removed.end(), in_tree.begin(), in_tree.end());
+        }
+        // The editor could not save it any more, and its files would go.
+        if (const auto edited = open_item_();
+            !edited.empty() && std::ranges::find(owners, edited) != owners.end()) {
+            return tr("A Freeform item you are deleting is open in the slide editor on the computer. "
+                      "Close it there first.");
         }
         tx.commit();
     }

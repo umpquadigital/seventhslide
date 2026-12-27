@@ -2316,11 +2316,82 @@ TEST_CASE("Bridge: an image that is live is deleted from the library, and is not
     CHECK(fx.bridge.program()["filename"] == "city.png");
 }
 
-TEST_CASE("Bridge: media is not deleted from a library that is view only",
+TEST_CASE("Bridge: a Freeform item, and folders of them and of web pages, are deleted",
+          "[app][remote][bridge][other-clients][freeform][web]")
+{
+    SampleFixture fx;
+    // A folder in ``library`` with another in it, which holds ``item``.
+    const auto file_away = [](auto& library, qint64 item) {
+        const auto outer = library.createFolder(QStringLiteral("Outer"));
+        const auto inner = library.createFolder(QStringLiteral("Inner"));
+        REQUIRE(library.moveFolder(inner, outer));
+        REQUIRE(library.moveItems({item}, inner).isEmpty());
+        return std::pair(outer, inner);
+    };
+    auto& freeform = *fx.facade.freeformLibrary();
+    const auto filed = freeform.createFreeform(QStringLiteral("Filed"));
+    const auto [items, items_inner] = file_away(freeform, filed);
+    auto& web = *fx.facade.webLibrary();
+    const auto page = seventhslide::test::save_page(fx.facade, QStringLiteral("https://example.com/filed"));
+    const auto [pages, pages_inner] = file_away(web, page);
+
+    REQUIRE(fx.run(Command::TabSelect, {{"stack", fx.add_stack("Lower thirds")}}));
+    const QSignalSpy focused(&fx.facade.library_show(), &ShowConsole::focusedStackChanged);
+    REQUIRE(fx.run(Command::FreeformDelete, {{"freeform", fx.uids.freeform}}));
+    CHECK_FALSE(freeform.repo()->get_item(fx.lib.freeform));
+    CHECK(freeform.repo()->get_item(filed));
+
+    REQUIRE(fx.run(Command::FreeformFolderDelete,
+                   {{"folder", record_uid(fx.facade, "freeform_folders", items)}}));
+    CHECK_FALSE(freeform.repo()->get_item(filed));
+    CHECK_FALSE(freeform.has_folder(items));
+    CHECK_FALSE(freeform.has_folder(items_inner));
+    CHECK(freeform.has_folder(fx.lib.freeform_folder));
+    CHECK(web.has_folder(pages));
+
+    REQUIRE(fx.run(Command::WebPageFolderDelete, {{"folder", record_uid(fx.facade, "web_folders", pages)}}));
+    CHECK(web.page(page).isEmpty());
+    CHECK_FALSE(web.has_folder(pages));
+    CHECK_FALSE(web.has_folder(pages_inner));
+    CHECK_FALSE(web.page(fx.lib.web_page).isEmpty());
+    // The console was not refreshed.
+    CHECK(focused.isEmpty());
+}
+
+TEST_CASE("Bridge: a Freeform item open in the slide editor is not deleted",
+          "[app][remote][bridge][other-clients][freeform]")
+{
+    SampleFixture fx;
+    auto& freeform = *fx.facade.freeformLibrary();
+    REQUIRE(freeform.moveItems({fx.lib.freeform}, fx.lib.freeform_folder).isEmpty());
+    REQUIRE(fx.facade.slideEdit()->openFreeform(fx.lib.freeform));
+    CHECK(fx.bridge.invoke(Command::FreeformDelete, {{"freeform", fx.uids.freeform}}).code == ErrorCode::Refused);
+    CHECK(fx.bridge.invoke(Command::FreeformFolderDelete, {{"folder", fx.uids.freeform_folder}}).code
+          == ErrorCode::Refused);
+    CHECK(freeform.repo()->get_item(fx.lib.freeform));
+
+    fx.facade.slideEdit()->cancel();
+    CHECK(fx.run(Command::FreeformFolderDelete, {{"folder", fx.uids.freeform_folder}}));
+}
+
+TEST_CASE("Bridge: a Freeform item that is live is deleted from the library, and is not cleared",
+          "[app][remote][bridge][other-clients][freeform]")
+{
+    SampleFixture fx;
+    REQUIRE(fx.run(Command::FreeformPlay, {{"freeform", fx.uids.freeform}}));
+    REQUIRE(fx.run(Command::FreeformDelete, {{"freeform", fx.uids.freeform}}));
+    CHECK_FALSE(fx.facade.freeformLibrary()->repo()->get_item(fx.lib.freeform));
+    CHECK(fx.bridge.program()["title"] == "Welcome");
+}
+
+TEST_CASE("Bridge: nothing is deleted from a library that is view only",
           "[app][remote][bridge][other-clients][media]")
 {
     SampleFixture fx;
+    const auto pages = row_where(fx.bridge.library_page({.kind = "web-pages"})["rows"], "name", "Announcements")["id"];
     fx.facade.set_read_only(true);
+    CHECK(fx.bridge.refused(Command::FreeformDelete, {{"freeform", fx.uids.freeform}}) == refusal::view_only());
+    CHECK(fx.bridge.refused(Command::WebPageFolderDelete, {{"folder", pages}}) == refusal::view_only());
     CHECK(fx.bridge.refused(Command::ImageDelete, {{"filename", "city.png"}}) == refusal::view_only());
     CHECK(fx.bridge.refused(Command::ImageFolderDelete, {{"folder", fx.uids.image_folder}})
           == refusal::view_only());

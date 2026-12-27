@@ -277,6 +277,8 @@ std::vector<CommandSpec> build_table()
          Scope::Library, "Change a web page of the library. What is left out stays as it is."},
         {C::WebPageDelete, "webPage.delete", {page}, Scope::Library,
          "Delete a web page from the library."},
+        {C::WebPageFolderDelete, "webPageFolder.delete", {folder}, Scope::Library,
+         "Delete a web page folder from the library, with all that is in it."},
 
         // ---- the library's media files, and folders of them: delete ----
         {C::ImageDelete, "image.delete", {filename}, Scope::Library,
@@ -291,6 +293,12 @@ std::vector<CommandSpec> build_table()
          "Delete a sound from the library."},
         {C::AudioFolderDelete, "audioFolder.delete", {folder}, Scope::Library,
          "Delete an audio folder from the library, with all that is in it."},
+
+        // ---- the library's Freeform items, and folders of them: delete ----
+        {C::FreeformDelete, "freeform.delete", {freeform}, Scope::Library,
+         "Delete a Freeform item from the library."},
+        {C::FreeformFolderDelete, "freeformFolder.delete", {folder}, Scope::Library,
+         "Delete a Freeform folder from the library, with all that is in it."},
 
         // ---- files sent to the library (POST /api/v1/uploads/<upload>) ----
         {C::UploadStart, "upload.start",

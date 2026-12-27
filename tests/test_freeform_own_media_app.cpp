@@ -297,6 +297,8 @@ TEST_CASE("A picture brought into a schedule entry's Freeform copy is the entry'
     REQUIRE(dropped);
     const auto dropped_path = ff::own_media_path(facade.media_root(), *dropped);
     REQUIRE(fs::exists(dropped_path));
+    // The item it was copied from is not the one open.
+    CHECK(facade.freeformLibrary()->deleteItems({item}, {}).isEmpty());
     edit->cancel();
     const auto open_and_close = [&] {
         if (edit->openEntry(show.schedule(), entry.id)) {
@@ -330,6 +332,39 @@ TEST_CASE("Items deleted with a folder take their own files with them", "[app][f
                 .isEmpty());
     CHECK(gone(facade, ff::own_media_dir(facade.media_root(), loose_own.owner)));
     CHECK(gone(facade, ff::own_media_dir(facade.media_root(), filed_own.owner)));
+}
+
+TEST_CASE("An item open in the editor is not deleted, by itself or with a folder", "[app][freeform][own-media]")
+{
+    MediaFacade facade;
+    const seventhslide::test::TempDir tmp;
+    auto* library = facade.freeformLibrary();
+    const auto made = saved_with_picture(facade, tmp.path, "Open", Qt::green);
+    const auto item = made.first;
+    const auto picture = ff::own_media_path(facade.media_root(), made.second);
+    const auto other = library->createFreeform(QStringLiteral("Other"));
+    const auto folder = library->createFolder(QStringLiteral("Folder"));
+    const auto inner = library->createFolder(QStringLiteral("Inner"));
+    REQUIRE(library->moveFolder(inner, folder));
+    REQUIRE(library->moveItems({item}, inner).isEmpty());
+
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openFreeform(item));
+    REQUIRE(edit->setName(QStringLiteral("Edited")).isEmpty());
+    const QString why =
+        QStringLiteral("A Freeform item you are deleting is open in the slide editor on the computer. "
+                       "Close it there first.");
+    CHECK(library->deleteItems({other, item}, {}) == why);
+    CHECK(library->deleteItems({}, {folder}) == why);
+    CHECK(library->repo()->get_item(other));
+    CHECK(library->has_folder(inner));
+    CHECK(fs::exists(picture));
+    CHECK(library->deleteItems({other}, {}).isEmpty());
+
+    REQUIRE(edit->save().isEmpty());
+    CHECK(library->repo()->get_item(item)->name == "Edited");
+    CHECK(library->deleteItems({}, {folder}).isEmpty());
+    CHECK_FALSE(library->repo()->get_item(item));
 }
 
 TEST_CASE("A live item shows its own copy of a library picture, and keeps it while it is live",

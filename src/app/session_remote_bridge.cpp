@@ -695,12 +695,15 @@ Where where_it_runs(remote::Command command)
     case Command::WebPageCreate:
     case Command::WebPageUpdate:
     case Command::WebPageDelete:
+    case Command::WebPageFolderDelete:
     case Command::ImageDelete:
     case Command::ImageFolderDelete:
     case Command::VideoDelete:
     case Command::VideoFolderDelete:
     case Command::AudioDelete:
     case Command::AudioFolderDelete:
+    case Command::FreeformDelete:
+    case Command::FreeformFolderDelete:
     case Command::UploadStart:
     case Command::UploadCancel:
     case Command::ServiceCreate:
@@ -735,8 +738,10 @@ std::string_view folder_table(remote::Command command, const nlohmann::json& arg
     case Command::AudioFolderDelete:
     case Command::RundownAddAudioFolder:
         return "audio_folders";
+    case Command::FreeformFolderDelete:
     case Command::RundownAddFreeformFolder:
         return "freeform_folders";
+    case Command::WebPageFolderDelete:
     case Command::RundownAddWebPageFolder:
     case Command::WebPageCreate:
         return "web_folders";
@@ -889,9 +894,9 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     const auto delete_file = [&](MediaKindQml::Kind kind) {
         return from_error(facade_.media()->library(kind)->deleteItems({qs(a, "filename")}, {}));
     };
-    const auto delete_folder = [&](MediaKindQml::Kind kind) {
+    const auto delete_folder = [&](FolderLibrary& library) {
         const auto id = id_arg(ids, a, "folder", folder_table(command, a));
-        return from_error(facade_.media()->library(kind)->deleteItems({}, {static_cast<qint64>(id)}));
+        return from_error(library.deleteItems({}, {static_cast<qint64>(id)}));
     };
     SideView* side = cued ? show.preview() : show.program();
     if (cued && where_it_runs(command) == Where::Stack && !session.focused_stack().preview) {
@@ -1088,19 +1093,27 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::WebPageDelete:
         return invoke_web_page_command(command, a);
 
-    // Media files and folders of them, deleted as on the console.
+    // Web page folders, Freeform items and media, deleted as on the console.
+    case Command::WebPageFolderDelete:
+        return delete_folder(*facade_.webLibrary());
+    case Command::FreeformDelete: {
+        const auto id = id_arg(ids, a, "freeform", "freeform_items");
+        return from_error(facade_.freeformLibrary()->deleteItems({static_cast<qint64>(id)}, {}));
+    }
+    case Command::FreeformFolderDelete:
+        return delete_folder(*facade_.freeformLibrary());
     case Command::ImageDelete:
         return delete_file(MediaKindQml::Image);
     case Command::ImageFolderDelete:
-        return delete_folder(MediaKindQml::Image);
+        return delete_folder(*facade_.media()->library(MediaKindQml::Image));
     case Command::VideoDelete:
         return delete_file(MediaKindQml::Video);
     case Command::VideoFolderDelete:
-        return delete_folder(MediaKindQml::Video);
+        return delete_folder(*facade_.media()->library(MediaKindQml::Video));
     case Command::AudioDelete:
         return delete_file(MediaKindQml::Audio);
     case Command::AudioFolderDelete:
-        return delete_folder(MediaKindQml::Audio);
+        return delete_folder(*facade_.media()->library(MediaKindQml::Audio));
 
     case Command::UploadStart: {
         const auto kind = upload_kind(a);
