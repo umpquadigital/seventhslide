@@ -28,10 +28,10 @@ namespace {
 {
     canvas::TextBox box;
     const auto& m = o.paragraph.margins;
-    box.x = px(o.x + std::max(0.0, m.left));
-    box.y = px(o.y + std::max(0.0, m.top));
-    box.width = std::max(1, px(o.w - std::max(0.0, m.left) - std::max(0.0, m.right)));
-    box.height = std::max(1, px(o.h - std::max(0.0, m.top) - std::max(0.0, m.bottom)));
+    box.x = px(o.x + m.left);
+    box.y = px(o.y + m.top);
+    box.width = std::max(1, px(o.w - m.left - m.right));
+    box.height = std::max(1, px(o.h - m.top - m.bottom));
     box.margins = m;
     box.font_family = o.font_family;
     box.font_size = o.font_size;

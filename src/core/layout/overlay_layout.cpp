@@ -166,8 +166,8 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
         return;
     }
     const auto& para = box.paragraph;
-    const double avail_h = box.h - std::max(0.0, para.margins.top) - std::max(0.0, para.margins.bottom);
-    const double step = overlay_column_width(box) + std::max(0.0, para.column_gap);
+    const double avail_h = box.h - para.margins.top - para.margins.bottom;
+    const double step = overlay_column_width(box) + para.column_gap;
     int column = 0;
     int in_column = 0;
     double top = out.rows.front().y;
@@ -337,7 +337,7 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
                                         double avail_h,
                                         ITextMeasurer& measurer)
 {
-    const double margin = std::max(0.0, box.paragraph.margins.bottom);
+    const double margin = box.paragraph.margins.bottom;
     int fits = box.font_size;
     int too_big = geom::k_max_canvas.height + 1;
     while (too_big - fits > 1) {
@@ -366,7 +366,7 @@ double overlay_column_width(const OverlayBox& box) noexcept
     const auto& para = box.paragraph;
     const double inner = box.w - para.margins.left - para.margins.right;
     const int columns = overlay_columns(box);
-    const double gaps = std::max(0.0, para.column_gap) * (columns - 1);
+    const double gaps = para.column_gap * (columns - 1);
     return std::max(1.0, (inner - gaps) / columns);
 }
 
@@ -381,8 +381,8 @@ OverlayLayout lay_out_overlay(const OverlayBox& box, ITextMeasurer& measurer)
     if (out.rows.empty() || box.font_size <= 0) {
         return out;
     }
-    const double avail_h =
-        box.h - std::max(0.0, box.paragraph.margins.top) - std::max(0.0, box.paragraph.margins.bottom);
+    const auto& margins = box.paragraph.margins;
+    const double avail_h = box.h - margins.top - margins.bottom;
     if (out.height <= avail_h) {
         return box.paragraph.grow_to_fit ? grow_to_fit(box, std::move(out), avail_h, measurer) : out;
     }

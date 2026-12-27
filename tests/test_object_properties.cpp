@@ -681,6 +681,7 @@ namespace {
     o.paragraph.indent = 4;
     o.paragraph.margins.left = 5;
     o.paragraph.columns = 2;
+    o.paragraph.column_gap = 6;
     o.picture.crop.left = 0.1;
     o.picture.transparency = 0.5;
     o.fill.kind = seventhslide::canvas::FillKind::Picture;
@@ -714,7 +715,8 @@ TEST_CASE("A stored object reads back within the ranges the editors are given", 
 {
     // A length is scaled with its canvas when an output changes size, so a
     // stored one may be past the editor's range: it is held to the reach of
-    // any canvas instead. Every other number is held to the editor's range.
+    // any canvas instead, and only an indent goes below 0. Every other number
+    // is held to the editor's range.
     const std::set<std::string> lengths{
         "font_size",          "upcoming_font_size", "stroke_width",    "shadow_blur",
         "shadow_distance",    "glow_size",          "soft_edge",       "text_outline_width",
@@ -746,7 +748,7 @@ TEST_CASE("A stored object reads back within the ranges the editors are given", 
                 INFO("property " << name);
                 const double v = values.at(name).get<double>();
                 if (lengths.contains(name)) {
-                    CHECK(v >= -reach);
+                    CHECK(v >= (name == "indent" ? -reach : 0.0));
                     CHECK(v <= reach);
                 } else {
                     CHECK(v >= range.at("min").get<double>());
