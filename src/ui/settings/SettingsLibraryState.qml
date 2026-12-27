@@ -217,7 +217,7 @@ QtObject {
     }
 
     function duplicateSelectedProfile() {
-        state._addProfile(() => state.session.profiles.duplicateProfile(state.selectedProfileId, ""))
+        state._addProfile(() => state.session.profiles.duplicateProfile(state.selectedProfileId))
     }
 
     function askRenameProfile() {

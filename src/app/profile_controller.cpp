@@ -42,18 +42,16 @@ qint64 ProfileController::activeProfileId() const
     if (service == nullptr) {
         return -1;
     }
-    const auto id = service->active_profile_id();
-    return qml_id(id);
+    return qml_id(service->active_profile_id());
 }
 
 QString ProfileController::activeProfileName() const
 {
-    auto* repo = library_.profile_repository();
     const auto active = activeProfileId();
-    if (repo == nullptr || active < 0) {
+    if (active < 0) {
         return {};
     }
-    const auto profile = repo->get(active);
+    const auto profile = library_.profile_repository()->get(active);
     return profile ? QString::fromStdString(profile->name) : QString();
 }
 
@@ -92,24 +90,17 @@ try {
     return report_entry_error(__func__, ex);
 }
 
-QString ProfileController::duplicateProfile(qint64 id, const QString& name)
+QString ProfileController::duplicateProfile(qint64 id)
 try {
     auto* service = library_.profile_service();
-    auto* repo = library_.profile_repository();
-    if (service == nullptr || repo == nullptr) {
+    if (service == nullptr) {
         return refusal::no_library();
     }
-    auto clean = name.trimmed();
-    if (clean.isEmpty()) {
-        const auto source = repo->get(id);
-        if (!source) {
-            return refusal::profile_gone();
-        }
-        clean = tr("%1 copy").arg(QString::fromStdString(source->name));
-    }
-    if (!service->duplicate(id, clean.toStdString())) {
+    const auto source = library_.profile_repository()->get(id);
+    if (!source) {
         return refusal::profile_gone();
     }
+    (void)service->duplicate(id, tr("%1 copy").arg(QString::fromStdString(source->name)).toStdString());
     emit profilesChanged();
     return {};
 } catch (const std::exception& ex) {
@@ -139,19 +130,15 @@ try {
 QString ProfileController::deleteProfile(qint64 id)
 try {
     auto* service = library_.profile_service();
-    auto* repo = library_.profile_repository();
-    if (service == nullptr || repo == nullptr) {
+    if (service == nullptr) {
         return refusal::no_library();
     }
-    if (!repo->get(id)) {
+    if (!library_.profile_repository()->get(id)) {
         return refusal::profile_gone();
-    }
-    if (repo->list_summaries().size() <= 1) {
-        return tr("The last profile cannot be deleted.");
     }
     const bool was_active = activeProfileId() == id;
     if (!service->remove(id)) {
-        return tr("That profile could not be deleted.");
+        return tr("The last profile cannot be deleted.");
     }
     if (was_active) {
         // remove() activated a survivor, so live assignments have changed.
