@@ -121,14 +121,15 @@ Item {
     }
 
     function toolDelete() {
-        if (root.canDelete)
-            deleteConfirm.ask(root.activeTab.deleteText())
-    }
-
-    function performDelete() {
         if (!root.canDelete)
             return
-        const err = root.activeTab.deleteSelected()
+        const deletion = root.activeTab.deletion()
+        deleteConfirm.askThen(qsTr("Delete"), qsTr("Delete"), true, root.activeTab.deleteText(),
+                              () => root.performDelete(deletion))
+    }
+
+    function performDelete(deletion) {
+        const err = deletion()
         if (err.length)
             root.activeTab.tell(qsTr("Could not delete"), err)
         else
@@ -524,11 +525,7 @@ Item {
         onPressed: root.clearFieldFocus()
     }
 
-    AppDialog {
+    ConfirmDialog {
         id: deleteConfirm
-        title: qsTr("Delete")
-        acceptLabel: qsTr("Delete")
-        danger: true
-        onAccepted: root.performDelete()
     }
 }

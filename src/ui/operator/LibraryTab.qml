@@ -116,10 +116,10 @@ FocusScope {
     function deleteText() {
         return ""
     }
-    /// Delete what is selected, all of it or none: "" when it went, else the
-    /// refusal, with nothing deleted.
-    function deleteSelected() {
-        return ""
+    /// A function that deletes what is selected now, all of it or none, and
+    /// returns "" or the refusal. The selection may have changed when it runs.
+    function deletion() {
+        return () => ""
     }
     /// What the selection adds to a service, as the Service panel takes it.
     function dragPayload() {
