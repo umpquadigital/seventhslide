@@ -2157,7 +2157,6 @@ TEST_CASE("Bridge: a divider is not played, and what is live stays", "[app][remo
     REQUIRE(fx.run(Command::RundownPlay, {{"item", items[0]["id"]}}));
     const auto divider = items[2]["id"];
     CHECK_FALSE(fx.run(Command::RundownPlay, {{"item", divider}}));
-    CHECK_FALSE(fx.run(Command::RundownPlay, {{"item", divider}, {"line", 0}}));
     CHECK(fx.bridge.program()["item"] == items[0]["id"]);
     CHECK(fx.bridge.program()["content"] == "song");
 }

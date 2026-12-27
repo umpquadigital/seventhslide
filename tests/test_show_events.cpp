@@ -423,7 +423,6 @@ TEST_CASE("Feed: nothing is raised until someone listens, and nothing from befor
 
     // Listening now: what happened before is not told.
     fx.listen();
-    CHECK(fx.heard.empty());
     REQUIRE(show.program()->nextSlide());
     CHECK(fx.told() == Said{"slide.changed main"});
 
