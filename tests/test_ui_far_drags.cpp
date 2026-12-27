@@ -125,11 +125,7 @@ TEST_CASE("A media browser entry dragged far from where it was still drops", "[u
     InOwnFolder<DiskFacade> facade;
     constexpr int count = 300;
     add_pictures(facade, count);
-    const auto folder = facade.media_repo()
-                            ->folders(seventhslide::db::MediaKind::Image)
-                            .create("Backgrounds");
-    REQUIRE(folder > 0);
-    facade.refresh_library();
+    const auto folder = image_folder(facade, "Backgrounds", {});
     facade.media()->setMediaViewMode(mode);
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(4);
@@ -179,10 +175,8 @@ TEST_CASE("A media browser's entry shows a line where a drag beside it would lan
     const QString mode = GENERATE(QStringLiteral("list"), QStringLiteral("icons"));
     CAPTURE(mode.toStdString());
     InOwnFolder<DiskFacade> facade;
-    auto images = facade.media_repo()->folders(seventhslide::db::MediaKind::Image);
-    const auto first = images.create("Backgrounds");
-    REQUIRE(images.create("Notices") > 0);
-    facade.refresh_library();
+    const auto first = image_folder(facade, "Backgrounds", {});
+    image_folder(facade, "Notices", {});
     facade.media()->setMediaViewMode(mode);
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(4);
@@ -203,7 +197,7 @@ TEST_CASE("A media browser's entry shows a line where a drag beside it would lan
     CHECK(line->mapRectToItem(entry, line->boundingRect())
           == QRectF(0, entry->height() - 2, entry->width(), 2));
     // Into the folder: no line.
-    call(browser, "setDrop", qint64{first}, QString());
+    call(browser, "setDrop", first, QString());
     CHECK_FALSE(line->isVisible());
 }
 
@@ -229,13 +223,11 @@ TEST_CASE("A media row dragged out of the Library shows its ghost over the panel
     const QPoint to = centre_of(controller);
     move_in_steps(w, from - QPoint(0, 40), to);
     REQUIRE(browser->property("dragging").toBool());
-    QQuickItem* ghost = nullptr;
-    for (QQuickItem* item : w->contentItem()->childItems()) {
-        if (seventhslide::test::is_qml_type(item, "DragGhost") && item->isVisible()) {
-            ghost = item;
-        }
-    }
-    REQUIRE(ghost != nullptr);
+    const auto ghosts = seventhslide::test::visible_qml_items_of(w->contentItem(), "DragGhost");
+    REQUIRE(ghosts.size() == 1);
+    const QQuickItem* ghost = ghosts.front();
+    // The window's own, which no panel clips.
+    CHECK(ghost->parentItem() == w->contentItem());
     CHECK_FALSE(ghost->property("label").toString().isEmpty());
     const QRectF shown = ghost->mapRectToScene(QRectF(QPointF(0, 0), ghost->size()));
     INFO("ghost at " << shown.x() << "," << shown.y() << " " << shown.width() << "x" << shown.height());

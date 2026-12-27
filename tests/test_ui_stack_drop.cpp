@@ -25,7 +25,6 @@
 #include <QQuickItem>
 #include <QSignalSpy>
 #include <QString>
-#include <QStringList>
 #include <QTest>
 #include <QVariant>
 #include <QVariantList>
@@ -47,6 +46,7 @@ using seventhslide::test::OperatorUi;
 using seventhslide::test::role_values;
 using seventhslide::test::row_of;
 using seventhslide::test::rundown_row;
+using seventhslide::test::rundown_adds::payload_of;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
 using namespace seventhslide::test::ui;
@@ -365,7 +365,6 @@ TEST_CASE("One item of every kind goes to the tab it is dropped on, and nothing 
     const auto lobby_side = [&](StackSide side) {
         return facade.library_show().session().runtime({lobby, side});
     };
-    const auto one = [](const QVariant& item) { return QVariantList{item}; };
 
     struct Kind {
         QVariantMap payload;
@@ -374,29 +373,22 @@ TEST_CASE("One item of every kind goes to the tab it is dropped on, and nothing 
         int images = 0;
     };
     const QString kind = QStringLiteral("kind");
-    const QString files = QStringLiteral("filenames");
     const std::vector<Kind> kinds{
-        {{{kind, QStringLiteral("songs")}, {QStringLiteral("songIds"), one(qint64{lib.first_song + 1})}},
-         ContentKind::Song},
+        {payload_of("songs", "songIds", {qint64{lib.first_song + 1}}), ContentKind::Song},
         {{{kind, QStringLiteral("bible")},
           {QStringLiteral("verseStart"), 16},
           {QStringLiteral("verseEnd"), 17}},
          ContentKind::Bible},
         {{{kind, QStringLiteral("freeform")}, {QStringLiteral("freeformId"), lib.freeform}},
          ContentKind::Freeform},
-        {{{kind, QStringLiteral("image")}, {files, one(QStringLiteral("city.png"))}}, ContentKind::Image, 1},
-        {{{kind, QStringLiteral("image_folder")},
-          {QStringLiteral("folderIds"), one(qint64{lib.image_folder})}},
-         ContentKind::Image, 2},
-        {{{kind, QStringLiteral("video")}, {files, one(QStringLiteral("welcome loop.mp4"))}},
-         ContentKind::Video},
-        {{{kind, QStringLiteral("audio")}, {files, one(QStringLiteral("Postlude.flac"))}},
-         ContentKind::Audio},
-        {{{kind, QStringLiteral("web")}, {QStringLiteral("pageIds"), one(page)}}, ContentKind::Web},
-        {{{kind, QStringLiteral("live")},
-          {QStringLiteral("sources"), one(QVariantMap{{kind, QStringLiteral("device")},
-                                                      {QStringLiteral("name"),
-                                                       QStringLiteral("No Such Webcam 9000")}})}},
+        {payload_of("image", "filenames", {QStringLiteral("city.png")}), ContentKind::Image, 1},
+        {payload_of("image_folder", "folderIds", {qint64{lib.image_folder}}), ContentKind::Image, 2},
+        {payload_of("video", "filenames", {QStringLiteral("welcome loop.mp4")}), ContentKind::Video},
+        {payload_of("audio", "filenames", {QStringLiteral("Postlude.flac")}), ContentKind::Audio},
+        {payload_of("web", "pageIds", {page}), ContentKind::Web},
+        {payload_of("live", "sources", {QVariantMap{{kind, QStringLiteral("device")},
+                                                    {QStringLiteral("name"),
+                                                     QStringLiteral("No Such Webcam 9000")}}}),
          ContentKind::Live},
     };
     for (const Kind& k : kinds) {
@@ -428,13 +420,12 @@ TEST_CASE("One item of every kind goes to the tab it is dropped on, and nothing 
     REQUIRE(stacks->clearPreview(lobby_id).isEmpty());
     const int rows = facade.library_show().rundown()->items()->rowCount();
     const std::vector<QVariantMap> refused{
-        {{kind, QStringLiteral("songs")},
-         {QStringLiteral("songIds"), QVariantList{qint64{lib.first_song}, qint64{lib.first_song + 1}}}},
-        {{kind, QStringLiteral("bible")}, {QStringLiteral("ranges"), QVariantList{}}},
-        {{kind, QStringLiteral("image")}, {files, QStringList{QStringLiteral("city.png"), QStringLiteral("snow.png")}}},
-        {{kind, QStringLiteral("video_folder")}, {QStringLiteral("folderIds"), one(1)}},
-        {{kind, QStringLiteral("batch")}, {QStringLiteral("items"), QVariantList{}}},
-        {{files, one(QStringLiteral("city.png"))}},
+        payload_of("songs", "songIds", {qint64{lib.first_song}, qint64{lib.first_song + 1}}),
+        payload_of("bible", "ranges", {}),
+        payload_of("image", "filenames", {QStringLiteral("city.png"), QStringLiteral("snow.png")}),
+        payload_of("video_folder", "folderIds", {1}),
+        payload_of("batch", "items", {}),
+        {{QStringLiteral("filenames"), QVariantList{QStringLiteral("city.png")}}},
     };
     for (const QVariantMap& payload : refused) {
         INFO(payload.value(kind).toString().toStdString());

@@ -155,14 +155,12 @@ void check_insert_above_view(QQuickItem* view, const QAbstractItemModel& model,
     const int buffer = view->property("cacheBuffer").toInt();
 
     add(at);
-    laid_out(view->window());
     REQUIRE(model.rowCount() == rows + grows);
     check_rows_close_up(view, model);
     REQUIRE(showing != nullptr);
     CHECK(showing->y() - view->property("contentY").toReal() == showing_at);
     // And the rows out of sight are made again.
     CHECK(QTest::qWaitFor([&] { return view->property("cacheBuffer").toInt() == buffer; }, 2000));
-    laid_out(view->window());
     check_rows_close_up(view, model);
 
     for (qreal y = view->property("contentY").toReal(); y > to - view->height() - 400; y -= step) {
@@ -215,11 +213,9 @@ TEST_CASE("A file that comes into the Audio list above the rows showing leaves n
     facade.media()->setMediaViewMode(QStringLiteral("list"));
 
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
-    call(panel, "selectTab", 5);
+    QObject* panel = ui.open_library_tab(5);
     QObject* browser = browser_of(panel, "isAudio");
     auto* model = facade.media()->browser(seventhslide::db::MediaKind::Audio);
-    laid_out(ui.window());
     QQuickItem* list = list_view_of(browser, model);
 
     check_insert_above_view(list, *model, [&](int index) {
@@ -248,9 +244,8 @@ TEST_CASE("A song that comes into the Songs list above the rows showing leaves n
     facade.refresh_library();
 
     OperatorUi ui(facade);
-    QObject* panel = ui.find_component("LibraryPanel");
+    QObject* panel = ui.open_library_tab(0);
     auto* model = facade.library()->songs();
-    laid_out(ui.window());
     QQuickItem* list = list_view_of(panel, model);
 
     SECTION("a new song")

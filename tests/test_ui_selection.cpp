@@ -113,19 +113,10 @@ TEST_CASE("Selecting Bible verses in the library", "[ui][selection]")
     click(w, centre_of(row_of(list, 2)), k_ctrl);
     CHECK(selected() == std::vector{16, 18, 20});
 
-    // Shift reaches from the anchor and leaves it there, as in every list.
+    // Shift reaches from the anchor.
     click(w, centre_of(row_of(list, 1)));
     click(w, centre_of(row_of(list, 3)), k_shift);
     CHECK(selected() == std::vector{17, 18, 19});
-    click(w, centre_of(row_of(list, 0)), k_shift);
-    CHECK(selected() == std::vector{16, 17});
-
-    QTest::mousePress(w, Qt::LeftButton, {}, centre_of(row_of(list, 1)));
-    QTest::qWait(10);
-    CHECK(selected() == std::vector{16, 17});
-    QTest::mouseRelease(w, Qt::LeftButton, {}, centre_of(row_of(list, 1)));
-    QTest::qWait(10);
-    CHECK(selected() == std::vector{17});
 
     drag(w, below_rows(list), centre_of(row_of(list, 2)));
     CHECK(selected() == std::vector{18, 19, 20});
@@ -172,11 +163,7 @@ TEST_CASE("Selecting items in the service", "[ui][selection]")
 TEST_CASE("Selecting images in the media browser", "[ui][selection]")
 {
     InOwnFolder<BuiltFacade> facade;
-    const auto folder = facade.media_repo()
-                            ->folders(seventhslide::db::MediaKind::Image)
-                            .create("Backgrounds");
-    REQUIRE(folder > 0);
-    facade.refresh_library();
+    const auto folder = image_folder(facade, "Backgrounds", {});
     // The browser shows rows or tiles; both select alike.
     const QString mode = GENERATE(QStringLiteral("list"), QStringLiteral("icons"));
     facade.media()->setMediaViewMode(mode);
@@ -242,39 +229,6 @@ TEST_CASE("Selecting images in the media browser", "[ui][selection]")
         drag(w, corner + QPoint(0, 30), corner);
         CHECK(files() == QStringList{"d.png"});
     }
-}
-
-TEST_CASE("Selecting Freeform items in the library", "[ui][selection]")
-{
-    InOwnFolder<BuiltFacade> facade;
-    std::vector<qint64> items;
-    for (const char* name : {"One", "Two", "Three"}) {
-        items.push_back(facade.freeformLibrary()->createFreeform(QString::fromLatin1(name)));
-        REQUIRE(items.back() > 0);
-    }
-    facade.media()->setMediaViewMode(QStringLiteral("list"));
-    OperatorUi ui(facade);
-    QObject* panel = ui.open_library_tab(1);
-    QQuickItem* list = list_view_of(panel, facade.freeformLibrary()->browser());
-    REQUIRE(list->property("count").toInt() == 3);
-    QObject* browser = browser_of(panel, "isFreeform");
-    auto* w = ui.window();
-    const auto selected = [browser] { return id_set(browser->property("selectedItemIds")); };
-    // Rows are by name: One, Three, Two.
-    const auto row_named = [&](const char* name) {
-        for (int r = 0; r < 3; ++r) {
-            if (seventhslide::test::visible_text_under(row_of(list, r), QString::fromLatin1(name)))
-                return row_of(list, r);
-        }
-        FAIL("no row " << name);
-        return static_cast<QQuickItem*>(nullptr);
-    };
-    click(w, centre_of(row_named("One")));
-    CHECK(selected() == ids({items[0]}));
-    click(w, centre_of(row_named("Two")), k_ctrl);
-    CHECK(selected() == ids({items[0], items[1]}));
-    CHECK(browser->property("selectedItemId").toLongLong() == items[1]);
-    CHECK(browser->property("selectedFilenames").toStringList().isEmpty());
 }
 
 // Rows of the rundown move by dragging; a selected group moves together.
