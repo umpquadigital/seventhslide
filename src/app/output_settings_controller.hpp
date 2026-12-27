@@ -56,9 +56,8 @@ public:
     /// names them; any left out keep their values). Returns {name} or {error};
     /// a new name may be made unique. A changed canvas carries every text
     /// theme of the output and every Freeform deck keyed to it onto the new
-    /// canvas, once, saved with the outputs in one transaction; the result then
-    /// says so in ``fitted`` ("3 themes and 12 Freeform items were fitted to
-    /// 1080 × 1920"), as does canvasFitted.
+    /// canvas, once, saved with the outputs in one transaction; canvasFitted
+    /// then says so.
     Q_INVOKABLE [[nodiscard]] QVariantMap updateOutputSettings(const QString& output_name,
                                                                const QVariantMap& fields);
     /// The icons an output may have, in picker order.
@@ -92,7 +91,8 @@ signals:
     /// application opens or closes what it paints to.
     void outputsSwitched();
     /// An output changed canvas and its themes and Freeform decks were carried
-    /// over: ``message`` says how many (updateOutputSettings's ``fitted``).
+    /// over: ``message`` says how many ("3 themes and 12 Freeform items were
+    /// fitted to 1080 × 1920").
     void canvasFitted(const QString& message);
 
 private:
