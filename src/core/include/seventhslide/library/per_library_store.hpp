@@ -34,14 +34,23 @@ protected:
     /// them are kept.
     explicit PerLibraryStore(std::filesystem::path file, std::vector<std::string_view> maps = {"libraries"});
 
+    /// What ``map`` keeps for ``library_id``, null when nothing; nullopt while
+    /// the file is refused.
+    [[nodiscard]] std::optional<nlohmann::json> entry(std::string_view library_id,
+                                                      std::string_view map = "libraries") const;
+    /// Keep ``kept`` for ``library_id`` in ``map``; when empty, nothing. False
+    /// as ``remove_library``.
+    [[nodiscard]] bool set_entry(std::string_view library_id, nlohmann::json kept,
+                                 std::string_view map = "libraries") const;
+
+private:
     /// The file's maps by name, each an object, empty while nothing is kept;
     /// none when the file is refused.
     [[nodiscard]] std::optional<nlohmann::json> read() const;
     /// Write ``doc``'s maps (as ``read`` gives them), leaving out the empty
-    /// ones. False as ``remove_library``.
+    /// ones.
     [[nodiscard]] bool write(const nlohmann::json& doc) const;
 
-private:
     JsonStoreFile file_;
     std::vector<std::string_view> maps_;
 };

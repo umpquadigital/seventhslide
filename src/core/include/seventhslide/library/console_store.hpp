@@ -13,8 +13,6 @@
 
 #include "seventhslide/library/per_library_store.hpp"
 
-#include <nlohmann/json.hpp>
-
 #include <filesystem>
 #include <functional>
 #include <set>
@@ -39,13 +37,6 @@ public:
     /// those deleted, here or on a computer the library syncs with. Writes
     /// only when something goes. False as ``set_stack_preview``.
     bool keep_only_stacks(std::string_view library_id, const StackIds& stacks) const;
-
-private:
-    /// Write ``doc`` (as read) with ``library_id``'s Preview stacks replaced
-    /// by ``ids``. False on I/O failure.
-    [[nodiscard]] bool save_preview_stacks(nlohmann::json doc,
-                                           std::string_view library_id,
-                                           const StackIds& ids) const;
 };
 
 }  // namespace seventhslide::library

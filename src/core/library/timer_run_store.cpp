@@ -56,12 +56,8 @@ TimerRunStore::TimerRunStore(const std::filesystem::path& data_dir)
 TimerRuns TimerRunStore::load(std::string_view library_id) const
 {
     TimerRuns out;
-    const auto doc = read();
-    const auto* lib = doc ? json::member(doc->at("libraries"), library_id) : nullptr;
-    if (lib == nullptr || !lib->is_object()) {
-        return out;
-    }
-    for (const auto& [uid, value] : lib->items()) {
+    const auto lib = json::as_object(entry(library_id).value_or(nullptr));
+    for (const auto& [uid, value] : lib.items()) {
         if (const auto run = run_from_json(value)) {
             out.emplace(uid, *run);
         }
@@ -71,19 +67,11 @@ TimerRuns TimerRunStore::load(std::string_view library_id) const
 
 bool TimerRunStore::save(std::string_view library_id, const TimerRuns& runs) const
 {
-    if (runs.empty()) {
-        return remove_library(library_id);
-    }
-    auto doc = read();
-    if (!doc) {
-        return false;
-    }
     auto lib = nlohmann::json::object();
     for (const auto& [uid, run] : runs) {
         lib[uid] = to_json(run);
     }
-    doc->at("libraries")[library_id] = std::move(lib);
-    return write(*doc);
+    return set_entry(library_id, std::move(lib));
 }
 
 }  // namespace seventhslide::library
