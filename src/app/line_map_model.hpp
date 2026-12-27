@@ -51,18 +51,9 @@ public:
 
     void reload();
     /// Refresh current / visible / next flags without resetting the model.
-    /// Only the rows those flags moved across are notified.
     void notify_rows_changed();
 
 private:
-    /// Rows the current / visible / next flags apply to.
-    struct FlagSpan {
-        int first = -1;
-        int last = -1;
-
-        void add(int row);
-    };
-
     /// Row ``row``'s spans, without the ``ch:v `` prefix a Bible chunk keeps
     /// for layout (the label already shows it).
     [[nodiscard]] model::RichLine line_spans(std::size_t row) const;
@@ -70,14 +61,12 @@ private:
     /// ``section_starts_`` for what is shown now.
     [[nodiscard]] std::vector<bool> find_section_starts() const;
     [[nodiscard]] int next_change_line() const;
-    [[nodiscard]] FlagSpan flagged_rows() const;
 
     /// The runtime listed: ``side_`` of the focused stack, or an empty one.
     [[nodiscard]] const session::StackRuntime& shown() const;
 
     session::Session& session_;
     session::StackSide side_;
-    FlagSpan flagged_;
     /// The lines (or image files) the rows were last reset to.
     std::vector<std::string> shown_;
     /// ``next_change_line()`` as of the last reload / notify; ``IsNextRole`` is

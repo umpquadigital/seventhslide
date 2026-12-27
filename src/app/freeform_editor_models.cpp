@@ -71,8 +71,7 @@ int FreeformSlideListModel::rowCount(const QModelIndex& parent) const
 
 QVariant FreeformSlideListModel::data(const QModelIndex& index, int role) const
 {
-    if (!index.isValid() || index.row() < 0
-        || index.row() >= static_cast<int>(rows_.size())) {
+    if (!index.isValid() || index.row() >= static_cast<int>(rows_.size())) {
         return {};
     }
     const auto& row = rows_[static_cast<std::size_t>(index.row())];
@@ -229,8 +228,7 @@ int FreeformFieldListModel::rowCount(const QModelIndex& parent) const
 
 QVariant FreeformFieldListModel::data(const QModelIndex& index, int role) const
 {
-    if (!index.isValid() || index.row() < 0
-        || index.row() >= static_cast<int>(rows_.size())) {
+    if (!index.isValid() || index.row() >= static_cast<int>(rows_.size())) {
         return {};
     }
     const auto& row = rows_[static_cast<std::size_t>(index.row())];

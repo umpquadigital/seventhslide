@@ -58,35 +58,20 @@ ServiceItemModel* open_rows(SessionFacade& facade, std::vector<ServiceItem> item
 
 // --- LineMapModel --------------------------------------------------------
 
-TEST_CASE("LineMapModel: a slide step notifies only the rows whose flags moved", "[app][line_map]")
+TEST_CASE("LineMapModel: a slide step announces every row's flags", "[app][line_map]")
 {
-    // The remote and the operator's line list both react to dataChanged, so a
-    // step must not push every row of a long song.
     MainFacade facade;
-
-    std::string lyrics = "[V1]\n";
-    for (int i = 0; i < 60; ++i) {
-        lyrics += "Line " + std::to_string(i) + "\n";
-    }
-    Song song{.title = "Long", .lyrics = lyrics, .verse_order = "v1"};
-    facade.library_show().live()->play_song(std::move(song));
+    facade.library_show().live()->play_song(demo_song());
 
     auto* map = facade.library_show().program()->lines();
-    const int rows = map->rowCount();
-    REQUIRE(rows >= 20);
-
-    int widest = 0;
-    int notifications = 0;
-    QObject::connect(map, &QAbstractItemModel::dataChanged,
-                     [&](const QModelIndex& first, const QModelIndex& last, const QList<int>&) {
-                         ++notifications;
-                         widest = std::max(widest, last.row() - first.row() + 1);
-                     });
-
+    QSignalSpy changes(map, &QAbstractItemModel::dataChanged);
     REQUIRE(facade.library_show().program()->nextSlide());
-    REQUIRE(notifications >= 1);
-    REQUIRE(widest > 0);
-    REQUIRE(widest < rows);
+    REQUIRE_FALSE(changes.isEmpty());
+    CHECK(changes.front().at(0).toModelIndex().row() == 0);
+    CHECK(changes.front().at(1).toModelIndex().row() == map->rowCount() - 1);
+    CHECK(changes.front().at(2).value<QList<int>>()
+          == QList<int>{LineMapModel::IsCurrentRole, LineMapModel::IsVisibleRole, LineMapModel::IsNextRole,
+                        LineMapModel::CurrentStepRole});
 }
 
 TEST_CASE("LineMapModel: a reload of the same lines keeps the list where it is", "[app][line_map]")

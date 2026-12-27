@@ -337,7 +337,7 @@ private:
             auto cell_style = item.cell.style;
             cell_style.size_pct = 100;
             text(layout::span_font_style(lyric_, cell_style), x, words_baseline, item.cell.syllable);
-            if (row.chords && item.cell.chord && !item.cell.chord->empty()) {
+            if (item.cell.chord && !item.cell.chord->empty()) {
                 paint_chord(*item.cell.chord, x, chord_baseline);
             }
         }

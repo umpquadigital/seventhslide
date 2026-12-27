@@ -14,7 +14,7 @@ int TimerListModel::rowCount(const QModelIndex& parent) const
 
 QVariant TimerListModel::data(const QModelIndex& index, int role) const
 {
-    if (!index.isValid() || index.row() < 0 || static_cast<std::size_t>(index.row()) >= rows_.size()) {
+    if (!index.isValid() || static_cast<std::size_t>(index.row()) >= rows_.size()) {
         return {};
     }
     const Row& row = rows_[static_cast<std::size_t>(index.row())];

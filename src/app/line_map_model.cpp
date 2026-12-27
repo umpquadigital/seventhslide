@@ -4,8 +4,6 @@
 
 #include <seventhslide/parse/lyrics_blocks.hpp>
 
-#include <algorithm>
-
 #include <QRegularExpression>
 
 namespace seventhslide::app {
@@ -73,7 +71,7 @@ std::vector<bool> LineMapModel::find_section_starts() const
         return {};
     }
     const auto& player = stack.player();
-    const auto rows = static_cast<std::size_t>(std::max(0, player.total_lines()));
+    const auto rows = static_cast<std::size_t>(player.total_lines());
     // Each line's verse-order entry, alike on every output: a line split
     // into parts keeps its verse's, and a chorus sung twice running is two.
     // A Bible passage has none, and its verse's lines share a label.
@@ -119,16 +117,13 @@ int LineMapModel::next_change_line() const
 
 QVariant LineMapModel::data(const QModelIndex& index, int role) const
 {
-    if (!index.isValid()) {
+    const int row = index.row();
+    if (!index.isValid() || row >= rowCount()) {
         return {};
     }
-    const int row = index.row();
 
     if (shown().image_mode_active()) {
         const auto& pl = shown().image_playlist();
-        if (row < 0 || row >= pl.count()) {
-            return {};
-        }
         switch (role) {
         case LineIndexRole:
             return row;
@@ -151,9 +146,6 @@ QVariant LineMapModel::data(const QModelIndex& index, int role) const
     }
 
     const auto& player = shown().player();
-    if (row < 0 || row >= player.total_lines()) {
-        return {};
-    }
     const auto urow = static_cast<std::size_t>(row);
 
     switch (role) {
@@ -228,40 +220,9 @@ model::RichLine LineMapModel::line_spans(std::size_t row) const
     return spans;
 }
 
-void LineMapModel::FlagSpan::add(int row)
-{
-    if (row < 0) {
-        return;
-    }
-    first = first < 0 ? row : std::min(first, row);
-    last = last < 0 ? row : std::max(last, row);
-}
-
-LineMapModel::FlagSpan LineMapModel::flagged_rows() const
-{
-    FlagSpan span;
-    const int rows = rowCount();
-    if (rows <= 0) {
-        return span;
-    }
-    if (shown().image_mode_active()) {
-        span.add(shown().image_playlist().index);
-        return span;
-    }
-    span.add(shown().player().line_cursor());
-    span.add(next_line_);
-    for (int row = 0; row < rows; ++row) {
-        if (line_is_visible(row)) {
-            span.add(row);
-        }
-    }
-    return span;
-}
-
 void LineMapModel::reload()
 {
     next_line_ = shown().image_mode_active() ? -1 : next_change_line();
-    flagged_ = flagged_rows();
     section_starts_ = find_section_starts();
     // The same lines (an edit elsewhere in the library, another computer's
     // sync): read again where they are, and the list stays where it is.
@@ -279,26 +240,11 @@ void LineMapModel::reload()
 
 void LineMapModel::notify_rows_changed()
 {
-    const int rows = rowCount();
-    if (rows <= 0) {
-        flagged_ = {};
-        return;
-    }
-    // The flags moved from the rows they were on to the rows they are on now;
-    // everything outside that span still reads the same.
-    const auto previous = flagged_;
     next_line_ = shown().image_mode_active() ? -1 : next_change_line();
-    flagged_ = flagged_rows();
-    FlagSpan touched = previous;
-    touched.add(flagged_.first);
-    touched.add(flagged_.last);
-    if (touched.first < 0) {
-        return;
+    if (const int rows = rowCount(); rows > 0) {
+        emit dataChanged(index(0), index(rows - 1),
+                         {IsCurrentRole, IsVisibleRole, IsNextRole, CurrentStepRole});
     }
-    const int first = std::clamp(touched.first, 0, rows - 1);
-    const int last = std::clamp(touched.last, first, rows - 1);
-    emit dataChanged(index(first), index(last),
-                     {IsCurrentRole, IsVisibleRole, IsNextRole, CurrentStepRole});
 }
 
 } // namespace seventhslide::app
