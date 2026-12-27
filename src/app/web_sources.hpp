@@ -17,9 +17,7 @@
 // - on a Preview: its pictures to the previews alone, its sound on its
 //   stack's cue strip (``audio::cue_strip_id``).
 // A take changes only that: the page keeps its scroll, history and anything
-// typed. A tab that leaves a Program, for a Preview or for good, keeps its
-// pictures on the outputs for the change it goes out with, as the outgoing
-// side of that change paints them (SourceRouting).
+// typed.
 
 #include "source_routing.hpp"
 #include "throttle.hpp"

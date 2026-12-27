@@ -8,22 +8,17 @@
 // needed), from the latest release. A check fetches the release's
 // SHA2-256SUMS and compares the digest listed for that build with the copy
 // the app has; the same digest means up to date, and no other request is
-// made. A new build is downloaded beside the old one (VerifiedDownload),
-// checked against that digest, and only then renamed over it, so a damaged,
-// cut-short or unfinished download never replaces a working copy. A request
-// that gets no answer for a while is given up, and a download larger than
-// any yt-dlp build is stopped.
+// made. A new build replaces the old one only once it matches that digest
+// (VerifiedDownload).
 //
 // The digest comes from the same release as the build, so it says nothing
 // of who published them: whoever can publish one of yt-dlp's releases can
 // publish both. yt-dlp's own OpenPGP signature of the list is not checked.
 //
-// Nothing is ever installed or replaced but by ``update``, which Settings
-// calls when asked: a newer build a check finds waits for the operator, as a
-// notice in the bottom bar. What a check found is kept until the next one, an
-// update or an uninstall. A yt-dlp the system installed (pip, a package
-// manager) is used when the app has none of its own, and never checked or
-// updated by the app.
+// Only ``update`` installs or replaces the app's copy. What a check found is
+// kept until the next one, an update or an uninstall. A yt-dlp the system
+// installed is used when the app has none of its own, and never checked or
+// updated.
 //
 // ToolsController owns one: `session.tools.ytdlp`.
 //
