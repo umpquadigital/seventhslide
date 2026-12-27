@@ -144,7 +144,7 @@ Row {
                 icon: tab.bgVideo ? "video" : "image"
                 label: tab.assetCopying ? qsTr("Copying… %1%").arg(tab.assetCopyPercent) : qsTr("Choose…")
                 enabled: !tab.assetCopying
-                onClicked: tab.dialog.assetAsked(tab.bgVideo ? "bg_video" : "bg", tab.bgVideo)
+                onClicked: tab.dialog.assetAsked(tab.bgVideo ? "bg_video" : "bg")
             },
             RibbonButton {
                 visible: tab.bgType === "image" || tab.bgVideo
