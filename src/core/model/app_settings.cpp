@@ -30,16 +30,9 @@ AppSettings AppSettings::from_json(const nlohmann::json& j)
         normalize_theme_priority(json::strings_or_empty(j, k_setting_theme_priority));
     s.blank_backgrounds = json::bool_or(j, k_setting_blank_backgrounds, false);
     s.autoplay_videos = json::bool_or(j, k_setting_autoplay_videos, true);
-    if (const auto* stacks = json::find(j, k_setting_stacks);
-        stacks != nullptr && stacks->is_array()) {
-        s.stacks = stacks->get<std::vector<StackDef>>();
-    }
-    s.stacks = normalize_stacks(std::move(s.stacks));
-    if (const auto* defaults = json::find(j, k_setting_stack_type_defaults);
-        defaults != nullptr && defaults->is_object()) {
-        s.stack_type_defaults = StackTypeDefaults::from_json(*defaults);
-    }
-    s.stack_type_defaults = normalize_type_defaults(s.stack_type_defaults, s.stacks);
+    s.stacks = normalize_stacks(json::array_or_empty(j, k_setting_stacks).get<std::vector<StackDef>>());
+    s.stack_type_defaults = normalize_type_defaults(
+        StackTypeDefaults::from_json(json::object_or_empty(j, k_setting_stack_type_defaults)), s.stacks);
     return s;
 }
 

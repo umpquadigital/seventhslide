@@ -7,11 +7,7 @@ namespace seventhslide::model {
 std::vector<Action> actions_of(const ServiceItem& item)
 {
     std::vector<Action> out;
-    const auto* list = json::find(item.data, "actions");
-    if (list == nullptr || !list->is_array()) {
-        return out;
-    }
-    for (const auto& entry : *list) {
+    for (const auto& entry : json::array_or_empty(item.data, "actions")) {
         if (out.size() == k_max_actions) {
             break;
         }

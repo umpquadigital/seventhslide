@@ -399,7 +399,7 @@ void StackRuntime::load_service_item_content(const model::ServiceItem& item)
     case model::ContentKind::Divider:
     case model::ContentKind::Empty:
         media_.kind = k;
-        media_.data = item.data.is_object() ? item.data : nlohmann::json::object();
+        media_.data = json::as_object(item.data);
         return;
     }
 }

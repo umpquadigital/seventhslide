@@ -55,12 +55,8 @@ std::vector<ThemeRun> theme_runs(const ChipMaps& chips, std::string_view verse_o
 SongThemeMap SongThemeMap::from_json(const nlohmann::json& j)
 {
     SongThemeMap map;
-    const auto* raw = seventhslide::json::find(j, "arrangements");
-    if (raw == nullptr || !raw->is_array()) {
-        return map;
-    }
     const auto active = str_or(j, "active");
-    for (const auto& a : *raw) {
+    for (const auto& a : seventhslide::json::array_or_empty(j, "arrangements")) {
         SongArrangement arr;
         arr.id = str_or(a, "id");
         if (arr.id.empty()) {

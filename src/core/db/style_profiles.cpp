@@ -59,10 +59,7 @@ void apply_output_defaults(std::vector<model::OutputConfig>& outputs,
                            const nlohmann::json& profile_outputs)
 {
     for (auto& oc : outputs) {
-        const auto it = profile_outputs.find(oc.id);
-        if (it != profile_outputs.end() && it->is_object()) {
-            oc.category_defaults = *it;
-        }
+        json::read_object(profile_outputs, oc.id, oc.category_defaults);
     }
 }
 
