@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import SeventhSlide
 
-// A slider, its track filled with the accent up to the knob. It stands at
+// A slider, its track filled with blue up to the knob. It stands at
 // ``shown``, except while the hand holds the knob.
 Slider {
     id: control
@@ -35,7 +35,7 @@ Slider {
             width: control.visualPosition * parent.width
             height: parent.height
             radius: parent.radius
-            color: Style.accent
+            color: Style.sliderFill
         }
     }
 
