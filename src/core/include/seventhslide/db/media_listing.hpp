@@ -1,6 +1,6 @@
 #pragma once
 
-// What the media library shows at one folder, for one search box.
+// The files the media library shows at one folder, for one search box.
 //
 // The operator console and the phone remote browse the same library and must
 // agree on the rules - which files a folder holds, that the root shows only
@@ -9,7 +9,6 @@
 
 #include "seventhslide/db/media_kind.hpp"
 #include "seventhslide/db/media_repository.hpp"
-#include "seventhslide/model/library.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -18,20 +17,15 @@
 
 namespace seventhslide::db {
 
-struct MediaListing {
-    std::vector<model::Folder> folders;
-    std::vector<FiledMediaFile> files;
-};
-
 /**
- * Folders and files to show at ``folder`` (nullopt = the root).
+ * Files to show at ``folder`` (nullopt = the root).
  *
- * ``query`` filters by case-insensitive substring against a folder's name and
- * against both a file's title and its filename; empty matches everything.
+ * ``query`` filters by case-insensitive substring against both a file's title
+ * and its filename; empty matches everything.
  */
-[[nodiscard]] MediaListing list_media(MediaRepository& repo,
-                                      MediaKind kind,
-                                      std::optional<std::int64_t> folder,
-                                      std::string_view query);
+[[nodiscard]] std::vector<FiledMediaFile> list_media(MediaRepository& repo,
+                                                     MediaKind kind,
+                                                     std::optional<std::int64_t> folder,
+                                                     std::string_view query);
 
 }  // namespace seventhslide::db

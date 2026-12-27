@@ -26,22 +26,12 @@ using seventhslide::test::memory_library;
 
 namespace {
 
-std::vector<std::string> filenames(const seventhslide::db::MediaListing& listing)
+std::vector<std::string> filenames(const std::vector<seventhslide::db::FiledMediaFile>& files)
 {
     std::vector<std::string> out;
-    out.reserve(listing.files.size());
-    for (const auto& f : listing.files) {
+    out.reserve(files.size());
+    for (const auto& f : files) {
         out.push_back(f.file.filename);
-    }
-    return out;
-}
-
-std::vector<std::string> folder_names(const seventhslide::db::MediaListing& listing)
-{
-    std::vector<std::string> out;
-    out.reserve(listing.folders.size());
-    for (const auto& f : listing.folders) {
-        out.push_back(f.name);
     }
     return out;
 }
@@ -88,10 +78,8 @@ TEST_CASE("every kind: the root lists only unfiled files", "[media][listing]")
     }
     (void)repo.add_folder_item(kind, folder, "filed.png");
 
-    auto root = list_media(repo, kind, std::nullopt, "");
-    REQUIRE(folder_names(root) == std::vector<std::string>{"Backgrounds"});
     // filed.png lives in the folder, so the root does not repeat it.
-    auto names = filenames(root);
+    auto names = filenames(list_media(repo, kind, std::nullopt, ""));
     std::sort(names.begin(), names.end());
     REQUIRE(names == std::vector<std::string>{"hidden.png", "loose.png"});
 
@@ -99,12 +87,11 @@ TEST_CASE("every kind: the root lists only unfiled files", "[media][listing]")
     repo.set_file_visible(kind, "hidden.png", false);
     names = filenames(list_media(repo, kind, std::nullopt, ""));
     REQUIRE(names == std::vector<std::string>{"loose.png"});
-    REQUIRE(list_media(repo, kind, std::nullopt, "nomatch").files.empty());
+    REQUIRE(list_media(repo, kind, std::nullopt, "nomatch").empty());
 
     const auto inside = list_media(repo, kind, folder, "");
     REQUIRE(filenames(inside) == std::vector<std::string>{"filed.png"});
-    REQUIRE(inside.folders.empty());
-    REQUIRE(inside.files.front().item_id > 0);
+    REQUIRE(inside.front().item_id > 0);
 }
 
 TEST_CASE("images: a file filed where it was not known to be hidden is listed in its folder",
@@ -141,15 +128,15 @@ TEST_CASE("images: the display name is the title, and both are searched", "[medi
     repo.upsert_file(seventhslide::db::MediaKind::Image, "plain.png", "");
 
     const auto titled = list_media(repo, MediaKind::Image, std::nullopt, "sunrise");
-    REQUIRE(titled.files.size() == 1);
-    REQUIRE(titled.files.front().file.title() == "Sunrise Over Water");
+    REQUIRE(titled.size() == 1);
+    REQUIRE(titled.front().file.title() == "Sunrise Over Water");
     // A file with no display name falls back to its filename.
     const auto plain = list_media(repo, MediaKind::Image, std::nullopt, "plain");
-    REQUIRE(plain.files.size() == 1);
-    REQUIRE(plain.files.front().file.title() == "plain.png");
+    REQUIRE(plain.size() == 1);
+    REQUIRE(plain.front().file.title() == "plain.png");
     // The opaque on-disk name still finds it, so a search never loses a file.
-    REQUIRE(list_media(repo, MediaKind::Image, std::nullopt, "a1b2").files.size() == 1);
-    REQUIRE(list_media(repo, MediaKind::Image, std::nullopt, "SUNRISE").files.size() == 1);
+    REQUIRE(list_media(repo, MediaKind::Image, std::nullopt, "a1b2").size() == 1);
+    REQUIRE(list_media(repo, MediaKind::Image, std::nullopt, "SUNRISE").size() == 1);
 }
 
 TEST_CASE("audio: the registry is what is listed, by title", "[media][listing]")
@@ -166,24 +153,10 @@ TEST_CASE("audio: the registry is what is listed, by title", "[media][listing]")
 
     REQUIRE(filenames(list_media(repo, MediaKind::Audio, folder, ""))
             == std::vector<std::string>{"a1.mp3"});
-    REQUIRE(list_media(repo, MediaKind::Audio, std::nullopt, "").files.front().file.title()
+    REQUIRE(list_media(repo, MediaKind::Audio, std::nullopt, "").front().file.title()
             == "Offertory.flac");
     REQUIRE(filenames(list_media(repo, MediaKind::Audio, std::nullopt, "OFFERTORY"))
             == std::vector<std::string>{"b2.flac"});
-    // Each kind has its own registry and folders.
-    REQUIRE(list_media(repo, MediaKind::Video, std::nullopt, "").folders.empty());
-    REQUIRE(list_media(repo, MediaKind::Video, std::nullopt, "").files.empty());
-}
-
-TEST_CASE("folders are filtered by the same search", "[media][listing]")
-{
-    Database db = memory_library();
-    MediaRepository repo(db);
-
-    (void)repo.folders(MediaKind::Image).create("Christmas");
-    (void)repo.folders(MediaKind::Image).create("Easter");
-
-    REQUIRE(folder_names(list_media(repo, MediaKind::Image, std::nullopt, "chris"))
-            == std::vector<std::string>{"Christmas"});
-    REQUIRE(list_media(repo, MediaKind::Image, std::nullopt, "").folders.size() == 2);
+    // Each kind has its own registry.
+    REQUIRE(list_media(repo, MediaKind::Video, std::nullopt, "").empty());
 }

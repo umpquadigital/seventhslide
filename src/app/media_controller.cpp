@@ -504,11 +504,11 @@ FolderLibrary::FileRows MediaController::media_file_rows(db::MediaKind kind)
     const auto& browser = library_for(kind).folder_browser();
     // Sound has no thumbnails; its tiles show a glyph.
     const bool thumbs = has_thumbs(kind);
-    const auto listing =
+    const auto files =
         db::list_media(*media_repo_, kind, browser.folder(), browser.query().toStdString());
 
     std::vector<MediaBrowserEntry> entries;
-    entries.reserve(listing.files.size());
+    entries.reserve(files.size());
 
     std::vector<std::string> warm_filenames;
     // What is not known since the registry was last read is looked at, its
@@ -516,7 +516,7 @@ FolderLibrary::FileRows MediaController::media_file_rows(db::MediaKind kind)
     const auto k = db::media_index(kind);
     const auto generation = files_generation_[k];
     std::vector<std::string> probe;
-    for (const auto& [item_id, file] : listing.files) {
+    for (const auto& [item_id, file] : files) {
         MediaBrowserEntry e;
         e.id = item_id;
         e.name = file.title();

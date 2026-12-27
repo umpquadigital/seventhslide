@@ -167,10 +167,8 @@ void list_media(Listing& l, db::MediaKind kind)
     if (repo == nullptr || folder.gone) {
         return;
     }
-    // As the console's browser lists it, search and all.
-    const auto listing = db::list_media(*repo, kind, folder.id, l.q.query);
-    add_folders(l, table, listing.folders);
-    for (const auto& [item_id, file] : listing.files) {
+    add_folders(l, table, repo->folders(kind).children(folder.id));
+    for (const auto& [item_id, file] : db::list_media(*repo, kind, folder.id, l.q.query)) {
         if (l.rows.take()) {
             l.rows.add_item({{"filename", file.filename}, {"title", file.title()}});
         }
