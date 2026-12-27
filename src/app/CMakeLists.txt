@@ -304,46 +304,44 @@ if(SEVENTHSLIDE_HAS_WEBENGINE)
 endif()
 
 # The pointer kept on a web page worked from the Controller: each windowing
-# system's own way (pointer_confinement_native.hpp), where Qt's platform
-# window (GuiPrivate) and that system's library are at hand.
+# system's own way (pointer_confinement_native.hpp), where that system's
+# library is at hand.
 set(SEVENTHSLIDE_POINTER_CONFINEMENT "")
-if(TARGET Qt6::GuiPrivate)
-    if(QT_FEATURE_wayland AND SEVENTHSLIDE_WAYLAND_CONFINEMENT_DEPS)
-        set(_constraints_dir "${CMAKE_CURRENT_BINARY_DIR}/wayland")
-        set(_constraints_h "${_constraints_dir}/pointer-constraints-unstable-v1-client-protocol.h")
-        set(_constraints_c "${_constraints_dir}/pointer-constraints-unstable-v1-protocol.c")
-        add_custom_command(
-            OUTPUT "${_constraints_h}" "${_constraints_c}"
-            COMMAND "${CMAKE_COMMAND}" -E make_directory "${_constraints_dir}"
-            COMMAND "${SEVENTHSLIDE_WAYLAND_SCANNER}" client-header
-                    "${SEVENTHSLIDE_POINTER_CONSTRAINTS_XML}" "${_constraints_h}"
-            COMMAND "${SEVENTHSLIDE_WAYLAND_SCANNER}" private-code
-                    "${SEVENTHSLIDE_POINTER_CONSTRAINTS_XML}" "${_constraints_c}"
-            DEPENDS "${SEVENTHSLIDE_POINTER_CONSTRAINTS_XML}"
-            COMMENT "Generating the Wayland pointer-constraints protocol"
-            VERBATIM)
-        # The protocol's interface tables are generated C, built on their
-        # own: the project's warnings are C++'s.
-        enable_language(C)
-        add_library(seventhslide_wayland_protocols STATIC "${_constraints_h}" "${_constraints_c}")
-        target_include_directories(seventhslide_wayland_protocols PUBLIC "${_constraints_dir}")
-        target_link_libraries(seventhslide_wayland_protocols PUBLIC PkgConfig::WAYLAND_CLIENT)
-        target_sources(seventhslide_applib PRIVATE pointer_confinement_wayland.cpp)
-        target_link_libraries(seventhslide_applib PRIVATE seventhslide_wayland_protocols)
-        target_compile_definitions(seventhslide_applib PRIVATE SEVENTHSLIDE_HAS_WAYLAND_CONFINEMENT=1)
-        list(APPEND SEVENTHSLIDE_POINTER_CONFINEMENT "Wayland")
-    endif()
-    if(QT_FEATURE_xcb AND XFIXES_FOUND)
-        target_sources(seventhslide_applib PRIVATE pointer_confinement_x11.cpp)
-        target_link_libraries(seventhslide_applib PRIVATE PkgConfig::XFIXES)
-        target_compile_definitions(seventhslide_applib PRIVATE SEVENTHSLIDE_HAS_X11_CONFINEMENT=1)
-        list(APPEND SEVENTHSLIDE_POINTER_CONFINEMENT "X11")
-    endif()
-    if(WIN32)
-        target_sources(seventhslide_applib PRIVATE pointer_confinement_windows.cpp)
-        target_compile_definitions(seventhslide_applib PRIVATE SEVENTHSLIDE_HAS_WINDOWS_CONFINEMENT=1)
-        list(APPEND SEVENTHSLIDE_POINTER_CONFINEMENT "Windows")
-    endif()
+if(QT_FEATURE_wayland AND SEVENTHSLIDE_WAYLAND_CONFINEMENT_DEPS)
+    set(_constraints_dir "${CMAKE_CURRENT_BINARY_DIR}/wayland")
+    set(_constraints_h "${_constraints_dir}/pointer-constraints-unstable-v1-client-protocol.h")
+    set(_constraints_c "${_constraints_dir}/pointer-constraints-unstable-v1-protocol.c")
+    add_custom_command(
+        OUTPUT "${_constraints_h}" "${_constraints_c}"
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${_constraints_dir}"
+        COMMAND "${SEVENTHSLIDE_WAYLAND_SCANNER}" client-header
+                "${SEVENTHSLIDE_POINTER_CONSTRAINTS_XML}" "${_constraints_h}"
+        COMMAND "${SEVENTHSLIDE_WAYLAND_SCANNER}" private-code
+                "${SEVENTHSLIDE_POINTER_CONSTRAINTS_XML}" "${_constraints_c}"
+        DEPENDS "${SEVENTHSLIDE_POINTER_CONSTRAINTS_XML}"
+        COMMENT "Generating the Wayland pointer-constraints protocol"
+        VERBATIM)
+    # The protocol's interface tables are generated C, built on their
+    # own: the project's warnings are C++'s.
+    enable_language(C)
+    add_library(seventhslide_wayland_protocols STATIC "${_constraints_h}" "${_constraints_c}")
+    target_include_directories(seventhslide_wayland_protocols PUBLIC "${_constraints_dir}")
+    target_link_libraries(seventhslide_wayland_protocols PUBLIC PkgConfig::WAYLAND_CLIENT)
+    target_sources(seventhslide_applib PRIVATE pointer_confinement_wayland.cpp)
+    target_link_libraries(seventhslide_applib PRIVATE seventhslide_wayland_protocols)
+    target_compile_definitions(seventhslide_applib PRIVATE SEVENTHSLIDE_HAS_WAYLAND_CONFINEMENT=1)
+    list(APPEND SEVENTHSLIDE_POINTER_CONFINEMENT "Wayland")
+endif()
+if(QT_FEATURE_xcb AND XFIXES_FOUND)
+    target_sources(seventhslide_applib PRIVATE pointer_confinement_x11.cpp)
+    target_link_libraries(seventhslide_applib PRIVATE PkgConfig::XFIXES)
+    target_compile_definitions(seventhslide_applib PRIVATE SEVENTHSLIDE_HAS_X11_CONFINEMENT=1)
+    list(APPEND SEVENTHSLIDE_POINTER_CONFINEMENT "X11")
+endif()
+if(WIN32)
+    target_sources(seventhslide_applib PRIVATE pointer_confinement_windows.cpp)
+    target_compile_definitions(seventhslide_applib PRIVATE SEVENTHSLIDE_HAS_WINDOWS_CONFINEMENT=1)
+    list(APPEND SEVENTHSLIDE_POINTER_CONFINEMENT "Windows")
 endif()
 if(SEVENTHSLIDE_POINTER_CONFINEMENT)
     target_sources(seventhslide_applib PRIVATE pointer_confinement_native.cpp)

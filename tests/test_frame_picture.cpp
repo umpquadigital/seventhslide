@@ -54,9 +54,6 @@ private:
 
 TEST_CASE("A preview keeps one texture while its pictures keep their size", "[webengine][.]")
 {
-#if !SEVENTHSLIDE_RENDER_RHI
-    SKIP("built without Qt's QRhi");
-#else
     if (!qEnvironmentVariableIsSet("SEVENTHSLIDE_TEST_WEBENGINE")) {
         SKIP("set SEVENTHSLIDE_TEST_WEBENGINE=1 to run");
     }
@@ -91,5 +88,4 @@ TEST_CASE("A preview keeps one texture while its pictures keep their size", "[we
     item->show(QSize(640, 360), Qt::green);
     REQUIRE(shows(Qt::green));
     CHECK(item->texture()->textureSize() == QSize(640, 360));
-#endif
 }

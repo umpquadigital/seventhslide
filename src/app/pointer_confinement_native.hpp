@@ -2,7 +2,6 @@
 
 // What the native pointer confinements share (pointer_confinement.hpp): an
 // area of a window in the system's own pixels, and each system's maker.
-// Built only where Qt's platform window (GuiPrivate) is at hand.
 
 #include <QRect>
 #include <QRectF>

@@ -19,10 +19,7 @@
 #include <QScreen>
 #include <QSGRendererInterface>
 #include <QTimer>
-
-#if SEVENTHSLIDE_RENDER_RHI
 #include <rhi/qrhi.h>
-#endif
 
 #include <chrono>
 #include <numeric>
@@ -33,9 +30,8 @@ namespace {
 /// Whether a GPU draws ``window``, not the CPU: Qt's software renderer, or
 /// Direct3D, Vulkan or OpenGL in software. OpenGL alone does not say so by
 /// type, only by the name of its driver, Mesa's here. Render thread.
-[[nodiscard]] bool drawn_by_gpu([[maybe_unused]] QQuickWindow& window)
+[[nodiscard]] bool drawn_by_gpu(QQuickWindow& window)
 {
-#if SEVENTHSLIDE_RENDER_RHI
     // Not ``window.rhi()``: after a lost device it is still the destroyed one
     // when ``sceneGraphInitialized`` comes.
     if (const auto* rhi = static_cast<const QRhi*>(
@@ -43,7 +39,6 @@ namespace {
         const QRhiDriverInfo info = rhi->driverInfo();
         return info.deviceType != QRhiDriverInfo::CpuDevice && !info.deviceName.contains("llvmpipe");
     }
-#endif
     return false;
 }
 

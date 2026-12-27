@@ -61,6 +61,7 @@ add_library(seventhslide_render STATIC
     offscreen_sink.cpp
     output_view.cpp
     picture_painter.cpp
+    picture_texture.cpp
     table_painter.cpp
     pixel_pack.cpp
     output_window.cpp
@@ -92,14 +93,6 @@ add_library(seventhslide_render STATIC
 )
 
 add_library(SeventhSlide::render ALIAS seventhslide_render)
-
-# An output window keeps its picture's texture (picture_texture.hpp) through
-# QRhi, which is in Qt's GuiPrivate; without it, a texture per picture.
-if(TARGET Qt6::GuiPrivate)
-    target_sources(seventhslide_render PRIVATE picture_texture.cpp)
-    target_link_libraries(seventhslide_render PRIVATE Qt6::GuiPrivate)
-    target_compile_definitions(seventhslide_render PUBLIC SEVENTHSLIDE_RENDER_RHI=1)
-endif()
 
 # macOS: output windows over the menu bar and the Dock, and the Mac kept awake
 # while presenting (AppKit); screens known by their display's UUID (ColorSync);
@@ -142,6 +135,7 @@ target_link_libraries(seventhslide_render
         Qt6::Quick
         SeventhSlide::mpv
     PRIVATE
+        Qt6::GuiPrivate
         # dlopen/dlsym for the optional NDI runtime and for the DeckLink
         # dispatch. Neither vendor's library is ever linked or shipped -
         # see ndi_runtime.cpp and third_party/decklink/README.md.

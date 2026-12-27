@@ -1,8 +1,6 @@
 #include "frame_picture.hpp"
 
-#if SEVENTHSLIDE_RENDER_RHI
 #include <seventhslide/render/picture_texture.hpp>
-#endif
 
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -19,7 +17,6 @@ namespace {
 /// textures, in a new one.
 void show(QSGImageNode& node, const QImage& picture, const QQuickWindow& window)
 {
-#if SEVENTHSLIDE_RENDER_RHI
     if (window.rhi() != nullptr) {
         if (auto* kept = dynamic_cast<render::PictureTexture*>(node.texture());
             kept != nullptr && kept->fits(picture)) {
@@ -30,7 +27,6 @@ void show(QSGImageNode& node, const QImage& picture, const QQuickWindow& window)
         node.setTexture(new render::PictureTexture(picture));
         return;
     }
-#endif
     node.setTexture(window.createTextureFromImage(picture, QQuickWindow::TextureHasMipmaps));
 }
 

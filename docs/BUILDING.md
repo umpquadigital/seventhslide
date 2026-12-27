@@ -18,8 +18,9 @@ Package names are given as Fedora / Debian and Ubuntu. For macOS, see
 | OpenSSL        | 3.0 or later         | `openssl-devel` / `libssl-dev`             |
 
 Qt modules: Core, Gui, Qml, Quick, QuickControls2, QuickLayouts,
-QuickDialogs2, Sql, Network, HttpServer, WebSockets, Svg and LinguistTools.
-Qt 6.8 is the minimum because the web remote uses `QHttpHeaders`.
+QuickDialogs2, Sql, Network, HttpServer, WebSockets, Svg, LinguistTools and
+GuiPrivate (`qt6-qtbase-private-devel` / `qt6-base-private-dev`). Qt 6.8 is the
+minimum because the web remote uses `QHttpHeaders`.
 
 FFmpeg libraries: libavformat, libavcodec, libavutil, libswresample,
 libswscale and libavdevice.
@@ -28,13 +29,10 @@ Optional:
 
 - **PipeWire** 0.3.49+ (`pipewire-devel` / `libpipewire-0.3-dev`, Linux).
   Without it, virtual cameras have no sound.
-- **Qt WebEngine** (with WebChannel, Positioning and `Qt6::GuiPrivate`).
-  Without it, web pages can be added to services but show nothing on the
-  outputs. `-DSEVENTHSLIDE_WEBENGINE=OFF` leaves it out even when installed;
-  `-DSEVENTHSLIDE_REQUIRE_WEBENGINE=ON` makes configure fail without it.
+- **Qt WebEngine** (with WebChannel and Positioning). Without it, web pages
+  can be added to services but show nothing on the outputs.
 - **Wayland** client and protocols, and **XFixes** (Linux). Needed for web
-  pages to hold the pointer when clicked into. Both also need Qt's private Gui
-  headers (`qt6-qtbase-private-devel` / `qt6-base-private-dev`).
+  pages to hold the pointer when clicked into.
 - **Xlib** (`libX11-devel` / `libx11-dev`, Linux). Keeps a window
   destination's aspect ratio under X11.
 
