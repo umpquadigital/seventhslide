@@ -59,17 +59,9 @@ public:
     /// free "Display 1", "Display 2", ... on its output.
     [[nodiscard]] QStringList titles() const;
 
-    /// A camera device not already claimed by another enabled destination,
-    /// SeventhSlide's own loopback first.
-    [[nodiscard]] QString unused_camera_key() const;
-    /// A DeckLink device not already claimed by another enabled destination.
-    [[nodiscard]] QString unused_bmd_device() const;
-    /// A port no SRT destination streams on yet, from
-    /// ``stream::k_default_port`` up.
-    [[nodiscard]] int unused_srt_port() const;
-    /// A source name not already used by another NDI destination.
-    [[nodiscard]] QString unused_ndi_name(const QString& output_id,
-                                          const QString& exclude_id = {}) const;
+    /// Point ``dest``, which has none, at a target of its kind nothing else
+    /// uses.
+    void choose_target(Destination& dest);
     /// An NDI destination other than ``dest_id`` is already called ``name``
     /// (ignoring case). Two senders with one name collide on the network.
     [[nodiscard]] bool ndi_name_taken(const QString& name, const QString& dest_id) const;
@@ -89,8 +81,16 @@ private:
     /// A screen no display destination has, one the operator is not on first;
     /// with none, the audience's. Null when there is no screen.
     [[nodiscard]] QScreen* unused_screen() const;
-    /// Point a new destination at a target of its kind nothing else uses.
-    void choose_target(Destination& dest);
+    /// A camera device not already claimed by another enabled destination,
+    /// SeventhSlide's own loopback first.
+    [[nodiscard]] QString unused_camera_key() const;
+    /// A DeckLink device not already claimed by another enabled destination.
+    [[nodiscard]] QString unused_bmd_device() const;
+    /// A port no SRT destination streams on yet, from
+    /// ``stream::k_default_port`` up.
+    [[nodiscard]] int unused_srt_port() const;
+    /// A source name not already used by another NDI destination.
+    [[nodiscard]] QString unused_ndi_name(const QString& output_id) const;
 
     QVector<Destination> destinations_;
     QHash<QString, QString> output_names_;  // output id -> display name

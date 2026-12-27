@@ -815,8 +815,7 @@ bool OutputWindowHost::start_sink(const Destination& dest, OffscreenSink* sink)
 bool OutputWindowHost::start_vcam_sink(Destination& dest)
 {
     if (dest.target_key.isEmpty()) {
-        dest.target_key = registry_.unused_camera_key();
-        dest.label = DeviceCatalog::camera_label(dest.target_key);
+        registry_.choose_target(dest);
     }
     if (!is_virtual_camera_device(dest.target_key)) {
         return fail(virtual_camera_missing_message());
@@ -836,8 +835,7 @@ bool OutputWindowHost::start_ndi_sink(Destination& dest)
         return fail(ndi_missing_message());
     }
     if (dest.target_key.trimmed().isEmpty()) {
-        dest.target_key = registry_.unused_ndi_name(dest.output_id, dest.id);
-        dest.label = dest.target_key;
+        registry_.choose_target(dest);
     }
 
     auto* sink = new NdiSink;
@@ -851,8 +849,7 @@ bool OutputWindowHost::start_bmd_sink(Destination& dest)
         return fail(bmd_missing_message());
     }
     if (dest.target_key.isEmpty()) {
-        dest.target_key = registry_.unused_bmd_device();
-        dest.label = DeviceCatalog::bmd_device_label(dest.target_key);
+        registry_.choose_target(dest);
     }
     if (dest.target_key.isEmpty()) {
         return fail(bmd_no_device_message());

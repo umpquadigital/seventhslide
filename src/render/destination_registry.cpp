@@ -352,12 +352,11 @@ QString DestinationRegistry::unused_camera_key() const
     return fallback;
 }
 
-QString DestinationRegistry::unused_ndi_name(const QString& output_id,
-                                             const QString& exclude_id) const
+QString DestinationRegistry::unused_ndi_name(const QString& output_id) const
 {
     const QString base = ndi_default_source_name(output_label(output_id));
     QString name = base;
-    for (int n = 2; ndi_name_taken(name, exclude_id); ++n) {
+    for (int n = 2; ndi_name_taken(name, {}); ++n) {
         name = QStringLiteral("%1 %2").arg(base).arg(n);
     }
     return name;
