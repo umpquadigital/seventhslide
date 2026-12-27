@@ -544,15 +544,6 @@ try {
 
 namespace {
 
-/// The theme library a slot picks from: the category's text themes, or the
-/// backgrounds.
-[[nodiscard]] QString library_kind(const theme::PickSlot& slot)
-{
-    const auto kind = slot.field == theme::ThemeField::Bg ? theme::ThemeKind::Bg
-                                                          : theme::text_kind_of(slot.category);
-    return QString::fromUtf8(theme::to_string(kind));
-}
-
 /// What a category is called on its own: a default's chip.
 [[nodiscard]] QString category_label(theme::ThemeCategory category)
 {
@@ -596,7 +587,7 @@ namespace {
     return {
         {QStringLiteral("category"), QString::fromUtf8(theme::to_string(slot.category))},
         {QStringLiteral("field"), QString::fromUtf8(theme::to_string(slot.field))},
-        {QStringLiteral("kind"), library_kind(slot)},
+        {QStringLiteral("kind"), QString::fromUtf8(theme::to_string(theme::kind_of(slot)))},
         {QStringLiteral("label"), std::move(label)},
     };
 }
@@ -663,13 +654,7 @@ QVariantList ThemeController::defaultSlots(const QString& kind) const
     }
     QVariantList out;
     for (const auto& slot : theme::pick_slots(theme::k_theme_categories)) {
-        // A background can be any category's that takes one; a text theme
-        // only its own category's.
-        const bool fits = *parsed == theme::ThemeKind::Bg
-                              ? slot.field == theme::ThemeField::Bg
-                              : slot.field == theme::ThemeField::Theme
-                                    && theme::text_kind_of(slot.category) == *parsed;
-        if (fits) {
+        if (theme::kind_of(slot) == *parsed) {
             // A text theme's one chip says what it does; a background's say
             // whose default it is.
             out.push_back(slot_map(slot, *parsed == theme::ThemeKind::Bg

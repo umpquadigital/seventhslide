@@ -99,9 +99,8 @@ constexpr std::array<const char*, 4> k_dropped = {"actions", "stack_id", "autopl
             if (id.empty()) {
                 continue;
             }
-            const auto kind = slot.field == theme::ThemeField::Bg ? theme::ThemeKind::Bg
-                                                                  : theme::text_kind_of(slot.category);
-            (void)mapped.set(slot.category, slot.field, program_theme(*from, program[to], kind, id));
+            (void)mapped.set(slot.category, slot.field,
+                             program_theme(*from, program[to], theme::kind_of(slot), id));
         }
         if (!mapped.empty()) {
             out[program[to].id] = mapped.to_json();

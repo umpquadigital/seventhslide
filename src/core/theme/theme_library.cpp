@@ -228,12 +228,9 @@ void use_stock_design(ThemeKind kind, nlohmann::json& style, geom::CanvasSize ca
 nlohmann::json first_category_defaults(const model::OutputConfig& oc)
 {
     ThemePicks defaults;
-    for (const auto category : k_theme_categories) {
-        if (const auto& themes = theme_list(oc, text_kind_of(category)); !themes.empty()) {
-            (void)defaults.set(category, ThemeField::Theme, themes.front().id);
-        }
-        if (takes_background(category) && !oc.bg_themes.empty()) {
-            (void)defaults.set(category, ThemeField::Bg, oc.bg_themes.front().id);
+    for (const auto& slot : pick_slots(k_theme_categories)) {
+        if (const auto& themes = theme_list(oc, kind_of(slot)); !themes.empty()) {
+            (void)defaults.set(slot.category, slot.field, themes.front().id);
         }
     }
     return defaults.to_json();
@@ -408,12 +405,10 @@ ThemeMutationResult delete_theme(model::OutputConfig& oc,
     list.erase(it);
 
     // A default that named it names the first theme left of its kind.
-    const auto field = kind == ThemeKind::Bg ? ThemeField::Bg : ThemeField::Theme;
     auto defaults = ThemePicks::from_json(oc.category_defaults, k_theme_categories);
-    for (const auto category : k_theme_categories) {
-        const bool holds_kind = kind == ThemeKind::Bg || text_kind_of(category) == kind;
-        if (holds_kind && defaults.of(category).id(field) == theme_id) {
-            (void)defaults.set(category, field, list.front().id);
+    for (const auto& slot : pick_slots(k_theme_categories)) {
+        if (kind_of(slot) == kind && defaults.of(slot.category).id(slot.field) == theme_id) {
+            (void)defaults.set(slot.category, slot.field, list.front().id);
         }
     }
     oc.category_defaults = defaults.to_json();
@@ -437,9 +432,7 @@ ThemeMutationResult set_category_default(model::OutputConfig& oc,
     if (theme_id.empty()) {
         return ThemeMutationResult::fail("Missing theme id");
     }
-    const auto kind =
-        *theme_field == ThemeField::Theme ? text_kind_of(*theme_category) : ThemeKind::Bg;
-    if (find_theme(oc, kind, theme_id) == nullptr) {
+    if (find_theme(oc, kind_of({*theme_category, *theme_field}), theme_id) == nullptr) {
         return ThemeMutationResult::fail("Theme not found");
     }
     auto defaults = ThemePicks::from_json(oc.category_defaults, k_theme_categories);
