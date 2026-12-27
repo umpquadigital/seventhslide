@@ -97,10 +97,8 @@ void even_one_slide(
     std::vector<SlideLine> slide;
     slide.reserve(indices.size());
     for (const int i : indices) {
-        if (i >= 0 && static_cast<std::size_t>(i) < lines.size()) {
-            auto& ln = lines[static_cast<std::size_t>(i)];
-            slide.push_back({&ln, layout::StyledWords::marked(ln.text)});
-        }
+        auto& ln = lines[static_cast<std::size_t>(i)];
+        slide.push_back({&ln, layout::StyledWords::marked(ln.text)});
     }
 
     const SlideLine* widest = nullptr;

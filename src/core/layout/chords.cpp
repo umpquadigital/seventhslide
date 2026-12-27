@@ -167,15 +167,11 @@ namespace {
     out.reserve(items.size());
     for (auto& item : items) {
         auto& [chord, syllable, style] = item.cell;
-        if (syllable.empty()) {
-            out.push_back(std::move(item));
-            continue;
-        }
         auto cell_style = style;
         cell_style.size_pct = 100;
         const auto font = span_font_style(lyric, cell_style);
         const auto width = [&](std::string_view text) { return measurer.measure_width(text, font); };
-        if (width(syllable) <= max_width) {
+        if (syllable.empty() || width(syllable) <= max_width) {
             out.push_back(std::move(item));
             continue;
         }
@@ -220,13 +216,8 @@ bool ChordRows::continues_lyric_word(std::size_t r) const
 
 ChordLine chord_line_part(const ChordLine& line, WrapRun run)
 {
-    run.end = std::min(run.end, line.items.size());
-    ChordLine out;
-    if (run.start < run.end) {
-        const auto first = line.items.begin() + static_cast<std::ptrdiff_t>(run.start);
-        out.items.assign(first, first + static_cast<std::ptrdiff_t>(run.end - run.start));
-    }
-    return out;
+    const auto part = std::span(line.items).subspan(run.start, run.end - run.start);
+    return {.items = {part.begin(), part.end()}};
 }
 
 model::RichLine chord_items_lyric(std::span<const ChordLineItem> items)
@@ -361,10 +352,7 @@ std::string lyric_without_chords(std::string_view raw_line)
 std::string lyric_with_chords(std::string_view raw_line)
 {
     const auto taken = take_chord_marks(raw_line);
-    std::string lyric = lyric_without_chords(raw_line);
-    if (taken.marks.empty()) {
-        return lyric;
-    }
+    const std::string lyric = lyric_without_chords(raw_line);
     // Collapsing and trimming only drop spaces, so walking the two plain texts
     // side by side says where each character of the first ended up.
     const std::string before = model::plain_text_lines(model::parse_markup_lines(taken.markup));
@@ -372,7 +360,7 @@ std::string lyric_with_chords(std::string_view raw_line)
     std::vector<std::size_t> moved(before.size() + 1, after.size());
     std::size_t j = 0;
     for (std::size_t i = 0; i < before.size(); ++i) {
-        moved[i] = std::min(j, after.size());
+        moved[i] = j;
         if (j < after.size() && before[i] == after[j]) {
             ++j;
         }
@@ -419,9 +407,6 @@ std::string put_chord_marks(std::string_view markup, const std::vector<ChordMark
     auto sorted = marks;
     std::ranges::stable_sort(sorted, {}, &ChordMark::at);
     auto lines = model::parse_markup_lines(markup);
-    if (lines.empty()) {
-        lines.emplace_back();
-    }
     auto marker = [](const ChordMark& mark) { return "[" + mark.chord + "]"; };
     std::size_t next = 0;
     std::size_t plain = 0;

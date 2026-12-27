@@ -70,11 +70,7 @@ namespace {
                 item.cell.chord = printed_spelling(*item.cell.chord);
             }
         }
-        const bool any = std::ranges::any_of(line.items, [](const layout::ChordLineItem& item) {
-            return item.kind == layout::ChordItemKind::Cell
-                   && (item.cell.chord.has_value() || !item.cell.syllable.empty());
-        });
-        if (any) {
+        if (!line.items.empty()) {
             lines.push_back(std::move(line));
         }
     }
@@ -159,8 +155,7 @@ SongSheet song_sheet(const model::Song& song, const SongSheetOptions& options, s
         for (const auto& line : section.lines) {
             for (const auto& item : line.items) {
                 // A note in brackets (``[x2]``) is printed, but is no chord.
-                if (item.kind == layout::ChordItemKind::Cell && item.cell.chord
-                    && music::parse_chord(*item.cell.chord)) {
+                if (item.cell.chord && music::parse_chord(*item.cell.chord)) {
                     sheet.has_chords = true;
                 }
             }
@@ -196,7 +191,7 @@ std::string sheet_play_order(const model::Song& song, std::string_view arrangeme
 
 bool song_has_chords(const model::Song& song)
 {
-    return layout::has_chords(song.lyrics) && !layout::chords_in(song.lyrics).empty();
+    return !layout::chords_in(song.lyrics).empty();
 }
 
 SheetChordParts sheet_chord_parts(std::string_view label)
