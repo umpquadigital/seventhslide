@@ -3,11 +3,8 @@
 // RemoteServer - HTTP + WebSocket transport for the public API and the web
 // remote, its bundled client.
 //
-// One listening socket serves everything: the embedded web app, the API's HTTP
-// routes, and the WebSocket the operator state, and the events and meters a
-// program asks for, are pushed over.
-// QAbstractHttpServer performs the upgrade on the same port, so the operator
-// hands out a single URL.
+// One listening socket serves the embedded web app, the API's HTTP routes and
+// the WebSocket, so the operator hands out a single URL.
 //
 // Everything that reads the session runs on the GUI thread, for Session has no
 // locking. Only a PendingThumb's encode runs elsewhere, on encode_pool_.
@@ -176,11 +173,8 @@ private:
         /// This device's own stack tab (see IRemoteBridge).
         View view;
         /// Hash of each section as this client last got it, so a
-        /// marked-but-unchanged section costs nothing on the wire. The
-        /// facade has no fine-grained change signals, so a desktop-side
-        /// edit marks everything dirty, as most commands do; this is what keeps
-        /// the patch small anyway. Per client: two devices on different tabs
-        /// see different sections.
+        /// marked-but-unchanged section costs nothing on the wire. Per client:
+        /// two devices on different tabs see different sections.
         std::map<Section, std::size_t> last_hash;
     };
 
@@ -261,7 +255,6 @@ private:
     void beat();
 
     void broadcast_dirty();
-    /// Send each pending event to those who listen for it.
     void send_pending_events();
     /// Read the meters and send them to each client with meters on that they
     /// are news to. With no such client, stop meter_timer_.
@@ -293,7 +286,6 @@ private:
     /// yes, to anyone on a network the server serves. Without a token the
     /// request itself is then refused.
     [[nodiscard]] QHttpServerResponse answer_preflight(const QHttpServerRequest& request) const;
-    /// The state, or its section ``section``.
     [[nodiscard]] QHttpServerResponse answer_state(const QHttpServerRequest& request,
                                                    const std::optional<std::string>& section);
     /// Count one read of the state by ``address``'s sender; false when it has
@@ -316,7 +308,6 @@ private:
     [[nodiscard]] QFuture<QHttpServerResponse> serve_thumb(const QHttpServerRequest& request,
                                                           std::string_view route,
                                                           ThumbRequest r);
-    /// Answer everyone waiting for ``key`` with ``response()``.
     void answer_waiting(const std::string& key,
                         const std::function<QHttpServerResponse()>& response);
     /// Draw the misses waiting in render_queue_ that the budget allows now,
