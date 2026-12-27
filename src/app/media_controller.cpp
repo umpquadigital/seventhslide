@@ -160,12 +160,9 @@ void MediaController::detach()
     media_repo_.reset();
     ++library_revision_;
     forget_file_status();
-    emit audioFileFadesChanged();
     for (auto* lib : libraries_) {
         lib->folder_browser().detach();
-        lib->browser()->set_entries({});
     }
-    emit changed();
 }
 
 MediaController::MediaController(OpenLibrary& library, QObject* parent)

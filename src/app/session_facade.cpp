@@ -989,7 +989,6 @@ void SessionFacade::release_library()
     refresh_library();
     programs_->refresh();
     signage_machines_->refresh();
-    emit bibles_->bibleBrowseChanged();
     // Not ready before readOnly changes: what follows it sees no library open.
     ready_ = false;
     if (was_read_only) {
