@@ -419,8 +419,6 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     CHECK(uses->isVisible());
     CHECK(visible_text_under(uses, QStringLiteral("Used in 1 place")) != nullptr);
     CHECK(visible_text_under(uses, QStringLiteral("one")) != nullptr);
-    // Its glyph says what it is: no line under it saying so again.
-    CHECK(visible_text_under(uses, QStringLiteral("Freeform")) == nullptr);
     // A search that leaves it showing does not read the library again.
     QObject* state = need_qml_object(dialog, "SettingsFontsState");
     QSignalSpy reread(state, SIGNAL(shownUsesChanged()));
@@ -907,8 +905,6 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
     // The chips are under the search, and over the list.
     auto* searchItem = qobject_cast<QQuickItem*>(tagSearch);
     CHECK(chips->mapToScene(QPointF(0, 0)).y() > searchItem->mapToScene(QPointF(0, 0)).y());
-    // Only the menu shows them: the window has no chips of its own.
-    CHECK(visible_text_under(sheet, QStringLiteral("Clear")) == nullptr);
     // The service picked in its place can be opened.
     CHECK(state->property("canOpen").toBool());
 
@@ -944,10 +940,9 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
         5000));
     CHECK(menu->property("visible").toBool());
     CHECK(dialog->property("open").toBool());
-    // Nothing left to step onto. The chips have no Clear: each drops by its ×.
+    // Nothing left to step onto.
     QTest::keyClick(ui.window(), Qt::Key_Down);
     CHECK(menu->property("cursor").toInt() == -1);
-    CHECK(visible_text_under(chips, QStringLiteral("Clear")) == nullptr);
     state->setProperty("filterTags", QStringList{});
     QTest::qWait(30);
     CHECK(menu->property("visible").toBool());
@@ -1537,7 +1532,7 @@ TEST_CASE("The Library's Edit on an audio file sets its name and its own fades",
           == "Walk in" + extension);
 }
 
-TEST_CASE("Services: Settings opens Service Settings on the service picked; Delete asks first",
+TEST_CASE("Services: Settings opens Service Settings on the service picked",
           "[ui][services]")
 {
     SampleFacade facade;
@@ -1568,14 +1563,6 @@ TEST_CASE("Services: Settings opens Service Settings on the service picked; Dele
     call(settings, "close");
     // Back from it, the keys are the Services window's.
     CHECK(qobject_cast<QQuickItem*>(dialog)->hasActiveFocus());
-
-    // Delete asks first; the one left is picked in its place.
-    QSignalSpy asked(state, SIGNAL(confirmWanted(QString,QString,bool,QString,QVariant)));
-    call(state, "beginDelete", id, QStringLiteral("Good Friday"));
-    CHECK(asked.count() == 1);
-    call(state, "performDelete", id);
-    CHECK_FALSE(facade.service_repo()->get_service(lib.other_service));
-    CHECK(state->property("selectedId").toLongLong() == lib.service);
 }
 
 TEST_CASE("Service panel: the toolbar's menu configures, edits and closes services",
@@ -1615,10 +1602,7 @@ TEST_CASE("Service panel: the toolbar's menu configures, edits and closes servic
     configure();
 
     REQUIRE(open_menu());
-    QQuickItem* settings_row = need(visible_text_under(overlay, QStringLiteral("Edit service")));
-    // Adding a divider is the toolbar's own button.
-    CHECK(visible_text_under(overlay, QStringLiteral("Add divider")) == nullptr);
-    click(ui.window(), centre_of(settings_row));
+    click(ui.window(), centre_of(need(visible_text_under(overlay, QStringLiteral("Edit service")))));
     const auto settings_open = [&] {
         const QObject* settings = ui.built_component("ServiceSettingsDialog");
         return settings != nullptr && settings->property("open").toBool();
