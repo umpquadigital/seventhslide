@@ -197,17 +197,6 @@ std::vector<IndicatorItem> indicator_items(std::span<const std::string> codes,
     return items;
 }
 
-std::vector<IndicatorItem> resolve_indicator_items(
-    const IndicatorSections& play,
-    int current_line,
-    int slide_index,
-    int slide_count,
-    const freeform::IndicatorLook& look)
-{
-    return indicator_items(play.codes, section_at_line(play, current_line, slide_index), look,
-                           slide_index, slide_count);
-}
-
 model::RichLine indicator_line(const std::vector<IndicatorItem>& items, double gap)
 {
     // The default gap is one space ending each label, in the label's own
@@ -234,11 +223,6 @@ model::RichLine indicator_line(const std::vector<IndicatorItem>& items, double g
         }
     }
     return line;
-}
-
-std::string format_indicator_markup(const std::vector<IndicatorItem>& items, double gap)
-{
-    return model::format_inline_markup(indicator_line(items, gap));
 }
 
 namespace {

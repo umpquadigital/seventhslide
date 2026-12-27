@@ -88,18 +88,6 @@ struct SectionCursor {
                                                          int slide_index,
                                                          int slide_count);
 
-/// Live indicator content: ``indicator_items`` of ``play`` at
-/// ``section_at_line``.
-[[nodiscard]] std::vector<IndicatorItem> resolve_indicator_items(
-    const IndicatorSections& play,
-    int current_line,
-    int slide_index,
-    int slide_count,
-    const freeform::IndicatorLook& look = {});
-
-/// ``indicator_line`` as inline markup: ``<b>V1</b> <color=#808080>C1</color>``.
-[[nodiscard]] std::string format_indicator_markup(const std::vector<IndicatorItem>& items, double gap);
-
 /**
  * Wall clock text.
  * ``hour24`` is 0-23 local time.

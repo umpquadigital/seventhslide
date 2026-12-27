@@ -411,13 +411,13 @@ QVariantList SlideObjectsSession::build_canvas_objects() const
         // sidebar edits the stored text instead.
         std::string text;
         if (obj.type == freeform::ObjectType::Indicator) {
-            const auto items = scene::resolve_indicator_items(
-                {.codes = sections.codes,
-                 .line_section = sections.cue_section,
-                 .line_to_slide = line_to_slide},
-                cue_index, slide_index, slide_count,
-                canvas::indicator_look(obj));
-            text = scene::format_indicator_markup(items, obj.indicator_gap);
+            const auto at = scene::section_at_line({.codes = sections.codes,
+                                                    .line_section = sections.cue_section,
+                                                    .line_to_slide = line_to_slide},
+                                                   cue_index, slide_index);
+            const auto items = scene::indicator_items(
+                sections.codes, at, canvas::indicator_look(obj), slide_index, slide_count);
+            text = model::format_inline_markup(scene::indicator_line(items, obj.indicator_gap));
         } else if (obj.type == freeform::ObjectType::Clock) {
             text = clock_text(obj).toStdString();
         } else if (obj.type == freeform::ObjectType::Text && obj.cue_linked && doc.line_control
