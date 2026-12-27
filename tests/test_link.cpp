@@ -157,7 +157,7 @@ struct RawPeer {
                                   {"library", library},
                                   {"machine", as},
                                   {"sequence", 1},
-                                  {"seen", nlohmann::json::object()},
+                                  {"seen", invite.invite.seen},
                                   {"time", "2026-01-01T00:00:00Z"},
                                   {"kind", "join"},
                                   {"computer", {{"machine", as}, {"key", me.key.public_key().base64()}, {"name", me.computer}}},

@@ -445,6 +445,7 @@ seventhslide_add_tests(sync
         test_sync_columns.cpp
         test_sync_engine.cpp
         test_sync_laws.cpp
+        test_member_histories.cpp
         test_sync_members.cpp
         test_sync_order.cpp
         test_sync_outbox.cpp
