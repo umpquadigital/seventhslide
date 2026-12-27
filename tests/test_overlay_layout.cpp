@@ -646,8 +646,7 @@ TEST_CASE("A chord line's metrics place each cell and both baselines", "[scene][
     // The approx measurer's fonts: ascent 0.8, descent 0.2, capitals 0.7 of the size.
     ApproxTextMeasurer measurer;
     const SceneTextBoxStyle box{.font_size = 40, .line_height = 1.2};
-    const SceneTextLine line{.chords = seventhslide::layout::parse_chord_line("[G]Amazing [D/F#]it"),
-                             .has_chords = true};
+    const SceneTextLine line{.chords = seventhslide::layout::parse_chord_line("[G]Amazing [D/F#]it")};
     const seventhslide::layout::ChordStyle chords;
 
     const auto m = seventhslide::scene::measure_text_line(line, box, chords, measurer);
@@ -671,8 +670,7 @@ TEST_CASE("Line spacing goes between chord lines, not between a chord and its wo
     ApproxTextMeasurer measurer;
     SceneTextBoxStyle box;
     box.font_size = 40;
-    const SceneTextLine line{.chords = seventhslide::layout::parse_chord_line("[G]Amazing grace"),
-                             .has_chords = true};
+    const SceneTextLine line{.chords = seventhslide::layout::parse_chord_line("[G]Amazing grace")};
     // From the chord baseline to the top of the lyric's capitals.
     auto chord_to_lyric = [](const seventhslide::scene::SceneLineMetrics& m) {
         return m.baseline - 28.0 - m.chord_baseline;
@@ -702,7 +700,7 @@ TEST_CASE("Chords on a line never run into one another", "[scene][metrics][chord
     SceneTextBoxStyle box;
     box.font_size = 40;
     auto measure = [&](std::string_view markup) {
-        const SceneTextLine line{.chords = seventhslide::layout::parse_chord_line(markup), .has_chords = true};
+        const SceneTextLine line{.chords = seventhslide::layout::parse_chord_line(markup)};
         return seventhslide::scene::measure_text_line(line, box, {}, measurer);
     };
 

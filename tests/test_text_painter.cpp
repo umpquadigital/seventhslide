@@ -686,7 +686,7 @@ TEST_CASE("a measured frame paints exactly as paint would measure it", "[render]
     text.box = {.x = 30, .y = 30, .width = 740, .height = 340, .font_size = 40};
     SceneTextLine styled;
     styled.runs = seventhslide::model::parse_inline_markup("Plain <b>bold</b> <i>it</i> <size=60>big</size>");
-    SceneTextLine chords{.chords = parse_chord_line("[G]Amazing [D]grace"), .has_chords = true};
+    SceneTextLine chords{.chords = parse_chord_line("[G]Amazing [D]grace")};
     text.lines = {styled, chords};
 
     OverlayBox box{{40, 40, 300, 300}, {.font_size = 36}};
@@ -806,7 +806,7 @@ TEST_CASE("A box's words paint in its case, and its chords as written", "[render
     const auto body_image = [&](const char* text, TextCase text_case) {
         SceneTextContent content;
         content.box = {.x = 30, .y = 30, .width = 740, .height = 340, .font_size = 40, .text_case = text_case};
-        SceneTextLine chords{.chords = parse_chord_line(text), .has_chords = true};
+        SceneTextLine chords{.chords = parse_chord_line(text)};
         content.lines = {chords};
         seventhslide::scene::measure_text_content(content, measurer);
         return paint_onto_black([&](QPainter& p) { paint_text_content(p, content, {.faces = faces}); });

@@ -395,7 +395,8 @@ void draw_chord_line(QPainter& painter,
 [[nodiscard]] bool metrics_fit(const scene::SceneTextLine& line,
                                const scene::SceneLineMetrics& metrics) noexcept
 {
-    return metrics.x.size() == (line.has_chords ? line.chords.items.size() : line.runs.size());
+    return metrics.x.size()
+        == (line.chords.items.empty() ? line.runs.size() : line.chords.items.size());
 }
 
 /// How far an overlay box's words paint past the box: their shadow.
@@ -482,7 +483,7 @@ void paint_text_content_live(QPainter& painter,
             const auto type = canvas::painted_type(box, line.type);
             const auto font = layout::make_font_style(box, line.type);
             const QColor color = css_color_or(type.color, box_color);
-            if (line.has_chords) {
+            if (!line.chords.items.empty()) {
                 draw_chord_line(p, line.chords, text.chords, m, x, y, faces, font, color, outline,
                                 type.underline);
             } else {

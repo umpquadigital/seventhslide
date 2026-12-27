@@ -87,7 +87,7 @@ json line_json(const SceneTextLine& line)
     if (!wrap.empty()) {
         j["wrap"] = wrap;
     }
-    if (line.has_chords) {
+    if (!line.chords.items.empty()) {
         std::string names;
         for (const auto& item : line.chords.items) {
             if (item.cell.chord) {

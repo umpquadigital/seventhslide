@@ -18,7 +18,7 @@ SceneLineMetrics measure_text_line(const SceneTextLine& line,
     const auto font = layout::make_font_style(box, line.type);
     const double size = font.size_px;
 
-    if (line.has_chords) {
+    if (!line.chords.items.empty()) {
         // The chord row opens up the lyric's line box where its capitals
         // begin: line spacing and the room above the capitals stay above the
         // chords, so chord lines sit as far apart as plain lines do, and each
