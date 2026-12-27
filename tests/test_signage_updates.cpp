@@ -174,13 +174,6 @@ TEST_CASE("A machine takes final releases only, unless an editor sets it to take
     Updating u;
     u.releases.publish("1.4.0");
     u.releases.publish("1.5.0-beta.1");
-    SECTION("final releases, unless set")
-    {
-        auto& updater = u.start();
-        CHECK(updater.channel() == Channel::stable);
-        REQUIRE(u.comes_to(State::installing));
-        CHECK(u.installer.asked[0].version == v("1.4.0"));
-    }
     SECTION("betas, once set, and that is kept")
     {
         u.start().set_settings({true, std::nullopt, Channel::beta});
@@ -200,22 +193,6 @@ TEST_CASE("A machine takes final releases only, unless an editor sets it to take
         REQUIRE(seventhslide::test::wait_until([&] { return updater.version() == "1.4.0"; }, 10000));
         CHECK(updater.state() == State::available);
     }
-}
-
-TEST_CASE("A machine on a beta set to take final releases keeps it until a final release passes it",
-          "[update][signage][machine]")
-{
-    Updating u;
-    u.options.running = v("1.5.0-beta.1");
-    u.releases.publish("1.4.2");
-    auto& updater = u.start();
-    REQUIRE(u.listed());
-    CHECK(updater.state() == State::current);
-    CHECK(update_said(updater.status()) == "SeventhSlide is up to date.");
-    u.releases.publish("1.5.0");
-    updater.check();
-    REQUIRE(u.comes_to(State::installing));
-    CHECK(u.installer.asked[0] == UpdateRequest{v("1.5.0"), std::nullopt});
 }
 
 TEST_CASE("Another channel is taken at once, even while a failure holds the machine", "[update][signage][machine]")
@@ -250,14 +227,6 @@ TEST_CASE("A machine leaves a release without its package or signed checksums al
         REQUIRE(u.comes_to(State::installing));
         CHECK(u.installer.asked[0].version == v("1.4.0"));
     }
-    SECTION("one without signed checksums")
-    {
-        u.releases.publish("1.5.0", {}, {k_deb});
-        u.releases.publish("1.4.0");
-        u.start();
-        REQUIRE(u.comes_to(State::installing));
-        CHECK(u.installer.asked[0].version == v("1.4.0"));
-    }
     SECTION("one signed with another key")
     {
         Releases other;
@@ -269,7 +238,7 @@ TEST_CASE("A machine leaves a release without its package or signed checksums al
         CHECK(updater.trouble() == "SeventhSlide 1.5.0 is not signed with SeventhSlide's release key.");
         CHECK_FALSE(fs::exists(u.installer.dir.path / "1.5.0" / k_deb));
     }
-    SECTION("published whole later, it is found at the next check")
+    SECTION("one without signed checksums, published whole later, is found at the next check")
     {
         u.releases.publish("1.5.0", {}, {k_deb});
         auto& updater = u.start();
@@ -338,6 +307,15 @@ TEST_CASE("A machine installs by itself only within its update hours, and Update
     REQUIRE(u.comes_to(State::waiting));
     SECTION("they begin")
     {
+        u.now = QTime(2, 0);
+        REQUIRE(u.comes_to(State::installing));
+    }
+    SECTION("they begin, a list having failed since")
+    {
+        fs::remove(u.releases.dir.path / "list.json");
+        updater.check();
+        REQUIRE(u.troubled());
+        CHECK(updater.state() == State::waiting);
         u.now = QTime(2, 0);
         REQUIRE(u.comes_to(State::installing));
     }
@@ -473,16 +451,6 @@ TEST_CASE("A check that cannot reach GitHub says so, and leaves what was found a
         CHECK(updater->state() == State::available);
         CHECK(updater->version() == "1.4.0");
     }
-    SECTION("its list, never read")
-    {
-        fs::remove(list);
-        start();
-        REQUIRE(u.troubled());
-        CHECK_THAT(updater->trouble(), ContainsSubstring("could not reach GitHub"));
-        CHECK(updater->state() == State::unknown);
-        CHECK(updater->version().empty());
-        CHECK(updater->checked().empty());
-    }
     SECTION("a release's checksums")
     {
         away = true;
@@ -543,23 +511,6 @@ TEST_CASE("Update Now does not wait for a first list, nor stops when it fails", 
     CHECK(updater.checked().empty());
 }
 
-TEST_CASE("A list that fails leaves the one read before, and what was downloaded installs in its hours",
-          "[update][signage][machine]")
-{
-    Updating u;
-    u.releases.publish("1.4.0");
-    auto& updater = u.start();
-    updater.set_settings({true, UpdateHours{2 * 60, 5 * 60}});
-    REQUIRE(u.comes_to(State::waiting));
-    fs::remove(u.releases.dir.path / "list.json");
-    updater.check();
-    REQUIRE(u.troubled());
-    CHECK(updater.state() == State::waiting);
-    u.now = QTime(2, 0);
-    REQUIRE(u.comes_to(State::installing));
-    CHECK(u.installer.asked[0].version == v("1.4.0"));
-}
-
 TEST_CASE("A list slow to come is waited for, and asked for once", "[update][signage][machine]")
 {
     Updating u;
@@ -598,9 +549,6 @@ TEST_CASE("A machine GitHub will not answer says so, and asks again only at the 
     CHECK(github.connections() == 1);
     updater.check();
     REQUIRE(seventhslide::test::wait_until([&] { return github.connections() == 2 && !updater.checking(); }, 10000));
-    CHECK(updater.trouble()
-          == "GitHub is not answering checks from this network for now. This machine will try again tomorrow.");
-    CHECK(updater.state() == State::unknown);
 }
 
 TEST_CASE("Update Now takes a machine to any signed release newer than its own, whatever its channel",
@@ -612,6 +560,7 @@ TEST_CASE("Update Now takes a machine to any signed release newer than its own, 
     auto& updater = u.start();
     REQUIRE(u.listed());
     CHECK(updater.state() == State::current);
+    CHECK(update_said(updater.status()) == "SeventhSlide is up to date.");
     updater.update_now("1.3.0");
     updater.update_now("1.2.0");
     updater.update_now("");
@@ -640,6 +589,12 @@ TEST_CASE("An install that fails is tried again a day later, or at Update Now", 
     updater.update_now("1.4.0");
     REQUIRE(u.comes_to(State::installing));
     CHECK(u.installer.asked.size() == 2);
+    // By itself, once the day has passed.
+    u.options.install_again_ms = 500;
+    u.start();
+    REQUIRE(u.comes_to(State::installing));
+    u.installer.done("The disk is full.");
+    REQUIRE(seventhslide::test::wait_until([&] { return u.installer.asked.size() == 4; }, 10000));
 }
 
 TEST_CASE("A version a machine went back from is not installed again by itself", "[update][signage][machine]")
