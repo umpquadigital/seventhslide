@@ -135,15 +135,12 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
     return out;
 }
 
-[[nodiscard]] ImportedSong read_song(pugi::xml_node root, std::string_view fallback_title)
+[[nodiscard]] ImportedSong read_song(pugi::xml_node root)
 {
     ImportedSong imported;
     imported.format = SongFormat::OpenSong;
     model::Song& song = imported.song;
     song.title = child_text(root, "title");
-    if (song.title.empty()) {
-        song.title = std::string(fallback_title);
-    }
     for (auto& name : split_names(child_text(root, "author"), true)) {
         song.authors.emplace_back(std::move(name));
     }
@@ -255,22 +252,14 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
             }
         }
     }
-    auto built = builder.finish();
-    song.lyrics = std::move(built.lyrics);
+    song.lyrics = builder.finish().lyrics;
     song.verse_order = presentation_order(child_text(root, "presentation"));
-    if (validate_verse_order(song.verse_order, song.lyrics)) {
-        song.verse_order.clear();
-        imported.warnings.emplace_back("Dropped invalid verse order");
-    }
-    if (song.verse_order.empty()) {
-        song.verse_order = std::move(built.verse_order);
-    }
     return imported;
 }
 
 }  // namespace
 
-std::vector<ImportedSong> read_opensong(std::string_view xml, std::string_view fallback_title)
+std::vector<ImportedSong> read_opensong(std::string_view xml)
 {
     return with_xml_errors<SongXmlError>([&] {
         const auto doc = load_xml(xml, pugi::parse_default, pugi::encoding_utf8);
@@ -278,7 +267,7 @@ std::vector<ImportedSong> read_opensong(std::string_view xml, std::string_view f
         if (xml_local_name(root.name()) != "song") {
             throw SongXmlError("Not an OpenSong song: its root is not <song>");
         }
-        return std::vector<ImportedSong>{read_song(root, fallback_title)};
+        return std::vector<ImportedSong>{read_song(root)};
     });
 }
 

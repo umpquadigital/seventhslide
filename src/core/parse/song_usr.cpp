@@ -41,7 +41,7 @@ namespace {
 
 }  // namespace
 
-std::vector<ImportedSong> read_songselect_usr(std::string_view text, std::string_view fallback_title)
+std::vector<ImportedSong> read_songselect_usr(std::string_view text)
 {
     ImportedSong imported;
     imported.format = SongFormat::SongSelectUsr;
@@ -80,9 +80,6 @@ std::vector<ImportedSong> read_songselect_usr(std::string_view text, std::string
         } else if (key == "Words") {
             words = std::move(value);
         }
-    }
-    if (song.title.empty()) {
-        song.title = std::string(fallback_title);
     }
     if (!admin.empty()) {
         song.copyright += (song.copyright.empty() ? "" : " ") + ("(Admin. by " + admin + ")");

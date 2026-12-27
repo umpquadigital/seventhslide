@@ -94,9 +94,7 @@ private:
 
 }  // namespace
 
-std::vector<ImportedSong> read_lyrics_text(std::string_view text,
-                                           std::string_view fallback_title,
-                                           bool songselect)
+std::vector<ImportedSong> read_lyrics_text(std::string_view text, bool songselect)
 {
     const auto lines = split_lines(text);
     ImportedSong imported;
@@ -117,9 +115,6 @@ std::vector<ImportedSong> read_lyrics_text(std::string_view text,
             song.title = std::string(first);
             ++i;
         }
-    }
-    if (song.title.empty()) {
-        song.title = std::string(fallback_title);
     }
 
     BodyReader body;

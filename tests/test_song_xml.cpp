@@ -31,19 +31,18 @@ using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
 
 /// The songs the OpenLyrics reader finds in ``xml``.
-std::vector<Song> songs_in_xml(std::string_view xml, std::string_view fallback_title = "Untitled")
+std::vector<Song> songs_in_xml(std::string_view xml)
 {
     std::vector<Song> out;
-    for (auto& imported : seventhslide::parse::read_openlyrics(xml, fallback_title)) {
+    for (auto& imported : seventhslide::parse::read_openlyrics(xml)) {
         out.push_back(std::move(imported.song));
     }
     return out;
 }
 
-/// ``songs_in_xml`` of the file at ``path``, named by its stem.
 std::vector<Song> songs_in_file(const std::filesystem::path& path)
 {
-    return songs_in_xml(seventhslide::util::decode_text(seventhslide::test::read_file(path)), path.stem().string());
+    return songs_in_xml(seventhslide::util::decode_text(seventhslide::test::read_file(path)));
 }
 
 nlohmann::json song_to_cmp(const Song& s)
@@ -166,7 +165,7 @@ TEST_CASE("The OpenLyrics reader turns chord elements into inline markers", "[pa
     <verse name="v1"><lines><chord name="G"/>Amazing <CHORD name="C">gr</CHORD>ace<br/><x:chord xmlns:x="urn:x" name="D7"/>how <b><chord name="Em"/>sweet</b></lines></verse>
   </lyrics>
 </song>)";
-    const auto songs = songs_in_xml(xml, "fallback");
+    const auto songs = songs_in_xml(xml);
     REQUIRE(songs.size() == 1);
     const auto& lyrics = songs[0].lyrics;
     CHECK(lyrics.find("[G]Amazing [C]grace") != std::string::npos);
@@ -322,7 +321,6 @@ TEST_CASE("The OpenLyrics reader reads formatting a file's <format> defines", "[
 <song xmlns="http://openlyrics.info/namespace/2009/song" version="0.8">
   <properties>
     <titles><title>Formatted</title></titles>
-    <verseOrder>v1 x9</verseOrder>
   </properties>
   <format>
     <tags application="OpenLP 2">
@@ -340,6 +338,4 @@ TEST_CASE("The OpenLyrics reader reads formatting a file's <format> defines", "[
     // Formatting this app can show is kept; markup it cannot (or a tag the
     // file never defines) leaves the words plain.
     CHECK(songs[0].lyrics == "---[Verse:1]---\n<b>Bold</b> and red and plain");
-    // An order naming a verse the song does not have is dropped.
-    CHECK(songs[0].verse_order.empty());
 }

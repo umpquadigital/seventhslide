@@ -244,6 +244,8 @@ TEST_CASE("validate_verse_order and blank lines", "[parse][lyrics]")
     REQUIRE_FALSE(validate_verse_order("th2 t1 v1", lyrics).has_value());
     // A section letter selects its verse.
     REQUIRE_FALSE(validate_verse_order("v1a c1b", lyrics).has_value());
+    // A section of no known type is misc.
+    REQUIRE_FALSE(validate_verse_order("misc", "---[Refrain]---\nA").has_value());
     const auto bad = validate_verse_order("v1 v9", lyrics);
     REQUIRE(bad.has_value());
     // The codes the song has are named as such.
