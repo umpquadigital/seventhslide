@@ -454,6 +454,22 @@ TEST_CASE("A downloaded file is checked again before it is installed", "[app-upd
     CHECK(fs::is_empty(f.tmp.path / "updates"));
 }
 
+TEST_CASE("A download agreed to is installed though a newer release was found since", "[app-updater]")
+{
+    Fixture f;
+    REQUIRE(f.check().first);
+    REQUIRE(f.download().first);
+    f.sign("v9.0.0", "9.0.0", {k_deb});
+    f.list(one_release(11));
+    REQUIRE(f.check().first);
+    REQUIRE(f.updater.latestVersion() == QStringLiteral("9.0.0"));
+    // Changed where it waits, so that nothing is installed here.
+    write_file(f.tmp.path / "updates" / k_deb, "something else");
+    f.updater.install();
+    CHECK(f.updater.status() == QStringLiteral("Checking the download…"));
+    CHECK(f.outcome().second.contains(QStringLiteral("changed since it was checked")));
+}
+
 TEST_CASE("Starting removes what an earlier run downloaded, and checks nothing with checks switched off",
           "[app-updater]")
 {

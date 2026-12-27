@@ -515,7 +515,7 @@ void AppUpdater::on_download_done(const Target& target, VerifiedDownload::Outcom
 
 void AppUpdater::install()
 {
-    if (busy() || !downloaded_ || !downloaded()) {
+    if (busy() || !downloaded_) {
         return;
     }
     // The file sat in a folder this user can write to since it was checked:
