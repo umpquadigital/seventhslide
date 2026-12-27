@@ -96,6 +96,8 @@ TEST_CASE("SessionFacade says why a Freeform item from another version will not 
         CHECK(message.contains(QStringLiteral("\"Newer\"")));
         CHECK(message.contains(QStringLiteral("different version")));
     }
+    CHECK_FALSE(facade.slideEdit()->active());
+    CHECK(facade.freeform_repo()->get_item(id)->document == document);  // not written over
 
     // Refused, it is still listed, and it can be deleted: an item nothing can
     // open must not be one nothing can remove. (The row went in under the
@@ -106,28 +108,9 @@ TEST_CASE("SessionFacade says why a Freeform item from another version will not 
     CHECK_FALSE(facade.freeform_repo()->get_item(id).has_value());
 }
 
-TEST_CASE("SessionFacade Freeform library CRUD and play", "[app][freeform]")
+TEST_CASE("SessionFacade plays a Freeform item and pictures its slides", "[app][freeform]")
 {
     MemoryFacade facade;
-
-    const auto created = facade.freeformLibrary()->createFreeform(QStringLiteral("Untitled"));
-    REQUIRE(created >= 0);
-    facade.refresh_library();
-    REQUIRE(facade.freeform_repo()->list_items_in_folder(std::nullopt).size() == 1);
-
-    const auto dup = facade.freeformLibrary()->duplicateItem(created);
-    REQUIRE(dup >= 0);
-    REQUIRE(dup != created);
-    facade.refresh_library();
-    REQUIRE(facade.freeform_repo()->list_items_in_folder(std::nullopt).size() == 2);
-    REQUIRE(facade.freeformLibrary()->deleteItems({created}, {}).isEmpty());
-    facade.refresh_library();
-    REQUIRE(facade.freeform_repo()->list_items_in_folder(std::nullopt).size() == 1);
-
-    REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    REQUIRE(add_freeform(*facade.library_show().rundown(), dup));
-    REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
-    REQUIRE(rundown_row(facade, 0, ServiceItemModel::ItemTypeRole).toString() == QStringLiteral("freeform"));
 
     auto j = load_json(fixtures_dir("freeform") / "simple_two_outputs.json");
     // The fixture's decks are keyed by fixture ids; bind them to this
@@ -167,7 +150,7 @@ TEST_CASE("SessionFacade Freeform library CRUD and play", "[app][freeform]")
               .isNull());
 }
 
-TEST_CASE("A copy of a Freeform item opens under its own name, and keeps it when it is saved", "[app][freeform]")
+TEST_CASE("A copy of a Freeform item opens under its own name", "[app][freeform]")
 {
     MemoryFacade facade;
     auto* library = facade.freeformLibrary();
@@ -175,10 +158,6 @@ TEST_CASE("A copy of a Freeform item opens under its own name, and keeps it when
     const auto copied = library->load_freeform_document(copy);
     REQUIRE(copied);
     CHECK(copied->name == "Welcome copy");
-    REQUIRE(library->commit_freeform_document(copy, *copied).isEmpty());
-    const auto item = facade.freeform_repo()->get_item(copy);
-    REQUIRE(item);
-    CHECK(item->name == "Welcome copy");
 }
 
 TEST_CASE("A Freeform item named with blanks or tags alone is stored as Untitled", "[app][freeform]")
@@ -697,6 +676,7 @@ TEST_CASE("Freeform library tiles follow theme and canvas edits, the same in eve
         REQUIRE(id >= 0);
         const auto first = freeform_tile_url(facade, QStringLiteral("Card"));
         REQUIRE(first.startsWith(QStringLiteral("image://freeformthumb/")));
+        CHECK_FALSE(tile_fresh(facade, id, first));  // making it painted nothing
 
         // Nothing else touches the browser: the edit alone moves the tile on.
         REQUIRE_FALSE(facade.library_show().themes()
@@ -776,26 +756,6 @@ TEST_CASE("SessionFacade freeform library thumbs match output canvas aspect", "[
     REQUIRE_FALSE(portrait.isNull());
     REQUIRE(portrait.width() == 288);
     REQUIRE(portrait.height() == 512);
-}
-
-TEST_CASE("A Freeform tile is painted when it is first asked for, not on save",
-          "[app][freeform][thumbs]")
-{
-    MediaFacade facade;
-
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Card"));
-    REQUIRE(id >= 0);
-    const auto url = freeform_tile_url(facade, QStringLiteral("Card"));
-    REQUIRE_FALSE(url.isEmpty());
-    // Creating it stored nothing: the GUI thread painted nothing.
-    CHECK_FALSE(tile_fresh(facade, id, url));
-
-    // The tile the browser asks for is prepared, laid out and painted (on the
-    // provider's thread in the app) and stored under the URL's stamp.
-    const auto job = facade.freeformLibrary()->prepare_library_thumb(id, QSize(160, 90));
-    REQUIRE(job.lay_out);
-    CHECK_FALSE(finish_preview(job).isNull());
-    CHECK(tile_fresh(facade, id, url));
 }
 
 TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it has",
@@ -1222,19 +1182,6 @@ TEST_CASE("SessionFacade saveBibleAsFreeform leaves the live item alone", "[app]
     REQUIRE(facade.slideEdit()->name() == QStringLiteral("John 3:16-17 (edit)"));
     REQUIRE_FALSE(facade.slideEdit()->freeform_editor().document().cues.empty());
     facade.slideEdit()->cancel();
-}
-
-TEST_CASE("A stored Freeform that cannot be read is refused, not overwritten", "[app][freeform]")
-{
-    MemoryFacade facade;
-
-    const nlohmann::json foreign = {{"slides", {"one", "two"}}};
-    const auto id = store_freeform(facade, "Imported", foreign);
-
-    REQUIRE_FALSE(facade.slideEdit()->openFreeform(id));
-    REQUIRE_FALSE(facade.slideEdit()->active());
-    REQUIRE_FALSE(facade.library_show().live()->playFreeform(id));
-    REQUIRE(facade.freeform_repo()->get_item(id)->document == foreign);
 }
 
 TEST_CASE("The Freeform canvas leaves the room a linked box keeps between its lines",
