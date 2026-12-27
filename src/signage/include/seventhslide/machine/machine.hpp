@@ -78,7 +78,6 @@ inline constexpr int k_hardware_look_ms = 60 * 1000;
 inline constexpr int k_progress_ms = 1000;
 /// How long after a program could not play it is tried again.
 inline constexpr int k_play_again_ms = 5 * 60 * 1000;
-/// The shortest PIN taken.
 inline constexpr std::size_t k_shortest_pin = 4;
 
 /// The program a machine plays, as it was sent.
@@ -251,7 +250,6 @@ private:
     void now_playing(Playing now);
     /// ``send``, a Stop of ``uid``, was taken: it plays nothing.
     void stop_asked(const std::string& uid, const signage::Send& send);
-    /// What member ``machine`` of ``uid`` is called on its list.
     [[nodiscard]] std::string member_name(const std::string& uid, const std::string& machine) const;
     /// Throws when the file is there and cannot be used: linked to none, it
     /// would be written over.

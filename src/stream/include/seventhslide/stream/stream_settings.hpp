@@ -85,8 +85,6 @@ struct StreamSettings {
 /// again: the nearer two pictures are, the more alike.
 [[nodiscard]] int auto_bitrate_kbps(VideoCodec codec, StreamPreset preset, int width, int height,
                                     double frame_rate = k_frame_rate);
-/// The bitrate ``settings`` streams at for ``width`` x ``height`` at
-/// ``frame_rate``.
 [[nodiscard]] int bitrate_kbps(const StreamSettings& settings, int width, int height,
                                double frame_rate = k_frame_rate);
 

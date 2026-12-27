@@ -200,7 +200,8 @@ public:
                      std::string_view output_id,
                      float target,
                      std::chrono::milliseconds over);
-    /// Every level ``source`` has, at ``level`` at once.
+    /// Set ``source``'s level on every output at once, those with a level of
+    /// their own included.
     void set_source_level(AudioSource* source, float level);
     /// ``source``'s level on output ``output_id`` now; with an empty
     /// ``output_id``, what its stack's strip hears it at (the loudest output

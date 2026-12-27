@@ -9,12 +9,7 @@
 // system's default, as Listen plays on: an unplugged projector's sound must
 // not come out of the operator's speakers.
 //
-// A SoundLayout puts the mix on a pair or a single channel of a
-// multi-channel interface, mono or not, and holds it back by a delay (a ring
-// after the DriftBuffer, which keeps its own 40 ms). A layout on the first
-// pair opens the device in stereo, as the default does, and the system maps
-// it to the device's channels; any other opens it with all its own channels
-// and writes silence to the rest.
+// A SoundLayout's delay comes on top of the 40 ms the DriftBuffer keeps.
 
 #include "seventhslide/audio/audio_engine.hpp"
 #include "seventhslide/audio/drift_buffer.hpp"
