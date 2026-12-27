@@ -19,13 +19,14 @@
 
 namespace seventhslide::test {
 
-/// A picture whose pixels all but never match their neighbours.
-[[nodiscard]] inline QImage test_pattern(int w, int h)
+/// A picture whose pixels all but never match their neighbors: the ``n``th of a
+/// run, no two of them alike.
+[[nodiscard]] inline QImage test_pattern(int w, int h, int n = 0)
 {
     QImage img(w, h, QImage::Format_RGB32);
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
-            img.setPixel(x, y, qRgb((x * 7) & 255, (y * 3) & 255, (x ^ y) & 255));
+            img.setPixel(x, y, qRgb((x * 7 + n * 40) & 255, (y * 3) & 255, (x ^ (y + n)) & 255));
         }
     }
     return img;

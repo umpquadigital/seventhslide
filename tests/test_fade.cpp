@@ -502,11 +502,6 @@ SceneFrame video_frame(const std::string& source)
     return frame;
 }
 
-QImage solid_picture(Qt::GlobalColor color)
-{
-    return solid_image({200, 100}, QColor(color), QImage::Format_RGB32);
-}
-
 }  // namespace
 
 TEST_CASE("Another item's video fades out showing its own pictures", "[render][transition][video]")
@@ -518,7 +513,7 @@ TEST_CASE("Another item's video fades out showing its own pictures", "[render][t
     REQUIRE(presenter.present(seventhslide::scene::share_frame(video_frame("content 1"))));
     // The video's player hands in its pictures under its own source, and goes
     // on doing so while it plays out over the change.
-    presenter.set_source_frames({{"content 1", {solid_picture(Qt::red), {}}}});
+    presenter.set_source_frames({{"content 1", {solid_image({200, 100}, Qt::red), {}}}});
     // The song comes in.
     REQUIRE(presenter.present(seventhslide::scene::share_frame(song)));
     REQUIRE(presenter.is_fading());
@@ -540,8 +535,8 @@ TEST_CASE("One video gives way to another on a stack, both moving", "[render][tr
     seventhslide::render::ScenePresenter presenter;
     REQUIRE(presenter.present(seventhslide::scene::share_frame(video_frame("content 1"))));
     // Both items' players hand in their pictures: the one going plays out.
-    presenter.set_source_frames({{"content 1", {solid_picture(Qt::red), {}}},
-                                 {"content 2", {solid_picture(Qt::blue), {}}}});
+    presenter.set_source_frames({{"content 1", {solid_image({200, 100}, Qt::red), {}}},
+                                 {"content 2", {solid_image({200, 100}, Qt::blue), {}}}});
     REQUIRE(presenter.present(seventhslide::scene::share_frame(video_frame("content 2"))));
     REQUIRE(presenter.is_fading());
 
