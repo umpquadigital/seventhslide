@@ -83,6 +83,7 @@
 using namespace seventhslide::test::rundown_adds;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::InOwnFolder;
+using seventhslide::test::MediaFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::cell;
 using seventhslide::test::insert_song;
@@ -3187,7 +3188,7 @@ TEST_CASE("Bridge: a stream's passphrase is never sent, and its id still names i
 TEST_CASE("Bridge: a live source's still and a web page's are thumbnails",
           "[app][remote][bridge][live]")
 {
-    MemoryFacade facade;
+    MediaFacade facade;
     seventhslide::test::FakeLiveReceivers receivers{facade};
     auto* live = facade.liveLibrary();
     live->set_finder([] {
@@ -3203,6 +3204,14 @@ TEST_CASE("Bridge: a live source's still and a web page's are thumbnails",
     CHECK(still.ok);
     CHECK(still.mime == "image/jpeg");
     CHECK_FALSE(bridge.thumb({.kind = "live-source", .name = "ndi:Nothing"}).encode);
+
+    auto* web = facade.webLibrary();
+    const auto id = save_page(facade, QStringLiteral("https://example.com/"));
+    seventhslide::test::save_picture(web->thumbs().path_of(*web->repo()->get_item(id)), {512, 288}, Qt::red);
+    const auto page =
+        bridge.thumb({.kind = "web-page", .name = record_uid(facade, "web_pages", id), .width = 160});
+    REQUIRE(page.encode);
+    CHECK(page.encode().mime == "image/jpeg");
 
     // A page that names nothing has no still.
     CHECK_FALSE(bridge.thumb({.kind = "web-page", .name = k_unknown_uid}).encode);
