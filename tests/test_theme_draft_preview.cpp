@@ -33,6 +33,8 @@ namespace th = seventhslide::test;
 
 namespace {
 
+ApproxTextMeasurer measurer;
+
 /// The theme draft of ``style``, whose flat body keys (when it has no element
 /// model) describe the design: a gallery card's, or with ``stage`` the
 /// designer's, which leaves out the element ``typing`` names. ``context`` is
@@ -47,7 +49,6 @@ namespace {
         design = seventhslide::theme::element_context_from_string(context);
         REQUIRE(seventhslide::theme::to_string(*design) == context);
     }
-    ApproxTextMeasurer measurer;
     return seventhslide::scene::build_theme_draft_frame(
         th::flat_style(style), design, measurer, seventhslide::geom::k_reference_canvas.width,
         seventhslide::geom::k_reference_canvas.height, "preview", stage, typing);
@@ -123,7 +124,6 @@ TEST_CASE("theme draft song sample paints text + chrome", "[theme][draft_preview
         {"background_type", "color"},
         {"background_color", "#112233"},
     };
-    ApproxTextMeasurer measurer;
     const auto frame = seventhslide::scene::build_theme_draft_frame(
         designed(style, {{ElementContext::Song, th::indicator_element()}}),
         ElementContext::Song, measurer, 1280, 720);
@@ -439,7 +439,6 @@ TEST_CASE("theme draft honors the element switches", "[theme][draft_preview][sho
 // builder, so follow-line roles, re-wraps, and verse gaps cannot drift apart.
 TEST_CASE("theme draft song rows are the audience frame's rows", "[theme][draft_preview]")
 {
-    ApproxTextMeasurer measurer;
     const nlohmann::json style{
         {"font_size", 48},     {"width_px", 420},        {"height_px", 900},
         {"follow_lines", 1},   {"active_line", {{"size", 60}}},
@@ -535,7 +534,6 @@ TEST_CASE("A media design's draft places its area as a frame that plays does",
     oc.name = "Main";
     th::use_design(oc, set);
     auto in = seventhslide::test::input_for(seventhslide::model::ContentKind::Image, {oc});
-    ApproxTextMeasurer measurer;
     const auto built = seventhslide::build::build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
     seventhslide::scene::SceneExtras extras;
@@ -601,7 +599,6 @@ TEST_CASE("A theme's card shows the organization's name", "[theme][draft_preview
     box.object.id = "te_name";
     const auto style = designed({{"font_size", 36}},
                                 {{ElementContext::Song, box}, {ElementContext::Image, box}});
-    ApproxTextMeasurer measurer;
     const auto card = [&](ElementContext context, std::string_view name) {
         const auto frame = seventhslide::scene::build_theme_draft_frame(
             style, context, measurer, 1920, 1080, "Main", false, {}, name);

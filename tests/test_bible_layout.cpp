@@ -35,6 +35,8 @@ using seventhslide::test::LenTextMeasurer;
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
 
+LenTextMeasurer measurer;
+
 ResolvedTheme theme_from_geom(const json& g, bool show_nums = false)
 {
     return seventhslide::test::resolved_from_flat({
@@ -84,7 +86,6 @@ std::vector<std::string> slide_texts(const BibleOutputSlides& built)
 TEST_CASE("A verse's chunks match the golden fixture", "[layout][bible]")
 {
     const auto doc = load_json(fixtures_dir("layout") / "bible_chunk.expected.json");
-    LenTextMeasurer measurer;
 
     for (const auto& c : doc.at("chunk_verse")) {
         INFO(c.at("id").get<std::string>());
@@ -104,7 +105,6 @@ TEST_CASE("A verse's chunks match the golden fixture", "[layout][bible]")
 TEST_CASE("build_bible_slides_for_output matches the golden fixture", "[layout][bible]")
 {
     const auto doc = load_json(fixtures_dir("layout") / "bible_chunk.expected.json");
-    LenTextMeasurer measurer;
 
     for (const auto& c : doc.at("build_slides")) {
         INFO(c.at("id").get<std::string>());
@@ -125,7 +125,6 @@ TEST_CASE("build_bible_slides_for_output matches the golden fixture", "[layout][
 TEST_CASE("plan_bible_chunks matches the golden fixture", "[layout][bible]")
 {
     const auto doc = load_json(fixtures_dir("layout") / "bible_chunk.expected.json");
-    LenTextMeasurer measurer;
 
     for (const auto& c : doc.at("plan")) {
         INFO(c.at("id").get<std::string>());
@@ -156,7 +155,6 @@ TEST_CASE("plan_bible_chunks matches the golden fixture", "[layout][bible]")
 
 TEST_CASE("build_bible_slides empty plan yields blank slide", "[layout][bible]")
 {
-    LenTextMeasurer measurer;
     ResolvedTheme oc = theme_from_geom(json{{"w", 40}, {"h", 40}, {"size", 10}});
     const auto built = build_bible_slides_for_output(oc, BibleChunkPlan{}, measurer);
     REQUIRE(built.slides.size() == 1);
@@ -166,7 +164,6 @@ TEST_CASE("build_bible_slides empty plan yields blank slide", "[layout][bible]")
 
 TEST_CASE("run-on bible verses join a slide only when the whole verse fits", "[layout][bible][fluid]")
 {
-    LenTextMeasurer measurer;
     // A 10px font at 1.2 line height makes 12px rows, so the box holds one 20-wide row.
     ResolvedTheme oc = theme_from_geom(json{{"w", 20}, {"h", 12}, {"size", 10}});
     const auto plan = plan_of(1, {
@@ -202,7 +199,6 @@ TEST_CASE("run-on bible verses join a slide only when the whole verse fits", "[l
 
 TEST_CASE("A verse without words shows nothing where its number is hidden", "[layout][bible]")
 {
-    LenTextMeasurer measurer;
     const ResolvedTheme oc = theme_from_geom(json{{"w", 20}, {"h", 12}, {"size", 10}});
     const auto plan = plan_of(3, {{16, {"3:16 aa"}}, {17, {"3:17 "}}, {18, {"3:18 bb"}}});
     const std::vector<std::string> shown{"aa", "", "bb"};
@@ -213,7 +209,6 @@ TEST_CASE("A verse without words shows nothing where its number is hidden", "[la
 
 TEST_CASE("run-on bible verses fill the tail of a split verse", "[layout][bible][fluid]")
 {
-    LenTextMeasurer measurer;
     ResolvedTheme oc = theme_from_geom(json{{"w", 20}, {"h", 12}, {"size", 10}});
     oc.behavior.bible_fluid_verses = true;
     const auto plan = plan_of(1, {
@@ -242,7 +237,6 @@ TEST_CASE("bible citation markers are whole listed words", "[layout][bible][cita
 
 TEST_CASE("bible text measurer budgets every citation in a row", "[layout][bible][citation]")
 {
-    LenTextMeasurer measurer;
     FontStyle box;
     box.size_px = 10;
     seventhslide::model::TextStyle look;
@@ -303,7 +297,6 @@ TEST_CASE("An upcoming lines box shows a passage's verses after the slide",
 TEST_CASE("A passage laid out shows its next verses as its slides carry them",
           "[layout][bible][upcoming]")
 {
-    LenTextMeasurer measurer;
     const bool shown = GENERATE(false, true);
     const bool fluid = GENERATE(false, true);
     // A short box, so verses are cut across slides and run on together.
