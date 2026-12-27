@@ -311,13 +311,8 @@ void collect_by_local_name(pugi::xml_node root,
 
 [[nodiscard]] std::string strip_verse_part_suffix(std::string rest)
 {
-    if (rest.size() >= 2) {
-        const char last = rest.back();
-        const char prev = rest[rest.size() - 2];
-        if (util::is_alpha(last)
-            && util::is_digit(prev)) {
-            rest.pop_back();
-        }
+    if (rest.size() >= 2 && util::is_alpha(rest.back()) && util::is_digit(rest[rest.size() - 2])) {
+        rest.pop_back();
     }
     return rest;
 }

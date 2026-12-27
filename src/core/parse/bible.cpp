@@ -141,10 +141,8 @@ namespace {
 
 [[nodiscard]] ParsedBible parse_bytes(std::string_view data)
 {
-    // UTF-16 and UTF-32 pugixml reads by their byte order mark, or by the NUL
-    // beside the first '<'; it reads UTF-8 as it is, or as its XML
-    // declaration says. Other bytes that are not UTF-8 are read as song files
-    // are (``util::decode_text``: Windows-1252).
+    // pugixml reads UTF-16, UTF-32 and UTF-8 itself; anything else is decoded
+    // first.
     std::string decoded;
     auto encoding = pugi::encoding_auto;
     if (!is_wide_text(data) && !util::is_valid_utf8(data)) {
@@ -322,23 +320,10 @@ using Fold = std::string (*)(std::string_view);
 /// run, so a run without a limit could exhaust the stack.
 constexpr std::size_t k_max_reference_bytes = 1024;
 
-// Trailing chapter[:verse[-verse]] (en-dash normalized to '-' before match).
+// Trailing chapter[:verse[-verse]].
 const std::regex k_ref_re(
     R"((\d+)(?:\s*[:.]\s*(\d+)(?:\s*-\s*(\d+))?)?\s*$)",
     std::regex::ECMAScript);
-
-[[nodiscard]] std::string normalize_ref_dashes(std::string s)
-{
-    // UTF-8 en-dash U+2013 -> ASCII hyphen (std::regex is byte-oriented).
-    for (;;) {
-        const auto pos = s.find("\xE2\x80\x93");
-        if (pos == std::string::npos) {
-            break;
-        }
-        s.replace(pos, 3, "-");
-    }
-    return s;
-}
 
 /// ``token``'s book among ``books``, by their names as ``fold`` keeps them:
 /// exact, then through the alias table, then by a unique prefix. A name two
@@ -445,9 +430,6 @@ std::optional<std::string> resolve_bible_book(const std::vector<std::string>& bo
 std::vector<std::string> suggest_bible_books(const std::vector<std::string>& books,
                                              std::string_view token)
 {
-    if (token.empty() || books.empty()) {
-        return {};
-    }
     auto out = suggest_folded(books, token, fold_book);
     // As resolve_bible_book matches a token typed in ASCII.
     if (out.empty() && util::is_ascii(token)) {
@@ -464,7 +446,8 @@ std::optional<model::BibleRef> parse_bible_reference(
     if (trimmed.size() > k_max_reference_bytes) {
         return std::nullopt;
     }
-    const std::string typed = normalize_ref_dashes(std::string(trimmed));
+    // An en dash as a hyphen: std::regex reads bytes.
+    const std::string typed = util::replace_all(trimmed, "\xE2\x80\x93", "-");
     std::smatch m;
     if (!std::regex_search(typed, m, k_ref_re)) {
         return std::nullopt;

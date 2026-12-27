@@ -32,7 +32,6 @@ struct Section {
     // The first ']' at or after the last label searched from. Labels only
     // start further on, so each byte is searched for a ']' once.
     std::size_t bracket = 0;
-    bool bracket_known = false;
     while (search < lyrics.size()) {
         const auto open = lyrics.find(k_open, search);
         if (open == std::string_view::npos) {
@@ -41,9 +40,8 @@ struct Section {
         const auto label_start = open + k_open.size();
         // A label holds no ']', so it ends at the first ']' after it, and
         // that one must start "]---\n".
-        if (!bracket_known || bracket < label_start) {
+        if (bracket < label_start) {
             bracket = lyrics.find(']', label_start);
-            bracket_known = true;
         }
         if (bracket == std::string_view::npos) {
             break;
@@ -261,11 +259,6 @@ VerseLabel verse_label_from_code(std::string_view code)
         number = util::parse_leading_int(base.substr(1)).value_or(k_max_verse_number);
     }
     return {.type = std::string(found->name), .number = clamp_verse_number(number)};
-}
-
-std::string verse_indicator_text(std::string_view type, int number)
-{
-    return util::to_upper(verse_code_from_label(type, number));
 }
 
 std::string label_to_code(std::string_view label)
@@ -572,11 +565,7 @@ std::string number_titles(std::string_view verse_order)
 
 std::vector<std::string> verse_order_tokens(std::string_view order)
 {
-    std::vector<std::string> out;
-    for (const auto token : util::split_ws(order)) {
-        out.push_back(util::to_upper(token));
-    }
-    return out;
+    return util::split_words(util::to_upper(order));
 }
 
 }  // namespace seventhslide::parse

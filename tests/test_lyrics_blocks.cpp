@@ -43,7 +43,6 @@ TEST_CASE("verse label/code round-trip for editor types", "[parse][lyrics]")
     using seventhslide::parse::canonicalize_verse_type;
     using seventhslide::parse::clamp_verse_number;
     using seventhslide::parse::verse_code_from_label;
-    using seventhslide::parse::verse_indicator_text;
     using seventhslide::parse::verse_label_from_code;
 
     REQUIRE(canonicalize_verse_type("verse") == "Verse");
@@ -54,7 +53,6 @@ TEST_CASE("verse label/code round-trip for editor types", "[parse][lyrics]")
     REQUIRE(clamp_verse_number(100) == 99);
 
     REQUIRE(verse_code_from_label("", 3).empty());
-    REQUIRE(verse_indicator_text("", 1).empty());
 
     const auto v1 = verse_label_from_code("v1");
     REQUIRE(v1.type == "Verse");
@@ -277,7 +275,6 @@ TEST_CASE("verse type table drives codes and labels", "[parse][lyrics]")
     REQUIRE(parse::verse_type_for_code('x') == nullptr);
     REQUIRE(parse::verse_code_from_label(" chorus ", 0) == "c1");
     REQUIRE(parse::verse_code_from_label("Bridge", 250) == "b99");
-    REQUIRE(parse::verse_indicator_text("Pre-Chorus", 2) == "P2");
 }
 
 TEST_CASE("labelled_verses splits lyrics the way the song editor edits them", "[parse][lyrics]")
