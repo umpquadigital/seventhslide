@@ -178,7 +178,7 @@ public:
     /// request id at once, and ``assetUploadFinished`` reports that id exactly
     /// once, from the event loop. The theme is unchanged until then.
     /// ``draft``: the file is copied in but the saved theme is left as it
-    /// is; ``assetDrafted`` gives its URL for an editor's unsaved theme, and
+    /// is; the signal gives its URL for an editor's unsaved theme, and
     /// ``prune_assets`` takes it away again if that is not saved.
     qint64 upload_asset(const QString& output_name,
                         const QString& theme_id,
@@ -280,10 +280,9 @@ signals:
     /// SessionFacade forwards it to the shell.
     void errorOccurred(const QString& message);
     /// The upload ``upload_asset`` returned ``requestId`` for is over. ``error``
-    /// is empty when the slot now shows the file.
-    void assetUploadFinished(qint64 requestId, const QString& error);
-    /// A draft upload's file is in place at ``url``; just before it finishes.
-    void assetDrafted(qint64 requestId, const QString& url);
+    /// is empty when the slot now shows the file, or, for a draft upload, the
+    /// file is in place at ``url``.
+    void assetUploadFinished(qint64 requestId, const QString& error, const QString& url);
     void assetCopyChanged();
     /// A theme on an output was edited in place and the outputs saved: the
     /// application rebuilds what is live.

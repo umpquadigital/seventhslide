@@ -43,12 +43,6 @@ void SlideThemeSession::follow()
 {
     connect(owner_.themes_, &ThemeController::assetUploadFinished, this,
             &SlideThemeSession::on_asset_upload_finished);
-    connect(owner_.themes_, &ThemeController::assetDrafted, this,
-            [this](qint64 request_id, const QString& url) {
-                if (request_id == pending_upload_) {
-                    pending_url_ = url;
-                }
-            });
 }
 
 QString SlideThemeSession::setTags(const QStringList& tags)
@@ -169,7 +163,6 @@ void SlideThemeSession::uploadAsset(const QString& slot, const QString& local_pa
         owner_.themes_->drop_draft_upload(pending_upload_);
     }
     pending_slot_ = slot;
-    pending_url_.clear();
     // Into the draft only: the saved theme changes when it is saved, and a
     // copy not kept goes when the editor closes.
     pending_upload_ =
@@ -187,14 +180,14 @@ QString SlideThemeSession::clearAsset(const QString& slot)
     return put_asset_slot(slot, {});
 }
 
-void SlideThemeSession::on_asset_upload_finished(qint64 request_id, const QString& error)
+void SlideThemeSession::on_asset_upload_finished(qint64 request_id, const QString& error,
+                                                 const QString& url)
 {
     if (request_id != pending_upload_) {
         return;
     }
     pending_upload_ = -1;
     const QString slot = std::exchange(pending_slot_, QString());
-    const QString url = std::exchange(pending_url_, QString());
     const QString refused = error.isEmpty() ? put_asset_slot(slot, url) : error;
     if (!refused.isEmpty()) {
         emit owner_.errorOccurred(refused);
