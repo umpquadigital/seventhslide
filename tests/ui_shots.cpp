@@ -2548,6 +2548,8 @@ std::vector<Scene> output_scenes()
                      set(dests, "shown", false);
                      const QVariantMap bmd{{QStringLiteral("id"), QStringLiteral("b1")},
                                            {QStringLiteral("type"), QStringLiteral("bmd")},
+                                           {QStringLiteral("label"), QStringLiteral("Blackmagic")},
+                                           {QStringLiteral("icon"), QStringLiteral("bmd")},
                                            {QStringLiteral("name"), QStringLiteral("DeckLink")},
                                            {QStringLiteral("enabled"), true}};
                      set(dests, "destinations", QVariantList{bmd});
@@ -2562,6 +2564,8 @@ std::vector<Scene> output_scenes()
                      set(dests, "shown", false);
                      const QVariantMap ndi{{QStringLiteral("id"), QStringLiteral("n1")},
                                            {QStringLiteral("type"), QStringLiteral("ndi")},
+                                           {QStringLiteral("label"), QStringLiteral("NDI")},
+                                           {QStringLiteral("icon"), QStringLiteral("ndi")},
                                            {QStringLiteral("name"), QStringLiteral("Stream")},
                                            {QStringLiteral("enabled"), true},
                                            {QStringLiteral("targetKey"), QStringLiteral("SeventhSlide Main")},
@@ -2590,6 +2594,8 @@ std::vector<Scene> output_scenes()
                                               {QStringLiteral("address"), QStringLiteral("srt://:9000")}};
                      const QVariantMap srt{{QStringLiteral("id"), QStringLiteral("s1")},
                                            {QStringLiteral("type"), QStringLiteral("srt")},
+                                           {QStringLiteral("label"), QStringLiteral("SRT")},
+                                           {QStringLiteral("icon"), QStringLiteral("cast")},
                                            {QStringLiteral("name"), QStringLiteral("Stream")},
                                            {QStringLiteral("enabled"), true},
                                            {QStringLiteral("live"), true},

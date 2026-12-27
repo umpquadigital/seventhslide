@@ -180,10 +180,10 @@ Item {
                         // Its type; a problem in its place.
                         subtitle: destRow.missing
                                   ? qsTr("Not connected")
-                                  : panel.dialog.destTypeLabel(destRow.modelData.type)
+                                  : destRow.modelData.label
                         subtitleInk: destRow.missing ? Style.textWarning
                                    : (destRow.selected ? Style.textSoft : Style.textCaption)
-                        iconSource: Icons.url(panel.dialog.destTypeIcon(destRow.modelData.type),
+                        iconSource: Icons.url(destRow.modelData.icon,
                                               destRow.selected ? Style.textBright : Style.textSoft, 2)
                         selected: destRow.modelData.id === panel.dialog.selectedDestId
                         onClicked: {
@@ -205,7 +205,7 @@ Item {
                 ruleLeft: true
                 showHeader: true
                 // What it is; its name is in the list and the Name field.
-                title: panel.dest ? panel.dialog.destTypeLabel(panel.destType) : ""
+                title: panel.dest?.label ?? ""
 
                 Item {
                     Layout.fillWidth: true

@@ -79,8 +79,8 @@ struct BmdKeying {
 [[nodiscard]] std::optional<BmdKeying> bmd_keying_from_name(const QString& name,
                                                             const render::Destination& d);
 /// What destination ``d`` of ``registry`` is set to do, as a row, called
-/// ``title`` (``registry.titles()``): {id, type, enabled, ignoreLive,
-/// targetKey, name, alpha, audio, audioCapable, sizable,
+/// ``title`` (``registry.titles()``): {id, type, label, icon, enabled,
+/// ignoreLive, targetKey, name, alpha, audio, audioCapable, sizable,
 /// soundAloneCapable, maxHeight, frameRate, video, conflictOutput}, the part of
 /// its output it shows (``part``, ``output_part_row``) unless it is a sound
 /// device, and of its kind modeKey with bmdKeying and premultiplied,
@@ -94,7 +94,6 @@ struct BmdKeying {
 [[nodiscard]] QVariantList destination_rows(const render::OutputWindowHost& host,
                                             const QString& output_id = {});
 
-/// A destination and its state.
 struct DestinationState {
     QString id;
     QString output_id;
@@ -144,7 +143,7 @@ struct DestinationState {
 /// then ``devices``, those whose names share words with ``screen_label``
 /// (likely the screen's own HDMI audio) ahead of the rest.
 [[nodiscard]] QVariantList sound_device_rows(const QString& screen_label,
-                                             const std::vector<audio::DeviceInfo>& devices,
+                                             std::vector<audio::DeviceInfo> devices,
                                              bool with_none = true);
 /// Where a destination's sound lands on its device, as its row says it:
 /// {first (the first channel, from 0), channels (1 or 2), mono, delayMs}.

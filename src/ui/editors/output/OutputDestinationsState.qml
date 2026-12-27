@@ -144,15 +144,6 @@ QtObject {
         return state.destinations.find(d => d.id === id) || null
     }
 
-    /// An unknown type is named and drawn as a display.
-    function destTypeLabel(type) {
-        return String(DestinationText.kind(type).label)
-    }
-
-    function destTypeIcon(type) {
-        return String(DestinationText.kind(type).icon)
-    }
-
     function destTypeAvailable(type) {
         return !!state.destTypeInfo(type)?.available
     }

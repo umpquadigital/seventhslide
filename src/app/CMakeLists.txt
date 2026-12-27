@@ -45,7 +45,6 @@ set(SEVENTHSLIDE_APP_SOURCES
     side_view.cpp
     theme_controller.cpp
     destination_rows.cpp
-    destination_text.cpp
     lan_addresses.cpp
     destination_editor.hpp
     destinations_controller.cpp

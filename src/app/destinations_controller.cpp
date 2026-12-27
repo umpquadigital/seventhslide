@@ -1,11 +1,7 @@
-// The destinations each output paints to - displays, NDI, virtual cameras,
-// Blackmagic cards, SRT streams and sound devices - and the runtimes behind
-// them. A QML adapter over render::OutputWindowHost, which owns the sinks
-// themselves.
-
 #include "destinations_controller.hpp"
 
 #include "destination_rows.hpp"
+#include "entry_error.hpp"
 #include "off_gui.hpp"
 #include "refusals.hpp"
 
@@ -135,29 +131,22 @@ std::vector<DestinationState> DestinationsController::states() const
 
 QVariantMap DestinationsController::add(const QString& output_id, const QString& type)
 {
-    QVariantMap out;
     if (host_ == nullptr) {
-        out.insert(QStringLiteral("error"), outputs_not_running());
-        return out;
+        return refusal_map(outputs_not_running());
     }
     if (host_->preview_only()) {
-        out.insert(QStringLiteral("error"),
-                   tr("This show's outputs are previewed here only: they paint to no screen "
-                      "or device."));
-        return out;
+        return refusal_map(tr("This show's outputs are previewed here only: they paint to no screen "
+                              "or device."));
     }
     const auto* oc = find_output(output_id);
     if (oc == nullptr) {
-        out.insert(QStringLiteral("error"), refusal::output_gone());
-        return out;
+        return refusal_map(refusal::output_gone());
     }
     const QString id = host_->add_destination(QString::fromStdString(oc->id), type);
     if (id.isEmpty()) {
-        out.insert(QStringLiteral("error"), tr("The destination could not be added."));
-        return out;
+        return refusal_map(tr("The destination could not be added."));
     }
-    out.insert(QStringLiteral("id"), id);
-    return out;
+    return {{QStringLiteral("id"), id}};
 }
 
 QString DestinationsController::remove(const QString& dest_id)
@@ -253,12 +242,9 @@ QString DestinationsController::setAlpha(const QString& dest_id, bool alpha)
 
 QString DestinationsController::setBmdKeying(const QString& dest_id, const QString& keying)
 {
-    if (host_ == nullptr) {
-        return outputs_not_running();
-    }
-    const auto* d = host_->registry().find(dest_id);
+    const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
     if (d == nullptr) {
-        return refusal::destination_gone();
+        return host_ == nullptr ? outputs_not_running() : refusal::destination_gone();
     }
     const auto to = bmd_keying_from_name(keying, *d);
     if (!to) {
@@ -394,17 +380,10 @@ QString DestinationsController::setSoundLayout(const QString& dest_id, const QVa
 
 QVariantList DestinationsController::soundDevices(const QString& dest_id) const
 {
-    QString screen;
-    bool sound_device = false;
-    if (host_ != nullptr) {
-        if (const auto* d = host_->registry().find(dest_id)) {
-            sound_device = d->kind == render::DestinationKind::Audio;
-            // A sound device destination has no screen to match a device to.
-            if (!sound_device) {
-                screen = host_->devices().target_label(*d);
-            }
-        }
-    }
+    const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
+    const bool sound_device = d != nullptr && d->kind == render::DestinationKind::Audio;
+    // A sound device destination has no screen to match a device to.
+    const QString screen = d != nullptr && !sound_device ? host_->devices().target_label(*d) : QString();
     // What the watch last found: none before it has looked.
     const auto* watch = host_ != nullptr ? host_->devices().device_watch() : nullptr;
     return sound_device_rows(screen, watch != nullptr ? watch->devices() : std::vector<audio::DeviceInfo>{},
