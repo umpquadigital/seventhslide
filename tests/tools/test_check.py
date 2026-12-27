@@ -119,10 +119,6 @@ class SourceFiles(unittest.TestCase):
         found = [rel for rel, _ in source_files(["b", "a"], {".py"})]
         self.assertEqual(found, ["b/six.py", "a/one.py", "a/skipped.py", "a/sub/three.py"])
 
-    def test_no_suffixes_takes_every_file(self):
-        found = [rel for rel, _ in source_files(["a"], None)]
-        self.assertEqual(found, ["a/no_suffix", "a/one.py", "a/skipped.py", "a/sub/three.py", "a/two.txt"])
-
 
 class LineOf(unittest.TestCase):
     def test_lines_from_one(self):

@@ -10,7 +10,7 @@ names no command.
 import re
 import sys
 
-from _check import ROOT, blank, line_of, report
+from _check import ROOT, blank, line_of, report, section
 
 COMMAND_LINE = ROOT / "src" / "server" / "command_line.cpp"
 DOC = ROOT / "docs" / "SERVER.md"
@@ -18,15 +18,6 @@ COMMAND = re.compile(r'\{Command::\w+, "([^"]+)"\}')
 SECTION = "## The commands"
 # A command the doc runs: a word after --server, not an option or "...".
 DOC_COMMAND = re.compile(r"seventhslide --server ([a-z][\w-]*)")
-
-
-def commands_section(doc: str) -> str:
-    """The doc's "The commands" section, up to the next heading of its level."""
-    start = doc.find("\n" + SECTION + "\n")
-    if start < 0:
-        return ""
-    end = doc.find("\n## ", start + 1)
-    return doc[start:] if end < 0 else doc[start:end]
 
 
 def main() -> int:
@@ -37,9 +28,7 @@ def main() -> int:
         return report(label, [f"{COMMAND_LINE.relative_to(ROOT)}: no command found; "
                               "has the table changed?"])
     text = DOC.read_text(encoding="utf-8")
-    doc = commands_section(text)
-    if not doc:
-        return report(label, [f"{DOC.relative_to(ROOT)} has no \"{SECTION}\" section"])
+    doc = section(text, SECTION)
     problems = [f"{DOC.relative_to(ROOT)}: \"{SECTION}\" has no `seventhslide --server {c}`"
                 for c in commands
                 if not re.search(r"seventhslide --server " + re.escape(c) + r"\b", doc)]

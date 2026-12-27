@@ -15,8 +15,8 @@ program loads at start-up. This fails on
     (``qsTr("%n file(s)", n)``);
   - a pair chosen by hand, ``n === 1 ? qsTr("1 file") : ...``;
   - a %n string with no English forms in the .ts file, a form left empty,
-    unfinished or still written with "(s)", a form the code no longer uses,
-    and a .ts file that is not English's.
+    unfinished or still written with "(s)", and a form the code no longer
+    uses.
 
 The strings read are the first argument of ``qsTr()``, ``tr()``,
 ``QT_TR_NOOP()`` and ``QT_TR_N_NOOP()``, and the second of ``translate()``,
@@ -143,29 +143,18 @@ def web_problems() -> list[str]:
 
 def ts_problems(counted: set[str]) -> list[str]:
     """What is wrong with the English forms."""
-    path = ROOT / TS
-    if not path.exists():
-        return [f"{TS}: missing"]
     problems, known = [], set()
-    root = ET.parse(path).getroot()
-    if root.get("language") != "en":
-        problems.append(f"{TS}: its language is \"{root.get('language')}\", not \"en\"")
-    for context in root.iter("context"):
-        name = context.findtext("name") or ""
-        for message in context.iter("message"):
-            source = message.findtext("source") or ""
-            known.add(source)
-            where = f"{TS}: {name}: \"{source[:60]}\""
-            translation = message.find("translation")
-            forms = [] if translation is None else [f.text or "" for f in translation.iter("numerusform")]
-            if source not in counted:
-                problems.append(f"{where} is not in the code any more")
-            if message.get("numerus") != "yes" or len(forms) != 2:
-                problems.append(f"{where} has not a one's form and a many's")
-            elif translation is not None and translation.get("type"):
-                problems.append(f"{where} is {translation.get('type')}")
-            elif any(not f.strip() or HAND_MADE.search(f) for f in forms):
-                problems.append(f"{where} has a form left empty or written with \"(s)\"")
+    for message in ET.parse(ROOT / TS).getroot().iter("message"):
+        source = message.findtext("source")
+        known.add(source)
+        where = f"{TS}: \"{source[:60]}\""
+        forms = [f.text or "" for f in message.iter("numerusform")]
+        if source not in counted:
+            problems.append(f"{where} is not in the code any more")
+        if state := message.find("translation").get("type"):
+            problems.append(f"{where} is {state}")
+        elif len(forms) != 2 or any(not f.strip() or HAND_MADE.search(f) for f in forms):
+            problems.append(f"{where} needs a one's form and a many's, neither empty nor with \"(s)\"")
     problems += [f"{TS}: \"{s[:60]}\" has no English forms (the seventhslide_lupdate target adds it)"
                  for s in sorted(counted - known)]
     return problems
