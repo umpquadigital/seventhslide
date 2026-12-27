@@ -91,8 +91,9 @@ LiveLibraryController::LiveLibraryController(OpenLibrary& library, LiveSources& 
             }
         }
         emit sourcesChanged();
-        take_stills_soon();
     });
+    connect(&live_sources_, &LiveSources::stateChanged, this, &LiveLibraryController::take_stills,
+            Qt::QueuedConnection);
     // A device opens for one reader: its preview stream lets go before it is
     // received live.
     connect(&live_sources_, &LiveSources::aboutToReceive, this, [this](const QString& key) {
@@ -268,7 +269,6 @@ void LiveLibraryController::update_rows()
 
 void LiveLibraryController::take_stills()
 {
-    stills_due_ = false;
     // Contained in 16:9 over black.
     const auto still_of = [](const QImage& picture) {
         QImage thumb(k_thumb_w, k_thumb_h, QImage::Format_RGB32);
@@ -339,8 +339,8 @@ void LiveLibraryController::take_stills()
             told = set_signal(key, false) || told;
             continue;
         }
-        connect(receiver.get(), &LiveReceiver::frameChanged, this,
-                &LiveLibraryController::take_stills_soon);
+        connect(receiver.get(), &LiveReceiver::frameChanged, this, &LiveLibraryController::take_stills,
+                Qt::QueuedConnection);
         pictured = pictured || !receiver->frame().isNull();
         Preview preview{std::move(receiver), {}};
         preview.opened.start();
@@ -422,8 +422,8 @@ bool LiveLibraryController::measure()
             measured_.insert(key);
             continue;
         }
-        connect(receiver.get(), &LiveReceiver::frameChanged, this,
-                &LiveLibraryController::take_stills_soon);
+        connect(receiver.get(), &LiveReceiver::frameChanged, this, &LiveLibraryController::take_stills,
+                Qt::QueuedConnection);
         const bool pictured = !receiver->frame().isNull();
         measuring_ = Measuring{key, std::move(receiver), {}};
         measuring_->opened.start();
@@ -434,20 +434,6 @@ bool LiveLibraryController::measure()
         break;
     }
     return learned;
-}
-
-void LiveLibraryController::take_stills_soon()
-{
-    if (stills_due_) {
-        return;
-    }
-    stills_due_ = true;
-    // Not from inside a preview stream's own signal: it may be closed.
-    QTimer::singleShot(0, this, [this] {
-        if (stills_due_) {
-            take_stills();
-        }
-    });
 }
 
 void LiveLibraryController::setSearching(bool searching)
