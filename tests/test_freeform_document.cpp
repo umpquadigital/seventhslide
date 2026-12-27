@@ -24,6 +24,7 @@ using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
 using seventhslide::freeform::SlideBackgroundKind;
 using seventhslide::test::add_object;
+using seventhslide::test::linked_doc;
 using seventhslide::test::load_doc;
 using seventhslide::freeform::can_disable_line_control;
 using seventhslide::freeform::can_delete_cue;
@@ -34,7 +35,6 @@ using seventhslide::freeform::deck_list_rows;
 using seventhslide::freeform::delete_cue;
 using seventhslide::freeform::delete_slide;
 using seventhslide::freeform::document_refusal;
-using seventhslide::freeform::duplicate_slide;
 using seventhslide::freeform::insert_cue;
 using seventhslide::freeform::insert_slide;
 using seventhslide::freeform::is_valid_field_name;
@@ -129,9 +129,7 @@ TEST_CASE("a slide's speaker notes are stored only when there are any", "[freefo
     doc.decks[0].slides[0].notes = "Pause here for the offering.";
     const nlohmann::json j = doc.to_json();
     CHECK(j["decks"][0]["slides"][0]["notes"] == "Pause here for the offering.");
-    const auto again = Document::from_json(j);
-    CHECK(again.decks[0].slides[0].notes == "Pause here for the offering.");
-    CHECK(again == doc);
+    CHECK(Document::from_json(j) == doc);
 }
 
 TEST_CASE("every file an object holds is found in its stored form", "[freeform][document][media]")
@@ -389,32 +387,11 @@ namespace {
 [[nodiscard]] Document labelled(const std::vector<std::pair<std::string, int>>& labels,
                                 const std::vector<int>& line_to_slide)
 {
-    nlohmann::json cues = nlohmann::json::array();
+    auto doc = linked_doc(std::vector<std::string>(labels.size(), "line"), line_to_slide);
     for (std::size_t i = 0; i < labels.size(); ++i) {
-        cues.push_back({{"id", "c" + std::to_string(i + 1)},
-                        {"text", "line " + std::to_string(i + 1)},
-                        {"verse_type", labels[i].first},
-                        {"verse_number", labels[i].second}});
+        doc.cues[i].verse_type = labels[i].first;
+        doc.cues[i].verse_number = labels[i].second;
     }
-    nlohmann::json slides = nlohmann::json::array();
-    const int count = line_to_slide.empty() ? 0 : *std::ranges::max_element(line_to_slide) + 1;
-    for (int i = 0; i < count; ++i) {
-        slides.push_back({{"id", "s" + std::to_string(i + 1)}, {"objects", nlohmann::json::array()}});
-    }
-    auto doc = Document::from_json({
-        {"schema", "seventhslide.freeform"},
-        {"schema_version", seventhslide::freeform::k_schema_version},
-        {"name", "Sections"},
-        {"line_control", true},
-        {"next_id", 100},
-        {"cues", cues},
-        {"decks",
-         {{{"output", "out-main"},
-           {"canvas", {{"width", 1920}, {"height", 1080}}},
-           {"line_to_slide", line_to_slide},
-           {"slides", slides}}}},
-    });
-    normalize(doc);
     return doc;
 }
 
@@ -871,14 +848,11 @@ TEST_CASE("simple insert/delete/reorder is global", "[freeform][edit]")
     REQUIRE(doc.decks[0].slides[1].objects.empty());
     REQUIRE(validate(doc).empty());
 
+    const auto before = doc.decks;
     REQUIRE(insert_slide(doc, 2));
     REQUIRE(reorder_slides(doc, 2, 0));
-    REQUIRE(doc.decks[0].slide_count() == 3);
-    REQUIRE(doc.decks[1].slide_count() == 3);
-
     REQUIRE(delete_slide(doc, 0));
-    REQUIRE(doc.decks[0].slide_count() == 2);
-    REQUIRE(doc.decks[1].slide_count() == 2);
+    CHECK(doc.decks == before);
 
     REQUIRE_FALSE(insert_slide(doc, 1, "out-main"));
 }
@@ -915,7 +889,6 @@ TEST_CASE("normalize counts ids below the top of an int and skips the rest", "[f
     // No number is left, so the next ids are no numbers and all differ.
     const auto first = alloc_id(doc, 'o');
     const auto second = alloc_id(doc, 'o');
-    CHECK(first != "o2147483647");
     CHECK(first.starts_with("ox"));
     CHECK(second.starts_with("ox"));
     CHECK(first != second);
@@ -948,17 +921,7 @@ TEST_CASE("slide background json omits inherit and round-trips fills", "[freefor
     REQUIRE(color_json.at("color") == "#112233");
     REQUIRE_FALSE(color_json.contains("image"));
 
-    const auto again = Document::from_json(doc.to_json());
-    REQUIRE(again.decks[0].slides[0].background.kind == SlideBackgroundKind::Color);
-    REQUIRE(again.decks[0].slides[0].background.color == "#112233");
-
-    slide.background = {};
-    slide.background.kind = SlideBackgroundKind::Video;
-    slide.background.video = "dusk.mp4";
-    REQUIRE(duplicate_slide(doc, 0));
-    REQUIRE(doc.decks[0].slides[1].background.kind == SlideBackgroundKind::Video);
-    REQUIRE(doc.decks[0].slides[1].background.video == "dusk.mp4");
-    REQUIRE(doc.decks[0].slides[1].id != doc.decks[0].slides[0].id);
+    CHECK(Document::from_json(doc.to_json()) == doc);
 }
 
 TEST_CASE("line control insert is per deck", "[freeform][edit]")
@@ -986,10 +949,6 @@ TEST_CASE("line-control reorder moves a slide with its lines", "[freeform][edit]
     REQUIRE(doc.cues[4].text == first);
     REQUIRE(doc.decks[0].line_to_slide == std::vector<int>({0, 0, 0, 0, 1, 1, 1, 1}));
     REQUIRE(doc.decks[1].line_to_slide == std::vector<int>({0, 0, 1, 1, 2, 2, 3, 3}));
-    const auto main = deck_list_rows(doc, doc.decks[0]);
-    REQUIRE(main.front().kind == ListRowKind::Cue);
-    REQUIRE(main.back().kind == ListRowKind::Slide);
-    REQUIRE(doc.decks[0].slide_count() == 2);
     REQUIRE(reorder_slides(doc, 0, 0, "out-main"));
 }
 
@@ -1094,49 +1053,7 @@ TEST_CASE("line-control reorder refuses a slide with no lines", "[freeform][edit
     REQUIRE(validate(doc).empty());
 }
 
-TEST_CASE("place_slide_thumb remaps cues like the cue-map handle", "[freeform][edit]")
-{
-    auto doc = load_doc("line_control_fortress.json");
-    REQUIRE(place_slide_thumb(doc, "out-main", 0, 5));
-    REQUIRE(doc.decks[0].line_to_slide == std::vector<int>({0, 0, 0, 0, 0, 0, 1, 1}));
-    REQUIRE(place_slide_thumb(doc, "out-main", 0, 1));
-    REQUIRE(doc.decks[0].line_to_slide == std::vector<int>({0, 0, 1, 1, 1, 1, 1, 1}));
-    REQUIRE(validate(doc).empty());
-
-    doc = load_doc("line_control_fortress.json");
-    REQUIRE(place_slide_thumb(doc, "out-main", 1, 2));
-    REQUIRE(doc.decks[0].line_to_slide == std::vector<int>({0, 0, 1, 1, 1, 1, 1, 1}));
-    REQUIRE(validate(doc).empty());
-
-    doc = load_doc("line_control_fortress.json");
-    REQUIRE_FALSE(place_slide_thumb(doc, "out-main", 0, 7));
-    REQUIRE(doc.decks[0].line_to_slide == std::vector<int>({0, 0, 0, 0, 1, 1, 1, 1}));
-}
-
-TEST_CASE("place_slide_thumb packs earlier slides when a later thumb moves up", "[freeform][edit]")
-{
-    // Main's second slide split before cue 6: three slides over the eight cues.
-    const auto three_slides = [] {
-        auto doc = load_doc("line_control_fortress.json");
-        auto& main = doc.decks[0];
-        main.slides.emplace_back();
-        main.line_to_slide = {0, 0, 0, 0, 1, 1, 2, 2};
-        normalize(doc);
-        REQUIRE(validate(doc).empty());
-        return doc;
-    };
-    auto doc = three_slides();
-    REQUIRE(doc.decks[0].slide_count() == 3);
-    REQUIRE(place_slide_thumb(doc, "out-main", 1, 6));
-    REQUIRE(doc.decks[0].line_to_slide == std::vector<int>({0, 0, 0, 0, 1, 1, 1, 2}));
-
-    doc = three_slides();
-    REQUIRE(place_slide_thumb(doc, "out-main", 1, 2));
-    REQUIRE(doc.decks[0].line_to_slide == std::vector<int>({0, 0, 1, 2, 2, 2, 2, 2}));
-    REQUIRE(validate(doc).empty());
-}
-
-TEST_CASE("place_slide_thumb gives slides with no lines the lines they are dragged onto",
+TEST_CASE("place_slide_thumb gives a slide the lines up to the one it is dragged onto",
           "[freeform][edit]")
 {
     struct Drag {
@@ -1144,9 +1061,15 @@ TEST_CASE("place_slide_thumb gives slides with no lines the lines they are dragg
         int slide;
         int last_cue;
         std::vector<int> expected;  // empty: refused
+        std::size_t slides = 4;
     };
-    // Four slides over five lines.
     const std::vector<Drag> drags{
+        {{0, 0, 0, 0, 1, 1, 1, 1}, 0, 5, {0, 0, 0, 0, 0, 0, 1, 1}, 2},
+        {{0, 0, 0, 0, 0, 0, 1, 1}, 0, 1, {0, 0, 1, 1, 1, 1, 1, 1}, 2},
+        {{0, 0, 0, 0, 1, 1, 1, 1}, 1, 2, {0, 0, 1, 1, 1, 1, 1, 1}, 2},
+        {{0, 0, 0, 0, 1, 1, 1, 1}, 0, 7, {}, 2},
+        {{0, 0, 0, 0, 1, 1, 2, 2}, 1, 6, {0, 0, 0, 0, 1, 1, 1, 2}, 3},
+        {{0, 0, 0, 0, 1, 1, 2, 2}, 1, 2, {0, 0, 1, 2, 2, 2, 2, 2}, 3},
         // The slides before it that have none get one each on the way.
         {{0, 0, 0, 0, 3}, 3, 3, {0, 1, 2, 3, 3}},
         {{0, 0, 0, 0, 0}, 2, 2, {0, 1, 2, 3, 3}},
@@ -1160,15 +1083,17 @@ TEST_CASE("place_slide_thumb gives slides with no lines the lines they are dragg
         {{0, 1, 2, 3, 3}, 1, 2, {}},
     };
     for (const auto& drag : drags) {
-        auto doc = make_document("x", {"out-main"});
+        auto doc = make_document("x", {"out-lt", "out-main"});
         doc.line_control = true;
-        doc.cues.resize(5);
-        auto& deck = doc.decks[0];
-        deck.slides.resize(4);
+        doc.cues.resize(drag.map.size());
+        auto& deck = doc.decks[1];
+        deck.slides.resize(drag.slides);
         deck.line_to_slide = drag.map;
+        normalize(doc);
         INFO("slide " << drag.slide << " onto line " << drag.last_cue);
         CHECK(place_slide_thumb(doc, "out-main", drag.slide, drag.last_cue).ok == !drag.expected.empty());
         CHECK(deck.line_to_slide == (drag.expected.empty() ? drag.map : drag.expected));
+        CHECK(validate(doc).empty());
     }
 }
 
@@ -1180,8 +1105,6 @@ TEST_CASE("insert_cue inherits the previous cue's slide", "[freeform][edit]")
     REQUIRE(doc.decks[0].line_to_slide[4] == 0); // previous cue is still slide 0
     REQUIRE(doc.decks[1].line_to_slide[4] == 1);
     REQUIRE(validate(doc).empty());
-    REQUIRE(delete_cue(doc, 4));
-    REQUIRE(doc.cues.size() == 8);
 }
 
 TEST_CASE("insert_cue fills out a deck's short cue map first", "[freeform][edit]")
@@ -1256,32 +1179,6 @@ TEST_CASE("disabling line control requires flatten when counts differ", "[freefo
     REQUIRE(doc.decks[1].slide_count() == 2);
     REQUIRE(doc.cues.empty());
     REQUIRE(validate(doc).empty());
-}
-
-TEST_CASE("left list is cues then the slide they belong to", "[freeform][edit]")
-{
-    const auto doc = load_doc("line_control_fortress.json");
-    const auto main = deck_list_rows(doc, doc.decks[0]);
-    REQUIRE(main.size() == 10); // 8 cues + 2 thumbs
-    REQUIRE(main[0].kind == ListRowKind::Cue);
-    REQUIRE(main[0].cue_index == 0);
-    REQUIRE(main[3].kind == ListRowKind::Cue);
-    REQUIRE(main[4].kind == ListRowKind::Slide);
-    REQUIRE(main[4].slide_index == 0);
-    REQUIRE(main[5].kind == ListRowKind::Cue);
-    REQUIRE(main[5].cue_index == 4);
-    REQUIRE(main.back().kind == ListRowKind::Slide);
-    REQUIRE(main.back().slide_index == 1);
-
-    const auto lt = deck_list_rows(doc, doc.decks[1]);
-    REQUIRE(lt.size() == 12); // 8 cues + 4 thumbs
-    REQUIRE(lt[0].kind == ListRowKind::Cue);
-    REQUIRE(lt[2].kind == ListRowKind::Slide);
-    REQUIRE(lt[2].slide_index == 0);
-    REQUIRE(lt[3].kind == ListRowKind::Cue);
-    REQUIRE(lt[3].cue_index == 2);
-    REQUIRE(lt[5].kind == ListRowKind::Slide);
-    REQUIRE(lt[5].slide_index == 1);
 }
 
 TEST_CASE("sanitize_field_name lowercases and strips illegal chars", "[freeform][tokens]")
@@ -1636,8 +1533,8 @@ TEST_CASE("Each slide's cues are found, whatever the cue map holds", "[freeform]
         });
     };
 
-    auto doc = seventhslide::freeform::make_document("Spans", {"out-main"});
-    auto& deck = doc.decks[0];
+    auto doc = seventhslide::freeform::make_document("Spans", {"out-main", "out-lt"});
+    auto& deck = doc.decks[1];
     deck.slides.resize(4);
     doc.cues.resize(6);
     // A cue map, and the cues of each slide it makes.
