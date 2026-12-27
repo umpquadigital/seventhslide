@@ -1,8 +1,8 @@
 #pragma once
 
 // Computers joining and moving in a test, each under the machine id it has
-// there (``sync::joined_id``, ``sync::moved_id``), and a member log for one
-// whose store holds all it has.
+// there (``sync::joined_id``, ``sync::moved_id``), a member log for one
+// whose store holds all it has, and entries written by hand.
 
 #include <seventhslide/crypto/encoding.hpp>
 #include <seventhslide/crypto/sha256.hpp>
@@ -17,12 +17,15 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <map>
 #include <mutex>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::test {
 
@@ -189,6 +192,93 @@ private:
 
     sync::SyncStore& store_;
     std::string machine_;
+};
+
+/// An entry written by hand, as a computer bent on getting round the rules
+/// could: ``seen`` whatever it likes, signed by ``signers``.
+inline void write_member_entry(sync::SyncStore& store, const std::string& library, const sync::Identity& by,
+                               std::int64_t sequence, nlohmann::json seen, const std::string& kind,
+                               nlohmann::json fields,
+                               std::vector<std::pair<std::string_view, const crypto::SigningKey*>> signers)
+{
+    nlohmann::json body{{"format", sync::k_member_format},
+                        {"library", library},
+                        {"machine", by.machine},
+                        {"sequence", sequence},
+                        {"seen", std::move(seen)},
+                        {"time", "2026-01-01T00:00:00Z"},
+                        {"kind", kind}};
+    for (auto& [k, v] : fields.items()) {
+        body[k] = v;
+    }
+    signers.insert(signers.begin(), {sync::k_signed_as_computer, &by.key});
+    store.write(sync::Numbered::Members, by.machine, sequence, sync::seal(body, signers));
+}
+
+/// A store of member list entries held in memory, each read counted: one
+/// entries are written to by the thousand without a disk.
+class EntryStore final : public sync::SyncStore {
+public:
+    int member_reads = 0;
+
+    std::vector<std::string> machines(sync::Numbered kind) override
+    {
+        std::vector<std::string> out;
+        for (const auto& [name, text] : files_) {
+            if (name.kind == kind && (out.empty() || out.back() != name.machine)) {
+                out.push_back(name.machine);
+            }
+        }
+        return out;
+    }
+    std::vector<std::int64_t> sequences(sync::Numbered kind, std::string_view machine) override
+    {
+        std::vector<std::int64_t> out;
+        for (const auto& [name, text] : files_) {
+            if (name.kind == kind && name.machine == machine) {
+                out.push_back(name.sequence);
+            }
+        }
+        return out;
+    }
+    std::string read(sync::Numbered kind, std::string_view machine, std::int64_t sequence) override
+    {
+        member_reads += kind == sync::Numbered::Members ? 1 : 0;
+        return files_.at({kind, std::string(machine), sequence});
+    }
+    void write(sync::Numbered kind, std::string_view machine, std::int64_t sequence, std::string_view contents) override
+    {
+        files_.emplace(Name{kind, std::string(machine), sequence}, std::string(contents));
+    }
+    void set_aside(sync::Numbered kind, std::string_view machine, std::int64_t sequence) override
+    {
+        files_.erase({kind, std::string(machine), sequence});
+    }
+    void set_aside_snapshot(const sync::SnapshotName&) override {}
+    void drop_changes_through(std::string_view, std::int64_t) override {}
+    std::int64_t dropped_through(std::string_view) override { return 0; }
+    std::vector<sync::SnapshotName> snapshots() override { return {}; }
+    std::string read_snapshot(const sync::SnapshotName&) override { throw std::runtime_error("none"); }
+    void write_snapshot(const sync::SnapshotName&, std::string_view) override {}
+    bool remove_snapshot(const sync::SnapshotName&) override { return true; }
+    std::vector<sync::PartFile> parts() override { return {}; }
+    bool keep_part(std::string_view) override { return false; }
+    std::string read_part(std::string_view) override { throw std::runtime_error("none"); }
+    void write_part(std::string_view, std::string_view) override {}
+    bool remove_part(std::string_view, std::filesystem::file_time_type) override { return true; }
+    void set_aside_part(std::string_view) override {}
+    std::vector<std::string> admin_keys() override { return {}; }
+    std::string read_admin_key(std::string_view) override { throw std::runtime_error("none"); }
+    void write_admin_key(std::string_view, std::string_view) override {}
+
+private:
+    struct Name {
+        sync::Numbered kind;
+        std::string machine;
+        std::int64_t sequence = 0;
+        friend auto operator<=>(const Name&, const Name&) = default;
+    };
+    std::map<Name, std::string> files_;
 };
 
 }  // namespace seventhslide::test

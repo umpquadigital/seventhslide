@@ -40,6 +40,9 @@
 #include <limits>
 #include <stdexcept>
 #include <map>
+#include <memory>
+#include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -61,6 +64,7 @@ using seventhslide::sync::Role;
 using seventhslide::sync::seal;
 using seventhslide::sync::StoreUnreadable;
 using seventhslide::sync::unseal;
+using seventhslide::test::EntryStore;
 using seventhslide::test::joining;
 using seventhslide::test::MemberLog;
 using seventhslide::test::moving;
@@ -128,24 +132,13 @@ struct Founded {
     }
 };
 
-/// An entry written by hand, as a computer bent on getting round the rules
-/// could: ``seen`` whatever it likes, signed by ``signers``.
+/// An entry of the library written by hand (``write_member_entry``).
 void write_entry(seventhslide::sync::SyncStore& store, const Identity& by, std::int64_t sequence, json seen,
                  const std::string& kind, json fields,
                  std::vector<std::pair<std::string_view, const SigningKey*>> signers)
 {
-    json body{{"format", seventhslide::sync::k_member_format},
-              {"library", k_library},
-              {"machine", by.machine},
-              {"sequence", sequence},
-              {"seen", std::move(seen)},
-              {"time", "2026-01-01T00:00:00Z"},
-              {"kind", kind}};
-    for (auto& [k, v] : fields.items()) {
-        body[k] = v;
-    }
-    signers.insert(signers.begin(), {k_signed_as_computer, &by.key});
-    store.write(Numbered::Members, by.machine, sequence, seal(body, signers));
+    seventhslide::test::write_member_entry(store, k_library, by, sequence, std::move(seen), kind, std::move(fields),
+                                           std::move(signers));
 }
 
 /// A move of ``from``'s, to the id that follows it, written by hand.
@@ -270,6 +263,19 @@ void copy_entries_backwards(FolderStore& from, FolderStore& to)
     }
 }
 
+/// What a list says of its entries and invites.
+json said(const Members& m)
+{
+    json out{{"heads", m.heads}, {"used", m.invites_used}, {"withdrawn", m.invites_withdrawn}};
+    for (const auto& r : m.refused) {
+        out["refused"].push_back({r.machine, r.sequence, r.why});
+    }
+    for (const auto& [id, made] : m.invites) {
+        out["invites"][id] = {seventhslide::sync::role_name(made.role), made.expires, made.made_by};
+    }
+    return out;
+}
+
 /// The list ``from`` resolves to, as two other computers have it: one given
 /// the entries in order, the other the other way round.
 void check_everywhere(FolderStore& from)
@@ -283,8 +289,13 @@ void check_everywhere(FolderStore& from)
     for (auto* store : {&in_order, &backwards}) {
         const auto there = read_members(*store, k_library);
         INFO(describe(there));
-        CHECK(there.refused.size() == here.refused.size());
+        CHECK(said(there) == said(here));
         CHECK(there.waiting.empty());
+        CHECK(there.admin == here.admin);
+        CHECK(there.recovery == here.recovery);
+        CHECK(there.recovery_sure == here.recovery_sure);
+        CHECK(there.admins == here.admins);
+        CHECK(there.size_limit == here.size_limit);
         CHECK(there.members == here.members);
         CHECK(there.never_on == here.never_on);
         CHECK(std::ranges::equal(there.limits, here.limits, [](const auto& a, const auto& b) { return *a == *b; }));
@@ -594,13 +605,19 @@ TEST_CASE("A join written before its computer had the list comes after what the 
     const auto code = church_log.invite(Role::Editor, k_expires, changed.admin);
     CHECK(read_invite(code).invite.seen == std::map<std::string, std::int64_t>{{church.machine, 2}});
 
-    // The laptop writes its join into a store with nothing else in it yet.
+    // The laptop writes its join into a store with nothing else in it yet, or
+    // with the list from before the password changed.
     FolderStore laptop_store{dir.path / "laptop"};
+    const bool had_list = GENERATE(false, true);
+    if (had_list) {
+        laptop_store.write(Numbered::Members, church.machine, 1,
+                           church_store.read(Numbered::Members, church.machine, 1));
+    }
     auto laptop = who("laptop");
     join(laptop_store, laptop, read_invite(code));
     {
         const auto alone = read_members(laptop_store, k_library);
-        CHECK_FALSE(alone.founded());
+        CHECK(alone.founded() == had_list);
         REQUIRE(alone.waiting.size() == 1);  // for what the invite saw
     }
     copy_entries(church_store, laptop_store);
@@ -613,6 +630,36 @@ TEST_CASE("A join written before its computer had the list comes after what the 
         REQUIRE(m.find(laptop.machine) != nullptr);
         CHECK(m.find(laptop.machine)->role == Role::Editor);
     }
+}
+
+TEST_CASE("A new password signs nothing on a computer whose list has not heard of it, and all once it has",
+          "[sync][members]")
+{
+    Founded f;
+    auto laptop = who("laptop");
+    f.admit(laptop);
+    const auto changed = f.log.replace_admin("roses of sharon", f.admin(), k_quick);
+
+    // The locked key may come before the entry that gives it.
+    seventhslide::test::TempDir dir;
+    FolderStore store(dir.path / "laptop");
+    const auto log = MemberLog(store, laptop, k_library);
+    const auto key_of_founding = f.admin().public_key().fingerprint();
+    store.write_admin_key(key_of_founding, f.store.read_admin_key(key_of_founding));
+    const auto key = changed.admin.public_key().fingerprint();
+    store.write_admin_key(key, f.store.read_admin_key(key));
+    store.write(Numbered::Members, "church", 1, f.store.read(Numbered::Members, "church", 1));
+    REQUIRE(log.members().founded());
+    CHECK_FALSE(log.unlock_admin("roses of sharon").has_value());
+
+    copy_entries(f.store, store);
+    const auto admin = log.unlock_admin("roses of sharon");
+    REQUIRE(admin.has_value());
+    MemberLog(store, laptop, k_library).set_size_limit(5, *admin);
+    const auto m = log.members();
+    INFO(describe(m));
+    CHECK(m.refused.empty());
+    CHECK(m.size_limit == 5);
 }
 
 TEST_CASE("A computer takes itself off the list, viewer or editor, its work kept",
@@ -967,7 +1014,7 @@ TEST_CASE("Roles change, and nothing about a removed computer counts after", "[s
         MemberLog(f.store, pew, k_library).set_size_limit(1, f.admin());
         m = f.members();
         CHECK(m.size_limit == 0);
-        CHECK_THAT(m.refused.back().why, ContainsSubstring("may not"));
+        CHECK(refused_for(m, pew.machine, "may not"));
     }
 }
 
@@ -1446,76 +1493,6 @@ TEST_CASE("A member list entry is of a size an honest one is, and a computer joi
     CHECK_NOTHROW(moves(pew, moving(pew)));
 }
 
-namespace {
-
-/// A store of member list entries held in memory, each read counted: one
-/// entries are written to by the thousand without a disk.
-class EntryStore final : public seventhslide::sync::SyncStore {
-public:
-    int member_reads = 0;
-
-    std::vector<std::string> machines(Numbered kind) override
-    {
-        std::vector<std::string> out;
-        for (const auto& [name, text] : files_) {
-            if (name.kind == kind && (out.empty() || out.back() != name.machine)) {
-                out.push_back(name.machine);
-            }
-        }
-        return out;
-    }
-    std::vector<std::int64_t> sequences(Numbered kind, std::string_view machine) override
-    {
-        std::vector<std::int64_t> out;
-        for (const auto& [name, text] : files_) {
-            if (name.kind == kind && name.machine == machine) {
-                out.push_back(name.sequence);
-            }
-        }
-        return out;
-    }
-    std::string read(Numbered kind, std::string_view machine, std::int64_t sequence) override
-    {
-        member_reads += kind == Numbered::Members ? 1 : 0;
-        return files_.at({kind, std::string(machine), sequence});
-    }
-    void write(Numbered kind, std::string_view machine, std::int64_t sequence, std::string_view contents) override
-    {
-        files_.emplace(Name{kind, std::string(machine), sequence}, std::string(contents));
-    }
-    void set_aside(Numbered kind, std::string_view machine, std::int64_t sequence) override
-    {
-        files_.erase({kind, std::string(machine), sequence});
-    }
-    void set_aside_snapshot(const seventhslide::sync::SnapshotName&) override {}
-    void drop_changes_through(std::string_view, std::int64_t) override {}
-    std::int64_t dropped_through(std::string_view) override { return 0; }
-    std::vector<seventhslide::sync::SnapshotName> snapshots() override { return {}; }
-    std::string read_snapshot(const seventhslide::sync::SnapshotName&) override { throw std::runtime_error("none"); }
-    void write_snapshot(const seventhslide::sync::SnapshotName&, std::string_view) override {}
-    bool remove_snapshot(const seventhslide::sync::SnapshotName&) override { return true; }
-    std::vector<seventhslide::sync::PartFile> parts() override { return {}; }
-    bool keep_part(std::string_view) override { return false; }
-    std::string read_part(std::string_view) override { throw std::runtime_error("none"); }
-    void write_part(std::string_view, std::string_view) override {}
-    bool remove_part(std::string_view, std::filesystem::file_time_type) override { return true; }
-    void set_aside_part(std::string_view) override {}
-    std::vector<std::string> admin_keys() override { return {}; }
-    std::string read_admin_key(std::string_view) override { throw std::runtime_error("none"); }
-    void write_admin_key(std::string_view, std::string_view) override {}
-
-private:
-    struct Name {
-        Numbered kind;
-        std::string machine;
-        std::int64_t sequence = 0;
-        friend auto operator<=>(const Name&, const Name&) = default;
-    };
-    std::map<Name, std::string> files_;
-};
-
-}  // namespace
-
 TEST_CASE("A thousand turns of entries two computers wrote are placed as before, each entry read once",
           "[sync][members]")
 {
@@ -1967,6 +1944,146 @@ TEST_CASE("A removed computer's entries made apart from its removal do not count
     CHECK(f.log.unlock_admin("roses of sharon") == changed.admin);
 }
 
+TEST_CASE("A removal that does not count ends nobody's say", "[sync][members]")
+{
+    Founded f;
+    auto ada = who("ada");
+    f.admit(ada);
+    // Its id comes before the church's, or after it.
+    auto other = who(GENERATE(as<std::string>(), "ben", "laptop"));
+    f.admit(other);
+    CAPTURE(other.computer);
+
+    // The church removes the other, which removes Ada, neither having heard of
+    // the other's. Its own is placed before the church's, or after it.
+    seventhslide::test::TempDir dir;
+    FolderStore apart(dir.path / "sync");
+    copy_entries(f.store, apart);
+    MemberLog others(apart, other, k_library);
+    const int names = GENERATE(0, 3);
+    CAPTURE(names);
+    for (int i = 0; i < names; ++i) {
+        others.rename("Named " + std::to_string(i));
+    }
+    others.remove(ada.machine, f.admin());
+    if (names == 0) {
+        f.log.rename("Church");
+        f.log.rename("The church");
+    }
+    f.log.remove(other.machine, f.admin());
+
+    MemberLog adas(f.store, ada, k_library);
+    // Ada writes before she hears of either, or once she has.
+    const bool knew = GENERATE(false, true);
+    CAPTURE(knew);
+    if (knew) {
+        copy_entries(apart, f.store);
+    }
+    adas.rename("Ada's laptop");
+    adas.set_size_limit(1000, f.admin());
+    const auto moved = moving(ada);
+    MemberLog(f.store, moved, k_library).move(ada.machine, 2);
+    if (!knew) {
+        copy_entries(apart, f.store);
+    }
+
+    const auto m = f.members();
+    INFO(describe(m));
+    CHECK(m.find(other.machine)->removed);
+    CHECK(refused_for(m, other.machine, "apart from its computer's removal"));
+    CHECK(m.size_limit == 1000);
+    REQUIRE(m.find(moved.machine) != nullptr);
+    CHECK_FALSE(m.find(moved.machine)->removed);
+    CHECK(m.find(moved.machine)->name == "Ada's laptop");
+    check_everywhere(f.store);
+}
+
+TEST_CASE("A removal by a computer that was made a viewer apart from it counts", "[sync][members]")
+{
+    Founded f;
+    auto other = who(GENERATE(as<std::string>(), "ada", "laptop"));
+    f.admit(other);
+    CAPTURE(other.computer);
+    seventhslide::test::TempDir dir;
+    FolderStore apart(dir.path / "sync");
+    copy_entries(f.store, apart);
+    MemberLog(apart, other, k_library).set_role("church", Role::Viewer, f.admin());
+    // The church's entries are placed after the other's, or not.
+    if (GENERATE(false, true)) {
+        rename_often(f.store, f.church);
+    }
+    const bool knew = GENERATE(false, true);
+    CAPTURE(knew);
+    if (knew) {
+        copy_entries(apart, f.store);
+    }
+    f.log.remove(other.machine, f.admin());
+    copy_entries(apart, f.store);
+
+    const auto m = f.members();
+    INFO(describe(m));
+    CHECK(m.find(other.machine)->removed == !knew);
+    CHECK(m.find("church")->role == (knew ? Role::Viewer : Role::Editor));
+    CHECK(refused_for(m, "church", "a computer that may not") == knew);
+    check_everywhere(f.store);
+}
+
+TEST_CASE("What a computer writes under a machine id it moved on from, not having the move, counts as it did",
+          "[sync][members]")
+{
+    // Put back from a copy made before its move.
+    Founded f;
+    auto ada = who("ada");
+    f.admit(ada);
+    seventhslide::test::TempDir dir;
+    FolderStore back(dir.path / "sync");
+    copy_entries(f.store, back);
+    const auto moved = moving(ada);
+    MemberLog(f.store, moved, k_library).move(ada.machine, 0);
+    MemberLog(back, ada, k_library).set_size_limit(1000, f.admin());
+    copy_entries(back, f.store);
+    const auto m = f.members();
+    INFO(describe(m));
+    CHECK(m.refused.empty());
+    CHECK(m.size_limit == 1000);
+    CHECK_FALSE(m.find(moved.machine)->removed);
+    check_everywhere(f.store);
+}
+
+TEST_CASE("Each of two removals of a computer, made apart, ends its say", "[sync][members]")
+{
+    // Ben and Pew remove each other, and Zoe removes Ben, each apart.
+    Founded f;
+    auto ben = who("ben");
+    auto pew = who("pew");
+    auto zoe = who("zoe");
+    for (auto* c : {&ben, &pew, &zoe}) {
+        f.admit(*c);
+    }
+    std::vector<std::unique_ptr<seventhslide::test::TempDir>> dirs;
+    std::vector<std::unique_ptr<FolderStore>> stores;
+    const std::vector<std::pair<Identity, std::string>> removals{
+        {ben, pew.machine}, {pew, ben.machine}, {zoe, ben.machine}};
+    for (std::size_t i = 0; i < removals.size(); ++i) {
+        dirs.push_back(std::make_unique<seventhslide::test::TempDir>());
+        stores.push_back(std::make_unique<FolderStore>(dirs.back()->path / "sync"));
+        copy_entries(f.store, *stores.back());
+    }
+    for (std::size_t i = 0; i < removals.size(); ++i) {
+        MemberLog(*stores[i], removals[i].first, k_library).remove(removals[i].second, f.admin());
+    }
+    for (const auto& store : stores) {
+        copy_entries(*store, f.store);
+    }
+    const auto m = f.members();
+    INFO(describe(m));
+    CHECK(m.find(ben.machine)->removed);
+    CHECK_FALSE(m.find(pew.machine)->removed);
+    CHECK_FALSE(refused_for(m, zoe.machine, ""));
+    CHECK_FALSE(refused_for(m, pew.machine, ""));
+    check_everywhere(f.store);
+}
+
 TEST_CASE("The recovery code wins over a password change made apart from it", "[sync][members]")
 {
     Founded f;
@@ -1991,10 +2108,1917 @@ TEST_CASE("The recovery code wins over a password change made apart from it", "[
         const auto m = read_members(*store, k_library);
         INFO(describe(m));
         CHECK(*m.admin == recovered.admin.public_key());
-        // Placed first, the laptop's counts, and the code's replaces it.
-        CHECK(refused_for(m, laptop.machine, "admin key replaced meanwhile") != laptop_first);
-        CHECK(m.refused.empty() == laptop_first);
+        CHECK(refused_for(m, laptop.machine, "admin key replaced meanwhile"));
+        CHECK(m.refused.size() == 1);
     }
+}
+
+namespace {
+
+/// Computers that change the list apart from each other, their entries written
+/// by hand: each as if its writer had seen who was on the list to begin with,
+/// and what it says besides. An entry is placed after those of others when its
+/// writer has said its name more often before.
+struct Apart {
+    using Entry = std::pair<std::string, std::int64_t>;
+
+    Founded f;
+    std::map<std::string, Identity> computers{{"church", f.church}};
+    std::map<std::string, std::int64_t> to_begin_with;
+
+    explicit Apart(const std::vector<std::string>& names, const std::set<std::string>& viewers = {})
+    {
+        for (const auto& name : names) {
+            const auto computer = seventhslide::test::named(name);
+            MemberLog(f.store, computer, k_library)
+                .join(f.invited(viewers.contains(name) ? Role::Viewer : Role::Editor));
+            computers.emplace(name, computer);
+        }
+        to_begin_with = f.members().heads;
+    }
+    [[nodiscard]] const std::string& id(const std::string& name) const { return computers.at(name).machine; }
+
+    Entry writes(const std::string& name, const std::string& kind, json fields, const std::vector<Entry>& saw,
+                 std::vector<std::pair<std::string_view, const SigningKey*>> signers)
+    {
+        const auto& by = computers.at(name);
+        auto seen = to_begin_with;
+        for (const auto& [machine, n] : saw) {
+            seen[machine] = std::max(seen[machine], n);
+        }
+        seen.erase(by.machine);
+        const auto have = f.store.sequences(Numbered::Members, by.machine);
+        const Entry out{by.machine, have.empty() ? 1 : have.back() + 1};
+        write_entry(f.store, by, out.second, seen, kind, std::move(fields), std::move(signers));
+        return out;
+    }
+    void says_its_name(const std::string& name, int times = 8)
+    {
+        for (int i = 0; i < times; ++i) {
+            writes(name, "name", {{"name", name}}, {}, {});
+        }
+    }
+    Entry leaves(const std::string& name, std::int64_t kept, const std::vector<Entry>& saw = {})
+    {
+        return writes(name, "leave", {{"files_kept", kept}}, saw, {});
+    }
+    /// ``name`` moves, and is ``name`` and a dash from then on.
+    Entry moves(const std::string& name, std::int64_t kept = 0, const std::vector<Entry>& saw = {})
+    {
+        const auto from = id(name);
+        const auto to = moving(computers.at(name));
+        computers.emplace(name + "-", to);
+        return writes(name + "-", "move",
+                      {{"computer", {{"machine", to.machine}, {"key", to.key.public_key().base64()}, {"name", name}}},
+                       {"from", from},
+                       {"files_kept", kept}},
+                      saw, {});
+    }
+    /// ``name`` joins again, and is ``name`` and a plus from then on, by an
+    /// invite made for it, whose maker had seen ``seen`` and the founding, signed with
+    /// ``key``; the first admin key for none.
+    Entry joins_again(const std::string& name, std::map<std::string, std::int64_t> seen,
+                      const std::vector<Entry>& saw = {}, const SigningKey* key = nullptr)
+    {
+        seen["church"] = 1;
+        seventhslide::sync::Invite invite;
+        invite.library = k_library;
+        invite.role = Role::Editor;
+        invite.expires = k_expires;
+        invite.id = "again " + name;
+        invite.seen = std::move(seen);
+        invite.founding = f.members().founding;
+        const auto code = read_invite(seventhslide::sync::invite_code(invite, key != nullptr ? *key : f.admin()));
+        const auto to = joining(computers.at(name), code);
+        computers.emplace(name + "+", to);
+        return writes(name + "+", "join", seventhslide::test::join_fields(to, code), saw,
+                      {{seventhslide::sync::k_signed_as_invite, &*code.secret}});
+    }
+    /// An entry of ``name``'s, which others need not have seen, after so many
+    /// that what comes after it is placed after all of theirs.
+    Entry far_on(const std::string& name)
+    {
+        says_its_name(name, 20);
+        return {id(name), f.store.sequences(Numbered::Members, id(name)).back()};
+    }
+    /// Admin work, signed with ``key``; the first admin key for none.
+    Entry admin(const std::string& name, const std::string& kind, json fields, const std::vector<Entry>& saw = {},
+                const SigningKey* key = nullptr)
+    {
+        return writes(name, kind, std::move(fields), saw, {{k_signed_as_admin, key != nullptr ? key : &f.admin()}});
+    }
+    Entry removes(const std::string& name, const std::string& target,
+                  const std::map<std::string, std::int64_t>& held = {}, const std::vector<Entry>& saw = {},
+                  const SigningKey* key = nullptr)
+    {
+        return admin(name, "remove", {{"target", id(target)}, {"held", held}}, saw, key);
+    }
+    Entry makes(const std::string& name, const std::string& target, Role role,
+                const std::map<std::string, std::int64_t>& held = {}, const std::vector<Entry>& saw = {})
+    {
+        json fields{{"target", id(target)}, {"role", seventhslide::sync::role_name(role)}};
+        if (role == Role::Viewer) {
+            fields["held"] = held;
+        }
+        return admin(name, "role", std::move(fields), saw);
+    }
+    /// The admin key for ``target``, a viewer.
+    Entry hands(const std::string& name, const std::string& target, const std::vector<Entry>& saw = {})
+    {
+        return admin(name, "holds_key", {{"target", id(target)}, {"holds", true}}, saw);
+    }
+    /// A new password, or a new recovery code (``kind``).
+    Entry gives(const std::string& name, const std::string& kind, const SigningKey& key,
+                const std::vector<Entry>& saw = {}, const SigningKey* by = nullptr)
+    {
+        return admin(name, kind, {{kind, key.public_key().base64()}}, saw, by);
+    }
+    /// ``name`` uses the recovery code ``code``, giving the admin key ``fresh``
+    /// and the code ``next``.
+    Entry recovers(const std::string& name, const SigningKey& code, const SigningKey& fresh,
+                   const std::vector<Entry>& saw = {}, const SigningKey& next = SigningKey::generate())
+    {
+        return writes(name, "admin",
+                      {{"admin", fresh.public_key().base64()}, {"recovery", next.public_key().base64()}}, saw,
+                      {{seventhslide::sync::k_signed_as_recovery, &code}});
+    }
+
+    /// The role ``name`` has on the list; none when it is not on it.
+    [[nodiscard]] static std::optional<Role> role(const Members& list, const Identity& computer)
+    {
+        const auto* member = list.find(computer.machine);
+        return member != nullptr && !member->removed ? std::optional(member->role) : std::nullopt;
+    }
+    [[nodiscard]] std::optional<Role> role(const std::string& name)
+    {
+        return role(f.members(), computers.at(name));
+    }
+    /// Whether ``name``'s computer is on the list, under any machine id.
+    [[nodiscard]] bool on_list(const std::string& name)
+    {
+        return !f.members().on_list(computers.at(name).key.public_key()).empty();
+    }
+    [[nodiscard]] bool counts(const Entry& entry)
+    {
+        return std::ranges::none_of(f.members().refused, [&](const Members::Refused& r) {
+            return r.machine == entry.first && r.sequence == entry.second;
+        });
+    }
+};
+
+}  // namespace
+
+TEST_CASE("A computer removed or made a viewer stays so, its files counting as the admin's computer had them, whatever "
+          "it writes as if before",
+          "[sync][members]")
+{
+    // Its id comes before the admin's computer's, or after it.
+    const auto name = GENERATE(as<std::string>(), "ada", "zoe");
+    const auto removed = GENERATE(true, false);
+    const auto by_code = GENERATE(as<std::string>(), "leave", "move", "move and leave", "leave as moved");
+    CAPTURE(name, removed, by_code);
+    Apart a({name});
+    a.says_its_name("church");
+    const std::map<std::string, std::int64_t> held{{"church", 1}, {a.id(name), 5}};
+    const auto change = removed ? a.removes("church", name, held) : a.makes("church", name, Role::Viewer, held);
+
+    std::vector<Apart::Entry> move;
+    if (by_code != "leave") {
+        move.push_back(a.moves(name, 1000));
+    }
+    if (by_code == "leave as moved") {
+        a.leaves(name + "-", 1000);
+    } else if (by_code != "move") {
+        a.leaves(name, 1000, move);
+    }
+
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(a.counts(change));
+    std::int64_t files = 0;
+    for (const auto& [machine, member] : m.members) {
+        if (machine != "church") {
+            CHECK((member.removed || (!removed && member.role == Role::Viewer)));
+            files += m.counted(machine);
+        }
+    }
+    CHECK(files == 5);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("The recovery code wins over whatever was done apart from it with the password it ends", "[sync][members]")
+{
+    const auto other = GENERATE(as<std::string>(), "ben", "laptop");
+    CAPTURE(other);
+    Apart a({other, "zoe"});
+    const auto code = *seventhslide::sync::key_from_recovery_code(a.f.founded.recovery_code);
+    const auto theirs = SigningKey::generate();
+    const auto fresh = SigningKey::generate();
+    auto by = std::string("church");
+    std::optional<Apart::Entry> use;
+
+    SECTION("a removal of the computer that uses it, then a new password")
+    {
+        a.removes(other, "church");
+        a.gives(other, "admin", theirs);
+        a.says_its_name("church");
+        use = a.recovers("church", code, fresh);
+    }
+    SECTION("a new code, then a new password")
+    {
+        a.gives(other, "recovery", SigningKey::generate());
+        a.gives(other, "admin", theirs);
+        a.says_its_name("church");
+        use = a.recovers("church", code, fresh);
+    }
+    SECTION("a new password as if before the join of the computer that uses it")
+    {
+        a.to_begin_with = {{"church", 1}};
+        a.gives(other, "admin", theirs);
+        a.to_begin_with = a.f.members().heads;
+        by = "zoe";
+        a.to_begin_with.erase(a.id(other));
+        use = a.recovers("zoe", code, fresh);
+    }
+    SECTION("a new password as if before the code was made")
+    {
+        const auto made = SigningKey::generate();
+        a.says_its_name("church");
+        a.gives("church", "recovery", made);
+        use = a.recovers("church", made, fresh);
+        a.gives(other, "admin", theirs);
+    }
+    SECTION("a new code signed with a password given after it was used")
+    {
+        use = a.recovers("church", code, fresh);
+        a.says_its_name(other);
+        const auto password = a.gives(other, "admin", theirs);
+        a.gives(other, "recovery", SigningKey::generate(), {password}, &theirs);
+    }
+    SECTION("the codes and the password it gives, given by others as if before")
+    {
+        const auto made = SigningKey::generate();
+        a.says_its_name("church");
+        a.gives("church", "recovery", made);
+        use = a.recovers("church", made, fresh);
+        a.gives(other, "recovery", made);
+        a.gives(other, "admin", fresh);
+        a.removes(other, "church");
+    }
+
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(a.counts(*use));
+    CHECK(m.admin == fresh.public_key());
+    CHECK(a.role(by) == Role::Editor);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("Of two uses of a recovery code made apart, that of a sure one wins, else the one of the lower machine id",
+          "[sync][members]")
+{
+    // Its machine id comes before the church's, or after it.
+    const auto other = GENERATE(as<std::string>(), "ben", "laptop");
+    const auto church_later = GENERATE(true, false);
+    CAPTURE(other, church_later);
+    Apart a({other, "zoe"});
+    const auto founding = *seventhslide::sync::key_from_recovery_code(a.f.founded.recovery_code);
+    const auto own = SigningKey::generate();
+    const auto theirs = SigningKey::generate();
+    const auto fresh = SigningKey::generate();
+    const auto theirs_used = [&] {
+        const auto given = a.gives(other, "recovery", own);
+        a.removes(other, "church");
+        a.recovers(other, own, theirs, {given});
+    };
+    if (church_later) {
+        a.says_its_name("church");
+    }
+    bool church_wins = true;
+
+    SECTION("the founding's code wins over one given with the password")
+    {
+        a.recovers("church", founding, fresh);
+        theirs_used();
+    }
+    SECTION("so does one given by a use of the founding's")
+    {
+        const auto next = SigningKey::generate();
+        a.recovers("church", founding, SigningKey::generate(), {}, next);
+        a.recovers("church", next, fresh);
+        theirs_used();
+    }
+    SECTION("of two given with the password, the one used under the lower machine id")
+    {
+        const auto made = SigningKey::generate();
+        a.gives("church", "recovery", made);
+        a.recovers("church", made, fresh);
+        theirs_used();
+        church_wins = a.id("church") < a.id(other);
+    }
+
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(m.admin == (church_wins ? fresh : theirs).public_key());
+    CHECK((a.role("church") == Role::Editor) == church_wins);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A use of the founding's recovery code wins over one of a code given with the password, though its writer "
+          "had heard of that",
+          "[sync][members]")
+{
+    // Its machine id comes before the church's, or after it.
+    const auto me = GENERATE(as<std::string>(), "ada", "zoe");
+    const auto password_first = GENERATE(true, false);
+    CAPTURE(me, password_first);
+    Apart a({me});
+    const auto founding = *seventhslide::sync::key_from_recovery_code(a.f.founded.recovery_code);
+    const auto own = SigningKey::generate();
+    const auto fresh = SigningKey::generate();
+    if (password_first) {
+        a.gives("church", "admin", SigningKey::generate());
+    }
+    const auto given = a.gives(me, "recovery", own);
+    REQUIRE(a.counts(given) != password_first);
+    const auto use =
+        a.recovers("church", founding, fresh, password_first ? std::vector{given} : std::vector<Apart::Entry>{});
+    a.removes("church", me, {}, {given}, &fresh);
+    REQUIRE_FALSE(a.on_list(me));
+
+    const auto theirs = a.recovers(me, own, SigningKey::generate());
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(a.counts(use));
+    CHECK_FALSE(a.counts(theirs));
+    CHECK(m.admin == fresh.public_key());
+    CHECK_FALSE(a.on_list(me));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A recovery code that a use of the founding's gave is no less for being named by whoever knows an old "
+          "password",
+          "[sync][members]")
+{
+    // One that moves to a machine id before the church's.
+    std::string pia = "pia";
+    while (moving(seventhslide::test::named(pia)).machine > "church") {
+        pia += "a";
+    }
+    Apart a({pia});
+    const auto founding = *seventhslide::sync::key_from_recovery_code(a.f.founded.recovery_code);
+    const auto next = SigningKey::generate();
+    const auto told = SigningKey::generate();
+    const auto fresh = SigningKey::generate();
+    const auto own = SigningKey::generate();
+    a.says_its_name("church", 3);
+    const auto first = a.recovers("church", founding, told, {}, next);
+    const auto copy = a.gives(pia, "recovery", next);
+    const auto use = a.recovers("church", next, fresh, {copy});
+    a.removes("church", pia, {}, {copy}, &fresh);
+    REQUIRE(a.counts(use));
+
+    a.moves(pia, 1000, {first});
+    a.gives(pia + "-", "recovery", own, {first}, &told);
+    const auto theirs = a.recovers(pia + "-", own, SigningKey::generate(), {first});
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(a.counts(use));
+    CHECK_FALSE(a.counts(theirs));
+    CHECK(m.admin == fresh.public_key());
+    CHECK_FALSE(a.on_list(pia));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A use of a recovery code that does not count keeps no later one from counting", "[sync][members]")
+{
+    const auto ada = GENERATE(as<std::string>(), "ada", "zoe");
+    CAPTURE(ada);
+    Apart a({ada, "pew"}, {ada});
+    const auto founding = *seventhslide::sync::key_from_recovery_code(a.f.founded.recovery_code);
+    const auto own = SigningKey::generate();
+    const auto fresh = SigningKey::generate();
+    // As if before pew joined, whose invite was signed with the password.
+    const auto all = std::exchange(a.to_begin_with, {{"church", 1}});
+    a.gives(ada, "recovery", own);
+    const auto theirs = a.recovers(ada, own, SigningKey::generate());
+    a.to_begin_with = all;
+    const auto use = a.recovers("pew", founding, fresh, {theirs});
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(a.counts(use));
+    CHECK(refused_for(m, a.id(ada), "written by a computer that may not"));
+    CHECK(m.admin == fresh.public_key());
+    CHECK(a.on_list("pew"));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A use of a recovery code that does not count cancels nothing",
+          "[sync][members]")
+{
+    const bool used = GENERATE(true, false);
+    CAPTURE(used);
+
+    SECTION("not the removal of whoever used it, by one whose join that one's password would cancel")
+    {
+        Apart a({"ben", "zoe"});
+        const auto own = SigningKey::generate();
+        const auto all = std::exchange(a.to_begin_with, {{"church", a.to_begin_with.at("church")}});
+        const auto password = a.gives("zoe", "admin", SigningKey::generate());
+        CHECK_FALSE(a.counts(a.gives("zoe", "recovery", own)));
+        if (used) {
+            a.recovers("zoe", own, SigningKey::generate());
+        }
+        a.to_begin_with = all;
+        const auto removal = a.removes("ben", "zoe");
+        const auto m = a.f.members();
+        INFO(describe(m));
+        CHECK(a.counts(removal));
+        CHECK_FALSE(a.counts(password));
+        CHECK(m.admin == a.f.admin().public_key());
+        CHECK(a.on_list("ben"));
+        CHECK_FALSE(a.on_list("zoe"));
+        check_everywhere(a.f.store);
+    }
+    SECTION("not a password and what is signed with it")
+    {
+        Apart a({"ann", "ben", "cid", "vic"}, {"vic"});
+        const auto fresh = SigningKey::generate();
+        const auto own = SigningKey::generate();
+        const auto viewer = a.makes("ann", "cid", Role::Viewer);
+        const auto password = a.gives("ben", "admin", fresh);
+        const auto by_cid = a.removes("cid", "ben", {}, {viewer});
+        const auto of_cid = a.removes("church", "cid", {}, {password}, &fresh);
+        a.gives("vic", "recovery", own);
+        if (used) {
+            a.recovers("vic", own, SigningKey::generate(), {viewer, password, by_cid});
+        }
+        const auto m = a.f.members();
+        INFO(describe(m));
+        CHECK(a.counts(password));
+        CHECK(a.counts(of_cid));
+        CHECK(m.admin == fresh.public_key());
+        CHECK_FALSE(a.on_list("cid"));
+        check_everywhere(a.f.store);
+    }
+    SECTION("not another use of the same code")
+    {
+        // Ada is a viewer. Both know the code from paper.
+        Apart a({"ada", "zoe"}, {"ada"});
+        const auto founding = *seventhslide::sync::key_from_recovery_code(a.f.founded.recovery_code);
+        const auto fresh = SigningKey::generate();
+        if (used) {
+            a.recovers("ada", founding, SigningKey::generate());
+        }
+        const auto use = a.recovers("zoe", founding, fresh);
+        INFO(describe(a.f.members()));
+        CHECK(a.counts(use));
+        CHECK(a.f.members().admin == fresh.public_key());
+        check_everywhere(a.f.store);
+    }
+}
+
+TEST_CASE("What a use of the recovery code comes to is not up to what is written as if before it", "[sync][members]")
+{
+    // The user had seen ada's password, ben's, signed with the one before though he
+    // had seen hers, and the church's removal of ada.
+    const auto user = GENERATE(as<std::string>(), "ada", "ben");
+    const auto of_the_church = GENERATE(true, false);
+    CAPTURE(user, of_the_church);
+    Apart a({"ada", "ben"});
+    const auto founding = *seventhslide::sync::key_from_recovery_code(a.f.founded.recovery_code);
+    const auto by_ben = SigningKey::generate();
+    const auto fresh = SigningKey::generate();
+    const auto password = a.gives("ada", "admin", SigningKey::generate());
+    const auto last = a.gives("ben", "admin", by_ben, {password});
+    const auto removal = a.removes("church", "ada");
+    const auto use = a.recovers(user, founding, fresh, {last, removal});
+    const auto other = user == "ada" ? "ben" : "ada";
+    a.removes(user, other, {}, {last, removal}, &fresh);
+    const auto counted = a.counts(use);
+    CHECK(counted == (user == "ben"));  // ada had heard that she was removed
+    const auto before = a.f.members();
+    INFO(describe(before));
+
+    a.removes(other, of_the_church ? "church" : user);
+    a.removes(other, user, {}, {}, &by_ben);
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(a.counts(use) == counted);
+    if (counted) {
+        CHECK(m.admin == fresh.public_key());
+        CHECK(a.on_list(user));
+        CHECK_FALSE(a.on_list(other));
+    }
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("What a use of the recovery code comes to is not up to what is written after it", "[sync][members]")
+{
+    // Dan is an editor by zoe's password. Changes that others make later, some of
+    // which cancel each other, have neither refused.
+    Apart a({"ada", "ann", "ben", "cid", "dan", "zoe"}, {"dan"});
+    const auto founding = *seventhslide::sync::key_from_recovery_code(a.f.founded.recovery_code);
+    const auto by_zoe = SigningKey::generate();
+    const auto by_dan = SigningKey::generate();
+    const auto move = a.moves("ada");
+    const auto of_zoe = a.removes("ada-", "zoe", {}, {move});
+    const auto of_ada = a.removes("church", "ada");
+    const auto password = a.gives("zoe", "admin", by_zoe);
+    a.removes("zoe", "ada", {}, {}, &by_zoe);
+    const auto editor =
+        a.admin("zoe", "role", {{"target", a.id("dan")}, {"role", "editor"}}, {of_zoe, of_ada}, &by_zoe);
+    const auto use = a.recovers("dan", founding, by_dan, {editor});
+    CHECK(a.counts(use));
+
+    const auto viewer = a.admin("ann", "role", {{"target", a.id("cid")}, {"role", "viewer"}, {"held", json::object()}},
+                                {use}, &by_dan);
+    a.gives("ben", "admin", SigningKey::generate(), {use}, &by_dan);
+    a.removes("cid", "ben", {}, {viewer}, &by_dan);
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(a.counts(password));
+    CHECK(a.counts(editor));
+    CHECK(a.counts(use));
+    CHECK(a.role("dan") == Role::Editor);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("Work about a machine id nobody has yet does not count once a computer moves to it", "[sync][members]")
+{
+    Apart a({"ada", "yan", "zoe"});
+    const auto founding = *seventhslide::sync::key_from_recovery_code(a.f.founded.recovery_code);
+    const auto fresh = SigningKey::generate();
+    const auto next_of_zoe = moving(a.computers.at("zoe")).machine;
+
+    SECTION("by whoever has two computers and the password, one of which moves")
+    {
+        const auto early = a.admin("zoe", "remove", {{"target", next_of_zoe}, {"held", json::object()}});
+        const auto of_yan = a.removes("zoe", "yan");
+        const auto by_yan = a.makes("yan", "church", Role::Viewer);
+        const auto use = a.recovers("church", founding, fresh, {of_yan, by_yan});
+        a.removes("church", "zoe", {}, {of_yan, by_yan}, &fresh);
+        a.removes("church", "yan", {}, {of_yan, by_yan}, &fresh);
+        REQUIRE(a.counts(use));
+        a.moves("zoe");
+        const auto m = a.f.members();
+        INFO(describe(m));
+        CHECK_FALSE(a.counts(early));
+        CHECK(a.counts(use));
+        CHECK(a.role("church") == Role::Editor);
+        CHECK_FALSE(a.on_list("yan"));
+        CHECK_FALSE(a.on_list("zoe"));
+        CHECK(m.admin == fresh.public_key());
+    }
+    SECTION("by a computer removed, before the one that used the code moves")
+    {
+        const auto early =
+            a.admin("ada", "role", {{"target", next_of_zoe}, {"role", "viewer"}, {"held", json::object()}});
+        const auto use = a.recovers("zoe", founding, fresh, {early});
+        const auto removal = a.removes("zoe", "ada", {}, {early}, &fresh);
+        a.moves("zoe", 0, {removal});
+        const auto m = a.f.members();
+        INFO(describe(m));
+        CHECK_FALSE(a.counts(early));
+        CHECK(a.counts(use));
+        CHECK(a.counts(removal));
+        CHECK(a.role("zoe-") == Role::Editor);
+        CHECK_FALSE(a.on_list("ada"));
+        CHECK(m.admin == fresh.public_key());
+    }
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A move from a machine id its writer had not seen come in adds no computer", "[sync][members]")
+{
+    Apart a({"ben"});
+    const auto first = a.moves("ben");
+    const auto second = a.moves("ben-");
+    a.removes("ben--", "ben");
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(a.counts(first));
+    CHECK(refused_for(m, second.first, "not this computer's"));
+    CHECK(a.role("ben-") == Role::Editor);
+    CHECK(m.find(second.first) == nullptr);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A removal and a new password made apart both count", "[sync][members]")
+{
+    // The one who gives the password had been about to be removed, or somebody else.
+    const auto ada = GENERATE(as<std::string>(), "ada", "zoe");
+    const auto removed = GENERATE(as<std::string>(), "cid", "pew");
+    CAPTURE(ada, removed);
+    Apart a({ada, "ben", "cid", "pew"});
+    const auto fresh = SigningKey::generate();
+    const auto removal = a.removes(ada, removed);
+    const auto password = a.gives("ben", "admin", fresh);
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(a.counts(removal));
+    CHECK(a.counts(password));
+    CHECK_FALSE(a.on_list(removed));
+    CHECK(m.admin == fresh.public_key());
+    // So a removal made with an old password as if before counts, but not once the
+    // recovery code was used.
+    CHECK(a.counts(a.removes("pew", "cid")) == (removed == "cid"));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("Of new passwords made apart the one from the lower machine id counts, whoever gives another on top of the "
+          "others",
+          "[sync][members]")
+{
+    Apart a({"ada", "zoe"});
+    std::vector<std::string> by{"ada", "zoe"};
+    std::ranges::sort(by, {}, [&](const std::string& name) { return a.id(name); });
+    const auto fresh = SigningKey::generate();
+    const auto theirs = SigningKey::generate();
+    const auto next = SigningKey::generate();
+    const auto password = a.gives(by[0], "admin", fresh);
+    const auto lost = a.gives(by[1], "admin", theirs);
+    const auto on_top = a.gives(by[1], "admin", next, {}, &theirs);
+    SECTION("neither removed")
+    {
+        const auto m = a.f.members();
+        INFO(describe(m));
+        CHECK(a.counts(password));
+        CHECK_FALSE(a.counts(lost));
+        CHECK_FALSE(a.counts(on_top));
+        CHECK(m.admin == fresh.public_key());
+    }
+    SECTION("the one that would count from a computer removed apart from it")
+    {
+        a.removes("church", by[0]);
+        const auto m = a.f.members();
+        INFO(describe(m));
+        CHECK_FALSE(a.counts(password));
+        CHECK(a.counts(lost));
+        CHECK(a.counts(on_top));
+        CHECK(m.admin == next.public_key());
+    }
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A new recovery code signed with an earlier password ends nothing made apart from it", "[sync][members]")
+{
+    const auto me = GENERATE(as<std::string>(), "abe", "zoe");
+    CAPTURE(me);
+    Apart a({me});
+    const auto founding = *seventhslide::sync::key_from_recovery_code(a.f.founded.recovery_code);
+    const auto fresh = SigningKey::generate();
+    a.gives("church", "admin", fresh);
+    const auto code = a.gives(me, "recovery", SigningKey::generate());
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK_FALSE(a.counts(code));
+    CHECK(m.admin == fresh.public_key());
+    CHECK(m.recovery == founding.public_key());
+    CHECK(m.recovery_sure);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("Whoever is removed after the recovery code was used withdraws no invite as if before", "[sync][members]")
+{
+    const auto me = GENERATE(as<std::string>(), "abe", "xan");
+    CAPTURE(me);
+    Apart a({me, "ada"});
+    const auto founding = *seventhslide::sync::key_from_recovery_code(a.f.founded.recovery_code);
+    const auto fresh = SigningKey::generate();
+    a.recovers("church", founding, fresh);
+    a.removes("church", me, {}, {}, &fresh);
+    a.to_begin_with.erase(a.id("ada"));
+    const auto withdrawal = a.admin(me, "withdraw", {{"invite", a.f.members().find(a.id("ada"))->invite}});
+    INFO(describe(a.f.members()));
+    CHECK_FALSE(a.counts(withdrawal));
+    CHECK(a.on_list("ada"));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("Of removals that cancel each other in a ring the weakest is refused, unless another removal decides",
+          "[sync][members]")
+{
+    const auto from_outside = GENERATE(false, true);
+    CAPTURE(from_outside);
+    Apart a({"ann", "ben", "cid", "zoe"});
+    std::vector<std::string> ring{"ann", "ben", "cid"};
+    std::ranges::sort(ring, {}, [&](const std::string& name) { return a.id(name); });
+    const auto turns = GENERATE(false, true);
+    if (turns) {
+        std::swap(ring[1], ring[2]);
+    }
+    std::map<std::string, Apart::Entry> removals;
+    for (std::size_t i = 0; i < ring.size(); ++i) {
+        removals.emplace(ring[i], a.removes(ring[i], ring[(i + 1) % ring.size()]));
+    }
+    if (from_outside) {
+        // The first is removed: the second stands, and the third is off by it.
+        a.removes("zoe", ring[0]);
+        const auto m = a.f.members();
+        INFO(describe(m));
+        CHECK_FALSE(a.counts(removals.at(ring[0])));
+        CHECK(a.counts(removals.at(ring[1])));
+        CHECK_FALSE(a.counts(removals.at(ring[2])));
+        CHECK_FALSE(refused_for(m, a.id(ring[2]), "in a ring"));
+        CHECK(a.on_list(ring[1]));
+    } else {
+        // Without the weakest the one it would cancel stands, and cancels the third.
+        const auto weakest = turns ? std::size_t{1} : std::size_t{2};
+        const auto m = a.f.members();
+        INFO(describe(m));
+        CHECK(refused_for(m, a.id(ring[weakest]), "removals that cancel each other in a ring"));
+        CHECK(a.counts(removals.at(ring[(weakest + 1) % 3])));
+        CHECK_FALSE(a.counts(removals.at(ring[(weakest + 2) % 3])));
+    }
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("Of two removals that cancel each other only the weaker is refused for it, in a longer ring too",
+          "[sync][members]")
+{
+    Apart a({"ann", "ben", "cid", "zoe"});
+    std::vector<std::string> by_id{"ann", "ben", "cid", "zoe"};
+    std::ranges::sort(by_id, {}, [&](const std::string& name) { return a.id(name); });
+    const auto& first = by_id[0];
+    const auto& second = by_id[1];
+    const auto& third = by_id[2];
+    const auto& last = by_id[3];
+    // The first and the second remove each other. The third, who had heard the second,
+    // removes the first as well; the last removes the third, and the first the last.
+    const auto of_second = a.removes(first, second);
+    const auto of_last = a.removes(first, last);
+    const auto of_first = a.removes(second, first);
+    const auto again = a.removes(third, first, {}, {of_first});
+    const auto of_third = a.removes(last, third);
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(refused_for(m, a.id(last), "removals that cancel each other in a ring"));
+    CHECK_FALSE(a.counts(of_third));
+    CHECK(a.counts(again));
+    CHECK_FALSE(a.counts(of_second));
+    CHECK_FALSE(a.counts(of_last));
+    // Nothing that counts cancels it.
+    CHECK(a.counts(of_first));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A removal by an admin who had seen every other counts and changes nothing else, whatever rings those "
+          "were in",
+          "[sync][members]")
+{
+    // Who removes whom, having seen which of those before besides their own.
+    struct Removal {
+        std::string by;
+        std::string target;
+        std::vector<std::size_t> saw;
+    };
+    const std::vector<std::vector<Removal>> histories{
+        // Were it to cancel dan's removal of ben, which it had seen, one ring would become another.
+        {{"dan", "ada", {}}, {"cid", "dan", {}}, {"ben", "cid", {}}, {"ada", "ben", {2}}, {"dan", "ben", {}},
+         {"ben", "dan", {0, 1, 2, 3, 4}}},
+        // Were a ring looked for from it, it being the strongest, another would be broken first.
+        {{"eve", "dan", {}}, {"ben", "ada", {}}, {"ben", "eve", {}}, {"eve", "cid", {}}, {"dan", "ben", {}},
+         {"ben", "eve", {0}}, {"cid", "ben", {1, 2}}, {"ada", "eve", {0, 1, 2, 3, 4, 5, 6}}},
+        // The same, where it would be refused itself.
+        {{"eve", "gus", {}}, {"eve", "fay", {}}, {"cid", "eve", {0}}, {"dan", "ada", {}}, {"gus", "dan", {}},
+         {"fay", "cid", {}}, {"dan", "eve", {}}, {"fay", "eve", {}}, {"ada", "ben", {0, 1, 2, 3, 4, 5, 6, 7}}}};
+    const auto nth = GENERATE(as<std::size_t>(), 0, 1, 2);
+    CAPTURE(nth);
+    const std::vector<std::string> names{"ada", "ben", "cid", "dan", "eve", "fay", "gus"};
+    Apart a(names);
+    REQUIRE(std::ranges::is_sorted(names, {}, [&](const std::string& name) { return a.id(name); }));
+    std::vector<Apart::Entry> entries;
+    std::vector<bool> counted;
+    for (const auto& removal : histories[nth]) {
+        counted.clear();
+        for (const auto& entry : entries) {
+            counted.push_back(a.counts(entry));
+        }
+        std::vector<Apart::Entry> saw;
+        for (const auto i : removal.saw) {
+            saw.push_back(entries[i]);
+        }
+        entries.push_back(a.removes(removal.by, removal.target, {}, saw));
+    }
+    INFO(describe(a.f.members()));
+    CHECK(a.counts(entries.back()));
+    CHECK(a.on_list(histories[nth].back().by));
+    CHECK_FALSE(a.on_list(histories[nth].back().target));
+    for (std::size_t i = 0; i < counted.size(); ++i) {
+        CAPTURE(i);
+        CHECK(a.counts(entries[i]) == counted[i]);
+    }
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A removal cancels no removal that its writer had seen, and is cancelled by one that comes to count",
+          "[sync][members]")
+{
+    const auto target = GENERATE(as<std::string>(), "ada", "zoe");
+    CAPTURE(target);
+    Apart a({"ada", "ben", "cid", "dan", "zoe"});
+    REQUIRE(a.id("ada") < a.id("dan"));
+    const auto by_dan = a.removes("dan", target);
+    const auto of_dan = a.removes("cid", "dan");
+    CHECK_FALSE(a.counts(by_dan));
+    const auto by_ada = a.removes("ada", "dan", {}, {by_dan, of_dan});
+    CHECK(a.counts(by_ada));
+    CHECK_FALSE(a.counts(by_dan));
+    a.removes("ben", "cid");
+    INFO(describe(a.f.members()));
+    CHECK_FALSE(a.counts(of_dan));
+    CHECK(a.counts(by_dan));
+    CHECK_FALSE(a.on_list(target));
+    CHECK(a.counts(by_ada) == (target != "ada"));
+    CHECK(a.on_list("dan") == (target == "ada"));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A recovery code is as sure as what its user had seen give it", "[sync][members]")
+{
+    Apart a({"ada", "ben"});
+    const auto founding = *seventhslide::sync::key_from_recovery_code(a.f.founded.recovery_code);
+    const auto code = SigningKey::generate();
+    // Of two alike the lower machine id's would count.
+    const std::string low = a.id("ada") < a.id("ben") ? "ada" : "ben";
+    const std::string high = low == "ada" ? "ben" : "ada";
+    const auto use = a.recovers(high, founding, SigningKey::generate(), {}, code);
+    const auto named = a.gives("church", "recovery", code);
+    const auto other = a.recovers(low, code, SigningKey::generate(), {named});
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(a.counts(use));
+    CHECK_FALSE(a.counts(other));
+    CHECK(m.recovery == code.public_key());
+    CHECK(m.recovery_sure);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A sure recovery code stays sure though another says that they gave it", "[sync][members]")
+{
+    // Its machine id comes before the church's, or after it.
+    const auto other = GENERATE(as<std::string>(), "ben", "laptop");
+    CAPTURE(other);
+    Apart a({other});
+    const auto founding = *seventhslide::sync::key_from_recovery_code(a.f.founded.recovery_code);
+    const auto own = SigningKey::generate();
+    const auto fresh = SigningKey::generate();
+    const auto said = a.gives(other, "recovery", founding);
+    CHECK(a.f.members().recovery_sure);
+    const auto use = a.recovers("church", founding, fresh, {said});
+    const auto given = a.gives(other, "recovery", own);
+    const auto theirs = a.recovers(other, own, SigningKey::generate(), {given});
+    CHECK(a.counts(use));
+    CHECK_FALSE(a.counts(theirs));
+    CHECK(a.f.members().admin == fresh.public_key());
+    CHECK(a.f.members().recovery_sure);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A recovery code given by a use of a sure one is sure, whether that use counts by itself or not",
+          "[sync][members]")
+{
+    Apart a({"ada", "ben", "cid"});
+    std::vector<std::string> by_id{"ada", "ben", "cid"};
+    std::ranges::sort(by_id, {}, [&](const std::string& name) { return a.id(name); });
+    const auto founding = *seventhslide::sync::key_from_recovery_code(a.f.founded.recovery_code);
+    const auto code = SigningKey::generate();
+    // Without the first's use the second's stands, and cancels the third's.
+    const auto second = a.recovers(by_id[1], founding, SigningKey::generate());
+    const auto third = a.recovers(by_id[2], founding, SigningKey::generate(), {}, code);
+    CHECK(a.counts(second));
+    CHECK_FALSE(a.counts(third));
+    const auto first = a.recovers(by_id[0], code, SigningKey::generate(), {third});
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(a.counts(first));
+    CHECK(a.counts(third));
+    CHECK_FALSE(a.counts(second));
+    CHECK(m.recovery_sure);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("An invite is used by a join that does not count too", "[sync][members]")
+{
+    Apart a({"ada"});
+    const auto code = a.f.invited();
+    const auto joins = [&](const std::string& name, const std::vector<Apart::Entry>& saw) {
+        a.computers.emplace(name, joining(who(name), code));
+        return a.writes(name, "join", seventhslide::test::join_fields(a.computers.at(name), code), saw,
+                        {{seventhslide::sync::k_signed_as_invite, &*code.secret}});
+    };
+    const auto withdrawal = a.admin("ada", "withdraw", {{"invite", code.invite.id}});
+    const auto first = joins("dan", {withdrawal});
+    const auto removal = a.removes("church", "ada");
+    joins("eve", {withdrawal, first, removal});
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK_FALSE(a.counts(withdrawal));
+    CHECK(refused_for(m, a.id("dan"), "its invite had been withdrawn"));
+    CHECK(refused_for(m, a.id("eve"), "its invite had been used already"));
+    CHECK_FALSE(a.on_list("eve"));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("What rests on an entry since cancelled counts all the same", "[sync][members]")
+{
+    Apart a({"ada", "ben", "cid", "dan"}, {"dan"});
+    const auto fresh = SigningKey::generate();
+
+    SECTION("a computer let in, and a new code, with the password of one removed apart from it")
+    {
+        const auto code = SigningKey::generate();
+        const auto password = a.gives("ada", "admin", fresh);
+        const auto given = a.gives("cid", "recovery", code, {password}, &fresh);
+        const auto removal = a.removes("ben", "ada");
+        const auto m = a.f.members();
+        INFO(describe(m));
+        CHECK_FALSE(a.counts(password));
+        CHECK(a.counts(given));
+        CHECK(a.counts(removal));
+        CHECK(m.admin == a.f.admin().public_key());
+        CHECK(m.recovery == code.public_key());
+    }
+    SECTION("a removal by a computer whose join a new password cancels")
+    {
+        a.joins_again("cid", {});
+        const auto password = a.gives("ada", "admin", fresh);
+        const auto removal = a.removes("cid+", "ben");
+        INFO(describe(a.f.members()));
+        CHECK(a.counts(password));
+        CHECK(a.counts(removal));
+        CHECK_FALSE(a.on_list("ben"));
+        CHECK(a.f.members().find(a.id("cid+")) == nullptr);
+    }
+    SECTION("a removal by a viewer given the admin key by a computer removed apart from that")
+    {
+        const auto given = a.hands("ben", "dan");
+        const auto removal = a.removes("dan", "church", {}, {given});
+        a.removes("ada", "ben");
+        const auto m = a.f.members();
+        INFO(describe(m));
+        CHECK_FALSE(a.counts(given));
+        CHECK(a.counts(removal));
+        CHECK_FALSE(a.on_list("church"));
+        CHECK_FALSE(m.find(a.id("dan"))->has_admin_key());
+    }
+    SECTION("a viewer made an editor by a computer whose invite was withdrawn")
+    {
+        a.joins_again("cid", {});
+        a.makes("cid+", "dan", Role::Editor);
+        a.admin("ada", "withdraw", {{"invite", "again cid"}});
+        const auto m = a.f.members();
+        INFO(describe(m));
+        CHECK(a.role("dan") == Role::Editor);
+        CHECK(m.counted(a.id("dan")) == seventhslide::sync::k_all_files);
+    }
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A viewer given the admin key does no admin work once it had heard that it was made a viewer again",
+          "[sync][members]")
+{
+    Apart a({"ada", "dan"}, {"dan"});
+    const auto given = a.hands("church", "dan");
+    const auto viewer = a.makes("church", "dan", Role::Viewer);
+    const auto heard = GENERATE(true, false);
+    CAPTURE(heard);
+    const auto removal = a.removes("dan", "ada", {}, {heard ? viewer : given});
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(a.counts(removal) == !heard);
+    CHECK(refused_for(m, a.id("dan"), "written by a computer that may not") == heard);
+    CHECK(a.on_list("ada") == heard);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("What a computer made a viewer does as an admin does not count once it had heard, though that is cancelled",
+          "[sync][members]")
+{
+    Apart a({"ann", "ben", "cid"});
+    const auto fresh = SigningKey::generate();
+    const auto viewer = a.makes("ann", "cid", Role::Viewer);
+    const auto password = a.gives("ben", "admin", fresh);
+    const auto removal = a.removes("cid", "ben", {}, {viewer});
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK_FALSE(a.counts(viewer));
+    CHECK(a.counts(password));
+    CHECK(refused_for(m, removal.first, "written by a computer that may not"));
+    CHECK(a.role("cid") == Role::Editor);
+    CHECK(a.on_list("ben"));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("An entry about a computer whose join was cancelled is told as of no effect", "[sync][members]")
+{
+    Apart a({"ada", "ben"});
+    const auto join = a.joins_again("ben", {});
+    std::vector<Apart::Entry> about{a.hands("church", "ben+", {join}),
+                                    a.makes("church", "ben+", Role::Viewer, {}, {join}),
+                                    a.writes("ben+", "name", {{"name", "Ben"}}, {}, {}),
+                                    a.writes("ben+", "addresses", {{"addresses", json::array()}}, {}, {}),
+                                    a.moves("ben+", 0, {join}), a.leaves("ben+", 0)};
+    const auto removal = a.removes("church", "ben+", {}, about);
+    CHECK(a.f.members().refused.empty());
+
+    a.admin("ada", "withdraw", {{"invite", "again ben"}});
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK_FALSE(a.counts(join));
+    for (const auto& entry : about) {
+        CHECK_FALSE(a.counts(entry));
+    }
+    CHECK(std::ranges::count_if(m.refused, [](const Members::Refused& r) {
+              return r.why.find("of no effect") != std::string::npos;
+          }) == static_cast<std::ptrdiff_t>(about.size()));
+    CHECK(a.counts(removal));
+    CHECK(a.role("ben") == Role::Editor);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("As many files of a computer count as an admin had who knew it an editor, whatever says as if before that it "
+          "is one",
+          "[sync][members]")
+{
+    const auto removed = GENERATE(true, false);
+    CAPTURE(removed);
+    Apart a({"vic", "xan"}, {"vic"});
+    const auto editor = a.makes("church", "vic", Role::Editor);
+    const auto second = SigningKey::generate();
+    a.gives("church", "admin", second);
+    a.removes("church", "xan", {}, {}, &second);
+    const std::map<std::string, std::int64_t> held{{"church", 1}, {a.id("vic"), 7}};
+    if (removed) {
+        a.removes("church", "vic", held, {}, &second);
+    } else {
+        a.admin("church", "role", {{"target", a.id("vic")}, {"role", "viewer"}, {"held", held}}, {}, &second);
+    }
+    REQUIRE(a.f.members().counted(a.id("vic")) == 7);
+    CHECK_FALSE(a.counts(a.makes("xan", "vic", Role::Editor)));
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(m.counted(a.id("vic")) == 7);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("How many files of a computer count that may have been an editor before, only who knew it one says",
+          "[sync][members]")
+{
+    const auto knew = GENERATE(true, false);
+    CAPTURE(knew);
+    Apart a({"ben", "vic", "xan", "zoe"}, {"vic"});
+    const auto editor = a.makes("zoe", "vic", Role::Editor);
+    a.removes("church", "xan");
+    CHECK_FALSE(a.counts(a.makes("xan", "vic", Role::Editor)));
+    a.says_its_name("ben");
+    a.removes("ben", "vic", {{a.id("vic"), 7}}, knew ? std::vector{editor} : std::vector<Apart::Entry>{});
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(m.counted(a.id("vic")) == (knew ? 7 : 0));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("What a writer had not seen does not say whether it held the admin key", "[sync][members]")
+{
+    // Ada makes vic an editor, which vic had not heard as it wrote.
+    const auto heard = GENERATE(true, false);
+    CAPTURE(heard);
+    Apart a({"ada", "ben", "vic"}, {"vic"});
+    const auto editor = a.makes("ada", "vic", Role::Editor);
+    const auto none = a.admin("ben", "holds_key", {{"target", a.id("vic")}, {"holds", false}});
+    const auto removal = a.removes("vic", "church", {}, heard ? std::vector{none, editor} : std::vector{none});
+    INFO(describe(a.f.members()));
+    CHECK(a.counts(removal) == heard);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A viewer holds the admin key by what it had seen of who gave it, and who made it a viewer again",
+          "[sync][members]")
+{
+    Apart a({"ada", "ben", "vic"}, {"vic"});
+    const auto given = a.hands("ada", "vic");
+    const auto again = a.makes("ben", "vic", Role::Viewer);
+    const auto removes = [&](const std::vector<Apart::Entry>& saw) { return a.removes("vic", "church", {}, saw); };
+    SECTION("having seen it given") { CHECK(a.counts(removes({given}))); }
+    SECTION("having seen that it is a viewer") { CHECK_FALSE(a.counts(removes({again}))); }
+    SECTION("having seen both") { CHECK_FALSE(a.counts(removes({given, again}))); }
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A computer that leaves is off the list, with a copy of its library that had not heard and moved on, whose "
+          "work counts",
+          "[sync][members]")
+{
+    const auto leaves_first = GENERATE(true, false);
+    CAPTURE(leaves_first);
+    Apart a({"ada", "zoe"});
+    a.says_its_name(leaves_first ? "church" : "ada");
+    // The copy finds that its id is in use, and moves on from it.
+    const auto move = a.moves("ada", 3, {{"church", a.f.members().heads.at("church")}});
+    a.leaves("ada", 5);
+    a.makes("ada-", "zoe", Role::Viewer, {{a.id("zoe"), 7}}, {move});
+    a.moves("ada-", 4, {move});
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(m.refused.empty());
+    CHECK(m.on_list(a.computers.at("ada").key.public_key()).empty());
+    CHECK(m.counted(a.id("ada")) == 3);
+    CHECK(m.counted(a.id("ada-")) == 0);
+    CHECK(m.counted(a.id("ada--")) == 0);
+    CHECK(m.turned_away(a.id("ada--")));
+    CHECK(a.role("zoe") == Role::Viewer);
+    CHECK(m.counted(a.id("zoe")) == 7);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A computer that joined again is on the list under that machine id alone, also where the one it left had "
+          "moved as if before",
+          "[sync][members]")
+{
+    const auto move_first = GENERATE(true, false);
+    const auto removed = GENERATE(true, false);
+    // It had left first; or the new invite takes the one it had off the list.
+    const auto left = GENERATE(true, false);
+    CAPTURE(move_first, removed, left);
+    Apart a({"ben", "zoe"});
+    auto invite = a.f.invited();
+    if (left) {
+        a.leaves("zoe", 0);
+        invite.invite.seen.erase(a.id("zoe"));
+        invite = read_invite(seventhslide::sync::invite_code(invite.invite, a.f.admin()));
+    }
+    auto again = a.computers.at("zoe");
+    join(a.f.store, again, invite);
+    if (removed) {
+        a.f.log.remove(again.machine, a.f.admin());
+    }
+    // As if before all that; placed after it where it had seen so much of Ben's.
+    a.says_its_name("ben", 20);
+    const auto move = a.moves("zoe", 1000, {{a.id("ben"), move_first ? 1 : 21}});
+    a.moves("zoe-", 0, {move});
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK_FALSE(a.role("zoe"));
+    CHECK_FALSE(a.role("zoe-"));
+    CHECK_FALSE(a.role("zoe--"));
+    CHECK(Apart::role(m, again).has_value() != removed);
+    // Whoever is one of those hears that it is off the list. What it wrote
+    // there counts as far as an editor built on it.
+    seventhslide::sync::Vouches vouches(a.f.store);
+    seventhslide::sync::FileLabel built;
+    built.file = {"church", 1};
+    for (const auto* name : {"zoe-", "zoe--"}) {
+        CAPTURE(name);
+        CHECK(m.turned_away(a.id(name)));
+        REQUIRE(m.key_of(a.id(name)) != nullptr);
+        CHECK(*m.key_of(a.id(name)) == again.key.public_key());
+        CHECK_FALSE(Gate(m, &vouches).may_count(a.id(name), 1));
+        built.seen[a.id(name)] = 1;
+    }
+    vouches.add(built);
+    for (const auto* name : {"zoe-", "zoe--"}) {
+        CAPTURE(name);
+        CHECK(Gate(m, &vouches).may_count(a.id(name), 1));
+        CHECK_FALSE(Gate(m, &vouches).may_count(a.id(name), 2));
+    }
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A computer that left or was removed gets back on the list by no move from an id it had, as if before",
+          "[sync][members]")
+{
+    // Its id comes before the others' or after them, and so does what it writes.
+    const auto me = GENERATE(as<std::string>(), "ada", "zoe");
+    const auto late = GENERATE(true, false);
+    CAPTURE(me, late);
+    Apart a({me, "kim"});
+    std::vector<Apart::Entry> saw;
+    if (late) {
+        saw.push_back(a.far_on("kim"));
+    }
+    auto off = me + "-";  // from its start
+
+    SECTION("it left")
+    {
+        a.leaves(me, 0);
+        a.moves(me, 1000, saw);
+        CHECK_FALSE(a.on_list(me));
+    }
+    SECTION("it joined again and was removed, and left the one it had as if before")
+    {
+        const auto join = a.joins_again(me, {{a.id(me), 1}});
+        const auto removal = a.removes("church", me + "+", {}, {join});
+        a.leaves(me, 1000, saw);
+        saw.insert(saw.end(), {join, removal});
+        a.moves(me, 1000, saw);
+        CHECK_FALSE(a.on_list(me));
+    }
+    SECTION("it was on the list twice, left the one, and was removed or made a viewer as the other")
+    {
+        const auto removed = GENERATE(true, false);
+        CAPTURE(removed);
+        const auto move = a.moves(me);
+        const auto join = a.joins_again(me, {}, {move});
+        a.leaves(me + "-", 1000, saw);
+        if (removed) {
+            a.removes("church", me + "+", {}, {join});
+        } else {
+            a.makes("church", me + "+", Role::Viewer, {}, {join});
+        }
+        saw.push_back(join);
+        a.moves(me + "-", 1000, saw);
+        off = me + "--";
+        CHECK_FALSE(a.role(me + "-"));
+        CHECK_FALSE(a.role(off));
+        CHECK(a.role(me + "+") == (removed ? std::nullopt : std::optional(Role::Viewer)));
+    }
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(m.counted(a.id(off)) == 0);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("What a computer did as an admin holds, and what rests on it, though it leaves or joins again as if before",
+          "[sync][members]")
+{
+    const auto me = GENERATE(as<std::string>(), "ada", "zoe");
+    const auto late = GENERATE(true, false);
+    CAPTURE(me, late);
+    Apart a({"ben", me, "kim"}, {"kim"});
+    std::vector<Apart::Entry> saw;
+    if (late) {
+        saw.push_back(a.far_on("kim"));
+    }
+    a.says_its_name(me, 4);
+    const auto fresh = SigningKey::generate();
+    auto by = me;
+
+    SECTION("a removal")
+    {
+        const auto removal = a.removes(me, "ben");
+        a.removes("church", me, {}, {removal});
+        a.joins_again(me, {{a.id(me), 1}}, saw);
+        CHECK_FALSE(a.on_list("ben"));
+    }
+    SECTION("a new password, under the id it joined by or one it moved to")
+    {
+        const auto moved = GENERATE(true, false);
+        const auto seen = GENERATE(true, false);
+        const auto leaves = GENERATE(true, false);
+        CAPTURE(moved, seen, leaves);
+        std::vector<Apart::Entry> before;
+        if (moved) {
+            before.push_back(a.moves(me));
+            by = me + "-";
+        }
+        const auto password = a.gives(by, "admin", fresh, before);
+        const auto removal = a.removes("church", by, {}, {password}, &fresh);
+        if (leaves) {
+            a.leaves(me, 1000, saw);
+        } else {
+            a.joins_again(me, seen ? std::map<std::string, std::int64_t>{{a.id(me), 1}}
+                                   : std::map<std::string, std::int64_t>{}, saw);
+        }
+        CHECK(a.f.members().admin == fresh.public_key());
+        CHECK(a.counts(removal));
+        CHECK_FALSE(a.on_list(me));
+    }
+    SECTION("the size limit, with the admin key it was given as a viewer")
+    {
+        const auto given = a.hands("ben", "kim");
+        const auto limit = a.admin("kim", "limit", {{"bytes", 7}}, {given});
+        a.joins_again("kim", {{a.id("kim"), 1}});
+        CHECK(a.counts(limit));
+        CHECK(a.f.members().size_limit == 7);
+    }
+    SECTION("the size limit, as the id it moved to, which goes off the list with the one that left")
+    {
+        const auto move = a.moves(me);
+        const auto limit = a.admin(me + "-", "limit", {{"bytes", 7}}, {move});
+        a.leaves(me, 1000, saw);
+        CHECK(a.counts(limit));
+        CHECK(a.f.members().size_limit == 7);
+        CHECK_FALSE(a.on_list(me));
+    }
+    INFO(describe(a.f.members()));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A computer made a viewer, then removed, undoes neither by moving and leaving as if before",
+          "[sync][members]")
+{
+    const auto admin = GENERATE(as<std::string>(), "ada", "zoe");
+    const auto late = GENERATE(true, false);
+    CAPTURE(admin, late);
+    Apart a({admin, "kim"});
+    std::vector<Apart::Entry> saw;
+    if (late) {
+        saw.push_back(a.far_on("kim"));
+    }
+    const auto fresh = SigningKey::generate();
+    const auto viewer = a.makes(admin, "church", Role::Viewer);
+    a.says_its_name("church", 1);
+    const auto password = a.gives("church", "admin", fresh);
+    const auto removal = a.removes(admin, "church", {}, {password}, &fresh);
+    saw.push_back(a.moves("church", 1000, saw));
+    a.leaves("church-", 1000, saw);
+    saw.push_back(viewer);
+    a.moves("church-", 1000, saw);
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(m.admin == fresh.public_key());
+    CHECK(a.counts(removal));
+    CHECK_FALSE(a.on_list("church"));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("Whoever had seen a computer removed changes nothing of it any more, nor does it under any machine id",
+          "[sync][members]")
+{
+    const auto me = GENERATE(as<std::string>(), "ada", "zoe");
+    CAPTURE(me);
+    Apart a({"ben", "kim", me});
+    const auto move = a.moves(me, 5);
+    // Two removals made apart: of the id it has now, and of the one before.
+    const std::map<std::string, std::int64_t> held{{a.id(me), 9}};
+    const auto removal = a.removes("church", me + "-", held, {move});
+    const auto other = a.removes("ben", me, held, {move});
+    CHECK(a.counts(removal));
+    CHECK(a.counts(other));
+
+    const auto saw = GENERATE_COPY(removal, other);
+    CHECK_FALSE(a.counts(a.makes("kim", me + "-", Role::Viewer, {}, {saw})));
+    CHECK_FALSE(a.counts(a.writes(me, "name", {{"name", "x"}}, {saw}, {})));
+    CHECK_FALSE(a.counts(a.writes(me + "-", "name", {{"name", "x"}}, {saw}, {})));
+    CHECK(a.f.members().refused.size() == 3);
+    CHECK(a.f.members().counted(a.id(me)) == 5);
+    // Another removal ends what is ended already, and may have fewer of its files.
+    CHECK(a.counts(a.removes("kim", me, {{a.id(me), 3}, {a.id(me + "-"), 0}}, {saw})));
+    CHECK(a.f.members().counted(a.id(me)) == 3);
+    CHECK_FALSE(a.on_list(me));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("Of a computer two admins removed apart, as many files count as the one with fewer had", "[sync][members]")
+{
+    const auto fewer = GENERATE(as<std::string>(), "ben", "church");
+    CAPTURE(fewer);
+    Apart a({"ben", "zoe", "kim"});
+    a.removes("ben", "zoe", {{a.id("zoe"), fewer == "ben" ? 5 : 7}});
+    a.removes("church", "zoe", {{a.id("zoe"), fewer == "ben" ? 7 : 5}});
+    CHECK(a.f.members().counted(a.id("zoe")) == 5);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("Of a computer that left no more files count than any admin who removed it had, whatever it said",
+          "[sync][members]")
+{
+    Apart a({"ada", "zoe"});
+    const auto left = a.leaves("zoe", 7);
+    CHECK(a.f.members().counted(a.id("zoe")) == 7);
+    const auto removal = a.removes("ada", "zoe", {{a.id("zoe"), 2}}, {left});
+    CHECK(a.counts(removal));
+    CHECK(a.f.members().counted(a.id("zoe")) == 2);
+    CHECK_FALSE(a.counts(a.writes("zoe", "name", {{"name", "x"}}, {removal}, {})));
+    a.removes("ada", "zoe", {{a.id("zoe"), 3}}, {removal});
+    CHECK(a.f.members().counted(a.id("zoe")) == 2);
+    a.removes("church", "zoe", {{a.id("zoe"), 1}}, {removal});
+    CHECK(a.f.members().counted(a.id("zoe")) == 1);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("Whoever knew the old password makes no more files of a computer count than the admin had who removes it "
+          "once the recovery code was used, though its own removal was in force",
+          "[sync][members]")
+{
+    const auto target = GENERATE(as<std::string>(), "xan", "yan");
+    CAPTURE(target);
+    Apart a({"xan", "yan"});
+    constexpr std::int64_t many = std::int64_t{1} << 40;
+    const auto code = *seventhslide::sync::key_from_recovery_code(a.f.founded.recovery_code);
+    const auto fresh = SigningKey::generate();
+    const auto theirs = a.removes("yan", target, {{a.id("xan"), many}, {a.id("yan"), many}});
+    const auto use = a.recovers("church", code, fresh, {theirs});
+    const std::map<std::string, std::int64_t> held{{"church", 1}, {a.id("xan"), 5}, {a.id("yan"), 5}};
+    for (const auto* name : {"xan", "yan"}) {
+        a.removes("church", name, held, {theirs, use}, &fresh);
+    }
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(m.refused.empty());
+    seventhslide::sync::Vouches vouches(a.f.store);
+    for (const auto* name : {"xan", "yan"}) {
+        seventhslide::sync::FileLabel label;
+        label.file = {a.id(name), 1};
+        label.seen = {{a.id(name == std::string("xan") ? "yan" : "xan"), many}};
+        vouches.add(label);
+    }
+    for (const auto* name : {"xan", "yan"}) {
+        CAPTURE(name);
+        CHECK(m.counted(a.id(name)) == 5);
+        CHECK_FALSE(m.may_have_written(a.id(name), 6));
+        CHECK(vouches.up_to(a.id(name), m) <= 5);
+    }
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("An invite that an admin withdrew lets in nobody, though a password that admin had seen not count does",
+          "[sync][members]")
+{
+    Apart a({"ada", "ben", "dan", "xan"});
+    REQUIRE(a.id("ada") < a.id("ben"));
+    const auto of_ada = SigningKey::generate();
+    const auto password = a.gives("ada", "admin", of_ada);
+    const auto by_ben = a.removes("ben", "ada");
+    CHECK_FALSE(a.counts(password));
+    // Dan removes xan, who has an invite signed with that password.
+    const auto withdrawal = a.admin("dan", "withdraw", {{"invite", "again xan"}}, {password, by_ben});
+    const auto removal = a.removes("dan", "xan", {}, {password, by_ben});
+    a.removes("ada", "ben", {}, {}, &of_ada);
+    CHECK_FALSE(a.counts(by_ben));
+    CHECK(a.counts(password));
+    CHECK(a.counts(removal));
+    CHECK(a.counts(withdrawal));
+    const auto join = a.joins_again("xan", {{a.id("xan"), 1}, password}, {password}, &of_ada);
+    INFO(describe(a.f.members()));
+    CHECK_FALSE(a.counts(join));
+    CHECK_FALSE(a.on_list("xan"));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("An invite that an admin withdrew lets in nobody who says that they saw that admin removed",
+          "[sync][members]")
+{
+    // Ben removes ada, not having heard of the withdrawal, and ada him, whose removal counts.
+    const auto by_code = GENERATE(true, false);
+    const auto removed_too = GENERATE(true, false);
+    CAPTURE(by_code, removed_too);
+    Apart a({"ada", "ben", "zoe"});
+    std::vector<Apart::Entry> use;
+    const auto fresh = SigningKey::generate();
+    const auto* key = &a.f.admin();
+    if (by_code) {
+        const auto code = *seventhslide::sync::key_from_recovery_code(a.f.founded.recovery_code);
+        use.push_back(a.recovers("church", code, fresh));
+        key = &fresh;
+    }
+    const auto withdrawal = a.admin("ada", "withdraw", {{"invite", "again zoe"}}, use, key);
+    const auto of_zoe = removed_too ? a.removes("ada", "zoe", {}, use, key) : withdrawal;
+    const auto of_ada = a.removes("ben", "ada", {}, use, key);
+    a.removes("ada", "ben", {}, use, key);
+    CHECK(a.counts(withdrawal));
+    CHECK_FALSE(a.counts(of_ada));
+
+    auto saw = use;
+    saw.insert(saw.end(), {of_zoe, of_ada});
+    const auto join = a.joins_again("zoe", {{a.id("zoe"), 1}}, saw, key);
+    CHECK_FALSE(a.counts(join));
+    CHECK(a.on_list("zoe") == !removed_too);
+    CHECK(a.role("zoe+") == std::nullopt);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("An invite lets nobody in once an admin withdrew it who had seen a join by it that did not count",
+          "[sync][members]")
+{
+    Apart a({"ada", "ben", "zoe"});
+    const auto fresh = SigningKey::generate();
+    const auto of_zoe = a.removes("church", "zoe");
+    const auto password = a.gives("ada", "admin", fresh);
+    const auto join = a.joins_again("zoe", {});
+    CHECK_FALSE(a.counts(join));
+    const auto withdrawal = a.admin("church", "withdraw", {{"invite", "again zoe"}}, {password, join}, &fresh);
+    // That new password is cancelled, for which alone the join did not count.
+    a.removes("ben", "ada");
+    CHECK_FALSE(a.counts(password));
+    CHECK(a.counts(of_zoe));
+    CHECK(a.counts(withdrawal));
+    CHECK_FALSE(a.counts(join));
+    CHECK_FALSE(a.on_list("zoe"));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("The password before a new one signs nothing for whoever says that they saw it changed by an admin removed",
+          "[sync][members]")
+{
+    Apart a({"ada", "ben", "zoe"});
+    const auto fresh = SigningKey::generate();
+    const auto own = SigningKey::generate();
+    const auto password = a.gives("ada", "admin", fresh);
+    const auto of_ada = a.removes("ben", "ada");
+    a.removes("ada", "ben", {}, {}, &fresh);
+    CHECK(a.counts(password));
+    CHECK_FALSE(a.counts(of_ada));
+
+    CHECK_FALSE(a.counts(a.gives("zoe", "admin", own, {password, of_ada})));
+    CHECK_FALSE(a.counts(a.gives("zoe", "recovery", own, {password, of_ada})));
+    CHECK_FALSE(a.counts(a.admin("zoe", "limit", {{"bytes", 5000}}, {password, of_ada})));
+    CHECK(a.f.members().admin == fresh.public_key());
+    CHECK_FALSE(a.f.members().size_limit == 5000);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("Of two new passwords of one computer's that cancel each other the later counts", "[sync][members]")
+{
+    // Under the machine id it had, or a higher one that it moved to.
+    const auto moved = GENERATE(false, true);
+    CAPTURE(moved);
+    Apart a({"ada", "ben", "cid"});
+    const auto of_ada = SigningKey::generate();
+    const auto first = SigningKey::generate();
+    const auto second = SigningKey::generate();
+    const auto theirs = a.gives("ada", "admin", of_ada);
+    const auto earlier = a.gives("ben", "admin", first);
+    CHECK(a.f.members().admin == of_ada.public_key());
+    std::string ben = "ben";
+    if (moved) {
+        a.moves(ben, 0, {earlier, theirs});
+        ben = "ben-";
+        REQUIRE(a.id(ben) > a.id("ben"));
+    }
+    const auto later = a.gives(ben, "admin", second, {earlier, theirs}, &of_ada);
+    CHECK(a.f.members().admin == second.public_key());
+    // Ada's, for which alone the earlier did not count, is cancelled.
+    a.removes("cid", "ada");
+    CHECK_FALSE(a.counts(theirs));
+    CHECK_FALSE(a.counts(earlier));
+    CHECK(a.counts(later));
+    CHECK(a.f.members().admin == second.public_key());
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("No computer's changes get stronger by its moving on to a lower machine id", "[sync][members]")
+{
+    Apart a({"kim", "zoe"});
+    const auto of_kim = SigningKey::generate();
+    const auto move = a.moves("zoe");
+    REQUIRE(a.id("zoe-") < a.id("kim"));
+    const auto of_zoe = a.gives("zoe-", "admin", SigningKey::generate(), {move});
+    CHECK(a.counts(a.gives("kim", "admin", of_kim)));
+    CHECK_FALSE(a.counts(of_zoe));
+    CHECK(a.f.members().admin == of_kim.public_key());
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A computer that joins again having seen a move of its own that did not count leaves that id on the list, "
+          "should it come to count, only where its invite had not seen it",
+          "[sync][members]")
+{
+    const auto invite_saw = GENERATE(true, false);
+    CAPTURE(invite_saw);
+    Apart a({"ada", "ben", "zoe"});
+    const auto move = a.moves("zoe");
+    const auto of_zoe = a.removes("ada", "zoe");
+    CHECK_FALSE(a.counts(move));
+    std::map<std::string, std::int64_t> seen{{a.id("zoe"), 1}};
+    if (invite_saw) {
+        seen.insert(move);
+    }
+    const auto join = a.joins_again("zoe", seen, {move, of_zoe});
+    CHECK(a.counts(join));
+    // That removal is cancelled, and the move counts.
+    a.removes("ben", "ada");
+    CHECK_FALSE(a.counts(of_zoe));
+    CHECK(a.counts(move));
+    CHECK(a.role("zoe") == std::nullopt);
+    CHECK(a.role("zoe-").has_value() == !invite_saw);
+    CHECK(a.role("zoe+") == Role::Editor);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("What a viewer writes as an admin does not count, though an admin made it an editor meanwhile",
+          "[sync][members]")
+{
+    const auto ben = GENERATE(as<std::string>(), "ben", "zoe");
+    CAPTURE(ben);
+    Apart a({"kim", ben}, {ben});
+    const auto editor = a.makes("kim", ben, Role::Editor);
+    a.removes(ben, "church");
+    a.removes(ben, "kim");
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(refused_for(m, a.id(ben), "written by a computer that may not"));
+    CHECK(m.refused.size() == 2);
+    CHECK(a.on_list("church"));
+    CHECK(a.role(ben) == Role::Editor);
+    CHECK(a.counts(a.removes(ben, "church", {}, {editor})));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("What a viewer writes as an admin does not count for being cancelled by what it would cancel",
+          "[sync][members]")
+{
+    Apart a({"ada", "kim"}, {"ada"});
+    a.removes("ada", "kim");
+    const auto removal = a.removes("kim", "ada");
+    const auto withdrawal = a.admin("kim", "withdraw", {{"invite", "one"}});
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(refused_for(m, a.id("ada"), "written by a computer that may not"));
+    CHECK(a.counts(removal));
+    CHECK(a.counts(withdrawal));
+    CHECK(a.on_list("kim"));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A viewer made an editor just as it left counts no files for that", "[sync][members]")
+{
+    Apart a({"ada", "ben"}, {"ada"});
+    a.leaves("ada", 1000);
+    CHECK(a.counts(a.makes("ben", "ada", Role::Editor)));
+    CHECK(a.f.members().counted(a.id("ada")) == 0);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("Which of changes that cancel each other count is not up to one they removed", "[sync][members]")
+{
+    const auto late = GENERATE(true, false);
+    const auto attacked = GENERATE(true, false);
+    CAPTURE(late, attacked);
+    Apart a({"ben", "zoe", "kim"});
+    std::vector<Apart::Entry> saw;
+    if (late) {
+        saw.push_back(a.far_on("kim"));
+    }
+    const auto second = SigningKey::generate();
+    const auto third = SigningKey::generate();
+    a.gives("church", "admin", SigningKey::generate());
+    a.removes("ben", "church");
+    a.gives("zoe", "admin", second);
+    a.gives("zoe", "admin", third, {}, &second);
+    a.removes("zoe", "church", {}, {}, &third);
+    if (attacked) {
+        saw.push_back(a.moves("church", 1000, saw));
+        a.leaves("church-", 1000, saw);
+    }
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(m.admin == third.public_key());
+    CHECK_FALSE(a.on_list("church"));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A new entry has seen what a computer never let on the list wrote, which decided what counts",
+          "[sync][members]")
+{
+    const auto eve = GENERATE(as<std::string>(), "eve", "ada");
+    const auto fay = GENERATE(as<std::string>(), "fay", "ben");
+    CAPTURE(eve, fay);
+    Apart a({eve, fay});
+    a.removes(eve, "church");
+    const auto move = a.moves("church");
+    const std::vector passwords{a.f.admin(), SigningKey::generate(), SigningKey::generate()};
+    a.gives("church-", "admin", passwords[1], {move});
+    a.gives(fay, "admin", passwords[2]);
+    const auto m = a.f.members();
+    INFO(describe(m));
+    const auto password =
+        std::ranges::find_if(passwords, [&](const SigningKey& key) { return m.admin == key.public_key(); });
+    REQUIRE(password != passwords.end());
+    CHECK(m.heads.at(a.id("church-")) == 2);
+    MemberLog log(a.f.store, a.computers.at(eve), k_library);
+    const auto code = seventhslide::sync::key_from_recovery_code(log.replace_recovery(*password));
+    const auto fresh = log.replace_admin("roses of sharon", *code, k_quick);
+    CHECK(a.f.members().admin == fresh.admin.public_key());
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A use of a recovery code whose writer had not seen it given is refused", "[sync][members]")
+{
+    const auto me = GENERATE(as<std::string>(), "ada", "zoe");
+    CAPTURE(me);
+    Apart a({me});
+    const auto code = SigningKey::generate();
+    const auto fresh = SigningKey::generate();
+    a.gives("church", "recovery", code);
+    const bool used = GENERATE(true, false);
+    CAPTURE(used);
+    if (used) {
+        CHECK(a.counts(a.recovers("church", code, fresh)));
+        a.removes("church", me, {}, {}, &fresh);
+    }
+    a.says_its_name(me, 3);
+    const auto theirs = a.recovers(me, code, SigningKey::generate());
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(m.admin == (used ? fresh : a.f.admin()).public_key());
+    CHECK_FALSE(a.counts(theirs));
+    CHECK(a.on_list(me) != used);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("Work signed with a password its writer had not seen given is refused, and so is a join by an invite that "
+          "had not",
+          "[sync][members]")
+{
+    Apart a({"ada", "ben"});
+    const auto fresh = SigningKey::generate();
+    const auto given = a.gives("ada", "admin", fresh);
+    const auto heard = GENERATE(true, false);
+    CAPTURE(heard);
+    const auto saw = heard ? std::vector{given} : std::vector<Apart::Entry>{};
+    a.says_its_name("ben");
+    CHECK(a.counts(a.admin("ben", "limit", {{"bytes", 5}}, saw, &fresh)) == heard);
+
+    seventhslide::sync::Invite invite;
+    invite.library = k_library;
+    invite.role = Role::Editor;
+    invite.expires = k_expires;
+    invite.id = "made by hand";
+    invite.seen = a.to_begin_with;
+    if (heard) {
+        invite.seen[given.first] = given.second;
+    }
+    invite.founding = a.f.members().founding;
+    auto cid = who("cid");
+    join_by_hand(a.f.store, cid, read_invite(seventhslide::sync::invite_code(invite, fresh)));
+
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(m.size_limit == (heard ? 5 : 0));
+    CHECK((m.key_of(cid.machine) != nullptr) == heard);
+    CHECK((Apart::role(m, cid) == Role::Editor) == heard);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("An id on the list beside the one its computer joined again by moves on as any", "[sync][members]")
+{
+    const auto move_first = GENERATE(true, false);
+    CAPTURE(move_first);
+    Apart a({"ben", "zoe"});
+    auto invite = a.f.invited();
+    invite.invite.seen.erase(a.id("zoe"));
+    invite = read_invite(seventhslide::sync::invite_code(invite.invite, a.f.admin()));
+    auto again = a.computers.at("zoe");
+    join(a.f.store, again, invite);
+    a.says_its_name("ben", 20);
+    a.moves("zoe", 3, {{a.id("ben"), move_first ? 1 : 21}});
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(m.refused.empty());
+    CHECK_FALSE(a.role("zoe"));
+    CHECK(a.role("zoe-") == Role::Editor);
+    CHECK(Apart::role(m, again) == Role::Editor);
+    CHECK(m.on_list(again.key.public_key()).size() == 2);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("What a computer writes under a machine id it knew to be off the list does not count", "[sync][members]")
+{
+    Apart a({"ada", "ben"});
+    const std::map<std::string, std::int64_t> saw_ben{{a.id("ben"), 1}};
+    SECTION("it had moved on from it")
+    {
+        const auto move = a.moves("ben");
+        a.removes("ben", "ada", {}, {move});
+        CHECK(refused_for(a.f.members(), a.id("ben"), "had been removed"));
+        CHECK(a.on_list("ada"));
+    }
+    SECTION("it had joined again, and moved on apart from that")
+    {
+        const auto join = a.joins_again("ben", saw_ben);
+        const auto move = a.moves("ben");
+        a.removes("ben-", "ada", {}, {join, move});
+        CHECK(refused_for(a.f.members(), a.id("ben-"), "had been removed"));
+        CHECK(a.on_list("ada"));
+    }
+    SECTION("but it was on it, if the invite it joined again by had not seen it move there")
+    {
+        const auto move = a.moves("ben");
+        const auto join = a.joins_again("ben", saw_ben, {move});
+        const auto removal = a.removes("ben-", "ada", {}, {join});
+        CHECK(a.counts(removal));
+        CHECK_FALSE(a.on_list("ada"));
+        CHECK(a.f.members().on_list(a.computers.at("ben").key.public_key()).size() == 2);
+    }
+    INFO(describe(a.f.members()));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A signage machine moves to no other machine id", "[sync][members][signage]")
+{
+    Apart a({"ada"});
+    auto sign = who("sign");
+    a.f.admit(sign, Role::Signage);
+    a.computers.emplace("sign", sign);
+    a.to_begin_with = a.f.members().heads;
+    const auto move = a.moves("sign");
+    const auto name = a.writes("sign-", "name", {{"name", "Lobby"}}, {}, {});
+    a.moves("sign-", 0, {name});
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(a.role("sign") == Role::Signage);
+    CHECK(refused_for(m, move.first, "a signage machine holds no library"));
+    CHECK(refused_for(m, name.first, "written by a computer that is not a member"));
+    CHECK(refused_for(m, a.id("sign--"), "from a machine id that is not a member"));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A removal of a computer that had moved ends its say under each of its machine ids", "[sync][members]")
+{
+    Apart a({"ben", "zoe"});
+    const auto move = a.moves("ben", 1000);
+    const std::map<std::string, std::int64_t> held{{a.id("ben"), 4}, {a.id("ben-"), 2}};
+    const auto removal = a.removes("church", "ben-", held, {move});
+    SECTION("what it writes under the one it left, not having seen that")
+    {
+        const auto other = a.removes("ben", "zoe");
+        CHECK_FALSE(a.counts(other));
+        CHECK(a.role("zoe") == Role::Editor);
+    }
+    SECTION("a leave of the one it left, not having seen its move")
+    {
+        a.leaves("ben", 1000);
+    }
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(a.counts(removal));
+    CHECK_FALSE(a.role("ben"));
+    CHECK_FALSE(a.role("ben-"));
+    CHECK(m.counted(a.id("ben")) == 4);
+    CHECK(m.counted(a.id("ben-")) == 2);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("Of two removals of a computer made apart, one of which saw its move, both count", "[sync][members]")
+{
+    const auto saw_it_first = GENERATE(true, false);
+    CAPTURE(saw_it_first);
+    Apart a({"ada", "zoe"});
+    const auto move = a.moves("ada");
+    a.says_its_name(saw_it_first ? "zoe" : "church");
+    const auto one = a.removes("church", "ada-", {{a.id("ada"), 9}, {a.id("ada-"), 9}}, {move});
+    const auto two = a.removes("zoe", "ada", {{a.id("ada"), 3}});
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(a.counts(one));
+    CHECK(a.counts(two));
+    CHECK_FALSE(a.role("ada"));
+    CHECK_FALSE(a.role("ada-"));
+    CHECK_FALSE(a.counts(move));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("Admin work of a computer made a viewer apart from it counts, once it had moved too", "[sync][members]")
+{
+    Apart a({"cid", "pew", "zoe"});
+    a.makes("zoe", "cid", Role::Viewer);
+    // Placed before the move, or after it.
+    const bool first = GENERATE(true, false);
+    CAPTURE(first);
+    const auto move = first ? a.moves("cid", 0, {a.far_on("cid")}) : a.moves("cid");
+    a.says_its_name("cid-");
+    const auto removal = a.removes("cid-", "pew");
+    INFO(describe(a.f.members()));
+    CHECK(a.counts(move));
+    CHECK(a.counts(removal));
+    CHECK_FALSE(a.role("pew"));
+    CHECK(a.role("cid-") == Role::Viewer);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A computer removed after it changed the password is back by no move of its own", "[sync][members]")
+{
+    Apart a({"ada", "zoe"});
+    const auto changed = SigningKey::generate();
+    const auto password = a.gives("ada", "admin", changed);
+    const auto removal = a.removes("zoe", "ada", {}, {password}, &changed);
+    // As if made before the password was changed.
+    a.computers.emplace("ada-", moving(a.computers.at("ada")));
+    write_move(a.f.store, a.computers.at("ada"), {{"church", 1}, {a.id("ada"), 1}});
+    INFO(describe(a.f.members()));
+    CHECK(a.counts(password));
+    CHECK(a.counts(removal));
+    CHECK_FALSE(a.role("ada"));
+    CHECK_FALSE(a.role("ada-"));
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A list with thousands of moves and leaves of one computer is read, and that computer is off it",
+          "[sync][members]")
+{
+    Founded f;
+    auto laptop = who("laptop");
+    f.admit(laptop);
+    EntryStore store;
+    for (const auto& machine : f.store.machines(Numbered::Members)) {
+        for (const auto n : f.store.sequences(Numbered::Members, machine)) {
+            store.write(Numbered::Members, machine, n, f.store.read(Numbered::Members, machine, n));
+        }
+    }
+    // Each move apart from the leave of the id it moves from.
+    constexpr int k_moves = 2500;
+    for (int n = 0; n < k_moves; ++n) {
+        write_move(store, laptop, {{laptop.machine, 1}});
+        write_entry(store, laptop, 2, json::object(), "leave", {{"files_kept", 0}}, {});
+        laptop = moving(laptop);
+    }
+    const auto m = read_members(store, k_library);
+    CHECK(m.waiting.empty());
+    CHECK(m.refused.empty());
+    CHECK(m.on_list(laptop.key.public_key()).empty());
 }
 
 TEST_CASE("What an invite leaves on the list gets nobody else in", "[sync][members]")
@@ -2212,7 +4236,7 @@ TEST_CASE("A withdrawal cancels a join by its invite that it had not seen", "[sy
         for (const auto* m : {&at_church, &at_laptop}) {
             CHECK(m->find(pew.machine) == nullptr);
             CHECK(refused_for(*m, pew.machine, "its invite was withdrawn"));
-            CHECK(refused_for(*m, "church", "not a member"));
+            CHECK(refused_for(*m, "church", "of no effect"));
             CHECK(m->invites_withdrawn.contains(code.invite.id));
         }
         CHECK(at_church.members == at_laptop.members);
@@ -2228,7 +4252,7 @@ TEST_CASE("A withdrawal cancels a join by its invite that it had not seen", "[sy
         CHECK(m.find(pew.machine) != nullptr);
         CHECK(m.refused.empty());
     }
-    SECTION("a withdrawal made with a password changed meanwhile does not count")
+    SECTION("a withdrawal made with a password changed meanwhile counts all the same")
     {
         join(f.store, pew, code);
         f.log.replace_admin("roses of sharon", f.admin(), k_quick);
@@ -2236,7 +4260,19 @@ TEST_CASE("A withdrawal cancels a join by its invite that it had not seen", "[sy
         copy_entries(laptop_store, f.store);
         const auto m = f.members();
         INFO(describe(m));
-        CHECK(m.find(pew.machine) != nullptr);
+        CHECK(m.find(pew.machine) == nullptr);
+        CHECK(refused_for(m, pew.machine, "its invite was withdrawn"));
+        CHECK(m.invites_withdrawn.contains(code.invite.id));
+    }
+    SECTION("a withdrawal made with a password that a use of the recovery code ended does not count")
+    {
+        join(f.store, pew, code);
+        f.log.replace_admin("roses of sharon",
+                            *seventhslide::sync::key_from_recovery_code(f.founded.recovery_code), k_quick);
+        on_laptop.withdraw_invite(code.invite.id, f.admin());
+        copy_entries(laptop_store, f.store);
+        const auto m = f.members();
+        INFO(describe(m));
         CHECK(refused_for(m, laptop.machine, "admin key replaced meanwhile"));
         CHECK_FALSE(m.invites_withdrawn.contains(code.invite.id));
     }
@@ -2319,7 +4355,7 @@ TEST_CASE("Two computers agree on the list once each has the other's entries, th
     INFO(describe(at_church));
     CHECK((at_church.find(server.machine) != nullptr) == let_in);
     CHECK((!let_in || at_church.find(server.machine)->removed));
-    CHECK((behind.empty() || refused_for(at_church, behind, "off the list")));
+    CHECK((behind.empty() || (at_church.find(behind) != nullptr && at_church.find(behind)->removed)));
     CHECK(at_church.find(laptop.machine)->name == "Ada's laptop");
     CHECK(at_church.find(stage.machine)->removed == removed);
     CHECK(at_church.waiting.empty());
@@ -2780,6 +4816,81 @@ TEST_CASE("A code whose withdrawal is cancelled is withdrawn all the same by an 
     CHECK(m.on_list(laptop.key.public_key()).empty());
     CHECK(refused_for(m, copy.machine, "its invite was withdrawn"));
     check_everywhere(f.store);
+}
+
+TEST_CASE("A computer removed is not on the list by a join that did not count then, whatever comes of it since",
+          "[sync][members]")
+{
+    Founded f;
+    auto office = who("office");
+    auto choir = who("choir");
+    auto laptop = who("laptop");
+    f.admit(office);
+    f.admit(choir);
+    f.admit(laptop);
+    const auto code = f.invited();
+    seventhslide::test::TempDir dir;
+    FolderStore apart(dir.path / choir.machine);
+    copy_entries(f.store, apart);
+
+    MemberLog(f.store, office, k_library).withdraw_invite(code.invite.id, f.admin());
+    auto again = laptop;
+    join_by_hand(f.store, again, code);
+    REQUIRE(refused_for(f.members(), again.machine, "its invite was withdrawn"));
+    f.log.remove(laptop.machine, f.admin());
+    // That it was withdrawn is cancelled.
+    MemberLog(apart, choir, k_library).remove(office.machine, f.admin());
+    copy_entries(apart, f.store);
+    const auto m = f.members();
+    INFO(describe(m));
+    CHECK(m.find(office.machine)->removed);
+    CHECK(refused_for(m, again.machine, "apart from its computer's removal"));
+    CHECK(m.on_list(laptop.key.public_key()).empty());
+    // Nor does its code let another in.
+    auto second = who("second");
+    join_by_hand(f.store, second, code);
+    CHECK(refused_for(f.members(), second.machine, "its invite was withdrawn"));
+    check_everywhere(f.store);
+}
+
+TEST_CASE("A computer removed under the machine id it joined again by is not back under the one before, once that join "
+          "is cancelled",
+          "[sync][members]")
+{
+    Founded f;
+    auto choir = who("choir");
+    auto laptop = who("laptop");
+    f.admit(choir);
+    f.admit(laptop);
+    const auto code = f.invited();
+    seventhslide::test::TempDir dir;
+    FolderStore apart(dir.path / choir.machine);
+    copy_entries(f.store, apart);
+
+    auto again = laptop;
+    join(f.store, again, code);
+    REQUIRE(f.members().find(laptop.machine)->removed);
+    f.log.remove(again.machine, f.admin());
+    MemberLog(apart, choir, k_library).withdraw_invite(code.invite.id, f.admin());
+    copy_entries(apart, f.store);
+    const auto m = f.members();
+    INFO(describe(m));
+    CHECK(refused_for(m, again.machine, "its invite was withdrawn"));
+    CHECK(m.on_list(laptop.key.public_key()).empty());
+    check_everywhere(f.store);
+}
+
+TEST_CASE("The list says whether its recovery code came from the founding by uses alone", "[sync][members]")
+{
+    Founded f;
+    CHECK(f.members().recovery_sure);
+    const auto founding = seventhslide::sync::key_from_recovery_code(f.founded.recovery_code);
+    const auto used = f.log.replace_admin("roses of sharon", *founding, k_quick);
+    CHECK(f.members().recovery_sure);
+    const auto by_password = seventhslide::sync::key_from_recovery_code(f.log.replace_recovery(used.admin));
+    CHECK_FALSE(f.members().recovery_sure);
+    f.log.replace_admin("mustard seeds", *by_password, k_quick);
+    CHECK_FALSE(f.members().recovery_sure);
 }
 
 TEST_CASE("A computer whose removal could not be written after its code was withdrawn is on the list, to remove again",
@@ -3669,16 +5780,9 @@ TEST_CASE("A computer made an editor by an entry that does not count is one that
 
     SECTION("apart from the one that does: it moves first")
     {
-        // Its writer was removed meanwhile, or never let on the list in the end.
-        const auto cancelled = GENERATE(true, false);
-        const auto invite = f.invited();
-        if (cancelled) {
-            join(f.store, office, invite);
-        }
+        // Its writer was removed meanwhile.
+        f.admit(office);
         copy_entries(f.store, at_office);
-        if (!cancelled) {
-            join(at_office, office, invite);
-        }
         // Placed before the one that counts, and after it.
         if (GENERATE(true, false)) {
             rename_often(at_office, office);
@@ -3686,11 +5790,7 @@ TEST_CASE("A computer made an editor by an entry that does not count is one that
             rename_often(f.store, f.church);
         }
         MemberLog(at_office, office, k_library).set_role(pew.machine, Role::Editor, old_admin);
-        if (cancelled) {
-            f.log.remove(office.machine, f.admin());
-        } else {
-            f.log.withdraw_invite(invite.invite.id, f.admin());
-        }
+        f.log.remove(office.machine, f.admin());
         f.log.set_role(pew.machine, Role::Editor, f.admin());
         copy_entries(at_office, f.store);
         const auto m = f.members();
@@ -3699,7 +5799,7 @@ TEST_CASE("A computer made an editor by an entry that does not count is one that
         CHECK(m.counted(pew.machine) == 0);
         CHECK(m.find(pew.machine)->to_move());
     }
-    SECTION("by a computer made a viewer before it moved, or once it had")
+    SECTION("by a computer made a viewer apart from it, before it moved or once it had: that one counts")
     {
         f.admit(office);
         copy_entries(f.store, at_office);
@@ -3718,9 +5818,9 @@ TEST_CASE("A computer made an editor by an entry that does not count is one that
         copy_entries(at_office, f.store);
         const auto m = f.members();
         INFO(describe(m));
-        CHECK(refused_for(m, moved.machine, "may not"));
-        CHECK(m.counted(pew.machine) == 0);
-        CHECK(m.find(pew.machine)->to_move());
+        CHECK(m.refused.empty());
+        CHECK(m.counted(pew.machine) == seventhslide::sync::k_all_files);
+        CHECK_FALSE(m.find(pew.machine)->to_move());
     }
     SECTION("after the one that does: its files count as they did")
     {
@@ -3745,7 +5845,33 @@ TEST_CASE("A computer made an editor by an entry that does not count is one that
         f.log.set_role(pew.machine, Role::Editor, f.admin());
         CHECK_FALSE(f.members().find(pew.machine)->to_move());
     }
-    SECTION("with a key its writer had seen ended: it moves first")
+    SECTION("with a key given by a use of the recovery code that never counted: all its files count")
+    {
+        f.admit(office, Role::Viewer);
+        MemberLog log(f.store, office, k_library);
+        const auto code = *seventhslide::sync::key_from_recovery_code(f.founded.recovery_code);
+        const auto used = log.replace_admin("roses of sharon", code, k_quick);
+        log.set_role(pew.machine, Role::Editor, used.admin);
+        CHECK(refused_for(f.members(), office.machine, "written by a computer that may not"));
+        f.log.set_role(pew.machine, Role::Editor, f.admin());
+        const auto m = f.members();
+        INFO(describe(m));
+        CHECK(m.counted(pew.machine) == seventhslide::sync::k_all_files);
+        CHECK_FALSE(m.find(pew.machine)->to_move());
+    }
+    SECTION("by a computer that had not seen it come in: all its files count")
+    {
+        const auto n = f.store.sequences(Numbered::Members, "church").back() + 1;
+        write_entry(f.store, f.church, n, json::object(), "role", {{"target", pew.machine}, {"role", "editor"}},
+                    {{k_signed_as_admin, &old_admin}});
+        CHECK(refused_for(f.members(), "church", "about a computer that is not a member"));
+        f.log.set_role(pew.machine, Role::Editor, f.admin());
+        const auto m = f.members();
+        INFO(describe(m));
+        CHECK(m.counted(pew.machine) == seventhslide::sync::k_all_files);
+        CHECK_FALSE(m.find(pew.machine)->to_move());
+    }
+    SECTION("with a key its writer had seen ended: all its files count")
     {
         f.admit(office);
         const auto changed = f.log.replace_admin("roses of sharon", old_admin, k_quick);
@@ -3753,8 +5879,8 @@ TEST_CASE("A computer made an editor by an entry that does not count is one that
         CHECK(refused_for(f.members(), office.machine, "not signed by the library's admin key"));
         f.log.set_role(pew.machine, Role::Editor, changed.admin);
         const auto m = f.members();
-        CHECK(m.counted(pew.machine) == 0);
-        CHECK(m.find(pew.machine)->to_move());
+        CHECK(m.counted(pew.machine) == seventhslide::sync::k_all_files);
+        CHECK_FALSE(m.find(pew.machine)->to_move());
     }
     check_everywhere(f.store);
 }
@@ -3795,7 +5921,7 @@ TEST_CASE("The files of a computer never let on the list are read by its key, an
         CAPTURE(id.machine);
         CHECK(m.find(id.machine) == nullptr);
         CHECK(m.turned_away(id.machine));
-        CHECK_FALSE(m.heads.contains(id.machine));
+        CHECK(m.heads.contains(id.machine));
         REQUIRE(m.key_of(id.machine) != nullptr);
         CHECK(*m.key_of(id.machine) == laptop.key.public_key());
         CHECK(m.holds_library(id.machine) == (role == Role::Editor));
@@ -3983,6 +6109,43 @@ TEST_CASE("A computer that joins again by an invite made once it was removed kee
     CHECK(m.counted(left) == 10);
 }
 
+TEST_CASE("Of a computer removed twice as many files count as the removal with the fewest has it, though it joins "
+          "again by an invite that had heard of one alone",
+          "[sync][members]")
+{
+    Apart a({"ada", "ben", "cid"});
+    const std::string first = a.id("ben") < a.id("cid") ? "ben" : "cid";
+    const std::string second = first == "ben" ? "cid" : "ben";
+    const auto fewest = GENERATE(false, true);
+    CAPTURE(fewest);
+    a.removes(first, "ada", {{a.id("ada"), fewest ? 4 : 10}});
+    const auto later = a.removes(second, "ada", {{a.id("ada"), fewest ? 10 : 4}});
+    a.joins_again("ada", {{a.id("ada"), 1}, {a.id(second), later.second}}, {later});
+    const auto m = a.f.members();
+    INFO(describe(m));
+    CHECK(m.refused.empty());
+    CHECK_FALSE(a.role("ada"));
+    CHECK(a.role("ada+") == Role::Editor);
+    CHECK(m.counted(a.id("ada")) == 4);
+    check_everywhere(a.f.store);
+}
+
+TEST_CASE("A computer removed again by an admin who has few of its files keeps those that another built on since",
+          "[sync][members]")
+{
+    Apart a({"ada", "ben", "zoe"});
+    const auto removal = a.removes("ada", "zoe", {{a.id("zoe"), 10}, {a.id("ben"), 3}});
+    a.removes("church", "zoe", {{a.id("zoe"), 2}, {a.id("ben"), 1}}, {removal});
+    const auto m = a.f.members();
+    CHECK(m.counted(a.id("zoe")) == 2);
+    seventhslide::sync::Vouches vouches(a.f.store);
+    seventhslide::sync::FileLabel label;
+    label.file = {a.id("ben"), 4};
+    label.seen = {{a.id("zoe"), 10}};
+    vouches.add(label);
+    CHECK(vouches.up_to(a.id("zoe"), m) == 10);
+}
+
 TEST_CASE("An entry after a machine id's first adds nobody under it, whoever signs it", "[sync][members]")
 {
     Founded f;
@@ -4065,6 +6228,39 @@ TEST_CASE("A computer's files vouch by what each was made on top of, as far as t
     vouches.add(made_on("church", 2, {{laptop.machine, 3}}));
     vouches.add(made_on("church", 3, {{laptop.machine, 2}}));
     CHECK(vouches.up_to(laptop.machine, f.members()) == 3);
+}
+
+TEST_CASE("Whoever left with many files said to be there writes no more of them once an admin removes it, nor by "
+          "another's word",
+          "[sync][members]")
+{
+    const auto joins_again = GENERATE(true, false);
+    CAPTURE(joins_again);
+    constexpr std::int64_t many = std::int64_t{1} << 60;
+    Founded f;
+    auto ben = who("ben");
+    auto zoe = who("zoe");
+    f.admit(ben);
+    f.admit(zoe);
+    const std::map<std::string, std::int64_t> held{{"church", 1}, {ben.machine, 5}, {zoe.machine, 5}};
+    auto& log = static_cast<seventhslide::sync::MemberLog&>(f.log);
+    log.remove(ben.machine, held, f.admin());
+    const auto before = zoe.machine;
+    seventhslide::sync::MemberLog(f.store, zoe, k_library).leave(many);
+    if (joins_again) {
+        f.admit(zoe);
+    }
+    log.remove(zoe.machine, held, f.admin());
+
+    const auto m = f.members();
+    INFO(describe(m));
+    CHECK(m.on_list(zoe.key.public_key()).empty());
+    CHECK(m.counted(before) == 5);
+    CHECK_FALSE(m.may_have_written(before, 6));
+    seventhslide::sync::Vouches vouches(f.store);
+    vouches.add(made_on(before, 1000, {{ben.machine, 1000}}));
+    CHECK(vouches.up_to(ben.machine, m) == 0);
+    check_everywhere(f.store);
 }
 
 TEST_CASE("A sync folder's listings say what is there, nothing for what is not, and throw when they cannot",
