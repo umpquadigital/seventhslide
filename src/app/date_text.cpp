@@ -14,17 +14,6 @@
 namespace seventhslide::app {
 namespace {
 
-/// ``n`` as two digits.
-[[nodiscard]] QString two_digits(int n)
-{
-    return QStringLiteral("%1").arg(n, 2, 10, QLatin1Char('0'));
-}
-
-[[nodiscard]] QString hhmm(int hour, int minute)
-{
-    return two_digits(hour) + QLatin1Char(':') + two_digits(minute);
-}
-
 /// Whether ``text`` is ``min`` to ``max`` ASCII digits.
 [[nodiscard]] bool is_digits(const QString& text, qsizetype min, qsizetype max)
 {
@@ -99,23 +88,20 @@ QVariant DateText::dateOf(const QString& day, const QString& month, const QStrin
     if (!is_digits(d, 1, 2) || !is_digits(m, 1, 2) || !is_digits(y, 4, 4)) {
         return null_value();
     }
-    const int yn = y.toInt();
-    const int mn = m.toInt();
-    const int dn = d.toInt();
-    if (yn < 1000 || !QDate::isValid(yn, mn, dn)) {
+    const QDate date(y.toInt(), m.toInt(), d.toInt());
+    if (!date.isValid() || date.year() < 1000) {
         return null_value();
     }
-    return QString::number(yn) + QLatin1Char('-') + two_digits(mn) + QLatin1Char('-')
-           + two_digits(dn);
+    return date.toString(Qt::ISODate);
 }
 
 QVariantMap DateText::partsOf(const QString& date)
 {
     static const QRegularExpression k_day(QStringLiteral(R"(^(\d{4})-(\d{2})-(\d{2})$)"));
     const auto m = k_day.match(date);
-    return {{QStringLiteral("D"), m.hasMatch() ? m.captured(3) : QString()},
-            {QStringLiteral("M"), m.hasMatch() ? m.captured(2) : QString()},
-            {QStringLiteral("Y"), m.hasMatch() ? m.captured(1) : QString()}};
+    return {{QStringLiteral("D"), m.captured(3)},
+            {QStringLiteral("M"), m.captured(2)},
+            {QStringLiteral("Y"), m.captured(1)}};
 }
 
 QString DateText::typedDate(const QString& day, const QString& month, const QString& year)
@@ -139,7 +125,7 @@ QVariant DateText::parseTime(const QString& text)
     }
     const QTime local = QLocale().toTime(typed, QLocale::ShortFormat);
     if (local.isValid()) {
-        return hhmm(local.hour(), local.minute());
+        return local.toString(QStringLiteral("HH:mm"));
     }
     QString t;
     for (const QChar c : typed.toLower()) {
@@ -167,10 +153,11 @@ QVariant DateText::parseTime(const QString& text)
             hour = 0;
         }
     }
-    if (hour > 23 || minute > 59) {
+    const QTime time(hour, minute);
+    if (!time.isValid()) {
         return null_value();
     }
-    return hhmm(hour, minute);
+    return time.toString(QStringLiteral("HH:mm"));
 }
 
 QString DateText::timeExample(int hour, int minute)
@@ -178,33 +165,9 @@ QString DateText::timeExample(int hour, int minute)
     return QLocale().toString(QTime(hour, minute), QLocale::ShortFormat);
 }
 
-namespace {
-
-/// ``when`` (see DateText) in this computer's time; invalid for what is not
-/// a time.
-[[nodiscard]] QDateTime moment_of(const QVariant& when)
-{
-    QDateTime at;
-    switch (when.typeId()) {
-    case QMetaType::QDateTime:
-        at = when.toDateTime();
-        break;
-    case QMetaType::QString:
-        at = when.toString().isEmpty()
-                 ? QDateTime()
-                 : QDateTime::fromString(when.toString().trimmed(), Qt::ISODateWithMs);
-        break;
-    default:
-        break;
-    }
-    return at.isValid() ? at.toLocalTime() : QDateTime();
-}
-
-}  // namespace
-
 QString DateText::dayText(const QVariant& when)
 {
-    const QDateTime at = moment_of(when);
+    const QDateTime at = when.toDateTime().toLocalTime();
     if (!at.isValid()) {
         return {};
     }
@@ -216,7 +179,7 @@ QString DateText::dayText(const QVariant& when)
 
 QString DateText::momentText(const QVariant& when)
 {
-    const QDateTime at = moment_of(when);
+    const QDateTime at = when.toDateTime().toLocalTime();
     if (!at.isValid()) {
         return {};
     }
@@ -226,9 +189,7 @@ QString DateText::momentText(const QVariant& when)
 
 QString DateText::timeText(const QString& time)
 {
-    static const QRegularExpression k_time(QStringLiteral(R"(^(\d{2}):(\d{2}))"));
-    const auto m = k_time.match(time);
-    return m.hasMatch() ? timeExample(m.captured(1).toInt(), m.captured(2).toInt()) : QString();
+    return QLocale().toString(QTime::fromString(time, QStringLiteral("HH:mm")), QLocale::ShortFormat);
 }
 
 }  // namespace seventhslide::app
