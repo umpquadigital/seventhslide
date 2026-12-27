@@ -57,11 +57,11 @@ namespace {
     return image;
 }
 
-/// The colour of cell (``cx``, ``cy``) of ``pattern``.
-[[nodiscard]] QRgb cell_colour(int cx, int cy, int salt = 0)
+/// The color of cell (``cx``, ``cy``) of ``pattern``.
+[[nodiscard]] QRgb cell_color(int cx, int cy)
 {
     const int cell = cx + cy * 8;
-    return qRgb((cell * 37 + salt) % 256, (cell * 91 + 40) % 256, 0);
+    return qRgb(cell * 37 % 256, (cell * 91 + 40) % 256, 0);
 }
 
 /// An output of ``w`` x ``h`` showing a video across all of it.
@@ -387,7 +387,7 @@ TEST_CASE("a part past the size cap is scaled up from a smaller composite",
             CAPTURE(cx, cy);
             // The red and green of a cell are flat across it; blue is its gradient.
             const QRgb got = cut.pixel(cx * 960 + 480, cy * 540 + 270);
-            const QRgb want = cell_colour(cx + 4, cy + 4);
+            const QRgb want = cell_color(cx + 4, cy + 4);
             REQUIRE(std::abs(qRed(got) - qRed(want)) <= 2);
             REQUIRE(std::abs(qGreen(got) - qGreen(want)) <= 2);
         }

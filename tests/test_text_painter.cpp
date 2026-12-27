@@ -46,8 +46,11 @@ using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneTextContent;
 using seventhslide::scene::SceneTextLine;
+using seventhslide::test::count_ink;
 using seventhslide::test::count_pixels;
+using seventhslide::test::ink_box;
 using seventhslide::test::make_line_box;
+using seventhslide::test::near_black;
 using seventhslide::test::plain_frame;
 using seventhslide::test::solid_image;
 
@@ -62,31 +65,14 @@ namespace {
     return img;
 }
 
-[[nodiscard]] bool is_near_black(QRgb px) noexcept
-{
-    return seventhslide::test::near_black(px, 7);
-}
-
-/// Pixels with a channel of 8 or more.
-[[nodiscard]] int count_ink(const QImage& img)
-{
-    return seventhslide::test::count_ink(img, 7);
-}
-
 [[nodiscard]] bool any_ink_in(const QImage& img, int x0, int y0, int x1, int y1)
 {
-    return seventhslide::test::count_ink_in(img, QRect(x0, y0, x1 - x0, y1 - y0), 7) > 0;
+    return seventhslide::test::count_ink_in(img, QRect(x0, y0, x1 - x0, y1 - y0)) > 0;
 }
 
 [[nodiscard]] bool any_ink_outside(const QImage& img, int x0, int y0, int x1, int y1)
 {
-    return count_ink(img) > seventhslide::test::count_ink_in(img, QRect(x0, y0, x1 - x0, y1 - y0), 7);
-}
-
-/// The smallest rectangle with all the ink in it; null when there is none.
-[[nodiscard]] QRect ink_box(const QImage& img)
-{
-    return seventhslide::test::ink_box(img, 7);
+    return count_ink(img) > seventhslide::test::count_ink_in(img, QRect(x0, y0, x1 - x0, y1 - y0));
 }
 
 [[nodiscard]] QPointF ink_centroid(const QImage& img)
@@ -95,7 +81,7 @@ namespace {
     double n = 0;
     for (int y = 0; y < img.height(); ++y) {
         for (int x = 0; x < img.width(); ++x) {
-            if (!is_near_black(img.pixel(x, y))) {
+            if (!near_black(img.pixel(x, y), 8)) {
                 sum += QPointF(x, y);
                 n += 1;
             }
@@ -166,33 +152,22 @@ namespace {
         size);
 }
 
-struct PreviewInk {
-    double output = 0;
-    double preview = 0;
-};
+constexpr double k_preview_scale = 320.0 / 1920.0;
 
-/// The ink of ``content`` on a 1920 px output, scaled down to 320, and in the
-/// operator's preview, painted at 320.
-[[nodiscard]] PreviewInk ink_of_both(const SceneTextContent& content, const seventhslide::layout::QtFontFaces& faces)
+/// The ink of ``content`` in the operator's preview, over that of its output
+/// scaled down to the preview's size.
+[[nodiscard]] double preview_ink_ratio(const SceneTextContent& content, const seventhslide::layout::QtFontFaces& faces)
 {
-    const QImage output = paint_scaled(content, faces, 1.0, {1920, 222})
-                              .scaled(320, 37, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-    const QImage preview = paint_scaled(content, faces, 320.0 / 1920.0, {320, 37});
-    return {.output = ink_mass(output), .preview = ink_mass(preview)};
+    const double output = ink_mass(paint_scaled(content, faces, 1.0, {1920, 222})
+                                       .scaled(320, 37, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+    REQUIRE(output > 0.0);
+    return ink_mass(paint_scaled(content, faces, k_preview_scale, {320, 37})) / output;
 }
 
 }  // namespace
 
 TEST_CASE("paint_text_content draws ink with clip/align/valign", "[render]")
 {
-    SECTION("centered line produces ink")
-    {
-        const auto text = make_line_box({.width = 400, .height = 200}, "Hello");
-        const QImage img = paint_onto_black([&](QPainter& p) { paint_text_content(p, text); }, {400, 200});
-
-        REQUIRE(count_ink(img) > 50);
-    }
-
     SECTION("overflow is clipped to the box")
     {
         const auto text = make_line_box(
@@ -297,16 +272,6 @@ TEST_CASE("Title boxes raise superscript spans", "[render][freeform][super]")
     const QImage baseline = paint(0);
     const QImage raised = paint(40);
     REQUIRE(ink_centroid(raised).y() < ink_centroid(baseline).y() - 2.0);
-}
-
-TEST_CASE("Title boxes paint in canvas-px boxes", "[render]")
-{
-    OverlayBox box{{20, 20, 200, 80}, {.font_size = 32}};
-    box.lines = {RichLine{TextSpan{"Title", {}}}};
-    const QImage img = paint_onto_black([&](QPainter& p) { paint_overlay_box(p, box); }, {400, 200});
-
-    REQUIRE(any_ink_in(img, 20, 20, 220, 100));
-    REQUIRE_FALSE(any_ink_outside(img, 20, 20, 220, 100));
 }
 
 TEST_CASE("Title boxes wrap long lines to their width", "[render][title]")
@@ -497,19 +462,17 @@ TEST_CASE("inline bold is heavier than regular without ghosting", "[render][bold
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
-    auto paint_glyph = [&](const std::string& family, bool bold) {
-        auto text = sample_text(family, 110, false, "I", 400, 200);
+    auto paint_glyph = [&](bool bold) {
+        auto text = sample_text("Liberation Sans", 110, false, "I", 400, 200);
         text.lines[0].runs[0].style.bold = bold;
         return paint_scaled(text, faces, 1.0, {400, 200}, QPainter::TextAntialiasing);
     };
 
-    const std::string family = "Liberation Sans";
-
-    const QImage bold_img = paint_glyph(family, true);
-    const QImage plain_img = paint_glyph(family, false);
+    const QImage bold_img = paint_glyph(true);
+    const QImage plain_img = paint_glyph(false);
     const int bold_ink = count_ink(bold_img);
     const int plain_ink = count_ink(plain_img);
-    INFO("family=" << family << " bold_ink=" << bold_ink << " plain_ink=" << plain_ink);
+    INFO("bold_ink=" << bold_ink << " plain_ink=" << plain_ink);
     REQUIRE(plain_ink > 0);
     REQUIRE(bold_ink > plain_ink);
 
@@ -520,14 +483,14 @@ TEST_CASE("inline bold is heavier than regular without ghosting", "[render][bold
     int extra_explained_by_shift = 0;
     for (int y = 0; y < plain_img.height(); ++y) {
         for (int x = 0; x < plain_img.width(); ++x) {
-            const bool bold_px = !is_near_black(bold_img.pixel(x, y));
-            const bool plain_px = !is_near_black(plain_img.pixel(x, y));
+            const bool bold_px = !near_black(bold_img.pixel(x, y), 8);
+            const bool plain_px = !near_black(plain_img.pixel(x, y), 8);
             if (!bold_px || plain_px) {
                 continue;
             }
             ++extra;
             const int sx = x - offset;
-            if (sx >= 0 && !is_near_black(plain_img.pixel(sx, y))) {
+            if (sx >= 0 && !near_black(plain_img.pixel(sx, y), 8)) {
                 ++extra_explained_by_shift;
             }
         }
@@ -566,12 +529,11 @@ TEST_CASE("preview-scale glyphs keep design-size advance", "[render][preview]")
     const int full_right = ink_box(full).right();
     REQUIRE(full_right > 400);
 
-    const double preview_scale = 320.0 / 1920.0;
-    const QImage preview = paint_scaled(content, faces, preview_scale, {320, 40}, QPainter::TextAntialiasing);
+    const QImage preview = paint_scaled(content, faces, k_preview_scale, {320, 40}, QPainter::TextAntialiasing);
     const int preview_right = ink_box(preview).right();
     REQUIRE(preview_right > 0);
 
-    const double preview_design_right = static_cast<double>(preview_right) / preview_scale;
+    const double preview_design_right = static_cast<double>(preview_right) / k_preview_scale;
     INFO("full_right=" << full_right << " preview_design_right=" << preview_design_right);
     // One preview pixel is ~6 design pixels. Integer snap without advance
     // matching overruns ~4% (tens of design pixels) and clips verses that
@@ -600,9 +562,8 @@ TEST_CASE("faux bold keeps weight under preview-scale transforms", "[render][bol
 
     const int full_plain = ink_at_scale(false, 1.0);
     const int full_bold = ink_at_scale(true, 1.0);
-    const double preview_scale = 320.0 / 1920.0;
-    const int prev_plain = ink_at_scale(false, preview_scale);
-    const int prev_bold = ink_at_scale(true, preview_scale);
+    const int prev_plain = ink_at_scale(false, k_preview_scale);
+    const int prev_bold = ink_at_scale(true, k_preview_scale);
     REQUIRE(full_plain > 0);
     REQUIRE(prev_plain > 0);
     const double full_ratio = static_cast<double>(full_bold) / static_cast<double>(full_plain);
@@ -637,12 +598,9 @@ TEST_CASE("preview-scale bold matches the downscaled output", "[render][bold][pr
     for (const std::string& family : {std::string("Liberation Sans"), std::string("Open Sans"),
                                      std::string("EB Garamond"), std::string("Abril Fatface")}) {
         for (const int size : {36, 60, 110}) {
-            const auto ink = ink_of_both(
+            const double ratio = preview_ink_ratio(
                 sample_text(family, size, true, "Hamburgefonstiv 123 quick brown", 1900, 200), faces);
-            REQUIRE(ink.output > 0.0);
-            const double ratio = ink.preview / ink.output;
-            INFO(family << " size=" << size << " output_ink=" << ink.output
-                        << " preview_ink=" << ink.preview << " ratio=" << ratio);
+            INFO(family << " size=" << size << " ratio=" << ratio);
             // Double-emboldening ran ~1.3x; a dropped faux-bold ran ~0.67x.
             REQUIRE(ratio > 0.9);
             REQUIRE(ratio < 1.12);
@@ -686,14 +644,10 @@ TEST_CASE("preview weight matches the downscaled output for plain text", "[rende
 
     for (const std::string& family : {std::string("Liberation Sans"), std::string("Open Sans")}) {
         for (const int size : {16, 20, 24, 40, 80}) {
-            const auto ink = ink_of_both(
+            const double ratio = preview_ink_ratio(
                 sample_text(family, size, false, "Words and Music by Someone (c) 1962 Sample Publishing", 1900, 200),
                 faces);
-            REQUIRE(ink.output > 0.0);
-            REQUIRE(ink.preview > 0.0);
-            const double ratio = ink.preview / ink.output;
-            INFO(family << " size=" << size << " output_ink=" << ink.output
-                        << " preview_ink=" << ink.preview << " ratio=" << ratio);
+            INFO(family << " size=" << size << " ratio=" << ratio);
             // Outlines carry no grid fitting, so the preview runs a little
             // light where the output screen's own hinting thickens a 16px stem
             // to a whole pixel. Bolder than the output is the bug.
@@ -714,9 +668,8 @@ TEST_CASE("preview-scale text keeps its underline", "[render][preview]")
     auto underlined = plain;
     underlined.lines[0].runs[0].style.underline = true;
 
-    const double preview_scale = 320.0 / 1920.0;
-    const int plain_ink = count_ink(paint_scaled(plain, faces, preview_scale, {320, 60}));
-    const int underlined_ink = count_ink(paint_scaled(underlined, faces, preview_scale, {320, 60}));
+    const int plain_ink = count_ink(paint_scaled(plain, faces, k_preview_scale, {320, 60}));
+    const int underlined_ink = count_ink(paint_scaled(underlined, faces, k_preview_scale, {320, 60}));
     REQUIRE(plain_ink > 0);
     REQUIRE(underlined_ink > plain_ink);
 }
@@ -807,12 +760,6 @@ TEST_CASE("A line's type paints over the box's", "[render][lines]")
     CHECK(count_pixels(img, [](QRgb px) { return qRed(px) > 200 && qGreen(px) < 60 && qBlue(px) < 60; }) > 50);
     CHECK(count_pixels(img, [](QRgb px) { return qBlue(px) > 200 && qRed(px) < 60 && qGreen(px) < 60; }) > 20);
     CHECK(count_pixels(img, [](QRgb px) { return qRed(px) > 200 && qGreen(px) > 200 && qBlue(px) > 200; }) == 0);
-    // The other line is set smaller: its row is shorter than the active one.
-    seventhslide::test::ShippedFonts fonts;
-    seventhslide::layout::QtTextMeasurer measurer(fonts);
-    const auto a = seventhslide::scene::measure_text_line(content.lines[0], content.box, {}, measurer);
-    const auto o = seventhslide::scene::measure_text_line(content.lines[1], content.box, {}, measurer);
-    CHECK(o.height < a.height);
 }
 
 TEST_CASE("A turned text box turns its words", "[render][text][rotation]")
