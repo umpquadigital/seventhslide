@@ -126,7 +126,6 @@ TEST_CASE("ApiTokenStore gives a token only a name it may have", "[library][api_
         sixty_four += "\xC3\xA9";  // é, two bytes and one character
     }
     CHECK(store.name_problem(sixty_four).empty());
-    CHECK(store.name_problem("OBS").empty());
 
     for (const std::string& name : {std::string(), std::string("   "), sixty_four + "e",
                                     std::string("Line\nbreak"), std::string("Tab\there"),

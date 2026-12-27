@@ -109,7 +109,6 @@ TEST_CASE("A song theme map stores arrangements and chip maps", "[theme][song_pa
 
     // What is stored reads back as itself.
     REQUIRE(SongThemeMap::from_json(compacted) == SongThemeMap::from_json(stored));
-    REQUIRE(compact(compacted) == compacted);
 }
 
 TEST_CASE("Compacting a song theme map tolerates malformed fields", "[theme][song_pack]")

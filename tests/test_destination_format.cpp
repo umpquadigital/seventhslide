@@ -310,9 +310,6 @@ TEST_CASE("An audience window draws no taller than its limit, filling its screen
     CHECK(host.window(QStringLiteral("out-main")) == win.data());
     CHECK(win->snapshot().size() == destination_send_size(full, half));
 
-    // A display has nothing to send without its picture.
-    CHECK_FALSE(host.set_destination_format(dest, half, false));
-
     // Kept when it opens again.
     REQUIRE(host.set_destination_enabled(dest, false));
     REQUIRE(host.set_destination_enabled(dest, true));

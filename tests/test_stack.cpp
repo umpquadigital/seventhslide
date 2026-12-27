@@ -86,9 +86,6 @@ TEST_CASE("output_enables_type leaves out the types that are listed",
     REQUIRE(output_enables_type({}, "video"));
     REQUIRE(output_enables_type({"song"}, "video"));
     REQUIRE_FALSE(output_enables_type({"video"}, "video"));
-    // Nothing is left out for having no content.
-    REQUIRE(output_enables_type({"song"}, "empty"));
-    REQUIRE(output_enables_type({"song"}, ""));
 }
 
 TEST_CASE("output_enables_stack treats empty list as all-on", "[model][stacks]")

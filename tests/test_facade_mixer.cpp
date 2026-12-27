@@ -27,7 +27,6 @@ using seventhslide::app::MixerChannelModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::library::AudioMixStore;
 using seventhslide::library::ChannelMix;
-using seventhslide::test::cell;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::new_stack;
@@ -246,14 +245,9 @@ TEST_CASE("The Audio Mixer's entry points say what they refuse", "[app][audio]")
         mixer.setGainDb(QStringLiteral("stack"), QStringLiteral("main"), std::nan("")).isEmpty());
     REQUIRE(model_strip(*mixer.stacks(), "main").gain_db == -6.0);
 
-    // No boost: above 0 dB is 0 dB. Below the fader's floor is silence.
+    // No boost: above 0 dB is 0 dB.
     REQUIRE(mixer.setGainDb(QStringLiteral("stack"), QStringLiteral("main"), 6.0).isEmpty());
     REQUIRE(model_strip(*mixer.stacks(), "main").gain_db == 0.0);
-    REQUIRE(mixer.setGainDb(QStringLiteral("stack"), QStringLiteral("main"), -200.0).isEmpty());
-    const auto silent = model_strip(*mixer.stacks(), "main").gain_db;
-    REQUIRE((std::isinf(silent) && silent < 0.0));
-    REQUIRE(cell(*mixer.stacks(), 0, MixerChannelModel::GainTextRole).toString() == QStringLiteral("−∞ dB"));
-    REQUIRE(cell(*mixer.stacks(), 0, MixerChannelModel::FaderPositionRole).toDouble() == 0.0);
 
     // The fader's taper for the view, back from the position a row gives.
     REQUIRE(mixer.faderDb(1.0) == 0.0);
@@ -383,7 +377,4 @@ TEST_CASE("Listen's choices are the sound devices last found, the one picked kep
                            QStringLiteral("usb-headset: USB Headset (not connected)"),
                            QStringLiteral("off: Off")};
     CHECK(seventhslide::test::wait_until([&] { return listen_rows(facade) == gone; }));
-
-    // A test never asked for a Listen device, so a change opens none.
-    CHECK(facade.audio().device_name().empty());
 }

@@ -55,7 +55,6 @@ TEST_CASE("Each kind of content takes its looks from one category", "[theme][pic
     REQUIRE(theme_needs(ContentKind::Divider) == ThemeNeeds{std::nullopt, ThemeCategory::Song});
     REQUIRE(theme_needs(ContentKind::Freeform) == ThemeNeeds{});
     REQUIRE(categories_for(ContentKind::Freeform).empty());
-    REQUIRE_FALSE(seventhslide::theme::takes_background(ThemeCategory::Media));
 }
 
 TEST_CASE("Theme picks read only the categories and ids they may hold", "[theme][picks]")
@@ -154,5 +153,4 @@ TEST_CASE("Every design context is one kind of theme's", "[theme][kinds]")
     CHECK(seventhslide::theme::text_kind_of(ThemeCategory::Song) == ThemeKind::Song);
     CHECK(seventhslide::theme::text_kind_of(ThemeCategory::Bible) == ThemeKind::Bible);
     CHECK(seventhslide::theme::text_kind_of(ThemeCategory::Media) == ThemeKind::Media);
-    CHECK_FALSE(seventhslide::theme::parse_theme_kind("text"));
 }

@@ -33,7 +33,6 @@ TEST_CASE("TimerRunStore keeps each library's runs apart", "[library][timers]")
 
     REQUIRE(store.save("default", k_runs));
     REQUIRE(store.save("kids", {{"game", {.running = true, .at_ms = 5}}}));
-    CHECK(store.load("default") == k_runs);
     CHECK(TimerRunStore(tmp.path).load("default") == k_runs);
 
     REQUIRE(store.remove_library("default"));

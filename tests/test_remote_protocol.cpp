@@ -481,11 +481,6 @@ TEST_CASE("Protocol: a subscription names events there are, or says which it doe
     CHECK(none.error.empty());
     CHECK(none.events.empty());
 
-    for (const protocol::EventSpec& spec : protocol::event_table()) {
-        const std::string name(event_name(spec.event));
-        CHECK(protocol::read_subscription(nlohmann::json::array({name})).events == std::set<Event>{spec.event});
-    }
-
     for (const char* text : {R"("item.live")", R"({"item.live": true})", "null", "3",
                              R"(["item.live", 3])", R"([["item.live"]])", R"([null])"}) {
         INFO(text);

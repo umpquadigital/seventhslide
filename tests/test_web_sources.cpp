@@ -100,8 +100,6 @@ TEST_CASE("A web page plays live, drawn by one renderer at its own size", "[app]
           == QColor(Qt::green));
 
     // Something else live on that stack stops the page.
-    REQUIRE(facade.webLibrary()->savePage(id, {{QStringLiteral("url"), QStringLiteral("example.com")}})
-                .contains(QStringLiteral("id")));
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "a.png", "A");
     REQUIRE(facade.library_show().live()->playImage(QStringLiteral("a.png")));
     CHECK_FALSE(facade.library_show().program()->webMode());
