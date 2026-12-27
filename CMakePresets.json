@@ -174,7 +174,7 @@
     {
       "name": "ci",
       "hidden": true,
-      "description": "What CI runs the tests with: four at a time (the runners have four cores; macOS's three), each given 300 seconds. The workflows pass ctest nothing more than the preset, but for Windows' log.",
+      "description": "What CI runs the tests with: four at a time (the runners have four cores; macOS's three), each given 300 seconds. The workflows pass ctest nothing more than the preset.",
       "inherits": "base",
       "execution": {"jobs": 4, "timeout": 300}
     },

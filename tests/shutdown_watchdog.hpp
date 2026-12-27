@@ -8,8 +8,7 @@
 // until ctest stopped them minutes later. Armed once the tests are done,
 // the watchdog ends a program still running after the limit with a nonzero
 // exit code, so the test fails, and says on stderr which program and test it
-// was, which step of the ending it was in and, on Windows x64, every
-// thread's stack.
+// was and which step of the ending it was in.
 //
 // SEVENTHSLIDE_TEST_SHUTDOWN_SECONDS sets the limit (60 by default); 0 turns
 // the watchdog off, to leave a hung program for a debugger.
