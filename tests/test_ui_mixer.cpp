@@ -249,7 +249,6 @@ TEST_CASE("A stack with Preview on shows its cue strip under its own", "[ui][aud
     REQUIRE(facade.library_show().stacks()->setStackPreview(QStringLiteral("main"), true).isEmpty());
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
     OperatorUi ui(facade);
-    QTest::qWait(50);
     MixerController& mixer = *facade.library_show().mixer();
 
     // Main, then Main's Preview, then Lobby.
@@ -272,7 +271,7 @@ TEST_CASE("The Audio Mixer's Outputs tab, and the tab kept for next time", "[ui]
     const auto main_output = facade.library_show().session().outputs().front().id;
     {
         OperatorUi ui(facade);
-        QTest::qWait(50);
+        laid_out(ui.window());
         QQuickItem* panel = dock_panel(ui, QStringLiteral("mixer"));
         QQuickItem* tab = need(seventhslide::test::visible_text_under(panel, QStringLiteral("Outputs")));
         click(ui.window(), centre_of(tab));

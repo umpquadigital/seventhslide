@@ -206,7 +206,6 @@ TEST_CASE("A rundown row dropped on a tab goes there once, and is not moved",
     const auto lobby = add_lobby(facade);
     fill_both(facade, lib, lobby);
     OperatorUi ui(facade);
-    QTest::qWait(50);
     QQuickItem* list = rundown(ui, facade);
     auto* w = ui.window();
     const auto order = [&facade] {
