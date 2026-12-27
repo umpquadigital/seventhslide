@@ -35,15 +35,15 @@ inline seventhslide::model::MachineHardware screens(int count)
 
 /// A machine in ``dir``, on this computer's loopback, saying ``hardware``.
 inline seventhslide::machine::MachineOptions options_in(const std::filesystem::path& dir,
-                                                      const seventhslide::model::MachineHardware* hardware, bool control = false)
+                                                      const seventhslide::model::MachineHardware* hardware, bool discovery = true)
 {
     seventhslide::machine::MachineOptions o;
     o.data = dir;
     o.listen = QHostAddress::LocalHost;
     o.port = 0;
     o.name = "Lobby screen";
-    o.control = control;
-    o.discovery = true;
+    o.control = false;
+    o.discovery = discovery;
     o.discovery_options.port = 0;
     o.discovery_options.targets = {{QHostAddress::LocalHost, 9}};
     // Often, so the others hear it, and answer, at once.
