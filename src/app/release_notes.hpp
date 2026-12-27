@@ -4,12 +4,8 @@
 // the SeventhSlide a signage machine may update to (a machine's status says
 // the version, and never what is new in it).
 //
-// ``version`` asks GitHub's API for that release (``update::parse_release``),
-// once: what came is kept while the app runs. A request that fails leaves no
-// notes, and setting the version again asks again. A build configured with
-// SEVENTHSLIDE_UPDATE_CHECK off asks nothing.
-//
-// SessionFacade owns one: `session.releaseNotes`.
+// They come from GitHub's API and are kept while the app runs. A build
+// configured with SEVENTHSLIDE_UPDATE_CHECK off asks nothing.
 //
 // Call on the GUI thread.
 

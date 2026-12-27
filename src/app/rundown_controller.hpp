@@ -2,27 +2,8 @@
 
 // A show's rundown: the rows it plays through, and every edit of them.
 //
-// Its rows are kept where IRundownRows keeps them, and its session plays
-// them: each edit is kept there and the session reads the rows again. What
-// is live stays live through an edit; only an edited row that is live is
-// shown again in place. What holds the rows names the rundown and sets its
-// theme picks and audio fades (IRundownRows::header). It has two forms:
-// - the service open in the library show (ServiceRows): opening, closing and
-//   following a service are that form's;
-// - a signage program's schedule (SignageEntryRows), open as long as its
-//   show is. Its rows are entries: no dividers and no actions, and how
-//   each plays (its stack aside) is ScheduleController's.
-//
-// Each row carries a copy of what it plays, made by the library tab that
-// holds it: a song (LibraryController), a Bible passage
-// (BibleLibraryController), a picture, video or sound (MediaController),
-// a Freeform item (FreeformLibraryController), a web page
-// (WebLibraryController) or a live source (LiveLibraryController). The
-// rundown adds the row; the tab only makes its data. Each change announces
-// liveChanged, and the application reloads what follows the rundown and
-// repaints.
-//
-// Each show's ShowConsole owns one, and exposes it as `show.rundown`.
+// IRundownRows keeps the rows, and the show's session plays them. What is live
+// stays live through an edit; at most the edited row is shown again, in place.
 
 #include "rundown_rows.hpp"
 #include "service_item_model.hpp"

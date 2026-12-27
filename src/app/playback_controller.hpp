@@ -1,31 +1,17 @@
 #pragma once
 
-// The players behind live media - each video and audio item, the theme
-// background video and the video objects on Freeform slides - and the
-// transport commands that drive them.
-// A video or audio item plays on a MediaDeck of its own, filed by the item
-// (``StackRuntime::media_instance``) and made when the session first asks for
-// its player. Each sync works out from the session what every deck does: Cued
-// while its item is on a Preview, Live while it is on a Program, Leaving over
-// the change after it goes from one, then gone, or Cued again when
-// a take sent it back to its Preview. Nothing waits for the session to say a
-// player is going.
-// Sound plays through the Audio Mixer: a deck's sound is a source on the strip
-// of the stack playing it, or on the stack's cue strip while it is cued, which
-// only Listen hears. mpv draws a video's picture only, kept in step with that
-// sound (VideoWithSound). A Live video's pictures go to the outputs; a Cued
-// one's only to the previews.
-// Each output fades a deck's sound by its own (``audio::Mixer::fade_source``):
-// a video's over that output's change, with its picture; an audio item's by
-// its fades on that output (``model::AudioFades``), the transport's Play and
-// Pause too when they say so (AudioTransport).
+// The players behind live media: each video and audio item, the theme
+// background video and the video objects on Freeform slides.
 //
-// Each show's ShowEngine owns one. Previews read the video frames from here.
-// What a well shows of a side's video or audio - playing, position - and its
-// transport are SideView's, on the runtime's own player. What plays comes
-// from the session and its file from the show's media folder
-// (IShowResources); previewChanged and repaintRequested tell the application
-// what to follow.
+// A video or audio item plays on a MediaDeck of its own; each sync works out
+// from the session what every deck does (MediaDeck::State). Sound plays
+// through the Audio Mixer; mpv draws a video's picture only, kept in step with
+// its sound (VideoWithSound).
+//
+// Each show's ShowEngine owns one. What a well shows of a side's video or
+// audio and its transport are SideView's, on the runtime's own player. What
+// plays comes from the session and its file from the show's media folder
+// (IShowResources).
 
 #include "audio_transport.hpp"
 #include "av_player.hpp"

@@ -50,7 +50,7 @@ public:
 
     /// The General page's fields: {id, name, canvasWidth, canvasHeight,
     /// enabledStackIds, disabledContentTypes, exemptFromGlobalBlank, exemptFromGlobalFreeze,
-    /// blankBackgrounds, icon, audioFades}. Any output may be deleted, the last one too.
+    /// blankBackgrounds, icon, audioFades}.
     Q_INVOKABLE [[nodiscard]] QVariantMap getOutputSettings(const QString& output_name);
     /// Save the General fields given in ``fields`` (named as getOutputSettings
     /// names them; any left out keep their values). Returns {name} or {error};
@@ -74,7 +74,7 @@ public:
     Q_INVOKABLE [[nodiscard]] QVariantMap describeCanvas(int width, int height) const;
     /// Create a seeded output; returns {name} or {error}.
     Q_INVOKABLE [[nodiscard]] QVariantMap createOutput(const QString& name = QString());
-    /// Delete output (not the last). Empty = ok.
+    /// Delete an output, the last one too. Empty = ok.
     Q_INVOKABLE [[nodiscard]] QString deleteOutput(const QString& output_name);
     /// Absolute reorder by names (must list every output once). Empty = ok.
     Q_INVOKABLE [[nodiscard]] QString reorderOutputs(const QStringList& ordered_names);

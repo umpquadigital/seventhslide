@@ -106,9 +106,6 @@ void MediaController::refresh(db::MediaKind kind)
 
 void MediaController::files_arrived(db::MediaKind kind, const std::vector<std::string>& names)
 {
-    // Warmed again: a warmer that found the file missing made nothing, and a
-    // video's row has no picture until it has.
-    // Here now: a look under way from before it came is not told.
     const auto subdir = std::string(db::media_subdir(kind)) + "/";
     const auto k = db::media_index(kind);
     std::vector<std::string> paths;

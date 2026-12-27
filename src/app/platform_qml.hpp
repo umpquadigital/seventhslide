@@ -1,9 +1,6 @@
 #pragma once
 
-// What the interface shows the system's own way, for QML: the fixed-width
-// font, what showing a folder is called, and a shortcut as the system writes it (⌘⇧] on macOS, Ctrl+Shift+]
-// elsewhere). QML can name neither itself: "monospace" is fontconfig's word,
-// unknown on Windows and macOS.
+// What the interface shows the system's own way, for QML.
 
 #include <QtQml/qqmlregistration.h>
 

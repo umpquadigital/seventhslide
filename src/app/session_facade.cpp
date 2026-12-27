@@ -1,12 +1,3 @@
-// SessionFacade: construction, the shows, the open library, and application
-// settings.
-//
-// The class is declared in session_facade.hpp. This file holds the object's
-// own lifetime and wiring, opening and closing the second show, opening and
-// switching libraries, applying a style profile switch (ProfileController
-// keeps the profiles), and app settings; saving songs and
-// passages as Freeform items is session_facade_freeform_convert.cpp.
-
 #include "session_facade.hpp"
 
 #include "background_theme_copier.hpp"
@@ -591,8 +582,6 @@ void SessionFacade::wire_controllers()
     };
     connect(timers_.get(), &TimersController::timersChanged, this, show_timers);
     connect(timers_.get(), &TimersController::runChanged, this, show_timers);
-    // The library tabs touch no show. What changes in the library that a
-    // show holds a copy of, or plays, reaches the shows from here.
     // A service made in the library opens in the library show.
     auto* rundown = library_console_->rundown();
     connect(library_.get(), &LibraryController::serviceCreated, this,

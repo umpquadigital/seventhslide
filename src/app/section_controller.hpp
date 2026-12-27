@@ -4,11 +4,7 @@
 //
 // A divider's play button plays the rows under it, one after another, each
 // on its own stack (session::SectionPlay says how), and stops them when
-// pressed again. Several sections play at once. The console tells it of the
-// advance timer's steps, and of every change to what is live or to the
-// service (``follow``): it goes on, or stops a section that lost its stack,
-// once that change is done, never inside it. What it lands it announces as
-// any controller does (liveChanged).
+// pressed again. Several sections play at once.
 //
 // Call on the GUI thread.
 

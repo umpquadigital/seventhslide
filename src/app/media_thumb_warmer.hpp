@@ -4,11 +4,6 @@
 // image's tiers, a video's frame. MediaController owns one and queues what a
 // listing shows and what an import brings; what is made is told back on the
 // GUI thread.
-//
-// Each file is a job of its own, a few at a time, at a low priority where the
-// system has one (Linux does not). A library that closes cancels its jobs
-// (``cancel``): those running finish their file, so nothing writes into an
-// outgoing library's media folder past them.
 
 #include "open_library.hpp"
 

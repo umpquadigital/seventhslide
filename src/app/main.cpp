@@ -370,12 +370,8 @@ int main(int argc, char* argv[])
 #if defined(__APPLE__)
     QTimer::singleShot(0, &app, [] { seventhslide::app::handle_mac_quit_events(); });
 #endif
-    // Sound to this computer's speakers, watching its sound devices so one
-    // plugged back in plays again, and, a minute after starting and then
-    // once a day, a look for a newer SeventhSlide on GitHub, and for a newer
-    // build of the app's own yt-dlp (which only asks: it installs nothing).
-    // Tests never make these calls, so they run the mixer silently on its
-    // timer and never go online. Nor does the startup check: it is about the
+    // Sound to this computer's speakers, and the checks for a newer
+    // SeventhSlide and yt-dlp. Not in the startup check: it is about the
     // window, on a computer that may have no sound device. Beside another
     // copy, the updates are left to it: starting them clears the folder its
     // downloads go to.
