@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import SeventhSlide
-import "../js/MultiSelect.js" as MultiSelect
 
 // The library's Bibles tab: a translation picker in the toolbar, a reference
 // typed into the search field (resolved live, with book-name suggestions) and
@@ -36,10 +35,8 @@ LibraryTab {
     /// The Bibles switched on: the ones offered.
     readonly property var enabledBibles: tab.session.bibles.bibles.filter(b => b.enabled)
 
-    // The reference the search field resolved to.
-    property int verseStart: 1
-    property int verseEnd: 1
-    property bool refResolved: false
+    /// What the search field's reference resolves to (``resolveBibleRef``), or null.
+    property var resolved: null
 
     marqueeSelection: tab.verseSelection
 
@@ -52,8 +49,18 @@ LibraryTab {
         view: verseList
     }
     readonly property var selectedVerses: tab.verseSelection.keys
-    /// The runs of consecutive verses selected, as ``{start, end}``.
-    readonly property var verseRuns: MultiSelect.consecutiveRuns(tab.selectedVerses)
+    /// The runs of consecutive verses selected, as ``{verseStart, verseEnd}``.
+    readonly property var verseRuns: {
+        const runs = []
+        for (const verse of tab.selectedVerses) {
+            const last = runs[runs.length - 1]
+            if (last?.verseEnd === verse - 1)
+                last.verseEnd = verse
+            else if (verse > 0)
+                runs.push({ verseStart: verse, verseEnd: verse })
+        }
+        return runs
+    }
     /// How many service items Add makes: one for each run.
     readonly property int addItemCount: tab.verseRuns.length
 
@@ -101,7 +108,7 @@ LibraryTab {
         if (!tab.canConvert)
             return
         const run = tab.verseRuns[0]
-        tab.saveAsFreeformRequested(run.start, run.end, tab.dragLabel() + qsTr(" (edit)"))
+        tab.saveAsFreeformRequested(run.verseStart, run.verseEnd, tab.dragLabel() + qsTr(" (edit)"))
     }
 
     /// The selected verses as images: a passage per run of verses, as Add
@@ -109,7 +116,7 @@ LibraryTab {
     function exportChosen(id) {
         if (!tab.canExport)
             return
-        const ranges = tab.verseRanges()
+        const ranges = tab.verseRuns
         const label = tab.dragLabel()
         tab.exportImages(label, ranges.length > 1 ? qsTr("Bible passages") : qsTr("Bible passage"),
                          label, (outputId, file) =>
@@ -141,12 +148,12 @@ LibraryTab {
             tab.acceptSuggestion(tab.suggestions[tab.suggestIndex])
             return true
         }
-        if (!tab.refResolved) {
+        if (!tab.resolved) {
             tab.liveSearch()
             tab.refreshSuggestions()
         }
-        if (tab.refResolved)
-            tab.show.live.playBible(tab.verseStart, tab.verseEnd)
+        if (tab.resolved)
+            tab.show.live.playBible(tab.resolved.verse_start, tab.resolved.verse_end)
         return true
     }
 
@@ -194,16 +201,14 @@ LibraryTab {
 
     /// Resolve the reference in the search field.
     function liveSearch() {
-        tab.refResolved = false
+        tab.resolved = null
         if (tab.session.bibles.selectedBibleId < 0) {
             tab.verseSelection.clear()
             return
         }
         const res = tab.session.bibles.resolveBibleRef(tab.search)
-        if (res && res.success) {
-            tab.refResolved = true
-            tab.verseStart = res.verse_start
-            tab.verseEnd = res.verse_end
+        if (res.success) {
+            tab.resolved = res
             tab.verseSelection.clear()
         }
     }
@@ -212,7 +217,7 @@ LibraryTab {
     /// submitted, not as the tab is entered or another Bible picked, since the
     /// window's shortcuts wait while the list is open.
     function refreshSuggestions() {
-        if (tab.session.bibles.selectedBibleId < 0 || tab.refResolved) {
+        if (tab.session.bibles.selectedBibleId < 0 || tab.resolved) {
             tab.suggestions = []
             return
         }
@@ -225,18 +230,13 @@ LibraryTab {
         tab.suggestions = []
     }
 
-    /// ``verseRuns``, as the service and an export take them.
-    function verseRanges() {
-        return tab.verseRuns.map(run => ({ verseStart: run.start, verseEnd: run.end }))
-    }
-
     function dragPayload() {
-        const ranges = tab.verseRanges()
-        if (!ranges.length)
+        const runs = tab.verseRuns
+        if (!runs.length)
             return null
-        if (ranges.length === 1)
-            return { kind: "bible", verseStart: ranges[0].verseStart, verseEnd: ranges[0].verseEnd }
-        return { kind: "bible", ranges: ranges }
+        if (runs.length === 1)
+            return { kind: "bible", verseStart: runs[0].verseStart, verseEnd: runs[0].verseEnd }
+        return { kind: "bible", ranges: runs }
     }
 
     /// The current verse alone, as its double-click plays it.
@@ -252,8 +252,9 @@ LibraryTab {
         if (!tab.verseRuns.length)
             return qsTr("Bible")
         const prefix = book.length ? (book + " " + ch + ":") : ""
-        return prefix + tab.verseRuns.map(run => run.end > run.start ? run.start + "-" + run.end
-                                                                     : run.start).join(", ")
+        return prefix + tab.verseRuns.map(run => run.verseEnd > run.verseStart
+                                               ? run.verseStart + "-" + run.verseEnd
+                                               : run.verseStart).join(", ")
     }
 
     TextMetrics {
@@ -336,45 +337,17 @@ LibraryTab {
     Component {
         id: translationPicker
 
-        Item {
-            implicitHeight: Style.controlH
-
-            DropdownField {
-                id: selectBtn
-                anchors.fill: parent
-                accessibleName: qsTr("Translation")
-                text: tab.translationLabel
-                open: menu.visible
-                onPressed: tab.panel.clearFieldFocus()
-                onClicked: {
-                    tab.suggestions = []
-                    menu.toggle()
-                }
-            }
-
-            AppMenu {
-                id: menu
-                objectName: "translationMenu"
-                anchorItem: selectBtn
-                minWidth: Math.max(120, selectBtn.width)
-                maxHeight: 280
-
-                Repeater {
-                    model: menu.visible ? tab.enabledBibles : []
-                    delegate: MenuItemRow {
-                        id: bibleOpt
-                        required property var modelData
-                        checkable: true
-                        checked: tab.session.bibles.selectedBibleId === bibleOpt.modelData.id
-                        label: bibleOpt.modelData.name
-                        shortcut: bibleOpt.modelData.abbreviation
-                        onTriggered: {
-                            menu.close()
-                            tab.pickBible(bibleOpt.modelData.id)
-                        }
-                    }
-                }
-            }
+        OptionField {
+            accessibleName: qsTr("Translation")
+            options: tab.enabledBibles.map(bible => ({ value: bible.id, label: bible.name,
+                                                       note: bible.abbreviation }))
+            value: tab.session.bibles.selectedBibleId
+            text: tab.translationLabel
+            placeholder: false
+            menuMaxHeight: 280
+            onPressed: tab.panel.clearFieldFocus()
+            onClicked: tab.suggestions = []
+            onPicked: id => tab.pickBible(id)
         }
     }
 

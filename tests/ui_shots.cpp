@@ -1007,7 +1007,8 @@ std::vector<Scene> main_window_scenes()
     s.push_back({"main_bibles_translation_menu", [](F& facade, OperatorUi& ui, const L& lib) {
                      REQUIRE(facade.bibles()->selectBible(lib.bible));
                      ui.open_library_tab(2);
-                     open_menu(ui, "translationMenu");
+                     Shooter::settle(*ui.window());
+                     call(drawn_component(component(ui, "LibraryPanel"), "OptionField"), "clicked");
                  }});
     // A reference being typed: the books it could mean, under the search field.
     s.push_back({"main_bibles_suggestions", [](F& facade, OperatorUi& ui, const L& lib) {
