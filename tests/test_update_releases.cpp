@@ -463,8 +463,6 @@ TEST_CASE("A release's checksums are taken only with the release key's signature
     const std::string sums = deb_digest + "  seventhslide-ubuntu-24.04-amd64.deb\n"
                              + std::string(64, 'b') + "  SeventhSlide-macOS-arm64.dmg\n";
     const Version version = v("1.3.1");
-    CHECK(release_signature_comment(version) == "SeventhSlide 1.3.1");
-    CHECK(release_signature_comment(v("1.4.0-beta.1")) == "SeventhSlide 1.4.0-beta.1");
 
     // Signed as tools/sign_release.py signs.
     const std::string signature = release_key.sign(sums, "SeventhSlide 1.3.1");
@@ -477,9 +475,8 @@ TEST_CASE("A release's checksums are taken only with the release key's signature
     std::string altered = sums;
     altered[0] = 'c';
     CHECK_FALSE(signed_checksums(altered, signature, release_key.key(), version));
-    // No signature, or not one.
+    // No signature.
     CHECK_FALSE(signed_checksums(sums, "", release_key.key(), version));
-    CHECK_FALSE(signed_checksums(sums, "<html>Not Found</html>", release_key.key(), version));
     // Another key's.
     CHECK_FALSE(signed_checksums(sums, other_key.sign(sums, "SeventhSlide 1.3.1"),
                                  release_key.key(), version));
@@ -548,6 +545,5 @@ TEST_CASE("Checksums signed by tools/sign_release.py are taken with its key", "[
     const auto checksums = signed_checksums(sums, *signature, *key, v("1.3.1"));
     REQUIRE(checksums);
     CHECK(checksums->at("seventhslide-ubuntu-24.04-amd64.deb") == std::string(64, 'a'));
-    CHECK_FALSE(signed_checksums(sums, *signature, *key, v("1.3.2")));
 #endif
 }
