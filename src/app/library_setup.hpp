@@ -58,7 +58,6 @@ public:
 
     /// The Audio Mixer is this computer's, as its sound system is: kept in
     /// its AudioMixStore under ``store_key``.
-    [[nodiscard]] bool keeps_mix() const override;
     [[nodiscard]] std::optional<library::LibraryMix> mix() override;
     /// Kept with the rest of it.
     [[nodiscard]] bool listen_kept() const override;
@@ -74,6 +73,7 @@ public:
     void set_default_outputs_dir(QString dir) { default_outputs_dir_ = std::move(dir); }
 
 private:
+    [[nodiscard]] bool keeps_mix() const;
     /// The shipped outputs, once the Audio stack is saved. None when the
     /// program has none or they could not be taken.
     [[nodiscard]] std::vector<model::OutputConfig> take_shipped_outputs();

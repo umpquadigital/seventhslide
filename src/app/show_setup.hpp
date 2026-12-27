@@ -72,17 +72,15 @@ public:
     /// The order theme names are looked for in, when an item names none.
     [[nodiscard]] virtual std::vector<std::string> theme_priority() const = 0;
 
-    /// Whether the show's Audio Mixer is kept at all; when not, it lasts only
-    /// as long as the app runs.
-    [[nodiscard]] virtual bool keeps_mix() const = 0;
     /// The show's Audio Mixer as kept, with this computer's Listen; none
-    /// when nothing of it ever was.
+    /// when nothing of it ever was, or the show keeps none.
     [[nodiscard]] virtual std::optional<library::LibraryMix> mix() = 0;
     /// Whether this computer has kept which of the show's strips it listens
     /// to. When not, it listens as new (``library::LibraryMix::first_use``).
     [[nodiscard]] virtual bool listen_kept() const = 0;
-    /// Keep ``mix`` as the show's. Nothing when it was kept; otherwise what
-    /// to tell the operator, empty when they have been told already.
+    /// Keep ``mix`` as the show's. Nothing when it was kept, or the show
+    /// keeps none; otherwise what to tell the operator, empty when they have
+    /// been told already.
     [[nodiscard]] virtual std::optional<QString> save_mix(const library::LibraryMix& mix) = 0;
 
     /// The key this computer's own stores keep the show's things under: its

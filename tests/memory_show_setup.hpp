@@ -68,7 +68,6 @@ public:
     }
     [[nodiscard]] bool keeps_loops() const override { return false; }
     [[nodiscard]] std::vector<std::string> theme_priority() const override { return {}; }
-    [[nodiscard]] bool keeps_mix() const override { return false; }
     [[nodiscard]] std::optional<library::LibraryMix> mix() override { return std::nullopt; }
     [[nodiscard]] bool listen_kept() const override { return false; }
     [[nodiscard]] std::optional<QString> save_mix(const library::LibraryMix& /*next*/) override
