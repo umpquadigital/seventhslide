@@ -53,7 +53,6 @@ using seventhslide::test::click;
 using seventhslide::test::need;
 using seventhslide::test::point_in;
 using seventhslide::test::dialog_titled;
-using seventhslide::test::drag;
 using seventhslide::test::insert_song;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
@@ -794,34 +793,6 @@ TEST_CASE("The output editor's theme bar acts on the selected theme", "[ui][outp
     click(ui.window(), centre_of(edit));
     CHECK(facade.slideEdit()->active());
     CHECK(facade.slideEdit()->property("mode").toString() == QStringLiteral("text"));
-}
-
-// Output cards reorder by dragging their title bar.
-TEST_CASE("Dragging an output card reorders the outputs", "[ui][drag]")
-{
-    InOwnFolder<DiskFacade> facade;
-    const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage"));
-    REQUIRE(created.value(QStringLiteral("error")).toString().isEmpty());
-    const auto names = [&facade] {
-        QStringList out;
-        for (const auto& o : facade.library_show().session().outputs()) {
-            out.push_back(QString::fromStdString(o.name));
-        }
-        return out;
-    };
-    const QStringList before = names();
-    REQUIRE(before.size() == 2);
-
-    OperatorUi ui(facade);
-    auto* column = need(qobject_cast<QQuickItem*>(ui.find_component("OutputsPanel")));
-    QTest::qWait(50);
-    QQuickItem* first = need(visible_text_under(column, before[0]));
-    QQuickItem* second = need(visible_text_under(column, before[1]));
-    // A name with marks in it is shown as it is written.
-    CHECK(first->property("textFormat").toInt() == Qt::PlainText);
-    // Down past the middle of the second card: the first goes after it.
-    drag(ui.window(), centre_of(first), centre_of(second) + QPoint(0, 120));
-    CHECK(names() == (QStringList{before[1], before[0]}));
 }
 
 // A preview has the shape of what it shows: a portrait output's card and the

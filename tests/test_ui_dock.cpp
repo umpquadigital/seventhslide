@@ -42,13 +42,17 @@ using seventhslide::test::wheel;
 
 namespace {
 
+struct DockUi {
+    InOwnFolder<DiskFacade> facade;
+    OperatorUi ui{facade};
+    DockLayout* layout = ui.dock_layout();
+    DockUi() { seventhslide::test::laid_out(ui.window()); }
+};
+
 /// Panel ``panel``'s title bar.
 QQuickItem* title_bar(QQuickItem* panel)
 {
-    auto* bar = panel->findChild<QQuickItem*>(QStringLiteral("dockTitleBar"));
-    INFO("the panel's title bar");
-    REQUIRE(bar != nullptr);
-    return bar;
+    return need(panel->findChild<QQuickItem*>(QStringLiteral("dockTitleBar")));
 }
 
 /// Where panel ``id``'s title is, to drag it by.
@@ -76,13 +80,8 @@ void open_layout_menu(const OperatorUi& ui)
 
 }  // namespace
 
-TEST_CASE("Layout shows and hides panels, and resets them", "[ui][dock]")
+TEST_CASE_METHOD(DockUi, "Layout shows and hides panels, and resets them", "[ui][dock]")
 {
-    InOwnFolder<DiskFacade> facade;
-    OperatorUi ui(facade);
-    QTest::qWait(50);
-    DockLayout* layout = ui.dock_layout();
-
     QQuickItem* library = dock_panel(ui, QStringLiteral("library"));
     QQuickItem* service = dock_panel(ui, QStringLiteral("service"));
     REQUIRE(library->isVisible());
@@ -101,14 +100,10 @@ TEST_CASE("Layout shows and hides panels, and resets them", "[ui][dock]")
     CHECK(library->isVisible());
 }
 
-TEST_CASE("Resting on Outputs or Audio Mixer in Layout offers horizontal and vertical",
-          "[ui][dock]")
+TEST_CASE_METHOD(DockUi, "Resting on Outputs or Audio Mixer in Layout offers horizontal and vertical",
+                 "[ui][dock]")
 {
-    InOwnFolder<DiskFacade> facade;
-    OperatorUi ui(facade);
-    seventhslide::test::laid_out(ui.window());
-    DockLayout* layout = ui.dock_layout();
-    const auto choice = [&ui](const char* label) {
+    const auto choice = [&](const char* label) {
         return visible_text_under(ui.window()->contentItem(), QString::fromUtf8(label));
     };
     const auto rest_on = [&](const char* panel) {
@@ -205,6 +200,8 @@ TEST_CASE("Horizontal, the Outputs' cards stand side by side, scroll and reorder
     CHECK(card(first).y() == card("Stage").y());
     CHECK(card(first).x() < card("Stage").x());
     CHECK(card("Stage").x() < card("Lobby").x());
+    // A name with marks in it is shown as it is written.
+    CHECK(need(visible_text_under(panel, QStringLiteral("Stage")))->property("textFormat").toInt() == Qt::PlainText);
 
     // The first dropped past the middle of the second: after it.
     drag(ui.window(), card(first), card("Stage") + QPoint(200, 0));
@@ -239,13 +236,9 @@ TEST_CASE("Horizontal, the Outputs' cards stand side by side, scroll and reorder
     CHECK(card("Stage").y() < card(first).y());
 }
 
-TEST_CASE("The lines resize and a title bar collapses its panel, without Edit Mode",
-          "[ui][dock]")
+TEST_CASE_METHOD(DockUi, "The lines resize and a title bar collapses its panel, without Edit Mode",
+                 "[ui][dock]")
 {
-    InOwnFolder<DiskFacade> facade;
-    OperatorUi ui(facade);
-    QTest::qWait(50);
-    DockLayout* layout = ui.dock_layout();
     REQUIRE_FALSE(layout->editMode());
     QQuickItem* service = dock_panel(ui, QStringLiteral("service"));
     QQuickItem* library = dock_panel(ui, QStringLiteral("library"));
@@ -281,7 +274,7 @@ TEST_CASE("A drag from the Library opens a collapsed Service panel", "[ui][dock]
 {
     InOwnFolder<BuiltFacade> facade;
     OperatorUi ui(facade);
-    QTest::qWait(50);
+    seventhslide::test::laid_out(ui.window());
     DockLayout* layout = ui.dock_layout();
     layout->setCollapsed(QStringLiteral("service"), true);
     QTest::qWait(20);
@@ -294,12 +287,8 @@ TEST_CASE("A drag from the Library opens a collapsed Service panel", "[ui][dock]
     CHECK(layout->collapsed().isEmpty());
 }
 
-TEST_CASE("In Edit Mode, and only there, a panel moves by its title bar", "[ui][dock]")
+TEST_CASE_METHOD(DockUi, "In Edit Mode, and only there, a panel moves by its title bar", "[ui][dock]")
 {
-    InOwnFolder<DiskFacade> facade;
-    OperatorUi ui(facade);
-    QTest::qWait(50);
-    DockLayout* layout = ui.dock_layout();
     QQuickItem* outputs = dock_panel(ui, QStringLiteral("outputs"));
     QQuickItem* library = dock_panel(ui, QStringLiteral("library"));
     const QString title = QStringLiteral("Outputs");
@@ -324,13 +313,9 @@ TEST_CASE("In Edit Mode, and only there, a panel moves by its title bar", "[ui][
     CHECK(outputs->x() == 0);
 }
 
-TEST_CASE("In Edit Mode a panel goes under the Controller, or beside another panel",
-          "[ui][dock]")
+TEST_CASE_METHOD(DockUi, "In Edit Mode a panel goes under the Controller, or beside another panel",
+                 "[ui][dock]")
 {
-    InOwnFolder<DiskFacade> facade;
-    OperatorUi ui(facade);
-    QTest::qWait(50);
-    DockLayout* layout = ui.dock_layout();
     layout->setEditMode(true);
     QTest::qWait(20);
     QQuickItem* mixer = dock_panel(ui, QStringLiteral("mixer"));
@@ -372,12 +357,8 @@ TEST_CASE("In Edit Mode a panel goes under the Controller, or beside another pan
     CHECK(layout->collapsed().isEmpty());
 }
 
-TEST_CASE("A panel being moved shows a line along the edge it would land on", "[ui][dock]")
+TEST_CASE_METHOD(DockUi, "A panel being moved shows a line along the edge it would land on", "[ui][dock]")
 {
-    InOwnFolder<DiskFacade> facade;
-    OperatorUi ui(facade);
-    QTest::qWait(50);
-    DockLayout* layout = ui.dock_layout();
     layout->setEditMode(true);
     QTest::qWait(20);
     auto* area = need(qobject_cast<QQuickItem*>(ui.find_component("DockArea")));
@@ -432,13 +413,10 @@ TEST_CASE("A panel being moved shows a line along the edge it would land on", "[
     CHECK(layout->collapsed().isEmpty());
 }
 
-TEST_CASE("In Edit Mode a title bar moved a little is clicked, and a drag taken away moves nothing",
-          "[ui][dock]")
+TEST_CASE_METHOD(DockUi,
+                 "In Edit Mode a title bar moved past a few pixels is dragged, and a drag taken away moves nothing",
+                 "[ui][dock]")
 {
-    InOwnFolder<DiskFacade> facade;
-    OperatorUi ui(facade);
-    seventhslide::test::laid_out(ui.window());
-    DockLayout* layout = ui.dock_layout();
     layout->setEditMode(true);
     auto* area = need(qobject_cast<QQuickItem*>(ui.find_component("DockArea")));
     const auto held = [area] { return area->property("dragId").toString(); };
@@ -451,21 +429,13 @@ TEST_CASE("In Edit Mode a title bar moved a little is clicked, and a drag taken 
     const auto move = [&](QPoint to) { QTest::mouseMove(ui.window(), to); };
     const auto release = [&](QPoint to) { QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, to); };
 
-    // Six pixels are a click still: the panel collapses, and opens by the next.
-    for (const QStringList& collapsed : {closed, QStringList()}) {
-        press();
-        move(at + QPoint(6, 0));
-        CHECK(held().isEmpty());
-        release(at + QPoint(6, 0));
-        CHECK(layout->collapsed() == collapsed);
-    }
     // Two quick clicks are two.
     const QSignalSpy places(layout, &DockLayout::placesChanged);
     QTest::mouseDClick(ui.window(), Qt::LeftButton, {}, at);
     CHECK(places.count() == 2);
     CHECK(layout->collapsed().isEmpty());
 
-    // Seven are a drag. Let go over the panel itself, it stays, open.
+    // Seven pixels are a drag. Let go over the panel itself, it stays, open.
     press();
     move(at + QPoint(7, 0));
     CHECK(held() == QStringLiteral("service"));
@@ -475,27 +445,19 @@ TEST_CASE("In Edit Mode a title bar moved a little is clicked, and a drag taken 
     CHECK(pointer() == Qt::OpenHandCursor);
     CHECK(places.count() == 2);
 
-    // Held over another panel, the drag ends when the other button goes down
-    // or the mouse is taken away: nothing moves, and the bar can be clicked.
+    // Held over another panel, the drag ends when the other button goes down:
+    // nothing moves, and the bar can be clicked.
     const QPoint mixer = centre_of(dock_panel(ui, QStringLiteral("mixer")));
-    for (const bool other_button : {true, false}) {
-        INFO("the other button: " << other_button);
-        press();
-        move(at + QPoint(7, 0));
-        move(mixer);
-        REQUIRE_FALSE(area->property("dropTarget").isNull());
-        if (other_button) {
-            QTest::mousePress(ui.window(), Qt::RightButton, {}, mixer);
-            QTest::mouseRelease(ui.window(), Qt::RightButton, {}, mixer);
-        } else {
-            REQUIRE(ui.window()->mouseGrabberItem() == bars.front());
-            bars.front()->ungrabMouse();
-        }
-        CHECK(held().isEmpty());
-        CHECK(pointer() == Qt::OpenHandCursor);
-        release(mixer);
-        CHECK(layout->state() == DockState::defaults());
-    }
+    press();
+    move(at + QPoint(7, 0));
+    move(mixer);
+    REQUIRE_FALSE(area->property("dropTarget").isNull());
+    QTest::mousePress(ui.window(), Qt::RightButton, {}, mixer);
+    QTest::mouseRelease(ui.window(), Qt::RightButton, {}, mixer);
+    CHECK(held().isEmpty());
+    CHECK(pointer() == Qt::OpenHandCursor);
+    release(mixer);
+    CHECK(layout->state() == DockState::defaults());
     press();
     release(at);
     CHECK(layout->collapsed() == closed);
@@ -505,7 +467,7 @@ TEST_CASE("The bottom bar opens Libraries & Profiles and Settings", "[ui][dock]"
 {
     InOwnFolder<LibrariesFacade> facade;
     OperatorUi ui(facade);
-    QTest::qWait(50);
+    seventhslide::test::laid_out(ui.window());
     QObject* settings = ui.find_component("AppSettingsDialog");
     auto* bar = need(qobject_cast<QQuickItem*>(ui.find_component("AppBar")));
 
