@@ -20,18 +20,9 @@ namespace {
 // caller gives no sourceSize, render at the design size rather than guessing.
 constexpr int k_default_edge = 24;
 
-} // namespace
-
-IconImageProvider::IconImageProvider()
-    : QQuickImageProvider(QQuickImageProvider::Image)
+QImage draw_icon(const ImageRequest& request)
 {
-}
-
-QImage IconImageProvider::requestImage(const QString& id,
-                                       QSize* size,
-                                       const QSize& requestedSize)
-{
-    QSize want = requestedSize;
+    QSize want = request.requested;
     if (want.width() <= 0) {
         want.setWidth(want.height() > 0 ? want.height() : k_default_edge);
     }
@@ -43,7 +34,7 @@ QImage IconImageProvider::requestImage(const QString& id,
     img.fill(Qt::transparent);
 
     const QByteArray svg =
-        QByteArray::fromBase64(id.toLatin1(), QByteArray::Base64UrlEncoding);
+        QByteArray::fromBase64(request.id.toLatin1(), QByteArray::Base64UrlEncoding);
     if (!svg.isEmpty()) {
         QSvgRenderer renderer(svg);
         if (renderer.isValid()) {
@@ -52,11 +43,14 @@ QImage IconImageProvider::requestImage(const QString& id,
             renderer.render(&painter);
         }
     }
-
-    if (size) {
-        *size = img.size();
-    }
     return img;
+}
+
+} // namespace
+
+IconImageProvider::IconImageProvider()
+    : FunctionImageProvider(draw_icon)
+{
 }
 
 } // namespace seventhslide::app

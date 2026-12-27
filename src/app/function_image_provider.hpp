@@ -1,10 +1,10 @@
 #pragma once
 
 // An image provider whose picture is a function's. Every ``image://`` scheme
-// the operator QML loads from, but the icons, is one: it reads the request's
-// id once (its path, decoded, and its query), asks the function for the
-// picture, paints a placeholder where it draws none, and keeps an exception
-// from reaching Qt's pixmap reader, which cannot take one.
+// the operator QML loads from is one: it reads the request's id once (its
+// path, decoded, and its query), asks the function for the picture, paints a
+// placeholder where it draws none, and keeps an exception from reaching Qt's
+// pixmap reader, which cannot take one.
 //
 // image_providers.cpp registers each scheme with its function.
 
