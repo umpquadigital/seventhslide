@@ -115,17 +115,6 @@ EditResult Editor::set_cue_linked(bool on)
     });
 }
 
-EditResult Editor::set_show_upcoming(bool on)
-{
-    return mutate_selected([&](Object& o) {
-        if (o.type != ObjectType::Text) {
-            return EditResult::fail("not a text box");
-        }
-        o.show_upcoming = on;
-        return EditResult::success();
-    });
-}
-
 EditResult Editor::set_field(std::string name, std::string value)
 {
     if (!is_valid_field_name(name)) {

@@ -450,7 +450,6 @@ public:
                                                               int selStart,
                                                               int selEnd,
                                                               const QString& name);
-    Q_INVOKABLE QString setShowUpcoming(bool on);
 
     [[nodiscard]] bool lineControl() const;
     [[nodiscard]] int index() const;

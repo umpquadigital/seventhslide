@@ -548,7 +548,7 @@ TEST_CASE("Editor cue-linked boxes keep the cue's words on unlink", "[freeform][
     REQUIRE(ed.rename_cue("Owned"));
     REQUIRE(ed.set_cue_linked(true));
     REQUIRE(ed.selected_item()->cue_linked);
-    REQUIRE(ed.set_show_upcoming(true));
+    REQUIRE(ed.set_property("show_upcoming", true));
     REQUIRE(ed.selected_item()->show_upcoming);
     REQUIRE(ed.set_property("upcoming_color", "#123456"));
     REQUIRE(ed.selected_item()->upcoming_color == "#123456");

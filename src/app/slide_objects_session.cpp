@@ -67,7 +67,6 @@ void add_identity(QVariantMap& m, const canvas::Object& o)
     add_identity(m, obj);
     m.insert(QStringLiteral("binding"), QStringLiteral("static"));
     m.insert(QStringLiteral("cue_linked"), obj.cue_linked);
-    m.insert(QStringLiteral("show_upcoming"), obj.show_upcoming);
     return m;
 }
 
@@ -78,7 +77,6 @@ void add_identity(QVariantMap& m, const canvas::Object& o)
     add_identity(m, el.object);
     m.insert(QStringLiteral("binding"), QString::fromUtf8(theme::to_string(el.binding)));
     m.insert(QStringLiteral("cue_linked"), false);
-    m.insert(QStringLiteral("show_upcoming"), false);
     return m;
 }
 
