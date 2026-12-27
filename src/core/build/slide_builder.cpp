@@ -57,6 +57,13 @@ namespace {
     return rt;
 }
 
+/// Give a new runtime a single empty slide, for all of ``total_lines``.
+void set_empty_slides(OutputRuntime& rt, std::size_t total_lines)
+{
+    rt.slide_texts = {""};
+    rt.line_to_slide.assign(total_lines, 0);
+}
+
 struct ThemeOrderSegment {
     std::string verse_order;
     theme::ThemeSelection selection;
@@ -404,8 +411,6 @@ void build_bible(SlideBuildResult& result,
                                                input.bible.verses,
                                                bible_themes,
                                                measurer);
-    const int total_lines = static_cast<int>(plan.plain_lines.size());
-
     result.player.all_lines = plan.plain_lines;
     result.player.all_line_labels = plan.line_labels;
 
@@ -419,7 +424,7 @@ void build_bible(SlideBuildResult& result,
             }
             auto& rt = result.outputs[i];
             if (!led && !rt.theme.bible.shown) {
-                set_empty_slides(rt, total_lines);
+                set_empty_slides(rt, plan.plain_lines.size());
                 rt.bible_plan = plan;  // for the verse tokens in its other text
                 continue;
             }
@@ -440,8 +445,6 @@ void build_bible(SlideBuildResult& result,
                 rt.slide_citations.push_back(std::move(slide.citations));
             }
             rt.line_to_slide = std::move(slides.line_to_slide);
-            pad_line_to_slide(rt.line_to_slide, total_lines,
-                              static_cast<int>(rt.slide_texts.size()) - 1);
             rt.bible_plan = plan;
         }
     }
@@ -455,22 +458,19 @@ void apply_compiled_playback(SlideBuildResult& result,
     result.player.all_lines = compiled.lines;
     result.player.all_line_labels = compiled.line_labels;
 
-    const int total_lines = result.player.total_lines();
     for (const auto& base : outputs) {
         auto& rt = result.outputs.emplace_back(runtime_shell(base, input.selection));
         const auto* deck =
             util::find_by(compiled.decks, rt.output_id, &freeform::CompiledDeck::output_id);
         if (deck == nullptr) {
-            set_empty_slides(rt, total_lines);
+            set_empty_slides(rt, compiled.lines.size());
             continue;
         }
 
         rt.line_to_slide = deck->line_to_slide;
-        pad_line_to_slide(rt.line_to_slide, total_lines, static_cast<int>(deck->slides.size()) - 1);
         if (!compiled.verse_codes.empty()) {
             rt.verse_codes = compiled.verse_codes;
             rt.verse_indices = compiled.verse_indices;
-            rt.verse_indices.resize(static_cast<std::size_t>(std::max(0, total_lines)), -1);
         }
         rt.compiled_slides = deck->slides;
         rt.slide_texts.assign(deck->slides.size(), "");
@@ -526,18 +526,6 @@ int OutputRuntime::slide_count() const noexcept
         return static_cast<int>(slide_texts.size());
     }
     return 0;
-}
-
-void pad_line_to_slide(std::vector<int>& line_to_slide, int total_lines, int last_slide_idx)
-{
-    line_to_slide.resize(static_cast<std::size_t>(std::max(0, total_lines)),
-                         std::max(0, last_slide_idx));
-}
-
-void set_empty_slides(OutputRuntime& rt, int total_lines)
-{
-    rt.slide_texts = {""};
-    rt.line_to_slide.assign(static_cast<std::size_t>(std::max(0, total_lines)), 0);
 }
 
 freeform::DeckCanvases output_deck_canvases(const std::vector<model::OutputConfig>& outputs)

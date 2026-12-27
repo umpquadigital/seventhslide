@@ -111,12 +111,6 @@ struct SlideBuildResult {
                                             const std::vector<model::OutputConfig>& outputs,
                                             layout::ITextMeasurer& measurer);
 
-/// Pad ``line_to_slide`` with ``last_slide_idx``, or cut it, to ``total_lines``.
-void pad_line_to_slide(std::vector<int>& line_to_slide, int total_lines, int last_slide_idx);
-
-/// Give a new runtime a single empty slide, for all of ``total_lines``.
-void set_empty_slides(OutputRuntime& rt, int total_lines);
-
 /// Each output's canvas by output id: where every Freeform deck is laid out to paint.
 [[nodiscard]] freeform::DeckCanvases output_deck_canvases(
     const std::vector<model::OutputConfig>& outputs);
