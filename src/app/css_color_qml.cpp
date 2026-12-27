@@ -6,8 +6,7 @@ namespace seventhslide::app {
 
 QString CssColor::canonical(const QString& css) const
 {
-    const auto hex = render::css_color_hex(css.toStdString());
-    return QString::fromStdString(hex);
+    return QString::fromStdString(render::css_color_hex(css.toStdString()));
 }
 
 }  // namespace seventhslide::app

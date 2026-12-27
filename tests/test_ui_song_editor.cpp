@@ -1068,7 +1068,10 @@ TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
     const auto [dialog, state] = ui.open_song(id);
     show_page(state, "authors");
     auto* authors = need(state->property("authorModel").value<seventhslide::app::AuthorListModel*>());
-    const auto types_at = [&](int row) { return values_of(authors->credits_at(row), "type"); };
+    const auto types_at = [&](int row) {
+        const auto credits = authors->data(authors->index(row), seventhslide::app::AuthorListModel::CreditsRole);
+        return values_of(credits.toList(), "type");
+    };
     QQuickItem* view = seventhslide::test::list_view_of(dialog, authors);
     const auto field_of = [&](int row) {
         QQuickItem* item = seventhslide::test::row_of(view, row);
@@ -1598,8 +1601,11 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
           == QStringList{QStringLiteral("Ada"), QStringLiteral("Bo"), QStringLiteral("Dee"),
                          QStringLiteral("Cy")});
     CHECK(state->property("selectedAuthorIndex").toInt() == 3);
-    CHECK(authors->credits_at(3).size() == 1);
-    CHECK(authors->credits_at(2).isEmpty());
+    const auto credits_at = [&](int row) {
+        return authors->data(authors->index(row), seventhslide::app::AuthorListModel::CreditsRole).toList();
+    };
+    CHECK(credits_at(3).size() == 1);
+    CHECK(credits_at(2).isEmpty());
     CHECK(panel->property("editingIndex").toInt() == -1);
 
     // A name being typed is kept when the songbooks are shown in the authors'

@@ -28,7 +28,7 @@ class SongText : public QObject {
     /// The highest number a verse of one type takes (parse::k_max_verse_number).
     Q_PROPERTY(int maxVerseNumber READ maxVerseNumber CONSTANT)
     /// The credits an author can be given, in the order they are listed:
-    /// ``[{key, label}]``, ``key`` as stored (model::k_author_role_types).
+    /// ``[{key, label}]``, ``key`` as stored (model::AuthorRole's ``type``).
     Q_PROPERTY(QVariantList authorRoles READ authorRoles CONSTANT)
 
 public:
@@ -80,8 +80,8 @@ public:
                                                                int number);
     /// The codes of a typed verse order, upper-cased: ``"v1 c1"`` -> ``V1 C1``.
     Q_INVOKABLE [[nodiscard]] static QStringList orderTokens(const QString& order);
-    /// The theme chip a play order (``chips``) does not have yet: ``TH`` and
-    /// the lowest number none of its theme chips uses.
+    /// The first of ``TH1``, ``TH2``, ... that a play order (``chips``) does
+    /// not have, in any case.
     [[nodiscard]] static QString next_theme_code(const QStringList& chips);
     /// Whether the first line of ``lyrics`` has a chord (layout::has_chords;
     /// a forced break, ``[---][---]``, is not one).

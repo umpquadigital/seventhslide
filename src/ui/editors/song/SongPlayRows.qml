@@ -35,7 +35,7 @@ Repeater {
                 text: keyField.view.playing.length ? keyField.view.playing
                                                    : keyField.moveText(keyField.view.offset)
                 // Until the song has a key or a move, a stand-in.
-                placeholder: !keyField.view.readable && !keyField.view.moved
+                placeholder: !keyField.view.written.length && !keyField.view.moved
                 open: keyMenu.visible
                 onClicked: keyMenu.toggle()
 

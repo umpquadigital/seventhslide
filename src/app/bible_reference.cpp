@@ -1,5 +1,7 @@
 #include "bible_reference.hpp"
 
+#include "qml_ids.hpp"
+
 #include <seventhslide/parse/bible.hpp>
 
 namespace seventhslide::app {
@@ -55,17 +57,11 @@ QString with_bible_book(const QString& typed, const QString& book)
 QStringList bible_book_suggestions(const std::vector<std::string>& books, const QString& typed)
 {
     const QString token = bible_book_token(typed);
-    QStringList out;
-    for (const auto& book : parse::suggest_bible_books(books, token.toStdString())) {
-        out.push_back(QString::fromStdString(book));
-        if (out.size() >= k_max_bible_book_suggestions) {
-            break;
-        }
+    const QStringList found = to_qt_list(parse::suggest_bible_books(books, token.toStdString()));
+    if (found.size() == 1 && found.front().compare(token, Qt::CaseInsensitive) == 0) {
+        return {};
     }
-    if (out.size() == 1 && out.front().compare(token, Qt::CaseInsensitive) == 0) {
-        out.clear();
-    }
-    return out;
+    return found.mid(0, k_max_bible_book_suggestions);
 }
 
 }  // namespace seventhslide::app

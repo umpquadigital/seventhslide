@@ -45,7 +45,6 @@ public:
 
     [[nodiscard]] QString name_at(int row) const;
     Q_INVOKABLE void setName(int row, const QString& name);
-    [[nodiscard]] QVariantList credits_at(int row) const;
 
     // Credits are a set: one person can be words *and* arrangement.
     /// Credit ``type`` (``words``, ``music``, ...), or take it away again.
@@ -62,8 +61,6 @@ private:
         QString name;
         QVariantList credits;
     };
-
-    void set_credits(int row, QVariantList credits);
 
     std::vector<Row> rows_;
 };

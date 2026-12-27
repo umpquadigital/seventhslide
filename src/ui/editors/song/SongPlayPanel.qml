@@ -26,7 +26,7 @@ ScrollPage {
             label: qsTr("Written in")
             Text {
                 objectName: "writtenKey"
-                text: panel.dialog.keyView.readable ? panel.dialog.keyView.written : qsTr("No key")
+                text: panel.dialog.keyView.written || qsTr("No key")
                 color: Style.textBright
                 font.pixelSize: Style.fontBody
                 font.bold: true
