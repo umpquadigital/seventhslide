@@ -24,12 +24,9 @@ namespace seventhslide::app {
 
 namespace {
 
-/// An output's picture: the size asked for, or none (the controller draws
-/// one in the output's shape); in the well's colour while there is none.
-[[nodiscard]] FunctionImageProvider::Placeholder output_placeholder()
+[[nodiscard]] FunctionImageProvider::Placeholder placeholder(QSize usual, QRgb well)
 {
-    return {.size = [](const QSize& requested) { return size_or(requested, QSize(320, 180)); },
-            .colour = k_thumb_well};
+    return {.size = [usual](const QSize& requested) { return size_or(requested, usual); }, .colour = well};
 }
 
 /// The slide number a URL's ``slide`` names; -1 for none.
@@ -62,18 +59,12 @@ namespace {
         });
 }
 
-[[nodiscard]] FunctionImageProvider::Placeholder theme_placeholder()
-{
-    return {.size = [](const QSize& requested) { return size_or(requested, QSize(960, 540)); },
-            .colour = k_thumb_well_dark};
-}
-
 /// A service's or a program's first slide: ``image://<scheme>/<id>?k=<key>``.
 /// One drawn under the URL's key is current; anything else is prepared on
 /// the GUI thread by ``prepare``, then laid out and painted here. A service
 /// whose rows lay out no slide is the dark of an empty output.
-template<typename Prepare>
-[[nodiscard]] FunctionImageProvider* service_thumb_provider(SessionFacade& session, Prepare prepare)
+[[nodiscard]] FunctionImageProvider* service_thumb_provider(
+    SessionFacade& session, PreviewJob (ServiceThumbs::*prepare)(qint64, const QSize&))
 {
     return new FunctionImageProvider(
         [&session, prepare](const ImageRequest& request) {
@@ -89,7 +80,7 @@ template<typename Prepare>
                 return hit;
             }
             return finish_preview(
-                call_on_gui_thread(&session, [=] { return prepare(*thumbs, id, want); }));
+                call_on_gui_thread(&session, [=] { return (thumbs->*prepare)(id, want); }));
         },
         FunctionImageProvider::Placeholder{
             .size =
@@ -104,7 +95,10 @@ template<typename Prepare>
 
 void add_image_providers(QQmlEngine& engine, SessionFacade& session)
 {
-    // Qt may call these on its pixmap-reader thread. The providers that read
+    const auto output_placeholder = placeholder(QSize(320, 180), k_thumb_well);
+    const auto theme_placeholder = placeholder(QSize(960, 540), k_thumb_well_dark);
+
+    // Qt may call the providers on its pixmap-reader thread. Those that read
     // live session state prepare on the GUI thread via call_on_gui_thread and
     // paint here, on the worker (see preview_job.hpp); file decoding stays on
     // the worker too. mediathumb needs only the media folder, which
@@ -126,8 +120,7 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
                                           == QLatin1String("preview")
                                       ? session::StackSide::Preview
                                       : session::StackSide::Program;
-                const auto show_id =
-                    request.query.queryItemValue(QStringLiteral("show"), QUrl::FullyDecoded);
+                const auto show_id = show_of(request.query);
                 return finish_preview(call_on_gui_thread(&session, [=, &session]() -> PreviewJob {
                     auto* show = session.find_show(show_id);
                     if (show == nullptr) {
@@ -137,7 +130,7 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
                                                                           slide_index, side);
                 }));
             },
-            output_placeholder()));
+            output_placeholder));
     // ``image://themepreview/<draft or grid>?...``: the slide editor's stage.
     engine.addImageProvider(
         QStringLiteral("themepreview"),
@@ -149,7 +142,7 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
                                                         ? QString::fromLatin1(ShowConsole::k_library_id)
                                                         : show_of(request.query)));
             },
-            theme_placeholder()));
+            theme_placeholder));
     // ``image://themethumb/theme/...`` and ``.../look/...``: a theme's thumb,
     // or a change's look. Several at once: a gallery asks for a screen of them.
     auto* theme_thumbs = new ParallelImageProvider(
@@ -157,7 +150,7 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
         [&session](const ImageRequest& request) {
             return finish_preview(prepare_theme(session, request, show_of(request.query)));
         },
-        theme_placeholder());
+        theme_placeholder);
     theme_thumbs->stop_with(engine);
     engine.addImageProvider(QStringLiteral("themethumb"), theme_thumbs);
     // ``image://themeready/theme/...``: one in memory when its address was made
@@ -169,7 +162,7 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
             [&session](const ImageRequest& request) {
                 return prepare_theme(session, request, show_of(request.query)).image;
             },
-            theme_placeholder()));
+            theme_placeholder));
     // ``image://freeformpreview/<output id>?id=<slide id>&...``: a slide of
     // the Freeform editor's document, as that output shows it.
     engine.addImageProvider(
@@ -178,13 +171,12 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
             [&session](const ImageRequest& request) {
                 const QString& output_id = request.path;
                 const QSize size = size_or(request.requested, QSize());
-                const QString slide_id = QUrl::fromPercentEncoding(
-                    request.query.queryItemValue(QStringLiteral("id")).toUtf8());
+                const auto slide_id = request.query.queryItemValue(QStringLiteral("id"), QUrl::FullyDecoded);
                 return finish_preview(call_on_gui_thread(&session, [=, &session] {
                     return session.slideEdit()->slides()->prepare_preview(output_id, size, slide_id);
                 }));
             },
-            output_placeholder()));
+            output_placeholder));
     engine.addImageProvider(
         QStringLiteral("mediathumb"),
         new MediaThumbProvider(session.open_library()));
@@ -212,14 +204,10 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
         }));
     engine.addImageProvider(
         QStringLiteral("servicethumb"),
-        service_thumb_provider(session, [](ServiceThumbs& thumbs, qint64 id, const QSize& size) {
-            return thumbs.prepare(id, size);
-        }));
+        service_thumb_provider(session, &ServiceThumbs::prepare));
     engine.addImageProvider(
         QStringLiteral("programthumb"),
-        service_thumb_provider(session, [](ServiceThumbs& thumbs, qint64 id, const QSize& size) {
-            return thumbs.prepare_program(id, size);
-        }));
+        service_thumb_provider(session, &ServiceThumbs::prepare_program));
 }
 
 }  // namespace seventhslide::app
