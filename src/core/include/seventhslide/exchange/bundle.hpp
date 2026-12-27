@@ -168,11 +168,7 @@ struct RundownRow {
     /// Image, video and audio: its file in the package (``Media/01 Loop.mp4``),
     /// or none where it was not on the computer the row came from.
     std::string file;
-    /// What else the row holds, as its kind stores it: a video's or audio's
-    /// ``autoplay`` and ``loop``, and an audio's fades
-    /// (``model::set_audio_fades``); a web page's name, url, width, height and
-    /// zoom; a live source's kind, name and url; a divider's section
-    /// (``model::set_section``).
+    /// What else the row holds, as its kind stores it (``row_data``).
     nlohmann::json data = nlohmann::json::object();
     /// The stack it plays on, as the library it came from had it; both empty
     /// for the default.
