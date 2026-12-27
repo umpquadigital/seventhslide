@@ -230,12 +230,11 @@ bool peer_allowed(const QHttpServerRequest& request)
     return http::host_is_local(request) && http::is_private_address(request.remoteAddress());
 }
 
-/// The thumbnail of ``name``, as its route's path has it.
 ThumbRequest thumb_request(const char* kind, const QString& name)
 {
     ThumbRequest r;
     r.kind = kind;
-    r.name = QUrl::fromPercentEncoding(name.toUtf8()).toStdString();
+    r.name = name.toStdString();
     return r;
 }
 
@@ -490,7 +489,9 @@ void RemoteServer::register_api_routes()
         add_api_route<const QString&, Request>(
             *http_, path, Method::Get,
             [this, route, kind](const QString& id, Request request) {
-                return serve_thumb(request, route, thumb_request(kind, id));
+                // A live source's id comes encoded twice: it can hold slashes.
+                return serve_thumb(request, route,
+                                   thumb_request(kind, QUrl::fromPercentEncoding(id.toUtf8())));
             });
     }
 }

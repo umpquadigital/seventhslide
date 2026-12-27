@@ -1167,11 +1167,16 @@ TEST_CASE("RemoteServer: a thumbnail's address says all the bridge is asked for"
                    .width = 160}},
           Address{"media/images/Easter%20day.png?width=160",
                   {.kind = "media", .name = "Easter day.png", .sub = "images", .width = 160}},
+          // A file whose own name is "Easter%20day.png".
+          Address{"media/images/Easter%2520day.png?width=160",
+                  {.kind = "media", .name = "Easter%20day.png", .sub = "images", .width = 160}},
           Address{"freeform/6f1c?width=160", {.kind = "freeform", .name = "6f1c", .width = 160}},
           // Wider than any it draws.
           Address{"web-page/0b1e?width=4000", {.kind = "web-page", .name = "0b1e", .width = 640}},
           Address{"live-source/ndi:Stage?width=160",
-                  {.kind = "live-source", .name = "ndi:Stage", .width = 160}}}) {
+                  {.kind = "live-source", .name = "ndi:Stage", .width = 160}},
+          Address{"live-source/stream%253Asrt%253A%252F%252Fcam%253A9000?width=160",
+                  {.kind = "live-source", .name = "stream:srt://cam:9000", .width = 160}}}) {
         INFO(a.path);
         asked.clear();
         // The fake bridge has no such pictures.
