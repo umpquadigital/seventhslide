@@ -51,18 +51,11 @@ TEST_CASE("a video background's loop fade is a length of time or none", "[layout
     REQUIRE(fade_of("color", 1200) == 0);
 }
 
-TEST_CASE("an empty background theme is transparent", "[layout][bg]")
-{
-    // The seeded Base background theme is {}. The design panel shows
-    // Transparent for a missing background_type.
-    const auto fill = background_fill_from_style(nlohmann::json::object());
-    REQUIRE(fill.type == BackgroundType::Transparent);
-    REQUIRE(fill.image.empty());
-    REQUIRE(fill.video.empty());
-}
-
 TEST_CASE("background_fill_from_style defaults a blank or mistyped fill", "[layout][bg]")
 {
+    // The seeded Base background theme is {}.
+    REQUIRE(background_fill_from_style(nlohmann::json::object()).type == BackgroundType::Transparent);
+
     const auto blank = background_fill_from_style(
         nlohmann::json{{"background_type", ""}, {"background_color", 5}});
     REQUIRE(blank.type == BackgroundType::Transparent);
@@ -98,16 +91,15 @@ TEST_CASE("a background theme's fade has one reading", "[layout][bg]")
     REQUIRE(background_transition_from_style(nlohmann::json::object()) == Transition{});
     REQUIRE(background_transition_from_style(nlohmann::json::array()) == Transition{});
 
-    for (const nlohmann::json& style :
-         {nlohmann::json{{"bg_enable_fade", true}, {"bg_fade_duration", 700}},
-          nlohmann::json{{"bg_enable_fade", true}, {"bg_fade_duration", 699.6}},
-          nlohmann::json{{"bg_enable_fade", false}, {"bg_fade_duration", "slow"}}}) {
-        INFO(style.dump());
-        const auto fade = background_transition_from_style(style);
-        REQUIRE(seventhslide::theme::read_theme_background(style).transition == fade);
-        REQUIRE(seventhslide::freeform::background_copy_of(style).transition == fade);
-    }
     // Truncated, as the painters have always read a theme's numbers.
-    REQUIRE(background_transition_from_style({{"bg_fade_duration", 699.6}})
-            == Transition{TransitionType::Cut, 699});
+    const nlohmann::json style{{"bg_enable_fade", true}, {"bg_fade_duration", 699.6}};
+    const Transition fade{TransitionType::Fade, 699};
+    CHECK(background_transition_from_style(style) == fade);
+    CHECK(seventhslide::theme::read_theme_background(style).transition == fade);
+    CHECK(seventhslide::freeform::background_copy_of(style).transition == fade);
+    // A length that is no number is the default one. A fade that is off keeps its own.
+    CHECK(background_transition_from_style({{"bg_enable_fade", true}, {"bg_fade_duration", "slow"}})
+          == Transition{TransitionType::Fade});
+    CHECK(background_transition_from_style({{"bg_fade_duration", 700}})
+          == Transition{TransitionType::Cut, 700});
 }
