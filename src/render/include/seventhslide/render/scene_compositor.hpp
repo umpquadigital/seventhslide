@@ -208,9 +208,7 @@ void render_scene_presentation_into(QImage& target,
 /**
  * Composite a presentation into a new image.
  *
- * ``letterbox_color`` fills whatever the canvas does not cover. The image is
- * premultiplied, so a transparent letterbox blends correctly mid-fade (keyed
- * NDI / Blackmagic output depends on that). Prefer
+ * ``letterbox_color`` fills whatever the canvas does not cover. Prefer
  * ``render_scene_presentation_into`` on a path that repeats.
  */
 [[nodiscard]] QImage render_scene_presentation_image(const ScenePresentation& presentation,

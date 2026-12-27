@@ -48,7 +48,6 @@ QPen line_pen(const canvas::Line& line, double scale)
     QPen pen(css_color(line.color));
     pen.setWidthF(line.width * scale);
     pen.setJoinStyle(Qt::MiterJoin);
-    // A mitre on a star's inner vertex spikes far outside the box; cap it.
     pen.setMiterLimit(4.0);
     switch (line.dash) {
     case canvas::LineDash::Solid:
@@ -79,7 +78,6 @@ namespace {
         stops.append({std::clamp(stop.at, 0.0, 1.0), css_color(stop.color)});
     }
     if (gradient.kind == canvas::GradientKind::Radial) {
-        // From its centre out to the farthest corner.
         const QPointF centre(bounds.left() + bounds.width() * std::clamp(gradient.center_x, 0.0, 1.0),
                              bounds.top() + bounds.height() * std::clamp(gradient.center_y, 0.0, 1.0));
         const double across = std::max(centre.x() - bounds.left(), bounds.right() - centre.x());
@@ -88,8 +86,6 @@ namespace {
         radial.setStops(stops);
         return QBrush(radial);
     }
-    // Along the angle (0 left to right, 90 top to bottom), end to end across
-    // the box: its corners are where the colours start and end.
     const double rad = gradient.angle * std::numbers::pi / 180.0;
     const QPointF dir(std::cos(rad), std::sin(rad));
     const double half = (std::abs(dir.x()) * bounds.width() + std::abs(dir.y()) * bounds.height()) * 0.5;

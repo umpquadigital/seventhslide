@@ -8,18 +8,10 @@
 // keeps no scene state of its own, so a window cannot disagree with the other
 // destinations about what the output shows or whether a transition runs.
 //
-// It looks at the presenter on the beat of its frame rate (``set_frame_rate``)
-// only while something moves there: a transition or a build running on its
-// clock, or a new picture, which another may follow (a video's). Otherwise it
-// sleeps, and the presenter (``ScenePresenter::watch``) wakes it when what it
-// shows changes: a new frame, a clock's next second, a source's picture. Woken
-// again within a picture's time, it waits for its beat, so sources faster than
-// it do not have it composite each of their pictures.
-//
-// In an output window a GPU draws, it draws a video, a web page or a live
-// source itself (``set_draws_video``): a texture of its own, which the GPU
-// scales, under the composite, which has a hole for it and is neither painted
-// nor uploaded again when only that picture is new.
+// It looks at the presenter on the beat of its frame rate only while something
+// moves there, or just did. Otherwise it sleeps until the presenter wakes it
+// (``ScenePresenter::watch``); woken again within a picture's time, it waits
+// for its beat, so a faster source does not have it composite each picture.
 //
 // Used on the GUI thread, but for updatePaintNode, which runs on the render
 // thread while the GUI thread waits. The presenter's worker composites: this
