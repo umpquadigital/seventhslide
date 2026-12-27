@@ -247,7 +247,7 @@ void Session::set_preview_stacks(const std::set<std::string, std::less<>>& stack
         } else {
             stack.preview.reset();
             // What was cued is gone, and its blank with it.
-            lift_preview_blank(stack.id());
+            stack.display.preview_blank = false;
         }
     }
 }
@@ -299,7 +299,7 @@ void Session::set_organization_name(std::string name)
 
 void Session::rebuild()
 {
-    // Outputs or stacks may have come and gone.
+    // Outputs may have come and gone.
     prune_display_state();
     sync_outputs_on();
     const auto ctx = build_context();
@@ -344,13 +344,6 @@ void Session::arrive(StackRuntime& runtime, StackSide side, Land land) const
     }
 }
 
-void Session::lift_preview_blank(std::string_view stack_id)
-{
-    if (const auto it = stack_display_.find(stack_id); it != stack_display_.end()) {
-        it->second.preview_blank = false;
-    }
-}
-
 void Session::show_service_row(Stack& stack, const model::ServiceItem& item, bool selected)
 {
     stack.service_item = item.item_id;
@@ -380,7 +373,7 @@ Slot Session::send_library(std::string_view item_type, std::string stack_id, Lan
     arrive(landed, side, land);
     focused_stack_id_ = stack.id();
     if (side == StackSide::Preview) {
-        lift_preview_blank(stack.id());
+        stack.display.preview_blank = false;
     } else {
         drop_service_row(stack);
     }
@@ -462,7 +455,7 @@ std::optional<Slot> Session::land_service_item(const model::ServiceItem& item, S
     if (side == StackSide::Preview) {
         // Cued, not live: the selected row is what is live, and the item's
         // actions run at the take.
-        lift_preview_blank(stack.id());
+        stack.display.preview_blank = false;
         return Slot{stack.id(), side};
     }
     if (planned_stack_of(item) != stack.id()) {
@@ -550,7 +543,7 @@ bool Session::clear(const Slot& slot)
         return false;
     }
     preview->clear(build_context());
-    lift_preview_blank(stack->id());
+    stack->display.preview_blank = false;
     refocus_if_emptied(*stack);
     return true;
 }
@@ -572,9 +565,7 @@ bool Session::transition(std::string_view stack_id, std::optional<model::Transit
     auto& live = stack->program;
     auto& cued = *stack->preview;
     // Each side's blank goes with it; a freeze holds the outputs, not a side.
-    if (const auto it = stack_display_.find(stack->id()); it != stack_display_.end()) {
-        std::swap(it->second.blank, it->second.preview_blank);
-    }
+    std::swap(stack->display.blank, stack->display.preview_blank);
 
     live.player().arrive(how);
     // Playing, it plays on; paused, it plays from where it stands, as Play
@@ -616,11 +607,7 @@ bool Session::clear_stack(std::string_view id)
     stack->program.clear(build_context());
     // A cleared stack starts over: not blanked or frozen. What is cued keeps
     // its own blank.
-    if (const auto it = stack_display_.find(stack->id()); it != stack_display_.end()) {
-        const bool cued_blank = it->second.preview_blank;
-        it->second = StackDisplay{};
-        it->second.preview_blank = cued_blank;
-    }
+    stack->display = {.preview_blank = stack->display.preview_blank};
     drop_service_row(*stack);
     refocus_if_emptied(*stack);
     return true;
@@ -640,9 +627,9 @@ void Session::clear_all_stacks()
     const auto ctx = build_context();
     for_every_side([&](StackRuntime& st) { st.clear(ctx); });
     for (auto& stack : stacks_) {
+        stack.display = {};
         drop_service_row(stack);
     }
-    stack_display_.clear();
 }
 
 int Session::service_item_index() const
@@ -879,11 +866,10 @@ bool Session::toggle_output_freeze(std::string_view output_id)
 bool Session::toggle_stack_blank(std::string_view stack_id)
 {
     auto* stack = find_stack(stack_id);
-    if (stack == nullptr || (!stack_is_blank(stack->id()) && !stack->program.occupied())) {
+    if (stack == nullptr || (!stack->display.blank && !stack->program.occupied())) {
         return false;
     }
-    auto& display = stack_display_[stack->id()];
-    display.blank = !display.blank;
+    stack->display.blank = !stack->display.blank;
     stack->program.player().settle();
     return true;
 }
@@ -892,22 +878,21 @@ bool Session::toggle_preview_blank(std::string_view stack_id)
 {
     auto* stack = find_stack(stack_id);
     if (stack == nullptr || !stack->preview
-        || (!preview_is_blank(stack->id()) && !stack->preview->occupied())) {
+        || (!stack->display.preview_blank && !stack->preview->occupied())) {
         return false;
     }
-    auto& display = stack_display_[stack->id()];
-    display.preview_blank = !display.preview_blank;
+    stack->display.preview_blank = !stack->display.preview_blank;
     stack->preview->player().settle();
     return true;
 }
 
 bool Session::toggle_stack_freeze(std::string_view stack_id)
 {
-    const auto* stack = find_stack(stack_id);
-    if (stack == nullptr || (!stack_is_frozen(stack->id()) && !stack->program.occupied())) {
+    auto* stack = find_stack(stack_id);
+    if (stack == nullptr || (!stack->display.frozen && !stack->program.occupied())) {
         return false;
     }
-    auto& display = stack_display_[stack->id()];
+    auto& display = stack->display;
     display.frozen = !display.frozen;
     display.held.clear();
     if (display.frozen) {
@@ -929,15 +914,15 @@ void Session::clear_blank_freeze()
         }
     }
     for (auto& stack : stacks_) {
-        if (stack_is_blank(stack.id())) {
+        if (stack.display.blank) {
             stack.program.player().settle();
         }
-        if (stack.preview && preview_is_blank(stack.id())) {
+        if (stack.preview && stack.display.preview_blank) {
             stack.preview->player().settle();
         }
+        stack.display = {};
     }
     output_toggles_.clear();
-    stack_display_.clear();
     sync_output_holds();
 }
 
@@ -950,20 +935,20 @@ void Session::settle_for_blank(std::string_view output_id)
 
 bool Session::stack_is_blank(std::string_view stack_id) const
 {
-    const auto it = stack_display_.find(stack_id);
-    return it != stack_display_.end() && it->second.blank;
+    const auto* stack = find_stack(stack_id);
+    return stack != nullptr && stack->display.blank;
 }
 
 bool Session::preview_is_blank(std::string_view stack_id) const
 {
-    const auto it = stack_display_.find(stack_id);
-    return it != stack_display_.end() && it->second.preview_blank;
+    const auto* stack = find_stack(stack_id);
+    return stack != nullptr && stack->display.preview_blank;
 }
 
 bool Session::stack_is_frozen(std::string_view stack_id) const
 {
-    const auto it = stack_display_.find(stack_id);
-    return it != stack_display_.end() && it->second.frozen;
+    const auto* stack = find_stack(stack_id);
+    return stack != nullptr && stack->display.frozen;
 }
 
 void Session::sync_output_holds()
@@ -993,8 +978,6 @@ void Session::prune_display_state()
                   [this](const auto& entry) { return find_output(entry.first) == nullptr; });
     std::erase_if(off_output_ids_,
                   [this](const std::string& id) { return find_output(id) == nullptr; });
-    std::erase_if(stack_display_,
-                  [this](const auto& entry) { return find_stack(entry.first) == nullptr; });
 }
 
 namespace {
@@ -1019,7 +1002,7 @@ Session::StackFrames Session::stack_frames(const StackBuildContext& ctx,
     StackFrames frames(stacks_.size());
     for (std::size_t i = 0; i < stacks_.size(); ++i) {
         const auto& st = stacks_[i].program;
-        if (st.occupied() && !st.audio_mode_active() && !stack_is_frozen(st.id)) {
+        if (st.occupied() && !st.audio_mode_active() && !stacks_[i].display.frozen) {
             frames[i] = st.scene_frames(ctx, only_output_id);
         }
     }
@@ -1035,10 +1018,8 @@ std::vector<Session::Layer> Session::live_layers(const model::OutputConfig& oc,
         if (!model::output_enables_stack(oc.enabled_stack_ids, st.id)) {
             continue;
         }
-        if (const auto display = stack_display_.find(st.id);
-            display != stack_display_.end() && display->second.frozen) {
-            if (const auto held = display->second.held.find(oc.id);
-                held != display->second.held.end()) {
+        if (const auto& display = stacks_[i].display; display.frozen) {
+            if (const auto held = display.held.find(oc.id); held != display.held.end()) {
                 auto frame = held->second;
                 frame.is_frozen = true;
                 layers.push_back({st.id, std::move(frame)});
@@ -1173,24 +1154,23 @@ std::optional<scene::SceneFrame> Session::scene_frame_at(const Slot& slot,
 
 AutoAdvanceState Session::auto_advance(std::string_view stack_id) const
 {
-    const auto it = auto_advance_.find(stack_id);
-    if (it == auto_advance_.end()) {
-        return {};
-    }
-    return it->second;
+    const auto* stack = find_stack(stack_id);
+    return stack != nullptr ? stack->auto_advance : AutoAdvanceState{};
 }
 
 void Session::set_auto_advance(std::string_view stack_id, AutoAdvanceState state)
 {
-    auto_advance_.insert_or_assign(std::string(stack_id), state);
+    if (auto* stack = find_stack(stack_id)) {
+        stack->auto_advance = state;
+    }
 }
 
 std::vector<std::string> Session::advancing_stack_ids() const
 {
     std::vector<std::string> ids;
-    for (const auto& [id, state] : auto_advance_) {
-        if (state.enabled) {
-            ids.push_back(id);
+    for (const auto& stack : stacks_) {
+        if (stack.auto_advance.enabled) {
+            ids.push_back(stack.id());
         }
     }
     return ids;
@@ -1275,45 +1255,22 @@ void Session::set_audio_file_fades(std::map<std::string, nlohmann::json, std::le
 
 AdvanceTick Session::tick_auto_advance(std::string_view stack_id)
 {
-    AdvanceTick tick;
-    const auto it = auto_advance_.find(stack_id);
-    if (it == auto_advance_.end() || !it->second.enabled) {
-        return tick;
-    }
-    const AutoAdvanceState state = it->second;
     auto* stack = find_stack(stack_id);
+    if (stack == nullptr || !stack->auto_advance.enabled) {
+        return {};
+    }
     // Taken off the air with what it showed cued: it waits for the take
     // rather than switching itself off.
-    if (stack != nullptr && !stack->program.occupied() && stack->preview
-        && stack->preview->occupied()) {
-        return tick;
+    if (!stack->program.occupied() && stack->holds_content()) {
+        return {};
     }
-
     // Auto-advance moves what is live, Preview or not.
-    //
-    // 1. Ordinary case - another slide left on this stack.
-    if (stack != nullptr && stack->program.next_slide()) {
-        tick.did_advance = true;
-        return tick;
+    if (stack->program.next_slide()
+        || (stack->auto_advance.loop && stack->program.jump_to_line(0))) {
+        return {.did_advance = true};
     }
-
-    // 2. Start the item again.
-    if (state.loop && stack != nullptr && stack->program.jump_to_line(0)) {
-        tick.did_advance = true;
-        return tick;
-    }
-
-    // 3. Nothing left to do - switch the stack off.
-    it->second.enabled = false;
-    tick.exhausted = true;
-    return tick;
-}
-
-bool Session::prune_auto_advance()
-{
-    return std::erase_if(auto_advance_, [this](const auto& entry) {
-               return find_stack(entry.first) == nullptr;
-           }) > 0;
+    stack->auto_advance.enabled = false;
+    return {.exhausted = true};
 }
 
 } // namespace seventhslide::session

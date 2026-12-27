@@ -12,6 +12,7 @@
 #include "seventhslide/model/output_config.hpp"
 #include "seventhslide/scene/scene_builder.hpp"
 #include "seventhslide/scene/scene_frame.hpp"
+#include "seventhslide/session/auto_advance.hpp"
 #include "seventhslide/session/player_controller.hpp"
 #include "seventhslide/theme/theme_resolver.hpp"
 
@@ -320,6 +321,17 @@ struct Slot {
     StackSide side = StackSide::Program;
 };
 
+/// One stack's blank / freeze. While frozen, ``held`` is the frame it keeps
+/// showing on each output; an output with none had nothing from this stack
+/// when it froze, and still has nothing.
+struct StackDisplay {
+    bool blank = false;
+    /// The Preview's blank, which swaps with ``blank`` at the take.
+    bool preview_blank = false;
+    bool frozen = false;
+    ByOutput<scene::SceneFrame> held;
+};
+
 /**
  * One stack: what it shows live (``program``) and, when Preview is on for it,
  * what is cued beside it (``preview``). Both sides carry the stack's id; a
@@ -335,6 +347,8 @@ struct Stack {
     /// The service row ``program`` shows, by item id; none for other content,
     /// a row sent here off its plan, or one since taken out of the service.
     std::optional<std::int64_t> service_item;
+    StackDisplay display;
+    AutoAdvanceState auto_advance;
 
     [[nodiscard]] const std::string& id() const noexcept { return program.id; }
     /// Something is live on it, or cued: a stack the operator is working.

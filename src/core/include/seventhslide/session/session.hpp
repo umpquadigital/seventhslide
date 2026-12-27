@@ -271,7 +271,7 @@ public:
     [[nodiscard]] bool program_media_ended(std::string_view stack_id) const;
 
     // --- per-stack auto-advance ---
-    /// Configuration for one stack; a stack with no entry reports the defaults.
+    /// Configuration for one stack; for no such stack, the defaults.
     [[nodiscard]] AutoAdvanceState auto_advance(std::string_view stack_id) const;
     void set_auto_advance(std::string_view stack_id, AutoAdvanceState state);
     /// Ids of every stack whose timer should currently be running.
@@ -308,8 +308,6 @@ public:
     /// played from the library: the library's to say as it opens and as they
     /// change.
     void set_audio_file_fades(std::map<std::string, nlohmann::json, std::less<>> by_file);
-    /// Forget entries for stacks that no longer exist. Returns true if any went.
-    bool prune_auto_advance();
 
     /// Hands out the player for one piece of video or audio content
     /// (``StackRuntime::media_instance``), of ``kind`` (Video or Audio), on
@@ -348,9 +346,7 @@ public:
 
     // --- blank / freeze ---
     // Two kinds, each with its own toggle: an output's (every layer on that
-    // output) and a stack's (that stack's layer on every output). Held here,
-    // for every stack, so content arriving on any stack (one that has never
-    // played included) shows through the same state.
+    // output) and a stack's (that stack's layer on every output).
     //
     // Freeze holds what the output shows, layer by layer: content sent to any
     // stack, or a stack cleared, leaves it alone until it is unfrozen. Blank
@@ -466,16 +462,6 @@ private:
         bool blank = false;
         bool frozen = false;
     };
-    /// One stack's blank / freeze. While frozen, ``held`` is the frame it
-    /// keeps showing on each output, by output id; an output with none had
-    /// nothing from this stack when it froze, and still has nothing.
-    struct StackDisplay {
-        bool blank = false;
-        /// The Preview's blank, which swaps with ``blank`` at the take.
-        bool preview_blank = false;
-        bool frozen = false;
-        std::map<std::string, scene::SceneFrame, std::less<>> held;
-    };
     /// Each stack's Program's content frames, by stack index (empty when
     /// unoccupied).
     using StackFrames = std::vector<std::vector<scene::SceneFrame>>;
@@ -528,8 +514,8 @@ private:
     /// A blank came to or went from output ``output_id``: every stack's
     /// slide there settles (PlayerController::settle).
     void settle_for_blank(std::string_view output_id);
-    /// Forget which outputs are off, blank or frozen, and which stacks blank or
-    /// frozen, of those that no longer exist (``sync_output_holds`` drops such an output's hold).
+    /// Forget which outputs are off, blank or frozen, of those that no longer
+    /// exist (``sync_output_holds`` drops such an output's hold).
     void prune_display_state();
     /// Keep one output on, and ``outputs_on_`` in step with ``outputs_``.
     void sync_outputs_on();
@@ -550,9 +536,6 @@ private:
     /// nothing starts by landing there; live, what does not start by itself
     /// waits. Every way into a side but the take's swap comes through here.
     void arrive(StackRuntime& runtime, StackSide side, Land land) const;
-    /// Something new was cued on stack ``stack_id``: it is not blanked, as
-    /// what it replaced may have been.
-    void lift_preview_blank(std::string_view stack_id);
     /// ``stack`` shows ``item``'s row live; ``selected``: as the service's own
     /// play, so it is the selected row too.
     void show_service_row(Stack& stack, const model::ServiceItem& item, bool selected);
@@ -603,8 +586,6 @@ private:
     std::vector<model::OutputConfig> outputs_on_;
     /// What each frozen output keeps showing, by output id.
     std::map<std::string, std::vector<Layer>, std::less<>> output_holds_;
-    /// By stack id.
-    std::map<std::string, StackDisplay, std::less<>> stack_display_;
 
     std::shared_ptr<const scene::ClockTimers> clock_timers_;
     std::optional<std::int64_t> service_id_;
@@ -614,8 +595,6 @@ private:
     std::vector<model::ServiceItem> service_items_;
     /// What ``service_items_revision`` reads.
     std::uint64_t service_items_revision_ = 0;
-    /// stack id -> auto-advance config. Absent means "off, defaults".
-    std::map<std::string, AutoAdvanceState, std::less<>> auto_advance_;
 };
 
 } // namespace seventhslide::session

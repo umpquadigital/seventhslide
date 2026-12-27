@@ -9,7 +9,7 @@
 
 namespace seventhslide::session {
 
-/// One stack's timer settings. A stack with no entry reports these defaults.
+/// One stack's timer settings.
 struct AutoAdvanceState {
     /// Timer is running. Cleared by Session when the stack runs out of content.
     bool enabled = false;

@@ -17,7 +17,6 @@ using nlohmann::json;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ServiceItem;
-using seventhslide::session::AutoAdvanceState;
 using seventhslide::model::Song;
 using seventhslide::session::Session;
 
@@ -62,23 +61,6 @@ struct TwoStacks {
 
 } // namespace
 
-TEST_CASE("AutoAdvance: pruning forgets stacks that no longer exist", "[session][auto-advance]")
-{
-    TwoStacks t;
-    auto& session = t.session;
-    const AutoAdvanceState state{.enabled = true};
-    session.set_auto_advance(t.main, state);
-    session.set_auto_advance("ghost", state);
-    REQUIRE(session.advancing_stack_ids().size() == 2);
-
-    REQUIRE(session.prune_auto_advance());
-    const auto ids = session.advancing_stack_ids();
-    REQUIRE(ids.size() == 1);
-    REQUIRE(ids[0] == t.main);
-    // Idempotent: a second prune finds nothing left to drop.
-    REQUIRE_FALSE(session.prune_auto_advance());
-}
-
 TEST_CASE("A stack's row follows its item through edits, and goes with what it showed",
           "[session][service]")
 {
@@ -118,7 +100,8 @@ TEST_CASE("A stack's row follows its item through edits, and goes with what it s
     CHECK(session.service_item_index_on(t.main) == -1);
     CHECK(session.service_item_index() == -1);
 
-    // A stack removed takes its row with it.
+    // A stack removed takes its row and its auto-advance with it.
+    session.set_auto_advance(t.lobby, {.enabled = true});
     REQUIRE(session.select_service_item(2));
     CHECK(session.service_item_index_on(t.lobby) == 2);
     auto stacks = session.stack_defs();
@@ -126,6 +109,7 @@ TEST_CASE("A stack's row follows its item through edits, and goes with what it s
     auto defaults = session.type_defaults();
     defaults.for_type("image") = t.main;
     session.set_stacks(stacks, defaults);
+    CHECK(session.advancing_stack_ids().empty());
     CHECK(session.service_item_index_on(t.lobby) == -1);
     CHECK(session.service_item_index() == -1);
 }
