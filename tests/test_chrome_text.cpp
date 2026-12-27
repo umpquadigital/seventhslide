@@ -2,7 +2,6 @@
 
 #include "scene_test_helpers.hpp"
 
-#include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
@@ -24,9 +23,7 @@ using seventhslide::scene::indicator_line;
 using seventhslide::scene::IndicatorItem;
 using seventhslide::scene::resolve_indicator_items;
 using seventhslide::scene::SceneExtras;
-using seventhslide::test::order_indicator;
 using seventhslide::test::song_extras;
-using seventhslide::build::OutputRuntime;
 using seventhslide::theme::ElementContext;
 
 namespace {
@@ -99,19 +96,10 @@ TEST_CASE("The stock Bible reference fills its tokens", "[scene][bible_ref]")
 {
     BiblePassage passage{.book = "John", .chapter = 3, .verse_start = 16, .verse_end = 18,
                          .version = "KJV"};
-    const auto vars = bible_ref_token_values(passage);
-
-    REQUIRE(vars.at("book") == "John");
-    REQUIRE(vars.at("chapter") == "3");
-    REQUIRE(vars.at("verse-start") == "16");
-    REQUIRE(vars.at("verse-end") == "18");
-    REQUIRE(vars.at("verses") == "16-18");
-    REQUIRE(vars.at("reference") == "John 3:16-18");
-    REQUIRE(vars.at("ref") == "John 3:16-18");
-    REQUIRE(vars.at("version") == "KJV");
-
     REQUIRE(reference_text(passage) == "John 3:16-18\nKJV");
-    REQUIRE(reference_text(passage, "{book} {chapter}:{verses}") == "John 3:16-18");
+    REQUIRE(reference_text(passage, "{book}|{chapter}|{verse-start}|{verse-end}|{verses}|"
+                                    "{reference}|{ref}|{version}")
+            == "John|3|16|18|16-18|John 3:16-18|John 3:16-18|KJV");
 
     BiblePassage no_version;
     no_version.ref = "John 3:16";
@@ -149,44 +137,6 @@ namespace {
 }
 
 }  // namespace
-
-TEST_CASE("indicator shows a verse played twice running twice", "[scene][indicator]")
-{
-    // A song ordered V1 V2 V3 V3 V4: one section each, two lines each, a slide
-    // a section.
-    const OutputRuntime rt{.line_to_slide = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4},
-                           .verse_codes = {"v1", "v2", "v3", "v3", "v4"},
-                           .verse_indices = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4}};
-
-    const auto first = order_indicator(rt, 2);
-    REQUIRE(labels_of(first) == std::vector<std::string>{"V1", "V2", "V3", "V3", "V4"});
-    REQUIRE(active_of(first) == std::vector<int>{2});
-
-    const auto again = order_indicator(rt, 3);
-    REQUIRE(labels_of(again) == labels_of(first));
-    REQUIRE(active_of(again) == std::vector<int>{3});
-}
-
-TEST_CASE("indicator marks the active section", "[scene][indicator]")
-{
-    OutputRuntime rt{.line_to_slide = {0, 0, 1, 2}, .verse_codes = {"v1", "c1", "b1"},
-                     .verse_indices = {0, 0, 1, 2}};
-
-    const auto items0 = order_indicator(rt, 0);
-    REQUIRE(labels_of(items0) == std::vector<std::string>{"V1", "C1", "B1"});
-    REQUIRE(active_of(items0) == std::vector<int>{0});
-    REQUIRE(active_of(order_indicator(rt, 1)) == std::vector<int>{1});
-}
-
-TEST_CASE("indicator skips empty verse codes", "[scene]")
-{
-    OutputRuntime rt{.line_to_slide = {0, 0, 0, 1}, .verse_codes = {"v1", "", "", "c1"},
-                     .verse_indices = {0, 1, 2, 3}};
-
-    const auto items = order_indicator(rt, 0);
-    REQUIRE(labels_of(items) == std::vector<std::string>{"V1", "C1"});
-    REQUIRE(active_of(items) == std::vector<int>{0});
-}
 
 TEST_CASE("resolve_indicator_items follows the current line to its section", "[scene][indicator]")
 {

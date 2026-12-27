@@ -3,6 +3,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "layout_test_helpers.hpp"
+
 #include <seventhslide/build/song_sheet.hpp>
 #include <seventhslide/model/rich_text.hpp>
 
@@ -50,10 +52,8 @@ namespace {
 {
     std::vector<std::string> out;
     for (const auto& line : sheet.sections.at(s).lines) {
-        for (const auto& item : line.items) {
-            if (item.kind == seventhslide::layout::ChordItemKind::Cell && item.cell.chord) {
-                out.push_back(*item.cell.chord);
-            }
+        for (const auto& name : seventhslide::test::chord_names(line)) {
+            out.push_back(name);
         }
     }
     return out;
