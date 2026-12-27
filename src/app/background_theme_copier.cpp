@@ -5,7 +5,7 @@
 #include "open_library.hpp"
 
 #include <seventhslide/db/media_kind.hpp>
-#include <seventhslide/model/output_config.hpp>
+#include <seventhslide/model/output_library.hpp>
 #include <seventhslide/render/static_assets.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/theme/theme_library.hpp>
@@ -46,12 +46,9 @@ BackgroundThemeCopier::BackgroundThemeCopier(const session::Session& session,
 void BackgroundThemeCopier::copy(std::string_view output_id, std::string_view theme_id,
                                  std::string owner, Done done)
 {
-    const model::ThemeEntry* theme = nullptr;
-    for (const auto& oc : session_.outputs()) {
-        if (oc.id == output_id) {
-            theme = theme::find_theme(oc, theme::ThemeKind::Bg, theme_id);
-        }
-    }
+    const auto* oc = model::find_output_by_id(session_.outputs(), output_id);
+    const auto* theme =
+        oc != nullptr ? theme::find_theme(*oc, theme::ThemeKind::Bg, theme_id) : nullptr;
     if (theme == nullptr) {
         done(std::nullopt, tr("That background theme is gone"));
         return;

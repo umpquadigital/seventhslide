@@ -13,6 +13,7 @@
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/render/destination.hpp>
 #include <seventhslide/signage/send.hpp>
+#include <seventhslide/util/find.hpp>
 
 #include <QLoggingCategory>
 #include <QPointer>
@@ -171,8 +172,7 @@ void SignageMachinesController::forget_removed(db::SignageRepository& repo, cons
 
 const SignageMachineRow* SignageMachinesController::row_of(const std::string& machine) const
 {
-    const auto it = std::ranges::find(rows_, machine, &SignageMachineRow::machine);
-    return it != rows_.end() ? &*it : nullptr;
+    return util::find_by(rows_, machine, &SignageMachineRow::machine);
 }
 
 QString SignageMachinesController::name_of(const std::string& machine) const
