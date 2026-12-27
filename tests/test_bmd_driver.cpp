@@ -1,11 +1,6 @@
-// DeckLink against a stand-in Desktop Video (tests/fake_decklink): the SDK's
-// own dispatch loads it as it would the driver, so discovery, the output's
-// formats, keyer and sound, the input, unplugging, and a driver too old or
-// not answering all run through the calls a real card gets, with no card.
-//
-// The dispatch loads the driver once per process, so each case loads its
-// stand-in first and runs in a process of its own, as ctest runs them. A
-// second case in one process is skipped.
+// DeckLink against a stand-in Desktop Video (tests/fake_decklink). The SDK's
+// dispatch loads it as it would the driver, once per process, so each case
+// runs in a process of its own, as ctest runs them.
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>

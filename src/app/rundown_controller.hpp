@@ -159,8 +159,8 @@ public:
     /// Full reorder by durable item ids (must list every row).
     Q_INVOKABLE bool reorderItems(const QVariantList& ordered_item_ids);
     /// Song row ``item_id``'s copy for the song editor, with ``themeMap``
-    /// (``{outputId: {text?, bg?}}``) and the row's ``uid``. Empty when the
-    /// row is gone or no song.
+    /// (as theme::SongThemeMap stores it) and the row's ``uid``. Empty when
+    /// the row is gone or no song.
     Q_INVOKABLE QVariantMap songItem(qint64 item_id);
     /// The id now of the row of uid ``uid``; 0, which no row has, when it is
     /// gone.

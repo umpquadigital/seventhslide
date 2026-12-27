@@ -1,9 +1,5 @@
-// A signage machine updating itself from GitHub's releases on its own
-// channel: what it lists, downloads, waits for and installs, the system
-// service that installs it, and Update Now, the checks and the settings over
-// real connections. file:// folders and a throwaway release key stand in for
-// GitHub and the owner, and a stand-in for the installer, so nothing goes
-// online and nothing is installed.
+// Nothing here goes online, and nothing is installed: file:// folders and small
+// HTTP servers on this computer stand in for GitHub.
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>

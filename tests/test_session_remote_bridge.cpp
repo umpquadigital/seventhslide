@@ -1,11 +1,5 @@
-// SessionRemoteBridge - the seam where src/remote's contract meets the session.
-//
-// test_remote_protocol and test_remote_server both drive a *fake* bridge, so
-// everything they prove stops at the interface. This file drives the real one
-// over a live SessionFacade, and asserts the two things a fake can never check:
-// that each section actually carries the fields the protocol says it has, and
-// that the deliberate omissions (per-row cursor flags, output configuration, a
-// picture revision on still content) really are omitted.
+// The real SessionRemoteBridge, over a live SessionFacade: test_remote_protocol
+// and test_remote_server drive a fake one.
 
 #include "scene_object_helpers.hpp"
 #include "scene_test_helpers.hpp"
@@ -156,7 +150,6 @@ public:
         REQUIRE(result.ok);
         return result.data;
     }
-    /// Why ``command`` is refused.
     [[nodiscard]] QString refused(Command command,
                                   const nlohmann::json& args = nlohmann::json::object())
     {
@@ -410,8 +403,6 @@ TEST_CASE("Bridge: the lines section leaves out per-row cursor flags", "[app][re
     REQUIRE(body["lines"].size() == 4);
     CHECK(body["lines"][0] == nlohmann::json{{"text", "Praise to the Lord"}, {"label", "v1"}});
 
-    // The section must not change when the cursor moves - that is the whole
-    // point of stripping the flags.
     REQUIRE(fx.bridge.run(Command::SlideNext));
     REQUIRE(fx.bridge.section(Section::ProgramLines) == body);
 
@@ -822,12 +813,10 @@ struct OutputsFixture {
         facade.enable_audience_outputs();
     }
 
-    /// The destinations section's entry of output ``id``.
     [[nodiscard]] nlohmann::json output(const std::string& id)
     {
         return row_where(bridge.section(Section::Destinations)["outputs"], "id", id);
     }
-    /// What it says of destination ``id``.
     [[nodiscard]] nlohmann::json destination(const std::string& id)
     {
         const auto body = bridge.section(Section::Destinations);
@@ -842,7 +831,6 @@ struct OutputsFixture {
         return {};
     }
     [[nodiscard]] std::string state(const std::string& id) { return destination(id)["state"]; }
-    /// ``command`` is run, and taken.
     void run(Command command, const nlohmann::json& args)
     {
         REQUIRE(bridge.run(command, args));
@@ -1529,7 +1517,6 @@ struct SampleFixture {
         });
     }
 
-    /// A new stack called ``name``; its id.
     [[nodiscard]] std::string add_stack(const char* name)
     {
         return new_stack(facade, name).toStdString();

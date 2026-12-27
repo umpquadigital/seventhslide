@@ -55,7 +55,7 @@ class YtdlpUpdater : public QObject {
     /// A check or a download is running.
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     /// What ``status`` is about: "check", "update" (an install too) or
-    /// "uninstall"; empty with no status.
+    /// "uninstall".
     Q_PROPERTY(QString action READ action NOTIFY changed)
     /// What a check, install or update is doing now; or what the last one,
     /// or an uninstall, came to, when that says more than ``installed`` and
