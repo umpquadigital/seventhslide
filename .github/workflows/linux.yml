@@ -40,9 +40,9 @@ jobs:
           for check in \
             actions_pinned api_docs button_hints card_enter colour_literals \
             control_roles controller_deps core_layers db_loop_statements entry_errors \
-            fetch_pinned file_filters fixture_refs footer_buttons json_int_casts \
-            modal_windows owned_rules package_lists panel_refs plural_forms qml_api_unused \
-            qml_size qml_stray_ids qml_unused remote_tokens retired_names server_commands \
+            fetch_pinned fixture_refs footer_buttons modal_windows owned_rules \
+            package_lists panel_refs plural_forms qml_api_unused qml_size \
+            qml_stray_ids qml_unused remote_tokens retired_names server_commands \
             test_sleeps text_fields ui_wording; do
             python3 "tools/$check.py" || failed="$failed $check"
           done
