@@ -213,9 +213,9 @@ inline qint64 new_profile(SessionFacade& facade, const QString& name)
 }
 
 /// A new background theme of Main's in one flat ``color``; its id.
-inline QString make_bg(SessionFacade& facade, const char* name, const char* color)
+inline QString make_bg(app::ThemeController& themes, const char* name, const char* color)
 {
-    const auto made = facade.library_show().themes()->create(
+    const auto made = themes.create(
         QStringLiteral("Main"), QStringLiteral("bg"), QString::fromUtf8(name),
         {{QStringLiteral("background_type"), QStringLiteral("color")},
          {QStringLiteral("background_color"), QString::fromUtf8(color)}});
@@ -223,6 +223,10 @@ inline QString make_bg(SessionFacade& facade, const char* name, const char* colo
     const auto id = made.value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(id.isEmpty());
     return id;
+}
+inline QString make_bg(SessionFacade& facade, const char* name, const char* color)
+{
+    return make_bg(*facade.library_show().themes(), name, color);
 }
 
 /// One output's entry in a theme map as QML holds it: ``pick`` ({theme, bg})
