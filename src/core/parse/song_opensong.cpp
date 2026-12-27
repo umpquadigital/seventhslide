@@ -62,8 +62,6 @@ namespace {
 struct Section {
     SectionHeading heading;
     std::vector<std::string> lines;
-    /// The heading was met again: the next words start a new slide.
-    bool break_before_next = false;
 };
 
 /// Words of one OpenSong line as lyric lines: "|" ends a line, "||" a slide
@@ -71,10 +69,6 @@ struct Section {
 void add_words(Section& section, std::string markup)
 {
     std::erase(markup, '_');
-    if (section.break_before_next && !section.lines.empty()) {
-        section.lines.emplace_back(model::k_forced_split);
-    }
-    section.break_before_next = false;
     bool first = true;
     for (const auto slide : util::split(markup, "||")) {
         if (!first) {
@@ -181,12 +175,12 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
     int chords_verse = 0;
     const auto section_for = [&](const SectionHeading& h) -> Section& {
         auto* const found = util::find_by(sections, h, &Section::heading);
-        return found != nullptr ? *found : sections.emplace_back(Section{h, {}, false});
+        return found != nullptr ? *found : sections.emplace_back(Section{h, {}});
     };
     // Not trimmed: a line's first character is what kind of line it is.
     for (const auto raw : split_lines(child_named(root, "lyrics").child_value())) {
-        if (util::trim_view(raw).empty() || raw.front() == ';' || raw.substr(0, 3) == "---"
-            || raw.substr(0, 3) == "-!!") {
+        if (util::trim_view(raw).empty() || raw.front() == ';' || raw.starts_with("---")
+            || raw.starts_with("-!!")) {
             continue;
         }
         if (raw.front() == '.') {
@@ -199,10 +193,8 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
             heading = opensong_heading(raw.substr(1, close == std::string_view::npos ? raw.npos : close - 1));
             chords.clear();
             chords_verse = 0;
-            for (auto& s : sections) {
-                if (s.heading == heading && !s.lines.empty()) {
-                    s.break_before_next = true;
-                }
+            if (auto* const met = util::find_by(sections, heading, &Section::heading)) {
+                met->lines.emplace_back(model::k_forced_split);
             }
             continue;
         }

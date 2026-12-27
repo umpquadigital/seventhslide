@@ -912,6 +912,15 @@ TEST_CASE("A song nested far too deep is refused, not walked", "[parse][song_imp
     CHECK(read_song_bytes("T.xml", openlyrics_nested_to(limit + 1)).error == "Damaged file");
 }
 
+TEST_CASE("Words under an OpenSong heading met again start a new slide", "[parse][song_import]")
+{
+    const auto song = only_song(read_song_bytes(
+        "song", "<song><title>T</title><lyrics>[V]\n One\n[C]\n Sing\n[V]\n Two\n[V]\n[V]\n Three\n"
+                "[C]\n</lyrics></song>")).song;
+    CHECK(song.lyrics
+          == "---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n\n---[Chorus:1]---\nSing");
+}
+
 TEST_CASE("One OpenSong chord line serves one numbered line of each verse", "[parse][song_import]")
 {
     const auto imported = only_song(read_song_bytes("T", R"(<song><title>T</title><lyrics>[V]
