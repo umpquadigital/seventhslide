@@ -1650,6 +1650,8 @@ TEST_CASE("A copy opened beside another leaves alone what may be the other's", "
     for (const auto& file : others) {
         fs::create_directories(file.parent_path());
         seventhslide::test::write_file_bytes(file, "x");
+        // Old enough for the sweep of temp files, which must not run.
+        fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours(2));
     }
     const auto list = seventhslide::test::file_bytes(data / "libraries.json");
     const auto machine = seventhslide::test::file_bytes(data / "machine.json");

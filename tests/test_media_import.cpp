@@ -25,6 +25,7 @@
 #include <seventhslide/db/sync_tables.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -455,7 +456,12 @@ TEST_CASE("A library opens without the staging and thumbnail temp files a crash 
     for (const auto& file : files) {
         fs::create_directories((root / file.path).parent_path());
         write_filler_file(root / file.path, 100, 'v');
+        fs::last_write_time(root / file.path,
+                            fs::file_time_type::clock::now() - std::chrono::hours(2));
     }
+    // Another running copy may still be writing this one.
+    const auto writing = root / "thumbs" / "160" / "b.jpg.999999999-2.tmp";
+    write_filler_file(writing, 100, 'v');
 
     DiskFacade facade(dir.path);
 
@@ -463,6 +469,7 @@ TEST_CASE("A library opens without the staging and thumbnail temp files a crash 
         INFO(file.path);
         CHECK(fs::exists(root / file.path) == file.stays);
     }
+    CHECK(fs::exists(writing));
     CHECK_FALSE(fs::exists(root / "videos" / ".import-dl000000.part"));
 }
 

@@ -71,6 +71,7 @@
 #include <QMetaObject>
 #include <QThreadPool>
 
+#include <chrono>
 #include <filesystem>
 #include <optional>
 #include <type_traits>
@@ -1393,7 +1394,7 @@ void SessionFacade::sweep_import_staging() const
             FileImporter::sweep_staging(it->path());
         }
     }
-    util::remove_stale_cache_temps(media_thumbs_dir(root));
+    util::remove_old_temps(media_thumbs_dir(root), std::chrono::hours(1));
     QThreadPool::globalInstance()->start([root] { prune_theme_thumbs(root); });
 }
 
