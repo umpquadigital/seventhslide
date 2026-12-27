@@ -5,17 +5,10 @@
 
 #include "seventhslide/model/content.hpp"
 
-#include <stdexcept>
 #include <string>
 #include <string_view>
 
 namespace seventhslide::parse {
-
-/// Thrown when XML cannot be parsed or contains a forbidden DOCTYPE/DTD.
-class SongXmlError : public std::runtime_error {
-public:
-    using std::runtime_error::runtime_error;
-};
 
 /**
  * ``song`` as an OpenLyrics 0.8 document (UTF-8, one song), which

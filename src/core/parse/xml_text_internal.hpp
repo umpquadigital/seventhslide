@@ -15,8 +15,7 @@ namespace seventhslide::parse {
 /// Refuses bytes that hold ``<!DOCTYPE`` (in any case, in a comment too; in
 /// UTF-16 it is not found, and pugixml passes over it), what pugixml cannot
 /// parse, and elements more than ``k_max_xml_depth`` deep (the document element
-/// is one deep). Throws std::runtime_error with the reason alone: call it
-/// within ``with_xml_errors``.
+/// is one deep). Throws std::runtime_error with the reason.
 [[nodiscard]] pugi::xml_document load_xml(std::string_view data,
                                           unsigned flags,
                                           pugi::xml_encoding encoding);

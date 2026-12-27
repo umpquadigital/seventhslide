@@ -684,14 +684,11 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
 
 std::vector<ImportedSong> read_openlyrics(std::string_view xml)
 {
-    return with_xml_errors<SongXmlError>([&] {
-        // Whitespace-only text between elements (the spaces around <chord>,
-        // <b>, ...) is kept: default flags strip it. The text is already UTF-8
-        // (read_song_bytes decodes files first), whatever its declaration says.
-        const auto doc =
-            load_xml(xml, pugi::parse_default | pugi::parse_ws_pcdata, pugi::encoding_utf8);
-        return parse_document(doc.document_element());
-    });
+    // Whitespace-only text between elements (the spaces around <chord>,
+    // <b>, ...) is kept: default flags strip it. The text is already UTF-8
+    // (read_song_bytes decodes files first), whatever its declaration says.
+    const auto doc = load_xml(xml, pugi::parse_default | pugi::parse_ws_pcdata, pugi::encoding_utf8);
+    return parse_document(doc.document_element());
 }
 
 }  // namespace seventhslide::parse
