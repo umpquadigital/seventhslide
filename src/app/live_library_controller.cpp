@@ -555,22 +555,11 @@ std::vector<model::LiveSource> LiveLibraryController::listed(bool signage) const
 
 void LiveLibraryController::take_found()
 try {
-    auto found = listed(signage_);
-    bool changed = found != found_;
-    if (changed) {
-        found_ = std::move(found);
-    }
+    found_ = listed(signage_);
     take_stills();
     // A frame rate learned, or a size once live, changes what a row says.
-    QStringList details;
-    for (const auto& s : found_) {
-        details << detail_of(s);
-    }
-    if (details != details_) {
-        details_ = details;
-        changed = true;
-    }
-    if (changed) {
+    if (auto rows = source_rows(found_); rows != told_) {
+        told_ = std::move(rows);
         emit sourcesChanged();
     }
 } catch (const std::exception& ex) {

@@ -242,8 +242,8 @@ private:
     std::map<std::string, double> rates_;
     LiveSourceListModel rows_;
     QString search_;
-    /// Each source's detail as last told, to tell when it changes.
-    QStringList details_;
+    /// The rows as ``take_found`` last told them, to tell when one changes.
+    std::vector<LiveSourceListModel::Row> told_;
     /// Whether sources are looked for: the tab shows, or the lease runs.
     bool searching_ = false;
     bool tab_searching_ = false;
