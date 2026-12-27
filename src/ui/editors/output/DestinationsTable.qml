@@ -83,8 +83,8 @@ Item {
 
             MoveButtons {
                 namePrefix: "destinationMove"
-                canUp: panel.dialog.canMoveDestination(panel.dialog.selectedDestId, -1)
-                canDown: panel.dialog.canMoveDestination(panel.dialog.selectedDestId, 1)
+                pickedIndex: panel.dialog.destinationIndex(panel.dialog.selectedDestId)
+                count: panel.dialog.destinations.length
                 onMoved: step => panel.moveSelected(step)
             }
             Item { Layout.fillWidth: true }

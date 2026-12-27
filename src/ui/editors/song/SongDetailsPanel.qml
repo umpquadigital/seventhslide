@@ -203,8 +203,8 @@ ScrollPage {
                         visible: panel.showsAuthors
                         namePrefix: "author"
                         takesFocus: true
-                        canUp: panel.dialog.canMoveAuthor(-1)
-                        canDown: panel.dialog.canMoveAuthor(1)
+                        pickedIndex: panel.dialog.selectedAuthorIndex
+                        count: panel.dialog.authorModel.count
                         onMoved: step => panel.dialog.moveAuthor(step)
                     }
                     AppButton {

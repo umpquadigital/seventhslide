@@ -1566,6 +1566,8 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
     };
     QQuickItem* root = ui.window()->contentItem();
     QQuickItem* up = need(seventhslide::test::visible_button_under(root, QStringLiteral("authorUp")));
+    // None picked: there is no row to move.
+    CHECK_FALSE(need(visible_button_under(root, QStringLiteral("authorDown")))->isEnabled());
     const auto press = [&](const char* name) {
         click(ui.window(), centre_of(need(visible_button_under(root, QString::fromLatin1(name)))));
     };

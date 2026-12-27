@@ -9,8 +9,8 @@ Row {
 
     /// Each button's objectName is this and "Up" or "Down".
     required property string namePrefix
-    required property bool canUp
-    required property bool canDown
+    required property int pickedIndex
+    required property int count
     property string upHint: qsTr("Move up")
     property string downHint: qsTr("Move down")
     /// As AppButton's: a press takes the keyboard, so a field being edited
@@ -25,7 +25,7 @@ Row {
         hint: buttons.upHint
         takesFocus: buttons.takesFocus
         icon: "up"
-        enabled: buttons.canUp
+        enabled: buttons.pickedIndex > 0
         onClicked: buttons.moved(-1)
     }
     AppButton {
@@ -33,7 +33,7 @@ Row {
         hint: buttons.downHint
         takesFocus: buttons.takesFocus
         icon: "down"
-        enabled: buttons.canDown
+        enabled: buttons.pickedIndex >= 0 && buttons.pickedIndex < buttons.count - 1
         onClicked: buttons.moved(1)
     }
 }

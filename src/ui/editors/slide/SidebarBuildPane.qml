@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
-import "../../js/Reorder.js" as Reorder
 
 // Build: the slide's animations in order, over them Up and Down, Play and
 // Remove. Each has the number of the click it plays on (dimmed when it goes
@@ -40,8 +39,8 @@ ColumnLayout {
 
         MoveButtons {
             namePrefix: "sideBuild"
-            canUp: Reorder.canStep(buildPane.pickedIndex, buildPane.list.length, -1)
-            canDown: Reorder.canStep(buildPane.pickedIndex, buildPane.list.length, 1)
+            pickedIndex: buildPane.pickedIndex
+            count: buildPane.list.length
             onMoved: step => buildPane.movePicked(step)
         }
         Item { Layout.fillWidth: true }

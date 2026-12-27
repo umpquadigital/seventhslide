@@ -38,8 +38,7 @@ QtObject {
     }
     function move(uid, step) {
         const from = state.draft.findIndex(function (t) { return t.uid === uid })
-        if (Reorder.canStep(from, state.draft.length, step))
-            state.draft = Reorder.moved(state.draft, from, from + step)
+        state.draft = Reorder.moved(state.draft, from, from + step)
     }
 
     /// What Save keeps, as updateService takes its ``timers``.

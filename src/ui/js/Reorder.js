@@ -102,10 +102,3 @@ function moved(list, from, to) {
 function shownIndex(keys, picked) {
     return keys.length ? Math.max(0, keys.indexOf(picked)) : -1
 }
-
-/// Whether row ``index`` of ``count`` can move ``step`` rows (-1 up, 1 down)
-/// and stay in the list.
-function canStep(index, count, step) {
-    const to = index + step
-    return index >= 0 && to >= 0 && to < count
-}
