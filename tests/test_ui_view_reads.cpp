@@ -153,7 +153,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         REQUIRE(reorder != nullptr);
         reorder->setProperty("from", 0);
         reorder->setProperty("insertBefore", 2);
-        call(column, "finishOutputDrag");
+        call(reorder, "finish");
         CHECK(show.outputs()->names() == QStringList{QStringLiteral("Lobby"), before[1], before[0]});
     }
 

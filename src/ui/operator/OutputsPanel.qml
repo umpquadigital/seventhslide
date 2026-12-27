@@ -29,24 +29,6 @@ Rectangle {
     /// The new order was not saved: why.
     signal failed(string message)
 
-    function finishOutputDrag() {
-        // Let go of the card held before the cards change.
-        outputList.currentIndex = -1
-        const from = outputList.reorder.from
-        const insertBefore = outputList.reorder.insertBefore
-        outputList.reorder.cancel()
-        const to = Reorder.landing(from, insertBefore, outputList.count)
-        if (to < 0)
-            return
-        // The cards are the outputs on; those off keep their places among them.
-        const moved = Reorder.moved(root.show.outputsOn.names, from, to)
-        let next = 0
-        const names = root.show.outputs.names.map(name => moved.includes(name) ? moved[next++] : name)
-        const err = root.show.outputSettings.reorderOutputs(names)
-        if (err.length)
-            root.failed(err)
-    }
-
     // A layout leaves the list its size while the panel is hidden or collapsed
     // in a column, so the cards are where they were scrolled to when it is back.
     ColumnLayout {
@@ -96,6 +78,16 @@ Rectangle {
             readonly property ReorderDrag reorder: ReorderDrag {
                 view: outputList
                 ghost: outputGhost
+                onMoved: function (from, to) {
+                    // The cards are the outputs on; those off keep their places among them.
+                    const moved = Reorder.moved(root.show.outputsOn.names, from, to)
+                    let next = 0
+                    const names = root.show.outputs.names.map(
+                                    name => moved.includes(name) ? moved[next++] : name)
+                    const err = root.show.outputSettings.reorderOutputs(names)
+                    if (err.length)
+                        root.failed(err)
+                }
             }
             /// A card is being dragged.
             readonly property bool dragActive: outputList.reorder.active
@@ -284,14 +276,11 @@ Rectangle {
                                                                28, 14, root.horizontal)
                                 }
                             }
-                            onReleased: function (mouse) {
-                                if (titleDrag.dragging)
-                                    root.finishOutputDrag()
-                                else
-                                    outputList.reorder.cancel()
-                                titleDrag.dragging = false
-                                // Let go: a held card out of view goes with it.
+                            onReleased: {
+                                // Let go of the card held before the cards change.
                                 outputList.currentIndex = -1
+                                outputList.reorder.finish()
+                                titleDrag.dragging = false
                             }
                             onCanceled: {
                                 outputList.reorder.cancel()
