@@ -128,10 +128,9 @@ LibraryTab {
     }
 
     function deletion() {
-        const name = root.selectedName
-        const url = root.selectedUrl
-        return root.deviceSpecificSelected ? () => root.session.liveLibrary.deleteDeviceSpecific(name)
-                                           : () => root.session.liveLibrary.deleteStream(url)
+        const kind = root.selectedKind
+        const name = root.callName(root.selectedSource)
+        return () => root.session.liveLibrary.deleteSaved(kind, name)
     }
 
     /// Select the source a dialog saved, as its ``result`` names it.

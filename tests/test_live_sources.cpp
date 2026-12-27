@@ -1284,8 +1284,8 @@ TEST_CASE("Streams are added by hand, kept with the library, edited and forgotte
                              QStringLiteral("rtsp://192.168.1.51/stream1"))
                 .contains(QStringLiteral("key")));
     CHECK(live->sources()[1].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Foyer"));
-    CHECK(live->deleteStream(QStringLiteral("rtsp://192.168.1.51/stream1")).isEmpty());
-    CHECK_FALSE(live->deleteStream(QStringLiteral("rtsp://192.168.1.51/stream1")).isEmpty());
+    CHECK(live->deleteSaved(QStringLiteral("stream"), QStringLiteral("rtsp://192.168.1.51/stream1")).isEmpty());
+    CHECK_FALSE(live->deleteSaved(QStringLiteral("stream"), QStringLiteral("rtsp://192.168.1.51/stream1")).isEmpty());
     CHECK(live->sources().size() == 1);
     CHECK(rundown_row(facade, 0, ServiceItemModel::TitleRole).toString() == QStringLiteral("Lobby camera"));
 
@@ -1346,7 +1346,7 @@ TEST_CASE("The sources added by hand are read as they are stored, and entries th
     REQUIRE(live->addDeviceSpecific(QStringLiteral("Balcony")).contains(QStringLiteral("key")));
     CHECK(config->get_setting("live_device_specific").value()
           == json::parse(R"([{"name": "Stage camera"}, {"name": "Balcony"}])"));
-    REQUIRE(live->deleteStream(QStringLiteral("srt://hall:9000")).isEmpty());
+    REQUIRE(live->deleteSaved(QStringLiteral("stream"), QStringLiteral("srt://hall:9000")).isEmpty());
     CHECK(config->get_setting("live_streams").value()
           == json::parse(R"([{"name": "srt://foyer:9000", "url": "srt://foyer:9000"},
                              {"name": "srt://number:9000", "url": "srt://number:9000"}])"));

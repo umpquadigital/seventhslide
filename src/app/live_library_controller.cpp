@@ -675,22 +675,6 @@ try {
     return {{QStringLiteral("error"), app::report_entry_error(__func__, ex)}};
 }
 
-QString LiveLibraryController::deleteStream(const QString& url)
-try {
-    auto streams = saved(model::k_live_kind_stream);
-    const auto address = model::stream_url_from_text(url.toStdString());
-    const auto before = streams.size();
-    std::erase_if(streams, [&](const auto& s) { return address && s.url == *address; });
-    if (streams.size() == before) {
-        return tr("That stream is no longer saved.");
-    }
-    save(model::k_live_kind_stream, streams);
-    refresh();
-    return {};
-} catch (const std::exception& ex) {
-    return app::report_entry_error(__func__, ex);
-}
-
 void LiveLibraryController::set_signage(bool signage)
 {
     if (signage_ == signage) {
@@ -723,14 +707,15 @@ try {
     return {{QStringLiteral("error"), app::report_entry_error(__func__, ex)}};
 }
 
-QString LiveLibraryController::deleteDeviceSpecific(const QString& name)
+QString LiveLibraryController::deleteSaved(const QString& kind, const QString& name)
 try {
-    auto sources = saved(model::k_live_kind_device_specific);
-    const auto named = name.toStdString();
-    if (std::erase_if(sources, [&](const auto& s) { return s.name == named; }) == 0) {
-        return tr("That source is no longer saved.");
+    const auto of = kind.toStdString();
+    auto sources = saved(of);
+    if (std::erase(sources, source_from(kind, name)) == 0) {
+        return of == model::k_live_kind_stream ? tr("That stream is no longer saved.")
+                                               : tr("That source is no longer saved.");
     }
-    save(model::k_live_kind_device_specific, sources);
+    save(of, sources);
     take_found();
     return {};
 } catch (const std::exception& ex) {

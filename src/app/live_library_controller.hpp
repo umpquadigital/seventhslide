@@ -139,6 +139,9 @@ public:
     /// The saved stream the API names ``id`` (model::live_source_id); none for
     /// one that is not saved.
     [[nodiscard]] std::optional<model::LiveSource> stream_by_id(std::string_view id) const;
+    /// Forget a stream, named by its address, or a device specific source.
+    /// Returns why not; empty when it went.
+    Q_INVOKABLE QString deleteSaved(const QString& kind, const QString& name);
 
     // --- streams added by hand ---
     /// The address ``text`` stands for, as it would be saved; empty when it
@@ -148,15 +151,11 @@ public:
     /// Returns ``{key}``, or ``{error}`` saying why not.
     Q_INVOKABLE QVariantMap saveStream(const QString& old_url, const QString& name,
                                        const QString& url);
-    /// Forget the stream at ``url``. Returns why not; empty when it went.
-    Q_INVOKABLE QString deleteStream(const QString& url);
 
     // --- device specific live sources (a signage program's) ---
     /// Name a new one ``name``. Returns ``{key}``, or ``{error}`` saying why
     /// not.
     Q_INVOKABLE QVariantMap addDeviceSpecific(const QString& name);
-    /// Forget the one named ``name``. Returns why not; empty when it went.
-    Q_INVOKABLE QString deleteDeviceSpecific(const QString& name);
 
 signals:
     void sourcesChanged();
