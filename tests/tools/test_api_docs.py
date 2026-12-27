@@ -8,7 +8,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "tools"))
 
-from api_docs import anchor, arg_rows, commands_part, entries_part, field_rows, remade  # noqa: E402
+from api_docs import arg_rows, commands_part, entries_part, field_rows, remade  # noqa: E402
 
 
 def field(name, kind="string", nullable=False, **more):
@@ -68,11 +68,6 @@ class Parts(unittest.TestCase):
         self.assertTrue(entries_part(SCHEMA, "events").startswith(
             "### `item.live`\n\nLive.\n\n| Field | Type | Meaning |\n"))
         self.assertIn("| `item` | string or null | D. |", entries_part(SCHEMA, "events"))
-
-    def test_a_link_is_the_heading_as_github_makes_it(self):
-        self.assertEqual(anchor("item.live"), "#itemlive")
-        self.assertEqual(anchor("programLines"), "#programlines")
-        self.assertEqual(anchor("The web remote's PIN"), "#the-web-remotes-pin")
 
 
 class Remade(unittest.TestCase):

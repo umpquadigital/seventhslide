@@ -21,17 +21,12 @@ URL_HASH = re.compile(r"\bURL_HASH\s+\"?SHA256=[0-9a-fA-F]{64}\b")
 GIT_REPOSITORY = re.compile(r"\bGIT_REPOSITORY\b")
 
 
-def strip_comments(text: str) -> str:
-    """``text`` with each ``#`` comment blanked, lines kept."""
-    return re.sub(r"#[^\n]*", "", text)
-
-
 def main() -> int:
     files = [("CMakeLists.txt", (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")),
              *source_files(DIRS, {".cmake", ".txt"})]
     problems = []
     for rel, text in files:
-        text = strip_comments(text)
+        text = re.sub("#.*", "", text)
         for m in DECLARE.finditer(text):
             name, body = m.group(1), m.group(2)
             if not (URL.search(body) and URL_HASH.search(body)) or GIT_REPOSITORY.search(body):

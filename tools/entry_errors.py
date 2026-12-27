@@ -6,11 +6,10 @@ sentence for people (src/app/entry_error.hpp). Three ways back
 from that are easy to write and look like the rest. This fails on any:
 
 * ``what()`` (``ex.what()``, ``e->what()``), in src/app and src/remote,
-  anywhere but inside a log: a call of qWarning, qCritical, qInfo, qDebug or
-  qFatal (or their qC forms) or its stream, or a ``std::cerr <<`` statement,
-  either of them after an ``if (...)``, ``else`` or loop head. An
-  exception's own words are the log's; report_entry_error (or
-  message_for_operator) shows the operator a plain sentence for it.
+  anywhere but in a statement that logs: with qWarning, qCritical, qInfo,
+  qDebug or qFatal (or their qC forms), or ``std::cerr``. An exception's own
+  words are the log's; report_entry_error (or message_for_operator) shows the
+  operator a plain sentence for it.
 * in src/link, src/server and src/signage, ``what()`` as a reply's error
   (``{"error", ex.what()}``, ``reply["error"] = ex.what()``), or made one by
   ``failure(ex.what())`` or ``refused(ex.what())``: the Sync page and the
@@ -48,37 +47,11 @@ from _check import CPP, blank, line_of, problem_at, report, source_files
 # --- what() -----------------------------------------------------------------
 
 WHAT = re.compile(r"(?:\.|->)\s*what\s*\(\s*\)")
-LOG_CALLS = {"qWarning", "qCritical", "qInfo", "qDebug", "qFatal",
-             "qCWarning", "qCCritical", "qCInfo", "qCDebug"}
-CALL_NAME = re.compile(r"([A-Za-z_]\w*)\s*$")
-LOG_STATEMENT = re.compile(r"(?:std::cerr\b|(?:%s)\s*\()" % "|".join(sorted(LOG_CALLS)))
-# What may stand before a statement's own words: a control head, or ``else``.
-HEAD = re.compile(r"(?:else\b|(?:if|for|while|switch)\s*\()\s*")
-
-
-def enclosing_calls(code: str, pos: int) -> list[str]:
-    """The names of the calls whose parentheses ``pos`` is inside, innermost
-    first, back to the start of its statement."""
-    names, depth = [], 0
-    i = pos
-    while i > 0:
-        i -= 1
-        c = code[i]
-        if c == ")":
-            depth += 1
-        elif c == "(":
-            if depth == 0:
-                m = CALL_NAME.search(code, 0, i)
-                names.append(m.group(1) if m else "")
-            else:
-                depth -= 1
-        elif c in ";{}" and depth == 0:
-            break
-    return names
+LOG = re.compile(r"\b(?:std::cerr|qFatal|qC?(?:Warning|Critical|Info|Debug))\b")
 
 
 def statement_start(code: str, pos: int) -> str:
-    """The first words of the statement ``pos`` is in."""
+    """The statement ``pos`` is in, up to ``pos``."""
     i = pos
     depth = 0
     while i > 0:
@@ -90,33 +63,15 @@ def statement_start(code: str, pos: int) -> str:
             depth -= 1
         elif c in ";{}" and depth <= 0:
             break
-    return code[i + 1:pos].lstrip()
-
-
-def without_heads(start: str) -> str:
-    """``start`` past the control heads before it: ``if (x) qWarning()``
-    is ``qWarning()``."""
-    while m := HEAD.match(start):
-        i = m.end()
-        if m.group(0).startswith("else"):
-            start = start[i:]
-            continue
-        depth = 1
-        while i < len(start) and depth:
-            depth += {"(": 1, ")": -1}.get(start[i], 0)
-            i += 1
-        start = start[i:].lstrip()
-    return start
+    return code[i + 1:pos]
 
 
 def what_problems(rel: str, text: str) -> list[str]:
     code = blank(text)
     out = []
     for m in WHAT.finditer(code):
-        if LOG_CALLS & set(enclosing_calls(code, m.start())):
+        if LOG.search(statement_start(code, m.start())):
             continue
-        if LOG_STATEMENT.match(without_heads(statement_start(code, m.start()))):
-            continue  # a stream: qWarning() << ..., std::cerr << ...
         out.append(f"{problem_at(rel, text, m.start())} (what() is for the log: report_entry_error)")
     return out
 

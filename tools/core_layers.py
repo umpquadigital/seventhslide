@@ -7,9 +7,6 @@ include its own headers and those of any module in a lower tier. Modules in
 the same tier are independent of each other.
 """
 
-# The `str | None` annotations on macOS's own Python 3.9 too.
-from __future__ import annotations
-
 import re
 import sys
 
@@ -21,26 +18,14 @@ TIERS = [re.findall(r"`(\w+)`", line)
          for line in (ROOT / "docs/CODING.md").read_text(encoding="utf-8").split("\n")
          if re.fullmatch(r"\d+\. `\w+`(?:, `\w+`)*", line)]
 
-CORE = "src/core/"
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]seventhslide/(\w+)/')
-
-
-def module_of(rel: str) -> str | None:
-    """The module a file of src/core (its path from there) belongs to."""
-    parts = rel.split("/")
-    if parts[0] == "include":
-        parts = parts[2:]  # include/seventhslide/<module>/...
-    return parts[0] if len(parts) > 1 else None
 
 
 def main() -> int:
     tier = {m: i for i, names in enumerate(TIERS) for m in names}
     problems: list[str] = []
-    for path, text in source_files([CORE], {".hpp", ".cpp"}):
-        rel = path[len(CORE):]
-        mod = module_of(rel)
-        if mod is None:
-            continue
+    for rel, text in source_files(["src/core"], {".hpp", ".cpp"}):
+        mod = rel.removeprefix("src/core/").removeprefix("include/seventhslide/").split("/")[0]
         if mod not in tier:
             problems.append(f"{rel}: module '{mod}' has no tier")
             continue
