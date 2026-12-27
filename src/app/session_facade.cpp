@@ -683,7 +683,8 @@ void SessionFacade::wire_controllers()
 
 void SessionFacade::enable_audience_outputs()
 {
-    library_console_->enable_audience_outputs();
+    library_engine_->enable_audience_outputs();
+    library_engine_->restore_destinations();
 }
 
 void SessionFacade::warm_galleries()
@@ -738,7 +739,7 @@ void SessionFacade::set_output_host(render::OutputWindowHost* host)
     if (ready_) {
         show.load_output_destinations();
     }
-    if (!ready_ || !show.restore_output_windows()) {
+    if (!ready_ || !show.engine().restore_destinations()) {
         show.sync_output_host_state();
     }
 }
@@ -833,7 +834,7 @@ bool SessionFacade::finish_open_database(db::Database db, const std::string& lib
     show.mixer()->open(&library_setup_);
     show.after_mutation(true);
     show.load_output_destinations();
-    show.restore_output_windows();
+    show.engine().restore_destinations();
     show.themes()->warm_thumbs();
     emit readyChanged();
     return true;

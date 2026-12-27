@@ -50,12 +50,6 @@ void ShowConsole::hand_out_output_host()
     output_settings_->set_output_host(host);
 }
 
-void ShowConsole::enable_audience_outputs()
-{
-    engine_.enable_audience_outputs();
-    restore_output_windows();
-}
-
 void ShowConsole::rebuild_after_outputs_edited()
 {
     // Rebuild slides so live outputs pick up theme edits.
@@ -91,7 +85,7 @@ void ShowConsole::apply_outputs_on()
     engine_.push_outputs_off();
     after_mutation(true);
     // Opens what an output switched back on paints to.
-    restore_output_windows();
+    engine_.restore_destinations();
 }
 
 void ShowConsole::sync_output_host_state()
@@ -161,11 +155,6 @@ void ShowConsole::save_output_destinations()
                         .arg(QString::fromStdString(store->file().string())))) {
         emit errorOccurred(*why);
     }
-}
-
-bool ShowConsole::restore_output_windows()
-{
-    return engine_.restore_destinations();
 }
 
 }  // namespace seventhslide::app
