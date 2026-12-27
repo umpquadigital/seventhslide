@@ -32,16 +32,8 @@ installs them.
 as `remote_web_lint`). It finds a name used but never declared or imported,
 which the browser reports only when that line runs. Before ESLint, and
 without anything installed, it checks what no browser reports at all:
-
-- `commands.mjs`: the client sends just what the web remote's list
-  (`fixtures/remote/pin_access.json`) allows, and every command is sent by the
-  client or has a bridge test;
-- `glyphs.mjs`: every glyph the client names is in `src/app/glyphs.cpp`;
-- `markup.mjs`: every class a stylesheet styles is used, and every id a
-  module looks up exists;
-- `thumbs.mjs`: every picture width a module asks for (`width=`) is one
-  `src/remote/remote_thumbs.cpp` serves, and a live source's id goes into
-  its picture's path encoded twice.
+`commands.mjs`, `glyphs.mjs`, `markup.mjs` and `thumbs.mjs` each say at the
+top what they check.
 
 A failed test keeps a trace, a screenshot and the app's log under
 `test-results/`; `npx playwright show-trace <trace.zip>` replays it.
@@ -52,15 +44,9 @@ Every test has an app and a library of its own, so tests never see each
 other's changes and any number can run at once:
 
 1. The test binary builds a fresh library (`tests/remote_web_fixture.cpp`,
-   hidden tag `[.remote_web]`): the sample library the UI shots use
-   (`tests/sample_library.hpp`) plus a playable video and audio file, a
-   "Media" service, a three-slide Freeform deck, a second stack ("Lower
-   thirds", which the reading in "Sunday Service" plays on), a third with a
-   Preview ("Stage", which the one song of a "Stage cues" service plays on),
-   the remote on a free port with PIN 246810, and an API token for the
-   observer (`harness/observer.mjs`), which may run the show and change
-   services. It writes `fixture.json`, what the library holds (ids, the
-   stack, the observer's token), for the test to read as `app.fixture`.
+   hidden tag `[.remote_web]`, which says what is in it) and writes
+   `fixture.json`, the ids, the PIN and the observer's token, for the test to
+   read as `app.fixture`.
 2. The app starts on it offscreen, with its own config, cache and data
    directories, and with no sound (no sound server or ALSA to reach, so
    the Audio Mixer runs without a device, which still keeps time).
@@ -76,7 +62,7 @@ tablet's and a phone's size, to look at beside the app's own
 (`tests/ui_shots.cpp`) when a change alters how the remote looks. They are
 not compared by pixel and do not run with the specs:
 
-    SEVENTHSLIDE_REMOTE_SHOTS_DIR=out npx playwright test --project=shots
+    SEVENTHSLIDE_REMOTE_SHOTS_DIR=out npx playwright test
 
 ## Writing a test
 
@@ -97,13 +83,10 @@ not compared by pixel and do not run with the specs:
   its own stack tab.
 
 Assert on what someone sees, and on the server's state through the
-observer. Wait for things with Playwright's `expect` and `observer.waitFor`,
-never a fixed sleep. The only sleeps are `RemotePage`'s two, `apart()` and
-`letPass(ms)` (`harness/remote-page.mjs` says what each is for). The
-lint (`node lint.mjs`, which CTest runs) refuses any other
-`waitForTimeout`, or a promise that only waits on `setTimeout`, unless the
-line says why it is fixed (`// eslint-disable-next-line
-no-restricted-syntax -- why`).
+observer. Wait with Playwright's `expect` and `observer.waitFor`, never a
+fixed sleep: the lint refuses one that does not say why
+(`// eslint-disable-next-line no-restricted-syntax -- why`).
+`remote.letPass(ms)` is for what must not happen.
 
 ## Network changes
 

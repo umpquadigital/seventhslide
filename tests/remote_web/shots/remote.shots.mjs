@@ -2,7 +2,7 @@
 // phone's size, for reviewing a change to how it looks beside the app's own
 // (tests/ui_shots.cpp). Not compared by pixel; not part of the default run:
 //
-//     SEVENTHSLIDE_REMOTE_SHOTS_DIR=out npx playwright test --project=shots
+//     SEVENTHSLIDE_REMOTE_SHOTS_DIR=out npx playwright test
 //
 // What a shot sets up goes through the protocol (the observer) where it can,
 // and through RemotePage where only the page can do it, so a change to the
