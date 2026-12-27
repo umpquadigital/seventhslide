@@ -19,12 +19,12 @@ namespace {
     m.insert(QStringLiteral("id"), QString::fromStdString(r.id));
     m.insert(QStringLiteral("x"), r.x);
     m.insert(QStringLiteral("y"), r.y);
-    m.insert(QStringLiteral("w"), r.w);
-    m.insert(QStringLiteral("h"), r.h);
+    m.insert(QStringLiteral("width"), r.w);
+    m.insert(QStringLiteral("height"), r.h);
     m.insert(QStringLiteral("rotation"), r.rotation);
     m.insert(QStringLiteral("locked"), r.locked);
-    m.insert(QStringLiteral("flipH"), r.flip_h);
-    m.insert(QStringLiteral("flipV"), r.flip_v);
+    m.insert(QStringLiteral("flip_h"), r.flip_h);
+    m.insert(QStringLiteral("flip_v"), r.flip_v);
     return m;
 }
 

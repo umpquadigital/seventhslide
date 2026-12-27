@@ -57,10 +57,6 @@ Rectangle {
         }
     }
 
-    function objRect(obj) {
-        return canvasStage.previewById[obj.id]
-               || { x: obj.x, y: obj.y, w: obj.width, h: obj.height, rotation: obj.rotation }
-    }
     /// Zoom by ``factor`` about ``scenePoint`` (in the window): the part of
     /// the slide under it stays under it.
     function zoomAbout(factor, scenePoint) {
@@ -207,7 +203,7 @@ Rectangle {
                 delegate: Item {
                     id: box
                     required property var obj
-                    readonly property var rect: stage.objRect(box.obj)
+                    readonly property var rect: canvasStage.previewById[box.obj.id] || box.obj
                     readonly property real sc: stage.stageScale
                     readonly property bool isSelected: stage.edit.objects.selectedIds.indexOf(box.obj.id) >= 0
                     readonly property bool isEditing: stage.dialog.textEditing
@@ -234,8 +230,8 @@ Rectangle {
                         || (box.obj.type === "text" && (!!box.obj.cue_linked || box.textEffects)))
                     x: rect.x * sc
                     y: rect.y * sc
-                    width: Math.max(4, rect.w * sc)
-                    height: Math.max(4, rect.h * sc)
+                    width: Math.max(4, rect.width * sc)
+                    height: Math.max(4, rect.height * sc)
                     rotation: Number(rect.rotation) || 0
                     z: Number(box.obj.z)
                     readonly property real objectOpacity: Number(box.obj.opacity)
