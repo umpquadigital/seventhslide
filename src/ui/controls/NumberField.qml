@@ -174,10 +174,12 @@ Row {
                 else
                     field.commitValue(field.parseValue(text), true)
             }
-            // Brought into view for Tab; a click is already over it.
+            // Brought into view and selected for Tab; a click is already over it.
             onActiveFocusChanged: {
-                if (activeFocus && !hover.containsMouse)
+                if (activeFocus && !hover.containsMouse) {
                     InSight.bring(field)
+                    input.selectAll()
+                }
             }
             onEditingFinished: {
                 // Leaving a field untouched writes nothing: what it shows

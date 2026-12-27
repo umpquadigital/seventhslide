@@ -24,6 +24,7 @@ Row {
         objectName: numbers.named + "Number"
         visible: String(numbers.cue.verse_type || "").length > 0
         fieldWidth: 56
+        tabFocus: true
         minValue: numbers.ranges.verse_number.min
         maxValue: numbers.ranges.verse_number.max
         value: Number(numbers.cue.verse_number)
@@ -36,6 +37,7 @@ Row {
         objectName: numbers.named + "Chapter"
         visible: numbers.bible
         fieldWidth: 44
+        tabFocus: true
         stepper: false
         minValue: numbers.ranges.chapter.min
         maxValue: numbers.ranges.chapter.max
@@ -48,6 +50,7 @@ Row {
         visible: numbers.bible
         label: ":"
         fieldWidth: 44
+        tabFocus: true
         stepper: false
         minValue: numbers.ranges.verse.min
         maxValue: numbers.ranges.verse.max
