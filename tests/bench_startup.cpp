@@ -8,7 +8,6 @@
 
 #include "operator_ui.hpp"
 #include "sample_library.hpp"
-#include "test_temp_dir.hpp"
 
 #include <seventhslide/render/output_window_host.hpp>
 
@@ -42,11 +41,8 @@ TEST_CASE("bench: operator window start", "[.startup]")
 {
     seventhslide::render::OutputWindowHost host;
     host.set_live(false);
-    seventhslide::app::SessionFacade facade;
+    seventhslide::test::SampleFacade facade;
     facade.set_output_host(&host);
-    const seventhslide::test::TempDir dir;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
-    (void)seventhslide::test::fill_sample_library(facade);
 
     const long before = resident_kib();
     QElapsedTimer timer;

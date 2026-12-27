@@ -90,13 +90,17 @@
 using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::app::finish_preview;
+using seventhslide::canvas::ObjectType;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::Song;
 using seventhslide::model::TransitionType;
+using seventhslide::render::ScenePresentation;
 using seventhslide::session::Session;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::cell;
+using seventhslide::test::insert_song;
 using seventhslide::test::ms_since;
+using seventhslide::test::placed;
 using seventhslide::test::plain_frame;
 using seventhslide::test::solid_image;
 using seventhslide::test::test_pattern;
@@ -268,7 +272,6 @@ TEST_CASE("bench: live session hot paths", "[.bench]")
     over_video.background_video_frame = &motion;
     auto plain = over_video;
     plain.background_video_frame = nullptr;
-    using seventhslide::render::ScenePresentation;
     const auto paint = [](const char* what, const ScenePresentation& shown,
                           const seventhslide::render::SceneResources& with) {
         report(what, ms_per_call(20, [&] {
@@ -319,16 +322,7 @@ TEST_CASE("bench: text paint", "[.bench]")
     REQUIRE(frame->text.has_value());
     REQUIRE(frame->text->lines.size() >= 4);
 
-    seventhslide::layout::OverlayBox title;
-    title.x = 160;
-    title.y = 300;
-    title.w = 1600;
-    title.h = 480;
-    title.font_family = "Liberation Sans";
-    title.font_size = 96;
-    title.font_color = "#ffffff";
-    title.text_align = "center";
-    title.vertical_align = "middle";
+    seventhslide::layout::OverlayBox title{{160, 300, 1600, 480}, {.font_size = 96}};
     title.lines.push_back(seventhslide::layout::styled_line(
         seventhslide::model::parse_inline_markup(
             "A Mighty Fortress Is Our God, a <b>Bulwark</b> Never Failing"),
@@ -341,7 +335,6 @@ TEST_CASE("bench: text paint", "[.bench]")
     clock.y = 40;
     clock.w = 380;
     clock.h = 90;
-    clock.font_family = "Liberation Sans";
     clock.font_size = 64;
     const QDateTime noon(QDate(2026, 10, 4), QTime(12, 34, 56));
 
@@ -376,29 +369,16 @@ TEST_CASE("bench: effects paint", "[.bench]")
     seventhslide::layout::QtTextMeasurer measurer(fonts);
 
     auto frame = plain_frame(sc::SceneMode::Freeform, 1920, 1080, "#102030");
-    sc::SceneObject panel;
-    panel.z = 0;
-    panel.id = "panel";
-    panel.object.emplace();
-    panel.object->type = seventhslide::canvas::ObjectType::Shape;
+    sc::SceneObject panel{.id = "panel"};
+    panel.object = placed(ObjectType::Shape, 160, 120, 1600, 840);
     panel.object->shape_kind = seventhslide::geom::ShapeKind::RoundedRect;
-    panel.object->x = 160;
-    panel.object->y = 120;
-    panel.object->w = 1600;
-    panel.object->h = 840;
     panel.object->fill.color = "#c0ffffff";
     panel.object->line.color = "#ffffff";
     panel.object->line.width = 6;
     frame.objects.push_back(panel);
 
-    seventhslide::layout::OverlayBox words;
-    words.x = 200;
-    words.y = 200;
-    words.w = 1520;
-    words.h = 680;
-    words.font_family = "Liberation Sans";
-    words.font_size = 96;
-    words.font_color = "#102030";
+    seventhslide::layout::OverlayBox words{{200, 200, 1520, 680},
+                                           {.font_size = 96, .font_color = "#102030"}};
     words.lines.push_back(seventhslide::model::parse_inline_markup("A mighty fortress is our God,"));
     words.lines.push_back(seventhslide::model::parse_inline_markup("a bulwark never failing"));
     sc::SceneObject text{.z = 1, .id = "words", .text = words};
@@ -459,46 +439,37 @@ TEST_CASE("bench: rich frame composite", "[.bench]")
     res.faces = &measurer.faces();
     res.now = QDateTime(QDate(2026, 10, 5), QTime(10, 30, 0));
     QImage target;
-    const auto still = seventhslide::render::ScenePresentation::still(frame);
-    const auto over_video = seventhslide::render::ScenePresentation::still(video);
+    const auto still = ScenePresentation::still(frame);
+    const auto over_video = ScenePresentation::still(video);
+
+    const QSize whole(1920, 1080);
+    const QSize window(1366, 768);
+    const auto composites = [&](const char* what, const ScenePresentation& shown,
+                                QSize size, const QImage* playing = nullptr) {
+        res.background_video_frame = playing;
+        report(what, ms_per_call(40, [&] { composite_into(target, shown, size, res); }));
+    };
 
     std::printf("\nrich frame composite (1080p)\n");
-    report("picture background, every element live", ms_per_call(40, [&] {
-               composite_into(target, still, QSize(1920, 1080), res);
-           }));
-    res.background_video_frame = &motion;
-    report("video background, every element live", ms_per_call(40, [&] {
-               composite_into(target, over_video, QSize(1920, 1080), res);
-           }));
-    res.background_video_frame = nullptr;
-    report("picture background at 1366x768 (a window)", ms_per_call(40, [&] {
-               composite_into(target, still, QSize(1366, 768), res);
-           }));
+    composites("picture background, every element live", still, whole);
+    composites("video background, every element live", over_video, whole, &motion);
+    composites("picture background at 1366x768 (a window)", still, window);
 
     // The same composites with retained rasters, as every live destination
     // runs them: the slide was drawn once already, so each tick copies it.
     seventhslide::render::ElementRasterCache rasters;
     res.rasters = &rasters;
-    report("picture background, retained", ms_per_call(40, [&] {
-               composite_into(target, still, QSize(1920, 1080), res);
-           }));
-    res.background_video_frame = &motion;
-    report("video background, retained", ms_per_call(40, [&] {
-               composite_into(target, over_video, QSize(1920, 1080), res);
-           }));
-    res.background_video_frame = nullptr;
-    report("picture background at 1366x768, retained", ms_per_call(40, [&] {
-               composite_into(target, still, QSize(1366, 768), res);
-           }));
+    composites("picture background, retained", still, whole);
+    composites("video background, retained", over_video, whole, &motion);
+    composites("picture background at 1366x768, retained", still, window);
     std::printf("  retained rasters: %zu, %.1f MB (1080p + 1366x768 shapes)\n", rasters.size(),
                 static_cast<double>(rasters.bytes()) / (1024.0 * 1024.0));
     // A new slide: everything drawn once, then copied.
     report("first composite of a new slide (draws all)", ms_per_call(10, [&] {
                seventhslide::render::ElementRasterCache fresh;
                res.rasters = &fresh;
-               composite_into(target, still, QSize(1920, 1080), res);
+               composite_into(target, still, whole, res);
            }));
-    res.rasters = nullptr;
 }
 
 TEST_CASE("bench: output preview paint", "[.bench]")
@@ -833,8 +804,7 @@ TEST_CASE("bench: library refresh", "[.bench]")
     MemoryFacade facade;
 
     for (int i = 0; i < 300; ++i) {
-        Song song{.title = "Song " + std::to_string(i), .lyrics = long_song().lyrics};
-        (void)facade.song_repo()->insert(song);
+        (void)insert_song(facade, "Song " + std::to_string(i), long_song().lyrics, "");
     }
     using seventhslide::db::MediaKind;
     std::vector<std::int64_t> folders;
@@ -881,8 +851,7 @@ TEST_CASE("bench: window thread load", "[.bench]")
     {
         MemoryFacade facade;
         for (int i = 0; i < 3000; ++i) {
-            Song song{.title = "Song " + std::to_string(i), .lyrics = long_song().lyrics};
-            (void)facade.song_repo()->insert(song);
+            (void)insert_song(facade, "Song " + std::to_string(i), long_song().lyrics, "");
         }
         facade.library()->refresh_songs();
         const auto first =
@@ -1090,10 +1059,8 @@ TEST_CASE("bench: freeform geometry edits", "[.bench]")
     MemoryFacade facade;
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 5)});
 
-    seventhslide::model::FreeformItem item;
-    item.name = "Bench deck";
-    item.document = seventhslide::freeform::make_document(item.name, {"Main"}).to_json();
-    const auto freeform_id = facade.freeform_repo()->create_item(item);
+    const auto freeform_id =
+        facade.freeformLibrary()->add_document(ff::make_document("Bench deck", {"Main"}));
     auto* session = facade.slideEdit();
     REQUIRE(session->openFreeform(freeform_id));
     auto* edit = session->objects();
@@ -1216,8 +1183,7 @@ TEST_CASE("bench: freeform edits on a large document", "[.bench]")
     MemoryFacade facade;
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 5), make_output("Stage", 1920, 1080, 0, 5),
                         make_output("Stream", 1920, 1080, 0, 5)});
-    seventhslide::model::FreeformItem item{.name = "Big service", .document = doc.to_json()};
-    const auto freeform_id = facade.freeform_repo()->create_item(item);
+    const auto freeform_id = facade.freeformLibrary()->add_document(doc);
     auto* session = facade.slideEdit();
     REQUIRE(session->openFreeform(freeform_id));
     session->slides()->select(100);
@@ -1311,11 +1277,8 @@ TEST_CASE("bench: freeform rebuild", "[.bench]")
         for (int s = 0; s < 30; ++s) {
             seventhslide::freeform::Slide slide;
             for (int o = 0; o < 6; ++o) {
-                seventhslide::freeform::Object obj;
-                obj.x = 100 + 40 * o;
-                obj.y = 80 + 120 * o;
-                obj.w = 900;
-                obj.h = 100;
+                auto obj = placed<ff::Object>(ObjectType::Text, 100 + 40 * o, 80 + 120 * o, 900,
+                                              100);
                 obj.text = "**Slide " + std::to_string(s) + "** line " + std::to_string(o)
                            + " of the _morning_ announcements";
                 slide.objects.push_back(std::move(obj));
@@ -1475,13 +1438,8 @@ TEST_CASE("bench: effects per frame", "[.bench]")
             auto frame = plain_frame(sc::SceneMode::Freeform, 1920, 1080, "#102030");
             sc::SceneObject video;
             video.plays = true;
-            video.object.emplace();
-            video.object->type = seventhslide::canvas::ObjectType::Video;
+            video.object = placed(ObjectType::Video, 320, 180, 1280, 720);
             video.object->filename = "clip.mp4";
-            video.object->x = 320;
-            video.object->y = 180;
-            video.object->w = 1280;
-            video.object->h = 720;
             video.object->effects = effects;
             frame.objects.push_back(video);
             const auto url = seventhslide::canvas::object_media_url(*video.object);
@@ -1520,31 +1478,19 @@ TEST_CASE("bench: effects per frame", "[.bench]")
             const double w = 400.0 - 7.0 * i - 3.0 * tag;
             const double h = 280.0 - 5.0 * i;
             if (i % 4 == 3) {
-                seventhslide::layout::OverlayBox words;
-                words.x = x;
-                words.y = y;
-                words.w = w;
-                words.h = h;
-                words.font_family = "Liberation Sans";
-                words.font_size = 64;
-                words.font_color = "#ffffff";
+                seventhslide::layout::OverlayBox words{{x, y, w, h}, {.font_size = 64}};
                 words.effects.text_shadow = effects.shadow;
                 words.lines.push_back(seventhslide::model::parse_inline_markup(
                     "A mighty fortress " + std::to_string(i + tag)));
                 words.layout = seventhslide::layout::lay_out_overlay(words, measurer);
                 obj.text = words;
             } else {
-                obj.object.emplace();
-                obj.object->x = x;
-                obj.object->y = y;
-                obj.object->w = w;
-                obj.object->h = h;
+                const bool picture = i % 4 == 2;
+                obj.object = placed(picture ? ObjectType::Image : ObjectType::Shape, x, y, w, h);
                 obj.object->effects = effects;
-                if (i % 4 == 2) {
-                    obj.object->type = seventhslide::canvas::ObjectType::Image;
+                if (picture) {
                     obj.object->filename = "photo.png";
                 } else {
-                    obj.object->type = seventhslide::canvas::ObjectType::Shape;
                     obj.object->shape_kind = seventhslide::geom::ShapeKind::RoundedRect;
                     obj.object->fill.color = "#c81e3c";
                 }
@@ -1678,9 +1624,6 @@ public:
 /// The ``q``th quantile of ``ns``, in microseconds.
 double quantile_us(std::vector<std::int64_t> ns, double q)
 {
-    if (ns.empty()) {
-        return 0.0;
-    }
     const auto at = static_cast<std::size_t>(q * static_cast<double>(ns.size() - 1));
     std::nth_element(ns.begin(), ns.begin() + static_cast<std::ptrdiff_t>(at), ns.end());
     return static_cast<double>(ns[at]) / 1000.0;
@@ -2182,20 +2125,14 @@ RegionFrameCost region_frame_cost(QSize canvas, const std::vector<RegionDestinat
             REQUIRE(presenter.is_fading());
             const auto start = std::chrono::steady_clock::now();
             (void)presenter.surface(composite, black);
-            auto at = std::chrono::steady_clock::now();
-            const double composite_ms =
-                std::chrono::duration<double, std::milli>(at - start).count();
-            double cuts_ms = 0.0;
+            const double composite_ms = ms_since(start);
+            const auto cutting = std::chrono::steady_clock::now();
             for (const RegionDestination& destination : destinations) {
-                if (destination.view.whole()) {
-                    continue;
+                if (!destination.view.whole()) {
+                    (void)presenter.surface(destination.size, black, destination.view);
                 }
-                (void)presenter.surface(destination.size, black, destination.view);
-                const auto cut = std::chrono::steady_clock::now();
-                const double ms = std::chrono::duration<double, std::milli>(cut - at).count();
-                at = cut;
-                cuts_ms += ms;
             }
+            const double cuts_ms = ms_since(cutting);
             if (n >= k_warm) {
                 out.composite_ms += composite_ms / frames;
                 out.cuts_ms += cuts_ms / frames;
