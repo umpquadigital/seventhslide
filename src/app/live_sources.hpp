@@ -61,7 +61,6 @@ public:
     [[nodiscard]] const SourceRouting& routing() const noexcept { return routing_; }
     /// ``source``'s receiver; null when no side shows it.
     [[nodiscard]] LiveReceiver* receiver(std::string_view source) const;
-    [[nodiscard]] std::size_t count() const noexcept { return receivers_.size(); }
     /// The sources received now, by key.
     [[nodiscard]] std::vector<std::string> keys() const;
 
@@ -75,11 +74,8 @@ signals:
     void stateChanged();
 
 private:
-    /// Hand ``source``'s picture to the routing: its receiver's latest, and
-    /// whether its signal is lost.
-    void show(const std::string& source, const LiveReceiver& receiver);
-    /// A new picture, or the signal lost or back: ``show`` it, and tell the
-    /// outputs.
+    /// A new picture, or the signal lost or back: hand it to the routing, and
+    /// tell the outputs.
     void take_frame(const std::string& source, const LiveReceiver& receiver);
 
     const session::Session& session_;

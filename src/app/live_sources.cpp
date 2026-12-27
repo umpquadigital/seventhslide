@@ -28,11 +28,6 @@ void LiveSources::set_output_host(render::OutputWindowHost* host)
     routing_.set_output_host(host);
 }
 
-void LiveSources::show(const std::string& source, const LiveReceiver& receiver)
-{
-    routing_.set_picture(source, receiver.frame(), receiver.lost());
-}
-
 LiveReceiver* LiveSources::receiver(std::string_view source) const
 {
     const auto it = receivers_.find(source);
@@ -50,7 +45,8 @@ std::vector<std::string> LiveSources::keys() const
 
 void LiveSources::sync()
 {
-    // Each source shown, the stacks it is live on, and those it is cued on.
+    // Each source shown, the stacks it is live on, and the cue strips of those
+    // it is cued on.
     struct Shown {
         model::LiveSource source;
         std::vector<std::string> live;
@@ -68,7 +64,11 @@ void LiveSources::sync()
                 return;
             }
             auto& entry = shown.try_emplace(key, Shown{source, {}, {}}).first->second;
-            (live ? entry.live : entry.cued).push_back(stack.id());
+            if (live) {
+                entry.live.push_back(stack.id());
+            } else {
+                entry.cued.push_back(audio::cue_strip_id(stack.id()));
+            }
         };
         add(stack.program, true);
         if (stack.preview) {
@@ -112,17 +112,12 @@ void LiveSources::sync()
         [this](const std::string& key, const Shown&, const LiveReceiver& receiver) {
             // A receiver may have a picture already (a source it shares with
             // another): shown from the start, not from its next one.
-            show(key, receiver);
+            routing_.set_picture(key, receiver.frame(), receiver.lost());
         });
     // Its sound on the strip of a stack it is live on, else the cue strip of
     // one it is cued on: where it is while that still holds, else the first.
     for (const auto& [key, item] : shown) {
-        std::vector<std::string> strips = item.live;
-        if (strips.empty()) {
-            for (const auto& stack : item.cued) {
-                strips.push_back(audio::cue_strip_id(stack));
-            }
-        }
+        const auto& strips = item.live.empty() ? item.cued : item.live;
         const auto was = routing_.sound_strip(key);
         if (auto* r = receiver(key); r != nullptr) {
             routing_.route_sound(key, r->sound(),
@@ -138,7 +133,7 @@ void LiveSources::sync()
 
 void LiveSources::take_frame(const std::string& source, const LiveReceiver& receiver)
 {
-    show(source, receiver);
+    routing_.set_picture(source, receiver.frame(), receiver.lost());
     routing_.publish(true);
 }
 

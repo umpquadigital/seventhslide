@@ -1152,7 +1152,7 @@ TEST_CASE("A capture device not plugged in is waited for", "[app][live]")
                 QStringLiteral("plugged in"));
         },
         10000));
-    CHECK(facade.library_show().live_sources()->count() == 1);
+    CHECK(facade.library_show().live_sources()->keys().size() == 1);
 }
 
 TEST_CASE("Live sources are listed NDI, Capture, then DeckLink, and a DeckLink input without Desktop Video says so",
