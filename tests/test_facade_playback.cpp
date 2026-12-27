@@ -22,7 +22,6 @@
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/layout/background_fill.hpp>
 #include <seventhslide/model/action.hpp>
-#include <seventhslide/model/output_library.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
 #include <seventhslide/render/frame_rate.hpp>
 #include <seventhslide/render/output_window.hpp>
@@ -63,6 +62,7 @@ using seventhslide::session::StackSide;
 using seventhslide::test::cell;
 using seventhslide::test::centre;
 using seventhslide::test::copy_video;
+using seventhslide::test::output_id;
 
 TEST_CASE("A song whose verse order names nothing plays no slides, and the next one plays on", "[app]")
 {
@@ -2507,18 +2507,6 @@ TEST_CASE("An audio take comes in and goes back as its output's fades say",
     REQUIRE(QTest::qWaitFor([&] { return !facade.library_show().preview()->mediaPlaying(); }, 3000));
 }
 
-namespace {
-
-std::string output_id(SessionFacade& facade, const QString& name)
-{
-    const auto* oc = seventhslide::model::find_output_by_name(facade.library_show().session().outputs(),
-                                                              name.toStdString());
-    REQUIRE(oc != nullptr);
-    return oc->id;
-}
-
-}  // namespace
-
 TEST_CASE("Each output fades an audio item by its own fades", "[app][audio][transition]")
 {
     AudioFacade t;
@@ -2528,8 +2516,8 @@ TEST_CASE("Each output fades an audio item by its own fades", "[app][audio][tran
     // The room cuts; the stage brings it up over 400 ms and down over 800 ms.
     set_output_fades(facade, QStringLiteral("Main"), 0, 0);
     set_output_fades(facade, stage, 400, 800);
-    const auto main_id = output_id(facade, QStringLiteral("Main"));
-    const auto stage_id = output_id(facade, stage);
+    const auto main_id = output_id(facade, QStringLiteral("Main")).toStdString();
+    const auto stage_id = output_id(facade, stage).toStdString();
     auto& mixer = facade.library_show().mixer()->mixer();
     OutputListener main_ear(mixer, main_id);
     OutputListener stage_ear(mixer, stage_id);
@@ -2575,8 +2563,8 @@ TEST_CASE("A video's sound goes with its picture on each output, over that outpu
     set_song_transition(QStringLiteral("Main"), "fade", 800);
     set_song_transition(stage, "cut", 0);
     auto& mixer = facade.library_show().mixer()->mixer();
-    OutputListener main_ear(mixer, output_id(facade, QStringLiteral("Main")));
-    OutputListener stage_ear(mixer, output_id(facade, stage));
+    OutputListener main_ear(mixer, output_id(facade, QStringLiteral("Main")).toStdString());
+    OutputListener stage_ear(mixer, output_id(facade, stage).toStdString());
     auto* playback = facade.library_show().playback();
 
     REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("clip.mp4")));
@@ -2604,8 +2592,8 @@ TEST_CASE("A service's fades hold over each output's, and an audio file's over b
     const auto stage = add_output(facade, QStringLiteral("Stage"));
     set_output_fades(facade, QStringLiteral("Main"), 0, 0);
     set_output_fades(facade, stage, 0, 900);
-    const auto main_id = output_id(facade, QStringLiteral("Main"));
-    const auto stage_id = output_id(facade, stage);
+    const auto main_id = output_id(facade, QStringLiteral("Main")).toStdString();
+    const auto stage_id = output_id(facade, stage).toStdString();
     const auto stack = t.audio_stack.toStdString();
     const auto on = [&] { return facade.library_show().session().audio_fades_on(stack); };
     auto* library = facade.library();
@@ -2677,7 +2665,7 @@ TEST_CASE("A service's audio item is renamed and given fades of its own without 
     auto& facade = t.facade;
     t.add_tone("long.wav", 8.0);
     set_output_fades(facade, QStringLiteral("Main"), 0, 900);
-    const auto main_id = output_id(facade, QStringLiteral("Main"));
+    const auto main_id = output_id(facade, QStringLiteral("Main")).toStdString();
     const auto stack = t.audio_stack.toStdString();
     auto& show = facade.library_show();
     auto& rundown = *show.rundown();
@@ -2742,7 +2730,7 @@ TEST_CASE("A service's fades end as its library closes", "[app][audio][service][
 {
     InOwnFolder<LibrariesFacade> facade;
     set_output_fades(facade, QStringLiteral("Main"), 0, 900);
-    const auto main_id = output_id(facade, QStringLiteral("Main"));
+    const auto main_id = output_id(facade, QStringLiteral("Main")).toStdString();
     const auto stack = facade.library_show().stacks()->focusedStackId().toStdString();
     const auto on_main = [&] {
         return facade.library_show().session().audio_fades_on(stack).at(main_id);
@@ -2793,7 +2781,7 @@ TEST_CASE("Play and Pause fade an audio item when its fades say so", "[app][audi
     AudioFacade t;
     auto& facade = t.facade;
     t.add_tone("long.wav", 8.0);
-    const auto main_id = output_id(facade, QStringLiteral("Main"));
+    const auto main_id = output_id(facade, QStringLiteral("Main")).toStdString();
     const auto stack = t.audio_stack.toStdString();
     auto* playback = facade.library_show().playback();
     auto& mixer = facade.library_show().mixer()->mixer();

@@ -93,6 +93,15 @@ inline QString first_output_id(const app::SessionFacade& facade)
     return QString::fromStdString(facade.library_show().session().outputs().front().id);
 }
 
+/// The id of ``facade``'s output called ``name``.
+inline QString output_id(app::SessionFacade& facade, const QString& name)
+{
+    const auto id =
+        facade.library_show().outputSettings()->getOutputSettings(name).value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(id.isEmpty());
+    return id;
+}
+
 /// What the open service's rundown gives for ``role`` in row ``row``.
 inline QVariant rundown_row(app::SessionFacade& facade, int row, int role)
 {

@@ -46,6 +46,7 @@ using seventhslide::test::laid_out;
 using seventhslide::test::need;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::open_on_first_display;
+using seventhslide::test::output_id;
 using seventhslide::test::qml_object;
 using seventhslide::test::scrolled_to;
 using seventhslide::test::type_text;
@@ -603,10 +604,8 @@ TEST_CASE_METHOD(HostedFacade,
 {
     // Another output's window is on the display the menu lists first.
     const QString foldback = QStringLiteral("Foldback");
-    auto* settings = facade.library_show().outputSettings();
-    REQUIRE_FALSE(settings->createOutput(foldback).contains(QStringLiteral("error")));
-    const QString user = open_on_first_display(
-        host, settings->getOutputSettings(foldback).value(QStringLiteral("id")).toString());
+    REQUIRE_FALSE(facade.library_show().outputSettings()->createOutput(foldback).contains(QStringLiteral("error")));
+    const QString user = open_on_first_display(host, output_id(facade, foldback));
     const auto display = seventhslide::app::display_rows(host).front().toMap();
     const QString title = display.value(QStringLiteral("label")).toString();
     OperatorUi ui(facade);
