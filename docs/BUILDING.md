@@ -300,13 +300,15 @@ three, or:
 ```bash
 cmake --preset linux-ci -DCMAKE_GLOBAL_AUTOGEN_TARGET=ON -DCMAKE_AUTOGEN_ORIGIN_DEPENDS=OFF
 cmake --build build --target autogen seventhslide_wayland_protocols
-python3 tools/clang_tidy.py                  # every source
-python3 tools/clang_tidy.py src/app/x.cpp    # one file
+run-clang-tidy-20 -p build -j 4 -quiet \
+  -header-filter="^$PWD/(src|tests)/" "^$PWD/(src|tests)/"    # every source
+clang-tidy-20 -p build --quiet \
+  --header-filter="^$PWD/(src|tests)/" src/app/x.cpp          # one file
 ```
 
 Leave out `seventhslide_wayland_protocols` if your build has no Wayland
-support. Each clang-tidy process can use close to 1 GB of memory; the script
-runs four at a time unless given `-j`.
+support. Each clang-tidy process can use close to 1 GB of memory: `-j` says how
+many run at once.
 
 ## Releases
 
