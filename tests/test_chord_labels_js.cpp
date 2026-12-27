@@ -6,46 +6,31 @@
 
 #include "js_probe.hpp"
 
-#include <QString>
-#include <QVariant>
-#include <QVariantMap>
-
-using seventhslide::test::run_js;
+using seventhslide::test::check_js;
 
 TEST_CASE("ChordLabels.js: a label moves along only where it would run into the one before",
           "[ui][chords]")
 {
-    const QVariantMap r = run_js(R"(
+    check_js(R"(
 QtObject {
     function run() {
-        return {
-            none: ChordLabels.place([], 4).join(","),
+        const places = (marks, gap) => ChordLabels.place(marks, gap).join(",")
+        return [
+            ["none", ChordLabels.place([], 4).length, 0],
             // Far enough apart: each over its own character.
-            apart: ChordLabels.place([{ x: 0, y: 0, width: 10 }, { x: 30, y: 0, width: 10 }], 4)
-                .join(","),
+            ["apart", places([{ x: 0, y: 0, width: 10 }, { x: 30, y: 0, width: 10 }], 4), "0,30"],
             // A wide label pushes the next one a gap past its end, and that
             // one the next.
-            crowded: ChordLabels.place([{ x: 0, y: 0, width: 20 }, { x: 5, y: 0, width: 20 },
-                                        { x: 30, y: 0, width: 5 }], 4).join(","),
+            ["crowded", places([{ x: 0, y: 0, width: 20 }, { x: 5, y: 0, width: 20 },
+                                { x: 30, y: 0, width: 5 }], 4), "0,24,48"],
             // A label that starts a line is over its character, however far
             // the line above ran.
-            newLine: ChordLabels.place([{ x: 0, y: 0, width: 80 }, { x: 10, y: 20, width: 5 }], 4)
-                .join(","),
+            ["newLine", places([{ x: 0, y: 0, width: 80 }, { x: 10, y: 20, width: 5 }], 4), "0,10"],
             // Within 1.5 is the same line.
-            sameLine: ChordLabels.place([{ x: 0, y: 10, width: 20 }, { x: 5, y: 11.4, width: 5 }], 5)
-                .join(","),
-            nextLine: ChordLabels.place([{ x: 0, y: 10, width: 20 }, { x: 5, y: 11.5, width: 5 }], 5)
-                .join(",")
-        }
+            ["sameLine", places([{ x: 0, y: 10, width: 20 }, { x: 5, y: 11.4, width: 5 }], 5), "0,25"],
+            ["nextLine", places([{ x: 0, y: 10, width: 20 }, { x: 5, y: 11.5, width: 5 }], 5), "0,5"]
+        ]
     }
 }
 )");
-    const auto text = [&r](const char* key) { return r.value(QLatin1String(key)).toString(); };
-
-    CHECK(text("none").isEmpty());
-    CHECK(text("apart") == QStringLiteral("0,30"));
-    CHECK(text("crowded") == QStringLiteral("0,24,48"));
-    CHECK(text("newLine") == QStringLiteral("0,10"));
-    CHECK(text("sameLine") == QStringLiteral("0,25"));
-    CHECK(text("nextLine") == QStringLiteral("0,5"));
 }
