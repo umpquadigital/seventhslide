@@ -2,17 +2,11 @@
 
 // When each advancing stack of a session next moves.
 //
-// A stack whose auto-advance is on (Session::auto_advance) steps once each
-// interval, and the time of what came in counts from the end of its
-// transition (Session::transition_ms_on): a five-second slide is five
-// seconds at full strength. The clock keeps each stack's deadline and runs
-// the steps that are due. It reads no clock of its own: times are
-// milliseconds on a steady clock its driver reads, so a change to the wall
-// clock neither moves a slide early nor holds it, and a test runs hours of
-// slides at once.
-//
-// One clock per show, which whatever works the show drives: the operator's
-// StackController, or a schedule playing the show.
+// What comes in has its whole interval from the end of its transition
+// (Session::transition_ms_on): a five-second slide is five seconds at full
+// strength. Times are milliseconds on a steady clock the driver reads, so a
+// change to the wall clock neither moves a slide early nor holds it, and a
+// test runs hours of slides at once.
 
 #include "seventhslide/session/auto_advance.hpp"
 

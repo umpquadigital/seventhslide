@@ -90,7 +90,6 @@ struct LibraryFile {
 /// uid is.
 [[nodiscard]] std::string new_own_media_owner();
 
-/// ``owner``'s folder.
 [[nodiscard]] std::filesystem::path own_media_dir(const std::filesystem::path& media_root,
                                                   std::string_view owner);
 

@@ -1,11 +1,8 @@
 #pragma once
 
-// The look one output paints for one theme selection.
-//
-// A text theme's design is its element model; a background theme is a fill.
-// Resolve reads those once, fits the elements to the output's canvas, and
-// lands the body boxes, media rectangles and behaviour flags here. Layout and
-// the scene builder read this struct; they do not search the element list.
+// The look one output paints for one theme selection. Resolve reads the text
+// theme and the background theme once and fits the elements to the output's
+// canvas; layout and the scene builder read this struct.
 
 #include "seventhslide/canvas/box.hpp"
 #include "seventhslide/canvas/property_value.hpp"
@@ -140,14 +137,10 @@ struct ResolvedTheme {
 };
 
 /**
- * The theme ``oc`` paints for ``sel``.
- *
- * Text-theme behaviour and the element model come from the resolved text
- * theme; the fill comes from the resolved background theme. Missing themes
- * leave the struct defaults, and a text theme with no element model, or one
- * the content needs whose id names nothing, paints the stock design. Content
- * that takes no text theme (``theme_needs``) has no elements at all. Elements
- * are fitted to ``oc``'s canvas here, once. ``ids`` is what
+ * The theme ``oc`` paints for ``sel``. Missing themes leave the struct
+ * defaults, and a text theme with no element model, or one the content needs
+ * whose id names nothing, paints the stock design. Content that takes no text
+ * theme (``theme_needs``) has no elements at all. ``ids`` is what
  * ``resolve_theme_ids`` gives for ``oc`` and ``sel``.
  */
 [[nodiscard]] ResolvedTheme resolve_theme(const model::OutputConfig& oc,

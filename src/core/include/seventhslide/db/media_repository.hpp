@@ -103,7 +103,6 @@ public:
     /// Filenames linked anywhere in the folder tree rooted at ``id``. Read-only.
     [[nodiscard]] std::vector<std::string> list_folder_tree_filenames(MediaKind kind,
                                                                       std::int64_t id);
-    /// Every filename currently linked in any folder of this kind.
     [[nodiscard]] std::unordered_set<std::string> list_linked_filenames(MediaKind kind);
 
     // --- folder items ---
@@ -119,7 +118,6 @@ public:
     void reorder_folder_items(MediaKind kind,
                               std::int64_t folder_id,
                               const std::vector<std::int64_t>& ordered_item_ids);
-    /// Remove every link to ``filename`` from ``kind``'s folders.
     void unlink_filename_from_folders(MediaKind kind, std::string_view filename);
     /// Unlink ``filename`` from all folders, then optionally link into ``folder_id``.
     /// ``folder_id`` nullopt = leave loose (root). A hidden file is shown again.

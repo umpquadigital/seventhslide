@@ -96,7 +96,6 @@ struct Cue {
     [[nodiscard]] bool operator==(const Cue&) const noexcept = default;
 };
 
-/// ``cue``'s Bible verse, or nullopt when it has none.
 [[nodiscard]] std::optional<parse::VerseRef> cue_verse_ref(const Cue& cue);
 
 /// What ``cue`` is labelled by on the controller and grouped by in
@@ -113,7 +112,6 @@ struct CueSections {
     /// Parallel to ``cues``: the index in ``codes`` of each cue's section.
     std::vector<int> cue_section;
 
-    /// True when cue ``cue`` is the first of its section.
     [[nodiscard]] bool starts_section(int cue) const noexcept
     {
         const auto i = static_cast<std::size_t>(cue);

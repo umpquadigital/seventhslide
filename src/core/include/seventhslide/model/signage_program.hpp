@@ -77,7 +77,6 @@ struct SignageProgram {
 /// Whether ``id`` can be a program output's id: 32 lower-case hex digits, as
 /// a record's uid is.
 [[nodiscard]] bool is_program_output_id(std::string_view id) noexcept;
-/// A fresh, random program output id.
 [[nodiscard]] std::string new_program_output_id();
 
 } // namespace seventhslide::model

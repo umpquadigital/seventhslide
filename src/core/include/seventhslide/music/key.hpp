@@ -105,7 +105,6 @@ enum class Spelling : std::uint8_t {
 /// octaves (0 among them) leaves ``key`` as it was.
 [[nodiscard]] Key transposed_key(const Key& key, int semitones, Spelling ties) noexcept;
 
-/// What ``guess_key`` thinks.
 struct KeyGuess {
     Key key;
     /// The share of the chords that belong to ``key``, from 0 to 1.

@@ -1,11 +1,8 @@
 #pragma once
 
 // The body options of a theme element (theme_elements.hpp's BodyOptions), each
-// stated once: its key, which is its name in the designer too, the binding
-// whose body stores it, its kind and range, and what it does. Storing and
-// reading an element, carrying it onto another canvas, the designer's
-// properties and the boxes a resolved theme paints all read these rows, so a
-// new option is one row.
+// stated once: whatever stores, reads, scales or edits them goes by these
+// rows.
 
 #include "seventhslide/canvas/property_value.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"

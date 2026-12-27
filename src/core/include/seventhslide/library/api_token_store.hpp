@@ -110,7 +110,6 @@ public:
     /// The token whose secret is ``secret``; none for one that is not a
     /// token's (unknown, revoked). Looked up by digest.
     [[nodiscard]] std::optional<ApiToken> find(std::string_view secret) const;
-    /// The token ``id``; none when there is none.
     [[nodiscard]] std::optional<ApiToken> find_id(std::string_view id) const;
 
     /// Token ``id`` was used at ``now`` (ISO 8601, UTC). In memory only.

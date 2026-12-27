@@ -32,7 +32,6 @@ inline constexpr ThemeKind k_theme_kinds[] = {
 [[nodiscard]] std::string_view to_string(ThemeKind kind) noexcept;
 [[nodiscard]] std::optional<ThemeKind> parse_theme_kind(std::string_view raw) noexcept;
 
-/// The kind of text theme ``category`` takes.
 [[nodiscard]] constexpr ThemeKind text_kind_of(ThemeCategory category) noexcept
 {
     switch (category) {

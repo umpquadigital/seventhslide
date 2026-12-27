@@ -72,7 +72,6 @@ struct SongSheet {
 /// current arrangement plays the song's own order (``verse_order``).
 [[nodiscard]] std::string sheet_play_order(const model::Song& song, std::string_view arrangement_id = {});
 
-/// Whether ``song``'s lyrics hold any chord.
 [[nodiscard]] bool song_has_chords(const model::Song& song);
 
 /// A chord's label (``layout::ChordCell::chord``) as a sheet prints it: the

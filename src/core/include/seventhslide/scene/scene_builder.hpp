@@ -223,13 +223,11 @@ struct SceneObjectVideo {
 void apply_scene_blank(SceneFrame& frame, bool blank_backgrounds = false);
 
 /**
- * Wrap one bible slide's text into the visual rows paint will draw.
- *
- * The single owner of bible text -> rows: the audience frame and the theme
- * editor's preview both go through here, so the box the editor shows is the box
- * the audience gets. ``citations`` is the slide's ``BibleSlide::citations``: the
- * markers rows budget for and style, none where verse numbers are hidden.
- * ``measurer`` may be null (no wrap - one row per newline).
+ * Wrap one bible slide's text into the visual rows paint will draw, for the
+ * audience frame and the theme editor's preview alike. ``citations`` is the
+ * slide's ``BibleSlide::citations``: the markers rows budget for and style,
+ * none where verse numbers are hidden. ``measurer`` may be null (no wrap - one
+ * row per newline).
  */
 [[nodiscard]] SceneTextContent build_bible_text_content(std::string_view slide_text,
                                                         const std::vector<std::string>& citations,

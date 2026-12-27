@@ -1,10 +1,5 @@
 #pragma once
 
-// Draft theme + undo + selection. QML is chrome over these commands.
-// Everything both canvas editors do lives in canvas::ObjectEditor; this adds
-// design contexts, element bindings, and the theme-wide edits (its style,
-// name and tags).
-
 #include "seventhslide/canvas/object_editor.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/geom/canvas.hpp"

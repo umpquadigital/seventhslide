@@ -53,7 +53,6 @@ struct ReleaseFile {
     std::int64_t size = 0;
 };
 
-/// One published release.
 struct Release {
     Version version;
     std::string tag;
@@ -67,7 +66,6 @@ struct Release {
     std::string notes;
     std::vector<ReleaseFile> files;
 
-    /// The file called ``name``, or nullptr.
     [[nodiscard]] const ReleaseFile* file(std::string_view name) const;
 };
 

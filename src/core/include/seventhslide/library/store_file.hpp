@@ -24,7 +24,6 @@
 
 namespace seventhslide::library {
 
-/// What a read of a ``StoreFile`` found.
 struct StoreFileRead {
     enum class State {
         /// Not there: nothing kept yet.
@@ -33,7 +32,6 @@ struct StoreFileRead {
         Unreadable,
         /// Read, but not what the file holds.
         Damaged,
-        /// Read.
         Read,
     };
 
@@ -94,7 +92,6 @@ public:
     /// write is refused.
     [[nodiscard]] bool refusing() const noexcept;
 
-    /// Whether the file has been read.
     [[nodiscard]] bool has_read() const noexcept { return last_.has_value(); }
 
     /// What is wrong with the file, for telling the operator once: what the

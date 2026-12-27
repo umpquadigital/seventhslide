@@ -38,7 +38,6 @@ inline constexpr CanvasPreset k_canvas_presets[] = {
 /// The preset's whole name, its shape after it: "1080p 16:9", "1080p Vertical".
 [[nodiscard]] std::string canvas_preset_title(const CanvasPreset& preset);
 
-/// The preset that is exactly ``size``, or null.
 [[nodiscard]] const CanvasPreset* find_canvas_preset(CanvasSize size) noexcept;
 
 /// ``size``'s shape as a ratio: its usual name when it is exactly one

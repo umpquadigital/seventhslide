@@ -138,7 +138,6 @@ struct ThemeMutationResult {
 
 inline constexpr std::string_view k_theme_bg_url_prefix = "/static/theme_backgrounds/";
 
-/// Where owned theme assets live under ``media_dir``.
 [[nodiscard]] std::filesystem::path theme_assets_dir(const std::filesystem::path& media_dir);
 
 /// ``bg`` (background image) or ``bg_video``.

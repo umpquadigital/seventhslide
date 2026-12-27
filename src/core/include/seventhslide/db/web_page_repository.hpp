@@ -12,7 +12,6 @@
 
 namespace seventhslide::db {
 
-/// Web pages, filed in folders (``FolderedRepository``).
 class WebPageRepository : public FolderedRepository {
 public:
     explicit WebPageRepository(Database& db)

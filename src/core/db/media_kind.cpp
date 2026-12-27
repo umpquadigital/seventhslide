@@ -19,7 +19,6 @@ constexpr std::array<std::string_view, 10> k_audio_extensions = {
 
 constexpr std::uintmax_t k_mib = 1024ull * 1024ull;
 
-/// What a kind has of its own.
 struct KindRow {
     MediaTables tables;
     std::string_view subdir;

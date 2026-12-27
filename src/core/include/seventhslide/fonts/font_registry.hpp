@@ -18,7 +18,6 @@
 
 namespace seventhslide::fonts {
 
-/// One face of a family.
 struct FontFaceEntry {
     bool bold = false;
     bool italic = false;
@@ -39,7 +38,6 @@ using FontIndex = std::unordered_map<std::string, std::vector<FontFaceEntry>>;
                                                bool want_bold,
                                                bool want_italic);
 
-/// Where a font came from.
 enum class FontSource : std::uint8_t { Library, StandIn };
 
 /// The file a family names.
