@@ -97,6 +97,7 @@ using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_named;
 using seventhslide::test::visible_text_under;
+using seventhslide::test::wait_for_text;
 using seventhslide::test::wait_until;
 using namespace seventhslide::test::ui;
 
@@ -282,17 +283,14 @@ TEST_CASE("The controller says what live needs that is still on its way", "[ui][
     auto* note = notes().front();
     // Its lines have their width once the note is laid out, a frame after it
     // shows; until then none of them counts as visible.
-    CHECK(QTest::qWaitFor([&] {
-        return visible_text_under(note, QStringLiteral("Live uses a file that is not on this computer. "
-                                                       "It shows once it has come."))
-               != nullptr;
-    }));
+    wait_for_text(note, QStringLiteral("Live uses a file that is not on this computer. "
+                                       "It shows once it has come."));
     CHECK(visible_text_under(note, QStringLiteral("a.png")) != nullptr);
     CHECK(visible_text_under(note, QStringLiteral("Downloading 25%")) != nullptr);
 
     // Paused for what is live: it says so, and how to let it come.
     facade.media()->set_sync_paused(true);
-    REQUIRE(wait_until([&] { return visible_text_under(note, QStringLiteral("Paused at 25%")) != nullptr; }, 5000));
+    wait_for_text(note, QStringLiteral("Paused at 25%"));
     const auto says_paused = [&] {
         return std::ranges::any_of(visible_items_of(note, "QQuickText"), [](const QQuickItem* text) {
             return text->property("text").toString().contains(QStringLiteral("Pause during services"));
@@ -302,9 +300,7 @@ TEST_CASE("The controller says what live needs that is still on its way", "[ui][
 
     // On no computer connected: it says so, and promises nothing.
     facade.media()->set_arrivals({{"images/a.png", {FileArrival::State::Nowhere, 0, 0}}});
-    REQUIRE(wait_until([&] {
-        return visible_text_under(note, QStringLiteral("Missing on every computer connected")) != nullptr;
-    }));
+    wait_for_text(note, QStringLiteral("Missing on every computer connected"));
     CHECK(visible_text_under(note, QStringLiteral("Live uses a file that is not on this computer.")) != nullptr);
     CHECK_FALSE(says_paused());
 
@@ -356,8 +352,7 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     // The bar says so, and goes to where it is put right.
     QObject* dialog = ui.find_component("AppSettingsDialog");
     auto* bar = need(qobject_cast<QQuickItem*>(ui.find_component("AppBar")));
-    REQUIRE(wait_until([&] { return visible_text_under(bar, QStringLiteral("1 font missing")) != nullptr; }, 5000));
-    click(ui.window(), centre_of(need(visible_text_under(bar, QStringLiteral("1 font missing")))));
+    click(ui.window(), centre_of(wait_for_text(bar, QStringLiteral("1 font missing"))));
     REQUIRE(wait_until([&] {
         return dialog->property("open").toBool()
                && dialog->property("tab").toString() == QStringLiteral("fonts")
@@ -1597,16 +1592,14 @@ TEST_CASE("Service panel: Edit is a menu of the item and its stack, once there a
 
     const auto editor_open = [&] { return open_dialog(ui.window(), "SongEditDialog") != nullptr; };
     click(ui.window(), centre_of(edit));
-    REQUIRE(wait_until([&] { return shown("Edit item") != nullptr; }, 5000));
-    click(ui.window(), centre_of(shown("Edit item")));
+    click(ui.window(), centre_of(wait_for_text(content, QStringLiteral("Edit item"))));
     REQUIRE(wait_until(editor_open, 5000));
     call(ui.built_component("SongEditDialog"), "close");
     REQUIRE(wait_until([&] { return !editor_open(); }, 5000));
 
     click(ui.window(), centre_of(edit));
-    REQUIRE(wait_until([&] { return shown("Edit stack") != nullptr; }, 5000));
-    click(ui.window(), centre_of(shown("Edit stack")));
-    REQUIRE(wait_until([&] { return shown("Send to") != nullptr; }, 5000));
+    click(ui.window(), centre_of(wait_for_text(content, QStringLiteral("Edit stack"))));
+    wait_for_text(content, QStringLiteral("Send to"));
     CHECK(shown("Edit stack") == nullptr);
     // The menu's row, not the Audio Mixer's strip of the same name.
     QQuickItem* side_row = nullptr;
@@ -1626,8 +1619,7 @@ TEST_CASE("Service panel: Edit is a menu of the item and its stack, once there a
     const int audio_row = items->rowCount() - 1;
     select(audio_row);
     click(ui.window(), centre_of(edit));
-    REQUIRE(wait_until([&] { return shown("Edit item") != nullptr; }, 5000));
-    click(ui.window(), centre_of(shown("Edit item")));
+    click(ui.window(), centre_of(wait_for_text(content, QStringLiteral("Edit item"))));
     auto* card = need(qobject_cast<QQuickItem*>(OperatorUi::component_under(panel, "AudioFileDialog")));
     REQUIRE(wait_until([&] {
         return card->property("open").toBool()
@@ -1646,8 +1638,7 @@ TEST_CASE("Service panel: Edit is a menu of the item and its stack, once there a
     select(4);
     REQUIRE(edit->isEnabled());
     click(ui.window(), centre_of(edit));
-    REQUIRE(wait_until([&] { return shown("Edit item") != nullptr; }, 5000));
-    CHECK_FALSE(shown("Edit item")->isEnabled());
+    CHECK_FALSE(wait_for_text(content, QStringLiteral("Edit item"))->isEnabled());
     CHECK(shown("Edit stack")->isEnabled());
     QTest::keyClick(ui.window(), Qt::Key_Escape);
     REQUIRE(wait_until([&] { return shown("Edit item") == nullptr; }, 5000));
@@ -1709,7 +1700,7 @@ TEST_CASE("Service panel: an open service with nothing in it says so, and no ser
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) >= 0);
     REQUIRE(rundown->serviceId() >= 0);
     CHECK(visible_qml_items_of(list, "EmptyListNote").size() == 1);
-    CHECK(wait_until([&] { return visible_text_under(list, QStringLiteral("Nothing here yet")) != nullptr; }, 5000));
+    wait_for_text(list, QStringLiteral("Nothing here yet"));
 }
 
 TEST_CASE("Service Settings: Export saves the service as the kind picked, and tells a failure "
@@ -1763,8 +1754,7 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
 
     // Images: the output they are shown on is asked for too.
     REQUIRE(state->setProperty("kind", QStringLiteral("images")));
-    REQUIRE(wait_until(
-        [&] { return visible_text_under(root, QStringLiteral("Slides as shown on")) != nullptr; }, 5000));
+    wait_for_text(root, QStringLiteral("Slides as shown on"));
     CHECK(export_to(facade.path / "images.zip").isEmpty());
     {
         std::string why;
@@ -1817,7 +1807,7 @@ TEST_CASE("Services: New makes a service and opens its settings, the cursor in i
     QObject* state = need_qml_object(dialog, "ServicesState");
     call(dialog, "showPage", QStringLiteral("services"));
     auto* sheet = qobject_cast<QQuickItem*>(dialog);
-    REQUIRE(wait_until([&] { return visible_text_under(sheet, QStringLiteral("No services yet")) != nullptr; }, 5000));
+    wait_for_text(sheet, QStringLiteral("No services yet"));
 
     call(state, "createService");
     // Service Settings opens on it, and then puts the caret in its title.
@@ -2095,10 +2085,9 @@ TEST_CASE("Settings > Outputs opens an output's settings over Settings", "[ui][s
     QObject* output = ui.find_component("OutputEditDialog");
 
     const QString name = QString::fromStdString(facade.library_show().session().primary_output()->name);
-    REQUIRE(wait_until([&] { return visible_text_under(settings, name) != nullptr; }, 5000));
     // The main window shows the output's name too; this is the page's row. A
     // click picks it; a double click opens it.
-    QQuickItem* row = need(visible_text_under(settings, name));
+    QQuickItem* row = wait_for_text(settings, name);
     click(ui.window(), centre_of(row));
     CHECK_FALSE(output->property("open").toBool());
     QTest::mouseDClick(ui.window(), Qt::LeftButton, {}, centre_of(row));
@@ -2203,7 +2192,7 @@ TEST_CASE("Settings > Bibles follows the translations as they come and go", "[ui
     SampleFacade facade;
     OperatorUi ui(facade);
     QQuickItem* settings = ui.open_settings("bibles");
-    REQUIRE(wait_until([&] { return visible_text_under(settings, QStringLiteral("Sample Bible")) != nullptr; }, 5000));
+    wait_for_text(settings, QStringLiteral("Sample Bible"));
     CHECK(visible_text_under(settings, QStringLiteral("No Bibles imported")) == nullptr);
 
     // Deleting the only one leaves the empty page, not an empty list.
@@ -2252,7 +2241,7 @@ TEST_CASE("Settings > Bibles: abbreviation and search", "[ui][settings]")
     // Renaming it out of the search shows "No matches", not an empty list.
     REQUIRE(state->setProperty("bibleSearchText", QStringLiteral("sample")));
     call(state, "renameBible", id, QStringLiteral("Other Bible"));
-    REQUIRE(wait_until([&] { return visible_text_under(settings, QStringLiteral("No matches")) != nullptr; }, 5000));
+    wait_for_text(settings, QStringLiteral("No matches"));
 }
 
 TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings]")
@@ -2388,9 +2377,9 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
 
     QQuickItem* settings = ui.open_settings("remote");
     QObject* state = need_qml_object(settings, "SettingsRemoteState");
-    REQUIRE(wait_until([&] { return visible_text_under(settings, QStringLiteral("API tokens")) != nullptr; }));
+    wait_for_text(settings, QStringLiteral("API tokens"));
     // The table's note is laid out a frame after its heading.
-    CHECK(wait_until([&] { return visible_text_under(settings, QStringLiteral("No tokens")) != nullptr; }, 5000));
+    wait_for_text(settings, QStringLiteral("No tokens"));
 
     // While the API is off, the web remote shows off and cannot be turned
     // on; its own value waits for the API.
@@ -2406,8 +2395,7 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
     auto* remote = need(state->property("remote").value<seventhslide::app::RemoteController*>());
     REQUIRE(remote->makeToken(QStringLiteral("Lobby captions"), {QStringLiteral("control")})
                 .contains(QStringLiteral("secret")));
-    REQUIRE(wait_until(
-        [&] { return visible_text_under(settings, QStringLiteral("Lobby captions")) != nullptr; }, 5000));
+    wait_for_text(settings, QStringLiteral("Lobby captions"));
     CHECK(visible_text_under(settings, QStringLiteral("Control")) != nullptr);
     CHECK(visible_text_under(settings, QStringLiteral("Never")) != nullptr);
     CHECK(visible_text_under(settings, QStringLiteral("No tokens")) == nullptr);
@@ -2506,7 +2494,7 @@ TEST_CASE("Settings > Remote & API's New token shows the token it makes once, th
     REQUIRE(store->list().size() == 1);
     // It may do what was switched on, and no more.
     CHECK(store->list().front().scopes == std::vector<std::string>{"read", "library", "setup"});
-    REQUIRE(wait_until([&] { return visible_text_under(code, secret) != nullptr; }, 5000));
+    wait_for_text(code, secret);
     CHECK(visible_text_under(code, QStringLiteral("Close")) != nullptr);
     CHECK(visible_text_under(code, QStringLiteral("Make")) == nullptr);
     CHECK(visible_text_under(code, QStringLiteral("Cancel")) == nullptr);
@@ -2526,7 +2514,7 @@ TEST_CASE("Settings > Remote & API's New token shows the token it makes once, th
     CHECK(name->isVisible());
     CHECK_FALSE(library->property("checked").toBool());
     CHECK_FALSE(card->property("acceptEnabled").toBool());
-    REQUIRE(wait_until([&] { return visible_text_under(card, QStringLiteral("Make")) != nullptr; }, 5000));
+    wait_for_text(card, QStringLiteral("Make"));
     CHECK(visible_text_under(card, secret) == nullptr);
     CHECK(store->list().size() == 1);
 }

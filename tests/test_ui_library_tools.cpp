@@ -88,6 +88,7 @@ using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_named;
 using seventhslide::test::visible_text_under;
+using seventhslide::test::wait_for_text;
 using seventhslide::test::wait_until;
 using namespace seventhslide::test::ui;
 
@@ -489,8 +490,7 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
     };
     REQUIRE(wait_until([&] { return selected("2 of 3"); }, 5000));
     // The rows come once the list has laid out the files read.
-    REQUIRE(seventhslide::test::wait_until(
-        [&] { return visible_text_under(list, QStringLiteral("Sunday set.pro")) != nullptr; }));
+    wait_for_text(list, QStringLiteral("Sunday set.pro"));
     REQUIRE(visible_text_under(list, QStringLiteral("ProPresenter 7")) != nullptr);
     REQUIRE(visible_text_under(list, QStringLiteral("Format not supported")) != nullptr);
     REQUIRE(visible_text_under(list, QStringLiteral("ChordPro")) != nullptr);
@@ -1273,12 +1273,9 @@ TEST_CASE("A media tab's empty text goes when a file arrives in either view",
         OperatorUi ui(facade);
         QObject* panel = ui.find_component("LibraryPanel");
         call(panel, "selectTab", 5);
-        REQUIRE(wait_until([&] {
-            return visible_text_under(ui.window()->contentItem(), QStringLiteral("No audio"))
-                   != nullptr;
-        }));
-        (void)browser_of(panel, "isAudio");  // it is there
         auto* content = ui.window()->contentItem();
+        wait_for_text(content, QStringLiteral("No audio"));
+        (void)browser_of(panel, "isAudio");  // it is there
 
         const auto src = dir.path / "hymn.mp3";
         std::ofstream(src) << "x";
@@ -1300,11 +1297,8 @@ TEST_CASE("The Bibles tab stops saying none are imported once one is",
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
     call(panel, "selectTab", 2);
-    REQUIRE(wait_until([&] {
-        return visible_text_under(ui.window()->contentItem(), QStringLiteral("No Bibles imported"))
-               != nullptr;
-    }));
     auto* content = ui.window()->contentItem();
+    wait_for_text(content, QStringLiteral("No Bibles imported"));
 
     const seventhslide::model::BibleVerse verse{.book = "John", .chapter = 3, .verse_num = 16,
                                                 .text = "For God so loved the world"};
@@ -1340,8 +1334,7 @@ TEST_CASE("The translation menu offers the Bibles switched on", "[ui][library-to
 
     REQUIRE(bibles.setBibleEnabled(alpha, false).isEmpty());
     REQUIRE(bibles.setBibleEnabled(gamma, false).isEmpty());
-    CHECK(wait_until(
-        [&] { return visible_text_under(content, QStringLiteral("Every Bible is switched off")) != nullptr; }, 5000));
+    wait_for_text(content, QStringLiteral("Every Bible is switched off"));
 }
 
 TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
