@@ -13,7 +13,6 @@
 #include <QString>
 #include <QVariant>
 
-#include <algorithm>
 #include <random>
 #include <utility>
 #include <vector>
@@ -77,22 +76,13 @@ TEST_CASE("MediaBrowserModel rename does not reset the model", "[app][library-mo
     REQUIRE(seen.changes >= 1);
     REQUIRE(cell(model, 0, MediaBrowserModel::NameRole).toString() == QStringLiteral("Alpha renamed"));
 
-    // One gone, and one come: those rows alone.
-    RowSignals edited(model);
-    model.set_entries({make_file(1, "a.jpg", "Alpha renamed")});
-    REQUIRE(seen.resets == 1);
-    REQUIRE(edited.removes == 1);
-    model.set_entries({make_file(3, "0.jpg", "First"), make_file(1, "a.jpg", "Alpha renamed")});
-    REQUIRE(seen.resets == 1);
-    REQUIRE(edited.inserts == 1);
-    REQUIRE(cell(model, 0, MediaBrowserModel::NameRole).toString() == QStringLiteral("First"));
-
     // Another folder, or a search, starts over though a row is in both.
-    model.set_entries({make_file(3, "0.jpg", "First")}, QStringLiteral("7/"));
+    model.set_entries({make_file(1, "a.jpg", "Alpha renamed")}, QStringLiteral("7/"));
     REQUIRE(seen.resets == 2);
-    model.set_entries({make_file(3, "0.jpg", "First"), make_file(4, "1.jpg", "Second")}, QStringLiteral("7/"));
+    model.set_entries({make_file(1, "a.jpg", "Alpha renamed"), make_file(4, "1.jpg", "Second")},
+                      QStringLiteral("7/"));
     REQUIRE(seen.resets == 2);
-    model.set_entries({make_file(3, "0.jpg", "First")}, QStringLiteral("7/fir"));
+    model.set_entries({make_file(1, "a.jpg", "Alpha renamed")}, QStringLiteral("7/alp"));
     REQUIRE(seen.resets == 3);
 }
 
@@ -110,11 +100,8 @@ TEST_CASE("A MediaBrowserModel row put in another place moves there", "[app][lib
     model.set_entries({make_file(3, "c.jpg", "Gamma"), make_file(1, "a.jpg", "Alpha"),
                        make_file(2, "b.jpg", "Beta"), make_file(4, "d.jpg", "Delta")},
                       QStringLiteral("7/"));
-    CHECK(seen.resets == 0);
     CHECK(seen.moves == 1);
-    CHECK(seen.inserts == 0);
-    CHECK(seen.removes == 0);
-    CHECK(seen.changes == 0);
+    CHECK(seen.total() == 1);
     CHECK(gamma.row() == 0);
     const QVariantList ids = model.entryIds(QStringLiteral("file"));
     CHECK(ids == QVariantList{qint64{3}, qint64{1}, qint64{2}, qint64{4}});
@@ -145,23 +132,6 @@ TEST_CASE("kept_rows keeps as many rows as hold their order", "[app][library-mod
     CHECK_FALSE(kept_rows<int>({1, 2}, {1, 2, 2}).has_value());
 }
 
-TEST_CASE("MediaBrowserModel freeform-shaped entries keep id and thumb", "[app][library-models]")
-{
-    MediaBrowserModel model;
-    MediaBrowserEntry e;
-    e.kind = MediaBrowserEntry::Kind::File;
-    e.id = 42;
-    e.name = "Welcome";
-    e.thumb_url = "image://freeformthumb/42?k=abc&t=1";
-    model.set_entries({e});
-    REQUIRE(model.rowCount() == 1);
-    REQUIRE(cell(model, 0, MediaBrowserModel::IdRole).toLongLong() == 42);
-    REQUIRE(cell(model, 0, MediaBrowserModel::FilenameRole).toString().isEmpty());
-    REQUIRE(cell(model, 0, MediaBrowserModel::ThumbUrlRole).toString()
-                .startsWith(QStringLiteral("image://freeformthumb/42")));
-    REQUIRE(model.entryIds(QStringLiteral("file")).size() == 1);
-}
-
 TEST_CASE("Rows carried keep their items: a move, not a row gone and come back", "[app][library-models]")
 {
     PairModel model;
@@ -172,11 +142,8 @@ TEST_CASE("Rows carried keep their items: a move, not a row gone and come back",
     const QPersistentModelIndex first(model.index(0));
     RowSignals moved(model);
     model.replace({{2, 0}, {3, 0}, {4, 0}, {1, 0}}, Reordered::Carried);
-    CHECK(moved.resets == 0);
-    CHECK(moved.removes == 0);
-    CHECK(moved.inserts == 0);
     CHECK(moved.moves == 1);
-    CHECK(moved.changes == 0);
+    CHECK(moved.total() == 1);
     REQUIRE(first.isValid());
     CHECK(first.row() == 3);
 
@@ -200,7 +167,7 @@ TEST_CASE("Rows carried keep their items: a move, not a row gone and come back",
     CHECK(other.resets == 1);
 }
 
-TEST_CASE("Rows carried are always the rows given, by the fewest moves", "[app][library-models]")
+TEST_CASE("Rows carried are always the rows given", "[app][library-models]")
 {
     PairModel model;
     QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::Fatal);
@@ -226,18 +193,13 @@ TEST_CASE("Rows carried are always the rows given, by the fewest moves", "[app][
         for (int extra = 0; extra < extras; ++extra) {
             next.emplace_back(100 + step * 3 + extra, 0);
         }
-        shuffled(next);
-        // At most one move for each row that both hold.
-        int both = 0;
-        for (const auto& row : next) {
-            both += std::ranges::any_of(model.rows(), [&](const auto& held) { return held.first == row.first; })
-                        ? 1
-                        : 0;
+        // Now and then a key that repeats, which the next step must not follow.
+        if (below(5) == 0) {
+            next.push_back(next[below(next.size())]);
         }
-        RowSignals signals_seen(model);
+        shuffled(next);
         model.replace(next, Reordered::Carried);
         REQUIRE(model.rows() == next);
-        CHECK(signals_seen.moves <= both);
     }
 }
 

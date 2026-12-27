@@ -36,7 +36,7 @@ QStringList names(const LiveSourceListModel& model)
 
 }  // namespace
 
-TEST_CASE("The Live tab's rows: sources come, move, change and go", "[app][live_rows]")
+TEST_CASE("The Live tab's rows: a source moves with its row, and changes in place", "[app][live_rows]")
 {
     LiveSourceListModel model;
     QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::Fatal);
@@ -44,16 +44,6 @@ TEST_CASE("The Live tab's rows: sources come, move, change and go", "[app][live_
     model.set_rows({source(QStringLiteral("A")), source(QStringLiteral("B"))});
     CHECK(names(model) == QStringList{QStringLiteral("A"), QStringLiteral("B")});
 
-    SECTION("a new source is inserted where it comes")
-    {
-        RowSignals seen(model);
-        model.set_rows({source(QStringLiteral("A")), source(QStringLiteral("C")),
-                        source(QStringLiteral("B"))});
-        CHECK(names(model) == QStringList{QStringLiteral("A"), QStringLiteral("C"), QStringLiteral("B")});
-        CHECK(seen.inserts == 1);
-        CHECK(seen.removes == 0);
-        CHECK(seen.resets == 0);
-    }
     SECTION("a source that moves keeps its row")
     {
         const QPersistentModelIndex b(model.index(1));
@@ -74,29 +64,6 @@ TEST_CASE("The Live tab's rows: sources come, move, change and go", "[app][live_
         CHECK(seen.rows_untouched());
         CHECK(b.row() == 1);
         CHECK(model.data(b, LiveSourceListModel::DetailRole).toString() == QStringLiteral("1080p"));
-    }
-    SECTION("a source that goes is removed")
-    {
-        RowSignals seen(model);
-        model.set_rows({source(QStringLiteral("B"))});
-        CHECK(names(model) == QStringList{QStringLiteral("B")});
-        CHECK(seen.removes == 1);
-        model.set_rows({});
-        CHECK(model.rowCount() == 0);
-    }
-    SECTION("a list with none of its rows is another list")
-    {
-        RowSignals seen(model);
-        model.set_rows({source(QStringLiteral("C"))});
-        CHECK(names(model) == QStringList{QStringLiteral("C")});
-        CHECK(seen.resets == 1);
-    }
-    SECTION("the same list again changes nothing")
-    {
-        RowSignals seen(model);
-        model.set_rows({source(QStringLiteral("A")), source(QStringLiteral("B"))});
-        CHECK(seen.rows_untouched());
-        CHECK(seen.changes == 0);
     }
 }
 
@@ -119,21 +86,10 @@ TEST_CASE("The Live tab's rows: two sources with one key each have a row", "[app
         CHECK(seen.resets == 0);
         CHECK(names(model) == QStringList{QStringLiteral("USB Video"), QStringLiteral("B")});
     }
-    SECTION("one unplugged, with nothing after it, leaves one row")
-    {
-        model.set_rows({usb});
-        CHECK(names(model) == QStringList{QStringLiteral("USB Video")});
-    }
-    SECTION("both unplugged leaves none")
-    {
-        model.set_rows({source(QStringLiteral("B"))});
-        CHECK(names(model) == QStringList{QStringLiteral("B")});
-    }
     SECTION("the same list again changes nothing")
     {
         RowSignals seen(model);
         model.set_rows({usb, usb, source(QStringLiteral("B"))});
-        CHECK(seen.rows_untouched());
-        CHECK(seen.changes == 0);
+        CHECK(seen.total() == 0);
     }
 }

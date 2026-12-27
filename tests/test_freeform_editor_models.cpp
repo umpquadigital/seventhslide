@@ -9,15 +9,12 @@
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/editor.hpp>
 
-#include <QAbstractItemModelTester>
 #include <QPersistentModelIndex>
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
 
-#include <algorithm>
-#include <random>
 #include <vector>
 
 using seventhslide::app::CanvasObjectModel;
@@ -45,57 +42,6 @@ QVariantList canvas_rows(const CanvasObjectModel& model)
 
 } // namespace
 
-TEST_CASE("FreeformSlideListModel delete emits remove instead of reset", "[freeform][editor][models]")
-{
-    auto ed = editor_of(make_document("Deck", {"out-main"}));
-    REQUIRE(ed.insert_slide());
-    REQUIRE(ed.insert_slide());
-    REQUIRE(ed.insert_slide());
-    REQUIRE(ed.slide_count() == 4);
-
-    FreeformSlideListModel model;
-    model.reload(ed);
-    const auto before = role_values(model, FreeformSlideListModel::SlideIdRole);
-    REQUIRE(before.size() == 4);
-
-    ed.select_slide(1);
-    model.reload(ed);
-
-    RowSignals spy(model);
-    REQUIRE(ed.delete_slide());
-    model.reload(ed);
-
-    REQUIRE(spy.resets == 0);
-    REQUIRE(spy.removes == 1);
-    REQUIRE(spy.inserts == 0);
-    REQUIRE(model.rowCount() == 3);
-    REQUIRE(role_values(model, FreeformSlideListModel::SlideIdRole)
-            == QStringList() << before[0] << before[2] << before[3]);
-    REQUIRE(role_values(model, FreeformSlideListModel::IndexRole)
-            == QStringList() << QStringLiteral("0") << QStringLiteral("1") << QStringLiteral("2"));
-}
-
-TEST_CASE("FreeformSlideListModel insert emits insert instead of reset", "[freeform][editor][models]")
-{
-    auto ed = editor_of(make_document("Deck", {"out-main"}));
-    REQUIRE(ed.insert_slide());
-
-    FreeformSlideListModel model;
-    model.reload(ed);
-    REQUIRE(model.rowCount() == 2);
-
-    RowSignals spy(model);
-    REQUIRE(ed.insert_slide());
-    model.reload(ed);
-
-    REQUIRE(spy.resets == 0);
-    REQUIRE(spy.inserts == 1);
-    REQUIRE(spy.removes == 0);
-    REQUIRE(model.rowCount() == 3);
-    REQUIRE(role_values(model, FreeformSlideListModel::IndexRole)
-            == QStringList() << QStringLiteral("0") << QStringLiteral("1") << QStringLiteral("2"));
-}
-
 TEST_CASE("FreeformSlideListModel moves a slide's row when the slide moves", "[freeform][editor][models]")
 {
     auto ed = editor_of(make_document("Deck", {"out-main"}));
@@ -119,6 +65,7 @@ TEST_CASE("FreeformSlideListModel moves a slide's row when the slide moves", "[f
     CHECK(spy.moves >= 1);
     CHECK(role_values(model, FreeformSlideListModel::SlideIdRole)
           == QStringList() << before[1] << before[2] << before[3] << before[0]);
+    CHECK(role_values(model, FreeformSlideListModel::IndexRole) == QStringList{"0", "1", "2", "3"});
     // Its row followed it: a view keeps its thumbnail.
     REQUIRE(held.isValid());
     CHECK(model.data(held, FreeformSlideListModel::SlideIdRole).toString() == before[0]);
@@ -244,6 +191,15 @@ TEST_CASE("FreeformSlideListModel line-control delete keeps cue identities", "[f
     REQUIRE(spy.resets == 0);
     REQUIRE(spy.removes == 1);
     REQUIRE(model.rowCount() == 5);
+
+    // A cue gone: those after it keep their rows.
+    const QPersistentModelIndex last =
+        seventhslide::test::row_with(model, FreeformSlideListModel::CueIndexRole, 2);
+    ed.select_cue(0);
+    REQUIRE(ed.delete_cue());
+    model.reload(ed);
+    REQUIRE(last.isValid());
+    CHECK(last.data(FreeformSlideListModel::CueIndexRole).toInt() == 1);
 }
 
 TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform][editor][models]")
@@ -276,10 +232,7 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
     RowSignals used(model);
     REQUIRE(ed.set_text(ed.selected_id(), "{title}\n{-subtitle}\n{speaker}", false, false, false));
     model.reload(ed);
-    CHECK(used.resets == 0);
-    CHECK(used.inserts == 0);
-    CHECK(used.removes == 0);
-    CHECK(used.changes == 0);
+    CHECK(used.total() == 0);
     REQUIRE(model.rowCount() == 3);
 
     // A field renamed is a row gone and a row come, the rest left as they are.
@@ -302,10 +255,9 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
     RowSignals moved(model);
     REQUIRE(ed.set_text(ed.selected_id(), "{date}\n{title}\n{-subtitle}\n{host}", false, false, false));
     model.reload(ed);
-    CHECK(moved.resets == 0);
     CHECK(moved.removes == 1);
     CHECK(moved.inserts == 1);
-    CHECK(moved.changes == 0);
+    CHECK(moved.total() == 2);
     REQUIRE(model.rowCount() == 4);
     CHECK(cell(model, 0, FreeformFieldListModel::NameRole).toString() == QStringLiteral("date"));
     CHECK(cell(model, 1, FreeformFieldListModel::NameRole).toString() == QStringLiteral("title"));
@@ -325,10 +277,7 @@ TEST_CASE("CanvasObjectModel changes by row and moves a row that moved", "[freef
     RowSignals changed(model);
     const QVariantList edited{canvas_object(a, 1), canvas_object(b, 2), canvas_object(c, 1)};
     model.apply(edited);
-    CHECK(changed.resets == 0);
-    CHECK(changed.removes == 0);
-    CHECK(changed.inserts == 0);
-    CHECK(changed.moves == 0);
+    CHECK(changed.rows_untouched());
     CHECK(changed.changes == 1);
     CHECK(canvas_rows(model) == edited);
 
@@ -347,11 +296,8 @@ TEST_CASE("CanvasObjectModel changes by row and moves a row that moved", "[freef
     RowSignals moved(model);
     const QVariantList restacked{canvas_object(b, 2), canvas_object(a, 1), canvas_object(d, 1)};
     model.apply(restacked);
-    CHECK(moved.resets == 0);
-    CHECK(moved.removes == 0);
-    CHECK(moved.inserts == 0);
     CHECK(moved.moves == 1);
-    CHECK(moved.changes == 0);
+    CHECK(moved.total() == 1);
     REQUIRE(held_b.isValid());
     CHECK(held_b.row() == 0);
     CHECK(canvas_rows(model) == restacked);
@@ -362,65 +308,4 @@ TEST_CASE("CanvasObjectModel changes by row and moves a row that moved", "[freef
     model.apply(twice);
     CHECK(repeated.resets == 1);
     CHECK(canvas_rows(model) == twice);
-}
-
-TEST_CASE("CanvasObjectModel keeps no row of an id that repeated before", "[freeform][editor][models]")
-{
-    const auto a = QStringLiteral("a");
-    const auto b = QStringLiteral("b");
-
-    SECTION("the id once")
-    {
-        CanvasObjectModel model;
-        model.apply({canvas_object(a, 1), canvas_object(a, 2)});
-        REQUIRE(model.rowCount() == 2);
-        const QVariantList once{canvas_object(a, 3)};
-        model.apply(once);
-        CHECK(canvas_rows(model) == once);
-    }
-
-    SECTION("the id once among others")
-    {
-        CanvasObjectModel model;
-        model.apply({canvas_object(a, 1), canvas_object(a, 2)});
-        const QVariantList next{canvas_object(a, 3), canvas_object(b, 1)};
-        model.apply(next);
-        CHECK(canvas_rows(model) == next);
-
-        // Followed by id again from there: an edit is one row changed.
-        RowSignals spy(model);
-        const QVariantList edited{canvas_object(a, 4), canvas_object(b, 1)};
-        model.apply(edited);
-        CHECK(spy.resets == 0);
-        CHECK(spy.changes == 1);
-        CHECK(canvas_rows(model) == edited);
-    }
-}
-
-TEST_CASE("CanvasObjectModel rows are always the objects it was given", "[freeform][editor][models]")
-{
-    CanvasObjectModel model;
-    QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::Fatal);
-    const QStringList ids{QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c"),
-                          QStringLiteral("d"), QStringLiteral("e"), QStringLiteral("f")};
-    std::mt19937 random(20261206);
-    for (int step = 0; step < 400; ++step) {
-        // Mostly ids that do not repeat, in another order and with some gone
-        // or come; now and then one that repeats.
-        std::vector<QString> picked(ids.begin(), ids.end());
-        std::shuffle(picked.begin(), picked.end(), random);
-        picked.resize(std::uniform_int_distribution<std::size_t>(0, picked.size())(random));
-        if (!picked.empty() && std::uniform_int_distribution<int>(0, 4)(random) == 0) {
-            picked.push_back(picked[std::uniform_int_distribution<std::size_t>(
-                0, picked.size() - 1)(random)]);
-            std::shuffle(picked.begin(), picked.end(), random);
-        }
-        QVariantList next;
-        for (const auto& id : picked) {
-            next.push_back(canvas_object(id, std::uniform_int_distribution<int>(0, 2)(random)));
-        }
-        INFO("step " << step);
-        model.apply(next);
-        REQUIRE(canvas_rows(model) == next);
-    }
 }

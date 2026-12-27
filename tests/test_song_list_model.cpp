@@ -193,8 +193,7 @@ TEST_CASE("SongListModel keeps the view through a refresh of the same rows", "[a
 
     // Empty to empty says nothing.
     model.set_songs({});
-    CHECK(seen.resets == 0);
-    CHECK(seen.changes == 0);
+    CHECK(seen.total() == 0);
 
     model.set_songs({make_song(1, "Amazing Grace"), make_song(2, "Be Thou My Vision")});
     REQUIRE(seen.resets == 1);
