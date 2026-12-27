@@ -2,6 +2,7 @@
 
 #include "seventhslide/db/timer_names.hpp"
 #include "seventhslide/scene/chrome_text.hpp"
+#include "seventhslide/util/find.hpp"
 
 #include <QTime>
 
@@ -107,8 +108,7 @@ scene::ClockReading clock_reading(const Timer& timer, const TimerReading& readin
 
 const Timer* TimerBoard::find(std::string_view uid) const
 {
-    const auto it = std::ranges::find(timers_, uid, &Timer::uid);
-    return it != timers_.end() ? &*it : nullptr;
+    return util::find_by(timers_, uid, &Timer::uid);
 }
 
 const Timer* TimerBoard::worked(std::string_view uid) const
