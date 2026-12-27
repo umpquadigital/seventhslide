@@ -4,7 +4,7 @@ import SeventhSlide
 // A theme's passage box: its verse numbers and how its verses break into slides.
 SidebarSection {
     id: sec
-    visible: sec.side.passage
+    visible: sec.dialog.selBinding === "bible_text"
     sectionId: "verses"
     title: qsTr("Verses")
     SidebarRow {
@@ -21,9 +21,9 @@ SidebarSection {
             compact: true
             objectName: "sideVerseFont"
             width: 130
-            session: sec.side.session
+            session: sec.dialog.session
             value: sec.side.sel.verse_font_family
-            onPicked: function (v) { sec.side.setProp("verse_font_family", v) }
+            onPicked: function (v) { sec.dialog.setProp("verse_font_family", v) }
         }
     }
     SidebarRow {

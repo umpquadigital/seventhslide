@@ -36,7 +36,7 @@ SidebarSection {
                 if (v === "picture" && !String(sec.side.sel.fill_picture_file || "").length)
                     sec.dialog.mediaFileAsked("fill")
                 else
-                    sec.side.setProp("fill_kind", v)
+                    sec.dialog.setProp("fill_kind", v)
             }
         }
     }

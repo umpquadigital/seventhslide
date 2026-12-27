@@ -6,7 +6,7 @@ import SeventhSlide
 SidebarSection {
     id: sec
     readonly property bool bible: sec.dialog.themeContext === "bible"
-    visible: sec.side.upcoming
+    visible: sec.dialog.selBinding === "upcoming"
     sectionId: "upcoming"
     title: qsTr("Upcoming lines")
     SidebarRow {

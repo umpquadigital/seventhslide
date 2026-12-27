@@ -4,7 +4,7 @@ import SeventhSlide
 // A theme's live source: what shows once its signal is lost
 SidebarSection {
     id: sec
-    visible: sec.side.liveArea
+    visible: sec.dialog.themeContext === "live" && sec.dialog.selBinding === "video_area"
     sectionId: "live"
     title: qsTr("Live source")
     SidebarRow {

@@ -11,7 +11,7 @@ SidebarSection {
     sectionId: "text"
     title: qsTr("Text options")
     SidebarRow {
-        visible: sec.side.runs
+        visible: sec.dialog.selSupports("runs")
         label: qsTr("Line spacing")
         SidebarNumber {
             dialog: sec.dialog
@@ -22,7 +22,7 @@ SidebarSection {
         }
     }
     SidebarRow {
-        visible: sec.side.runs
+        visible: sec.dialog.selSupports("runs")
         label: qsTr("Tracking")
         SidebarNumber {
             dialog: sec.dialog
@@ -46,7 +46,7 @@ SidebarSection {
         }
     }
     SidebarRow {
-        visible: sec.side.runs
+        visible: sec.dialog.selSupports("runs")
         label: qsTr("Line gap")
         SidebarNumber {
             objectName: "sideLineGap"

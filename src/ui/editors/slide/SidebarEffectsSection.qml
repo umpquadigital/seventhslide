@@ -5,7 +5,7 @@ import SeventhSlide
 SidebarSection {
     id: sec
     objectName: "sideEffectsSection"
-    visible: sec.side.effectable
+    visible: sec.dialog.selSupports("effects")
     sectionId: "effects"
     title: qsTr("Effects")
     SidebarRow {

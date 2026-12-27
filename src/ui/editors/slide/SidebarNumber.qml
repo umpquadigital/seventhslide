@@ -24,7 +24,7 @@ NumberField {
         if (field.from === "setting")
             return Number(field.dialog.setting(field.prop))
         if (field.from === "paragraph")
-            return Number(field.dialog.paragraphValue(field.prop, field.dialog.sel[field.prop]))
+            return Number(field.dialog.paragraphValue(field.prop))
         return Number(field.dialog.sel[field.prop])
     }
 
