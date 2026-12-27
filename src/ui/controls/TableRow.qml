@@ -20,10 +20,9 @@ Rectangle {
     signal clicked()
     signal doubleClicked(real x)
 
-    /// What it and its controls are called, to a screen reader: unless given,
-    /// its first words past its place in the list.
-    property string accessibleName: row._firstWords(cellRow)
-    readonly property string rowLabel: row.accessibleName
+    /// What it and its controls are called, to a screen reader: its first
+    /// words past its place in the list.
+    readonly property string rowLabel: row._firstWords(cellRow)
 
     function _firstWords(item) {
         for (const child of item.children) {
@@ -38,12 +37,11 @@ Rectangle {
     }
 
     readonly property alias rowKeys: keys
-    readonly property alias tabPasses: keys.passed
 
     RowKeys {
         id: keys
         well: row.ListView.view as WellList
-        label: row.accessibleName
+        label: row.rowLabel
         selected: row.selected
         onPressed: row.clicked()
     }

@@ -39,7 +39,6 @@ AppDialog {
                     id: resultRow
                     required property var modelData
                     readonly property alias rowKeys: keys
-                    readonly property alias tabPasses: keys.passed
 
                     width: resultList.width - resultList.leftMargin - resultList.rightMargin
                     height: Math.max(Style.listRowH, resultText.implicitHeight + 12)

@@ -148,7 +148,6 @@ Item {
                         readonly property bool selected:
                             panel.dialog.faceSelection.contains(faceRow.filename)
                         readonly property alias rowKeys: faceKeys
-                        readonly property alias tabPasses: faceKeys.passed
 
                         /// A press of it, with Ctrl or Shift among the faces picked.
                         function press(modifiers) {

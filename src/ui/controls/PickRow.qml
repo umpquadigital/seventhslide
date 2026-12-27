@@ -53,19 +53,17 @@ Rectangle {
     signal dragCanceled()
 
     /// What it and its controls are called, to a screen reader.
-    property string accessibleName: row.code.length ? row.code + " " + row.title : row.title
-    readonly property string rowLabel: row.accessibleName
+    property string rowLabel: row.code.length ? row.code + " " + row.title : row.title
     /// The row is a box to tick (TickList), and whether it is ticked.
     property bool ticks: false
     property bool ticked: row.checked
 
     readonly property alias rowKeys: keys
-    readonly property alias tabPasses: keys.passed
 
     RowKeys {
         id: keys
         well: row.ListView.view as WellList
-        label: row.accessibleName
+        label: row.rowLabel
         detail: row.subtitle
         selected: row.selected
         ticks: row.ticks
