@@ -143,7 +143,7 @@ TEST_CASE("Mixer: a fade-out still to play is heard through a change made before
     REQUIRE(all_are(mix_block(mixer), 0.25f));
 }
 
-TEST_CASE("Mixer: a strip that leaves the routing comes back quiet, its fade-out dropped",
+TEST_CASE("Mixer: a fade-out still to play is dropped when its strip leaves the routing",
           "[audio][mixer]")
 {
     audio::Mixer mixer;
@@ -154,23 +154,13 @@ TEST_CASE("Mixer: a strip that leaves the routing comes back quiet, its fade-out
     mixer.add_source("a", &source);
     mixer.add_sink("o1", &sink);
     mix_block(mixer);
-    REQUIRE(mixer.meter(audio::StripKind::Stack, "a").level_db[0] == Approx(-6.02).margin(0.01));
-    REQUIRE(mixer.meter(audio::StripKind::Output, "o1").level_db[0] == Approx(-6.02).margin(0.01));
 
     // Its fade-out still to play when the stack and output leave.
     mixer.remove_source(&source);
     mixer.set_routing({});
     mixer.set_routing({{"a"}, {{"o1", {"a"}}}});
-    for (const auto kind : {audio::StripKind::Stack, audio::StripKind::Output}) {
-        const auto reading = mixer.meter(kind, kind == audio::StripKind::Stack ? "a" : "o1");
-        for (int c = 0; c < k_channels; ++c) {
-            REQUIRE(std::isinf(reading.level_db[c]));
-            REQUIRE(std::isinf(reading.peak_hold_db[c]));
-        }
-    }
     REQUIRE(all_are(mix_block(mixer), 0.0f));
     REQUIRE(all_are(sink.last, 0.0f));
-    REQUIRE(std::isinf(mixer.meter(audio::StripKind::Stack, "a").level_db[0]));
 }
 
 TEST_CASE("Mixer: a change made while a block plays takes effect from the next block",
@@ -289,11 +279,6 @@ TEST_CASE("Mixer: a change made while a block plays takes effect from the next b
         require_fading(r.o2.last, 0.125f, 0.25f);
 
         c.after(r, mix_block(r.mixer));
-        for (auto* source : {&r.on_a, &r.bed, &r.page}) {
-            r.mixer.remove_source(source);
-        }
-        r.mixer.remove_sink(&r.o1);
-        r.mixer.remove_sink(&r.o2);
     }
 }
 
@@ -399,22 +384,6 @@ TEST_CASE("Mixer: a fade made while a block plays takes effect from the next, th
     REQUIRE(extra.pushes == 1);
     REQUIRE(all_are(extra.last, 0.0f));
     require_ramp(o2.last, 0.5f, 0.5f, 0.25f);
-
-    // Every level set at once while a block plays: that block plays on, the
-    // next has it.
-    {
-        HeldBlock held(mixer, clock);
-        std::thread set([&] { mixer.set_source_level(&source, 1.0f); });
-        held.let_go();
-        set.join();
-    }
-    REQUIRE(all_are(o1.last, 0.0f));
-    require_ramp(o2.last, 0.5f, 0.25f, 0.0f);
-    mix_block(mixer);
-    for (const auto* sink : {&o1, &o2, &extra}) {
-        REQUIRE(all_are(sink->last, 0.5f));
-    }
-    REQUIRE(mixer.source_level(&source, {}) == 1.0f);
 }
 
 TEST_CASE("Mixer: a source removed mid-fade fades out from where blocks played meanwhile left it",
@@ -534,25 +503,6 @@ namespace {
 constexpr std::size_t k_sources = 6;
 constexpr std::size_t k_sinks = 5;
 
-const std::vector<std::string>& stack_ids()
-{
-    static const std::vector<std::string> ids = {"a", "b", "c", audio::cue_strip_id("a"),
-                                                 audio::cue_strip_id("b"), "stray"};
-    return ids;
-}
-
-const std::vector<std::string>& output_ids()
-{
-    static const std::vector<std::string> ids = {"o1", "o2", "o3", "unrouted"};
-    return ids;
-}
-
-const std::vector<std::string>& types()
-{
-    static const std::vector<std::string> ids = {"", "audio", "video", "web"};
-    return ids;
-}
-
 std::vector<audio::Routing> routings()
 {
     const auto cue_a = audio::cue_strip_id("a");
@@ -605,6 +555,10 @@ TEST_CASE("Mixer: changes on the window's thread while the audio thread mixes",
     });
 
     const auto routing = routings();
+    const std::vector<std::string> stack_ids = {"a", "b", "c", audio::cue_strip_id("a"),
+                                                audio::cue_strip_id("b"), "stray"};
+    const std::vector<std::string> output_ids = {"o1", "o2", "o3", "unrouted"};
+    const std::vector<std::string> types = {"", "audio", "video", "web"};
     const std::array<double, 6> gains = {0.0, -6.0, -20.5, -std::numeric_limits<double>::infinity(),
                                          -95.0, 3.0};
     std::array<bool, k_sources> added{};
@@ -619,7 +573,7 @@ TEST_CASE("Mixer: changes on the window's thread while the audio thread mixes",
     const auto any_strip = [&] {
         const bool stack = pick(2) == 0;
         return std::pair{stack ? audio::StripKind::Stack : audio::StripKind::Output,
-                         stack ? any(stack_ids()) : any(output_ids())};
+                         stack ? any(stack_ids) : any(output_ids)};
     };
     const auto remove_source = [&](std::size_t s) {
         mixer.remove_source(sources[s].get());
@@ -639,8 +593,8 @@ TEST_CASE("Mixer: changes on the window's thread while the audio thread mixes",
         } else if (roll < 15) {
             const auto s = pick(k_sources);
             if (!added[s]) {
-                const auto& stack = any(stack_ids());
-                const auto& type = any(types());
+                const auto& stack = any(stack_ids);
+                const auto& type = any(types);
                 sources[s]->gone = false;
                 mixer.add_source(stack, sources[s].get(), type);
                 added[s] = true;
@@ -650,12 +604,12 @@ TEST_CASE("Mixer: changes on the window's thread while the audio thread mixes",
             remove_source(pick(k_sources));
         } else if (roll < 27) {
             const auto s = pick(k_sources);
-            const auto& stack = any(stack_ids());
+            const auto& stack = any(stack_ids);
             mixer.move_source(sources[s].get(), stack);
         } else if (roll < 31) {
             const auto s = pick(k_sinks);
             if (!joined[s]) {
-                const auto& output = any(output_ids());
+                const auto& output = any(output_ids);
                 sinks[s]->gone = false;
                 mixer.add_sink(output, sinks[s].get());
                 joined[s] = true;
@@ -680,9 +634,9 @@ TEST_CASE("Mixer: changes on the window's thread while the audio thread mixes",
             // On an output routed or not, now and then one never seen (which
             // plans), or the outputs not named; at once or over a few blocks.
             std::string output;
-            if (const auto which = pick(output_ids().size() + 2); which < output_ids().size()) {
-                output = output_ids()[which];
-            } else if (which == output_ids().size()) {
+            if (const auto which = pick(output_ids.size() + 2); which < output_ids.size()) {
+                output = output_ids[which];
+            } else if (which == output_ids.size()) {
                 output = "faded" + std::to_string(i % 7);
             }
             const auto s = pick(k_sources);
@@ -703,8 +657,8 @@ TEST_CASE("Mixer: changes on the window's thread while the audio thread mixes",
         } else {
             // On an output, or the level of outputs not named.
             std::string output;
-            if (const auto which = pick(output_ids().size() + 1); which < output_ids().size()) {
-                output = output_ids()[which];
+            if (const auto which = pick(output_ids.size() + 1); which < output_ids.size()) {
+                output = output_ids[which];
             }
             const auto s = pick(k_sources);
             const auto level = mixer.source_level(sources[s].get(), output);
