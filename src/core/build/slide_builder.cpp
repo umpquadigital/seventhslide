@@ -47,39 +47,14 @@ namespace {
     return out;
 }
 
-/// Identity of the output plus the theme resolved for one segment.
-struct WorkingOutput {
-    std::string id;
-    std::string name;
-    /// The themes ``theme`` was resolved from.
-    theme::ThemeIds ids;
-    theme::ResolvedTheme theme;
-};
-
-[[nodiscard]] WorkingOutput working_output(const model::OutputConfig& base,
-                                           const theme::ThemeSelection& sel)
+[[nodiscard]] OutputRuntime runtime_shell(const model::OutputConfig& base,
+                                          const theme::ThemeSelection& sel)
 {
-    WorkingOutput working;
-    working.id = base.id;
-    working.name = base.name;
-    working.ids = theme::resolve_theme_ids(base, sel);
-    working.theme = theme::resolve_theme(base, sel, working.ids);
-    return working;
-}
-
-/// ``working_output`` for ``sel``, which picks what one of ``seen`` (``base``'s
-/// for other runs of the same content) picked: that one, resolved once.
-[[nodiscard]] WorkingOutput working_output(const model::OutputConfig& base,
-                                           const theme::ThemeSelection& sel,
-                                           const std::vector<WorkingOutput>& seen)
-{
-    const auto ids = theme::resolve_theme_ids(base, sel);
-    for (const auto& working : seen) {
-        if (working.ids == ids) {
-            return working;
-        }
-    }
-    return working_output(base, sel);
+    OutputRuntime rt;
+    rt.output_id = base.id;
+    rt.name = base.name;
+    rt.theme = theme::resolve_theme(base, sel, theme::resolve_theme_ids(base, sel));
+    return rt;
 }
 
 struct ThemeOrderSegment {
@@ -197,15 +172,6 @@ void extend_follow_across_theme_segments(
     }
 }
 
-[[nodiscard]] OutputRuntime make_runtime_shell(WorkingOutput working)
-{
-    OutputRuntime rt;
-    rt.output_id = std::move(working.id);
-    rt.name = std::move(working.name);
-    rt.theme = std::move(working.theme);
-    return rt;
-}
-
 /**
  * Per output, the index of the one whose slides it shows, or -1 where it
  * breaks its own.
@@ -253,34 +219,34 @@ void build_song(SlideBuildResult& result,
                 const std::vector<model::OutputConfig>& outputs,
                 layout::ITextMeasurer& measurer)
 {
-    // One working config per theme segment; each slide records which.
-    struct Active {
-        build::LayoutResult layout;
-        std::vector<theme::ResolvedTheme> segment_themes;
-        std::vector<int> slide_segment;
-        /// Where each segment's slides start.
-        std::vector<int> first_slide;
-    };
-
     const auto segments = song_theme_segments(input);
 
-    // Each output's theme per segment, resolved once. The first is also its
-    // runtime theme; a song with no segments inherits everything.
-    std::vector<std::vector<WorkingOutput>> workings(outputs.size());
-    std::vector<WorkingOutput> shells;
-    shells.reserve(outputs.size());
-    // Runs that pick the same themes on an output share one resolving.
-    for (std::size_t i = 0; i < outputs.size(); ++i) {
-        for (const auto& seg : segments) {
-            workings[i].push_back(working_output(outputs[i], seg.selection, workings[i]));
-        }
-        if (!workings[i].empty()) {
-            shells.push_back(workings[i].front());
+    // Each output's theme per segment; the first is also its runtime theme.
+    // Runs that pick the same themes on an output share one resolving. A song
+    // with no segments inherits everything.
+    result.outputs.reserve(outputs.size());
+    for (const auto& base : outputs) {
+        if (segments.empty()) {
+            auto inherit = input.selection;
+            inherit.content_themes = {};
+            result.outputs.push_back(runtime_shell(base, inherit));
             continue;
         }
-        theme::ThemeSelection inherit = input.selection;
-        inherit.content_themes = {};
-        shells.push_back(working_output(outputs[i], inherit));
+        auto& rt = result.outputs.emplace_back();
+        rt.output_id = base.id;
+        rt.name = base.name;
+        rt.segment_themes.reserve(segments.size());
+        std::vector<theme::ThemeIds> seen;
+        for (const auto& seg : segments) {
+            const auto ids = theme::resolve_theme_ids(base, seg.selection);
+            const auto same = std::ranges::find(seen, ids);
+            rt.segment_themes.push_back(
+                same != seen.end()
+                    ? rt.segment_themes[static_cast<std::size_t>(same - seen.begin())]
+                    : theme::resolve_theme(base, seg.selection, ids));
+            seen.push_back(ids);
+        }
+        rt.theme = rt.segment_themes.front();
     }
 
     // Every output laid out together per segment: they share the rows the
@@ -297,8 +263,8 @@ void build_song(SlideBuildResult& result,
     for (std::size_t s = 0; s < segments.size(); ++s) {
         std::vector<const theme::ResolvedTheme*> themes;
         themes.reserve(outputs.size());
-        for (std::size_t i = 0; i < outputs.size(); ++i) {
-            themes.push_back(&workings[i][s].theme);
+        for (const auto& rt : result.outputs) {
+            themes.push_back(&rt.segment_themes[s]);
         }
         leads.push_back(slide_break_leads(
             outputs, themes, [](const theme::ResolvedTheme& theme) { return theme.song.shown; }));
@@ -309,43 +275,36 @@ void build_song(SlideBuildResult& result,
 
     // Where each segment's rows start: every output has the same ones.
     std::vector<std::size_t> first_row(segments.size(), 0);
-    std::vector<Active> actives;
-    actives.reserve(shells.size());
-    for (std::size_t i = 0; i < shells.size(); ++i) {
-        Active a;
-        a.segment_themes.reserve(segments.size());
-
-        for (std::size_t s = 0; s < segments.size(); ++s) {
-            auto& working = workings[i][s];
-            auto part = std::move(segment_layouts[s][i]);
-            const int segment = static_cast<int>(a.segment_themes.size());
-            a.first_slide.push_back(static_cast<int>(a.layout.groups.size()));
-            first_row[s] = a.layout.row_lines.size();
-            a.slide_segment.insert(a.slide_segment.end(), part.groups.size(), segment);
-            append_layout_segment(a.layout, std::move(part));
-            a.segment_themes.push_back(std::move(working.theme));
-        }
+    // Per output, where each segment's slides start.
+    std::vector<std::vector<int>> first_slide(outputs.size());
+    for (std::size_t i = 0; i < outputs.size(); ++i) {
+        auto& rt = result.outputs[i];
         std::vector<const theme::ResolvedTheme*> slide_themes;
-        slide_themes.reserve(a.slide_segment.size());
-        for (const int segment : a.slide_segment) {
-            slide_themes.push_back(&a.segment_themes[static_cast<std::size_t>(segment)]);
+        for (std::size_t s = 0; s < segments.size(); ++s) {
+            auto part = std::move(segment_layouts[s][i]);
+            first_slide[i].push_back(static_cast<int>(rt.layout.groups.size()));
+            first_row[s] = rt.layout.row_lines.size();
+            rt.slide_style_index.insert(rt.slide_style_index.end(), part.groups.size(),
+                                        static_cast<int>(s));
+            slide_themes.insert(slide_themes.end(), part.groups.size(), &rt.segment_themes[s]);
+            append_layout_segment(rt.layout, std::move(part));
         }
-        extend_follow_across_theme_segments(a.layout, slide_themes, measurer);
-        a.layout.line_to_slide =
-            layout::build_line_to_slide(a.layout.groups, a.layout.lines.size());
-        actives.push_back(std::move(a));
+        extend_follow_across_theme_segments(rt.layout, slide_themes, measurer);
+        rt.layout.line_to_slide =
+            layout::build_line_to_slide(rt.layout.groups, rt.layout.lines.size());
     }
 
     // Every output has the plan's rows. Each row reads (Line Controller,
     // remote, conversions) as the line that shows exactly that row: a part
     // where some output splits the line, not the whole line one with room
     // shows across several rows.
-    const std::size_t rows = actives.empty() ? 0 : actives.front().layout.row_lines.size();
+    const std::size_t rows =
+        result.outputs.empty() ? 0 : result.outputs.front().layout.row_lines.size();
     std::vector<const build::LayoutLine*> row_source(rows, nullptr);
     for (const bool exact : {true, false}) {
-        for (const auto& a : actives) {
-            const auto& row_lines = a.layout.row_lines;
-            std::vector<int> covers(a.layout.lines.size(), 0);
+        for (const auto& rt : result.outputs) {
+            const auto& row_lines = rt.layout.row_lines;
+            std::vector<int> covers(rt.layout.lines.size(), 0);
             for (const int line : row_lines) {
                 if (line >= 0) {
                     ++covers[static_cast<std::size_t>(line)];
@@ -357,7 +316,7 @@ void build_song(SlideBuildResult& result,
                     || (exact && covers[static_cast<std::size_t>(line)] != 1)) {
                     continue;
                 }
-                row_source[r] = &a.layout.lines[static_cast<std::size_t>(line)];
+                row_source[r] = &rt.layout.lines[static_cast<std::size_t>(line)];
             }
         }
     }
@@ -390,34 +349,29 @@ void build_song(SlideBuildResult& result,
     // that one's rows: where it shows nothing on a row, it still goes where its
     // lead goes. Slides never go back as the rows go on.
     std::vector<std::vector<int>> row_slides;
-    row_slides.reserve(actives.size());
-    for (const auto& a : actives) {
-        row_slides.push_back(build::row_to_slide(a.layout));
+    row_slides.reserve(outputs.size());
+    for (const auto& rt : result.outputs) {
+        row_slides.push_back(build::row_to_slide(rt.layout));
     }
-    for (std::size_t i = 0; i < shells.size(); ++i) {
-        OutputRuntime rt = make_runtime_shell(std::move(shells[i]));
-        auto& a = actives[i];
-        rt.layout = std::move(a.layout);
+    for (std::size_t i = 0; i < outputs.size(); ++i) {
+        auto& rt = result.outputs[i];
         rt.verse_codes = rt.layout.verse_codes;
         rt.verse_indices = row_verse_indices;
         rt.line_to_slide = row_slides[i];
         for (std::size_t s = 0; s < segments.size(); ++s) {
             const bool led = leads[s][i] >= 0;
             const std::size_t lead = led ? static_cast<std::size_t>(leads[s][i]) : i;
-            const int shift = a.first_slide[s] - actives[lead].first_slide[s];
+            const int shift = first_slide[i][s] - first_slide[lead][s];
             const std::size_t end = s + 1 < segments.size() ? first_row[s + 1] : rows;
             for (std::size_t r = first_row[s]; r < end; ++r) {
                 const int before = r > 0 ? rt.line_to_slide[r - 1] : 0;
                 rt.line_to_slide[r] = std::max(before, row_slides[lead][r] + shift);
             }
         }
-        rt.led_slides.reserve(a.slide_segment.size());
-        for (const int segment : a.slide_segment) {
+        rt.led_slides.reserve(rt.slide_style_index.size());
+        for (const int segment : rt.slide_style_index) {
             rt.led_slides.push_back(leads[static_cast<std::size_t>(segment)][i] >= 0);
         }
-        rt.segment_themes = std::move(a.segment_themes);
-        rt.slide_style_index = std::move(a.slide_segment);
-        result.outputs.push_back(std::move(rt));
     }
 }
 
@@ -426,25 +380,24 @@ void build_bible(SlideBuildResult& result,
                  const std::vector<model::OutputConfig>& outputs,
                  layout::ITextMeasurer& measurer)
 {
-    std::vector<WorkingOutput> workings;
-    workings.reserve(outputs.size());
+    result.outputs.reserve(outputs.size());
     for (const auto& base : outputs) {
-        workings.push_back(working_output(base, input.selection));
+        result.outputs.push_back(runtime_shell(base, input.selection));
     }
 
     // An output that shows another's slides has no say in how the verses are
     // cut.
     std::vector<const theme::ResolvedTheme*> themes;
-    themes.reserve(workings.size());
-    for (const auto& working : workings) {
-        themes.push_back(&working.theme);
+    themes.reserve(outputs.size());
+    for (const auto& rt : result.outputs) {
+        themes.push_back(&rt.theme);
     }
     const auto leads = slide_break_leads(
         outputs, themes, [](const theme::ResolvedTheme& theme) { return theme.bible.shown; });
     std::vector<const theme::ResolvedTheme*> bible_themes;
-    for (std::size_t i = 0; i < workings.size(); ++i) {
-        if (workings[i].theme.bible.shown && leads[i] < 0) {
-            bible_themes.push_back(&workings[i].theme);
+    for (std::size_t i = 0; i < outputs.size(); ++i) {
+        if (themes[i]->bible.shown && leads[i] < 0) {
+            bible_themes.push_back(themes[i]);
         }
     }
     const auto plan = build::plan_bible_chunks(input.bible.chapter,
@@ -459,29 +412,26 @@ void build_bible(SlideBuildResult& result,
     // The outputs that cut their own slides first: the others show theirs,
     // whether or not they show the passage themselves (a design may show
     // only what comes next).
-    std::vector<OutputRuntime> runtimes(workings.size());
     for (const bool led : {false, true}) {
-        for (std::size_t i = 0; i < workings.size(); ++i) {
+        for (std::size_t i = 0; i < outputs.size(); ++i) {
             if ((leads[i] >= 0) != led) {
                 continue;
             }
-            const auto& working = workings[i];
-            OutputRuntime& rt = runtimes[i];
-            rt = make_runtime_shell(working);
-            if (!led && !working.theme.bible.shown) {
+            auto& rt = result.outputs[i];
+            if (!led && !rt.theme.bible.shown) {
                 set_empty_slides(rt, total_lines);
                 rt.bible_plan = plan;  // for the verse tokens in its other text
                 continue;
             }
             build::BibleOutputSlides slides;
             if (led) {
-                const auto& lead = runtimes[static_cast<std::size_t>(leads[i])];
+                const auto& lead = result.outputs[static_cast<std::size_t>(leads[i])];
                 slides = build::bible_slides_following(
                     plan, lead.line_to_slide, lead.slide_count(),
-                    working.theme.bible.show_verse_numbers);
+                    rt.theme.bible.show_verse_numbers);
                 rt.led_slides.assign(slides.slides.size(), true);
             } else {
-                slides = build::build_bible_slides_for_output(working.theme, plan, measurer);
+                slides = build::build_bible_slides_for_output(rt.theme, plan, measurer);
             }
             rt.slide_texts.reserve(slides.slides.size());
             rt.slide_citations.reserve(slides.slides.size());
@@ -495,9 +445,6 @@ void build_bible(SlideBuildResult& result,
             rt.bible_plan = plan;
         }
     }
-    for (auto& rt : runtimes) {
-        result.outputs.push_back(std::move(rt));
-    }
 }
 
 void apply_compiled_playback(SlideBuildResult& result,
@@ -510,12 +457,11 @@ void apply_compiled_playback(SlideBuildResult& result,
 
     const int total_lines = result.player.total_lines();
     for (const auto& base : outputs) {
-        OutputRuntime rt = make_runtime_shell(working_output(base, input.selection));
+        auto& rt = result.outputs.emplace_back(runtime_shell(base, input.selection));
         const auto* deck =
             util::find_by(compiled.decks, rt.output_id, &freeform::CompiledDeck::output_id);
         if (deck == nullptr) {
             set_empty_slides(rt, total_lines);
-            result.outputs.push_back(std::move(rt));
             continue;
         }
 
@@ -535,7 +481,6 @@ void apply_compiled_playback(SlideBuildResult& result,
         for (const auto& slide : deck->slides) {
             rt.slide_bg_overrides.push_back(override_from_slide_background(slide.background));
         }
-        result.outputs.push_back(std::move(rt));
     }
 }
 
@@ -563,10 +508,7 @@ void build_empty(SlideBuildResult& result,
                  const std::vector<model::OutputConfig>& outputs)
 {
     for (const auto& base : outputs) {
-        // Image / video / divider all land here, with no slides; only the
-        // media context has anything to fold, and a divider simply has no
-        // areas to place.
-        result.outputs.push_back(make_runtime_shell(working_output(base, input.selection)));
+        result.outputs.push_back(runtime_shell(base, input.selection));
     }
 }
 
