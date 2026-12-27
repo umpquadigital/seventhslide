@@ -1,6 +1,7 @@
 #include "seventhslide/model/transition.hpp"
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/json/write.hpp"
 #include "seventhslide/util/enum_names.hpp"
 
 #include <algorithm>
@@ -106,20 +107,13 @@ void to_json(nlohmann::json& j, const Transition& spec)
         {"type", to_string(spec.type)},
         {"duration_ms", spec.duration_ms},
     };
-    if (spec.easing != TransitionEasing::EaseInOut) {
-        j["easing"] = to_string(spec.easing);
-    }
-    if (spec.direction != TransitionDirection::Right) {
-        j["direction"] = to_string(spec.direction);
-    }
+    seventhslide::json::put_unless(j, "easing", spec.easing, TransitionEasing::EaseInOut);
+    seventhslide::json::put_unless(j, "direction", spec.direction, TransitionDirection::Right);
 }
 
 void from_json(const nlohmann::json& j, Transition& spec)
 {
     spec = {};
-    if (!j.is_object()) {
-        return;
-    }
     spec.type = transition_type_from_string(seventhslide::json::str_or(j, "type"));
     spec.duration_ms = std::max(0, seventhslide::json::int_or(j, "duration_ms", k_default_transition_ms));
     spec.easing = transition_easing_from_string(seventhslide::json::str_or(j, "easing"));
