@@ -399,11 +399,7 @@ TEST_CASE("Moving media files into a folder prepares each statement once, howeve
         const auto prepared = statements_for(
             db, [&] { media.move_filenames_to_folder(MediaKind::Image, names, to); });
         CHECK(media.list_folder_filenames(MediaKind::Image, from).empty());
-        const auto listed = media.list_folder_filenames(MediaKind::Image, to);
-        REQUIRE(listed.size() == names.size());
-        for (std::size_t i = 0; i < names.size(); ++i) {
-            CHECK(listed[i] == names[i]);
-        }
+        CHECK(media.list_folder_filenames(MediaKind::Image, to) == names);
         // Out of every folder, into none.
         media.move_filenames_to_folder(MediaKind::Image, names, std::nullopt);
         CHECK(media.list_folder_filenames(MediaKind::Image, to).empty());
@@ -437,18 +433,16 @@ TEST_CASE("unlist_files removes the files, hides those kept, and prepares each s
         MediaRepository media(db);
         const auto folder = media.folders(MediaKind::Image).create("F");
         std::vector<std::string> names;
-        std::unordered_set<std::string> kept;
+        // One registered, one in a folder only.
+        const std::unordered_set<std::string> kept{"p0.png", "loose.png"};
         for (int i = 0; i < files; ++i) {
             const auto name = "p" + std::to_string(i) + ".png";
             names.push_back(name);
             media.upsert_file(MediaKind::Image, name, "Shown " + name);
             (void)media.add_folder_item(MediaKind::Image, folder, name);
         }
-        // Kept: one registered, one in a folder only.
-        kept.insert("p0.png");
         (void)media.add_folder_item(MediaKind::Image, folder, "loose.png");
         names.push_back("loose.png");
-        kept.insert("loose.png");
 
         std::vector<std::string> removed;
         const auto prepared = statements_for(

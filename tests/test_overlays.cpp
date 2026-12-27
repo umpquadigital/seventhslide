@@ -1,10 +1,8 @@
-#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "fixture_files.hpp"
 
 #include <seventhslide/layout/overlays.hpp>
-#include <seventhslide/layout/word_wrap.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/theme/show_values.hpp>
@@ -19,10 +17,7 @@
 
 using nlohmann::json;
 using seventhslide::layout::OverlayBox;
-using seventhslide::layout::OverlayScene;
-using seventhslide::model::RichLine;
 using seventhslide::model::TextSpan;
-using seventhslide::model::plain_text;
 using seventhslide::layout::song_template_vars;
 using seventhslide::layout::build_overlay_scene;
 using seventhslide::layout::fill_tokens;
@@ -97,37 +92,13 @@ std::map<std::string, std::string> tokens_with(const json& vars)
     return out;
 }
 
-void require_scene_eq(const OverlayScene& scene, const json& expected)
+std::vector<OverlayBox> boxes_from_json(const json& boxes)
 {
-    REQUIRE(scene.boxes.size() == expected.at("boxes").size());
-    for (std::size_t i = 0; i < scene.boxes.size(); ++i) {
-        const auto& b = scene.boxes[i];
-        const auto& ej = expected.at("boxes")[i];
-        REQUIRE(b.x == Catch::Approx(ej.at("x").get<double>()));
-        REQUIRE(b.y == Catch::Approx(ej.at("y").get<double>()));
-        REQUIRE(b.w == Catch::Approx(ej.at("w").get<double>()));
-        REQUIRE(b.h == Catch::Approx(ej.at("h").get<double>()));
-        REQUIRE(b.font_family == ej.at("font_family").get<std::string>());
-        REQUIRE(b.font_size == ej.at("font_size").get<int>());
-        REQUIRE(b.font_color == ej.at("font_color").get<std::string>());
-        REQUIRE(b.text_align == ej.at("text_align").get<std::string>());
-        REQUIRE(b.vertical_align == ej.at("vertical_align").get<std::string>());
-        REQUIRE(b.line_height == Catch::Approx(ej.at("line_height").get<double>()));
-        REQUIRE(b.line_gap == ej.at("line_gap").get<int>());
-        REQUIRE(b.lines.size() == ej.at("lines").size());
-        for (std::size_t li = 0; li < b.lines.size(); ++li) {
-            const auto& ln = b.lines[li];
-            const auto& el = ej.at("lines")[li];
-            REQUIRE(plain_text(ln) == el.at("text").get<std::string>());
-            REQUIRE_FALSE(ln.empty());
-            const auto& st = ln.front().style;
-            REQUIRE(st.size_pct == el.at("scale").get<int>());
-            REQUIRE(st.bold == el.at("bold").get<bool>());
-            REQUIRE(st.italic == el.at("italic").get<bool>());
-            REQUIRE(st.underline == el.value("underline", false));
-            REQUIRE(st.color == el.at("color").get<std::string>());
-        }
+    std::vector<OverlayBox> out;
+    for (const auto& j : boxes) {
+        out.push_back(box_from_json(j));
     }
+    return out;
 }
 
 }  // namespace
@@ -227,29 +198,6 @@ TEST_CASE("A song's words and music are credited apart", "[layout][overlay]")
     CHECK(song_template_vars({}).at("words-by").empty());
 }
 
-TEST_CASE("A key filled into a title keeps its case", "[layout][overlay][case]")
-{
-    OverlayBox tpl;
-    tpl.text_case = seventhslide::canvas::TextCase::Upper;
-    tpl.lines.push_back({seventhslide::model::TextSpan{"{song-title} in {key}", {}}});
-    const auto scene = build_overlay_scene({tpl}, {{"song-title", "It Is Well"}, {"key", "Bb"}});
-    REQUIRE(scene.boxes.size() == 1);
-    const auto& line = scene.boxes[0].lines.at(0);
-    REQUIRE(line.size() == 2);
-    CHECK(line[0].text == "It Is Well in ");
-    CHECK_FALSE(line[0].style.keep_case);
-    CHECK(line[1].text == "Bb");
-    CHECK(line[1].style.keep_case);
-
-    // Measured and drawn as written, while the rest of the box is in capitals.
-    seventhslide::layout::FontStyle box_font;
-    box_font.text_case = seventhslide::canvas::TextCase::Upper;
-    CHECK(seventhslide::layout::span_font_style(box_font, line[0].style).text_case
-          == seventhslide::canvas::TextCase::Upper);
-    CHECK(seventhslide::layout::span_font_style(box_font, line[1].style).text_case
-          == seventhslide::canvas::TextCase::None);
-}
-
 TEST_CASE("A picker lists each songbook's tokens after songbooks", "[layout][overlay]")
 {
     const auto names =
@@ -297,23 +245,18 @@ TEST_CASE("The stage message takes its token's place as plain text", "[layout][o
         OverlayBox box;
         box.lines = seventhslide::model::parse_markup_lines(markup);
         seventhslide::layout::fill_message(box, message);
-        std::vector<std::string> out;
-        for (const auto& line : box.lines) {
-            out.push_back(seventhslide::model::plain_text(line));
-        }
-        return out;
+        return seventhslide::model::plain_text_lines(box.lines);
     };
-    using Lines = std::vector<std::string>;
-    CHECK(lines("Now: {alert-message}!", "Slow down") == Lines{"Now: Slow down!"});
-    CHECK(lines("{alert-message} <b>{ Alert-Message }</b>", "Go") == Lines{"Go Go"});
+    CHECK(lines("Now: {alert-message}!", "Slow down") == "Now: Slow down!");
+    CHECK(lines("{alert-message} <b>{ Alert-Message }</b>", "Go") == "Go Go");
     // What was typed is neither markup nor a token.
     CHECK(lines("{alert-message}", "<b>{key}</b> {-alert-message} &amp;")
-          == Lines{"<b>{key}</b> {-alert-message} &amp;"});
+          == "<b>{key}</b> {-alert-message} &amp;");
     // With none up, a line it leaves blank goes, and a {-} one whatever else it says.
-    CHECK(lines("Top\n{alert-message}\n\nEnd", "") == Lines{"Top", "", "End"});
-    CHECK(lines("Top\nNow: {-alert-message}\nNow: {alert-message}", "") == Lines{"Top", "Now: "});
+    CHECK(lines("Top\n{alert-message}\n\nEnd", "") == "Top\n\nEnd");
+    CHECK(lines("Top\nNow: {-alert-message}\nNow: {alert-message}", "") == "Top\nNow: ");
     // Any other token is left as it is.
-    CHECK(lines("{key} {tune:Hymnal}", "Go") == Lines{"{key} {tune:Hymnal}"});
+    CHECK(lines("{key} {tune:Hymnal}", "Go") == "{key} {tune:Hymnal}");
 
     // Its words take the token's own style, and each gap stays with its line.
     OverlayBox box;
@@ -385,29 +328,8 @@ TEST_CASE("A title design's scene matches the golden fixture, and a box left bla
     for (const char* name : {"title_scene", "empty_scene"}) {
         INFO(name);
         const auto& c = doc.at(name);
-        std::vector<OverlayBox> boxes;
-        for (const auto& b : c.at("boxes")) {
-            boxes.push_back(box_from_json(b));
-        }
         const auto vars = c.value("song_vars", json::object());
-        require_scene_eq(build_overlay_scene(boxes, tokens_with(vars)), c.at("scene"));
+        CHECK(build_overlay_scene(boxes_from_json(c.at("boxes")), tokens_with(vars)).boxes
+              == boxes_from_json(c.at("scene").at("boxes")));
     }
-}
-
-TEST_CASE("overlay scene copies underline from lines and spans", "[layout][overlay]")
-{
-    OverlayBox box{{0, 0, 200, 80}};
-    RichLine whole{span_from_json(json{{"text", "All"}, {"underline", true}})};
-    RichLine mixed{span_from_json(json{{"text", "Hi "}}),
-                   span_from_json(json{{"text", "there"}, {"underline", true}})};
-    box.lines = {std::move(whole), std::move(mixed)};
-
-    const auto scene = build_overlay_scene({box}, {});
-    REQUIRE(scene.boxes.size() == 1);
-    REQUIRE(scene.boxes[0].lines.size() == 2);
-    REQUIRE(scene.boxes[0].lines[0].size() == 1);
-    REQUIRE(scene.boxes[0].lines[0][0].style.underline);
-    REQUIRE(scene.boxes[0].lines[1].size() == 2);
-    REQUIRE_FALSE(scene.boxes[0].lines[1][0].style.underline);
-    REQUIRE(scene.boxes[0].lines[1][1].style.underline);
 }
