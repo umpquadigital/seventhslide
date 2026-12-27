@@ -38,7 +38,6 @@ endif()
 
 add_library(seventhslide_render STATIC
     ${SEVENTHSLIDE_DECKLINK_SOURCES}
-    application_end.cpp
     background_painter.cpp
     bmd_common.cpp
     canvas_fit.cpp

@@ -5,8 +5,7 @@
 // for. It is never destroyed, and its thread, started by the first job, never
 // ends: nothing joins it as the program's static objects go (a wait there,
 // inside a library, can hang a Windows program). ``finish`` waits for its
-// jobs instead, at most a given time; the application's end calls it
-// (render::wait_at_application_end).
+// jobs instead, at most a given time: have a Qt post routine call it.
 // Call on any thread.
 
 #include <chrono>

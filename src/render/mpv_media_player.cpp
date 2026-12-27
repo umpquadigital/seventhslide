@@ -1,7 +1,6 @@
 #include <seventhslide/render/mpv_media_player.hpp>
 
 #include <seventhslide/media/containers.hpp>
-#include <seventhslide/render/application_end.hpp>
 #include <seventhslide/util/serial_worker.hpp>
 
 #include <mpv/client.h>
@@ -437,16 +436,17 @@ void use_c_numeric_locale()
 /// order, on a thread of its own: the window's thread paints every output,
 /// and a core that has played can take a third of a second to stop. A file
 /// mpv is slow to let go of holds up the next video, not the outputs. The
-/// application's end waits for it (``wait_at_application_end``).
+/// application's end waits for it.
 util::SerialWorker& core_maker()
 {
     static auto* const maker = [] {
-        auto* worker = new util::SerialWorker;
-        wait_at_application_end("mpv was still making or dropping a core",
-                                [worker](std::chrono::milliseconds limit) {
-                                    return worker->finish(limit);
-                                });
-        return worker;
+        qAddPostRoutine([] {
+            if (!core_maker().finish(std::chrono::seconds(5))) {
+                qWarning("SeventhSlide: mpv was still making or dropping a core as the program "
+                         "ended");
+            }
+        });
+        return new util::SerialWorker;
     }();
     return *maker;
 }
