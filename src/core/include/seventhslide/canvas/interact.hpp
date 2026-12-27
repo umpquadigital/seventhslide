@@ -11,7 +11,6 @@
 
 #include <cstddef>
 #include <iterator>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -108,9 +107,6 @@ struct SnapResult {
 [[nodiscard]] AxisTargets snap_axis_targets(geom::CanvasSize canvas,
                                             const std::vector<Rect>& objects,
                                             const std::vector<std::string>& exclude_ids);
-
-[[nodiscard]] std::optional<double> nearest_snap(double value, const std::vector<double>& targets,
-                                                 double threshold) noexcept;
 
 /**
  * ``rect`` snapped to ``targets`` and then clamped to ``canvas``. A move

@@ -73,32 +73,16 @@ bool point_in_rect(double cx, double cy, const Rect& rect) noexcept
 Handle hit_handle(double stage_x, double stage_y, const Rect& canvas_rect, double scale) noexcept
 {
     const double s = scale > 0.0 && std::isfinite(scale) ? scale : 1.0;
-    const double x = canvas_rect.x;
-    const double y = canvas_rect.y;
-    const double w = canvas_rect.w;
-    const double h = canvas_rect.h;
-    const double cx = (x + w / 2.0) * s;
-    const double cy = (y + h / 2.0) * s;
-    struct Spec {
-        Handle handle;
-        double hx;
-        double hy;
-    };
-    Spec specs[] = {
-        {Handle::NW, x * s, y * s},
-        {Handle::N, (x + w / 2.0) * s, y * s},
-        {Handle::NE, (x + w) * s, y * s},
-        {Handle::E, (x + w) * s, (y + h / 2.0) * s},
-        {Handle::SE, (x + w) * s, (y + h) * s},
-        {Handle::S, (x + w / 2.0) * s, (y + h) * s},
-        {Handle::SW, x * s, (y + h) * s},
-        {Handle::W, x * s, (y + h / 2.0) * s},
-    };
-    for (auto& spec : specs) {
-        rotate_about(cx, cy, canvas_rect.rotation, spec.hx, spec.hy);
-        if (std::abs(stage_x - spec.hx) <= k_handle_hit
-            && std::abs(stage_y - spec.hy) <= k_handle_hit) {
-            return spec.handle;
+    const double cx = (canvas_rect.x + canvas_rect.w / 2.0) * s;
+    const double cy = (canvas_rect.y + canvas_rect.h / 2.0) * s;
+    for (const Handle handle : {Handle::NW, Handle::N, Handle::NE, Handle::E, Handle::SE, Handle::S,
+                                Handle::SW, Handle::W}) {
+        const auto sides = sides_of(handle);
+        double hx = cx + sides.x * canvas_rect.w / 2.0 * s;
+        double hy = cy + sides.y * canvas_rect.h / 2.0 * s;
+        rotate_about(cx, cy, canvas_rect.rotation, hx, hy);
+        if (std::abs(stage_x - hx) <= k_handle_hit && std::abs(stage_y - hy) <= k_handle_hit) {
+            return handle;
         }
     }
     return Handle::None;
@@ -187,22 +171,18 @@ AxisTargets snap_axis_targets(geom::CanvasSize canvas, const std::vector<Rect>& 
     return out;
 }
 
-std::optional<double> nearest_snap(double value, const std::vector<double>& targets,
-                                   double threshold) noexcept
-{
-    std::optional<double> best;
-    double best_dist = threshold + 1.0;
-    for (double t : targets) {
-        const double d = std::abs(value - t);
-        if (d <= threshold && d < best_dist) {
-            best_dist = d;
-            best = t;
-        }
-    }
-    return best;
-}
-
 namespace {
+
+/// The guide nearest to ``value`` within the snap distance, the first on a tie.
+[[nodiscard]] std::optional<double> nearest_snap(double value, const std::vector<double>& guides)
+{
+    const auto best = std::ranges::min_element(
+        guides, {}, [&](double guide) { return std::abs(value - guide); });
+    if (best != guides.end() && std::abs(value - *best) <= k_snap_distance) {
+        return *best;
+    }
+    return std::nullopt;
+}
 
 /// Where one axis of a moving box snaps: the guide it meets, and the box's
 /// new start on that axis.
@@ -222,7 +202,7 @@ struct SpanSnap {
     double best_dist = k_snap_distance + 1.0;
     for (const double offset : {0.0, size / 2.0, size}) {
         const double edge = start + offset;
-        const auto g = nearest_snap(edge, guides, k_snap_distance);
+        const auto g = nearest_snap(edge, guides);
         if (!g) {
             continue;
         }
@@ -259,7 +239,7 @@ SnapResult snap_rect(const Rect& rect, Handle mode, const AxisTargets& targets,
         if (side == 0) {
             return;
         }
-        const auto g = nearest_snap(side < 0 ? start : end, guides, k_snap_distance);
+        const auto g = nearest_snap(side < 0 ? start : end, guides);
         if (!g) {
             return;
         }
