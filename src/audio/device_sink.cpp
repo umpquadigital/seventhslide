@@ -76,9 +76,6 @@ struct DeviceSink::Impl {
 
     ~Impl() { close(); }
 
-    Impl(const Impl&) = delete;
-    Impl& operator=(const Impl&) = delete;
-
     static void on_device_data(ma_device* device, void* output, const void* /*input*/,
                                ma_uint32 frames)
     {
