@@ -1225,8 +1225,8 @@ std::vector<Scene> main_window_scenes()
                      ui.open_library_tab(5);
                      Shooter::settle(*ui.window());
                      QObject* browser = seventhslide::test::browser_of(ui.window(), "isAudio");
-                     call(browser, "selectFile", filename, false);
-                     call(browser, "promptRename");
+                     call(browser, "pick", QStringLiteral("file:") + filename, false);
+                     call(browser, "editSelected");
                  }});
     // The toolbar's Send to menu, with a second stack to send to.
     s.push_back({"main_send_to_menu", [](F& facade, OperatorUi& ui, const L&) {
