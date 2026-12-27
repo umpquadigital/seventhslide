@@ -1489,8 +1489,8 @@ std::vector<Scene> service_scenes()
                      REQUIRE(programs->createProgram(QStringLiteral("Front Lobby")).contains(QStringLiteral("id")));
                      const auto made = programs->createProgram(QStringLiteral("Fellowship Hall"));
                      REQUIRE(made.contains(QStringLiteral("id")));
-                     REQUIRE(programs->setTimeZone(made.value(QStringLiteral("id")).toLongLong(),
-                                                   QStringLiteral("America/Chicago"))
+                     REQUIRE(programs->updateProgram(made.value(QStringLiteral("id")).toLongLong(),
+                                                     {{QStringLiteral("timeZone"), QStringLiteral("America/Chicago")}})
                                  .isEmpty());
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "showPage", QStringLiteral("signage"));

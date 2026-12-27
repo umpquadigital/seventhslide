@@ -368,17 +368,31 @@ TEST_CASE("Programs are made, copied, renamed and deleted; on a viewer's library
     CHECK(programs->program(id).value(QStringLiteral("name")) == QStringLiteral("Lobby"));
     CHECK_FALSE(programs->program(id).value(QStringLiteral("timeZone")).toString().isEmpty());
 
-    REQUIRE(programs->renameProgram(id, QStringLiteral("Front lobby")).isEmpty());
-    REQUIRE(programs->setTimeZone(id, QStringLiteral("Europe/London")).isEmpty());
-    CHECK_FALSE(programs->setTimeZone(id, QStringLiteral("Middle/Earth")).isEmpty());
+    REQUIRE(programs->updateProgram(id, {{QStringLiteral("name"), QStringLiteral("Front lobby")},
+                                         {QStringLiteral("timeZone"), QStringLiteral("Europe/London")}})
+                .isEmpty());
+    CHECK_FALSE(programs->updateProgram(id, {{QStringLiteral("name"), QStringLiteral("Hall")},
+                                             {QStringLiteral("timeZone"), QStringLiteral("Middle/Earth")}})
+                    .isEmpty());
+    CHECK(programs_of(facade).get_program(id)->name == "Front lobby");
     CHECK(programs->program(id).value(QStringLiteral("timeZone")) == QStringLiteral("Europe/London"));
     CHECK(programs->timeZones().contains(QStringLiteral("Europe/London")));
 
     // Off until switched on; kept in the library.
     CHECK_FALSE(programs->program(id).value(QStringLiteral("autoSend")).toBool());
-    REQUIRE(programs->setAutoSend(id, true).isEmpty());
+    REQUIRE(programs->updateProgram(id, {{QStringLiteral("autoSend"), true}}).isEmpty());
     CHECK(programs->program(id).value(QStringLiteral("autoSend")).toBool());
     CHECK(programs_of(facade).get_program(id)->auto_send);
+
+    // All of a change is kept, or none of it.
+    auto& db = *facade.open_library().database();
+    db.exec("CREATE TEMP TRIGGER refused BEFORE UPDATE OF auto_send ON signage_programs "
+            "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
+    CHECK_FALSE(programs->updateProgram(id, {{QStringLiteral("name"), QStringLiteral("Hall")},
+                                             {QStringLiteral("autoSend"), false}})
+                    .isEmpty());
+    CHECK(programs_of(facade).get_program(id)->name == "Front lobby");
+    db.exec("DROP TRIGGER refused");
 
     // A copy is a program of its own.
     const auto copy = programs->duplicateProgram(id);
@@ -393,7 +407,7 @@ TEST_CASE("Programs are made, copied, renamed and deleted; on a viewer's library
     // The open program follows its name.
     REQUIRE(facade.openProgram(id).isEmpty());
     QSignalSpy renamed(&facade, &SessionFacade::openProgramChanged);
-    REQUIRE(programs->renameProgram(id, QStringLiteral("Lobby")).isEmpty());
+    REQUIRE(programs->updateProgram(id, {{QStringLiteral("name"), QStringLiteral("Lobby")}}).isEmpty());
     CHECK(renamed.count() >= 1);
     CHECK(facade.openProgramName() == QStringLiteral("Lobby"));
 
@@ -405,8 +419,8 @@ TEST_CASE("Programs are made, copied, renamed and deleted; on a viewer's library
     facade.set_read_only(true);
     CHECK_FALSE(programs->editable());
     CHECK(programs->createProgram(QStringLiteral("Other")).contains(QStringLiteral("error")));
-    CHECK_FALSE(programs->renameProgram(id, QStringLiteral("Other")).isEmpty());
-    CHECK_FALSE(programs->setAutoSend(id, false).isEmpty());
+    CHECK_FALSE(programs->updateProgram(id, {{QStringLiteral("name"), QStringLiteral("Other")}}).isEmpty());
+    CHECK_FALSE(programs->updateProgram(id, {{QStringLiteral("autoSend"), false}}).isEmpty());
     CHECK_FALSE(programs->deleteProgram(id).isEmpty());
     CHECK(programs->programs().size() == 1);
     CHECK(facade.openProgram(id).isEmpty());

@@ -38,25 +38,29 @@ ModalWindow {
             Qt.callLater(nameField.focusInput)
     }
 
+    /// What Save keeps, as ``updateProgram`` takes it.
+    function changes() {
+        const change = {}
+        if (root.draftName.trim() !== String(root.saved.name))
+            change.name = root.draftName
+        if (root.draftZone !== String(root.saved.timeZone))
+            change.timeZone = root.draftZone
+        if (root.draftAutoSend !== root.saved.autoSend)
+            change.autoSend = root.draftAutoSend
+        return change
+    }
+
     function hasChanges() {
-        return root.open && (root.draftName.trim() !== String(root.saved.name)
-                             || root.draftZone !== String(root.saved.timeZone)
-                             || root.draftAutoSend !== root.saved.autoSend)
+        return root.open && Object.keys(root.changes()).length > 0
     }
 
     function save() {
         if (root.programId < 0)
             return
-        let err = ""
-        if (root.draftName.trim() !== String(root.saved.name))
-            err = root.programs.renameProgram(root.programId, root.draftName)
-        if (!err.length && root.draftZone !== String(root.saved.timeZone))
-            err = root.programs.setTimeZone(root.programId, root.draftZone)
-        if (!err.length && root.draftAutoSend !== root.saved.autoSend)
-            err = root.programs.setAutoSend(root.programId, root.draftAutoSend)
-        if (err.length) {
-            root.errorText = err
-            return
+        if (root.hasChanges()) {
+            root.errorText = root.programs.updateProgram(root.programId, root.changes())
+            if (root.errorText.length)
+                return
         }
         root.close()
     }
