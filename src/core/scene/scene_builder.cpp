@@ -136,7 +136,7 @@ void append_visual_fragments(SceneTextContent& content,
                              const canvas::LineType& type,
                              int margin_top_px)
 {
-    const std::string whole = model::plain_text(model::parse_inline_markup(source));
+    const std::string whole = model::strip_markup_tags(source);
     std::size_t at = 0;
     for (std::size_t f = 0; f < fragments.size(); ++f) {
         append_runs_line(content, fragments[f], role, type, f == 0 ? margin_top_px : 0);

@@ -932,8 +932,7 @@ std::vector<std::string> upcoming_lines(const LayoutResult& layout,
     }
     const auto shown = [&lines](int i) -> const LayoutLine* {
         const auto* ln = util::at(lines, i);
-        if (ln == nullptr || ln->is_title
-            || model::plain_text(model::parse_inline_markup(ln->text)).empty()) {
+        if (ln == nullptr || ln->is_title || model::strip_markup_tags(ln->text).empty()) {
             return nullptr;
         }
         return ln;
