@@ -24,7 +24,9 @@
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/own_media.hpp>
+#include <seventhslide/json/read.hpp>
 #include <seventhslide/library/library.hpp>
+#include <seventhslide/model/content_kind.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/parse/song_xml.hpp>
@@ -43,6 +45,7 @@
 #include <seventhslide/version.hpp>
 
 #include <QBuffer>
+#include <QByteArray>
 #include <QMetaObject>
 #include <QScopeGuard>
 #include <QStandardPaths>
@@ -72,7 +75,7 @@ namespace fs = std::filesystem;
     return std::string(width - std::min(width, digits.size()), '0') + digits;
 }
 
-[[nodiscard]] QByteArray png_bytes(const QImage& image)
+[[nodiscard]] std::string png_bytes(const QImage& image)
 {
     QByteArray bytes;
     QBuffer buffer(&bytes);
@@ -80,7 +83,7 @@ namespace fs = std::filesystem;
     if (!image.save(&buffer, "PNG")) {
         return {};
     }
-    return bytes;
+    return bytes.toStdString();
 }
 
 std::string title_stem(std::string_view title, std::string_view extension)
@@ -249,14 +252,14 @@ struct LaidOut {
                     return out;
                 }
                 const auto still = previews.still(std::move(frames[s]), QSize(canvas.width, canvas.height));
-                const QByteArray png = png_bytes(render::paint_still(still));
+                const auto png = png_bytes(render::paint_still(still));
                 const auto name = folders[o] + padded(k + 1, laid.size()) + "-"
                                   + padded(s + 1, most_slides) + " " + stem + ".png";
-                if (png.isEmpty()) {
+                if (png.empty()) {
                     return fail(ExportController::tr("Could not draw %1.")
                                     .arg(QString::fromStdString(name)));
                 }
-                if (!zip.add(name, std::string_view(png.constData(), static_cast<std::size_t>(png.size())))) {
+                if (!zip.add(name, png)) {
                     return fail(QString::fromStdString(zip.error()));
                 }
                 progress.report(k_layout_share
@@ -457,7 +460,7 @@ struct SheetsJob {
     for (const auto& song : job.songs) {
         sheets.push_back(build::song_sheet(song, job.options, job.ccli_licence_number));
     }
-    const auto total = static_cast<double>(std::max<std::size_t>(1, sheets.size()));
+    const auto total = static_cast<double>(sheets.size());
 
     if (!job.separate) {
         const auto title = sheets.size() == 1 ? QString::fromStdString(sheets.front().title)
@@ -773,7 +776,7 @@ try {
     if (repo == nullptr) {
         return refuse(refusal::no_library());
     }
-    const auto service = serviceId >= 0 ? repo->get_service(serviceId) : std::nullopt;
+    const auto service = repo->get_service(serviceId);
     if (!service) {
         return refuse(refusal::service_gone());
     }
@@ -1264,7 +1267,7 @@ try {
     if (repo == nullptr || db == nullptr) {
         return refuse(refusal::no_library());
     }
-    const auto service = serviceId >= 0 ? repo->get_service(serviceId) : std::nullopt;
+    const auto service = repo->get_service(serviceId);
     if (!service) {
         return refuse(refusal::service_gone());
     }
@@ -1305,9 +1308,9 @@ try {
                 find_files(job->media, *loaded, found, &sync_paths);
             }
         } else if (const auto files = kind_of(kind)) {
-            const auto name = item.data.value("filename", nlohmann::json());
-            if (name.is_string() && freeform::is_plain_file_name(name.get<std::string>())) {
-                const auto sync_path = std::string(db::media_subdir(*files)) + "/" + name.get<std::string>();
+            const auto name = json::str_or(item.data, "filename");
+            if (freeform::is_plain_file_name(name)) {
+                const auto sync_path = std::string(db::media_subdir(*files)) + "/" + name;
                 std::error_code ec;
                 if (!fs::exists(job->media.media_root / sync_path, ec)) {
                     sync_paths.push_back(sync_path);
