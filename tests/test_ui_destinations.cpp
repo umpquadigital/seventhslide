@@ -33,10 +33,12 @@
 #include <algorithm>
 #include <functional>
 #include <source_location>
+#include <string>
 
 using seventhslide::test::InOwnFolder;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::activate;
 using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
@@ -1082,6 +1084,73 @@ TEST_CASE_METHOD(HostedDestinations,
     click(w, centre_of(tab.control("Encryption", "ToggleSwitch")));
     CHECK(stored().passphrase.empty());
     CHECK(visible_text_under(tab.panel, QStringLiteral("Passphrase")) == nullptr);
+}
+
+TEST_CASE_METHOD(HostedDestinations,
+                 "The Output window stays open for a passphrase or a port it refuses",
+                 "[ui][output-edit][destinations][srt]")
+{
+    auto* w = ui.window();
+    activate(w);
+    host.replace_destinations(nlohmann::json::array({tab.record("s1", "srt")}));
+    tab.select("s1");
+    auto* dialog = need(qobject_cast<QQuickItem*>(tab.dialog));
+    const auto is_open = [&] { return dialog->property("open").toBool(); };
+    const auto stored = [this] { return host.registry().find(QStringLiteral("s1"))->stream; };
+    const auto error = [&] {
+        return need_qml_object(dialog, "OutputEditState")->property("errorText").toString().toStdString();
+    };
+    const auto press = [&](const char* label) {
+        click(w, centre_of(need(visible_text_under(dialog, QString::fromLatin1(label)))));
+    };
+    const auto encrypt = [&] {
+        click(w, centre_of(scrolled_to(control_on_row(tab.panel, "Encryption", "ToggleSwitch"), 12)));
+    };
+    const auto type_in = [&](const char* label, const char* text) {
+        click(w, centre_of(scrolled_to(control_on_row(tab.panel, label, "DialogField"), 12)));
+        QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+        type_text(w, QString::fromLatin1(text));
+    };
+    const std::string too_short = "A passphrase must be 10 to 79 characters long.";
+
+    SECTION("a passphrase too short, then one long enough")
+    {
+        encrypt();
+        type_in("Passphrase", "short");
+        QTest::keyClick(w, Qt::Key_Escape);
+        REQUIRE(is_open());
+        CHECK(error() == too_short);
+        type_in("Passphrase", "a long passphrase");
+        QTest::keyClick(w, Qt::Key_Escape);
+        CHECK_FALSE(is_open());
+        CHECK(stored().passphrase == "a long passphrase");
+    }
+    SECTION("no passphrase, until encryption is off again")
+    {
+        encrypt();
+        press("Close");
+        REQUIRE(is_open());
+        CHECK(error() == too_short);
+        // Nor is the page left.
+        press("General");
+        CHECK(tab.panel->isVisible());
+        CHECK(error() == too_short);
+        type_in("Passphrase", "a long passphrase");
+        encrypt();
+        press("Close");
+        CHECK_FALSE(is_open());
+        CHECK(stored().passphrase.empty());
+    }
+    SECTION("a port out of range, told once")
+    {
+        type_in("Port", "0");
+        press("Close");
+        REQUIRE(is_open());
+        CHECK_FALSE(error().empty());
+        press("Close");
+        CHECK_FALSE(is_open());
+        CHECK(stored().port == 9000);
+    }
 }
 
 TEST_CASE("An NDI source picks this computer's transport, Automatic or TCP",

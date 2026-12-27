@@ -17,10 +17,16 @@ Column {
     readonly property bool listening: stream.settings.mode !== "caller"
     /// Encryption switched on but no passphrase given yet.
     property bool encryptPending: false
+    readonly property bool encryptOn: !!stream.settings.encrypted || stream.encryptPending
 
     function change(changes) {
         if (stream.dest)
             stream.dialog.setDestinationStream(stream.dest.id, changes)
+    }
+
+    function checkPassphrase() {
+        if (stream.encryptPending && !stream.settings.encrypted)
+            stream.dialog.reported(qsTr("A passphrase must be 10 to 79 characters long."))
     }
 
     // Per destination: a status update reloads the row, and must not undo
@@ -107,7 +113,7 @@ Column {
         SettingRow {
             label: qsTr("Encryption")
             ToggleSwitch {
-                checked: !!stream.settings.encrypted || stream.encryptPending
+                checked: stream.encryptOn
                 onToggled: {
                     if (stream.settings.encrypted) {
                         stream.encryptPending = false
@@ -120,7 +126,7 @@ Column {
         }
         // The passphrase is never shown back: typing one replaces it.
         SettingRow {
-            visible: !!stream.settings.encrypted || stream.encryptPending
+            visible: stream.encryptOn
             label: qsTr("Passphrase")
             DialogField {
                 width: stream.controlW
@@ -128,7 +134,7 @@ Column {
                 placeholder: stream.settings.encrypted ? qsTr("Set; type to change it")
                                                        : qsTr("10 to 79 characters")
                 onCommitted: function (v) {
-                    if (v.length > 0)
+                    if (v.length > 0 && stream.encryptOn)
                         stream.change({ passphrase: v })
                 }
             }

@@ -36,10 +36,20 @@ ModalWindow {
         return outputEditState.dirty
     }
 
-    /// A gallery menu, when one is open.
+    /// Take what is being typed on Destinations; false when it was refused or
+    /// a passphrase is missing, which the footer says.
+    function leaveDestinations() {
+        if (outputEditState.tab !== "destinations")
+            return true
+        outputEditState.error.clear()
+        destinationsTable.finishTyping()
+        return !outputEditState.errorText.length
+    }
+
+    /// A gallery menu, when one is open, or a destination's field.
     function dismissInner() {
         if (!themeGallery.menuOpen)
-            return false
+            return !root.leaveDestinations()
         themeGallery.closeMenus()
         return true
     }
@@ -78,6 +88,8 @@ ModalWindow {
                        ? [] : [{ id: "destinations", label: qsTr("Destinations"), icon: "display" }])
         page: outputEditState.tab
         onPageActivated: function (id) {
+            if (!root.leaveDestinations())
+                return
             root.clearFieldFocus()
             outputEditState.switchTab(id)
         }
@@ -117,6 +129,7 @@ ModalWindow {
                 }
 
                 DestinationsTable {
+                    id: destinationsTable
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     dialog: outputEditState.destState
