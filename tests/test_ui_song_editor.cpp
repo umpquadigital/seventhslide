@@ -189,7 +189,6 @@ TEST_CASE("The song editor saves edits made in both lyric views", "[ui][song-edi
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    QTest::qWait(20);
 
     REQUIRE(state->setProperty("titleText", QStringLiteral("Amazing Grace (2)")));
     call(state, "setLyricsMode", QStringLiteral("raw"));
@@ -305,7 +304,6 @@ TEST_CASE("The song editor renumbers and retypes verses", "[ui][song-edit]")
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    QTest::qWait(20);
     const auto labels = [&] { return values_of(state->property("verses").toList(), "label"); };
     const auto order = [&] { return state->property("orderChips").toStringList().join(u' '); };
     REQUIRE(labels() == QStringList{QStringLiteral("Verse:1"), QStringLiteral("Verse:2"),
@@ -622,7 +620,6 @@ TEST_CASE("The song editor's Previous follows the place a theme change is picked
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    QTest::qWait(20);
     const auto pick = [&](int index) {
         call(state, "selectOrderChip", index);
     };
@@ -918,7 +915,6 @@ TEST_CASE("The song editor keeps the default arrangement's stored name", "[ui][s
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    QTest::qWait(20);
     const auto arrangement = [&] { return state->property("arrangements").toList().front().toMap(); };
     CHECK(arrangement().value(QStringLiteral("name")).toString()
           == QString::fromUtf8(seventhslide::theme::k_default_arrangement_name));
@@ -979,7 +975,6 @@ TEST_CASE("Every name prompt is the one prompt, its button saying what it does",
 
     // An arrangement of a song.
     const auto [dialog, state] = ui.open_song(id);
-    QTest::qWait(20);
     call(state, "beginNewArrangement");
     CHECK(shown() == Shown{QStringLiteral("New arrangement"), QStringLiteral("Create")});
     call(state, "beginRenameArrangement");
@@ -1835,7 +1830,6 @@ TEST_CASE("The song editor saves theme chips", "[ui][song-edit]")
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    QTest::qWait(20);
 
     call(state, "addThemeChip");
     QTest::qWait(20);

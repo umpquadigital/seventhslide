@@ -128,7 +128,6 @@ TEST_CASE("Selecting items in the service", "[ui][selection]")
     const Library& lib = facade.lib;
     OperatorUi ui(facade);
     QObject* column = ui.find_component("ServicePanel");
-    QTest::qWait(50);
     QQuickItem* list = list_view_of(column, facade.library_show().rundown()->items());
     auto* w = ui.window();
     const auto selected = [column] { return id_set(column->property("selectedItemIds")); };
@@ -238,7 +237,6 @@ TEST_CASE("Dragging rundown rows reorders the service", "[ui][selection][drag]")
     const Library& lib = facade.lib;
     OperatorUi ui(facade);
     QObject* column = ui.find_component("ServicePanel");
-    QTest::qWait(50);
     QQuickItem* list = list_view_of(column, facade.library_show().rundown()->items());
     auto* w = ui.window();
     const auto order = [&facade] {
