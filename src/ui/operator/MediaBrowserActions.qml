@@ -399,8 +399,8 @@ MediaBrowserEntries {
             encodersError: root.session.convert.encodersError
             onConvertRequested: function (choice, replaceOriginal, name, outKind) {
                 // Sound made from a video goes to the folder Audio is showing.
-                const folder = outKind === "audio" && !root.isAudio ? root.session.media.audioFolderId
-                                                                     : root.currentFolderId
+                const folder = outKind === "audio" ? root.session.media.library(MediaKind.Audio).folderId
+                                                    : root.currentFolderId
                 const id = root.session.convert.convertMedia(root.kind,
                                                              convert.sources.map(f => f.filename),
                                                              choice, folder, replaceOriginal, name)

@@ -68,8 +68,6 @@ class MediaController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
 
-    Q_PROPERTY(qint64 videoFolderId READ videoFolderId NOTIFY changed)
-    Q_PROPERTY(qint64 audioFolderId READ audioFolderId NOTIFY changed)
     Q_PROPERTY(QString mediaViewMode READ mediaViewMode WRITE setMediaViewMode NOTIFY
                    viewModeChanged)
     /// An import has been started and has not finished.
@@ -112,17 +110,9 @@ public:
     {
         return *libraries_[db::media_index(kind)];
     }
-    [[nodiscard]] const MediaLibrary& library_for(db::MediaKind kind) const noexcept
-    {
-        return *libraries_[db::media_index(kind)];
-    }
 
     /// ``kind``'s browser rows.
     [[nodiscard]] MediaBrowserModel* browser(db::MediaKind kind) noexcept;
-
-    /// The folder the Videos or Audio browser shows; -1 for the root.
-    [[nodiscard]] qint64 videoFolderId() const noexcept { return library_for(db::MediaKind::Video).folderId(); }
-    [[nodiscard]] qint64 audioFolderId() const noexcept { return library_for(db::MediaKind::Audio).folderId(); }
 
     [[nodiscard]] bool importing() const noexcept { return importer_.busy(); }
 
@@ -261,8 +251,6 @@ public:
     [[nodiscard]] bool thumbs_ending() const { return warmer_.ending(); }
 
 signals:
-    /// The media lists, folders or search moved.
-    void changed();
     void viewModeChanged();
     /// The import MediaImporter returned ``requestId``
     /// for is over. ``result``: ``{ok, errors, filenames}``, where

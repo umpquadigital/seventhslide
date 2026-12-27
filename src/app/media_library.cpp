@@ -22,11 +22,6 @@ std::vector<MediaBrowserEntry> MediaLibrary::file_rows(const db::SearchQuery& qu
     return media_.media_file_rows(kind_, folder(), query);
 }
 
-void MediaLibrary::announce()
-{
-    emit media_.changed();
-}
-
 QString MediaLibrary::delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders)
 {
     return media_.delete_media(kind_, ids_from_list(QVariant(items).toStringList()), folders);
