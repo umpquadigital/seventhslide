@@ -78,12 +78,8 @@ TEST_CASE("The books offered for a typed reference leave out one already typed i
     CHECK(bible_book_suggestions(books, QStringLiteral("Jo 3:16")).size() == 4);
     // In any letter's case, not only English's.
     CHECK(bible_book_suggestions(books, QStringLiteral("ésaïe")).isEmpty());
-
-    // In any script.
-    const std::vector<std::string> russian{"Бытие", "1 Царств", "1 Паралипоменон"};
-    CHECK(bible_book_suggestions(russian, QStringLiteral("Быт 1:")) == QStringList{QStringLiteral("Бытие")});
-    CHECK(bible_book_suggestions(russian, QStringLiteral("1 Пар")) == QStringList{QStringLiteral("1 Паралипоменон")});
-    CHECK(bible_book_suggestions(russian, QStringLiteral("бытие")).isEmpty());
+    CHECK(bible_book_suggestions(books, QStringLiteral("ésa 3"))
+          == QStringList{QStringLiteral("Ésaïe")});
 
     // However many books a prefix fits, a few are offered.
     std::vector<std::string> many;

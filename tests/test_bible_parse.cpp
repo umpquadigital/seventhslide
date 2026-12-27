@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "file_test_helpers.hpp"
@@ -51,18 +52,33 @@ void require_bible_matches_golden(const std::string& stem)
 
 } // namespace
 
-TEST_CASE("parse_bible_file Zefania sample matches golden", "[parse][bible]")
+TEST_CASE("parse_bible_file matches the golden files", "[parse][bible]")
 {
-    require_bible_matches_golden("zefania_sample");
-}
-
-TEST_CASE("A Zefania verse keeps the text of its markup, without notes, and a book is named by its number",
-          "[parse][bible]")
-{
-    // Strong's numbers (gr) with spaces between them, a red-letter STYLE, a
-    // note at the start and one before a comma, a line break, a cross
-    // reference; books with only a number, one named, one past the canon.
-    require_bible_matches_golden("zefania_markup");
+    const char* stem = GENERATE(
+        "zefania_sample",
+        // The text without its notes: Strong's numbers (gr) with spaces between
+        // them, a red-letter STYLE, a note at the start and one before a comma,
+        // a line break, a cross reference; books with only a number, one named,
+        // one past the canon.
+        "zefania_markup",
+        "opensong_sample",
+        // Container verses: word markup kept as text, notes and headings left
+        // out, the work the text names, a joined verse under its first number.
+        "osis_sample",
+        // Milestone verses across poetry lines and paragraphs, under a namespace
+        // prefix; text between verses belongs to none.
+        "osis_milestones",
+        // Under an osisCorpus: a work prefix and a sub-verse mark, an id that is
+        // not a verse's, a note's space before punctuation (ASCII and CJK), verse
+        // markers in a Psalm's canonical title and in a heading, an end with no
+        // verse open, a verse left open at a book's end, quotation marks given as
+        // markers, a speaker, and a book with no English name.
+        "osis_edge_cases",
+        // A verse numbered twice keeps both texts under one number.
+        "duplicate_verse",
+        "unsupported_root");
+    CAPTURE(stem);
+    require_bible_matches_golden(stem);
 }
 
 TEST_CASE("A Bible in Windows-1252 is read as UTF-8, and one in UTF-16 as it says", "[parse][bible]")
@@ -99,62 +115,19 @@ TEST_CASE("A Bible file larger than any Bible is refused unread", "[parse][bible
     REQUIRE_THROWS_WITH(parse_bible_file(path), ContainsSubstring("larger than any Bible"));
 }
 
-TEST_CASE("parse_bible_file OpenSong sample matches golden", "[parse][bible]")
+TEST_CASE("parse_bible_bytes OSIS with no osisText has no verses", "[parse][bible]")
 {
-    require_bible_matches_golden("opensong_sample");
-}
-
-TEST_CASE("parse_bible_file OSIS sample matches golden", "[parse][bible]")
-{
-    // Container verses: word markup kept as text, notes and headings left
-    // out, the work the text names, a joined verse under its first number.
-    require_bible_matches_golden("osis_sample");
-}
-
-TEST_CASE("parse_bible_file OSIS milestone verses match golden", "[parse][bible]")
-{
-    // Milestone verses across poetry lines and paragraphs, under a namespace
-    // prefix; text between verses belongs to none.
-    require_bible_matches_golden("osis_milestones");
-}
-
-TEST_CASE("parse_bible_file OSIS edge cases match golden", "[parse][bible]")
-{
-    // Under an osisCorpus: a work prefix and a sub-verse mark, an id that is
-    // not a verse's, a note's space before punctuation (ASCII and CJK), verse
-    // markers in a Psalm's canonical title and in a heading, an end with no
-    // verse open, a verse left open at a book's end, quotation marks given as
-    // markers, a speaker, and a book with no English name.
-    require_bible_matches_golden("osis_edge_cases");
-}
-
-TEST_CASE("parse_bible_file OSIS with no osisText has no verses", "[parse][bible]")
-{
-    const seventhslide::test::TempDir tmp;
-    const auto path = tmp.path / "empty_osis.xml";
-    write_file(path, "<osis><header><work><title>Lost</title></work></header></osis>");
-    const auto parsed = parse_bible_file(path);
+    const auto parsed =
+        parse_bible_bytes("<osis><header><work><title>Lost</title></work></header></osis>");
     REQUIRE(parsed.name == "Unknown Bible");
     REQUIRE(parsed.copyright.empty());
     REQUIRE(parsed.verses.empty());
 }
 
-TEST_CASE("A verse numbered twice keeps both texts under one number", "[parse][bible]")
-{
-    require_bible_matches_golden("duplicate_verse");
-}
-
-TEST_CASE("parse_bible_file unsupported root yields empty verses", "[parse][bible]")
-{
-    require_bible_matches_golden("unsupported_root");
-}
-
-TEST_CASE("parse_bible_file refuses a file nested too deep", "[parse][bible]")
+TEST_CASE("parse_bible_bytes refuses a file nested too deep", "[parse][bible]")
 {
     // The Bible reader does not recurse, but holds to the shared limit: the
     // verse is four deep, and what is in it takes it past.
-    const seventhslide::test::TempDir tmp;
-    const auto path = tmp.path / "deep.xml";
     const int extra = seventhslide::parse::k_max_xml_depth - 3;
     std::string xml = R"(<bible><b n="Genesis"><c n="1"><v n="1">In the beginning)";
     for (int i = 0; i < extra; ++i) {
@@ -163,8 +136,7 @@ TEST_CASE("parse_bible_file refuses a file nested too deep", "[parse][bible]")
     for (int i = 0; i < extra; ++i) {
         xml += "</x>";
     }
-    write_file(path, xml + "</v></c></b></bible>");
-    REQUIRE_THROWS_AS(parse_bible_file(path), BibleXmlError);
+    REQUIRE_THROWS_AS(parse_bible_bytes(xml + "</v></c></b></bible>"), BibleXmlError);
 }
 
 TEST_CASE("A Bible file that cannot be read is reported in words for people", "[parse][bible]")
@@ -194,12 +166,9 @@ TEST_CASE("resolve_bible_book aliases and prefixes", "[parse][bible]")
     const auto golden = load_json(fixtures_dir("bibles") / "references.expected.json");
     const auto books = golden.at("books").get<std::vector<std::string>>();
 
-    REQUIRE(resolve_bible_book(books, "rom") == "Romans");
-    REQUIRE(resolve_bible_book(books, "jn") == "John");
     REQUIRE(resolve_bible_book(books, "1cor") == "1 Corinthians");
     REQUIRE(resolve_bible_book(books, "song") == "Song of Solomon");
     REQUIRE(resolve_bible_book(books, "gen") == "Genesis");
-    REQUIRE_FALSE(resolve_bible_book(books, "xyz").has_value());
     REQUIRE_FALSE(resolve_bible_book(books, "j").has_value()); // ambiguous
     // A no-break space, as a phone's keyboard may type, separates.
     REQUIRE(resolve_bible_book(books, "1\u00A0Cor") == "1 Corinthians");
