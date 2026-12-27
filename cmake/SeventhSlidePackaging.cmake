@@ -1,8 +1,8 @@
 # The Linux packages a release carries, made by CPack from the install rules
-# (the top-level CMakeLists.txt): `cpack --config build-package/CPackConfig.cmake`
-# after building with an ubuntu-*-deb or the fedora-rpm preset. The macOS disk image
-# is the macos_app target's (src/app/CMakeLists.txt) and the Windows
-# installer packaging/windows/seventhslide.iss's; they need nothing here.
+# (the top-level CMakeLists.txt) in `cmake --build --preset <name>`, for an
+# ubuntu-*-deb or the fedora-rpm preset. The macOS disk image is the macos_app
+# target's (src/app/CMakeLists.txt) and the Windows installer
+# packaging/windows/seventhslide.iss's; they need nothing here.
 #
 # deb: one Ubuntu (SEVENTHSLIDE_DEB_FOR) and what is built on it (Mint).
 #      dpkg-shlibdeps names the system libraries the program needs (mpv,
@@ -56,7 +56,6 @@ if(SEVENTHSLIDE_PACKAGE STREQUAL "deb")
     if(NOT SEVENTHSLIDE_VERSION_LABEL STREQUAL "")
         set(CPACK_DEBIAN_PACKAGE_VERSION "${PROJECT_VERSION}~${SEVENTHSLIDE_VERSION_LABEL}")
     endif()
-    set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "amd64")
     set(CPACK_DEBIAN_PACKAGE_SECTION "video")
     set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
     if(SEVENTHSLIDE_BUNDLE_QT)
@@ -97,7 +96,6 @@ else()
     endif()
     # .fc43 and so on after the release: the Fedora it was built for.
     set(CPACK_RPM_PACKAGE_RELEASE_DIST ON)
-    set(CPACK_RPM_PACKAGE_ARCHITECTURE "x86_64")
     set(CPACK_RPM_PACKAGE_GROUP "Applications/Multimedia")
     # SPDX, as Fedora writes it. NOTICE.md's additional permission (NDI,
     # DeckLink) has no SPDX name, and only adds to what the GPL allows.
