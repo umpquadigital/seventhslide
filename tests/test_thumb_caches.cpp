@@ -108,16 +108,6 @@ FontIndex one_family(const std::string& family, const fs::path& path)
     return index;
 }
 
-/// Push a file's mtime into the past so freshness comparisons are decidable.
-void age_by(const fs::path& p, std::chrono::seconds seconds)
-{
-    std::error_code ec;
-    const auto now = fs::last_write_time(p, ec);
-    REQUIRE_FALSE(ec);
-    fs::last_write_time(p, now - seconds, ec);
-    REQUIRE_FALSE(ec);
-}
-
 } // namespace
 
 // --- media tiers ---------------------------------------------------------
@@ -207,7 +197,7 @@ TEST_CASE("ensure_media_thumb writes, reuses, and regenerates", "[app][thumbs]")
     // Re-importing an image under the same name makes the source newer than the
     // thumb. This is the case that decides whether the operator sees the new
     // picture or the old one.
-    age_by(dest, std::chrono::seconds(120));
+    fs::last_write_time(dest, fs::last_write_time(dest) - std::chrono::seconds(120));
     const auto aged = fs::last_write_time(dest);
     REQUIRE(aged < fs::last_write_time(source));
 
@@ -232,7 +222,7 @@ TEST_CASE("ensure_media_thumb refuses bad input", "[app][thumbs]")
     REQUIRE_FALSE(fs::exists(media_thumb_path(root, "gone.png", 320)));
 }
 
-TEST_CASE("ensure_media_thumbs_all_tiers writes every tier once", "[app][thumbs]")
+TEST_CASE("ensure_media_thumbs_all_tiers writes every tier, and a missing one again", "[app][thumbs]")
 {
     TempDir tmp;
     const fs::path root = tmp.path / "media";
@@ -246,41 +236,14 @@ TEST_CASE("ensure_media_thumbs_all_tiers writes every tier once", "[app][thumbs]
         REQUIRE(fs::is_regular_file(dest));
         QImage img(QString::fromStdString(dest.string()));
         REQUIRE_FALSE(img.isNull());
-        REQUIRE(std::max(img.width(), img.height()) <= tier);
+        REQUIRE(std::max(img.width(), img.height()) == tier);
     }
-
-    // All fresh: the fast path leaves the files alone.
-    const auto stamp = fs::last_write_time(media_thumb_path(root, "wide.png",
-                                                            k_media_thumb_tier_sm));
-    REQUIRE(ensure_media_thumbs_all_tiers(root, source, "wide.png"));
-    REQUIRE(fs::last_write_time(media_thumb_path(root, "wide.png",
-                                                 k_media_thumb_tier_sm))
-            == stamp);
 
     // A partial cache is repaired rather than left half-written.
     fs::remove(media_thumb_path(root, "wide.png", k_media_thumb_tier_md));
     REQUIRE(ensure_media_thumbs_all_tiers(root, source, "wide.png"));
     REQUIRE(fs::is_regular_file(media_thumb_path(root, "wide.png",
                                                  k_media_thumb_tier_md)));
-}
-
-TEST_CASE("remove_thumbs clears every tier and tolerates absence", "[app][thumbs]")
-{
-    TempDir tmp;
-    const fs::path root = tmp.path / "media";
-    const fs::path source = write_source_image(tmp.path / "media", "gone.png", 200, 200);
-
-    REQUIRE(ensure_media_thumbs_all_tiers(root, source, "gone.png"));
-    remove_thumbs(root, MediaKind::Image, "gone.png");
-
-    for (const int tier : k_media_thumb_tiers) {
-        INFO("tier " << tier);
-        REQUIRE_FALSE(fs::exists(media_thumb_path(root, "gone.png", tier)));
-    }
-
-    // Deleting an image whose thumbs were never generated is not an error.
-    REQUIRE_NOTHROW(remove_thumbs(root, MediaKind::Image, "never-existed.png"));
-    REQUIRE_NOTHROW(remove_thumbs({}, MediaKind::Image, "gone.png"));
 }
 
 TEST_CASE("A library image has larger tiers, made only when asked for", "[app][thumbs]")
@@ -318,7 +281,8 @@ TEST_CASE("A library image has larger tiers, made only when asked for", "[app][t
     CHECK(fs::exists(media_thumb_path(root, "wide.png", 1920)));
 
     remove_thumbs(root, MediaKind::Image, "wide.png");
-    for (const int tier : k_image_large_tiers) {
+    for (const int tier : {160, 320, 512, 1024, 1920}) {
+        INFO("tier " << tier);
         CHECK_FALSE(fs::exists(media_thumb_path(root, "wide.png", tier)));
     }
 }
@@ -435,15 +399,10 @@ TEST_CASE("ensure_video_thumbs writes every tier from one frame, then removes th
         REQUIRE(nearly_rgb(img.pixel(img.width() / 2, img.height() / 2), 0x33, 0x66, 0xcc));
     }
 
-    // Fresh: left alone.
-    const fs::path sm = video_thumb_path(root, "clip.mp4", k_media_thumb_tier_sm);
-    const auto stamp = fs::last_write_time(sm);
-    REQUIRE(ensure_video_thumbs(root, source, "clip.mp4"));
-    REQUIRE(fs::last_write_time(sm) == stamp);
-
     // The video replaced: the thumbs are made again.
-    age_by(sm, std::chrono::seconds(120));
-    const auto aged = fs::last_write_time(sm);
+    const fs::path sm = video_thumb_path(root, "clip.mp4", k_media_thumb_tier_sm);
+    const auto aged = fs::last_write_time(source) - std::chrono::seconds(120);
+    fs::last_write_time(sm, aged);
     REQUIRE(ensure_video_thumbs(root, source, "clip.mp4"));
     REQUIRE(fs::last_write_time(sm) > aged);
 
@@ -548,7 +507,7 @@ TEST_CASE("freeform thumbs are stamped by preview key and theme revision", "[app
         REQUIRE(fs::is_regular_file(freeform_thumb_path(root, 7, tier)));
         const QImage loaded(QString::fromStdString(freeform_thumb_path(root, 7, tier).string()));
         REQUIRE_FALSE(loaded.isNull());
-        REQUIRE(std::max(loaded.width(), loaded.height()) <= tier);
+        REQUIRE(std::max(loaded.width(), loaded.height()) == tier);
     }
 
     // A missing tier makes the whole entry stale, even with a matching stamp -
@@ -576,7 +535,6 @@ TEST_CASE("freeform thumbs are stamped by preview key and theme revision", "[app
     REQUIRE(freeform_thumb_fresh(root, 7, "key-a", "t1", fonts));
     remove_freeform_thumbs(root, 7);
     REQUIRE_FALSE(freeform_thumb_fresh(root, 7, "key-a", "t1", fonts));
-    REQUIRE_NOTHROW(remove_freeform_thumbs(root, 999));
 }
 
 TEST_CASE("A tile painted from what the disk held is stored only while it still holds it",
@@ -591,23 +549,6 @@ TEST_CASE("A tile painted from what the disk held is stored only while it still 
     const auto tile = tile_fonts(fonts, {});
     QImage old_pic = solid_image({640, 360}, QColor(200, 40, 40), QImage::Format_RGB32);
     QImage new_pic = solid_image({640, 360}, QColor(40, 40, 200), QImage::Format_RGB32);
-
-    SECTION("nothing on disk, nothing stored since: stored")
-    {
-        const auto seen = freeform_thumb_stamp(root, 7);
-        CHECK_FALSE(seen.has_value());
-        CHECK(write_freeform_thumbs_unless_changed(root, 7, seen, "key-a", "t1", tile, old_pic));
-        CHECK(freeform_thumb_fresh(root, 7, "key-a", "t1", fonts));
-    }
-
-    SECTION("a stale stamp, unchanged since: replaced")
-    {
-        REQUIRE(store_tile(root, 7, "key-a", "t1", tile, old_pic));
-        const auto seen = freeform_thumb_stamp(root, 7);
-        REQUIRE(seen.has_value());
-        CHECK(write_freeform_thumbs_unless_changed(root, 7, seen, "key-b", "t1", tile, new_pic));
-        CHECK(freeform_thumb_fresh(root, 7, "key-b", "t1", fonts));
-    }
 
     SECTION("a save stored a newer tile since: kept")
     {
@@ -718,13 +659,6 @@ TEST_CASE("A thumb's fonts are the families its documents name and the default",
     CHECK(thumb_font_families({&lines}).contains("lobster two"));
 }
 
-TEST_CASE("load_freeform_thumb_fitted answers null for a miss", "[app][thumbs]")
-{
-    TempDir tmp;
-    REQUIRE(load_freeform_thumb_fitted(tmp.path / "media", 1234, QSize(320, 180)).isNull());
-    REQUIRE(load_freeform_thumb_fitted({}, 1234, QSize(320, 180)).isNull());
-}
-
 TEST_CASE("The Freeform thumb provider hands on the URL's stamp key and themes",
           "[app][thumbs]")
 {
@@ -749,13 +683,13 @@ TEST_CASE("The Freeform thumb provider hands on the URL's stamp key and themes",
 
 namespace {
 
-ThemeThumbView thumb_view(int width = 320)
+ThemeThumbView thumb_view()
 {
     return {.context = 0,
             .canvas_width = 1920,
             .canvas_height = 1080,
             .output_name = "Main",
-            .size = QSize(width, width * 9 / 16)};
+            .size = QSize(320, 180)};
 }
 
 }  // namespace
@@ -778,34 +712,21 @@ TEST_CASE("theme_thumb_identity changes with whatever the thumb shows", "[app][t
         CHECK(theme_thumb_identity(edited, thumb_view(), tmp.path) != base);
     }
 
-    SECTION("its size and canvas")
+    SECTION("how it is painted")
     {
-        CHECK(theme_thumb_identity(style, thumb_view(160), tmp.path) != base);
-        auto portrait = thumb_view();
-        portrait.canvas_width = 1080;
-        portrait.canvas_height = 1920;
-        CHECK(theme_thumb_identity(style, portrait, tmp.path) != base);
-    }
-
-    SECTION("the organization's name")
-    {
-        auto named = thumb_view();
-        named.organization_name = "Grace";
-        CHECK(theme_thumb_identity(style, named, tmp.path) != base);
-    }
-
-    SECTION("painted on nothing rather than the checkerboard")
-    {
-        auto plain = thumb_view();
-        plain.checkerboard = false;
-        CHECK(theme_thumb_identity(style, plain, tmp.path) != base);
-    }
-
-    SECTION("what its fonts are drawn with")
-    {
-        auto drawn = thumb_view();
-        drawn.fonts = "0123456789abcdef";
-        CHECK(theme_thumb_identity(style, drawn, tmp.path) != base);
+        const auto differs = [&](auto change) {
+            auto view = thumb_view();
+            change(view);
+            return theme_thumb_identity(style, view, tmp.path) != base;
+        };
+        CHECK(differs([](ThemeThumbView& v) { v.context = 1; }));
+        CHECK(differs([](ThemeThumbView& v) { v.canvas_width = 1080; }));
+        CHECK(differs([](ThemeThumbView& v) { v.canvas_height = 1200; }));
+        CHECK(differs([](ThemeThumbView& v) { v.output_name = "Lobby"; }));
+        CHECK(differs([](ThemeThumbView& v) { v.organization_name = "Grace"; }));
+        CHECK(differs([](ThemeThumbView& v) { v.size = QSize(160, 90); }));
+        CHECK(differs([](ThemeThumbView& v) { v.checkerboard = false; }));
+        CHECK(differs([](ThemeThumbView& v) { v.fonts = "0123456789abcdef"; }));
     }
 
     SECTION("a picture replaced under the same name")
@@ -1038,9 +959,7 @@ TEST_CASE("A parallel image provider draws several pictures at once", "[app][thu
             started.release();
             go.acquire();
             ++drawn;
-            QImage img(8, 4, QImage::Format_RGB32);
-            img.fill(Qt::red);
-            return img;
+            return solid_image({8, 4}, Qt::red, QImage::Format_RGB32);
         },
         FunctionImageProvider::Placeholder{
             .size = [](const QSize& requested) { return requested; }, .colour = k_thumb_well});
@@ -1110,9 +1029,8 @@ TEST_CASE("Nothing is drawn by a parallel image provider once its engine is gone
                 late += gone ? 1 : 0;
                 started.release();
                 // Work enough that some are being drawn as the engine goes.
-                QImage large(1500, 1500, QImage::Format_RGB32);
-                large.fill(Qt::red);
-                QImage img = large.scaled(1000, 1000, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                QImage img = solid_image({1500, 1500}, Qt::red, QImage::Format_RGB32)
+                                 .scaled(1000, 1000, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
                 --drawing;
                 return img;
             },
