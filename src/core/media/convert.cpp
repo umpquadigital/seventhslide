@@ -11,7 +11,6 @@
 #include <array>
 #include <cstdint>
 #include <initializer_list>
-#include <charconv>
 #include <cstdio>
 #include <algorithm>
 #include <cmath>
@@ -25,20 +24,10 @@ namespace fs = std::filesystem;
 /// A JSON number, or a number ffprobe wrote as a string ("1.5").
 double number_or(const nlohmann::json& j, const char* key, double fallback)
 {
-    const auto it = j.find(key);
-    if (it == j.end()) {
-        return fallback;
+    if (const auto* v = json::find(j, key); v != nullptr && v->is_string()) {
+        return util::number_of<double>(v->get<std::string>()).value_or(fallback);
     }
-    if (it->is_number()) {
-        return it->get<double>();
-    }
-    if (it->is_string()) {
-        const std::string s = it->get<std::string>();
-        double value = fallback;
-        const auto result = std::from_chars(s.data(), s.data() + s.size(), value);
-        return result.ec == std::errc{} ? value : fallback;
-    }
-    return fallback;
+    return json::num_or(j, key, fallback);
 }
 
 /// Whether a stream's picture is turned a quarter to play, one way or the
@@ -58,14 +47,10 @@ bool plays_on_its_side(const nlohmann::json& stream)
 double parse_rate(std::string_view text)
 {
     const auto slash = text.find('/');
-    double num = 0.0;
-    double den = 1.0;
-    const std::string_view a = text.substr(0, slash);
-    std::from_chars(a.data(), a.data() + a.size(), num);
-    if (slash != std::string_view::npos) {
-        const std::string_view b = text.substr(slash + 1);
-        std::from_chars(b.data(), b.data() + b.size(), den);
-    }
+    const double num = util::number_of<double>(text.substr(0, slash)).value_or(0.0);
+    const double den = slash == std::string_view::npos
+                           ? 1.0
+                           : util::number_of<double>(text.substr(slash + 1)).value_or(1.0);
     if (den <= 0.0 || num <= 0.0) {
         return 0.0;
     }
@@ -160,16 +145,19 @@ struct VideoCodecFacts {
     VideoCodec id;
     std::string_view key;
     std::string_view encoder;    ///< ffmpeg's -c:v; none for Auto (its format's) and Copy
+    /// For smaller, balanced and better: a CRF (the scales differ; a column
+    /// looks alike across them), or ProRes's profile (proxy, standard, HQ).
+    std::array<int, 3> quality;
 };
 
 constexpr std::array<VideoCodecFacts, 7> k_video_codec_facts = {{
-    {VideoCodec::Auto, "auto", ""},
-    {VideoCodec::Copy, "copy", ""},
-    {VideoCodec::H264, "h264", "libx264"},
-    {VideoCodec::H265, "h265", "libx265"},
-    {VideoCodec::Vp9, "vp9", "libvpx-vp9"},
-    {VideoCodec::Av1, "av1", "libsvtav1"},
-    {VideoCodec::ProRes, "prores", "prores_ks"},
+    {VideoCodec::Auto, "auto", "", {}},
+    {VideoCodec::Copy, "copy", "", {}},
+    {VideoCodec::H264, "h264", "libx264", {28, 23, 18}},
+    {VideoCodec::H265, "h265", "libx265", {32, 28, 23}},
+    {VideoCodec::Vp9, "vp9", "libvpx-vp9", {36, 31, 26}},
+    {VideoCodec::Av1, "av1", "libsvtav1", {40, 34, 28}},
+    {VideoCodec::ProRes, "prores", "prores_ks", {0, 2, 3}},
 }};
 
 struct AudioCodecFacts {
@@ -227,33 +215,10 @@ const typename Table::value_type* row_named(const Table& table, std::string_view
     return util::find_by(table, key, &Table::value_type::key);
 }
 
-/// Each picture codec's quality setting for smaller / balanced / better:
-/// their scales differ, and these look alike across them.
-std::string crf_for(VideoCodec codec, Quality quality)
-{
-    const auto pick = [quality](const char* smaller, const char* balanced, const char* better) {
-        return std::string{quality == Quality::Smaller  ? smaller
-                           : quality == Quality::Better ? better
-                                                        : balanced};
-    };
-    switch (codec) {
-    case VideoCodec::H265:
-        return pick("32", "28", "23");
-    case VideoCodec::Vp9:
-        return pick("36", "31", "26");
-    case VideoCodec::Av1:
-        return pick("40", "34", "28");
-    default:
-        break;
-    }
-    return pick("28", "23", "18");
-}
-
-/// ProRes profiles: proxy, standard, HQ.
-std::string prores_profile(Quality quality)
-{
-    return quality == Quality::Smaller ? "0" : quality == Quality::Better ? "3" : "2";
-}
+struct DisplayName {
+    std::string_view key;
+    std::string_view name;
+};
 
 void push(std::vector<std::string>& args, std::initializer_list<std::string_view> more)
 {
@@ -413,34 +378,22 @@ std::vector<std::string> video_args(const VideoConvert& choice, const MediaProbe
             push(args, {"-r", std::to_string(choice.fps)});
         }
     }
-    const std::string crf = crf_for(codec, choice.quality);
-    const std::string_view encoder = facts(codec).encoder;
-    switch (codec) {
-    case VideoCodec::Copy:
-        push(args, {"-c:v", "copy"});
-        break;
-    case VideoCodec::H265:
-        push(args, {"-c:v", encoder, "-preset", "medium", "-crf", crf, "-pix_fmt", "yuv420p"});
-        if (choice.format == VideoFormat::Mp4 || choice.format == VideoFormat::Mov) {
-            // The tag Apple's players look for.
-            push(args, {"-tag:v", "hvc1"});
-        }
-        break;
-    case VideoCodec::Vp9:
-        push(args, {"-c:v", encoder, "-crf", crf, "-b:v", "0", "-row-mt", "1", "-pix_fmt",
-                    "yuv420p"});
-        break;
-    case VideoCodec::Av1:
-        push(args, {"-c:v", encoder, "-preset", "8", "-crf", crf, "-pix_fmt", "yuv420p"});
-        break;
-    case VideoCodec::ProRes:
-        push(args, {"-c:v", encoder, "-profile:v", prores_profile(choice.quality),
-                    "-pix_fmt", "yuv422p10le"});
-        break;
-    case VideoCodec::H264:
-    case VideoCodec::Auto:
-        push(args, {"-c:v", encoder, "-preset", "medium", "-crf", crf, "-pix_fmt", "yuv420p"});
-        break;
+    const auto& codec_facts = facts(codec);
+    const std::string quality =
+        std::to_string(codec_facts.quality[static_cast<std::size_t>(choice.quality)]);
+    push(args, {"-c:v", codec == VideoCodec::Copy ? "copy" : codec_facts.encoder});
+    if (codec == VideoCodec::ProRes) {
+        push(args, {"-profile:v", quality, "-pix_fmt", "yuv422p10le"});
+    } else if (codec == VideoCodec::Vp9) {
+        push(args, {"-crf", quality, "-b:v", "0", "-row-mt", "1", "-pix_fmt", "yuv420p"});
+    } else if (codec != VideoCodec::Copy) {
+        push(args, {"-preset", codec == VideoCodec::Av1 ? "8" : "medium", "-crf", quality,
+                    "-pix_fmt", "yuv420p"});
+    }
+    if (codec == VideoCodec::H265
+        && (choice.format == VideoFormat::Mp4 || choice.format == VideoFormat::Mov)) {
+        // The tag Apple's players look for.
+        push(args, {"-tag:v", "hvc1"});
     }
     if (choice.format == VideoFormat::Mp4) {
         // Playable before it has fully loaded.
@@ -479,17 +432,11 @@ std::vector<std::string> image_args(const ImageConvert& choice, const MediaProbe
     }
     // One picture out, written as a file and not an image sequence.
     push(args, {"-frames:v", "1", "-update", "1"});
-    const std::string_view encoder = facts(choice.format).encoder;
-    switch (choice.format) {
-    case ImageFormat::Jpeg:
-        push(args, {"-c:v", encoder, "-q:v", "3"});
-        break;
-    case ImageFormat::Png:
-        push(args, {"-c:v", encoder});
-        break;
-    case ImageFormat::Webp:
-        push(args, {"-c:v", encoder, "-quality", "85"});
-        break;
+    push(args, {"-c:v", facts(choice.format).encoder});
+    if (choice.format == ImageFormat::Jpeg) {
+        push(args, {"-q:v", "3"});
+    } else if (choice.format == ImageFormat::Webp) {
+        push(args, {"-quality", "85"});
     }
     return args;
 }
@@ -555,13 +502,8 @@ std::string_view title_stem(std::string_view title)
         return title;
     }
     const std::string_view ext = title.substr(dot + 1);
-    if (ext.size() < 2 || ext.size() > 5) {
+    if (ext.size() < 2 || ext.size() > 5 || !std::ranges::all_of(ext, util::is_alnum)) {
         return title;
-    }
-    for (const char c : ext) {
-        if (!util::is_alnum(c)) {
-            return title;
-        }
     }
     return title.substr(0, dot);
 }
@@ -657,9 +599,6 @@ std::optional<MediaProbe> parse_probe(std::string_view json_text)
     }
     MediaProbe probe;
     for (const auto& stream : *streams) {
-        if (!stream.is_object()) {
-            continue;
-        }
         const std::string type = json::str_or(stream, "codec_type");
         if (type == "video" && !probe.has_video) {
             // A music file's cover art is a video stream too: a picture that
@@ -766,10 +705,8 @@ std::optional<MissingEncoders> missing_encoders(std::string_view listing)
     // order is read, so a flag more or fewer is no matter.
     std::vector<std::string_view> has;
     bool listed = false;
-    while (!listing.empty()) {
-        const auto end = listing.find_first_of("\r\n");
-        const auto words = util::split_ws(listing.substr(0, end));
-        listing.remove_prefix(end == std::string_view::npos ? listing.size() : end + 1);
+    for (const auto line : util::split(listing, "\n")) {
+        const auto words = util::split_ws(line);
         if (!listed) {
             listed = words.size() == 1 && words[0].starts_with("---")
                      && words[0].find_first_not_of('-') == std::string_view::npos;
@@ -906,18 +843,13 @@ std::string_view codec_key(AudioCodec codec) noexcept
 
 std::string codec_display_name(std::string_view ffmpeg_name)
 {
-    static constexpr std::pair<std::string_view, std::string_view> k_names[] = {
+    static constexpr auto k_names = std::to_array<DisplayName>({
         {"h264", "H.264"},   {"hevc", "H.265"},        {"h265", "H.265"}, {"prores", "ProRes"},
         {"mpeg4", "MPEG-4"}, {"mpeg2video", "MPEG-2"}, {"mjpeg", "JPEG"}, {"webp", "WebP"},
         {"opus", "Opus"},    {"vorbis", "Vorbis"},     {"ac3", "AC-3"},   {"eac3", "E-AC-3"},
-    };
-    if (ffmpeg_name.empty()) {
-        return {};
-    }
-    for (const auto& [key, name] : k_names) {
-        if (ffmpeg_name == key) {
-            return std::string{name};
-        }
+    });
+    if (const auto* row = row_named(k_names, ffmpeg_name)) {
+        return std::string{row->name};
     }
     if (ffmpeg_name.starts_with("pcm_")) {
         return "PCM";
@@ -927,26 +859,18 @@ std::string codec_display_name(std::string_view ffmpeg_name)
 
 std::string format_display_name(std::string_view extension)
 {
-    if (!extension.empty() && extension.front() == '.') {
+    static constexpr auto k_names = std::to_array<DisplayName>({
+        {"webm", "WebM"}, {"webp", "WebP"}, {"ogg", "Ogg"}, {"oga", "Ogg"},
+        {"opus", "Opus"}, {"jpg", "JPEG"},  {"jpeg", "JPEG"},
+    });
+    if (extension.starts_with('.')) {
         extension.remove_prefix(1);
     }
-    const std::string e = util::to_lower(extension);
-    if (e == "webm") {
-        return "WebM";
+    const std::string key = util::to_lower(extension);
+    if (const auto* row = row_named(k_names, key)) {
+        return std::string{row->name};
     }
-    if (e == "webp") {
-        return "WebP";
-    }
-    if (e == "ogg" || e == "oga") {
-        return "Ogg";
-    }
-    if (e == "opus") {
-        return "Opus";
-    }
-    if (e == "jpg" || e == "jpeg") {
-        return "JPEG";
-    }
-    return util::to_upper(e);
+    return util::to_upper(key);
 }
 
 std::vector<std::string> frame_args(const fs::path& source,
@@ -1054,15 +978,11 @@ std::optional<double> ffmpeg_progress(std::string_view line, double duration_s)
     if (!line.starts_with("out_time_us=")) {
         return std::nullopt;
     }
-    const std::string_view value = line.substr(12);
-    if (duration_s <= 0.0) {
-        return std::nullopt;
+    const auto us = util::number_of<std::int64_t>(line.substr(12));
+    if (!us || duration_s <= 0.0) {
+        return std::nullopt;  // "N/A", or no length
     }
-    std::int64_t us = 0;
-    if (std::from_chars(value.data(), value.data() + value.size(), us).ec != std::errc{}) {
-        return std::nullopt;  // "N/A"
-    }
-    return std::clamp(static_cast<double>(us) / 1'000'000.0 / duration_s, 0.0, 1.0);
+    return std::clamp(static_cast<double>(*us) / 1'000'000.0 / duration_s, 0.0, 1.0);
 }
 
 std::string converted_title(std::string_view source_title,
