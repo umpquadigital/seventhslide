@@ -56,8 +56,9 @@ void paint_image_media(QPainter& painter,
         return;
     }
 
-    draw_element(painter, ctx.rasters, *frame.image, ElementInputs{nullptr, img.cacheKey(), area},
-                 {.bounds = area}, [&](QPainter& p) { paint_plate(p, area, &img, frame.image->fit); });
+    ElementRasterCache::draw(painter, ctx.rasters, *frame.image,
+                             ElementInputs{nullptr, img.cacheKey(), area}, {.bounds = area},
+                             [&](QPainter& p) { paint_plate(p, area, &img, frame.image->fit); });
 }
 
 namespace {
@@ -108,8 +109,9 @@ void paint_shape_object(QPainter& painter,
     const double reach = stroke_reach + canvas::effects_reach(sh.effects);
     EffectsCache* const kept = ctx.fading_effects(painter);
     const QRectF reached(-reach, -reach, sh.w + 2 * reach, sh.h + 2 * reach);
-    draw_element(painter, ctx.rasters, sh, ElementInputs{nullptr, picture.cacheKey(), {}},
-                 {.bounds = object_bounds(sh, reached)}, [&](QPainter& p) {
+    ElementRasterCache::draw(
+        painter, ctx.rasters, sh, ElementInputs{nullptr, picture.cacheKey(), {}},
+        {.bounds = object_bounds(sh, reached)}, [&](QPainter& p) {
         p.save();
         apply_object_transform(p, sh);
         const QRectF body(-stroke_reach, -stroke_reach, sh.w + 2 * stroke_reach,
@@ -138,8 +140,9 @@ void paint_box_frame(QPainter& painter, const canvas::Object& box, const PaintCo
     frame.flip_v = false;
     EffectsCache* const kept = ctx.fading_effects(painter);
     const QRectF reached(-reach, -reach, box.w + 2 * reach, box.h + 2 * reach);
-    draw_element(painter, ctx.rasters, box, ElementInputs{nullptr, picture.cacheKey(), {}},
-                 {.bounds = object_bounds(frame, reached)}, [&](QPainter& p) {
+    ElementRasterCache::draw(
+        painter, ctx.rasters, box, ElementInputs{nullptr, picture.cacheKey(), {}},
+        {.bounds = object_bounds(frame, reached)}, [&](QPainter& p) {
         p.save();
         apply_object_transform(p, frame);
         paint_rect_frame(p, QRectF(0, 0, box.w, box.h), box.fill, box.line, box.effects, &picture,
@@ -163,20 +166,19 @@ void paint_image_object(QPainter& painter,
     const QRectF local(0, 0, img.w, img.h);
     const double reach = canvas::effects_reach(img.effects);
     EffectsCache* const kept = ctx.fading_effects(painter);
-    draw_element(painter, ctx.rasters, img, ElementInputs{nullptr, pix.cacheKey(), {}},
-                 {.bounds = object_bounds(img, local.adjusted(-reach, -reach, reach, reach))},
-                 [&](QPainter& p) {
-                     p.save();
-                     apply_object_transform(p, img);
-                     // The effects follow the picture's own pixels (a
-                     // contained picture's shadow is the picture's, not the
-                     // box's), so the clip is inside the body.
-                     paint_with_effects(p, img.effects, local, [&](QPainter& q) {
-                         paint_picture(q, pix, local, img.object_fit, img.picture.crop,
-                                       img.picture);
-                     }, kept);
-                     p.restore();
-                 });
+    ElementRasterCache::draw(
+        painter, ctx.rasters, img, ElementInputs{nullptr, pix.cacheKey(), {}},
+        {.bounds = object_bounds(img, local.adjusted(-reach, -reach, reach, reach))}, [&](QPainter& p) {
+        p.save();
+        apply_object_transform(p, img);
+        // The effects follow the picture's own pixels (a contained picture's
+        // shadow is the picture's, not the box's), so the clip is inside the
+        // body.
+        paint_with_effects(p, img.effects, local, [&](QPainter& q) {
+            paint_picture(q, pix, local, img.object_fit, img.picture.crop, img.picture);
+        }, kept);
+        p.restore();
+    });
 }
 
 /// A table in its box, kept as one raster (its cells' words go into it).
@@ -193,8 +195,9 @@ void paint_table(QPainter& painter, const canvas::Object& table, const PaintCont
     const QRectF reached(-reach, -reach, table.w + 2 * reach, table.h + 2 * reach);
     PaintContext cells = ctx;
     cells.rasters = nullptr;
-    draw_element(painter, ctx.rasters, table, ElementInputs{ctx.faces},
-                 {.bounds = object_bounds(frame, reached)}, [&](QPainter& p) {
+    ElementRasterCache::draw(
+        painter, ctx.rasters, table, ElementInputs{ctx.faces},
+        {.bounds = object_bounds(frame, reached)}, [&](QPainter& p) {
         p.save();
         apply_object_transform(p, frame);
         paint_table_object(p, table, cells);
