@@ -70,7 +70,6 @@
 #include <QMetaObject>
 #include <QProcess>
 #include <QSize>
-#include <QSvgRenderer>
 #include <QThread>
 #include <QUrl>
 #include <QVariant>
@@ -269,54 +268,36 @@ TEST_CASE("bench: live session hot paths", "[.bench]")
     over_video.background_video_frame = &motion;
     auto plain = over_video;
     plain.background_video_frame = nullptr;
-    report("render lyrics frame over bg video (1080p)", ms_per_call(20, [&] {
-               REQUIRE(!seventhslide::render::render_scene_frame_image(
-                            *lyrics, 1920, 1080, QColor(Qt::black), over_video)
-                            .isNull());
-           }));
+    using seventhslide::render::ScenePresentation;
+    const auto paint = [](const char* what, const ScenePresentation& shown,
+                          const seventhslide::render::SceneResources& with) {
+        report(what, ms_per_call(20, [&] {
+                   REQUIRE(!seventhslide::render::render_scene_presentation_image(
+                                shown, 1920, 1080, QColor(Qt::black), with)
+                                .isNull());
+               }));
+    };
+    paint("render lyrics frame over bg video (1080p)", ScenePresentation::still(*lyrics),
+          over_video);
     auto still = *lyrics;
     still.background.type = seventhslide::layout::BackgroundType::Color;
     still.background.color = "#102040";
-    report("render lyrics frame over color bg (1080p)", ms_per_call(20, [&] {
-               REQUIRE(!seventhslide::render::render_scene_frame_image(
-                            still, 1920, 1080, QColor(Qt::black), plain)
-                            .isNull());
-           }));
+    paint("render lyrics frame over color bg (1080p)", ScenePresentation::still(still), plain);
     auto motion_only = *lyrics;
     motion_only.text.reset();
     motion_only.overlay = {};
     motion_only.objects.clear();
-    report("render bg video only (1080p)", ms_per_call(20, [&] {
-               REQUIRE(!seventhslide::render::render_scene_frame_image(
-                            motion_only, 1920, 1080, QColor(Qt::black), over_video)
-                            .isNull());
-           }));
+    paint("render bg video only (1080p)", ScenePresentation::still(motion_only), over_video);
 
-    // The same frame mid cross-fade: what an offscreen sink renders for each of
-    // the ~15 frames a 500 ms transition lasts. Two content passes instead of
-    // one, so this is the ceiling on what the fade costs a sink - and it only
-    // applies while a transition is actually running.
+    // The same frame mid cross-fade, as a destination runs it: the text and
+    // overlay are painted once, then blended.
     const auto previous = still;
-    seventhslide::render::ScenePresentation fading =
-        seventhslide::render::ScenePresentation::still(still);
+    seventhslide::render::SceneFadeLayers fade_layers;
+    auto fading = ScenePresentation::still(still);
     fading.outgoing = &previous;
     fading.content_progress = 0.5;
-    report("render lyrics frame mid cross-fade, no scratch (1080p)", ms_per_call(20, [&] {
-               REQUIRE(!seventhslide::render::render_scene_presentation_image(
-                            fading, 1920, 1080, QColor(Qt::black), plain)
-                            .isNull());
-           }));
-
-    // What a destination actually runs: the text and overlay are painted once
-    // per transition and blended thereafter, so only the objects that carry
-    // their own transitions are repainted per frame.
-    seventhslide::render::SceneFadeLayers fade_layers;
     fading.fade_layers = &fade_layers;
-    report("render lyrics frame mid cross-fade, cached (1080p)", ms_per_call(20, [&] {
-               REQUIRE(!seventhslide::render::render_scene_presentation_image(
-                            fading, 1920, 1080, QColor(Qt::black), plain)
-                            .isNull());
-           }));
+    paint("render lyrics frame mid cross-fade, cached (1080p)", fading, plain);
 }
 
 TEST_CASE("bench: text paint", "[.bench]")
@@ -525,9 +506,8 @@ TEST_CASE("bench: output preview paint", "[.bench]")
     // What an output card's preview costs per frame while a background video
     // plays and a clock runs. It draws from the output's ScenePresenter at the
     // card's size, beside the audience's 1080p shape, sharing the presenter's
-    // decoded images and rasters; scaling the 1080p composite down is what
-    // it could do instead. A card is about 320x180; 640x360 is the same card
-    // on a 2x screen.
+    // decoded images and rasters. A card is about 320x180; 640x360 is the same
+    // card on a 2x screen.
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
@@ -562,79 +542,13 @@ TEST_CASE("bench: output preview paint", "[.bench]")
                    presenter.set_background_video_frame(motion[++tick % 2]);
                    (void)presenter.surface(card, clear);
                }));
-        const QImage& composite = presenter.surface(QSize(1920, 1080), black);
-        QImage target(card, QImage::Format_ARGB32_Premultiplied);
-        const QRectF viewport(QPointF(0, 0), QSizeF(card));
-        report(("1080p composite scaled to " + size + ", smooth").c_str(), ms_per_call(200, [&] {
-                   QPainter p(&target);
-                   p.setRenderHint(QPainter::SmoothPixmapTransform, true);
-                   p.drawImage(viewport, composite);
-               }));
     }
 }
-
-namespace {
-
-/// Milliseconds a frame: what asking the workers costs the window's thread,
-/// and how long until every picture is in.
-struct Asked {
-    double asking = 0.0;
-    double arriving = 0.0;
-};
-
-/// As the windows and cards ask: each presenter's worker composites, and the
-/// window's thread only snapshots and asks. ``count`` new pictures of
-/// ``frames`` on every output, each asked for at every one of ``sizes``.
-Asked ask_the_workers(
-    const std::vector<std::unique_ptr<seventhslide::render::ScenePresenter>>& outputs,
-    const std::vector<QImage>& frames, std::size_t& tick, std::initializer_list<QSize> sizes,
-    int count)
-{
-    const QColor black(Qt::black);
-    const QColor clear(Qt::transparent);
-    QObject receiver;
-    // A destination for each size on each output.
-    std::vector<std::shared_ptr<seventhslide::render::PresenterSeat>> seats;
-    for (const auto& presenter : outputs) {
-        for (std::size_t n = 0; n < sizes.size(); ++n) {
-            seats.push_back(presenter->seat());
-        }
-    }
-    Asked total;
-    for (int i = 0; i < count; ++i) {
-        const QImage& frame = frames[++tick % frames.size()];
-        int waiting = 0;
-        std::size_t seat = 0;
-        const auto start = std::chrono::steady_clock::now();
-        for (const auto& presenter : outputs) {
-            presenter->set_background_video_frame(frame);
-            for (const QSize size : sizes) {
-                ++waiting;
-                presenter->request(*seats[seat++], size, size == QSize(1920, 1080) ? black : clear,
-                                   seventhslide::render::OutputView{}, &receiver,
-                                   [&waiting](QImage) { --waiting; });
-            }
-        }
-        total.asking += ms_since(start);
-        while (waiting > 0) {
-            QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
-        }
-        total.arriving += ms_since(start);
-    }
-    return {total.asking / count, total.arriving / count};
-}
-
-}  // namespace
 
 TEST_CASE("bench: video playback frame", "[.bench]")
 {
-    // What the window's thread does for each new frame while a
-    // theme's 1080p background video plays behind lyrics on two outputs (the
-    // audience's and a stage monitor), each with its card's preview in the
-    // operator window. The playback tick reads the frame from mpv into a
-    // QImage (mpv decodes on its own threads), then each output window, as it
-    // polishes, and each card composites the slide again. Uploading the
-    // textures is the scene graph's render thread's, and is not counted.
+    // What reading the frames of a 1080p background video costs the window's
+    // thread. "bench: compositing per video frame" times the slide over it.
     const seventhslide::test::TempDir root;
     const auto clip = root.path / "motion.mp4";
     QProcess ffmpeg;
@@ -655,7 +569,6 @@ TEST_CASE("bench: video playback frame", "[.bench]")
     // fifth new frame (the tick calls whether or not one came); after that,
     // by the calls that brought a new frame.
     seventhslide::render::MpvMediaPlayer player;
-    std::vector<QImage> frames;
     QElapsedTimer running;
     struct Played {
         double slowest_starting = 0;
@@ -672,7 +585,7 @@ TEST_CASE("bench: video playback frame", "[.bench]")
         while (running.elapsed() < 5000 && new_frames < count) {
             QCoreApplication::processEvents();
             const auto start = std::chrono::steady_clock::now();
-            QImage frame = player.current_frame();
+            const QImage frame = player.current_frame();
             const double ms = ms_since(start);
             const bool fresh = !frame.isNull() && frame.cacheKey() != last;
             if (new_frames < 5) {
@@ -684,9 +597,6 @@ TEST_CASE("bench: video playback frame", "[.bench]")
             if (fresh) {
                 last = frame.cacheKey();
                 ++new_frames;
-                if (frames.size() < 8) {
-                    frames.push_back(frame);
-                }
             }
             QThread::msleep(10);
         }
@@ -695,7 +605,7 @@ TEST_CASE("bench: video playback frame", "[.bench]")
     const auto first = play(90);
     const double seconds = static_cast<double>(running.elapsed()) / 1000.0;
     REQUIRE(first.reads.size() >= 10);
-    REQUIRE(frames.front().size() == QSize(1920, 1080));
+    REQUIRE(player.current_frame().size() == QSize(1920, 1080));
     // Loaded again into the same player, as the next theme's video is.
     player.unload();
     const auto again = play(5);
@@ -721,41 +631,7 @@ TEST_CASE("bench: video playback frame", "[.bench]")
     const double read_mean = std::accumulate(reads.begin(), reads.end(), 0.0)
                              / static_cast<double>(reads.size());
 
-    // The slide each output shows, over the video.
-    seventhslide::test::ShippedFonts fonts;
-    seventhslide::layout::QtTextMeasurer measurer(fonts);
-    Session session(measurer);
-    session.set_outputs({make_output("Main", 1920, 1080, 0, 1), make_output("Stage", 1920, 1080, 2, 1)});
-    session.play_song(long_song(), std::string(seventhslide::model::k_default_stack_id));
-    const QColor black(Qt::black);
-    const QColor clear(Qt::transparent);
-    std::vector<std::unique_ptr<seventhslide::render::ScenePresenter>> outputs;
-    for (const char* id : {"out-Main", "out-Stage"}) {
-        auto frame = session.scene_frame(id);
-        REQUIRE(frame.has_value());
-        frame->background.type = seventhslide::layout::BackgroundType::Video;
-        frame->background.video = "/static/videos/motion.mp4";
-        auto presenter = std::make_unique<seventhslide::render::ScenePresenter>();
-        presenter->share_image_cache(pictures_in(root.path));
-        presenter->set_font_faces(&measurer.faces());
-        presenter->set_background_video_frame(frames[0]);
-        presenter->present(seventhslide::scene::share_frame(std::move(*frame)));
-        (void)presenter->surface(QSize(1920, 1080), black);
-        outputs.push_back(std::move(presenter));
-    }
-    std::size_t tick = 0;
-    // One new frame on every output, composited at each size shown.
-    const auto one_frame = [&](std::initializer_list<QSize> sizes) {
-        const QImage& frame = frames[++tick % frames.size()];
-        for (auto& presenter : outputs) {
-            presenter->set_background_video_frame(frame);
-            for (const QSize size : sizes) {
-                (void)presenter->surface(size, size == QSize(1920, 1080) ? black : clear);
-            }
-        }
-    };
-
-    std::printf("\nvideo playback frame (1080p30 video behind lyrics, 2 outputs)\n");
+    std::printf("\nvideo playback frame (1080p30 video)\n");
     std::printf("  (%zu new frames read in %.1f s: %.1f a second)\n", reads.size() + 5, seconds,
                 static_cast<double>(reads.size() + 5) / seconds);
     report("a video starting: its slowest call", first.slowest_starting);
@@ -768,24 +644,6 @@ TEST_CASE("bench: video playback frame", "[.bench]")
     report("read the frame from mpv after, slowest", reads.back());
     std::printf("  reads after over 16.7 ms: %td, over 33.3 ms: %td\n", slower_than(1000.0 / 60.0),
                 slower_than(1000.0 / 30.0));
-    const double outputs_only = ms_per_call(40, [&] { one_frame({QSize(1920, 1080)}); });
-    report("composite both outputs at 1080p", outputs_only);
-    const double with_cards =
-        ms_per_call(40, [&] { one_frame({QSize(1920, 1080), QSize(320, 180)}); });
-    report("both outputs and their cards (320x180)", with_cards);
-    const double with_2x_cards =
-        ms_per_call(40, [&] { one_frame({QSize(1920, 1080), QSize(640, 360)}); });
-    report("both outputs and their cards (640x360, 2x)", with_2x_cards);
-    const double total = read_mean + with_cards;
-    report("composited on the window's thread (read + all, waiting)", total);
-    std::printf("  that is %.0f%% of a 30 fps frame (33.3 ms), %.0f%% of a 60 fps one\n",
-                total / (1000.0 / 30.0) * 100.0, total / (1000.0 / 60.0) * 100.0);
-
-    // A window and a card on each output.
-    const Asked asked =
-        ask_the_workers(outputs, frames, tick, {QSize(1920, 1080), QSize(320, 180)}, 40);
-    report("asked of the workers: the window's thread per frame", read_mean + asked.asking);
-    report("asked of the workers: until every picture is in", asked.arriving);
 }
 
 TEST_CASE("bench: background image cache", "[.bench]")
@@ -1537,9 +1395,8 @@ TEST_CASE("bench: bible book lookup", "[.bench]")
 TEST_CASE("bench: icons", "[.bench]")
 {
     // The glyph pipeline (glyphs.cpp, ``Icons`` in QML -> image://ssicon): what
-    // building one URL costs called from QML, what the provider pays to decode and draw
-    // it, and how that splits between parsing the SVG and drawing it - the
-    // part a provider keyed by glyph id (with parsed glyphs kept) would keep.
+    // building one URL costs called from QML, and what the provider pays to
+    // decode and draw it.
     seventhslide::test::QmlScene scene;
     QObject* probe = scene.create(R"(
 import QtQuick
@@ -1574,20 +1431,6 @@ QtObject {
                       (void)provider.requestImage(id, &size, QSize(edge, edge));
                   }));
     }
-    const QByteArray svg = QByteArray::fromBase64(id.toLatin1(), QByteArray::Base64UrlEncoding);
-    report_us("  of which: base64 decode", ms_per_call(2000, [&] {
-                  (void)QByteArray::fromBase64(id.toLatin1(), QByteArray::Base64UrlEncoding);
-              }));
-    report_us("  of which: SVG parse", ms_per_call(2000, [&] {
-                  QSvgRenderer renderer(svg);
-              }));
-    QSvgRenderer parsed(svg);
-    report_us("  of which: draw at 24 px (a kept glyph)", ms_per_call(2000, [&] {
-                  QImage img = solid_image({24, 24}, Qt::transparent);
-                  QPainter painter(&img);
-                  painter.setRenderHint(QPainter::Antialiasing, true);
-                  parsed.render(&painter);
-              }));
 }
 
 TEST_CASE("bench: effects per frame", "[.bench]")
@@ -1747,9 +1590,8 @@ TEST_CASE("bench: effects per frame", "[.bench]")
 TEST_CASE("bench: compositing per video frame", "[.bench]")
 {
     // The cost of a moving picture without a real video: a 1080p background video
-    // behind lyrics on two outputs, each with its card, a new picture every
-    // frame. Composited on the window's thread and waited for, then asked of
-    // the workers, as windows and cards do.
+    // behind lyrics on two outputs, a new picture every frame, asked of the
+    // workers as off-screen destinations and cards do.
     const seventhslide::test::TempDir root;
     const auto frames = seventhslide::test::colored_pictures(QSize(1920, 1080), QImage::Format_RGB32);
     seventhslide::test::ShippedFonts fonts;
@@ -1770,27 +1612,51 @@ TEST_CASE("bench: compositing per video frame", "[.bench]")
         presenter->set_font_faces(&measurer.faces());
         presenter->set_background_video_frame(frames[0]);
         presenter->present(seventhslide::scene::share_frame(std::move(*frame)));
-        (void)presenter->surface(QSize(1920, 1080), black);
-        (void)presenter->surface(QSize(320, 180), clear);
         outputs.push_back(std::move(presenter));
     }
     std::size_t tick = 0;
-    const std::initializer_list<QSize> sizes = {QSize(1920, 1080), QSize(320, 180)};
-    const double waiting = ms_per_call(60, [&] {
-        const QImage& frame = frames[++tick % frames.size()];
-        for (auto& presenter : outputs) {
-            presenter->set_background_video_frame(frame);
+    QObject receiver;
+    const auto measure = [&](const std::string& shown, std::initializer_list<QSize> sizes) {
+        const auto matte = [&](QSize size) { return size == QSize(1920, 1080) ? black : clear; };
+        // A destination for each size on each output.
+        std::vector<std::shared_ptr<seventhslide::render::PresenterSeat>> seats;
+        for (const auto& presenter : outputs) {
             for (const QSize size : sizes) {
-                (void)presenter->surface(size, size == QSize(1920, 1080) ? black : clear);
+                seats.push_back(presenter->seat());
+                (void)presenter->surface(size, matte(size));  // warm
             }
         }
-    });
+        double asking_ms = 0.0;
+        double arriving_ms = 0.0;
+        constexpr int k_frames = 60;
+        for (int i = 0; i < k_frames; ++i) {
+            const QImage& frame = frames[++tick % frames.size()];
+            int waiting = 0;
+            std::size_t seat = 0;
+            const auto start = std::chrono::steady_clock::now();
+            for (const auto& presenter : outputs) {
+                presenter->set_background_video_frame(frame);
+                for (const QSize size : sizes) {
+                    ++waiting;
+                    presenter->request(*seats[seat++], size, matte(size),
+                                       seventhslide::render::OutputView{}, &receiver,
+                                       [&waiting](QImage) { --waiting; });
+                }
+            }
+            asking_ms += ms_since(start);
+            while (waiting > 0) {
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+            }
+            arriving_ms += ms_since(start);
+        }
+        report((shown + ": the window's thread").c_str(), asking_ms / k_frames);
+        report((shown + ": until every picture is in").c_str(), arriving_ms / k_frames);
+    };
 
-    const Asked asked = ask_the_workers(outputs, frames, tick, sizes, 60);
-    std::printf("\ncompositing per video frame (1080p background video behind lyrics, 2 outputs and their cards)\n");
-    report("the window's thread, compositing and waiting", waiting);
-    report("the window's thread, asking the workers", asked.asking);
-    report("until every picture is in, from the workers", asked.arriving);
+    std::printf("\ncompositing per video frame (1080p background video behind lyrics, 2 outputs)\n");
+    measure("outputs alone", {QSize(1920, 1080)});
+    measure("with cards (320x180)", {QSize(1920, 1080), QSize(320, 180)});
+    measure("with 2x cards (640x360)", {QSize(1920, 1080), QSize(640, 360)});
 }
 
 namespace {
@@ -2251,9 +2117,6 @@ TEST_CASE("bench: sink picture conversion", "[.bench]")
                    }));
         }
         QByteArray out;
-        report(("YUYV, encode_yuyv, opaque" + at).c_str(), ms_per_call(20, [&] {
-                   REQUIRE(!render::encode_yuyv(opaque).isEmpty());
-               }));
         report(("YUYV, encode_yuyv_into, opaque" + at).c_str(), ms_per_call(20, [&] {
                    REQUIRE(render::encode_yuyv_into(opaque, out));
                }));
