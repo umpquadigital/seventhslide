@@ -608,7 +608,7 @@ QVariantList ThemeController::pickSlots(const QString& scope) const
     const auto name = scope.toStdString();
     std::vector<theme::PickSlot> offered;
     if (name == "service") {
-        offered = theme::pick_slots(theme::CategorySet::all());
+        offered = theme::pick_slots(theme::k_theme_categories);
     } else if (const auto kind = model::content_kind_from_string(name);
                model::to_string(kind) == name) {
         offered = theme::pick_slots(kind);
@@ -662,7 +662,7 @@ QVariantList ThemeController::defaultSlots(const QString& kind) const
         return {};
     }
     QVariantList out;
-    for (const auto& slot : theme::pick_slots(theme::CategorySet::all())) {
+    for (const auto& slot : theme::pick_slots(theme::k_theme_categories)) {
         // A background can be any category's that takes one; a text theme
         // only its own category's.
         const bool fits = *parsed == theme::ThemeKind::Bg

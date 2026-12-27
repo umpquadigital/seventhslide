@@ -17,6 +17,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -77,7 +78,8 @@ public:
     /// ``j``'s picks for the ``allowed`` categories, ids trimmed. Anything not
     /// a non-blank string is unset, as is everything when ``j`` is not an object,
     /// and so is ``k_inherit_above`` unless ``above`` keeps it.
-    [[nodiscard]] static ThemePicks from_json(const nlohmann::json& j, CategorySet allowed,
+    [[nodiscard]] static ThemePicks from_json(const nlohmann::json& j,
+                                              std::span<const ThemeCategory> allowed,
                                               AboveMarks above = AboveMarks::Drop);
     /// The categories with a pick, and in each only the ids set.
     [[nodiscard]] nlohmann::json to_json() const;
@@ -112,7 +114,8 @@ public:
     /// (``ThemePicks::from_json``, keeping ``k_inherit_above`` as ``above``
     /// says). An entry that is not an object, or picks nothing, is dropped; so
     /// is everything when ``j`` is not an object.
-    [[nodiscard]] static OutputThemeMap from_json(const nlohmann::json& j, CategorySet allowed,
+    [[nodiscard]] static OutputThemeMap from_json(const nlohmann::json& j,
+                                                  std::span<const ThemeCategory> allowed,
                                                   AboveMarks above = AboveMarks::Drop);
     [[nodiscard]] nlohmann::json to_json() const;
 
@@ -140,10 +143,9 @@ struct PickSlot {
     [[nodiscard]] bool operator==(const PickSlot&) const noexcept = default;
 };
 
-/// Every choice a tier picking for ``categories`` can make, by category in
-/// ``k_theme_categories`` order: each one's theme, then its background where
-/// it takes one.
-[[nodiscard]] std::vector<PickSlot> pick_slots(CategorySet categories);
+/// Every choice a tier picking for ``categories`` can make, by category: each
+/// one's theme, then its background where it takes one.
+[[nodiscard]] std::vector<PickSlot> pick_slots(std::span<const ThemeCategory> categories);
 
 /// The choices content of ``kind`` takes from its own picks: its
 /// ``theme_needs``. Nothing for content that needs nothing.

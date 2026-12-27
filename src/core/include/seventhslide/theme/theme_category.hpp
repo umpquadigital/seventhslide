@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 namespace seventhslide::theme {
 
@@ -79,51 +80,19 @@ struct ThemeNeeds {
     return {};
 }
 
-/// A set of categories: which ones a theme map may hold picks for.
-class CategorySet {
-public:
-    [[nodiscard]] static constexpr CategorySet all() noexcept
-    {
-        CategorySet set;
-        for (const auto category : k_theme_categories) {
-            set.add(category);
-        }
-        return set;
-    }
-
-    constexpr CategorySet& add(ThemeCategory category) noexcept
-    {
-        bits_ |= bit(category);
-        return *this;
-    }
-    [[nodiscard]] constexpr bool contains(ThemeCategory category) const noexcept
-    {
-        return (bits_ & bit(category)) != 0;
-    }
-    [[nodiscard]] constexpr bool empty() const noexcept { return bits_ == 0; }
-
-private:
-    [[nodiscard]] static constexpr unsigned bit(ThemeCategory category) noexcept
-    {
-        return 1U << static_cast<unsigned>(category);
-    }
-
-    unsigned bits_ = 0;
-};
-
 /// The categories content of ``kind`` takes picks from (its ``theme_needs``):
 /// what a map stored for such content may hold.
-[[nodiscard]] constexpr CategorySet categories_for(model::ContentKind kind) noexcept
+[[nodiscard]] inline std::vector<ThemeCategory> categories_for(model::ContentKind kind)
 {
     const auto needs = theme_needs(kind);
-    CategorySet set;
+    std::vector<ThemeCategory> out;
     if (needs.theme) {
-        set.add(*needs.theme);
+        out.push_back(*needs.theme);
     }
-    if (needs.bg) {
-        set.add(*needs.bg);
+    if (needs.bg && needs.bg != needs.theme) {
+        out.push_back(*needs.bg);
     }
-    return set;
+    return out;
 }
 
 }  // namespace seventhslide::theme

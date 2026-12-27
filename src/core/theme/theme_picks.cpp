@@ -45,19 +45,14 @@ std::string& ThemePick::id(ThemeField field) noexcept
     return field == ThemeField::Theme ? theme : bg;
 }
 
-ThemePicks ThemePicks::from_json(const nlohmann::json& j, CategorySet allowed, AboveMarks above)
+ThemePicks ThemePicks::from_json(const nlohmann::json& j, std::span<const ThemeCategory> allowed,
+                                 AboveMarks above)
 {
     ThemePicks picks;
-    for (const auto category : k_theme_categories) {
-        if (!allowed.contains(category)) {
-            continue;
-        }
-        const auto* raw = json::find(j, to_string(category));
-        if (raw == nullptr) {
-            continue;
-        }
+    for (const auto category : allowed) {
+        const auto raw = json::object_or_empty(j, to_string(category));
         for (const auto& f : k_fields) {
-            auto id = util::trim(json::str_or(*raw, f.name));
+            auto id = util::trim(json::str_or(raw, f.name));
             if (above == AboveMarks::Drop && id == k_inherit_above) {
                 continue;
             }
@@ -121,8 +116,8 @@ ThemePicks ThemePicks::following(const ThemePicks& previous) const
     return out;
 }
 
-OutputThemeMap OutputThemeMap::from_json(const nlohmann::json& j, CategorySet allowed,
-                                         AboveMarks above)
+OutputThemeMap OutputThemeMap::from_json(const nlohmann::json& j,
+                                         std::span<const ThemeCategory> allowed, AboveMarks above)
 {
     OutputThemeMap map;
     if (!j.is_object()) {
@@ -179,16 +174,13 @@ const ThemePicks& OutputThemeMap::picks(std::string_view output_id) const
 
 OutputThemeMap service_themes_from_json(const nlohmann::json& j)
 {
-    return OutputThemeMap::from_json(j, CategorySet::all());
+    return OutputThemeMap::from_json(j, k_theme_categories);
 }
 
-std::vector<PickSlot> pick_slots(CategorySet categories)
+std::vector<PickSlot> pick_slots(std::span<const ThemeCategory> categories)
 {
     std::vector<PickSlot> slots;
-    for (const auto category : k_theme_categories) {
-        if (!categories.contains(category)) {
-            continue;
-        }
+    for (const auto category : categories) {
         slots.push_back({category, ThemeField::Theme});
         if (takes_background(category)) {
             slots.push_back({category, ThemeField::Bg});
