@@ -118,7 +118,10 @@ public:
     /// counter: what is sent counts past it, but no further than others take it
     /// (``most_counter``). The records written. Throws ``PutBack``, with nothing
     /// done. To a library that was joined and holds nothing it is ``start_from``.
-    std::set<RecordId> take(Arrived arrived, std::int64_t counter_read);
+    ///
+    /// An editor that ``vouches`` sends a file though its user did nothing: made
+    /// with all the library holds, it makes that count (``Owed::Vouch``).
+    std::set<RecordId> take(Arrived arrived, std::int64_t counter_read, bool vouches = false);
 
     /// Makes the library what ``arrived`` holds and nothing else, as one built
     /// anew from the others, put back or not: of what the rows hold nothing
@@ -145,6 +148,7 @@ private:
     [[nodiscard]] std::unique_ptr<db::Transaction> read_then_lock(const std::function<void()>& read);
     [[nodiscard]] std::set<RecordId> to_compare();
     [[nodiscard]] std::int64_t next_counter(std::int64_t counter_read) const;
+    [[nodiscard]] FileChanges next_file(std::int64_t counter_read) const;
     [[nodiscard]] std::optional<FileChanges> done_here(std::int64_t counter);
     [[nodiscard]] LeftRecords left_since(const std::vector<FileChanges>& own);
     void store(const std::vector<FileChanges>& files);

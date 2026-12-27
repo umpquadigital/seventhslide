@@ -513,6 +513,11 @@ struct Members {
     [[nodiscard]] const crypto::PublicKey* key_of(std::string_view machine) const;
 };
 
+/// The machine ids the computer with ``key`` has had in a library it joined or
+/// founded as ``first``, by its own moves in ``list``, those that do not count
+/// too: the one it has now last.
+[[nodiscard]] std::vector<std::string> ids_of(const Members& list, std::string first, const crypto::PublicKey& key);
+
 /// An address as the member list keeps one: "host:port", or
 /// "[v6 address]:port".
 struct HostPort {

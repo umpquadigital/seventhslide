@@ -304,6 +304,19 @@ std::int64_t LibraryState::next_counter(std::int64_t counter_read) const
     return std::max(state_.greatest_counter + 1, std::min(counter_read + 1, most));
 }
 
+/// This computer's next file, which says nothing.
+FileChanges LibraryState::next_file(std::int64_t counter_read) const
+{
+    const auto& machine = computer_.machines.back();
+    const auto sequence = count_of(state_.absorbed, machine) + 1;
+    FileChanges out{.file = {machine, sequence},
+                    .last = sequence,
+                    .counter = next_counter(counter_read),
+                    .seen = state_.absorbed};
+    out.seen.erase(machine);
+    return out;
+}
+
 /// What the rows say was done, for files from ``counter`` on.
 std::optional<FileChanges> LibraryState::done_here(std::int64_t counter)
 {
@@ -321,7 +334,7 @@ std::optional<FileChanges> LibraryState::done_here(std::int64_t counter)
                    });
 }
 
-std::set<RecordId> LibraryState::take(Arrived arrived, std::int64_t counter_read)
+std::set<RecordId> LibraryState::take(Arrived arrived, std::int64_t counter_read, bool vouches)
 {
     check_begun();
     const bool to_settle =
@@ -335,7 +348,7 @@ std::set<RecordId> LibraryState::take(Arrived arrived, std::int64_t counter_read
         begun_ = true;
         return written;
     }
-    if (!came && !to_settle && !state_.absorbed.empty()) {
+    if (!came && !to_settle && !vouches && !state_.absorbed.empty()) {
         return {};
     }
 
@@ -362,8 +375,9 @@ std::set<RecordId> LibraryState::take(Arrived arrived, std::int64_t counter_read
     });
     const auto before = view_;
     ReplicatedState folded;
-    if (done) {
-        const auto sent = split(std::move(*done), file_bytes_);
+    if (done || vouches) {
+        const auto sent = done ? split(std::move(*done), file_bytes_)
+                               : std::vector{next_file(counter_read)};
         store(sent);
         fold(said_by(sent), folded);
         view_ = view_of(state_);
@@ -471,12 +485,8 @@ void LibraryState::fold_with_copies(const ReplicatedState& changes, std::int64_t
     if (copies.empty()) {
         return;
     }
-    const auto& machine = computer_.machines.back();
-    FileChanges made{.file = {machine, count_of(state_.absorbed, machine) + 1},
-                     .counter = next_counter(counter_read),
-                     .seen = state_.absorbed,
-                     .records = std::move(copies)};
-    made.seen.erase(machine);
+    auto made = next_file(counter_read);
+    made.records = std::move(copies);
     const auto sent = split(std::move(made), file_bytes_);
     store(sent);
     fold(said_by(sent), folded);

@@ -229,6 +229,15 @@ std::string moved_id(std::string_view from, const crypto::PublicKey& key)
     return id_from({"move", from, key.bytes()});
 }
 
+std::vector<std::string> ids_of(const Members& list, std::string first, const crypto::PublicKey& key)
+{
+    std::vector<std::string> out{std::move(first)};
+    for (auto next = moved_id(out.back(), key); list.key_of(next) != nullptr; next = moved_id(next, key)) {
+        out.push_back(next);
+    }
+    return out;
+}
+
 detail::Added detail::added_by(const Envelope& entry)
 {
     const auto& b = entry.body;

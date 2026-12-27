@@ -6263,6 +6263,124 @@ TEST_CASE("Whoever left with many files said to be there writes no more of them 
     check_everywhere(f.store);
 }
 
+TEST_CASE("Only a file that counts makes more of others' count", "[sync][members]")
+{
+    Founded f;
+    auto office = who("office");
+    auto pew = who("pew");
+    auto ben = who("ben");
+    f.admit(office);
+    f.admit(pew, Role::Viewer);
+    f.admit(ben);
+    end_with(f, ben.machine, {{"church", 1}});
+    const Gate gate(f.members());
+    CHECK(gate.would_raise({office.machine, 1}, ben.machine, 3));
+    CHECK_FALSE(gate.would_raise({pew.machine, 1}, ben.machine, 3));
+}
+
+TEST_CASE("The machine ids a computer has had are those of its moves that do not count too", "[sync][members]")
+{
+    Founded f;
+    auto laptop = who("laptop");
+    f.admit(laptop);
+    FolderStore away(f.dir.path / "away");
+    copy_entries(f.store, away);
+    const auto moved = moving(laptop);
+    MemberLog(away, moved, k_library).move(laptop.machine, 0);
+    f.log.remove(laptop.machine, f.admin());
+    take_entries(away, f.store);
+    const auto m = f.members();
+    CHECK(m.find(moved.machine) == nullptr);
+    CHECK(seventhslide::sync::ids_of(m, laptop.machine, laptop.key.public_key())
+          == std::vector{laptop.machine, moved.machine});
+}
+
+TEST_CASE("Files count on the word of what a store holds now, as after a start of the app", "[sync][members]")
+{
+    Founded f;
+    auto office = who("office");
+    auto laptop = who("laptop");
+    auto ben = who("ben");
+    f.admit(office);
+    f.admit(laptop);
+    f.admit(ben);
+    end_with(f, ben.machine, {{"church", 1}});
+    FaultStore store(f.dir.path / "sync");
+    seventhslide::sync::Vouches vouches(store);
+    const auto write_file = [&](const Identity& by, std::int64_t sequence, const Counts& seen) {
+        seventhslide::sync::ChangeFile file;
+        file.library = k_library;
+        file.machine = by.machine;
+        file.sequence = sequence;
+        file.seen = seen;
+        store.write(Numbered::Changes, by.machine, sequence,
+                    seal(change_file_to_json(file), {{k_signed_as_computer, &by.key}}));
+    };
+    const auto write_snapshot = [&](const Identity& by, const Counts& files) {
+        seventhslide::sync::SnapshotIndex index;
+        index.library = k_library;
+        index.machine = by.machine;
+        index.files = files;
+        seventhslide::sync::SnapshotName name{by.machine, 0};
+        for (const auto& [machine, count] : files) {
+            name.files += count;
+        }
+        store.write_snapshot(name, seal(snapshot_index_to_json(index), {{k_signed_as_computer, &by.key}}));
+        return name;
+    };
+    // How many of Ben's do, once refreshed.
+    const auto bens = [&] {
+        vouches.refresh();
+        seventhslide::sync::Vouches started(store);
+        started.refresh();
+        const auto m = f.members();
+        for (const auto& [machine, member] : m.members) {
+            CAPTURE(machine);
+            CHECK(vouches.up_to(machine, m) == started.up_to(machine, m));
+        }
+        return vouches.up_to(ben.machine, m);
+    };
+
+    write_file(office, 1, {{ben.machine, 3}});
+    write_file(office, 2, {{ben.machine, 1}});
+    CHECK(bens() == 3);
+
+    SECTION("a change file let go of")
+    {
+        store.drop_changes_through(office.machine, 1);
+        CHECK(bens() == 1);
+        vouches.add(made_on(office.machine, 1, {{ben.machine, 3}}));
+        CHECK(bens() == 1);
+    }
+    SECTION("none is forgotten while the store cannot say")
+    {
+        store.drop_changes_through(office.machine, 1);
+        const auto op = GENERATE(StoreOp::Machines, StoreOp::DroppedThrough, StoreOp::Snapshots);
+        {
+            const auto unreadable = store.plan().scoped({.ops = {op}, .fault = Fault::Unreadable});
+            vouches.refresh();
+            REQUIRE(store.plan().fired(unreadable.ids().front()) > 0);
+        }
+        CHECK(vouches.up_to(ben.machine, f.members()) == 3);
+        CHECK(bens() == 1);
+    }
+    SECTION("a snapshot let go of, once another's that holds as much no longer counts")
+    {
+        store.drop_changes_through(office.machine, 2);
+        CHECK(bens() == 0);
+        const auto offices = write_snapshot(office, {{"church", 1}, {ben.machine, 2}});
+        write_snapshot(laptop, {{"church", 2}, {ben.machine, 2}});
+        CHECK(bens() == 2);
+        REQUIRE(store.remove_snapshot(offices));
+        CHECK(bens() == 2);
+        end_with(f, laptop.machine, {{"church", 1}}, GENERATE(true, false));
+        CHECK(bens() == 0);
+        // It is back.
+        write_snapshot(office, {{"church", 1}, {ben.machine, 2}});
+        CHECK(bens() == 2);
+    }
+}
+
 TEST_CASE("A sync folder's listings say what is there, nothing for what is not, and throw when they cannot",
           "[sync][members]")
 {
