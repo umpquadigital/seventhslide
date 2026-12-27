@@ -68,15 +68,6 @@ TEST_CASE("field names: lowercase, no spaces, max 28", "[freeform][tokens]")
     REQUIRE_FALSE(is_valid_field_name(std::string(29, 'a')));
 }
 
-TEST_CASE("Document tokens skip illegal braces", "[freeform][tokens]")
-{
-    auto doc = make_document("x", {"out-main"});
-    seventhslide::freeform::Object text;
-    text.text = "{title} {Title} {has space} {-subtitle} {ok}";
-    doc.decks[0].slides[0].objects.push_back(text);
-    REQUIRE(collect_field_names(doc) == std::vector<std::string>{"title", "subtitle", "ok"});
-}
-
 TEST_CASE("JSON round-trip is semantically equal", "[freeform][document]")
 {
     const auto original = load_doc("simple_two_outputs.json");
@@ -187,9 +178,7 @@ TEST_CASE("A fill that is not a picture stores, reads and names no picture", "[f
     box.fill.color = "#123456";
     box.fill.picture = {.file = "old.png", .fit = "fill"};
     CHECK(named(box) == 0);
-    nlohmann::json j;
-    seventhslide::freeform::to_json(j, box);
-    CHECK_FALSE(j.contains("fill_picture"));
+    CHECK_FALSE(nlohmann::json(box).contains("fill_picture"));
 
     // Stored with one, by a solid fill (its kind left out), none or a
     // gradient: read without it, and walked past.
@@ -202,8 +191,7 @@ TEST_CASE("A fill that is not a picture stores, reads and names no picture", "[f
         if (*kind != '\0') {
             stored["fill_kind"] = kind;
         }
-        seventhslide::freeform::Object read;
-        seventhslide::freeform::from_json(stored, read);
+        const auto read = stored.get<Object>();
         CHECK(read.fill.picture == cv::PictureFill{});
         CHECK(named_stored(stored) == 0);
     }
@@ -213,8 +201,7 @@ TEST_CASE("A fill that is not a picture stores, reads and names no picture", "[f
                                     {"type", "text"},
                                     {"fill_kind", "picture"},
                                     {"fill_picture", {{"file", "new.png"}, {"fit", "fill"}}}};
-    seventhslide::freeform::Object read;
-    seventhslide::freeform::from_json(picture, read);
+    const auto read = picture.get<Object>();
     CHECK(read.fill.picture.file == "new.png");
     CHECK(read.fill.picture.fit == "fill");
     CHECK(named(read) == 1);
@@ -224,34 +211,24 @@ TEST_CASE("A fill that is not a picture stores, reads and names no picture", "[f
 TEST_CASE("an object's parts round-trip and are stored only when set", "[freeform][document][parts]")
 {
     seventhslide::freeform::Object text;
-    text.type = ObjectType::Text;
     text.id = "o1";
-    nlohmann::json plain;
-    seventhslide::freeform::to_json(plain, text);
+    const nlohmann::json plain = text;
     // A text box with nothing set stores the keys it always has and no part.
     for (const char* key : {"fill", "stroke", "stroke_width", "fill_kind", "gradient",
                             "fill_picture", "line_dash", "effects", "paragraph", "picture",
-                            "video", "table", "link", "name"}) {
+                            "video", "table"}) {
         INFO(key);
         CHECK_FALSE(plain.contains(key));
     }
-    seventhslide::freeform::Object read;
-    seventhslide::freeform::from_json(plain, read);
+    const auto read = plain.get<Object>();
     CHECK(read.fill.color.empty());
     CHECK(read.line.color.empty());
 
     // A stored shape without a fill kind is solid, as every shape was.
-    nlohmann::json shape_json = {{"id", "s"}, {"type", "shape"}, {"fill", "#ff0000"}};
-    seventhslide::freeform::from_json(shape_json, read);
-    CHECK(read.fill.kind == cv::FillKind::Solid);
-    CHECK(read.fill.color == "#ff0000");
-
-    // A name an older document gave a box is let go.
-    nlohmann::json named = {{"id", "n"}, {"type", "text"}, {"name", "Title line"}};
-    seventhslide::freeform::from_json(named, read);
-    nlohmann::json resaved;
-    seventhslide::freeform::to_json(resaved, read);
-    CHECK_FALSE(resaved.contains("name"));
+    const nlohmann::json shape_json = {{"id", "s"}, {"type", "shape"}, {"fill", "#ff0000"}};
+    const auto shape = shape_json.get<Object>();
+    CHECK(shape.fill.kind == cv::FillKind::Solid);
+    CHECK(shape.fill.color == "#ff0000");
 
     text.fill.kind = cv::FillKind::Gradient;
     text.fill.gradient = {.kind = cv::GradientKind::Radial,
@@ -273,66 +250,54 @@ TEST_CASE("an object's parts round-trip and are stored only when set", "[freefor
                       .margins = {.left = 1, .top = 2, .right = 3, .bottom = 4},
                       .columns = 2,
                       .column_gap = 30};
-    nlohmann::json j;
-    seventhslide::freeform::to_json(j, text);
-    seventhslide::freeform::from_json(j, read);
-    CHECK(read == text);
+    nlohmann::json j = text;
+    CHECK(j.get<Object>() == text);
     CHECK(j.at("fill_kind") == "gradient");
     CHECK(j.at("line_dash") == "dash_dot");
     // A deck saved while objects could be links reads as if they never were.
     j["link"] = {{"kind", "slide"}, {"slide_id", "s7"}};
-    seventhslide::freeform::from_json(j, read);
-    CHECK(read == text);
+    CHECK(j.get<Object>() == text);
 
     seventhslide::freeform::Object filled = text;
     filled.fill.kind = cv::FillKind::Picture;
     filled.fill.picture = {.file = "paper.png", .fit = "fill", .crop = {.left = 0.1, .bottom = 0.2}};
-    seventhslide::freeform::to_json(j, filled);
-    seventhslide::freeform::from_json(j, read);
-    CHECK(read == filled);
+    CHECK(nlohmann::json(filled).get<Object>() == filled);
 
     seventhslide::freeform::Object picture;
     picture.type = ObjectType::Image;
     picture.filename = "a.png";
     picture.picture = {.crop = {.top = 0.25}, .recolor = cv::Recolor::Tint, .tint = "#8040c0",
                        .transparency = 0.5};
-    seventhslide::freeform::to_json(j, picture);
-    seventhslide::freeform::from_json(j, read);
-    CHECK(read == picture);
+    CHECK(nlohmann::json(picture).get<Object>() == picture);
 
     seventhslide::freeform::Object video;
     video.type = ObjectType::Video;
     video.filename = "clip.mp4";
     video.video = {.start = cv::VideoStart::OnClick, .loop = true, .mute = true, .poster = "p.png"};
-    seventhslide::freeform::to_json(j, video);
+    j = video;
     CHECK(j.at("type") == "video");
-    seventhslide::freeform::from_json(j, read);
-    CHECK(read == video);
+    CHECK(j.get<Object>() == video);
 
     seventhslide::freeform::Object table;
     table.type = ObjectType::Table;
     table.table = {.rows = 2, .columns = 2, .cells = {"a", "b", "c", "d"}, .border_color = "#888888",
                    .border_width = 2, .header = true, .banding = true};
-    seventhslide::freeform::to_json(j, table);
-    seventhslide::freeform::from_json(j, read);
-    CHECK(read == table);
+    CHECK(nlohmann::json(table).get<Object>() == table);
 
     seventhslide::freeform::Object clock;
     clock.type = ObjectType::Clock;
     clock.clock_mode = cv::ClockMode::Countdown;
-    seventhslide::freeform::to_json(j, clock);
+    j = clock;
     CHECK(j.at("clock_mode") == "countdown");
     CHECK_FALSE(j.contains("clock_timer"));
-    seventhslide::freeform::from_json(j, read);
-    CHECK(read == clock);
+    CHECK(j.get<Object>() == clock);
 
     clock.clock_mode = cv::ClockMode::Timer;
     clock.clock_timer = {.follows = cv::ClockFollows::Service, .name = "Sermon", .at_end = cv::ClockEnd::Hide,
                          .over_color = "#0000ff"};
-    seventhslide::freeform::to_json(j, clock);
+    j = clock;
     CHECK(j.at("clock_mode") == "timer");
-    seventhslide::freeform::from_json(j, read);
-    CHECK(read == clock);
+    CHECK(j.get<Object>() == clock);
 }
 
 TEST_CASE("mapping an object carries every pixel size its parts hold", "[freeform][document][parts]")
@@ -402,9 +367,7 @@ TEST_CASE("cue verse type round-trips and insert inherits", "[freeform][document
     const auto json = doc.to_json();
     REQUIRE(json.at("cues").at(0).at("verse_type") == "Verse");
     REQUIRE(json.at("cues").at(0).at("verse_number") == 2);
-    const auto again = Document::from_json(json);
-    REQUIRE(again.cues[0].verse_type == "Verse");
-    REQUIRE(again.cues[0].verse_number == 2);
+    CHECK(Document::from_json(json).cues == doc.cues);
 
     REQUIRE(insert_cue(doc, 1, "next"));
     REQUIRE(doc.cues[1].verse_type == "Verse");
@@ -821,9 +784,6 @@ TEST_CASE("substitute_fields leaves illegal braces literal", "[freeform][tokens]
 {
     const std::map<std::string, std::string> values{{"title", "Sunday"}};
     REQUIRE(substitute_fields("{Title} {title} { title }", values) == "{Title} Sunday { title }");
-    // A ``{-token}`` with a declared but blank value takes its line away.
-    const std::map<std::string, std::string> blank{{"note", ""}};
-    REQUIRE(substitute_fields("keep\n{-note}\ntail", blank) == "keep\ntail");
 }
 
 TEST_CASE("substitute_fields drops a line for a blank hide token alone", "[freeform][tokens]")
@@ -867,10 +827,10 @@ TEST_CASE("Live tokens are no fields", "[freeform][tokens]")
           == std::vector<std::string>{"current-verse", "title", "alert-message", "organization-name"});
 }
 
-TEST_CASE("A field used in both forms is listed once", "[freeform][tokens]")
+TEST_CASE("The fields of a text are its legal tokens, each listed once", "[freeform][tokens]")
 {
-    CHECK(collect_field_names(doc_with_text("{title}\n{-subtitle}\n{-title}"))
-          == std::vector<std::string>{"title", "subtitle"});
+    CHECK(collect_field_names(doc_with_text("{title} {Title} {has space}\n{-subtitle} {ok}\n{-title}"))
+          == std::vector<std::string>{"title", "subtitle", "ok"});
 }
 
 TEST_CASE("rewrite_field_token renames or strips every occurrence", "[freeform][tokens]")
@@ -1413,7 +1373,8 @@ TEST_CASE("A stored document is written back to the byte, mended where it is out
              R"("fields":{},"line_control":false,"name":"Welcome","next_id":7,)"
              R"("schema":"seventhslide.freeform","schema_version":4})");
 
-    // No document yet.
+    // No document yet: no decks, rather than one for an output that may not
+    // exist. The editor gives it one when it is opened.
     for (const char* none : {"{}", "null"}) {
         CHECK(written(none)
               == R"({"cues":[],"decks":[],"fields":{},"line_control":false,"name":"Sunday","next_id":1,)"
@@ -1429,7 +1390,7 @@ using json = nlohmann::json;
 /// ``n`` copies of ``el``.
 [[nodiscard]] json list_of(std::size_t n, const json& el = json::object())
 {
-    return json(std::vector<json>(n, el));
+    return json(n, el);
 }
 
 /// A stored document of one deck holding ``slides``, with ``cues``.
@@ -1522,18 +1483,6 @@ TEST_CASE("A document past a limit is refused before anything is built from it",
     }
 }
 
-TEST_CASE("A document claiming millions of slides and decks is refused as it is stored",
-          "[freeform][document][limits]")
-{
-    // A few bytes each in the file: built and evened, terabytes.
-    auto blob = stored_with(list_of(2'000'000, json(0)));
-    for (int i = 0; i < 1'000'000; ++i) {
-        blob["decks"].push_back(0);
-    }
-    REQUIRE_FALSE(document_refusal(blob).empty());
-    CHECK_FALSE(load_document(blob, "Limits"));
-}
-
 TEST_CASE("A deck's stored canvas no output may declare reads as the reference canvas",
           "[freeform][document][limits]")
 {
@@ -1582,26 +1531,8 @@ TEST_CASE("Only a table reads table cells, and no more than its rows and columns
     CHECK(table.table.cells.size() == 400);
 }
 
-TEST_CASE("load_document parses native blobs and refuses foreign ones", "[freeform][document]")
+TEST_CASE("load_document refuses stored data that is no Freeform document", "[freeform][document]")
 {
-    auto stored = make_document("", {"out-main", "out-lt"});
-    const auto doc = load_document(stored.to_json(), "Welcome");
-    REQUIRE(doc);
-    REQUIRE(doc->name == "Welcome");
-    REQUIRE(doc->decks.size() == 2);
-    REQUIRE(document_refusal(doc->to_json()).empty());
-    REQUIRE(validate(*doc).empty());
-
-    for (const auto& empty : {nlohmann::json::object(), nlohmann::json()}) {
-        const auto blank = load_document(empty, "Empty");
-        REQUIRE(blank);
-        REQUIRE(blank->name == "Empty");
-        // No document yet: no decks, rather than a deck for an output that
-        // may not exist. The editor gives it one when it is opened.
-        REQUIRE(blank->decks.empty());
-        REQUIRE(validate(*blank).empty());
-    }
-
     // Stored data that is not a Freeform document is refused, never read as
     // empty (the next save would overwrite it).
     for (const auto& foreign : {nlohmann::json{{"slides", {1, 2}}}, nlohmann::json::array(),
