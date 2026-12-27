@@ -72,9 +72,8 @@ MediaBrowserActions {
     }
 
     /// Arm the drop out of the library (to the service, or to a stack's tab)
-    /// only while the pointer is over the service list (or collapsed header)
-    /// or a stack's tab. Clicks and in-library reorders must not flash a
-    /// service ghost.
+    /// only while the pointer is over the service list or a stack's tab.
+    /// Clicks and in-library reorders must not flash a service ghost.
     function hoverServiceAdd(mx, my) {
         // Where first, then what.
         const overStack = root.serviceHost.stackTabAt(root, mx, my).length > 0
@@ -88,12 +87,8 @@ MediaBrowserActions {
         // would move the tabs from under the pointer.
         if (!root.serviceHost.libAddDragActive)
             root.serviceHost.beginLibAddDrag(payload, root.dragGhostLabel, 16, 16, !overStack)
-        else {
+        else
             root.serviceHost.libAddPayload = payload
-            root.serviceHost.libAddLabel = root.dragGhostLabel
-            if (!overStack)
-                root.serviceHost.requestServiceDrop()
-        }
         root.serviceHost.updateLibAddDragFrom(root, mx, my)
         return true
     }
