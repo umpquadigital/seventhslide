@@ -589,7 +589,6 @@ ColumnLayout {
     // Transport: slides get Previous/Blank/Freeze/Next; video adds the seek
     // strip and swaps in Play-Pause/Restart.
 
-    // Video seek strip: position, slider, duration.
     ControllerSeekBar {
         well: well
     }

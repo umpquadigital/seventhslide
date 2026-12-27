@@ -12,10 +12,7 @@ Item {
     id: take
     /// Untyped: see tools/panel_refs.py.
     required property var column // ControllerColumn
-    /// The focused stack's entry (``stacks.occupied``): frozen.
-    readonly property var stack: take.column.focusedEntry
 
-    // A little above the middle of the wells, two fifths of the way down.
     AppButton {
         id: transitionBtn
         objectName: "takeTransition"
@@ -49,9 +46,8 @@ Item {
         anchors.top: transitionBtn.bottom
         anchors.topMargin: 6
         width: parent.width
-        visible: text.length > 0
-        text: take.stack && take.stack.frozen
-              ? qsTr("Frozen: the take will not show") : ""
+        visible: !!take.column.focusedEntry?.frozen
+        text: qsTr("Frozen: the take will not show")
         color: Style.textWarning
         font.pixelSize: Style.fontCaption
         horizontalAlignment: Text.AlignHCenter

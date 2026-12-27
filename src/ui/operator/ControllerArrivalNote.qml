@@ -16,12 +16,11 @@ Rectangle {
     required property ShowConsole show
 
     readonly property var arrivals: note.show.liveArrivals
-    readonly property bool paused: note.session.media.syncPaused
     /// Some of them will come: not all are missing on every computer connected.
     readonly property bool coming: note.arrivals.some(function (a) { return a.state !== "missing" })
 
     visible: note.arrivals.length > 0
-    implicitHeight: visible ? lines.implicitHeight + 12 : 0
+    implicitHeight: lines.implicitHeight + 12
     color: Style.panelRow
     border.color: Style.controlEdge
     radius: Style.radius
@@ -60,7 +59,7 @@ Rectangle {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, entry.half)
-                    text: String(entry.modelData.file || "")
+                    text: entry.modelData.file
                     textFormat: Text.PlainText
                     color: Style.text
                     font.pixelSize: Style.fontCaption
@@ -76,7 +75,7 @@ Rectangle {
 
         Text {
             width: parent.width
-            visible: note.paused && note.coming
+            visible: note.session.media.syncPaused && note.coming
             text: qsTr("Sync is paused while something is live, so they come once nothing is. "
                        + "Turn off Pause during services in Settings to let them come now.")
             color: Style.textMuted

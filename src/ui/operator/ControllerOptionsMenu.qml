@@ -1,15 +1,11 @@
 import QtQuick
 import SeventhSlide
 
-// The controller's options menu (the ⋯ button): auto advance, follow live,
-// auto scroll, and clearing the stack.
+// The controller's options menu (the ⋯ button).
 AppMenu {
     id: ctrlMenu
     /// Untyped: see tools/panel_refs.py.
     required property var column // ControllerColumn
-    /// The button it drops from.
-    required property Item button
-    anchorItem: ctrlMenu.button
     alignRight: true
     minWidth: 220
 
@@ -29,7 +25,6 @@ AppMenu {
 
     // A program's stacks go by its schedule (StackController refuses).
     Column {
-        id: advance
         width: parent.width
         visible: !ctrlMenu.column.scheduled
 
@@ -40,7 +35,7 @@ AppMenu {
         }
 
         Item {
-            width: advance.width
+            width: parent.width
             height: Style.menuControlRowH
             Text {
                 anchors.left: parent.left
@@ -86,10 +81,11 @@ AppMenu {
         }
     }
 
-    // "Clear stack" acts on the focused stack.
+    // While more than one stack is occupied. "Clear stack" acts on the
+    // focused one.
     Column {
         width: parent.width
-        visible: ctrlMenu.column.stackTabsVisible
+        visible: ctrlMenu.column.show.stacks.showTabs
 
         MenuRule {}
 

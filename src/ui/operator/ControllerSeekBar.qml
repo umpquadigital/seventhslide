@@ -6,8 +6,7 @@ import SeventhSlide
 // and the length.
 RowLayout {
     id: seekRow
-    /// Untyped, since ControllerWell makes this type and Qt refuses the cycle;
-    /// tools/panel_refs.py checks the names used on it.
+    /// Untyped: see tools/panel_refs.py.
     required property var well // ControllerWell
     spacing: 10
     Layout.fillWidth: true
@@ -92,7 +91,6 @@ RowLayout {
 
     Text {
         Layout.preferredWidth: Math.max(40, implicitWidth)
-        horizontalAlignment: Text.AlignLeft
         text: seekRow.clock(seekRow.well.view.mediaDurationSec)
         color: Style.iconSoft
         font.pixelSize: Style.fontBody
