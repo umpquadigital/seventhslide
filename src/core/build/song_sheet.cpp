@@ -176,8 +176,8 @@ std::string sheet_play_order(const model::Song& song, std::string_view arrangeme
     std::string order = song.verse_order;
     if (!arrangement_id.empty()) {
         const auto map = theme::SongThemeMap::from_json(song.theme_map);
-        const auto* named = util::find_by(map.arrangements(), arrangement_id, &theme::SongArrangement::id);
-        if (named && arrangement_id != map.active()) {
+        const auto* named = util::find_by(map.arrangements, arrangement_id, &theme::SongArrangement::id);
+        if (named && arrangement_id != map.active) {
             order = named->order;
         }
     }

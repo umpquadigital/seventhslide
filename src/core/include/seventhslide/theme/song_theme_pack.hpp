@@ -76,29 +76,22 @@ struct SongArrangement {
  * read as ``OutputThemeMap``, and ``active`` names an arrangement that exists.
  * Empty (no arrangements) when the song picks no themes of its own.
  */
-class SongThemeMap {
-public:
+struct SongThemeMap {
+    std::string active;
+    std::vector<SongArrangement> arrangements;
+
     /// ``j`` read as above. Anything malformed is dropped, not refused: a song
     /// with an unreadable theme map plays with the themes it inherits.
     [[nodiscard]] static SongThemeMap from_json(const nlohmann::json& j);
     /// ``{}`` when empty.
     [[nodiscard]] nlohmann::json to_json() const;
 
-    [[nodiscard]] bool empty() const noexcept { return arrangements_.empty(); }
-    [[nodiscard]] const std::string& active() const noexcept { return active_; }
-    [[nodiscard]] const std::vector<SongArrangement>& arrangements() const noexcept
-    {
-        return arrangements_;
-    }
+    [[nodiscard]] bool empty() const noexcept { return arrangements.empty(); }
 
     /// ``theme_runs`` of ``verse_order`` under the active arrangement's chips.
     [[nodiscard]] std::vector<ThemeRun> runs(std::string_view verse_order) const;
 
     [[nodiscard]] bool operator==(const SongThemeMap&) const = default;
-
-private:
-    std::string active_;
-    std::vector<SongArrangement> arrangements_;
 };
 
 /// The map the song editor's ``arrangements`` (``[{id, name, order, chips}]``,

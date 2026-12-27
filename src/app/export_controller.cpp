@@ -1014,15 +1014,15 @@ try {
             arranged = arranged || !build::sheet_play_order(*song).empty();
             if (ids->size() == 1) {
                 const auto map = theme::SongThemeMap::from_json(song->theme_map);
-                for (const auto& arrangement : map.arrangements()) {
+                for (const auto& arrangement : map.arrangements) {
                     arrangements.push_back(QVariantMap{
                         {QStringLiteral("id"), QString::fromStdString(arrangement.id)},
                         {QStringLiteral("name"), QString::fromStdString(arrangement.name)},
-                        {QStringLiteral("active"), arrangement.id == map.active()},
+                        {QStringLiteral("active"), arrangement.id == map.active},
                     });
                 }
                 arranged = arranged
-                           || std::ranges::any_of(map.arrangements(), [&](const theme::SongArrangement& a) {
+                           || std::ranges::any_of(map.arrangements, [&](const theme::SongArrangement& a) {
                                   return !build::sheet_play_order(*song, a.id).empty();
                               });
             }

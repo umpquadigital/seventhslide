@@ -152,7 +152,7 @@ TEST_CASE("A song theme map plays as it is stored", "[theme][song_pack]")
         {"arrangements",
          json::array({json{{"chips", {{"TH1", pick_a}}}},
                       json{{"id", "a2"}, {"chips", {{"TH1", pick_b}}}}})}};
-    REQUIRE(SongThemeMap::from_json(idless_first).active() == "a2");
+    REQUIRE(SongThemeMap::from_json(idless_first).active == "a2");
     REQUIRE(played(idless_first, "TH1 V1") == std::vector<json>{pick_b});
 
     // Two spellings of one chip are one chip: the one a save keeps plays.
@@ -181,7 +181,7 @@ TEST_CASE("The song editor's arrangements pack to what a song stores", "[theme][
     CHECK(with_chip.at("active") == "a1");
     CHECK(with_chip.at("arrangements")[0].at("chips")
           == nlohmann::json{{"TH1", {{"out1", {{"song", {{"theme", "t1"}}}}}}}});
-    CHECK(pack_song_theme_map(one("Live", "V1"), "a1").arrangements()[0].name == "Live");
+    CHECK(pack_song_theme_map(one("Live", "V1"), "a1").arrangements[0].name == "Live");
 
     // Two arrangements always store; a missing id and name are filled in.
     const auto two = pack_song_theme_map(
