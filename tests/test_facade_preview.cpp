@@ -4,6 +4,7 @@
 
 #include "rundown_adds.hpp"
 #include "session_facade_fixture.hpp"
+#include "test_temp_dir.hpp"
 
 #include <QSignalSpy>
 

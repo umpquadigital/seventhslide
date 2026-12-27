@@ -38,6 +38,7 @@
 #include <seventhslide/render/scene_compositor.hpp>
 
 #include <QBuffer>
+#include <QByteArray>
 #include <QElapsedTimer>
 #include <QImage>
 #include <QThread>

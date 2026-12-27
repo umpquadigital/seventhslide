@@ -22,7 +22,7 @@
 #include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/session/stack_runtime.hpp>
-#include <seventhslide/theme/theme_resolver.hpp>
+#include <seventhslide/theme/theme_picks.hpp>
 
 #include <nlohmann/json.hpp>
 

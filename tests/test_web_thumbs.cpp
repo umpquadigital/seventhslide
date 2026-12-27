@@ -6,6 +6,7 @@
 
 #include "fake_web_renderer.hpp"
 #include "web_thumbs.hpp"
+#include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/model/web_page.hpp>

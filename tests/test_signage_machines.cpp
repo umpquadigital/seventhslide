@@ -13,6 +13,7 @@
 #include "test_wait.hpp"
 
 #include <seventhslide/crypto/signing.hpp>
+#include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/signage/send.hpp>
 #include <seventhslide/model/live_source.hpp>

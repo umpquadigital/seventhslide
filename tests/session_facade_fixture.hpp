@@ -18,42 +18,30 @@
 #include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
-#include <seventhslide/theme/theme_elements.hpp>
-#include <seventhslide/theme/theme_resolver.hpp>
-
-#include <QByteArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include "test_temp_dir.hpp"
-
-#include <seventhslide/db/schema.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/library.hpp>
 #include <seventhslide/model/output_config.hpp>
-#include <seventhslide/render/background_painter.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/session/stack_runtime.hpp>
+#include <seventhslide/theme/theme_picks.hpp>
 
 #include <nlohmann/json.hpp>
 
 #include <QColor>
 #include <QCoreApplication>
-#include <QFont>
 #include <QImage>
 #include <QMetaObject>
-#include <QPainter>
 #include <QSignalSpy>
-#include <QRectF>
 #include <QSize>
 #include <QStringList>
 #include <QTextBlock>
 #include <QTextBlockFormat>
 #include <QTextDocument>
-#include <filesystem>
+
 #include <optional>
 #include <source_location>
 #include <string>

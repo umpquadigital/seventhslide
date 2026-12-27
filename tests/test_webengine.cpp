@@ -11,6 +11,7 @@
 #include "file_test_helpers.hpp"
 #include "font_fixtures.hpp"
 #include "session_facade_fixture.hpp"
+#include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "wav_fixture.hpp"
 
@@ -27,6 +28,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <numbers>
 

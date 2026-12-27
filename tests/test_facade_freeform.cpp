@@ -15,9 +15,11 @@
 #include "overlay_text_item.hpp"
 #include "row_signals.hpp"
 #include "rundown_adds.hpp"
+#include "test_temp_dir.hpp"
 
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/sync/changed.hpp>
+#include <seventhslide/theme/theme_elements.hpp>
 
 #include <filesystem>
 #include <memory>

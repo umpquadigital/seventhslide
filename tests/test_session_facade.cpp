@@ -12,6 +12,7 @@
 #include "session_facade_fixture.hpp"
 #include "show_engine.hpp"
 #include "store_file_helpers.hpp"
+#include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "verse_helpers.hpp"
 

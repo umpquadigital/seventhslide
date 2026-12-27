@@ -10,7 +10,6 @@
 #include <seventhslide/render/object_fit.hpp>
 #include <seventhslide/render/static_assets.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
-#include <seventhslide/render/text_painter.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
 #include <QBuffer>
@@ -19,7 +18,6 @@
 #include <QImage>
 #include <QPainter>
 
-#include <cmath>
 #include <filesystem>
 
 using seventhslide::render::BackgroundImageCache;
