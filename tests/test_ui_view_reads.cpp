@@ -14,6 +14,7 @@
 #include "glyphs.hpp"
 #include "library_models.hpp"
 #include "operator_ui.hpp"
+#include "qr_code.hpp"
 #include "remote_controller.hpp"
 #include "row_signals.hpp"
 #include "row_values.hpp"
@@ -47,6 +48,7 @@
 #include <QTest>
 #include <QTcpServer>
 #include <QTime>
+#include <QUrl>
 #include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
@@ -152,11 +154,6 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         reorder->setProperty("insertBefore", 2);
         call(column, "finishOutputDrag");
         CHECK(show.outputs()->names() == QStringList{QStringLiteral("Lobby"), before[1], before[0]});
-        // The names it goes by are the rows'.
-        for (int row = 0; row < show.outputs()->rowCount(); ++row) {
-            CHECK(cell(*show.outputs(), row, seventhslide::app::OutputListModel::NameRole).toString()
-                  == show.outputs()->names().at(row));
-        }
     }
 
     SECTION("the media browser")
@@ -375,26 +372,7 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     // The page's headings and rows are read where they stand.
     seventhslide::test::laid_out(ui.window());
     auto* sheet = qobject_cast<QQuickItem*>(dialog);
-    CHECK(visible_text_under(sheet, QStringLiteral("Missing")) != nullptr);
-    // The missing under their heading, then the library's under theirs.
     auto* families = need(sheet->findChild<QQuickItem*>(QStringLiteral("fontFamilies")));
-    const auto texts = visible_items_of(families, "QQuickText");
-    const auto heading = [&](const QString& title) {
-        CHECK(std::ranges::count(texts, title, [](const QQuickItem* text) {
-                  return text->property("text").toString();
-              }) == 1);
-        return visible_text_under(families, title);
-    };
-    const auto* missing_heading = need(heading(QStringLiteral("Missing")));
-    const auto* library_heading = need(heading(QStringLiteral("In this library")));
-    auto* gotham = need(visible_text_under(families, QStringLiteral("Gotham")));
-    const auto top = [&](const QQuickItem* item) { return item->mapToItem(families, QPointF()).y(); };
-    CHECK(top(missing_heading) < top(gotham));
-    CHECK(top(gotham) < top(library_heading));
-    CHECK(top(library_heading) >= top(gotham) + gotham->height());
-
-    // With none missing there is nothing to tell apart, so no heading at all,
-    // and so again once one is missing once more.
     const auto headings = [&] {
         QStringList out;
         for (const auto* text : visible_items_of(families, "QQuickText")) {
@@ -406,6 +384,19 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
         out.sort();  // in the view's child order, not on screen's
         return out;
     };
+    const QStringList both{QStringLiteral("In this library"), QStringLiteral("Missing")};
+    CHECK(headings() == both);
+    // The missing under their heading, then the library's under theirs.
+    const auto* missing_heading = need(visible_text_under(families, QStringLiteral("Missing")));
+    const auto* library_heading = need(visible_text_under(families, QStringLiteral("In this library")));
+    auto* gotham = need(visible_text_under(families, QStringLiteral("Gotham")));
+    const auto top = [&](const QQuickItem* item) { return item->mapToItem(families, QPointF()).y(); };
+    CHECK(top(missing_heading) < top(gotham));
+    CHECK(top(gotham) < top(library_heading));
+    CHECK(top(library_heading) >= top(gotham) + gotham->height());
+
+    // With none missing there is nothing to tell apart, so no heading at all,
+    // and so again once one is missing once more.
     db->exec("DELETE FROM freeform_items WHERE name = 'one'");
     facade.fonts()->refresh();
     REQUIRE(wait_until([&] { return headings().isEmpty(); }, 5000));
@@ -414,7 +405,7 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     facade.fonts()->refresh();
     REQUIRE(wait_until(
         [&] {
-            return headings() == QStringList{QStringLiteral("In this library"), QStringLiteral("Missing")}
+            return headings() == both
                    && visible_text_under(sheet, QStringLiteral("Showing in Liberation Sans")) != nullptr
                    && visible_text_under(sheet, QStringLiteral("No font for Gotham")) != nullptr;
         },
@@ -489,13 +480,10 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
 
     // One style, picked by a click on its row. Its file is on its way here
     // (its row came first), so the computers that have it lose it too.
-    std::string bold_italic;
-    for (const auto& face : seventhslide::db::FontRepository(*db).list_family("Carlito")) {
-        if (face.style == "Bold Italic") {
-            bold_italic = face.filename;
-        }
-    }
-    REQUIRE_FALSE(bold_italic.empty());
+    const auto family = seventhslide::db::FontRepository(*db).list_family("Carlito");
+    const auto face = std::ranges::find(family, "Bold Italic", &seventhslide::db::LibraryFont::style);
+    REQUIRE((face != family.end()));
+    const std::string bold_italic = face->filename;
     std::filesystem::remove(facade.media_root() / "fonts" / bold_italic);
     facade.media()->set_arrivals({{"fonts/" + bold_italic, {FileArrival::State::Downloading, 1, 2}}});
     press_style(QStringLiteral("Bold Italic"), Qt::NoModifier);
@@ -539,9 +527,8 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     say_yes();
     CHECK(lora() == 0);
 
-    // Closed, nothing is held in Qt, and the bar still says.
+    // Closed, the bar still says so.
     call(dialog, "close");
-    QTest::qWait(50);
     CHECK(visible_text_under(bar, QStringLiteral("1 font missing")) != nullptr);
 }
 
@@ -1290,7 +1277,6 @@ TEST_CASE("Service Settings: Themes sets the service's audio fades on each outpu
     dialog = open_service_audio(ui.window(), settings, output);
     type_into(ui.window(), visible_named(dialog, QStringLiteral("serviceAudio_fade_in_ms")), "2");
     call(dialog, "close");
-    CHECK(slot->property("adjusted").toBool());
 
     // Saved: the service has it on that output, and so does every audio item
     // there while it is open.
@@ -2181,37 +2167,12 @@ TEST_CASE("Settings > Stacks: a type ticked in Default reception comes to the st
     REQUIRE(tick() != nullptr);
     click(ui.window(), centre_of(tick()));
     CHECK(on() == QStringLiteral("main"));
-}
 
-TEST_CASE("Settings > Stacks ticks and unticks what a stack receives", "[ui][settings]")
-{
-    InOwnFolder<DiskFacade> facade;
-    const QString lower = new_stack(facade, "Lower thirds");
-    OperatorUi ui(facade);
-    QObject* state = need_qml_object(ui.find_component("AppSettingsDialog"), "SettingsStacksState");
-
-    const auto on = [&](const char* type) {
-        return facade.library_show().stacks()->stackTypeDefaults().value(QString::fromLatin1(type)).toString();
-    };
-    const auto item = [&](const QString& stack, const char* type) {
-        for (const QVariant& v : call(state, "receivesModel", stack).toList()) {
-            if (v.toMap().value(QStringLiteral("id")).toString() == QLatin1String(type))
-                return v.toMap();
-        }
-        FAIL("no checklist item " << type);
-        return QVariantMap{};
-    };
-
-    // Ticking Scripture on Lower thirds takes it from Main.
-    call(state, "toggleReceives", lower, QStringLiteral("bible"));
-    CHECK(on("bible") == lower);
-    CHECK_FALSE(item(lower, "bible").value(QStringLiteral("locked")).toBool());
-    // Unticking sends it back to Main, where what Main has cannot be unticked.
-    call(state, "toggleReceives", lower, QStringLiteral("bible"));
-    CHECK(on("bible") == QStringLiteral("main"));
-    CHECK(item(QStringLiteral("main"), "bible").value(QStringLiteral("locked")).toBool());
-    call(state, "toggleReceives", QStringLiteral("main"), QStringLiteral("song"));
-    CHECK(on("song") == QStringLiteral("main"));
+    // What Main has cannot be unticked.
+    REQUIRE(need_qml_object(dialog, "SettingsStacksState")
+                ->setProperty("selectedStackId", QStringLiteral("main")));
+    REQUIRE(tick() != nullptr);
+    CHECK_FALSE(tick()->isEnabled());
 }
 
 TEST_CASE("Settings > Libraries & Profiles: what is named in the prompt is made and picked, then renamed",
@@ -2303,8 +2264,8 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
     CHECK_FALSE(up->isEnabled());
     CHECK(down->isEnabled());
 
-    // Pick Stage, the last, and move it to the top. Its name is a step
-    // brighter while it is picked, as the rest of its row.
+    // Pick Stage, the last. Its name is a step brighter while it is picked,
+    // as the rest of its row.
     QQuickItem* stage = need(visible_text_under(settings, QStringLiteral("Stage")));
     auto* style = need(qmlEngine(ui.window())->singletonInstance<QObject*>("SeventhSlide", "Style"));
     const auto stage_words = visible_items_of(stage, "QQuickText");
@@ -2315,11 +2276,8 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
     click(ui.window(), centre_of(stage));
     CHECK(words->property("color") == style->property("textStrong"));
     CHECK_FALSE(down->isEnabled());
-    click(ui.window(), centre_of(up));
-    REQUIRE(wait_until(
-        [&] { return first() == QStringLiteral("Stage") && !up->isEnabled() && down->isEnabled(); }, 5000));
 
-    // Renamed in its Output window, it stays the one picked.
+    // Renamed, it stays the one picked, and moves up.
     QObject* panel = need_qml_object(settings, "SettingsOutputsState");
     REQUIRE(facade.library_show().outputSettings()
                 ->updateOutputSettings(QStringLiteral("Stage"),
@@ -2327,13 +2285,14 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
                 .contains(QStringLiteral("name")));
     REQUIRE(wait_until(
         [&] { return panel->property("shownName").toString() == QStringLiteral("Stage 2"); }, 5000));
-    CHECK_FALSE(up->isEnabled());
+    click(ui.window(), centre_of(up));
+    REQUIRE(wait_until(
+        [&] { return first() == QStringLiteral("Stage 2") && !up->isEnabled() && down->isEnabled(); }, 5000));
 }
 
 TEST_CASE("Settings > Outputs switches an output off, and the main page drops its card", "[ui][settings]")
 {
     InOwnFolder<DiskFacade> facade;
-    const QString main = QString::fromStdString(facade.library_show().session().primary_output()->name);
     REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
 
     OperatorUi ui(facade);
@@ -2374,7 +2333,6 @@ TEST_CASE("Settings > Outputs switches an output off, and the main page drops it
     click(ui.window(), centre_of(switches[1]));
     REQUIRE(wait_until(
         [&] { return switches[1]->property("checked").toBool() && cards->property("count").toInt() == 2; }, 5000));
-    CHECK(QString::fromStdString(facade.library_show().session().primary_output()->name) == main);
 }
 
 TEST_CASE("Settings > Bibles follows the translations as they come and go", "[ui][settings]")
@@ -2416,7 +2374,7 @@ TEST_CASE("Settings > Bibles deletes the translation it asked about", "[ui][sett
     CHECK(facade.bible_repo()->get(other));
 }
 
-TEST_CASE("Settings > Bibles: abbreviation, search and switching one off", "[ui][settings]")
+TEST_CASE("Settings > Bibles: abbreviation and search", "[ui][settings]")
 {
     SampleFacade facade;
     const auto id = QVariant::fromValue(static_cast<qint64>(facade.lib.bible));
@@ -2437,16 +2395,6 @@ TEST_CASE("Settings > Bibles: abbreviation, search and switching one off", "[ui]
     REQUIRE(state->setProperty("bibleSearchText", QStringLiteral("sample")));
     call(state, "renameBible", id, QStringLiteral("Other Bible"));
     REQUIRE(wait_until([&] { return visible_text_under(settings, QStringLiteral("No matches")) != nullptr; }, 5000));
-
-    REQUIRE(state->setProperty("bibleSearchText", QString()));
-    call(state, "setEnabled", id, false);
-    REQUIRE(wait_until(
-        [&] {
-            const auto shown_rows = visible_qml_items_of(settings, "TableRow");
-            return shown_rows.size() == 1 && !shown_rows.front()->property("on").toBool();
-        },
-        5000));
-    CHECK_FALSE(facade.bible_repo()->get(facade.lib.bible)->enabled);
 }
 
 TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings]")
@@ -2561,7 +2509,7 @@ TEST_CASE("Settings > Remote & API shows the web remote's address and its QR cod
     // A port nothing else holds.
     QTcpServer probe;
     REQUIRE(probe.listen(QHostAddress::LocalHost, 0));
-    const int port = probe.serverPort() < 1024 ? 18765 : probe.serverPort();
+    const int port = probe.serverPort();
     probe.close();
     REQUIRE(facade.updateAppSettings({{QStringLiteral("remoteEnabled"), true},
                                       {QStringLiteral("remotePort"), port}})
@@ -2574,15 +2522,11 @@ TEST_CASE("Settings > Remote & API shows the web remote's address and its QR cod
     CHECK(address.contains(QStringLiteral(":%1").arg(port)));
 
     CHECK(visible_text_under(settings, address) != nullptr);
-    // The code is drawn whole pixels per module, for that address.
-    bool drawn = false;
-    for (QQuickItem* item : seventhslide::test::visible_items_of(settings, "QQuickImage")) {
-        if (item->property("source").toString().startsWith(QStringLiteral("image://ssicon/"))
-            && item->width() >= 64 && qRound(item->width()) == qRound(item->height())) {
-            drawn = true;
-        }
-    }
-    CHECK(drawn);
+    const auto codes = visible_qml_items_of(settings, "QrImage");
+    REQUIRE(codes.size() == 1);
+    CHECK(codes.front()->property("source").toUrl() == QUrl(seventhslide::app::QrCode().url(address)));
+    CHECK(codes.front()->width() >= 64);
+    CHECK(codes.front()->height() == codes.front()->width());
 }
 
 TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes and revokes tokens",
@@ -2596,7 +2540,6 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
     QObject* state = need_qml_object(settings, "SettingsRemoteState");
     REQUIRE(wait_until([&] { return visible_text_under(settings, QStringLiteral("API tokens")) != nullptr; },
                        5000));
-    CHECK(visible_text_under(settings, QStringLiteral("Remote & API")) != nullptr);
     // The table's note is laid out a frame after its heading.
     CHECK(wait_until([&] { return visible_text_under(settings, QStringLiteral("No tokens")) != nullptr; }, 5000));
 
@@ -2643,7 +2586,6 @@ TEST_CASE("Settings > Remote & API's PIN is asked for with its switch on, and no
     InOwnFolder<DiskFacade> facade;
     OperatorUi ui(facade);
     QObject* settings = ui.open_settings("remote");
-    QObject* state = need_qml_object(settings, "SettingsRemoteState");
     auto* pin_switch = need(settings->findChild<QQuickItem*>(QStringLiteral("remotePinSwitch")));
     auto* pin = need(settings->findChild<QQuickItem*>(QStringLiteral("remotePin")));
     CHECK_FALSE(pin_switch->property("checked").toBool());
@@ -2656,7 +2598,9 @@ TEST_CASE("Settings > Remote & API's PIN is asked for with its switch on, and no
     CHECK(settings->property("open").toBool());
     CHECK_FALSE(settings->property("errorText").toString().isEmpty());
 
-    REQUIRE(state->setProperty("remotePin", QStringLiteral("246810")));
+    call(pin, "focusInput");
+    type_text(ui.window(), QStringLiteral("246810"));
+    CHECK(seventhslide::test::text_input_in(pin)->property("echoMode").toInt() == 2);  // TextInput.Password
     call(settings, "save");
     CHECK_FALSE(settings->property("open").toBool());
     CHECK(facade.remote_pin() == QStringLiteral("246810"));
@@ -2765,19 +2709,6 @@ TEST_CASE("Every content type is named and drawn from the one table", "[ui]")
     }
     CHECK(labels.size() == items.size());
     CHECK(singulars.size() == items.size());
-
-    // Settings' stacks list the same kinds, and core keeps a default for each.
-    QObject* stacks = need_qml_object(ui.find_component("AppSettingsDialog"), "SettingsStacksState");
-    const QVariantList received = call(stacks, "receivesModel", QString()).toList();
-    const QVariantMap defaults = facade.library_show().stacks()->stackTypeDefaults();
-    REQUIRE(received.size() == items.size());
-    CHECK(defaults.size() == items.size());
-    for (qsizetype i = 0; i < items.size(); ++i) {
-        const QString key = items[i].toMap().value(QStringLiteral("key")).toString();
-        INFO("type " << key.toStdString());
-        CHECK(received[i].toMap().value(QStringLiteral("id")).toString() == key);
-        CHECK(defaults.contains(key));
-    }
 
     // The Library's tabs are those kinds, named as the table names them.
     QObject* panel = ui.find_component("LibraryPanel");

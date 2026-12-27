@@ -1,6 +1,5 @@
 // The operator window as the operator works it: its shortcuts, Settings and
-// Service Settings, the output editor, the stacks, Preview and takes, and the
-// PIN field.
+// Service Settings, the output editor, the stacks, Preview and takes.
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -1571,25 +1570,4 @@ TEST_CASE("The operator window builds no window until it is opened", "[ui]")
     CHECK(ui.built_component("SettingsSyncPanel") == nullptr);
     REQUIRE(settings->setProperty("tab", QStringLiteral("sync")));
     CHECK(ui.built_component("SettingsSyncPanel") != nullptr);
-}
-
-// A secret typed in a field is dots, even while it is typed: the web
-// remote's PIN on Remote & API as the admin password.
-TEST_CASE("A PIN is shown as dots while it is typed", "[ui][settings]")
-{
-    InOwnFolder<DiskFacade> facade;
-    OperatorUi ui(facade);
-    REQUIRE(QTest::qWaitForWindowExposed(ui.window()));
-
-    QObject* settings = ui.open_settings("remote");
-    auto* pin_switch = need(settings->findChild<QQuickItem*>(QStringLiteral("remotePinSwitch")));
-    REQUIRE(QMetaObject::invokeMethod(pin_switch, "toggled"));
-    auto* pin = need(settings->findChild<QQuickItem*>(QStringLiteral("remotePin")));
-    QQuickItem* input = text_input_in(pin);
-    input->forceActiveFocus();
-    REQUIRE(input->hasActiveFocus());
-    type_text(ui.window(), QStringLiteral("4321"));
-    CHECK(input->property("text").toString() == QStringLiteral("4321"));
-    CHECK(input->property("echoMode").toInt() == 2);  // TextInput.Password
-    CHECK_FALSE(input->property("displayText").toString().contains(QStringLiteral("4321")));
 }
