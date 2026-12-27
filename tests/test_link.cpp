@@ -1755,7 +1755,7 @@ TEST_CASE("A signage machine gets every member list entry, from any member, and 
     }
 }
 
-TEST_CASE("A signage machine is told of its updates by an editor of its library alone", "[link][signage]")
+TEST_CASE("A signage machine is told its name and of its updates by an editor of its library alone", "[link][signage]")
 {
     using seventhslide::update::UpdateHours;
     using seventhslide::update::UpdateSettings;
@@ -1769,7 +1769,12 @@ TEST_CASE("A signage machine is told of its updates by an editor of its library 
     lounge.link.connect_to("127.0.0.1", sign.port(), sign.key());
     REQUIRE(settle({&church, &lounge, &sign}));
     std::vector<UpdateSettings> taken;
+    std::vector<std::string> names;
     int checks = 0;
+    QObject::connect(&sign.link, &Link::name_set, &sign.link, [&](const std::string& library, const std::string& name) {
+        CHECK(library == church.uid);
+        names.push_back(name);
+    });
     QObject::connect(&sign.link, &Link::update_settings_set, &sign.link,
                      [&](const std::string& library, const UpdateSettings& settings) {
                          CHECK(library == church.uid);
@@ -1780,11 +1785,13 @@ TEST_CASE("A signage machine is told of its updates by an editor of its library 
         ++checks;
     });
     int elsewhere = 0;
+    QObject::connect(&church.link, &Link::name_set, &church.link, [&] { ++elsewhere; });
     QObject::connect(&church.link, &Link::update_settings_set, &church.link, [&] { ++elsewhere; });
     QObject::connect(&church.link, &Link::update_check_asked, &church.link, [&] { ++elsewhere; });
     const auto say = [&](Computer& from, const Computer& to, const UpdateSettings& settings) {
         for (auto* peer : from.link.peers()) {
             if (peer->ready() && peer->machine_in(church.uid) == to.me.machine) {
+                peer->send_machine_name(church.uid, "Named by " + from.me.computer);
                 peer->send_update_settings(church.uid, settings);
                 peer->send_check_updates(church.uid);
                 return true;
@@ -1802,6 +1809,7 @@ TEST_CASE("A signage machine is told of its updates by an editor of its library 
     REQUIRE(taken.size() == 2);
     CHECK(taken[0] == UpdateSettings{true, UpdateHours{120, 180}});
     CHECK(taken[1] == UpdateSettings{false, std::nullopt});
+    CHECK(names == std::vector<std::string>(2, "Named by Church PC"));
     CHECK(elsewhere == 0);
 }
 
@@ -6284,7 +6292,7 @@ TEST_CASE("A library held back by what it cannot say waits for nothing the other
     CHECK(church.link.has_all_of(j.school));
 }
 
-TEST_CASE("Update settings sent to a signage machine whose member list cannot be read are taken once it can",
+TEST_CASE("A name and update settings sent to a signage machine whose member list cannot be read are taken once it can",
           "[link][signage]")
 {
     using seventhslide::update::UpdateHours;
@@ -6295,7 +6303,10 @@ TEST_CASE("Update settings sent to a signage machine whose member list cannot be
     join_library(sign, church, founded, Role::Signage);
     REQUIRE(settle({&church, &sign}));
     std::vector<UpdateSettings> taken;
+    std::vector<std::string> names;
     int checks = 0;
+    QObject::connect(&sign.link, &Link::name_set, &sign.link,
+                     [&](const std::string&, const std::string& name) { names.push_back(name); });
     QObject::connect(&sign.link, &Link::update_settings_set, &sign.link,
                      [&](const std::string&, const UpdateSettings& settings) { taken.push_back(settings); });
     QObject::connect(&sign.link, &Link::update_check_asked, &sign.link, [&](const std::string&) { ++checks; });
@@ -6304,15 +6315,19 @@ TEST_CASE("Update settings sent to a signage machine whose member list cannot be
     {
         const auto members = seventhslide::test::unlistable(*sign.faults, "members/");
         sign.reread();
-        // Two, then a check: the newest is held, and the check.
+        // Two of each, then a check: the newest is held, and the check.
+        sign_there->send_machine_name(church.uid, "Hall screen");
+        sign_there->send_machine_name(church.uid, "Porch screen");
         sign_there->send_update_settings(church.uid, {false, UpdateHours{60, 120}});
         sign_there->send_update_settings(church.uid, {true, UpdateHours{120, 180}});
         sign_there->send_check_updates(church.uid);
         REQUIRE(settle({&church, &sign}));
+        CHECK(names.empty());
         CHECK(taken.empty());
         CHECK(checks == 0);
     }
     REQUIRE(wait_until([&] { return taken.size() == 1 && checks == 1; }));
+    CHECK(names == std::vector<std::string>{"Porch screen"});
     CHECK(taken.front() == UpdateSettings{true, UpdateHours{120, 180}});
     REQUIRE(settle({&church, &sign}));
     CHECK(taken.size() == 1);
@@ -6444,7 +6459,7 @@ TEST_CASE("An entry, a file, a part or media, a piece of one, or its being missi
     // messages a connection takes.
     for (const auto* type : {"hello", "have", "have_media", "coming", "want", "cancel", "offer", "pause", "ping",
                              "introduce", "met", "signage_status", "signage_send", "signage_want", "signage_gone",
-                             "update_settings", "check_updates", ""}) {
+                             "machine_name", "update_settings", "check_updates", ""}) {
         INFO(type);
         CHECK_FALSE(is_answer(type));
     }

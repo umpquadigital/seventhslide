@@ -52,7 +52,7 @@ NAMES = sorted([
     "Libraries & Profiles", "Updates & Tools",
     "Key & Capo", "Service List", "Signage Programs",
     "Background Theme", "Bible Theme", "Media Theme", "Song Theme",
-    "SeventhSlide Signage Status", "SeventhSlide Signage",
+    "SeventhSlide Signage",
     # Theme tiers, and a setting and a button named in a sentence.
     "Output Default",
     "Pause during services", "Add a Signage Machine",

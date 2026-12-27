@@ -1,7 +1,6 @@
 #include "seventhslide/machine/run.hpp"
 
 #include "app_updater.hpp"
-#include "icon_image_provider.hpp"
 #include "interface_setup.hpp"
 #include "machine_controller.hpp"
 #include "preview_resources.hpp"
@@ -35,13 +34,11 @@
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QGuiApplication>
-#include <QProcess>
 #include <QScopeGuard>
 #include <QQmlApplicationEngine>
 #include <QQmlError>
 #include <QThread>
 #include <QVariant>
-#include <QWindow>
 
 #include <cerrno>
 #include <iostream>
@@ -72,8 +69,6 @@ constexpr const char* k_help = R"(SeventhSlide as a signage machine: it plays th
   seventhslide --signage leave      leave its library, to be linked to another
   seventhslide --signage quit       end the machine, and wait until it has; a
                                     service that keeps it running starts it again
-
-On the machine, Ctrl+Alt+S opens its status screen.
 )";
 
 /// Whether process ``pid`` is gone, waiting up to ``timeout_ms`` for it. One
@@ -160,9 +155,8 @@ int ask(const SignageCommandLine& cl, const json& request)
     }
 }
 
-/// Run the machine started by ``cl`` until it ends; ``restart``: it is to
-/// start again once it has, and let go of its data folder.
-int play(QGuiApplication& app, const SignageCommandLine& cl, bool& restart)
+/// Run the machine started by ``cl`` until it ends.
+int play(QGuiApplication& app, const SignageCommandLine& cl)
 {
     // Listens for NDI sources from here on, so the machine sees them soon
     // after it starts, and outlives it.
@@ -238,8 +232,6 @@ int play(QGuiApplication& app, const SignageCommandLine& cl, bool& restart)
     MachineController controller(*machine);
 
     QQmlApplicationEngine engine;
-    // The controls' glyphs: the one provider of the operator's its screens use.
-    engine.addImageProvider(QStringLiteral("ssicon"), new app::IconImageProvider());
     QObject::connect(&engine, &QQmlApplicationEngine::warnings, &app, [](const QList<QQmlError>& errors) {
         for (const auto& e : errors) {
             std::cerr << "QML: " << e.toString().toStdString() << '\n';
@@ -251,20 +243,10 @@ int play(QGuiApplication& app, const SignageCommandLine& cl, bool& restart)
         std::cerr << "The signage machine's screen could not be shown.\n";
         return 1;
     }
-    // The status screen over the outputs on its screen, each time it opens.
-    if (auto* status_window = engine.rootObjects().front()->property("statusScreenWindow").value<QWindow*>()) {
-        QObject::connect(status_window, &QWindow::visibleChanged, status_window, [status_window](bool shown) {
-            if (shown) {
-                render::keep_above_outputs(*status_window);
-            }
-        });
-    }
     // A service stopping it, or Ctrl+C: it puts everything away, as when it
-    // restarts.
+    // is asked to quit.
     platform::quit_on_signals();
-    const int status = QGuiApplication::exec();
-    restart = controller.restart_asked();
-    return status;
+    return QGuiApplication::exec();
 }
 
 }  // namespace
@@ -353,17 +335,7 @@ int run(int argc, char** argv)
         std::cerr << "Qt has no OpenSSL TLS backend: this machine cannot reach any other computer.\n";
         return 1;
     }
-    bool restart = false;
-    const int status = play(app, cl, restart);
-    // Started again once all of this one is gone, its data folder let go of.
-    // Where a service keeps it running, that starts it again: one started
-    // here would lose its compositor along with this one.
-    if (restart && !kept_running()
-        && !QProcess::startDetached(QCoreApplication::applicationFilePath(), QCoreApplication::arguments().mid(1))) {
-        std::cerr << "SeventhSlide could not be started again.\n";
-        return 1;
-    }
-    return status;
+    return play(app, cl);
 }
 
 }  // namespace seventhslide::machine

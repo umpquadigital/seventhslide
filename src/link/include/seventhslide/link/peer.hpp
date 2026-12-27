@@ -98,10 +98,11 @@
 // for the machine it names, and, from the machine itself, by the key of the
 // other end.
 //
-// Over the machine's own connection, an editor of the library says how its
-// updates are set (``update_settings``), and to check for one
-// (``check_updates``); both are taken from an editor alone
-// (``update_settings_set``, ``update_check_asked``).
+// Over the machine's own connection, an editor of the library says what it is
+// to be called (``machine_name``), how its updates are set
+// (``update_settings``), and to check for one (``check_updates``); each is
+// taken from an editor alone (``name_set``, ``update_settings_set``,
+// ``update_check_asked``).
 //
 // **Sends.** A computer of a library hands its machine the newest Send the
 // library has for it (``signage/send.hpp``, ``SentSend``): ``signage_send``
@@ -403,8 +404,10 @@ public:
     void share_signage_status();
     /// Tell the other end to update to ``version`` now (``update_now``).
     void send_update_now(const std::string& version);
-    /// Tell the other end, a signage machine of ``library``, how its updates
-    /// are set.
+    /// Tell the other end, a signage machine of ``library``, to be called
+    /// ``name`` (``sync::is_computer_name``).
+    void send_machine_name(const std::string& library, const std::string& name);
+    /// Tell it how its updates are set.
     void send_update_settings(const std::string& library, const update::UpdateSettings& settings);
     /// Tell it to check for an update now.
     void send_check_updates(const std::string& library);
@@ -492,6 +495,9 @@ signals:
     void opening_read();
     /// The other end said to update to ``version`` (``update_now``).
     void update_asked(const std::string& version);
+    /// The other end, an editor of ``library``, said what this computer, a
+    /// signage machine of it, is to be called.
+    void name_set(const std::string& library, const std::string& name);
     /// The other end, an editor of ``library``, said how the updates of this
     /// computer, a signage machine of it, are set.
     void update_settings_set(const std::string& library, const seventhslide::update::UpdateSettings& settings);
@@ -670,13 +676,14 @@ private:
     void take_met(const SyncedLibrary& lib, const nlohmann::json& m);
     void take_signage_status(const SyncedLibrary& lib, const nlohmann::json& m);
     /// The other end, an editor of ``lib``, may say what this computer, a
-    /// signage machine of it, does about its updates.
-    [[nodiscard]] bool may_set_updates(const SyncedLibrary& lib) const;
+    /// signage machine of it, is called and does about its updates.
+    [[nodiscard]] bool may_set_up(const SyncedLibrary& lib) const;
+    void take_machine_name(const SyncedLibrary& lib, const nlohmann::json& m);
     void take_update_settings(const SyncedLibrary& lib, const nlohmann::json& m);
     void take_check_updates(const SyncedLibrary& lib, const nlohmann::json& m);
-    /// Take the update settings and the check held while the list could not
-    /// be read (``Signage::held_settings``), once it can.
-    void read_held_updates(const std::string& library);
+    /// Take the name, the update settings and the check held while the list
+    /// could not be read (``Signage::held_name``), once it can.
+    void read_held_setup(const std::string& library);
     /// Hold status message ``m`` (numbered ``n``) of ``machine``, which this
     /// computer's list of ``library`` does not name yet.
     void hold_unlisted_status(const std::string& library, const std::string& machine, std::int64_t n,
@@ -1021,9 +1028,10 @@ private:
         /// signage machine heard before the list named it
         /// (``k_unlisted_statuses`` at most).
         std::map<std::string, std::pair<std::int64_t, nlohmann::json>> unlisted_statuses;
-        /// The newest update settings, and whether a check for updates was
-        /// asked, that came while this machine's list could not be read:
-        /// taken once it can (``read_held_updates``).
+        /// The newest name and update settings, and whether a check for
+        /// updates was asked, that came while this machine's list could not
+        /// be read: taken once it can (``read_held_setup``).
+        std::optional<nlohmann::json> held_name;
         std::optional<nlohmann::json> held_settings;
         bool held_check = false;
         /// This computer's status as last told (``share_signage_status``),

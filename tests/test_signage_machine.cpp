@@ -65,7 +65,6 @@ using seventhslide::machine::MachineOptions;
 using seventhslide::model::MachineHardware;
 using seventhslide::sync::Numbered;
 using seventhslide::sync::Role;
-using seventhslide::test::call;
 using seventhslide::test::need;
 using seventhslide::test::wait_until;
 using namespace seventhslide::test::link_fixture;
@@ -170,16 +169,19 @@ TEST_CASE("A signage machine joins over real peers, and an editor connected to i
         REQUIRE(at_church.has_value());
         CHECK(at_church->hardware.displays.size() == 2);
     }
-    SECTION("renamed, it is called so on the list and to the editors")
+    SECTION("renamed by an editor, it is called so on the list and to the editors, and when it starts again")
     {
-        CHECK(machine.rename("  ").size() > 0);
-        REQUIRE(machine.rename("Foyer screen").empty());
-        REQUIRE(wait_until([&] { return row_of(library, id)->name == "Foyer screen"; }, 20000));
+        REQUIRE(host->node().rename_machine(church.uid, id, "Foyer screen").empty());
+        REQUIRE(wait_until([&] { return row_of(library, id)->name == "Foyer screen"; }));
         REQUIRE(settle_all({&church}, host));
         REQUIRE(wait_until([&] {
             const auto now = church.list();
             return now.find(id) != nullptr && now.find(id)->name == "Foyer screen";
         }));
+        CHECK(machine.identity().computer == "Foyer screen");
+        CHECK(seventhslide::link::SyncSettings::load(dir.path / "machine").computer_name == "Foyer screen");
+        // One of the library that is no machine of it is not renamed.
+        CHECK_THAT(host->node().rename_machine(church.uid, "church", "Mine"), ContainsSubstring("not a signage machine"));
     }
     SECTION("left, it belongs to the library no more, and says it is still listed")
     {
@@ -192,16 +194,17 @@ TEST_CASE("A signage machine joins over real peers, and an editor connected to i
     }
     SECTION("a computer connected only to the server hears its status through it")
     {
-        std::vector<std::string> through;
+        std::size_t displays = 0;
         QObject::connect(&church.link, &seventhslide::link::Link::signage_status, &church.link,
                          [&](seventhslide::link::Peer*, const std::string& uid,
                              const seventhslide::link::SignageStatus& status, bool direct) {
                              if (uid == church.uid && status.machine == id && !direct) {
-                                 through.push_back(status.status.value("name", std::string()));
+                                 displays = MachineHardware::from_json(status.status.at("hardware")).displays.size();
                              }
                          });
-        CHECK(machine.rename("Porch screen").empty());
-        REQUIRE(wait_until([&] { return std::ranges::find(through, "Porch screen") != through.end(); }));
+        hardware = screens(2);
+        machine.refresh_hardware();
+        REQUIRE(wait_until([&] { return displays == 2; }));
         CHECK(std::ranges::none_of(church.link.peers(),
                                    [&](const auto* peer) { return peer->machine_in(church.uid) == id; }));
     }
@@ -582,43 +585,7 @@ TEST_CASE("A machine shows a computer a new code only so often", "[signage][mach
     }));
 }
 
-TEST_CASE("A signage machine's PIN, kept salted and hashed, guards nothing until set", "[signage][machine]")
-{
-    const seventhslide::test::TempDir dir;
-    const auto hardware = screens(1);
-    Machine machine(options_in(dir.path / "machine", &hardware, /*discovery=*/false));
-    CHECK_FALSE(machine.has_pin());
-    CHECK(machine.check_pin("anything"));
-    CHECK_FALSE(machine.set_pin("12").empty());
-    CHECK_FALSE(machine.set_pin("12ab").empty());
-    REQUIRE(machine.set_pin("2468").empty());
-    CHECK(machine.has_pin());
-    CHECK(machine.check_pin("2468"));
-    CHECK_FALSE(machine.check_pin("1357"));
-    const auto kept = seventhslide::util::read_file(dir.path / "machine" / "pin.json");
-    REQUIRE(kept.has_value());
-    CHECK(kept->find("2468") == std::string::npos);
-
-    MachineController controller(machine);
-    CHECK_FALSE(controller.unlocked());
-    CHECK_FALSE(controller.rename(QStringLiteral("Hall")).isEmpty());
-    CHECK_FALSE(controller.unlock(QStringLiteral("1357")).isEmpty());
-    CHECK(controller.unlock(QStringLiteral("2468")).isEmpty());
-    CHECK(controller.rename(QStringLiteral("Hall")).isEmpty());
-    CHECK(controller.name() == QStringLiteral("Hall"));
-    controller.lock();
-    CHECK_FALSE(controller.unlocked());
-
-    // Tried too often, the next try waits, even with the PIN.
-    for (int i = 0; i < MachineController::k_tries; ++i) {
-        CHECK_FALSE(controller.unlock(QStringLiteral("0000")).isEmpty());
-    }
-    CHECK_THAT(controller.unlock(QStringLiteral("2468")).toStdString(), ContainsSubstring("Try again in"));
-    CHECK_FALSE(controller.unlocked());
-}
-
-TEST_CASE("A signage machine does not start with a file of its own it cannot read, and opens for no PIN it cannot",
-          "[signage][machine]")
+TEST_CASE("A signage machine does not start with a file of its own it cannot read", "[signage][machine]")
 {
     using seventhslide::test::write_file_bytes;
     const seventhslide::test::TempDir dir;
@@ -639,14 +606,6 @@ TEST_CASE("A signage machine does not start with a file of its own it cannot rea
     refused("held.json", R"({"format": 3, "library": null})", "is version 3");
     refused("machine.json", "{", "is damaged");
     refused("sync_settings.json", "{", "is damaged");
-
-    write_file_bytes(data / "pin.json", "{");
-    Machine machine(options_in(data, &hardware, /*discovery=*/false));
-    CHECK(machine.has_pin());
-    CHECK_FALSE(machine.check_pin("2468"));
-    CHECK_FALSE(machine.check_pin(""));
-    CHECK_FALSE(machine.set_pin("2468").empty());
-    CHECK(seventhslide::util::read_file(data / "pin.json") == "{");
 }
 
 TEST_CASE("A signage machine whose library's folder cannot be read says so, and syncs it once it can",
@@ -771,8 +730,7 @@ MachineOptions at_address(const std::filesystem::path& data, const MachineHardwa
 
 }  // namespace
 
-TEST_CASE("A signage machine's screens: how it is added, with its name and where it is, then the status screen "
-          "behind its PIN",
+TEST_CASE("A signage machine in no library says on its screen how it is added, with its name and where it is",
           "[signage][machine][ui]")
 {
     const seventhslide::test::TempDir dir;
@@ -783,7 +741,6 @@ TEST_CASE("A signage machine's screens: how it is added, with its name and where
     MachineController controller(machine);
     CHECK(controller.hosts() == QStringList{QStringLiteral("192.168.1.40")});
     MachineWindow shown(controller);
-    auto* window = shown.window;
     // The project's logo, how it is added, and under that the machine.
     REQUIRE(shown.item("logo") != nullptr);
     REQUIRE(wait_until([&] { return shown.item("logo")->property("status").toInt() == 1; }));  // Image.Ready
@@ -791,82 +748,10 @@ TEST_CASE("A signage machine's screens: how it is added, with its name and where
     CHECK(shown.text("machineLine") == QStringLiteral("Lobby screen @ 192.168.1.40"));
     CHECK_FALSE(shown.item("pairingCode")->isVisible());
 
-    // The status screen, a window of its own over the whole screen, shown
-    // anew each time it opens: Ctrl+Alt+S from the machine's window.
-    auto* status = need(window->property("statusScreenWindow").value<QQuickWindow*>());
-    CHECK_FALSE(status->isVisible());
-    CHECK(status->flags().testFlag(Qt::WindowStaysOnTopHint));
-    const auto on_status = [&](const char* name) {
-        return status->findChild<QQuickItem*>(QString::fromLatin1(name));
-    };
-    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier | Qt::AltModifier);
-    QTest::qWait(20);
-    REQUIRE(status->isVisible());
-    CHECK(status->visibility() == QWindow::FullScreen);
-    CHECK(status->screen() == window->screen());
     // Names, its own and other computers', are shown as they are, not read as
     // markup.
     CHECK(shown.item("machineLine")->property("textFormat").toInt() == Qt::PlainText);
     CHECK(shown.item("headline")->property("textFormat").toInt() == Qt::PlainText);
-    for (const char* name :
-         {"machineName", "playingText", "problemText", "libraryName", "connectedText", "confirmText"}) {
-        CAPTURE(name);
-        REQUIRE(on_status(name) != nullptr);
-        CHECK(on_status(name)->property("textFormat").toInt() == Qt::PlainText);
-    }
-    // A PIN set first, then its controls.
-    REQUIRE(on_status("pinField") != nullptr);
-    CHECK(on_status("pinField")->isVisible());
-    CHECK(controller.setPin(QStringLiteral("1234")).isEmpty());
-    QTest::qWait(20);
-    CHECK(on_status("nameField")->isVisible());
-    // Ctrl+Alt+S from its own window closes it, locking the controls.
-    QTest::keyClick(status, Qt::Key_S, Qt::ControlModifier | Qt::AltModifier);
-    QTest::qWait(20);
-    CHECK_FALSE(status->isVisible());
-    CHECK_FALSE(controller.unlocked());
-    // However it closes, they lock: here the system closing it.
-    call(window, "openStatus");
-    REQUIRE(status->isVisible());
-    CHECK(controller.unlock(QStringLiteral("1234")).isEmpty());
-    CHECK(controller.unlocked());
-    status->close();
-    QTest::qWait(20);
-    CHECK_FALSE(status->isVisible());
-    CHECK_FALSE(controller.unlocked());
-    INFO(shown.warnings.join(QStringLiteral("\n")).toStdString());
-    CHECK(shown.warnings.isEmpty());
-}
-
-TEST_CASE("A signage machine's status screen is worked from the keyboard", "[signage][machine][ui][keyboard]")
-{
-    OnNetwork net;
-    MachineController controller(*net.machine);
-    MachineWindow shown(controller);
-    auto* status = need(shown.window->property("statusScreenWindow").value<QQuickWindow*>());
-    call(shown.window, "openStatus");
-    seventhslide::test::activate(status);
-    const auto tab_to = [&](const char* name) {
-        for (int i = 0; i < 12; ++i) {
-            QTest::keyClick(status, Qt::Key_Tab);
-            if (status->activeFocusItem() != nullptr
-                && status->activeFocusItem()->objectName() == QLatin1String(name)) {
-                return true;
-            }
-        }
-        return false;
-    };
-
-    // The PIN is typed, and its button pressed.
-    for (const char digit : {'1', '2', '3', '4'}) {
-        QTest::keyClick(status, digit);
-    }
-    REQUIRE(tab_to("pinButton"));
-    QTest::keyClick(status, Qt::Key_Space);
-    CHECK(controller.unlocked());
-    REQUIRE(tab_to("closeStatusButton"));
-    QTest::keyClick(status, Qt::Key_Return);
-    CHECK_FALSE(status->isVisible());
     INFO(shown.warnings.join(QStringLiteral("\n")).toStdString());
     CHECK(shown.warnings.isEmpty());
 }
@@ -921,7 +806,48 @@ TEST_CASE("A signage machine in a library that plays nothing says so on its scre
     CHECK(shown.warnings.isEmpty());
 }
 
-TEST_CASE("A signage machine says on its screens how its updates stand", "[signage][machine][ui][update]")
+TEST_CASE("A signage machine removed from its library stops playing, and its screen says how it is added again",
+          "[signage][machine][ui]")
+{
+    OnNetwork net;
+    MachineController controller(*net.machine);
+    MachineWindow shown(controller);
+    send_by_hand(net, net.host->node(), make_program(net, "Lobby"));
+    REQUIRE_FALSE(shown.item("headline")->isVisible());
+
+    net.church.members().remove(net.id(), net.founded.admin);
+    net.church.sync();
+    REQUIRE(wait_until([&] { return !net.machine->library().has_value(); }));
+    CHECK_FALSE(net.machine->playing().has_value());
+    CHECK(shown.item("headline")->isVisible());
+    CHECK_THAT(shown.text("headline").toStdString(), ContainsSubstring("Sync settings"));
+
+    // Added again, it stays.
+    const auto reply = join(*net.machine, net.church.members().invite(Role::Signage, k_expires, net.founded.admin));
+    INFO(reply.dump());
+    CHECK(reply.value("ok", false));
+    REQUIRE(settle_all({&net.church}, net.host));
+    CHECK(net.machine->library().has_value());
+    INFO(shown.warnings.join(QStringLiteral("\n")).toStdString());
+    CHECK(shown.warnings.isEmpty());
+}
+
+TEST_CASE("A signage machine whose list has it removed as it starts leaves its library", "[signage][machine]")
+{
+    OnNetwork net;
+    const auto data = net.dir.path / "machine";
+    const auto id = net.id();
+    net.machine.reset();
+    net.church.members().remove(id, net.founded.admin);
+    std::filesystem::copy(net.church.root.path / "sync" / "members",
+                          data / "libraries" / net.uid() / "sync" / "members",
+                          std::filesystem::copy_options::recursive | std::filesystem::copy_options::skip_existing);
+    // Reached by nobody: what it has itself says so.
+    Machine machine(options_in(data, &net.hardware, /*discovery=*/false));
+    CHECK(wait_until([&] { return !machine.library().has_value(); }));
+}
+
+TEST_CASE("A signage machine says on its screen that it is updating", "[signage][machine][ui][update]")
 {
     OlderMachine older;
     older.releases.publish(OlderMachine::k_newer);
@@ -932,11 +858,9 @@ TEST_CASE("A signage machine says on its screens how its updates stand", "[signa
     const auto version = QString::fromLatin1(OlderMachine::k_newer);
     CHECK(shown.text("headline") == QStringLiteral("Updating to SeventhSlide %1…").arg(version));
     CHECK(shown.item("headline")->isVisible());
-    CHECK(shown.text("updateText").contains(QStringLiteral("Installing SeventhSlide %1.").arg(version)));
-    // It was not: as before, and why.
+    // It was not: as before.
     older.installer.done("The disk is full.");
     CHECK_THAT(shown.text("headline").toStdString(), ContainsSubstring("No program is playing"));
-    CHECK(shown.text("updateText").endsWith(QStringLiteral("was not installed: The disk is full.")));
     INFO(shown.warnings.join(QStringLiteral("\n")).toStdString());
     CHECK(shown.warnings.isEmpty());
 }
@@ -1048,8 +972,8 @@ TEST_CASE("The program runs as a signage machine, and ends cleanly when the syst
     INFO(machine.readAllStandardError().toStdString());
     CHECK_THAT(said, ContainsSubstring("Process machine"));
 
-    // SIGTERM (a service stopping it): it ends as it does when it restarts,
-    // rather than being cut off.
+    // SIGTERM (a service stopping it): it ends as it does when it is asked
+    // to quit, rather than being cut off.
     machine.terminate();
     REQUIRE(machine.waitForFinished(20000));
     CHECK(machine.exitStatus() == QProcess::NormalExit);

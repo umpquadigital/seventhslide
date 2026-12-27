@@ -259,7 +259,7 @@ void Peer::library_changed(const std::string& uid)
         // heard before it did.
         read_unlisted_statuses(uid);
         read_unlisted_send(uid);
-        read_held_updates(uid);
+        read_held_setup(uid);
         // What waited for more to be known here, through any connection, and
         // what was refused by who might write until now (``keep_sharing``),
         // is asked for again.
@@ -553,6 +553,7 @@ const std::map<std::string, Peer::Handler, std::less<>>& Peer::handlers()
         {"missing", &Peer::take_missing},
         {"introduce", &Peer::take_introduce},
         {"signage_status", &Peer::take_signage_status},
+        {"machine_name", &Peer::take_machine_name},
         {"update_settings", &Peer::take_update_settings},
         {"check_updates", &Peer::take_check_updates},
         {"signage_send", &Peer::take_signage_send},

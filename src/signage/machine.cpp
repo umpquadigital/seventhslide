@@ -1,6 +1,5 @@
 #include "seventhslide/machine/machine.hpp"
 
-#include "seventhslide/crypto/password_box.hpp"
 #include "seventhslide/crypto/sha256.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/library/computer_key.hpp"
@@ -47,7 +46,6 @@ Q_LOGGING_CATEGORY(lc_machine, "seventhslide.signage", QtInfoMsg)
 constexpr std::string_view k_held_filename = "held.json";
 constexpr std::string_view k_active_filename = "active.json";
 constexpr std::string_view k_editions_dirname = "editions";
-constexpr std::string_view k_pin_filename = "pin.json";
 constexpr std::string_view k_updates_filename = "updates.json";
 constexpr int k_registry_format = 2;
 
@@ -163,7 +161,7 @@ std::optional<Playing> Playing::from_json(const json& j)
 }
 
 Machine::Machine(MachineOptions options)
-    : options_(std::move(options)), held_file_(options_.data / k_held_filename), pin_file_(options_.data / k_pin_filename)
+    : options_(std::move(options)), held_file_(options_.data / k_held_filename)
 {
     const auto shown = options_.data.string();
     std::error_code ec;
@@ -231,6 +229,12 @@ Machine::Machine(MachineOptions options)
         throw std::runtime_error("The signage machine cannot take connections: no port is free.");
     }
     connect(node_.get(), &link::SyncNode::changed, this, &Machine::changed);
+    connect(node_.get(), &link::SyncNode::changed, this, &Machine::leave_if_removed);
+    connect(&node_->link(), &link::Link::name_set, this, [this](const std::string& uid, const std::string& given) {
+        if (held_ && held_->uid == uid) {
+            rename(given);
+        }
+    });
     connect(node_.get(), &link::SyncNode::edition_arrived, this, &Machine::edition_arrived);
     connect(node_.get(), &link::SyncNode::stop_asked, this, &Machine::stop_asked);
     connect(node_.get(), &link::SyncNode::send_unreadable, this, [this](const std::string&, const signage::Send&) {
@@ -287,6 +291,7 @@ Machine::Machine(MachineOptions options)
     node_->set_signage_status([this](const std::string& uid) { return signage_status(uid); });
     play_kept();
     go_on();
+    leave_if_removed();  // while it was off
     if (options_.control) {
         control_ = std::make_unique<link::LocalControl>(
             [this](const json& request, std::function<void(json)> reply) { answer(request, reply); });
@@ -481,8 +486,8 @@ void Machine::join(const std::string& code, std::function<void(json)> done)
     if (held_) {
         done(link::failure(held_->uid == uid ? "This machine belongs to that library already."
                                              : "This machine shows the library \"" + held_->name
-                                                   + "\". Leave it first, on the machine's status screen, to show "
-                                                     "another."));
+                                                   + "\". Leave it first, with seventhslide --signage leave, "
+                                                     "to show another."));
         return;
     }
     const auto root = options_.data / library::k_libraries_dirname / uid;
@@ -558,67 +563,26 @@ json Machine::leave()
     return {{"ok", true}, {"library", uid}, {"still_listed", still_listed}};
 }
 
-std::string Machine::rename(const std::string& name)
+void Machine::rename(const std::string& name)
 {
-    const auto clean = util::trim(name);
-    if (clean.empty()) {
-        return "Give the machine a name.";
-    }
-    if (!sync::is_computer_name(clean)) {
-        return "A name is up to " + std::to_string(sync::k_longest_computer_name)
-               + " characters, with no line breaks or invisible characters.";
+    if (name == identity().computer) {
+        return;
     }
     try {
         auto settings = link::SyncSettings::load(options_.data);
-        settings.computer_name = clean;
+        settings.computer_name = name;
         if (!settings.save(options_.data)) {
-            return "Its name could not be written in " + options_.data.string() + ".";
+            set_problem("Its new name could not be written in " + options_.data.string() + ".");
+            return;
         }
     } catch (const std::runtime_error& ex) {
         qCWarning(lc_machine).noquote() << "Its name was not changed:" << ex.what();
-        return util::message_for_people(ex);
+        set_problem("Its name was not changed: " + util::message_for_people(ex));
+        return;
     }
-    node_->set_computer_name(clean);
+    node_->set_computer_name(name);
     node_->signage_status_changed();
     emit changed();
-    return {};
-}
-
-bool Machine::has_pin() const
-{
-    // One that cannot be read is one, and opens for none.
-    return pin_file_.read().state != library::StoreFileRead::State::Missing;
-}
-
-bool Machine::check_pin(const std::string& pin) const
-{
-    const auto got = pin_file_.read();
-    if (got.state != library::StoreFileRead::State::Read) {
-        return got.state == library::StoreFileRead::State::Missing;
-    }
-    const auto box = crypto::LockedBox::from_json(got.doc);
-    return box && crypto::unlock(*box, pin).has_value();
-}
-
-std::string Machine::set_pin(const std::string& next)
-{
-    if (next.size() < k_shortest_pin || !std::ranges::all_of(next, util::is_digit)) {
-        return "A PIN is " + std::to_string(k_shortest_pin) + " digits or more.";
-    }
-    // Kept as a box only it opens, which no other user of this computer reads:
-    // a few digits are soon guessed. Opened as the screens play, so in a moment.
-    constexpr crypto::BoxParams k_pin_params{14, 8, 1};
-    bool kept = false;
-    try {
-        (void)pin_file_.read();
-        kept = pin_file_.write(crypto::lock("signage-pin", next, k_pin_params).to_json());
-    } catch (const std::exception& ex) {
-        qCWarning(lc_machine).noquote() << "The PIN could not be locked:" << ex.what();
-    }
-    if (!kept) {
-        return "The PIN could not be written in " + options_.data.string() + ".";
-    }
-    return {};
 }
 
 void Machine::refresh_hardware()
@@ -687,8 +651,21 @@ bool Machine::removed() const
 {
     const auto* lib = held_ ? node_->library(held_->uid) : nullptr;
     const auto list = lib != nullptr ? lib->members() : std::nullopt;
-    const auto* self = list ? list->find(lib->machine()) : nullptr;
-    return self != nullptr && self->removed;
+    return list && list->turned_away(lib->machine());
+}
+
+void Machine::leave_if_removed()
+{
+    if (!removed()) {
+        return;
+    }
+    // On a turn of its own: leaving lets go of the library that says so.
+    QTimer::singleShot(0, this, [this] {
+        if (removed()) {
+            qCInfo(lc_machine).noquote() << "Removed from library" << q(held_->uid);
+            (void)leave();
+        }
+    });
 }
 
 void Machine::edition_arrived(const std::string& uid, const signage::Send& send, const signage::EditionIndex& index)
@@ -826,7 +803,6 @@ json Machine::status() const
         }
         library = {{"uid", held_->uid},
                    {"name", held_->name},
-                   {"removed", removed()},
                    {"connected", connected}};
     }
     return {{"ok", true},

@@ -252,6 +252,9 @@ signals:
     /// The other end of ``peer`` said to update to ``version``
     /// (``Peer::update_now``).
     void update_asked(seventhslide::link::Peer* peer, const std::string& version);
+    /// An editor of ``library`` said what this computer, a signage machine, is
+    /// to be called (``Peer::name_set``).
+    void name_set(const std::string& library, const std::string& name);
     /// An editor of ``library`` said how the updates of this computer, a
     /// signage machine, are set (``Peer::update_settings_set``), or to check
     /// for one (``Peer::update_check_asked``).

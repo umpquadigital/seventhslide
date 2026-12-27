@@ -530,6 +530,13 @@
 <context>
     <name>seventhslide::app::SignageMachinesController</name>
     <message numerus="yes">
+        <source>A machine&apos;s name is at most %n character(s), with no line breaks or invisible characters.</source>
+        <translation>
+            <numerusform>A machine&apos;s name is at most %n character, with no line breaks or invisible characters.</numerusform>
+            <numerusform>A machine&apos;s name is at most %n characters, with no line breaks or invisible characters.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n file(s) the program uses are not on this computer yet: the machine passes over what uses them until they are sent with it.</source>
         <translation>
             <numerusform>%n file the program uses is not on this computer yet: the machine passes over what uses it until it is sent with the program.</numerusform>
@@ -544,16 +551,6 @@
         <translation>
             <numerusform>%1 and %n more</numerusform>
             <numerusform>%1 and %n more</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
-    <name>seventhslide::machine::MachineController</name>
-    <message numerus="yes">
-        <source>Too many tries. Try again in %n second(s).</source>
-        <translation>
-            <numerusform>Too many tries. Try again in %n second.</numerusform>
-            <numerusform>Too many tries. Try again in %n seconds.</numerusform>
         </translation>
     </message>
 </context>

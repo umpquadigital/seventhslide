@@ -330,6 +330,9 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
          [this](const std::string& uid, const std::string& to) { return node_->check_machine_updates(uid, to); },
          [this](const std::string& uid, const std::string& to, const update::UpdateSettings& settings) {
              return node_->set_update_settings(uid, to, settings);
+         },
+         [this](const std::string& uid, const std::string& to, const std::string& name) {
+             return node_->rename_machine(uid, to, name);
          }});
     connect(node_.get(), &link::SyncNode::machines_changed, facade_.signageMachines(),
             [this](const std::string&) { facade_.signageMachines()->refresh(); });

@@ -275,8 +275,11 @@ public:
     /// Why not, in words for the operator; empty when it is told.
     [[nodiscard]] std::string update_machine(const std::string& uid, const std::string& machine,
                                              const std::string& version = {});
-    /// Tell ``machine`` of ``uid``, connected here, how its updates are set,
-    /// and to check for one now. Why not, or empty.
+    /// Tell ``machine`` of ``uid``, connected here, to be called ``name``
+    /// (``sync::is_computer_name``), how its updates are set, and to check
+    /// for one now. Why not, or empty.
+    [[nodiscard]] std::string rename_machine(const std::string& uid, const std::string& machine,
+                                             const std::string& name);
     [[nodiscard]] std::string set_update_settings(const std::string& uid, const std::string& machine,
                                                   const update::UpdateSettings& settings);
     [[nodiscard]] std::string check_machine_updates(const std::string& uid, const std::string& machine);

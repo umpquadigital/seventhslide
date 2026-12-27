@@ -485,6 +485,24 @@ void SignageMachinesController::stop_deleted(const QString& uid)
     }
 }
 
+QString SignageMachinesController::rename(const QString& machine, const QString& name)
+try {
+    if (const auto why = why_not_tell(); !why.isEmpty()) {
+        return why;
+    }
+    const auto trimmed = name.trimmed().toStdString();
+    if (trimmed.empty()) {
+        return tr("Give the machine a name.");
+    }
+    if (!sync::is_computer_name(trimmed)) {
+        return tr("A machine's name is at most %n character(s), with no line breaks or invisible characters.",
+                  nullptr, static_cast<int>(sync::k_longest_computer_name));
+    }
+    return q(network_.rename(db::library_uid(*library_.database()), machine.toStdString(), trimmed));
+} catch (const std::exception& ex) {
+    return report_entry_error(__func__, ex);
+}
+
 QString SignageMachinesController::updateNow(const QString& machine)
 try {
     if (const auto why = why_not_tell(); !why.isEmpty()) {

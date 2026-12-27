@@ -61,16 +61,6 @@ void keep_as_window(QWindow& window)
     [ns setCanHide:YES];
 }
 
-void keep_above_outputs(QWindow& window)
-{
-    NSWindow* ns = ns_window(window);
-    // Over the outputs' level (keep_above_menu_bar), on the Space they are on.
-    [ns setLevel:NSStatusWindowLevel + 1];
-    [ns setCollectionBehavior:NSWindowCollectionBehaviorCanJoinAllSpaces
-                              | NSWindowCollectionBehaviorFullScreenAuxiliary];
-    [ns orderFrontRegardless];
-}
-
 void hold_window_aspect(QWindow& window, QSize aspect)
 {
     NSWindow* ns = ns_window(window);

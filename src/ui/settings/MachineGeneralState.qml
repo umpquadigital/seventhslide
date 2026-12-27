@@ -1,7 +1,7 @@
 import QtQuick
 import SeventhSlide
 
-// The Updates page of a signage machine's Edit window (MachineEditDialog).
+// The General page of a signage machine's Edit window (MachineEditDialog).
 QtObject {
     id: state
 
@@ -15,11 +15,17 @@ QtObject {
     signal reported(string error)
 
     readonly property bool editable: state.machines.editable
-    /// It is connected here, to be told of its updates.
+    /// It is connected here, to be told its name and of its updates.
     readonly property bool found: !!state.machine && state.machine.found
     /// It speaks another protocol, as it runs an older SeventhSlide.
     readonly property bool tooOld: !!state.machine && state.machine.otherProtocol
                                    && state.machine.versions === "older"
+    readonly property string name: state.machine ? String(state.machine.name) : ""
+    /// The name it was told to go by and has not said it does; empty when
+    /// there is none.
+    property string nameTold: ""
+    readonly property string nameText: state.nameTold || state.name
+    onNameChanged: state.nameTold = ""
     /// The SeventhSlide it runs; empty while it has not said.
     readonly property string version: state.machine ? String(state.machine.app) : ""
     /// How its updates stand (``SignageMachinesController.all``'s ``update``);
@@ -119,6 +125,17 @@ QtObject {
     readonly property bool hoursSet: state.hoursTold ? state.hoursTold.from.length > 0 : !!state.hours
     onHoursKeptChanged: state.hoursTold = null
 
+    /// Have the machine be called what was typed: as the field is left, so it
+    /// may be as it was.
+    function setName(typed) {
+        const name = typed.trim()
+        if (!state.machine || name === state.nameText)
+            return
+        const error = state.machines.rename(state.machine.machine, name)
+        state.reported(error)
+        state.nameTold = error.length ? "" : name
+    }
+
     // checkNow, install, setAutomatic, setChannel and chooseHours are asked for
     // by controls that are off or hidden without a machine.
     function checkNow() {
@@ -135,7 +152,12 @@ QtObject {
     function setChannel(beta) {
         state.reported(state.machines.setUpdateChannel(state.machine.machine, beta))
     }
-    /// Nothing typed, and nothing asked.
+    /// As the window opens: nothing typed, and nothing asked.
+    function reset() {
+        state.nameTold = ""
+        state.resetHours()
+    }
+    /// The hours as the machine has them.
     function resetHours() {
         state.typedFrom = null
         state.typedTo = null

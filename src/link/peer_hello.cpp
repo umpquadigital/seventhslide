@@ -705,6 +705,14 @@ void Peer::send_update_now(const std::string& version)
     contained([&] { send({{"type", "update_now"}, {"version", version}}); });
 }
 
+void Peer::send_machine_name(const std::string& library, const std::string& name)
+{
+    if (!ready_ || closed_ || failing_ || !allowed_.contains(library)) {
+        return;
+    }
+    contained([&] { send({{"type", "machine_name"}, {"library", library}, {"name", name}}); });
+}
+
 void Peer::send_update_settings(const std::string& library, const update::UpdateSettings& settings)
 {
     if (!ready_ || closed_ || failing_ || !allowed_.contains(library)) {
@@ -721,7 +729,7 @@ void Peer::send_check_updates(const std::string& library)
     contained([&] { send({{"type", "check_updates"}, {"library", library}}); });
 }
 
-bool Peer::may_set_updates(const SyncedLibrary& lib) const
+bool Peer::may_set_up(const SyncedLibrary& lib) const
 {
     // Not by a list that cannot be read now (``sync::MemberList``).
     if (members(lib).now() == nullptr) {
@@ -730,6 +738,26 @@ bool Peer::may_set_updates(const SyncedLibrary& lib) const
     const auto here = role_here(lib);
     const auto there = role_there(lib);
     return here && !sync::holds_library(*here) && there && sync::edits(*there);
+}
+
+void Peer::take_machine_name(const SyncedLibrary& lib, const json& m)
+{
+    const auto name = text_of(m, "name");
+    if (!sync::is_computer_name(name)) {
+        malformed("a name a computer may not go by");
+    }
+    // As ``take_update_settings``.
+    if (members(lib).now() == nullptr) {
+        signage_[lib.uid].held_name = m;
+        undecide(lib.uid);
+        return;
+    }
+    if (const auto st = signage_.find(lib.uid); st != signage_.end()) {
+        st->second.held_name.reset();
+    }
+    if (may_set_up(lib)) {
+        emit name_set(lib.uid, name);
+    }
 }
 
 void Peer::take_update_settings(const SyncedLibrary& lib, const json& m)
@@ -749,7 +777,7 @@ void Peer::take_update_settings(const SyncedLibrary& lib, const json& m)
     if (const auto st = signage_.find(lib.uid); st != signage_.end()) {
         st->second.held_settings.reset();
     }
-    if (may_set_updates(lib)) {
+    if (may_set_up(lib)) {
         emit update_settings_set(lib.uid, *settings);
     }
 }
@@ -762,17 +790,20 @@ void Peer::take_check_updates(const SyncedLibrary& lib, const json&)
         undecide(lib.uid);
         return;
     }
-    if (may_set_updates(lib)) {
+    if (may_set_up(lib)) {
         emit update_check_asked(lib.uid);
     }
 }
 
-void Peer::read_held_updates(const std::string& library)
+void Peer::read_held_setup(const std::string& library)
 {
     const auto st = signage_.find(library);
     const auto* lib = this->library(library);
     if (st == signage_.end() || lib == nullptr || closed_) {
         return;
+    }
+    if (auto held = std::exchange(st->second.held_name, std::nullopt)) {
+        take_machine_name(*lib, *held);
     }
     if (auto held = std::exchange(st->second.held_settings, std::nullopt)) {
         take_update_settings(*lib, *held);

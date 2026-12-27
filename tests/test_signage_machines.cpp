@@ -823,6 +823,7 @@ TEST_CASE_METHOD(SignagePage, "The Signage page says what each machine runs, and
     CHECK_FALSE(machines.setUpdateAutomatic(QStringLiteral("lobby"), false).isEmpty());
     CHECK_FALSE(machines.setUpdateHours(QStringLiteral("lobby"), {}, {}).isEmpty());
     CHECK_FALSE(machines.setUpdateChannel(QStringLiteral("lobby"), true).isEmpty());
+    CHECK_FALSE(machines.rename(QStringLiteral("lobby"), QStringLiteral("Hall")).isEmpty());
 
     std::map<std::string, SignageMachinesController::Heard> found;
     std::vector<std::string> told;
@@ -853,7 +854,20 @@ TEST_CASE_METHOD(SignagePage, "The Signage page says what each machine runs, and
         set.push_back(to);
         return refusal;
     };
+    std::vector<std::string> names;
+    network.rename = [&](const std::string& library, const std::string& machine, const std::string& name) {
+        CHECK(library == uid);
+        CHECK(machine == "lobby");
+        names.push_back(name);
+        return refusal;
+    };
     machines.set_network(std::move(network));
+    // Its name, trimmed; one it may not go by is not told it.
+    CHECK(machines.rename(QStringLiteral("lobby"), QStringLiteral(" Foyer screen ")) == QStringLiteral("It is not connected."));
+    CHECK_FALSE(machines.rename(QStringLiteral("lobby"), QStringLiteral("  ")).isEmpty());
+    CHECK_FALSE(machines.rename(QStringLiteral("lobby"), QStringLiteral("Two\nlines")).isEmpty());
+    CHECK_FALSE(machines.rename(QStringLiteral("lobby"), QString(65, QLatin1Char('a'))).isEmpty());
+    CHECK(names == std::vector<std::string>{"Foyer screen"});
     const auto row = [&] { return listed(machines, QStringLiteral("lobby")); };
     CHECK(row().value(QStringLiteral("versions")).toString().isEmpty());
     CHECK(row().value(QStringLiteral("update")).toMap().isEmpty());
