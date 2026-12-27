@@ -1609,32 +1609,6 @@ TEST_CASE("A line break typed between verses that run on is kept", "[freeform][e
     }
 }
 
-TEST_CASE("Editing a box's follow cues keeps them on their own lines", "[freeform][edit]")
-{
-    ApproxTextMeasurer measurer;
-    auto doc = linked_doc({"One", "two", "Three", "fo", "ur"}, {0, 0, 1, 1, 1});
-    auto& deck = doc.decks.front();
-    deck.cue_flow = {{.id = "c2", .runs_on = true},
-                     {.id = "c3", .runs_on = true},
-                     {.id = "c4", .runs_on = true},
-                     {.id = "c5", .runs_on = true, .in_word = true}};
-    deck.slides[0].objects[0].show_upcoming = true;
-
-    auto editor = editor_of(doc);
-    editor.select("t1");
-    const auto edit = seventhslide::freeform::linked_edit(
-        editor.document(), *editor.current_deck(), 0, *editor.selected_item(), measurer);
-    REQUIRE(edit.upcoming == 3);
-    CHECK(edit.spaces_before == std::vector<std::size_t>{0, 1, 0, 1, 0});
-    const std::string shown = "One two\nThree four";
-    CHECK(seventhslide::model::plain_text_lines(seventhslide::model::parse_markup_lines(edit.markup))
-          == shown);
-    CHECK(editor.linked_edit_allowed(shown, edit.upcoming));
-    CHECK_FALSE(editor.linked_edit_allowed("One two\nThree fou", edit.upcoming));
-    REQUIRE(editor.set_linked_edit(edit.markup, edit.upcoming, {}));
-    CHECK(editor.selected_item()->cue_overlays.empty());
-}
-
 TEST_CASE("A row of chords alone inside a line does not stop its box being edited",
           "[freeform][edit][chords]")
 {

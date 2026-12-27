@@ -101,12 +101,14 @@ TEST_CASE("a deck records its canvas and fits onto another", "[freeform][canvas]
     obj.font_size = 48;
     slide.objects.push_back(obj);
     deck.slides.push_back(slide);
+    deck.cue_flow = {{.id = "c2", .gap_above = 30}};
 
     freeform::fit_deck_to_canvas(deck, {3840, 2160});
     REQUIRE(deck.canvas == CanvasSize{3840, 2160});
     REQUIRE(deck.slides[0].objects[0].x == Approx(1920));
     REQUIRE(deck.slides[0].objects[0].w == Approx(960));
     REQUIRE(deck.slides[0].objects[0].font_size == 96);
+    REQUIRE(deck.cue_flow[0].gap_above == 60);
     const auto fitted = deck;
     freeform::fit_deck_to_canvas(deck, {3840, 2160});
     REQUIRE(deck == fitted);
