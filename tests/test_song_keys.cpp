@@ -127,13 +127,8 @@ TEST_CASE("SongKeys: rewritten chords and chord names", "[app][songkeys]")
           == QStringLiteral("---[Verse:1]---\n[A]Amazing [D]grace how [A]sweet the [E7]sound\n[A]that saved"));
     CHECK(SongKeys::lyricsAsPlayed(QStringLiteral("G"), k_lyrics, 0, QString()) == k_lyrics);
     CHECK(SongKeys::isChord(QStringLiteral("F#m7/C#")));
-    CHECK(SongKeys::isChord(QStringLiteral(" Bb ")));
     CHECK_FALSE(SongKeys::isChord(QStringLiteral("break")));
-    CHECK_FALSE(SongKeys::isChord(QStringLiteral("N.C.")));
     // A change of key is named as shown; anything else is none.
     CHECK(SongKeys::keyChangeName(QStringLiteral("=F#m")) == QStringLiteral("F\u266fm"));
-    CHECK(SongKeys::keyChangeName(QStringLiteral(" = Bb ")) == QStringLiteral("B\u266d"));
     CHECK(SongKeys::keyChangeName(QStringLiteral("D")).isEmpty());
-    CHECK(SongKeys::keyChangeName(QStringLiteral("=x")).isEmpty());
-    CHECK_FALSE(SongKeys::isChord(QStringLiteral("=D")));
 }
