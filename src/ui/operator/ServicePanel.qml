@@ -103,7 +103,8 @@ Rectangle {
             if (item.uid === undefined)
                 return
             root.editedAudioUid = item.uid
-            root.audioItemDialog().openFor(item.filename, item.stem, item.extension, item.fades)
+            const ask = audioItemLoader.load() as AudioFileDialog
+            ask.openFor(item.filename, item.stem, item.extension, item.fades)
             return
         }
         if (root.selectedItemType === "freeform") {
@@ -111,7 +112,7 @@ Rectangle {
             root.session.slideEdit.openEntry(root.show.schedule, root.selectedItemId)
             return
         }
-        root.songEditor().openItem(root.selectedItemId)
+        (songEditLoader.load() as SongEditDialog).openItem(root.selectedItemId)
     }
 
     /// The audio row being edited: a sync can bring it back under another id.
@@ -124,7 +125,7 @@ Rectangle {
 
     /// The selected entry's settings.
     function toolEntrySettings() {
-        root.entrySettings().openFor(root.selectedItemId)
+        (entrySettingsLoader.load() as EntrySettingsDialog).openFor(root.selectedItemId)
     }
 
     function toolDeleteItem() {
@@ -171,19 +172,6 @@ Rectangle {
         dividerDialog.openToAdd()
     }
 
-    function stackName(id) {
-        return Stacks.findById(root.show.stacks.all, id)?.name ?? id
-    }
-
-    function typeDefaultLabel(itemType) {
-        // resolvePlannedStack is a call, not a property: typeDefaults is read
-        // as a value, so a binding on this label re-runs when the operator
-        // repoints a type.
-        const name = root.show.stacks.typeDefaults
-                ? root.stackName(root.show.live.resolvePlannedStack(itemType || "song", "")) : ""
-        return name ? qsTr("Type default (%1)").arg(name) : qsTr("Type default")
-    }
-
     /// The rundown row of service item ``itemId``; -1 when it has none.
     function rowOfItem(itemId) {
         return root.itemSelection.rowOfKey(Number(itemId))
@@ -213,8 +201,13 @@ Rectangle {
 
     function selectionTypeDefaultLabel() {
         const types = root.stackMenuIds.map(id => root.itemTypeForId(id))
-        return types.length && types.every(type => type === types[0])
-               ? root.typeDefaultLabel(types[0]) : qsTr("Type default")
+        // resolvePlannedStack is a call, not a property: typeDefaults is read
+        // as a value, so a binding on this label re-runs when the operator
+        // repoints a type.
+        if (!types.length || types.some(type => type !== types[0]) || !root.show.stacks.typeDefaults)
+            return qsTr("Type default")
+        const id = root.show.live.resolvePlannedStack(types[0])
+        return qsTr("Type default (%1)").arg(Stacks.findById(root.show.stacks.all, id)?.name ?? id)
     }
 
     function applyStackToMenuIds(stackId) {
@@ -532,19 +525,8 @@ Rectangle {
         divider: !root.libAddDragActive && itemList.dragActive && itemList.dragIsDivider
     }
 
-    // The Services window, a song's and an audio item's editor and the
-    // service's settings, each made the first time it is asked for.
     function servicePicker(): ServicePickerDialog {
         return pickerLoader.load() as ServicePickerDialog
-    }
-    function songEditor(): SongEditDialog {
-        return songEditLoader.load() as SongEditDialog
-    }
-    function audioItemDialog(): AudioFileDialog {
-        return audioItemLoader.load() as AudioFileDialog
-    }
-    function entrySettings(): EntrySettingsDialog {
-        return entrySettingsLoader.load() as EntrySettingsDialog
     }
     function serviceSettings(): ServiceSettingsDialog {
         return settingsLoader.load() as ServiceSettingsDialog
@@ -559,7 +541,7 @@ Rectangle {
                 root.serviceSettings().openFor(serviceId, isNew)
             }
             onProgramSettingsAsked: function (programId, isNew) {
-                root.programSettings().openFor(programId, isNew)
+                (programSettingsLoader.load() as ProgramSettingsDialog).openFor(programId, isNew)
             }
         }
     }
@@ -569,9 +551,6 @@ Rectangle {
     function settingsClosed() {
         if (pickerLoader.item)
             (pickerLoader.item as ServicePickerDialog).settingsClosed()
-    }
-    function programSettings(): ProgramSettingsDialog {
-        return programSettingsLoader.load() as ProgramSettingsDialog
     }
 
     LazyLoader {
