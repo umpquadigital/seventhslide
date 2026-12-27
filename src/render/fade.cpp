@@ -99,8 +99,7 @@ FadePresentAction BackgroundFadePresenter::present(scene::SceneBackground next,
             || (paints_nothing(*current_) && paints_nothing(next)))) {
         return FadePresentAction::Noop;
     }
-    if (spec.plays() && is_fading() && current_ && outgoing()
-        && same_background(*outgoing(), next)
+    if (spec.plays() && current_ && outgoing() && same_background(*outgoing(), next)
         && (paints_nothing(*current_) || paints_nothing(next))) {
         return turn_back();
     }

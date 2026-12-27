@@ -93,14 +93,13 @@ struct LayerPresentation {
 /**
  * What to show, at one instant: the top stack's picture (the fields this
  * inherits) and the stacks under it, back to front, each changing by its own
- * transition. With ``below`` empty the stacks under the top one
- * are ``current->stacked_below``, settled.
+ * transition.
  */
 struct ScenePresentation : LayerPresentation {
     std::vector<LayerPresentation> below;
 
     /// A settled frame: no transition in flight.
-    [[nodiscard]] static ScenePresentation still(const scene::SceneFrame& frame) noexcept;
+    [[nodiscard]] static ScenePresentation still(const scene::SceneFrame& frame);
 };
 
 /// The most pictures one change keeps (``SceneFadeLayers``): two per side,

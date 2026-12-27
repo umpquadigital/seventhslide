@@ -208,10 +208,9 @@ void paint_frame(QPainter& painter, const FrameSide& side, std::optional<double>
 /// What a change paints, in order: a run, one side's flat steps drawn
 /// together, or a step painted live on every frame of the change.
 struct ChangeOp {
-    /// A run's steps, all of one side, back to front. Empty for a live step.
-    std::vector<scene::PaintStep> run;
-    bool outgoing_run = false;
-    scene::PaintStep live;
+    /// A run's steps, all of one side, back to front; a live step alone.
+    std::vector<scene::PaintStep> steps;
+    bool live = false;
     /// The run's picture; none when it is drawn anew on every frame.
     const QImage* picture = nullptr;
 };
@@ -229,22 +228,21 @@ template <class IsLive>
                                                 IsLive&& is_live)
 {
     std::vector<ChangeOp> ops;
-    ChangeOp outgoing{.outgoing_run = true};
-    ChangeOp incoming;
+    std::vector<scene::PaintStep> outgoing;
+    std::vector<scene::PaintStep> incoming;
     const auto flush = [&] {
-        for (ChangeOp* run : {&outgoing, &incoming}) {
-            if (!run->run.empty()) {
-                ops.push_back(std::move(*run));
-                *run = ChangeOp{.outgoing_run = run == &outgoing};
+        for (auto* run : {&outgoing, &incoming}) {
+            if (!run->empty()) {
+                ops.push_back({.steps = std::exchange(*run, {})});
             }
         }
     };
     for (const auto& step : order) {
         if (is_live(step)) {
             flush();
-            ops.push_back({.live = step});
+            ops.push_back({.steps = {step}, .live = true});
         } else {
-            (step.side == scene::PaintSide::Outgoing ? outgoing : incoming).run.push_back(step);
+            (step.side == scene::PaintSide::Outgoing ? outgoing : incoming).push_back(step);
         }
     }
     flush();
@@ -308,13 +306,13 @@ void prepare_runs(SceneFadeLayers& layers,
     const bool held =
         layers.size == want
         && std::equal(layers.held.begin(), layers.held.end(), runs.begin(), runs.end(),
-                      [](const auto& steps, const RunSource& run) { return steps == run.op->run; });
+                      [](const auto& steps, const RunSource& run) { return steps == run.op->steps; });
     if (!held) {
         layers.runs.resize(runs.size());
         layers.held.resize(runs.size());
         for (std::size_t i = 0; i < runs.size(); ++i) {
-            render_run(layers.runs[i], *runs[i].side, runs[i].op->run, fit, viewport);
-            layers.held[i] = runs[i].op->run;
+            render_run(layers.runs[i], *runs[i].side, runs[i].op->steps, fit, viewport);
+            layers.held[i] = runs[i].op->steps;
         }
         layers.size = want;
     }
@@ -323,7 +321,7 @@ void prepare_runs(SceneFadeLayers& layers,
     }
 }
 
-/// ``op``'s run: its picture when it has one, else its steps painted live.
+/// ``op``'s steps: their picture when there is one, else painted live.
 /// Several steps below full strength are pictured first even so: the run
 /// blends as one, and a step over another still hides it rather than letting
 /// it show through.
@@ -339,13 +337,13 @@ void draw_run(QPainter& painter,
         painter.drawImage(viewport.topLeft(), *op.picture);
         return;
     }
-    if (op.run.size() > 1 && painter.opacity() < 1.0) {
-        render_run(spare, side, op.run, fit, viewport);
+    if (op.steps.size() > 1 && painter.opacity() < 1.0) {
+        render_run(spare, side, op.steps, fit, viewport);
         painter.drawImage(viewport.topLeft(), spare);
         return;
     }
     in_canvas(painter, fit, [&] {
-        for (const auto& step : op.run) {
+        for (const auto& step : op.steps) {
             paint_step(painter, side, step, std::nullopt);
         }
     });
@@ -461,7 +459,7 @@ void paint_moving(QPainter& painter,
     std::vector<RunSource> runs;
     for (const auto& [ops, side] : {std::pair{&out_ops, &out}, std::pair{&in_ops, &in}}) {
         for (auto& op : *ops) {
-            if (!op.run.empty()) {
+            if (!op.live) {
                 runs.push_back({.op = &op, .side = side});
             }
         }
@@ -490,12 +488,12 @@ void paint_moving(QPainter& painter,
             live.ctx.effects = nullptr;
         }
         for (const auto& op : incoming ? in_ops : out_ops) {
-            if (!op.run.empty()) {
+            if (!op.live) {
                 draw_run(painter, op, live, pictures.spare, fit, viewport);
                 continue;
             }
             in_canvas(painter, fit, [&] {
-                paint_step(painter, live, op.live,
+                paint_step(painter, live, op.steps.front(),
                            incoming && builds ? std::optional(layer.elapsed_ms) : std::nullopt);
             });
         }
@@ -545,8 +543,9 @@ void paint_dissolving(QPainter& painter,
     if (layer.fade_layers != nullptr) {
         std::vector<RunSource> runs;
         for (auto& op : ops) {
-            if (!op.run.empty()) {
-                runs.push_back({.op = &op, .side = op.outgoing_run ? &out : &in});
+            if (!op.live) {
+                const bool goes = op.steps.front().side == scene::PaintSide::Outgoing;
+                runs.push_back({.op = &op, .side = goes ? &out : &in});
             }
         }
         prepare_runs(*layer.fade_layers, std::move(runs), fit, viewport);
@@ -554,38 +553,27 @@ void paint_dissolving(QPainter& painter,
 
     const double base = painter.opacity();
     for (const auto& op : ops) {
-        if (!op.run.empty()) {
-            if (!op.outgoing_run || going) {
-                painter.setOpacity(base * (op.outgoing_run ? blend.outgoing : blend.incoming));
-                draw_run(painter, op, op.outgoing_run ? out : in, spare, fit, viewport);
-                painter.setOpacity(base);
-            }
-            continue;
-        }
-        const scene::PaintStep& step = op.live;
-        if (step.part == scene::PaintPart::Media) {
-            // The same picture or video plays on through the change, at full
-            // strength. Another item: what it showed goes as its words do,
-            // what comes in comes with them.
-            if (step.side == scene::PaintSide::Outgoing && !going) {
-                continue;
-            }
-            painter.setOpacity(step.side == scene::PaintSide::Both       ? base
-                               : step.side == scene::PaintSide::Outgoing ? base * blend.outgoing
-                                                                         : base * blend.incoming);
+        const scene::PaintStep& step = op.steps.front();
+        if (op.live && step.part == scene::PaintPart::Object) {
+            // It changes by its own transition, drawn live over what is
+            // under it and under what is over it.
             in_canvas(painter, fit, [&] {
-                paint_step(painter, step.side == scene::PaintSide::Outgoing ? out : in, step,
-                           std::nullopt);
+                paint_object_step(painter, step, outgoing, out.ctx, current, in.ctx,
+                                  layer.content_progress, layer.elapsed_ms);
             });
-            painter.setOpacity(base);
             continue;
         }
-        // An object that changes by its own transition, drawn live over
-        // what is under it and under what is over it.
-        in_canvas(painter, fit, [&] {
-            paint_object_step(painter, step, outgoing, out.ctx, current, in.ctx,
-                              layer.content_progress, layer.elapsed_ms);
-        });
+        const bool goes = step.side == scene::PaintSide::Outgoing;
+        if (goes && !going) {
+            continue;
+        }
+        // Media both sides show plays on through the change, at full
+        // strength. All else goes, or comes in, with its side.
+        if (step.side != scene::PaintSide::Both) {
+            painter.setOpacity(base * (goes ? blend.outgoing : blend.incoming));
+        }
+        draw_run(painter, op, goes ? out : in, spare, fit, viewport);
+        painter.setOpacity(base);
     }
 }
 
@@ -730,11 +718,13 @@ void paint_layer_content(QPainter& painter,
     paint_dissolving(painter, layer, fit, viewport, res);
 }
 
-
-ScenePresentation ScenePresentation::still(const scene::SceneFrame& frame) noexcept
+ScenePresentation ScenePresentation::still(const scene::SceneFrame& frame)
 {
     ScenePresentation pres;
     pres.current = &frame;
+    for (const auto& under : frame.stacked_below) {
+        pres.below.emplace_back().current = under.get();
+    }
     return pres;
 }
 
@@ -770,18 +760,11 @@ void paint_scene_presentation(QPainter& painter,
             && background_hides_stacks(shown_incoming_background(pres, res), fit,
                                        res.background_video_frame));
     if (!stacks_hidden) {
-        if (!pres.below.empty()) {
-            const auto cover = std::find_if(pres.below.rbegin(), pres.below.rend(),
-                                            [](const auto& layer) { return layer.hides_below; });
-            auto it = cover != pres.below.rend() ? std::prev(cover.base()) : pres.below.begin();
-            for (; it != pres.below.end(); ++it) {
-                paint_layer(painter, *it, fit, viewport, canvas, res, false);
-            }
-        } else {
-            for (const auto& frame : current.stacked_below) {
-                paint_layer(painter, ScenePresentation::still(*frame), fit, viewport, canvas, res,
-                            false);
-            }
+        const auto cover = std::find_if(pres.below.rbegin(), pres.below.rend(),
+                                        [](const auto& layer) { return layer.hides_below; });
+        auto it = cover != pres.below.rend() ? std::prev(cover.base()) : pres.below.begin();
+        for (; it != pres.below.end(); ++it) {
+            paint_layer(painter, *it, fit, viewport, canvas, res, false);
         }
     }
     paint_layer(painter, pres, fit, viewport, canvas, res, true);

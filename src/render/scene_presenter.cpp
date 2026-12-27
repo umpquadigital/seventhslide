@@ -88,6 +88,16 @@ struct ScenePresenter::Snapshot {
 
 namespace {
 
+/// What a stack's content change keeps at one shape while it runs.
+struct Change {
+    std::uint64_t generation = 0;
+    /// At most ``k_fade_run_pictures`` pictures, around 33 MB apiece at 4K.
+    SceneFadeLayers scratch;
+    /// The outgoing side of a change that came during another: the content as
+    /// it stood then. None for any other change.
+    QImage carried;
+};
+
 /// One destination shape's composited pixels.
 struct Surface {
     QSize size;
@@ -107,13 +117,8 @@ struct Surface {
     /// over it; with it, the two alternate (``free_to_paint``). Allocated only
     /// once a destination actually holds on.
     QImage spare;
-    /// Cross-fade scratch, one per stack mid-transition, by the stack's key,
-    /// with the change it was made for. Held only while a transition runs: at
-    /// most ``k_fade_run_pictures`` pictures each, around 33 MB apiece at 4K.
-    std::map<std::string, std::pair<std::uint64_t, SceneFadeLayers>> layers;
-    /// A change that came during another: each such stack's content as it
-    /// stood then, at this shape, with the change it is the outgoing side of.
-    std::map<std::string, std::pair<std::uint64_t, QImage>> carried;
+    /// Each stack's change under way, by the stack's key.
+    std::map<std::string, Change> changes;
 };
 
 /// A part's soft edges as they are applied (``blend_weights``): each column's
@@ -427,7 +432,7 @@ public:
             paint_layer_content(painter, now, fit,
                                 QRectF(0, 0, surface.size.width(), surface.size.height()), res);
             painter.end();
-            surface.carried[was.key] = {generation, std::move(picture)};
+            surface.changes[was.key] = {.generation = generation, .carried = std::move(picture)};
         }
     }
 
@@ -528,15 +533,12 @@ private:
         one.background_type = snap.background_type;
         one.elapsed_ms = snap.elapsed_ms;
         if (one.outgoing != nullptr) {
-            auto& scratch = surface.layers[snap.key];
-            if (scratch.first != snap.generation) {
-                scratch = {snap.generation, SceneFadeLayers{}};
+            Change& change = surface.changes[snap.key];
+            if (change.generation != snap.generation) {
+                change = {.generation = snap.generation};
             }
-            one.fade_layers = &scratch.second;
-            if (const auto carried = surface.carried.find(snap.key);
-                carried != surface.carried.end() && carried->second.first == snap.generation) {
-                one.outgoing_picture = &carried->second.second;
-            }
+            one.fade_layers = &change.scratch;
+            one.outgoing_picture = &change.carried;
         }
         return one;
     }
@@ -544,15 +546,11 @@ private:
     /// Give back scratch and carried pictures for changes that are over.
     static void drop_stale(Surface& surface, const Snapshot& snap)
     {
-        const auto live = [&snap](const std::string& key, std::uint64_t generation) {
-            return std::any_of(snap.layers.begin(), snap.layers.end(), [&](const LayerSnap& l) {
-                return l.key == key && l.outgoing && l.generation == generation;
+        std::erase_if(surface.changes, [&snap](const auto& entry) {
+            return std::ranges::none_of(snap.layers, [&entry](const LayerSnap& l) {
+                return l.key == entry.first && l.outgoing && l.generation == entry.second.generation;
             });
-        };
-        std::erase_if(surface.layers,
-                      [&](const auto& entry) { return !live(entry.first, entry.second.first); });
-        std::erase_if(surface.carried,
-                      [&](const auto& entry) { return !live(entry.first, entry.second.first); });
+        });
     }
 
     /// Give back the parts no seated destination asks for (but ``keep``),
@@ -795,7 +793,8 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
             layer_frame->background,
             blanking ? layer_frame->content_transition : layer_frame->background_transition);
         if (bg_action == FadePresentAction::StartFade) {
-            layer.background_outgoing_live = std::move(layer.background_live);
+            layer.background_outgoing_live =
+                was.current ? live_let_go_when_lost(*was.current) : std::string_view{};
             // Nothing was under it while a blank had it: what is now, it covers.
             layer.hides_below = was.current && was.current->is_blank
                 && was.current->background_blanks && it == previous.begin();
@@ -804,7 +803,6 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
                 layer.background.last_spec().duration_ms,
                 layer.background.progress() > 0.0 ? 1.0 - layer.background_clock.reached : 0.0);
         }
-        layer.background_live = live_let_go_when_lost(*layer_frame);
         changed = changed || content_action != FadePresentAction::Noop
                   || bg_action != FadePresentAction::Noop;
         layers_.push_back(std::move(layer));
