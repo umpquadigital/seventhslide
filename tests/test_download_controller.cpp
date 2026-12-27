@@ -306,3 +306,24 @@ TEST_CASE("A download waiting for yt-dlp's update stops at once when stopped", "
     CHECK_FALSE(lib.facade.tools()->jobs().has_jobs(seventhslide::platform::k_tool_ytdlp));
     CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
 }
+
+TEST_CASE("A download waiting for yt-dlp's update does not start once its library has closed", "[app][download]")
+{
+    Library lib(fake_ytdlp(), true);
+    // The app's own copy is being updated, and the update gets no answer.
+    seventhslide::test::HttpStub github;
+    lib.facade.tools()->ytdlp()->set_release_base(github.url());
+    lib.facade.tools()->ytdlp()->update();
+    auto& download = *lib.facade.download();
+    QSignalSpy spy(&download, &DownloadController::downloadFinished);
+    download.downloadUrl(QStringLiteral("https://v.example/abc"), {}, QStringLiteral("Sunday"), -1, -1);
+    const fs::path videos = lib.facade.media_root() / seventhslide::db::media_subdir(MediaKind::Video);
+    static_cast<seventhslide::app::ILibrarySwitcher&>(lib.facade).close_library();
+
+    emit lib.facade.tools()->ytdlp()->finished();
+    CHECK_FALSE(lib.facade.tools()->jobs().has_jobs(seventhslide::platform::k_tool_ytdlp));
+    CHECK_FALSE(fs::exists(videos));
+    REQUIRE(spy.size() == 1);
+    CHECK_FALSE(spy[0][1].toMap().value(QStringLiteral("ok")).toBool());
+    CHECK(download.jobs().isEmpty());
+}
