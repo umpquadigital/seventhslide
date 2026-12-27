@@ -85,7 +85,7 @@ struct Fixture {
         QSignalSpy finished(&updater, &YtdlpUpdater::finished);
         (updater.*start)();
         REQUIRE(finished.wait(10000));
-        return {finished[0][0].toBool(), finished[0][1].toString()};
+        return {!updater.failed(), updater.status()};
     }
     std::pair<bool, QString> check() { return outcome(&YtdlpUpdater::check); }
     std::pair<bool, QString> update() { return outcome(&YtdlpUpdater::update); }
@@ -118,7 +118,7 @@ TEST_CASE("yt-dlp is installed from its release, then found as the app's own", "
 
     const auto [ok, message] = f.update();
     CHECK(ok);
-    CHECK(message == QStringLiteral("Installed"));
+    CHECK(message.isEmpty());
     REQUIRE(f.updater.installed());
     CHECK(read_file(f.updater.managed_path()) == k_build_a);
     // Found first, ahead of any other copy.
@@ -134,7 +134,7 @@ TEST_CASE("A copy that matches the release is up to date; a newer release replac
 
     auto [ok, message] = f.update();
     CHECK(ok);
-    CHECK(message == QStringLiteral("Up to date"));
+    CHECK(message.isEmpty());
     CHECK_FALSE(f.updater.available());
 
     publish(f.tmp.path / "release", k_build_b);
@@ -171,8 +171,6 @@ TEST_CASE("A check that gets no answer gives up, and says so", "[ytdlp][updater]
     CHECK_FALSE(ok);
     CHECK(message.contains(QStringLiteral("did not answer")));
     CHECK(f.updater.action() == QStringLiteral("check"));
-    CHECK(f.updater.status() == message);
-    CHECK(f.updater.failed());
     CHECK_FALSE(f.updater.busy());
     CHECK(read_file(f.updater.managed_path()) == k_build_a);
 }
@@ -214,19 +212,16 @@ TEST_CASE("A check only asks: a newer build is installed by update alone", "[ytd
 
     auto [ok, message] = f.check();
     CHECK(ok);
-    CHECK(message == QStringLiteral("Up to date"));
+    CHECK(message.isEmpty());
     CHECK_FALSE(f.updater.available());
-    // What the page says of it is when it was checked, not the status.
-    CHECK(f.updater.status().isEmpty());
 
     publish(f.tmp.path / "release", k_build_b);
     std::tie(ok, message) = f.check();
     CHECK(ok);
-    // A folder of files names no release: no version to give.
-    CHECK(message == QStringLiteral("A newer yt-dlp is available"));
+    CHECK(message.isEmpty());
     CHECK(f.updater.available());
+    // A folder of files names no release: no version to give.
     CHECK(f.updater.latestVersion().isEmpty());
-    CHECK_FALSE(f.updater.failed());
     // Nothing downloaded or replaced.
     CHECK(read_file(f.updater.managed_path()) == k_build_a);
     CHECK_FALSE(fs::exists(f.tmp.path / "tools" / ".yt-dlp.download"));
@@ -264,7 +259,7 @@ TEST_CASE("A check reads the newer build's version from where the release's addr
 
     const auto [ok, message] = f.check();
     CHECK(ok);
-    CHECK(message == QStringLiteral("yt-dlp 2026.10.22 is available"));
+    CHECK(message.isEmpty());
     CHECK(f.updater.available());
     CHECK(f.updater.latestVersion() == QStringLiteral("2026.10.22"));
 }
@@ -342,7 +337,8 @@ TEST_CASE("The updater is busy until the app's own copy has been read",
             CHECK(f.updater.status() == status);
         });
         REQUIRE(finished.wait(10000));
-        CHECK(finished[0][1].toString() == QStringLiteral("Up to date"));
+        CHECK_FALSE(f.updater.failed());
+        CHECK_FALSE(f.updater.available());
     }
     SECTION("an update, which a download waits for")
     {
@@ -430,7 +426,7 @@ TEST_CASE("The app's own copy can be uninstalled, and installed again", "[ytdlp]
 
     const auto [ok, message] = f.update();
     CHECK(ok);
-    CHECK(message == QStringLiteral("Installed"));
+    CHECK(message.isEmpty());
     CHECK(f.updater.installed());
 }
 
@@ -476,12 +472,10 @@ TEST_CASE("The status says what is news beside whether yt-dlp is installed",
     // Installed: the page says so by itself.
     REQUIRE(f.update().first);
     CHECK(f.updater.status().isEmpty());
-    CHECK_FALSE(f.updater.failed());
 
     // Up to date: whether it is available says so.
     REQUIRE(f.update().first);
     CHECK(f.updater.status().isEmpty());
-    CHECK_FALSE(f.updater.failed());
 
     // Updated: news the page shows under the version.
     f.install(k_build_b);

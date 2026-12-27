@@ -294,7 +294,7 @@ void YtdlpUpdater::on_sums()
             fetch_build(asset, it->second);
         } else {
             // Nothing to compare with: only an install would tell.
-            done(true, tr("Not installed"), false);
+            done(true);
         }
         return;
     }
@@ -315,15 +315,12 @@ void YtdlpUpdater::on_compared(const QString& asset, const std::string& digest, 
 {
     if (same) {
         remember({}, {});
-        done(true, tr("Up to date"), false);
+        done(true);
         return;
     }
     if (!installing_) {
         remember(digest, tag_);
-        done(true,
-             tag_.isEmpty() ? tr("A newer yt-dlp is available")
-                            : tr("yt-dlp %1 is available").arg(tag_),
-             false);
+        done(true);
         return;
     }
     fetch_build(asset, digest);
@@ -386,19 +383,17 @@ void YtdlpUpdater::on_build_done(VerifiedDownload::Outcome outcome, const QStrin
                        "not used."));
         return;
     }
-    const bool had = replacing_;
     remember({}, {});
     tools_.refresh();
-    // A copy just installed is news ``installed`` tells by itself.
-    done(true, had ? tr("Updated") : tr("Installed"), had);
+    done(true, replacing_ ? tr("Updated") : QString{});
 }
 
-void YtdlpUpdater::done(bool ok, const QString& message, bool news)
+void YtdlpUpdater::done(bool ok, const QString& message)
 {
-    status_ = news ? message : QString{};
+    status_ = message;
     failed_ = !ok;
     emit changed();
-    emit finished(ok, message);
+    emit finished();
 }
 
 } // namespace seventhslide::app
