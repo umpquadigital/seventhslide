@@ -19,9 +19,7 @@ from _check import report, source_files, unused
 LIMIT = 800
 
 # path -> lines: the files longer than LIMIT.
-ALLOWED = {
-    "src/ui/editors/song/SongEditState.qml": 803,
-}
+ALLOWED = {}
 
 
 def lines_in(text: str) -> int:

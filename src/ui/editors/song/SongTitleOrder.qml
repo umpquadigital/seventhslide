@@ -187,8 +187,7 @@ GroupList {
                             readonly property bool themeChip: SongText.isThemeCode(modelData)
                             readonly property bool selected:
                                 group.dialog.selectedOrderIndex === index
-                                || (group.dialog.selectedOrderVerse.length > 0
-                                    && modelData.toUpperCase() === group.dialog.selectedOrderVerse)
+                                || modelData.toUpperCase() === group.dialog.playOrder.pickedVerse
                             readonly property bool isDragging: group.dialog.chipDragFrom === index
                             // A dragged chip, or a verse dragged onto the
                             // strip, lands beside this chip.

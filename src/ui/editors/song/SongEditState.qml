@@ -72,8 +72,6 @@ QtObject {
     property string rawLyrics: ""
     property string rawOrder: ""
     property alias selectedOrderIndex: playOrder.picked
-    /// The verse the picked chip plays (SongPlayOrder.pickedVerse).
-    readonly property alias selectedOrderVerse: playOrder.pickedVerse
     property string titleText: ""
     property bool verseBreakSnapping: false
 
@@ -144,7 +142,6 @@ QtObject {
     /// Where in the play order the selected theme change was picked
     /// (SongPlayOrder.themePlace): what its Previous takes depends on where.
     readonly property alias selectedThemePlace: playOrder.themePlace
-    readonly property alias themeChipList: playOrder.themeChips
     readonly property string activeArrangementName: {
         const active = state.findArrangement(state.activeArrangementId)
         return state.arrangementLabel(active ? active.name : "")
@@ -359,8 +356,7 @@ QtObject {
 
     /// Ask to write the chords out as they are played (chordRewriteAsked).
     function askChordRewrite() {
-        if (state.keyView.moved)
-            state.chordRewriteAsked()
+        state.chordRewriteAsked()
     }
 
     /// Write every chord as it is played now, set the Key field to the key
@@ -368,8 +364,6 @@ QtObject {
     /// like any other: Cancel still leaves the song as it was.
     function rewriteChordsAsPlayed() {
         const view = state.keyView
-        if (!view.moved)
-            return
         const guided = state.lyricsMode === "guided"
         const at = state.selectedVerse
         if (guided)
@@ -469,8 +463,6 @@ QtObject {
     /// Make the selected verse ``typeName`` ``number``, the order following it
     /// (SongText.renumberVerse).
     function renumberSelectedVerse(typeName, number) {
-        if (!state.hasVerseSelection)
-            return
         state.commitDraft()
         const r = SongText.renumberVerse(state.verses, state.orderChips, state.selectedVerse,
                                          typeName, number)
@@ -539,8 +531,6 @@ QtObject {
     /// Add verse `index` to the order before chip `at`, or at the end when
     /// `at` is left out or -1.
     function addToVerseOrder(index, at) {
-        if (index < 0 || index >= state.verses.length)
-            return
         state.playOrder.insert(state.verseCodeAt(index), at === undefined ? -1 : at)
     }
 
@@ -551,8 +541,6 @@ QtObject {
     }
 
     function beginVerseOrderDrag(index) {
-        if (index < 0 || index >= state.verses.length)
-            return
         state.cancelOrderDrag()
         state.verseDragFrom = index
     }
@@ -591,8 +579,6 @@ QtObject {
     }
 
     function beginChipOrderDrag(index) {
-        if (index < 0 || index >= state.orderChips.length)
-            return
         state.cancelOrderDrag()
         state.chipDragFrom = index
     }

@@ -112,8 +112,6 @@ Item {
     }
 
     function applyVerseChord(name) {
-        if (!panel.dialog.hasVerseSelection)
-            return
         VerseEditor.setChord(verseEditorPane.textEdit, name)
         panel.captureVerseEditor()
         verseEditorPane.textEdit.forceActiveFocus()
@@ -147,8 +145,6 @@ Item {
     }
 
     function insertForcedBreak() {
-        if (!panel.dialog.hasVerseSelection)
-            return
         VerseEditor.insertBreak(verseEditorPane.textEdit, panel.dialog.verseBreakLabel())
         panel.captureVerseEditor()
     }
