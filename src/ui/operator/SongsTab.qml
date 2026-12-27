@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Dialogs
 import SeventhSlide
-import "../js/MultiSelect.js" as MultiSelect
 
 // The library's Songs tab: the song list, searched by title, author,
 // songbook name, number or tune, topic, key or lyric, selected with the usual list
@@ -38,13 +37,14 @@ LibraryTab {
         model: tab.session.library.songs
         keyRole: SongListModel.SongIdRole
         view: songList
-        onChanged: tab.syncSongTitle()
     }
     readonly property var selectedSongIds: tab.songSelection.keys
     readonly property var selectedSongId: tab.songSelection.current !== null
                                           ? tab.songSelection.current : -1
-    /// The current song's title; kept while a search hides its row.
-    property string selectedSongTitle: ""
+    /// The current song's title, from the library: a search may hide its row.
+    function selectedSongTitle() {
+        return String(tab.session.library.getSong(tab.selectedSongId).title || "")
+    }
 
     function createChosen(id) {
         if (id === "new")
@@ -60,9 +60,8 @@ LibraryTab {
     function convertChosen(id) {
         if (!tab.canConvert)
             return
-        const name = tab.selectedSongTitle.length
-                     ? (tab.selectedSongTitle + qsTr(" (edit)"))
-                     : qsTr("Untitled")
+        const current = tab.selectedSongTitle()
+        const name = current.length ? current + qsTr(" (edit)") : qsTr("Untitled")
         const songId = tab.selectedSongId
         tab.panel.saveAsFreeformRequested(name, title => tab.session.saveSongAsFreeform(songId, title))
     }
@@ -85,7 +84,7 @@ LibraryTab {
         } else if (id === "images") {
             const several = ids.length > 1
             tab.exportImages(tab.dragLabel(), several ? "" : qsTr("Song"),
-                             several ? qsTr("Songs") : tab.selectedSongTitle,
+                             several ? qsTr("Songs") : tab.selectedSongTitle(),
                              (outputId, file) => exporter.exportSongImages(ids, outputId, file))
         } else if (id === "sheets") {
             const choices = exporter.songSheetChoices(ids)
@@ -95,10 +94,10 @@ LibraryTab {
             }
             const what = ids.length > 1
                          ? qsTr("The %n selected songs, as sheets to print.", "", ids.length)
-                         : qsTr("\u201c%1\u201d, as a sheet to print.").arg(tab.selectedSongTitle)
+                         : qsTr("\u201c%1\u201d, as a sheet to print.").arg(tab.selectedSongTitle())
             tab._exportStart = (options, target) => exporter.exportSongSheets(ids, options, target)
             const ask = sheetExportLoader.load() as ExportSongSheetsDialog
-            ask.openFor(what, ids.length > 1 ? qsTr("Songs") : tab.selectedSongTitle, choices, ids.length)
+            ask.openFor(what, ids.length > 1 ? qsTr("Songs") : tab.selectedSongTitle(), choices, ids.length)
         }
     }
 
@@ -114,18 +113,6 @@ LibraryTab {
         return () => tab.session.library.deleteSongs(ids)
     }
 
-    function syncSongTitle() {
-        const current = tab.songSelection.current
-        if (current === null) {
-            tab.selectedSongTitle = ""
-            return
-        }
-        const row = tab.songSelection.rowOfKey(current)
-        if (row >= 0)
-            tab.selectedSongTitle = String(MultiSelect.modelValue(songList.model, row,
-                                                                  SongListModel.TitleRole) || "")
-    }
-
     function dragPayload() {
         return { kind: "songs", songIds: tab.selectedSongIds.slice() }
     }
@@ -137,7 +124,7 @@ LibraryTab {
 
     function dragLabel() {
         if (tab.selectedSongIds.length <= 1)
-            return tab.selectedSongTitle
+            return tab.selectedSongTitle()
         return qsTr("%n song(s)", "", tab.selectedSongIds.length)
     }
 

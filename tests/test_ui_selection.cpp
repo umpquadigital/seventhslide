@@ -19,6 +19,7 @@
 
 using seventhslide::test::InOwnFolder;
 using seventhslide::test::browser_of;
+using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::drag;
@@ -47,7 +48,7 @@ TEST_CASE("Selecting songs in the library", "[ui][selection]")
     click(w, centre_of(row_of(list, 0)));
     CHECK(selected() == ids({s[0]}));
     CHECK(current() == s[0]);
-    CHECK(tab->property("selectedSongTitle").toString() == QStringLiteral("Alpha"));
+    CHECK(call(tab, "selectedSongTitle").toString() == QStringLiteral("Alpha"));
 
     click(w, centre_of(row_of(list, 2)), k_ctrl);
     CHECK(selected() == ids({s[0], s[2]}));
