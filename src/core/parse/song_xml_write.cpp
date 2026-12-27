@@ -168,7 +168,7 @@ void keep_inline(pugi::xml_node node)
 {
     std::vector<std::vector<std::string_view>> parts(1);
     for (const auto line : util::split(content, "\n")) {
-        if (model::is_forced_split_marker(util::trim_view(line))) {
+        if (util::trim_view(line) == model::k_forced_split) {
             parts.emplace_back();
         } else {
             parts.back().push_back(line);

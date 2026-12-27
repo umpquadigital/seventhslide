@@ -40,7 +40,7 @@ QStringList lyric_lines(const std::string& lyrics)
         const auto content = QString::fromStdString(verse.content);
         for (const auto& line : content.split(QLatin1Char('\n'))) {
             const std::string raw = line.toStdString();
-            if (model::is_forced_split_marker(util::trim_view(raw))) {
+            if (util::trim_view(raw) == model::k_forced_split) {
                 continue;
             }
             const auto plain = QString::fromStdString(

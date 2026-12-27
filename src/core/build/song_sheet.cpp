@@ -60,7 +60,7 @@ namespace {
     for (const auto raw : parse::split_lines(body)) {
         const auto trimmed = util::trim_view(raw);
         if (trimmed.empty() || parse::is_verse_header(trimmed)
-            || model::is_forced_split_marker(util::trim_view(model::strip_markup_tags(trimmed)))) {
+            || util::trim_view(model::strip_markup_tags(trimmed)) == model::k_forced_split) {
             continue;
         }
         const auto text = layout::without_key_changes(trimmed);

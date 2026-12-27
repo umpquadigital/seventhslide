@@ -511,7 +511,7 @@ void plan_parts(SongStep& step,
         std::vector<bool> shown_in_verse(lays.size(), false);
         for (std::size_t i = 0; i < lines.front().size(); ++i) {
             SongStep step{.v_idx = v_idx};
-            if (model::is_forced_split_marker(util::trim(lines.front()[i]))) {
+            if (util::trim_view(lines.front()[i]) == model::k_forced_split) {
                 step.kind = SongStep::Kind::SplitMarker;
             } else {
                 step.lyrics.reserve(views.size());
