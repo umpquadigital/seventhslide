@@ -10,8 +10,6 @@ import { focusedStackId, isAdvancing, state } from './state.js';
 import { send } from './connection.js';
 
 const FOLLOW_ANCHOR = 0.37;
-// The least time between two pictures of a live source.
-const PICTURE_MIN_MS = 120;
 
 /* The well in ``box`` of ``side``: 'program' or 'preview'. */
 export function makeWell(box, side) {
@@ -22,10 +20,6 @@ export function makeWell(box, side) {
   // for; line, item and deck (the build they are in) are the server's, as last
   // drawn. No deck: a snapshot came, and the view is not placed yet.
   const follow = { nav: false, line: null, item: null, deck: '' };
-  // Its moving picture changes at most once every PICTURE_MIN_MS (at). One
-  // asked for sooner waits (img, src) and is shown when the window ends; a
-  // newer one takes its place.
-  const pictureSwap = { at: -Infinity, timer: 0, img: null, src: '' };
 
   function shown() { return state[side]; }
   function lines() { return state[`${side}Lines`]; }
@@ -84,42 +78,24 @@ export function makeWell(box, side) {
     return img;
   }
 
+  /* Show ``src`` in ``img`` once it has loaded. One asked for meanwhile waits
+     until then, the newest alone: on a slow network each picture would else be
+     passed over for the next. */
   function swapImage(img, src) {
     if (!src) return;
-    pictureSwap.img = null;
-    pictureSwap.src = '';
-    if (img.dataset.shownSrc === src || img.dataset.loadingSrc === src) return;
-    const now = performance.now();
-    const wait = pictureSwap.at + PICTURE_MIN_MS - now;
-    if (wait > 0) {
-      pictureSwap.img = img;
-      pictureSwap.src = src;
-      if (!pictureSwap.timer) pictureSwap.timer = setTimeout(swapWaiting, wait);
-      return;
-    }
-    pictureSwap.at = now;
-    const probe = new Image();
+    img.dataset.wantedSrc = src;
+    if (img.dataset.loadingSrc || img.getAttribute('src') === src) return;
     img.dataset.loadingSrc = src;
-    probe.onload = () => {
+    const probe = new Image();
+    const ended = (loaded) => {
       if (img.dataset.loadingSrc !== src) return;
-      img.src = src;
-      img.dataset.shownSrc = src;
       delete img.dataset.loadingSrc;
+      if (loaded) img.src = src;
+      if (img.dataset.wantedSrc !== src) swapImage(img, img.dataset.wantedSrc);
     };
-    probe.onerror = () => {
-      if (img.dataset.loadingSrc === src) delete img.dataset.loadingSrc;
-    };
+    probe.onload = () => ended(true);
+    probe.onerror = () => ended(false);
     probe.src = src;
-  }
-
-  // The window is over: show the picture that waited for it, if its frame
-  // is still on the page.
-  function swapWaiting() {
-    const { img, src } = pictureSwap;
-    pictureSwap.timer = 0;
-    pictureSwap.img = null;
-    pictureSwap.src = '';
-    if (img && img.isConnected) swapImage(img, src);
   }
 
   /* A live source: its picture, and over it why it does not show. One whose
@@ -377,8 +353,12 @@ export function makeWell(box, side) {
     /* A move this device asks for: followed when it lands. */
     navigated() { follow.nav = true; },
     /* A snapshot redraws everything: place the view again, without
-       animating. */
-    resetFollow() { follow.deck = ''; },
+       animating. A picture asked for before the connection was lost may never
+       come, so none is waited for. */
+    resetFollow() {
+      follow.deck = '';
+      delete box.querySelector('.media-preview-img')?.dataset.loadingSrc;
+    },
     followCurrent,
     command,
   };
