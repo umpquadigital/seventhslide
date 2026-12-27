@@ -10,7 +10,6 @@
 
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
-#include <seventhslide/model/output_config.hpp>
 #include <seventhslide/sync/changed.hpp>
 
 #include <QAbstractItemModel>

@@ -5,7 +5,6 @@
 
 #include <seventhslide/build/song_layout.hpp>
 #include <seventhslide/build/title_slides.hpp>
-#include <seventhslide/layout/text_measurer.hpp>
 
 #include <nlohmann/json.hpp>
 

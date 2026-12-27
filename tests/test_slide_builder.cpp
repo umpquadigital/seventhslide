@@ -3,7 +3,6 @@
 
 #include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
-#include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/util/find.hpp>
 

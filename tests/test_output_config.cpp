@@ -2,9 +2,7 @@
 
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/output_config.hpp>
-#include <seventhslide/model/theme_keys.hpp>
 
-#include <iterator>
 #include <string>
 #include <vector>
 

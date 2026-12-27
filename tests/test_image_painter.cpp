@@ -14,7 +14,6 @@
 #include <seventhslide/render/media_painter.hpp>
 #include <seventhslide/render/object_fit.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
-#include <seventhslide/render/text_painter.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
 #include <QColor>
@@ -22,7 +21,6 @@
 #include <QPainter>
 #include <QRectF>
 
-#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 

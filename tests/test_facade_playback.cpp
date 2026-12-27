@@ -15,6 +15,7 @@
 #include "session_remote_bridge.hpp"
 #include "show_engine.hpp"
 #include "show_events.hpp"
+#include "test_temp_dir.hpp"
 #include "wav_fixture.hpp"
 
 #include <catch2/generators/catch_generators.hpp>
@@ -28,10 +29,12 @@
 #include <seventhslide/render/presenter_view.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/render/text_painter.hpp>
+#include <seventhslide/theme/theme_elements.hpp>
 
 #include <nlohmann/json.hpp>
 
 #include <QElapsedTimer>
+#include <QPainter>
 #include <QQuickWindow>
 #include <QTest>
 #include <QThreadPool>
@@ -42,6 +45,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <initializer_list>
 #include <memory>
 #include <set>

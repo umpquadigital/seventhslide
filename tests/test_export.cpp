@@ -18,6 +18,9 @@
 #include <seventhslide/util/zip_reader.hpp>
 #include <seventhslide/util/zip_writer.hpp>
 
+#include <QByteArray>
+
+#include <filesystem>
 #include <fstream>
 #include <optional>
 #include <sstream>

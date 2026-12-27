@@ -13,10 +13,14 @@
 #include "text_edit_tools.hpp"
 
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/render/background_painter.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 
+#include <QFont>
+#include <QPainter>
 #include <QRect>
+#include <QRectF>
 #include <QSignalSpy>
 #include <QUrl>
 #include <QUrlQuery>
