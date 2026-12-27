@@ -95,8 +95,6 @@ signals:
 protected:
     explicit FolderLibrary(QObject* parent = nullptr);
 
-    /// A library is open to browse.
-    [[nodiscard]] virtual bool attached() const = 0;
     /// The shown folder's own rows that match ``query``.
     [[nodiscard]] virtual FileRows file_rows(const db::SearchQuery& query) = 0;
     /// The shown folder has another id or went, so ``folderId`` moved: say

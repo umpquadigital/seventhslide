@@ -23,7 +23,7 @@ void FolderLibrary::rebuild_browser()
     if (folders_.follow_folder()) {
         folder_moved();
     }
-    if (!attached()) {
+    if (!folders_.attached()) {
         browser_model_.set_entries({});
         return;
     }
@@ -95,7 +95,7 @@ try {
 
 QString FolderLibrary::deleteItems(const QVariantList& items, const QVariantList& folders)
 try {
-    if (!attached()) {
+    if (!folders_.attached()) {
         return refusal::no_library();
     }
     const auto folder_ids = parse_id_list(folders);
@@ -117,7 +117,7 @@ bool FolderLibrary::moveFolder(qint64 folder_id, qint64 new_parent_id)
 
 QString FolderLibrary::moveItems(const QVariantList& items, qint64 folder_id)
 try {
-    if (!attached()) {
+    if (!folders_.attached()) {
         return refusal::no_library();
     }
     const auto dest = optional_id(folder_id);
@@ -137,7 +137,7 @@ try {
 bool FolderLibrary::reorderItems(qint64 folder_id, const QVariantList& ordered_ids)
 {
     return changed_by(__func__, [&] {
-        if (!attached()) {
+        if (!folders_.attached()) {
             return false;
         }
         const auto ids = parse_id_list(ordered_ids);

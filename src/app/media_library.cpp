@@ -17,11 +17,6 @@ MediaLibrary::MediaLibrary(MediaController& media, db::MediaKind kind, QObject* 
 {
 }
 
-bool MediaLibrary::attached() const
-{
-    return media_.attached();
-}
-
 FolderLibrary::FileRows MediaLibrary::file_rows(const db::SearchQuery& /*query*/)
 {
     return media_.media_file_rows(kind_);

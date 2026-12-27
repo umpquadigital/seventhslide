@@ -1306,8 +1306,8 @@ TEST_CASE("A library that fails to open leaves nothing of itself attached", "[ap
         CHECK_FALSE(facade.databaseError().isEmpty());
         CHECK_FALSE(facade.open_library().is_open());
         CHECK_FALSE(facade.library()->attached());
-        CHECK_FALSE(facade.media()->attached());
-        CHECK_FALSE(facade.freeformLibrary()->attached());
+        CHECK(facade.media_repo() == nullptr);
+        CHECK(facade.freeform_repo() == nullptr);
         CHECK(facade.media_root().empty());
     };
 

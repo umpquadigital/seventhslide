@@ -57,7 +57,6 @@ public:
 
     void attach(db::Database& db);
     void detach();
-    [[nodiscard]] bool attached() const noexcept override { return repo_ != nullptr; }
 
     /// Create a blank simple-mode Freeform item. Returns id or -1.
     Q_INVOKABLE qint64 createFreeform(const QString& name = QString());

@@ -32,6 +32,7 @@ public:
     void attach(db::FolderTree tree);
     /// Nothing to browse: back to the root, search cleared.
     void detach();
+    [[nodiscard]] bool attached() const noexcept { return tree_.has_value(); }
 
     /// The folder shown; nullopt for the root.
     [[nodiscard]] std::optional<std::int64_t> folder() const noexcept { return folder_; }
