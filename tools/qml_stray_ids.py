@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Find QML files that reference an `id` belonging to a different file.
 
-Extracting a panel out of a big QML file moves ids with it. A binding left
-behind that still names one of them is not a build error and not a load error:
-QML resolves it when the binding happens to run, and raises a ReferenceError
-into the log. A guarded one (`typeof canvasStage !== "undefined"`) does not
-even do that - it silently stops doing its job.
+A binding that names another file's id is not a build error and not a load
+error: QML raises a ReferenceError into the log when the binding runs, and a
+guarded one (`typeof canvasStage !== "undefined"`) silently stops doing its job.
 
 qmllint (the QML lint step) reports most of these as unqualified, but it does
 not look inside a function nested in another (a callback passed to `map` or

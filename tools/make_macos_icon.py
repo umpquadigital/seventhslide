@@ -10,12 +10,10 @@ continuous ("squircle") corners of radius 185.4, and a soft shadow below it in
 the margin. That is packaging/icons/seventhslide.icns.
 
 It also writes the layers of packaging/icons/SeventhSlide.icon, the Icon
-Composer document macOS 26 draws the icon from when the app has one (the build
-compiles it into Assets.car with Xcode's actool): the logo's blue half and its
-black half, each on its own, both cropped to the whole logo and sized to 76% of
-the icon's 1024 point canvas, so they need no position in icon.json. The rest
-of that document (the tile's fills, which layers are glass, the dark and tinted
-appearances) is in its icon.json, which Icon Composer edits.
+Composer document macOS 26 draws the icon from when the app has one: the logo's
+blue half and its black half, both cropped to the whole logo and sized to 76%
+of the icon's 1024 point canvas, so they need no position in icon.json. Icon
+Composer edits the rest of that document.
 
 Usage: tools/make_macos_icon.py
 Needs Pillow.
