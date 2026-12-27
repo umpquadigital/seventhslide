@@ -93,8 +93,8 @@ public:
     void set_receiver_factory(LiveReceiverFactory factory);
     /// The thumbnail of source ``key``; null until its first picture.
     [[nodiscard]] QImage thumbnail(const QString& key) const;
-    /// Counts each time some thumbnail changed (thumbnailsChanged), so a
-    /// remote can name the pictures it has.
+    /// Counts each time some thumbnail changed, so a remote can name the
+    /// pictures it has.
     [[nodiscard]] std::uint64_t thumbnails_revision() const noexcept { return thumbs_revision_; }
     /// Look for sources for ``lease`` from now, whether or not the tab shows
     /// (a web remote's Live tab, which reads the list again within it). A
@@ -161,8 +161,6 @@ public:
 signals:
     void sourcesChanged();
     void signageChanged();
-    /// Some thumbnail has a new picture.
-    void thumbnailsChanged();
     void errorOccurred(const QString& message);
 
 private:

@@ -33,6 +33,8 @@ QVariant LiveSourceListModel::data(const QModelIndex& index, int role) const
         return row.detail;
     case SignalRole:
         return row.signal;
+    case ThumbRole:
+        return row.thumb;
     default:
         return {};
     }
@@ -48,6 +50,7 @@ QHash<int, QByteArray> LiveSourceListModel::roleNames() const
         {UrlRole, "url"},
         {DetailRole, "detail"},
         {SignalRole, "signal"},
+        {ThumbRole, "thumb"},
     };
 }
 

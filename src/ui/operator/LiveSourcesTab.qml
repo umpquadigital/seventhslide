@@ -194,6 +194,7 @@ LibraryTab {
             required property string url
             required property string detail
             required property string signal
+            required property string thumb
             readonly property bool selected: root.selection.contains(row.key)
             width: ListView.view.width - Style.scrollGutter(ListView.view)
             height: Style.listRowTallH
@@ -204,7 +205,7 @@ LibraryTab {
             // kind's glyph until there is one, and while its picture is lost.
             Rectangle {
                 id: thumbBox
-                readonly property bool pictured: thumb.implicitWidth > 0 && row.signal !== "lost"
+                readonly property bool pictured: still.status === Image.Ready && row.signal !== "lost"
                 anchors.left: parent.left
                 anchors.leftMargin: Style.listRowInset
                 anchors.verticalCenter: parent.verticalCenter
@@ -213,12 +214,12 @@ LibraryTab {
                 radius: 2
                 color: Style.thumbWell
                 clip: true
-                LiveThumbItem {
-                    id: thumb
+                Image {
+                    id: still
                     objectName: "liveThumb"
                     anchors.fill: parent
-                    session: root.session
-                    sourceKey: row.key
+                    source: row.thumb
+                    mipmap: true
                     visible: thumbBox.pictured
                 }
                 Glyph {

@@ -17,6 +17,7 @@
 #include <nlohmann/json.hpp>
 
 #include <QPainter>
+#include <QUrl>
 #include <QVariantMap>
 
 #include <algorithm>
@@ -203,6 +204,12 @@ std::vector<LiveSourceListModel::Row> LiveLibraryController::source_rows(
     out.reserve(sources.size());
     for (const auto& s : sources) {
         const auto key = model::live_source_key(s);
+        QString thumb;
+        if (const auto still = thumbnails_.find(key); still != thumbnails_.end()) {
+            thumb = QStringLiteral("image://livethumb/%1?r=%2")
+                        .arg(QString::fromUtf8(QUrl::toPercentEncoding(QString::fromStdString(key))),
+                             QString::number(still->second.cacheKey()));
+        }
         out.push_back({.key = QString::fromStdString(key),
                        .kind = QString::fromStdString(s.kind),
                        .kind_label = s.kind == model::k_live_kind_ndi        ? tr("NDI")
@@ -214,7 +221,8 @@ std::vector<LiveSourceListModel::Row> LiveLibraryController::source_rows(
                        .name = QString::fromStdString(s.name),
                        .url = QString::fromStdString(s.url),
                        .detail = detail_of(s),
-                       .signal = signal_of(key)});
+                       .signal = signal_of(key),
+                       .thumb = thumb});
     }
     return out;
 }
@@ -366,10 +374,11 @@ void LiveLibraryController::take_stills()
     std::erase_if(given_up_, gone);
     if (moved) {
         ++thumbs_revision_;
-        emit thumbnailsChanged();
     }
     if (told) {
         emit sourcesChanged();
+    } else if (moved) {
+        update_rows();
     }
     // A preview stream with a picture as it opened gives its still now.
     if (pictured) {

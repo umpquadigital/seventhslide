@@ -2776,6 +2776,8 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
         },
         5000));
     CHECK(tab->property("selectedUrl").toString() == QStringLiteral("srt://stage.local:9000"));
+    // It has no still, so its row shows its glyph.
+    CHECK_FALSE(need(row_of(list, 2)->findChild<QQuickItem*>(QStringLiteral("liveThumb")))->isVisible());
     REQUIRE(panel->property("canDelete").toBool());
     CHECK(panel->property("canEdit").toBool());
     delete_confirmed(panel);
