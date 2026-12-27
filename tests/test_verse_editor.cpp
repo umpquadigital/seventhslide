@@ -75,7 +75,7 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
         const QString src = QStringLiteral("[G]Amazing [C]grace");
         doc.load(src);
         REQUIRE(doc.markup() == src);
-        REQUIRE(verse_chord_at(&doc, 0) == QStringLiteral("G"));
+        REQUIRE(verse_chord_at(&doc, 0, 0) == QStringLiteral("G"));
         apply_verse_editor_spacing(&doc, 400);
         const auto marks = verse_chord_marks(&doc);
         REQUIRE(marks.size() == 2);
@@ -144,7 +144,7 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
     {
         doc.load(QStringLiteral("[G]<b>Amazing</b> grace"));
         REQUIRE(doc.toPlainText() == QStringLiteral("Amazing grace"));
-        REQUIRE(verse_chord_at(&doc, 0) == QStringLiteral("G"));
+        REQUIRE(verse_chord_at(&doc, 0, 0) == QStringLiteral("G"));
     }
 
     SECTION("chords with no word are marked bare, labels show accidentals")
@@ -277,10 +277,10 @@ TEST_CASE("A chord set on a word leaves the word's formatting as it was", "[app]
     VerseDoc doc;
     doc.load(QStringLiteral("Amazing <b><font=Georgia>grace</font></b>"));
     set_verse_chord(&doc, 8, 13, QStringLiteral("G"));
-    REQUIRE(verse_chord_at(&doc, 8) == QStringLiteral("G"));
+    REQUIRE(verse_chord_at(&doc, 8, 8) == QStringLiteral("G"));
     REQUIRE(doc.markup() == QStringLiteral("Amazing <font=Georgia><b>[G]grace</b></font>"));
     set_verse_chord(&doc, 8, 13, QString());
-    REQUIRE(verse_chord_at(&doc, 8).isEmpty());
+    REQUIRE(verse_chord_at(&doc, 8, 8).isEmpty());
     REQUIRE(doc.markup() == QStringLiteral("Amazing <font=Georgia><b>grace</b></font>"));
 
     // A word whose runs differ keeps each run's own formatting.
@@ -315,15 +315,46 @@ TEST_CASE("the chord field changes a chord with no word", "[app][verse_editor]")
     doc.load(QStringLiteral("word[E]"));
 
     // "word" then the holder: the cursor at the line's end is just after it.
-    REQUIRE(verse_chord_at(&doc, 5) == QStringLiteral("E"));
+    REQUIRE(verse_chord_at(&doc, 5, 5) == QStringLiteral("E"));
     set_verse_chord(&doc, 5, 5, QStringLiteral("F#"));
     REQUIRE(doc.markup() == QStringLiteral("word[F#]"));
 
     // Before the holder (the end of "word") it is still the chord shown.
-    REQUIRE(verse_chord_at(&doc, 4) == QStringLiteral("F#"));
+    REQUIRE(verse_chord_at(&doc, 4, 4) == QStringLiteral("F#"));
     set_verse_chord(&doc, 4, 4, QString());
     REQUIRE(doc.markup() == QStringLiteral("word"));
     REQUIRE(doc.toPlainText() == QStringLiteral("word"));
+}
+
+TEST_CASE("The chord field shows the chord that typing in it changes", "[app][verse_editor]")
+{
+    struct Case {
+        const char* verse;
+        int start;
+        int end;
+        const char* shown;
+        const char* changed;  // once D is typed
+    };
+    for (const Case& c : {
+             Case{"[G]word[E]", 4, 4, "E", "[G]word[D]"},        // between a word and a chord with none
+             Case{"[E][G]word", 1, 1, "E", "[D][G]word"},        // and the other way round
+             Case{"[G]Ama[E]zing", 3, 7, "E", "[G]Ama[D]zing"},  // the end of a word selected
+             Case{"[G]This [E]is", 4, 7, "E", "[G]This [D]is"},  // a word and the space before it
+         }) {
+        INFO(c.verse);
+        VerseDoc doc;
+        doc.load(QString::fromUtf8(c.verse));
+        CHECK(verse_chord_at(&doc, c.start, c.end) == QString::fromUtf8(c.shown));
+        set_verse_chord(&doc, c.start, c.end, QStringLiteral("D"));
+        CHECK(doc.markup() == QString::fromUtf8(c.changed));
+    }
+
+    // A chord set over two words is on the space between them too.
+    VerseDoc doc;
+    doc.load(QStringLiteral("This is"));
+    set_verse_chord(&doc, 0, 7, QStringLiteral("C"));
+    set_verse_chord(&doc, 5, 7, QStringLiteral("E"));
+    CHECK(verse_chord_at(&doc, 5, 5) == QStringLiteral("E"));
 }
 
 TEST_CASE("insert verse break does not add a blank line after the break", "[app][verse_editor]")
@@ -666,8 +697,8 @@ TEST_CASE("Words pasted as plain text are put in as typed", "[app][verse_editor]
     {
         doc.load(QStringLiteral("[G]Amazing"));
         static_cast<void>(insert_verse_plain_text(&doc, 7, 7, QStringLiteral(" grace")));
-        CHECK(verse_chord_at(&doc, 3) == QStringLiteral("G"));
-        CHECK(verse_chord_at(&doc, 10).isEmpty());
+        CHECK(verse_chord_at(&doc, 3, 3) == QStringLiteral("G"));
+        CHECK(verse_chord_at(&doc, 10, 10).isEmpty());
     }
 
     SECTION("in the middle of a chord's words, which leaves it on the first")

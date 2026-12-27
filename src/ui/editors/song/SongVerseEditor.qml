@@ -72,6 +72,11 @@ WellPane {
                 }
                 verseEditor.panel.refreshVerseEditorChrome()
             }
+            // Letting go of a selection can leave the cursor where it is.
+            onSelectedTextChanged: {
+                if (!verseEditor.dialog.verseEditorLoading && !verseEditor.dialog.verseBreakSnapping)
+                    verseEditor.panel.refreshVerseEditorChrome()
+            }
             Keys.onPressed: function (event) {
                 if (event.matches(StandardKey.Paste)) {
                     verseEditor.panel.pasteVerseText()

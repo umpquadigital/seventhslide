@@ -327,6 +327,8 @@ ModalWindow {
                             onWidthChanged: Qt.callLater(chords.refresh)
                             onTextChanged: root.capture()
                             onCursorPositionChanged: if (!root.loading) root.followCaret()
+                            // Letting go of a selection can leave the cursor where it is.
+                            onSelectedTextChanged: if (!root.loading) root.followCaret()
                             Keys.onPressed: function (event) { event.accepted = root.wordsKey(event) }
                         }
                         VerseChordMarks {
