@@ -6,8 +6,7 @@
 //
 // render::OutputWindowHost owns the sinks; this is its QML adapter. The host
 // says when a destination changed, and ShowConsole passes it on as
-// ``changed``, so an open dialog reloads. A call made here also asks for what
-// its change needs shown: ``repaintRequested``, ``liveStateChanged``.
+// ``changed``, so an open dialog reloads.
 
 #include "destination_editor.hpp"
 
@@ -100,27 +99,19 @@ public:
     QVariantMap refreshBmdRuntime() override;
 
 signals:
-    /// Repaint every output now (a sink was just enabled).
-    void repaintRequested();
     /// Live came on: the application opens the enabled destinations.
     void restoreRequested();
-    /// Live state QML reads from the session changed.
-    void liveStateChanged();
 
 private:
     /// Try this computer's encoders on a worker, once, unless they are known.
     void probe_encoders_soon() const;
 
-    /// What a change has to republish afterwards. A rename changes only a
-    /// label; turning a destination off changes the live state but paints
-    /// nothing.
-    enum class Refresh { None, LiveState, LiveStateAndRepaint };
     /// The shared body of every set* call: refuse without a host, call its
     /// ``method`` with ``dest_id`` and ``values``, and on failure report the
     /// host's own message where it has one, else ``failure``.
     template <class Method, class... Values>
-    [[nodiscard]] QString change(const QString& dest_id, const QString& failure, Refresh refresh,
-                                 Method method, const Values&... values);
+    [[nodiscard]] QString change(const QString& dest_id, const QString& failure, Method method,
+                                 const Values&... values);
 
     /// The output ``output_id``, or null.
     [[nodiscard]] const model::OutputConfig* find_output(const QString& output_id) const;
