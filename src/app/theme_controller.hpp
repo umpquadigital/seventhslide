@@ -20,7 +20,6 @@
 #include "preview_resources.hpp"
 #include "show_setup.hpp"
 
-#include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 #include <seventhslide/scene/theme_draft_preview.hpp>
 #include <seventhslide/session/session.hpp>
@@ -88,7 +87,7 @@ public:
 
     /// Themes for ``outputName`` and kind (``song``|``bible``|``media``|``bg``),
     /// by name (``db::name_collator``).
-    /// Each map: id, name, tags, createdAt (not the style: ``theme_entry`` has it).
+    /// Each map: id, name, tags (not the style: ``theme_entry`` has it).
     Q_INVOKABLE QVariantList list(const QString& output_name, const QString& kind) const;
     /// The one theme of ``list`` whose id is ``theme_id``, as ``list`` gives
     /// it; {} when there is none.
@@ -124,18 +123,12 @@ public:
     /// background any category's that takes one.
     Q_INVOKABLE QVariantList defaultSlots(const QString& kind) const;
     [[nodiscard]] QVariantList kinds() const;
-    /// The picture (``image://themethumb/look/...``) of what each theme
-    /// change of a song plays with on output ``outputName``, in play order:
-    /// one per theme chip in ``order`` (the play order's tokens, as the song
-    /// editor holds them).
-    /// The chip's picks in ``chips`` (``{TH1: {<output id>: picks}}``) are
-    /// settled as the outputs settle them (``theme::theme_runs`` and
-    /// ``theme::resolve_theme_ids``): Previous from the change before, then the
-    /// theme priority, with the open service's picks (which a song plays
-    /// with whether it is played from the service or the library). The
-    /// address's ``theme`` or ``bg`` is empty where nothing is picked at all,
-    /// which the output paints as the stock design and default fill. Nothing
-    /// for an output that is not there.
+    /// The picture (``image://themethumb/look/...``) of what each theme change
+    /// of a song plays with on output ``outputName``: one for each theme chip
+    /// of ``order`` (the play order's tokens), in play order. ``chips`` holds
+    /// the chips' picks (``{TH1: {<output id>: picks}}``); the open service's
+    /// picks count too, wherever the song is played from. Nothing for an output
+    /// that is not there.
     Q_INVOKABLE QStringList songChangeLooks(const QString& outputName,
                                             const QVariantMap& chips,
                                             const QStringList& order) const;
@@ -162,9 +155,8 @@ public:
     /// ``revision`` (``draftRevision``, or ``liftRevision`` for a layer) is
     /// only there for a binding to follow.
     Q_INVOKABLE QString draftUrl(int revision = 0, const QString& layer = QString()) const;
-    /// The transparency checkerboard (``image://themepreview/grid?...``), its
-    /// cells ``cellPx`` item pixels on a side (4 at the least).
-    Q_INVOKABLE QString gridUrl(int cellPx) const;
+    /// The transparency checkerboard (``image://themepreview/grid``).
+    Q_INVOKABLE QString gridUrl() const;
 
     // For C++ alone: QML does not call these.
 
@@ -227,23 +219,14 @@ public:
     [[nodiscard]] bool draftLifted() const noexcept { return draft_lifted_; }
     [[nodiscard]] int liftRevision() const noexcept { return lift_revision_; }
 
-    /// Gallery / draft router for ``image://themepreview/<id>`` (``draft``,
-    /// ``grid``) and ``image://themethumb/<id>`` (the rest), prepared here
-    /// and painted by whoever finishes it (see preview_job.hpp). GUI thread.
-    /// ``id`` is ``draft?...`` (the designer stage's whole design, each
-    /// element at its own place in the stack; the stage paints the
-    /// transparency grid under it, and only chrome over it), ``grid?...``,
-    /// ``theme/<output>/<kind>/<themeId>?r=<rev>``, or
-    /// ``look/<output>/<kind>?theme=<id>&bg=<id>&r=<rev>``: text theme
-    /// ``theme`` of ``kind`` on background theme ``bg``, as the output shows
-    /// the pair (either "" for none: the stock design, the default fill);
-    /// each in the kind's first context, for an output of this controller's
-    /// show (the provider finds the show by the URL's ``show``). Gallery
-    /// thumbs and looks are LRU-cached; ``draft`` / ``grid`` are never cached.
-    /// ``draft?layer=`` ``under``, ``lifted`` or ``over`` is one layer of a
-    /// lifted draft. Text-theme thumbs isolate typography on a checkerboard;
-    /// a look has none.
-    [[nodiscard]] PreviewJob prepare_preview(const QString& id, const QSize& size) const;
+    /// The picture ``id`` names, prepared here and painted by whoever finishes
+    /// it (preview_job.hpp), at ``want``, which has an area. GUI thread. ``id``
+    /// is what follows the provider in the addresses above: ``draft?layer=``,
+    /// ``grid``, ``theme/<output>/<kind>/<themeId>?r=<rev>`` or
+    /// ``look/<output>/<kind>?theme=<id>&bg=<id>&r=<rev>``, an empty
+    /// ``theme=`` or ``bg=`` for none. ``theme`` and ``look`` pictures are kept
+    /// in memory, ``draft`` and ``grid`` never.
+    [[nodiscard]] PreviewJob prepare_preview(const QString& id, const QSize& want) const;
 
     /// Whether library file ``path`` ("<folder>/<name>") is not here but on its
     /// way from another computer (``MediaController::on_its_way``).
@@ -309,8 +292,7 @@ signals:
 private:
     /// ``prepare_preview`` of ``draft``; with ``layer`` (under, lifted,
     /// over), that layer of a lifted draft.
-    [[nodiscard]] PreviewJob prepare_draft_preview(const QSize& size,
-                                                   const QString& layer = {}) const;
+    [[nodiscard]] PreviewJob prepare_draft_preview(const QSize& size, const QString& layer) const;
     /// List the thumbs ``warm_thumbs`` makes, and start on them.
     void start_warming();
     /// Set ``ThumbJobs`` on the next ones listed, as many as run at once.
@@ -354,8 +336,6 @@ private:
     std::function<bool(const std::string& path)> on_its_way_;
     int draft_revision_ = 0;
     scene::SceneFrame draft_frame_{};
-    /// The canvas the draft was laid out on: its preview's shape.
-    geom::CanvasSize draft_canvas_ = geom::k_reference_canvas;
     /// What the draft frame was last built from: the same again (an edit's
     /// own refresh and the editor's after it) builds nothing.
     nlohmann::json draft_inputs_;

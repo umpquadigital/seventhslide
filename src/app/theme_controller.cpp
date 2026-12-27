@@ -15,6 +15,7 @@
 #include "theme_thumb_cache.hpp"
 
 #include <seventhslide/db/search_text.hpp>
+#include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/layout/background_fill.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/model/content_kind.hpp>
@@ -74,18 +75,14 @@ QVariantMap theme_entry_to_map(const model::ThemeEntry& t, WithStyle with_style 
         m.insert(QStringLiteral("style"), to_qvariant(t.style));
     }
     m.insert(QStringLiteral("tags"), to_qt_list(theme::normalize_theme_tags(nlohmann::json(t.tags))));
-    m.insert(QStringLiteral("createdAt"), QString::fromStdString(t.created_at));
     return m;
 }
 
-[[nodiscard]] QImage paint_theme_preview_grid(const QSize& size, int cell_px)
+[[nodiscard]] QImage paint_theme_preview_grid(const QSize& size)
 {
-    const QSize want = size_or(size, QSize(960, 540));
-    const int cell = cell_px > 0 ? cell_px : 24;
-    QImage out(want, QImage::Format_ARGB32_Premultiplied);
+    QImage out(size, QImage::Format_ARGB32_Premultiplied);
     QPainter painter(&out);
-    render::paint_transparency_checkerboard(
-        painter, QRectF(QPointF(0, 0), QSizeF(want)), cell);
+    render::paint_transparency_checkerboard(painter, QRectF(QPointF(0, 0), QSizeF(size)), 24);
     painter.end();
     return out;
 }
@@ -397,12 +394,6 @@ try {
             theme::delete_theme_owned_files(result.theme.id, library_.media_root());
         }
         return {{QStringLiteral("error"), why}};
-    }
-    // Saved: any file of its own it does not name can go.
-    if (const auto* t = *parsed == theme::ThemeKind::Bg
-                            ? theme::find_theme(*oc, *parsed, result.theme.id)
-                            : nullptr) {
-        theme::prune_unused_theme_assets(*t, library_.media_root());
     }
     emit outputsEdited();
     library_changed();
@@ -915,9 +906,9 @@ QString ThemeController::draftUrl(int /*revision*/, const QString& layer) const
     return QStringLiteral("image://themepreview/draft?") + query.toString(QUrl::FullyEncoded);
 }
 
-QString ThemeController::gridUrl(int cellPx) const
+QString ThemeController::gridUrl() const
 {
-    return QStringLiteral("image://themepreview/grid?cell=%1").arg(std::max(4, cellPx));
+    return QStringLiteral("image://themepreview/grid");
 }
 
 QVariantMap ThemeController::style_settings(const nlohmann::json& style) const
@@ -994,7 +985,6 @@ try {
         return;
     }
     draft_inputs_ = std::move(inputs);
-    draft_canvas_ = canvas;
     draft_frame_ = scene::build_theme_draft_frame(style, ctx, previews_.measurer(), canvas.width,
                                                   canvas.height, output, true,
                                                   suppress_id.toStdString());
@@ -1034,8 +1024,6 @@ PreviewJob ThemeController::prepare_draft_preview(const QSize& size, const QStri
 {
     // The whole design, the sample body and stand-ins included, each at its
     // own place in the stack: the stage draws only chrome over it.
-    const QSize want = size_or(
-        size, QSize(640, std::max(1, 640 * draft_canvas_.height / std::max(1, draft_canvas_.width))));
     const scene::SceneFrame* frame = &draft_frame_;
     if (layer == QLatin1String("under")) {
         frame = &draft_layers_.under;
@@ -1044,26 +1032,19 @@ PreviewJob ThemeController::prepare_draft_preview(const QSize& size, const QStri
     } else if (layer == QLatin1String("over")) {
         frame = &draft_layers_.over;
     }
-    return {.still = still_of(*frame, want, false, previews_)};
+    return {.still = still_of(*frame, size, false, previews_)};
 }
 
-PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size) const
+PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& want) const
 {
-    QString path = id;
-    QString query;
-    const int qi = path.indexOf(QLatin1Char('?'));
-    if (qi >= 0) {
-        query = path.mid(qi + 1);
-        path = path.left(qi);
-    }
+    const QString path = id.section(QLatin1Char('?'), 0, 0);
+    const QUrlQuery query(id.section(QLatin1Char('?'), 1));
 
-    if (path.isEmpty() || path == QLatin1String("draft")) {
-        return prepare_draft_preview(size, QUrlQuery(query).queryItemValue(QStringLiteral("layer")));
+    if (path == QLatin1String("draft")) {
+        return prepare_draft_preview(want, query.queryItemValue(QStringLiteral("layer")));
     }
     if (path == QLatin1String("grid")) {
-        QUrlQuery gq(query);
-        const int cell = gq.queryItemValue(QStringLiteral("cell")).toInt();
-        return {.image = paint_theme_preview_grid(size, cell)};
+        return {.image = paint_theme_preview_grid(want)};
     }
 
     // ``theme/<output>/<kind>/<id>`` or ``look/<output>/<kind>``.
@@ -1093,9 +1074,8 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
     if (look) {
         // As an output resolves the pair (theme::resolve_theme): an id that
         // names nothing is no style, the stock design and the default fill.
-        const QUrlQuery q(query);
-        const QString text_id = q.queryItemValue(QStringLiteral("theme"));
-        const QString bg_id = q.queryItemValue(QStringLiteral("bg"));
+        const QString text_id = query.queryItemValue(QStringLiteral("theme"));
+        const QString bg_id = query.queryItemValue(QStringLiteral("bg"));
         const auto* text = theme::find_theme(*oc, *parsed, text_id.toStdString());
         const auto* bg = theme::find_theme(*oc, theme::ThemeKind::Bg, bg_id.toStdString());
         draft = scene::text_over_background_style(style_of(text), style_of(bg));
@@ -1119,8 +1099,6 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
     const bool checkerboard = !look;
 
     const auto [cw, ch] = model::output_canvas(*oc);
-    const QSize want = size_or(size, QSize(320, std::max(1, 320 * ch / std::max(1, cw))));
-
     const QString cache_key = thumb_key(output_name, kind, shown, model::output_canvas(*oc), want);
     if (QImage hit = preview_cache_->get(cache_key); !hit.isNull()) {
         return {.image = std::move(hit)};

@@ -131,7 +131,7 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
                 }));
             },
             output_placeholder));
-    // ``image://themepreview/<draft or grid>?...``: the slide editor's stage.
+    // ``image://themepreview/draft?...`` and ``.../grid``: the slide editor's stage.
     engine.addImageProvider(
         QStringLiteral("themepreview"),
         new FunctionImageProvider(
