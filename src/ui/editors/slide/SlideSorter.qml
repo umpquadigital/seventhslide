@@ -318,9 +318,8 @@ Rectangle {
             preventStealing: true
             propagateComposedEvents: true
             property real pressY: 0
-            property bool pressOnSlide: false
             cursorShape: {
-                if (sorterPane.sorterDragging || (pressed && pressOnSlide))
+                if (sorterPane.sorterDragSlide >= 0)
                     return Qt.ClosedHandCursor
                 const hovered = sorterPane.sorterMadeRow(sorterPane.sorterHoverIndex)
                 if (!hovered)
@@ -365,21 +364,20 @@ Rectangle {
                 sorterPane.forceActiveFocus()
                 sorterPane.dialog.endTextEdit(true)
                 pressY = mouse.y
-                pressOnSlide = kind === "slide"
                 sorterPane.sorterClearDrag()
-                sorterPane.sorterDragSlide = pressOnSlide ? slideIndex : -1
+                sorterPane.sorterDragSlide = kind === "slide" ? slideIndex : -1
                 if (kind === "cue") {
                     sorterPane.dialog.edit.cues.select(cueIndex)
                     sorterPane.dialog.ribbonTab = "cues"
                 }
-                mouse.accepted = pressOnSlide || kind === "cue"
+                mouse.accepted = kind === "slide" || kind === "cue"
             }
             onPositionChanged: function (mouse) {
                 if (!pressed) {
                     updateHover(mouse.y)
                     return
                 }
-                if (!pressOnSlide)
+                if (sorterPane.sorterDragSlide < 0)
                     return
                 if (!sorterPane.sorterDragging && Math.abs(mouse.y - pressY) > Style.dragStart)
                     sorterPane.sorterDragging = true
@@ -389,19 +387,15 @@ Rectangle {
             onReleased: function (mouse) {
                 if (sorterPane.sorterDragging) {
                     sorterPane.sorterDrop(contentYAt(mouse.y))
-                } else if (pressOnSlide) {
+                } else if (sorterPane.sorterDragSlide >= 0) {
                     if (mouse.modifiers & Qt.ShiftModifier)
                         sorterPane.dialog.edit.slides.extendTo(sorterPane.sorterDragSlide)
                     else
                         sorterPane.dialog.edit.slides.select(sorterPane.sorterDragSlide)
                 }
                 sorterPane.sorterClearDrag()
-                pressOnSlide = false
             }
-            onCanceled: {
-                sorterPane.sorterClearDrag()
-                pressOnSlide = false
-            }
+            onCanceled: sorterPane.sorterClearDrag()
             onExited: {
                 if (!pressed)
                     sorterPane.sorterHoverIndex = -1
