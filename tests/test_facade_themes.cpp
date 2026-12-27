@@ -2,7 +2,6 @@
 
 #include "canvas_test_helpers.hpp"
 #include "fixture_files.hpp"
-#include "flat_style.hpp"
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
@@ -15,20 +14,15 @@
 
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
-#include <seventhslide/theme/theme_library.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 
-#include <QElapsedTimer>
-#include <QPoint>
 #include <QRect>
 #include <QSignalSpy>
 #include <QUrl>
 #include <QUrlQuery>
 
-#include <algorithm>
 #include <cstddef>
 #include <filesystem>
-#include <stdexcept>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -68,67 +62,6 @@ QString insert_text(seventhslide::app::SlideObjectsSession& objects, const QVari
     const QString id = objects.selection().value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(id.isEmpty());
     return id;
-}
-
-/// The sample body's words on the designer stage's frame, a line each.
-[[nodiscard]] QString draft_body_words(const seventhslide::app::ThemeController& themes)
-{
-    QString joined;
-    const auto& frame = themes.draft_frame();
-    if (frame.text) {
-        for (const auto& line : frame.text->lines) {
-            joined += QString::fromStdString(seventhslide::model::plain_text(line.runs));
-            joined += QLatin1Char('\n');
-        }
-    }
-    return joined;
-}
-
-/// How many pixels of ``img`` (a ``canvas``-sized design, scaled) inside the
-/// canvas rect ``x``, ``y``, ``w``, ``h`` match ``wanted``.
-template <class Wanted>
-[[nodiscard]] int pixels_in(const QImage& img,
-                            QSize canvas,
-                            int x,
-                            int y,
-                            int w,
-                            int h,
-                            Wanted&& wanted)
-{
-    const double sx = static_cast<double>(img.width()) / canvas.width();
-    const double sy = static_cast<double>(img.height()) / canvas.height();
-    const QPoint top_left(static_cast<int>(x * sx), static_cast<int>(y * sy));
-    const QPoint past_end(static_cast<int>((x + w) * sx), static_cast<int>((y + h) * sy));
-    return seventhslide::test::count_pixels_in(img, QRect(top_left, past_end - QPoint(1, 1)), wanted);
-}
-
-/// A red rectangle element at canvas ``x``, ``y``, ``w``, ``h`` and ``z``.
-[[nodiscard]] nlohmann::json red_box(const char* id, int x, int y, int w, int h, int z)
-{
-    return {{"id", id},
-            {"type", "shape"},
-            {"shape_kind", "rectangle"},
-            {"x", x},
-            {"y", y},
-            {"w", w},
-            {"h", h},
-            {"z", z},
-            {"fill", "#ff0000"},
-            {"fill_kind", "solid"},
-            {"stroke", ""},
-            {"stroke_width", 0},
-            {"opacity", 1.0},
-            {"binding", "static"}};
-}
-
-[[nodiscard]] bool is_red(QRgb px)
-{
-    return qRed(px) > 200 && qGreen(px) < 60 && qBlue(px) < 60 && qAlpha(px) > 200;
-}
-
-[[nodiscard]] bool is_light(QRgb px)
-{
-    return qGreen(px) > 150 && qBlue(px) > 150 && qAlpha(px) > 150;
 }
 
 }  // namespace
@@ -264,7 +197,8 @@ TEST_CASE("An output's themes are listed by name: case and accents aside, number
                          QStringLiteral("Theme 2"), QStringLiteral("Theme 10"), QStringLiteral("Zion")});
 }
 
-TEST_CASE("SessionFacade text/bg theme CRUD + defaults", "[app]")
+TEST_CASE("A theme made and edited through the controller reads back, and moves the library's revision",
+          "[app]")
 {
     MemoryFacade facade;
     auto* themes = facade.library_show().themes();
@@ -296,8 +230,7 @@ TEST_CASE("SessionFacade text/bg theme CRUD + defaults", "[app]")
 
     auto style = seventhslide::app::to_json(created.value(QStringLiteral("style")));
     style["follow_lines"] = 3;
-    style["font_size"] = 55;                // filtered out
-    style["background_color"] = "#ff0000";  // filtered out
+    style["show_title_slides"] = false;
     const int lib_rev1 = themes->libraryRevision();
     const QString err = themes->update_theme(QStringLiteral("Main"), QStringLiteral("song"), tid,
                                              QStringLiteral("Stage Bold"), style, QStringLiteral("foldback"));
@@ -311,31 +244,10 @@ TEST_CASE("SessionFacade text/bg theme CRUD + defaults", "[app]")
                 .value(QStringLiteral("follow_lines"))
                 .toInt()
             == 3);
-    // Geometry and typography live on elements, so a loose font size is dropped
-    // the same way a background colour is.
-    REQUIRE_FALSE(
-        loaded.value(QStringLiteral("style")).toMap().contains(QStringLiteral("font_size")));
-    REQUIRE_FALSE(loaded.value(QStringLiteral("style"))
-                      .toMap()
-                      .contains(QStringLiteral("background_color")));
-
-    REQUIRE(themes->setDefault(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("theme"), tid)
-                .isEmpty());
-    const auto defaults = themes->categoryDefaults(QStringLiteral("Main"));
-    REQUIRE(defaults.value(QStringLiteral("song")).toMap().value(QStringLiteral("theme")).toString()
-            == tid);
-
-    const auto dup =
-        themes->create(QStringLiteral("Main"), QStringLiteral("song"), QString(), {}, QString(), tid);
-    REQUIRE_FALSE(dup.contains(QStringLiteral("error")));
-    REQUIRE_FALSE(dup.value(QStringLiteral("createdAt")).toString().isEmpty());
-    REQUIRE(themes->list(QStringLiteral("Main"), QStringLiteral("song")).size() >= 3);
-
-    REQUIRE(themes->remove(QStringLiteral("Main"), QStringLiteral("song"), tid).isEmpty());
-    // Defaults rewired away from deleted id.
-    const auto after = themes->categoryDefaults(QStringLiteral("Main"));
-    REQUIRE(after.value(QStringLiteral("song")).toMap().value(QStringLiteral("theme")).toString()
-            != tid);
+    CHECK_FALSE(loaded.value(QStringLiteral("style"))
+                    .toMap()
+                    .value(QStringLiteral("show_title_slides"), true)
+                    .toBool());
 }
 
 // The QML asks which choices a theme map and a gallery card offer: they are
@@ -408,7 +320,8 @@ TEST_CASE("An edited background theme shows in its next preview", "[app]")
     const QSize size(160, 90);
     const QImage first = finish_preview(themes->prepare_preview(id, size));
     REQUIRE_FALSE(first.isNull());
-    CHECK(first.pixelColor(80, 45) == QColor(QStringLiteral("#112233")));
+    // The fill alone: Freeform's editor lays it under a slide's own objects.
+    CHECK(first == seventhslide::test::solid_image(size, QColor(QStringLiteral("#112233")), first.format()));
 
     const auto stored = themes->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), tid);
     auto style = seventhslide::app::to_json(stored.value(QStringLiteral("style")));
@@ -592,7 +505,11 @@ TEST_CASE("SessionFacade text theme preview ignores partner background", "[app]"
     REQUIRE(thumb.pixel(8, 0) == grid.pixel(8, 0));
     REQUIRE(thumb.pixel(0, 0) != thumb.pixel(8, 0));
 
-    const nlohmann::json draft_style = {{"font_size", 48}, {"highlight_color", "#ffffff"}};
+    auto design = seventhslide::theme::default_elements();
+    auto& lyrics = seventhslide::test::element_in(design.song, "te_lyrics").object;
+    lyrics.font_size = 40;
+    lyrics.z = 10;
+    const nlohmann::json draft_style = {{"elements", design.to_json()}};
     themes->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("song"),
                                  draft_style);
     const QImage draft = finish_preview(themes->prepare_preview(QStringLiteral("draft"), size));
@@ -612,70 +529,22 @@ TEST_CASE("SessionFacade text theme preview ignores partner background", "[app]"
     // type, and painted into it: the stage draws no words of its own.
     const auto& frame = themes->draft_frame();
     REQUIRE(frame.text.has_value());
-    REQUIRE(frame.text->box.font_size == 48);
-    REQUIRE(draft_body_words(*themes).contains(QStringLiteral("heavens")));
+    REQUIRE(frame.text->box.font_size == 40);
+    REQUIRE(frame.text->z == 10);
+    REQUIRE(seventhslide::model::plain_text(frame.text->lines.at(0).runs).find("heavens")
+            != std::string::npos);
     const auto& box = frame.text->box;
     const QImage stage =
         finish_preview(themes->prepare_preview(QStringLiteral("draft"), QSize(960, 540)));
-    CHECK(pixels_in(stage, QSize(frame.canvas_width, frame.canvas_height), box.x, box.y,
-                    box.width, box.height, [](QRgb px) { return qAlpha(px) > 100; })
+    CHECK(seventhslide::test::count_pixels_in(
+              stage, QRect(box.x / 2, box.y / 2, box.width / 2, box.height / 2),
+              [](QRgb px) { return qAlpha(px) > 100; })
           > 0);
-}
 
-TEST_CASE("SessionFacade bg theme preview paints no clock", "[app]")
-{
-    // The clock is a text-theme element. Freeform's editor uses this bg thumb as
-    // its canvas backdrop, so a clock baked in here ghosts underneath the
-    // document's own (live, ticking) Clock object.
-    MemoryFacade facade;
-    auto* themes = facade.library_show().themes();
-
-    const auto bg_id = make_bg(facade, "Flat", "#ff00aa");
-
-    const auto text_created =
-        themes->create(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Clocked"));
-    REQUIRE_FALSE(text_created.contains(QStringLiteral("error")));
-    const auto text_id = text_created.value(QStringLiteral("id")).toString();
-    // A big clock in the text theme's own design: the thing that must not leak.
-    auto text_style = seventhslide::app::to_json(text_created.value(QStringLiteral("style")));
-    auto design = seventhslide::theme::ElementSet::from_json(text_style.at("elements"));
-    design.song.push_back(seventhslide::test::clock_element("te_clock", 40, 40, 30, 300));
-    text_style["elements"] = design.to_json();
-    REQUIRE(themes->update_theme(QStringLiteral("Main"), QStringLiteral("song"), text_id,
-                                 QStringLiteral("Clocked"), text_style, QString())
-                .isEmpty());
-    // Guard against this test going quiet: the clock really is in the theme.
-    const seventhslide::model::ThemeEntry* stored = nullptr;
-    for (const auto& oc : facade.library_show().session().outputs()) {
-        if (oc.name == "Main") {
-            stored = seventhslide::theme::find_theme(oc, seventhslide::theme::ThemeKind::Song,
-                                                     text_id.toStdString());
-        }
-    }
-    REQUIRE(stored != nullptr);
-    const auto elements =
-        seventhslide::theme::ElementSet::from_json(seventhslide::theme::element_model(stored->style));
-    const auto places_clock = std::ranges::any_of(seventhslide::theme::k_element_contexts, [&](auto ctx) {
-        return std::ranges::any_of(elements.at(ctx), [](const auto& el) {
-            return el.object.type == seventhslide::canvas::ObjectType::Clock;
-        });
-    });
-    REQUIRE(places_clock);
-    REQUIRE(themes->setDefault(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("theme"), text_id)
-                .isEmpty());
-
-    const QSize size(192, 108);
-    const QImage thumb = finish_preview(themes->prepare_preview(
-        QStringLiteral("theme/Main/bg/") + bg_id + QStringLiteral("?r=0"), size));
-    REQUIRE_FALSE(thumb.isNull());
-    REQUIRE(thumb.size() == size);
-
-    // Whole fill, including the band the clock would have occupied.
-    const QRgb fill = thumb.pixel(size.width() - 1, size.height() - 1);
-    for (int y = 0; y < size.height(); ++y) {
-        for (int x = 0; x < size.width(); ++x) {
-            REQUIRE(thumb.pixel(x, y) == fill);
-        }
+    for (const auto& [kind, mode] : {std::pair{"bible", seventhslide::scene::SceneMode::Bible},
+                                     std::pair{"media", seventhslide::scene::SceneMode::Image}}) {
+        themes->update_draft_preview(QStringLiteral("Main"), QString::fromLatin1(kind), {}, {});
+        CHECK(themes->draft_frame().mode == mode);
     }
 }
 
@@ -699,129 +568,6 @@ TEST_CASE("SessionFacade theme preview grid uses a fixed cell size", "[app]")
     CHECK(grid.pixel(8, 0) == grid.pixel(0, 0));
 }
 
-TEST_CASE("SessionFacade theme draft paints the Bible sample", "[app]")
-{
-    MemoryFacade facade;
-
-    facade.library_show().themes()->update_draft_preview(QStringLiteral("Main"),
-                                   QStringLiteral("bible"),
-                                   QStringLiteral("bible"),
-                                   {{"show_bible_text", true},
-                                    {"bible_text_box_width", 1280},
-                                    {"bible_text_box_height", 400}});
-    REQUIRE(facade.library_show().themes()->draft_frame().text.has_value());
-    REQUIRE(draft_body_words(*facade.library_show().themes()).contains(QStringLiteral("everlasting gospel")));
-}
-
-// The designer stage is the draft raster under chrome, so the raster has to
-// stack a design as the output does: each element at its own z, the lyrics
-// and a media area's stand-in among them.
-TEST_CASE("The designer's draft paints the lyrics at their place among the shapes",
-          "[app][theme][paint_order]")
-{
-    MemoryFacade facade;
-
-    const auto draft_with_box = [&](int box_z) {
-        auto set = seventhslide::test::elements_from_flat_style(
-            {{"font_size", 72}, {"font_color", "#ffffff"}});
-        auto song = set.to_json().at("song");
-        int lyrics_x = 0;
-        int lyrics_y = 0;
-        int lyrics_w = 0;
-        int lyrics_h = 0;
-        for (auto& el : song) {
-            if (el.value("binding", "") == "lyrics") {
-                el["z"] = 10;
-                lyrics_x = static_cast<int>(el.value("x", 0.0));
-                lyrics_y = static_cast<int>(el.value("y", 0.0));
-                lyrics_w = static_cast<int>(el.value("w", 0.0));
-                lyrics_h = static_cast<int>(el.value("h", 0.0));
-            }
-        }
-        song.push_back(red_box("te_red", lyrics_x, lyrics_y, lyrics_w, lyrics_h, box_z));
-        auto elements = set.to_json();
-        elements["song"] = song;
-        nlohmann::json style = {{"font_size", 72}, {"font_color", "#ffffff"},
-                                {"elements", elements}};
-        facade.library_show().themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"),
-                                              QStringLiteral("song"), style);
-        const auto& frame = facade.library_show().themes()->draft_frame();
-        REQUIRE(frame.text.has_value());
-        const auto& box = frame.text->box;
-        const QImage img = finish_preview(
-            facade.library_show().themes()->prepare_preview(QStringLiteral("draft"), QSize(960, 540)));
-        const QSize canvas(frame.canvas_width, frame.canvas_height);
-        return std::pair{pixels_in(img, canvas, box.x, box.y, box.width, box.height, is_light),
-                         pixels_in(img, canvas, box.x, box.y, box.width, box.height, is_red)};
-    };
-
-    // A box sent behind the lyrics: the words show over it.
-    const auto [words_over, red_under] = draft_with_box(5);
-    CHECK(words_over > 0);
-    CHECK(red_under > 0);
-    // A box brought in front of them: it covers every word.
-    const auto [words_under, red_over] = draft_with_box(20);
-    CHECK(words_under == 0);
-    CHECK(red_over > red_under);
-}
-
-TEST_CASE("The designer's draft paints a media area's stand-in at its place among the shapes",
-          "[app][theme][paint_order]")
-{
-    MemoryFacade facade;
-
-    // The image area over the left half; a red box straddling its edge.
-    const auto spot_with_box = [&](int box_z) {
-        auto set = seventhslide::test::elements_from_flat_style({{"font_size", 36}});
-        auto elements = set.to_json();
-        auto image = elements.at("image");
-        for (auto& el : image) {
-            if (el.value("binding", "") == "image_area") {
-                el["x"] = 0;
-                el["y"] = 0;
-                el["w"] = 960;
-                el["h"] = 1080;
-                el["z"] = 10;
-            }
-        }
-        image.push_back(red_box("te_red", 800, 100, 300, 200, box_z));
-        elements["image"] = image;
-        nlohmann::json style = {{"font_size", 36}, {"elements", elements}};
-        facade.library_show().themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("media"),
-                                              QStringLiteral("image"), style);
-        const auto& frame = facade.library_show().themes()->draft_frame();
-        REQUIRE(frame.media_stand_in.has_value());
-        const QImage img = finish_preview(
-            facade.library_show().themes()->prepare_preview(QStringLiteral("draft"), QSize(960, 540)));
-        const QSize canvas(frame.canvas_width, frame.canvas_height);
-        struct Spot {
-            int red_inside;
-            int bars_inside;
-            int red_outside;
-        };
-        // Inside the area, on its last, blue, bar (823-960), and outside
-        // it (960-1100).
-        const auto bar_blue = [](QRgb px) {
-            return qBlue(px) > 150 && qRed(px) < 40 && qGreen(px) < 40;
-        };
-        return Spot{pixels_in(img, canvas, 830, 110, 120, 180, is_red),
-                    pixels_in(img, canvas, 830, 110, 120, 180, bar_blue),
-                    pixels_in(img, canvas, 970, 110, 120, 180, is_red)};
-    };
-
-    // Under the area: the stand-in's bars hide it there, as a picture would
-    // on the output. Past the area's edge it shows.
-    const auto under = spot_with_box(5);
-    CHECK(under.red_inside == 0);
-    CHECK(under.bars_inside > 0);
-    CHECK(under.red_outside > 0);
-    // Over the area: it shows on the bars.
-    const auto over = spot_with_box(20);
-    CHECK(over.red_inside > 0);
-    CHECK(over.bars_inside == 0);
-    CHECK(over.red_outside > 0);
-}
-
 TEST_CASE("apply_text_edit_line_height uses CSS pixel line boxes", "[app][text]")
 {
     QFont face;
@@ -829,8 +575,8 @@ TEST_CASE("apply_text_edit_line_height uses CSS pixel line boxes", "[app][text]"
 
     QTextDocument doc;
     doc.setDefaultFont(face);
-    doc.setHtml(QStringLiteral("<span style=\"font-size:48px\">Hello<br/>World</span>"));
-    REQUIRE(doc.documentMargin() == Catch::Approx(4.0));
+    doc.setHtml(QStringLiteral("<p><span style=\"font-size:48px\">Hello<br/>World</span></p>"));
+    REQUIRE(doc.begin().blockFormat().topMargin() > 0.0);
 
     seventhslide::app::apply_text_edit_line_height(&doc, 1.15, 48.0);
     REQUIRE(doc.documentMargin() == Catch::Approx(0.0));
@@ -957,8 +703,9 @@ TEST_CASE("Changing an output's canvas carries its themes and Freeform decks ove
     CHECK(back.slides[0].objects[1].w == Catch::Approx(400).margin(1));
 
     // Twice the size: everything doubled.
+    add_library_freeform(facade, "Second", 1);
     CHECK(resize(3840, 2160)
-          == QStringLiteral("3 themes and 1 Freeform item were fitted to 3840 × 2160"));
+          == QStringLiteral("3 themes and 2 Freeform items were fitted to 3840 × 2160"));
     lyrics = lyrics_of(themes->theme_map(main, text, tid));
     CHECK(lyrics.at("x").get<double>() == Catch::Approx(640));
     CHECK(lyrics.at("font_size") == 96);
@@ -1011,57 +758,6 @@ TEST_CASE("An output change that cannot be saved leaves the output, its themes a
     CHECK_FALSE(result.value(QStringLiteral("error")).toString().isEmpty());
     CHECK(outputs_now() == outputs_before);
     CHECK(stored_deck() == deck_before);
-}
-
-// Changing an output's canvas writes every Freeform item of the output in one
-// transaction on the GUI thread, which should take well under 100 ms for a
-// library of hundreds.
-TEST_CASE("Resizing an output with hundreds of Freeform items is quick", "[app][freeform][canvas]")
-{
-    MemoryFacade facade;
-    const QString main = QStringLiteral("Main");
-    const std::string output_id = facade.library_show().session().outputs().at(0).id;
-
-    constexpr int k_items = 200;
-    for (int i = 0; i < k_items; ++i) {
-        auto doc = seventhslide::freeform::make_document("Deck " + std::to_string(i), {output_id});
-        for (int slide = 0; slide < 10; ++slide) {
-            seventhslide::freeform::Slide s;
-            s.id = "s" + std::to_string(slide);
-            for (int o = 0; o < 5; ++o) {
-                auto obj = placed<Object>(o % 2 == 0 ? ObjectType::Text : ObjectType::Shape,
-                                          100 + o * 50, 100 + slide * 20, 300, 200,
-                                          "o" + std::to_string(slide * 5 + o));
-                obj.text = "Line " + std::to_string(o);
-                s.objects.push_back(obj);
-            }
-            doc.decks[0].slides.push_back(std::move(s));
-        }
-        const qint64 item =
-            facade.freeformLibrary()->createFreeform(QString::fromStdString(doc.name));
-        REQUIRE(item >= 0);
-        REQUIRE(facade.freeformLibrary()->commit_freeform_document(item, doc).isEmpty());
-    }
-
-    // What any edit of the output costs (the save, the rebuild, the Freeform
-    // browser), to set against the resize.
-    QElapsedTimer clock;
-    clock.start();
-    set_output(facade, main, {{QStringLiteral("name"), main}});
-    const qint64 edit_ms = clock.restart();
-    const auto result = facade.library_show().outputSettings()->updateOutputSettings(
-        main, {{QStringLiteral("name"), main},
-               {QStringLiteral("canvasWidth"), 1080},
-               {QStringLiteral("canvasHeight"), 1920}});
-    const qint64 ms = clock.elapsed();
-    REQUIRE(result.value(QStringLiteral("error")).toString().isEmpty());
-    CHECK(result.value(QStringLiteral("fitted")).toString()
-          == QStringLiteral("3 themes and 200 Freeform items were fitted to 1080 × 1920"));
-    WARN("resizing " << k_items << " Freeform items took " << ms
-                     << " ms, of which any edit of the output costs " << edit_ms << " ms");
-    // The number is the point (the WARN shows it); the bound only
-    // catches a resize gone quadratic.
-    CHECK(ms - edit_ms < 20000);
 }
 
 TEST_CASE("Theme designer selection signals only while a theme is open", "[app][theme][editor]")

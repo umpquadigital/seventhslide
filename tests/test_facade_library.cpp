@@ -1064,44 +1064,6 @@ TEST_CASE("SessionFacade service-level themeMap round-trip", "[app][service_sett
     REQUIRE(facade.library()->updateService(99999, {{QStringLiteral("themeMap"), theme_map}}) == refusal::service_gone());
 }
 
-TEST_CASE("SessionFacade round-trips the title-slide switch", "[app][title]")
-{
-    // show_title_slides is a text theme key: it has to come through the style
-    // filter that drops geometry and background keys.
-    MemoryFacade facade;
-
-    const auto created = facade.library_show().themes()->create(
-        QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Titles"));
-    const auto tid = created.value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(tid.isEmpty());
-
-    // A new theme starts with title slides on.
-    QVariantMap style = created.value(QStringLiteral("style")).toMap();
-    REQUIRE(style.value(QStringLiteral("show_title_slides"), true).toBool());
-
-    style.insert(QStringLiteral("show_title_slides"), false);
-    REQUIRE(facade.library_show()
-                .themes()->update_theme(QStringLiteral("Main"), QStringLiteral("song"), tid,
-                             QStringLiteral("Titles"), seventhslide::app::to_json(QVariant(style)), QString())
-                .isEmpty());
-
-    const auto off = facade.library_show().themes()->theme_map(QStringLiteral("Main"), QStringLiteral("song"), tid);
-    REQUIRE(off.value(QStringLiteral("style")).toMap()
-                .value(QStringLiteral("show_title_slides"))
-                .toBool()
-            == false);
-
-    style.insert(QStringLiteral("show_title_slides"), true);
-    REQUIRE(facade.library_show()
-                .themes()->update_theme(QStringLiteral("Main"), QStringLiteral("song"), tid,
-                             QStringLiteral("Titles"), seventhslide::app::to_json(QVariant(style)), QString())
-                .isEmpty());
-    const auto on = facade.library_show().themes()->theme_map(QStringLiteral("Main"), QStringLiteral("song"), tid);
-    REQUIRE(on.value(QStringLiteral("style")).toMap()
-                .value(QStringLiteral("show_title_slides"))
-                .toBool());
-}
-
 TEST_CASE("importSongs takes every song format and says what it could not", "[app]")
 {
     MemoryFacade facade;
