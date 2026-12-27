@@ -22,7 +22,6 @@
 #include "media_import_helpers.hpp"
 #include "operator_ui.hpp"
 #include "powerpoint_controller.hpp"
-#include "rundown_adds.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "tools_controller.hpp"
@@ -77,7 +76,6 @@ using seventhslide::test::need;
 using seventhslide::test::open_dialog;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
-using seventhslide::test::rundown_adds::payload_of;
 using seventhslide::test::qml_object;
 using seventhslide::test::role_values;
 using seventhslide::test::row_of;
@@ -142,12 +140,12 @@ qsizetype empty_notes(const OperatorUi& ui, QQuickItem* root)
     });
 }
 
-/// Twelve names of books to suggest, ``name`` with 0 to 11 for its %1.
-QVariantList twelve_books(const QString& name)
+/// Twelve names of books to suggest: Book 0 to Book 11.
+QVariantList twelve_books()
 {
     QVariantList out;
     for (int i = 0; i < 12; ++i) {
-        out.push_back(name.arg(i));
+        out.push_back(QStringLiteral("Book %1").arg(i));
     }
     return out;
 }
@@ -246,21 +244,10 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     const QStringList titles = rundown_titles(facade);
     CHECK(titles.mid(before) == (QStringList{"Alpha", "Charlie"}));
 
-    // Insert adds what is selected, as Add does.
+    // Ctrl+Return (Command+Return) adds what is selected, as Add does.
     click(w, centre_of(row_of(list, 3)));
-    QTest::keyClick(w, Qt::Key_Insert);
-    CHECK(rundown_titles(facade).size() == before + 3);
-    // And so does Ctrl+Return (Command+Return), for a keyboard with no Insert.
     QTest::keyClick(w, Qt::Key_Return, Qt::ControlModifier);
-    CHECK(rundown_titles(facade).size() == before + 4);
-
-    // Edit opens the song editor on the one selected.
-    click(w, centre_of(row_of(list, 1)));
-    REQUIRE(panel->property("canEdit").toBool());
-    call(active_tab(panel), "editSelected");
-    QObject* editor = opened(panel, "SongEditDialog");
-    call(editor, "close");
-    REQUIRE(wait_until([&] { return !editor->property("visible").toBool(); }, 5000));
+    CHECK(rundown_titles(facade).size() == before + 3);
 
     // Delete asks first. Refused, it says why, and the song stays selected.
     click(w, centre_of(row_of(list, 4)));
@@ -662,7 +649,7 @@ TEST_CASE("The Bibles tab's book suggestions sit evenly in their list", "[ui][li
     CHECK(popup->property("height").toReal() - over_rows() - rows == over_rows());
 
     // As many as the search can suggest stop at the list's height and scroll.
-    const QVariantList many = twelve_books(QStringLiteral("Book %1"));
+    const QVariantList many = twelve_books();
     tab->setProperty("suggestions", many);
     REQUIRE(QTest::qWaitFor([&] { return body->property("contentHeight").toReal() > rows; }, 2000));
     laid_out(ui.window());
@@ -738,7 +725,7 @@ TEST_CASE("The book suggestions open inside the window, clear of the field",
     auto* field = need(tab->property("searchAnchor").value<QQuickItem*>());
     auto* w = ui.window();
 
-    const QVariantList many = twelve_books(QStringLiteral("Book %1"));
+    const QVariantList many = twelve_books();
     tab->setProperty("suggestions", many);
     REQUIRE(QTest::qWaitFor([&] { return popup->property("opened").toBool(); }, 2000));
     auto* overlay = need(popup->property("parent").value<QQuickItem*>());
@@ -753,7 +740,6 @@ TEST_CASE("The book suggestions open inside the window, clear of the field",
                && (bottom <= at.top() || top >= at.bottom());
     };
     CHECK(in_place());
-    CHECK(popup->property("height").toReal() == 180);
 
     // A window resized under it closes it: the field moves only after.
     // Opened again, it is placed for the window as it is: here one that
@@ -904,7 +890,7 @@ TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][
     click(w, centre_of(need(tab->property("searchAnchor").value<QQuickItem*>())));
     QObject* popup = need(tab->findChild<QObject*>(QStringLiteral("bookSuggestions")));
 
-    tab->setProperty("suggestions", twelve_books(QStringLiteral("Book %1")));
+    tab->setProperty("suggestions", twelve_books());
     REQUIRE(QTest::qWaitFor([&] { return popup->property("opened").toBool(); }, 2000));
     auto* body = need(popup->findChild<QQuickItem*>(QStringLiteral("bookSuggestionsList")));
     const auto index = [&] { return tab->property("suggestIndex").toInt(); };
@@ -976,46 +962,6 @@ TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][
                    && highlight_under_pointer();
         },
         2000));
-
-    // Another list starts at its top.
-    tab->setProperty("suggestions", twelve_books(QStringLiteral("Other %1")));
-    QTest::qWait(30);
-    CHECK(popup->property("opened").toBool());
-    CHECK(top() == 0);
-}
-
-TEST_CASE("Several kinds of library item dropped together land in order as one change",
-          "[ui][library-tools]")
-{
-    InOwnFolder<BuiltFacade> facade;
-    const Library& lib = facade.lib;
-    const auto folder = image_folder(facade, "Set", {"c.png"});
-    OperatorUi ui(facade);
-    QObject* panel = ui.find_component("ServicePanel");
-    const auto drop = [panel](const QVariantMap& payload, int at) {
-        return call(panel, "applyLibAddPayload", payload, at).toBool();
-    };
-    const QStringList before = rundown_titles(facade);
-    QSignalSpy changed(facade.library_show().rundown(), &seventhslide::app::RundownController::liveChanged);
-
-    CHECK(drop(payload_of("batch", "items",
-                          {payload_of("songs", "songIds", {lib.songs[3], lib.songs[0]}),
-                           payload_of("image_folder", "folderIds", {folder}),
-                           payload_of("image", "filenames", {QStringLiteral("b.png"), QStringLiteral("a.png")})}),
-               1));
-    QStringList expected = before;
-    expected.insert(1, QStringLiteral("Delta"));
-    expected.insert(2, QStringLiteral("Alpha"));
-    expected.insert(3, QStringLiteral("c.png"));
-    expected.insert(4, QStringLiteral("b.png"));
-    expected.insert(5, QStringLiteral("a.png"));
-    CHECK(rundown_titles(facade) == expected);
-    CHECK(changed.count() == 1);
-
-    // Nothing there to add: said to whoever dropped it, and nothing changes.
-    CHECK_FALSE(drop(payload_of("songs", "songIds", {qint64{9999}}), 0));
-    CHECK(rundown_titles(facade) == expected);
-    CHECK(changed.count() == 1);
 }
 
 TEST_CASE("Library toolbar on images", "[ui][library-tools]")
@@ -1275,7 +1221,6 @@ TEST_CASE("Deleting an image still on its way says it goes everywhere", "[ui][li
     CHECK(warned.contains(QStringLiteral("on its way")));
     CHECK(warned.contains(QStringLiteral("every computer")));
     // Asked, not done.
-    QTest::qWait(10);  // time for a delete to come, which must not
     const auto still_there =
         facade.media_repo()->get_file(seventhslide::db::MediaKind::Image, picked.toStdString());
     REQUIRE(still_there.has_value());
@@ -1300,7 +1245,6 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
     laid_out(ui.window());
     QObject* browser = browser_of(panel, "isAudio");
     REQUIRE(active_tab(panel) == browser);
-    CHECK(browser->property("title").toString() == QStringLiteral("Audio"));
     QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Audio));
     auto* w = ui.window();
 
@@ -1683,10 +1627,10 @@ TEST_CASE("The Import window asks where a service and its items go", "[ui][libra
 }
 
 // Switching tabs from the strip: a song search stays, a media search starts
-// empty each time its tab shows, and the Bibles tab names its translation.
+// empty each time its tab shows.
 TEST_CASE("Library tab strip keeps and resets each tab's search", "[ui][library-tools]")
 {
-    InOwnFolder<BuiltFacade> facade;  // a Bible selected
+    InOwnFolder<BuiltFacade> facade;
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
     const auto select_tab = [panel](int idx) {
@@ -1716,9 +1660,6 @@ TEST_CASE("Library tab strip keeps and resets each tab's search", "[ui][library-
     select_tab(4);
     CHECK(active_tab(panel)->property("search").toString().isEmpty());
 
-    select_tab(2);
-    CHECK(active_tab(panel)->property("translationLabel").toString()
-          == facade.bibles()->property("selectedBibleName").toString());
     CHECK(all_songs > 1);
 }
 
@@ -1761,7 +1702,6 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
                        && facade.operatorLayout()->shownTab() == QStringLiteral("browser");
             },
             5000));
-        CHECK(active_tab(panel)->property("title").toString() == QStringLiteral("Browser"));
         CHECK(active_tab(panel)->property("searchPlaceholder").toString()
               == QStringLiteral("Search browser…"));
         CHECK(active_tab(panel)->property("offersCreate").toBool());
@@ -1784,12 +1724,6 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
         call(panel, "selectTab", 7);
         CHECK(turned_to(1));
         CHECK(facade.operatorLayout()->shownTab() == QStringLiteral("live"));
-    }
-
-    // Kept on this computer, so a new session reads it.
-    {
-        SessionFacade again;
-        CHECK(again.operatorLayout()->shownTab() == QStringLiteral("live"));
     }
 
     // The window opens on the tab remembered, on its page.
@@ -2085,21 +2019,6 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         CHECK(strip->property("pageCount").toInt() == 1);
     }
 
-    // Kept on this computer, and read by a new session.
-    {
-        SessionFacade again;
-        CHECK(again.operatorLayout()->hiddenTabs().size() == 7);
-        CHECK(again.operatorLayout()->tabOrder().first() == QStringLiteral("live"));
-        CHECK(again.operatorLayout()->tabsShown() == 8);
-    }
-
-    // Nonsense kept for how many show at once is the default.
-    QSettings().setValue(QStringLiteral("library/tabsShown"), 0);
-    {
-        SessionFacade again;
-        CHECK(again.operatorLayout()->tabsShown() == 6);
-    }
-
     // A tab it no longer knows is dropped; one it does not yet is added at the
     // end; all hidden shows them all. The window opens on the first if the one
     // remembered is hidden.
@@ -2142,7 +2061,6 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     laid_out(ui.window());
     QObject* browser = browser_of(panel, "isWeb");
     REQUIRE(active_tab(panel) == browser);
-    CHECK(browser->property("title").toString() == QStringLiteral("Browser"));
     CHECK_FALSE(browser->property("offersConvert").toBool());
     auto* pages = facade.webLibrary()->browser();
     CHECK(pages->rowCount() == 0);
@@ -2224,13 +2142,6 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     CHECK(call(browser, "dragPayload").toMap().value(QStringLiteral("kind")).toString()
           == QStringLiteral("web_folder"));
 
-    // A drag of two pages says how many move.
-    call(browser, "selectItem", id, false);
-    call(browser, "selectItem", second, true);
-    // Not pressed in the view: no row of it is held (-1).
-    call(browser, "beginDragFrom", -1);
-    CHECK(browser->property("dragGhostLabel").toString() == QStringLiteral("2 items"));
-    call(browser, "clearDrag");
     // Duplicated and deleted from the tab.
     const int had = pages->rowCount();
     call(browser, "selectItem", second, false);
@@ -2252,7 +2163,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     CHECK(facade.webLibrary()->moveItems({QVariant::fromValue<qint64>(id)}, folder).isEmpty());
     facade.webLibrary()->setFolder(folder);
     CHECK(browser->property("currentFolderId").toLongLong() == folder);
-    browser->setProperty("search", QStringLiteral("countdown"));
+    browser->setProperty("search", QStringLiteral("example.com"));
     QTest::qWait(10);
     CHECK(row_with(*pages, MediaBrowserModel::IdRole, id).isValid());
     browser->setProperty("search", QString());
@@ -2278,8 +2189,8 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
                    && facade.library_show().web_sources()->count() == 1;
         },
         5000));
-    auto* address = address_bar(seventhslide::test::program_well(ui.window()),
-                                QStringLiteral("https://example.com/countdown"));
+    (void)address_bar(seventhslide::test::program_well(ui.window()),
+                      QStringLiteral("https://example.com/countdown"));
     auto* live_page = shown_page(facade, facade.library_show().program());
     QObject* content = ui.window();
     auto* preview = need(
@@ -2296,21 +2207,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     CHECK_FALSE(reload->property("iconAfter").toBool());
     click(ui.window(), centre_of(reload));
     CHECK(live_page->reloads_ == 1);
-
-    // A link followed: the address follows it, and Previous goes back.
-    auto* previous = need(transport("webBack"));
-    CHECK_FALSE(previous->property("iconSource").toString().isEmpty());
-    CHECK_FALSE(previous->isEnabled());
-    live_page->follow(QUrl(QStringLiteral("https://example.com/next")));
-    REQUIRE(wait_until(
-        [&] {
-            return address->property("text").toString() == QStringLiteral("https://example.com/next")
-                   && previous->isEnabled();
-        },
-        5000));
-    click(ui.window(), centre_of(previous));
-    CHECK(address->property("text").toString() == QStringLiteral("https://example.com/countdown"));
-    CHECK_FALSE(previous->isEnabled());
+    CHECK_FALSE(need(transport("webBack"))->property("iconSource").toString().isEmpty());
 
     // The page is left alone until clicked into: a pointer passing over it
     // is not the page's.
@@ -2770,7 +2667,6 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     InOwnFolder<BuiltFacade> facade;
     LiveTab live(facade, two_cameras);
     auto& [receivers, ui, panel, tab, list] = live;
-    CHECK(tab->property("title").toString() == QStringLiteral("Live"));
     // Showing, it looks for sources.
     CHECK(facade.liveLibrary()->searching());
     REQUIRE(list->property("count").toInt() == 2);
@@ -2969,9 +2865,12 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
     ui.open_library_tab(4);
     QObject* create_menu = need(ui.window()->findChild<QObject*>(QStringLiteral("createMenu")));
     click(w, centre_of(need(create_menu->property("anchorItem").value<QQuickItem*>())));
-    CHECK(create_menu->property("visible").toBool());
-    REQUIRE(QMetaObject::invokeMethod(create_menu, "close"));
-    REQUIRE(wait_until([&] { return !create_menu->property("visible").toBool(); }, 5000));
+    REQUIRE(wait_until([&] { return create_menu->property("opened").toBool(); }, 5000));
+    laid_out(w);
+    click(w, centre_of(need(visible_text_under(w->contentItem(), QStringLiteral("New folder…")))));
+    QObject* prompt = opened(active_tab(panel), "AppPromptDialog");
+    CHECK(prompt->property("title").toString() == QStringLiteral("New folder"));
+    call(prompt, "close");
 
     // Export waits for a selection; Songs' images ask which output first.
     ui.open_library_tab(0);

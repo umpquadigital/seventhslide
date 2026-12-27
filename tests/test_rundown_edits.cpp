@@ -322,8 +322,8 @@ TEST_CASE("A library add is one write and one reading of the rundown", "[app][ru
 
     SECTION("at a place, in order")
     {
-        CHECK(t.rundown.addPayload(pictures({"B", "C", "D"}), 1));
-        CHECK(t.titles() == "A B C D Z ");
+        CHECK(t.rundown.addPayload(pictures({"C", "B", "D"}), 1));
+        CHECK(t.titles() == "A C B D Z ");
         CHECK(t.adds == 1);
         CHECK(changed.count() == 1);
     }
