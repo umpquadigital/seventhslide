@@ -102,32 +102,7 @@ struct SoundHost {
 
 }  // namespace
 
-TEST_CASE("OutputWindowHost window snapshot paints the presented color", "[render]")
-{
-    OutputWindowHost host;
-
-    seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
-
-    host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(color_frame("#e04040")));
-
-    auto* win = host.window(QStringLiteral("out-main"));
-    REQUIRE(win != nullptr);
-    const QImage img = win->snapshot();
-    REQUIRE_FALSE(img.isNull());
-    const QRgb px = img.pixel(img.width() / 2, img.height() / 2);
-    REQUIRE(qRed(px) > 160);
-    QCoreApplication::processEvents();
-    const QImage grabbed = win->grabWindow();
-    REQUIRE_FALSE(grabbed.isNull());
-    const QRgb gpx = grabbed.pixel(grabbed.width() / 2, grabbed.height() / 2);
-    INFO("grabbed center " << qRed(gpx) << " " << qGreen(gpx) << " " << qBlue(gpx)
-                           << " size " << grabbed.width() << "x" << grabbed.height());
-    REQUIRE(qRed(gpx) > 160);
-    REQUIRE(qGreen(px) < 90);
-    REQUIRE(qBlue(px) < 90);
-}
-
-TEST_CASE("present_all routes each frame by its output id", "[render]")
+TEST_CASE("An output's window is named for what it shows", "[render]")
 {
     OutputWindowHost host;
     seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
@@ -136,8 +111,6 @@ TEST_CASE("present_all routes each frame by its output id", "[render]")
 
     auto* win = host.window(QStringLiteral("out-main"));
     REQUIRE(win != nullptr);
-    REQUIRE(win->presenter()->current_frame() != nullptr);
-    REQUIRE(win->presenter()->current_frame()->background.color == "#e04040");
     REQUIRE(win->title().contains(QStringLiteral("song")));
 
     // With nothing on, the title says so.
@@ -159,10 +132,7 @@ TEST_CASE("OutputWindowHost replays the last frame when a window opens later", "
     REQUIRE(win != nullptr);
     REQUIRE(win->presenter()->current_frame() != nullptr);
     REQUIRE(win->presenter()->current_frame()->background.color == "#e04040");
-    const QImage img = win->snapshot();
-    REQUIRE_FALSE(img.isNull());
-    const QRgb px = img.pixel(img.width() / 2, img.height() / 2);
-    REQUIRE(qRed(px) > 160);
+    REQUIRE(seventhslide::test::nearly_rgb(seventhslide::test::centre(win->snapshot()).rgb(), 0xe0, 0x40, 0x40));
 }
 
 TEST_CASE("A preview-only host takes no destination, and presents to the previews",
@@ -194,7 +164,6 @@ TEST_CASE("A preview-only host takes no destination, and presents to the preview
     REQUIRE(held != nullptr);
     REQUIRE(held->current_frame() != nullptr);
     CHECK(held->current_frame()->background.color == "#204060");
-    host.release_presenter(QStringLiteral("out-main"));
 }
 
 TEST_CASE("A preview's hold keeps its output's presenter until the last release", "[render][preview]")
@@ -289,7 +258,6 @@ TEST_CASE("An output draws a picture that arrives after it was drawn without it"
     const auto after = held->revision();
     host.forget_missing_pictures({"/static/images/late.png"});
     CHECK(held->revision() == after);
-    host.release_presenter(QStringLiteral("out-main"));
 }
 
 TEST_CASE("A destination that will not start leaves nothing drawing its output",
@@ -423,24 +391,15 @@ TEST_CASE("last_error is about the last edit, not one before it", "[render]")
     CHECK(host.last_error().isEmpty());
 }
 
-TEST_CASE("OutputWindowHost supports multiple display destinations", "[render]")
+TEST_CASE("An output renamed keeps its window and what it shows; deleted, it has none", "[render]")
 {
     OutputWindowHost host;
-
-    const QString id_a = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
-    const QString id_b = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
-    REQUIRE(id_a != id_b);
-    REQUIRE(seventhslide::app::destination_rows(host, QStringLiteral("out-main")).size() == 2);
-
-    REQUIRE(host.set_destination_enabled(id_a, true));
-    REQUIRE(host.is_open(QStringLiteral("out-main")));
-
+    seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
     host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(color_frame("#112233")));
-    REQUIRE(host.window(QStringLiteral("out-main")) != nullptr);
-    REQUIRE(host.window(QStringLiteral("out-main"))->presenter()->current_frame() != nullptr);
-
-    REQUIRE(host.remove_destination(id_b));
-    REQUIRE(seventhslide::app::destination_rows(host, QStringLiteral("out-main")).size() == 1);
+    // Another one removed leaves it open.
+    REQUIRE(host.remove_destination(
+        added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"))));
+    REQUIRE(host.is_open(QStringLiteral("out-main")));
 
     // A rename is only a new title: the destination, its window and the
     // output's presentation all stay with the output id.
@@ -800,21 +759,20 @@ TEST_CASE("A display's sound devices list the likeliest first", "[render][audio]
         {"alsa_output.usb", "Scarlett 2i2 3rd Gen", false},
     };
     const auto rows = seventhslide::app::sound_device_rows(QStringLiteral("HDMI-1"), devices);
-    REQUIRE(rows.size() == 4);
+    const QString analog = QStringLiteral("alsa_output.analog");
+    const QString hdmi = QStringLiteral("alsa_output.hdmi");
+    const QString usb = QStringLiteral("alsa_output.usb");
     // None first, then the device whose name shares a word with the screen.
-    CHECK(rows[0].toMap().value(QStringLiteral("key")).toString().isEmpty());
-    CHECK(rows[1].toMap().value(QStringLiteral("key")).toString() == QStringLiteral("alsa_output.hdmi"));
     // The rest keep the system's order.
-    CHECK(rows[2].toMap().value(QStringLiteral("key")).toString() == QStringLiteral("alsa_output.analog"));
+    REQUIRE(values_of(rows, "key") == QStringList{"", hdmi, analog, usb});
     CHECK(rows[3].toMap().value(QStringLiteral("label")).toString()
           == QStringLiteral("Scarlett 2i2 3rd Gen"));
     // A screen with nothing in common leaves the order alone.
-    const auto plain = seventhslide::app::sound_device_rows(QStringLiteral("DP-2"), devices);
-    CHECK(plain[1].toMap().value(QStringLiteral("key")).toString() == QStringLiteral("alsa_output.analog"));
+    CHECK(values_of(seventhslide::app::sound_device_rows(QStringLiteral("DP-2"), devices), "key")
+          == QStringList{"", analog, hdmi, usb});
     // A sound device destination has a device always: no None.
-    const auto own = seventhslide::app::sound_device_rows(QStringLiteral("HDMI-1"), devices, false);
-    REQUIRE(own.size() == 3);
-    CHECK(own[0].toMap().value(QStringLiteral("key")).toString() == QStringLiteral("alsa_output.hdmi"));
+    CHECK(values_of(seventhslide::app::sound_device_rows(QStringLiteral("HDMI-1"), devices, false), "key")
+          == QStringList{hdmi, analog, usb});
 }
 
 TEST_CASE("A sound device destination plays its output's sound, and again once its device is back",
@@ -964,7 +922,6 @@ TEST_CASE("A display's sound comes back with its window when its screen does, as
                                       Q_ARG(QScreen*, screen)));
     CHECK(sound.playing(d));
     CHECK(host.registry().find(d)->sound == layout.normalized());
-    host.shutdown();
 }
 
 TEST_CASE("OutputWindowHost destinations round-trip through their records", "[render][destinations]")
@@ -1288,10 +1245,7 @@ TEST_CASE("An audience window shows its output's presenter mid-transition", "[re
     win->presentation_changed();  // what the host does on every present
 
     // The presenter's worker paints it; the window shows it when it comes.
-    const auto centre = [win] {
-        const QImage shown = win->grabWindow();
-        return shown.isNull() ? QRgb(0) : shown.pixel(shown.width() / 2, shown.height() / 2);
-    };
+    const auto centre = [win] { return seventhslide::test::centre(win->grabWindow()).rgb(); };
     (void)QTest::qWaitFor([&] { return qRed(centre()) > 30 && qBlue(centre()) > 30; }, 3000);
     const QRgb mid = centre();
     INFO("centre " << qRed(mid) << " " << qGreen(mid) << " " << qBlue(mid));

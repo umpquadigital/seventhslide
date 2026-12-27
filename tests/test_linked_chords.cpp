@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "linked_chords.hpp"
+#include "row_values.hpp"
 
 #include <QString>
 #include <QStringList>
@@ -62,10 +63,7 @@ TEST_CASE("A chord at a cue's end sits before the line break after it", "[app][f
     const QVariantList cues{cue(5, 0, {chord(5, "G")}), cue(3, 0, {chord(0, "C"), chord(2, "D")})};
     const QString draft = QStringLiteral("Grace\nhow");
     const auto placed = lc::places(cues, draft);
-    REQUIRE(placed.size() == 3);
-    CHECK(placed.at(0).toMap().value(QStringLiteral("pos")) == 5);
-    CHECK(placed.at(1).toMap().value(QStringLiteral("pos")) == 6);
-    CHECK(placed.at(2).toMap().value(QStringLiteral("pos")) == 8);
+    REQUIRE(seventhslide::test::values_of(placed, "pos") == QStringList{"5", "6", "8"});
     CHECK(placed.at(2).toMap().value(QStringLiteral("chord")) == QStringLiteral("D"));
 }
 
