@@ -120,15 +120,7 @@ QString picked_chip(const QObject& state)
 /// The repeater that makes the chips of song editor ``dialog``'s play order.
 QQuickItem* chip_repeater(QObject* dialog)
 {
-    auto* chips = need(need_qml_object(dialog, "SongTitleOrder")->property("chips").value<QQuickItem*>());
-    QQuickItem* repeater = nullptr;
-    for (QQuickItem* child : chips->childItems()) {
-        if (child->inherits("QQuickRepeater")) {
-            repeater = child;
-        }
-    }
-    REQUIRE(repeater != nullptr);
-    return repeater;
+    return need(need_qml_object(dialog, "SongTitleOrder")->property("chipRepeater").value<QQuickItem*>());
 }
 
 /// Shows the Details page's list ``name`` ("Authors", "Songbooks"), by a
@@ -208,15 +200,11 @@ TEST_CASE("The song editor saves edits made in both lyric views", "[ui][song-edi
     call(state, "setLyricsMode", QStringLiteral("guided"));
     QTest::qWait(20);
     REQUIRE(state->property("verses").toList().size() == 2);
-    call(dialog, "save");
-    INFO("error: " << state->property("errorText").toString().toStdString());
 
-    const auto saved = facade.library()->getSong(id);
-    CHECK(saved.value(QStringLiteral("title")).toString() == QStringLiteral("Amazing Grace (2)"));
-    CHECK(saved.value(QStringLiteral("lyrics")).toString().contains(QStringLiteral("My chains are gone")));
-    CHECK(saved.value(QStringLiteral("verseOrder")).toString().toLower()
-          == QStringLiteral("v1 c1 v1"));
-    CHECK_FALSE(dialog->property("open").toBool());
+    const auto saved = saved_song(facade, dialog, state, id);
+    CHECK(saved.title == "Amazing Grace (2)");
+    CHECK(saved.lyrics.find("My chains are gone") != std::string::npos);
+    CHECK(saved.verse_order == "V1 C1 V1");
 }
 
 // A new song starts empty, whatever the editor showed before. It is not made
@@ -383,9 +371,6 @@ TEST_CASE("A verse moved or removed in the song editor shows its own words to ty
                                           Q_ARG(int, text->property("length").toInt()),
                                           Q_ARG(QString, typed)));
     };
-    const auto saved_lyrics = [&] {
-        return facade.library()->getSong(id).value(QStringLiteral("lyrics")).toString();
-    };
 
     // Verse 2 picked; verse 1 dragged, not clicked, into the place after
     // verse 2, which is verse 2's place, so the picked place stays the same.
@@ -398,11 +383,9 @@ TEST_CASE("A verse moved or removed in the song editor shows its own words to ty
     CHECK(shows(QStringLiteral("Amazing grace")));
     CHECK(picked_chip(*state) == QStringLiteral("V1"));
     type_at_end(QStringLiteral("!"));
-    call(dialog, "save");
-    CHECK_FALSE(dialog->property("open").toBool());
-    CHECK(saved_lyrics().contains(QStringLiteral("---[Verse:1]---\nAmazing grace!\n")));
-    CHECK(saved_lyrics().contains(QStringLiteral("---[Verse:2]---\nHow sweet the sound\n")));
-    CHECK_FALSE(saved_lyrics().contains(QStringLiteral("How sweet the sound!")));
+    std::string lyrics = saved_song(facade, dialog, state, id).lyrics;
+    CHECK(lyrics.find("---[Verse:1]---\nAmazing grace!\n") != std::string::npos);
+    CHECK(lyrics.find("---[Verse:2]---\nHow sweet the sound\n") != std::string::npos);
 
     // Verse 2, now first, removed while picked: verse 1 comes to its place.
     call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
@@ -414,12 +397,10 @@ TEST_CASE("A verse moved or removed in the song editor shows its own words to ty
     type_at_end(QStringLiteral("!"));
     // The order no longer plays the removed verse, so the song can be saved.
     REQUIRE(state->setProperty("orderChips", QVariantList{"V1", "V3"}));
-    call(dialog, "save");
-    INFO("error: " << state->property("errorText").toString().toStdString());
-    CHECK_FALSE(dialog->property("open").toBool());
-    CHECK(saved_lyrics().contains(QStringLiteral("---[Verse:1]---\nAmazing grace!!\n")));
-    CHECK_FALSE(saved_lyrics().contains(QStringLiteral("How sweet the sound")));
-    CHECK(saved_lyrics().contains(QStringLiteral("---[Verse:3]---\nThat saved a wretch")));
+    lyrics = saved_song(facade, dialog, state, id).lyrics;
+    CHECK(lyrics.find("---[Verse:1]---\nAmazing grace!!\n") != std::string::npos);
+    CHECK(lyrics.find("How sweet the sound") == std::string::npos);
+    CHECK(lyrics.find("---[Verse:3]---\nThat saved a wretch") != std::string::npos);
 }
 
 // A verse removed gives its place to the one after it, the last one to the one
@@ -469,9 +450,8 @@ TEST_CASE("Words typed in the song editor stay when their verse is picked again"
     focused_words(dialog, state);
     type_text(ui.window(), QStringLiteral("c"));
     CHECK(state->property("draftContent").toString() == QStringLiteral("abcOne"));
-    call(dialog, "save");
-    CHECK(facade.library()->getSong(id).value(QStringLiteral("lyrics")).toString()
-          == QStringLiteral("---[Verse:1]---\nabcOne\n\n---[Verse:2]---\nTwo\n"));
+    CHECK(saved_song(facade, dialog, state, id).lyrics
+          == "---[Verse:1]---\nabcOne\n\n---[Verse:2]---\nTwo\n");
 }
 
 // Only typing changes a verse: not its scroll bar, there only for a long verse,
@@ -542,9 +522,8 @@ TEST_CASE("Words typed quickly in the song editor stay in their verse", "[ui][so
     type_in(QStringLiteral("abOne"), QStringLiteral("f"));
     call(state, "setSelectedVerseNumber", 2);
     type_text(ui.window(), QStringLiteral("g"));
-    call(dialog, "save");
-    CHECK(facade.library()->getSong(id).value(QStringLiteral("lyrics")).toString()
-          == QStringLiteral("---[Verse:2]---\nfgabOne\n\n---[Verse:1]---\ncdTwo\n\n---[Verse:3]---\neThree\n"));
+    CHECK(saved_song(facade, dialog, state, id).lyrics
+          == "---[Verse:2]---\nfgabOne\n\n---[Verse:1]---\ncdTwo\n\n---[Verse:3]---\neThree\n");
 }
 
 // Between a pick and its load the editor still shows the verse left: a key then
@@ -967,18 +946,14 @@ TEST_CASE("Every name prompt is the one prompt, its button saying what it does",
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
 
     OperatorUi ui(facade);
-    // The prompt showing: its title and its button.
-    const auto shown = [&]() -> std::pair<QString, QString> {
-        QObject* prompt = open_dialog(ui.window(), "AppPromptDialog");
-        if (prompt == nullptr) {
-            return {};
-        }
-        const std::pair<QString, QString> out{prompt->property("title").toString(),
-                                              prompt->property("acceptLabel").toString()};
+    using Shown = std::pair<QString, QString>;
+    // The dialog of ``type`` showing: its title and its button. It is closed again.
+    const auto shown = [&](const char* type = "AppPromptDialog") -> Shown {
+        QObject* prompt = need(open_dialog(ui.window(), type));
+        const Shown out{prompt->property("title").toString(), prompt->property("acceptLabel").toString()};
         call(prompt, "close");
         return out;
     };
-    using Shown = std::pair<QString, QString>;
 
     // A folder in the Library.
     QObject* panel = ui.find_component("LibraryPanel");
@@ -989,28 +964,18 @@ TEST_CASE("Every name prompt is the one prompt, its button saying what it does",
     // A song saved as a new Freeform item: a prompt of its own type.
     REQUIRE(QMetaObject::invokeMethod(panel, "requestSaveAsFreeform", Q_ARG(int, static_cast<int>(id)),
                                       Q_ARG(QString, QStringLiteral("Plain (edit)"))));
-    QObject* save_as = need(ui.built_component("SaveAsFreeformDialog"));
-    CHECK(save_as->property("open").toBool());
-    CHECK(save_as->property("title").toString() == QStringLiteral("Save as Freeform"));
-    CHECK(save_as->property("acceptLabel").toString() == QStringLiteral("Create"));
-    call(save_as, "close");
+    CHECK(shown("SaveAsFreeformDialog") == Shown{QStringLiteral("Save as Freeform"), QStringLiteral("Create")});
 
     // A divider in the service: a dialog of its own, to add one or edit it.
     QObject* service = ui.find_component("ServicePanel");
     call(service, "openDividerDialog");
     QObject* divider = need(ui.built_component("DividerDialog"));
-    const auto divider_shown = [&]() -> Shown {
-        CHECK(divider->property("open").toBool());
-        const Shown out{divider->property("title").toString(), divider->property("acceptLabel").toString()};
-        call(divider, "close");
-        return out;
-    };
-    CHECK(divider_shown() == Shown{QStringLiteral("Add divider"), QStringLiteral("Add")});
+    CHECK(shown("DividerDialog") == Shown{QStringLiteral("Add divider"), QStringLiteral("Add")});
     REQUIRE(facade.library_show().rundown()->addDivider(QStringLiteral("Welcome"), -1, {}));
     const auto& rows = facade.library_show().session().service_items();
     REQUIRE_FALSE(rows.empty());
     call(divider, "openToEdit", QVariant::fromValue<qint64>(*rows.back().item_id));
-    CHECK(divider_shown() == Shown{QStringLiteral("Edit divider"), QStringLiteral("Save")});
+    CHECK(shown("DividerDialog") == Shown{QStringLiteral("Edit divider"), QStringLiteral("Save")});
 
     // An arrangement of a song.
     const auto [dialog, state] = ui.open_song(id);
@@ -1405,16 +1370,10 @@ TEST_CASE("The song editor rewrites the chords from either view", "[ui][song-edi
 
     // Guided: what is typed in the open verse is kept, and the verse stays open.
     open();
-    QObject* editor = need_qml_object(dialog, "SongVerseEditor");
-    auto* text = need(editor->property("textEdit").value<QObject*>());
     REQUIRE(state->property("selectedVerse").toInt() == 0);
-    // The verse is loaded a turn of the event loop later, and typing before
-    // then is not taken.
-    REQUIRE(QTest::qWaitFor([&] { return !state->property("verseEditorLoading").toBool(); }, 5000));
-    REQUIRE(QMetaObject::invokeMethod(text, "insert", Q_ARG(int, text->property("length").toInt()),
-                                      Q_ARG(QString, QStringLiteral("s"))));
-    REQUIRE(QTest::qWaitFor(
-        [&] { return state->property("draftContent").toString().contains(QStringLiteral("graces")); }, 5000));
+    focused_words(dialog, state);
+    QTest::keyClick(ui.window(), Qt::Key_End);
+    type_text(ui.window(), QStringLiteral("s"));
     call(state, "rewriteChordsAsPlayed");
     QTest::qWait(30);
     CHECK(state->property("selectedVerse").toInt() == 0);
@@ -1756,7 +1715,6 @@ TEST_CASE("Ctrl+S in the song editor is its Save", "[ui][song-edit]")
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    REQUIRE(QTest::qWaitForWindowExposed(window));
     activate(window);
     const auto [dialog, state] = ui.open_song(id);
     QObject* shell = need_qml_object(dialog, "WindowShell");
@@ -1884,20 +1842,13 @@ TEST_CASE("The song editor saves theme chips", "[ui][song-edit]")
     auto* editor = need(state->property("themeMapEditor").value<QObject*>());
     // As a slot does when its picker closes: the new chip's song theme.
     call(editor, "setThemeId", output, QStringLiteral("song"), QStringLiteral("theme"), theme);
-    call(dialog, "save");
-    INFO("error: " << state->property("errorText").toString().toStdString());
 
-    const auto saved = facade.library()->getSong(id);
-    const auto map = saved.value(QStringLiteral("themeMap")).toMap();
-    const auto arrangements = map.value(QStringLiteral("arrangements")).toList();
+    const auto saved = saved_song(facade, dialog, state, id);
+    const auto& arrangements = saved.theme_map.at("arrangements");
     REQUIRE(arrangements.size() == 1);
-    const auto arrangement = arrangements.front().toMap();
-    CHECK(arrangement.value(QStringLiteral("order")).toString().toUpper()
-          == QStringLiteral("V1 TH1"));
-    CHECK(arrangement.value(QStringLiteral("chips")).toMap().value(QStringLiteral("TH1")).toMap()
-              .value(output).toMap().value(QStringLiteral("song")).toMap()
-              .value(QStringLiteral("theme")).toString()
-          == theme);
+    CHECK(arrangements.front().at("order") == "V1 TH1");
+    CHECK(arrangements.front().at("chips").at("TH1").at(output.toStdString()).at("song").at("theme")
+          == theme.toStdString());
 }
 
 // The play order is built by dragging: a verse row dropped on a chip's left
@@ -1935,9 +1886,7 @@ TEST_CASE("The song editor's play order follows verse and chip drags", "[ui][son
     CHECK(order() == QStringList{"V1", "C1", "C1"});
     CHECK_FALSE(state->property("chipDragActive").toBool());
 
-    call(dialog, "save");
-    CHECK(facade.library()->getSong(id).value(QStringLiteral("verseOrder")).toString().toLower()
-          == QStringLiteral("v1 c1 c1"));
+    CHECK(saved_song(facade, dialog, state, id).verse_order == "V1 C1 C1");
 }
 
 // A long order, so the strip of its chips can scroll.
