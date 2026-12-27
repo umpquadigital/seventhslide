@@ -106,19 +106,6 @@ QString why_not_written(const media::ConvertChoice& choice, const media::MediaPr
     return first_line(rest);
 }
 
-std::string_view kind_word(db::MediaKind kind)
-{
-    switch (kind) {
-    case db::MediaKind::Video:
-        return "video";
-    case db::MediaKind::Audio:
-        return "audio";
-    case db::MediaKind::Image:
-        break;
-    }
-    return "image";
-}
-
 } // namespace
 
 ConvertController::ConvertController(ToolsController& tools,
@@ -246,7 +233,7 @@ qint64 ConvertController::convertMedia(MediaKindQml::Kind kind,
     if (!mk) {
         return refuse(refusal::unknown_media_kind());
     }
-    const auto parsed = media::convert_choice_from_json(kind_word(*mk), to_json(choice));
+    const auto parsed = media::convert_choice_from_json(db::media_item_type(*mk), to_json(choice));
     if (!parsed) {
         return refuse(tr("That conversion is not one SeventhSlide offers."));
     }
