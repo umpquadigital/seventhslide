@@ -26,8 +26,7 @@ namespace fs = std::filesystem;
 #if defined(_WIN32)
 
 /// The script PowerShell runs. ``@SOURCE@`` and ``@OUT@`` are the paths in
-/// UTF-8 Base64, so nothing in a path can reach the script as code;
-/// ``@WIDTH@`` and ``@HEIGHT@`` are the slide box.
+/// UTF-8 Base64, so nothing in a path can reach the script as code.
 ///
 /// - A presentation already open in PowerPoint is refused (``SSOPEN``):
 ///   closing it after would close the operator's own window on it.
@@ -44,8 +43,8 @@ function Text($b64) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64Strin
 # Full and with backslashes, as PowerPoint names an open presentation.
 $source = [IO.Path]::GetFullPath((Text '@SOURCE@'))
 $out = [IO.Path]::GetFullPath((Text '@OUT@'))
-$boxW = @WIDTH@
-$boxH = @HEIGHT@
+$boxW = 1920
+$boxH = 1080
 $stop = [Console]::OpenStandardInput().ReadAsync((New-Object byte[] 1), 0, 1)
 $wasRunning = [bool](Get-Process -Name POWERPNT -ErrorAction SilentlyContinue)
 $failed = $false
@@ -138,8 +137,6 @@ std::optional<ToolJobSpec> export_job([[maybe_unused]] const fs::path& source,
     QString script = QString::fromUtf8(k_script);
     script.replace(QStringLiteral("@SOURCE@"), base64_utf8(source));
     script.replace(QStringLiteral("@OUT@"), base64_utf8(out_dir));
-    script.replace(QStringLiteral("@WIDTH@"), QString::number(k_slide_box_width));
-    script.replace(QStringLiteral("@HEIGHT@"), QString::number(k_slide_box_height));
     // -EncodedCommand takes the script whole, as UTF-16LE in Base64: no
     // script file, and nothing for the command line to quote.
     const QByteArray utf16(reinterpret_cast<const char*>(script.utf16()),

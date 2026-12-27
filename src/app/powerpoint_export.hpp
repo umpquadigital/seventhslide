@@ -8,9 +8,8 @@
 //
 // Windows only: PowerShell drives PowerPoint through COM, and each slide
 // shown in a slide show (hidden ones are left out) is exported as a PNG of
-// its own shape, as large as fits ``k_slide_box_width`` by
-// ``k_slide_box_height``. Elsewhere there is no PowerPoint to drive this way,
-// and nothing is offered.
+// its own shape, as large as fits 1920 by 1080 pixels. Elsewhere there is no
+// PowerPoint to drive this way, and nothing is offered.
 //
 // The job writes ``<n>.png`` for slide n into a folder of the caller's, and
 // prints ``SSSLIDE <i> <count>`` as it passes each slide. Stopped (its stdin
@@ -30,10 +29,6 @@ namespace seventhslide::app::powerpoint {
 
 /// The tool name its jobs run under: one export at a time.
 inline constexpr std::string_view k_tool = "powerpoint";
-
-/// The box a slide's picture fits, in pixels.
-inline constexpr int k_slide_box_width = 1920;
-inline constexpr int k_slide_box_height = 1080;
 
 /// PowerPoint is installed here, so it can be asked for slides.
 [[nodiscard]] bool installed();
