@@ -21,9 +21,6 @@ struct AudioEngine::Impl {
 
     ~Impl() { stop(); }
 
-    Impl(const Impl&) = delete;
-    Impl& operator=(const Impl&) = delete;
-
     /// One block of every show's mixer into ``listen``. On the clock's
     /// thread, or a caller's with no clock running.
     void mix(float* listen, std::size_t frames)

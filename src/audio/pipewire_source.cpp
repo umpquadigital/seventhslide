@@ -67,9 +67,6 @@ struct PipeWireSource::Impl {
 
     ~Impl() { close(); }
 
-    Impl(const Impl&) = delete;
-    Impl& operator=(const Impl&) = delete;
-
     /// PipeWire's data thread: fill the buffer it asks for.
     static void on_process(void* data)
     {
