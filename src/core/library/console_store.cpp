@@ -10,18 +10,25 @@ namespace {
 
 constexpr const char* k_preview_stacks = "preview_stacks";
 
-/// ``library_id``'s Preview stacks in the file's ``doc``.
-[[nodiscard]] StackIds preview_stacks_in(const nlohmann::json& doc, std::string_view library_id)
+/// The Preview stacks in ``lib``, a library's entry.
+[[nodiscard]] StackIds preview_stacks_in(const nlohmann::json& lib)
 {
     StackIds out;
-    const auto* lib = json::member(doc.at("libraries"), library_id);
-    if (lib == nullptr) {
-        return out;
-    }
-    for (auto& id : json::strings_or_empty(*lib, k_preview_stacks)) {
+    for (auto& id : json::strings_or_empty(lib, k_preview_stacks)) {
         if (!id.empty()) {
             out.insert(std::move(id));
         }
+    }
+    return out;
+}
+
+[[nodiscard]] nlohmann::json with_preview_stacks(const nlohmann::json& lib, const StackIds& ids)
+{
+    auto out = json::as_object(lib);
+    if (ids.empty()) {
+        out.erase(k_preview_stacks);
+    } else {
+        out[k_preview_stacks] = ids;
     }
     return out;
 }
@@ -35,39 +42,18 @@ ConsoleStore::ConsoleStore(const std::filesystem::path& data_dir)
 
 StackIds ConsoleStore::preview_stacks(std::string_view library_id) const
 {
-    const auto doc = read();
-    return doc ? preview_stacks_in(*doc, library_id) : StackIds{};
-}
-
-bool ConsoleStore::save_preview_stacks(nlohmann::json doc,
-                                       std::string_view library_id,
-                                       const StackIds& ids) const
-{
-    auto& libraries = doc.at("libraries");
-    auto& lib = libraries[library_id];
-    if (!lib.is_object()) {
-        lib = nlohmann::json::object();
-    }
-    if (ids.empty()) {
-        lib.erase(k_preview_stacks);
-    } else {
-        lib[k_preview_stacks] = ids;
-    }
-    if (lib.empty()) {
-        libraries.erase(library_id);
-    }
-    return write(doc);
+    return preview_stacks_in(entry(library_id).value_or(nullptr));
 }
 
 bool ConsoleStore::set_stack_preview(std::string_view library_id,
                                      std::string_view stack_id,
                                      bool on) const
 {
-    auto doc = read();
-    if (!doc) {
+    const auto lib = entry(library_id);
+    if (!lib) {
         return false;
     }
-    auto ids = preview_stacks_in(*doc, library_id);
+    auto ids = preview_stacks_in(*lib);
     const auto it = ids.find(stack_id);
     if (on == (it != ids.end())) {
         return true;
@@ -77,18 +63,18 @@ bool ConsoleStore::set_stack_preview(std::string_view library_id,
     } else {
         ids.erase(it);
     }
-    return save_preview_stacks(std::move(*doc), library_id, ids);
+    return set_entry(library_id, with_preview_stacks(*lib, ids));
 }
 
 bool ConsoleStore::keep_only_stacks(std::string_view library_id, const StackIds& stacks) const
 {
-    auto doc = read();
-    if (!doc) {
+    const auto lib = entry(library_id);
+    if (!lib) {
         return false;
     }
-    auto ids = preview_stacks_in(*doc, library_id);
+    auto ids = preview_stacks_in(*lib);
     const auto gone = std::erase_if(ids, [&](const std::string& id) { return !stacks.contains(id); });
-    return gone == 0 || save_preview_stacks(std::move(*doc), library_id, ids);
+    return gone == 0 || set_entry(library_id, with_preview_stacks(*lib, ids));
 }
 
 }  // namespace seventhslide::library

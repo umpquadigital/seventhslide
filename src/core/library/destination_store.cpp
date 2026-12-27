@@ -3,15 +3,15 @@
 #include "seventhslide/json/read.hpp"
 
 #include <string>
+#include <utility>
 
 namespace seventhslide::library {
 namespace {
 
-/// ``library_id``'s ids of outputs switched off, in ``doc``.
-[[nodiscard]] std::set<std::string, std::less<>> off_in(const nlohmann::json& doc,
-                                                        std::string_view library_id)
+/// The ids of outputs switched off in ``entry``, a library's.
+[[nodiscard]] std::set<std::string, std::less<>> off_in(const nlohmann::json& entry)
 {
-    const auto ids = json::strings_or_empty(doc.at("outputs_off"), library_id);
+    const auto ids = json::strings_in(entry);
     return {ids.begin(), ids.end()};
 }
 
@@ -25,12 +25,8 @@ DestinationStore::DestinationStore(const std::filesystem::path& data_dir)
 OutputDestinations DestinationStore::load(std::string_view library_id) const
 {
     OutputDestinations out;
-    const auto doc = read();
-    const auto* lib = doc ? json::member(doc->at("libraries"), library_id) : nullptr;
-    if (lib == nullptr || !lib->is_object()) {
-        return out;
-    }
-    for (const auto& [output_id, records] : lib->items()) {
+    const auto lib = json::as_object(entry(library_id).value_or(nullptr));
+    for (const auto& [output_id, records] : lib.items()) {
         if (records.is_array() && !records.empty()) {
             out.emplace(output_id, records);
         }
@@ -40,15 +36,11 @@ OutputDestinations DestinationStore::load(std::string_view library_id) const
 
 bool DestinationStore::save(std::string_view library_id, const OutputDestinations& outputs) const
 {
-    auto doc = read();
-    if (!doc) {
+    const auto kept = entry(library_id);
+    if (!kept) {
         return false;
     }
-    auto& libraries = doc->at("libraries");
-    auto& lib = libraries[library_id];
-    if (!lib.is_object()) {
-        lib = nlohmann::json::object();
-    }
+    auto lib = json::as_object(*kept);
     for (const auto& [output_id, records] : outputs) {
         if (records.is_array() && !records.empty()) {
             lib[output_id] = records;
@@ -56,10 +48,7 @@ bool DestinationStore::save(std::string_view library_id, const OutputDestination
             lib.erase(output_id);
         }
     }
-    if (lib.empty()) {
-        libraries.erase(library_id);
-    }
-    return write(*doc);
+    return set_entry(library_id, std::move(lib));
 }
 
 bool DestinationStore::remove_output(std::string_view library_id,
@@ -71,31 +60,21 @@ bool DestinationStore::remove_output(std::string_view library_id,
 
 std::set<std::string, std::less<>> DestinationStore::outputs_off(std::string_view library_id) const
 {
-    const auto doc = read();
-    return doc ? off_in(*doc, library_id) : std::set<std::string, std::less<>>{};
+    return off_in(entry(library_id, "outputs_off").value_or(nullptr));
 }
 
 bool DestinationStore::set_output_on(std::string_view library_id,
                                      std::string_view output_id,
                                      bool on) const
 {
-    auto doc = read();
-    if (!doc) {
+    const auto kept = entry(library_id, "outputs_off");
+    if (!kept) {
         return false;
     }
-    auto ids = off_in(*doc, library_id);
+    auto ids = off_in(*kept);
     const bool changed = on ? ids.erase(std::string(output_id)) > 0
                             : ids.insert(std::string(output_id)).second;
-    if (!changed) {
-        return true;
-    }
-    auto& off = doc->at("outputs_off");
-    if (ids.empty()) {
-        off.erase(library_id);
-    } else {
-        off[library_id] = ids;
-    }
-    return write(*doc);
+    return !changed || set_entry(library_id, ids, "outputs_off");
 }
 
 }  // namespace seventhslide::library

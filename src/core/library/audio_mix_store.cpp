@@ -110,22 +110,13 @@ AudioMixStore::AudioMixStore(const std::filesystem::path& data_dir)
 
 std::optional<LibraryMix> AudioMixStore::load(std::string_view library_id) const
 {
-    const auto doc = read();
-    const auto* lib = doc ? json::member(doc->at("libraries"), library_id) : nullptr;
-    if (lib == nullptr || !lib->is_object()) {
-        return std::nullopt;
-    }
-    return LibraryMix::from_json(*lib);
+    const auto lib = entry(library_id);
+    return lib && lib->is_object() ? std::optional(LibraryMix::from_json(*lib)) : std::nullopt;
 }
 
 bool AudioMixStore::save(std::string_view library_id, const LibraryMix& mix) const
 {
-    auto doc = read();
-    if (!doc) {
-        return false;
-    }
-    doc->at("libraries")[library_id] = mix.to_json();
-    return write(*doc);
+    return set_entry(library_id, mix.to_json());
 }
 
 }  // namespace seventhslide::library
