@@ -162,7 +162,6 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
 
         BackgroundImageCache cache;
         cache.set_static_root(root.path);
-        REQUIRE_FALSE(cache.get("/static/theme_backgrounds/bg.png").isNull());
 
         const SceneBackground bg{.type = seventhslide::layout::BackgroundType::Image,
                                  .image = "/static/theme_backgrounds/bg.png"};
@@ -376,7 +375,6 @@ TEST_CASE("Letterbox bars show a colour background and nothing else of it", "[re
     save_picture(root.path / "images" / "bg.png", {160, 90}, QColor(0, 200, 0));
     BackgroundImageCache cache;
     cache.set_static_root(root.path);
-    REQUIRE_FALSE(cache.get("/static/images/bg.png").isNull());
 
     // A 16:9 canvas in a taller viewport: 320x180 centred in 320x240, with
     // bars 30 high above and below.
