@@ -47,7 +47,6 @@ public:
     /// Sources' sound plays on ``mixer``'s stack strips; null leaves them
     /// silent (tests). ``mixer`` must outlive this.
     LiveSources(const session::Session& session, audio::Mixer* mixer, QObject* parent = nullptr);
-    ~LiveSources() override;
 
     /// How sources are received.
     void set_factory(LiveReceiverFactory factory);

@@ -18,8 +18,6 @@ LiveSources::LiveSources(const session::Session& session, audio::Mixer* mixer, Q
     connect(&routing_, &SourceRouting::framesChanged, this, &LiveSources::framesChanged);
 }
 
-LiveSources::~LiveSources() = default;
-
 void LiveSources::set_factory(LiveReceiverFactory factory)
 {
     factory_ = std::move(factory);

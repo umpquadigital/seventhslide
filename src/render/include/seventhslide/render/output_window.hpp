@@ -38,7 +38,6 @@ public:
     /// A window on the desktop with the system's frame, at ``geometry``
     /// (logical, its contents without the frame).
     OutputWindow(QString output_id, QString output_name, QRect geometry, QString destination_id);
-    ~OutputWindow() override;
 
     /// An ordinary window on the desktop rather than over a whole screen: it
     /// claims no screen, and is never moved or stacked by its host.

@@ -108,7 +108,6 @@ public:
     };
 
     explicit SignageMachinesController(OpenLibrary& library, QObject* parent = nullptr);
-    ~SignageMachinesController() override;
 
     [[nodiscard]] QVariantList all() const { return all_; }
     [[nodiscard]] bool editable() const;
