@@ -42,6 +42,7 @@ using seventhslide::model::ContentKind;
 using seventhslide::model::Transition;
 using seventhslide::model::TransitionType;
 namespace th = seventhslide::test;
+using seventhslide::test::bible_input;
 using seventhslide::test::element_text;
 using seventhslide::test::first_line_on;
 using seventhslide::test::input_for;
@@ -388,10 +389,8 @@ TEST_CASE("A passage's section tokens are its verses", "[scene][bible_ref]")
     auto design = th::design_of(oc);
     th::element_in(design.bible, "te_bible_ref").object.text = "{current-verse}|{next-verse-num}";
     th::use_design(oc, design);
-    auto in = input_for(ContentKind::Bible, {oc});
-    in.bible.chapter = 3;
     // Each verse fills more than half the box, so none share a slide.
-    in.bible.verses = {{16, words}, {17, words}};
+    const auto in = bible_input(3, {{16, words}, {17, words}}, {oc});
     const auto built = build_slides(in, measurer);
     const auto& rt = built.outputs.at(0);
     REQUIRE(rt.slide_count() >= 2);
@@ -408,9 +407,7 @@ TEST_CASE("build_scene_frame bible text and title bg override", "[scene]")
     OutputConfig oc = make_song_oc();
     seventhslide::test::set_look(oc, {{"show_bible_text", true}, {"bible_text_color", "#abcdef"}, {"bible_text_box_x", 50}});
 
-    auto in = input_for(ContentKind::Bible, {oc});
-    in.bible.chapter = 1;
-    in.bible.verses = {{1, "In the beginning"}, {2, "And the earth"}};
+    const auto in = bible_input(1, {{1, "In the beginning"}, {2, "And the earth"}}, {oc});
 
     const auto built = build_slides(in, measurer);
     REQUIRE_FALSE(built.outputs[0].slide_texts.empty());
@@ -440,9 +437,7 @@ TEST_CASE("bible verse numbers become themed superscript spans", "[scene][bible]
     OutputConfig oc = make_song_oc();
     seventhslide::test::set_look(oc, {{"show_bible_text", true}, {"show_bible_verse_numbers", true}, {"bible_main_font_size", 40}, {"bible_verse_font_size", 20}, {"bible_verse_color", "#ffcc00"}, {"bible_verse_valign", "super"}, {"bible_verse_margin_right_pct", 40}, {"bible_verse_font_bold", true}});
 
-    auto in = input_for(ContentKind::Bible, {oc});
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "For God so loved the world."}};
+    const auto in = bible_input(3, {{16, "For God so loved the world."}}, {oc});
 
     const auto built = build_slides(in, measurer);
     auto frame =
@@ -465,13 +460,8 @@ TEST_CASE("run-on bible verses style every citation on the slide", "[scene][bibl
     OutputConfig oc = make_song_oc();
     seventhslide::test::set_look(oc, {{"show_bible_text", true}, {"show_bible_verse_numbers", true}, {"bible_fluid_verses", true}, {"bible_text_box_width", 1600}, {"bible_text_box_height", 400}, {"bible_main_font_size", 40}, {"bible_verse_font_size", 20}});
 
-    auto in = input_for(ContentKind::Bible, {oc});
-    in.bible.chapter = 1;
-    in.bible.verses = {
-        {1, "In the beginning."},
-        {2, "See 3:16 here."},
-        {3, "It was good."},
-    };
+    const auto in = bible_input(
+        1, {{1, "In the beginning."}, {2, "See 3:16 here."}, {3, "It was good."}}, {oc});
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs[0].slide_texts.size() == 1);
@@ -567,9 +557,7 @@ TEST_CASE("An output that shows none of the passage names the verse the cursor i
     std::erase_if(design.bible, [](const auto& el) { return el.object.id == "te_bible_text"; });
     th::element_in(design.bible, "te_bible_ref").object.text = "{current-verse}|{next-verse-num}";
     th::use_design(oc, design);
-    auto in = input_for(ContentKind::Bible, {oc});
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "One"}, {17, "Two"}};
+    const auto in = bible_input(3, {{16, "One"}, {17, "Two"}}, {oc});
     const auto built = build_slides(in, measurer);
     const auto& rt = built.outputs.at(0);
     REQUIRE_FALSE(rt.theme.bible.shown);
@@ -1176,10 +1164,7 @@ TEST_CASE("Each slot of a theme carries its element's place in the stack onto th
 
     // A passage, and a song's title slide.
     {
-        auto in = input_for(ContentKind::Bible, {oc});
-        in.bible.chapter = 3;
-        in.bible.verses = {{16, "For God so loved"}};
-        const auto bible = first_frame(in);
+        const auto bible = first_frame(bible_input(3, {{16, "For God so loved"}}, {oc}));
         REQUIRE(bible.text.has_value());
         CHECK(bible.text->z == 8);
     }
@@ -1306,9 +1291,7 @@ TEST_CASE("An upcoming lines box in a Bible design shows the verses after the sl
         th::add_element(design.bible, make_element(ObjectType::Text, ElementBinding::Upcoming,
                                                    "te_next", {1920, 1080}));
         th::use_design(oc, design);
-        auto in = input_for(ContentKind::Bible, {oc});
-        in.bible.chapter = 1;
-        in.bible.verses = {{1, "In the beginning"}, {2, "And the earth"}};
+        const auto in = bible_input(1, {{1, "In the beginning"}, {2, "And the earth"}}, {oc});
         return build_slides(in, measurer);
     };
     const auto frame_at = [&](const seventhslide::build::SlideBuildResult& built, int slide) {

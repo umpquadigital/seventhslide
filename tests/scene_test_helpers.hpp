@@ -83,6 +83,17 @@ inline constexpr const char* k_sample_song_lyrics =
     return in;
 }
 
+/// ``input_for`` the passage ``verses`` of ``chapter``.
+[[nodiscard]] inline build::SlideBuildInput bible_input(int chapter,
+                                                        std::vector<model::PassageVerse> verses,
+                                                        std::vector<model::OutputConfig> outputs)
+{
+    auto in = input_for(model::ContentKind::Bible, std::move(outputs));
+    in.bible.chapter = chapter;
+    in.bible.verses = std::move(verses);
+    return in;
+}
+
 /// ``frame``'s object with ``id``, or null.
 [[nodiscard]] inline const scene::SceneObject* object(const scene::SceneFrame& frame,
                                                       std::string_view id)

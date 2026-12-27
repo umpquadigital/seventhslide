@@ -292,10 +292,7 @@ void audit_passages(const std::vector<Look>& audited,
                              << look.number_size << " " << look.valign << " margin "
                              << look.margin_pct << ", fluid " << look.fluid << ", line height "
                              << look.line_height << ", verse " << verses.front().verse_num);
-            auto in = seventhslide::test::input_for(seventhslide::model::ContentKind::Bible,
-                                                    {output_of("main", look)});
-            in.bible.chapter = 3;
-            in.bible.verses = verses;
+            auto in = seventhslide::test::bible_input(3, verses, {output_of("main", look)});
             // A second screen: roomier, its verse numbers the other way round.
             auto second = look;
             second.width = std::min(1800, look.width * 2);

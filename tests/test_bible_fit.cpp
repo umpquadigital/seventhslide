@@ -29,8 +29,7 @@ using seventhslide::model::OutputConfig;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::build_scene_frame;
 using seventhslide::build::build_slides;
-using seventhslide::model::ContentKind;
-using seventhslide::test::input_for;
+using seventhslide::test::bible_input;
 
 namespace {
 
@@ -100,10 +99,7 @@ void require_every_slide_fits(const seventhslide::build::SlideBuildResult& built
 [[nodiscard]] seventhslide::build::SlideBuildResult build_psalm(
     const std::vector<OutputConfig>& outputs)
 {
-    auto in = input_for(ContentKind::Bible, outputs);
-    in.bible.chapter = 23;
-    in.bible.verses = {{1, k_psalm23}};
-    return build_slides(in, measurer);
+    return build_slides(bible_input(23, {{1, k_psalm23}}, outputs), measurer);
 }
 
 }  // namespace
@@ -155,9 +151,7 @@ TEST_CASE("A word wider than the passage box is cut to fit it, and its rows are 
     };
     for (const auto& [height, verse] : cases) {
         INFO("a box 200 by " << height);
-        auto in = input_for(ContentKind::Bible, {output_with(passage_look(200, height))});
-        in.bible.chapter = 8;
-        in.bible.verses = {{3, verse}};
+        const auto in = bible_input(8, {{3, verse}}, {output_with(passage_look(200, height))});
         require_every_slide_fits(build_slides(in, measurer));
     }
 }
@@ -171,9 +165,8 @@ TEST_CASE("A verse number cut off alone stays off a screen without verse numbers
     plain.name = "Plain";
     seventhslide::test::set_look(plain, {{"show_bible_text", true},
                                          {"show_bible_verse_numbers", false}});
-    auto in = input_for(ContentKind::Bible, {numbered, plain});
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "Understanding comes."}, {17, "Understanding stays."}};
+    const auto in = bible_input(3, {{16, "Understanding comes."}, {17, "Understanding stays."}},
+                                {numbered, plain});
     const auto built = build_slides(in, measurer);
     REQUIRE(std::ranges::find(built.player.all_lines, "3:16") != built.player.all_lines.end());
 
@@ -189,9 +182,8 @@ TEST_CASE("A verse number cut off alone stays off a screen without verse numbers
 TEST_CASE("A verse number wider than its box stays whole and looks like one",
           "[layout][bible][fit]")
 {
-    auto in = input_for(ContentKind::Bible, {output_with(passage_look(200, 800, numbers_at(120)))});
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "For God so loved."}};
+    const auto in = bible_input(3, {{16, "For God so loved."}},
+                                {output_with(passage_look(200, 800, numbers_at(120)))});
     const auto built = build_slides(in, measurer);
     const auto frame = build_scene_frame({.runtime = built.outputs[0],
                                           .mode = SceneMode::Bible,
