@@ -60,7 +60,6 @@ class VirtualCameraSink final : public OffscreenSink {
     Q_OBJECT
 
 public:
-    explicit VirtualCameraSink(QObject* parent = nullptr);
     ~VirtualCameraSink() override;
 
     /// What apps call the microphone ("SeventhSlide Main"). Takes effect the

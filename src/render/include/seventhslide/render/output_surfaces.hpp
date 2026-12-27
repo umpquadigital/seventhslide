@@ -46,7 +46,6 @@ class OutputSurfaces final : public QObject {
     Q_OBJECT
 
 public:
-    explicit OutputSurfaces(QObject* parent = nullptr);
     ~OutputSurfaces() override;
 
     /// No pointer shows over the windows it opens from now on: nobody at

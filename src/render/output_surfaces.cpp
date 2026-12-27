@@ -38,11 +38,6 @@ void set_format(OffscreenSink& sink, const Destination& dest)
 
 }  // namespace
 
-OutputSurfaces::OutputSurfaces(QObject* parent)
-    : QObject(parent)
-{
-}
-
 OutputSurfaces::~OutputSurfaces()
 {
     // Whoever listens may be going too.

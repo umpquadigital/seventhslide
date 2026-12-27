@@ -94,7 +94,7 @@ double BmdReceiver::frame_rate() const
 
 struct BmdSink::Impl {};
 
-BmdSink::BmdSink(QObject* parent) : OffscreenSink(parent), d_(std::make_unique<Impl>()) {}
+BmdSink::BmdSink() : d_(std::make_unique<Impl>()) {}
 
 BmdSink::~BmdSink()
 {

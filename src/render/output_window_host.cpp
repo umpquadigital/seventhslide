@@ -823,7 +823,7 @@ bool OutputWindowHost::start_vcam_sink(Destination& dest)
     }
     disable_others_on_target(DestinationKind::Vcam, dest.target_key, dest.id);
 
-    auto* sink = new VirtualCameraSink(&surfaces_);
+    auto* sink = new VirtualCameraSink;
     // Named as its NDI source would be; before it starts, so the microphone
     // comes with the camera.
     sink->set_microphone_name(ndi_default_source_name(registry_.output_label(dest.output_id)));
@@ -840,7 +840,7 @@ bool OutputWindowHost::start_ndi_sink(Destination& dest)
         dest.label = dest.target_key;
     }
 
-    auto* sink = new NdiSink(&surfaces_);
+    auto* sink = new NdiSink;
     sink->set_alpha_enabled(dest.alpha);
     return start_sink(dest, sink);
 }
@@ -861,7 +861,7 @@ bool OutputWindowHost::start_bmd_sink(Destination& dest)
     // it from another of our own destinations beats an opaque driver error.
     disable_others_on_target(DestinationKind::Bmd, dest.target_key, dest.id);
 
-    auto* sink = new BmdSink(&surfaces_);
+    auto* sink = new BmdSink;
     sink->set_mode_key(dest.mode_key);
     sink->set_alpha_enabled(dest.alpha);
     sink->set_external_key(dest.external_key);
@@ -909,7 +909,7 @@ bool OutputWindowHost::start_sound_sink(Destination& dest)
     // A device plays one destination's sound.
     disable_others_on_target(DestinationKind::Audio, dest.target_key, dest.id);
 
-    auto* sink = new SoundDeviceSink(sound_backend_, &surfaces_);
+    auto* sink = new SoundDeviceSink(sound_backend_);
     sink->set_layout(dest.sound);
     // Started whether or not its device is there: unplugged, it stays on,
     // and plays once it is back (retry_sounds).
@@ -930,7 +930,7 @@ bool OutputWindowHost::start_srt_sink(Destination& dest)
     // A port waits for one receiver, and a receiver takes one stream.
     disable_others_on_target(DestinationKind::Srt, dest.target_key, dest.id);
 
-    auto* sink = new SrtSink(&surfaces_);
+    auto* sink = new SrtSink;
     sink->set_settings(dest.stream);
     return start_sink(dest, sink);
 }
