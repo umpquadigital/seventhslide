@@ -231,7 +231,6 @@ GridView {
                     anchors.rightMargin: 6
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 3
-                    z: 3
                     Repeater {
                         model: cell.steps > 1 ? cell.steps : 0
                         delegate: Rectangle {
