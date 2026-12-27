@@ -2798,7 +2798,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     delete_confirmed(panel);
     REQUIRE(wait_until([&] { return list->property("count").toInt() == 2; }, 5000));
     // One receiver for the outputs (the tab's thumbnails have their own).
-    REQUIRE(facade.library_show().live_sources()->count() == 1);
+    REQUIRE(facade.library_show().live_sources()->keys().size() == 1);
     auto* preview = need(
         seventhslide::test::program_well(w)->findChild<QQuickItem*>(QStringLiteral("liveSourcePreview")));
     CHECK(preview->isVisible());
