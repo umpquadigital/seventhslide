@@ -10,10 +10,8 @@
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 
-#include <algorithm>
 #include <memory>
 #include <utility>
-#include <vector>
 
 namespace seventhslide::app {
 namespace {
@@ -83,15 +81,11 @@ void BackgroundThemeCopier::own_theme_files(
     std::function<void(freeform::Document, QStringList)> done)
 {
     // Each file once, however many slides name it.
-    std::vector<std::pair<std::string, bool>> files;
+    std::map<std::string, bool> files;
     for (auto& deck : doc.decks) {
         for (auto& slide : deck.slides) {
-            const auto* file = theme_file_of(slide.background);
-            if (file != nullptr
-                && std::none_of(files.begin(), files.end(),
-                                [&](const auto& f) { return f.first == *file; })) {
-                files.emplace_back(*file,
-                                   slide.background.kind == freeform::SlideBackgroundKind::Video);
+            if (const auto* file = theme_file_of(slide.background)) {
+                files.emplace(*file, slide.background.kind == freeform::SlideBackgroundKind::Video);
             }
         }
     }
