@@ -952,7 +952,7 @@ TEST_CASE("An unknown kind of destination is refused; NDI takes a name and trans
         {seventhslide::test::destination_record("d", "display", {{"key", "serial:nope"}})}));
     const auto display = QStringLiteral("d");
     const auto screen = seventhslide::test::first_display_key(host);
-    CHECK(destinations.setScreen(display, screen).isEmpty());
+    CHECK(destinations.setTarget(display, screen).isEmpty());
     CHECK(host.registry().find(display)->target_key == screen);
 }
 

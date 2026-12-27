@@ -354,7 +354,7 @@ TEST_CASE("last_error is about the last edit, not one before it", "[render]")
 
     // Refused with nothing to say about why.
     refuse_another_edit();
-    CHECK_FALSE(host.set_destination_screen(a, QStringLiteral("serial:nope")));
+    CHECK_FALSE(host.set_destination_target(a, QStringLiteral("serial:nope")));
     CHECK(host.last_error().isEmpty());
     refuse_another_edit();
     CHECK_FALSE(host.set_destination_name(missing, QStringLiteral("X")));
@@ -371,7 +371,7 @@ TEST_CASE("last_error is about the last edit, not one before it", "[render]")
 
     // Done.
     refuse_another_edit();
-    CHECK(host.set_destination_screen(a, screen));
+    CHECK(host.set_destination_target(a, screen));
     CHECK(host.last_error().isEmpty());
     refuse_another_edit();
     CHECK(host.set_destination_name(a, QStringLiteral("House Left")));
@@ -451,8 +451,8 @@ TEST_CASE("OutputWindowHost enabling a display steals it from another output", "
     const QString fold_id =
         added_destination(host, QStringLiteral("out-foldback"), QStringLiteral("display"));
     const QString key = seventhslide::test::first_display_key(host);
-    REQUIRE(host.set_destination_screen(main_id, key));
-    REQUIRE(host.set_destination_screen(fold_id, key));
+    REQUIRE(host.set_destination_target(main_id, key));
+    REQUIRE(host.set_destination_target(fold_id, key));
     REQUIRE(host.set_destination_enabled(main_id, true));
     REQUIRE(host.is_open(QStringLiteral("out-main")));
 
@@ -588,7 +588,7 @@ TEST_CASE("OutputWindowHost virtual camera destinations", "[render][vcam]")
         REQUIRE_FALSE(host.is_open(QStringLiteral("out-main")));
     }
 
-    REQUIRE_FALSE(host.set_destination_screen(id, QStringLiteral("serial:nope")));
+    REQUIRE_FALSE(host.set_destination_target(id, QStringLiteral("serial:nope")));
     REQUIRE(host.remove_destination(id));
     REQUIRE(seventhslide::app::destination_rows(host, QStringLiteral("out-main")).isEmpty());
 }
@@ -638,7 +638,7 @@ TEST_CASE("A Blackmagic destination's video mode is kept with its device", "[ren
 
     // An unattached device and an arbitrary mode are still recorded: the
     // operator may be setting a machine up before the card arrives.
-    REQUIRE(host.set_destination_bmd_device(id, QStringLiteral("some-device")));
+    REQUIRE(host.set_destination_target(id, QStringLiteral("some-device")));
     REQUIRE(host.set_destination_bmd_mode(id, QStringLiteral("Hi59")));
 
     const auto d = seventhslide::app::destination_rows(host).front().toMap();
@@ -647,7 +647,7 @@ TEST_CASE("A Blackmagic destination's video mode is kept with its device", "[ren
 
     // Switching device clears the mode: a mode from one card is not
     // necessarily offered by another.
-    REQUIRE(host.set_destination_bmd_device(id, QStringLiteral("other-device")));
+    REQUIRE(host.set_destination_target(id, QStringLiteral("other-device")));
     REQUIRE(values_of(seventhslide::app::destination_rows(host), "modeKey") == QStringList{""});
 }
 
@@ -811,11 +811,11 @@ TEST_CASE("A sound device destination plays its output's sound, and again once i
     CHECK_FALSE(row().value(QStringLiteral("missing")).toBool());
 
     // It always has a device, and its sound is always on.
-    CHECK_FALSE(host.set_destination_sound_device(a, {}));
+    CHECK_FALSE(host.set_destination_target(a, {}));
     CHECK_FALSE(host.last_error().isEmpty());
     CHECK(sound.find(a).target_key == device);
     CHECK_FALSE(host.set_destination_audio(a, false));
-    CHECK_FALSE(host.set_destination_sound_device(QStringLiteral("nope"), device));
+    CHECK_FALSE(host.set_destination_target(QStringLiteral("nope"), device));
 
     host.shutdown();
     CHECK_FALSE(sound.playing(a));
@@ -837,8 +837,8 @@ TEST_CASE("A sound device plays one destination's sound, whatever its kind",
     CHECK_FALSE(sound.find(a).enabled);
 
     // Two on one device: the one switched on last plays.
-    REQUIRE(host.set_destination_sound_device(a, device));
-    REQUIRE(host.set_destination_sound_device(b, device));
+    REQUIRE(host.set_destination_target(a, device));
+    REQUIRE(host.set_destination_target(b, device));
     REQUIRE(host.set_destination_enabled(a, true));
     REQUIRE(host.set_destination_enabled(b, true));
     CHECK_FALSE(sound.find(a).enabled);
@@ -854,6 +854,7 @@ TEST_CASE("A sound device plays one destination's sound, whatever its kind",
     CHECK(sound.find(d).audio_device == device);
     // ...a window's from a display's, which is then none...
     const QString w = added_destination(host, QStringLiteral("out-main"), QStringLiteral("window"));
+    CHECK_FALSE(host.set_destination_target(w, device));
     REQUIRE(host.set_destination_audio_device(w, device));
     CHECK(sound.find(d).audio_device.isEmpty());
     CHECK(sound.find(w).audio_device == device);
@@ -978,7 +979,7 @@ TEST_CASE("A display enabled while Live is off takes its screen from another out
     const QString main = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
     const QString stage = added_destination(host, QStringLiteral("Stage"), QStringLiteral("display"));
     for (const QString& id : {main, stage}) {
-        REQUIRE(host.set_destination_screen(id, screen));
+        REQUIRE(host.set_destination_target(id, screen));
         REQUIRE(host.set_destination_enabled(id, true));
     }
     // The last one enabled has the screen; the other is switched off, as it

@@ -275,8 +275,8 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     CHECK(values_of(editor.list(machine), "id") == QStringList{screen, ndi, deck});
     CHECK(repo.load_machine_destinations("lobby").at(1).value("id", std::string()) == ndi.toStdString());
 
-    CHECK_FALSE(editor.setScreen(screen, QStringLiteral("serial:X")).isEmpty());
-    CHECK_FALSE(editor.setBmdDevice(deck, QStringLiteral("deck-9")).isEmpty());
+    CHECK_FALSE(editor.setTarget(screen, QStringLiteral("serial:X")).isEmpty());
+    CHECK_FALSE(editor.setTarget(deck, QStringLiteral("deck-9")).isEmpty());
     CHECK_FALSE(editor.setBmdMode(deck, QStringLiteral("1080p50")).isEmpty());
     CHECK_FALSE(editor.setStream(screen, {}).isEmpty());
     const auto other = editor.add(machine, QStringLiteral("ndi")).value(QStringLiteral("id")).toString();

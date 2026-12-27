@@ -907,7 +907,7 @@ std::vector<Scene> main_window_scenes()
                                  .contains(QStringLiteral("name")));
                      const QString screen = host.add_destination(output_id(facade, QStringLiteral("Main")),
                                                                  QStringLiteral("display"));
-                     REQUIRE(host.set_destination_screen(screen, seventhslide::test::first_display_key(host)));
+                     REQUIRE(host.set_destination_target(screen, seventhslide::test::first_display_key(host)));
                      REQUIRE(host.set_destination_enabled(screen, true));
                      const QString window = host.add_destination(output_id(facade, QStringLiteral("Stage")),
                                                                  QStringLiteral("window"));

@@ -420,7 +420,7 @@ TEST_CASE_METHOD(HostedDestinations,
     };
     const Row rows[] = {
         {"setName", {QStringLiteral("X")}},
-        {"setScreen", {QStringLiteral("k")}},
+        {"setTarget", {QStringLiteral("k")}},
         {"setEnabled", {true}},
         {"setNdiName", {QStringLiteral("n")}},
         {"setAlpha", {true}},
@@ -433,9 +433,7 @@ TEST_CASE_METHOD(HostedDestinations,
         {"setFrameRate", {25}},
         {"setPart", {QVariantMap{{QStringLiteral("shows"), QStringLiteral("grid")}}}},
         {"setStream", {QVariantMap{{QStringLiteral("port"), 9001}}}},
-        {"setBmdDevice", {QStringLiteral("k")}},
         {"setBmdMode", {QStringLiteral("k")}},
-        {"setCamera", {QStringLiteral("k")}},
         {"setSoundDevice", {QStringLiteral("k")}},
         {"setSoundLayout", {QVariantMap{{QStringLiteral("delayMs"), 40}}}},
         {"remove", {}},
@@ -814,7 +812,7 @@ TEST_CASE_METHOD(HostedDestinations,
     reloads.clear();
     bool taken = true;
     CHECK_FALSE(tab.said([&] {
-                       taken = tab.change("setBmdDevice", QStringLiteral("b1"), {QStringLiteral("k1")});
+                       taken = tab.change("setTarget", QStringLiteral("b1"), {QStringLiteral("k1")});
                    }).isEmpty());
     CHECK_FALSE(taken);
     CHECK(reloads.count() == 1);
@@ -1211,7 +1209,7 @@ TEST_CASE("The bar's Live sends the enabled destinations and asks before stoppin
 
     const QString out = seventhslide::test::first_output_id(facade);
     const QString dest = host.add_destination(out, QStringLiteral("display"));
-    REQUIRE(host.set_destination_screen(dest, seventhslide::test::first_display_key(host)));
+    REQUIRE(host.set_destination_target(dest, seventhslide::test::first_display_key(host)));
     REQUIRE(host.set_destination_enabled(dest, true));
     CHECK_FALSE(host.is_open(out));
 

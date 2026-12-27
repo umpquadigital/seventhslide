@@ -343,24 +343,31 @@ QString MachineDestinations::setIgnoreLive(const QString& /*dest_id*/, bool /*ig
     return tr("A signage machine has no Live: it shows what it plays on every destination switched on.");
 }
 
-QString MachineDestinations::setScreen(const QString& dest_id, const QString& screen_key)
+QString MachineDestinations::setTarget(const QString& dest_id, const QString& key)
 {
     return change(dest_id, [&](render::Destination& d) {
-        const auto label = screen_label(machines_.hardware(machine_.toStdString()), screen_key);
-        if (d.kind != DestinationKind::Display || label.isEmpty()) {
-            return tr("The machine has no such screen.");
+        const auto hardware = machines_.hardware(machine_.toStdString());
+        QString label;
+        if (d.kind == DestinationKind::Display) {
+            label = screen_label(hardware, key);
+            if (label.isEmpty()) {
+                return tr("The machine has no such screen.");
+            }
+            d.bounds.clear();
+        } else if (d.kind == DestinationKind::Bmd) {
+            label = device_label(hardware.decklink, key);
+            if (label.isEmpty()) {
+                return tr("The machine has no such DeckLink device.");
+            }
+            d.mode_key.clear();
+        } else {
+            return not_its_setting();
         }
-        d.target_key = screen_key;
+        d.target_key = key;
         d.label = label;
-        d.bounds.clear();
         take_target(d);
         return QString();
     });
-}
-
-QString MachineDestinations::setCamera(const QString& /*dest_id*/, const QString& /*device_path*/)
-{
-    return tr("A signage machine has no virtual camera.");
 }
 
 QString MachineDestinations::setName(const QString& dest_id, const QString& name)
@@ -634,21 +641,6 @@ QVariantMap MachineDestinations::refreshNdiRuntime()
     return {{QStringLiteral("available"), true},
             {QStringLiteral("version"), QString()},
             {QStringLiteral("message"), QString()}};
-}
-
-QString MachineDestinations::setBmdDevice(const QString& dest_id, const QString& device_id)
-{
-    return change(dest_id, [&](render::Destination& d) {
-        const auto label = device_label(machines_.hardware(machine_.toStdString()).decklink, device_id);
-        if (d.kind != DestinationKind::Bmd || label.isEmpty()) {
-            return tr("The machine has no such DeckLink device.");
-        }
-        d.target_key = device_id;
-        d.label = label;
-        d.mode_key.clear();
-        take_target(d);
-        return QString();
-    });
 }
 
 QString MachineDestinations::setBmdMode(const QString& dest_id, const QString& mode_key)

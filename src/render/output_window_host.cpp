@@ -288,31 +288,59 @@ bool OutputWindowHost::may_open(const Destination& dest) const
     return !output_is_off(dest.output_id) && (live_ || dest.ignore_live);
 }
 
-bool OutputWindowHost::set_destination_screen(const QString& dest_id, const QString& screen_key)
+bool OutputWindowHost::set_destination_target(const QString& dest_id, const QString& key)
 {
     Destination* dest = find_to_edit(dest_id);
-    if (dest == nullptr || dest->kind != DestinationKind::Display) {
-        return false;
-    }
-    QScreen* screen = DeviceCatalog::screen_by_key(screen_key);
-    if (!screen) {
-        return false;
-    }
-    DeviceCatalog::apply_screen(*dest, screen);
-    return commit(*dest, dest->enabled);
-}
-
-bool OutputWindowHost::set_destination_camera(const QString& dest_id, const QString& device_path)
-{
-    Destination* dest = find_to_edit(dest_id);
-    if (dest == nullptr || dest->kind != DestinationKind::Vcam) {
+    if (dest == nullptr) {
         return fail(QStringLiteral("Invalid destination"));
     }
-    if (!is_virtual_camera_device(device_path)) {
-        return fail(virtual_camera_missing_message());
+    switch (dest->kind) {
+    case DestinationKind::Display: {
+        QScreen* screen = DeviceCatalog::screen_by_key(key);
+        if (!screen) {
+            return false;
+        }
+        DeviceCatalog::apply_screen(*dest, screen);
+        break;
     }
-    dest->target_key = device_path;
-    dest->label = DeviceCatalog::camera_label(device_path);
+    case DestinationKind::Vcam:
+        if (!is_virtual_camera_device(key)) {
+            return fail(virtual_camera_missing_message());
+        }
+        dest->target_key = key;
+        dest->label = DeviceCatalog::camera_label(key);
+        break;
+    case DestinationKind::Bmd:
+        if (dest->target_key == key) {
+            return true;
+        }
+        dest->target_key = key;
+        dest->label = DeviceCatalog::bmd_device_label(key);
+        // A mode from the previous card may not exist on this one. Clearing it
+        // lets the sink pick a mode the new device actually offers.
+        dest->mode_key.clear();
+        break;
+    case DestinationKind::Audio:
+        if (key.isEmpty()) {
+            return fail(QStringLiteral("A sound device destination needs a device to play on."));
+        }
+        if (dest->target_key == key) {
+            return true;
+        }
+        dest->target_key = key;
+        // Its name as the watch last saw it; once it plays, its own.
+        dest->label.clear();
+        if (const auto* watch = devices_.device_watch()) {
+            if (const auto device = watch->find(key.toStdString())) {
+                dest->label = QString::fromStdString(device->name);
+            }
+        }
+        break;
+    case DestinationKind::Ndi:
+    case DestinationKind::Srt:
+    case DestinationKind::Window:
+        return fail(QStringLiteral("Invalid destination"));
+    }
     return commit(*dest, dest->enabled);
 }
 
@@ -561,30 +589,6 @@ bool OutputWindowHost::set_destination_audio_device(const QString& dest_id,
     return commit(*dest, false);
 }
 
-bool OutputWindowHost::set_destination_sound_device(const QString& dest_id,
-                                                    const QString& device_id)
-{
-    Destination* dest = find_to_edit(dest_id);
-    if (dest == nullptr || dest->kind != DestinationKind::Audio) {
-        return fail(QStringLiteral("Invalid destination"));
-    }
-    if (device_id.isEmpty()) {
-        return fail(QStringLiteral("A sound device destination needs a device to play on."));
-    }
-    if (dest->target_key == device_id) {
-        return true;
-    }
-    dest->target_key = device_id;
-    // Its name as the watch last saw it; once it plays, its own.
-    dest->label.clear();
-    if (const auto* watch = devices_.device_watch()) {
-        if (const auto device = watch->find(device_id.toStdString())) {
-            dest->label = QString::fromStdString(device->name);
-        }
-    }
-    return commit(*dest, dest->enabled);
-}
-
 bool OutputWindowHost::set_destination_sound_layout(const QString& dest_id,
                                                     const audio::SoundLayout& layout)
 {
@@ -703,24 +707,6 @@ void OutputWindowHost::apply_audio(const Destination& dest)
     if (OffscreenSink* sink = surfaces_.sink(dest.id)) {
         sink->set_audio(mixer_, dest.output_id.toStdString(), dest.audio);
     }
-}
-
-bool OutputWindowHost::set_destination_bmd_device(const QString& dest_id,
-                                                  const QString& device_id)
-{
-    Destination* dest = find_to_edit(dest_id);
-    if (dest == nullptr || dest->kind != DestinationKind::Bmd) {
-        return fail(QStringLiteral("Invalid destination"));
-    }
-    if (dest->target_key == device_id) {
-        return true;
-    }
-    dest->target_key = device_id;
-    dest->label = DeviceCatalog::bmd_device_label(device_id);
-    // A mode from the previous card may not exist on this one. Clearing it
-    // lets the sink pick a mode the new device actually offers.
-    dest->mode_key.clear();
-    return commit(*dest, dest->enabled);
 }
 
 bool OutputWindowHost::set_destination_bmd_mode(const QString& dest_id, const QString& mode_key)

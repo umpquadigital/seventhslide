@@ -77,10 +77,9 @@ public:
     Q_INVOKABLE virtual QString setEnabled(const QString& dest_id, bool enabled) = 0;
     /// Send while enabled whether Live is on or off.
     Q_INVOKABLE virtual QString setIgnoreLive(const QString& dest_id, bool ignore) = 0;
-    /// Put a display destination on screen ``screen_key`` (a ``displays`` key).
-    Q_INVOKABLE virtual QString setScreen(const QString& dest_id, const QString& screen_key) = 0;
-    /// Put a virtual-camera destination on a v4l2loopback device.
-    Q_INVOKABLE virtual QString setCamera(const QString& dest_id, const QString& device_path) = 0;
+    /// Put a display, virtual camera or Blackmagic destination on the one of
+    /// ``displays``, ``virtualCameras`` or ``blackmagicDevices`` with ``key``.
+    Q_INVOKABLE virtual QString setTarget(const QString& dest_id, const QString& key) = 0;
     /// What the list calls it; empty for a name of its kind.
     Q_INVOKABLE virtual QString setName(const QString& dest_id, const QString& name) = 0;
     /// The kinds the New menu offers (destination_type_rows). ``unavailable``
@@ -148,9 +147,7 @@ public:
     }
     /// What sends NDI, looked for again (ndi_runtime_row).
     Q_INVOKABLE virtual QVariantMap refreshNdiRuntime() = 0;
-    /// Put a Blackmagic destination on DeckLink device ``device_id``.
-    Q_INVOKABLE virtual QString setBmdDevice(const QString& dest_id, const QString& device_id) = 0;
-    /// The video mode it sends; "" lets the device pick.
+    /// The video mode a Blackmagic destination sends; "" lets the device pick.
     Q_INVOKABLE virtual QString setBmdMode(const QString& dest_id, const QString& mode_key) = 0;
     /// DeckLink devices (blackmagic_device_rows).
     Q_INVOKABLE [[nodiscard]] virtual QVariantList blackmagicDevices() const = 0;
