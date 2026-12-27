@@ -11,8 +11,6 @@
 // counts: a running timer is kept as when it was last worked, and the rest is
 // the clock's.
 //
-// Not thread-safe: one thread at a time uses a store.
-//
 // The file is ``timers.json`` (``PerLibraryStore``):
 // library id -> timer uid -> run.
 
@@ -49,8 +47,7 @@ public:
 
     /// ``library_id``'s runs here. A run that makes no sense is left out.
     [[nodiscard]] TimerRuns load(std::string_view library_id) const;
-    /// Replace ``library_id``'s runs. Other libraries keep theirs. False on
-    /// I/O failure, and while the file is refused.
+    /// Replace ``library_id``'s runs.
     bool save(std::string_view library_id, const TimerRuns& runs) const;
 };
 

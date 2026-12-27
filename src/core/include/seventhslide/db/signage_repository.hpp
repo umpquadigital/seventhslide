@@ -1,13 +1,7 @@
 #pragma once
 
-// A library's signage programs (model::SignageProgram): their settings, their
-// outputs and their schedules' entries, in ``signage_programs``,
-// ``signage_outputs`` and ``signage_entries``; and its signage machines
-// (model::SignageMachine) in ``signage_machines``, each with its
-// destinations (``signage_destinations``), and for each program the output
-// that drives each of them (``signage_routes``) and what it shows for each
-// live source the program names (``signage_sources``); and the Sends to each
-// machine, in ``signage_sends`` (``signage/send.hpp`` seals and reads them).
+// The signage_* tables: a library's signage programs, its signage machines and
+// the Sends to them (``signage/send.hpp`` seals and reads those).
 //
 // A setting that changes is written alone, to its own column, so two computers
 // each changing a different one keep both changes when they sync. A program's

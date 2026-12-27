@@ -32,9 +32,8 @@ inline constexpr std::string_view k_libraries_dirname = "libraries";
 /// ``<data dir>/libraries/default``.
 inline constexpr std::string_view k_default_library_id = "default";
 
-/// ``<root>/sync``: the files the computers trade to keep the library in sync
-/// (each computer's change files, the snapshots), as ``sync::FolderStore``
-/// keeps them. The link copies each on its own; none is a library file.
+/// ``<root>/sync``: what sync keeps on this computer, such as the files the
+/// computers trade; none is a library file.
 inline constexpr std::string_view k_sync_dirname = "sync";
 /// ``<root>/media/thumbs``: thumbnails, rebuilt from the media whenever missing.
 inline constexpr std::string_view k_thumbs_dirname = "thumbs";
@@ -48,11 +47,8 @@ inline constexpr std::string_view k_thumbs_dirname = "thumbs";
 /// staging copy, a file sync is still fetching, or a write's temp file.
 [[nodiscard]] bool is_unfinished(std::string_view name) noexcept;
 
-/// ``<root>/seventhslide.db`` - the one place this path is spelled out.
 [[nodiscard]] std::filesystem::path database_file(const std::filesystem::path& root);
-/// ``<root>/media`` - images, videos, theme backgrounds, thumbnails.
 [[nodiscard]] std::filesystem::path media_root(const std::filesystem::path& root);
-/// ``<root>/sync`` - what sync keeps on this computer (``k_sync_dirname``).
 [[nodiscard]] std::filesystem::path sync_root(const std::filesystem::path& root);
 
 /// ``from`` at ``to``: a hard link, or a copy where there are none (another

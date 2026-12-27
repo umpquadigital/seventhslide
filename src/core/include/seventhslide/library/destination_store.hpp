@@ -38,18 +38,15 @@ public:
     [[nodiscard]] OutputDestinations load(std::string_view library_id) const;
 
     /// Replace the records of every output named in ``outputs`` (an empty array
-    /// clears one). The library's other outputs, and other libraries, keep
-    /// theirs. False on I/O failure, and while the file is refused.
+    /// clears one). The library's other outputs keep theirs.
     bool save(std::string_view library_id, const OutputDestinations& outputs) const;
 
-    /// Forget a deleted output's records, and that it was off. False as
-    /// ``save``.
+    /// Forget a deleted output's records, and that it was off.
     bool remove_output(std::string_view library_id, std::string_view output_id) const;
 
     /// The ids of ``library_id``'s outputs switched off on this machine.
     [[nodiscard]] std::set<std::string, std::less<>> outputs_off(std::string_view library_id) const;
-    /// Switch ``library_id``'s output ``output_id`` on or off here. False as
-    /// ``save``.
+    /// Switch ``library_id``'s output ``output_id`` on or off here.
     bool set_output_on(std::string_view library_id, std::string_view output_id, bool on) const;
 };
 
