@@ -42,7 +42,6 @@ QVariantMap probe_map(const media::MediaProbe& probe)
         {QStringLiteral("fps"), probe.fps},
         {QStringLiteral("duration"), probe.duration_s},
         {QStringLiteral("size"), static_cast<qint64>(probe.size_bytes)},
-        {QStringLiteral("hasVideo"), probe.has_video},
         {QStringLiteral("hasAudio"), probe.has_audio},
         {QStringLiteral("videoCodec"),
          QString::fromStdString(media::codec_display_name(probe.video_codec))},

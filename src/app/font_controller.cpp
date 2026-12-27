@@ -731,12 +731,7 @@ QString FontController::removeFaces(const QStringList& filenames)
     if (!opened) {
         return why_not_change();
     }
-    std::vector<std::string> names;
-    names.reserve(static_cast<std::size_t>(filenames.size()));
-    for (const auto& filename : filenames) {
-        names.push_back(filename.toStdString());
-    }
-    auto error = QString::fromStdString(opened->remove_faces(names));
+    auto error = QString::fromStdString(opened->remove_faces(ids_from_list(filenames)));
     library_fonts_changed();
     return error;
 }

@@ -8,8 +8,8 @@
 //
 // A probe is the map ConvertController's probe reports: ``width``,
 // ``height``, ``fps``, ``duration`` (seconds), ``size`` (bytes),
-// ``hasVideo``, ``hasAudio``; a missing field is unknown. A choice is the
-// map ``media::convert_choice_from_json`` reads, for ``kind`` ``video``,
+// ``hasAudio``; a missing field is unknown. A choice is the map
+// ``media::convert_choice_from_json`` reads, for ``kind`` ``video``,
 // ``audio`` or ``image``.
 
 #include <QList>

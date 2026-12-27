@@ -1,10 +1,9 @@
 #include "convert_text.hpp"
 
+#include "qml_ids.hpp"
 #include "qvariant_json.hpp"
 
 #include <seventhslide/media/convert.hpp>
-
-#include <QStringList>
 
 #include <array>
 #include <filesystem>
@@ -25,7 +24,6 @@ media::MediaProbe probe_from_map(const QVariantMap& map)
     probe.fps = map.value(QStringLiteral("fps")).toDouble();
     probe.duration_s = map.value(QStringLiteral("duration")).toDouble();
     probe.size_bytes = map.value(QStringLiteral("size")).toLongLong();
-    probe.has_video = map.value(QStringLiteral("hasVideo")).toBool();
     probe.has_audio = map.value(QStringLiteral("hasAudio")).toBool();
     return probe;
 }
@@ -33,15 +31,6 @@ media::MediaProbe probe_from_map(const QVariantMap& map)
 std::optional<media::ConvertChoice> choice_from_map(const QString& kind, const QVariantMap& map)
 {
     return media::convert_choice_from_json(kind.toStdString(), to_json(map));
-}
-
-media::MissingEncoders missing_from(const QStringList& list)
-{
-    media::MissingEncoders missing;
-    for (const QString& name : list) {
-        missing.push_back(name.toStdString());
-    }
-    return missing;
 }
 
 /// ``format`` as a video choice reads it: a video format, or a sound one.
@@ -71,13 +60,6 @@ QStringList codec_keys(const std::vector<Codec>& codecs)
     return out;
 }
 
-/// What a choice names ``format`` by: its extension without the dot.
-template <typename Format>
-QString format_key(Format format)
-{
-    return QString::fromUtf8(media::extension_of(format).substr(1));
-}
-
 template <typename Format, std::size_t N, typename Offered>
 QVariantList format_options(const std::array<Format, N>& formats, const Offered& offered)
 {
@@ -86,10 +68,11 @@ QVariantList format_options(const std::array<Format, N>& formats, const Offered&
         if (!offered(format)) {
             continue;
         }
+        const auto extension = media::extension_of(format);
         out.push_back(QVariantMap{
-            {QStringLiteral("value"), format_key(format)},
+            {QStringLiteral("value"), QString::fromUtf8(extension.substr(1))},
             {QStringLiteral("label"),
-             QString::fromStdString(media::format_display_name(media::extension_of(format)))}});
+             QString::fromStdString(media::format_display_name(extension))}});
     }
     return out;
 }
@@ -123,7 +106,7 @@ int ConvertText::maxHeight()
 
 QVariantList ConvertText::formats(const QString& kind, const QStringList& missing, bool silent)
 {
-    const media::MissingEncoders lacks = missing_from(missing);
+    const media::MissingEncoders lacks = ids_from_list(missing);
     if (kind == QLatin1String("video")) {
         return format_options(media::k_video_formats, [&](media::VideoFormat f) {
             return media::format_offered(f, lacks, silent);
@@ -272,21 +255,12 @@ QStringList ConvertText::videoCodecs(const QString& format, const QStringList& m
     const auto* video = choice ? std::get_if<media::VideoConvert>(&*choice) : nullptr;
     return video == nullptr
                ? QStringList{}
-               : codec_keys(media::offered_video_codecs(video->format, missing_from(missing)));
+               : codec_keys(media::offered_video_codecs(video->format, ids_from_list(missing)));
 }
 
 QString ConvertText::defaultFormat(const QString& kind)
 {
-    if (kind == QLatin1String("video")) {
-        return format_key(media::k_video_formats.front());
-    }
-    if (kind == QLatin1String("audio")) {
-        return format_key(media::k_audio_formats.front());
-    }
-    if (kind == QLatin1String("image")) {
-        return format_key(media::k_image_formats.front());
-    }
-    return {};
+    return formats(kind).value(0).toMap().value(QStringLiteral("value")).toString();
 }
 
 QStringList ConvertText::audioCodecs(const QString& format, const QStringList& missing)
@@ -295,7 +269,7 @@ QStringList ConvertText::audioCodecs(const QString& format, const QStringList& m
     if (!choice) {
         return {};
     }
-    const media::MissingEncoders lacks = missing_from(missing);
+    const media::MissingEncoders lacks = ids_from_list(missing);
     if (const auto* video = std::get_if<media::VideoConvert>(&*choice)) {
         return codec_keys(media::offered_audio_codecs(video->format, lacks));
     }
@@ -311,7 +285,7 @@ QString ConvertText::automaticVideoCodec(const QString& format, const QStringLis
     const auto* video = choice ? std::get_if<media::VideoConvert>(&*choice) : nullptr;
     const auto codec = video == nullptr ? media::VideoCodec::Auto
                                         : media::made_codec(video->format, media::VideoCodec::Auto,
-                                                            missing_from(missing));
+                                                            ids_from_list(missing));
     return QString::fromUtf8(media::codec_key(codec));
 }
 
@@ -319,7 +293,7 @@ QString ConvertText::automaticAudioCodec(const QString& format, const QStringLis
 {
     auto codec = media::AudioCodec::Auto;
     if (const auto choice = choice_of_format(format)) {
-        const media::MissingEncoders lacks = missing_from(missing);
+        const media::MissingEncoders lacks = ids_from_list(missing);
         if (const auto* video = std::get_if<media::VideoConvert>(&*choice)) {
             codec = media::made_codec(video->format, codec, lacks);
         } else if (const auto* audio = std::get_if<media::AudioConvert>(&*choice)) {

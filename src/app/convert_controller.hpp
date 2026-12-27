@@ -73,11 +73,11 @@ public:
 
     /// Read library file ``filename`` of ``kind`` for the dialog. Returns a
     /// request id; ``probeFinished`` reports it once, from the event loop:
-    /// ``{ok, width, height, fps, duration, size, hasVideo, hasAudio,
-    /// videoCodec, audioCodec (as people call them), sampleRate, channels,
-    /// frame}`` (the probe ConvertText reads), or ``{ok, error}`` when it could
-    /// not be read. ``frame``, for a video, is a ``file://`` URL of one of its
-    /// frames, or empty when none was made.
+    /// ``{ok, width, height, fps, duration, size, hasAudio, videoCodec,
+    /// audioCodec (as people call them), sampleRate, channels, frame}`` (the
+    /// probe ConvertText reads), or ``{ok, error}`` when it could not be read.
+    /// ``frame``, for a video, is a ``file://`` URL of one of its frames, or
+    /// empty when none was made.
     /// The encoders ffmpeg has are read again beside it (``encodersChanged``).
     Q_INVOKABLE qint64 probeMedia(seventhslide::app::MediaKindQml::Kind kind,
                                   const QString& filename);
