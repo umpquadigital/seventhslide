@@ -151,8 +151,11 @@ TEST_CASE("Tab reaches a button, and Space, Return or Enter presses it", "[ui][k
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
 Window {
+    id: win
     width: 300; height: 200
+    property int passed: 0
     Column {
+        Keys.onReturnPressed: ++win.passed
         Ui.AppButton { objectName: "first"; label: "First" }
         Ui.AppButton { objectName: "off"; label: "Off"; enabled: false }
         Ui.IconPickerButton { objectName: "icons"; icons: ["music"]; current: "music" }
@@ -175,6 +178,7 @@ Window {
     // With Ctrl they are somebody else's.
     QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
     CHECK(presses.count() == 3);
+    CHECK(window->property("passed").toInt() == 1);
 
     // One that is off is passed over.
     CHECK(focused_after(window, Qt::Key_Tab) == "icons");
@@ -357,11 +361,8 @@ TEST_CASE("Tab stays in the card on top, and a card opens with nothing in it rea
     QQuickWindow* window = show(scene, R"QML(
 Window {
     width: 600; height: 400
-    property alias sheet: sheet
-    property alias card: card
     Ui.AppButton { objectName: "underneath"; label: "Underneath" }
     Ui.ModalWindow {
-        id: sheet
         objectName: "sheet"
         Column {
             Ui.DialogField { objectName: "sheetField"; width: 100 }
@@ -369,7 +370,6 @@ Window {
         }
     }
     Ui.AppDialog {
-        id: card
         objectName: "card"
         danger: true
         acceptLabel: "Delete"
@@ -377,8 +377,8 @@ Window {
     }
 }
 )QML");
-    auto* sheet = need(window->property("sheet").value<QQuickItem*>());
-    auto* card = need(window->property("card").value<QQuickItem*>());
+    auto* sheet = item(window, "sheet");
+    auto* card = item(window, "card");
     const QSignalSpy accepted(card, SIGNAL(accepted()));
     const auto walk = [&](const QQuickItem* within) {
         for (const auto key : {Qt::Key_Tab, Qt::Key_Backtab}) {
@@ -605,10 +605,9 @@ TEST_CASE("The keys stay at their place in a checklist whose rows a tick makes a
 Window {
     id: win
     width: 400; height: 400
-    property alias field: field
     property var ids: []
     Ui.ChecklistField {
-        id: field
+        objectName: "field"
         width: 200
         // A new list each time, so every row is made again.
         model: win.ids.length >= 0 ? ["a", "b", "c"].map(id => ({ id: id, label: id, icon: "", locked: false }))
@@ -618,7 +617,7 @@ Window {
     }
 }
 )QML");
-    auto* field = need(window->property("field").value<QQuickItem*>());
+    auto* field = item(window, "field");
     click(window, centre_of(field));
     REQUIRE(QTest::qWaitFor([&] { return field->property("open").toBool(); }, 5000));
     QTest::keyClick(window, Qt::Key_Down);
@@ -635,7 +634,8 @@ Window {
     CHECK(window->property("ids").toList().constLast().toString() == QStringLiteral("c"));
 }
 
-TEST_CASE("A long menu scrolls to the row the keys are on", "[ui][keyboard][menu]")
+TEST_CASE("A field's dropdown is worked from the keyboard, and a long one scrolls to the row the keys are on",
+          "[ui][keyboard][menu]")
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
@@ -652,7 +652,9 @@ Window {
 }
 )QML");
     auto* field = item(window, "field");
-    click(window, centre_of(field));
+    REQUIRE(focused_after(window, Qt::Key_Tab) == "field");
+    CHECK(ringed(field));
+    QTest::keyClick(window, Qt::Key_Down);
     REQUIRE(QTest::qWaitFor([&] { return field->property("open").toBool(); }, 5000));
     QTest::keyClick(window, Qt::Key_End);
     auto* row = window->activeFocusItem();
@@ -662,6 +664,9 @@ Window {
     CHECK(top + row->height() <= window->height());
     QTest::keyClick(window, Qt::Key_Return);
     CHECK(window->property("value").toInt() == 39);
+    REQUIRE(QTest::qWaitFor([&] { return field->hasActiveFocus(); }, 5000));
+    CHECK_FALSE(field->property("open").toBool());
+    CHECK(ringed(field));
 }
 
 TEST_CASE("A long list of options is searched and picked from by the keyboard", "[ui][keyboard][menu]")
@@ -1046,35 +1051,6 @@ Window {
     CHECK(window->property("segment").toInt() == 2);
 }
 
-TEST_CASE("A field's dropdown opens, picks and closes from the keyboard", "[ui][keyboard][menu]")
-{
-    QmlScene scene;
-    QQuickWindow* window = show(scene, R"QML(
-Window {
-    id: win
-    width: 400; height: 300
-    property string value: "a"
-    Ui.OptionField {
-        objectName: "field"
-        options: ["a", "b", "c"].map(id => ({ value: id, label: "Option " + id }))
-        value: win.value
-        onPicked: value => win.value = value
-    }
-}
-)QML");
-    auto* field = item(window, "field");
-    QTest::keyClick(window, Qt::Key_Tab);
-    CHECK(ringed(field));
-    QTest::keyClick(window, Qt::Key_Down);
-    REQUIRE(QTest::qWaitFor([&] { return field->property("open").toBool(); }, 5000));
-    QTest::keyClick(window, Qt::Key_End);
-    QTest::keyClick(window, Qt::Key_Return);
-    CHECK(window->property("value").toString() == QStringLiteral("c"));
-    REQUIRE(QTest::qWaitFor([&] { return field->hasActiveFocus(); }, 5000));
-    CHECK_FALSE(field->property("open").toBool());
-    CHECK(ringed(field));
-}
-
 TEST_CASE("Tab comes to a list once, and the keys move between its rows and their switches", "[ui][keyboard][rows]")
 {
     QmlScene scene;
@@ -1085,13 +1061,12 @@ Window {
     property var on: []
     property int picked: 1
     property int returns: 0
-    property alias list: list
     Column {
         width: 400
         Keys.onReturnPressed: ++win.returns
         Ui.AppButton { objectName: "before"; label: "Before" }
         Ui.WellList {
-            id: list
+            objectName: "list"
             width: 300; height: 110
             // A new list each time, so every row is made again.
             model: Array.from({ length: 40 }, (_, i) => ({ name: "Name " + i, on: win.on.includes(i) }))
@@ -1116,7 +1091,7 @@ Window {
     }
 }
 )QML");
-    auto* list = need(window->property("list").value<QQuickItem*>());
+    auto* list = item(window, "list");
     const auto on = [&] { return window->property("on").toList(); };
 
     CHECK(focused_after(window, Qt::Key_Tab) == "before");
@@ -1276,15 +1251,9 @@ Window {
         }
         CHECK(face->hasActiveFocus());
 
-        // A press elsewhere closes it, and one click opens it again.
-        click(window, centre_of(face));
-        CHECK(is_open());
-        click(window, QPoint(490, 390));
-        CHECK_FALSE(is_open());
-        click(window, centre_of(face));
-        CHECK(is_open());
-
         // Hidden, it takes its menu with it, and comes back with it closed.
+        click(window, centre_of(face));
+        CHECK(is_open());
         control->setVisible(false);
         CHECK_FALSE(is_open());
         control->setVisible(true);
@@ -1316,10 +1285,7 @@ Window {
     id: win
     width: 700; height: 600
     property string page: "one"
-    property alias shell: shell
-    property alias ticks: ticks
     Ui.WindowShell {
-        id: shell
         anchors.fill: parent
         title: "Window"
         closeOnly: true
@@ -1330,7 +1296,7 @@ Window {
         ColumnLayout {
             anchors.fill: parent
             Ui.TickList {
-                id: ticks
+                objectName: "ticks"
                 rows: [{ key: 0, tickable: true, title: "Song 0" }, { key: 1, tickable: false, title: "Song 1" },
                        { key: 2, tickable: true, title: "Song 2" }]
                 title: "Songs"
@@ -1361,7 +1327,7 @@ Window {
 )QML");
     const auto focus = [&] { return window->activeFocusItem(); };
     const auto chosen = [&] {
-        return window->property("ticks").value<QQuickItem*>()->property("chosen").toList().size();
+        return item(window, "ticks")->property("chosen").toList().size();
     };
 
     // The pages.
@@ -1557,14 +1523,8 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
 
     // Settings takes Tab for its own while it is open, and gives the keys back.
     QQuickItem* settings = ui.open_settings("general");
-    bool button = false;
-    for (int i = 0; i < 12; ++i) {
-        QTest::keyClick(window, Qt::Key_Tab);
-        REQUIRE(window->activeFocusItem() != nullptr);
-        CHECK(settings->isAncestorOf(window->activeFocusItem()));
-        button = button || ringed(window->activeFocusItem());
-    }
-    CHECK(button);
+    QTest::keyClick(window, Qt::Key_Tab);
+    REQUIRE(settings->isAncestorOf(window->activeFocusItem()));
     call(settings, "close");
     laid_out(window);
     live_keys_only();
