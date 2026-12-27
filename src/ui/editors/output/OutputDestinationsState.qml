@@ -438,14 +438,14 @@ QtObject {
     }
 
     function destConflictText(dest) {
-        if (!dest || !dest.conflictOutput)
+        if (!dest || dest.enabled || !dest.conflictOutput)
             return ""
         if (dest.conflictOutput === state.outputName)
             return qsTr("Used by another destination")
         return qsTr("Used by %1").arg(dest.conflictOutput)
     }
 
-    /// The targets a ``kind`` menu lists (see OutputDestinationMenu), asked
+    /// The targets a ``kind`` menu lists (see DestinationPicker), asked
     /// for again as it opens.
     function loadTargets(kind) {
         state.editor.refreshDisplays()

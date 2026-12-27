@@ -146,19 +146,14 @@ Column {
             shape: rows.inPixels ? rows.dialog.canvasW / rows.dialog.canvasH : 16 / 9
             onPicked: function (column, row) { rows.change({ column: column, row: row }) }
         }
-        Text {
+        NoteText {
             id: barsNote
             objectName: "partBars"
-            visible: text.length > 0
             x: 12
             y: map.y + map.height
             width: map.width
             topPadding: 8
             text: rows.dialog.destPartBarsText(rows.dest)
-            textFormat: Text.PlainText
-            wrapMode: Text.WordWrap
-            color: Style.textWarning
-            font.pixelSize: Style.fontSmall
         }
     }
 

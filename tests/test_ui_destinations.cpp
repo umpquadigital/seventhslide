@@ -170,7 +170,7 @@ struct DestinationsTab {
     /// The menu ``picker`` owns.
     [[nodiscard]] static QObject* menu_of(QQuickItem* picker)
     {
-        return need_qml_object(picker, "OutputDestinationMenu");
+        return need_qml_object(picker, "AppMenu");
     }
     /// A picker's menu is showing.
     [[nodiscard]] bool menu_open() const
@@ -290,11 +290,10 @@ TEST_CASE_METHOD(HostedDestinations,
         QQuickItem* picker = enclosing(field, "DestinationPicker");
         CHECK_FALSE(picker->property("open").toBool());
         click(w, centre_of(field));
-        QObject* menu = DestinationsTab::menu_of(picker);
-        REQUIRE(menu->property("visible").toBool());
-        CHECK(menu->property("kind").toString() == QLatin1String(kind));
-        CHECK(menu->property("currentKey").toString() == QLatin1String(key));
-        CHECK(menu->property("destId").toString() == QStringLiteral("d1"));
+        REQUIRE(DestinationsTab::menu_of(picker)->property("visible").toBool());
+        CHECK(picker->property("menuKind").toString() == QLatin1String(kind));
+        CHECK(picker->property("currentKey").toString() == QLatin1String(key));
+        CHECK(picker->property("destId").toString() == QStringLiteral("d1"));
         CHECK(picker->property("open").toBool());
         click(w, centre_of(field));
         CHECK_FALSE(tab.menu_open());

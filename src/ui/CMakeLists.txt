@@ -113,7 +113,6 @@ qt_add_qml_module(seventhslide_ui
         editors/output/OutputDestinationsState.qml
         editors/output/DestinationsTable.qml
         editors/output/OutputGeneralPanel.qml
-        editors/output/OutputDestinationMenu.qml
         editors/output/DestinationPicker.qml
         editors/shared/StageBox.qml
         editors/shared/CanvasStage.qml
