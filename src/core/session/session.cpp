@@ -7,7 +7,6 @@
 #include "seventhslide/util/find.hpp"
 
 #include <algorithm>
-#include <cassert>
 #include <utility>
 
 namespace seventhslide::session {
@@ -305,7 +304,7 @@ void Session::rebuild()
     const auto ctx = build_context();
     // Settings, outputs or themes changed under content, live or cued: re-show
     // it where it is rather than jumping every stack back to its first line.
-    for_every_side([&](StackRuntime& st) {
+    for_every_side([&](StackRuntime& st, StackSide) {
         if (st.has_build() || st.occupied()) {
             st.refresh(ctx);
         }
@@ -317,19 +316,6 @@ StackSide Session::landing_side(const Stack& stack, Land land) noexcept
 {
     return land == Land::Cue && stack.preview ? StackSide::Preview : StackSide::Program;
 }
-
-namespace {
-
-/// ``side`` of ``stack``, as landing_side picked it.
-StackRuntime& landed_on(Stack& stack, StackSide side)
-{
-    auto* runtime = stack.side(side);
-    // landing_side picks Preview only for a stack that has one.
-    assert(runtime != nullptr);
-    return *runtime;
-}
-
-} // namespace
 
 bool Session::starts_by_itself(const StackRuntime& live, Land land) const noexcept
 {
@@ -368,7 +354,7 @@ Slot Session::send_library(std::string_view item_type, std::string stack_id, Lan
     }
     auto& stack = stack_or_focused(stack_id);
     const auto side = landing_side(stack, land);
-    auto& landed = landed_on(stack, side);
+    auto& landed = *stack.side(side);
     load(landed);
     arrive(landed, side, land);
     focused_stack_id_ = stack.id();
@@ -446,7 +432,7 @@ std::optional<Slot> Session::land_service_item(const model::ServiceItem& item, S
                                               bool focus_target, Land land, Actions actions)
 {
     const auto side = landing_side(stack, land);
-    auto& landed = landed_on(stack, side);
+    auto& landed = *stack.side(side);
     landed.apply_live_from_service_item(item, build_context());
     arrive(landed, side, land);
     if (focus_target) {
@@ -522,7 +508,7 @@ bool Session::refresh_freeform(const LiveFreeformContent& content)
 {
     const auto ctx = build_context();
     bool any = false;
-    for_every_side([&](StackRuntime& st) { any = st.refresh_freeform(content, ctx) || any; });
+    for_every_side([&](StackRuntime& st, StackSide) { any = st.refresh_freeform(content, ctx) || any; });
     return any;
 }
 
@@ -625,7 +611,7 @@ void Session::refocus_if_emptied(const Stack& stack)
 void Session::clear_all_stacks()
 {
     const auto ctx = build_context();
-    for_every_side([&](StackRuntime& st) { st.clear(ctx); });
+    for_every_side([&](StackRuntime& st, StackSide) { st.clear(ctx); });
     for (auto& stack : stacks_) {
         stack.display = {};
         drop_service_row(stack);
@@ -980,17 +966,6 @@ void Session::prune_display_state()
                   [this](const std::string& id) { return find_output(id) == nullptr; });
 }
 
-namespace {
-
-void clear_media_wipe_if_layered(scene::SceneFrame& frame)
-{
-    if (scene::owns_canvas(frame.mode)) {
-        frame.background = scene::SceneBackground{.type = layout::BackgroundType::Transparent, .color = {}};
-    }
-}
-
-} // namespace
-
 Session::StackFrames Session::stack_frames(const StackBuildContext& ctx,
                                            std::string_view only_output_id) const
 {
@@ -1009,40 +984,38 @@ Session::StackFrames Session::stack_frames(const StackBuildContext& ctx,
     return frames;
 }
 
-std::vector<Session::Layer> Session::live_layers(const model::OutputConfig& oc,
-                                                 StackFrames& frames) const
+std::vector<scene::SceneFrame> Session::live_layers(const model::OutputConfig& oc,
+                                                    StackFrames& frames) const
 {
-    std::vector<Layer> layers;
+    std::vector<scene::SceneFrame> layers;
     for (std::size_t i = 0; i < stacks_.size(); ++i) {
-        const auto& st = stacks_[i].program;
-        if (!model::output_enables_stack(oc.enabled_stack_ids, st.id)) {
+        const auto& stack = stacks_[i];
+        if (!model::output_enables_stack(oc.enabled_stack_ids, stack.id())) {
             continue;
         }
-        if (const auto& display = stacks_[i].display; display.frozen) {
-            if (const auto held = display.held.find(oc.id); held != display.held.end()) {
-                auto frame = held->second;
+        if (stack.display.frozen) {
+            if (const auto held = stack.display.held.find(oc.id); held != stack.display.held.end()) {
+                auto& frame = layers.emplace_back(held->second);
                 frame.is_frozen = true;
-                layers.push_back({st.id, std::move(frame)});
+                frame.stack_id = stack.id();
             }
             continue;
         }
-        for (auto& frame : frames[i]) {
-            if (frame.output_id == oc.id) {
-                layers.push_back({st.id, std::move(frame)});
-                break;
-            }
+        if (auto* frame = util::find_by(frames[i], oc.id, &scene::SceneFrame::output_id)) {
+            frame->stack_id = stack.id();
+            layers.push_back(std::move(*frame));
         }
     }
     return layers;
 }
 
-scene::SceneFrame Session::present(const model::OutputConfig& oc, std::vector<Layer> layers) const
+scene::SceneFrame Session::present(const model::OutputConfig& oc,
+                                   std::vector<scene::SceneFrame> layers) const
 {
     // Here, so it holds for what a freeze holds as it does for what is live,
     // as the mixer's leaving out their sound does.
-    std::erase_if(layers, [&oc](const Layer& layer) {
-        return !model::output_enables_type(oc.disabled_content_types,
-                                           model::to_string(layer.frame.mode));
+    std::erase_if(layers, [&oc](const scene::SceneFrame& layer) {
+        return !model::output_enables_type(oc.disabled_content_types, model::to_string(layer.mode));
     });
     const bool frozen = output_is_frozen(oc.id);
     const bool blank = output_is_blank(oc.id);
@@ -1050,11 +1023,10 @@ scene::SceneFrame Session::present(const model::OutputConfig& oc, std::vector<La
     for (std::size_t i = layers.size(); i-- > 0;) {
         auto& layer = layers[i];
         // A held layer may predate a rename.
-        layer.frame.output_name = oc.name;
-        layer.frame.stack_id = layer.stack_id;
-        layer.frame.clock_timers = clock_timers_;
+        layer.output_name = oc.name;
+        layer.clock_timers = clock_timers_;
         if (frozen) {
-            layer.frame.is_frozen = true;
+            layer.is_frozen = true;
         }
         // Blanked before the layers below are shared: they are not changed
         // after.
@@ -1063,11 +1035,11 @@ scene::SceneFrame Session::present(const model::OutputConfig& oc, std::vector<La
         }
         // One its own stack's blank already took covers nothing.
         const bool covers = !stack_is_blank(layer.stack_id)
-            && layer.frame.background.type != layout::BackgroundType::Transparent;
-        scene::apply_scene_blank(layer.frame, blank_backgrounds);
+            && layer.background.type != layout::BackgroundType::Transparent;
+        scene::apply_scene_blank(layer, blank_backgrounds);
         // A background a blank output loses covered the layers below: they go
         // with it, rather than come up in its place.
-        if (blank && covers && layer.frame.background_blanks) {
+        if (blank && covers && layer.background_blanks) {
             layers.erase(layers.begin(), layers.begin() + static_cast<std::ptrdiff_t>(i));
             break;
         }
@@ -1080,20 +1052,23 @@ scene::SceneFrame Session::present(const model::OutputConfig& oc, std::vector<La
         const geom::CanvasSize canvas = model::output_canvas(oc);
         frame.canvas_width = canvas.width;
         frame.canvas_height = canvas.height;
-        frame.mode = scene::SceneMode::Empty;
         frame.is_frozen = frozen;
         if (blank) {
             scene::apply_scene_blank(frame);
         }
     } else {
         for (std::size_t i = 1; i < layers.size(); ++i) {
-            clear_media_wipe_if_layered(layers[i].frame);
+            // Media's black would hide the layers below.
+            if (scene::owns_canvas(layers[i].mode)) {
+                layers[i].background =
+                    scene::SceneBackground{.type = layout::BackgroundType::Transparent, .color = {}};
+            }
         }
-        frame = std::move(layers.back().frame);
+        frame = std::move(layers.back());
         layers.pop_back();
         frame.stacked_below.reserve(layers.size());
         for (auto& layer : layers) {
-            frame.stacked_below.push_back(scene::share_frame(std::move(layer.frame)));
+            frame.stacked_below.push_back(scene::share_frame(std::move(layer)));
         }
     }
     return frame;
