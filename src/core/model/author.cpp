@@ -84,10 +84,8 @@ std::vector<Author> authors_from_json(const nlohmann::json& value)
             continue;
         }
         Author author(std::move(name));
-        if (const auto roles = el.find("roles"); roles != el.end() && roles->is_array()) {
-            for (const auto& role : *roles) {
-                author.add_role(AuthorRole{str_field(role, "type"), str_field(role, "lang")});
-            }
+        for (const auto& role : json::array_or_empty(el, "roles")) {
+            author.add_role(AuthorRole{str_field(role, "type"), str_field(role, "lang")});
         }
         out.push_back(std::move(author));
     }

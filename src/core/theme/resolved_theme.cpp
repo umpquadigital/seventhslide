@@ -179,14 +179,9 @@ ThemeBehavior read_theme_behavior(const nlohmann::json& style)
     const auto number = [&style](const char* key, int& to, const canvas::Range& range) {
         to = range.clamp(json::style_int(style, key, to));
     };
-    if (const auto* stored = json::find(style, k_transitions_key);
-        stored != nullptr && stored->is_object()) {
-        for (const auto ctx : k_content_contexts) {
-            if (const auto* one = json::find(*stored, to_string(ctx));
-                one != nullptr && one->is_object()) {
-                behavior.transition(ctx) = one->get<model::Transition>();
-            }
-        }
+    const auto stored = json::object_or_empty(style, k_transitions_key);
+    for (const auto ctx : k_content_contexts) {
+        json::read_object(stored, to_string(ctx), behavior.transition(ctx));
     }
     flag("active_lines_only", behavior.active_lines_only);
     flag("balance_wrapped_lines", behavior.balance_wrapped_lines);

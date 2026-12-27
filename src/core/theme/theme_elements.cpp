@@ -64,11 +64,8 @@ static_assert(std::size(k_slide_rule_names) == static_cast<std::size_t>(SlideRul
 /// it names none an output may declare.
 [[nodiscard]] geom::CanvasSize stored_canvas(const nlohmann::json& blob)
 {
-    const auto* c = seventhslide::json::find(blob, "canvas");
-    if (c == nullptr || !c->is_object()) {
-        return geom::k_reference_canvas;
-    }
-    return geom::canvas_or_reference(int_or(*c, "width", 0), int_or(*c, "height", 0));
+    const auto c = seventhslide::json::object_or_empty(blob, "canvas");
+    return geom::canvas_or_reference(int_or(c, "width", 0), int_or(c, "height", 0));
 }
 
 [[nodiscard]] nlohmann::json canvas_json(geom::CanvasSize canvas)

@@ -318,13 +318,12 @@ Document Document::from_json(const nlohmann::json& j)
     d.line_control = bool_or(j, "line_control", false);
     d.next_id = std::max(1, int_or(j, "next_id", 1));
     d.cues = records_or_empty<Cue>(j, "cues");
-    if (j.contains("fields") && j["fields"].is_object()) {
-        for (auto it = j["fields"].begin(); it != j["fields"].end(); ++it) {
-            if (it.value().is_string()) {
-                d.fields[it.key()] = it.value().get<std::string>();
-            } else if (it.value().is_number() || it.value().is_boolean()) {
-                d.fields[it.key()] = it.value().dump();
-            }
+    const auto fields = seventhslide::json::object_or_empty(j, "fields");
+    for (const auto& [name, value] : fields.items()) {
+        if (value.is_string()) {
+            d.fields[name] = value.get<std::string>();
+        } else if (value.is_number() || value.is_boolean()) {
+            d.fields[name] = value.dump();
         }
     }
     d.decks = records_or_empty<Deck>(j, "decks");

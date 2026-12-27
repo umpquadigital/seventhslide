@@ -29,11 +29,8 @@ nlohmann::json strips_to_json(const Strips& strips)
 Strips strips_from_json(const nlohmann::json& j, const char* key)
 {
     Strips out;
-    const auto* strips = json::find(j, key);
-    if (strips == nullptr || !strips->is_object()) {
-        return out;
-    }
-    for (const auto& [id, strip] : strips->items()) {
+    const auto strips = json::object_or_empty(j, key);
+    for (const auto& [id, strip] : strips.items()) {
         if (!id.empty()) {
             out.emplace(id, ChannelMix::from_json(strip));
         }
