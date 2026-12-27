@@ -66,7 +66,7 @@ public:
     Q_INVOKABLE qint64 lookupUrl(const QString& url);
     /// Stop the look-up under way, if any. It still reports: as stopped
     /// (``{ok: false, error}``) once its program, or the update of yt-dlp it
-    /// waits for, has ended; or what it found, when it had just ended.
+    /// waits for, has ended.
     Q_INVOKABLE void stopLookup();
 
     /// Download ``url``: ``options`` are ``audioOnly``, ``maxHeight`` (0:
@@ -107,8 +107,8 @@ private:
         /// The library it goes into: one opened meanwhile does not get it.
         std::filesystem::path media_root;
         std::filesystem::path staging;
+        /// 0 while it waits for yt-dlp to be ready.
         qint64 job_id = 0;
-        bool cancelled = false;
     };
 
     void start(qint64 id);

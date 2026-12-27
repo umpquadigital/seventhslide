@@ -100,7 +100,6 @@ private:
         std::filesystem::path media_root;
         std::filesystem::path staging;
         qint64 job_id = 0;
-        bool cancelled = false;
     };
 
     void on_exported(qint64 id, const ToolJob& job);
