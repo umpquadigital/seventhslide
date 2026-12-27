@@ -334,9 +334,6 @@ layout::WidthMeasurer bible_text_measurer(
     layout::ITextMeasurer& measurer,
     double max_width_px)
 {
-    if (citations.empty()) {
-        return layout::bind_measurer(measurer, box_style);
-    }
     std::vector<CitationWidth> widths;
     widths.reserve(citations.size());
     for (const auto& ref : citations) {
