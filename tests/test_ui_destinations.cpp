@@ -9,6 +9,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "destination_rows.hpp"
 #include "facade_helpers.hpp"
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
@@ -257,14 +258,17 @@ struct HostedDestinations : HostedFacade {
 
 QVariantMap fake(const char* type)
 {
-    return {{QStringLiteral("id"), QStringLiteral("d1")},
-            {QStringLiteral("type"), QString::fromLatin1(type)},
-            {QStringLiteral("name"), QStringLiteral("Booth")},
-            {QStringLiteral("enabled"), true},
-            {QStringLiteral("screenLabel"), QStringLiteral("Screen One")},
-            {QStringLiteral("targetKey"), QStringLiteral("dev")},
-            {QStringLiteral("modeKey"), QStringLiteral("mode")},
-            {QStringLiteral("modeName"), QStringLiteral("1080p59.94")}};
+    const auto kind = seventhslide::render::destination_kind_from_name(QString::fromLatin1(type));
+    REQUIRE(kind);
+    QVariantMap row = seventhslide::app::destination_kind_row(*kind);
+    row.insert({{QStringLiteral("id"), QStringLiteral("d1")},
+                {QStringLiteral("name"), QStringLiteral("Booth")},
+                {QStringLiteral("enabled"), true},
+                {QStringLiteral("screenLabel"), QStringLiteral("Screen One")},
+                {QStringLiteral("targetKey"), QStringLiteral("dev")},
+                {QStringLiteral("modeKey"), QStringLiteral("mode")},
+                {QStringLiteral("modeName"), QStringLiteral("1080p59.94")}});
+    return row;
 }
 
 }  // namespace

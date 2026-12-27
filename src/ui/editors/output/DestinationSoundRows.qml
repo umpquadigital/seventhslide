@@ -42,8 +42,8 @@ Column {
     /// Its channels as the Channels field keys them.
     readonly property string channelKey: rows.layout.first + ":" + rows.layout.channels
     /// The Channels field's choices: those of the device when it has opened.
-    readonly property var channelOptions: DestinationText.soundChannels(
-                                              (rows.dest && rows.dest.deviceChannels) || 0)
+    readonly property var channelOptions: rows.dialog.editor?.soundChannels(
+                                              (rows.dest && rows.dest.deviceChannels) || 0) ?? []
 
     function change(changes) {
         if (rows.dest)

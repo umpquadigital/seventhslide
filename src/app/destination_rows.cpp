@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 namespace seventhslide::app {
 namespace {
@@ -139,44 +140,28 @@ QVariantList stream_codec_rows()
 
 QVariantMap destination_kind_row(render::DestinationKind kind)
 {
-    const auto words = [](const char* text) {
-        return QCoreApplication::translate("DestinationRows", text);
+    const auto row = [kind](const QString& label, const char* icon) {
+        return QVariantMap{{QStringLiteral("type"), render::destination_kind_name(kind)},
+                           {QStringLiteral("label"), label},
+                           {QStringLiteral("icon"), QString::fromLatin1(icon)}};
     };
-    QString label;
-    QString icon;
     switch (kind) {
     case render::DestinationKind::Display:
-        label = words("Display");
-        icon = QStringLiteral("display");
-        break;
+        return row(QCoreApplication::translate("DestinationRows", "Display"), "display");
     case render::DestinationKind::Window:
-        label = words("Window");
-        icon = QStringLiteral("window");
-        break;
+        return row(QCoreApplication::translate("DestinationRows", "Window"), "window");
     case render::DestinationKind::Audio:
-        label = words("Sound device");
-        icon = QStringLiteral("audio");
-        break;
+        return row(QCoreApplication::translate("DestinationRows", "Sound device"), "audio");
     case render::DestinationKind::Ndi:
-        label = words("NDI");
-        icon = QStringLiteral("ndi");
-        break;
+        return row(QCoreApplication::translate("DestinationRows", "NDI"), "ndi");
     case render::DestinationKind::Srt:
-        label = words("SRT");
-        icon = QStringLiteral("cast");
-        break;
+        return row(QCoreApplication::translate("DestinationRows", "SRT"), "cast");
     case render::DestinationKind::Bmd:
-        label = words("Blackmagic");
-        icon = QStringLiteral("bmd");
-        break;
+        return row(QCoreApplication::translate("DestinationRows", "Blackmagic"), "bmd");
     case render::DestinationKind::Vcam:
-        label = words("Virtual camera");
-        icon = QStringLiteral("video");
-        break;
+        return row(QCoreApplication::translate("DestinationRows", "Virtual camera"), "video");
     }
-    return {{QStringLiteral("type"), render::destination_kind_name(kind)},
-            {QStringLiteral("label"), label},
-            {QStringLiteral("icon"), icon}};
+    return {};
 }
 
 QString stream_encoder_text(const QString& encoder)
@@ -239,9 +224,8 @@ std::optional<BmdKeying> bmd_keying_from_name(const QString& name, const render:
 QVariantMap destination_setting_row(const render::DestinationRegistry& registry, const render::Destination& d,
                                     const QString& title)
 {
-    QVariantMap m;
+    QVariantMap m = destination_kind_row(d.kind);
     m.insert(QStringLiteral("id"), d.id);
-    m.insert(QStringLiteral("type"), render::destination_kind_name(d.kind));
     m.insert(QStringLiteral("enabled"), d.enabled);
     m.insert(QStringLiteral("ignoreLive"), d.ignore_live);
     m.insert(QStringLiteral("targetKey"), d.target_key);
@@ -516,36 +500,24 @@ QSet<QString> name_words(const QString& name)
 
 }  // namespace
 
-QVariantList sound_device_rows(const QString& screen_label,
-                               const std::vector<audio::DeviceInfo>& devices, bool with_none)
+QVariantList sound_device_rows(const QString& screen_label, std::vector<audio::DeviceInfo> devices,
+                               bool with_none)
 {
     // A screen does not say which sound device is its own; one whose name
     // shares words with the screen's (its model, "HDMI") is likeliest.
     const QSet<QString> screen = name_words(screen_label);
-    struct Ranked {
-        int shared = 0;
-        const audio::DeviceInfo* device = nullptr;
-    };
-    std::vector<Ranked> ranked;
-    for (const auto& d : devices) {
-        const auto words = name_words(QString::fromStdString(d.name));
-        int shared = 0;
-        for (const auto& w : words) {
-            shared += screen.contains(w) ? 1 : 0;
-        }
-        ranked.push_back({shared, &d});
-    }
-    std::stable_sort(ranked.begin(), ranked.end(),
-                     [](const Ranked& a, const Ranked& b) { return a.shared > b.shared; });
+    std::ranges::stable_sort(devices, std::ranges::greater{}, [&screen](const audio::DeviceInfo& d) {
+        return name_words(QString::fromStdString(d.name)).intersect(screen).size();
+    });
     QVariantList out;
     // "None": the view names it.
     if (with_none) {
         out.push_back(QVariantMap{{QStringLiteral("key"), QString()},
                                   {QStringLiteral("label"), QString()}});
     }
-    for (const auto& r : ranked) {
-        out.push_back(QVariantMap{{QStringLiteral("key"), QString::fromStdString(r.device->id)},
-                                  {QStringLiteral("label"), QString::fromStdString(r.device->name)}});
+    for (const auto& d : devices) {
+        out.push_back(QVariantMap{{QStringLiteral("key"), QString::fromStdString(d.id)},
+                                  {QStringLiteral("label"), QString::fromStdString(d.name)}});
     }
     return out;
 }

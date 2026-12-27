@@ -1,7 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "destination_rows.hpp"
-#include "destination_text.hpp"
 #include "row_values.hpp"
 
 #include <seventhslide/render/destination.hpp>
@@ -14,7 +13,7 @@
 
 using seventhslide::app::destination_kind_row;
 using seventhslide::app::destination_type_rows;
-using seventhslide::app::DestinationText;
+using seventhslide::app::sound_channel_rows;
 using seventhslide::app::stream_encoder_text;
 using seventhslide::render::DestinationKind;
 using seventhslide::test::values_of;
@@ -46,20 +45,23 @@ TEST_CASE("The add-destination menu lists every kind in its order, each with its
                          QStringLiteral("ndi"), QStringLiteral("srt"), QStringLiteral("bmd"),
                          QStringLiteral("vcam")});
 
-    const QVariantMap srt = destination_kind_row(DestinationKind::Srt);
-    CHECK(srt.value(QStringLiteral("label")).toString() == QStringLiteral("SRT"));
-    CHECK(srt.value(QStringLiteral("icon")).toString() == QStringLiteral("cast"));
-    CHECK(destination_kind_row(DestinationKind::Vcam).value(QStringLiteral("label")).toString()
-          == QStringLiteral("Virtual camera"));
-    const QVariantMap sound = destination_kind_row(DestinationKind::Audio);
-    CHECK(sound.value(QStringLiteral("label")).toString() == QStringLiteral("Sound device"));
-    CHECK(sound.value(QStringLiteral("icon")).toString() == QStringLiteral("audio"));
+    const auto shown = [](DestinationKind kind) {
+        const QVariantMap row = destination_kind_row(kind);
+        return QStringList{row.value(QStringLiteral("label")).toString(),
+                           row.value(QStringLiteral("icon")).toString()};
+    };
+    CHECK(shown(DestinationKind::Display) == QStringList{"Display", "display"});
+    CHECK(shown(DestinationKind::Audio) == QStringList{"Sound device", "audio"});
+    CHECK(shown(DestinationKind::Ndi) == QStringList{"NDI", "ndi"});
+    CHECK(shown(DestinationKind::Srt) == QStringList{"SRT", "cast"});
+    CHECK(shown(DestinationKind::Bmd) == QStringList{"Blackmagic", "bmd"});
+    CHECK(shown(DestinationKind::Vcam) == QStringList{"Virtual camera", "video"});
 }
 
 TEST_CASE("A sound is put on a pair or one channel of as many as its device has", "[app][destinations]")
 {
     const auto keys = [](int device_channels) {
-        return values_of(DestinationText::soundChannels(device_channels), "key");
+        return values_of(sound_channel_rows(device_channels), "key");
     };
     // Pairs first, then each channel alone.
     CHECK(keys(4) == QStringList{QStringLiteral("0:2"), QStringLiteral("2:2"), QStringLiteral("0:1"),
@@ -72,11 +74,11 @@ TEST_CASE("A sound is put on a pair or one channel of as many as its device has"
     // Not known until the device opens: 8.
     CHECK(keys(0) == keys(8));
     CHECK(keys(0).size() == 4 + 8);
-    const auto pair = DestinationText::soundChannels(4).at(1).toMap();
+    const auto pair = sound_channel_rows(4).at(1).toMap();
     CHECK(pair.value(QStringLiteral("first")).toInt() == 2);
     CHECK(pair.value(QStringLiteral("channels")).toInt() == 2);
     CHECK(pair.value(QStringLiteral("label")).toString() == QStringLiteral("Channels 3–4"));
-    CHECK(DestinationText::soundChannels(4).at(3).toMap().value(QStringLiteral("label")).toString()
+    CHECK(sound_channel_rows(4).at(3).toMap().value(QStringLiteral("label")).toString()
           == QStringLiteral("Channel 2"));
 }
 
@@ -125,12 +127,4 @@ TEST_CASE("A stream's encoder is named as software or by its hardware's API",
     CHECK(stream_encoder_text(QStringLiteral("hevc_videotoolbox"))
           == QStringLiteral("hardware (VideoToolbox)"));
     CHECK(stream_encoder_text(QStringLiteral("h264_amf")) == QStringLiteral("hardware (amf)"));
-}
-
-TEST_CASE("Each kind is named without an editor, an unknown one as a display",
-          "[app][destinations]")
-{
-    CHECK(DestinationText::kind(QStringLiteral("ndi")) == destination_kind_row(DestinationKind::Ndi));
-    CHECK(DestinationText::kind(QStringLiteral("smoke-signal"))
-          == destination_kind_row(DestinationKind::Display));
 }

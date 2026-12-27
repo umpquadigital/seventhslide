@@ -1,6 +1,6 @@
 // What the operator window's views read and say: model rows by role, the
-// destination type names, the confirms that name a row, and next / previous.
-// Each goes through the QML function the view itself calls.
+// confirms that name a row, and next / previous. Each goes through the QML
+// function the view itself calls.
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -307,35 +307,6 @@ TEST_CASE("The controller says what live needs that is still on its way", "[ui][
 
     facade.media()->set_arrivals({});
     REQUIRE(wait_until([&] { return notes().empty(); }, 5000));
-}
-
-TEST_CASE("The output editor names each destination type", "[ui][output-edit]")
-{
-    MemoryFacade facade;
-    OperatorUi ui(facade);
-    QObject* dialog = ui.find_component("OutputEditDialog");
-    QObject* state = need_qml_object(dialog, "OutputEditState");
-    QObject* dests = need(state->property("destState").value<QObject*>());
-
-    const auto label = [dests](const char* t) {
-        return call(dests, "destTypeLabel", QString::fromLatin1(t)).toString();
-    };
-    const auto icon = [dests](const char* t) {
-        return call(dests, "destTypeIcon", QString::fromLatin1(t)).toString();
-    };
-    CHECK(label("display") == QStringLiteral("Display"));
-    CHECK(label("ndi") == QStringLiteral("NDI"));
-    CHECK(label("bmd") == QStringLiteral("Blackmagic"));
-    CHECK(label("vcam") == QStringLiteral("Virtual camera"));
-    CHECK(label("audio") == QStringLiteral("Sound device"));
-    CHECK(icon("audio") == QStringLiteral("audio"));
-    CHECK(icon("display") == QStringLiteral("display"));
-    CHECK(icon("ndi") == QStringLiteral("ndi"));
-    CHECK(icon("bmd") == QStringLiteral("bmd"));
-    CHECK(icon("vcam") == QStringLiteral("video"));
-    // An unknown type reads as a display.
-    CHECK(label("smoke-signal") == QStringLiteral("Display"));
-    CHECK(icon("smoke-signal") == QStringLiteral("display"));
 }
 
 TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "[ui][settings][fonts]")

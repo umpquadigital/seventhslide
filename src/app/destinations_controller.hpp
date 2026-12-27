@@ -28,8 +28,6 @@ class OutputWindowHost;
 
 namespace seventhslide::app {
 
-struct DestinationState;
-
 /// This computer's destinations (DestinationEditor, each call's contract).
 class DestinationsController final : public DestinationEditor {
     Q_OBJECT
@@ -57,8 +55,6 @@ public:
     [[nodiscard]] bool liveOn() const;
     [[nodiscard]] bool previewOnly() const;
 
-    /// Turn Live on (the enabled destinations open) or off (all but those
-    /// that ignore it stop).
     Q_INVOKABLE void setLiveOn(bool on);
     /// Turning Live off now would stop something sending.
     Q_INVOKABLE bool liveOffStops() const;
@@ -90,22 +86,17 @@ public:
     /// (opening one can take a second).
     [[nodiscard]] QVariantList streamCodecs() const override;
     [[nodiscard]] int automaticBitrate(const QString& dest_id, int width, int height) const override;
-    /// The size of what it is sent, then each usual height under it in the
-    /// same shape. A display or window is drawn at its own pixels whatever
-    /// part it shows, so its sizes are the output's.
+    /// A display or window is drawn at its own pixels whatever part it shows,
+    /// so its sizes are the output's.
     [[nodiscard]] QVariantList sizeOptions(const QString& dest_id, int width, int height) const override;
     QString setSoundDevice(const QString& dest_id, const QString& device_id) override;
     QString setSoundLayout(const QString& dest_id, const QVariantMap& changes) override;
-    /// The likeliest devices for its screen after None; a sound device
-    /// destination's in the system's order.
     [[nodiscard]] QVariantList soundDevices(const QString& dest_id) const override;
-    /// The separately-installed NDI runtime.
     QVariantMap refreshNdiRuntime() override;
     QString setBmdDevice(const QString& dest_id, const QString& device_id) override;
     QString setBmdMode(const QString& dest_id, const QString& mode_key) override;
     [[nodiscard]] QVariantList blackmagicDevices() const override;
     [[nodiscard]] QVariantList blackmagicModes(const QString& device_id) const override;
-    /// The DeckLink driver, probed again.
     QVariantMap refreshBmdRuntime() override;
 
 signals:

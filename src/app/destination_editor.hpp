@@ -11,6 +11,8 @@
 // Rows are destination_rows.hpp's. Each set* call returns why not, or empty
 // when it was kept; every change of a destination bumps ``changed``.
 
+#include "destination_rows.hpp"
+
 #include <seventhslide/audio/sound_layout.hpp>
 #include <seventhslide/render/frame_rate.hpp>
 #include <seventhslide/render/output_part.hpp>
@@ -30,8 +32,7 @@ class DestinationEditor : public QObject {
     QML_ELEMENT
     QML_UNCREATABLE("A show's destinations, or a signage machine's, are edited")
 
-    /// Screens a display destination can be put on ({key, label,
-    /// assignedOutput}).
+    /// Screens a display destination can be put on (display_rows).
     Q_PROPERTY(QVariantList displays READ displays NOTIFY displaysChanged)
     /// The destinations are this computer's, and run here: they follow Live
     /// (``setIgnoreLive``), their NDI sources go by this computer's
@@ -82,11 +83,10 @@ public:
     Q_INVOKABLE virtual QString setCamera(const QString& dest_id, const QString& device_path) = 0;
     /// What the list calls it; empty for a name of its kind.
     Q_INVOKABLE virtual QString setName(const QString& dest_id, const QString& name) = 0;
-    /// The kinds the New menu offers: {type, available, built}, built false
-    /// for one this can never have; ``unavailable`` says why one is not
-    /// available, where this knows better than the kind.
+    /// The kinds the New menu offers (destination_type_rows). ``unavailable``
+    /// says why one is not available, where this knows better than the kind.
     Q_INVOKABLE [[nodiscard]] virtual QVariantList types() const = 0;
-    /// v4l2loopback devices ({key, label, assignedOutput}).
+    /// v4l2loopback devices (virtual_camera_rows).
     Q_INVOKABLE [[nodiscard]] virtual QVariantList virtualCameras() const = 0;
     /// The NDI source name receivers see.
     Q_INVOKABLE virtual QString setNdiName(const QString& dest_id, const QString& source_name) = 0;
@@ -119,16 +119,16 @@ public:
     /// SRT: what changed of how it streams, by a row's ``stream`` names and
     /// "passphrase".
     Q_INVOKABLE virtual QString setStream(const QString& dest_id, const QVariantMap& changes) = 0;
-    /// The video codecs an SRT stream can use ({key, available, encoder,
-    /// hardware}); empty until known, then ``streamCodecsReady``.
+    /// The video codecs an SRT stream can use (stream_codec_rows); empty
+    /// until known, then ``streamCodecsReady``.
     Q_INVOKABLE [[nodiscard]] virtual QVariantList streamCodecs() const = 0;
     /// The bitrate Automatic picks for SRT destination ``dest_id`` and a
     /// picture ``width`` x ``height``, in kb/s; 0 for no such destination.
     Q_INVOKABLE [[nodiscard]] virtual int automaticBitrate(const QString& dest_id, int width,
                                                            int height) const = 0;
     /// The sizes ``dest_id`` can be drawn at, of an output ``width`` x
-    /// ``height``, largest first ({w, h}). ``w`` 0: in its output's shape,
-    /// whatever output that is.
+    /// ``height`` (destination_size_rows). A row's ``w`` 0: in its output's
+    /// shape, whatever output that is.
     Q_INVOKABLE [[nodiscard]] virtual QVariantList sizeOptions(const QString& dest_id, int width,
                                                                int height) const = 0;
     /// The device ``dest_id``'s sound plays on, one of ``soundDevices``: a
@@ -139,23 +139,24 @@ public:
     /// A sound device's, display's or window's sound: what changed of where
     /// it lands on its device and how late, by a row's ``sound`` names.
     Q_INVOKABLE virtual QString setSoundLayout(const QString& dest_id, const QVariantMap& changes) = 0;
-    /// What ``dest_id``'s sound can play on ({key, label}): a
-    /// display's or window's none first; a sound device destination's only
-    /// devices.
+    /// What ``dest_id``'s sound can play on (sound_device_rows).
     Q_INVOKABLE [[nodiscard]] virtual QVariantList soundDevices(const QString& dest_id) const = 0;
-    /// What sends NDI, looked for again: {available, version, message}.
+    /// The channels a sound can be put on (sound_channel_rows).
+    Q_INVOKABLE [[nodiscard]] static QVariantList soundChannels(int device_channels)
+    {
+        return sound_channel_rows(device_channels);
+    }
+    /// What sends NDI, looked for again (ndi_runtime_row).
     Q_INVOKABLE virtual QVariantMap refreshNdiRuntime() = 0;
     /// Put a Blackmagic destination on DeckLink device ``device_id``.
     Q_INVOKABLE virtual QString setBmdDevice(const QString& dest_id, const QString& device_id) = 0;
     /// The video mode it sends; "" lets the device pick.
     Q_INVOKABLE virtual QString setBmdMode(const QString& dest_id, const QString& mode_key) = 0;
-    /// DeckLink devices ({key, label, assignedOutput,
-    /// supportsInternalKeying, supportsExternalKeying}).
+    /// DeckLink devices (blackmagic_device_rows).
     Q_INVOKABLE [[nodiscard]] virtual QVariantList blackmagicDevices() const = 0;
-    /// The video modes ``device_id`` sends ({key, name, canKey}).
+    /// The video modes ``device_id`` sends (blackmagic_mode_rows).
     Q_INVOKABLE [[nodiscard]] virtual QVariantList blackmagicModes(const QString& device_id) const = 0;
-    /// What sends to DeckLink devices: {available, installed, message},
-    /// looked for again.
+    /// What sends to DeckLink devices, looked for again (bmd_runtime_row).
     Q_INVOKABLE virtual QVariantMap refreshBmdRuntime() = 0;
 
 signals:
