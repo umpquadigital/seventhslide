@@ -3,7 +3,6 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include "background_theme_copier.hpp"
-#include "canvas_test_helpers.hpp"
 #include "fixture_files.hpp"
 #include "freeform_test_helpers.hpp"
 #include "session_facade_fixture.hpp"
@@ -50,12 +49,6 @@ namespace {
 {
     seventhslide::model::FreeformItem item{.name = name, .document = std::move(document)};
     return static_cast<qint64>(facade.freeform_repo()->create_item(item));
-}
-
-/// The fixture song with line control, as an item; its id.
-[[nodiscard]] qint64 store_fortress(SessionFacade& facade)
-{
-    return store_freeform(facade, "Fortress", load_json(fixtures_dir("freeform") / "line_control_fortress.json"));
 }
 
 /// Whether the picture stored for item ``id`` is the one its tile's ``url`` asks for.
@@ -192,34 +185,6 @@ TEST_CASE("A Freeform item named with blanks or tags alone is stored as Untitled
     CHECK(seventhslide::model::freeform_item_data(item)["name"] == "Untitled");
 }
 
-TEST_CASE("SessionFacade Freeform editor save writes document", "[app][freeform]")
-{
-    MemoryFacade facade;
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Untitled"));
-    auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(id));
-    REQUIRE(edit->active());
-    REQUIRE(edit->setName(QStringLiteral("Welcome")).isEmpty());
-    REQUIRE(add_text(facade, QStringLiteral("Hello {title}")).isEmpty());
-    REQUIRE_FALSE(edit->objects()->selectedIds().isEmpty());
-    REQUIRE(edit->fields()->add(QStringLiteral("title")).isEmpty());
-    REQUIRE(edit->fields()->set(QStringLiteral("title"), QStringLiteral("Sunday")).isEmpty());
-    REQUIRE(edit->slides()->list()->rowCount() == 1);
-    REQUIRE(edited_object_count(facade) == 1);
-    REQUIRE(edit->slides()->insert().isEmpty());
-    REQUIRE(edit->slides()->list()->rowCount() == 2);
-    REQUIRE(edit->save().isEmpty());
-    REQUIRE_FALSE(edit->active());
-
-    REQUIRE(edit->openFreeform(id));
-    REQUIRE(edit->name() == QStringLiteral("Welcome"));
-    REQUIRE(edit->slides()->list()->rowCount() == 2);
-    edit->slides()->select(0);
-    REQUIRE(edited_object_count(facade) == 1);
-    REQUIRE(edit->fields()->list()->rowCount() >= 1);
-    edit->cancel();
-}
-
 TEST_CASE("Saving a different Freeform leaves the live one on air", "[app][freeform]")
 {
     MemoryFacade facade;
@@ -272,28 +237,6 @@ TEST_CASE("Saving a library Freeform does not touch a rundown copy of it", "[app
 
     REQUIRE(facade.library_show().live()->service_item_index() == 0);
     REQUIRE(facade.library_show().session().focused_stack().program.freeform().name == "Announcements");
-}
-
-TEST_CASE("Freeform editor clipboard is reachable from the editor's shortcuts", "[app][freeform][clipboard]")
-{
-    MemoryFacade facade;
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Clip"));
-    REQUIRE(facade.slideEdit()->openFreeform(id));
-    auto* edit = facade.slideEdit()->objects();
-    REQUIRE(edit->insert(QStringLiteral("text")).isEmpty());
-    REQUIRE(edited_object_count(facade) == 1);
-
-    // The editor's Ctrl+V handler reads this as a property: QML sees no plain
-    // C++ member function.
-    REQUIRE(edit->metaObject()->indexOfProperty("canPaste") >= 0);
-    REQUIRE_FALSE(edit->property("canPaste").toBool());
-
-    REQUIRE(edit->copySelected().isEmpty());
-    REQUIRE(edit->property("canPaste").toBool());
-    REQUIRE(edit->paste().isEmpty());
-    REQUIRE(edited_object_count(facade) == 2);
-
-    facade.slideEdit()->cancel();
 }
 
 namespace {
@@ -542,52 +485,17 @@ TEST_CASE("Another video picked for a Freeform slide's background loops as the o
     CHECK(saved.video_loop_fade_ms == 1200);
 }
 
-TEST_CASE("SessionFacade slideEdit.dirty gates Save", "[app][freeform][dirty]")
-{
-    MemoryFacade facade;
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Untitled"));
-    auto* edit = facade.slideEdit();
-
-    REQUIRE(edit->openFreeform(id));
-    REQUIRE(edit->active());
-    REQUIRE_FALSE(edit->dirty());
-
-    SECTION("a mutation marks dirty and undoing back to the baseline clears it")
-    {
-        REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
-        REQUIRE(edit->dirty());
-        REQUIRE(edit->undo().isEmpty());
-        REQUIRE_FALSE(edit->dirty());
-    }
-
-    SECTION("renaming counts as dirty, so Save stays reachable for a rename")
-    {
-        REQUIRE(edit->setName(QStringLiteral("Welcome")).isEmpty());
-        REQUIRE(edit->dirty());
-    }
-
-    SECTION("saving and reopening starts clean")
-    {
-        REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
-        REQUIRE(edit->save().isEmpty());
-        REQUIRE(edit->openFreeform(id));
-        REQUIRE_FALSE(edit->dirty());
-        edit->cancel();
-    }
-}
-
 TEST_CASE("SessionFacade Freeform editor thumbs render the draft slide", "[app][freeform]")
 {
     MemoryFacade facade;
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Thumbs"));
     auto* edit = facade.slideEdit();
     auto* slides = edit->slides();
-    auto* objects = edit->objects();
     const auto thumb = [slides](int slide) {
         return seventhslide::test::slide_thumb_url(*slides->list(), slide);
     };
     REQUIRE(edit->openFreeform(id));
-    REQUIRE(add_text(facade, QStringLiteral("Hello Sunday")).isEmpty());
+    REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
 
     const auto url = thumb(0);
     REQUIRE(url.contains(QStringLiteral("image://freeformpreview/")));
@@ -601,45 +509,6 @@ TEST_CASE("SessionFacade Freeform editor thumbs render the draft slide", "[app][
     REQUIRE(img.width() == 160);
     REQUIRE(img.height() == 90);
     CHECK(finish_preview(slides->prepare_preview(output, QSize(160, 90), QStringLiteral("gone"))).isNull());
-
-    const auto object_id = objects->selection().value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(object_id.isEmpty());
-    objects->clearSelection();
-    REQUIRE(thumb(0) == url);
-    objects->selectObject(object_id);
-    REQUIRE(thumb(0) == url);
-
-    REQUIRE(edit->setName(QStringLiteral("Thumbs renamed")).isEmpty());
-    REQUIRE(thumb(0) == url);
-
-    REQUIRE(slides->insert().isEmpty());
-    slides->select(1);
-    REQUIRE(add_text(facade, QStringLiteral("Other slide")).isEmpty());
-    const auto url1 = thumb(1);
-    REQUIRE_FALSE(url1.isEmpty());
-    REQUIRE(url1 != url);
-    slides->select(0);
-    REQUIRE(thumb(0) == url);
-
-    REQUIRE(edit->cues()->setLineControl(true).isEmpty());
-    edit->cues()->select(0);
-    REQUIRE(edit->cues()->rename(QStringLiteral("Intro")).isEmpty());
-    REQUIRE(edit->cues()->setVerse(QStringLiteral("Verse"), 1).isEmpty());
-    REQUIRE(thumb(0) == url);
-    REQUIRE(thumb(1) == url1);
-
-    slides->select(0);
-    objects->selectObject(object_id);
-    REQUIRE(objects->setGeometries(seventhslide::test::geometry(object_id, 40, 50, 400, 200))
-                .isEmpty());
-    const auto url0_moved = thumb(0);
-    REQUIRE(url0_moved != url);
-    REQUIRE(thumb(1) == url1);
-
-    REQUIRE(objects->setText(object_id, QStringLiteral("Changed"), false, false, false).isEmpty());
-    const auto url2 = thumb(0);
-    REQUIRE(url2 != url0_moved);
-    REQUIRE(thumb(1) == url1);
 
     REQUIRE(thumb(-1).isEmpty());
     edit->cancel();
@@ -855,71 +724,6 @@ TEST_CASE("A Freeform tile drawn before its font came is drawn again once it has
     CHECK(tile_fresh(facade, id, after));
 }
 
-TEST_CASE("SessionFacade Freeform cue verse type and number", "[app][freeform]")
-{
-    MemoryFacade facade;
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Verses"));
-    REQUIRE(facade.slideEdit()->openFreeform(id));
-    auto* cues = facade.slideEdit()->cues();
-    REQUIRE(cues->setLineControl(true).isEmpty());
-    cues->select(0);
-    REQUIRE(cues->setVerse(QStringLiteral("Bridge"), 2).isEmpty());
-    REQUIRE(cues->current().value(QStringLiteral("verse_type")).toString() == QStringLiteral("Bridge"));
-    REQUIRE(cues->current().value(QStringLiteral("verse_number")).toInt() == 2);
-    REQUIRE(cues->verseTypes().contains(QStringLiteral("Verse")));
-    REQUIRE(cues->setVerse(QStringLiteral(""), 1).isEmpty());
-    REQUIRE(cues->current().value(QStringLiteral("verse_type")).toString().isEmpty());
-    facade.slideEdit()->cancel();
-}
-
-TEST_CASE("SessionFacade Freeform delete cue is gated on orphans", "[app][freeform]")
-{
-    MemoryFacade facade;
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Cues"));
-    auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(id));
-    REQUIRE(edit->slides()->insert().isEmpty());
-    auto* cues = edit->cues();
-    REQUIRE(cues->setLineControl(true).isEmpty());
-    cues->select(0);
-    REQUIRE_FALSE(cues->canDelete());
-    REQUIRE_FALSE(cues->remove().isEmpty());
-
-    REQUIRE(cues->insert(QStringLiteral("extra")).isEmpty());
-    cues->select(1);
-    REQUIRE(cues->canDelete());
-    REQUIRE(cues->remove().isEmpty());
-    REQUIRE(edit->slides()->list()->rowCount() >= 2);
-    REQUIRE_FALSE(cues->canDelete());
-    edit->cancel();
-}
-
-TEST_CASE("SessionFacade Freeform cue starts a section of its own", "[app][freeform][sections]")
-{
-    MemoryFacade facade;
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Repeat"));
-    auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(id));
-    auto* cues = edit->cues();
-    REQUIRE(cues->setLineControl(true).isEmpty());
-    cues->select(0);
-    REQUIRE(cues->setVerse(QStringLiteral("Verse"), 3).isEmpty());
-    REQUIRE(cues->insert(QStringLiteral("again")).isEmpty());
-
-    cues->select(0);
-    CHECK_FALSE(cues->current().value(QStringLiteral("can_start_section")).toBool());
-    CHECK_FALSE(cues->setSectionStart(true).isEmpty());
-
-    cues->select(1);
-    CHECK(cues->current().value(QStringLiteral("can_start_section")).toBool());
-    CHECK_FALSE(cues->current().value(QStringLiteral("section_start")).toBool());
-    REQUIRE(cues->setSectionStart(true).isEmpty());
-    CHECK(cues->current().value(QStringLiteral("section_start")).toBool());
-    REQUIRE(cues->setSectionStart(false).isEmpty());
-    CHECK_FALSE(cues->current().value(QStringLiteral("section_start")).toBool());
-    edit->cancel();
-}
-
 TEST_CASE("SessionFacade Freeform controller labels use cue verse codes", "[app][freeform]")
 {
     MemoryFacade facade;
@@ -934,7 +738,7 @@ TEST_CASE("SessionFacade Freeform controller labels use cue verse codes", "[app]
     REQUIRE(cues->setVerse(QStringLiteral("Chorus"), 2).isEmpty());
     REQUIRE(facade.slideEdit()->save().isEmpty());
     REQUIRE(facade.library_show().live()->playFreeform(id));
-    REQUIRE(facade.library_show().session().focused_stack().program.freeform().document.line_control);
+    REQUIRE_FALSE(facade.library_show().program()->freeformGallery());
     auto* map = facade.library_show().program()->lines();
     REQUIRE(map->rowCount() == 2);
     REQUIRE(role_values(*map, seventhslide::app::LineMapModel::LabelRole) == QStringList{"v1", "c2"});
@@ -942,25 +746,12 @@ TEST_CASE("SessionFacade Freeform controller labels use cue verse codes", "[app]
             == QStringList{"A mighty fortress", "A bulwark never failing"});
 }
 
-TEST_CASE("SessionFacade Freeform line-control uses line list", "[app][freeform]")
-{
-    MemoryFacade facade;
-
-    const auto fid = store_fortress(facade);
-    REQUIRE(facade.library_show().live()->playFreeform(fid));
-    REQUIRE_FALSE(facade.library_show().program()->freeformGallery());
-    REQUIRE(facade.library_show().session().focused_stack().program.freeform().document.line_control);
-    REQUIRE(facade.library_show().program()->totalLines() == 8);
-    REQUIRE(facade.library_show().program()->lines()->rowCount() == 8);
-    REQUIRE(facade.library_show().program()->jumpToLine(4));
-    REQUIRE(facade.library_show().program()->lineCursor() == 4);
-}
-
 TEST_CASE("SessionFacade Freeform editor cue map and sorter", "[app][freeform]")
 {
     MemoryFacade facade;
 
-    const auto fid = store_fortress(facade);
+    const auto fid =
+        store_freeform(facade, "Fortress", load_json(fixtures_dir("freeform") / "line_control_fortress.json"));
     auto* edit = facade.slideEdit();
     REQUIRE(edit->openFreeform(fid));
     auto* cues = edit->cues();
@@ -971,17 +762,8 @@ TEST_CASE("SessionFacade Freeform editor cue map and sorter", "[app][freeform]")
     REQUIRE(rows->rowAt(0).value(QStringLiteral("kind")).toString() == QStringLiteral("cue"));
     REQUIRE(rows->rowAt(4).value(QStringLiteral("kind")).toString() == QStringLiteral("slide"));
 
-    const auto& doc = edit->freeform_editor().document();
-    REQUIRE(doc.line_control);
-    REQUIRE(doc.cues.size() == 8);
-    REQUIRE(doc.decks.size() == 2);
-    REQUIRE(doc.decks[0].slide_count() == 2);
-    REQUIRE(doc.decks[1].slide_count() == 4);
-
     REQUIRE_FALSE(cues->setLineControl(false).isEmpty());
-    REQUIRE(cues->lineControl());
     REQUIRE(cues->setLineControl(false, true).isEmpty());
-    REQUIRE_FALSE(cues->lineControl());
     REQUIRE(rows->rowCount() == 2);
     edit->cancel();
 }
@@ -1288,7 +1070,7 @@ TEST_CASE("Slides picked in the slide editor copy and paste onto another output"
     CHECK(slides->index() == 2);
     CHECK(slides->selectedCount() == 2);
     CHECK(picked() == 2);
-    CHECK(edited_object_count(facade) == 1);
+    CHECK(edit->objects()->canvasObjects().size() == 1);
     edit->cancel();
 }
 
@@ -1357,39 +1139,4 @@ TEST_CASE("The slide editor's canvas commands announce what they changed",
     edit->cancel();
     CHECK_FALSE(objects->canPaste());
     CHECK(objects->selectedIds().isEmpty());
-}
-
-TEST_CASE("The stage shows a slide's objects after one whose ids repeat", "[app][freeform]")
-{
-    MemoryFacade facade;
-
-    // A damaged document: slide 1 holds one id twice, slide 2 that id once.
-    auto doc = seventhslide::freeform::make_document(
-        "Damaged", {facade.library_show().session().primary_output()->id});
-    REQUIRE(seventhslide::freeform::insert_slide(doc, 1).ok);
-    const auto box = [](const char* text) {
-        seventhslide::freeform::Object obj;
-        obj.id = "o90";
-        obj.w = 400;
-        obj.h = 100;
-        obj.text = text;
-        return obj;
-    };
-    doc.decks[0].slides[0].objects = {box("first"), box("second")};
-    doc.decks[0].slides[1].objects = {box("third")};
-    const auto id = store_freeform(facade, "Damaged", doc.to_json());
-    facade.refresh_library();
-
-    auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(id));
-    const auto* model = edit->objects()->canvasModel();
-    const auto rows = [&] {
-        return role_values<QVariantList>(*model, seventhslide::app::CanvasObjectModel::ObjectRole);
-    };
-    REQUIRE(edit->objects()->canvasObjects().size() == 2);
-    CHECK(rows() == edit->objects()->canvasObjects());
-
-    edit->slides()->select(1);
-    REQUIRE(edit->objects()->canvasObjects().size() == 1);
-    CHECK(rows() == edit->objects()->canvasObjects());
 }

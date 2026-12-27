@@ -137,25 +137,6 @@ inline void choose_john_3(SessionFacade& facade)
     return out;
 }
 
-/// Objects on the slide the slide editor is showing.
-inline int edited_object_count(SessionFacade& facade)
-{
-    const auto* slide = facade.slideEdit()->freeform_editor().current_slide();
-    return slide != nullptr ? static_cast<int>(slide->objects.size()) : 0;
-}
-
-/// A text box with ``text`` on the slide the slide editor is showing, selected.
-inline QString add_text(SessionFacade& facade, const QString& text)
-{
-    auto* objects = facade.slideEdit()->objects();
-    const QString err = objects->insert(QStringLiteral("text"));
-    if (!err.isEmpty()) {
-        return err;
-    }
-    return objects->setText(objects->selection().value(QStringLiteral("id")).toString(), text, false,
-                            false, false);
-}
-
 /// Save ``fields`` in the settings of the output called ``output``.
 inline void set_output(SessionFacade& facade, const QString& output, const QVariantMap& fields,
                        std::source_location at = std::source_location::current())
