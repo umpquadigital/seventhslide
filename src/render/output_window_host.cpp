@@ -35,7 +35,7 @@ namespace {
     const auto used = [&registry](const QString& key) {
         return std::ranges::any_of(registry.all(), [&key](const Destination& d) {
             return (d.kind == DestinationKind::Audio && d.enabled && d.target_key == key)
-                   || (destination_kind_windowed(d.kind) && d.audio_device == key);
+                   || (destination_kind_info(d.kind).windowed && d.audio_device == key);
         });
     };
     for (const auto& device : watch->devices()) {
@@ -128,7 +128,8 @@ void OutputWindowHost::disable_others_on_target(DestinationKind kind,
     // A sound device plays one destination's sound, whatever kind.
     bool taken = false;
     for (auto& d : registry_.all()) {
-        if (d.id != keep_id && destination_kind_windowed(d.kind) && d.audio_device == target_key) {
+        if (d.id != keep_id && destination_kind_info(d.kind).windowed
+            && d.audio_device == target_key) {
             d.audio_device.clear();
             taken = true;
         }
@@ -342,17 +343,15 @@ bool OutputWindowHost::set_destination_ndi_name(const QString& dest_id,
 bool OutputWindowHost::set_destination_alpha(const QString& dest_id, bool alpha)
 {
     Destination* dest = find_to_edit(dest_id);
-    if (dest == nullptr
-        || (dest->kind != DestinationKind::Ndi && dest->kind != DestinationKind::Bmd)) {
+    if (dest == nullptr || dest->kind != DestinationKind::Ndi) {
         return fail(QStringLiteral("Invalid destination"));
     }
     if (dest->alpha == alpha) {
         return true;
     }
     dest->alpha = alpha;
-    // Both take it live: NDI changes the pixel format but not the sender, so
-    // receivers do not drop; Blackmagic turns its keyer on or off between
-    // frames, so the card's signal never drops mid-service.
+    // Taken live: the pixel format changes but not the sender, so receivers
+    // do not drop.
     if (OffscreenSink* sink = surfaces_.sink(dest_id); sink != nullptr) {
         sink->set_alpha_enabled(alpha);
     }
@@ -428,13 +427,13 @@ bool OutputWindowHost::set_destination_format(const QString& dest_id, int max_he
     if (dest == nullptr) {
         return fail(QStringLiteral("Invalid destination"));
     }
-    if (!destination_kind_has_picture(dest->kind)) {
+    if (!destination_kind_info(dest->kind).picture) {
         return fail(QStringLiteral("A sound device plays the sound alone, with no picture."));
     }
-    if (max_height < 0 || (max_height > 0 && !destination_kind_sizable(dest->kind))) {
+    if (max_height < 0 || (max_height > 0 && !destination_kind_info(dest->kind).sizable)) {
         return fail(QStringLiteral("This destination's size is not its own to choose."));
     }
-    if (!video && !destination_kind_sends_sound_alone(dest->kind)) {
+    if (!video && !destination_kind_info(dest->kind).sound_alone) {
         return fail(QStringLiteral("This destination cannot send sound alone."));
     }
     if (dest->max_height == max_height && dest->video == video) {
@@ -462,7 +461,7 @@ bool OutputWindowHost::set_destination_frame_rate(const QString& dest_id, double
     if (dest == nullptr) {
         return fail(QStringLiteral("Invalid destination"));
     }
-    if (!destination_kind_sizable(dest->kind)) {
+    if (!destination_kind_info(dest->kind).sizable) {
         return fail(QStringLiteral("This destination's frame rate is its video mode's."));
     }
     if (!is_frame_rate(frame_rate)) {
@@ -535,7 +534,7 @@ bool OutputWindowHost::set_destination_audio_device(const QString& dest_id,
                                                     const QString& device_id)
 {
     Destination* dest = find_to_edit(dest_id);
-    if (dest == nullptr || !destination_kind_windowed(dest->kind)) {
+    if (dest == nullptr || !destination_kind_info(dest->kind).windowed) {
         return fail(QStringLiteral("Invalid destination"));
     }
     if (dest->audio_device == device_id) {
@@ -647,7 +646,7 @@ void OutputWindowHost::retry_sounds()
 void OutputWindowHost::sync_display_sounds(bool retry)
 {
     const auto wanted = [this](const Destination* d) {
-        return d != nullptr && mixer_ != nullptr && destination_kind_windowed(d->kind)
+        return d != nullptr && mixer_ != nullptr && destination_kind_info(d->kind).windowed
                && !d->audio_device.isEmpty() && surfaces_.has_window(d->id);
     };
     for (auto it = display_sounds_.begin(); it != display_sounds_.end();) {

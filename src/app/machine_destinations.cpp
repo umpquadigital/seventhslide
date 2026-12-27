@@ -422,8 +422,8 @@ QString MachineDestinations::setNdiName(const QString& dest_id, const QString& s
 QString MachineDestinations::setAlpha(const QString& dest_id, bool alpha)
 {
     return change(dest_id, [&](render::Destination& d) {
-        if (d.kind != DestinationKind::Ndi && d.kind != DestinationKind::Bmd) {
-            return tr("Only an NDI source or a DeckLink device sends a transparent background.");
+        if (d.kind != DestinationKind::Ndi) {
+            return tr("Only an NDI source sends a transparent background.");
         }
         d.alpha = alpha;
         return QString();
@@ -469,10 +469,10 @@ QString MachineDestinations::setAudio(const QString& dest_id, bool audio)
 QString MachineDestinations::setFormat(const QString& dest_id, int max_height, bool video)
 {
     return change(dest_id, [&](render::Destination& d) {
-        if (max_height < 0 || (max_height > 0 && !render::destination_kind_sizable(d.kind))) {
+        if (max_height < 0 || (max_height > 0 && !render::destination_kind_info(d.kind).sizable)) {
             return tr("This destination's size is not its own to choose.");
         }
-        if (!video && !render::destination_kind_sends_sound_alone(d.kind)) {
+        if (!video && !render::destination_kind_info(d.kind).sound_alone) {
             return tr("This destination cannot send sound alone.");
         }
         d.max_height = max_height;
@@ -485,7 +485,7 @@ QString MachineDestinations::setFormat(const QString& dest_id, int max_height, b
 QString MachineDestinations::setFrameRate(const QString& dest_id, double frame_rate)
 {
     return change(dest_id, [&](render::Destination& d) {
-        if (!render::destination_kind_sizable(d.kind)) {
+        if (!render::destination_kind_info(d.kind).sizable) {
             return tr("This destination's frame rate is its video mode's.");
         }
         if (!render::is_frame_rate(frame_rate)) {

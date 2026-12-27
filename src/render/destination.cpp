@@ -17,63 +17,29 @@
 namespace seventhslide::render {
 namespace {
 
-/// What there is to know about each kind that is not behaviour.
-struct KindInfo {
-    DestinationKind kind;
-    const char* name;
-    const char* title;
-    /// It has a window; the others have an OffscreenSink.
-    bool windowed;
-    /// It sends pictures (a sound device sends none).
-    bool picture;
-    /// Its picture's size and frame rate are the destination's to choose (a
-    /// Blackmagic card's video mode decides its own).
-    bool sizable;
-    /// It can be sent as sound alone, with no picture.
-    bool sound_alone;
-    /// It can send its output's sound ("Send audio"), a virtual camera only
-    /// where PipeWire answers. A display's and a window's goes to a device of
-    /// its own (``audio_device``) instead, and a sound device's is all it
-    /// sends: there is nothing to switch off.
-    bool carries_audio;
-    bool (*available)();
-};
-
 /// In ``DestinationKind`` order.
-constexpr std::array<KindInfo, 7> k_kinds{{
-    {DestinationKind::Display, "display", "Display", true, true, true, false, false,
-     [] { return true; }},
-    // NDI lights up only when the operator has installed a runtime.
-    {DestinationKind::Ndi, "ndi", "NDI", false, true, true, true, true,
-     [] { return ndi_runtime_available(); }},
-    // Blackmagic lights up on the DRIVER being installed; a driver with no
-    // card attached is a live row with a missing device.
-    {DestinationKind::Bmd, "bmd", "Blackmagic", false, true, false, false, true,
-     [] { return bmd_runtime_available(); }},
-    {DestinationKind::Vcam, "vcam", "Virtual camera", false, true, true, false, true,
-     [] { return virtual_camera_implemented(); }},
-    // Where FFmpeg was built with libsrt.
-    {DestinationKind::Srt, "srt", "SRT", false, true, true, false, true,
-     [] { return stream::srt_supported(); }},
-    {DestinationKind::Window, "window", "Window", true, true, true, false, false,
-     [] { return true; }},
-    // Sound alone, always: it has no picture to leave out.
-    {DestinationKind::Audio, "audio", "Sound device", false, false, false, false, false,
-     [] { return true; }},
+constexpr std::array<DestinationKindInfo, 7> k_kinds{{
+    {DestinationKind::Display, "display", "Display", true, true, true, false},
+    {DestinationKind::Ndi, "ndi", "NDI", false, true, true, true},
+    {DestinationKind::Bmd, "bmd", "Blackmagic", false, true, false, false},
+    {DestinationKind::Vcam, "vcam", "Virtual camera", false, true, true, false},
+    {DestinationKind::Srt, "srt", "SRT", false, true, true, false},
+    {DestinationKind::Window, "window", "Window", true, true, true, false},
+    {DestinationKind::Audio, "audio", "Sound device", false, false, false, false},
 }};
 
-[[nodiscard]] const KindInfo& kind_info(DestinationKind kind)
+}  // namespace
+
+const DestinationKindInfo& destination_kind_info(DestinationKind kind)
 {
     const auto& info = k_kinds[static_cast<std::size_t>(kind)];
     Q_ASSERT(info.kind == kind);
     return info;
 }
 
-}  // namespace
-
 QString destination_kind_name(DestinationKind kind)
 {
-    return QString::fromUtf8(kind_info(kind).name);
+    return QString::fromUtf8(destination_kind_info(kind).name);
 }
 
 std::optional<DestinationKind> destination_kind_from_name(const QString& name)
@@ -86,29 +52,28 @@ std::optional<DestinationKind> destination_kind_from_name(const QString& name)
     return std::nullopt;
 }
 
-QString destination_kind_title(DestinationKind kind)
-{
-    return QString::fromUtf8(kind_info(kind).title);
-}
-
-bool destination_kind_windowed(DestinationKind kind)
-{
-    return kind_info(kind).windowed;
-}
-
-bool destination_kind_has_picture(DestinationKind kind)
-{
-    return kind_info(kind).picture;
-}
-
 bool destination_kind_has_sound_device(DestinationKind kind)
 {
-    return kind == DestinationKind::Audio || destination_kind_windowed(kind);
+    return kind == DestinationKind::Audio || destination_kind_info(kind).windowed;
 }
 
 bool destination_kind_available(DestinationKind kind)
 {
-    return kind_info(kind).available();
+    switch (kind) {
+    case DestinationKind::Ndi:
+        return ndi_runtime_available();
+    case DestinationKind::Bmd:
+        return bmd_runtime_available();
+    case DestinationKind::Vcam:
+        return virtual_camera_implemented();
+    case DestinationKind::Srt:
+        return stream::srt_supported();
+    case DestinationKind::Display:
+    case DestinationKind::Window:
+    case DestinationKind::Audio:
+        break;
+    }
+    return true;
 }
 
 bool destination_kind_built(DestinationKind kind)
@@ -116,22 +81,9 @@ bool destination_kind_built(DestinationKind kind)
     return kind != DestinationKind::Vcam || virtual_camera_implemented();
 }
 
-bool destination_kind_sizable(DestinationKind kind)
-{
-    return kind_info(kind).sizable;
-}
-
-bool destination_kind_sends_sound_alone(DestinationKind kind)
-{
-    return kind_info(kind).sound_alone;
-}
-
 QSize destination_send_size(QSize full, int max_height)
 {
-    if (full.width() <= 0 || full.height() <= 0) {
-        return full;
-    }
-    if (max_height <= 0 || max_height >= full.height()) {
+    if (full.isEmpty() || max_height <= 0 || max_height >= full.height()) {
         return full;
     }
     // Even, as video wants, and never under 2: the width to the nearest even
@@ -203,7 +155,8 @@ bool destination_kind_carries_audio(DestinationKind kind)
         static const bool pipewire = audio::pipewire_available();
         return virtual_camera_implemented() && pipewire;
     }
-    return kind_info(kind).carries_audio;
+    return kind == DestinationKind::Ndi || kind == DestinationKind::Bmd
+           || kind == DestinationKind::Srt;
 }
 
 }  // namespace seventhslide::render

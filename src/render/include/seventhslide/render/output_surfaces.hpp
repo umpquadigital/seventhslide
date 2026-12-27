@@ -166,7 +166,7 @@ private:
     struct Sink {
         OffscreenSink* sink = nullptr;
         QString output_id;
-        /// It draws from its output's presenter (destination_kind_has_picture).
+        /// It draws from its output's presenter.
         bool picture = true;
     };
 

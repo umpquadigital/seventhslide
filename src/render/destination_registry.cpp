@@ -21,7 +21,7 @@ namespace {
 [[nodiscard]] QString unique_destination_title(DestinationKind kind,
                                                const QStringList& taken_titles)
 {
-    const QString base = destination_kind_title(kind);
+    const QString base = QString::fromUtf8(destination_kind_info(kind).title);
     for (int n = 1;; ++n) {
         const QString candidate = QStringLiteral("%1 %2").arg(base).arg(n);
         if (!taken_titles.contains(candidate, Qt::CaseInsensitive)) {
@@ -170,7 +170,7 @@ Destination& DestinationRegistry::add(const QString& output_id, DestinationKind 
     // A new window opens in its output's shape, and keeps it.
     d.keep_aspect = kind == DestinationKind::Window;
     // A sound device is its output's sound, with no picture.
-    d.video = destination_kind_has_picture(kind);
+    d.video = destination_kind_info(kind).picture;
     choose_target(d);
     destinations_.push_back(std::move(d));
     // What the list calls it: last there, it is numbered past every title
@@ -493,15 +493,15 @@ void DestinationRegistry::replace(const nlohmann::json& records)
         if (!is_frame_rate(d.frame_rate)) {
             d.frame_rate = k_default_frame_rate;
         }
-        if (!destination_kind_sizable(d.kind)) {
+        if (!destination_kind_info(d.kind).sizable) {
             d.max_height = 0;
             d.frame_rate = k_default_frame_rate;
         }
         // Only NDI chooses: a sound device never has a picture, the rest
         // always do.
-        if (!destination_kind_has_picture(d.kind)) {
+        if (!destination_kind_info(d.kind).picture) {
             d.video = false;
-        } else if (!destination_kind_sends_sound_alone(d.kind)) {
+        } else if (!destination_kind_info(d.kind).sound_alone) {
             d.video = true;
         }
         if (!d.video) {

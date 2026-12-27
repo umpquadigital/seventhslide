@@ -213,7 +213,7 @@ try {
     if (routes.empty() && !outputs.empty()) {
         std::size_t next = 0;
         for (const auto& d : destinations) {
-            if (!render::destination_kind_has_picture(d.kind)) {
+            if (!render::destination_kind_info(d.kind).picture) {
                 routes.emplace(d.id.toStdString(), outputs.front().id);
             } else if (next < outputs.size()) {
                 routes.emplace(d.id.toStdString(), outputs[next++].id);

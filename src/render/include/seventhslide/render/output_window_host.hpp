@@ -154,12 +154,10 @@ public:
     /// Set the NDI source name receivers will see. Must be unique among this
     /// app's NDI destinations.
     bool set_destination_ndi_name(const QString& dest_id, const QString& source_name);
-    /// NDI and Blackmagic: send a transparent background so a switcher can key
-    /// the output. On Blackmagic this also turns on the card's own keyer.
+    /// NDI: send a transparent background so a switcher can key the output.
     bool set_destination_alpha(const QString& dest_id, bool alpha);
     /// Blackmagic: key (``alpha``) as fill and key on two connectors
-    /// (``external``) or over the card's input. Both at once, live, as
-    /// ``set_destination_alpha``.
+    /// (``external``) or over the card's input. Both at once, live.
     bool set_destination_keying(const QString& dest_id, bool alpha, bool external);
     /// Blackmagic fill and key: send the fill premultiplied ("shaped"), else
     /// straight. Live.
@@ -171,16 +169,14 @@ public:
     /// sends sound alone: it would send nothing.
     bool set_destination_audio(const QString& dest_id, bool audio);
     /// How the destination is drawn: no taller than ``max_height`` (0: as
-    /// its output is; ``destination_kind_sizable`` kinds only), and with
-    /// ``video`` off as sound alone (``destination_kind_sends_sound_alone``
-    /// kinds only), which turns ``audio`` on. Takes effect at once, without
-    /// reopening it: receivers stay connected.
+    /// its output is; ``sizable`` kinds only), and with ``video`` off as
+    /// sound alone (``sound_alone`` kinds only), which turns ``audio`` on.
+    /// Takes effect at once, without reopening it: receivers stay connected.
     bool set_destination_format(const QString& dest_id, int max_height, bool video);
     /// Draw the destination ``frame_rate`` times a second
-    /// (``is_frame_rate``, to three places; ``destination_kind_sizable``
-    /// kinds only: a Blackmagic card's video mode has its own). Takes effect
-    /// at once, without reopening it, but for an SRT stream, which starts
-    /// again.
+    /// (``is_frame_rate``, to three places; ``sizable`` kinds only: a
+    /// Blackmagic card's video mode has its own). Takes effect at once,
+    /// without reopening it, but for an SRT stream, which starts again.
     bool set_destination_frame_rate(const QString& dest_id, double frame_rate);
     /// A window on the desktop: keep its contents in its output's shape as
     /// the operator resizes it, fitting it to that shape now. Takes effect
