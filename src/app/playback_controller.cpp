@@ -13,7 +13,6 @@
 #include <cmath>
 #include <iterator>
 #include <map>
-#include <set>
 #include <utility>
 
 namespace seventhslide::app {
@@ -211,24 +210,25 @@ media::IMediaPlayer* PlaybackController::player_for(std::uint64_t media_instance
     return &it->second.player();
 }
 
-PlaybackController::Decks::iterator PlaybackController::end_deck(Decks::iterator it, bool gone)
+PlaybackController::Decks::iterator PlaybackController::end_deck(Decks::iterator it)
 {
     auto& deck = it->second;
-    // Only an item that went, playing, on a strip has anything to carry on;
-    // one still on a Program but given no player stops, its place kept for
-    // when it has one again. A still video's picture stays as long as the
-    // change its stack makes now.
-    if (!gone || !deck.player().is_playing() || deck.strip.empty()) {
+    // Only an item that went playing has anything to carry on. A still video's
+    // picture stays as long as the change its stack makes now.
+    if (!deck.player().is_playing()) {
         return release(it, std::max<qint64>(k_keep_last_picture_ms,
                                              session_.transition_ms_on(deck.stack_id)));
     }
     const qint64 now = leaving_clock_.elapsed();
     if (deck.video) {
-        // How long it plays on is the change its stack makes now, known once
-        // the new content is (settle_leaving_videos).
+        // Its sound goes with its picture on each output, over the change its
+        // stack makes there now. A cut everywhere stops it now.
+        const auto ms = session_.content_change_ms_by_output(deck.stack_id);
+        if (longest_ms(ms) <= 0) {
+            return release(it);
+        }
         deck.state = MediaDeck::State::Leaving;
-        deck.fresh = true;
-        deck.until_ms = now;
+        deck.until_ms = now + fade_sound(deck, 0.0f, ms);
         return std::next(it);
     }
     // An audio item goes as each output's fades said while it was live.
@@ -271,27 +271,6 @@ PlaybackController::Decks::iterator PlaybackController::release(Decks::iterator 
     return decks_.erase(it);
 }
 
-void PlaybackController::settle_leaving_videos()
-{
-    for (auto it = decks_.begin(); it != decks_.end();) {
-        auto& deck = it->second;
-        if (!deck.video || deck.state != MediaDeck::State::Leaving || !deck.fresh) {
-            ++it;
-            continue;
-        }
-        deck.fresh = false;
-        // Its sound goes with its picture on each output, over the change
-        // there. A cut everywhere stops it now.
-        const auto ms = session_.content_change_ms_by_output(deck.stack_id);
-        if (longest_ms(ms) <= 0) {
-            it = release(it);
-            continue;
-        }
-        deck.until_ms = leaving_clock_.elapsed() + fade_sound(deck, 0.0f, ms);
-        ++it;
-    }
-}
-
 void PlaybackController::transport(std::uint64_t media_instance, bool play)
 {
     // Only a sound's deck is given a transport, and it goes with its deck.
@@ -299,7 +278,7 @@ void PlaybackController::transport(std::uint64_t media_instance, bool play)
     auto& sound = *deck.sound;
     // Only what the outputs play fades: a Preview's is heard on Listen as it
     // is.
-    const bool live = deck.state == MediaDeck::State::Live && !deck.strip.empty();
+    const bool live = deck.state == MediaDeck::State::Live;
     session::ByOutput<int> ms;
     if (live) {
         for (const auto& [output_id, fades] : session_.audio_fades_on(deck.stack_id)) {
@@ -355,7 +334,7 @@ void PlaybackController::tick_leaving()
     bool cued_any = false;
     for (auto it = decks_.begin(); it != decks_.end();) {
         auto& deck = it->second;
-        if (deck.state != MediaDeck::State::Leaving || deck.fresh) {
+        if (deck.state != MediaDeck::State::Leaving) {
             ++it;
             continue;
         }
@@ -390,18 +369,13 @@ void PlaybackController::sync_backends()
     // Asking for a player makes its deck.
     session_.attach_players();
 
-    // What the session gave a player on a Program, every item still on a
-    // Program, with a player or not, and what each Preview holds that has a
-    // deck (a Preview is given none while its deck is still the outputs').
+    // What is on a Program, and what each Preview holds that has a deck (a
+    // Preview is given no player while its deck is still the outputs').
     std::map<std::uint64_t, const session::StackRuntime*> live;
     std::map<std::uint64_t, const session::StackRuntime*> cued;
-    std::set<std::uint64_t> on_program;
     for (const auto& stack : session_.stacks()) {
-        if (const auto instance = stack.program.media_instance(); instance != 0) {
-            on_program.insert(instance);
-            if (stack.program.media_player() != nullptr) {
-                live.emplace(instance, &stack.program);
-            }
+        if (stack.program.media_player() != nullptr) {
+            live.emplace(stack.program.media_instance(), &stack.program);
         }
         if (stack.preview && decks_.contains(stack.preview->media_instance())) {
             cued.emplace(stack.preview->media_instance(), &*stack.preview);
@@ -428,7 +402,7 @@ void PlaybackController::sync_backends()
         }
         switch (deck.state) {
         case MediaDeck::State::Live:
-            it = end_deck(it, !on_program.contains(it->first));
+            it = end_deck(it);
             break;
         case MediaDeck::State::Leaving:
             // Cleared from the Preview it was going back to: it only goes.
@@ -445,7 +419,6 @@ void PlaybackController::sync_backends()
     // A Preview whose item was cued at once (a cut, or a still one) takes its
     // player.
     session_.attach_players();
-    settle_leaving_videos();
 
     // What is live, loaded where it stands and playing or paused, and the
     // videos' pictures to the outputs.
@@ -460,7 +433,6 @@ void PlaybackController::sync_backends()
             // An item that is live again before it had played out (a take
             // back and forth) keeps its deck, coming in again over its
             // stack's change.
-            deck.fresh = false;
             deck.then_cued = false;
             fade_sound(deck, 1.0f, take_in_ms(deck, st->id));
         }
@@ -487,10 +459,9 @@ void PlaybackController::sync_backends()
     // fade out, and an output that cuts it, which held for an overlap, cuts
     // it now.
     for (auto& [instance, deck] : decks_) {
-        if (deck.video || !deck.fresh) {
+        if (!std::exchange(deck.fresh, false)) {
             continue;
         }
-        deck.fresh = false;
         const auto out_ms = each_ms(deck.fades, &model::AudioFades::fade_out_ms);
         for (const auto& oc : session_.outputs_on()) {
             if (ms_on(out_ms, oc.id) <= 0) {
@@ -523,12 +494,11 @@ void PlaybackController::take_out(MediaDeck& deck, const session::StackRuntime& 
     // while it was live.
     const auto ms = deck.video ? session_.content_change_ms_by_output(st.id)
                                : each_ms(deck.fades, &model::AudioFades::fade_out_ms);
-    if (longest_ms(ms) <= 0 || deck.strip.empty() || !deck.player().is_playing()) {
+    if (longest_ms(ms) <= 0 || !deck.player().is_playing()) {
         cue(deck, st);
         return;
     }
     deck.state = MediaDeck::State::Leaving;
-    deck.fresh = false;
     deck.then_cued = true;
     deck.until_ms = leaving_clock_.elapsed() + fade_sound(deck, 0.0f, ms);
 }
@@ -537,7 +507,6 @@ void PlaybackController::cue(MediaDeck& deck, const session::StackRuntime& st)
 {
     deck.state = MediaDeck::State::Cued;
     deck.then_cued = false;
-    deck.fresh = false;
     if (deck.transport) {
         // A Pause fading out on the outputs is over: it is cued as it is.
         deck.transport->set_pausing(false);
@@ -660,8 +629,7 @@ session::ByOutput<int> PlaybackController::overlap_leaving(const MediaDeck& deck
     const auto overlap = each_ms(deck.fades, &model::AudioFades::overlap_ms);
     bool overlapping = false;
     for (auto& [instance, going] : decks_) {
-        if (going.video || going.state != MediaDeck::State::Leaving || !going.fresh
-            || going.stack_id != deck.stack_id) {
+        if (!going.fresh || going.stack_id != deck.stack_id) {
             continue;
         }
         going.fresh = false;
