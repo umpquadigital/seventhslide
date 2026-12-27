@@ -79,7 +79,7 @@ public:
     NdiTestReceiver(const NdiTestReceiver&) = delete;
     NdiTestReceiver& operator=(const NdiTestReceiver&) = delete;
 
-    [[nodiscard]] bool ready() const { return api_ != nullptr && api_->receives(); }
+    [[nodiscard]] bool ready() const { return api_ != nullptr && api_->receives; }
 
     /// Find the source whose name ends "(<source_name>)" and connect to it,
     /// for its sound alone unless ``video``. Runs the event loop while it

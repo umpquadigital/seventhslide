@@ -6,6 +6,7 @@
 // and receives nothing.
 
 #include <seventhslide/audio/stream_source.hpp>
+#include <seventhslide/render/ndi_abi.hpp>
 
 #include <QImage>
 #include <QSize>
@@ -78,8 +79,8 @@ public:
 
 private:
     void run();
-    void take_video(const void* frame);
-    void take_audio(const void* frame);
+    void take_video(const ndi::video_frame_v2_t& video);
+    void take_audio(const ndi::audio_frame_v3_t& sound);
 
     std::string name_;
     FrameReady on_frame_;

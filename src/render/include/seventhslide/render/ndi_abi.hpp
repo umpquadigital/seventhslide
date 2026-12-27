@@ -192,8 +192,9 @@ struct Api {
     /// Optional: a runtime without it (before NDI 4.5) sends no audio.
     void (*send_send_audio_v3)(send_instance_t, const audio_frame_v3_t*) = nullptr;
 
-    // Finding and receiving. Optional, all together: a runtime without them
-    // still sends (``receives()``).
+    /// It has all of the entry points below, for finding and receiving
+    /// sources. Optional: a runtime without them still sends.
+    bool receives = false;
     find_instance_t (*find_create_v2)(const find_create_t*) = nullptr;
     void (*find_destroy)(find_instance_t) = nullptr;
     const source_t* (*find_get_current_sources)(find_instance_t, std::uint32_t*) = nullptr;
@@ -203,14 +204,6 @@ struct Api {
                                     metadata_frame_t*, std::uint32_t timeout_ms) = nullptr;
     void (*recv_free_video_v2)(recv_instance_t, const video_frame_v2_t*) = nullptr;
     void (*recv_free_audio_v3)(recv_instance_t, const audio_frame_v3_t*) = nullptr;
-
-    [[nodiscard]] bool receives() const noexcept
-    {
-        return find_create_v2 != nullptr && find_destroy != nullptr
-               && find_get_current_sources != nullptr && recv_create_v3 != nullptr
-               && recv_destroy != nullptr && recv_capture_v3 != nullptr
-               && recv_free_video_v2 != nullptr && recv_free_audio_v3 != nullptr;
-    }
 };
 
 }  // namespace seventhslide::render::ndi
