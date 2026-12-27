@@ -261,12 +261,11 @@ void apply_transition(freeform::Object& obj, const model::Transition& spec)
             obj.indicator_label = el->object.indicator_label;
             obj.indicator_fallback = el->object.indicator_fallback;
             obj.indicator_gap = el->object.indicator_gap;
-            apply_overlay_style(obj, box);
         } else {
             obj.type = freeform::ObjectType::Text;
-            apply_overlay_style(obj, box);
             obj.text = model::format_markup_lines(box.lines);
         }
+        apply_overlay_style(obj, box);
         if (so.object) {
             apply_frame(obj, *so.object);
         }
@@ -356,8 +355,7 @@ void apply_transition(freeform::Object& obj, const model::Transition& spec)
     for (int s = 0; s < n_groups; ++s) {
         const auto& g = layout.groups[static_cast<std::size_t>(s)];
         claim(g.owner_line, s);
-        const int n_active = std::max(0, g.active_count);
-        for (int i = 0; i < n_active && i < static_cast<int>(g.indices.size()); ++i) {
+        for (int i = 0; i < g.active_count; ++i) {
             claim(g.indices[static_cast<std::size_t>(i)], s);
         }
     }
