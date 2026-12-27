@@ -882,12 +882,12 @@ void add_timers(SessionFacade& facade, const Library& lib)
         clocks->now = clocks->now.addSecs(seconds);
         clocks->since_boot_ms += std::int64_t{seconds} * 1000;
     };
-    REQUIRE(facade.timers()->start(timers[2].uid));
+    facade.timers()->startOrPause(QString::fromStdString(timers[2].uid));
     pass(164);
-    REQUIRE(facade.timers()->start(timers[0].uid));
+    facade.timers()->startOrPause(QString::fromStdString(timers[0].uid));
     pass(220);
     for (const int ran : {0, 2}) {
-        REQUIRE(facade.timers()->pause(timers[ran].uid));
+        facade.timers()->startOrPause(QString::fromStdString(timers[ran].uid));
     }
     facade.timers()->serviceList()->pick(QString::fromStdString(timers[2].uid));
 }

@@ -5,9 +5,8 @@
 // far it has got is this computer's (library::TimerRunStore), so a timer
 // running when SeventhSlide closed, or crashed, is right when it is back.
 //
-// Whatever works a timer, the operator or anything else in the application,
-// does it here by the timer's uid. SessionFacade owns one, tells it which
-// library and service are open, and passes on what sync brings.
+// SessionFacade owns one, tells it which library and service are open, and
+// passes on what sync brings.
 //
 // How the timers run is written off the GUI thread, as a disk may be slow and
 // a timer is worked during a show: one job at a time, in order. With another
@@ -37,7 +36,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 
 namespace seventhslide::app {
@@ -86,11 +84,6 @@ public:
     {
         return std::make_shared<const session::TimerBoard>(board_);
     }
-
-    // As TimerBoard's, now, and kept for the next start of the application.
-    bool start(std::string_view uid);
-    bool pause(std::string_view uid);
-    bool reset(std::string_view uid);
 
     // For the Timers panel, and Settings' and Service Settings' Timers pages.
     // ``fields`` are a timer's settings (timer_fields.hpp). Those that return
@@ -173,8 +166,8 @@ private:
     /// Tell the operator what a write came to: nothing when it was done, or
     /// when they know already why it is refused.
     void tell(const OffGui<std::optional<QString>>& saved);
-    /// When a timer was ``worked``, keep how it runs and say so. Returns it.
-    bool worked(bool worked);
+    /// A timer was started, paused or reset: keep how it runs and say so.
+    void run_changed();
 
     OpenLibrary& library_;
     session::TimerBoard board_;
