@@ -3,10 +3,12 @@
 // What goes live. QML: ``show.live``.
 //
 // Each play lands in its stack's Preview when it has one, or with ``live``
-// straight on the outputs. ``stack_id``: see send_target.hpp. A stack's own
-// blank and freeze are StackController's, what a well shows and moving within
-// it SideView's. The web remote drives the same calls
-// (session_remote_bridge.cpp), inside ShowConsole::run_in_view.
+// straight on the outputs. From QML, an empty ``stack_id`` sends to the armed
+// stack, else the type's (a rundown row to the one planned for it); one the
+// show does not have is refused. A stack's own blank and freeze are
+// StackController's, what a well shows and moving within it SideView's. The
+// web remote drives the same calls (session_remote_bridge.cpp), inside
+// ShowConsole::run_in_view.
 
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/model/content.hpp>
