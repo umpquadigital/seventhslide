@@ -1,8 +1,8 @@
 #pragma once
 
-// A video in a well of the Controller: the one its side shows, drawn from
-// its player's frames themselves rather than reloaded through an image
-// provider on every frame.
+// A video or a live source (camera) in a well of the Controller: the one its
+// side shows, drawn from its frames themselves rather than reloaded through
+// an image provider on every frame.
 
 #include "live_frame_item.hpp"
 
@@ -19,7 +19,6 @@ protected:
     void connect_show(ShowConsole& show) override;
 
 private:
-    /// Take the video's current frame if it is a new one.
     void take_frame() override;
 };
 

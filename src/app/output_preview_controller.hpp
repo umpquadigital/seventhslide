@@ -75,7 +75,7 @@ public:
     /// The latest picture of the web page ``source``, for LiveWebItem; null
     /// while it has none.
     [[nodiscard]] QImage live_web_frame(const QString& source) const;
-    /// The latest picture of the live source ``source``, for LiveSourceItem;
+    /// The latest picture of the live source ``source``, for LiveVideoItem;
     /// null while it has none.
     [[nodiscard]] QImage live_source_frame(const QString& source) const;
 

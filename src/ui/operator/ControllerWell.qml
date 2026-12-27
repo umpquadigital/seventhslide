@@ -254,6 +254,7 @@ ColumnLayout {
         readonly property bool videoPreview: well.view.videoMode
         readonly property bool webPreview: well.view.webMode
         readonly property bool sourcePreview: well.view.liveSourceMode
+        readonly property bool movingPreview: videoPreview || sourcePreview
         /// Audio has no picture and no lines, and the area stays empty rather
         /// than saying nothing is live.
         readonly property bool audioOnly: well.mediaControls && !videoPreview
@@ -262,30 +263,18 @@ ColumnLayout {
         // Each picture is given the show only while it is shown: hidden, it
         // follows nothing.
 
-        // Live video.
+        // Live video, or a live source (a camera).
         MediaPreviewFrame {
+            objectName: "liveVideoPreview"
             anchors.fill: parent
             anchors.margins: 6
-            visible: parent.videoPreview
+            visible: parent.movingPreview
+            // A live source's last picture held: it has stopped.
+            rimColor: well.view.liveSourceLost ? Style.signalLost : Style.accent
             LiveVideoItem {
                 anchors.fill: parent
-                show: wellFace.videoPreview ? well.show : null
-                view: wellFace.videoPreview ? well.view : null
-            }
-        }
-
-        // Live source (a camera), or why it is not showing.
-        MediaPreviewFrame {
-            objectName: "liveSourcePreview"
-            anchors.fill: parent
-            anchors.margins: 6
-            visible: parent.sourcePreview
-            // Its last picture held: the source has stopped.
-            rimColor: well.view.liveSourceLost ? Style.signalLost : Style.accent
-            LiveSourceItem {
-                anchors.fill: parent
-                show: wellFace.sourcePreview ? well.show : null
-                view: wellFace.sourcePreview ? well.view : null
+                show: wellFace.movingPreview ? well.show : null
+                view: wellFace.movingPreview ? well.view : null
             }
         }
         Text {
@@ -373,8 +362,7 @@ ColumnLayout {
             objectName: "wellLines"
             anchors.fill: parent
             anchors.margins: 8
-            visible: !parent.slideGallery && !parent.videoPreview && !parent.webPreview
-                     && !parent.sourcePreview
+            visible: !parent.slideGallery && !parent.movingPreview && !parent.webPreview
             clip: true
             model: visible ? well.view.lines : null
             spacing: 3
@@ -576,7 +564,7 @@ ColumnLayout {
         Image {
             anchors.centerIn: parent
             visible: parent.audioOnly
-                     || (!parent.videoPreview && !parent.webPreview && !parent.sourcePreview
+                     || (!parent.movingPreview && !parent.webPreview
                          && !parent.slideGallery && lineList.count === 0)
             // The mark's own proportions, 902 by 626.
             width: Math.round(Math.min(parent.width * 0.2, 124))
