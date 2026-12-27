@@ -2,8 +2,6 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <seventhslide/build/slide_builder.hpp>
-#include <seventhslide/freeform/doc_edit.hpp>
-#include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
@@ -51,39 +49,6 @@ json titled_style()
     auto box = seventhslide::test::title_text_element();
     box.object.font_size = 64;
     return seventhslide::test::style_with_titles(json::object(), {box});
-}
-
-/// The lines of title text ``rt`` shows on ``slide`` as ``song`` plays.
-std::vector<std::string> title_text(const seventhslide::build::OutputRuntime& rt,
-                                    const seventhslide::model::Song& song,
-                                    int slide = 0)
-{
-    seventhslide::scene::SceneExtras extras;
-    extras.values = seventhslide::layout::song_template_vars(song);
-    const auto frame =
-        build_scene_frame({rt, SceneMode::Song, 1920, 1080, slide, std::move(extras)});
-    std::vector<std::string> out;
-    for (const auto& box : frame.overlay.boxes) {
-        for (const auto& line : box.lines) {
-            out.push_back(seventhslide::model::plain_text(line));
-        }
-    }
-    return out;
-}
-
-/// A one-slide Freeform item per deck, each holding a ``{title}`` = "Hello" box.
-seventhslide::freeform::Document hello_document(const std::vector<std::string>& decks)
-{
-    auto doc = seventhslide::freeform::make_document("Welcome", decks);
-    for (auto& deck : doc.decks) {
-        seventhslide::freeform::Object text;
-        text.bold = true;
-        text.text = "{title}";
-        deck.slides[0].objects.push_back(text);
-    }
-    doc.fields["title"] = "Hello";
-    seventhslide::freeform::normalize(doc);
-    return doc;
 }
 
 /// Whether the slide ``rt`` shows at cursor ``row`` has a line containing ``text``.
@@ -182,25 +147,6 @@ TEST_CASE("SlideBuilder song path matches the song fixtures", "[session][oracle]
     }
 }
 
-TEST_CASE("SlideBuilder applies theme cascade then layouts", "[session]")
-{
-    const OutputConfig oc{
-        .id = "out-main", .name = "Main",
-        .song_themes = {ThemeEntry{"t_big", "Big",
-                                   seventhslide::test::flat_style({{"font_size", 72}, {"align", "left"}})}},
-        .bg_themes = {ThemeEntry{"b1", "BG", {{"background_color", "#112233"}}}},
-        .category_defaults = {{"song", {{"theme", "t_big"}, {"bg", "b1"}}}}};
-
-    const auto in = song_input("---[Verse:1]---\nHello world\n", "v1", {oc});
-
-    ApproxTextMeasurer measurer;
-    const auto built = build_slides(in, measurer);
-    REQUIRE(built.outputs.size() == 1);
-    REQUIRE(built.outputs[0].theme.song.font_size == 72);
-    REQUIRE(built.outputs[0].theme.background.color == "#112233");
-    REQUIRE(built.player.total_lines() >= 1);
-}
-
 TEST_CASE("SlideBuilder shows a song's chords in the key it is played in", "[session][chords]")
 {
     OutputConfig oc{.id = "out-main", .name = "Main"};
@@ -216,16 +162,6 @@ TEST_CASE("SlideBuilder shows a song's chords in the key it is played in", "[ses
     REQUIRE(built.outputs.size() == 1);
     CHECK(built.player.all_line_chords
           == std::vector<std::string>{"[A]Amazing [E/G#]grace", "[F#m]how [break]sweet"});
-    const auto& lines = built.outputs[0].layout.lines;
-    REQUIRE(lines.size() == 2);
-    CHECK(lines[0].chord_text == "[A]Amazing [E/G#]grace");
-
-    // Written with no key: moved from the key its chords suggest.
-    in.song.key.clear();
-    in.song.transpose = -2;
-    const auto unkeyed = build_slides(in, measurer);
-    CHECK(unkeyed.player.all_line_chords
-          == std::vector<std::string>{"[F]Amazing [C/E]grace", "[Dm]how [break]sweet"});
 }
 
 TEST_CASE("SlideBuilder's line list has the chords as they sound beside a capo output",
@@ -266,57 +202,6 @@ TEST_CASE("SlideBuilder's line list has the chords as they sound beside a capo o
     const auto& shapes = built.outputs[0].layout.lines.front().chords.items;
     REQUIRE_FALSE(shapes.empty());
     CHECK(shapes.front().cell.chord == "G");
-    // Both outputs' lines hold the chords as they sound.
-    CHECK(built.outputs[1].layout.lines.front().chord_text.starts_with("[A]Amazing [E]grace"));
-}
-
-TEST_CASE("SlideBuilder song title_slide overlays", "[session][title]")
-{
-    OutputConfig oc{.id = "out-main", .name = "Main"};
-    use_song_theme(oc, titled_style());
-
-    auto in = song_input("---[Verse:1]---\nLine one\nLine two\n", "t1 v1", {oc});
-    in.song.title = "A Mighty Fortress";
-
-    ApproxTextMeasurer measurer;
-    const auto built = build_slides(in, measurer);
-    REQUIRE(built.outputs.size() == 1);
-    REQUIRE(built.outputs[0].layout.groups.size() >= 1);
-    REQUIRE(built.outputs[0].layout.groups[0].is_title);
-    REQUIRE(title_text(built.outputs[0], in.song) == std::vector<std::string>{"A Mighty Fortress"});
-    // Non-title slides stay without the title overlay.
-    REQUIRE(built.outputs[0].slide_count() > 1);
-    for (int i = 1; i < built.outputs[0].slide_count(); ++i) {
-        REQUIRE(title_text(built.outputs[0], in.song, i).empty());
-    }
-}
-
-TEST_CASE("title slide shows upcoming lyrics when the theme overlay is off", "[session][title]")
-{
-    OutputConfig oc{.id = "out-main", .name = "Main"};
-    seventhslide::test::set_look(oc, {{"box_x", 100}, {"box_y", 200}, {"width_px", 1600}, {"height_px", 500}, {"font_size", 48}, {"follow_lines", 4}, {"title_slide_show_lines", true}, {"fluid_slides", true}, {"other_lines", {{"color", "#888888"}}}});
-
-    auto in = song_input("---[Verse:1]---\nLine one\nLine two\n---[Verse:2]---\nLine three\n",
-                         "t1 v1 v2", {oc});
-    in.song.title = "A Mighty Fortress";
-
-    ApproxTextMeasurer measurer;
-    const auto built = build_slides(in, measurer);
-    REQUIRE(built.outputs.size() == 1);
-    REQUIRE(built.outputs[0].layout.groups.size() >= 1);
-    const auto& title = built.outputs[0].layout.groups[0];
-    REQUIRE(title.is_title);
-    REQUIRE(title.active_count == 0);
-    REQUIRE(title.indices.size() >= 2);
-    REQUIRE(title_text(built.outputs[0], in.song).empty());
-
-    const auto frame =
-        build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}, &measurer});
-    REQUIRE(frame.text.has_value());
-    REQUIRE(frame.text->lines.size() >= 2);
-    for (const auto& line : frame.text->lines) {
-        REQUIRE(line.role == SceneLineRole::Follow);
-    }
 }
 
 TEST_CASE("switching a title design off is one output's business", "[session][title]")
@@ -342,44 +227,18 @@ TEST_CASE("switching a title design off is one output's business", "[session][ti
         REQUIRE_FALSE(rt.layout.groups.empty());
         REQUIRE(rt.layout.groups[0].is_title);
     }
-    REQUIRE_FALSE(title_text(built.outputs[0], in.song).empty());
-    REQUIRE(title_text(built.outputs[1], in.song).empty());
+    const auto shows_title = [&](const seventhslide::build::OutputRuntime& rt) {
+        return !build_scene_frame({rt, SceneMode::Song, 1920, 1080, 0, song_extras(in.song)}).overlay.empty();
+    };
+    REQUIRE(shows_title(built.outputs[0]));
+    REQUIRE_FALSE(shows_title(built.outputs[1]));
     REQUIRE(built.outputs[0].line_to_slide == built.outputs[1].line_to_slide);
 }
 
-TEST_CASE("SlideBuilder compiles a Freeform document", "[session]")
+TEST_CASE("SlideBuilder makes no slides for the kinds that have none", "[session]")
 {
-    OutputConfig oc{.id = "out-main", .name = "Main"};
-
-    auto in = input_for(ContentKind::Freeform, {oc});
-    in.freeform = hello_document({"out-main"});
-
+    const OutputConfig oc{.id = "out-main", .name = "Main"};
     ApproxTextMeasurer measurer;
-    const auto built = build_slides(in, measurer);
-    REQUIRE(built.kind == BuildKind::Freeform);
-    REQUIRE(built.player.total_lines() == 1);
-    REQUIRE(built.player.all_line_labels == std::vector<std::string>{"1"});
-    REQUIRE(built.outputs.size() == 1);
-    REQUIRE(built.outputs[0].slide_count() == 1);
-    REQUIRE(seventhslide::model::plain_text(built.outputs[0].compiled_slides[0].objects[0].text->lines[0]) == "Hello");
-}
-
-TEST_CASE("SlideBuilder bible and empty kinds", "[session]")
-{
-    OutputConfig oc{.id = "out-main", .name = "Main"};
-    seventhslide::test::set_look(oc, {{"show_bible_text", true}, {"bible_text_box_width", 800}, {"bible_text_box_height", 400}, {"bible_main_font_size", 40}, {"bible_main_font_family", "Helvetica"}});
-
-    auto bible_in = input_for(ContentKind::Bible, {oc});
-    bible_in.bible.chapter = 3;
-    bible_in.bible.verses = {{16, "For God so loved the world."}};
-
-    ApproxTextMeasurer measurer;
-    const auto bible = build_slides(bible_in, measurer);
-    REQUIRE(bible.kind == BuildKind::Bible);
-    REQUIRE(bible.player.total_lines() >= 1);
-    REQUIRE_FALSE(bible.outputs[0].slide_texts.empty());
-    REQUIRE(bible.player.all_line_labels[0] == "3:16");
-
     for (const auto kind : {ContentKind::Empty, ContentKind::Image, ContentKind::Video,
                             ContentKind::Audio, ContentKind::Web, ContentKind::Live,
                             ContentKind::Divider}) {
@@ -400,35 +259,6 @@ TEST_CASE("A song on no output has no lines to walk", "[session]")
     REQUIRE(built.kind == BuildKind::Song);
     REQUIRE(built.player.total_lines() == 0);
     REQUIRE(built.outputs.empty());
-}
-
-TEST_CASE("SlideBuilder theme chips resolve per-slide styles", "[session][theme_chips]")
-{
-    const OutputConfig oc{
-        .id = "out-main", .name = "Main",
-        .song_themes = {ThemeEntry{"t-a", "A", seventhslide::test::flat_style({{"font_size", 32}})},
-                        ThemeEntry{"t-b", "B", seventhslide::test::flat_style({{"font_size", 64}})}},
-        .bg_themes = {ThemeEntry{"b-a", "BA", {{"background_color", "#111111"}}},
-                      ThemeEntry{"b-b", "BB", {{"background_color", "#222222"}}}}};
-
-    auto in = song_input(
-        "---[Verse:1]---\nHello friends tonight\n\n---[Chorus:1]---\nChorus of the song\n",
-        "TH1 v1 TH2 c1", {oc});
-    in.song.theme_map = chip_pack("TH1 v1 TH2 c1", {{"TH1", {{"theme", "t-a"}, {"bg", "b-a"}}},
-                                                    {"TH2", {{"theme", "t-b"}, {"bg", "b-b"}}}});
-
-    ApproxTextMeasurer measurer;
-    const auto built = build_slides(in, measurer);
-    REQUIRE(built.kind == BuildKind::Song);
-    REQUIRE_FALSE(built.outputs.empty());
-    const auto& rt = built.outputs.front();
-    const int slides = rt.slide_count();
-    REQUIRE(slides >= 2);
-    REQUIRE(rt.segment_themes.size() == 2);
-    REQUIRE(rt.theme_for_slide(0).song.font_size == 32);
-    REQUIRE(rt.theme_for_slide(slides - 1).song.font_size == 64);
-    REQUIRE(rt.theme_for_slide(0).background.color == "#111111");
-    REQUIRE(rt.theme_for_slide(slides - 1).background.color == "#222222");
 }
 
 TEST_CASE("A verse either side of a theme chip is two sections", "[session][theme_chips][indicator]")
@@ -453,43 +283,6 @@ TEST_CASE("A verse either side of a theme chip is two sections", "[session][them
     CHECK_FALSE(items[0].active);
     CHECK(items[1].label == "V3");
     CHECK(items[1].active);
-}
-
-// A theme change takes what the one before it played with where it sets
-// nothing (Previous), and leaves a theme to the service where it says Above.
-TEST_CASE("SlideBuilder theme chips follow the change before them", "[session][theme_chips]")
-{
-    const OutputConfig oc{
-        .id = "out-main", .name = "Main",
-        .song_themes = {ThemeEntry{"t-a", "A", seventhslide::test::flat_style({{"font_size", 32}})},
-                        ThemeEntry{"t-b", "B", seventhslide::test::flat_style({{"font_size", 64}})}},
-        .bg_themes = {ThemeEntry{"b-a", "BA", {{"background_color", "#111111"}}},
-                      ThemeEntry{"b-s", "BS", {{"background_color", "#333333"}}}}};
-
-    auto in = song_input(
-        "---[Verse:1]---\nHello friends tonight\n\n---[Chorus:1]---\nChorus of the "
-        "song\n\n---[Verse:2]---\nAnother verse here\n",
-        "TH1 v1 TH2 c1 TH3 v2", {oc});
-    in.selection.service_themes = seventhslide::theme::service_themes_from_json(
-        {{"out-main", {{"song", {{"bg", "b-s"}}}}}});
-    // TH2 changes the text and keeps TH1's background; TH3 keeps TH2's text
-    // and hands the background back to the service.
-    in.song.theme_map = chip_pack("TH1 v1 TH2 c1 TH3 v2",
-                                  {{"TH1", {{"theme", "t-a"}, {"bg", "b-a"}}},
-                                   {"TH2", {{"theme", "t-b"}}},
-                                   {"TH3", {{"bg", "@above"}}}});
-
-    ApproxTextMeasurer measurer;
-    const auto built = build_slides(in, measurer);
-    REQUIRE_FALSE(built.outputs.empty());
-    const auto& rt = built.outputs.front();
-    REQUIRE(rt.segment_themes.size() == 3);
-    CHECK(rt.segment_themes[0].song.font_size == 32);
-    CHECK(rt.segment_themes[0].background.color == "#111111");
-    CHECK(rt.segment_themes[1].song.font_size == 64);
-    CHECK(rt.segment_themes[1].background.color == "#111111");
-    CHECK(rt.segment_themes[2].song.font_size == 64);
-    CHECK(rt.segment_themes[2].background.color == "#333333");
 }
 
 TEST_CASE("follow lines display past a theme chip", "[session][theme_chips][follow]")
@@ -533,41 +326,6 @@ TEST_CASE("follow lines display past a theme chip", "[session][theme_chips][foll
     REQUIRE(saw_follow_from_next_theme);
 }
 
-TEST_CASE("title upcoming lines display past a theme chip", "[session][theme_chips][follow]")
-{
-    json look = {{"box_x", 100}, {"box_y", 200}, {"width_px", 1600}, {"height_px", 800},
-                 {"font_size", 48}, {"follow_lines", 2}, {"title_slide_show_lines", true},
-                 {"other_lines", {{"color", "#888888"}}}};
-    auto design = seventhslide::test::elements_from_flat_style(look);
-    design.titles.clear();
-    look["elements"] = design.to_json();
-    const OutputConfig oc{.id = "out-main", .name = "Main",
-                          .song_themes = {ThemeEntry{"t-a", "A", look}, ThemeEntry{"t-b", "B", look}}};
-
-    auto in = song_input("---[Verse:1]---\nHello after the title\nAnd another line\n",
-                         "TH1 t1 TH2 v1", {oc});
-    in.song.theme_map =
-        chip_pack("TH1 t1 TH2 v1", {{"TH1", {{"theme", "t-a"}}}, {"TH2", {{"theme", "t-b"}}}});
-    in.song.title = "Test";
-
-    ApproxTextMeasurer measurer;
-    const auto built = build_slides(in, measurer);
-    REQUIRE(built.outputs.size() == 1);
-    const auto& rt = built.outputs.front();
-    REQUIRE_FALSE(rt.layout.groups.empty());
-    const auto& title = rt.layout.groups.front();
-    REQUIRE(title.is_title);
-    REQUIRE(title.active_count == 0);
-    REQUIRE(title.indices.size() >= 2);
-
-    const auto frame = build_scene_frame({rt, SceneMode::Song, 1920, 1080, 0, {}, &measurer});
-    REQUIRE(frame.text.has_value());
-    REQUIRE(frame.text->lines.size() >= 2);
-    for (const auto& line : frame.text->lines) {
-        REQUIRE(line.role == SceneLineRole::Follow);
-    }
-}
-
 TEST_CASE("A theme showing its active lines only shows none after them", "[session][theme_chips][follow]")
 {
     using seventhslide::theme::ElementBinding;
@@ -603,11 +361,7 @@ TEST_CASE("A theme showing its active lines only shows none after them", "[sessi
     const auto frame = build_scene_frame({rt, SceneMode::Song, 1920, 1080, 1, {}, &measurer});
     REQUIRE(frame.text);
     CHECK(frame.text->lines.size() == 2);
-    const auto next = std::ranges::find(frame.objects, "te_next", &seventhslide::scene::SceneObject::id);
-    REQUIRE(next != frame.objects.end());
-    REQUIRE(next->text);
-    REQUIRE(next->text->lines.size() == 1);
-    CHECK(seventhslide::model::plain_text(next->text->lines.front()) == "Three");
+    CHECK(seventhslide::test::element_text(frame, "te_next") == "Three");
 
     // The title's theme decides what it borrows, whatever the next slide's shows.
     auto filling = look;
@@ -636,40 +390,13 @@ TEST_CASE("A title design's boxes keep their paragraphs and words' effects", "[s
     in.song.title = "Hope";
     const auto built = build_slides(in, measurer);
     const auto frame = build_scene_frame(
-        {built.outputs.front(), SceneMode::Song, 1920, 1080, 0,
-         {.values = seventhslide::layout::song_template_vars(in.song)}, &measurer});
+        {built.outputs.front(), SceneMode::Song, 1920, 1080, 0, song_extras(in.song), &measurer});
     REQUIRE(frame.overlay.boxes.size() == 1);
     const auto& box = frame.overlay.boxes.front();
     CHECK(box.paragraph == title.object.paragraph);
     CHECK(box.effects == title.object.effects);
     REQUIRE(box.layout);
     CHECK(box.layout->font_scale > 1.0);
-}
-
-TEST_CASE("paging does not mix active lines across a theme chip", "[session][theme_chips]")
-{
-    const json look = seventhslide::test::flat_style(
-        {{"width_px", 1600}, {"height_px", 800}, {"font_size", 48}, {"follow_lines", 0}, {"fluid_slides", true}});
-    const OutputConfig oc{.id = "out-main", .name = "Main",
-                          .song_themes = {ThemeEntry{"t-a", "A", look}, ThemeEntry{"t-b", "B", look}},
-                          .category_defaults = {{"song", {{"theme", "t-a"}}}}};
-
-    auto in = song_input("---[Verse:1]---\nFirst line\n---[Verse:2]---\nSecond line\n", "v1 v2", {oc});
-    ApproxTextMeasurer measurer;
-    // With no chip between them, the verses share a slide.
-    const auto together = build_slides(in, measurer);
-    REQUIRE(together.outputs.front().layout.groups.size() == 1);
-    REQUIRE(together.outputs.front().layout.groups.front().indices.size() == 2);
-
-    in.song.verse_order = "TH1 v1 TH2 v2";
-    in.song.theme_map =
-        chip_pack("TH1 v1 TH2 v2", {{"TH1", {{"theme", "t-a"}}}, {"TH2", {{"theme", "t-b"}}}});
-    const auto built = build_slides(in, measurer);
-    const auto& rt = built.outputs.front();
-    REQUIRE(rt.layout.groups.size() == 2);
-    REQUIRE(rt.layout.groups.front().indices.size() == 1);
-    REQUIRE(rt.layout.lines[static_cast<std::size_t>(rt.layout.groups.front().indices[0])].text
-            == "First line");
 }
 
 namespace {

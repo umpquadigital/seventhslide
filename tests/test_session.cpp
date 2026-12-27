@@ -2,6 +2,7 @@
 
 #include "scene_test_helpers.hpp"
 #include "counting_player.hpp"
+#include "freeform_test_helpers.hpp"
 #include "session_stacks.hpp"
 #include "theme_test_helpers.hpp"
 #include <seventhslide/layout/text_measurer.hpp>
@@ -38,15 +39,10 @@ using seventhslide::model::Song;
 using seventhslide::session::Session;
 using seventhslide::session::StackSide;
 using seventhslide::test::element_text;
-using seventhslide::test::load_json;
-using seventhslide::test::oc_from_oracle;
-using seventhslide::test::require_slide_groups;
+using seventhslide::test::load_doc;
 using seventhslide::test::song_item_on_stack;
 
 namespace {
-
-using seventhslide::test::fixtures_dir;
-using seventhslide::test::oracle_dir;
 
 /// What the sessions here measure text with. It holds no state.
 ApproxTextMeasurer g_measurer;
@@ -89,36 +85,6 @@ seventhslide::model::StackMutationResult add_stack(Session& session, const char*
 }
 
 } // namespace
-
-TEST_CASE("Session play_song matches the song fixtures end to end", "[session][oracle]")
-{
-    const auto manifest = load_json(oracle_dir() / "manifest.json");
-    for (const auto& id_j : manifest.at("fixtures")) {
-        const auto id = id_j.get<std::string>();
-        INFO(id);
-        const auto oracle = load_json(oracle_dir() / (id + ".json"));
-
-        Session session(g_measurer);
-        session.set_outputs({oc_from_oracle(oracle.at("outputs").at(0))});
-
-        const Song song{.title = oracle.at("input").value("title", ""),
-                        .lyrics = oracle.at("input").at("lyrics").get<std::string>(),
-                        .verse_order = oracle.at("input").value("verse_order", "")};
-        session.play_song(song);
-        REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Song);
-        REQUIRE(session.has_build());
-
-        REQUIRE(session.focused_stack().program.player().total_lines()
-                == oracle.at("player").at("total_lines").get<int>());
-        REQUIRE(session.focused_stack().program.last_build().player.all_lines
-                == oracle.at("player").at("all_lines").get<std::vector<std::string>>());
-
-        const auto& rt = session.focused_stack().program.last_build().outputs.at(0);
-        const auto& want = oracle.at("outputs").at(0);
-        require_slide_groups(want.at("groups"), rt.layout.groups);
-        REQUIRE(rt.line_to_slide == want.at("line_to_slide").get<std::vector<int>>());
-    }
-}
 
 // A rundown song carries its theme chips in its snapshot; each run of its play
 // order takes its chip's picks over the service's, what the chip before it
@@ -466,11 +432,7 @@ TEST_CASE("Session copyright + indicator chrome", "[session]")
     seventhslide::test::set_look(oc, {{"width_px", 1000}, {"height_px", 800}});
     auto design = seventhslide::test::design_of(oc);
     seventhslide::test::add_element(design.song, seventhslide::test::indicator_element());
-    nlohmann::json t1_style = {{"font_size", 48}};
-    t1_style["elements"] = design.to_json();
-    oc.song_themes = {ThemeEntry{"t1", "T", t1_style}};
-    oc.bg_themes = {ThemeEntry{"b1", "B", {{"background_color", "#000000"}}}};
-    oc.category_defaults = {{"song", {{"theme", "t1"}, {"bg", "b1"}}}};
+    seventhslide::test::use_design(oc, design);
     session.set_outputs({oc});
     session.set_ccli_licence_number("999");
 
@@ -657,10 +619,7 @@ TEST_CASE("Session play_freeform simple two outputs", "[session][freeform]")
     const OutputConfig hidden{.id = "out-fold", .name = "Fold"};
     session.set_outputs({main, lt, hidden});
 
-    const auto j = load_json(fixtures_dir("freeform") / "simple_two_outputs.json");
-    LiveFreeformContent live{.name = "Welcome",
-                             .document = seventhslide::freeform::Document::from_json(j)};
-    session.play_freeform(std::move(live));
+    session.play_freeform({.name = "Welcome", .document = load_doc("simple_two_outputs.json")});
     REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Freeform);
     REQUIRE(session.focused_stack().program.freeform_mode_active());
     REQUIRE(session.focused_stack().program.last_build().kind == seventhslide::build::BuildKind::Freeform);
@@ -696,9 +655,7 @@ TEST_CASE("Session play_freeform line-control fortress spans", "[session][freefo
     const OutputConfig lt{.id = "out-lt", .name = "Lower Third"};
     session.set_outputs({main, lt});
 
-    const auto j = load_json(fixtures_dir("freeform") / "line_control_fortress.json");
-    LiveFreeformContent live{.document = seventhslide::freeform::Document::from_json(j)};
-    session.play_freeform(std::move(live));
+    session.play_freeform({.document = load_doc("line_control_fortress.json")});
     REQUIRE(session.focused_stack().program.player().total_lines() == 8);
     REQUIRE(session.focused_stack().program.last_build().outputs[0].line_to_slide
             == std::vector<int>({0, 0, 0, 0, 1, 1, 1, 1}));
