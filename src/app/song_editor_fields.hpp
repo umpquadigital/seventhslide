@@ -15,7 +15,6 @@
 #include <QVariantMap>
 
 #include <optional>
-#include <string>
 
 namespace seventhslide::app {
 
@@ -34,18 +33,12 @@ void apply_song_play(nlohmann::json& data, const QVariantMap& play);
 /// A song's (or a song row's) theme arrangements from QML, as stored.
 [[nodiscard]] nlohmann::json song_theme_map_from_qvariant(const QVariant& v);
 
-/// The words of a song as the editor sends them: the title and verse order
-/// trimmed, the lyrics as typed, each line break a ``\n``.
-struct SongWords {
-    std::string title;
-    std::string lyrics;
-    std::string verse_order;
-};
-
-/// ``SongWords`` from the editor in ``out``, or why they cannot be saved.
+/// The words of a song as the editor sends them, in ``out``: the title and
+/// verse order trimmed, the lyrics as typed, each line break a ``\n``. Or why
+/// they cannot be saved.
 [[nodiscard]] std::optional<QString> read_song_words(const QString& title,
                                                      const QString& lyrics,
                                                      const QString& verse_order,
-                                                     SongWords& out);
+                                                     model::Song& out);
 
 }  // namespace seventhslide::app

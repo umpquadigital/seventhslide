@@ -559,7 +559,7 @@ try {
     if (!item || item->item_type != model::k_item_type_song) {
         return refusal::not_a_song();
     }
-    SongWords words;
+    model::Song words;
     if (const auto err = read_song_words(title, lyrics, verse_order, words)) {
         return *err;
     }

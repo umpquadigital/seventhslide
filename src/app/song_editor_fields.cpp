@@ -70,7 +70,7 @@ nlohmann::json song_theme_map_from_qvariant(const QVariant& v)
 std::optional<QString> read_song_words(const QString& title,
                                        const QString& lyrics,
                                        const QString& verse_order,
-                                       SongWords& out)
+                                       model::Song& out)
 {
     out.title = title.trimmed().toStdString();
     // Headers and verses are told apart by "\n" (parse_verses). Another
