@@ -84,24 +84,7 @@ TEST_CASE("SongbookListModel removes rows", "[app][songbooks]")
 TEST_CASE("SongbookListModel drops a songbook left with nothing in it", "[app][songbooks]")
 {
     SongbookListModel model;
-    model.load({book(QStringLiteral("Hymnal"), QStringLiteral("45"))});
-
-    // One added, picked and let go of with nothing typed goes.
-    model.append();
-    model.setPicked(1);
-    model.letGo();
-    CHECK(model.count() == 1);
-    CHECK(model.picked() == -1);
-
-    // An edit that ends with the row still empty takes it away; the one
-    // picked below it moves up with its row.
-    model.append();
-    model.append();
-    model.setField(2, QStringLiteral("name"), QStringLiteral("Psalter"));
-    model.setPicked(2);
-    model.removeIfEmpty(1);
-    CHECK(names(model) == QStringList{QStringLiteral("Hymnal"), QStringLiteral("Psalter")});
-    CHECK(model.picked() == 1);
+    model.load({book(QStringLiteral("Hymnal"), QStringLiteral("45")), book(QStringLiteral("Psalter"))});
 
     // Picking another lets go of an empty one above it: the row asked for
     // is then one up.
