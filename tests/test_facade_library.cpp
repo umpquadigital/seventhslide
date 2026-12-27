@@ -1087,10 +1087,9 @@ TEST_CASE("SessionFacade titles media by the library's titles, not the file name
     // Files are stored under opaque names; what the operator reads, in the
     // rundown and on the live controls, is the title the library gives them.
     MediaFacade facade;
-    seventhslide::test::write_file(facade.media_root() / "videos" / "77c1.mp4", "v");
     auto* repo = facade.media_repo();
     repo->upsert_file(MediaKind::Image, "3f2a.png", "Sunrise.png");
-    repo->upsert_file(MediaKind::Video, "77c1.mp4", "Countdown.mp4");
+    seventhslide::test::add_file(facade, MediaKind::Video, "77c1.mp4", "Countdown.mp4", "v");
     repo->upsert_file(MediaKind::Audio, "9b0e.mp3", "Prelude.mp3");
 
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);

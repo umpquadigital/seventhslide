@@ -1230,10 +1230,8 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
 {
     InOwnFolder<BuiltFacade> facade;  // a service is open
     const auto audio = facade.media_root() / "audio";
-    std::filesystem::create_directories(audio);
     for (const char* name : {"hymn.mp3", "postlude.flac", "prelude.wav"}) {
-        std::ofstream(audio / name) << name;
-        facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, name, name);
+        seventhslide::test::add_file(facade, seventhslide::db::MediaKind::Audio, name, name, name);
     }
     facade.refresh_library();
     facade.media()->setMediaViewMode(QStringLiteral("list"));

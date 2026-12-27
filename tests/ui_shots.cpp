@@ -1059,7 +1059,6 @@ std::vector<Scene> main_window_scenes()
                                               "Piano/Violin"}) {
                          (void)media->folders(MediaKind::Audio).create(name);
                      }
-                     const auto audio = facade.media_root() / "audio";
                      for (const char* name :
                           {"Almost Home.mp3", "Ashokan Farewell (Violin).mp3",
                            "Come, Christians, Join to Sing (Piano).mp3",
@@ -1071,8 +1070,7 @@ std::vector<Scene> main_window_scenes()
                            "Hard Times Come Again No More (Verse 2).mp3",
                            "I Vow to Thee My Country.mp3", "In Christ Alone.mp3",
                            "Unaccompanied_Congregational_Version.mp3"}) {
-                         std::ofstream(audio / name) << "not real audio";
-                         media->upsert_file(MediaKind::Audio, name, name);
+                         seventhslide::test::add_file(facade, MediaKind::Audio, name, name, "not real audio");
                      }
                      facade.refresh_library();
                      facade.media()->setMediaViewMode(QStringLiteral("icons"));

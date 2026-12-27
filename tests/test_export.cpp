@@ -29,6 +29,7 @@ namespace fs = std::filesystem;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 using seventhslide::db::MediaKind;
+using seventhslide::test::add_file;
 using seventhslide::test::export_ok;
 using seventhslide::test::facade::build_context;
 using seventhslide::test::facade::main_and_hall;
@@ -410,14 +411,11 @@ TEST_CASE("Export media files under their titles, a folder as a folder", "[expor
 {
     const seventhslide::test::TempDir out;
     MediaFacade facade;
-    write_file(facade.media_root() / "videos" / "a1b2.mp4", "intro bytes");
-    write_file(facade.media_root() / "videos" / "c3d4.mp4", "nested bytes");
-    write_file(facade.media_root() / "videos" / "e5f6.mp4", "deep bytes");
+    add_file(facade, MediaKind::Video, "a1b2.mp4", "Intro.mp4", "intro bytes");
+    add_file(facade, MediaKind::Video, "c3d4.mp4", "Walk in", "nested bytes");  // a title without its extension
+    add_file(facade, MediaKind::Video, "e5f6.mp4", "Deep.mp4", "deep bytes");
 
     auto* media = facade.media_repo();
-    media->upsert_file(MediaKind::Video, "a1b2.mp4", "Intro.mp4");
-    media->upsert_file(MediaKind::Video, "c3d4.mp4", "Walk in");  // a title without its extension
-    media->upsert_file(MediaKind::Video, "e5f6.mp4", "Deep.mp4");
     const auto folder = media->folders(MediaKind::Video).create("Clips");
     const auto inner = media->folders(MediaKind::Video).create("More: Inner", folder);
     (void)media->add_folder_item(MediaKind::Video, folder, "c3d4.mp4");
@@ -443,12 +441,10 @@ TEST_CASE("Export of media folders that hold each other takes each once", "[expo
 {
     const seventhslide::test::TempDir out;
     MediaFacade facade;
-    write_file(facade.media_root() / "videos" / "c3d4.mp4", "clip bytes");
-    write_file(facade.media_root() / "videos" / "e5f6.mp4", "deep bytes");
+    add_file(facade, MediaKind::Video, "c3d4.mp4", "Walk in.mp4", "clip bytes");
+    add_file(facade, MediaKind::Video, "e5f6.mp4", "Deep.mp4", "deep bytes");
 
     auto* media = facade.media_repo();
-    media->upsert_file(MediaKind::Video, "c3d4.mp4", "Walk in.mp4");
-    media->upsert_file(MediaKind::Video, "e5f6.mp4", "Deep.mp4");
     const auto folder = media->folders(MediaKind::Video).create("Clips");
     const auto inner = media->folders(MediaKind::Video).create("Inner", folder);
     (void)media->add_folder_item(MediaKind::Video, folder, "c3d4.mp4");

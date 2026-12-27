@@ -6,11 +6,13 @@
 // and its outputs; one gives a file's address.
 
 #include "facade_all.hpp"
+#include "file_test_helpers.hpp"
 #include "row_signals.hpp"
 #include "test_temp_dir.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/model/content.hpp>
 
 #include <QString>
@@ -22,6 +24,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <string_view>
 
 namespace seventhslide::test {
 
@@ -94,6 +97,14 @@ inline qint64 save_page(app::SessionFacade& facade, const QString& url, QVariant
     const auto saved = facade.webLibrary()->savePage(-1, more);
     REQUIRE(saved.contains(QStringLiteral("id")));
     return saved.value(QStringLiteral("id")).toLongLong();
+}
+
+/// Put ``bytes`` in the open library as the file ``name``, called ``title``.
+inline void add_file(app::SessionFacade& facade, db::MediaKind kind, std::string_view name,
+                     std::string_view title, const std::string& bytes)
+{
+    write_file(facade.media_root() / db::media_subdir(kind) / name, bytes);
+    facade.media_repo()->upsert_file(kind, name, title);
 }
 
 /// The id of ``facade``'s first output (a new library's Main has a fresh one).

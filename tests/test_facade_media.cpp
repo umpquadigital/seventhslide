@@ -129,8 +129,7 @@ TEST_CASE("SessionFacade audio library: browse rename move delete", "[app][media
     // was never imported.
     write_file(audio / "dropped.mp3", "dropped");
     for (const auto* name : {"a.mp3", "b.wav", "c.flac", "loose.flac"}) {
-        write_file(audio / name, name);
-        facade.media_repo()->upsert_file(MediaKind::Audio, name, name);
+        seventhslide::test::add_file(facade, MediaKind::Audio, name, name, name);
     }
     auto& media = *facade.media();
     const auto kind = MediaKindQml::Audio;
@@ -367,9 +366,8 @@ TEST_CASE("A video row gets its thumbnail once its frame is made", "[app][media]
 
     const auto videos = facade.media_root() / "videos";
     seventhslide::test::copy_video("solid_3366cc_64x36.mp4", videos / "real.mp4");
-    write_file(videos / "junk.mp4", "not a video");
     facade.media_repo()->upsert_file(MediaKind::Video, "real.mp4", "Real");
-    facade.media_repo()->upsert_file(MediaKind::Video, "junk.mp4", "Junk");
+    seventhslide::test::add_file(facade, MediaKind::Video, "junk.mp4", "Junk", "not a video");
     facade.refresh_library();
 
     auto* browser = facade.media()->browser(MediaKind::Video);

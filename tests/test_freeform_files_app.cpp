@@ -55,6 +55,7 @@ namespace fs = std::filesystem;
 using seventhslide::app::FreeformImportController;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
+using seventhslide::test::add_file;
 using seventhslide::test::export_ok;
 using seventhslide::test::facade::build_context;
 using seventhslide::test::facade::main_and_hall;
@@ -121,14 +122,6 @@ QVariantMap import_ok(FreeformImportController& import, qint64 id)
     oc.canvas_width = w;
     oc.canvas_height = h;
     return oc;
-}
-
-/// Put ``bytes`` in the open library as the file ``name``, called ``title``.
-void add_file(SessionFacade& facade, MediaKind kind, std::string_view name, std::string_view title,
-              const std::string& bytes)
-{
-    write_file(facade.media_root() / seventhslide::db::media_subdir(kind) / name, bytes);
-    facade.media_repo()->upsert_file(kind, name, title);
 }
 
 /// Add these fixture fonts to the open library.

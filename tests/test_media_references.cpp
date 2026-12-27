@@ -226,8 +226,7 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
     auto* media = facade.media_repo();
 
     for (const char* fn : {"in-folder-item.png", "in-freeform.png", "orphan.png", "solo.png"}) {
-        write_file(root / "images" / fn, "x");
-        media->upsert_file(seventhslide::db::MediaKind::Image, fn, std::string("Nice ") + fn);
+        seventhslide::test::add_file(facade, MediaKind::Image, fn, std::string("Nice ") + fn, "x");
     }
     const auto folder = media->folders(MediaKind::Image).create("Pack");
     (void)media->add_folder_item(MediaKind::Image, folder, "in-folder-item.png");
