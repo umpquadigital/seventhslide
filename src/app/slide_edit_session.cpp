@@ -1,7 +1,3 @@
-// SlideEditSession: the slide editor's one session, split into what the
-// window reads. The commands are the two core editors'; the values go out by
-// the property tables' names, as they paint.
-
 #include "slide_edit_session.hpp"
 
 #include "background_theme_copier.hpp"
