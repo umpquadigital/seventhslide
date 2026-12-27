@@ -152,9 +152,7 @@ Item {
                         TableGroove {}
                         TableTextCell {
                             Layout.preferredWidth: panel.sizeW
-                            text: output.canvasWidth
-                                  ? qsTr("%1 × %2").arg(output.canvasWidth).arg(output.canvasHeight)
-                                  : ""
+                            text: qsTr("%1 × %2").arg(output.canvasWidth).arg(output.canvasHeight)
                             ink: Style.textSoft
                             dim: !output.isOn
                         }

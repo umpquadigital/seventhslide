@@ -41,10 +41,10 @@ public:
         IdRole,
         /// One of model::k_output_icons.
         IconRole,
-        /// The canvas's width over its height (16:9 while it has no size):
-        /// the shape of the output's previews.
+        /// The canvas's width over its height: the shape of the output's
+        /// previews.
         AspectRole,
-        /// The canvas's size in pixels; 0 while it has none.
+        /// The canvas's size in pixels.
         CanvasWidthRole,
         CanvasHeightRole,
     };

@@ -1,5 +1,6 @@
 #include "output_list_model.hpp"
 
+#include <seventhslide/model/output_library.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/util/find.hpp>
 
@@ -33,6 +34,7 @@ QVariant OutputListModel::data(const QModelIndex& index, int role) const
     }
     const auto& oc = *found;
     const QString qid = QString::fromStdString(oc.id);
+    const auto canvas = model::output_canvas(oc);
 
     switch (role) {
     case IdRole:
@@ -42,13 +44,11 @@ QVariant OutputListModel::data(const QModelIndex& index, int role) const
     case IconRole:
         return QString::fromStdString(oc.icon);
     case AspectRole:
-        return oc.canvas_width > 0 && oc.canvas_height > 0
-                   ? static_cast<double>(oc.canvas_width) / oc.canvas_height
-                   : 16.0 / 9.0;
+        return static_cast<double>(canvas.width) / canvas.height;
     case CanvasWidthRole:
-        return oc.canvas_width;
+        return canvas.width;
     case CanvasHeightRole:
-        return oc.canvas_height;
+        return canvas.height;
     case IsBlankRole:
         return session_.output_is_blank(oc.id);
     case IsFrozenRole:
