@@ -547,21 +547,21 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     // What is typed holds while the machine is heard again, and what is no
     // time is not sent.
     const auto sent = told.size();
-    call(updates, "typeFrom", QStringLiteral("soon"));
+    REQUIRE(updates->setProperty("typedFrom", QStringLiteral("soon")));
     hear_again();
-    CHECK(updates->property("draftFrom") == QStringLiteral("soon"));
+    CHECK(updates->property("fromText") == QStringLiteral("soon"));
     call(updates, "keepHours");
     CHECK(told.size() == sent);
-    call(updates, "typeFrom", QStringLiteral("23:15"));
+    REQUIRE(updates->setProperty("typedFrom", QStringLiteral("23:15")));
     call(updates, "keepHours");
     CHECK(told.back() == R"({"automatic":true,"hours":{"from":"23:15","to":"05:00"}})");
     // Left as they are, they are not sent again; and one being typed holds as
     // the machine says it has the other.
     call(updates, "keepHours");
     CHECK(told.size() == sent + 1);
-    call(updates, "typeTo", QStringLiteral("6"));
+    REQUIRE(updates->setProperty("typedTo", QStringLiteral("6")));
     hear_again();
-    CHECK(updates->property("draftTo") == QStringLiteral("6"));
+    CHECK(updates->property("toText") == QStringLiteral("6"));
     CHECK(updates->property("hoursKept") == QStringLiteral("23:15-05:00"));
     call(updates, "resetHours");
     call(updates, "chooseHours", false);

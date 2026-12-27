@@ -116,10 +116,7 @@ ScrollPage {
                     textColor: Style.linkInk
                     mono: true
                     pickable: panel.dialog.addresses.length > 1
-                    onPicked: function (address) {
-                        // Gone meanwhile, with its network: the first.
-                        panel.dialog.addressIndex = Math.max(0, panel.dialog.addresses.indexOf(address))
-                    }
+                    onPicked: function (address) { panel.dialog.pickedAddress = address }
                 }
                 AppButton {
                     hint: qsTr("Copy the address")

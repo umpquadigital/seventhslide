@@ -156,8 +156,6 @@ class SessionFacade : public QObject,
     /// Whether the API serves the web remote too, as saved; kept while the
     /// API is off.
     Q_PROPERTY(bool webRemoteEnabled READ webRemoteEnabled NOTIFY appSettingsChanged)
-    /// The port the remote uses unless told otherwise.
-    Q_PROPERTY(int defaultRemotePort READ defaultRemotePort CONSTANT)
     /// How receivers on other computers take this one's NDI sources: "auto",
     /// "rudp", "udp", "multi_tcp" or "tcp" (single TCP).
     Q_PROPERTY(QString ndiTransport READ ndiTransport NOTIFY appSettingsChanged)
@@ -332,7 +330,6 @@ public:
     {
         return open_library_.machine_settings().remote_port;
     }
-    [[nodiscard]] int defaultRemotePort() const noexcept { return model::k_default_remote_port; }
     /// ``port`` when the remote can use it, else the default (as saving does).
     Q_INVOKABLE int normalizeRemotePort(int port) const noexcept
     {

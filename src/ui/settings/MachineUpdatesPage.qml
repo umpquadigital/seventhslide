@@ -86,8 +86,8 @@ ScrollPage {
                 DialogField {
                     objectName: "updateHoursFrom"
                     implicitWidth: Style.fieldShortW
-                    text: page.dialog.draftFrom
-                    onEdited: function (v) { page.dialog.typeFrom(v) }
+                    text: page.dialog.fromText
+                    onEdited: function (v) { page.dialog.typedFrom = v }
                     onCommitted: page.dialog.keepHours()
                 }
                 Text {
@@ -99,8 +99,8 @@ ScrollPage {
                 DialogField {
                     objectName: "updateHoursTo"
                     implicitWidth: Style.fieldShortW
-                    text: page.dialog.draftTo
-                    onEdited: function (v) { page.dialog.typeTo(v) }
+                    text: page.dialog.toText
+                    onEdited: function (v) { page.dialog.typedTo = v }
                     onCommitted: page.dialog.keepHours()
                 }
             }
