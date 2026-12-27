@@ -115,6 +115,9 @@ struct NotYet : std::runtime_error {
 /// while (a store holds many files): it runs off the window's thread, so a
 /// gate asking ``up_to`` on any thread reads nothing.
 ///
+/// A refresh forgets what the store let go of since, so that a count is the same
+/// before and after a start of the app.
+///
 /// Of a snapshot it knows also what each writer's files in it were made on top
 /// of (``WriterFiles::built_on``): that is its word for the last of them, as
 /// long as the list counts that one.
@@ -122,13 +125,13 @@ class Vouches {
 public:
     explicit Vouches(SyncStore& store) : store_(store) {}
 
-    /// What a change file, or a snapshot, says its files were made on top of.
-    /// Safe on any thread.
+    /// What a change file, or a snapshot, in the store says its files were made
+    /// on top of. Safe on any thread.
     void add(const FileLabel& label);
     void add(const SnapshotLabel& label);
 
-    /// Read the files stored since the last refresh. On any thread, one at a
-    /// time; it does not throw.
+    /// Read the files stored since the last refresh, and forget those let go of.
+    /// On any thread, one at a time; it does not throw.
     void refresh();
     /// Read the one change file, or snapshot, just stored: what ``refresh``
     /// would find, without listing the whole store. Like ``refresh``, safe on
@@ -142,15 +145,19 @@ public:
 private:
     /// What one file or snapshot was made on top of, by computer.
     using Seen = std::map<std::string, std::int64_t>;
+    struct Snapshot {
+        /// How many files of others it holds.
+        Seen counts;
+        /// What it says each writer's files were made on top of, by the last
+        /// of them.
+        std::map<FileId, Seen> built_on;
+    };
     /// What a computer's files and snapshots were made on top of.
     struct Writer {
         /// By file.
         std::map<std::int64_t, Seen> files;
-        /// The highest of all its snapshots'.
-        Seen snapshots;
-        /// What its snapshots say others' files were made on top of, by the
-        /// last of them.
-        std::map<FileId, Seen> built_on;
+        /// By how many files they hold.
+        std::map<std::int64_t, Snapshot> snapshots;
     };
     using Found = std::map<std::string, Writer>;
     /// What the files not read yet vouch for, into ``found``.
@@ -161,6 +168,9 @@ private:
     void read_snapshot(const SnapshotName& name, Found& found);
     /// ``found`` into what ``up_to`` answers.
     void take(Found& found);
+    /// The files the store let go of, and the snapshots not there, out of it:
+    /// none while the store cannot say.
+    void forget_gone();
 
     SyncStore& store_;
     /// One refresh at a time; it alone touches ``read_`` and
@@ -190,6 +200,9 @@ public:
     /// list, or on another computer's word. A signage machine's count on no
     /// one's. Reads the vouches.
     [[nodiscard]] std::int64_t counted(std::string_view machine) const;
+    /// Whether more of ``machine``'s would, were ``file`` made on top of
+    /// ``count`` of them.
+    [[nodiscard]] bool would_raise(const FileId& file, std::string_view machine, std::int64_t count) const;
     /// Whether ``machine``'s change file ``sequence`` is one of them.
     [[nodiscard]] bool may_count(std::string_view machine, std::int64_t sequence) const;
 

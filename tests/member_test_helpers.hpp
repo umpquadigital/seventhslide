@@ -87,6 +87,13 @@ inline std::map<std::string, crypto::SigningKey>& admin_keys()
     return keys;
 }
 
+/// Has ``made_for`` make invites that ``admin`` signed.
+inline void remember_admin(const crypto::SigningKey& admin)
+{
+    const std::lock_guard lock(names_mutex());
+    admin_keys().emplace(admin.public_key().base64(), admin);
+}
+
 inline const NamedComputer& named_computer(const std::string& name)
 {
     const std::lock_guard lock(names_mutex());
@@ -171,10 +178,7 @@ public:
                                      std::string_view name = {},
                                      const std::optional<sync::ComputerAddress>& from = std::nullopt)
     {
-        {
-            const std::lock_guard lock(detail::names_mutex());
-            detail::admin_keys().emplace(admin.public_key().base64(), admin);
-        }
+        detail::remember_admin(admin);
         return sync::MemberLog::invite(role, expires, held(), admin, name, from);
     }
 

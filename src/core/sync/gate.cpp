@@ -99,11 +99,10 @@ void Vouches::read_snapshot(const SnapshotName& name, Found& found)
             return;
         }
         const auto snapshot = snapshot_index_label(unseal(text, "A sync snapshot").body);
-        auto& seen = found[name.machine].snapshots;
+        auto& seen = found[name.machine].snapshots[name.files].counts;
         for (const auto& [other, count] : snapshot.files) {
             if (other != name.machine) {
-                auto& up = seen[other];
-                up = std::max(up, count);
+                seen.emplace(other, count);
             }
         }
     } catch (const std::exception&) {
@@ -134,9 +133,12 @@ void Vouches::take(Found& found)
     for (auto& [machine, writer] : found) {
         auto& had = writers_[machine];
         had.files.merge(writer.files);
-        raise(had.snapshots, writer.snapshots);
-        for (const auto& [last, seen] : writer.built_on) {
-            raise(had.built_on[last], seen);
+        for (const auto& [files, snapshot] : writer.snapshots) {
+            auto& same = had.snapshots[files];
+            raise(same.counts, snapshot.counts);
+            for (const auto& [last, seen] : snapshot.built_on) {
+                raise(same.built_on[last], seen);
+            }
         }
     }
 }
@@ -151,14 +153,41 @@ void Vouches::add(const FileLabel& label)
 void Vouches::add(const SnapshotLabel& label)
 {
     Found found;
-    auto& made = found[label.machine];
+    auto& made = found[label.machine].snapshots[label.name().files];
     for (const auto& [machine, files] : label.files) {
         if (machine != label.machine) {
-            made.snapshots.emplace(machine, files.count);
+            made.counts.emplace(machine, files.count);
         }
         made.built_on.emplace(FileId{machine, files.count}, files.built_on);
     }
     take(found);
+}
+
+void Vouches::forget_gone()
+{
+    std::map<std::string, std::int64_t> gone;
+    std::set<std::pair<std::string, std::int64_t>> here;
+    try {
+        for (const auto& machine : store_.machines(Numbered::Changes)) {
+            gone.emplace(machine, store_.dropped_through(machine));
+        }
+        for (const auto& name : store_.snapshots()) {
+            here.emplace(name.machine, name.files);
+        }
+    } catch (const StoreUnreadable&) {
+        return;  // not known now: at the next look
+    }
+    std::lock_guard lock(mu_);
+    for (const auto& [machine, through] : gone) {
+        if (const auto it = writers_.find(machine); it != writers_.end()) {
+            it->second.files.erase(it->second.files.begin(), it->second.files.upper_bound(through));
+        }
+    }
+    for (auto& writer : writers_) {
+        std::erase_if(writer.second.snapshots,
+                      [&](const auto& snapshot) { return !here.contains({writer.first, snapshot.first}); });
+    }
+    std::erase_if(read_snapshots_, [&](const auto& name) { return !here.contains(name); });
 }
 
 void Vouches::refresh()
@@ -174,6 +203,7 @@ void Vouches::refresh()
         // rest is read on the next refresh.
     }
     take(found);
+    forget_gone();
 }
 
 void Vouches::stored(std::string_view machine, std::int64_t sequence)
@@ -216,10 +246,12 @@ std::int64_t Vouches::up_to(std::string_view machine, const Members& list) const
         if (!list.may_write(writer)) {
             continue;
         }
-        out = std::max(out, said(made.snapshots));
-        for (const auto& [last, seen] : made.built_on) {
-            if (list.may_have_written(last.machine, last.sequence)) {
-                take_claim(last.machine, last.sequence, seen);
+        for (const auto& [files, snapshot] : made.snapshots) {
+            out = std::max(out, said(snapshot.counts));
+            for (const auto& [last, seen] : snapshot.built_on) {
+                if (list.may_have_written(last.machine, last.sequence)) {
+                    take_claim(last.machine, last.sequence, seen);
+                }
             }
         }
     }
@@ -234,6 +266,12 @@ std::int64_t Gate::counted(std::string_view machine) const
     const auto by_list = members_.counted(machine);
     return vouches_ != nullptr && by_list != k_all_files ? std::max(by_list, vouches_->up_to(machine, members_))
                                                          : by_list;
+}
+
+bool Gate::would_raise(const FileId& file, std::string_view machine, std::int64_t count) const
+{
+    return members_.holds_library(machine) && members_.may_have_written(file.machine, file.sequence)
+           && members_.claimed(machine, file.machine, file.sequence, count) > counted(machine);
 }
 
 bool Gate::may_count(std::string_view machine, std::int64_t sequence) const
