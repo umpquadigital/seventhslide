@@ -25,7 +25,6 @@
 #include <set>
 #include <string>
 #include <string_view>
-#include <type_traits>
 #include <vector>
 
 namespace seventhslide::session {
@@ -452,11 +451,6 @@ public:
         int slide_index) const;
 
 private:
-    /// One stack's picture on one output: a layer of that output's frame.
-    struct Layer {
-        std::string stack_id;
-        scene::SceneFrame frame;
-    };
     /// The operator's own blank / freeze for one output.
     struct OutputToggles {
         bool blank = false;
@@ -469,21 +463,13 @@ private:
     /// Call ``fn`` with every side of every stack: each Program, and each
     /// Preview there is. For what follows content wherever it is (a rebuild,
     /// an edit, a clear); what the outputs show walks the Programs alone.
-    /// ``fn`` takes the runtime, and the side it is on when it asks for it.
     template <typename Fn>
     void for_every_side(Fn&& fn)
     {
-        const auto call = [&fn](StackRuntime& st, StackSide side) {
-            if constexpr (std::is_invocable_v<Fn&, StackRuntime&, StackSide>) {
-                fn(st, side);
-            } else {
-                fn(st);
-            }
-        };
         for (auto& stack : stacks_) {
-            call(stack.program, StackSide::Program);
+            fn(stack.program, StackSide::Program);
             if (stack.preview) {
-                call(*stack.preview, StackSide::Preview);
+                fn(*stack.preview, StackSide::Preview);
             }
         }
     }
@@ -496,11 +482,11 @@ private:
     /// ``oc``'s layers back to front before any blank: each enabled stack's
     /// content, or its held frame while that stack is frozen. Moves the
     /// frames it uses out of ``frames``.
-    [[nodiscard]] std::vector<Layer> live_layers(const model::OutputConfig& oc,
-                                                 StackFrames& frames) const;
+    [[nodiscard]] std::vector<scene::SceneFrame> live_layers(const model::OutputConfig& oc,
+                                                             StackFrames& frames) const;
     /// ``oc``'s frame from its layers, with stack and output blank / freeze applied.
     [[nodiscard]] scene::SceneFrame present(const model::OutputConfig& oc,
-                                            std::vector<Layer> layers) const;
+                                            std::vector<scene::SceneFrame> layers) const;
     /// Whether every output on that ``exempt`` leaves to the global toggle
     /// has ``flag`` set; false when there is none.
     [[nodiscard]] bool global_on(bool model::OutputConfig::*exempt,
@@ -585,7 +571,7 @@ private:
     std::set<std::string, std::less<>> off_output_ids_;
     std::vector<model::OutputConfig> outputs_on_;
     /// What each frozen output keeps showing, by output id.
-    std::map<std::string, std::vector<Layer>, std::less<>> output_holds_;
+    std::map<std::string, std::vector<scene::SceneFrame>, std::less<>> output_holds_;
 
     std::shared_ptr<const scene::ClockTimers> clock_timers_;
     std::optional<std::int64_t> service_id_;

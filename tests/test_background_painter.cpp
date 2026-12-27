@@ -488,7 +488,7 @@ TEST_CASE("A no-op top background leaves the stacks underneath visible", "[rende
 
     SECTION("a layered image whose background was cleared does not wipe the image under it")
     {
-        // clear_media_wipe_if_layered does this to every image/video layer
+        // Session::present does this to every image/video layer
         // above the bottom, so the upper frame will not paint over the stack.
         bg.type = seventhslide::layout::BackgroundType::Transparent;
         bg.color.clear();
