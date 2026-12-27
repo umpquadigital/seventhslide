@@ -225,15 +225,26 @@ async function signInAndHold(remote) {
   return (fields) => toPage({ type: 'patch', sections: { program: { ...program, ...fields } } });
 }
 
-test('the live picture ends on the last of two revisions close together', async ({ remotePage: remote }) => {
-  await remote.page.route(/\/api\/v1\/thumbs\/output\//,
-    (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
+test('a live picture slower than the next still shows, and the newest last', async ({ remotePage: remote }) => {
+  // Each revision's picture, by its number, held back until the test lets it go.
+  const held = new Map();
+  await remote.page.route(/\/api\/v1\/thumbs\/output\//, (route) => {
+    const revision = route.request().url().split('-').at(-1);
+    held.set(revision, () => route.fulfill({ contentType: 'image/png', body: PIXEL }));
+  });
   const show = await signInAndHold(remote);
-  // A live source, whose picture moves twice at once: the second inside
-  // the client's 120 ms between pictures.
-  const liveSource = { problem: null, lost: false };
-  show({ content: 'live', liveSource, pictureRevision: 1 });
-  show({ content: 'live', liveSource, pictureRevision: 2 });
+  const live = { content: 'live', liveSource: { problem: null, lost: false } };
+  show({ ...live, pictureRevision: 1 });
+  await expect.poll(() => [...held.keys()]).toEqual(['1']);
+  show({ ...live, title: 'Moved on', pictureRevision: 2 });
+  await expect(remote.title).toHaveText('Moved on');
+  await remote.letPass(300);
+  expect([...held.keys()]).toEqual(['1']);
+
+  held.get('1')();
+  await expect(remote.mediaPreview).toHaveAttribute('src', /&revision=[^&]+-1$/);
+  await expect.poll(() => held.has('2')).toBe(true);
+  held.get('2')();
   await expect(remote.mediaPreview).toHaveAttribute('src', /&revision=[^&]+-2$/);
 });
 
