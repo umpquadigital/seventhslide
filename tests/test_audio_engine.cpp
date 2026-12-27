@@ -1643,8 +1643,7 @@ TEST_CASE("AudioEngine: another show's mixer is heard on Listen with its own, un
     other.set_strip(audio::StripKind::Stack, "main", ChannelMix{-6.0, false, true});
     other.set_routing({{"main"}, {}});
     other.add_source("main", &second);
-    engine.add_mixer(other);
-    engine.add_mixer(other);
+    engine.set_other_mixer(&other);
 
     auto listen = block_of_silence();
     engine.render(listen.data(), k_block);
@@ -1658,7 +1657,7 @@ TEST_CASE("AudioEngine: another show's mixer is heard on Listen with its own, un
     CHECK(listen[0] == 1.0f);
     CHECK(listen[1] == Approx(0.1f));
 
-    engine.remove_mixer(other);
+    engine.set_other_mixer(nullptr);
     const int reads = second.reads;
     engine.render(listen.data(), k_block);
     CHECK(second.reads == reads);

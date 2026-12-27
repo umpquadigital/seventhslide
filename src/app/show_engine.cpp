@@ -67,7 +67,7 @@ ShowEngine::ShowEngine(IShowResources& resources,
     , clock_tick_(new QTimer(this))
 {
     if (own_mixer_) {
-        audio_.add_mixer(*own_mixer_);
+        audio_.set_other_mixer(own_mixer_.get());
     }
     web_sources_->set_factory(resources_.web_renderer_factory());
     live_sources_->set_factory(resources_.live_receiver_factory());
@@ -99,7 +99,7 @@ ShowEngine::~ShowEngine()
     // No block reads the show's own mixer from here on; its sources leave it
     // as the players go.
     if (own_mixer_) {
-        audio_.remove_mixer(*own_mixer_);
+        audio_.set_other_mixer(nullptr);
     }
 }
 

@@ -9,8 +9,6 @@
 #include <cstdint>
 #include <mutex>
 #include <thread>
-#include <utility>
-#include <vector>
 
 namespace seventhslide::audio {
 
@@ -30,30 +28,18 @@ struct AudioEngine::Impl {
     /// thread, or a caller's with no clock running.
     void mix(float* listen, std::size_t frames)
     {
-        std::lock_guard lock(others_mu);
-        if (others.empty()) {
+        std::lock_guard lock(other_mu);
+        if (other == nullptr) {
             mixer.process(listen, frames);
             return;
         }
         const std::size_t samples = frames * k_channels;
         std::fill_n(listen, samples, 0.0f);
         mixer.process_adding(listen, frames);
-        for (auto* other : others) {
-            other->process_adding(listen, frames);
-        }
+        other->process_adding(listen, frames);
         for (std::size_t i = 0; i < samples; ++i) {
             listen[i] = std::clamp(listen[i], -1.0f, 1.0f);
         }
-    }
-
-    /// Swap in ``next`` as the other shows' mixers. The list is made and
-    /// freed off the block's lock, so a block never waits on an allocation.
-    /// The app's thread only.
-    void replace_others(std::vector<Mixer*> next)
-    {
-        std::unique_lock lock(others_mu);
-        std::swap(others, next);
-        lock.unlock();
     }
 
     /// The device asks for ``frames``; the mixer makes whole blocks. Silence
@@ -190,10 +176,9 @@ struct AudioEngine::Impl {
     }
 
     Mixer& mixer;
-    /// The other shows' mixers. Changed only from the app's thread, under the
-    /// lock; a block holds it while it mixes them.
-    std::mutex others_mu;
-    std::vector<Mixer*> others;
+    /// The second show's mixer. A block holds the lock while it mixes.
+    std::mutex other_mu;
+    Mixer* other = nullptr;
     /// The sound system, opened the first time a device is wanted.
     ma::Context context;
     /// Where Listen is wanted. The app's thread only, as is the device.
@@ -275,22 +260,10 @@ void AudioEngine::stop_device_for_tests()
     }
 }
 
-void AudioEngine::add_mixer(Mixer& mixer)
+void AudioEngine::set_other_mixer(Mixer* mixer)
 {
-    // Only this thread changes the list, so it reads it without the lock.
-    auto next = impl_->others;
-    if (&mixer == &mixer_ || std::ranges::find(next, &mixer) != next.end()) {
-        return;
-    }
-    next.push_back(&mixer);
-    impl_->replace_others(std::move(next));
-}
-
-void AudioEngine::remove_mixer(Mixer& mixer)
-{
-    auto next = impl_->others;
-    std::erase(next, &mixer);
-    impl_->replace_others(std::move(next));
+    std::lock_guard lock(impl_->other_mu);
+    impl_->other = mixer;
 }
 
 std::string AudioEngine::device_name() const
