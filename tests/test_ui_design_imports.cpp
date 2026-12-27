@@ -23,7 +23,6 @@
 #include <QSignalSpy>
 #include <QVariant>
 #include <QColor>
-#include <QImage>
 #include <QPoint>
 #include <QRectF>
 #include <QSet>
@@ -31,7 +30,6 @@
 #include <QQuickWindow>
 #include <QStringList>
 #include <QTest>
-#include <QUrl>
 
 #include <cmath>
 #include <filesystem>
@@ -89,11 +87,8 @@ QString dawn_theme(seventhslide::app::ThemeController& themes, const std::filesy
 
 QString png_url(const std::filesystem::path& path)
 {
-    QImage img(16, 16, QImage::Format_RGB32);
-    img.fill(Qt::darkCyan);
-    const auto file = QString::fromStdString(path.string());
-    REQUIRE(img.save(file));
-    return QUrl::fromLocalFile(file).toString();
+    seventhslide::test::save_picture(path, {16, 16}, Qt::darkCyan);
+    return seventhslide::test::url_of(path);
 }
 
 /// Make a Freeform called ``name`` and open it in the slide editor: its id.
@@ -316,8 +311,7 @@ TEST_CASE("The library panel imports media in the background", "[ui][import]")
     call(panel, "selectTab", 3);
     QObject* videos = need(panel->property("activeTab").value<QObject*>());
     REQUIRE(videos->property("isVideo").toBool());
-    call(videos, "importFiles",
-         QStringList{QUrl::fromLocalFile(QString::fromStdString(src.string())).toString()}, -1);
+    call(videos, "importFiles", QStringList{seventhslide::test::url_of(src)}, -1);
     REQUIRE(facade.media()->importing());
     REQUIRE(facade.media()->browser(seventhslide::db::MediaKind::Video)->rowCount() == 0);
 

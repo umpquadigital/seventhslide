@@ -483,10 +483,11 @@ inline void type_over(QQuickItem* field, const QString& text,
 }
 
 /// Roll the wheel over ``at``: 120 is a notch up, -120 one down.
-inline void wheel(QQuickWindow* window, QPointF at, int delta)
+inline void wheel(QQuickWindow* window, QPointF at, int delta,
+                  Qt::KeyboardModifiers modifiers = {})
 {
     QWheelEvent event(at, window->mapToGlobal(at), QPoint(), QPoint(0, delta), Qt::NoButton,
-                      Qt::NoModifier, Qt::NoScrollPhase, false);
+                      modifiers, Qt::NoScrollPhase, false);
     QCoreApplication::sendEvent(window, &event);
 }
 
