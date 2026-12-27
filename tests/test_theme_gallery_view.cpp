@@ -27,6 +27,7 @@ using seventhslide::test::need;
 using seventhslide::test::shown_named;
 using seventhslide::test::values_of;
 using seventhslide::test::visible_text_under;
+using seventhslide::test::wait_for_text;
 
 namespace {
 
@@ -314,9 +315,7 @@ TEST_CASE("Theme gallery view: a card's Default chip makes it the default", "[ui
     QTest::mouseMove(window, centre_of(alpha));
     // Shown once the hover has reached the card and it is laid out again: a
     // frame or two, longer on a slow or busy machine.
-    QQuickItem* song = nullptr;
-    REQUIRE(QTest::qWaitFor([&] { return (song = visible_text_under(alpha, QStringLiteral("DEFAULT"))) != nullptr; },
-                            2000));
+    QQuickItem* song = wait_for_text(alpha, QStringLiteral("DEFAULT"));
     REQUIRE(visible_text_under(alpha, QStringLiteral("BIBLE")) == nullptr);
     REQUIRE(visible_text_under(alpha, QStringLiteral("MEDIA")) == nullptr);
     // The pointer moved onto a chip: it stays, blue, so it can be clicked -

@@ -3,6 +3,8 @@
 // Finding things in a running QML scene and driving them with the mouse, the
 // way an operator does. For the UI tests.
 
+#include "test_wait.hpp"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <QByteArray>
@@ -132,6 +134,16 @@ inline QQuickItem* visible_text_under(QQuickItem* root, const QString& text)
         }
     }
     return nullptr;
+}
+
+/// ``visible_text_under``, waited for. The test fails when it does not come,
+/// and names the line that asked.
+inline QQuickItem* wait_for_text(QQuickItem* root, const QString& text,
+                                 std::source_location at = std::source_location::current())
+{
+    QQuickItem* found = nullptr;
+    (void)wait_until([&] { return (found = visible_text_under(root, text)) != nullptr; });
+    return need(found, at);
 }
 
 /// The visible texts under ``root`` that hold a "<b>", each checked to show it

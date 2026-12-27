@@ -1168,11 +1168,8 @@ std::vector<Scene> main_window_scenes()
                      QQuickItem* row = need(seventhslide::test::visible_text_under(
                          menu->property("contentItem").value<QQuickItem*>(), QStringLiteral("Outputs")));
                      QTest::mouseMove(ui.window(), seventhslide::test::centre_of(row));
-                     REQUIRE(QTest::qWaitFor([&ui] {
-                         return seventhslide::test::visible_text_under(
-                                    ui.window()->contentItem(), QStringLiteral("Horizontal"))
-                                != nullptr;
-                     }));
+                     seventhslide::test::wait_for_text(ui.window()->contentItem(),
+                                                       QStringLiteral("Horizontal"));
                  }});
     // Both panels horizontal, with one portrait output: in their default
     // column, then along the bottom.
