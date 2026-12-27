@@ -35,9 +35,6 @@ std::string UpdateRequest::to_text() const
 std::optional<UpdateRequest> UpdateRequest::from_text(std::string_view text)
 {
     const auto j = nlohmann::json::parse(text, nullptr, /*allow_exceptions=*/false);
-    if (!j.is_object()) {
-        return std::nullopt;
-    }
     const auto version = parse_version(json::str_or(j, "version"));
     const auto replaces = parse_version(json::str_or(j, "replaces"));
     if (!version || (j.contains("replaces") && !replaces)) {
