@@ -120,6 +120,7 @@ TEST_CASE("What came in by a take has its whole interval from the end of its tra
     Show still(800);
     still.play(4);
     still.clock.restart(still.session, still.stack, 3000);
+    still.advance(still.stack, 5000);  // switched on, a deadline kept would show
     CHECK_FALSE(still.clock.next_due(still.session));
 }
 
@@ -136,7 +137,10 @@ TEST_CASE("A stack that runs out, or is switched off, has no deadline", "[sessio
         }
     }
     REQUIRE(exhausted);
+    CHECK(show.line() == 1);  // the last
     CHECK_FALSE(show.session.auto_advance(show.stack).enabled);
+    // Off, a tick does nothing.
+    CHECK_FALSE(show.session.tick_auto_advance(show.stack).exhausted);
     CHECK_FALSE(show.clock.next_due(show.session));
 
     // Switched off by its settings, its deadline goes at once.
