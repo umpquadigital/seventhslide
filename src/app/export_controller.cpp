@@ -24,6 +24,7 @@
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/own_media.hpp>
+#include <seventhslide/library/library.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/parse/song_xml.hpp>
@@ -43,8 +44,8 @@
 
 #include <QBuffer>
 #include <QMetaObject>
+#include <QScopeGuard>
 #include <QStandardPaths>
-#include <QUuid>
 
 #include <algorithm>
 #include <chrono>
@@ -63,13 +64,6 @@
 namespace seventhslide::app {
 
 namespace fs = std::filesystem;
-
-[[nodiscard]] fs::path staging_path(const fs::path& dir)
-{
-    return dir
-           / (".seventhslide-export-" + QUuid::createUuid().toString(QUuid::Id128).toStdString()
-              + ".part");
-}
 
 [[nodiscard]] std::string padded(std::size_t n, std::size_t count)
 {
@@ -217,15 +211,12 @@ struct LaidOut {
         return out;
     }
 
-    const auto staged = staging_path(job.file.parent_path());
+    const auto staged = library::staging_path(job.file.parent_path());
+    // Whatever stops the export leaves no archive. Before the stream, which is
+    // closed by then: Windows removes no open file.
+    const auto discard = qScopeGuard([&staged] { util::remove_quietly(staged); });
     std::ofstream stream(staged, std::ios::binary | std::ios::trunc);
-    // Whatever stops the export leaves no archive: none of it was saved.
-    const auto discard = [&] {
-        stream.close();
-        util::remove_quietly(staged);
-    };
     const auto fail = [&](QString why) {
-        discard();
         out.errors.push_back(std::move(why));
         return out;
     };
@@ -255,7 +246,6 @@ struct LaidOut {
             const auto stem = util::portable_file_name(laid[k].entry->title, "Untitled");
             for (std::size_t s = 0; s < frames.size(); ++s) {
                 if (progress.stopped()) {
-                    discard();
                     return out;
                 }
                 const auto still = previews.still(std::move(frames[s]), QSize(canvas.width, canvas.height));
@@ -593,7 +583,7 @@ private:
                 ExportController::tr("%1: the file is missing from the library").arg(title));
             return true;
         }
-        const auto staged = staging_path(dir);
+        const auto staged = library::staging_path(dir);
         const std::uintmax_t before = copied_;
         const auto outcome = util::copy_file_chunked(file.source, staged, [&](std::uintmax_t copied) {
             copied_ = before + copied;
@@ -1163,7 +1153,6 @@ try {
         return refuse(tr("There are no outputs for the slides to go to."));
     }
     auto& source = job->source;
-    const auto ids = output_ids(job->outputs);
     const auto index = media_index(open_library_, media_);
     std::vector<std::string> missing;
 
@@ -1181,7 +1170,7 @@ try {
                                      : tr("“%1” cannot be read. %2").arg(name, QString::fromStdString(refused)));
             return;
         }
-        if (!exchange::keep_decks_of(*doc, ids)) {
+        if (!exchange::keep_decks_of(*doc, source.outputs)) {
             job->notes.push_back(tr("“%1” has no slides for this library's outputs.").arg(name));
             return;
         }

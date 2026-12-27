@@ -26,7 +26,6 @@
 #include <filesystem>
 #include <functional>
 #include <map>
-#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -36,9 +35,6 @@ namespace seventhslide::app {
 class PreviewResources;
 
 // --- Writing files (export_controller.cpp) ------------------------------------
-
-/// A hidden name in ``dir`` to write a file under until it is whole.
-[[nodiscard]] std::filesystem::path staging_path(const std::filesystem::path& dir);
 
 /// ``n`` written in at least two digits, and as many as ``count`` needs, so
 /// the names sort in order.
@@ -93,8 +89,6 @@ void find_files(const MediaIndex& index, const freeform::Document& doc,
 /// The faces of every family the items name, and the families with none.
 void find_fonts(const std::vector<db::LibraryFont>& library, const std::filesystem::path& media_root,
                 exchange::BundleSource& source);
-
-[[nodiscard]] std::set<std::string, std::less<>> output_ids(const std::vector<model::OutputConfig>& outputs);
 
 /// A document too large for a library record to hold, which no library
 /// could import.

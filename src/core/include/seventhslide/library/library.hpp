@@ -39,7 +39,8 @@ inline constexpr std::string_view k_sync_dirname = "sync";
 inline constexpr std::string_view k_thumbs_dirname = "thumbs";
 /// A new staging name in ``dir``, for a file or folder still being written:
 /// ``.import-<random>.part``, hidden, with an extension no listing accepts,
-/// and what the sweep after a crash removes. Every one is named by this.
+/// and what the sweep after a crash removes from a library's media folders.
+/// Every one is named by this.
 [[nodiscard]] std::filesystem::path staging_path(const std::filesystem::path& dir);
 /// Whether ``name``, a file's own name, is a staging name.
 [[nodiscard]] bool is_staging_name(std::string_view name) noexcept;

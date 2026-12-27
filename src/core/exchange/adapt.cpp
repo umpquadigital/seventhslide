@@ -20,9 +20,11 @@ std::vector<BundleOutput> outputs_of(const std::vector<model::OutputConfig>& out
     return out;
 }
 
-bool keep_decks_of(freeform::Document& doc, const std::set<std::string, std::less<>>& output_ids)
+bool keep_decks_of(freeform::Document& doc, const std::vector<BundleOutput>& outputs)
 {
-    std::erase_if(doc.decks, [&](const freeform::Deck& d) { return !output_ids.contains(d.output_id); });
+    std::erase_if(doc.decks, [&](const freeform::Deck& d) {
+        return util::find_by(outputs, d.output_id, &BundleOutput::id) == nullptr;
+    });
     return !doc.decks.empty();
 }
 

@@ -26,9 +26,9 @@ using LibraryOutput = BundleOutput;
 /// empty: it is not imported.
 using OutputMapping = std::vector<std::string>;
 
-/// Out: ``doc`` with only the decks of ``output_ids`` (the library's outputs:
-/// a deck for any other is never shown). True when a deck is left.
-bool keep_decks_of(freeform::Document& doc, const std::set<std::string, std::less<>>& output_ids);
+/// Out: ``doc`` with only the decks of ``outputs`` (the library's: a deck for
+/// any other is never shown). True when a deck is left.
+bool keep_decks_of(freeform::Document& doc, const std::vector<BundleOutput>& outputs);
 
 /// In: the library outputs ``output`` may go to, by place in ``outputs``:
 /// those of exactly its shape (``geom::same_aspect``).
