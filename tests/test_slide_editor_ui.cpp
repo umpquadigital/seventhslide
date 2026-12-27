@@ -1210,6 +1210,21 @@ TEST_CASE("A screen reader hears what the slide editor's fields are", "[ui][slid
     CHECK(told(w.control("side_x")) == QStringLiteral("Position X"));
     CHECK(told(w.control("sideOpacity")) == QStringLiteral("Opacity"));
     CHECK(told(w.control("ribbonCueVerse")) == QStringLiteral("Verse"));
+    CHECK(told(w.control("ribbonFontSize")) == QStringLiteral("Size"));
+
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("transitions")));
+    QStringList lengths;
+    for (const auto* field : need_qml_object(w.dialog, "RibbonTransitions")->findChildren<QQuickItem*>()) {
+        if (is_qml_type(field, "DurationField")) {
+            lengths << told(field);
+        }
+    }
+    lengths.sort();
+    // A Freeform slide's and a background theme's, then the slide's and an object's own.
+    const auto background = QStringLiteral("Background duration");
+    const auto own = QStringLiteral("Duration");
+    const auto loop = QStringLiteral("Video loop duration");
+    CHECK(lengths == QStringList{background, background, own, own, loop, loop});
 
     REQUIRE(w.edit()->fields()->add(QStringLiteral("speaker")).isEmpty());
     REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));

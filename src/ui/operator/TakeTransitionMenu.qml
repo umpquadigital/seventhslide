@@ -50,8 +50,8 @@ AppMenu {
         DurationField {
             id: fadeField
             objectName: "takeFadeLength"
-            // Named by the row's own words.
             label: ""
+            accessibleName: fadeLabel.text
             anchors.right: parent.right
             anchors.rightMargin: Style.menuInset
             anchors.verticalCenter: parent.verticalCenter

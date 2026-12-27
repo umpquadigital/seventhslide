@@ -110,6 +110,7 @@ Row {
             },
             DurationField {
                 label: ""
+                accessibleName: qsTr("Background duration")
                 visible: String(tab.bg.transition_type) !== "cut"
                 value: Number(tab.bg.transition_ms)
                 onCommit: function (n) {
@@ -131,6 +132,7 @@ Row {
             DurationField {
                 objectName: "ribbonBackgroundLoopMs"
                 label: ""
+                accessibleName: qsTr("Video loop duration")
                 visible: tab.bg.kind === "video" && Number(tab.bg.video_loop_fade_ms) > 0
                 value: Number(tab.bg.video_loop_fade_ms)
                 onCommit: n => tab.dialog.report(tab.dialog.edit.slides.setBackgroundLoopFade(n))
@@ -179,6 +181,7 @@ Row {
             },
             DurationField {
                 label: ""
+                accessibleName: qsTr("Background duration")
                 visible: !!tab.dialog.setting("bg_enable_fade")
                 value: Number(tab.dialog.setting("bg_fade_duration"))
                 onCommit: function (n) { tab.dialog.setSetting("bg_fade_duration", n) }
@@ -198,6 +201,7 @@ Row {
             DurationField {
                 objectName: "ribbonBgLoopMs"
                 label: ""
+                accessibleName: qsTr("Video loop duration")
                 visible: tab.dialog.setting("background_type") === "video"
                          && Number(tab.dialog.setting("background_video_loop_fade")) > 0
                 value: Number(tab.dialog.setting("background_video_loop_fade"))
