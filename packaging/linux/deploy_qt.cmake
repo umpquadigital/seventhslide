@@ -50,11 +50,8 @@ set(_ss_qml_imports "${__QT_DEPLOY_IMPL_DIR}/seventhslide_qml_imports.cmake")
 execute_process(
     COMMAND "${_ss_qmlimportscanner}" -rootPath ${_ss_qml_dirs}
             -importPath "${_ss_qt_qml}" -cmake-output -output-file "${_ss_qml_imports}"
-    RESULT_VARIABLE _ss_scan_result
+    COMMAND_ERROR_IS_FATAL ANY
 )
-if(_ss_scan_result)
-    message(FATAL_ERROR "qmlimportscanner failed on ${_ss_qml_dirs}: ${_ss_scan_result}")
-endif()
 _qt_internal_deploy_qml_imports_for_target(
     IMPORTS_FILE "${_ss_qml_imports}"
     PLUGINS_FOUND _ss_qml_plugins

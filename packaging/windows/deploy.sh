@@ -25,12 +25,6 @@ cp "$source_dir/NOTICE.md" "$out/NOTICE.txt"
 # Where Qt finds the QML modules and plugins windeployqt puts here.
 cp "$source_dir/packaging/windows/qt.conf" "$out/"
 
-# MSYS2 names Qt 6's windeployqt for its version.
-windeployqt=$(command -v windeployqt6 || command -v windeployqt-qt6 || command -v windeployqt || true)
-if [ -z "$windeployqt" ]; then
-    echo "deploy.sh: no windeployqt (install mingw-w64-ucrt-x86_64-qt6-tools)" >&2
-    exit 1
-fi
 # Qt's OpenSSL TLS backend, which sync takes (src/link/tls.cpp), whatever
 # OpenSSL windeployqt finds or not: it is copied below. The QML debugger's
 # plugins are left out, as the Linux deb leaves them: a release never loads
@@ -38,7 +32,7 @@ fi
 # Qt WebEngine is copied below: windeployqt stops without its icudtl.dat, which
 # MSYS2's build, using ICU's DLLs, does not have. Of the position plugins, NMEA's
 # needs Qt Serial Port, which is not installed.
-"$windeployqt" --release --no-compiler-runtime --force-openssl \
+windeployqt6 --release --no-compiler-runtime --force-openssl \
     --skip-plugin-types qmltooling,position --no-webenginecore \
     --qmldir "$source_dir/src/ui" --qmldir "$source_dir/src/app/web_page" \
     "$out/seventhslide.exe"

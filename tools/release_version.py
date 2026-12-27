@@ -39,8 +39,7 @@ PROJECT_VERSION = re.compile(r"^project\(SeventhSlide\s.*?^\s*VERSION\s+(\d+\.\d
 # The release key's public half, the app's only home for it.
 RELEASE_KEY_FILE = ROOT / "src" / "core" / "include" / "seventhslide" / "update" / "release_key.hpp"
 RELEASE_KEY = re.compile(r'k_release_key\s*=\s*"([^"]*)"')
-# v1.3.0 or v1.3.0-beta.2: the label letters, digits and dots, as CMakeLists.txt
-# takes it.
+# v1.3.0 or v1.3.0-beta.2: the label letters, digits and dots.
 TAG = re.compile(r"^v(\d+\.\d+\.\d+)(?:-([0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*))?$")
 
 
