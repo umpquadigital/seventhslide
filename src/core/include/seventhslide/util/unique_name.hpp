@@ -14,43 +14,31 @@
 
 namespace seventhslide::util {
 
-/// The names ``items`` already use (``name_of`` each), in lower case. The row
-/// at ``skip`` is left out, so a row being renamed may keep its own name.
-template <class Item, class NameOf>
-[[nodiscard]] std::unordered_set<std::string> taken_names(const std::vector<Item>& items,
-                                                          NameOf name_of,
-                                                          std::optional<std::size_t> skip = {})
-{
-    std::unordered_set<std::string> taken;
-    for (std::size_t i = 0; i < items.size(); ++i) {
-        if (skip && i == *skip) {
-            continue;
-        }
-        taken.insert(to_lower(std::invoke(name_of, items[i])));
-    }
-    return taken;
-}
-
 /**
- * ``candidate`` when ``taken`` (see taken_names) does not hold it; otherwise
- * the first of ``suffix_base`` + " 2", " 3", ... that it does not hold.
+ * ``candidate`` when none of ``items`` has it (``name_of`` each); otherwise the
+ * first free one of ``suffix_base`` + " 2", " 3", .... The row at ``skip`` is
+ * left out, so a row being renamed may keep its own name.
  *
  * The suffix base is separate because a list may shorten a taken name before
  * numbering it (outputs do) while still keeping a free name whole.
  */
-[[nodiscard]] inline std::string unique_name(std::string candidate,
-                                             std::string_view suffix_base,
-                                             const std::unordered_set<std::string>& taken)
+template <class Item, class NameOf>
+[[nodiscard]] std::string unique_name(std::string candidate,
+                                      std::string_view suffix_base,
+                                      const std::vector<Item>& items,
+                                      NameOf name_of,
+                                      std::optional<std::size_t> skip = {})
 {
-    if (!taken.contains(to_lower(candidate))) {
-        return candidate;
-    }
-    for (int n = 2;; ++n) {
-        std::string next = std::string(suffix_base) + " " + std::to_string(n);
-        if (!taken.contains(to_lower(next))) {
-            return next;
+    std::unordered_set<std::string> taken;
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        if (skip != i) {
+            taken.insert(to_lower(std::invoke(name_of, items[i])));
         }
     }
+    for (int n = 2; taken.contains(to_lower(candidate)); ++n) {
+        candidate = std::string(suffix_base) + " " + std::to_string(n);
+    }
+    return candidate;
 }
 
 }  // namespace seventhslide::util

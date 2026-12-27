@@ -278,8 +278,9 @@ private:
         auto tree = media_.folders(kind);
         const std::string rundown_name = file_.rundown ? file_.rundown->name : std::string();
         const std::string name = rundown_name.empty() ? std::string("Imported") : rundown_name;
-        const auto taken = util::taken_names(tree.children(std::nullopt), &model::Folder::name);
-        const auto made = tree.create(util::unique_name(name, name, taken), std::nullopt);
+        const auto made = tree.create(
+            util::unique_name(name, name, tree.children(std::nullopt), &model::Folder::name),
+            std::nullopt);
         service_folders_.emplace(kind, made);
         return made;
     }
@@ -384,8 +385,7 @@ private:
         auto tree = freeform_.folders();
         std::optional<std::int64_t> top;
         const auto unique_at = [&tree](std::optional<std::int64_t> parent, const std::string& name) {
-            const auto taken = util::taken_names(tree.children(parent), &model::Folder::name);
-            return util::unique_name(name, name, taken);
+            return util::unique_name(name, name, tree.children(parent), &model::Folder::name);
         };
         if (!plan_.folder_name.empty() && !plan_.items.empty()) {
             top = tree.create(unique_at(std::nullopt, plan_.folder_name), std::nullopt);
@@ -500,9 +500,9 @@ private:
             return;
         }
         const auto& r = *file_.rundown;
-        const auto taken = util::taken_names(services_.list_services(), &model::Service::name);
         const auto name = r.name.empty() ? std::string("Imported service") : r.name;
-        service_id_ = services_.create_service(util::unique_name(name, name, taken));
+        service_id_ = services_.create_service(
+            util::unique_name(name, name, services_.list_services(), &model::Service::name));
         if (!r.tags.empty()) {
             services_.set_service_tags(service_id_, r.tags);
         }

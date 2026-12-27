@@ -29,20 +29,10 @@ std::string sanitize_output_name(std::string_view raw)
         return static_cast<unsigned char>(c) < 0x20
                || std::string_view("/\\:*?\"<>|").find(c) != std::string_view::npos;
     });
-    // Collapse ".."
-    for (;;) {
-        const auto pos = name.find("..");
-        if (pos == std::string::npos) {
-            break;
-        }
-        name.erase(pos, 2);
-    }
+    name = util::replace_all(name, "..", "");
     name.erase(0, name.find_first_not_of(" ."));
+    name.resize(util::utf8_prefix(name, 64).size());
     trim_end_space_dot(name);
-    if (name.size() > 64) {
-        name.resize(util::utf8_prefix(name, 64).size());
-        trim_end_space_dot(name);
-    }
     return name.empty() ? std::string("Output") : name;
 }
 
@@ -56,8 +46,8 @@ std::string unique_output_name(std::string_view name,
     // first character, which the sanitiser never leaves as a space or a dot.
     std::string base(util::utf8_prefix(candidate, 60));
     trim_end_space_dot(base);
-    return util::unique_name(std::move(candidate), base,
-                             util::taken_names(outputs, &OutputConfig::name, exclude_index));
+    return util::unique_name(std::move(candidate), base, outputs, &OutputConfig::name,
+                             exclude_index);
 }
 
 bool trim_outputs(std::vector<OutputConfig>& outputs)

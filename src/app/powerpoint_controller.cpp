@@ -182,8 +182,8 @@ void PowerPointController::take_in(Import& import)
             parent.reset();
         }
         const std::string name = import.source.stem().string();
-        const auto taken = util::taken_names(tree.children(parent), &model::Folder::name);
-        folder_id = tree.create(util::unique_name(name, name, taken), parent);
+        folder_id = tree.create(
+            util::unique_name(name, name, tree.children(parent), &model::Folder::name), parent);
         for (const auto& picture : pictures) {
             MediaImporter::StagedMedia file;
             file.kind = db::MediaKind::Image;
