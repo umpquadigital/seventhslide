@@ -113,11 +113,6 @@ Rectangle {
                 // preview is black. Its icon's box is not: an open output's
                 // green is the same on every card.
                 readonly property real dim: cardShell.isBlank ? 0.7 : 1
-                // The preview has the output's shape. In a vertical list it
-                // is the well's width wide and no taller than that: a
-                // portrait output's stands in the middle of a square well.
-                // AppScrollBar keeps the gutter sticky so the height
-                // following the width cannot toggle overflow on/off.
                 readonly property real previewAspect: cardShell.aspect > 0 ? cardShell.aspect : 16 / 9
                 // The title band, its hairline and the frame.
                 readonly property int chromeH: topbarH + 1 + 2 * frameW
@@ -134,6 +129,8 @@ Rectangle {
                              Math.max(170, Math.round(previewRoomH * previewAspect) + 2 * frameW))
                 // The well is inside the frame.
                 readonly property int wellW: width - 2 * cardShell.frameW
+                // In a vertical list the preview is no taller than the well is
+                // wide: a portrait output's stands in the middle of a square.
                 readonly property int previewH: root.horizontal
                     ? Math.min(previewRoomH, Math.round(cardShell.wellW / cardShell.previewAspect))
                     : Math.max(72, Math.round(Math.min(cardShell.wellW,

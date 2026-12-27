@@ -1,15 +1,8 @@
 import QtQuick
 import SeventhSlide
 
-// One panel of the operator window (Service, Library, Outputs, Audio Mixer,
-// Timers): its title bar and the panel itself below it, placed where its
-// DockArea says. A click on the bar collapses the panel to it, or opens it
-// again; collapsed beside other panels (in a row), the bar stands on end as a
-// strip, its title running down it. Hidden, the panel is not shown at all.
-//
-// In Edit Mode the panel is outlined and moves by its title bar: drag the bar
-// to any side of another panel or the Controller, or to an edge of the
-// window.
+// One panel of the operator window: its title bar and the panel itself below
+// it, placed where its DockArea says.
 Rectangle {
     id: panel
 

@@ -124,10 +124,9 @@ ColumnLayout {
             }
             Keys.onEscapePressed: addressRow.leave()
         }
-        // The first click takes the whole address, as a browser's bar does, so
-        // what is typed or pasted replaces it; from then on a press on the text
-        // is the text's (the caret, a selection), and one beside it keeps the
-        // bar.
+        // The first click takes the whole address, so what is typed or pasted
+        // replaces it; after that a press on the text is the text's, and one
+        // beside it leaves the keys in the bar.
         MouseArea {
             id: firstClick
             anchors.fill: parent

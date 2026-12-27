@@ -1,13 +1,7 @@
 import QtQuick
 import SeventhSlide
 
-// Between a stack's Preview and its Program, a little above their middle:
-// Transition, which trades the sides by the theme's transition (T): what is
-// cued goes live, and what was live goes back to the Preview. Either side may
-// be empty. Its ▾ is a menu that takes by a Cut or a Fade instead and sets
-// how long the Fade takes. A line under it says when the stack is frozen, as
-// the take will not show then (a blank goes with its side, and does not hold
-// the take back). With nothing on either side, nothing can be taken.
+// Between a stack's Preview and its Program: the Transition button (key T).
 Item {
     id: take
     /// Untyped: see tools/panel_refs.py.
@@ -39,8 +33,8 @@ Item {
         }
     }
 
-    // The take will not show: the stack is frozen. Under Transition, which
-    // it does not move.
+    // The stack is frozen, so the take will not show; a blank does not hold it
+    // back, as it goes with its side. Under Transition, which it does not move.
     Text {
         objectName: "takeHeld"
         anchors.top: transitionBtn.bottom

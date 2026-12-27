@@ -3,10 +3,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// The bar along the bottom of the operator window: at the left the open library
-// and profile, its sync, Live, missing fonts and what is under way; then Layout,
-// Collaboration, the updates waiting and Settings. An output's state shows on its
-// card in the Outputs panel, not here.
+// The bar along the bottom of the operator window. An output's state shows on
+// its card in the Outputs panel, not here.
 Rectangle {
     id: bar
 

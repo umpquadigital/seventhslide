@@ -83,9 +83,7 @@ Item {
         }
     }
 
-    /// The pointer at ``p`` (in this item): near the window's edge it is a
-    /// drop along that edge; over a panel or the Controller, a drop at the
-    /// side of it the pointer is nearest; over the panel moving, nothing.
+    /// The pointer is at ``p``, in this item.
     function updatePanelDrag(p) {
         area.dragPoint = p
         const whole = { x: 0, y: 0, width: area.width, height: area.height }

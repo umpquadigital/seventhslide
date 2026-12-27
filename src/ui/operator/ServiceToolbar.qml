@@ -4,15 +4,8 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// The Service panel's toolbar, flat on the panel: the open service's name
-// and its menu (Configure Programs, its settings, closing it), Edit (the item,
-// or with several stacks the stack it goes to), removing items, adding a
-// divider and, at the right, Live, which sends the selected item live, never
-// to a Preview (as Shift+double-click does).
-// In a program's schedule: the program and its menu (Configure Programs),
-// editing and removing entries, an entry's settings, and Exit, which closes
-// the program for the library. (Run schedule is the Controller's, in Auto's
-// place.)
+// The Service panel's toolbar. Live sends the selected item live, never to a
+// Preview.
 Rectangle {
     id: svcToolbar
     /// Untyped: see tools/panel_refs.py.

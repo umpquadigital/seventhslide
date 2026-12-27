@@ -7,15 +7,10 @@ import "../js/MultiSelect.js" as MultiSelect
 import "../js/Stacks.js" as Stacks
 import "../js/Reorder.js" as Reorder
 
-// The Service panel: the open rundown's toolbar and its rows, which items
-// are selected, and the drop target the Library drags into (LibraryPanel's
-// ``serviceHost``). A Library row or a rundown row dragged onto one of the
-// Controller's stack tabs is sent to that stack instead, once, as a
-// double-click would send it (with Shift held at the drop: live). The rundown
-// is the open service, or in a signage program's show its schedule, whose
-// rows are entries: each says how it plays, its settings are the toolbar's
-// (Run schedule is the Controller's), and its Freeform copy opens in the
-// Freeform editor. An audio row's own name and fades are edited in either.
+// The Service panel: the open rundown's toolbar and rows, and the drop target
+// the Library drags into (LibraryPanel's ``serviceHost``). The rundown is the
+// open service or, in a signage program's show, its schedule, whose rows are
+// entries.
 Rectangle {
     id: root
     color: Style.panelBg
@@ -299,11 +294,8 @@ Rectangle {
     }
 
     /// What sends ``payload`` (a Library drag's) to a stack, as a function of
-    /// ``live`` and the stack's id, or null when it is not one item a stack
-    /// can take: one song, one passage (a run of verses), one source, one
-    /// file, page or Freeform item, or one picture folder. Other folders and
-    /// batches are not. It sends as a double-click does: cued in the stack's
-    /// Preview where it has one, unless ``live``; false when it was not taken.
+    /// ``live`` and the stack's id, or null when it is not one item a stack can
+    /// take. It sends as a double-click does; false when it was not taken.
     function stackSend(payload) {
         const one = list => !!list && list.length === 1
         const play = root.show.live
@@ -363,10 +355,8 @@ Rectangle {
         return at >= 0 && root.show.rundown.addPayload(payload, at)
     }
 
-    /// The stack whose tab the dragged row of item ``itemId`` is over at
-    /// ``mx``, ``my`` of ``mapItem``; "" for none. Only a single row that
-    /// is not a divider can go there: its tab is lit and finishItemDrag sends
-    /// it. Any other drag over a tab drops nowhere.
+    /// The stack whose tab the dragged row of item ``itemId`` is over; "" for
+    /// none. The tab is lit when the row can go there: one row, not a divider.
     function trackRowStackDrop(itemId, mapItem, mx, my) {
         const tabId = root.stackTabAt(mapItem, mx, my)
         const sel = root.selectedItemIds

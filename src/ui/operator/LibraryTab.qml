@@ -5,14 +5,9 @@ import QtQuick.Dialogs
 import SeventhSlide
 import "../js/ListKeys.js" as ListKeys
 
-// One tab of the library panel: Songs, Freeform, Bibles, Videos, Images, Audio,
-// and behind the strip's arrow Browser and Live.
-// LibraryPanel runs its toolbar, search field and add key through this
-// interface and never asks which tab is showing; each tab sets what it offers
-// and overrides the actions it has. A press on a row or in the tab's empty
-// space gives the tab the keys, which it answers as every list of the
-// library does (ListKeys) while it shows; the add key goes on to the window
-// (Main.qml), which adds from the rundown too.
+// One tab of the library panel. LibraryPanel runs its toolbar, search field and
+// add key through this interface and never asks which tab is showing; each tab
+// sets what it offers and overrides the actions it has.
 FocusScope {
     id: tab
 

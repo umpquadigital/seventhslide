@@ -4,11 +4,8 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// One channel strip of the Audio Mixer, as OBS's vertical mixer draws one:
-// the stack's or output's glyph and name on a band, its level in dB, the
-// fader and the meter with the scale of decibels beside them, and Mute and
-// Listen. The scale reads both: the meter's bars are dBFS, and the fader is
-// what it takes off the sound, each on the fader's taper.
+// One channel strip of the Audio Mixer. Its scale is dBFS for the meter and,
+// for the fader, what it takes off the sound.
 MixerChannel {
     id: strip
 

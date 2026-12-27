@@ -4,12 +4,9 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// The Timers panel: a tab for the open service's timers (after how long until
-// it starts, or since it did) and one for the library's own. The buttons under
-// the tabs work the timer picked in the list, and a double click on a row
-// starts or pauses that one. Its ring fills as it counts. What is done to a
-// timer is on the outputs at once. How the timers run is this computer's; they
-// are made and set in Service Settings and Settings, which the gear opens.
+// The Timers panel: a tab for the open service's timers and one for the
+// library's own. How the timers run is this computer's; they are made and set
+// in Service Settings and Settings, which the gear opens.
 Rectangle {
     id: root
     color: Style.panelBg

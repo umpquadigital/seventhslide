@@ -7,11 +7,9 @@ import SeventhSlide
 import "../js/ListKeys.js" as ListKeys
 import "../js/MultiSelect.js" as MultiSelect
 
-// The open rundown's rows. The one live on the focused stack is blue; one cued in
-// its Preview is not marked here (the Preview's well shows it). A double-click
-// sends a row to its stack; with Shift, straight live. A press gives the list the
-// keys (ListKeys). Delete is not a key here: an entry taken out of the rundown
-// cannot be put back.
+// The open rundown's rows. One cued in the focused stack's Preview is not
+// marked here (the Preview's well shows it). Delete is not a key here: an entry
+// taken out of the rundown cannot be put back.
 ListView {
         id: itemList
     /// Divider id -> true, for the sections collapsed.
