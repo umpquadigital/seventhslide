@@ -132,7 +132,7 @@ bool BibleRepository::set_enabled(std::int64_t id, bool enabled)
 
 std::vector<std::string> BibleRepository::list_books(std::int64_t bible_id)
 {
-    if (const int version = db_.query_int("PRAGMA data_version", -1); version < 0 || version != books_version_) {
+    if (const int version = db_.query_int("PRAGMA data_version"); version != books_version_) {
         books_.clear();
         books_version_ = version;
     }

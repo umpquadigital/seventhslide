@@ -1,7 +1,7 @@
 #pragma once
 
-// Helpers every repository needs: running a statement, binding values,
-// reading rows, and turning a failed QSqlQuery into an exception.
+// Helpers every repository needs: running a statement, binding values and
+// reading rows.
 
 #include "seventhslide/db/database.hpp"
 
@@ -44,13 +44,6 @@ namespace seventhslide::db {
     return QLatin1Char('"') + QString::fromUtf8(name) + QLatin1Char('"');
 }
 
-/// Throw a DatabaseError: the driver's message, prefixed by what was being
-/// attempted.
-[[noreturn]] inline void throw_query(const QSqlQuery& q, std::string_view context)
-{
-    throw DatabaseError(q.lastError(), context);
-}
-
 /// ``sql`` prepared on ``db``, for a statement run several times (see the
 /// ``exec`` that takes a query). Throws when it does not compile.
 /// ``forward_only``: Qt keeps none of the rows read (``prepare_forward_only``).
@@ -61,7 +54,7 @@ namespace seventhslide::db {
     QSqlQuery q(db.handle());
     q.setForwardOnly(forward_only);
     if (!q.prepare(sql)) {
-        throw_query(q, std::string("prepare ") + std::string(context));
+        throw DatabaseError(q.lastError(), "prepare " + std::string(context));
     }
     return q;
 }
@@ -82,7 +75,7 @@ inline void exec(QSqlQuery& q, std::initializer_list<QVariant> binds, std::strin
         q.bindValue(i++, value);
     }
     if (!q.exec()) {
-        throw_query(q, context);
+        throw DatabaseError(q.lastError(), context);
     }
 }
 

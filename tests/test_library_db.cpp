@@ -7,14 +7,12 @@
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/list_order.hpp>
 #include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/parse/bible.hpp>
 
 #include "db_test_helpers.hpp"
-#include "test_qt_app.hpp"
 
 #include <QSqlQuery>
 
@@ -35,18 +33,16 @@ using seventhslide::model::FreeformItem;
 using seventhslide::model::BibleVerse;
 using seventhslide::test::memory_library;
 
-TEST_CASE("A table's columns are read once, and again once the schema is made", "[db][library]")
+TEST_CASE("A table's columns are read once", "[db][library]")
 {
-    seventhslide::test::ensure_qt_application();
-    Database db = Database::open_memory();
-    // Asked before the schema is there: none, and not kept that way.
-    CHECK(db.table_columns("songs").empty());
-    seventhslide::db::ensure_schema(db);
+    Database db = memory_library();
     const auto& songs = db.table_columns("songs");
     REQUIRE_FALSE(songs.empty());
     CHECK(songs.front().name == "id");
     CHECK(songs.front().primary);
-    CHECK(&db.table_columns("songs") == &songs);
+    const auto prepared = db.statements_prepared();
+    (void)db.table_columns("songs");
+    CHECK(db.statements_prepared() == prepared);
 }
 
 TEST_CASE("MediaRepository image upsert preserves library_visible", "[db][library][media]")

@@ -500,15 +500,11 @@ CREATE TABLE sync_media (
 ) WITHOUT ROWID
 )SQL");
 
-    // Every table that syncs record by record has uids (see sync_tables.hpp
-    // for how each table syncs).
-    for (const std::string_view table :
-         {"songs", "services", "service_items", "timers", "freeform_folders", "freeform_items",
-          "image_folders", "video_folders", "audio_folders", "bibles", "style_profiles",
-          "web_folders", "web_pages", "signage_programs", "signage_outputs",
-          "signage_entries", "signage_sends"}) {
-        index_uid(db, table);
-        mark_changes(db, table, table, "ROW.uid");
+    for (const auto& t : k_sync_tables) {
+        if (t.as == SyncAs::Record) {
+            index_uid(db, t.table);
+            mark_changes(db, t.table, t.table, "ROW.uid");
+        }
     }
     mark_changes(db, "library_meta", "library_meta", "ROW.key");
     mark_changes(db, "app_settings", "app_settings", "ROW.key");
@@ -541,11 +537,6 @@ CREATE TABLE sync_media (
     mark_changes(db, "verses", "bibles", "(SELECT uid FROM bibles WHERE id = ROW.bible_id)");
 }
 
-[[nodiscard]] bool has_tables(Database& db)
-{
-    return db.query_int("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'", 0) > 0;
-}
-
 /// Create the schema in an empty database, at ``k_schema_version``.
 void create_schema(Database& db)
 {
@@ -555,7 +546,6 @@ void create_schema(Database& db)
     // PRAGMA takes no bound parameters; the value is a constant.
     db.exec("PRAGMA user_version = " + std::to_string(k_schema_version));
     tx.commit();
-    db.forget_columns();
 }
 
 }  // namespace
@@ -602,7 +592,7 @@ bool ensure_schema(Database& db)
                                  + std::to_string(version) + ", this build reads "
                                  + std::to_string(k_schema_version) + ").");
     }
-    if (version >= 1 || has_tables(db)) {
+    if (version >= 1 || db.query_int("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'") > 0) {
         throw std::runtime_error("This file is not a SeventhSlide library, or was made by a "
                                  "pre-release build this version cannot read.");
     }
