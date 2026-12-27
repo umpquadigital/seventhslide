@@ -277,6 +277,18 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     QObject* prompt = opened(w, "SaveAsFreeformDialog");
     CHECK(prompt->property("value").toString() == QStringLiteral("Foxtrot (edit)"));
     CHECK(saved_as_freeform(facade, prompt).contains(QStringLiteral("Words of its own")));
+
+    // A selected song that a search hides keeps its name, whatever is picked
+    // and let go meanwhile.
+    QObject* tab = active_tab(panel);
+    REQUIRE(tab->setProperty("search", QStringLiteral("Alpha")));
+    REQUIRE(facade.library()->songs()->rowCount() == 1);
+    click(w, centre_of(row_of(list, 0)), k_ctrl);
+    REQUIRE(tab->property("selectedSongIds").toList().size() == 2);
+    click(w, centre_of(row_of(list, 0)), k_ctrl);
+    REQUIRE(tab->property("selectedSongIds").toList().size() == 1);
+    call(tab, "convertChosen", QStringLiteral("freeform"));
+    CHECK(opened(w, "SaveAsFreeformDialog")->property("value").toString() == QStringLiteral("Foxtrot (edit)"));
 }
 
 // Every list of the library answers the same keys once a press gives it them:
