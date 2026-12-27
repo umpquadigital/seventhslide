@@ -1,13 +1,8 @@
 #pragma once
 
-// An edition: everything one signage machine needs to play one program, as
-// the computer that sends it has it.
-//
-// It holds the program's settings, its outputs with their themes, its
-// schedule's entries, that machine's destinations and the sources it shows
-// for the program's live sources, the library's CCLI licence number, and the
-// library's fonts the program names. The media files and font files it uses
-// go beside it, each named by its digest (``db::MediaDigest``), so a machine
+// An edition: everything one signage machine needs to play one program, as the
+// computer that sends it has it. The media files and font files it uses go
+// beside it, each named by its digest (``db::MediaDigest``), so a machine
 // fetches only those it lacks.
 //
 // Like a snapshot (``sync/snapshot.hpp``) it is an index and parts. The

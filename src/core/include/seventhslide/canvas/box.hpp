@@ -1,9 +1,7 @@
 #pragma once
 
-// The one box geometry, the one box type style, the one resolved text box and
-// the one media area. Freeform objects, theme elements, theme body boxes and
-// scene paint objects embed these instead of each keeping a copy of the same
-// fields.
+// The box geometry, type style, text box and media area that Freeform objects,
+// theme elements, theme body boxes and scene paint objects embed.
 
 #include "seventhslide/canvas/parts.hpp"
 

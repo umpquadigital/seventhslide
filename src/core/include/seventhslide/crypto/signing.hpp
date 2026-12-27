@@ -1,11 +1,8 @@
 #pragma once
 
-// Signing keys and signatures: Ed25519 through OpenSSL. A ``SigningKey`` is
-// a computer's identity, the library's admin key, or its recovery key; the
-// ``PublicKey`` is the half everyone else holds, to check what the key
-// signed. Each key also makes the certificate that proves its computer on a
-// TLS connection (Qt's TLS takes an Ed25519 certificate, given the key as
-// an OpenSSL key object; the link does that from the PEM).
+// Signing keys and signatures: Ed25519 through OpenSSL. A ``SigningKey`` is a
+// computer's identity, the library's admin key, or its recovery key; the
+// ``PublicKey`` is the half everyone else holds.
 
 #include <cstddef>
 #include <optional>

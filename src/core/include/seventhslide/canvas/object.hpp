@@ -1,16 +1,13 @@
 #pragma once
 
 // The one placed thing on a canvas: a Freeform slide's object, a theme's
-// element (which wraps one), and what the scene paints. Its geometry is
-// BoxFrame, its typography BoxType; the rest is its parts (parts.hpp): what
-// fills it, its outline, its effects, its paragraph, picture, video and
-// table. A part is absent from the stored JSON while it is the default. Some
-// fields are stored under flat keys of the object's own (fill, stroke,
-// filename, object_fit, shape_kind, ...) rather than inside their part.
+// element (which wraps one), and what the scene paints. A part (parts.hpp) is
+// absent from the stored JSON while it is the default; some fields are stored
+// under flat keys of the object's own (fill, stroke, filename, object_fit,
+// shape_kind, ...) rather than inside their part.
 //
-// Values are read as stored: the clamps text layout applies (line height, gap,
-// tracking) are the Freeform document's, which reads an object through here
-// (freeform/document.hpp).
+// Line height, gap and tracking are read as stored; ``freeform::from_json``
+// clamps them as text layout does.
 
 #include "seventhslide/canvas/box.hpp"
 #include "seventhslide/canvas/clock_timer.hpp"

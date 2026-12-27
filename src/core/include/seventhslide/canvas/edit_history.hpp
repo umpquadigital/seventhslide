@@ -12,17 +12,14 @@ namespace seventhslide::canvas {
 
 /**
  * Two stacks, a baseline, and the flags that make one gesture one undo step.
+ * It knows nothing of selections or views.
  *
- * canvas::ObjectEditor holds one for both canvas editors. It knows nothing
- * of selections or views: what an editor does after a restore is the editor's.
- *
- * ``Doc`` must be copyable and equality-comparable; ``dirty()`` is defined as
- * "differs from the document this history was reset to".
+ * ``Doc`` must be copyable and equality-comparable; ``dirty()`` is "differs
+ * from the document this history was reset to".
  *
  * A step is the whole document as it was or, for an edit that changed one
- * place in it alone (one slide, say), a ``Part``: that place as it was. So
- * the edits made most often cost what they changed, not the document. A
- * ``Part`` is equality-comparable and has:
+ * place in it alone (one slide, say), a ``Part``: that place as it was, so an
+ * edit costs what it changed. A ``Part`` is equality-comparable and has:
  *
  *   bool swap_with(Doc&);           trade what it holds with what the
  *                                   document holds at its place; false, and

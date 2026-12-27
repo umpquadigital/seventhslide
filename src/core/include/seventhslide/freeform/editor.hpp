@@ -1,10 +1,5 @@
 #pragma once
 
-// Draft Freeform document + undo + selection. QML is chrome over these commands.
-// Everything both canvas editors do lives in canvas::ObjectEditor; this adds outputs
-// and slides, objects of each kind, cues and fields, the slide background, and
-// a slide clipboard beside the object one.
-
 #include "seventhslide/canvas/object_editor.hpp"
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"

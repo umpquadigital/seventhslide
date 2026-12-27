@@ -36,10 +36,9 @@ struct LayoutLine {
     /// has some; else empty. Paint wraps them to the box
     /// (``layout::wrap_chord_items``); the heights above count those rows.
     layout::ChordLine chords;
-    /// Baked visual fragments for paint when the logical line needs more than one
-    /// visual line (even-wrap target and/or full box width), a word wider than
-    /// the box cut across them. Empty => single visual line (or chord/title -
-    /// paint uses ``text`` as-is).
+    /// The line's rows as layout wrapped them, when it needs more than one, a
+    /// word wider than the box cut across them. Paint wraps again where its
+    /// font differs. Empty: it wraps ``chords``, or ``text`` when there are none.
     std::vector<std::string> wrap_fragments;
     /// ``wrap_fragments`` are evening's breaks, not what the box's width makes.
     bool evened = false;

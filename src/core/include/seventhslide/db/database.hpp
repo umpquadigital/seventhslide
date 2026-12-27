@@ -124,11 +124,9 @@ private:
 
 /**
  * RAII transaction: ``BEGIN IMMEDIATE`` on construction, ``ROLLBACK`` on
- * destruction unless ``commit()`` ran.
- *
- * Use it for any loop of writes: one commit instead of one per row, and a throw
- * part-way through leaves the database as it was. To read one consistent
- * state without the write lock, use ``ReadTransaction``.
+ * destruction unless ``commit()`` ran. Use it for any loop of writes: one
+ * commit instead of one per row. To read one consistent state without the
+ * write lock, use ``ReadTransaction``.
  */
 class Transaction {
 public:

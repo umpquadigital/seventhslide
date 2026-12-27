@@ -1,9 +1,7 @@
 #pragma once
 
-// A song as a printed sheet: its title and credits at the top, each section
-// under a heading (VERSE 1, CHORUS) with its chords over the words, and the
-// song's CCLI number and copyright at the end. What is on the sheet is decided
-// here; painting it on pages is the app's (song_sheet_pdf.hpp).
+// A song as a printed sheet: what is on it is decided here; painting it on
+// pages is the app's (song_sheet_pdf.hpp).
 
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/model/content.hpp"

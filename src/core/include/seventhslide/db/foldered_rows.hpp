@@ -4,11 +4,6 @@
 // is in one folder at a time (its ``folder_id``; NULL for the library's root),
 // in the order its ``sort_order`` gives, and goes when its folder is deleted.
 //
-// Only that shared handling is here. What a row holds, how one is made, read
-// and written, and what else goes when one is deleted (a Freeform item's
-// thumbnails) stay with its repository and its controller: a Freeform item
-// and a web page are different things that happen to be filed alike.
-//
 // Image, video and audio folders are not like this: they list files by name,
 // and one file can be in several folders (``MediaRepository``).
 

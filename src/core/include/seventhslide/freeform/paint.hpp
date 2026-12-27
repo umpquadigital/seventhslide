@@ -1,13 +1,9 @@
 #pragma once
 
-// Canvas objects as playback paints them, made from a Freeform object.
-//
-// Freeform slides and theme elements both place ``freeform::Object``s, so both
-// convert here: a field the painter reads cannot be carried on one path and
-// forgotten on the other. Empty style fields fall back to the defaults the
-// editors show (painted_type).
-// Lives with Freeform so scene/ does not have to be included to compile a
-// document.
+// Canvas objects as playback paints them. Freeform slides and theme elements
+// both convert here, so a field the painter reads cannot be carried on one
+// path and forgotten on the other. Lives with Freeform so a document compiles
+// without scene/.
 
 #include "seventhslide/canvas/object.hpp"
 #include "seventhslide/freeform/document.hpp"
@@ -32,11 +28,9 @@ void fill_painted_type(canvas::BoxType& type, ObjectType kind);
 /// How an image fills its box: its ``object_fit``, or ``contain``.
 [[nodiscard]] std::string painted_object_fit(const Object& obj);
 
-/// ``obj`` as playback paints it: the canvas object with its typography
-/// filled in (type_defaults, not clamped: a clock lays out at a fixed line
-/// height of its own), its fit named and its shape's adjustments clamped.
-/// The scene carries this copy; a theme's Countdown element sets its
-/// ``clock_mode`` on it.
+/// ``obj`` as playback paints it: its typography filled in (type_defaults, not
+/// clamped: a clock lays out at a fixed line height of its own), its fit named
+/// and its shape's adjustments clamped.
 [[nodiscard]] canvas::Object painted_object(const Object& obj);
 
 /// The text box ``obj`` is, with no lines: its place, turn, typography as set,

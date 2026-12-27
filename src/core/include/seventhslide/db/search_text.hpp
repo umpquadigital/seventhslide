@@ -1,11 +1,9 @@
 #pragma once
 
-// How every library search matches (songs, services, images, videos, audio,
-// Freeform, web pages, live sources, the web remote's library): case, accents
-// and punctuation aside, so "eglise" finds "Église" and "twas grace sweet
-// sounding" finds "'Twas Grace, Sweet-Sounding". A search the fold leaves
-// empty ("#") still finds the text as typed, case aside. And how lists of
-// names sort: case aside, numbers by value.
+// How every library search matches, and how lists of names sort. A search
+// leaves case, accents and punctuation aside, so "eglise" finds "Église" and
+// "twas grace sweet sounding" finds "'Twas Grace, Sweet-Sounding". One the
+// fold leaves empty ("#") still finds the text as typed, case aside.
 
 #include <QCollator>
 #include <QLocale>

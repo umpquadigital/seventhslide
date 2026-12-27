@@ -1,11 +1,8 @@
 #pragma once
 
-// minisign's signatures, as the minisign tool writes and checks them: an
-// Ed25519 key named by an 8-byte id, and a signature file holding the key's
-// signature of a file's BLAKE2b-512 digest and a second signature over the
-// first and a line of text that comes with it (the "trusted comment").
-// SeventhSlide's releases are signed this way (update/signed_release.hpp),
-// so anyone can check one with the minisign tool as well.
+// minisign's signatures, which SeventhSlide's releases are signed with
+// (update/signed_release.hpp), so anyone can check one with the minisign tool
+// as well.
 //
 // Only the prehashed form is taken ("ED", minisign's own since 0.11); the
 // legacy form, which signs the whole file, is refused.

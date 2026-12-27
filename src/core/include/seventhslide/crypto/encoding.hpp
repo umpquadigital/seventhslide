@@ -1,10 +1,8 @@
 #pragma once
 
-// Bytes as text, for keys, signatures and codes kept in JSON or shown to
-// people: base64 (RFC 4648, padded) and base32 (RFC 4648, no padding), each
-// both ways, and hex and base64url (RFC 4648, no padding), one way. Decoding
-// refuses anything that is not exactly the encoding, and returns
-// ``std::nullopt``.
+// Bytes as text (RFC 4648), for keys, signatures and codes kept in JSON or
+// shown to people. Decoding gives ``std::nullopt`` for anything that is not
+// the encoding.
 
 #include <optional>
 #include <string>

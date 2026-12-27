@@ -73,13 +73,11 @@ struct BibleCitationMarker {
     const std::vector<std::string>& citations);
 
 /**
- * Width measurer for bible body text carrying citation markers.
- *
- * Measures what paint draws: the text at ``box_style``, every marker of
- * ``citations`` in it in ``citation_look``, with no space after it. The fit pass
- * and the scene builder both wrap through this, so they break rows at the same
- * words. A citation counts as no more than ``max_width_px``, so that wrapping
- * never cuts it. Only ``measurer`` must outlive the result.
+ * Width measurer for bible body text carrying citation markers, as paint draws
+ * it: every marker of ``citations`` in ``citation_look``, with no space after
+ * it. The fit pass and the scene builder both wrap through this, so they break
+ * rows at the same words. A citation counts as no more than ``max_width_px``,
+ * so that wrapping never cuts it. Only ``measurer`` must outlive the result.
  */
 [[nodiscard]] layout::WidthMeasurer bible_text_measurer(
     const layout::FontStyle& box_style,

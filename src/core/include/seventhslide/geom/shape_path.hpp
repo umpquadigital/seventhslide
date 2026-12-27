@@ -1,11 +1,8 @@
 #pragma once
 
-// Vector outlines for the Freeform shape palette (rect / ellipse / star / arrow ...).
-// One geometry source shared by the Qt painter, the editor canvas item, and tests.
-//
-// Every outline is generated from the object's box (``w`` x ``h``) plus normalized
-// adjustments, so a shape *reflows* when the box resizes - the same behaviour as
-// ProPresenter / PowerPoint / Keynote adjustment handles.
+// Vector outlines for the Freeform shape palette, generated from the object's
+// box (``w`` x ``h``) plus normalized adjustments, so a shape *reflows* when
+// the box resizes, as in PowerPoint and Keynote.
 
 #include <string_view>
 #include <vector>
@@ -44,12 +41,7 @@ struct PathPoint {
     [[nodiscard]] bool operator==(const PathPoint&) const noexcept = default;
 };
 
-/**
- * Resolution-independent shape adjustments (PowerPoint's ``adj`` values).
- *
- * Each field is a ratio of the bounding box - never an absolute length - so the
- * outline stays proportional as the object is resized.
- */
+/// PowerPoint's ``adj`` values.
 struct ShapeAdjust {
     /// RoundedRect: corner radius / ``min(w, h)``. Kept off the smaller edge so
     /// corners stay circular instead of shearing with the box.
@@ -135,11 +127,9 @@ struct ShapePath {
 };
 
 /**
- * Build the outline for ``kind`` inside the box ``(0, 0, w, h)``.
- *
- * ``adjust`` is clamped first, so callers may pass raw document values. Returns an
- * empty path when the box has no area. Circular arcs are emitted as quarter-arc
- * cubics (kappa), which every 2D backend draws exactly.
+ * Build the outline for ``kind`` inside the box ``(0, 0, w, h)``, empty when
+ * it has no area. ``adjust`` is clamped first, so callers may pass raw
+ * document values.
  */
 [[nodiscard]] ShapePath build_shape_path(ShapeKind kind, double w, double h,
                                          const ShapeAdjust& adjust);

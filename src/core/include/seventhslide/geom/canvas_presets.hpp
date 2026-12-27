@@ -1,11 +1,7 @@
 #pragma once
 
-// The canvas sizes an output is offered by name, and how a size is described.
-//
-// An output's canvas may be any size up to ``k_max_canvas``; these are the
-// ones with a name (screens, projectors, portrait signs), in the order the
-// Output window's menu lists them. The menu offers the ``common`` ones; the
-// others are typed, and then shown by name. Any other size is "Custom".
+// The canvas sizes with a name. Any other size, up to ``k_max_canvas``, is
+// "Custom".
 
 #include <seventhslide/geom/canvas.hpp>
 
@@ -14,7 +10,6 @@
 
 namespace seventhslide::geom {
 
-/// A canvas size with a name.
 struct CanvasPreset {
     /// Its name, its shape left out: "1080p", "WUXGA".
     std::string_view name;
