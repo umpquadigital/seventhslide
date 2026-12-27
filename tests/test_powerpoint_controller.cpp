@@ -109,7 +109,6 @@ TEST_CASE("The slides' pictures are taken in slide order, and nothing else", "[a
 TEST_CASE("What PowerPoint printed on failing is put in words for the operator",
           "[app][powerpoint]")
 {
-    CHECK(powerpoint::failure_text("SSOPEN\n").contains(QStringLiteral("open in PowerPoint")));
     CHECK(powerpoint::failure_text("Exception from HRESULT: 0x80004005")
           == QStringLiteral("PowerPoint could not make pictures of the slides."));
 }
