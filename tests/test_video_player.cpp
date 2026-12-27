@@ -136,10 +136,7 @@ std::optional<unsigned long long> set_aside_ns_so_far()
     return std::nullopt;
 }
 
-/// How long ``fn`` took, in milliseconds, less any time this thread was set
-/// aside meanwhile: on a busy computer another thread or program can have
-/// the processor as long as a wait would take. Where that is not told,
-/// every millisecond counts.
+/// How long ``fn`` took, in ms, less any time this thread was set aside.
 template <typename Fn>
 double ms_taken(Fn&& fn)
 {

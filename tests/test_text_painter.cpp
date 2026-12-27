@@ -574,13 +574,6 @@ TEST_CASE("faux bold keeps weight under preview-scale transforms", "[render][bol
 
 TEST_CASE("preview-scale bold matches the downscaled output", "[render][bold][preview]")
 {
-    // The operator preview paints the same 1920px stage at ~1/6 scale, so bold
-    // text there must weigh what the audience screen weighs after downscaling.
-    // Two things would pull them apart: Qt's FreeType engine emboldening a
-    // "bold" request the font file does not flag as bold (a variable font's Bold
-    // named instance) only on the cached-glyph path - preview sizes - and our
-    // own faux-bold thicken, a tenth of a device pixel there, dropped as too
-    // thin to draw.
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
@@ -600,12 +593,8 @@ TEST_CASE("preview-scale bold matches the downscaled output", "[render][bold][pr
 
 TEST_CASE("bold weight does not change with rendered size", "[render][bold]")
 {
-    // Same face, same string: ink per px^2 must not jump between a small
-    // output size and a large one. Below 65 device px Qt draws cached glyph
-    // rasters - where FreeType adds a second, fake bold to a variable font's
-    // Bold instance and Core Text dilates every stem - and above it fills the
-    // outlines. Painted the way slides paint, so what is checked is what the
-    // audience sees.
+    // Up to 64 device px Qt draws cached glyph rasters, and above it fills the
+    // outlines: one size on each side.
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 

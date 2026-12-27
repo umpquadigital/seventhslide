@@ -1,13 +1,5 @@
-// A song in a Lyrics box, audited with real fonts across many boxes and looks,
-// chords on and off: every slide paints exactly the height layout planned for
-// it, no row is wider than the box but for one character or one chord name
-// that is, a slide fits its box unless it is a single row or a single word,
-// and no line or chord is lost, cut lines included. And a song saved as
-// Freeform paints as it did: the same rows on every slide, inside the box.
-//
-// The everyday looks run with the rest of the tests. The full audit is hidden
-// ([.audit]): real fonts over some tens of thousands of slides. Run it after a
-// change to song layout, chords, Freeform conversion or text paint.
+// Run the hidden audit ([.audit]) after a change to song layout, chords,
+// Freeform conversion or text paint.
 
 #include <catch2/catch_test_macros.hpp>
 

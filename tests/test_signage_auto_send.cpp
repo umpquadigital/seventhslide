@@ -1,9 +1,3 @@
-// Automatic sending (link::AutoSender) over real connections: an editor keeps
-// the signage machines that play a program with it on up to date with changes
-// made anywhere, leaves a change to the computer it was made on, sends nothing
-// a machine plays already, and never pushes an old copy before it has caught
-// up.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "signage_machine_test_helpers.hpp"

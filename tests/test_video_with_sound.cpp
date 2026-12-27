@@ -90,19 +90,13 @@ constexpr double k_sound_late_sec = 0.060;
     }
     return in_lip_sync(drift);
 }
-/// The longest the picture may take to come into step after a start, a jump
-/// or a loop's restart: on a fast computer it takes about half a second, a
-/// jump about one. Slack for a busy one: slower settling up to this passes
-/// here, though a speed that closes the gap more slowly fails the test of
-/// it above.
+/// The longest the picture may take to come into step. On a fast computer a
+/// start takes about half a second, a jump about one.
 constexpr int k_settle_ms = 2500;
 
-/// A video with sound as the app plays it: the picture on mpv, the sound on a
-/// mixer. The rig mixes the sound itself, up to the time it is, as a sound
-/// card keeps time. A thread keeping it (miniaudio's null device, the
-/// engine's timer) wakes tens of milliseconds late at times on a busy
-/// computer, and the sound then reads as behind its picture when it is the
-/// thread that is late.
+/// A video with sound as the app plays it, but the rig mixes the sound itself:
+/// the engine's thread can wake tens of milliseconds late on a busy computer,
+/// and the sound would then read as behind its picture.
 struct SyncRig {
     seventhslide::render::MpvMediaPlayer picture;
     audio::AudioFilePlayer sound;
@@ -256,14 +250,6 @@ struct SyncRig {
         return false;
     }
 
-    /// Play until the picture is in step with the sound, for at most
-    /// ``k_settle_ms``, and say whether it came. After a jump the picture
-    /// lands as far out as mpv took more or less time to show the new place
-    /// than was guessed (on a fast computer, about 0.1 s ahead), and closes
-    /// the rest at the 10% speed limit, 100 ms a second; on a busy one ticks
-    /// come late and starts land further out too. The deadline is the slowest
-    /// settling the test lets pass; stays_in_step() after it shows the picture
-    /// stays there.
     bool run_until_in_step()
     {
         return run_until([](const Stretch& s) { return s.in_step(); }, k_settle_ms);

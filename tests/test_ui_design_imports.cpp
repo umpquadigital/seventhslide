@@ -1,7 +1,3 @@
-// The slide editor on a Freeform item or a theme, and what is imported into
-// it and the library: slide backgrounds, pictures and videos chosen from
-// disk, imports under way, the stage and its keys and Arrange menus.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "canvas_test_helpers.hpp"
@@ -214,10 +210,6 @@ TEST_CASE("A slide background import that outlives its editor is not applied", "
     REQUIRE(facade.slideEdit()->slides()->background().value(QStringLiteral("image")).toString().isEmpty());
 }
 
-// A background theme is copied into the slide: its colour
-// and fade at once, a picture it owns once the item has its own copy.
-// The slide keeps them when the theme goes; nothing of the theme's shows on
-// the stage but what the slide now has.
 TEST_CASE("A background theme is copied into the slide, not linked", "[ui][freeform][bg]")
 {
     const seventhslide::test::TempDir dir;
@@ -268,8 +260,6 @@ TEST_CASE("A background theme is copied into the slide, not linked", "[ui][freef
     }
 }
 
-// Choosing "Color" for the slide background makes it a colour and offers the
-// colour picker for it.
 TEST_CASE("A colour slide background opens its colour picker", "[ui][freeform]")
 {
     InOwnFolder<DiskFacade> facade;

@@ -1,9 +1,3 @@
-// A row dragged while its list scrolls far from it keeps its drag: the list
-// keeps the row while it is held, so the drop lands where it is let go, and
-// lets it go after. A held row its model drops ends its drag. A row dragged
-// out of its panel shows its ghost over the panels it crosses. An entry a drag
-// would land beside shows a line on that side.
-
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
