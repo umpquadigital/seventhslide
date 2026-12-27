@@ -6,9 +6,7 @@
 
 #include <QDateTime>
 #include <QString>
-#include <QTimeZone>
 
-#include <optional>
 #include <stdexcept>
 #include <tuple>
 
@@ -19,8 +17,6 @@ using nlohmann::json;
 
 /// A Send's time: to the millisecond, in UTC, fixed width.
 constexpr auto k_time_format = "yyyy-MM-ddTHH:mm:ss.zzzZ";
-/// Its length.
-constexpr std::size_t k_time_length = 24;
 
 std::string text_of(const json& j, const char* key)
 {
@@ -31,20 +27,9 @@ std::string text_of(const json& j, const char* key)
     return it->get<std::string>();
 }
 
-std::optional<QDateTime> time_of(std::string_view t)
+QDateTime time_of(std::string_view t)
 {
-    if (t.size() != k_time_length || !t.ends_with('Z')) {
-        return std::nullopt;
-    }
-    // In UTC as it is read: read as this computer's own time, one in an hour
-    // its clocks skip would be none.
-    const auto text = QString::fromUtf8(t);
-    const auto day = QDate::fromString(text.left(10), Qt::ISODate);
-    const auto clock = QTime::fromString(text.mid(11, 12), Qt::ISODateWithMs);
-    if (!day.isValid() || !clock.isValid()) {
-        return std::nullopt;
-    }
-    return QDateTime(day, clock, QTimeZone::UTC);
+    return QDateTime::fromString(QString::fromUtf8(t), Qt::ISODateWithMs);
 }
 
 std::string text_of_time(const QDateTime& t)
@@ -70,24 +55,23 @@ std::string next_send_time(std::string_view newest)
     if (newest < now) {
         return now;
     }
-    const auto read = time_of(newest);
-    if (!read) {
+    if (!is_send_time(newest)) {
         throw std::invalid_argument("Not a Send's time: " + std::string(newest));
     }
-    return text_of_time(read->addMSecs(1));
+    return text_of_time(time_of(newest).addMSecs(1));
 }
 
 bool is_ahead(std::string_view t, std::int64_t now_ms)
 {
     const auto read = time_of(t);
-    return read && read->toMSecsSinceEpoch() > now_ms + k_send_ahead_ms;
+    return read.isValid() && read.toMSecsSinceEpoch() > now_ms + k_send_ahead_ms;
 }
 
 bool is_send_time(std::string_view t)
 {
     // Read back as written: nothing that reads as a time another way.
     const auto read = time_of(t);
-    return read && text_of_time(*read) == t;
+    return read.isValid() && text_of_time(read) == t;
 }
 
 json send_to_json(const Send& send)
