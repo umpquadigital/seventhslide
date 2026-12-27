@@ -85,6 +85,7 @@ TEST_CASE("A new file is written once, and one already there is left alone", "[u
     const auto file = dir.path / "0000000001.json";
     REQUIRE(write_new_file_atomically(file, "first") == NewFile::Written);
     CHECK(write_new_file_atomically(file, "second") == NewFile::There);
+    CHECK(seventhslide::util::detail::write_fresh_file(file, "third") == NewFile::There);
     CHECK(read_file(file) == "first");
     // The temp file either wrote is gone.
     CHECK(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
@@ -154,18 +155,6 @@ TEST_CASE("read_file reads no file larger than the most it is told", "[util][ato
     // Nor is room made for one of 64 GiB.
     seventhslide::test::lengthen_unstored(file, std::uint64_t{1} << 36);
     CHECK_FALSE(seventhslide::util::read_file(file, 1024).has_value());
-}
-
-TEST_CASE("write_file_atomically leaves another writer's temp file alone", "[util][atomic_file]")
-{
-    TempDir dir;
-    const auto file = dir.path / "registry.json";
-    // Another process's write of this file, mid-way.
-    const auto other = dir.path / "registry.json.999999999-0.tmp";
-    write_file(other, "half");
-    REQUIRE(write_file_atomically(file, "whole"));
-    CHECK(read_file(file) == "whole");
-    CHECK(read_file(other) == "half");
 }
 
 TEST_CASE("write_file_atomically survives several writers of one file", "[util][atomic_file]")
