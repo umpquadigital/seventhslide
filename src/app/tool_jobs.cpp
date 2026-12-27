@@ -90,44 +90,31 @@ void ToolJobs::cancel_all()
     }
 }
 
-std::vector<ToolJob> ToolJobs::jobs() const
+const ToolJob* ToolJobs::job(qint64 id) const
 {
-    std::vector<ToolJob> out;
-    out.reserve(entries_.size());
-    for (const auto& entry : entries_) {
-        if (!ended(entry->job.state)) {
-            out.push_back(entry->job);
-        }
-    }
-    return out;
+    const Entry* entry = find(id);
+    return entry != nullptr && !ended(entry->job.state) ? &entry->job : nullptr;
 }
 
-std::optional<ToolJob> ToolJobs::running(std::string_view tool) const
+bool ToolJobs::running(std::string_view tool) const
 {
-    for (const auto& entry : entries_) {
-        if (entry->job.state == ToolJobState::Running && entry->spec.tool == tool) {
-            return entry->job;
-        }
-    }
-    return std::nullopt;
+    return std::ranges::any_of(entries_, [tool](const auto& entry) {
+        return entry->job.state == ToolJobState::Running && entry->spec.tool == tool;
+    });
 }
 
 bool ToolJobs::has_jobs(std::string_view tool) const
 {
-    return std::any_of(entries_.begin(), entries_.end(),
-                       [tool](const auto& entry) { return entry->spec.tool == tool; });
+    return std::ranges::any_of(entries_,
+                               [tool](const auto& entry) { return entry->spec.tool == tool; });
 }
 
 void ToolJobs::pump()
 {
     for (auto& candidate : entries_) {
-        if (candidate->job.state != ToolJobState::Queued) {
-            continue;
+        if (candidate->job.state == ToolJobState::Queued && !running(candidate->spec.tool)) {
+            launch(*candidate);
         }
-        if (running(candidate->spec.tool).has_value()) {
-            continue;
-        }
-        launch(*candidate);
     }
 }
 
@@ -282,9 +269,9 @@ void ToolJobs::report(Entry& entry, ToolJobState state, std::string error)
         Qt::QueuedConnection);
 }
 
-ToolJobs::Entry* ToolJobs::find(qint64 id)
+ToolJobs::Entry* ToolJobs::find(qint64 id) const
 {
-    for (auto& entry : entries_) {
+    for (const auto& entry : entries_) {
         if (entry->job.id == id) {
             return entry.get();
         }

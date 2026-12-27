@@ -69,10 +69,9 @@ public:
     /// ``[{id, title, running, progress}]``, in the order they were added.
     [[nodiscard]] QVariantList rows(const ToolJobs& tools) const
     {
-        const auto running = tools.jobs();
         QVariantList list;
         for (const auto& entry : entries_) {
-            const auto [active, fraction] = shown(*entry, running);
+            const auto [active, fraction] = shown(*entry, tools);
             list.push_back(QVariantMap{
                 {QStringLiteral("id"), entry->id},
                 {QStringLiteral("title"), QString::fromStdString(entry->title)},
@@ -89,10 +88,9 @@ public:
         if (entries_.empty()) {
             return 0.0;
         }
-        const auto running = tools.jobs();
         double sum = 0.0;
         for (const auto& entry : entries_) {
-            sum += shown(*entry, running).fraction;
+            sum += shown(*entry, tools).fraction;
         }
         return sum / static_cast<double>(entries_.size());
     }
@@ -110,19 +108,10 @@ private:
     };
 
     /// Whether ``entry``'s tool job runs, and how far it has got.
-    [[nodiscard]] Shown shown(const Entry& entry, const std::vector<ToolJob>& running) const
+    [[nodiscard]] Shown shown(const Entry& entry, const ToolJobs& tools) const
     {
-        Shown out;
-        if (entry.job_id == 0 || !showing_(entry)) {
-            return out;
-        }
-        for (const auto& job : running) {
-            if (job.id == entry.job_id) {
-                out.active = job.state == ToolJobState::Running;
-                out.fraction = job.progress;
-            }
-        }
-        return out;
+        const ToolJob* job = showing_(entry) ? tools.job(entry.job_id) : nullptr;
+        return job != nullptr ? Shown{job->state == ToolJobState::Running, job->progress} : Shown{};
     }
 
     Showing showing_;

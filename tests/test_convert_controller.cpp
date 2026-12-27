@@ -454,7 +454,7 @@ TEST_CASE("A conversion can be stopped while ffmpeg is asked", "[app][convert]")
     convert.convertMedia(MediaKindQml::Video, {QString::fromStdString(lib.clip)},
                          {{QStringLiteral("format"), QStringLiteral("webm")}}, -1, false);
     REQUIRE(QTest::qWaitFor(
-        [&] { return lib.facade.tools()->jobs().running("encoders").has_value(); },
+        [&] { return lib.facade.tools()->jobs().running("encoders"); },
         seventhslide::test::k_tool_wait_ms));
     SECTION("by itself")
     {

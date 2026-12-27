@@ -93,9 +93,9 @@ TEST_CASE("A job's progress is read as it prints, and it reports Done from the e
     REQUIRE(id > 0);
     CHECK(fake.jobs.busy());
     CHECK_FALSE(fake.report.delivered);
-    REQUIRE(fake.jobs.jobs().size() == 1);
-    CHECK(fake.jobs.jobs()[0].state == ToolJobState::Running);
-    CHECK(fake.jobs.running("fake").has_value());
+    REQUIRE(fake.jobs.job(id) != nullptr);
+    CHECK(fake.jobs.job(id)->state == ToolJobState::Running);
+    CHECK(fake.jobs.running("fake"));
 
     REQUIRE(wait_delivered(fake.report));
     CHECK(fake.report.job.id == id);
@@ -104,7 +104,7 @@ TEST_CASE("A job's progress is read as it prints, and it reports Done from the e
     CHECK(fake.report.job.error.empty());
     CHECK(fake.report.job.output == "progress=0.25\nhello\nprogress=0.5\nprogress=1.0");
     CHECK_FALSE(fake.jobs.busy());
-    CHECK(fake.jobs.jobs().empty());
+    CHECK(fake.jobs.job(id) == nullptr);
     CHECK(changes >= 3);
 }
 
@@ -150,7 +150,7 @@ TEST_CASE("A job that will not stop when asked or terminated is killed", "[tools
     fake.spec.progress = parse_progress;
     fake.spec.stop_input = "q\n";
     const qint64 id = fake.start();
-    REQUIRE(QTest::qWaitFor([&fake] { return fake.jobs.jobs()[0].progress > 0.0; }, seventhslide::test::k_tool_wait_ms));
+    REQUIRE(QTest::qWaitFor([&] { return fake.jobs.job(id)->progress > 0.0; }, seventhslide::test::k_tool_wait_ms));
     fake.jobs.cancel(id);
     REQUIRE(wait_delivered(fake.report, ToolJobs::k_grace_ms + seventhslide::test::k_tool_wait_ms));
     CHECK(fake.report.job.state == ToolJobState::Cancelled);
@@ -166,7 +166,7 @@ TEST_CASE("A job that stops cleanly when asked still reports Cancelled", "[tools
     fake.spec.progress = parse_progress;
     fake.spec.stop_input = "q\n";
     const qint64 id = fake.start();
-    REQUIRE(QTest::qWaitFor([&fake] { return fake.jobs.jobs()[0].progress > 0.0; }, seventhslide::test::k_tool_wait_ms));
+    REQUIRE(QTest::qWaitFor([&] { return fake.jobs.job(id)->progress > 0.0; }, seventhslide::test::k_tool_wait_ms));
     fake.jobs.cancel(id);
     REQUIRE(wait_delivered(fake.report));
     CHECK(fake.report.job.state == ToolJobState::Cancelled);
@@ -180,8 +180,7 @@ TEST_CASE("A job canceled once its program has ended still reports Cancelled", "
     fake.spec.progress = parse_progress;
     qint64 id = 0;
     QObject::connect(&fake.jobs, &ToolJobs::changed, [&] {
-        const auto jobs = fake.jobs.jobs();
-        if (!jobs.empty() && jobs[0].progress == 1.0) {
+        if (const auto* job = fake.jobs.job(id); job != nullptr && job->progress == 1.0) {
             // After what reads the line, and before the job's report.
             QMetaObject::invokeMethod(&fake.jobs, [&] { fake.jobs.cancel(id); }, Qt::QueuedConnection);
         }
@@ -205,26 +204,18 @@ TEST_CASE("Jobs of one tool run one at a time; another tool's runs beside them",
     const qint64 id2 = fake.jobs.start(fake.spec, &fake.jobs, into(second));
     fake.spec.tool = "other";
     fake.spec.args = {(fake.tmp.path / "go3").string()};
-    fake.jobs.start(fake.spec, &fake.jobs, into(other));
+    const qint64 id3 = fake.jobs.start(fake.spec, &fake.jobs, into(other));
 
-    const auto states = fake.jobs.jobs();
-    REQUIRE(states.size() == 3);
-    CHECK(states[0].id == id1);
-    CHECK(states[0].state == ToolJobState::Running);
-    CHECK(states[1].id == id2);
-    CHECK(states[1].state == ToolJobState::Queued);
-    CHECK(states[2].state == ToolJobState::Running);
+    CHECK(fake.jobs.job(id1)->state == ToolJobState::Running);
+    CHECK(fake.jobs.job(id2)->state == ToolJobState::Queued);
+    CHECK(fake.jobs.job(id3)->state == ToolJobState::Running);
 
     write_file(fake.tmp.path / "go1", "");
     REQUIRE(wait_delivered(fake.report));
     CHECK(fake.report.job.state == ToolJobState::Done);
     CHECK_FALSE(second.delivered);
     REQUIRE(QTest::qWaitFor(
-        [&fake, id2] {
-            const auto running = fake.jobs.running("fake");
-            return running.has_value() && running->id == id2;
-        },
-        10000));
+        [&fake, id2] { return fake.jobs.job(id2)->state == ToolJobState::Running; }, 10000));
 
     write_file(fake.tmp.path / "go2", "");
     write_file(fake.tmp.path / "go3", "");
@@ -240,8 +231,8 @@ TEST_CASE("cancel_all takes the queued jobs too, and each reports Cancelled", "[
     FakeJob fake("sleep 30\n");
     Report second;
     fake.start();
-    fake.jobs.start(fake.spec, &fake.jobs, into(second));
-    REQUIRE(fake.jobs.jobs().size() == 2);
+    const qint64 waiting = fake.jobs.start(fake.spec, &fake.jobs, into(second));
+    REQUIRE(fake.jobs.job(waiting)->state == ToolJobState::Queued);
     fake.jobs.cancel_all();
     REQUIRE(wait_delivered(second));
     CHECK(second.job.state == ToolJobState::Cancelled);
@@ -266,7 +257,7 @@ TEST_CASE("Destroying the runner kills what is running and reports nothing", "[t
     {
         FakeJob fake("sleep 30\n");
         fake.jobs.start(fake.spec, &fake.jobs, into(report));
-        REQUIRE(QTest::qWaitFor([&fake] { return fake.jobs.running("fake").has_value(); }, seventhslide::test::k_tool_wait_ms));
+        REQUIRE(QTest::qWaitFor([&fake] { return fake.jobs.running("fake"); }, seventhslide::test::k_tool_wait_ms));
     }
     QTest::qWait(50);
     CHECK_FALSE(report.delivered);
