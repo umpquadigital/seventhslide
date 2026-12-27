@@ -2,14 +2,12 @@ pragma Singleton
 
 import QtQuick
 
-// The kinds of content: what a stack receives, what an output shows, what a
-// Library tab holds, what a rundown row is. Every view names and draws a kind
-// from this one table. The keys are core's k_stack_type_keys, in that order;
-// ``tab`` is the Library tab that holds the kind (LibraryTabs.js's id);
-// ``label`` names the kind as a tab or a list does, ``singular`` one of it.
-// A kind a media tab browses (MediaBrowser) has ``browser``, the words the tab
-// shows. Its key also names its tiles' glyph (tile/<key>) and the payload
-// kinds a selected entry (<key>) and folder (<key>_folder) add to a service.
+// The kinds of content, for every view that names or draws one. The keys are
+// core's k_stack_type_keys, in that order; ``tab`` is the Library tab that
+// holds the kind (LibraryTabs.js's id). A kind a media tab (MediaBrowser)
+// browses has ``browser``, the words the tab shows; its key also names its
+// tiles' glyph (tile/<key>) and the payload kinds a selected entry (<key>) and
+// folder (<key>_folder) add to a service.
 QtObject {
     id: types
 

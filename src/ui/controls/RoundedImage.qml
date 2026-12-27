@@ -4,11 +4,9 @@ import QtQuick
 import QtQuick.Effects
 import SeventhSlide
 
-// An image cut to rounded top corners, so a picture filling a rounded card's
-// top keeps the card's corners rather than poking square past them (the theme
-// picker's cards, the song editor's theme changes). The cut is a shader's,
-// which the software renderer cannot run: there the image keeps its square
-// corners rather than not being drawn at all.
+// An image cut to rounded top corners, for a picture that fills a rounded
+// card's top. The cut is a shader's, which the software renderer cannot run:
+// there the image keeps its square corners.
 Image {
     id: image
 

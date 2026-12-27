@@ -2,22 +2,15 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// A row in a pick list (the Libraries & Profiles columns, a song editor
-// well): filled, a step lighter under the pointer and clearly lighter, its
-// words brighter, when selected; a semibold title, an optional quieter second
-// line, and on the right a check (``checked``) and an arrow
-// (``trailingArrow``).
-// ``trail`` keeps a dim highlight on the row a neighbouring column hangs off.
-// A ``code`` (V1, C1, Th) leads the title in its own colour; a second line of
-// more than one line (``subtitleLines``: a verse's words) grows the row. An
-// ``iconSource`` leads the row, after any ``leading`` item (a check box);
-// ``trailing`` controls (a switch, a badge) sit at its right edge over its
-// click, so they take their own presses. From the keyboard, Space is its click.
+// A row in a pick list: a title, an optional quieter second line, and on the
+// right a check (``checked``) and an arrow (``trailingArrow``). ``trail`` keeps
+// a dim highlight on the row a neighboring column hangs off. A ``code`` (V1,
+// C1, Th) leads the title in its own color.
 //
-// A ``draggable`` row reports a drag past a few pixels (``dragStarted`` and at
-// once the first ``dragMoved``, then ``dropped``, in its own coordinates)
-// instead of a click; the list draws where it would land with ``dropAbove`` /
-// ``dropBelow`` and fades the row being dragged with ``lifted``.
+// A ``draggable`` row reports a drag past a few pixels (``dragStarted``,
+// ``dragMoved``, then ``dropped``, in its own coordinates) instead of a click;
+// the list shows where it would land with ``dropAbove`` / ``dropBelow`` and
+// fades the row being dragged with ``lifted``.
 Rectangle {
     id: row
     property string title: ""

@@ -1,9 +1,8 @@
 import QtQuick
 import SeventhSlide
 
-// The marquee ``selection`` is drawing over the selection's view, shown while
-// it draws one. It lies on the view, over what it scrolls, so the view's
-// scroll is taken off the marquee's corners, which are in the view's content.
+// The marquee ``selection`` is drawing over its view. Its corners are in the
+// view's content, so the view's scroll is taken off them.
 Rectangle {
     id: root
     required property ListSelection selection

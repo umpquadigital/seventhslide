@@ -17,7 +17,6 @@ Item {
     /// Title ink: Style.textCaption while another column has the focus.
     property color titleInk: Style.textSoft
     property bool ruleLeft: false
-    /// Controls at the header's right.
     property alias tools: toolRow.data
     default property alias content: body.data
 

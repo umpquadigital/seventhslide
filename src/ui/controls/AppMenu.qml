@@ -3,28 +3,17 @@ import QtQuick.Controls
 import SeventhSlide
 
 // A dropdown menu: the one menu face (MenuFace) around a column of MenuItemRow
-// / MenuHeading / MenuRule declared inside. Open it under ``anchorItem`` with
-// ``openAt``; ``alignRight`` lines its right edge up with the anchor's (for
-// buttons at the right of a row), otherwise its left.
+// / MenuHeading / MenuRule declared inside, opened under ``anchorItem`` with
+// ``openAt``.
 //
 // Items do not close the menu: the caller closes it in ``onTriggered``, and a
-// checklist leaves it open.
+// checklist leaves it open. It closes on a press outside both it and
+// ``typedIn``, and when ``anchorItem`` is hidden. Taller than its room, it
+// scrolls.
 //
-// It closes on a press outside it, unless that is in ``typedIn``; one on
-// ``opener`` does not open it again. It closes too when ``anchorItem`` is
-// hidden (its page left, its window closed), as it would hang from nothing.
-//
-// A menu taller than ``maxHeight`` (by default, the window less a margin),
-// or than the room on the side of the anchor it opens on, scrolls.
-// ``keepAnchorClear`` keeps it off its anchor even when it would fit the
-// window over it: a field's menu, which would hide what it narrows. One whose
-// rows come and go as it is searched gives ``itemsTallest``, and stays on the
-// side that has room for that.
-//
-// Over a modal, Up, Down, Home and End move the keys among the rows that can
-// be picked, however they are nested, and Space, Return or Enter picks the one
-// they are on; an icon grid's are ``columns`` across, and Left and Right move
-// in it too. Over the operator window only Escape is the menu's.
+// Over a modal, Up, Down, Home and End (and Left and Right in an icon grid)
+// move the keys among the rows, and Space, Return or Enter picks. Over the
+// operator window only Escape is the menu's.
 Popup {
     id: menu
     default property alias items: column.data
@@ -168,16 +157,13 @@ Popup {
     }
 
     function openAt() {
-        // Opened, laid out, then placed, all before a frame is drawn: rows that
-        // just changed (a Repeater over options a setting moved), or are made
-        // as the menu opens, count in the height only at the column's next
-        // layout, and the menu would be placed for the old ones.
+        // Placed only once laid out: rows that just changed count in the height
+        // only at the column's next layout.
         menu.open()
         column.forceLayout()
         menu.place()
     }
 
-    /// What a button that opens the menu does: opens it, or closes it when open.
     function toggle() {
         if (menu.visible)
             menu.close()
@@ -269,7 +255,6 @@ Popup {
                 menu.close()
         }
     }
-    /// The items are taller than ``maxHeight``, or the room, allows.
     readonly property bool _scrolls: column.implicitHeight > menu.itemsRoom
     // The bar is made only while the items scroll. One attached from the
     // start saw the closed menu's empty body as overflowing and kept its

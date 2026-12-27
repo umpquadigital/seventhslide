@@ -4,28 +4,17 @@ import "../js/InSight.js" as InSight
 import "../js/RowLabels.js" as RowLabels
 
 // Single-line text field in a dialog. Callers bind ``text`` to their value and
-// write it back from ``edited``, which fires on every keystroke.
+// write it back from ``edited``, which fires on every keystroke. A change the
+// caller makes while handling ``edited`` (trimming a name, clamping a port)
+// shows only once the caret leaves the field, so it does not disturb the
+// typing; a change from anywhere else shows at once.
 //
-// The field shows the caller's value, with one exception: a change that the
-// caller makes while handling ``edited`` (trimming a name, clamping a port) is
-// not pushed back into the text being typed, which would move the caret and
-// eat keystrokes. The field shows that value once editing ends. A change from
-// anywhere else (a chip, a reload) shows at once, even mid-edit.
+// ``committed`` fires when editing ends (Enter, or leaving the field).
+// ``escapeClearsFocus`` makes Escape leave the field, where otherwise it goes
+// straight to the dialog.
 //
-// ``committed`` fires when editing ends (Enter, or leaving the field) with the
-// text as it stands, for callers that save a name once rather than per key.
-//
-// ``password`` shows dots, even while it is typed.
-// ``escapeClearsFocus`` (the song editor, a search) makes Escape leave the
-// field so the dialog shell receives the next key, where otherwise Escape goes
-// straight to the dialog. ``stepsKeys`` hands Up and Down to ``stepped``
-// (-1, 1), for a field that steps through a list under it.
-// ``nextKeys`` names characters that emit ``nextTyped`` rather than being
-// typed, for one of a row of fields (a date's "/" moves on to the next part).
-//
-// A text field outside the control kit is one of these, so they have one
-// height, one face and one focus edge. The few with a part of their own are
-// listed, with why, in tools/text_fields.py.
+// Text fields outside the control kit are these, but for the few listed, with
+// why, in tools/text_fields.py.
 Rectangle {
     id: field
     property string text: ""

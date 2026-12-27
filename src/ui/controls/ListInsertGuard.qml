@@ -1,15 +1,12 @@
 import QtQuick
 
-// Keeps a ListView's rows close up when its model inserts or moves rows in
-// place. Qt's ListView (6.8 to 6.12; QQuickListViewPrivate::
-// applyInsertionChange, where ``insertionIdx < visibleIndex``) lays out a row
-// inserted among the rows it keeps made out of sight above the view wrongly,
-// and leaves an empty slot a row high there. So before a change at or above
-// the first row showing, those rows go, and they are made again once the view
-// has laid the change out. Not while the view is held still (a drag or a
-// marquee): the row pressed may be one of them, and letting go of it would
-// end what it does. A view that keeps its pressed row made has no such row
-// (``keepsPressedRow``).
+// Works round a fault in Qt's ListView (6.8 to 6.12;
+// QQuickListViewPrivate::applyInsertionChange, where ``insertionIdx <
+// visibleIndex``): a row inserted among the rows it keeps made above the view
+// leaves an empty slot a row high. So before a change at or above the first row
+// showing, those rows go until it is laid out. Not while the view is held still
+// (a drag or a marquee), unless ``keepsPressedRow``: the row pressed may be one
+// of them, and letting go of it would end what it does.
 QtObject {
     id: guard
     /// The ListView whose model this watches.

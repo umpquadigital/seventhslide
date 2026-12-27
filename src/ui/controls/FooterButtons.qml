@@ -2,16 +2,8 @@ import QtQuick
 import SeventhSlide
 
 // The buttons at the foot of a window or a dialog: an optional second way to
-// accept, Cancel, and the accept (Save, Delete, ...) at the right. One look
-// for every footer: plain Cancel, the accept in the primary blue or, for one
-// that destroys (``danger``), in red, each at least Style.footerButtonW wide.
+// accept, Cancel, and the accept (Save, Delete, ...) at the right.
 // ``closeOnly`` leaves a lone Close, which emits ``canceled``.
-//
-// An editor's Save answers Ctrl+S (Command+S on macOS): ``saveKeyScope`` is
-// the editor, and while the keys are in it (a field being typed in
-// included, a window over it such as a picker not) and the accept is shown
-// and enabled, the key emits ``accepted`` as the button does. The button's
-// tip names the key.
 //
 //   FooterButtons { acceptLabel: qsTr("Save"); onAccepted: save(); onCanceled: close() }
 Row {

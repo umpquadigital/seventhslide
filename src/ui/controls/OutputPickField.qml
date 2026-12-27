@@ -1,10 +1,8 @@
 import QtQuick
 import SeventhSlide
 
-// A dropdown of the outputs in ``outputs`` (an OutputListModel), led by All
-// Outputs: ``value`` is the id of the output shown, empty for all of them.
-// As with any OptionField, ``picked`` asks for another and the caller sets
-// ``value``; should the output shown go, it asks for all.
+// A dropdown of the outputs in ``outputs``, led by All outputs (``value``
+// empty). Should the output shown go, it asks for all.
 OptionField {
     id: field
 

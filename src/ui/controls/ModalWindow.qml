@@ -2,17 +2,13 @@ import QtQuick
 import SeventhSlide
 
 // A window over the app's own: a scrim across the window it is in, and on it
-// the window's card, a WindowShell declared inside. ``open`` shows it. While
-// it is open it holds the keys, starting on the window itself; closing hands
-// them back to what held them before, or to ``returnFocusTo`` once that is
-// gone or hidden.
+// the window's card, a WindowShell declared inside. While it is open it holds
+// the keys; closing hands them back to what held them before, or to
+// ``returnFocusTo``.
 //
 // Escape and a click on the scrim are ``cancel()``, as the card's Cancel
-// should be: ``dismissInner()`` first lets go of what the window has in hand
-// (a picker over it, a drag, an open menu), and only when there was nothing,
-// ``requestCancel()`` closes it, asking first through its discard confirm
-// when ``hasChanges()``. A window gives its own ``hasChanges``,
-// ``dismissInner`` and ``close`` by declaring functions of those names.
+// should be. A window gives its own ``hasChanges``, ``dismissInner`` and
+// ``close`` by declaring functions of those names.
 //
 //   ModalWindow { id: root; discardName: "fooDiscardConfirm"
 //                 function hasChanges() { return draft !== saved }
@@ -29,7 +25,6 @@ FocusScope {
     property alias discardName: discardConfirm.objectName
     property alias discardBlurb: discardConfirm.blurb
 
-    /// What held the keys when it opened.
     property Item _restoreFocus: null
 
     /// Whether closing now would lose anything.

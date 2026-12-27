@@ -1,12 +1,10 @@
 import QtQuick
 import SeventhSlide
 
-// A search field fused with a filter button at its right end: the button is a
-// tag glyph, tinted while ``filtering``, showing ``filterLabel`` (what is
-// filtered by: TagFilterMenu's ``summary``) when there is one. ``filterClicked`` asks the owner to
-// open its filter menu, anchored on ``filterButton``. Callers bind ``text``
-// and write it back from ``edited``; ``escaped`` fires on Escape, which leaves
-// the field.
+// A search field fused with a tag button at its right end, tinted while
+// ``filtering``, showing ``filterLabel`` (TagFilterMenu's ``summary``).
+// ``filterClicked`` asks the owner to open its filter menu, anchored on
+// ``filterButton``.
 SearchField {
     id: field
     property bool filtering: false

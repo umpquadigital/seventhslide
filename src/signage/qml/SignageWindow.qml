@@ -2,17 +2,11 @@ import QtQuick
 import SeventhSlide
 
 // A signage machine's own window, over its whole screen, under what it plays.
-// While it plays nothing, before it belongs to a library or after, or as an
-// update is installed, it says so and how it is added or sent something
-// (MachineScreen). Ctrl+Alt+S opens its
-// status screen, whose controls wait for its PIN, and closes it again,
-// locking them.
+// Ctrl+Alt+S opens and closes its status screen.
 //
-// The status screen is a window of its own, shown anew each time it opens:
-// a window just shown comes over the others on its screen, outputs playing
-// there included, and takes the keys, on every system. Raising a window
-// already shown is the compositor's to refuse under Wayland, and one that
-// shows a single window on each screen shows the newest.
+// The status screen is a window of its own, shown anew each time: one just
+// shown comes over the outputs and takes the keys on every system, while
+// Wayland may refuse to raise one already shown.
 Window {
     id: root
 

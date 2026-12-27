@@ -117,13 +117,11 @@ QtObject {
     readonly property int editorShellHeight: 880
     /// Its height follows the slide's; it keeps at least this for the sidebar.
     readonly property int editorShellMinHeight: 620
-    /// The Settings window.
     readonly property int settingsWindowW: 758
     readonly property int settingsWindowH: 584
     /// Configure Programs: its rail (Services, Signage), and beside it the
     /// services' table.
     readonly property int servicesWindowW: 620 + windowRailW
-    /// The Output window.
     readonly property int outputWindowW: 880
     readonly property int outputWindowH: 640
     /// The Collaboration window: no rail, so its page is about as wide as
@@ -140,7 +138,6 @@ QtObject {
     /// The theme picker, over a window or the slide editor.
     readonly property int pickerWindowW: 820
     readonly property int pickerWindowH: 640
-    /// The song editor.
     readonly property int songWindowW: 1000
     readonly property int songWindowH: 700
     /// The cue editor, over the slide editor.
@@ -308,7 +305,6 @@ QtObject {
     readonly property color chevronInk: "#aaaaaa"
     /// Trademark and licence notes.
     readonly property color legalInk: "#6a6a6a"
-    /// Neutral button text under the pointer.
     readonly property color btnInkHover: "#dcdcdc"
     /// The "up one folder" glyph.
     readonly property color parentGlyph: "#a0a0a0"
@@ -338,9 +334,7 @@ QtObject {
     /// Surfaces.
     /// Pop-up menus and suggestion lists.
     readonly property color menuBg: "#1e1e1e"
-    /// Pop-up menu outline.
     readonly property color menuEdge: "#3a3a3a"
-    /// Menu option under the pointer.
     readonly property color menuHover: "#2a2a2a"
     /// The chosen row of a menu that picks one: gray, as selection is
     /// everywhere, so it never reads as what is live. Clear of menuHover, which
@@ -371,11 +365,9 @@ QtObject {
     function dividerBand(lifted) {
         return lifted ? Qt.lighter(style.sectionBand, 1.15) : style.sectionBand
     }
-    /// A divider band's lit top edge.
     function dividerEdge(lifted) {
         return Qt.lighter(style.dividerBand(lifted), 1.45)
     }
-    /// The shadow round a menu or a stacked window (SoftShadow).
     readonly property color shadow: "#000000"
     /// Section rules and divider lines.
     readonly property color rule: "#3a3a3a"
@@ -403,35 +395,25 @@ QtObject {
     readonly property color handleEdge: "#000000"
     /// Switch knobs.
     readonly property color knob: "#ffffff"
-    /// A switch's track when off.
     readonly property color toggleOff: "#333333"
-    /// A switch's outline when off.
     readonly property color toggleOffEdge: "#4a4a4a"
     /// A slider (the video seek bar, the gallery size, the slide editor's
     /// zoom): its knob.
     readonly property color sliderKnob: "#d8d8d8"
-    /// Its knob under the pointer.
     readonly property color sliderKnobHover: "#f0f0f0"
-    /// Its knob while dragged.
     readonly property color sliderKnobPressed: "#ffffff"
-    /// Its knob's outline.
     readonly property color sliderKnobEdge: "#002a58"
-    /// Its track.
     readonly property color sliderTrack: "#2a2a2a"
     /// The track up to the knob, and a mixer fader's groove up to its handle:
     /// lighter than the accent, which looks too dark in a line this thin.
     readonly property color sliderFill: style.btnPrimaryHoverTop
-    /// Its track's outline.
     readonly property color sliderTrackEdge: "#1a1a1a"
     /// Ribbon stepper button under the pointer.
     readonly property color stepperBgHover: "#2e2e2e"
-    /// Colour picker handles, inner ring.
+    /// The color picker's handles, and its transparency checker.
     readonly property color pickerRing: "#ffffff"
-    /// Colour picker handles, outer ring.
     readonly property color pickerRingOuter: "#000000"
-    /// Transparency checker, light squares.
     readonly property color checkerLight: "#6a6a6a"
-    /// Transparency checker, dark squares.
     readonly property color checkerDark: "#3d3d3d"
 
     /// Canvas and drag-and-drop.
@@ -443,11 +425,9 @@ QtObject {
     readonly property color canvasSlideBlack: "#000000"
     /// The mark on a video object on the canvas.
     readonly property color canvasVideoMark: "#ffffff"
-    /// Fill of the canvas marquee.
     readonly property color canvasMarqueeFill: Qt.rgba(0.25, 0.77, 1, 0.12)
     /// Rubber-band selection fill in lists.
     readonly property color marqueeFill: Qt.rgba(0.45, 0.62, 0.88, 0.16)
-    /// Rubber-band selection outline.
     readonly property color marqueeEdge: "#7eb0e8"
     /// Where a dragged row would land.
     readonly property color dropIndicator: style.focusEdge
@@ -504,18 +484,15 @@ QtObject {
     /// Ink of other lines.
     readonly property color lineInk: style.inkGrey54
     readonly property color lineInkHover: "#a0a0a0"
-    /// The rule after the live line's label, and after the next line's.
+    /// The rule after a line's label.
     readonly property color lineRuleLive: Qt.rgba(1, 1, 1, 0.18)
     readonly property color lineRuleNext: Qt.rgba(14 / 255, 138 / 255, 14 / 255, 0.45)
-    /// The rule after an idle line's label.
     readonly property color lineRuleIdle: "#2a2a2a"
-    /// A selected cue row.
     readonly property color cueRowSel: "#2a2a2a"
     readonly property color cueRowSelHover: "#333333"
     /// A cue's indicator chip.
     readonly property color cueTag: "#1c3a5a"
     readonly property color cueTagInk: "#c5daf0"
-    /// Its chip on the live cue.
     readonly property color cueTagLive: "#e8f0fa"
     readonly property color cueTagLiveInk: "#003976"
     /// A stack's "Auto" tag.
@@ -578,7 +555,6 @@ QtObject {
     readonly property int controlH: 26
     /// A row in a grouped list (settings rows, stacks, outputs).
     readonly property int groupRowH: 40
-    /// Between the two lists of a GroupPairs.
     readonly property int groupPairGap: 14
     /// A row in the slide editor's sidebar, whose controls are compact.
     readonly property int sidebarRowH: 32
@@ -618,7 +594,6 @@ QtObject {
     readonly property color wellBg: "#101010"
     /// The header strip over a well.
     readonly property color wellHead: "#181818"
-    /// Every well's outline.
     readonly property color wellEdge: "#2a2a2a"
     /// The app's mark in an empty well: a row's grey, barely off the well.
     readonly property color wellMark: style.panelRow
@@ -640,7 +615,6 @@ QtObject {
     /// A key named in a hint (Shift, Esc): its face and edge.
     readonly property color keyCap: "#2c2c2c"
     readonly property color keyCapEdge: "#4a4a4a"
-    /// Placeholder text in a field.
     readonly property color fieldPlaceholder: style.textCaption
     /// Something switched on (B / I / U, a filter, Edit Mode, author credits):
     /// a blue tint, its edge, its text and its glyph.

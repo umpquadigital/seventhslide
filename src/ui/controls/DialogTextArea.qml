@@ -2,13 +2,8 @@ import QtQuick
 import SeventhSlide
 import "../js/InSight.js" as InSight
 
-// Several lines typed: DialogField's face, focus edge and placeholder, the
-// words wrapped, and the view scrolled to keep the caret in sight. As with
-// DialogField, ``text`` is what it shows and ``edited`` each change typed
-// while it has the keys, which the caller writes back; a change from
-// anywhere else shows at once.
-// ``typing`` is whether it has the keys. ``escapeClearsFocus`` makes Escape
-// leave the area, where otherwise it goes on to the window.
+// Several lines typed, wrapped, and scrolled to keep the caret in sight.
+// ``text``, ``edited`` and ``escapeClearsFocus`` work as DialogField's do.
 //
 //   DialogTextArea { text: dialog.notes; placeholder: qsTr("Notes")
 //                    onEdited: function (value) { dialog.notes = value } }

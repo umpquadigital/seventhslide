@@ -54,8 +54,6 @@ Rectangle {
     readonly property bool hasIcon: root.iconSource.length > 0
     readonly property bool iconOnly: root.hasIcon && root.label.length === 0
 
-    /// What each size measures: its height, its text, its icon, a split one's
-    /// caret, and the padding at its ends.
     readonly property var _metrics: {
         switch (root.size) {
         case "command":

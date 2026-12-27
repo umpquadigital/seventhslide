@@ -2,13 +2,10 @@ import QtQuick
 import SeventhSlide
 
 // What the keyboard and a screen reader need of a list's row, declared inside
-// it and filling it: Tab stops on it, it draws the outline, and Space is its
-// ``pressed``. Return goes on to the window, as a list's does: there it opens
-// what is picked, or is the window's own button.
+// it and filling it. Space is its ``pressed``; Return goes on to the window.
 //
 // It holds the keys, never the row: a ListView gives its first row the focus
-// itself whenever its model is replaced, which nobody at the keyboard asked for.
-// The row says ``rowKeys`` (PickRow).
+// itself whenever its model is replaced. The row says ``rowKeys`` (PickRow).
 Item {
     id: keys
 

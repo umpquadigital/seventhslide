@@ -1,11 +1,9 @@
 import QtQuick
 import SeventhSlide
 
-// The button fused to the right end of a field, inside its edge, which opens a
-// menu that goes with the field: a glyph, a caret, and a line between it and
-// the field. ``lit`` tints it (what its menu sets is on), and ``label`` says
-// what is set. The owner gives its menu this as ``anchorItem``, opens it on
-// ``clicked``, and says whether it is showing with ``open``.
+// The button fused to the right end of a field, which opens a menu that goes
+// with the field. ``lit`` tints it: what its menu sets is on. The owner gives
+// its menu this as ``anchorItem``, and opens it on ``clicked``.
 Rectangle {
     id: button
 

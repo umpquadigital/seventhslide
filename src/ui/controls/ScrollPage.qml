@@ -2,13 +2,9 @@ import QtQuick
 import SeventhSlide
 
 // A window page that scrolls: what is declared inside, in one column. It fills
-// what it stands in, a WindowShell's page area, and runs on into the room round
-// it on the right (to the scroll gap short of the window's edge), above and
-// below, so it scrolls under the whole page and its scrollbar sits at the
-// window's edge, as far in as a well's from the well's; the column keeps to
-// the page area, whether the bar shows or not.
-// ``stickyGutter: false`` lets the scrollbar go once the page fits again.
-// ``interactive: false`` holds the page still (while a row is being dragged).
+// a WindowShell's page area, and runs on into the room round it on the right,
+// above and below, so its scrollbar sits at the window's edge; the column keeps
+// to the page area.
 ScrollArea {
     id: page
     default property alias content: column.data

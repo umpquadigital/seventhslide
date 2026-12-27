@@ -1,12 +1,10 @@
 import QtQuick
 import SeventhSlide
 
-// Something the app reports about a row - AUTO, CUED, BLANK, VIEW ONLY:
-// small bold capitals on a quiet fill. ``tone``: "grey" (the default),
-// "blue" (in use), "accent" (solid blue: a theme that is the song or Bible
-// default), "ghost" (over a picture: one it could be), "danger" (a stack
-// blanked) or "freeze" (a stack frozen).
-// (Words people type are TagChips.)
+// Something the app reports about a row (AUTO, CUED, VIEW ONLY); words people
+// type are TagChips. ``tone``: "grey" (the default), "blue" (in use), "accent"
+// (solid blue: a default theme), "ghost" (over a picture: one it could be),
+// "danger" (a stack blanked) or "freeze" (a stack frozen).
 Rectangle {
     id: badge
     property string text: ""

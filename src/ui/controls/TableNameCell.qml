@@ -2,10 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// A table cell of a name, and under it how many items it holds, as the
-// Services and Signage Programs tables have them. The name is bold and white
-// in a ``selected`` row; the count quiet, a step brighter in a ``live`` one
-// (the row's blue). ``itemCount`` -1 says nothing under the name.
+// A table cell of a name, and under it how many items it holds; ``itemCount``
+// -1 says nothing under the name.
 Item {
     id: cell
     property string text: ""

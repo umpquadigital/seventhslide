@@ -3,19 +3,12 @@ import SeventhSlide
 import "../js/RowLabels.js" as RowLabels
 
 // A field that opens a dropdown: the current choice and a chevron, in the
-// field face. The caller owns the menu: it opens and closes it on
-// ``clicked`` and says whether it is showing with ``open``, which edges the
-// field in focus blue and turns the chevron. Switched off, it fades and
-// ignores the pointer. With ``placeholder`` the text is a stand-in ("Nothing",
-// "No service open") and drawn as one. A ``detail`` is said quietly at the
-// right, as a menu item's shortcut is (a size beside its name). Not
-// ``pickable``, there is nothing to choose: it only shows its text. Tab reaches
-// it, and Space, Return or Down is a click. A FieldMenuButton declared inside
-// it is fused to its right end, given its width as ``endRoom``.
+// field face. The caller owns the menu: it opens and closes it on ``clicked``
+// and says whether it is showing with ``open``. A FieldMenuButton declared
+// inside it is fused to its right end, given its width as ``endRoom``.
 Rectangle {
     id: field
 
-    /// The current choice, as the field shows it.
     property string text: ""
     /// A glyph from the table before the text; none when empty.
     property string icon: ""
@@ -23,7 +16,6 @@ Rectangle {
     property string detail: ""
     /// ``text`` stands in for a choice not made yet.
     property bool placeholder: false
-    /// The choice's size (the ribbon's is larger).
     property int fontSize: Style.fontBody
     /// The choice's ink, and whether it is set in the fixed-width face (an
     /// address).

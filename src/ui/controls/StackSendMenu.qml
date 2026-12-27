@@ -15,7 +15,6 @@ AppMenu {
     property bool mixed: false
     /// The first row: what the type default sends to.
     property string defaultLabel: qsTr("Type default")
-    /// ``stackId`` is "" for the type default.
     signal picked(string stackId)
 
     MenuHeading {
