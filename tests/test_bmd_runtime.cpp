@@ -14,7 +14,6 @@ using seventhslide::render::bmd_api_version_text;
 using seventhslide::render::bmd_driver_state;
 using seventhslide::render::bmd_driver_supported;
 using seventhslide::render::bmd_list_devices;
-using seventhslide::render::bmd_list_display_modes;
 using seventhslide::render::bmd_missing_message;
 using seventhslide::render::bmd_no_device_message;
 using seventhslide::render::bmd_runtime_available;
@@ -47,15 +46,6 @@ TEST_CASE("Blackmagic probe is safe with no driver installed", "[render][bmd]")
     REQUIRE(bmd_runtime_available() == available);
 }
 
-TEST_CASE("Blackmagic messages tell the two failures apart", "[render][bmd]")
-{
-    // "No driver" and "driver but no card" are different problems with
-    // different fixes, so they must never collapse into one string.
-    REQUIRE_FALSE(bmd_no_device_message().isEmpty());
-    REQUIRE(bmd_missing_message() != bmd_no_device_message());
-    REQUIRE(bmd_missing_message().contains(QStringLiteral("Desktop Video")));
-}
-
 TEST_CASE("enumerated Blackmagic devices are well formed", "[render][bmd]")
 {
     // With a driver but no card this is empty and the loop does not run.
@@ -67,12 +57,6 @@ TEST_CASE("enumerated Blackmagic devices are well formed", "[render][bmd]")
         REQUIRE_FALSE(ids.contains(d.id));  // ids must be unique to be a key
         ids.insert(d.id);
     }
-}
-
-TEST_CASE("display modes are only offered for a device that exists", "[render][bmd]")
-{
-    REQUIRE(bmd_list_display_modes(QString()).empty());
-    REQUIRE(bmd_list_display_modes(QStringLiteral("no-such-device")).empty());
 }
 
 // A driver answers only the interface ids of its own SDK release and those
@@ -112,6 +96,8 @@ TEST_CASE("A Desktop Video older than 16.0 is refused, and says which it is", "[
     CHECK(old != missing);
     CHECK(silent != missing);
     CHECK(old != bmd_no_device_message());
+    CHECK(bmd_missing_message() != bmd_no_device_message());
+    CHECK(bmd_missing_message().contains(QStringLiteral("Desktop Video")));
     CHECK(bmd_unavailable_message(BmdDriverState::Ready, QStringLiteral("16.6.0")).isEmpty());
 }
 

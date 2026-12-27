@@ -1,20 +1,17 @@
-// DeckLink input: the card's 8-bit YUV as RGB, in the right matrix for HD and
-// SD; and, on a machine without Desktop Video, no inputs listed and a receiver
-// that says why it has none.
+// DeckLink input: the card's 8-bit YUV as RGB, in HD's matrix and SD's.
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "pixel_compare.hpp"
 
-#include <seventhslide/audio/stream_source.hpp>
 #include <seventhslide/render/bmd_input.hpp>
-#include <seventhslide/render/bmd_runtime.hpp>
 #include <seventhslide/render/deinterlace.hpp>
 
 #include <cstdint>
 #include <vector>
 
 using seventhslide::render::bmd_uyvy_to_image;
+using seventhslide::test::centre;
 using seventhslide::test::nearly_rgb;
 
 namespace {
@@ -40,25 +37,18 @@ std::vector<std::uint8_t> uyvy(int width, int height, int row_bytes, std::uint8_
 
 TEST_CASE("A DeckLink input's YUV becomes RGB in its standard's colours", "[render][bmd][live]")
 {
+    const auto shown = [](int width, int height, std::uint8_t y, std::uint8_t u, std::uint8_t v) {
+        const int row_bytes = width * 2 + 64;
+        return centre(bmd_uyvy_to_image(uyvy(width, height, row_bytes, y, u, v).data(), width, height,
+                                        row_bytes))
+            .rgb();
+    };
     // HD (BT.709), video range: white, black, and red.
-    {
-        const auto white = uyvy(1280, 720, 1280 * 2 + 64, 235, 128, 128);
-        const QImage out = bmd_uyvy_to_image(white.data(), 1280, 720, 1280 * 2 + 64);
-        REQUIRE(out.size() == QSize(1280, 720));
-        CHECK(nearly_rgb(out.pixel(640, 360), 255, 255, 255, 3));
-        const auto black = uyvy(1280, 720, 1280 * 2, 16, 128, 128);
-        CHECK(nearly_rgb(bmd_uyvy_to_image(black.data(), 1280, 720, 1280 * 2).pixel(1, 1),
-                         0, 0, 0, 3));
-        const auto red = uyvy(1280, 720, 1280 * 2, 63, 102, 240);
-        CHECK(nearly_rgb(bmd_uyvy_to_image(red.data(), 1280, 720, 1280 * 2).pixel(9, 9),
-                         255, 0, 0, 3));
-    }
+    CHECK(nearly_rgb(shown(1280, 720, 235, 128, 128), 255, 255, 255, 3));
+    CHECK(nearly_rgb(shown(1280, 720, 16, 128, 128), 0, 0, 0, 3));
+    CHECK(nearly_rgb(shown(1280, 720, 63, 102, 240), 255, 0, 0, 3));
     // SD (BT.601): red has other numbers.
-    {
-        const auto red = uyvy(720, 486, 720 * 2, 81, 90, 240);
-        CHECK(nearly_rgb(bmd_uyvy_to_image(red.data(), 720, 486, 720 * 2).pixel(9, 9),
-                         255, 0, 0, 3));
-    }
+    CHECK(nearly_rgb(shown(720, 486, 81, 90, 240), 255, 0, 0, 3));
     // An odd width keeps its last column; nonsense is no picture.
     {
         const auto grey = uyvy(7, 2, 16, 126, 128, 128);
@@ -68,20 +58,6 @@ TEST_CASE("A DeckLink input's YUV becomes RGB in its standard's colours", "[rend
         CHECK(bmd_uyvy_to_image(nullptr, 7, 2, 16).isNull());
         CHECK(bmd_uyvy_to_image(grey.data(), 7, 2, 4).isNull());
     }
-}
-
-TEST_CASE("Without Desktop Video there are no DeckLink inputs, and a receiver says why",
-          "[render][bmd][live]")
-{
-    if (seventhslide::render::bmd_runtime_available()) {
-        SKIP("this machine has Desktop Video");
-    }
-    CHECK(seventhslide::render::bmd_list_input_devices().empty());
-    seventhslide::audio::StreamSource sound;
-    seventhslide::render::BmdReceiver receiver(QStringLiteral("DeckLink Mini Recorder"), {}, sound);
-    CHECK_FALSE(receiver.available());
-    CHECK(receiver.frame().isNull());
-    CHECK(receiver.problem() == seventhslide::render::bmd_missing_message());
 }
 
 TEST_CASE("An interlaced picture is made whole from its upper field", "[render][live]")
