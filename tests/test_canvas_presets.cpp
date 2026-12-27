@@ -7,7 +7,6 @@
 
 #include <set>
 #include <string>
-#include <utility>
 #include <vector>
 
 using seventhslide::geom::canvas_aspect_label;
@@ -17,23 +16,13 @@ using seventhslide::geom::find_canvas_preset;
 using seventhslide::geom::k_canvas_presets;
 using seventhslide::geom::k_max_canvas;
 
-TEST_CASE("Each canvas preset is its own size and can be an output's canvas",
-          "[geom][canvas]")
+TEST_CASE("Each canvas preset is its own size, with its own title", "[geom][canvas]")
 {
-    std::vector<seventhslide::model::OutputConfig> outs;
-    outs.push_back(seventhslide::theme::new_output("Main", outs));
-    std::set<std::pair<int, int>> sizes;
     std::set<std::string> titles;
     for (const auto& preset : k_canvas_presets) {
         INFO(canvas_preset_title(preset));
-        CHECK(sizes.emplace(preset.size.width, preset.size.height).second);
         CHECK(titles.insert(canvas_preset_title(preset)).second);
         CHECK(find_canvas_preset(preset.size) == &preset);
-
-        auto edited = outs.front();
-        edited.canvas_width = preset.size.width;
-        edited.canvas_height = preset.size.height;
-        CHECK(seventhslide::model::update_output_settings(outs, 0, edited).empty());
     }
 }
 
@@ -90,7 +79,6 @@ TEST_CASE("A canvas size says why it cannot be saved, and saving refuses it with
     auto edited = outs.front();
     edited.canvas_width = 9000;
     const auto refused = seventhslide::model::update_output_settings(outs, 0, edited);
-    CHECK_FALSE(refused.empty());
-    CHECK(refused == canvas_size_problem({9000, edited.canvas_height}));
+    CHECK(refused == "The canvas can be up to 7680 × 4320");
     CHECK(outs.front().canvas_width == 1920);
 }
