@@ -152,7 +152,7 @@ public:
 
     void load(const QUrl& url, QSize size, double zoom) override
     {
-        if (!start(size) || view_ == nullptr) {
+        if (!start(size)) {
             return;
         }
         view_->setProperty("pageZoom", zoom);
@@ -175,7 +175,7 @@ public:
     }
     [[nodiscard]] QImage picture_now() override
     {
-        if (on_demand_ && target_) {
+        if (on_demand_) {
             timer_.stop();
             draw(true);
         }
@@ -211,7 +211,7 @@ public:
 
     bool send_input(QEvent* event) override
     {
-        if (!window_ || view_ == nullptr || event == nullptr) {
+        if (view_ == nullptr) {
             return false;
         }
         if (event->type() == QEvent::FocusOut) {
@@ -274,16 +274,12 @@ private:
     void fail(const QString& why)
     {
         drop_window();
-        failed_ = true;
         set_problem(why);
     }
 
     /// The off-screen window, its render target and the view, at ``size``.
     bool start(QSize size)
     {
-        if (window_ || failed_) {
-            return !failed_;
-        }
         window_ = std::make_unique<QQuickWindow>(&control_);
         if (!control_.initialize()) {
             fail(QCoreApplication::translate(
@@ -419,8 +415,6 @@ private:
     /// Pictures are read back only for ``picture_now``.
     bool on_demand_ = false;
     int frame_ms_ = k_frame_ms;
-    /// ``start`` failed; ``problem_`` says why.
-    bool failed_ = false;
 };
 
 } // namespace

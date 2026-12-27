@@ -30,7 +30,7 @@ class WebRenderer : public QObject {
 
 public:
     /// Lay the page at ``url`` out at ``size`` pixels and ``zoom``, and draw
-    /// it from then on.
+    /// it from then on. Called once.
     virtual void load(const QUrl& url, QSize size, double zoom) = 0;
     /// Load the page again (the page it is on now, after a link).
     virtual void reload() = 0;
