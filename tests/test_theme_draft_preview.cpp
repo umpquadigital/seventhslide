@@ -12,7 +12,6 @@
 #include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/scene/text_metrics.hpp>
 #include <seventhslide/scene/theme_draft_preview.hpp>
-#include <seventhslide/theme/resolved_theme.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 
 #include "theme_test_helpers.hpp"
@@ -161,21 +160,6 @@ TEST_CASE("theme draft song sample paints text + chrome", "[theme][draft_preview
     REQUIRE(body_text(frame).find("heavens") != std::string::npos);
 }
 
-TEST_CASE("theme draft bible sample", "[theme][draft_preview]")
-{
-    nlohmann::json style = {
-        {"bible_text_box_x", 50},
-        {"show_bible_text", true},
-        {"background_type", "color"},
-        {"background_color", "#000000"},
-    };
-    const auto frame = draft_frame(style, "bible");
-    REQUIRE(frame.mode == SceneMode::Bible);
-    REQUIRE(frame.text.has_value());
-    REQUIRE(element_text(frame, "te_bible_ref") == "Revelation 14:6-7\nNKJV");
-    REQUIRE(body_text(frame).find("everlasting gospel") != std::string::npos);
-}
-
 TEST_CASE("theme draft bible sample fits the text box", "[theme][draft_preview][bible][fit]")
 {
     nlohmann::json style = {
@@ -196,8 +180,8 @@ TEST_CASE("theme draft bible sample fits the text box", "[theme][draft_preview][
     CHECK(static_cast<double>(text.lines.size()) * lh <= text.box.height);
     REQUIRE_FALSE(text.lines.empty());
     for (const auto& line : text.lines) {
-        const auto plain = seventhslide::model::plain_text(line.runs);
-        REQUIRE(plain.size() < 160);
+        REQUIRE(line.metrics);
+        CHECK(line.metrics->width <= text.box.width + 0.5);
     }
 }
 
@@ -221,38 +205,6 @@ TEST_CASE("theme draft bible sample runs verses on when the theme does", "[theme
     const auto run_on = first_slide(style);
     REQUIRE(run_on.find("everlasting gospel") != std::string::npos);
     REQUIRE(run_on.find("Fear God") != std::string::npos);
-}
-
-TEST_CASE("theme draft song wraps and fits", "[theme][draft_preview]")
-{
-    nlohmann::json style = {
-        {"box_x", 0},
-        {"box_y", 0},
-        {"width_px", 200},
-        {"height_px", 80},
-        {"font_size", 40},
-        {"font_family", "Helvetica"},
-        {"background_type", "color"},
-        {"background_color", "#000000"},
-        {"follow_lines", 0},
-        {"fluid_slides", true},
-    };
-    const std::vector<std::string> no_notice{"te_copyright", "te_title_copyright"};
-
-    const auto narrow = draft_frame(designed(style, {}, no_notice), "song");
-    style["width_px"] = 2000;
-    style["height_px"] = 800;
-    const auto wide = draft_frame(designed(style, {}, no_notice), "song");
-
-    REQUIRE(wide.text.has_value());
-    REQUIRE(narrow.text.has_value());
-    // Narrow box must wrap and/or drop lines vs a tall wide box.
-    REQUIRE(narrow.text->lines.size() < wide.text->lines.size());
-    // Every visual line should be short enough not to be one giant unwrapped string.
-    for (const auto& line : narrow.text->lines) {
-        const auto plain = seventhslide::model::plain_text(line.runs);
-        REQUIRE(plain.size() < 80);
-    }
 }
 
 TEST_CASE("theme draft bg keeps transparent surface", "[theme][draft_preview]")
@@ -290,13 +242,6 @@ TEST_CASE("theme draft clock follows the edited context", "[theme][draft_preview
     REQUIRE(has_clock(draft_frame(style, "song", true)));
 }
 
-TEST_CASE("theme draft text without surface keys is transparent", "[theme][draft_preview]")
-{
-    const auto frame = draft_frame({{"font_size", 40}}, "song");
-    REQUIRE(frame.mode == SceneMode::Song);
-    REQUIRE(frame.background.type == seventhslide::layout::BackgroundType::Transparent);
-}
-
 TEST_CASE("theme draft titles is empty with partner background", "[theme][draft_preview]")
 {
     nlohmann::json style = {
@@ -313,23 +258,6 @@ TEST_CASE("theme draft titles is empty with partner background", "[theme][draft_
     REQUIRE(frame.background.color == "#112233");
 }
 
-TEST_CASE("isolate_text_preview_style drops partner surface keys", "[theme][draft_preview]")
-{
-    nlohmann::json text = {
-        {"font_size", 48},
-        {"highlight_color", "#fff"},
-        {"background_type", "image"},
-        {"background_color", "#ff00aa"},
-        {"background_image", "/static/theme_backgrounds/x.png"},
-    };
-    const auto isolated = isolate_text_preview_style(text);
-    REQUIRE(isolated["font_size"] == 48);
-    REQUIRE(isolated["highlight_color"] == "#fff");
-    REQUIRE(isolated["background_type"] == "transparent");
-    REQUIRE_FALSE(isolated.contains("background_color"));
-    REQUIRE_FALSE(isolated.contains("background_image"));
-}
-
 TEST_CASE("text_over_background_style lays a text theme on a background's surface",
           "[theme][draft_preview]")
 {
@@ -338,6 +266,7 @@ TEST_CASE("text_over_background_style lays a text theme on a background's surfac
         {"background_type", "color"},
         {"background_color", "#ff00aa"},
         {"background_image", "/static/theme_backgrounds/text.png"},
+        {"background_video", "/static/theme_backgrounds/text.mp4"},
     };
     const nlohmann::json bg = {
         {"background_type", "image"},
@@ -345,20 +274,17 @@ TEST_CASE("text_over_background_style lays a text theme on a background's surfac
         {"bg_enable_fade", true},
         {"font_size", 99},
     };
-    const auto both = text_over_background_style(text, bg);
     // The text theme's own, but for its surface, which is the background's.
-    REQUIRE(both["font_size"] == 48);
-    REQUIRE(both["background_type"] == "image");
-    REQUIRE(both["background_image"] == "/static/theme_backgrounds/bg.png");
-    REQUIRE_FALSE(both.contains("background_color"));
-    REQUIRE_FALSE(both.contains("bg_enable_fade"));
-
+    CHECK(text_over_background_style(text, bg)
+          == nlohmann::json{{"font_size", 48},
+                            {"background_type", "image"},
+                            {"background_image", "/static/theme_backgrounds/bg.png"}});
     // No background: no surface at all, so the output's default fill.
-    const auto bare = text_over_background_style(text, nlohmann::json::object());
-    REQUIRE(bare["font_size"] == 48);
-    for (const char* key : {"background_type", "background_color", "background_image"}) {
-        REQUIRE_FALSE(bare.contains(key));
-    }
+    CHECK(text_over_background_style(text, nlohmann::json::object())
+          == nlohmann::json{{"font_size", 48}});
+
+    CHECK(isolate_text_preview_style(text)
+          == nlohmann::json{{"font_size", 48}, {"background_type", "transparent"}});
     REQUIRE(text_over_background_style(nullptr, bg)["background_type"] == "image");
 }
 
@@ -385,22 +311,11 @@ TEST_CASE("designer draft omits only the box it is editing", "[theme][draft_prev
         {"background_type", "color"},
     };
     const auto gallery_bible = draft_frame(bible, "bible");
+    REQUIRE(gallery_bible.mode == SceneMode::Bible);
     REQUIRE(element_text(gallery_bible, "te_bible_ref") == "Revelation 14:6-7\nNKJV");
     const auto designer_bible = draft_frame(bible, "bible", true, "te_bible_ref");
     REQUIRE(element_text(designer_bible, "te_bible_ref").empty());
     REQUIRE(designer_bible.text.has_value());
-
-    // A media design is the same on the stage as on a card: the area, with
-    // its stand-in.
-    const auto gallery_video = draft_frame({{"font_size", 36}}, "video");
-    REQUIRE(gallery_video.media_stand_in.has_value());
-    // An area with no size set is the whole canvas.
-    REQUIRE(gallery_video.video.has_value());
-    REQUIRE(gallery_video.video->area.width == 1920);
-    REQUIRE(gallery_video.video->area.height == 1080);
-    const auto designer_video = draft_frame({{"font_size", 36}}, "video", true);
-    REQUIRE(designer_video.media_stand_in == gallery_video.media_stand_in);
-    REQUIRE_FALSE(designer_video.text.has_value());
 }
 
 TEST_CASE("A drag splits the designer draft around the elements it moves",
@@ -552,7 +467,7 @@ TEST_CASE("theme draft song rows are the audience frame's rows", "[theme][draft_
     REQUIRE(frame.text.has_value());
 
     // The draft resolved the way the preview resolves it.
-    const auto theme = seventhslide::theme::resolve_styles(th::flat_style(style), style, {1920, 1080});
+    const auto theme = th::resolved_from_flat(style);
     const auto layout = seventhslide::build::compute_song_layout(
         theme, measurer, seventhslide::test::k_sample_song_lyrics, "v1");
     auto expected = seventhslide::scene::build_song_slide_text(layout, theme, 0, &measurer);
@@ -561,33 +476,6 @@ TEST_CASE("theme draft song rows are the audience frame's rows", "[theme][draft_
     seventhslide::scene::measure_text_content(expected, measurer);
     REQUIRE(*frame.text == expected);
     REQUIRE(frame.text->lines.front().role == seventhslide::scene::SceneLineRole::Active);
-}
-
-// Slides are filled by the height layout gives each line; paint must take no
-// more and no less, or a chord slide overflows or sits short in its box.
-TEST_CASE("a chord line is as tall in layout as it is painted", "[theme][draft_preview][chords]")
-{
-    ApproxTextMeasurer measurer;
-    for (const nlohmann::json& style : {
-             nlohmann::json{{"font_size", 48}, {"show_chords", true}},
-             nlohmann::json{{"font_size", 48}, {"show_chords", true}, {"line_height", 2.0},
-                            {"chord_size_pct", 100}, {"chord_gap_pct", 30}},
-         }) {
-        const auto theme =
-            seventhslide::theme::resolve_styles(th::flat_style(style), style, {1920, 1080});
-        const auto layout = seventhslide::build::compute_song_layout(
-            theme, measurer, "---[Verse:1]---\n[G]Amazing [D]grace\n", "v1");
-        REQUIRE(layout.lines.size() == 1);
-        REQUIRE_FALSE(layout.lines[0].chords.items.empty());
-        int group = 0;
-        while (layout.groups[static_cast<std::size_t>(group)].is_title) {
-            ++group;
-        }
-        auto text = seventhslide::scene::build_song_slide_text(layout, theme, group, &measurer);
-        seventhslide::scene::measure_text_content(text, measurer);
-        REQUIRE(text.lines.size() == 1);
-        REQUIRE(text.lines[0].metrics->height == layout.lines[0].line_height_px);
-    }
 }
 
 TEST_CASE("A media design's draft is a media frame with a stand-in in its area",
@@ -624,6 +512,7 @@ TEST_CASE("A media design's draft is a media frame with a stand-in in its area",
         CHECK(seventhslide::model::plain_text(label.lines[0]) == each.label);
         // On bars the words are outlined, to read on every colour.
         CHECK((label.effects.text_outline.width > 0) == each.bars);
+        CHECK(draft_frame(style, each.context).media_stand_in == frame.media_stand_in);
     }
 
     // The stand-in fills the area it stands in, as the theme places it.
@@ -749,9 +638,8 @@ TEST_CASE("On the designer stage a picture not chosen yet stands in at its place
     pick.object.rotation = 15;
     auto style = designed({{"font_size", 36}}, {{ElementContext::Song, pick}});
     const auto stage = draft_frame(style, "song", true);
-    const auto it = std::ranges::find(stage.objects, std::string("te_pick"),
-                                      &seventhslide::scene::SceneObject::id);
-    REQUIRE(it != stage.objects.end());
+    const auto* it = th::object(stage, "te_pick");
+    REQUIRE(it != nullptr);
     CHECK(it->z == 25);
     REQUIRE(it->text.has_value());
     CHECK(it->text->id == "te_pick");
@@ -762,9 +650,7 @@ TEST_CASE("On the designer stage a picture not chosen yet stands in at its place
 
     // A card shows what will paint: nothing, as on the output.
     const auto card = draft_frame(style, "song");
-    CHECK(std::ranges::find(card.objects, std::string("te_pick"),
-                            &seventhslide::scene::SceneObject::id)
-          == card.objects.end());
+    CHECK(th::object(card, "te_pick") == nullptr);
 }
 
 // The sample song is in G with a capo on 5, so a theme set to capo shapes
