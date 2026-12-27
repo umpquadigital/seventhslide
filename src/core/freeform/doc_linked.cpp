@@ -7,6 +7,7 @@
 #include "seventhslide/layout/chord_mark.hpp"
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/model/rich_text.hpp"
+#include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 #include <map>
@@ -186,15 +187,7 @@ void append_plain_slice(model::RichLine& dest, const model::RichLine& src, std::
     const auto out = model::reconcile_rich_line(flat, next);
 
     // A break keeps its place from whichever end of the line did not change.
-    std::size_t head = 0;
-    while (head < old_text.size() && head < next.size() && old_text[head] == next[head]) {
-        ++head;
-    }
-    std::size_t tail = 0;
-    while (tail < old_text.size() - head && tail < next.size() - head
-           && old_text[old_text.size() - 1 - tail] == next[next.size() - 1 - tail]) {
-        ++tail;
-    }
+    const auto [head, tail] = util::shared_ends(old_text, next);
     std::vector<std::size_t> kept;
     for (const std::size_t at : breaks) {
         if (at <= head) {

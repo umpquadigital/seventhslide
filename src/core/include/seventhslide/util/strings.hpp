@@ -15,6 +15,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::util {
@@ -386,6 +387,23 @@ inline void append_utf8(std::string& out, char32_t cp)
         --cut;
     }
     return s.substr(0, cut);
+}
+
+/// How many elements ``a`` and ``b`` share at the start, and how many of the
+/// rest at the end.
+template <class A, class B>
+[[nodiscard]] constexpr std::pair<std::size_t, std::size_t> shared_ends(const A& a, const B& b)
+{
+    const std::size_t most = std::min(a.size(), b.size());
+    std::size_t head = 0;
+    while (head < most && a[head] == b[head]) {
+        ++head;
+    }
+    std::size_t tail = 0;
+    while (tail < most - head && a[a.size() - 1 - tail] == b[b.size() - 1 - tail]) {
+        ++tail;
+    }
+    return {head, tail};
 }
 
 /// ``text`` with ``&``, ``<`` and ``>`` as entities, and both quotes as well

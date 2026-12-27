@@ -464,16 +464,7 @@ std::string reword_under_chords(std::string_view markup, std::string_view words)
     const std::string after = marked_plain(typed.markup);
 
     // What changed lies between the start and the end the two share.
-    const std::size_t most = std::min(before.size(), after.size());
-    std::size_t head = 0;
-    while (head < most && before[head] == after[head]) {
-        ++head;
-    }
-    std::size_t tail = 0;
-    while (tail < most - head
-           && before[before.size() - 1 - tail] == after[after.size() - 1 - tail]) {
-        ++tail;
-    }
+    const auto [head, tail] = util::shared_ends(before, after);
     const std::size_t old_end = before.size() - tail;
     const std::size_t new_end = after.size() - tail;
     const auto old_words = word_starts(before);
@@ -493,17 +484,8 @@ std::string reword_under_chords(std::string_view markup, std::string_view words)
         if (word == 0 || word > new_words.size() || new_words[word - 1] >= new_end) {
             return std::nullopt;
         }
-        const std::size_t start = new_words[word - 1];
-        std::size_t to = start;
-        while (to < start + (at - old_words[word - 1]) && to < after.size()
-               && !util::is_space(after[to])) {
-            ++to;
-        }
-        while (to > start && to < after.size()
-               && (static_cast<unsigned char>(after[to]) & 0xC0U) == 0x80U) {
-            --to;
-        }
-        return to;
+        return new_words[word - 1]
+            + util::utf8_prefix(util::split_ws(after)[word - 1], at - old_words[word - 1]).size();
     };
     std::vector<ChordMark> marks;
     for (const auto& mark : old.marks) {
