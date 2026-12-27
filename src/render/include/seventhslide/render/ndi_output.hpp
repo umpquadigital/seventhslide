@@ -49,14 +49,10 @@ namespace seventhslide::render {
  * the frame.
  *
  * Sound: given the Audio Mixer (``set_audio``), a live sender is one of the
- * mixer's sinks for its output and sends that output's mix beside the
- * pictures, as planar float at 48 kHz. The mixer's clock thread only copies
- * each block into a DriftBuffer; a thread of the sink's own sends a block
- * every 10 ms by the system clock, so a slow network never holds up the
- * mixer (and with it the headphones), and receivers get the sound evenly
- * however unevenly the Listen device asks for it. A runtime too old to send
- * audio streams pictures only. With video off (``set_video_enabled``) the
- * source carries the sound alone.
+ * mixer's sinks for its output. It sends that output's mix on a thread of its
+ * own (AudioPath), so a slow network never holds up the mixer. A runtime too
+ * old to send audio streams pictures only. With video off
+ * (``set_video_enabled``) the source carries the sound alone.
  *
  * Receivers are polled on a timer of the sink's own, so a source sending
  * sound alone still reports them.

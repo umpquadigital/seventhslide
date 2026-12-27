@@ -49,7 +49,6 @@ struct DestinationKindInfo {
 /// The kind's name in stored records and in QML: "display", "ndi", "bmd",
 /// "vcam", "srt", "window", "audio".
 [[nodiscard]] QString destination_kind_name(DestinationKind kind);
-/// The kind ``name`` names; nullopt for none.
 [[nodiscard]] std::optional<DestinationKind> destination_kind_from_name(const QString& name);
 /// Its sound plays on a sound device of its own, placed and delayed as its
 /// ``sound`` says: a sound device's (``target_key``), and a display's or

@@ -1,11 +1,8 @@
 #pragma once
 
-// One CSS color parser for every painter.
-//
-// Freeform documents and themes can carry functional notation -
-// ``rgba(255,255,255,0.08)`` - which ``QColor`` alone does not understand and
-// silently turns into an invalid color, i.e. nothing painted. This handles the
-// functional forms and delegates everything else to Qt.
+// One CSS color parser for every painter: it handles functional notation,
+// ``rgba(255,255,255,0.08)``, which ``QColor`` silently turns into an invalid
+// color, and delegates everything else to Qt.
 
 #include <QColor>
 

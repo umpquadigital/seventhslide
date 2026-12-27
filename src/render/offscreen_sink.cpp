@@ -271,11 +271,6 @@ void OffscreenSink::tick()
     in_flight_ = true;
     const QSize size = size_;
     const QColor letterbox = letterbox_color();
-    // Shared with every other destination on this output that asks for the same
-    // size and letterbox; the first one here composites, the rest are handed
-    // the same buffer. Deliberately not held in a member afterwards: a lasting
-    // shallow copy would make the presenter's next paint detach, which is
-    // exactly the buffer reuse we are here for.
     presenter_->request(*seat_, size, letterbox, view_, this,
                         [this, asked = Asked{run_, revision, changed, presenter_->is_fading(),
                                              size, letterbox.rgba(), view_}](

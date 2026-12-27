@@ -13,9 +13,7 @@
 // as the theme or deck was designed. Every path here (settled, a dissolve, a
 // moving change, a change during a change) walks that one order.
 //
-// Fade *state* (what is outgoing, how far along, when to snap) lives in
-// fade.hpp, which stays Qt-free and is shared the same way. This header is the
-// Qt side of a transition: the composite order.
+// Fade state (what is outgoing, how far along) is fade.hpp's.
 
 #include "seventhslide/layout/qt_font_faces.hpp"
 #include "seventhslide/render/background_painter.hpp"
@@ -193,10 +191,8 @@ void paint_layer_content(QPainter& painter,
  * ``target`` is reallocated only when its size or format does not already
  * match, so a destination that composites every tick stops paying for a fresh
  * buffer each time - at 4K that allocate-and-clear is around 6 ms on its own.
- *
- * Reuse is safe even if a caller keeps a shallow copy: QImage is
- * copy-on-write, so painting here detaches instead of corrupting it, at the
- * cost of a new buffer and a copy into it.
+ * If a shallow copy of it is held elsewhere, painting makes a new buffer and
+ * copies the old one into it.
  */
 void render_scene_presentation_into(QImage& target,
                                     const ScenePresentation& presentation,

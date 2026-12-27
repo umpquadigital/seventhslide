@@ -1,10 +1,7 @@
 #pragma once
 
-// Shared base for offscreen audience sinks (destinations that render into a
-// transport instead of onto a QScreen): v4l2loopback virtual cameras, NDI
-// senders, Blackmagic DeckLink cards and SRT streams; and sound devices, which
-// play their output's mix and draw nothing.
-// Transport specifics live in the subclass.
+// Shared base for destinations that render into a transport instead of onto a
+// QScreen, and for sound devices, which draw nothing.
 
 #include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/render/frame_rate.hpp"
@@ -75,7 +72,6 @@ public:
     [[nodiscard]] QString last_error() const { return last_error_; }
     [[nodiscard]] QSize output_size() const noexcept { return size_; }
 
-    /// Show ``frame`` (``ScenePresenter::present``).
     void present(scene::SharedSceneFrame frame);
     /// The presenter was given a new frame by its owner (a shared presenter):
     /// follow its canvas size and deliver.
@@ -132,7 +128,6 @@ public:
     /// default). A transport with a rate of its own (Blackmagic, whose video
     /// mode has one) keeps that. Takes effect at once on a live sink.
     void set_frame_rate(double rate);
-    /// What it was given (``set_frame_rate``).
     [[nodiscard]] double frame_rate() const noexcept { return frame_rate_; }
     /// How long a picture lasts on this sink as it runs.
     [[nodiscard]] std::chrono::nanoseconds period() const { return timer_->period(); }
@@ -242,7 +237,6 @@ private:
     /// stopped, started again or changed size or view meanwhile.
     void take_picture(const Asked& asked, QImage image);
 
-    /// ``solid_key`` is now ``solid``; a change is signalled.
     void set_solid_key(bool solid);
 
     /// The size to draw at for the full size ``full_size_``: the view's part

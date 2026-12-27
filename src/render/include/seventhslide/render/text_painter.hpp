@@ -1,7 +1,6 @@
 #pragma once
 
 // Text / overlay painter.
-// Runs with align / valign / clip / opacity; overlay boxes; basic chord cells.
 // Call in design-canvas coordinates (after canvas fit).
 //
 // Every text block (a text box, an overlay box, a clock) is one element: with

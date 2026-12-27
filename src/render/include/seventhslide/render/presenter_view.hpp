@@ -52,7 +52,6 @@ public:
     /// Show ``view``'s part of the output (all of it by default), kept in
     /// its shape inside the item. Taken as it is drawn (``as_drawn``).
     void set_view(const OutputView& view);
-    /// The view it shows (``set_view``).
     [[nodiscard]] const OutputView& view() const noexcept { return view_; }
 
     /// Show at most ``rate`` pictures a second (``is_frame_rate``; 30

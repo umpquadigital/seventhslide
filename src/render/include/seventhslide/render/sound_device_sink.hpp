@@ -1,9 +1,6 @@
 #pragma once
 
-// Sound device destination sink: an output's mix from the Audio Mixer on a
-// sound card or audio interface of its own (audio::DeviceSink), and no
-// picture: it is never given its output's presenter, and draws nothing.
-// The device is miniaudio's, inside audio::DeviceSink.
+// Sound device destination sink: an output's mix, and no picture.
 
 #include "seventhslide/render/offscreen_sink.hpp"
 

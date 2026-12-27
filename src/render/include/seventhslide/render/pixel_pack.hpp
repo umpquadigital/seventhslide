@@ -2,21 +2,13 @@
 
 // The pixel formats the offscreen sinks send, written from a composite.
 //
-// v4l2loopback wants YUYV - Y,U,Y,V in memory. DeckLink's bmdFormat8BitYUV
-// ('2vuy') wants UYVY - U,Y,V,Y. Limited-range maths in BT.601 or BT.709,
-// either byte order, so they are one loop with flags rather than encoders that
-// can drift apart. NDI and DeckLink's BGRA take Qt's ARGB32 bytes, its
-// ARGB32_Premultiplied bytes, or the picture over black.
-//
 // A picture with no alpha of its own is sent over black: what the compositor
 // paints is premultiplied, so a see-through pixel's colour is already its
 // share over black. (Qt's RGB32 copy would un-premultiply it, making a 50%
 // white pixel full white.)
 //
-// Each reads ARGB32_Premultiplied pictures, which is what the compositor
-// paints, as they are, and writes into memory the caller keeps, so a frame
-// costs no picture of its own. A picture in any other format is converted
-// first.
+// Pictures are read as the compositor paints them, ARGB32_Premultiplied; one
+// in any other format is converted first.
 
 #include <QByteArray>
 #include <QImage>
@@ -52,11 +44,11 @@ enum class YuvMatrix {
 }
 
 /**
- * Pack ``image``, over black, as 4:2:2 straight into caller memory.
+ * Pack ``image``, over black, as limited-range 4:2:2 straight into caller
+ * memory.
  *
- * ``dst_stride`` is bytes per destination row, which is why this exists: a
- * DeckLink frame buffer pads its rows (IDeckLinkVideoFrame::GetRowBytes) and
- * must be written in place rather than packed tight and copied again.
+ * ``dst_stride`` is bytes per destination row: a DeckLink frame buffer pads
+ * its rows.
  *
  * Width is forced even - 4:2:2 cannot carry an odd width. Returns false when
  * the image is unusable or ``dst_stride`` is too narrow for the row.
