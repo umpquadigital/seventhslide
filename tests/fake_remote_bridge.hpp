@@ -83,6 +83,7 @@ public:
                                                                {"book", q.book},
                                                                {"chapter", q.chapter},
                                                                {"tag", q.tag},
+                                                               {"offset", q.offset},
                                                                {"limit", q.limit}}})}};
     }
     void receive_upload(const std::string& upload, std::uint64_t offset, std::string bytes,
