@@ -1,7 +1,5 @@
 #include "seventhslide/build/title_slides.hpp"
 
-#include <algorithm>
-
 namespace seventhslide::build {
 
 bool should_show_title_upcoming(const theme::ResolvedTheme& theme) noexcept
@@ -17,15 +15,9 @@ void show_upcoming_on_title(LayoutResult& result, std::size_t group_index, bool 
             continue;
         }
         auto& title = groups[group_index];
-        // Keep the title line as this slide's own before the window below it
-        // is borrowed - it is what keeps the line pointing at this slide.
-        if (title.owner_line < 0 && !title.indices.empty()) {
-            title.owner_line = title.indices.front();
-        }
         title.indices = groups[j].indices;
-        const auto active = static_cast<std::size_t>(std::max(0, groups[j].active_count));
-        if (active_only && active < title.indices.size()) {
-            title.indices.resize(active);
+        if (active_only) {
+            title.indices.resize(static_cast<std::size_t>(groups[j].active_count));
         }
         title.active_count = 0;
         return;

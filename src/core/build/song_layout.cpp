@@ -945,9 +945,7 @@ std::vector<std::string> upcoming_lines(const LayoutResult& layout,
                 continue;
             }
             const auto& next = groups[g];
-            const auto own = std::min(static_cast<std::size_t>(std::max(0, next.active_count)),
-                                      next.indices.size());
-            for (std::size_t k = 0; k < own; ++k) {
+            for (std::size_t k = 0; k < static_cast<std::size_t>(next.active_count); ++k) {
                 if (const auto* ln = shown(next.indices[k])) {
                     out.push_back(ln->text);
                 }
@@ -965,13 +963,9 @@ std::vector<std::string> upcoming_lines(const LayoutResult& layout,
     for (int g = slide_index; g >= 0 && last_own < 0; --g) {
         const auto& here = groups[static_cast<std::size_t>(g)];
         if (here.is_title) {
-            last_own = here.owner_line >= 0 ? here.owner_line
-                       : here.indices.empty() ? -1
-                                              : here.indices.front();
-        } else if (here.active_count > 0 && !here.indices.empty()) {
-            const auto own =
-                std::min(static_cast<std::size_t>(here.active_count), here.indices.size());
-            last_own = here.indices[own - 1];
+            last_own = here.owner_line;
+        } else if (here.active_count > 0) {
+            last_own = here.indices[static_cast<std::size_t>(here.active_count) - 1];
         }
     }
     for (int i = last_own + 1;
@@ -987,9 +981,6 @@ int painted_line_height_px(const LayoutLine& line,
                            const theme::ResolvedTheme& theme,
                            layout::ITextMeasurer& measurer)
 {
-    if (line.is_title) {
-        return 0;
-    }
     const LineFace face(theme, LineLayoutCtx::base_type(theme), measurer);
     const double width = static_cast<double>(std::max(1, theme.song.width));
     if (!line.chords.items.empty()) {
