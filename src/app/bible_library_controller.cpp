@@ -46,14 +46,8 @@ void BibleLibraryController::attach(db::Database& db)
     ++generation_;
     // Once the open has settled, so whether this computer only views the
     // library, or joined it, is known.
-    QMetaObject::invokeMethod(
-        this,
-        [this, generation = generation_] {
-            if (generation == generation_) {
-                take_shipped_bibles();
-            }
-        },
-        Qt::QueuedConnection);
+    QMetaObject::invokeMethod(this, &BibleLibraryController::take_shipped_bibles,
+                              Qt::QueuedConnection);
 }
 
 void BibleLibraryController::detach()
@@ -128,7 +122,7 @@ void BibleLibraryController::list_bibles(const std::vector<model::Bible>& all)
 
 void BibleLibraryController::take_shipped_bibles()
 {
-    if (!bible_repo_ || db_ == nullptr || db_->is_memory() || !may_write() || !may_take_shipped()
+    if (!bible_repo_ || db_->is_memory() || !may_write() || !may_take_shipped()
         || (bible_take_ && !bible_take_->closed())
         || !has_shipped_bibles(shipped_bibles_dir_)) {
         return;
@@ -146,17 +140,19 @@ void BibleLibraryController::take_shipped_bibles()
     bible_take_ = take;
     // The checks above hold while the take is open: attach and detach stop
     // it, and so does recheck_taking_bibles once they no longer hold.
-    workers_.start([this, take, database = db_->path(), dir = shipped_bibles_dir_,
-                    generation = generation_] {
-        const auto took = [this, generation] {
+    workers_.start([this, take, database = db_->path(), dir = shipped_bibles_dir_] {
+        const auto took = [this] {
             QMetaObject::invokeMethod(
-                this, [this, generation] { took_shipped_bible(generation); },
+                this,
+                [this] {
+                    refresh_bibles();
+                    recheck_taking_bibles();
+                },
                 Qt::QueuedConnection);
         };
         if (!take->closed()) {
             (void)take_shipped_bibles_into(database, read_shipped_bibles(dir), *take, took);
         }
-        took();
     });
 }
 
@@ -188,16 +184,6 @@ bool BibleLibraryController::taking_bibles() const
     return (bible_take_ && bible_take_->holding())
            || std::ranges::any_of(bible_imports_,
                                   [](const auto& write) { return write->holding(); });
-}
-
-void BibleLibraryController::took_shipped_bible(std::uint64_t generation)
-{
-    // For a library that has gone: the next one reads its own.
-    if (generation != generation_) {
-        return;
-    }
-    refresh_bibles();
-    recheck_taking_bibles();
 }
 
 bool BibleLibraryController::selectBible(qint64 bible_id)
@@ -341,7 +327,7 @@ struct BibleImported {
 qint64 BibleLibraryController::importBible(const QString& local_path)
 {
     const qint64 id = ++last_request_;
-    if (!bible_repo_ || db_ == nullptr) {
+    if (!bible_repo_) {
         return refuse_bible(id, refusal::no_library());
     }
     if (!may_write()) {
