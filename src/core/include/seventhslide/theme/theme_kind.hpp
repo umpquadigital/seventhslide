@@ -5,8 +5,8 @@
 // background themes. Everything that asks what belongs to a kind - which
 // design contexts, which settings, what a thumbnail shows - asks here.
 
-#include "seventhslide/theme/theme_category.hpp"
 #include "seventhslide/theme/theme_elements.hpp"
+#include "seventhslide/theme/theme_picks.hpp"
 
 #include <optional>
 #include <span>
@@ -44,6 +44,11 @@ inline constexpr ThemeKind k_theme_kinds[] = {
         return ThemeKind::Media;
     }
     return ThemeKind::Song;
+}
+
+[[nodiscard]] constexpr ThemeKind kind_of(const PickSlot& slot) noexcept
+{
+    return slot.field == ThemeField::Bg ? ThemeKind::Bg : text_kind_of(slot.category);
 }
 
 /// The design contexts a theme of ``kind`` holds, in the designer's order;
