@@ -59,9 +59,8 @@ public:
     /// the fields ``fades`` sets on each, ``model::set_service_audio_fades``);
     /// an empty object sets none, leaving each output's own.
     void set_service_audio_fades(std::int64_t id, const nlohmann::json& fades);
-    /// ``iso`` is local ``yyyy-MM-ddTHH:mm:ss``; empty for no date. Throws if
-    /// unparseable.
-    void set_service_at(std::int64_t id, std::string_view iso);
+    /// ``at`` is as ``service_at_from_text`` gives it: empty for no date.
+    void set_service_at(std::int64_t id, std::string_view at);
     /// Replace the service's tags (normalize_service_tags).
     void set_service_tags(std::int64_t id, const std::vector<std::string>& tags);
     /// Its items and its own timers go with it (their foreign keys cascade).

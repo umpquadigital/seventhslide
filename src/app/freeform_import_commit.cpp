@@ -601,8 +601,7 @@ private:
         }
         // Set even when the package has none: a new service is dated now. What
         // cannot be read as a date is none.
-        services_.set_service_at(service_id_,
-                                 db::service_at_from_text(r.service_at) ? r.service_at : std::string());
+        services_.set_service_at(service_id_, db::service_at_from_text(r.service_at).value_or(""));
         if (!plan_.audio_fades.empty()) {
             services_.set_service_audio_fades(service_id_, plan_.audio_fades);
         }
