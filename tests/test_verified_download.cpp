@@ -58,6 +58,8 @@ struct Fixture {
     std::pair<Outcome, QString> run(VerifiedDownload& download)
     {
         QSignalSpy finished(&download, &VerifiedDownload::finished);
+        QSignalSpy progress(&download, &VerifiedDownload::progress);
+        QObject::connect(&download, &VerifiedDownload::finished, &network, [&] { progress.clear(); });
         download.start();
         if (finished.isEmpty()) {
             REQUIRE(finished.wait(10000));
@@ -65,6 +67,7 @@ struct Fixture {
         // Said once: nothing more comes.
         QCoreApplication::processEvents();
         REQUIRE(finished.size() == 1);
+        CHECK(progress.isEmpty());
         return {finished[0][0].value<Outcome>(), finished[0][1].toString()};
     }
 };
@@ -109,6 +112,8 @@ TEST_CASE("A download over HTTP is stopped as soon as it is longer than allowed"
     seventhslide::test::HttpStub server(
         "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nnot the build");
     server.keep_open = true;
+    // Qt tells of progress only 100 ms after the request.
+    server.delay = std::chrono::milliseconds(150);
     auto spec = f.spec("tool", seventhslide::crypto::sha256_hex("not the build"));
     spec.request = QNetworkRequest(server.url());
     spec.max_bytes = 4;

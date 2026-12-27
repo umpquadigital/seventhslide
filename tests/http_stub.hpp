@@ -11,8 +11,10 @@
 #include <QString>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QTimer>
 #include <QUrl>
 
+#include <chrono>
 #include <utility>
 
 namespace seventhslide::test {
@@ -38,10 +40,12 @@ public:
                                      if (!answered && !response_.isEmpty()
                                          && asked.contains("\r\n\r\n")) {
                                          answered = true;
-                                         socket->write(response_);
-                                         if (!keep_open) {
-                                             socket->disconnectFromHost();
-                                         }
+                                         QTimer::singleShot(delay, socket, [this, socket] {
+                                             socket->write(response_);
+                                             if (!keep_open) {
+                                                 socket->disconnectFromHost();
+                                             }
+                                         });
                                      }
                                  });
             }
@@ -59,6 +63,8 @@ public:
     /// Set: the connection stays open after ``response``, as when more of it
     /// is still to come.
     bool keep_open = false;
+    /// How long it takes to answer.
+    std::chrono::milliseconds delay{0};
     /// What it was asked, each request after the one before.
     QByteArray request;
 

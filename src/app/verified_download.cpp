@@ -87,6 +87,8 @@ void VerifiedDownload::on_done()
         return;
     }
     reply_ = nullptr;
+    // Stopped from its own readyRead, it still tells the progress of that read.
+    reply->disconnect(this);
     reply->deleteLater();
     // What arrived after the last readyRead.
     if (!stopped_by_us_ && reply->error() == QNetworkReply::NoError && reply->bytesAvailable() > 0) {
