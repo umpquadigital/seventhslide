@@ -601,7 +601,6 @@ TEST_CASE("Every theme body option keeps its value through every path", "[theme]
 
         // The box the theme paints with has it (an Upcoming box paints as
         // an element of its own, with the body it keeps).
-        set.canvas = small;
         style = {{std::string(k_elements_key), set.to_json()}};
         const auto theme = resolve_styles(style, {}, small);
         const BodyOptions& painted =

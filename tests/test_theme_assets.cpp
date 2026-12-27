@@ -75,12 +75,6 @@ void give_background(ThemeController& themes, const QString& theme_id, const fs:
     REQUIRE(wait_for_upload(themes, themes.upload_asset(output, theme_id, k_bg, url_of(src))).isEmpty());
 }
 
-fs::path owned_file(const fs::path& media_root, const QString& url)
-{
-    return seventhslide::theme::theme_assets_dir(media_root)
-           / fs::path(url.toStdString()).filename();
-}
-
 /// The background picture theme ``theme_id`` of ``output`` has in the
 /// outputs as saved; nothing when the saved outputs have no such theme.
 std::optional<std::string> stored_bg_image(SessionFacade& facade,
@@ -109,13 +103,23 @@ void set_outputs_aside(SessionFacade& facade, bool aside)
                    : "ALTER TABLE outputs_aside RENAME TO outputs");
 }
 
+/// A library on disk, its themes and the folder of their files.
+struct ThemeAssets {
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade{dir.path};
+    ThemeController& themes = *facade.library_show().themes();
+    const fs::path assets = seventhslide::theme::theme_assets_dir(facade.media_root());
+
+    [[nodiscard]] fs::path owned_file(const QString& url) const
+    {
+        return assets / fs::path(url.toStdString()).filename();
+    }
+};
+
 }  // namespace
 
-TEST_CASE("A theme background upload copies off the GUI thread", "[app][theme][import]")
+TEST_CASE_METHOD(ThemeAssets, "A theme background upload copies off the GUI thread", "[app][theme][import]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    auto& themes = *facade.library_show().themes();
     const auto theme_id = first_bg_theme(themes);
     const auto before = bg_image(themes, theme_id);
     const auto src = dir.path / "loop.png";
@@ -131,17 +135,15 @@ TEST_CASE("A theme background upload copies off the GUI thread", "[app][theme][i
     REQUIRE(wait_for_upload(themes, id).isEmpty());
     const auto url = bg_image(themes, theme_id);
     REQUIRE(url.startsWith(QStringLiteral("/static/theme_backgrounds/")));
-    REQUIRE(fs::file_size(owned_file(facade.media_root(), url)) == 2u * 1024u * 1024u);
+    REQUIRE(fs::file_size(owned_file(url)) == 2u * 1024u * 1024u);
     REQUIRE_FALSE(themes.copyingAsset());
     // Only the owned file: no staging file left behind.
-    REQUIRE(files_in(seventhslide::theme::theme_assets_dir(facade.media_root())).size() == 1);
+    REQUIRE(files_in(assets).size() == 1);
 }
 
-TEST_CASE("An upload refused before copying still reports from the event loop", "[app][theme][import]")
+TEST_CASE_METHOD(ThemeAssets, "An upload refused before copying still reports from the event loop",
+                 "[app][theme][import]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    auto& themes = *facade.library_show().themes();
     QSignalSpy finished(&themes, &ThemeController::assetUploadFinished);
 
     const auto bad_slot = themes.upload_asset(k_output, first_bg_theme(themes),
@@ -169,11 +171,8 @@ TEST_CASE("An upload refused before copying still reports from the event loop", 
     REQUIRE(error_of(no_file) == QStringLiteral("“missing.png”: the file could not be found."));
 }
 
-TEST_CASE("An upload to a theme deleted while it copied leaves nothing", "[app][theme][import]")
+TEST_CASE_METHOD(ThemeAssets, "An upload to a theme deleted while it copied leaves nothing", "[app][theme][import]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    auto& themes = *facade.library_show().themes();
     const auto theme_id = new_bg_theme(themes, QStringLiteral("Doomed"));
     const auto src = dir.path / "bg.png";
     write_filler_file(src, 1000, 'b');
@@ -182,7 +181,7 @@ TEST_CASE("An upload to a theme deleted while it copied leaves nothing", "[app][
     REQUIRE(themes.remove(k_output, k_bg, theme_id).isEmpty());
 
     REQUIRE(wait_for_upload(themes, id) == refusal::theme_gone());
-    REQUIRE(files_in(seventhslide::theme::theme_assets_dir(facade.media_root())).empty());
+    REQUIRE(files_in(assets).empty());
 }
 
 TEST_CASE("Switching library stops a theme background upload", "[app][theme][import]")
@@ -205,11 +204,8 @@ TEST_CASE("Switching library stops a theme background upload", "[app][theme][imp
     REQUIRE_FALSE(themes.copyingAsset());
 }
 
-TEST_CASE("A duplicated theme gets its own background file at once", "[app][theme][import]")
+TEST_CASE_METHOD(ThemeAssets, "A duplicated theme gets its own background file at once", "[app][theme][import]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    auto& themes = *facade.library_show().themes();
     const auto original = first_bg_theme(themes);
     give_background(themes, original, dir.path / "bg.png", 4u * 1024u * 1024u);
     const auto original_url = bg_image(themes, original);
@@ -223,28 +219,25 @@ TEST_CASE("A duplicated theme gets its own background file at once", "[app][them
     const auto copy_url = bg_image(themes, copy_id);
     REQUIRE(copy_url.startsWith(QStringLiteral("/static/theme_backgrounds/")));
     REQUIRE(copy_url != original_url);
-    const auto copy_file = owned_file(facade.media_root(), copy_url);
+    const auto copy_file = owned_file(copy_url);
     REQUIRE(fs::file_size(copy_file) == 4u * 1024u * 1024u);
 
     // Deleting the original leaves the copy's background in place.
     REQUIRE(themes.remove(k_output, k_bg, original).isEmpty());
-    REQUIRE_FALSE(fs::exists(owned_file(facade.media_root(), original_url)));
+    REQUIRE_FALSE(fs::exists(owned_file(original_url)));
     REQUIRE(fs::file_size(copy_file) == 4u * 1024u * 1024u);
 }
 
-TEST_CASE("A theme waits for a background it would share that is on its way",
-          "[app][theme][import]")
+TEST_CASE_METHOD(ThemeAssets, "A theme waits for a background it would share that is on its way",
+                 "[app][theme][import]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    auto& themes = *facade.library_show().themes();
     const auto original = first_bg_theme(themes);
     give_background(themes, original, dir.path / "bg.png", 1024);
     const auto original_url = bg_image(themes, original);
     const auto plain = new_bg_theme(themes, QStringLiteral("Plain"));
 
     // The original's row came from another computer ahead of its file.
-    const auto file = owned_file(facade.media_root(), original_url);
+    const auto file = owned_file(original_url);
     const auto aside = dir.path / "aside.png";
     fs::rename(file, aside);
     const auto path = "theme_backgrounds/" + file.filename().string();
@@ -287,16 +280,13 @@ TEST_CASE("A theme waits for a background it would share that is on its way",
     CHECK(later_url != original_url);
 }
 
-TEST_CASE("A deleted background theme's files go only once the outputs are saved",
-          "[app][theme][import]")
+TEST_CASE_METHOD(ThemeAssets, "A deleted background theme's files go only once the outputs are saved",
+                 "[app][theme][import]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    auto& themes = *facade.library_show().themes();
     const auto theme_id = new_bg_theme(themes, QStringLiteral("Doomed"));
     give_background(themes, theme_id, dir.path / "bg.png", 1000);
     const auto url = bg_image(themes, theme_id);
-    const auto file = owned_file(facade.media_root(), url);
+    const auto file = owned_file(url);
     REQUIRE(fs::is_regular_file(file));
     QSignalSpy rebuilt(&themes, &ThemeController::outputsEdited);
 
@@ -317,18 +307,14 @@ TEST_CASE("A deleted background theme's files go only once the outputs are saved
     CHECK(rebuilt.count() == 1);
 }
 
-TEST_CASE("A theme's replaced picture goes only once the outputs are saved",
-          "[app][theme][import]")
+TEST_CASE_METHOD(ThemeAssets, "A theme's replaced picture goes only once the outputs are saved",
+                 "[app][theme][import]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    auto& themes = *facade.library_show().themes();
     const auto theme_id = new_bg_theme(themes, QStringLiteral("Pictured"));
     give_background(themes, theme_id, dir.path / "first.png", 1000);
     const auto url = bg_image(themes, theme_id);
-    const auto file = owned_file(facade.media_root(), url);
+    const auto file = owned_file(url);
     REQUIRE(fs::is_regular_file(file));
-    const auto assets = seventhslide::theme::theme_assets_dir(facade.media_root());
     const auto files_before = files_in(assets).size();
     const auto second = dir.path / "second.png";
     write_filler_file(second, 2000, 'b');
@@ -352,27 +338,23 @@ TEST_CASE("A theme's replaced picture goes only once the outputs are saved",
     give_background(themes, theme_id, second, 2000);
     const auto replaced = bg_image(themes, theme_id);
     CHECK(replaced != url);
-    CHECK(fs::file_size(owned_file(facade.media_root(), replaced)) == 2000);
+    CHECK(fs::file_size(owned_file(replaced)) == 2000);
     CHECK_FALSE(fs::exists(file));
     CHECK(stored_bg_image(facade, k_output, theme_id) == replaced.toStdString());
     CHECK(rebuilt.count() == 1);
 }
 
-TEST_CASE("A theme's background changed by an edit goes only once the outputs are saved",
-          "[app][theme][import]")
+TEST_CASE_METHOD(ThemeAssets, "A theme's background changed by an edit goes only once the outputs are saved",
+                 "[app][theme][import]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    auto& themes = *facade.library_show().themes();
     // Two themes, each with a picture of its own.
     const auto edited = new_bg_theme(themes, QStringLiteral("Edited"));
     give_background(themes, edited, dir.path / "Edited.png", 1000);
     const auto other = new_bg_theme(themes, QStringLiteral("Other"));
     give_background(themes, other, dir.path / "Other.png", 2000);
     const auto url = bg_image(themes, edited);
-    const auto file = owned_file(facade.media_root(), url);
-    const auto other_file = owned_file(facade.media_root(), bg_image(themes, other));
-    const auto assets = seventhslide::theme::theme_assets_dir(facade.media_root());
+    const auto file = owned_file(url);
+    const auto other_file = owned_file(bg_image(themes, other));
     const auto files_before = files_in(assets).size();
     // The edit points it at the other theme's picture, which it gets a file
     // of its own for; its own picture is then no longer named.
@@ -400,21 +382,17 @@ TEST_CASE("A theme's background changed by an edit goes only once the outputs ar
     REQUIRE(edit().isEmpty());
     const auto now = bg_image(themes, edited);
     CHECK(now != url);
-    CHECK(fs::file_size(owned_file(facade.media_root(), now)) == 2000);
+    CHECK(fs::file_size(owned_file(now)) == 2000);
     CHECK_FALSE(fs::exists(file));
     CHECK(fs::file_size(other_file) == 2000);
     CHECK(stored_bg_image(facade, k_output, edited) == now.toStdString());
     CHECK(rebuilt.count() == 1);
 }
 
-TEST_CASE("A theme made while the outputs cannot be saved leaves no file", "[app][theme][import]")
+TEST_CASE_METHOD(ThemeAssets, "A theme made while the outputs cannot be saved leaves no file", "[app][theme][import]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    auto& themes = *facade.library_show().themes();
     const auto original = first_bg_theme(themes);
     give_background(themes, original, dir.path / "bg.png", 1000);
-    const auto assets = seventhslide::theme::theme_assets_dir(facade.media_root());
     const auto files_before = files_in(assets).size();
     const auto themes_before = themes.list(k_output, k_bg).size();
 
@@ -427,12 +405,9 @@ TEST_CASE("A theme made while the outputs cannot be saved leaves no file", "[app
     CHECK(files_in(assets).size() == files_before);
 }
 
-TEST_CASE("A deleted output's theme files go only once the outputs are saved",
-          "[app][theme][import]")
+TEST_CASE_METHOD(ThemeAssets, "A deleted output's theme files go only once the outputs are saved",
+                 "[app][theme][import]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    auto& themes = *facade.library_show().themes();
     auto& settings = *facade.library_show().outputSettings();
     const auto stage =
         settings.createOutput(QStringLiteral("Stage")).value(QStringLiteral("name")).toString();
@@ -440,7 +415,7 @@ TEST_CASE("A deleted output's theme files go only once the outputs are saved",
     const auto theme_id = new_bg_theme(themes, QStringLiteral("Stage picture"), stage);
     give_background(themes, theme_id, dir.path / "bg.png", 1000, stage);
     const auto url = bg_image(themes, theme_id, stage);
-    const auto file = owned_file(facade.media_root(), url);
+    const auto file = owned_file(url);
     REQUIRE(fs::is_regular_file(file));
     QSignalSpy rebuilt(&settings, &OutputSettingsController::outputsEdited);
 
