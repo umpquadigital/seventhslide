@@ -48,6 +48,8 @@ AppDialog {
         root.advanceMs = Number(kept.advanceMs)
         root.ending = kept.loop ? 1 : kept.playNext ? 2 : 0
         root.open = true
+        nameField.focusInput()
+        nameField.selectAll()
     }
 
     onAccepted: {
@@ -60,18 +62,6 @@ AppDialog {
         const err = root.show.rundown.setDivider(root.itemId, root.name.trim(), section)
         if (err.length)
             root.failed(err)
-    }
-
-    onOpenChanged: {
-        if (root.open)
-            Qt.callLater(root._takeFieldFocus)
-    }
-    /// After AppDialog's own grab, which runs in the same frame.
-    function _takeFieldFocus() {
-        if (!root.open)
-            return
-        nameField.focusInput()
-        nameField.selectAll()
     }
 
     GroupList {

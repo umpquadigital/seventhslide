@@ -48,7 +48,6 @@ Item {
     function beginPanelDrag(id, title) {
         area.dragId = id
         area.dragTitle = title
-        area.dropTarget = null
     }
 
     /// The side of a ``width`` by ``height`` rectangle that a point at ``x``,
@@ -149,8 +148,7 @@ Item {
             height: !split.line ? 0 : (split.vertical ? split.line.height : split.grab)
 
             Rectangle {
-                x: split.vertical ? Math.floor(split.grab / 2) : 0
-                y: split.vertical ? 0 : Math.floor(split.grab / 2)
+                anchors.centerIn: parent
                 width: split.vertical ? 1 : parent.width
                 height: split.vertical ? parent.height : 1
                 // Lit only in Edit Mode; otherwise the cursor alone says it drags.
@@ -165,30 +163,23 @@ Item {
                 preventStealing: true
                 cursorShape: split.vertical ? Qt.SplitHCursor : Qt.SplitVCursor
                 property real startPointer: 0
-                property int startBefore: 0
-                property int total: 0
-                property int least: 0
-                property int most: 0
+                property var pressedLine: null
 
                 onPressed: function (mouse) {
                     const p = handle.mapToItem(area, mouse.x, mouse.y)
-                    const l = split.line
                     handle.startPointer = split.vertical ? p.x : p.y
-                    handle.startBefore = (split.vertical ? l.x : l.y) - l.start
-                    handle.total = l.total
-                    handle.least = l.min
-                    handle.most = l.max
+                    handle.pressedLine = split.line
                 }
                 onPositionChanged: function (mouse) {
                     if (!pressed)
                         return
                     const p = handle.mapToItem(area, mouse.x, mouse.y)
                     const moved = (split.vertical ? p.x : p.y) - handle.startPointer
-                    const before = Math.max(handle.least,
-                                            Math.min(handle.most, handle.startBefore + moved))
+                    const line = handle.pressedLine
+                    const at = (split.vertical ? line.x : line.y) - line.start + moved
+                    const before = Math.max(line.min, Math.min(line.max, at))
                     area.layout.resizeLine(split.modelData.path, split.modelData.before,
-                                           split.modelData.after, Math.round(before),
-                                           handle.total)
+                                           split.modelData.after, Math.round(before), line.total)
                 }
             }
         }

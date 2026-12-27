@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
+import "../js/Reorder.js" as Reorder
 
 // What else a rundown row does as it is played: each action plays another
 // item or section, or clears a stack.
@@ -71,10 +72,7 @@ AppDialog {
 
     /// Move the picked action ``step`` rows (-1 up, 1 down).
     function movePicked(step) {
-        const next = root.draft.slice()
-        const moved = next.splice(root.picked, 1)[0]
-        next.splice(root.picked + step, 0, moved)
-        root.draft = next
+        root.draft = Reorder.moved(root.draft, root.picked, root.picked + step)
         root.pick(root.picked + step)
     }
 
