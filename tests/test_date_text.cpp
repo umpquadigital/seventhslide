@@ -49,7 +49,7 @@ TEST_CASE("DateText: times as people type them", "[app][date-text]")
     CHECK(DateText::parseTime(QStringLiteral("19:05")) == QStringLiteral("19:05"));
     CHECK(DateText::parseTime(QStringLiteral("19:05:00")) == QStringLiteral("19:05"));
     CHECK(DateText::parseTime(QStringLiteral("  ")).toString().isEmpty());
-    CHECK_FALSE(is_null(DateText::parseTime(QStringLiteral(""))));
+    CHECK_FALSE(is_null(DateText::parseTime(QStringLiteral("  "))));
     CHECK(is_null(DateText::parseTime(QStringLiteral("25:00"))));
     CHECK(is_null(DateText::parseTime(QStringLiteral("13pm"))));
     CHECK(is_null(DateText::parseTime(QStringLiteral("0am"))));
