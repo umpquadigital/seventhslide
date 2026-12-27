@@ -1,8 +1,9 @@
 #pragma once
 
 // Session - the live presentation command API.
-// Owns N StackRuntimes composited per output, and what the operator does to
-// each output's picture (blank / freeze), and which outputs are on.
+// Owns the stacks composited per output, the open service's rows, what the
+// operator does to each output's picture (blank / freeze), and which outputs
+// are on.
 
 #include "seventhslide/layout/text_measurer.hpp"
 #include "seventhslide/model/action.hpp"
@@ -44,12 +45,6 @@ enum class Land {
 /// Whether a row played runs its actions (model::Action).
 enum class Actions { Run, Skip };
 
-/**
- * Explicit live session - the Sunday-capable command surface for QML / remote.
- *
- * Owns outputs, stack runtimes, and the open service rundown. Does not own a
- * global singleton, HTTP, or DB connections.
- */
 class Session {
 public:
     explicit Session(layout::ITextMeasurer& measurer);

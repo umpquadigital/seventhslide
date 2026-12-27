@@ -336,10 +336,6 @@ struct StackDisplay {
  * One stack: what it shows live (``program``) and, when Preview is on for it,
  * what is cued beside it (``preview``). Both sides carry the stack's id; a
  * runtime does not know which side it is on.
- *
- * Code that walks the stacks says which side it means: ``program`` for what
- * the outputs show, plays and sounds, and both (``Session::for_every_side``)
- * for what follows content wherever it is (a rebuild, an edit, a clear).
  */
 struct Stack {
     StackRuntime program;
