@@ -50,8 +50,7 @@ def problems_in(rel: str, text: str) -> list[str]:
 
 def main() -> int:
     problems = []
-    workflows = sorted(p for p in (ROOT / ".github" / "workflows").glob("*")
-                       if p.suffix in (".yml", ".yaml"))
+    workflows = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
     actions = sorted((ROOT / ".github" / "actions").glob("*/action.y*ml"))
     for path in workflows + actions:
         rel = path.relative_to(ROOT).as_posix()

@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import functools
 import json
-import re
 import sys
 
 from _check import ROOT, line_of, report
@@ -75,12 +74,6 @@ def field_rows(fields: list[dict], path: str = "") -> list[list[str]]:
     return rows
 
 
-def anchor(heading: str) -> str:
-    """The link to a heading, as GitHub makes it: in lower case, with spaces
-    as hyphens and other punctuation dropped (``item.live`` is ``#itemlive``)."""
-    return "#" + re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
-
-
 def entries_part(schema: dict, key: str) -> str:
     """Each of the schema's ``key`` (sections, events) under a heading: what
     it is, and its fields. One with the fields of an
@@ -92,7 +85,9 @@ def entries_part(schema: dict, key: str) -> str:
         lines += [f"### `{name}`", "", entry["description"]]
         same = next((other for known, other in seen if known == fields), None)
         if same:
-            lines += ["", f"Fields: those of [`{same}`]({anchor(same)})."]
+            # The heading's link, as GitHub makes it: item.live is #itemlive.
+            link = "#" + same.lower().replace(".", "")
+            lines += ["", f"Fields: those of [`{same}`]({link})."]
         else:
             seen.append((fields, name))
             lines += table(["Field", "Type", "Meaning"], field_rows(fields))
