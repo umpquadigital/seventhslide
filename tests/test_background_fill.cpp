@@ -26,12 +26,14 @@ TEST_CASE("background_fill_from_style reads theme fill keys", "[layout][bg]")
 
     const nlohmann::json video = {
         {"background_type", "video"},
+        {"background_color", "#102030"},
         {"background_video", "/static/theme_backgrounds/loop.mp4"},
     };
     const auto v = background_fill_from_style(video);
     REQUIRE(v.has_value());
     REQUIRE(v->type == BackgroundType::Video);
     REQUIRE(v->video == "/static/theme_backgrounds/loop.mp4");
+    REQUIRE(v->color == "#102030");
     REQUIRE(v->video_loop_fade_ms == 0);
 }
 

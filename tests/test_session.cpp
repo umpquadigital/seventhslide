@@ -450,7 +450,6 @@ TEST_CASE("Session copyright + indicator chrome", "[session]")
     REQUIRE_FALSE(frames.empty());
     REQUIRE(frames[0].mode == seventhslide::scene::SceneMode::Song);
     REQUIRE(element_text(frames[0], "te_copyright").find("Writer") != std::string::npos);
-    REQUIRE_FALSE(element_text(frames[0], "te_indicator").empty());
     REQUIRE(element_text(frames[0], "te_indicator").find("V1") != std::string::npos);
 
     session.clear_all_stacks();
@@ -632,6 +631,7 @@ TEST_CASE("Session play_freeform simple two outputs", "[session][freeform]")
     auto frames = session.scene_frames();
     REQUIRE(frames.size() == 3);
     REQUIRE(frames[0].mode == seventhslide::scene::SceneMode::Freeform);
+    REQUIRE_FALSE(frames[0].text.has_value());
     REQUIRE_FALSE(frames[0].objects.empty());
     REQUIRE(seventhslide::model::plain_text(frames[0].objects[0].text->lines[0]) == "Sunday Worship");
     REQUIRE(frames[1].objects.empty());

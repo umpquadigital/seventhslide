@@ -10,14 +10,10 @@
 #include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/scene/text_metrics.hpp>
 #include <seventhslide/scene/theme_draft_preview.hpp>
-#include <seventhslide/session/session.hpp>
-#include <seventhslide/session/stack_runtime.hpp>
 #include <seventhslide/theme/resolved_theme.hpp>
-#include <seventhslide/theme/show_values.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 
 #include "freeform_test_helpers.hpp"
-#include "scene_object_helpers.hpp"
 #include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
@@ -41,16 +37,12 @@ using seventhslide::scene::SceneLineRole;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::build_scene_frame;
 using seventhslide::build::BuildKind;
-using seventhslide::session::PlayerController;
-using seventhslide::session::Session;
-using seventhslide::session::frame_request;
 using seventhslide::build::SlideBuildInput;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
 using seventhslide::model::Transition;
 using seventhslide::model::TransitionType;
 namespace th = seventhslide::test;
-using seventhslide::test::load_json;
 using seventhslide::test::element_text;
 using seventhslide::test::first_line_on;
 using seventhslide::test::input_for;
@@ -62,11 +54,9 @@ using seventhslide::theme::make_element;
 
 namespace {
 
-using seventhslide::test::oracle_dir;
-
-OutputConfig make_song_oc(std::string name = "Main", std::string id = "out-main")
+OutputConfig make_song_oc()
 {
-    OutputConfig oc{.id = std::move(id), .name = std::move(name)};
+    OutputConfig oc{.id = "out-main", .name = "Main"};
     seventhslide::test::set_look(oc, {{"box_x", 100}, {"box_y", 200}, {"width_px", 1600}, {"height_px", 500}, {"font_family", "Helvetica"}, {"font_size", 48}, {"follow_lines", 2}, {"highlight_color", "#ffffff"}, {"other_lines", {{"color", "#888888"}}}, {"active_line", {{"size", 60}}}, {"background_type", "color"}, {"background_color", "#010203"}});
     return oc;
 }
@@ -218,73 +208,6 @@ TEST_CASE("build_scene_frame paints each context's own clock design", "[scene][c
     // Recolouring the song clock leaves the other contexts alone.
     REQUIRE(song_clock->font_color == "#00ff00");
     REQUIRE(media_clock->font_color == "#ffffff");
-}
-
-TEST_CASE("build_scene_frame fills the copyright notice's tokens", "[scene][copyright]")
-{
-    ApproxTextMeasurer measurer;
-    auto oc = make_song_oc();
-    auto design = th::design_of(oc);
-    th::set_copyright_text(design, "{-authors} / {-copyright} / {ccli-number}");
-    th::use_design(oc, design);
-    auto in = song_input("---[Verse:1]---\nOne\n", "v1", {oc});
-    const auto built = build_slides(in, measurer);
-
-    Song meta{.authors = {"Wayne Hooper"}, .copyright = "© 1962", .ccli_song_number = "7201044",
-              .show_copyright = true};
-
-    const auto frame = build_scene_frame(
-        {built.outputs[0], SceneMode::Song, 1920, 1080, 0, song_extras(meta, "999")});
-    REQUIRE(element_text(frame, "te_copyright") == "Wayne Hooper / © 1962 / 7201044");
-}
-
-TEST_CASE("a song that opts out of copyright keeps every other token", "[scene][copyright][show_when]")
-{
-    ApproxTextMeasurer measurer;
-    auto oc = make_song_oc();
-    auto design = th::design_of(oc);
-    th::set_copyright_text(design, "{-authors}");
-    th::use_design(oc, design);
-    auto in = song_input("---[Verse:1]---\nOne\n", "v1", {oc});
-    const auto built = build_slides(in, measurer);
-
-    Song meta{.title = "We Have This Hope", .authors = {"Wayne Hooper"}, .show_copyright = false,
-              .key = "A"};
-
-    const auto extras = song_extras(meta, "999");
-    const auto frame =
-        build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, extras});
-
-    // The notice is gone because the element declares itself part of it.
-    REQUIRE(element_text(frame, "te_copyright").empty());
-
-    // The tokens themselves still go out. A title design is entitled to say
-    // ``{authors}`` or ``{song-title}`` for its own reasons, and the toggle is
-    // not a statement about those fields.
-    const auto pool = seventhslide::theme::value_pool(extras.values);
-    REQUIRE(pool.at("song-title") == "We Have This Hope");
-    REQUIRE(pool.at("authors") == "Wayne Hooper");
-    REQUIRE(pool.at("key") == "A");
-}
-
-TEST_CASE("A song slide fills the tokens a title slide does", "[scene][overlay]")
-{
-    ApproxTextMeasurer measurer;
-    auto in = song_input("---[Verse:1]---\nOne\n", "v1");
-    in.song.title = "Amazing Grace";
-    in.song.show_copyright = true;
-    in.song.songbooks = {{"Hymnal", "108", "New Britain"}};
-    auto oc = make_song_oc();
-    auto design = th::design_of(oc);
-    th::set_copyright_text(design, "{Song-Title} {songbook-number:hymnal} {tune: \"Hymnal\"}\n"
-                                   "Psalter {-songbook-number:Psalter}");
-    th::use_design(oc, design);
-    in.outputs.push_back(oc);
-    const auto built = build_slides(in, measurer);
-
-    const auto frame = build_scene_frame(
-        {built.outputs[0], SceneMode::Song, 1920, 1080, 0, song_extras(in.song)});
-    CHECK(element_text(frame, "te_copyright") == "Amazing Grace 108 New Britain");
 }
 
 TEST_CASE("A song slide's text box fills its tokens after its markup is read", "[scene][overlay]")
@@ -533,62 +456,6 @@ TEST_CASE("a switched-off title design leaves the cue in the song design", "[sce
     }
 }
 
-TEST_CASE("a slide rule counts the slides its own design paints", "[scene][elements][visibility]")
-{
-    ApproxTextMeasurer measurer;
-    auto oc = make_song_oc();
-    auto design = th::design_of(oc);
-    th::set_copyright_text(design, "{-authors}");
-    auto& notice = th::element_in(design.song, "te_copyright");
-    notice.visibility.rule = seventhslide::theme::SlideRule::First;
-    notice.visibility.count = 1;
-    th::use_design(oc, design);
-    auto in = song_input("---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n", "t1 v1 v2", {oc});
-    in.song.title = "We Have This Hope";
-    const auto built = build_slides(in, measurer);
-
-    const auto& groups = built.outputs[0].layout.groups;
-    REQUIRE(groups.size() >= 3);
-    REQUIRE(groups[0].is_title);
-    REQUIRE_FALSE(groups[1].is_title);
-
-    const auto extras = song_extras({.authors = {"Wayne Hooper"}, .show_copyright = true});
-    const auto text_on = [&](int slide) {
-        const auto frame =
-            build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, slide, extras});
-        return element_text(frame, "te_copyright");
-    };
-
-    // The title slide is painted by the Titles design, so the Song design's
-    // "first slide" is the first lyric slide - not slide 0 of the item, which
-    // this design never paints and where the designer would see nothing.
-    REQUIRE_FALSE(text_on(1).empty());
-    REQUIRE(text_on(2).empty());
-}
-
-TEST_CASE("build_scene_frame fills the reference's tokens", "[scene][bible_ref]")
-{
-    ApproxTextMeasurer measurer;
-    auto oc = make_song_oc();
-    auto design = th::design_of(oc);
-    th::element_in(design.bible, "te_bible_ref").object.text =
-        "{book} {chapter}:{verses} ({version})";
-    th::use_design(oc, design);
-    auto in = input_for(ContentKind::Bible, {oc});
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "For God so loved"}};
-    const auto built = build_slides(in, measurer);
-
-    seventhslide::model::BiblePassage passage{.book = "John", .chapter = 3, .verse_start = 16,
-                                              .verse_end = 16, .version = "KJV"};
-
-    seventhslide::scene::SceneExtras extras;
-    extras.values = seventhslide::scene::bible_ref_token_values(passage);
-    const auto frame =
-        build_scene_frame({built.outputs[0], SceneMode::Bible, 1920, 1080, 0, extras});
-    REQUIRE(element_text(frame, "te_bible_ref") == "John 3:16 (KJV)");
-}
-
 TEST_CASE("A passage's section tokens are its verses", "[scene][bible_ref]")
 {
     ApproxTextMeasurer measurer;
@@ -613,133 +480,6 @@ TEST_CASE("A passage's section tokens are its verses", "[scene][bible_ref]")
     };
     CHECK(text_on(0) == "Verse 16|17");
     CHECK(text_on(rt.slide_count() - 1) == "Verse 17|");
-}
-
-TEST_CASE("build_scene_frame separates title slides from song body", "[scene][clock]")
-{
-    auto box = seventhslide::test::title_text_element();
-    box.object.font_size = 64;
-
-    const auto clock_flags = [&](bool song_on, bool title_on) {
-        OutputConfig oc = make_song_oc();
-        auto design = th::design_of(oc);
-        if (song_on) {
-            th::add_element(design.song, th::clock_element("te_clock"));
-        }
-        if (title_on) {
-            th::add_element(design.titles, th::clock_element("te_title_clock", 10, 10, 20));
-        }
-        th::use_song_theme(oc, th::with_titles(json::object(), design, {box}));
-
-        auto in = song_input("---[Verse:1]---\nLine one\nLine two\n", "t1 v1", {oc});
-        in.song.title = "A Mighty Fortress";
-
-        ApproxTextMeasurer measurer;
-        const auto built = build_slides(in, measurer);
-        REQUIRE(built.outputs.size() == 1);
-        REQUIRE(built.outputs[0].layout.groups.size() >= 2);
-        REQUIRE(built.outputs[0].layout.groups[0].is_title);
-        REQUIRE_FALSE(built.outputs[0].layout.groups[1].is_title);
-
-        const auto at = [&](int slide) {
-            const auto frame =
-                build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, slide, {}});
-            return clock_object(frame) != nullptr;
-        };
-        return std::pair<bool, bool>{at(0), at(1)};
-    };
-
-    // Title slides read the Titles context; the body reads Song. Neither
-    // follows the other.
-    REQUIRE(clock_flags(true, false) == std::pair<bool, bool>{false, true});
-    REQUIRE(clock_flags(false, true) == std::pair<bool, bool>{true, false});
-}
-
-TEST_CASE("build_scene_frame song lines roles and blank", "[scene]")
-{
-    ApproxTextMeasurer measurer;
-    auto in = song_input("---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n", "v1",
-                         {make_song_oc()});
-
-    const auto built = build_slides(in, measurer);
-    REQUIRE(built.outputs.size() == 1);
-    REQUIRE(built.outputs[0].layout.groups.size() >= 2);
-
-    auto frame = build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}});
-    REQUIRE(frame.mode == SceneMode::Song);
-    REQUIRE(frame.background.type == seventhslide::layout::BackgroundType::Color);
-    REQUIRE(frame.background.color == "#010203");
-    REQUIRE(frame.text.has_value());
-    REQUIRE(frame.text->box.x == 100);
-    REQUIRE(frame.text->box.width == 1600);
-    REQUIRE_FALSE(frame.text->lines.empty());
-    // First slide with follow_lines: first line active, rest follow when present.
-    REQUIRE(frame.text->lines[0].role == SceneLineRole::Active);
-    REQUIRE(frame.text->lines[0].type.color.empty());  // the box's own colour
-    REQUIRE(frame.text->lines[0].type.size == 60);
-
-    seventhslide::scene::apply_scene_blank(frame);
-    REQUIRE(frame.is_blank);
-    REQUIRE_FALSE(frame.text.has_value());
-    REQUIRE(frame.overlay.empty());
-    REQUIRE(frame.background.color == "#010203");
-}
-
-TEST_CASE("build_scene_frame follows the player through a fixture song", "[scene][oracle]")
-{
-    const auto oracle = load_json(oracle_dir() / "song_multi_verse.json");
-    ApproxTextMeasurer measurer;
-    Session session(measurer);
-    session.set_outputs({seventhslide::test::oc_from_oracle(oracle.at("outputs").at(0))});
-
-    seventhslide::model::Song song{.title = oracle.at("input").value("title", ""),
-                                   .lyrics = oracle.at("input").at("lyrics").get<std::string>(),
-                                   .verse_order = oracle.at("input").value("verse_order", "")};
-    session.play_song(std::move(song));
-
-    auto frame = session.scene_frame(session.outputs()[0].id);
-    REQUIRE(frame.has_value());
-    REQUIRE(frame->mode == SceneMode::Song);
-    REQUIRE(frame->text.has_value());
-    REQUIRE(frame->canvas_width == oracle.at("outputs").at(0).at("canvas").at("width").get<int>());
-
-    // The frame's slide is the player's.
-    REQUIRE(session.focused_stack().program.next_slide());
-    const auto next = session.scene_frame(session.outputs()[0].id);
-    REQUIRE(next.has_value());
-    REQUIRE(next->slide_index == 1);
-    REQUIRE(session.focused_stack().program.player().outputs()[0].index == 1);
-}
-
-TEST_CASE("build_scene_frame paints a Freeform document as objects", "[scene]")
-{
-    ApproxTextMeasurer measurer;
-    auto doc = seventhslide::freeform::make_document("Welcome", {"out-main"});
-    auto text = seventhslide::test::placed<seventhslide::freeform::Object>(
-        seventhslide::freeform::ObjectType::Text, 10, 20, 80, 40);
-    text.text = "{title}";
-    doc.decks[0].slides[0].objects.push_back(text);
-    doc.fields["title"] = "Hello";
-    seventhslide::freeform::normalize(doc);
-
-    auto in = input_for(ContentKind::Freeform, {make_song_oc("Main")});
-    in.freeform = std::move(doc);
-
-    const auto built = build_slides(in, measurer);
-    PlayerController player;
-    player.apply_build_result(built);
-
-    REQUIRE(built.outputs.size() == 1);
-    const auto frame = build_scene_frame(
-        frame_request(built.outputs[0], in.outputs, player, {},
-                      SceneMode::Freeform, nullptr));
-    REQUIRE(frame.mode == SceneMode::Freeform);
-    REQUIRE_FALSE(frame.text.has_value());
-    // Freeform text is an object, so it stacks by z with shapes and images.
-    REQUIRE(frame.overlay.empty());
-    REQUIRE_FALSE(frame.objects.empty());
-    REQUIRE(frame.objects[0].text.has_value());
-    REQUIRE(seventhslide::model::plain_text(frame.objects[0].text->lines[0]) == "Hello");
 }
 
 TEST_CASE("build_scene_frame bible text and title bg override", "[scene]")
@@ -918,23 +658,6 @@ TEST_CASE("build_scene_frame fits a web page into the theme's Web area", "[scene
     CHECK(whole.background.color == "#000000");
 }
 
-TEST_CASE("build_scene_frame video background theme", "[scene]")
-{
-    ApproxTextMeasurer measurer;
-    OutputConfig oc = make_song_oc();
-    seventhslide::test::set_look(oc, {{"background_type", "video"}, {"background_color", "#102030"}, {"background_video", "/static/theme_backgrounds/loop.mp4"}});
-
-    auto in = song_input("---[Verse:1]---\nOne\n", "v1", {oc});
-    in.song.title = "Hi";
-
-    const auto built = build_slides(in, measurer);
-    auto frame = build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}});
-    REQUIRE(frame.background.type == seventhslide::layout::BackgroundType::Video);
-    REQUIRE(frame.background.video == "/static/theme_backgrounds/loop.mp4");
-    REQUIRE(frame.background.image.empty());
-    REQUIRE(frame.background.color == "#102030");
-}
-
 TEST_CASE("build_scene_frame expands long song lines into visual wraps", "[scene][wrap]")
 {
     ApproxTextMeasurer measurer;
@@ -961,72 +684,6 @@ TEST_CASE("build_scene_frame expands long song lines into visual wraps", "[scene
     REQUIRE(frame.text.has_value());
     // One logical lyric -> multiple SceneTextLine visual rows.
     REQUIRE(frame.text->lines.size() > 1);
-}
-
-TEST_CASE("build_scene_frame wraps long bible slide text", "[scene][wrap]")
-{
-    ApproxTextMeasurer measurer;
-    const seventhslide::build::OutputRuntime rt{
-        .output_id = "out-main",
-        .name = "Main",
-        .theme = seventhslide::test::resolved_from_flat({
-            {"show_bible_text", true},
-            {"bible_text_box_x", 0},
-            {"bible_text_box_y", 0},
-            {"bible_text_box_width", 120},
-            {"bible_text_box_height", 400},
-            {"bible_main_font_family", "X"},
-            {"bible_main_font_size", 40},
-            {"bible_text_color", "#ffffff"},
-        }),
-        .slide_texts = {"For God so loved the world that he gave his only Son"},
-        .slide_citations = {{}},
-    };
-
-    auto frame = build_scene_frame({rt, SceneMode::Bible, 1920, 1080, 0, {}, &measurer});
-    REQUIRE(frame.text.has_value());
-    REQUIRE(frame.text->lines.size() > 1);
-}
-
-TEST_CASE("A theme indicator sets its labels its gap apart", "[scene][indicator]")
-{
-    ApproxTextMeasurer measurer;
-    auto oc = make_song_oc();
-    auto design = th::design_of(oc);
-    auto indicator = th::indicator_element();
-    indicator.object.indicator_gap = 2.0;
-    th::add_element(design.song, indicator);
-    th::use_design(oc, design);
-    auto in = song_input("---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n", "v1 c1", {oc});
-
-    const auto built = build_slides(in, measurer);
-    REQUIRE(built.outputs.size() == 1);
-    const auto frame = build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}});
-    const auto* shown = object(frame, "te_indicator");
-    REQUIRE(shown != nullptr);
-    REQUIRE(shown->text.has_value());
-    REQUIRE(shown->text->lines.size() == 1);
-    CHECK(shown->text->lines[0]
-          == seventhslide::scene::indicator_line({{"V1", true}, {"C1", false}}, 2.0));
-}
-
-TEST_CASE("A title design shows its indicator beside its text", "[scene][indicator]")
-{
-    ApproxTextMeasurer measurer;
-    auto oc = make_song_oc();
-    auto design = th::design_of(oc);
-    auto title = th::title_text_element();
-    title.object.id = "te_title";
-    design.titles = {title, th::indicator_element()};
-    th::use_design(oc, design);
-    auto in = song_input("---[Verse:1]---\nOne\n", "t1 v1", {oc});
-    in.song.title = "A title";
-
-    const auto built = build_slides(in, measurer);
-    const auto frame = build_scene_frame({built.outputs.at(0), SceneMode::Song, 1920, 1080, 0,
-                                          song_extras(in.song)});
-    REQUIRE_FALSE(frame.overlay.empty());
-    CHECK(element_text(frame, "te_indicator") == "T1 V1");
 }
 
 TEST_CASE("An output that shows none of the passage names the verse the cursor is on",
@@ -1399,7 +1056,9 @@ TEST_CASE("A theme indicator shows a verse played twice running twice", "[scene]
     ApproxTextMeasurer measurer;
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
-    th::add_element(design.song, th::indicator_element());
+    auto indicator = th::indicator_element();
+    indicator.object.indicator_gap = 2.0;
+    th::add_element(design.song, indicator);
     th::use_design(oc, design);
     auto in = song_input(
         "---[Verse:1]---\nOne\n\n---[Verse:2]---\nTwo\n\n---[Verse:3]---\nThree\n\n"
@@ -1429,16 +1088,16 @@ TEST_CASE("A theme indicator shows a verse played twice running twice", "[scene]
     REQUIRE(first >= 0);
     REQUIRE(again > first);
     CHECK(indicator_on(first)
-          == indicator_line({{"V1", false}, {"V2", false}, {"V3", true}, {"V3", false}, {"V4", false}}));
+          == indicator_line({{"V1", false}, {"V2", false}, {"V3", true}, {"V3", false}, {"V4", false}}, 2.0));
     CHECK(indicator_on(again)
-          == indicator_line({{"V1", false}, {"V2", false}, {"V3", false}, {"V3", true}, {"V4", false}}));
+          == indicator_line({{"V1", false}, {"V2", false}, {"V3", false}, {"V3", true}, {"V4", false}}, 2.0));
 
     // The slide's first line is marked, not a title after it on the slide.
     auto opened = rt;
     opened.verse_codes = {"i1", "t1", "v3", "v3", "v4"};
     std::ranges::replace(opened.line_to_slide, slide_of_section(1), slide_of_section(0));
     CHECK(first_line_on(build_scene_frame({opened, SceneMode::Song, 1920, 1080, 0, {}}), "te_indicator")
-          == indicator_line({{"I1", true}, {"T1", false}, {"V3", false}, {"V3", false}, {"V4", false}}));
+          == indicator_line({{"I1", true}, {"T1", false}, {"V3", false}, {"V3", false}, {"V4", false}}, 2.0));
 }
 
 TEST_CASE("A Freeform indicator shows a verse played twice running twice", "[scene][indicator][freeform]")

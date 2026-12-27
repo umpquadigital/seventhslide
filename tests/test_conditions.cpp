@@ -276,6 +276,10 @@ TEST_CASE("An element shows on the slides whose values meet its conditions", "[s
     auto shape = make_element(ObjectType::Shape, ElementBinding::Static, "te_shape", {1920, 1080});
     shape.conditions = when("next-verse", Comparison::NotEmpty);
     th::add_element(design.song, shape);
+    // Its design's first slide, not the title slide.
+    auto opening = box("te_opening", "opening");
+    opening.visibility = {SlideRule::First, 1};
+    th::add_element(design.song, opening);
     th::use_design(in.outputs[0], design);
 
     const auto with = [](const char* id) {
@@ -284,6 +288,7 @@ TEST_CASE("An element shows on the slides whose values meet its conditions", "[s
     CHECK(slides_showing(in, with("te_later")) == std::vector<int>{2});
     CHECK(slides_showing(in, with("te_chorus")) == std::vector<int>{3});
     CHECK(slides_showing(in, with("te_shape")) == std::vector<int>{1, 2});
+    CHECK(slides_showing(in, with("te_opening")) == std::vector<int>{1});
 }
 
 TEST_CASE("Title text shows by its slide rule and conditions", "[scene][conditions][title]")
