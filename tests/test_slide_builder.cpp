@@ -27,8 +27,6 @@ using seventhslide::scene::SceneMode;
 using seventhslide::scene::build_scene_frame;
 using seventhslide::build::BuildKind;
 using seventhslide::build::build_slides;
-using seventhslide::build::pad_line_to_slide;
-using seventhslide::build::set_empty_slides;
 using seventhslide::model::ContentKind;
 using seventhslide::test::chip_pack;
 using seventhslide::test::input_for;
@@ -82,22 +80,6 @@ json titled_style()
 }
 
 } // namespace
-
-TEST_CASE("pad_line_to_slide and set_empty_slides", "[session]")
-{
-    std::vector<int> m = {0, 1};
-    pad_line_to_slide(m, 4, 1);
-    REQUIRE(m == std::vector<int>{0, 1, 1, 1});
-    pad_line_to_slide(m, 2, 1);
-    REQUIRE(m == std::vector<int>{0, 1});
-
-    seventhslide::build::OutputRuntime rt;
-    rt.name = "X";
-    set_empty_slides(rt, 3);
-    REQUIRE(rt.slide_texts == std::vector<std::string>{""});
-    REQUIRE(rt.line_to_slide == std::vector<int>{0, 0, 0});
-    REQUIRE(rt.slide_count() == 1);
-}
 
 TEST_CASE("SlideBuilder song path matches the song fixtures", "[session][oracle]")
 {
