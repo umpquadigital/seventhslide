@@ -492,7 +492,7 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
           path_of(fixtures / "holy_holy.usr")});
     REQUIRE(seventhslide::test::wait_until([&] { return window->property("open").toBool(); }));
     CHECK(songs->rowCount() == before + 1);
-    auto* list = need(window->findChild<QQuickItem*>(QStringLiteral("songImportList")));
+    auto* list = need(window->findChild<QQuickItem*>(QStringLiteral("songImportTicksList")));
     auto* w = ui.window();
     auto* window_item = need(qobject_cast<QQuickItem*>(window));
     CHECK(window->property("title").toString() == QStringLiteral("Import songs"));
@@ -515,7 +515,7 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
     CHECK(selected("1 of 3"));
 
     // The box on the bar: all, then none, which Import cannot take.
-    auto* all = need(window->findChild<QQuickItem*>(QStringLiteral("songImportAll")));
+    auto* all = need(window->findChild<QQuickItem*>(QStringLiteral("songImportTicksAll")));
     click(w, centre_of(all));
     CHECK(selected("2 of 3"));
     click(w, centre_of(all));
