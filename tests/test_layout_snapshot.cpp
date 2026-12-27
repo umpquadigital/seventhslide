@@ -3,10 +3,8 @@
 // fixtures/layout/builds.expected.json. A Slide breaks setting that cannot
 // take effect changes nothing.
 //
-// After a change meant to alter layout, write the snapshot again with
-// SEVENTHSLIDE_UPDATE_LAYOUT_SNAPSHOT=1 set, and review its diff with the
-// change. The text is measured by ApproxTextMeasurer, which uses no fonts,
-// so the snapshot is the same on every platform.
+// The text is measured by ApproxTextMeasurer, which uses no fonts, so the
+// snapshot is the same on every platform.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -25,9 +23,7 @@
 
 #include <QtGlobal>
 
-#include <algorithm>
 #include <cmath>
-#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <ostream>
@@ -334,20 +330,10 @@ json song_case(const SongCase& c, const std::vector<OutputConfig>& outs)
     in.song.ccli_song_number = "22025";
     in.song.authors = {"Wayne Hooper"};
     in.song.show_copyright = true;
-    in.song.theme_map = {
-        {"active", "a1"},
-        {"arrangements",
-         json::array({json{{"id", "a1"},
-                           {"name", "Default"},
-                           {"order", c.order},
-                           {"chips",
-                            {{"TH1",
-                              {{"out-main", {{"song", {{"theme", "t-big"}}}}},
-                               {"out-stage", {{"song", {{"theme", "t-big"}}}}}}}}}}})}};
-
-    seventhslide::scene::SceneExtras extras;
-    extras.values = seventhslide::layout::song_template_vars(in.song, "1234567");
-    return build_json(in, extras);
+    in.song.theme_map = seventhslide::test::chip_pack(c.order, {{"TH1", {{"theme", "t-big"}}}});
+    auto& picks = in.song.theme_map["arrangements"][0]["chips"]["TH1"];
+    picks["out-stage"] = picks["out-main"];
+    return build_json(in, seventhslide::test::song_extras(in.song, "1234567"));
 }
 
 json passage_case(const std::vector<OutputConfig>& outs)
@@ -431,50 +417,24 @@ void write_json(std::ostream& out, const json& j, int indent = 0)
     out << '\n' << std::string(static_cast<std::size_t>(indent), ' ') << (j.is_array() ? ']' : '}');
 }
 
-/// Where ``now`` first parts from ``was``: its path, or empty when they match.
+/// Where ``now`` first parts from ``was``, or empty when they match.
 /// Measurements may differ by a hundredth of a pixel; nothing else may.
-std::string first_difference(const json& was, const json& now, const std::string& path)
+std::string first_difference(const json& was, const json& now)
 {
-    if (was.is_number() && now.is_number()) {
-        const bool same = was.is_number_float() || now.is_number_float()
-                              ? std::abs(was.get<double>() - now.get<double>()) <= 0.01
-                              : was.get<std::int64_t>() == now.get<std::int64_t>();
-        return same ? std::string{} : path + ": " + was.dump() + " -> " + now.dump();
-    }
-    if (was.type() != now.type()) {
-        return path + ": " + was.dump() + " -> " + now.dump();
-    }
-    if (was.is_object()) {
-        for (const auto& [key, value] : was.items()) {
-            if (!now.contains(key)) {
-                return path + "/" + key + ": gone";
-            }
-            auto diff = first_difference(value, now.at(key), path + "/" + key);
-            if (!diff.empty()) {
-                return diff;
-            }
+    for (const auto& change : json::diff(was, now)) {
+        if (change.at("op") != "replace") {
+            return change.dump();
         }
-        for (const auto& [key, value] : now.items()) {
-            if (!was.contains(key)) {
-                return path + "/" + key + ": new, " + value.dump();
-            }
+        const json::json_pointer path(change.at("path").get<std::string>());
+        const json& before = was.at(path);
+        const json& after = change.at("value");
+        const bool close = before.is_number() && after.is_number()
+                           && std::abs(before.get<double>() - after.get<double>()) <= 0.01;
+        if (!close) {
+            return path.to_string() + ": " + before.dump() + " -> " + after.dump();
         }
-        return {};
     }
-    if (was.is_array()) {
-        for (std::size_t i = 0; i < std::min(was.size(), now.size()); ++i) {
-            auto diff = first_difference(was[i], now[i], path + "/" + std::to_string(i));
-            if (!diff.empty()) {
-                return diff;
-            }
-        }
-        if (was.size() != now.size()) {
-            return path + ": " + std::to_string(was.size()) + " entries -> "
-                   + std::to_string(now.size());
-        }
-        return {};
-    }
-    return was == now ? std::string{} : path + ": " + was.dump() + " -> " + now.dump();
+    return {};
 }
 
 }  // namespace
@@ -493,7 +453,7 @@ TEST_CASE("Three outputs built together lay out as the snapshot holds", "[layout
     const json was = seventhslide::test::load_json(file);
     INFO("Rerun with SEVENTHSLIDE_UPDATE_LAYOUT_SNAPSHOT=1 to write "
          << file.string() << " again, for a change meant to alter layout; review its diff.");
-    CHECK(first_difference(was, now, "") == std::string{});
+    CHECK(first_difference(was, now) == "");
 
     // Slide breaks naming an output that is not built, or one that shows no
     // passage, leave an output making its own.
@@ -501,5 +461,5 @@ TEST_CASE("Three outputs built together lay out as the snapshot holds", "[layout
     seventhslide::test::set_look(songs[2], {{"slide_breaks_from", "out-gone"}});
     auto passage = outputs();
     seventhslide::test::set_look(passage[1], {{"slide_breaks_from", "out-lower"}});
-    CHECK(first_difference(was, snapshot(songs, passage), "") == std::string{});
+    CHECK(first_difference(was, snapshot(songs, passage)) == "");
 }

@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "session_stacks.hpp"
+#include "theme_test_helpers.hpp"
 
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/layout/background_fill.hpp>
@@ -15,8 +16,6 @@
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 #include <seventhslide/session/session.hpp>
-
-#include <nlohmann/json.hpp>
 
 #include <string>
 #include <utility>
@@ -435,13 +434,10 @@ struct BackgroundShow : TwoStacks {
     void play_song_over(const char* bg, const std::string& stack_id)
     {
         Song song{.title = "Hymn", .lyrics = "---[Verse:1]---\nPraise\n", .verse_order = "TH1 v1"};
-        nlohmann::json picks;
-        picks[k_projector]["song"]["bg"] = bg;
-        picks[k_stage]["song"]["bg"] = bg;
-        nlohmann::json arrangement = {{"id", "a1"}, {"name", "Default"}, {"order", song.verse_order}};
-        arrangement["chips"]["TH1"] = std::move(picks);
-        song.theme_map["active"] = "a1";
-        song.theme_map["arrangements"] = nlohmann::json::array({std::move(arrangement)});
+        song.theme_map =
+            seventhslide::test::chip_pack(song.verse_order, {{"TH1", {{"bg", bg}}}}, k_projector);
+        auto& picks = song.theme_map["arrangements"][0]["chips"]["TH1"];
+        picks[k_stage] = picks[k_projector];
         session.play_song(song, stack_id);
     }
 };
