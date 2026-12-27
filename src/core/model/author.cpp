@@ -14,25 +14,9 @@ namespace {
     return util::trim(json::str_or(j, key));
 }
 
-}  // namespace
-
-void Author::add_role(AuthorRole role)
-{
-    role.type = normalize_author_role_type(role.type);
-    if (role.type.empty()) {
-        return;
-    }
-    if (role.type != k_author_role_translation) {
-        role.lang.clear();
-    }
-    const auto same = [&role](const AuthorRole& existing) { return existing.type == role.type; };
-    if (std::any_of(roles.begin(), roles.end(), same)) {
-        return;
-    }
-    roles.push_back(std::move(role));
-}
-
-std::string normalize_author_role_type(std::string_view raw)
+/// The role ``raw`` names, by any of the words song formats use for it; empty
+/// for none of them.
+[[nodiscard]] std::string normalize_author_role_type(std::string_view raw)
 {
     const auto key = util::fold_alnum(raw);
     if (key == "words" || key == "word" || key == "lyrics" || key == "lyricist"
@@ -55,6 +39,24 @@ std::string normalize_author_role_type(std::string_view raw)
     return {};
 }
 
+}  // namespace
+
+void Author::add_role(AuthorRole role)
+{
+    role.type = normalize_author_role_type(role.type);
+    if (role.type.empty()) {
+        return;
+    }
+    if (role.type != k_author_role_translation) {
+        role.lang.clear();
+    }
+    const auto same = [&role](const AuthorRole& existing) { return existing.type == role.type; };
+    if (std::any_of(roles.begin(), roles.end(), same)) {
+        return;
+    }
+    roles.push_back(std::move(role));
+}
+
 std::vector<AuthorRole> author_roles_from_type_string(std::string_view raw)
 {
     const auto key = util::fold_alnum(raw);
@@ -65,11 +67,9 @@ std::vector<AuthorRole> author_roles_from_type_string(std::string_view raw)
         return {AuthorRole{std::string(k_author_role_words), {}},
                 AuthorRole{std::string(k_author_role_music), {}}};
     }
-    if (auto type = normalize_author_role_type(raw); !type.empty()) {
-        return {AuthorRole{std::move(type), {}}};
-    }
     // Unknown vocabulary from another program is still a credit.
-    return {AuthorRole{std::string(k_author_role_other), {}}};
+    const auto type = normalize_author_role_type(raw);
+    return {AuthorRole{type.empty() ? std::string(k_author_role_other) : type, {}}};
 }
 
 std::vector<Author> authors_from_json(const nlohmann::json& value)
