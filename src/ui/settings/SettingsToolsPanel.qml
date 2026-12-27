@@ -20,9 +20,7 @@ ScrollPage {
     /// copy when it is installed, since that is looked for first, else the
     /// system's.
     readonly property var ytdlpTool: panel.tools.tools.find(t => t.name === "yt-dlp") ?? null
-    /// A yt-dlp is found somewhere, the app's own or another.
     readonly property bool ytdlpFound: !!panel.ytdlpTool && !!panel.ytdlpTool.found
-    /// That yt-dlp's version, as the tools list read it.
     readonly property string ytdlpVersion: {
         if (!panel.ytdlpFound)
             return qsTr("Not installed")
@@ -48,8 +46,6 @@ ScrollPage {
         return panel.ytdlp.available ? qsTr("Last checked %1.").arg(last)
                                      : qsTr("Up to date. Last checked %1.").arg(last)
     }
-    /// Under Check for updates: what a check is doing or came to, else when
-    /// the last one was.
     readonly property string updateState: {
         if (panel.updates.status.length)
             return panel.updates.status
@@ -352,7 +348,6 @@ ScrollPage {
         }
     }
 
-    // A newer build, in a group of its own under the settings.
     Item {
         width: 1
         height: 12

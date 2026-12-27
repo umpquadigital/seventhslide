@@ -4,11 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Libraries & Profiles page of Settings: one well split into a column of
-// libraries and a column of the open library's profiles, and beside it one
-// column of buttons for whichever column was used last. Its state and actions
-// live on SettingsLibraryState; the prompts, confirms and folder chooser are
-// the dialog's.
+// Libraries & Profiles page of Settings (SettingsLibraryState).
 Item {
     id: panel
 
@@ -213,7 +209,6 @@ Item {
         Layout.fillWidth: true
     }
 
-    /// A column of the browser: its title, and its rows in a list.
     component BrowserColumn: WellPane {
         id: column
         property bool focused: false

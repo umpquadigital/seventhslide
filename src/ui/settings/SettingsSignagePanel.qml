@@ -25,7 +25,6 @@ Item {
                        + "destinations once; sending a program picks which of its outputs each one shows.")
         }
 
-        // The search, then Stop and Edit, over the well.
         RowLayout {
             Layout.fillWidth: true
             spacing: 6

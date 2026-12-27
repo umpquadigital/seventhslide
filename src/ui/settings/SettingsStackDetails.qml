@@ -1,9 +1,7 @@
 import QtQuick
 import SeventhSlide
 
-// The settings of the stack picked on the Stacks page, in grouped rows: its
-// name, what it receives, its icon, whether it has a Preview and, a signage
-// program's, whether it loops.
+// The settings of the stack picked on the Stacks page.
 GroupList {
     id: details
 

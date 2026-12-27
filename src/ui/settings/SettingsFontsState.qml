@@ -15,7 +15,6 @@ QtObject {
     property string selectedFamily: ""
 
     readonly property FontController fonts: state.session.fonts
-    /// Fonts can be added and removed now.
     readonly property bool canChange: !state.session.readOnly && !state.fonts.live && !state.fonts.adding
     /// There is something selected to remove, and it can go now.
     readonly property bool canRemove: state.canChange && !!state.shownFamily
@@ -172,12 +171,10 @@ QtObject {
         state.addAsked()
     }
 
-    /// Add the files at ``urls``, as a file chooser gives them.
     function addFiles(urls) {
         state.fonts.addFiles(urls.map(url => String(url)))
     }
 
-    /// What stands in once family ``row`` has gone from the library.
     function _afterFamily(row) {
         if (row.named)
             return qsTr("Something in this library uses it, and will show in %1 until the font "

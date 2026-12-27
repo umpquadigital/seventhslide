@@ -2,14 +2,11 @@ import QtQuick
 import SeventhSlide
 import "../js/Reorder.js" as Reorder
 
-// Settings > Outputs: the output picked, and adding, ordering, switching and
-// deleting outputs. The rows are show.outputs; changing one output is the
-// Output window's.
+// The Settings dialog's Outputs page.
 QtObject {
     id: state
 
     required property SessionFacade session
-    /// The show whose outputs these pages edit.
     required property ShowConsole show
     readonly property OutputListModel outputs: state.show.outputs
 
@@ -64,7 +61,6 @@ QtObject {
                             () => state.reported(state.show.outputSettings.deleteOutput(name)))
     }
 
-    /// Move the output picked ``step`` rows (-1 up, 1 down).
     function moveShown(step) {
         const names = state.outputs.names
         const from = state.shownIndex

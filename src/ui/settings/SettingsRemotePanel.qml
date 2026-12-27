@@ -4,11 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Remote & API page of Settings: the API on or off, its status and port; the
-// web remote, which the API serves, on or off, how a phone connects (address,
-// QR code) and its PIN; and the tokens programs use the API with. Its state
-// lives on SettingsRemoteState; the switches, PIN and port are saved with the
-// dialog, and a token is made or revoked at once.
+// Remote & API page of Settings (SettingsRemoteState).
 ScrollPage {
     id: panel
 
@@ -167,9 +163,6 @@ ScrollPage {
         }
     }
 
-    // The tokens, in a well as the lists on the other pages are: each one's
-    // name, what it may do, and when it was made and last used. Over it:
-    // revoking the one picked, and making another.
     GroupHeading {
         text: qsTr("API tokens")
         tools: [

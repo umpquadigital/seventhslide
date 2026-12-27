@@ -45,7 +45,6 @@ ScrollPage {
         }
     }
 
-    // Up and Down for the priority picked, on its heading.
     GroupHeading {
         text: qsTr("Theme priority")
         tools: MoveButtons {

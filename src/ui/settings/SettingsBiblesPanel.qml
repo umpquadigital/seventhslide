@@ -54,7 +54,6 @@ Item {
                        + "OSIS or OpenSong files.")
         }
 
-        // The search, and Delete and Import for the one picked, over the well.
         RowLayout {
             Layout.fillWidth: true
             spacing: 6

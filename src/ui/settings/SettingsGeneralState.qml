@@ -3,11 +3,7 @@ import SeventhSlide
 import "../js/LibraryTabs.js" as LibraryTabs
 import "../js/Reorder.js" as Reorder
 
-// The Settings dialog's General page: the organization's name, the CCLI
-// licence number, the theme priority order, what a blank takes, whether videos
-// play when sent live, the Library panel's tabs and where Listen plays. All
-// are saved with the dialog's Save, so they are only loaded and read back
-// here.
+// The Settings dialog's General page. Its changes wait for the dialog's Save.
 QtObject {
     id: state
 
@@ -34,7 +30,6 @@ QtObject {
     property string selectedPriority: ""
     readonly property int shownPriorityIndex: Reorder.shownIndex(state.priority, state.selectedPriority)
 
-    /// Move the priority picked ``step`` places (-1 up, 1 down).
     function movePriority(step) {
         const from = state.shownPriorityIndex
         state.selectedPriority = state.priority[from]
@@ -123,7 +118,6 @@ QtObject {
         }
     }
 
-    /// Take the stored values from app settings ``d``.
     function load(d) {
         state.organizationName = d.organizationName || ""
         state.ccli = d.ccliLicenceNumber || ""
