@@ -125,8 +125,7 @@ TEST_CASE("A geometry edit updates only the moved slide's thumbnail", "[app][fre
         const auto top = slide_data.front().at(0).toModelIndex();
         REQUIRE(slides->data(top, FreeformSlideListModel::IndexRole).toInt() == 1);
         // The field list does not depend on where objects sit.
-        REQUIRE(field_signals.rows_untouched());
-        REQUIRE(field_signals.changes == 0);
+        REQUIRE(field_signals.total() == 0);
     }
 }
 
@@ -170,10 +169,8 @@ TEST_CASE("Ending a gesture announces nothing more", "[app][freeform]")
 
     REQUIRE(changed.isEmpty());
     REQUIRE(edit.revision() == revision);
-    REQUIRE(slide_signals.rows_untouched());
-    REQUIRE(slide_signals.changes == 0);
-    REQUIRE(field_signals.rows_untouched());
-    REQUIRE(field_signals.changes == 0);
+    REQUIRE(slide_signals.total() == 0);
+    REQUIRE(field_signals.total() == 0);
 }
 
 TEST_CASE("A gesture that changed nothing says so at its end", "[app][freeform]")
