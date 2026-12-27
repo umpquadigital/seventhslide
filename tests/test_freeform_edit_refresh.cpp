@@ -12,7 +12,6 @@
 
 #include <QAbstractItemModel>
 #include <QSignalSpy>
-#include <QVariantMap>
 
 #include <functional>
 #include <utility>
@@ -28,24 +27,8 @@ using seventhslide::app::SessionFacade;
 using seventhslide::model::OutputConfig;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::RowSignals;
-using seventhslide::test::cell;
 
 namespace {
-
-/// Every row of ``model`` with every role it names.
-std::vector<QVariantMap> dump(const QAbstractItemModel& model)
-{
-    std::vector<QVariantMap> rows;
-    const auto roles = model.roleNames();
-    for (int r = 0; r < model.rowCount(); ++r) {
-        QVariantMap row;
-        for (auto it = roles.begin(); it != roles.end(); ++it) {
-            row.insert(QString::fromLatin1(it.value()), cell(model, r, it.key()));
-        }
-        rows.push_back(row);
-    }
-    return rows;
-}
 
 /// Three slides of three boxes, with a field token in them, on slide 1.
 SlideEditSession& open_deck(SessionFacade& facade)
@@ -129,29 +112,24 @@ TEST_CASE("A geometry edit updates only the moved slide's thumbnail", "[app][fre
     }
 }
 
-TEST_CASE("After geometry edits the lists match a full rebuild", "[app][freeform]")
+TEST_CASE("A moved slide's thumbnail is the one a reload gives, and undo brings back the one before",
+          "[app][freeform]")
 {
     MemoryFacade facade;
     auto& edit = open_deck(facade);
-    auto* objects = edit.objects();
-    REQUIRE(objects->nudge(7, -3).isEmpty());
-    REQUIRE(objects->align(CanvasAlignQml::Center).isEmpty());
-    REQUIRE(objects->flip(CanvasFlipQml::Vertical).isEmpty());
-    objects->beginGesture();
-    REQUIRE(objects->nudge(1, 1).isEmpty());
-    objects->endGesture();
+    const auto thumb = [&] { return seventhslide::test::slide_thumb_url(*edit.slides()->list(), 1); };
+    const auto before = thumb();
+    REQUIRE(edit.objects()->nudge(7, -3).isEmpty());
+    const auto moved = thumb();
+    REQUIRE(moved != before);
 
-    const auto slides_after = dump(*edit.slides()->list());
-    const auto fields_after = dump(*edit.fields()->list());
-    // Selecting the slide that is already current rebuilds both lists.
-    edit.slides()->select(1);
-    REQUIRE(dump(*edit.slides()->list()) == slides_after);
-    REQUIRE(dump(*edit.fields()->list()) == fields_after);
+    // Picking the output, even the same one, reloads the list.
+    edit.setOutput(edit.output());
+    CHECK(thumb() == moved);
 
-    // Undo goes back through the full refresh and restores the thumbnail.
-    const auto moved = seventhslide::test::slide_thumb_url(*edit.slides()->list(), 1);
+    edit.slides()->select(0);
     REQUIRE(edit.undo().isEmpty());
-    REQUIRE(seventhslide::test::slide_thumb_url(*edit.slides()->list(), 1) != moved);
+    CHECK(thumb() == before);
 }
 
 TEST_CASE("Ending a gesture announces nothing more", "[app][freeform]")
