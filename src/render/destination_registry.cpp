@@ -191,7 +191,6 @@ void DestinationRegistry::choose_target(Destination& dest)
         break;
     case DestinationKind::Ndi:
         dest.target_key = unused_ndi_name(dest.output_id);
-        dest.label = dest.target_key;
         break;
     case DestinationKind::Bmd:
         // mode_key stays empty: the sink picks the card's usual 1080p mode
@@ -209,7 +208,6 @@ void DestinationRegistry::choose_target(Destination& dest)
             dest.stream.codec = stream::VideoCodec::H264;
         }
         dest.target_key = QString::fromStdString(stream::address_text(dest.stream));
-        dest.label = dest.target_key;
         break;
     case DestinationKind::Window:
         // No target: any number of windows can be open, and the first opens
@@ -520,7 +518,6 @@ void DestinationRegistry::replace(const nlohmann::json& records)
         if (d.kind == DestinationKind::Srt) {
             d.stream = stream_from_record(json::object_or_empty(o, "stream"));
             d.target_key = QString::fromStdString(stream::address_text(d.stream));
-            d.label = d.target_key;
         }
         destinations_.push_back(std::move(d));
     }

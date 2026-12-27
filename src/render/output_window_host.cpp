@@ -335,7 +335,6 @@ bool OutputWindowHost::set_destination_ndi_name(const QString& dest_id,
         return true;
     }
     dest->target_key = clean;
-    dest->label = clean;
     // The source name is baked into the sender at create time.
     return commit(*dest, dest->enabled);
 }
@@ -511,7 +510,6 @@ bool OutputWindowHost::set_destination_stream(const QString& dest_id,
     }
     dest->stream = settings;
     dest->target_key = QString::fromStdString(stream::address_text(settings));
-    dest->label = dest->target_key;
     // Fixed for the length of a connection: a running stream starts again.
     return commit(*dest, dest->enabled);
 }
