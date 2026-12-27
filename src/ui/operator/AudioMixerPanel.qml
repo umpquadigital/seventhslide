@@ -39,7 +39,6 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             color: Style.wellBg
-            clip: true
 
             ListView {
                 id: strips

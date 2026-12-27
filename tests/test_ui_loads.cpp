@@ -1018,7 +1018,7 @@ TEST_CASE("The controller's options menu opens and its toggles apply", "[ui][con
     OperatorUi ui(facade);
     auto* w = ui.window();
     QObject* menu = ui.find_component("ControllerOptionsMenu");
-    auto* button = need(menu->property("button").value<QQuickItem*>());
+    auto* button = need(menu->property("anchorItem").value<QQuickItem*>());
     const auto stack = facade.library_show().stacks()->focusedStackId();
     const auto loop = [&] {
         return facade.library_show().stacks()->autoAdvanceFor(stack).value(QStringLiteral("loop")).toBool();
@@ -1044,6 +1044,7 @@ TEST_CASE("The controller's options menu opens and its toggles apply", "[ui][con
     type_text(w, QStringLiteral("1,800"));
     QTest::keyClick(w, Qt::Key_Return);
     CHECK(interval() == 1800);
+    CHECK(loop());
     call(field, "selectAll");
     type_text(w, QStringLiteral("5000"));
     QTest::keyClick(w, Qt::Key_Return);

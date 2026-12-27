@@ -39,8 +39,7 @@ ListView {
         return itemList.model.data(at, ServiceItemModel.ItemTypeRole) !== "divider"
             && itemList.isCollapsed(itemList.model.data(at, ServiceItemModel.SectionIdRole))
     }
-    /// Untyped, since ServicePanel makes this type and Qt refuses the cycle;
-    /// tools/panel_refs.py checks the names used on it.
+    /// Untyped: see tools/panel_refs.py.
     required property var panel // ServicePanel
     /// What follows the pointer while a row is dragged.
     required property Item ghost

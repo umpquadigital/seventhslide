@@ -35,20 +35,16 @@ Rectangle {
     /// While on, the wells scroll to what is live whenever it moves: next and
     /// previous, auto-advance, or a line picked on the web remote.
     property bool autoScroll: true
-    /// Bumped on autoAdvanceChanged: autoAdvanceFor is a call, so
-    /// focusedAdvance is worked out again by this.
-    property int advanceRev: 0
 
     readonly property string focusedAdvanceId: show.stacks.focusedId
     /// The focused stack's auto-advance settings ({enabled, intervalSec,
     /// loop}), every field: ``autoAdvanceFor`` fills in the defaults for a
     /// stack with none of its own.
-    // The revision is tested, not just read, so it is a dependency even
-    // compiled ahead of time: a read whose value goes unused is dropped.
-    readonly property var focusedAdvance: root.advanceRev >= 0
+    // advancingIds is read for its signal, which every change of the settings
+    // sends. Tested, not just read: compiled ahead of time, a read whose value
+    // goes unused is dropped.
+    readonly property var focusedAdvance: root.show.stacks.advancingIds.length >= 0
             ? root.show.stacks.autoAdvanceFor(root.focusedAdvanceId) : null
-
-    readonly property var advancingStackIds: show.stacks.advancingIds
 
     /// The show is a signage program's: Run schedule is in Auto's place.
     readonly property bool scheduled: !!root.show.schedule
@@ -62,10 +58,6 @@ Rectangle {
         // The keys go back to what is live, as another stack shown has them.
         root.keyedSide = "program"
     }
-
-    /// More than one stack is occupied: the options menu offers to clear the
-    /// focused one.
-    readonly property bool stackTabsVisible: show.stacks.showTabs
 
     /// The focused stack's entry (``stacks.occupied``), or null while
     /// nothing is live or cued on it.
@@ -171,14 +163,6 @@ Rectangle {
         previewWell.clearFieldFocus()
     }
 
-    Connections {
-        target: root.show.stacks
-
-        function onAutoAdvanceChanged() {
-            root.advanceRev += 1
-        }
-    }
-
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Style.pad
@@ -260,12 +244,10 @@ Rectangle {
                 onPressed: root.interacted()
             }
 
-            // Options menu: follow live line and auto-advance timing.
             AppButton {
                 id: optsBtn
                 hint: qsTr("Options")
                 size: "compact"
-                z: 20
                 toggled: ctrlMenu.visible
                 icon: "more"
                 onPressed: root.interacted()
@@ -275,17 +257,15 @@ Rectangle {
                     id: ctrlMenu
                     objectName: "controllerOptionsMenu"
                     column: root
-                    button: optsBtn
+                    anchorItem: optsBtn
                 }
             }
         }
 
         NoteText {
-            visible: root.scheduled && root.runRefusal.length > 0
             text: root.runRefusal
         }
 
-        // What is live needs files still on their way here.
         ControllerArrivalNote {
             Layout.fillWidth: true
             session: root.session

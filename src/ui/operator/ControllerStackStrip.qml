@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
-import "../js/Stacks.js" as Stacks
 
 // The controller's stack tabs: one per stack with something live or cued, the
 // focused one raised; those that do not fit go behind "+N more". A row dragged
@@ -12,8 +11,7 @@ import "../js/Stacks.js" as Stacks
 // lights while the drag is over it (dropHoverId).
 Item {
     id: stripWrap
-    /// Untyped, since ControllerColumn makes this type and Qt refuses the cycle;
-    /// tools/panel_refs.py checks the names used on it.
+    /// Untyped: see tools/panel_refs.py.
     required property var column // ControllerColumn
 
     readonly property int tabGap: 3
@@ -71,10 +69,8 @@ Item {
 
     /// Stacks behind "+N more", in stack order.
     readonly property var overflow: stripWrap.stacks.slice(stripWrap.shownCount)
-    readonly property var focusedOverflow:
-        Stacks.findById(stripWrap.overflow, stripWrap.column.show.stacks.focusedId)
     readonly property bool overflowAdvancing:
-        stripWrap.overflow.some(stack => stripWrap.column.advancingStackIds.indexOf(stack.id) >= 0)
+        stripWrap.overflow.some(stack => stripWrap.column.show.stacks.advancingIds.indexOf(stack.id) >= 0)
 
     /// A 5px dot of ``ink`` on a disc of ``face``, the colour behind it.
     component StatusDot: Rectangle {
@@ -130,7 +126,7 @@ Item {
                 /// A dragged row would drop here.
                 readonly property bool dropTarget: stripWrap.dropHoverId === modelData.id
                 readonly property bool advancing:
-                    stripWrap.column.advancingStackIds.indexOf(modelData.id) >= 0
+                    stripWrap.column.show.stacks.advancingIds.indexOf(modelData.id) >= 0
 
                 visible: stackTab.index < stripWrap.shownCount
                 width: stripWrap.tabWidth(stackTab.modelData)
@@ -160,7 +156,6 @@ Item {
                                       : (stackTab.hovered ? Style.textHover : Style.textMuted), 2)
                     }
 
-                    // Always shown, at the width reserved for DemiBold.
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         width: stripWrap.nameWidth(stackTab.modelData)
@@ -227,7 +222,8 @@ Item {
         // takes the focused face and an accent underline instead.
         Rectangle {
             id: moreBtn
-            readonly property bool lit: !!stripWrap.focusedOverflow
+            readonly property bool lit:
+                stripWrap.overflow.some(stack => stack.id === stripWrap.column.show.stacks.focusedId)
             readonly property bool hovered: morePress.containsMouse || moreMenu.visible
             readonly property color ink: moreBtn.lit ? Style.textStrong
                                           : (moreBtn.hovered ? Style.textHover : Style.glyphInk)
@@ -304,7 +300,7 @@ Item {
                         required property var modelData
                         label: overflowRow.modelData.name
                         chosen: stripWrap.column.show.stacks.focusedId === overflowRow.modelData.id
-                        advancing: stripWrap.column.advancingStackIds.indexOf(overflowRow.modelData.id) >= 0
+                        advancing: stripWrap.column.show.stacks.advancingIds.indexOf(overflowRow.modelData.id) >= 0
                         blank: !!overflowRow.modelData.blank
                         frozen: !!overflowRow.modelData.frozen
                         cued: !!overflowRow.modelData.cued
