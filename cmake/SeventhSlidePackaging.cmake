@@ -1,30 +1,9 @@
-# The Linux packages a release carries, made by CPack from the install rules
-# (the top-level CMakeLists.txt) in `cmake --build --preset <name>`, for an
-# ubuntu-*-deb or the fedora-rpm preset. The macOS disk image is the macos_app
-# target's (src/app/CMakeLists.txt) and the Windows installer
-# packaging/windows/seventhslide.iss's; they need nothing here.
+# The Linux packages a release carries, made by CPack from the install
+# rules. The rpm's FFmpeg is ffmpeg-free's or, swapped in, RPM Fusion's:
+# both give the same libraries.
 #
-# deb: one Ubuntu (SEVENTHSLIDE_DEB_FOR) and what is built on it (Mint).
-#      dpkg-shlibdeps names the system libraries the program needs (mpv,
-#      FFmpeg, OpenSSL, X11 and Wayland, NSS for WebEngine) as dependencies,
-#      so apt installs them. With its own Qt (SEVENTHSLIDE_BUNDLE_QT, Ubuntu
-#      24.04), the program and that Qt are in /opt/seventhslide; otherwise it
-#      is in /usr and uses Ubuntu's, whose QML modules and plugins it names
-#      too, as no library says it needs them. An AppArmor profile lets Qt
-#      WebEngine's sandbox run (packaging/linux/apparmor-seventhslide.in).
-# Both carry the helper the app installs its own updates with, as root
-# (packaging/linux/seventhslide-install-update), and need pkexec for it;
-# what sets a computer up as a signage machine (packaging/linux/signage); and
-# the server's unit (packaging/server), off, restarted by every install when
-# it runs.
-# rpm: one Fedora (SEVENTHSLIDE_RPM_FOR), the one it is built on, against
-#      Fedora's Qt and FFmpeg in /usr; rpm reads the libraries the program
-#      needs itself, by soname, so it installs only on that Fedora. FFmpeg is
-#      ffmpeg-free's or, swapped in, RPM Fusion's: both give the same libraries.
-#
-# A pre-release's label (SEVENTHSLIDE_VERSION_LABEL) sorts before its release
-# in both: 1.3.0~beta.2 for apt, release 0.beta.2 of 1.3.0 for rpm. A release
-# takes CPack's own: the project version, and release 1 for rpm.
+# A pre-release's label (SEVENTHSLIDE_VERSION_LABEL) sorts before its
+# release in both: 1.3.0~beta.2 for apt, release 0.beta.2 of 1.3.0 for rpm.
 
 if(NOT SEVENTHSLIDE_BUILD_APP OR NOT SEVENTHSLIDE_PACKAGE MATCHES "^(deb|rpm)$")
     return()

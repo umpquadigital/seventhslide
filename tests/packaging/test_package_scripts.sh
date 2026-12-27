@@ -1,10 +1,6 @@
 #!/bin/sh
 # The deb's and the rpm's own scripts (packaging/linux/debian and
-# packaging/linux/rpm), run as this user with a stand-in systemctl: every
-# install restarts the server when it runs, once systemd has read the units
-# again, and never the signage machine's service; a failed restart fails no
-# install; a removal stops both, an upgrade neither. And the server's unit
-# runs the program the package installs, in the slice it installs.
+# packaging/linux/rpm), run as this user with a stand-in systemctl.
 #
 #     sh tests/packaging/test_package_scripts.sh packaging
 

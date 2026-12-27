@@ -1,12 +1,8 @@
-# The Windows programs in a folder, started as a person's Windows starts
-# them: the folder packaging/windows/deploy.sh gathers, or where the
-# installer put it. Nothing of MSYS2 is on PATH and no Qt variable is set,
-# so they find only what is in the folder. The app opens its window and
-# draws it (seventhslide --startup-check, src/app/startup_check.hpp); both
-# programs start and stop as servers. A DLL missing is exit 0xC0000135.
-# Their data and settings go to a folder of its own (SEVENTHSLIDE_DATA_DIR,
-# SEVENTHSLIDE_SETTINGS_DIR), not the person's libraries or the registry.
-# It changes the environment, so it runs in a process of its own.
+# The Windows programs in a folder (packaging/windows/deploy.sh's, or where
+# the installer put it), started as a person's Windows starts them: nothing
+# of MSYS2 is on PATH and no Qt variable is set. --startup-check opens the
+# app's window and draws it. A DLL missing is exit 0xC0000135. This script
+# changes the environment, so it runs in a process of its own.
 #
 # -WebPages also runs the [webengine] tests, from a seventhslide_tests_app.exe
 # put in the folder: web pages are drawn with what the folder has.

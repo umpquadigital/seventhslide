@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
-"""tools/sign_release.py, with throwaway keys made for the run: a release's
-checksums are signed as minisign signs (and as the app checks), with GPG
-beside it, and a draft release is signed only when its files are what its
-checksums list. A stand-in gh plays GitHub.
+"""tools/sign_release.py, with throwaway keys made for the run and a stand-in
+gh for GitHub.
 
     python3 tests/packaging/test_sign_release.py
 

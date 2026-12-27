@@ -44,7 +44,6 @@ run() {
     sh "$tmp/script" "$@" 2>"$tmp/stderr" || fail "'$*' failed"
 }
 
-# The machine started $1 times.
 starts() {
     for _ in $(seq "$1"); do
         run started

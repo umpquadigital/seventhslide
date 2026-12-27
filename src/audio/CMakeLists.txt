@@ -1,9 +1,3 @@
-# seventhslide_audio - the Audio Mixer's engine: files decoded by FFmpeg,
-# mixed per stack and per output, metered, and played on the Listen device
-# and on outputs' own sound devices (miniaudio). Plain C++20: no Qt in its
-# code, so it is tested headless.
-# Depends on core only; render and app link it.
-
 add_library(seventhslide_audio STATIC
     audio_decoder.cpp
     audio_engine.cpp
