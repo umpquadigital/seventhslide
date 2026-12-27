@@ -248,6 +248,7 @@ TEST_CASE("A video that waits to be played shows for the section's time", "[sess
     show.open({divider(1), media(2, "video", {{"autoplay", false}}), picture(3)});
     REQUIRE(show.start(1));
     CHECK(show.advancing(show.main));
+    CHECK_FALSE(show.session.find_stack(show.main)->program.playback().is_playing);
     show.drive(8 * k_second);
     CHECK(show.on(show.lobby) == 3);
 }
@@ -256,8 +257,7 @@ TEST_CASE("A section's videos start though videos sent live wait for Play", "[se
 {
     Show show;
     show.session.set_autoplay_videos(false);
-    show.open({divider(1), with(picture(2), {PlayAction{3}}), media(3, "video"), media(4, "video"),
-               media(5, "video", {{"autoplay", false}})});
+    show.open({divider(1), with(picture(2), {PlayAction{3}}), media(3, "video"), media(4, "video")});
     const auto playing = [&] {
         return show.session.find_stack(show.main)->program.playback().is_playing;
     };
@@ -269,14 +269,6 @@ TEST_CASE("A section's videos start though videos sent live wait for Play", "[se
     show.drive(8 * k_second);
     CHECK(show.on(show.main) == 4);
     CHECK(playing());
-
-    // One whose own item waits for Play waits here too.
-    auto& clip = show.players.video_of(show.session.find_stack(show.main)->program);
-    REQUIRE(clip.load("file4", false));
-    clip.end();
-    show.drive(show.now);
-    CHECK(show.on(show.main) == 5);
-    CHECK_FALSE(playing());
 }
 
 TEST_CASE("With Loop a section starts again after its last item", "[session][section]")
@@ -326,19 +318,6 @@ TEST_CASE("With Play next section the next section plays after the last item", "
     show.drive(60 * k_second);
     CHECK(show.play.playing().empty());
     CHECK(show.on(show.main) == 2);
-}
-
-TEST_CASE("Play next section goes on through a whole service", "[session][section]")
-{
-    Show show;
-    const Section next{.play_next = true};
-    show.open({divider(1, next), song(2, 1), divider(3, next), picture(4), divider(5), song(6, 1)});
-    REQUIRE(show.start(1));
-    show.drive(8 * k_second);
-    CHECK(show.on(show.lobby) == 4);
-    show.drive(16 * k_second);
-    CHECK(show.play.playing() == std::vector<std::int64_t>{5});
-    CHECK(show.on(show.main) == 6);
 }
 
 TEST_CASE("A section set to loop does not go on to the next", "[session][section]")

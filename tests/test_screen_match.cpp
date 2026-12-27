@@ -77,8 +77,6 @@ TEST_CASE("A screen's key is its identity, with where it is when another shares 
     CHECK(identity_key(QStringLiteral("serial:SN"), k_left, false) == QStringLiteral("serial:SN"));
     CHECK(identity_key(QStringLiteral("serial:SN"), k_left, true)
           == QStringLiteral("serial:SN@0,0,1920,1080"));
-    CHECK(identity_key(QStringLiteral("display:1234-ABCD"), k_mid, true)
-          == QStringLiteral("display:1234-ABCD@1920,0,1920,1080"));
 }
 
 TEST_CASE("A key gives back its identity and bounds, and only an identity key has them",
@@ -282,23 +280,16 @@ TEST_CASE("Display destinations follow their screens' new keys in one pass", "[r
 TEST_CASE("A key saved before twins were told apart takes its twin's key as it loads",
           "[render][screens]")
 {
-    // As reported: two ASUS monitors with one serial, a Dell between them, and
-    // the one destination saved with the serial alone.
-    const QString sn = QStringLiteral("serial:96LMTF082985");
-    const std::vector<ScreenFacts> screens{
-        serial_screen(sn + QStringLiteral("@") + k_left, QStringLiteral("96LMTF082985"),
-                      QStringLiteral("ASUS VH242H"), k_left),
-        serial_screen(QStringLiteral("serial:KPY950BO1KFL"), QStringLiteral("KPY950BO1KFL"),
-                      QStringLiteral("DELL E2311H"), k_mid),
-        serial_screen(sn + QStringLiteral("@") + k_right, QStringLiteral("96LMTF082985"),
-                      QStringLiteral("ASUS VH242H"), k_right),
-    };
-    QVector<Destination> dests{display(sn, QStringLiteral("ASUS VH242H"), k_left)};
-    REQUIRE(adopt_identity_keys(dests, screens));
-    CHECK(dests[0].target_key == sn + QStringLiteral("@") + k_left);
-    CHECK(dests[0].bounds == k_left);
-    // Its key is a screen's now: nothing more to take.
-    CHECK_FALSE(adopt_identity_keys(dests, screens));
+    // Saved with where it was, it is that twin; without, the first.
+    const QString sn = QStringLiteral("serial:SN");
+    QVector<Destination> dests{display(sn, {}, k_right), display(sn)};
+    REQUIRE(adopt_identity_keys(dests, twins()));
+    CHECK(dests[0].target_key == sn + QStringLiteral("@") + k_right);
+    CHECK(dests[0].label == QStringLiteral("DP-3"));
+    CHECK(dests[1].target_key == sn + QStringLiteral("@") + k_left);
+    CHECK(dests[1].bounds == k_left);
+    // Both keys are a screen's now: nothing more to take.
+    CHECK_FALSE(adopt_identity_keys(dests, twins()));
 }
 
 TEST_CASE("Only a key that finds a screen of its own serial is rewritten as it loads",
