@@ -905,14 +905,12 @@ TEST_CASE("A machine updates itself, whatever its editors run, and they are told
     REQUIRE(seventhslide::test::wait_until([&] { return !older.installer.asked.empty(); }, 30000));
     CHECK(older.installer.asked[0] == UpdateRequest{v(OlderMachine::k_newer), std::nullopt});
     // Its editors are told.
-    REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            const auto found = net.host->node().found_machines(net.uid());
-            return found.contains(net.id())
-                   && found.at(net.id()).status.value("update", json::object()).value("state", std::string())
-                          == "installing";
-        },
-        20000));
+    REQUIRE(seventhslide::test::wait_until([&] {
+        const auto found = net.host->node().found_machines(net.uid());
+        return found.contains(net.id())
+               && found.at(net.id()).status.value("update", json::object()).value("state", std::string())
+                      == "installing";
+    }));
     CHECK(quit.isEmpty());
     older.installer.done({});
     CHECK(quit.count() == 1);
@@ -931,17 +929,15 @@ TEST_CASE("An editor says how a machine's updates are set, to check for one, and
     CHECK_THAT(node.set_update_settings("none", net.id(), night), ContainsSubstring("not synced"));
     REQUIRE(node.set_update_settings(net.uid(), net.id(), night).empty());
     REQUIRE(seventhslide::test::wait_until([&] { return net.machine->updater().settings() == night; }, 10000));
-    REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            const auto found = node.found_machines(net.uid());
-            if (!found.contains(net.id())) {
-                return false;
-            }
-            const auto& status = found.at(net.id()).status;
-            return status.value("update_settings", json()) == night.to_json()
-                   && status.value("update", json::object()).value("channel", std::string()) == "beta";
-        },
-        20000));
+    REQUIRE(seventhslide::test::wait_until([&] {
+        const auto found = node.found_machines(net.uid());
+        if (!found.contains(net.id())) {
+            return false;
+        }
+        const auto& status = found.at(net.id()).status;
+        return status.value("update_settings", json()) == night.to_json()
+               && status.value("update", json::object()).value("channel", std::string()) == "beta";
+    }));
     // Published now, a beta or not: found, and left for an editor to install.
     older.releases.publish(std::string(seventhslide::version_string()));
     CHECK_THAT(node.check_machine_updates(net.uid(), "church"), ContainsSubstring("not a signage machine"));
@@ -982,22 +978,18 @@ TEST_CASE("An editor hears a machine that speaks another protocol, and says to u
     const auto me = net.machine->node().identity(net.uid());
     net.machine.reset();
     auto& node = net.host->node();
-    REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            const auto found = node.found_machines(net.uid());
-            return !found.contains(id) || !found.at(id).connected;
-        },
-        20000));
+    REQUIRE(seventhslide::test::wait_until([&] {
+        const auto found = node.found_machines(net.uid());
+        return !found.contains(id) || !found.at(id).connected;
+    }));
     CHECK_THAT(node.update_machine(net.uid(), id), ContainsSubstring("not connected"));
 
     const int earlier = seventhslide::link::k_protocol_version - 1;
     CHECK(OtherProtocol(me, net.host->port(), earlier, "0.9.0").update_now().is_null());
-    REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            const auto found = node.found_machines(net.uid());
-            return found.contains(id) && found.at(id).other_protocol;
-        },
-        10000));
+    REQUIRE(seventhslide::test::wait_until([&] {
+        const auto found = node.found_machines(net.uid());
+        return found.contains(id) && found.at(id).other_protocol;
+    }));
     CHECK(node.found_machines(net.uid()).at(id).status.value("app", std::string()) == "0.9.0");
     CHECK(node.update_machine(net.uid(), id).empty());
     const auto said = OtherProtocol(me, net.host->port(), earlier, "0.9.0").update_now();

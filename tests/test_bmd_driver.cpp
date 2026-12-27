@@ -149,12 +149,10 @@ void check_unkeyed(const FakeDeckLinkControls& fake, const QString& reason, bool
     CHECK_FALSE(sink.keying_active());
     CHECK(sink.status().error == reason);
     sink.present(empty());
-    REQUIRE(wait_until(
-        [&] {
-            const auto log = fake.log();
-            return log.frames_shown > before && shows(log, 0, 0, 0, 0xff);
-        },
-        10000));
+    REQUIRE(wait_until([&] {
+        const auto log = fake.log();
+        return log.frames_shown > before && shows(log, 0, 0, 0, 0xff);
+    }));
     CHECK(fake.log().keyer == 0);
     sink.stop();
 }
@@ -421,12 +419,10 @@ TEST_CASE("A Blackmagic output keys and stops keying while it runs, never openin
 
         // Keyed: the keyer turns on and the picture is transparent.
         sink.set_alpha_enabled(true);
-        REQUIRE(wait_until(
-            [&] {
-                const auto log = fake.log();
-                return log.keyer == 1 && shows(log, 0, 0, 0, 0) && sink.keying_active();
-            },
-            10000));
+        REQUIRE(wait_until([&] {
+            const auto log = fake.log();
+            return log.keyer == 1 && shows(log, 0, 0, 0, 0) && sink.keying_active();
+        }));
         CHECK(fake.log().keyer_level == 255);
         sink.present(solid("#ff0000"));
         REQUIRE(wait_until([&] { return shows(fake.log(), 0, 0, 0xff, 0xff); }, 10000));
@@ -441,18 +437,15 @@ TEST_CASE("A Blackmagic output keys and stops keying while it runs, never openin
         sink.present(empty());
         sink.set_alpha_enabled(true);
         seventhslide::test::run_events_for(200);
-        REQUIRE(wait_until(
-            [&] { return fake.log().keyer == 1 && shows(fake.log(), 0, 0, 0, 0); }, 10000));
+        REQUIRE(wait_until([&] { return fake.log().keyer == 1 && shows(fake.log(), 0, 0, 0, 0); }));
         CHECK(fake.log().opaque_black_keyed == 0);
 
         // Off again: opaque black once more.
         sink.set_alpha_enabled(false);
-        REQUIRE(wait_until(
-            [&] {
-                const auto log = fake.log();
-                return log.keyer == 0 && shows(log, 0, 0, 0, 0xff) && !sink.keying_active();
-            },
-            10000));
+        REQUIRE(wait_until([&] {
+            const auto log = fake.log();
+            return log.keyer == 0 && shows(log, 0, 0, 0, 0xff) && !sink.keying_active();
+        }));
 
         // No picture painted over black was ever keyed over the program, and
         // the card was opened once, at the start.
@@ -487,12 +480,9 @@ TEST_CASE("A Blackmagic output sends fill and key, shaped or not, and turns to k
         // Keyed over its input, the card would pass the input's captions on.
         CHECK(fake.log().ancillary_source == k_ancillary_from_input);
         sink.present(empty());
-        REQUIRE(wait_until(
-            [&] {
-                return fake.log().keyer == 2 && sink.keying_active()
-                       && shows(fake.log(), 0, 0, 0, 0);
-            },
-            10000));
+        REQUIRE(wait_until([&] {
+            return fake.log().keyer == 2 && sink.keying_active() && shows(fake.log(), 0, 0, 0, 0);
+        }));
 
         // Shaped: half see-through red is half red over black, at half key.
         sink.present(solid("#80ff0000"));
@@ -506,9 +496,7 @@ TEST_CASE("A Blackmagic output sends fill and key, shaped or not, and turns to k
         // Over the card's input instead, at once: straight alpha, whatever
         // the fill's shape.
         sink.set_external_key(false);
-        REQUIRE(wait_until(
-            [&] { return fake.log().keyer == 1 && sink.keying_active() && red(255, 128); },
-            10000));
+        REQUIRE(wait_until([&] { return fake.log().keyer == 1 && sink.keying_active() && red(255, 128); }));
         CHECK(sink.status().error.isEmpty());
 
         // Each way, a picture with nothing on it stays clear: nothing opaque
@@ -516,11 +504,9 @@ TEST_CASE("A Blackmagic output sends fill and key, shaped or not, and turns to k
         sink.present(empty());
         REQUIRE(wait_until([&] { return shows(fake.log(), 0, 0, 0, 0); }, 10000));
         sink.set_external_key(true);
-        REQUIRE(wait_until(
-            [&] { return fake.log().keyer == 2 && shows(fake.log(), 0, 0, 0, 0); }, 10000));
+        REQUIRE(wait_until([&] { return fake.log().keyer == 2 && shows(fake.log(), 0, 0, 0, 0); }));
         sink.set_external_key(false);
-        REQUIRE(wait_until(
-            [&] { return fake.log().keyer == 1 && shows(fake.log(), 0, 0, 0, 0); }, 10000));
+        REQUIRE(wait_until([&] { return fake.log().keyer == 1 && shows(fake.log(), 0, 0, 0, 0); }));
         CHECK(fake.log().opaque_black_keyed == 0);
         CHECK(fake.log().video_enables == 1);
         sink.stop();
@@ -537,8 +523,7 @@ TEST_CASE("A Blackmagic output sends fill and key, shaped or not, and turns to k
         CHECK(sink.status().error
               == QStringLiteral("The Blackmagic device's keyer would not turn on."));
         sink.set_external_key(false);
-        REQUIRE(wait_until(
-            [&] { return fake.log().keyer == 1 && sink.keying_active(); }, 10000));
+        REQUIRE(wait_until([&] { return fake.log().keyer == 1 && sink.keying_active(); }));
         CHECK(sink.status().error.isEmpty());
         sink.stop();
     }
@@ -583,8 +568,7 @@ TEST_CASE("A Blackmagic output keying over its input says when there is nothing 
         REQUIRE(wait_until([&] { return changes > 0; }, 10000));  // the keyer turning on
         changes = 0;
         input(0, k_mode_unknown);
-        REQUIRE(wait_until([&] { return sink.status().error == no_signal && changes > 0; },
-                           10000));
+        REQUIRE(wait_until([&] { return sink.status().error == no_signal && changes > 0; }));
         input(1, k_1080p5994);
         REQUIRE(wait_until([&] { return sink.status().error.isEmpty(); }, 10000));
         // A signal in another mode.

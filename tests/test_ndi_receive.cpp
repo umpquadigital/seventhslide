@@ -68,8 +68,7 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
     // NDI compresses (4:2:2): red arrives as nearly red.
     const auto reddish = [](const QColor& c) { return c.red() > 230 && c.green() < 30 && c.blue() < 30; };
     REQUIRE(wait_until([&] { return !receiver.frame().isNull()
-                                    && reddish(receiver.frame().pixelColor(160, 90)); },
-                       10000));
+                                    && reddish(receiver.frame().pixelColor(160, 90)); }));
     CHECK(receiver.frame().size() == QSize(320, 180));
     CHECK(told > 0);
     CHECK(receiver.frame_rate() > 0.0);
@@ -84,12 +83,10 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
 
     // And its sound, each side at its level.
     std::vector<float> block(audio::k_block_frames * audio::k_channels);
-    REQUIRE(wait_until(
-        [&] {
-            sound.read(block.data(), audio::k_block_frames);
-            return peak(block, 0) > 0.45f;
-        },
-        10000));
+    REQUIRE(wait_until([&] {
+        sound.read(block.data(), audio::k_block_frames);
+        return peak(block, 0) > 0.45f;
+    }));
     const float left = peak(block, 0);
     CHECK(left < 0.55f);
     CHECK(std::abs(peak(block, 1) - left / 2.0f) < 0.02f);

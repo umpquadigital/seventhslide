@@ -804,14 +804,12 @@ TEST_CASE_METHOD(SignagePage, "Two machines sent a program since deleted are eac
                 .isEmpty());
     REQUIRE(facade.programs()->deleteProgram(program).isEmpty());
     machines.library_changed();
-    REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            return std::ranges::all_of(ids, [&](const QString& id) {
-                return row(id).value(QStringLiteral("sent")).toMap().value(QStringLiteral("gone")).toBool()
-                       && !row(id).value(QStringLiteral("upToDate")).isValid();
-            });
-        },
-        10000));
+    REQUIRE(seventhslide::test::wait_until([&] {
+        return std::ranges::all_of(ids, [&](const QString& id) {
+            return row(id).value(QStringLiteral("sent")).toMap().value(QStringLiteral("gone")).toBool()
+                   && !row(id).value(QStringLiteral("upToDate")).isValid();
+        });
+    }));
     REQUIRE(seventhslide::test::wait_until(
         [&] { return row(yard).value(QStringLiteral("upToDate")) == QVariant(false); }, 10000));
     machines.set_network({});

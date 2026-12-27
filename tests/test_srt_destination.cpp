@@ -169,8 +169,7 @@ TEST_CASE("A live SRT destination's row follows its stream", "[render][srt][live
         return row_of(host, id).value(QStringLiteral("streamState")).toString();
     };
     // Said as it happens, not found on the next reload.
-    REQUIRE(wait_until([&] { return told.count() > 0 && state() == QStringLiteral("waiting"); },
-                       5000));
+    REQUIRE(wait_until([&] { return told.count() > 0 && state() == QStringLiteral("waiting"); }));
     // Where a receiver finds it, on each of this computer's addresses.
     QStringList reach;
     for (const QString& address : seventhslide::app::lan_addresses()) {

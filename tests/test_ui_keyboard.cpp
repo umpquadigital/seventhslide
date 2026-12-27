@@ -626,8 +626,7 @@ Window {
         QTest::keyClick(window, Qt::Key_Space);
         REQUIRE(window->property("ids").toList().size() == ticked);
         CHECK(window->property("ids").toList().constLast().toString() == QStringLiteral("b"));
-        REQUIRE(QTest::qWaitFor(
-            [&] { return is_qml_type(window->activeFocusItem(), "MenuItemRow"); }, 5000));
+        REQUIRE(QTest::qWaitFor([&] { return is_qml_type(window->activeFocusItem(), "MenuItemRow"); }));
     }
     QTest::keyClick(window, Qt::Key_Down);
     QTest::keyClick(window, Qt::Key_Space);

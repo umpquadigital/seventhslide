@@ -111,12 +111,10 @@ QObject* opened(QObject* root, const char* type)
 {
     INFO("dialog " << type);
     QObject* made = nullptr;
-    REQUIRE(wait_until(
-        [&] {
-            made = qml_object(root, type);
-            return made != nullptr && made->property("open").toBool();
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        made = qml_object(root, type);
+        return made != nullptr && made->property("open").toBool();
+    }));
     return made;
 }
 
@@ -169,12 +167,10 @@ QQuickItem* address_bar(QQuickItem* well, const QString& url,
     QQuickItem* bar = nullptr;
     INFO(url.toStdString() << ", asked for at " << at.file_name() << ':' << at.line());
     REQUIRE(well != nullptr);
-    REQUIRE(wait_until(
-        [&] {
-            bar = well->findChild<QQuickItem*>(QStringLiteral("webAddress"));
-            return bar != nullptr && bar->isVisible() && bar->property("text").toString() == url;
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        bar = well->findChild<QQuickItem*>(QStringLiteral("webAddress"));
+        return bar != nullptr && bar->isVisible() && bar->property("text").toString() == url;
+    }));
     return bar;
 }
 
@@ -270,14 +266,12 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
 
     // It deletes the selection, and nothing is selected then.
     delete_confirmed(panel);
-    REQUIRE(wait_until(
-        [&] {
-            return facade.library()->getSong(echo).value(QStringLiteral("title")).toString().isEmpty()
-                   && panel->property("activeTab").value<QObject*>()->property("selectedSongIds")
-                          .toList()
-                          .isEmpty();
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        return facade.library()->getSong(echo).value(QStringLiteral("title")).toString().isEmpty()
+               && panel->property("activeTab").value<QObject*>()->property("selectedSongIds")
+                      .toList()
+                      .isEmpty();
+    }));
 
     // Save as Freeform: one song, named after it.
     click(w, centre_of(row_of(list, 4)));
@@ -372,11 +366,9 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
     click(w, centre_of(row_of(files, 0)));
     REQUIRE(browser->property("selectedFolderId").toLongLong() == folder);
     QTest::keyClick(w, Qt::Key_Return);
-    REQUIRE(wait_until([&] { return browser->property("currentFolderId").toLongLong() == folder; },
-                       5000));
+    REQUIRE(wait_until([&] { return browser->property("currentFolderId").toLongLong() == folder; }));
     QTest::keyClick(w, Qt::Key_Backspace);
-    REQUIRE(wait_until([&] { return browser->property("currentFolderId").toLongLong() < 0; },
-                       5000));
+    REQUIRE(wait_until([&] { return browser->property("currentFolderId").toLongLong() < 0; }));
 
     // A file: Return sends it, Insert adds it.
     laid_out(w);
@@ -616,8 +608,7 @@ TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
     REQUIRE(panel->property("canAdd").toBool());
     const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
-    REQUIRE(wait_until(
-        [&] { return facade.library_show().rundown()->items()->rowCount() == before + 2; }, 5000));
+    REQUIRE(wait_until([&] { return facade.library_show().rundown()->items()->rowCount() == before + 2; }));
 
     click(w, centre_of(row_of(list, 0)));
     click(w, centre_of(row_of(list, 1)), k_shift);
@@ -958,12 +949,10 @@ TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][
     const qreal before_wheel = top();
     seventhslide::test::wheel(w, pointer, 120);
     // Scrolled, come to rest, and the row under the mouse highlighted.
-    REQUIRE(QTest::qWaitFor(
-        [&] {
-            return top() < before_wheel && !body->property("moving").toBool()
-                   && highlight_under_pointer();
-        },
-        2000));
+    REQUIRE(QTest::qWaitFor([&] {
+        return top() < before_wheel && !body->property("moving").toBool()
+               && highlight_under_pointer();
+    }));
 }
 
 TEST_CASE("Library toolbar on images", "[ui][library-tools]")
@@ -980,22 +969,18 @@ TEST_CASE("Library toolbar on images", "[ui][library-tools]")
     click(w, centre_of(row_of(list, 1)), k_ctrl);
     const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
-    REQUIRE(wait_until(
-        [&] {
-            const QString added = rundown_titles(facade).mid(before).join(' ');
-            return added.contains(QStringLiteral("a.png")) && added.contains(QStringLiteral("b.png"));
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        const QString added = rundown_titles(facade).mid(before).join(' ');
+        return added.contains(QStringLiteral("a.png")) && added.contains(QStringLiteral("b.png"));
+    }));
 
     click(w, centre_of(row_of(list, 2)));
     REQUIRE(panel->property("canDelete").toBool());
     delete_confirmed(panel);
-    REQUIRE(wait_until(
-        [&] {
-            return !facade.media_repo()->get_file(seventhslide::db::MediaKind::Image, "c.png").has_value()
-                   && browser->property("selectedFilenames").toStringList().isEmpty();
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        return !facade.media_repo()->get_file(seventhslide::db::MediaKind::Image, "c.png").has_value()
+               && browser->property("selectedFilenames").toStringList().isEmpty();
+    }));
     const auto kept = facade.media_repo()->get_file(seventhslide::db::MediaKind::Image, "d.png");
     REQUIRE(kept.has_value());
     CHECK(kept->library_visible);
@@ -1255,8 +1240,7 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
     REQUIRE(panel->property("canAdd").toBool());
     const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
-    REQUIRE(wait_until(
-        [&] { return facade.library_show().rundown()->items()->rowCount() == before + 1; }, 5000));
+    REQUIRE(wait_until([&] { return facade.library_show().rundown()->items()->rowCount() == before + 1; }));
     CHECK(rundown_row(facade, before, seventhslide::app::ServiceItemModel::TitleRole).toString()
           == QStringLiteral("hymn.mp3"));
     CHECK(rundown_row(facade, before, seventhslide::app::ServiceItemModel::ItemTypeRole).toString()
@@ -1264,13 +1248,11 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
 
     // Opening a file plays it on the audio stack, sound only.
     call(browser, "activateEntry", QStringLiteral("file"), -1, QStringLiteral("hymn.mp3"), false);
-    REQUIRE(wait_until(
-        [&] {
-            const auto& program = facade.library_show().session().focused_stack().program;
-            return program.audio_mode_active() && program.playback().filename == "hymn.mp3"
-                   && facade.library_show().program()->mediaTransport();
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        const auto& program = facade.library_show().session().focused_stack().program;
+        return program.audio_mode_active() && program.playback().filename == "hymn.mp3"
+               && facade.library_show().program()->mediaTransport();
+    }));
     CHECK_FALSE(facade.library_show().program()->videoMode());
 
     // A file a service plays is hidden when deleted, kept on disk; one that
@@ -1280,13 +1262,11 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
     REQUIRE(browser->property("selectedFilenames").toStringList()
             == (QStringList{QStringLiteral("prelude.wav"), QStringLiteral("hymn.mp3")}));
     delete_confirmed(panel);
-    REQUIRE(wait_until(
-        [&] {
-            return !std::filesystem::exists(audio / "prelude.wav")
-                   && facade.media()->browser(seventhslide::db::MediaKind::Audio)->rowCount() == 1
-                   && browser->property("selectedFilenames").toStringList().isEmpty();
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        return !std::filesystem::exists(audio / "prelude.wav")
+               && facade.media()->browser(seventhslide::db::MediaKind::Audio)->rowCount() == 1
+               && browser->property("selectedFilenames").toStringList().isEmpty();
+    }));
     CHECK(std::filesystem::exists(audio / "hymn.mp3"));
 }
 
@@ -1301,12 +1281,10 @@ TEST_CASE("A media tab's empty text goes when a file arrives in either view",
         OperatorUi ui(facade);
         QObject* panel = ui.find_component("LibraryPanel");
         call(panel, "selectTab", 5);
-        REQUIRE(wait_until(
-            [&] {
-                return visible_text_under(ui.window()->contentItem(), QStringLiteral("No audio"))
-                       != nullptr;
-            },
-            5000));
+        REQUIRE(wait_until([&] {
+            return visible_text_under(ui.window()->contentItem(), QStringLiteral("No audio"))
+                   != nullptr;
+        }));
         (void)browser_of(panel, "isAudio");  // it is there
         auto* content = ui.window()->contentItem();
 
@@ -1316,12 +1294,10 @@ TEST_CASE("A media tab's empty text goes when a file arrives in either view",
             *facade.media(),
             facade.media()->import_files(seventhslide::db::MediaKind::Audio,
                                          {QString::fromStdString(src.string())}));
-        REQUIRE(wait_until(
-            [&] {
-                return facade.media()->browser(seventhslide::db::MediaKind::Audio)->rowCount() == 1
-                       && visible_text_under(content, QStringLiteral("No audio")) == nullptr;
-            },
-            5000));
+        REQUIRE(wait_until([&] {
+            return facade.media()->browser(seventhslide::db::MediaKind::Audio)->rowCount() == 1
+                   && visible_text_under(content, QStringLiteral("No audio")) == nullptr;
+        }));
     }
 }
 
@@ -1332,12 +1308,10 @@ TEST_CASE("The Bibles tab stops saying none are imported once one is",
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
     call(panel, "selectTab", 2);
-    REQUIRE(wait_until(
-        [&] {
-            return visible_text_under(ui.window()->contentItem(), QStringLiteral("No Bibles imported"))
-                   != nullptr;
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        return visible_text_under(ui.window()->contentItem(), QStringLiteral("No Bibles imported"))
+               != nullptr;
+    }));
     auto* content = ui.window()->contentItem();
 
     const seventhslide::model::BibleVerse verse{.book = "John", .chapter = 3, .verse_num = 16,
@@ -1681,12 +1655,10 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
         CHECK(panel->property("tabIndex").toInt() == 0);
         // The strip on ``page`` and slid there.
         const auto turned_to = [&](int page) {
-            return QTest::qWaitFor(
-                [&] {
-                    return strip->property("page").toInt() == page
-                           && strip->property("slide").toDouble() == page;
-                },
-                5000);
+            return QTest::qWaitFor([&] {
+                return strip->property("page").toInt() == page
+                       && strip->property("slide").toDouble() == page;
+            });
         };
 
         // The arrow turns the page and opens nothing.
@@ -1698,12 +1670,10 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
 
         // A tab on it opens like any other, with its own search and tools.
         click(w, centre_of(need(visible_text_under(strip, QStringLiteral("Browser")))));
-        REQUIRE(wait_until(
-            [&] {
-                return panel->property("tabIndex").toInt() == 6
-                       && facade.operatorLayout()->shownTab() == QStringLiteral("browser");
-            },
-            5000));
+        REQUIRE(wait_until([&] {
+            return panel->property("tabIndex").toInt() == 6
+                   && facade.operatorLayout()->shownTab() == QStringLiteral("browser");
+        }));
         CHECK(active_tab(panel)->property("searchPlaceholder").toString()
               == QStringLiteral("Search browser…"));
         CHECK(active_tab(panel)->property("offersCreate").toBool());
@@ -1715,12 +1685,10 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
         CHECK(panel->property("tabIndex").toInt() == 6);
 
         click(w, centre_of(need(visible_text_under(strip, QStringLiteral("Songs")))));
-        REQUIRE(wait_until(
-            [&] {
-                return panel->property("tabIndex").toInt() == 0
-                       && facade.operatorLayout()->shownTab() == QStringLiteral("songs");
-            },
-            5000));
+        REQUIRE(wait_until([&] {
+            return panel->property("tabIndex").toInt() == 0
+                   && facade.operatorLayout()->shownTab() == QStringLiteral("songs");
+        }));
 
         // The page follows a tab opened another way.
         call(panel, "selectTab", 7);
@@ -1905,12 +1873,10 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         general->setProperty("tabOrder", QStringList{"live", "bibles", "songs", "freeform",
                                                      "videos", "images", "audio", "browser"});
         call(dialog, "save");
-        REQUIRE(wait_until(
-            [&] {
-                return titles().first() == QStringLiteral("Live")
-                       && facade.operatorLayout()->shownTab() == QStringLiteral("live");
-            },
-            5000));
+        REQUIRE(wait_until([&] {
+            return titles().first() == QStringLiteral("Live")
+                   && facade.operatorLayout()->shownTab() == QStringLiteral("live");
+        }));
         CHECK(titles()
               == QStringList{"Live", "Bibles", "Freeform", "Videos", "Images", "Audio", "Browser"});
         CHECK(active_tab(panel)->property("title").toString() == QStringLiteral("Live"));
@@ -1919,13 +1885,11 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         // A click on the strip opens the tab it shows, wherever that sits.
         QQuickItem* bibles = need(visible_text_under(strip, QStringLiteral("Bibles")));
         click(ui.window(), centre_of(bibles));
-        REQUIRE(wait_until(
-            [&] {
-                return panel->property("activeTab").value<QObject*>()->property("title").toString()
-                           == QStringLiteral("Bibles")
-                       && strip->property("currentIndex").toInt() == 1;
-            },
-            5000));
+        REQUIRE(wait_until([&] {
+            return panel->property("activeTab").value<QObject*>()->property("title").toString()
+                       == QStringLiteral("Bibles")
+                   && strip->property("currentIndex").toInt() == 1;
+        }));
 
         // A row moves by its tile, which shows its tab's own glyph; the switch
         // takes a real click. Nothing moves until Save.
@@ -1969,12 +1933,10 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         }
         REQUIRE(switched != nullptr);
         click(ui.window(), centre_of(switched));
-        REQUIRE(wait_until(
-            [&] {
-                return general->property("hiddenTabs").toStringList()
-                       == QStringList{"songs", "browser"};
-            },
-            5000));
+        REQUIRE(wait_until([&] {
+            return general->property("hiddenTabs").toStringList()
+                   == QStringList{"songs", "browser"};
+        }));
         call(general, "toggleTab", "browser");
 
         // How many show at once is one of as many choices as there are tabs.
@@ -1983,12 +1945,10 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         general->setProperty("tabsShown", 3);
         CHECK(strip->property("pageLimit").toInt() == 6);
         call(dialog, "save");
-        REQUIRE(wait_until(
-            [&] {
-                return facade.operatorLayout()->tabsShown() == 3
-                       && strip->property("pageLimit").toInt() == 3;
-            },
-            5000));
+        REQUIRE(wait_until([&] {
+            return facade.operatorLayout()->tabsShown() == 3
+                   && strip->property("pageLimit").toInt() == 3;
+        }));
         strip->setWidth(500);
         {
             const auto places = strip->property("places").toList();
@@ -2001,12 +1961,10 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         general->setProperty("hiddenTabs", QStringList{});
         general->setProperty("tabsShown", 8);
         call(dialog, "save");
-        REQUIRE(wait_until(
-            [&] {
-                return facade.operatorLayout()->tabsShown() == 8
-                       && facade.operatorLayout()->hiddenTabs().isEmpty();
-            },
-            5000));
+        REQUIRE(wait_until([&] {
+            return facade.operatorLayout()->tabsShown() == 8
+                   && facade.operatorLayout()->hiddenTabs().isEmpty();
+        }));
         strip->setWidth(500);
         CHECK(strip->property("pageCount").toInt() == 1);
         CHECK_FALSE(strip->findChild<QQuickItem*>(QStringLiteral("moreTabsArrow"))->isVisible());
@@ -2016,8 +1974,7 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         call(dialog, "openDialog");
         general->setProperty("hiddenTabs", QStringList{"songs"});
         call(dialog, "save");
-        REQUIRE(wait_until(
-            [&] { return facade.operatorLayout()->hiddenTabs() == QStringList{"songs"}; }, 5000));
+        REQUIRE(wait_until([&] { return facade.operatorLayout()->hiddenTabs() == QStringList{"songs"}; }));
 
         // Hiding all but one: the last can't be switched off.
         call(dialog, "openDialog");
@@ -2086,12 +2043,10 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     dialog->setProperty("name", QStringLiteral("Countdown"));
     REQUIRE(dialog->property("acceptEnabled").toBool());
     call(dialog, "submit");
-    REQUIRE(wait_until(
-        [&] {
-            return pages->rowCount() == 1 && panel->property("canEdit").toBool()
-                   && panel->property("canAdd").toBool();
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        return pages->rowCount() == 1 && panel->property("canEdit").toBool()
+               && panel->property("canAdd").toBool();
+    }));
     CHECK(cell(*pages, 0, MediaBrowserModel::NameRole).toString() == QStringLiteral("Countdown"));
     const auto id = cell(*pages, 0, MediaBrowserModel::IdRole).toLongLong();
     const auto stored = facade.webLibrary()->page(id);
@@ -2106,12 +2061,10 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     CHECK(rundown_titles(facade).last() == QStringLiteral("Countdown"));
 
     call(panel->property("activeTab").value<QObject*>(), "editSelected");
-    REQUIRE(wait_until(
-        [&] {
-            return dialog->property("open").toBool()
-                   && dialog->property("pageUid").toString() == stored.value(QStringLiteral("uid")).toString();
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        return dialog->property("open").toBool()
+               && dialog->property("pageUid").toString() == stored.value(QStringLiteral("uid")).toString();
+    }));
     CHECK(dialog->property("url").toString() == QStringLiteral("https://example.com/countdown"));
     dialog->setProperty("customSize", true);
     // Larger than 4K is allowed, with a warning of its cost.
@@ -2132,13 +2085,11 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     call(height, "focusInput");
     REQUIRE(height->property("inputFocused").toBool());
     QTest::keyClick(ui.window(), Qt::Key_Return);
-    REQUIRE(wait_until(
-        [&] {
-            const auto saved = facade.webLibrary()->page(id);
-            return saved.value(QStringLiteral("width")).toInt() == 1080
-                   && saved.value(QStringLiteral("height")).toInt() == 1920;
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        const auto saved = facade.webLibrary()->page(id);
+        return saved.value(QStringLiteral("width")).toInt() == 1080
+               && saved.value(QStringLiteral("height")).toInt() == 1920;
+    }));
     const auto edited = facade.webLibrary()->page(id);
     CHECK(edited.value(QStringLiteral("zoom")).toDouble() == 1.5);
     CHECK(pages->rowCount() == 1);
@@ -2195,12 +2146,10 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
 
     call(browser, "activateEntry", QStringLiteral("file"), id, QString(), false);
     // One renderer for the outputs (the thumbnails have their own).
-    REQUIRE(wait_until(
-        [&] {
-            return facade.library_show().program()->webMode()
-                   && facade.library_show().web_sources()->count() == 1;
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        return facade.library_show().program()->webMode()
+               && facade.library_show().web_sources()->count() == 1;
+    }));
     (void)address_bar(seventhslide::test::program_well(ui.window()),
                       QStringLiteral("https://example.com/countdown"));
     auto* live_page = shown_page(facade, facade.library_show().program());
@@ -2301,21 +2250,17 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     const QSize window_size = ui.window()->size();
     const QRectF area_before = page_area_now();
     ui.window()->resize(window_size.width() - 160, window_size.height() - 80);
-    REQUIRE(wait_until(
-        [&] {
-            return page_area_now() != area_before && holds.holds[0].moves >= 1
-                   && holds.holds[0].area == page_area_now();
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        return page_area_now() != area_before && holds.holds[0].moves >= 1
+               && holds.holds[0].area == page_area_now();
+    }));
     const QRectF area_shrunk = page_area_now();
     const auto moves_shrunk = holds.holds[0].moves;
     ui.window()->resize(window_size);
-    REQUIRE(wait_until(
-        [&] {
-            return page_area_now() != area_shrunk && holds.holds[0].moves > moves_shrunk
-                   && holds.holds[0].area == page_area_now();
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        return page_area_now() != area_shrunk && holds.holds[0].moves > moves_shrunk
+               && holds.holds[0].area == page_area_now();
+    }));
 
     // From then on a click lands on the same place on the page, press and
     // release both, and the keys go to the page, not to the app's shortcuts.
@@ -2492,17 +2437,14 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     click(w, centre_of(address));
     REQUIRE(address->hasActiveFocus());
     live_page->follow(QUrl(QStringLiteral("https://example.com/next")));
-    REQUIRE(wait_until(
-        [&] {
-            return text() == QStringLiteral("https://example.com/next")
-                   && address->property("selectedText").toString()
-                          == QStringLiteral("https://example.com/next");
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        return text() == QStringLiteral("https://example.com/next")
+               && address->property("selectedText").toString()
+                      == QStringLiteral("https://example.com/next");
+    }));
     QTest::keyClick(w, Qt::Key_Escape);
     live_page->go_back();
-    REQUIRE(wait_until([&] { return text() == QStringLiteral("https://example.com/countdown"); },
-                       5000));
+    REQUIRE(wait_until([&] { return text() == QStringLiteral("https://example.com/countdown"); }));
 
     // What is not an address is refused, kept to be put right, and says why;
     // Escape puts back where the page is.
@@ -2539,12 +2481,10 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     REQUIRE(address->hasActiveFocus());
     type_text(w, QStringLiteral("example.org"));
     REQUIRE(facade.library_show().live()->playWebPage(welcome));
-    REQUIRE(wait_until(
-        [&] {
-            return !address->hasActiveFocus()
-                   && text() == QStringLiteral("https://example.com/welcome");
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        return !address->hasActiveFocus()
+               && text() == QStringLiteral("https://example.com/welcome");
+    }));
 }
 
 TEST_CASE("A page cued in Preview is worked in the Preview well, the live one left as it is",
@@ -2743,13 +2683,11 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
         return thumb != nullptr && thumb->isVisible();
     };
     // Each a still, its preview stream closed once it gave one.
-    REQUIRE(wait_until(
-        [&] {
-            return thumb_shown(0) && thumb_shown(1) && facade.liveLibrary()->previews() == 0
-                   && !facade.liveLibrary()->thumbnail(QStringLiteral("ndi:STAGE (Camera 1)")).isNull()
-                   && !facade.liveLibrary()->thumbnail(QStringLiteral("ndi:STAGE (Camera 2)")).isNull();
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        return thumb_shown(0) && thumb_shown(1) && facade.liveLibrary()->previews() == 0
+               && !facade.liveLibrary()->thumbnail(QStringLiteral("ndi:STAGE (Camera 1)")).isNull()
+               && !facade.liveLibrary()->thumbnail(QStringLiteral("ndi:STAGE (Camera 2)")).isNull();
+    }));
     REQUIRE(first_row != nullptr);
     CHECK(row_of(list, 0) == first_row.data());
 
@@ -2775,12 +2713,10 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     dialog->setProperty("name", QStringLiteral("Stage feed"));
     REQUIRE(dialog->property("acceptEnabled").toBool());
     call(dialog, "submit");
-    REQUIRE(wait_until(
-        [&] {
-            return list->property("count").toInt() == 3
-                   && tab->property("selectedName").toString() == QStringLiteral("Stage feed");
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        return list->property("count").toInt() == 3
+               && tab->property("selectedName").toString() == QStringLiteral("Stage feed");
+    }));
     CHECK(tab->property("selectedUrl").toString() == QStringLiteral("srt://stage.local:9000"));
     // It has no still, so its row shows its glyph.
     CHECK_FALSE(need(row_of(list, 2)->findChild<QQuickItem*>(QStringLiteral("liveThumb")))->isVisible());
@@ -2823,12 +2759,10 @@ TEST_CASE("Library toolbar on Live: a source that is no longer found leaves the 
     found->pop_back();
     facade.liveLibrary()->refresh();
     REQUIRE(wait_until([&] { return list->property("count").toInt() == 1; }, 5000));
-    REQUIRE(wait_until(
-        [&] {
-            return tab->property("selectedKeys").toList()
-                   == QVariantList{QStringLiteral("ndi:STAGE (Camera 1)")};
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        return tab->property("selectedKeys").toList()
+               == QVariantList{QStringLiteral("ndi:STAGE (Camera 1)")};
+    }));
     CHECK(tab->property("selectedName").toString() == QStringLiteral("STAGE (Camera 1)"));
     REQUIRE(panel->property("canAdd").toBool());
     const int before = facade.library_show().rundown()->items()->rowCount();
@@ -2839,12 +2773,10 @@ TEST_CASE("Library toolbar on Live: a source that is no longer found leaves the 
     // Camera 1 goes too: there is nothing to add.
     found->clear();
     facade.liveLibrary()->refresh();
-    REQUIRE(wait_until(
-        [&] {
-            return tab->property("selectedKeys").toList().isEmpty()
-                   && !panel->property("canAdd").toBool();
-        },
-        5000));
+    REQUIRE(wait_until([&] {
+        return tab->property("selectedKeys").toList().isEmpty()
+               && !panel->property("canAdd").toBool();
+    }));
 }
 
 TEST_CASE("Library toolbar: New folder is in the create menu, and each tab exports its own way",
