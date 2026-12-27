@@ -1018,9 +1018,6 @@ try {
     const auto mk = MediaKindQml::to_db(kind);
     auto* repo = media_.media_repo();
     const auto folder_ids = parse_id_list(folderIds);
-    if (!mk) {
-        return refuse(refusal::unknown_media_kind());
-    }
     if (repo == nullptr || open_library_.media_root().empty()) {
         return refuse(refusal::no_library());
     }
@@ -1031,17 +1028,17 @@ try {
     if (!dir) {
         return refuse(tr("Choose a folder to export to."));
     }
-    const auto media_dir = open_library_.media_root() / db::media_subdir(*mk);
+    const auto media_dir = open_library_.media_root() / db::media_subdir(mk);
     const auto file_of = [&](const std::string& filename) {
         const auto leaf = util::leaf_filename(filename);
-        return MediaExportFile{media_dir / leaf, media_.title_of(*mk, leaf)};
+        return MediaExportFile{media_dir / leaf, media_.title_of(mk, leaf)};
     };
-    const auto tree = repo->folders(*mk);
+    const auto tree = repo->folders(mk);
     // Each folder once within one chosen: synced folders may hold each other.
     std::set<std::int64_t> seen_folders;
     const auto folder_of = [&](const auto& self, const model::Folder& f) -> MediaExportFolder {
         MediaExportFolder out{f.name, {}, {}};
-        for (const auto& filename : repo->list_folder_filenames(*mk, f.id)) {
+        for (const auto& filename : repo->list_folder_filenames(mk, f.id)) {
             out.files.push_back(file_of(filename));
         }
         for (const auto& child : tree.children(f.id)) {

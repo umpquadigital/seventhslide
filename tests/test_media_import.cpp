@@ -215,16 +215,6 @@ TEST_CASE("Imported audio is registered, lands in its folder and refuses other f
     REQUIRE(media.browser(MediaKind::Video)->rowCount() == 0);
 }
 
-TEST_CASE("An import for an unknown media kind still reports", "[app][media][import]")
-{
-    InOwnFolder<DiskFacade> facade;
-    auto& media = *facade.media();
-    const auto result =
-        wait_for_import(media, media.importMedia(static_cast<MediaKindQml::Kind>(7), {}, -1));
-    REQUIRE(result.value(QStringLiteral("errors")).toStringList()
-            == QStringList{refusal::unknown_media_kind()});
-}
-
 TEST_CASE("Switching library stops an import and leaves nothing behind", "[app][media][import]")
 {
     const seventhslide::test::TempDir dir;

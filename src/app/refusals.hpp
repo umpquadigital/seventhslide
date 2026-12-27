@@ -7,8 +7,8 @@
 // it refuses; these are the ones many commands share. Most name what the
 // operator can see: a library that is not open, or a record the view still
 // shows that is no longer there (another computer deleted it, or this one did
-// in another window). The rest answer what a view should not have asked for
-// (a kind of media there is not), still in words the operator can read.
+// in another window). The rest answer what a view should not have asked for,
+// still in words the operator can read.
 
 #include <QCoreApplication>
 #include <QString>
@@ -87,11 +87,6 @@ public:
     [[nodiscard]] static QString passage_not_found() { return tr("That passage is not in this Bible."); }
 
     [[nodiscard]] static QString name_required() { return tr("Type a name."); }
-
-    [[nodiscard]] static QString unknown_media_kind()
-    {
-        return tr("That is not a kind of media file SeventhSlide keeps.");
-    }
 
     /// A background theme's file slot the view named that is not one ("bg",
     /// "bg_video").

@@ -67,10 +67,6 @@ public:
     qint64 import_freeform_media(db::MediaKind kind, const QStringList& local_paths,
                                  const std::string& owner, const std::string& title = {});
 
-    /// An import that cannot start: a new request id whose ``importFinished``
-    /// reports ``why`` from the event loop.
-    qint64 refuse(const QString& why);
-
     /// What to tell the operator about files just imported (``titles``,
     /// ``bytes`` together); empty for nothing. Sync's: a synced library's
     /// size limit they would go over.
@@ -147,6 +143,9 @@ private:
     /// is copied when it is not a file of ``kind``.
     [[nodiscard]] ImportBatch batch_for(db::MediaKind kind, std::filesystem::path dir,
                                         const QStringList& local_paths);
+    /// An import that cannot start: a new request id whose ``importFinished``
+    /// reports ``why`` from the event loop.
+    qint64 refuse(const QString& why);
 
     MediaController& media_;
     qint64 last_id_ = 0;

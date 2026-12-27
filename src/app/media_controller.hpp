@@ -106,8 +106,7 @@ public:
     void prune_hidden_files();
 
     /// ``kind``'s library tab: its folders, browser and folder calls, the
-    /// same as every library's (FolderLibrary). Null for a kind outside the
-    /// enum (a bare number from QML).
+    /// same as every library's (FolderLibrary).
     Q_INVOKABLE seventhslide::app::MediaLibrary* library(seventhslide::app::MediaKindQml::Kind kind);
     [[nodiscard]] MediaLibrary& library_for(db::MediaKind kind) noexcept
     {
