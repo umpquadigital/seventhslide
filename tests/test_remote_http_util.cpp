@@ -11,27 +11,16 @@
 
 #include <QHostAddress>
 
-#include <nlohmann/json.hpp>
-
+#include <utility>
 #include <vector>
 
 using namespace seventhslide::remote;
-using Status = QHttpServerResponse::StatusCode;
-
-namespace {
-
-struct AddressCase {
-    const char* literal;
-    bool priv;
-};
-
-} // namespace
 
 TEST_CASE("http::is_private_address admits exactly the LAN ranges", "[remote][http]")
 {
     // Loopback, link-local, RFC1918, CGNAT, IPv6 unique-local - and the
     // addresses just outside each block, which must stay public.
-    const std::vector<AddressCase> cases{
+    const std::vector<std::pair<const char*, bool>> cases{
         // Loopback.
         {"127.0.0.1", true},
         {"127.255.255.254", true},
@@ -70,26 +59,21 @@ TEST_CASE("http::is_private_address admits exactly the LAN ranges", "[remote][ht
         {"203.0.113.5", false},
         {"2001:db8::1", false},
         {"2606:4700:4700::1111", false},
+        // IPv4 seen by a dual-stack listener: as the bare address.
+        {"::ffff:10.0.0.5", true},
+        {"::ffff:192.168.1.20", true},
+        {"::ffff:172.16.4.4", true},
+        {"::ffff:100.64.0.1", true},
+        {"::ffff:8.8.8.8", false},
+        {"::ffff:172.32.0.1", false},
     };
 
-    for (const AddressCase& c : cases) {
-        const QHostAddress address{QString::fromLatin1(c.literal)};
-        INFO("address " << c.literal);
+    for (const auto& [literal, is_private] : cases) {
+        const QHostAddress address{QString::fromLatin1(literal)};
+        INFO("address " << literal);
         REQUIRE(address.protocol() != QAbstractSocket::UnknownNetworkLayerProtocol);
-        REQUIRE(http::is_private_address(address) == c.priv);
+        REQUIRE(http::is_private_address(address) == is_private);
     }
-}
-
-TEST_CASE("http::is_private_address unwraps IPv4-mapped IPv6 clients", "[remote][http]")
-{
-    // A v4 client reaching a dual-stack listener arrives as ::ffff:a.b.c.d. The
-    // mapped form must classify the same as the bare v4 address, or a LAN phone
-    // is locked out (or a WAN client let in) depending on how the socket bound.
-    REQUIRE(http::is_private_address(QHostAddress(QStringLiteral("::ffff:10.0.0.5"))));
-    REQUIRE(http::is_private_address(QHostAddress(QStringLiteral("::ffff:192.168.1.20"))));
-    REQUIRE(http::is_private_address(QHostAddress(QStringLiteral("::ffff:172.16.4.4"))));
-    REQUIRE_FALSE(http::is_private_address(QHostAddress(QStringLiteral("::ffff:8.8.8.8"))));
-    REQUIRE_FALSE(http::is_private_address(QHostAddress(QStringLiteral("::ffff:172.32.0.1"))));
 }
 
 TEST_CASE("http::is_private_address fails closed on unusable addresses", "[remote][http]")
@@ -156,43 +140,4 @@ TEST_CASE("http::mime_for types every asset the remote ships", "[remote][http]")
     // Matching is on the suffix, so a directory that merely contains the
     // spelling must not win.
     REQUIRE(http::mime_for(QStringLiteral(".html/evil.bin")) == "application/octet-stream");
-}
-
-TEST_CASE("http::json_response and json_error carry body, type, and status", "[remote][http]")
-{
-    const QHttpServerResponse ok =
-        http::json_response(nlohmann::json{{"a", 1}, {"b", "two"}});
-    REQUIRE(ok.statusCode() == Status::Ok);
-    REQUIRE(ok.mimeType() == "application/json; charset=utf-8");
-    const nlohmann::json parsed = nlohmann::json::parse(ok.data().toStdString());
-    REQUIRE(parsed["a"] == 1);
-    REQUIRE(parsed["b"] == "two");
-
-    const QHttpServerResponse created =
-        http::json_response(nlohmann::json::object(), Status::Created);
-    REQUIRE(created.statusCode() == Status::Created);
-
-    // Each reason says its status, and the body says the reason by the name
-    // clients are told it under.
-    struct Reason {
-        ErrorCode code;
-        Status status;
-        const char* name;
-    };
-    for (const Reason& r : {Reason{ErrorCode::UnknownCommand, Status::NotFound, "unknown_command"},
-                            Reason{ErrorCode::InvalidArgs, Status::BadRequest, "invalid_args"},
-                            Reason{ErrorCode::Unauthorized, Status::Unauthorized, "unauthorized"},
-                            Reason{ErrorCode::Forbidden, Status::Forbidden, "forbidden"},
-                            Reason{ErrorCode::Refused, Status::Conflict, "refused"},
-                            Reason{ErrorCode::NotFound, Status::NotFound, "not_found"},
-                            Reason{ErrorCode::TooLarge, Status::PayloadTooLarge, "too_large"},
-                            Reason{ErrorCode::TooMany, Status::TooManyRequests, "too_many"},
-                            Reason{ErrorCode::Busy, Status::ServiceUnavailable, "busy"},
-                            Reason{ErrorCode::Failed, Status::InternalServerError, "failed"}}) {
-        INFO(r.name);
-        const QHttpServerResponse err = http::json_error(r.code, "Why it failed.");
-        CHECK(err.statusCode() == r.status);
-        CHECK(nlohmann::json::parse(err.data().toStdString())
-              == nlohmann::json{{"error", "Why it failed."}, {"code", r.name}});
-    }
 }

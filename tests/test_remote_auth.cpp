@@ -132,7 +132,9 @@ TEST_CASE("Auth: each wrong PIN locks its address out for twice as long as the o
     // From the first wrong PIN: one second, then two, four ...
     c.fail(peer);
     CHECK(c.auth.lockout_remaining(peer) == 1);
-    c.now += 1s;
+    c.now += 999ms;  // still locked, and told to wait one second, not zero
+    CHECK(c.auth.lockout_remaining(peer) == 1);
+    c.now += 1ms;
     c.fail(peer);
     CHECK(c.auth.lockout_remaining(peer) == 2);
     c.now += 2s;
@@ -149,19 +151,6 @@ TEST_CASE("Auth: each wrong PIN locks its address out for twice as long as the o
     // A correct PIN clears the record so the operator is not left locked out.
     c.auth.note_success(peer);
     CHECK(c.auth.lockout_remaining(peer) == 0);
-}
-
-TEST_CASE("Auth: a lockout holds for its whole second", "[remote]")
-{
-    Clocked c;
-    const QHostAddress peer = address("192.168.1.51");
-    c.fail(peer);
-    // A tenth of the second gone, as when the next guess arrives: still
-    // locked, and the client is told to wait one second, not zero.
-    c.now += 100ms;
-    REQUIRE(c.auth.lockout_remaining(peer) == 1);
-    c.now += 900ms;
-    REQUIRE(c.auth.lockout_remaining(peer) == 0);
 }
 
 TEST_CASE("Auth: backoff is tracked per address", "[remote]")
@@ -209,7 +198,7 @@ TEST_CASE("Auth: past the wrong PINs allowed a minute from all addresses, every 
     Clocked c;
     // Each from an address of its own, as from a device taking IPv4 aliases.
     for (int i = 0; i < Auth::k_failures_per_minute; ++i) {
-        c.fail(address(QStringLiteral("10.0.%1.1").arg(i).toLatin1().constData()));
+        c.fail(QHostAddress(QStringLiteral("10.0.%1.1").arg(i)));
     }
     const QHostAddress newcomer = address("10.1.0.1");
     CHECK(c.auth.lockout_remaining(newcomer) == 60);
@@ -225,8 +214,7 @@ TEST_CASE("Auth: past the wrong PINs allowed an hour from all addresses, every a
     Clocked c;
     // Within each minute's allowance, all hour long.
     for (int i = 0; i < Auth::k_failures_per_hour; ++i) {
-        c.fail(address(QStringLiteral("10.0.%1.%2").arg(i / 200).arg(i % 200 + 1)
-                           .toLatin1().constData()));
+        c.fail(QHostAddress(QStringLiteral("10.0.%1.%2").arg(i / 200).arg(i % 200 + 1)));
         c.now += 30s;
     }
     const QHostAddress newcomer = address("10.1.0.1");

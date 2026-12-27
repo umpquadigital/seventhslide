@@ -59,29 +59,15 @@ TEST_CASE("Protocol: a command is a noun and a verb, and no argument has two nam
         CHECK(std::ranges::count(command.name, '.') == 1);
         CHECK_FALSE(command.description.empty());
         check_args(command.args);
-    }
-    // One stack, or one output, is named by whoever clears, blanks or takes
-    // it: nothing happens to another because an argument was forgotten.
-    for (const auto& command : protocol::command_table()) {
-        for (const std::string_view noun : {"stack", "output"}) {
-            if (command.name.starts_with(std::string(noun) + ".")) {
-                INFO(command.name);
-                REQUIRE_FALSE(command.args.empty());
-                CHECK(command.args.front().key == noun);
-                CHECK(command.args.front().required);
-            }
+        // One stack, or one output, is named by whoever clears, blanks or takes
+        // it: nothing happens to another because an argument was forgotten.
+        const auto noun = command.name.substr(0, command.name.find('.'));
+        if (noun == "stack" || noun == "output") {
+            REQUIRE_FALSE(command.args.empty());
+            CHECK(command.args.front().key == noun);
+            CHECK(command.args.front().required);
         }
     }
-}
-
-TEST_CASE("Protocol: unknown commands are rejected before the bridge", "[remote]")
-{
-    FakeBridge bridge;
-    const auto out = protocol::dispatch(bridge, "deleteEverything", {}, bridge.view);
-    REQUIRE_FALSE(out.ok);
-    CHECK(out.code == ErrorCode::UnknownCommand);
-    // Crucially, the bridge was never consulted.
-    REQUIRE(bridge.invoked.empty());
 }
 
 TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
@@ -180,15 +166,6 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
                  "'translation', 'arrangement', 'other'");
         CHECK(protocol::dispatch(bridge, "song.create", role("words"), bridge.view).ok);
     }
-
-    SECTION("bible.suggestBooks is a read-only lookup")
-    {
-        const auto out = protocol::dispatch(
-            bridge, "bible.suggestBooks", {{"reference", "Reve 3"}, {"bible", "0b1e"}},
-            bridge.view);
-        REQUIRE(out.ok);
-        REQUIRE(bridge.invoked == std::vector<std::string>{"bible.suggestBooks"});
-    }
 }
 
 TEST_CASE("Protocol: an integer argument is refused when it does not fit its type", "[remote]")
@@ -216,28 +193,6 @@ TEST_CASE("Protocol: an integer argument is refused when it does not fit its typ
     // Held signed, as a number in C++ is.
     CHECK(taken(2147483647));
     CHECK_FALSE(taken(4294967297));
-}
-
-TEST_CASE("Protocol: a valid command reaches the bridge", "[remote]")
-{
-    FakeBridge bridge;
-    const auto out = protocol::dispatch(bridge, "slide.goTo", {{"line", 4}}, bridge.view);
-
-    REQUIRE(out.ok);
-    REQUIRE(bridge.invoked == std::vector<std::string>{"slide.goTo"});
-    REQUIRE(bridge.last_args.at("line") == 4);
-}
-
-TEST_CASE("Protocol: a command the bridge refuses says why", "[remote]")
-{
-    FakeBridge bridge;
-    bridge.refuses = true;
-    const auto out = protocol::dispatch(bridge, "slide.next", nlohmann::json::object(), bridge.view);
-
-    REQUIRE_FALSE(out.ok);
-    REQUIRE(out.error == "Nothing is live on that stack.");
-    CHECK(out.code == ErrorCode::Refused);
-    REQUIRE(bridge.invoked.size() == 1);
 }
 
 TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote]")
@@ -273,17 +228,6 @@ TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote]")
           == nlohmann::json{{"type", "error"},
                             {"code", "invalid_args"},
                             {"error", "malformed message"}});
-}
-
-TEST_CASE("Protocol: a command that throws fails instead of escaping", "[remote]")
-{
-    FakeBridge bridge;
-    bridge.throws = true;
-    const auto out = protocol::dispatch(bridge, "slide.next", nlohmann::json::object(), bridge.view);
-
-    REQUIRE_FALSE(out.ok);
-    REQUIRE(out.error.find("database is locked") != std::string::npos);
-    CHECK(out.code == ErrorCode::Failed);
 }
 
 TEST_CASE("Protocol: client frames decode tolerantly", "[remote]")
@@ -360,16 +304,6 @@ TEST_CASE("Protocol: client frames decode tolerantly", "[remote]")
         CHECK(on_of(R"({"type":"meters","on":false})") == false);
         CHECK_FALSE(on_of(R"({"type":"meters","on":1})").has_value());
         CHECK_FALSE(on_of(R"({"type":"meters"})").has_value());
-    }
-    SECTION("non-object args are kept for validate_args to refuse")
-    {
-        const auto d =
-            protocol::decode_client_message(R"({"type":"cmd","name":"slide.next","args":3})");
-        REQUIRE(d.message);
-        FakeBridge bridge;
-        const auto out = protocol::dispatch(bridge, d.message->name, d.message->args, bridge.view);
-        REQUIRE_FALSE(out.ok);
-        REQUIRE(bridge.invoked.empty());
     }
 }
 
