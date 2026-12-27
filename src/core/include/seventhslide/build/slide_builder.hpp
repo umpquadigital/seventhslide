@@ -53,8 +53,7 @@ struct OutputRuntime {
     /// (``build::BibleSlide::citations``). Empty for other kinds.
     std::vector<std::vector<std::string>> slide_citations;
     /// Bible: the verses' chunks its slides pack (``line_to_slide`` says
-    /// where), which its Upcoming boxes read. Empty for other kinds, and for
-    /// an output that does not show the passage.
+    /// where), which its Upcoming boxes read. Empty for other kinds.
     build::BibleChunkPlan bible_plan;
     std::vector<int> line_to_slide;
     /// The sections the item plays, in order: a song's verse-order entries, a

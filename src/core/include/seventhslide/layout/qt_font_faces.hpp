@@ -43,11 +43,7 @@ struct ResolvedQtFont {
 /// through the font, so a row is measured in the case it is drawn in.
 void apply_text_case(QFont& font, canvas::TextCase text_case);
 
-/**
- * Process-wide-friendly face cache keyed by family + bold/italic (+ path).
- *
- * Pixel size is applied per call so one cache entry serves all sizes.
- */
+/// The Qt font for each ``FontStyle``, kept once made.
 class QtFontFaces {
 public:
     explicit QtFontFaces(fonts::FontRegistry& fonts);
