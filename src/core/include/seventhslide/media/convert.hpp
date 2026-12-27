@@ -7,7 +7,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -145,9 +144,6 @@ inline constexpr int k_max_convert_height = 8640;
                                                                     const nlohmann::json& j);
 
 /// The extension the converted file gets, lower case with the dot.
-[[nodiscard]] std::string_view extension_of(VideoFormat format) noexcept;
-[[nodiscard]] std::string_view extension_of(AudioFormat format) noexcept;
-[[nodiscard]] std::string_view extension_of(ImageFormat format) noexcept;
 [[nodiscard]] std::string_view extension_of(const ConvertChoice& choice) noexcept;
 
 /// The picture's size after the conversion, as (width, height), or nullopt
@@ -166,22 +162,6 @@ inline constexpr int k_max_convert_height = 8640;
 /// "prores"; "aac", "mp3", "opus", "vorbis", "flac", "pcm", "alac".
 [[nodiscard]] std::string_view codec_key(VideoCodec codec) noexcept;
 [[nodiscard]] std::string_view codec_key(AudioCodec codec) noexcept;
-
-/// Every format of each kind, in the order a menu lists them.
-inline constexpr std::array<VideoFormat, 4> k_video_formats = {
-    VideoFormat::Mp4, VideoFormat::Webm, VideoFormat::Mov, VideoFormat::Mkv};
-inline constexpr std::array<AudioFormat, 5> k_audio_formats = {
-    AudioFormat::Mp3, AudioFormat::M4a, AudioFormat::Wav, AudioFormat::Flac, AudioFormat::Ogg};
-inline constexpr std::array<ImageFormat, 3> k_image_formats = {
-    ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::Webp};
-
-/// Every video codec, then every sound codec, in the order a menu lists them.
-inline constexpr std::array<VideoCodec, 7> k_video_codecs = {
-    VideoCodec::Auto, VideoCodec::Copy, VideoCodec::H264, VideoCodec::H265,
-    VideoCodec::Vp9,  VideoCodec::Av1,  VideoCodec::ProRes};
-inline constexpr std::array<AudioCodec, 9> k_audio_codecs = {
-    AudioCodec::Auto, AudioCodec::Copy, AudioCodec::Aac,  AudioCodec::Mp3, AudioCodec::Opus,
-    AudioCodec::Vorbis, AudioCodec::Flac, AudioCodec::Pcm, AudioCodec::Alac};
 
 // What the ffmpeg found can make. Each codec, and each image format, is made
 // by one encoder, which a build of ffmpeg may lack (Fedora's has no libx264
@@ -231,13 +211,14 @@ using MissingEncoders = std::vector<std::string>;
 [[nodiscard]] std::vector<AudioCodec> offered_audio_codecs(AudioFormat format,
                                                            const MissingEncoders& missing);
 
-/// Whether ``format`` is worth offering: a codec it holds can be made, for a
-/// video both of the picture and of the sound, unless the source is
-/// ``silent`` (known to have none). Copy does not count: whether the source's
-/// own codec fits is not known until ffmpeg tries.
-[[nodiscard]] bool format_offered(VideoFormat format, const MissingEncoders& missing, bool silent);
-[[nodiscard]] bool format_offered(AudioFormat format, const MissingEncoders& missing);
-[[nodiscard]] bool format_offered(ImageFormat format, const MissingEncoders& missing);
+/// The formats of ``kind`` (``video``, ``audio``, ``image``) worth offering,
+/// in menu order, as a choice names them ("mp4"): those with a codec that can
+/// be made, for a video both of the picture and of the sound, unless the
+/// source is ``silent`` (known to have none). Copy does not count: whether the
+/// source's own codec fits is not known until ffmpeg tries.
+[[nodiscard]] std::vector<std::string_view> offered_formats(std::string_view kind,
+                                                            const MissingEncoders& missing,
+                                                            bool silent);
 
 /// What a conversion needs of ffmpeg: "H.264", and its encoder ``libx264``.
 struct NeededEncoder {

@@ -55,7 +55,7 @@ public:
     Q_INVOKABLE [[nodiscard]] static QString defaultFormat(const QString& kind);
 
     /// The formats of ``kind`` (``video``, ``audio``, ``image``) that can be
-    /// made, in menu order (media::k_video_formats and the others), as
+    /// made, in menu order (media::offered_formats), as
     /// ``[{value, label}]``: the format as a choice names it (``mp4``) and
     /// what it is called (``MP4``). ``silent``: the source has no sound to
     /// make. Empty for another kind.

@@ -82,7 +82,8 @@ constexpr bool holds(std::uint32_t set, Codec codec)
 
 // What each format and codec is: one added is a row added, and its name for
 // people goes in format_display_name or codec_display_name. Rows are in their
-// enum's order (checked below), so a value is its row's index.
+// enum's order (checked below), so a value is its row's index, and menus list
+// them in that order.
 
 struct VideoFormatFacts {
     VideoFormat id;
@@ -194,13 +195,6 @@ static_assert(in_enum_order(k_video_format_facts) && in_enum_order(k_audio_forma
                   && in_enum_order(k_image_format_facts) && in_enum_order(k_video_codec_facts)
                   && in_enum_order(k_audio_codec_facts),
               "a format or codec without its row, or out of its enum's order");
-static_assert(k_video_codec_facts.size() == k_video_codecs.size()
-                  && k_audio_codec_facts.size() == k_audio_codecs.size(),
-              "a codec without its row");
-static_assert(k_video_format_facts.size() == k_video_formats.size()
-                  && k_audio_format_facts.size() == k_audio_formats.size()
-                  && k_image_format_facts.size() == k_image_formats.size(),
-              "a format without its row");
 
 constexpr const VideoFormatFacts& facts(VideoFormat f) { return k_video_format_facts[static_cast<std::size_t>(f)]; }
 constexpr const AudioFormatFacts& facts(AudioFormat f) { return k_audio_format_facts[static_cast<std::size_t>(f)]; }
@@ -261,15 +255,15 @@ bool fits(Format format, AudioCodec codec)
     return is_auto_or_copy(codec) || holds(facts(format).audio_codecs, codec);
 }
 
-/// The first of ``codecs`` (a menu's) that fits ``format`` and ffmpeg has the
-/// encoder of; nullopt for none.
-template <typename Codecs, typename Format>
-auto first_made(const Codecs& codecs, Format format, const MissingEncoders& missing)
-    -> std::optional<typename Codecs::value_type>
+/// The first codec of ``table`` that fits ``format`` and ffmpeg has the encoder
+/// of; nullopt for none.
+template <typename Table, typename Format>
+auto first_made(const Table& table, Format format, const MissingEncoders& missing)
+    -> std::optional<decltype(Table::value_type::id)>
 {
-    for (const auto codec : codecs) {
-        if (!is_auto_or_copy(codec) && fits(format, codec) && encodable(facts(codec), missing)) {
-            return codec;
+    for (const auto& row : table) {
+        if (!is_auto_or_copy(row.id) && fits(format, row.id) && encodable(row, missing)) {
+            return row.id;
         }
     }
     return std::nullopt;
@@ -286,17 +280,17 @@ Codec made_as(Codec codec, Codec usual, std::optional<Codec> other, const Missin
     return other.value_or(codec);
 }
 
-/// A menu of ``codecs``: the ones that fit and can be made, Auto where there
-/// is one of those, and Copy, which needs no encoder.
-template <typename Codecs, typename Format>
-auto offered(const Codecs& codecs, Format format, const MissingEncoders& missing)
+/// A menu of the codecs of ``table``: the ones that fit and can be made, Auto
+/// where there is one of those, and Copy, which needs no encoder.
+template <typename Table, typename Format>
+auto offered(const Table& table, Format format, const MissingEncoders& missing)
 {
-    using Codec = typename Codecs::value_type;
-    const bool any = first_made(codecs, format, missing).has_value();
+    using Codec = decltype(Table::value_type::id);
+    const bool any = first_made(table, format, missing).has_value();
     std::vector<Codec> out;
-    for (const Codec codec : codecs) {
-        if (codec == Codec::Auto ? any : fits(format, codec) && encodable(facts(codec), missing)) {
-            out.push_back(codec);
+    for (const auto& row : table) {
+        if (row.id == Codec::Auto ? any : fits(format, row.id) && encodable(row, missing)) {
+            out.push_back(row.id);
         }
     }
     return out;
@@ -325,7 +319,7 @@ std::vector<NeededEncoder> needed_encoders(const ConvertChoice& choice, const Me
             } else if constexpr (std::is_same_v<T, AudioConvert>) {
                 need_codec(resolved(c.format, c.codec));
             } else {
-                need(format_display_name(extension_of(c.format)), facts(c.format).encoder);
+                need(format_display_name(facts(c.format).key), facts(c.format).encoder);
             }
         },
         choice);
@@ -733,17 +727,17 @@ std::optional<MissingEncoders> missing_encoders(std::string_view listing)
 
 VideoCodec made_codec(VideoFormat format, VideoCodec codec, const MissingEncoders& missing)
 {
-    return made_as(codec, facts(format).video, first_made(k_video_codecs, format, missing), missing);
+    return made_as(codec, facts(format).video, first_made(k_video_codec_facts, format, missing), missing);
 }
 
 AudioCodec made_codec(VideoFormat format, AudioCodec codec, const MissingEncoders& missing)
 {
-    return made_as(codec, facts(format).audio, first_made(k_audio_codecs, format, missing), missing);
+    return made_as(codec, facts(format).audio, first_made(k_audio_codec_facts, format, missing), missing);
 }
 
 AudioCodec made_codec(AudioFormat format, AudioCodec codec, const MissingEncoders& missing)
 {
-    return made_as(codec, facts(format).audio, first_made(k_audio_codecs, format, missing), missing);
+    return made_as(codec, facts(format).audio, first_made(k_audio_codec_facts, format, missing), missing);
 }
 
 bool sound_is_lossy(VideoFormat format, AudioCodec codec)
@@ -780,33 +774,45 @@ ConvertChoice made_choice(ConvertChoice choice, const MissingEncoders& missing)
 
 std::vector<VideoCodec> offered_video_codecs(VideoFormat format, const MissingEncoders& missing)
 {
-    return offered(k_video_codecs, format, missing);
+    return offered(k_video_codec_facts, format, missing);
 }
 
 std::vector<AudioCodec> offered_audio_codecs(VideoFormat format, const MissingEncoders& missing)
 {
-    return offered(k_audio_codecs, format, missing);
+    return offered(k_audio_codec_facts, format, missing);
 }
 
 std::vector<AudioCodec> offered_audio_codecs(AudioFormat format, const MissingEncoders& missing)
 {
-    return offered(k_audio_codecs, format, missing);
+    return offered(k_audio_codec_facts, format, missing);
 }
 
-bool format_offered(VideoFormat format, const MissingEncoders& missing, bool silent)
+std::vector<std::string_view> offered_formats(std::string_view kind,
+                                              const MissingEncoders& missing,
+                                              bool silent)
 {
-    return first_made(k_video_codecs, format, missing).has_value()
-           && (silent || first_made(k_audio_codecs, format, missing).has_value());
-}
-
-bool format_offered(AudioFormat format, const MissingEncoders& missing)
-{
-    return first_made(k_audio_codecs, format, missing).has_value();
-}
-
-bool format_offered(ImageFormat format, const MissingEncoders& missing)
-{
-    return encodable(facts(format), missing);
+    std::vector<std::string_view> out;
+    if (kind == "video") {
+        for (const auto& row : k_video_format_facts) {
+            if (first_made(k_video_codec_facts, row.id, missing)
+                && (silent || first_made(k_audio_codec_facts, row.id, missing))) {
+                out.push_back(row.key);
+            }
+        }
+    } else if (kind == "audio") {
+        for (const auto& row : k_audio_format_facts) {
+            if (first_made(k_audio_codec_facts, row.id, missing)) {
+                out.push_back(row.key);
+            }
+        }
+    } else if (kind == "image") {
+        for (const auto& row : k_image_format_facts) {
+            if (encodable(row, missing)) {
+                out.push_back(row.key);
+            }
+        }
+    }
+    return out;
 }
 
 std::vector<NeededEncoder> unmet_encoders(const ConvertChoice& choice,
@@ -886,24 +892,9 @@ std::vector<std::string> frame_args(const fs::path& source,
             "-update", "1", "-f", "image2", "-c:v", "mjpeg", "-q:v", "4", dest.string()};
 }
 
-std::string_view extension_of(VideoFormat format) noexcept
-{
-    return facts(format).extension;
-}
-
-std::string_view extension_of(AudioFormat format) noexcept
-{
-    return facts(format).extension;
-}
-
-std::string_view extension_of(ImageFormat format) noexcept
-{
-    return facts(format).extension;
-}
-
 std::string_view extension_of(const ConvertChoice& choice) noexcept
 {
-    return std::visit([](const auto& c) { return extension_of(c.format); }, choice);
+    return std::visit([](const auto& c) { return facts(c.format).extension; }, choice);
 }
 
 std::optional<std::pair<int, int>> scaled_size(int chosen,
