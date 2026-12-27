@@ -27,13 +27,13 @@ using seventhslide::app::StartupCheck;
 namespace {
 
 /// The code ``check`` finishes with, from an event loop of its own; -1 if it
-/// has not finished in ``limit``.
-int code_of(StartupCheck& check, std::chrono::milliseconds limit = std::chrono::seconds(20))
+/// has not finished in 20 seconds.
+int code_of(StartupCheck& check)
 {
     QEventLoop loop;
     QObject::connect(&check, &StartupCheck::finished, &loop,
                      [&loop](int code) { loop.exit(code); });
-    QTimer::singleShot(limit, &loop, [&loop] { loop.exit(-1); });
+    QTimer::singleShot(std::chrono::seconds(20), &loop, [&loop] { loop.exit(-1); });
     return loop.exec();
 }
 

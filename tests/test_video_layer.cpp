@@ -83,12 +83,12 @@ namespace {
 }
 
 /// A stack's own video, in an area of the canvas, a box over its corner.
-[[nodiscard]] SceneFrame own_video(const std::string& source = "content 1")
+[[nodiscard]] SceneFrame own_video()
 {
     auto frame = plain_frame(SceneMode::Video, 320, 180, "#205080");
     frame.stack_id = "top";
     frame.video = seventhslide::scene::SceneVideoMedia{
-        .source = source, .url = "/static/videos/clip.mp4", .area = {.x = 40, .y = 20, .width = 200, .height = 130}};
+        .source = "content 1", .url = "/static/videos/clip.mp4", .area = {.x = 40, .y = 20, .width = 200, .height = 130}};
     frame.objects.push_back(box(20, 10, 60, 40, "#ffffff", 0.7));
     return frame;
 }

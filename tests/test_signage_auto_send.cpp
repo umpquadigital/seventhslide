@@ -96,10 +96,10 @@ void rename_here(OnNetwork& net, ServerHost& host, const std::string& uid, const
 }
 
 /// What the machine plays is called ``name``, once it is.
-bool plays_name(OnNetwork& net, const std::string& name, int ms = 30000)
+bool plays_name(OnNetwork& net, const std::string& name)
 {
     return seventhslide::test::wait_until(
-        [&] { return net.machine->playing() && net.machine->playing()->name == name; }, ms);
+        [&] { return net.machine->playing() && net.machine->playing()->name == name; }, 30000);
 }
 
 }  // namespace
