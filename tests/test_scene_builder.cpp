@@ -30,12 +30,12 @@ using seventhslide::freeform::ObjectType;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::Song;
-using seventhslide::model::ThemeEntry;
 using seventhslide::scene::indicator_line;
+using seventhslide::scene::SceneExtras;
+using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneLineRole;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::build_scene_frame;
-using seventhslide::build::BuildKind;
 using seventhslide::build::SlideBuildInput;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
@@ -62,24 +62,17 @@ OutputConfig make_song_oc()
     return oc;
 }
 
-/// The frame ``oc`` paints in ``mode``, under the look of what plays in it:
-/// a one-verse song in Song, and in any other mode content of its kind (none
-/// yet), so the frame takes that kind's theme as it would live.
-[[nodiscard]] seventhslide::scene::SceneFrame frame_playing(const OutputConfig& oc,
-                                                            SceneMode mode)
+[[nodiscard]] SceneFrame first_frame(const SlideBuildInput& in, SceneExtras extras = {})
 {
-    SlideBuildInput in;
-    in.selection.kind = mode;
-    in.kind = BuildKind::Empty;
-    if (mode == SceneMode::Song) {
-        in.kind = BuildKind::Song;
-        in.song.lyrics = "---[Verse:1]---\nOne\n";
-        in.song.verse_order = "v1";
-    }
-    in.outputs.push_back(oc);
     const auto built = build_slides(in, measurer);
-    REQUIRE(built.outputs.size() == 1);
-    return build_scene_frame({built.outputs[0], mode, 1920, 1080, 0, {}});
+    return build_scene_frame(
+        {.runtime = built.outputs.at(0), .mode = in.selection.kind, .extras = std::move(extras)});
+}
+
+[[nodiscard]] SceneFrame frame_playing(const OutputConfig& oc, SceneMode mode)
+{
+    return first_frame(mode == SceneMode::Song ? song_input("---[Verse:1]---\nOne\n", "v1", {oc})
+                                               : input_for(mode, {oc}));
 }
 
 }  // namespace
@@ -167,9 +160,8 @@ TEST_CASE("A song slide's text box fills its tokens after its markup is read", "
         box.text = text;
         box.bold = true;
         th::use_design(oc, design);
-        const auto built = build_slides(song_input("---[Verse:1]---\nOne\n", "v1", {oc}), measurer);
-        const auto frame = build_scene_frame(
-            {built.outputs.at(0), SceneMode::Song, 1920, 1080, 0, song_extras(meta)});
+        const auto frame =
+            first_frame(song_input("---[Verse:1]---\nOne\n", "v1", {oc}), song_extras(meta));
         const auto* so = object(frame, "te_copyright");
         return so != nullptr && so->text ? so->text->lines
                                          : std::vector<seventhslide::model::RichLine>{};
@@ -223,11 +215,7 @@ TEST_CASE("a title slide's copyright notice follows the song's toggle", "[scene]
         auto in = song_input("---[Verse:1]---\nLine one\nLine two\n", "t1 v1", {oc});
         in.song.title = "We Have This Hope";
         in.song.show_copyright = show_copyright;
-        const auto built = build_slides(in, measurer);
-        REQUIRE(built.outputs[0].layout.groups[0].is_title);
-
-        const auto frame = build_scene_frame(
-            {built.outputs[0], SceneMode::Song, 1920, 1080, 0, song_extras(in.song)});
+        const auto frame = first_frame(in, song_extras(in.song));
         std::string out;
         for (const auto& box : frame.overlay.boxes) {
             out += seventhslide::model::plain_text_lines(box.lines);
@@ -249,7 +237,7 @@ TEST_CASE("A blank leaves up the theme elements that ignore it", "[scene][elemen
         el.ignore_blank = ignores;
         return el;
     };
-    const auto ids_of = [](const seventhslide::scene::SceneFrame& frame) {
+    const auto ids_of = [](const SceneFrame& frame) {
         std::vector<std::string> ids;
         for (const auto& so : frame.objects) {
             ids.push_back(so.id);
@@ -283,8 +271,7 @@ TEST_CASE("A blank leaves up the theme elements that ignore it", "[scene][elemen
         th::use_design(oc, design);
         auto in = song_input("---[Verse:1]---\nOne\n", "t1 v1", {oc});
         in.song.title = "Hymn";
-        const auto built = build_slides(in, measurer);
-        auto frame = build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}});
+        auto frame = first_frame(in);
         CHECK_FALSE(frame.text.has_value());
         CHECK(frame.overlay.boxes.size() == 1);
         CHECK(element_text(frame, "te_kept") == "Words");
@@ -304,11 +291,10 @@ TEST_CASE("A blank leaves up the theme elements that ignore it", "[scene][elemen
             countdown.ignore_blank = ignores;
             design.video.push_back(countdown);
             th::use_design(oc, design);
-            const auto built = build_slides(input_for(ContentKind::Video, {oc}), measurer);
-            seventhslide::scene::SceneExtras extras;
-            extras.video = seventhslide::scene::SceneVideoMedia{.source = "content 1",
-                                                                .url = "/static/videos/clip.mp4"};
-            auto frame = build_scene_frame({built.outputs[0], SceneMode::Video, 1920, 1080, 0, extras});
+            auto frame = first_frame(
+                input_for(ContentKind::Video, {oc}),
+                {.video = seventhslide::scene::SceneVideoMedia{.source = "content 1",
+                                                               .url = "/static/videos/clip.mp4"}});
             REQUIRE(seventhslide::scene::paints_media(frame));
             apply_scene_blank(frame);
             CHECK((object(frame, "te_left") != nullptr) == ignores);
@@ -327,7 +313,6 @@ TEST_CASE("a switched-off title design leaves the cue in the song design", "[sce
     // context, or the ordinary song one with nothing in the lyrics box.
     const auto build_with = [&](bool design_on, int follow_lines) {
         auto oc = make_song_oc();
-        seventhslide::test::set_look(oc, {{"follow_lines", follow_lines}});
         auto design = th::design_of(oc);
         th::set_copyright_text(design, "{-authors}");
         // One clock per design context: which one paints says which context the
@@ -335,11 +320,7 @@ TEST_CASE("a switched-off title design leaves the cue in the song design", "[sce
         th::add_element(design.song, th::clock_element("te_clock"));
         th::add_element(design.titles, th::clock_element("te_title_clock", 10, 10, 20));
 
-        json style = json::object();
-        style["follow_lines"] = follow_lines;
-        if (!design_on) {
-            style["show_title_slides"] = false;
-        }
+        const json style{{"follow_lines", follow_lines}, {"show_title_slides", design_on}};
         th::use_song_theme(oc, th::with_titles(style, design, {th::title_text_element()}));
 
         auto in = song_input("---[Verse:1]---\nLine one\nLine two\n", "t1 v1", {oc});
@@ -534,22 +515,15 @@ TEST_CASE("build_scene_frame fits a web page into the theme's Web area", "[scene
     OutputConfig oc = make_song_oc();
     // The page in the right half of the canvas, cropped to fill it.
     auto set = seventhslide::theme::default_elements();
-    for (auto& el : set.web) {
-        if (el.binding == seventhslide::theme::ElementBinding::WebArea) {
-            el.object.x = 960;
-            el.object.y = 0;
-            el.object.w = 960;
-            el.object.h = 1080;
-            el.object.object_fit = "cover";
-        }
-    }
-    seventhslide::test::set_look(oc, {{"elements", set.to_json()}});
+    auto& page = th::element_in(set.web, "te_web_area").object;
+    page.x = 960;
+    page.w = 960;
+    page.object_fit = "cover";
+    th::use_design(oc, set);
 
-    auto in = input_for(ContentKind::Web, {oc});
-    const auto built = build_slides(in, measurer);
-    seventhslide::scene::SceneExtras extras;
-    extras.web = seventhslide::scene::SceneWebMedia{.source = "page", .url = "https://example.com"};
-    const auto frame = build_scene_frame({built.outputs[0], SceneMode::Web, 1920, 1080, 0, extras});
+    const auto frame = first_frame(
+        input_for(ContentKind::Web, {oc}),
+        {.web = seventhslide::scene::SceneWebMedia{.source = "page", .url = "https://example.com"}});
     REQUIRE(frame.web.has_value());
     CHECK(frame.web->area.enabled);
     CHECK(frame.web->area.x == 960);
@@ -642,7 +616,7 @@ TEST_CASE("A theme indicator numbers every slide its design paints once", "[scen
 namespace {
 
 /// Every box's words on ``frame``: its title text, then its objects'.
-[[nodiscard]] std::vector<std::string> box_texts(const seventhslide::scene::SceneFrame& frame)
+[[nodiscard]] std::vector<std::string> box_texts(const SceneFrame& frame)
 {
     std::vector<std::string> out;
     const auto add = [&](const seventhslide::layout::OverlayBox& box) {
@@ -660,7 +634,7 @@ namespace {
 }
 
 /// ``req``'s frame with the stage message ``message`` up.
-[[nodiscard]] seventhslide::scene::SceneFrame frame_with_message(
+[[nodiscard]] SceneFrame frame_with_message(
     seventhslide::scene::SceneFrameRequest req, std::string message)
 {
     req.extras.message = std::move(message);
@@ -686,15 +660,11 @@ TEST_CASE("A theme's box shows the stage message, and goes with it", "[scene][me
         return frame_with_message(
             {built.outputs.at(0), SceneMode::Song, 1920, 1080, 0, {}, &measurer}, message);
     };
-    const auto has_box = [](const seventhslide::scene::SceneFrame& frame) {
-        return std::ranges::any_of(frame.objects,
-                                   [](const auto& so) { return so.id == "te_message"; });
-    };
 
     const auto up = frame_of("Please stand");
     CHECK(element_text(up, "te_message") == "Please stand");
     const auto down = frame_of("");
-    CHECK_FALSE(has_box(down));
+    CHECK(object(down, "te_message") == nullptr);
     // The same slide, but for the message.
     CHECK(up.unfilled.has_value());
     CHECK(up.unfilled == down.unfilled);
@@ -708,7 +678,7 @@ TEST_CASE("A theme's box shows the stage message, and goes with it", "[scene][me
     seventhslide::scene::apply_scene_blank(kept);
     seventhslide::scene::apply_scene_blank(gone);
     CHECK(element_text(kept, "te_message") == "Please stand");
-    CHECK_FALSE(has_box(gone));
+    CHECK(object(gone, "te_message") == nullptr);
     CHECK(kept.unfilled == gone.unfilled);
 }
 
@@ -724,12 +694,8 @@ TEST_CASE("A stage message on a title slide is not title text", "[scene][message
     };
     const auto title_slide = [&](const std::string& markup, const std::string& message) {
         auto oc = make_song_oc();
-        auto design = th::design_of(oc);
-        const ThemeEntry entry{
-            .id = "t1", .name = "Message",
-            .style = th::with_titles(json::object(), design, {th::title_text_element(markup)})};
-        oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
-        oc.song_themes = {entry};
+        th::use_song_theme(oc, th::with_titles(json::object(), th::design_of(oc),
+                                               {th::title_text_element(markup)}));
         in.outputs = {oc};
         const auto built = build_slides(in, measurer);
         const auto frame = frame_with_message(
@@ -870,13 +836,12 @@ TEST_CASE("A Freeform slide shows the stage message in its boxes and tables", "[
 
 TEST_CASE("Each title slide names itself and the section after it", "[scene][indicator][title]")
 {
-    auto in = input_for(ContentKind::Song);
+    auto in = song_input("---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n", "");
     in.song.title = "A Mighty Fortress";
-    in.song.lyrics = "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n";
     auto oc = make_song_oc();
-    auto title = th::title_text_element();
-    title.object.text = "{current-verse}, then {next-verse}";
-    th::use_song_theme(oc, th::with_titles(json::object(), th::design_of(oc), {title}));
+    th::use_song_theme(
+        oc, th::with_titles(json::object(), th::design_of(oc),
+                            {th::title_text_element("{current-verse}, then {next-verse}")}));
     in.outputs.push_back(oc);
     using Texts = std::vector<std::string>;
     const auto titles = [&](const char* order) {
@@ -907,17 +872,17 @@ TEST_CASE("A theme's text and indicators name the slide's verse and the next", "
 {
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
-    auto text = th::title_text_element();
+    auto text = th::title_text_element(
+        "{current-verse}\n{-next-verse} next, {next-verse-type-s}{next-verse-num}");
     text.object.id = "te_verse";
-    text.object.text = "{current-verse}\n{-next-verse} next, {next-verse-type-s}{next-verse-num}";
     th::add_element(design.song, text);
     auto indicator = th::indicator_element();
     indicator.object.indicator_shows = seventhslide::canvas::IndicatorShows::Next;
     indicator.object.indicator_label = seventhslide::canvas::IndicatorLabel::Name;
     th::add_element(design.song, indicator);
-    auto title = th::title_text_element();
-    title.object.text = "Opens with {next-verse}";
-    th::use_song_theme(oc, th::with_titles(json::object(), design, {title, indicator}));
+    th::use_song_theme(
+        oc, th::with_titles(json::object(), design,
+                            {th::title_text_element("Opens with {next-verse}"), indicator}));
     auto in = song_input("---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n", "t1 v1 c1", {oc});
     in.song.title = "A Mighty Fortress";
 
@@ -1092,9 +1057,7 @@ TEST_CASE("Follow-lines sets the active line and the other lines in their own ty
              {"other_lines", {{"size", 24}, {"italic", true}, {"color", "#777777"}}}});
     auto in = song_input("---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n", "v1", {oc});
 
-    const auto built = build_slides(in, measurer);
-    REQUIRE(built.outputs.size() == 1);
-    auto frame = build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}});
+    auto frame = first_frame(in);
     REQUIRE(frame.text.has_value());
     REQUIRE(frame.text->lines.size() >= 2);
     const auto& box = frame.text->box;
@@ -1136,15 +1099,12 @@ TEST_CASE("An audio frame cuts what its stack showed, whatever the themes say",
                                  {seventhslide::model::TransitionType::Fade, 600})}});
     oc.bg_themes.front().style["bg_enable_fade"] = true;
     oc.bg_themes.front().style["bg_fade_duration"] = 900;
-    auto in = input_for(ContentKind::Audio, {oc});
-    const auto built = build_slides(in, measurer);
-    const auto audio = build_scene_frame({built.outputs[0], SceneMode::Audio, 1920, 1080, 0, {}});
+    const auto audio = frame_playing(oc, SceneMode::Audio);
     // Audio is no theme context: it paints nothing, and comes in as a stack
     // cleared goes, by a cut.
     CHECK_FALSE(audio.content_transition.plays());
     CHECK(audio.background.type == seventhslide::scene::SceneBackground{}.type);
-    const auto video = build_scene_frame({built.outputs[0], SceneMode::Video, 1920, 1080, 0, {}});
-    CHECK(video.content_transition.plays());
+    CHECK(frame_playing(oc, SceneMode::Video).content_transition.plays());
 }
 
 TEST_CASE("A frame changes by its own content type's transition", "[scene][transitions][contexts]")
@@ -1175,13 +1135,9 @@ TEST_CASE("A live source's frame takes what it shows once lost from its media th
           "[scene][live]")
 {
     OutputConfig oc = make_song_oc();
-    auto in = input_for(ContentKind::Live);
-    const auto live_frame = [&](const OutputConfig& output) {
-        in.outputs = {output};
-        const auto built = build_slides(in, measurer);
-        seventhslide::scene::SceneExtras extras;
-        extras.live = seventhslide::scene::SceneLiveMedia{.source = "ndi:CAM"};
-        return build_scene_frame({built.outputs[0], SceneMode::Live, 1920, 1080, 0, extras});
+    const auto live_frame = [](const OutputConfig& output) {
+        return first_frame(input_for(ContentKind::Live, {output}),
+                           {.live = seventhslide::scene::SceneLiveMedia{.source = "ndi:CAM"}});
     };
 
     // Held, as a theme is made.
@@ -1202,26 +1158,17 @@ TEST_CASE("Each slot of a theme carries its element's place in the stack onto th
 {
     OutputConfig oc = make_song_oc();
     auto set = seventhslide::theme::default_elements();
-    const auto set_z = [](std::vector<seventhslide::theme::Element>& list, ElementBinding binding,
-                          int z) {
-        for (auto& el : list) {
-            if (el.binding == binding) {
-                el.object.z = z;
-            }
-        }
-    };
-    set_z(set.song, ElementBinding::Lyrics, 7);
-    set_z(set.bible, ElementBinding::BibleText, 8);
-    set_z(set.image, ElementBinding::ImageArea, 10);
-    set_z(set.video, ElementBinding::VideoArea, 11);
-    set_z(set.web, ElementBinding::WebArea, 12);
-    set_z(set.live, ElementBinding::VideoArea, 13);
-    auto title = seventhslide::theme::make_element(seventhslide::freeform::ObjectType::Text,
-                                                   ElementBinding::Static, "te_title", {1920, 1080});
-    title.object.text = "{song-title}";
+    th::element_in(set.song, "te_lyrics").object.z = 7;
+    th::element_in(set.bible, "te_bible_text").object.z = 8;
+    th::element_in(set.image, "te_image_area").object.z = 10;
+    th::element_in(set.video, "te_video_area").object.z = 11;
+    th::element_in(set.web, "te_web_area").object.z = 12;
+    th::element_in(set.live, "te_live_area").object.z = 13;
+    auto title = th::title_text_element();
+    title.object.id = "te_title";
     title.object.z = 14;
     set.titles.push_back(title);
-    seventhslide::test::set_look(oc, {{"elements", set.to_json()}});
+    th::use_design(oc, set);
 
     const auto song = frame_playing(oc, SceneMode::Song);
     REQUIRE(song.text.has_value());
@@ -1232,36 +1179,25 @@ TEST_CASE("Each slot of a theme carries its element's place in the stack onto th
         auto in = input_for(ContentKind::Bible, {oc});
         in.bible.chapter = 3;
         in.bible.verses = {{16, "For God so loved"}};
-        const auto built = build_slides(in, measurer);
-        const auto bible = build_scene_frame({built.outputs[0], SceneMode::Bible, 1920, 1080, 0, {}});
+        const auto bible = first_frame(in);
         REQUIRE(bible.text.has_value());
         CHECK(bible.text->z == 8);
     }
     {
         auto in = song_input("---[Verse:1]---\nLine one\n", "t1 v1", {oc});
         in.song.title = "We Have This Hope";
-        const auto built = build_slides(in, measurer);
-        REQUIRE(built.outputs[0].layout.groups[0].is_title);
-        const auto title_slide =
-            build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0,
-                               song_extras(in.song)});
-        const auto it = std::ranges::find_if(title_slide.overlay.boxes, [](const auto& box) {
-            return seventhslide::model::plain_text_lines(box.lines).find("Hope")
-                   != std::string::npos;
-        });
-        REQUIRE(it != title_slide.overlay.boxes.end());
-        CHECK(it->z == 14);
+        const auto title_slide = first_frame(in, song_extras(in.song));
+        REQUIRE(title_slide.overlay.boxes.size() == 1);
+        CHECK(title_slide.overlay.boxes[0].z == 14);
     }
 
     const auto media_frame = [&](SceneMode mode) {
-        auto in = input_for(mode, {oc});
-        const auto built = build_slides(in, measurer);
-        const seventhslide::scene::SceneExtras extras{
-            .image = seventhslide::scene::SceneImageMedia{.url = "/static/images/a.png"},
-            .video = seventhslide::scene::SceneVideoMedia{.url = "/static/videos/a.mp4"},
-            .web = seventhslide::scene::SceneWebMedia{.url = "https://example.org"},
-            .live = seventhslide::scene::SceneLiveMedia{}};
-        return build_scene_frame({built.outputs[0], mode, 1920, 1080, 0, extras});
+        return first_frame(
+            input_for(mode, {oc}),
+            {.image = seventhslide::scene::SceneImageMedia{.url = "/static/images/a.png"},
+             .video = seventhslide::scene::SceneVideoMedia{.url = "/static/videos/a.mp4"},
+             .web = seventhslide::scene::SceneWebMedia{.url = "https://example.org"},
+             .live = seventhslide::scene::SceneLiveMedia{}});
     };
     CHECK(media_frame(SceneMode::Image).image->area.z == 10);
     CHECK(media_frame(SceneMode::Video).video->area.z == 11);
