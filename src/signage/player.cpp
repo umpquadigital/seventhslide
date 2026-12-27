@@ -184,10 +184,7 @@ std::string Player::play(const signage::EditionContent& content, const fs::path&
     session.set_ccli_licence_number(content.ccli_licence);
     session.set_organization_name(content.organization_name);
     engine.mixer().open(show_->setup);
-    engine.follow_factories();
 
-    // Each entry as this machine plays it: a live source as the one set for
-    // it here, or as itself where it names itself on any network.
     std::vector<model::SignageEntry> entries;
     std::set<std::int64_t> ready;
     std::vector<model::ServiceItem> rows;
@@ -222,7 +219,6 @@ std::string Player::play(const signage::EditionContent& content, const fs::path&
     }
     engine.set_output_host(&host_);
     host_.replace_destinations(records);
-    engine.media_root_changed();
     engine.push_output_names();
     engine.push_outputs_off();
     engine.enable_audience_outputs();
