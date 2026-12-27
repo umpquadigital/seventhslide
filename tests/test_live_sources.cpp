@@ -694,9 +694,10 @@ TEST_CASE("What is known of this computer's cameras is kept while a signage prog
     const auto webcam = QStringLiteral("device:Webcam");
     const auto before = live->library_sources();
     REQUIRE(before.size() == 2);
-    REQUIRE(before[0].toMap().value(QStringLiteral("signal")).toString() == QStringLiteral("ok"));
-    REQUIRE_FALSE(before[0].toMap().value(QStringLiteral("detail")).toString().isEmpty());
+    REQUIRE(before[0].signal == QStringLiteral("ok"));
+    REQUIRE_FALSE(before[0].detail.isEmpty());
     REQUIRE_FALSE(live->thumbnail(webcam).isNull());
+    const auto shown = live->sources();
     const auto made = receivers.made.size();
 
     live->set_signage(true);
@@ -706,7 +707,7 @@ TEST_CASE("What is known of this computer's cameras is kept while a signage prog
     SECTION("the program closes")
     {
         live->set_signage(false);
-        CHECK(live->sources() == before);
+        CHECK(live->sources() == shown);
         CHECK(receivers.made.size() == made);
     }
     SECTION("one is unplugged meanwhile")

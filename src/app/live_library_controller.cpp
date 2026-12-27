@@ -222,6 +222,7 @@ std::vector<LiveSourceListModel::Row> LiveLibraryController::source_rows(
                        .url = QString::fromStdString(s.url),
                        .detail = detail_of(s),
                        .signal = signal_of(key),
+                       .live = live_sources_.receiver(key) != nullptr,
                        .thumb = thumb});
     }
     return out;
@@ -229,30 +230,23 @@ std::vector<LiveSourceListModel::Row> LiveLibraryController::source_rows(
 
 QVariantList LiveLibraryController::sources() const
 {
-    return source_maps(found_);
-}
-
-QVariantList LiveLibraryController::library_sources() const
-{
-    return source_maps(listed(false));
-}
-
-QVariantList LiveLibraryController::source_maps(const std::vector<model::LiveSource>& sources) const
-{
     QVariantList out;
-    const auto live = live_sources_.keys();
-    for (const auto& row : source_rows(sources)) {
-        const bool on = std::ranges::find(live, row.key.toStdString()) != live.end();
+    for (const auto& row : source_rows(found_)) {
         out.push_back(QVariantMap{{QStringLiteral("kind"), row.kind},
                                   {QStringLiteral("name"), row.name},
                                   {QStringLiteral("key"), row.key},
                                   {QStringLiteral("kindLabel"), row.kind_label},
                                   {QStringLiteral("url"), row.url},
                                   {QStringLiteral("detail"), row.detail},
-                                  {QStringLiteral("live"), on},
+                                  {QStringLiteral("live"), row.live},
                                   {QStringLiteral("signal"), row.signal}});
     }
     return out;
+}
+
+std::vector<LiveSourceListModel::Row> LiveLibraryController::library_sources() const
+{
+    return source_rows(listed(false));
 }
 
 void LiveLibraryController::setSearch(const QString& search)

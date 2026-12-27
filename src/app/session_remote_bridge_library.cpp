@@ -26,8 +26,6 @@
 #include <seventhslide/util/strings.hpp>
 
 #include <QString>
-#include <QVariant>
-#include <QVariantMap>
 
 #include <algorithm>
 #include <chrono>
@@ -249,25 +247,21 @@ void list_live_sources(Listing& l)
     // Read again while a client shows them; looked for until then.
     live->keep_searching_for(k_live_lease);
     const auto thumbs = live->thumbnails_revision();
-    for (const QVariant& entry : live->library_sources()) {
-        const QVariantMap source = entry.toMap();
-        const auto said = [&source](const char* key) {
-            return source.value(QLatin1String(key)).toString().toStdString();
-        };
-        if (!l.matches(said("name")) || !l.rows.take()) {
+    for (const auto& row : live->library_sources()) {
+        const model::LiveSource source{row.kind.toStdString(), row.name.toStdString(), row.url.toStdString()};
+        if (!l.matches(source.name) || !l.rows.take()) {
             continue;
         }
         // A stream's address without its passphrase or key.
-        l.rows.add_item(
-            {{"id", model::live_source_id({said("kind"), said("name"), said("url")})},
-             {"kind", said("kind")},
-             {"kindLabel", said("kindLabel")},
-             {"name", said("name")},
-             {"detail", or_null(said("detail"))},
-             {"signal", or_null(said("signal"))},
-             {"live", source.value(QStringLiteral("live")).toBool()},
-             {"url", or_null(model::stream_display_name(said("url")))},
-             {"revision", thumbs}});
+        l.rows.add_item({{"id", model::live_source_id(source)},
+                         {"kind", source.kind},
+                         {"kindLabel", row.kind_label.toStdString()},
+                         {"name", source.name},
+                         {"detail", or_null(row.detail)},
+                         {"signal", or_null(row.signal)},
+                         {"live", row.live},
+                         {"url", or_null(model::stream_display_name(source.url))},
+                         {"revision", thumbs}});
     }
 }
 
