@@ -3,6 +3,8 @@
 
 #include "seventhslide/freeform/editor.hpp"
 
+#include "seventhslide/util/find.hpp"
+
 #include <algorithm>
 #include <utility>
 
@@ -40,9 +42,6 @@ EditResult Editor::set_slide_notes(std::string notes)
 
 EditResult Editor::set_slide_background(SlideBackground background)
 {
-    if (!current_slide()) {
-        return EditResult::fail("unknown slide");
-    }
     if (background.kind == SlideBackgroundKind::Image && background.image.empty()) {
         return EditResult::fail("image filename required");
     }
@@ -130,18 +129,17 @@ EditResult Editor::add_animation(canvas::AnimationEffect effect)
         int order = static_cast<int>(all.size());
         bool first = true;
         for (const auto& id : ids) {
-            for (auto& obj : slide.objects) {
-                if (obj.id != id) {
-                    continue;
-                }
-                canvas::Animation animation;
-                animation.order = ++order;
-                animation.effect = effect;
-                animation.trigger = first ? canvas::AnimationTrigger::OnClick
-                                          : canvas::AnimationTrigger::WithPrevious;
-                first = false;
-                obj.animations.push_back(animation);
+            auto* obj = util::find_by(slide.objects, id, &Object::id);
+            if (obj == nullptr) {
+                continue;
             }
+            canvas::Animation animation;
+            animation.order = ++order;
+            animation.effect = effect;
+            animation.trigger = first ? canvas::AnimationTrigger::OnClick
+                                      : canvas::AnimationTrigger::WithPrevious;
+            first = false;
+            obj->animations.push_back(animation);
         }
         return first ? EditResult::fail("nothing selected") : EditResult::success();
     });
@@ -169,19 +167,14 @@ EditResult Editor::set_animation(std::string_view object_id, int order, canvas::
 EditResult Editor::remove_animation(std::string_view object_id, int order)
 {
     return edit_slide([&](Slide& slide) {
-        for (auto& obj : slide.objects) {
-            if (obj.id != object_id) {
-                continue;
-            }
-            const auto before = obj.animations.size();
-            std::erase_if(obj.animations, [order](const canvas::Animation& a) { return a.order == order; });
-            if (obj.animations.size() != before) {
-                auto all = animations_in_order(slide);
-                renumber(all);
-                return EditResult::success();
-            }
+        auto* obj = util::find_by(slide.objects, object_id, &Object::id);
+        const auto asked_for = [order](const canvas::Animation& a) { return a.order == order; };
+        if (obj == nullptr || std::erase_if(obj->animations, asked_for) == 0) {
+            return EditResult::fail("no such animation");
         }
-        return EditResult::fail("no such animation");
+        auto all = animations_in_order(slide);
+        renumber(all);
+        return EditResult::success();
     });
 }
 

@@ -15,9 +15,6 @@
 // filesystem has them, so a document's files cost nothing to copy. A file
 // stays as long as a document names it, an item or a service's copy of one,
 // and goes once none does (``remove_unnamed_own_media``).
-//
-// Also here: which other file a document may name (``library_file_of``), and
-// where a media reference's file is (``media_file``).
 
 #include "seventhslide/canvas/media_refs.hpp"
 #include "seventhslide/freeform/document.hpp"

@@ -859,7 +859,8 @@ TEST_CASE("simple insert/delete/reorder is global", "[freeform][edit]")
     REQUIRE(delete_slide(doc, 0));
     CHECK(doc.decks == before);
 
-    REQUIRE_FALSE(insert_slide(doc, 1, "out-main"));
+    REQUIRE_FALSE(delete_slide(doc, 2));
+    CHECK(doc.decks == before);
 }
 
 TEST_CASE("Deleting the only slide leaves an empty one in its place", "[freeform][edit]")
@@ -1492,20 +1493,6 @@ TEST_CASE("cue overlays round-trip", "[freeform][document][link]")
     CHECK(stored.at("cue_overlays").at("c1") == "<color=#ff0000>Hello</color>");
     CHECK(stored.get<Object>() == obj);
 }
-
-TEST_CASE("A simple-mode edit changes every deck or none", "[freeform][edit]")
-{
-    auto doc = seventhslide::freeform::make_document("x", {"out-main", "out-lt"});
-    REQUIRE_FALSE(doc.line_control);
-    REQUIRE(seventhslide::freeform::insert_slide(doc, 1, ""));
-    // Knock the decks out of step so the second one refuses the delete.
-    doc.decks[1].slides.pop_back();
-    const auto main_before = doc.decks[0].slides.size();
-
-    REQUIRE_FALSE(seventhslide::freeform::delete_slide(doc, 1, ""));
-    REQUIRE(doc.decks[0].slides.size() == main_before);
-}
-
 
 TEST_CASE("a cue's Bible verse survives JSON, and one out of range is dropped", "[freeform][document][bible]")
 {

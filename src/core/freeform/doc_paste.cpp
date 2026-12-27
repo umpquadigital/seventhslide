@@ -75,9 +75,8 @@ void put_flow(Deck& deck, CueFlow flow, std::string id)
             const Slide* src = &entry.slide;
             geom::CanvasSize from = clip.canvas;
             if (deck.output_id != output_id) {
-                const auto own = std::ranges::find(entry.own, deck.output_id,
-                                                   &SlideClip::Own::output_id);
-                if (own != entry.own.end()) {
+                if (const auto* own =
+                        util::find_by(entry.own, deck.output_id, &SlideClip::Own::output_id)) {
                     src = &own->slide;
                     from = own->canvas;
                 }
@@ -147,12 +146,8 @@ struct Source {
     }
 
     // The lines that come again follow the lines of slide ``after``.
-    int at = 0;
-    for (int c = 0; c < cues; ++c) {
-        if (target->line_to_slide[static_cast<std::size_t>(c)] <= after) {
-            at = c + 1;
-        }
-    }
+    const int at = static_cast<int>(std::ranges::upper_bound(target->line_to_slide, after)
+                                    - target->line_to_slide.begin());
     struct Added {
         int entry = 0;
         std::string from;
@@ -216,15 +211,11 @@ struct Source {
         std::vector<char> placed(static_cast<std::size_t>(n_slides), 0);
         std::vector<Slide> slides;
         std::vector<int> map(static_cast<std::size_t>(cues + k), 0);
-        int after_at = -1;
         // A slide that holds no lines keeps its place among the deck's own.
         int next_lineless = 0;
         const auto place_own = [&](int v) {
             slides.push_back(original[static_cast<std::size_t>(v)]);
             placed[static_cast<std::size_t>(v)] = 1;
-            if (is_target && v == after) {
-                after_at = static_cast<int>(slides.size()) - 1;
-            }
         };
         const auto lineless_before = [&](int limit) {
             for (; next_lineless < limit; ++next_lineless) {
@@ -272,9 +263,8 @@ struct Source {
         lineless_before(n_slides);
 
         if (is_target && !lineless.empty()) {
-            const int at_slide = pasted.last >= 0 ? pasted.last + 1
-                               : after_at >= 0    ? after_at + 1
-                                                  : static_cast<int>(slides.size());
+            // With nothing pasted yet, slide ``after`` is where it was.
+            const int at_slide = (pasted.last >= 0 ? pasted.last : after) + 1;
             std::vector<Slide> alone;
             for (const int j : lineless) {
                 alone.push_back(pasted_copy(doc, clip.entries[static_cast<std::size_t>(j)].slide,
@@ -287,8 +277,8 @@ struct Source {
                     v += static_cast<int>(lineless.size());
                 }
             }
-            pasted.first = pasted.first < 0 ? at_slide : std::min(pasted.first, at_slide);
-            pasted.last = std::max(pasted.last, at_slide + static_cast<int>(lineless.size()) - 1);
+            pasted.first = pasted.first < 0 ? at_slide : pasted.first;
+            pasted.last = at_slide + static_cast<int>(lineless.size()) - 1;
         }
         deck.slides = std::move(slides);
         deck.line_to_slide = std::move(map);

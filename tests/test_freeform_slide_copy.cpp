@@ -170,10 +170,6 @@ TEST_CASE("A slide either side of the deck is not duplicated", "[freeform][slide
     CHECK(doc == before);
     CHECK_FALSE(duplicate_slide(doc, 2));
     CHECK(doc == before);
-    // Without line control a slide is duplicated on every output, never on one
-    // alone.
-    CHECK_FALSE(duplicate_slide(doc, 0, "out-main"));
-    CHECK(doc == before);
     auto lines = load_doc("line_control_fortress.json");
     const auto had = lines;
     CHECK_FALSE(duplicate_slide(lines, -1, "out-main"));

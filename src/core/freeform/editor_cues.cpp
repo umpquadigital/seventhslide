@@ -97,29 +97,17 @@ bool Editor::linked_edit_allowed(std::string_view plain, int upcoming) const
 
 EditResult Editor::set_cue_linked(bool on)
 {
-    const auto* obj = selected_item();
-    if (!obj) {
-        return EditResult::fail("nothing selected");
-    }
-    if (obj->type != ObjectType::Text) {
-        return EditResult::fail("not a text box");
-    }
-    if (on && !doc_.line_control) {
-        return EditResult::fail("turn on line control first");
-    }
-    std::string snapshot;
-    if (!on && obj->cue_linked) {
-        const auto* deck = current_deck();
-        if (deck) {
-            snapshot = linked_snapshot_markup(doc_, *deck, slide_index_, *obj);
-        }
-    }
     return mutate_selected([&](Object& o) {
-        if (!on && o.cue_linked) {
-            o.text = snapshot;
-            o.cue_overlays.clear();
+        if (o.type != ObjectType::Text) {
+            return EditResult::fail("not a text box");
         }
-        if (on) {
+        if (on && !doc_.line_control) {
+            return EditResult::fail("turn on line control first");
+        }
+        if (!on && o.cue_linked) {
+            o.text = linked_snapshot_markup(doc_, *current_deck(), slide_index_, o);
+        }
+        if (on || o.cue_linked) {
             o.cue_overlays.clear();
         }
         o.cue_linked = on;
