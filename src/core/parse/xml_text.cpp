@@ -29,16 +29,16 @@ bool is_one_of(std::initializer_list<std::string_view> names, std::string_view n
 pugi::xml_document load_xml(std::string_view data, unsigned flags, pugi::xml_encoding encoding)
 {
     if (util::contains_ci(data, "<!DOCTYPE")) {
-        throw std::runtime_error("DOCTYPE/DTD declarations are not allowed");
+        throw std::runtime_error("Failed to parse XML: DOCTYPE/DTD declarations are not allowed");
     }
     pugi::xml_document doc;
     if (const auto result = doc.load_buffer(data.data(), data.size(), flags, encoding); !result) {
-        throw std::runtime_error(result.description());
+        throw std::runtime_error(std::string("Failed to parse XML: ") + result.description());
     }
     DepthCheck check;
     if (!doc.traverse(check)) {
-        throw std::runtime_error("elements are nested more than " + std::to_string(k_max_xml_depth)
-                                 + " deep");
+        throw std::runtime_error("Failed to parse XML: elements are nested more than "
+                                 + std::to_string(k_max_xml_depth) + " deep");
     }
     return doc;
 }

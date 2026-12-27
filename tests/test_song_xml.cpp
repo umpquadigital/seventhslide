@@ -14,6 +14,7 @@
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -23,7 +24,6 @@ using Catch::Matchers::ContainsSubstring;
 using Catch::Matchers::MessageMatches;
 using seventhslide::model::AuthorRole;
 using seventhslide::model::Song;
-using seventhslide::parse::SongXmlError;
 
 namespace {
 
@@ -152,8 +152,8 @@ TEST_CASE("The OpenLyrics reader keeps OpenLyrics author types", "[parse][song_x
 
 TEST_CASE("The OpenLyrics reader: rejects DOCTYPE", "[parse][song_xml]")
 {
-    REQUIRE_THROWS_MATCHES(songs_in_file(fixtures_dir("songs") / "doctype_rejected.xml"), SongXmlError,
-                           MessageMatches(ContainsSubstring("DOCTYPE")));
+    REQUIRE_THROWS_MATCHES(songs_in_file(fixtures_dir("songs") / "doctype_rejected.xml"),
+                           std::runtime_error, MessageMatches(ContainsSubstring("DOCTYPE")));
 }
 
 TEST_CASE("The OpenLyrics reader turns chord elements into inline markers", "[parse][song_xml]")

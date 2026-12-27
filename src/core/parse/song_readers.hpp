@@ -2,8 +2,8 @@
 
 // Each song format's reader, for song_import.cpp and for the tests that read
 // one format directly. Text comes in decoded to UTF-8. The title is empty when
-// the reader finds none. Readers throw only SongXmlError, and only for XML
-// that does not parse.
+// the reader finds none. The XML readers throw std::runtime_error for a file
+// they cannot read.
 
 #include <seventhslide/parse/song_import.hpp>
 

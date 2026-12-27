@@ -2,8 +2,6 @@
 
 // What the readers of uploaded XML share.
 
-#include <exception>
-#include <string>
 #include <string_view>
 
 namespace seventhslide::parse {
@@ -20,20 +18,6 @@ inline constexpr int k_max_xml_depth = 256;
     const std::string_view s = name != nullptr ? name : "";
     const auto pos = s.rfind(':');
     return pos == std::string_view::npos ? s : s.substr(pos + 1);
-}
-
-/// Run ``parse``; any failure other than ``Error`` itself is rethrown as
-/// ``Error`` so importers report one exception type.
-template <class Error, class Fn>
-auto with_xml_errors(Fn&& parse) -> decltype(parse())
-{
-    try {
-        return parse();
-    } catch (const Error&) {
-        throw;
-    } catch (const std::exception& e) {
-        throw Error(std::string("Failed to parse XML: ") + e.what());
-    }
 }
 
 }  // namespace seventhslide::parse

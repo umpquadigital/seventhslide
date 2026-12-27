@@ -11,6 +11,7 @@
 #include <pugixml.hpp>
 
 #include <algorithm>
+#include <exception>
 #include <map>
 #include <regex>
 #include <tuple>
@@ -510,7 +511,11 @@ ParsedBible parse_bible_file(const std::filesystem::path& path)
 
 ParsedBible parse_bible_bytes(std::string_view data)
 {
-    return with_xml_errors<BibleXmlError>([&] { return parse_bytes(data); });
+    try {
+        return parse_bytes(data);
+    } catch (const std::exception& e) {
+        throw BibleXmlError(e.what());
+    }
 }
 
 }  // namespace seventhslide::parse

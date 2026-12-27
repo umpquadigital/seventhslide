@@ -12,7 +12,6 @@
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/song_sections.hpp>
-#include <seventhslide/parse/song_xml.hpp>
 #include <seventhslide/parse/xml_safe.hpp>
 #include <seventhslide/util/find.hpp>
 #include <seventhslide/util/strings.hpp>
@@ -21,6 +20,7 @@
 #include <pugixml.hpp>
 
 #include <algorithm>
+#include <stdexcept>
 #include <utility>
 
 namespace seventhslide::parse {
@@ -261,14 +261,12 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
 
 std::vector<ImportedSong> read_opensong(std::string_view xml)
 {
-    return with_xml_errors<SongXmlError>([&] {
-        const auto doc = load_xml(xml, pugi::parse_default, pugi::encoding_utf8);
-        const auto root = doc.document_element();
-        if (xml_local_name(root.name()) != "song") {
-            throw SongXmlError("Not an OpenSong song: its root is not <song>");
-        }
-        return std::vector<ImportedSong>{read_song(root)};
-    });
+    const auto doc = load_xml(xml, pugi::parse_default, pugi::encoding_utf8);
+    const auto root = doc.document_element();
+    if (xml_local_name(root.name()) != "song") {
+        throw std::runtime_error("Not an OpenSong song: its root is not <song>");
+    }
+    return {read_song(root)};
 }
 
 }  // namespace seventhslide::parse
