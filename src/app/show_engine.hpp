@@ -14,7 +14,6 @@
 // Call on the GUI thread.
 
 #include "show_resources.hpp"
-#include "show_setup.hpp"
 
 #include <seventhslide/scene/scene_frame.hpp>
 #include <seventhslide/session/session.hpp>
@@ -63,10 +62,9 @@ public:
         ListenOnly,
     };
 
-    /// A show set up by ``setup``, playing with ``resources`` and sounding
-    /// through ``audio`` as ``sound`` says. All three must outlive it.
+    /// A show playing with ``resources`` and sounding through ``audio`` as
+    /// ``sound`` says. Both must outlive it.
     ShowEngine(IShowResources& resources,
-               IShowSetup& setup,
                audio::AudioEngine& audio,
                Sound sound,
                QObject* parent = nullptr);
@@ -75,7 +73,6 @@ public:
     ~ShowEngine() override;
 
     [[nodiscard]] session::Session& session() noexcept { return session_; }
-    [[nodiscard]] IShowSetup& setup() noexcept { return setup_; }
     [[nodiscard]] IShowResources& resources() noexcept { return resources_; }
     [[nodiscard]] MixerController& mixer() noexcept { return *mixer_; }
     [[nodiscard]] PlaybackController& playback() noexcept { return *playback_; }
@@ -164,7 +161,6 @@ private:
     void hand_out_output_host(render::OutputWindowHost* host);
 
     IShowResources& resources_;
-    IShowSetup& setup_;
     audio::AudioEngine& audio_;
     /// A Listen-only show's own; null for the AudioEngine's.
     std::unique_ptr<audio::Mixer> own_mixer_;

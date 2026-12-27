@@ -17,6 +17,7 @@
 #include "library_tabs.hpp"
 #include "schedule_controller.hpp"
 #include "show_engine.hpp"
+#include "show_setup.hpp"
 
 #include <QtQml/qqmlregistration.h>
 
@@ -97,11 +98,13 @@ public:
     /// The library show's ``id``.
     static constexpr auto k_library_id = "library";
 
-    /// The console of ``engine``'s show, named ``id``. ``tabs`` make what it
-    /// plays and adds; ``library`` holds this computer's stores and settings,
-    /// and the media folder its themes keep their pictures in.
+    /// The console of ``engine``'s show, named ``id`` and kept by ``setup``.
+    /// ``tabs`` make what it plays and adds; ``library`` holds this computer's
+    /// stores and settings, and the media folder its themes keep their
+    /// pictures in.
     ShowConsole(QString id,
                 ShowEngine& engine,
+                IShowSetup& setup,
                 LibraryTabs tabs,
                 OpenLibrary& library,
                 QObject* parent = nullptr);
@@ -111,6 +114,7 @@ public:
     /// library show's is ``library``.
     [[nodiscard]] QString id() const { return id_; }
     [[nodiscard]] ShowEngine& engine() noexcept { return engine_; }
+    [[nodiscard]] IShowSetup& setup() noexcept { return setup_; }
     [[nodiscard]] session::Session& session() noexcept { return engine_.session(); }
     [[nodiscard]] const session::Session& session() const noexcept { return engine_.session(); }
 
@@ -238,6 +242,7 @@ private:
 
     const QString id_;
     ShowEngine& engine_;
+    IShowSetup& setup_;
     OpenLibrary& library_;
 
     std::unique_ptr<OutputListModel> outputs_model_;

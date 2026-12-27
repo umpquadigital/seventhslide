@@ -47,13 +47,11 @@ namespace {
 }  // namespace
 
 ShowEngine::ShowEngine(IShowResources& resources,
-                       IShowSetup& setup,
                        audio::AudioEngine& audio,
                        Sound sound,
                        QObject* parent)
     : QObject(parent)
     , resources_(resources)
-    , setup_(setup)
     , audio_(audio)
     , own_mixer_(sound == Sound::ListenOnly
                      ? std::make_unique<audio::Mixer>(audio::Mixer::Feeds::ListenOnly)

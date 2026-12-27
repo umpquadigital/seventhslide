@@ -31,12 +31,14 @@ namespace seventhslide::app {
 
 ShowConsole::ShowConsole(QString id,
                          ShowEngine& engine,
+                         IShowSetup& setup,
                          LibraryTabs tabs,
                          OpenLibrary& library,
                          QObject* parent)
     : QObject(parent)
     , id_(std::move(id))
     , engine_(engine)
+    , setup_(setup)
     , library_(library)
     , outputs_model_(std::make_unique<OutputListModel>(engine.session(), false, this))
     , outputs_on_model_(std::make_unique<OutputListModel>(engine.session(), true, this))
@@ -44,13 +46,13 @@ ShowConsole::ShowConsole(QString id,
                                           engine.web_sources(), engine.live_sources(), this))
     , preview_(std::make_unique<SideView>(engine.session(), session::StackSide::Preview,
                                           engine.web_sources(), engine.live_sources(), this))
-    , themes_(std::make_unique<ThemeController>(engine.session(), engine.setup(), library,
+    , themes_(std::make_unique<ThemeController>(engine.session(), setup, library,
                                                 engine.resources().previews(),
                                                 id_, this))
     , destinations_(std::make_unique<DestinationsController>(engine.session(), this))
-    , stack_ctl_(std::make_unique<StackController>(engine.session(), engine.setup(),
+    , stack_ctl_(std::make_unique<StackController>(engine.session(), setup,
                                                     engine.advance(), library, this))
-    , output_settings_(std::make_unique<OutputSettingsController>(engine.session(), engine.setup(),
+    , output_settings_(std::make_unique<OutputSettingsController>(engine.session(), setup,
                                                                   library, this))
     , live_(std::make_unique<LiveController>(engine.session(), tabs, this))
     , output_previews_(std::make_unique<OutputPreviewController>(engine.session(), engine.playback(),

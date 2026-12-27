@@ -62,6 +62,8 @@ public:
     /// has kept none for the show. ``setup`` must outlive the show's being
     /// open.
     void open(IShowSetup& setup);
+    /// The show has opened with ``mix`` as its levels, which are not kept.
+    void open(library::LibraryMix mix);
     /// The open show's setup changed elsewhere (by sync): what is pending
     /// here is kept, then its levels and mutes are read again. Listen is
     /// this computer's, and stays.
@@ -125,7 +127,7 @@ private:
     int meter_views_ = 0;
     QString shown_tab_;
 
-    /// What keeps ``mix_``; null while no show is open.
+    /// What keeps ``mix_``; null while no show is open, or nothing keeps it.
     IShowSetup* setup_ = nullptr;
     library::LibraryMix mix_;
     /// What the mixer was last given; emptied when a show opens, reloads or

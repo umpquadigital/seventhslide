@@ -91,8 +91,8 @@ struct SessionFacade::OtherShow {
               LibraryTabs tabs,
               OpenLibrary& library)
         : setup(std::move(kept))
-        , engine(resources, *setup, audio, ShowEngine::Sound::ListenOnly)
-        , console(std::move(id), engine, tabs, library)
+        , engine(resources, audio, ShowEngine::Sound::ListenOnly)
+        , console(std::move(id), engine, *setup, tabs, library)
     {
     }
 };
@@ -107,8 +107,8 @@ SessionFacade::SessionFacade(QObject* parent)
     , updates_(std::make_unique<AppUpdater>(this))
     , release_notes_(std::make_unique<ReleaseNotes>(this))
     , fonts_(std::make_unique<FontController>(open_library_, previews_, this))
-    , library_engine_(std::make_unique<ShowEngine>(resources_, library_setup_, *audio_,
-                                                   ShowEngine::Sound::Outputs, this))
+    , library_engine_(std::make_unique<ShowEngine>(resources_, *audio_, ShowEngine::Sound::Outputs,
+                                                   this))
     , library_(std::make_unique<LibraryController>(this))
     , bibles_(std::make_unique<BibleLibraryController>(this))
     , operator_layout_(std::make_unique<OperatorLayout>(this))
@@ -123,7 +123,7 @@ SessionFacade::SessionFacade(QObject* parent)
     , live_library_(std::make_unique<LiveLibraryController>(
           open_library_, library_engine_->live_sources(), this))
     , library_console_(std::make_unique<ShowConsole>(
-          QString::fromLatin1(ShowConsole::k_library_id), *library_engine_,
+          QString::fromLatin1(ShowConsole::k_library_id), *library_engine_, library_setup_,
           LibraryTabs{*library_, *bibles_, *freeform_library_, *media_, *web_library_,
                       *live_library_},
           open_library_, this))
@@ -474,7 +474,7 @@ void SessionFacade::apply_library_settings(ShowConsole& show)
     auto& session = show.session();
     session.set_ccli_licence_number(open_library_.settings().ccli_licence_number);
     session.set_organization_name(open_library_.settings().organization_name);
-    session.set_theme_priority(show.engine().setup().theme_priority());
+    session.set_theme_priority(show.setup().theme_priority());
     session.set_blank_backgrounds(open_library_.settings().blank_backgrounds);
     session.set_audio_file_fades(media_->audio_file_fades());
     show.stacks()->apply_settings();

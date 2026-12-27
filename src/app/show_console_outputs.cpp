@@ -63,7 +63,7 @@ void ShowConsole::load_outputs_off()
 {
     auto& session = engine_.session();
     auto* store = library_.destination_store();
-    const auto key = engine_.setup().store_key();
+    const auto key = setup_.store_key();
     if (store == nullptr || key.empty()) {
         // Nowhere to keep them: every output is on, whatever was off before.
         session.set_outputs_off({});
@@ -74,7 +74,7 @@ void ShowConsole::load_outputs_off()
 
 void ShowConsole::reload_outputs()
 {
-    engine_.session().set_outputs(engine_.setup().load_outputs());
+    engine_.session().set_outputs(setup_.load_outputs());
     load_outputs_off();
     themes()->library_changed();
     sync_output_host_state();
@@ -101,7 +101,7 @@ void ShowConsole::load_output_destinations()
 {
     auto* host = engine_.output_host();
     auto* store = library_.destination_store();
-    const auto key = engine_.setup().store_key();
+    const auto key = setup_.store_key();
     if (host == nullptr || store == nullptr || key.empty()) {
         return;
     }
@@ -128,7 +128,7 @@ void ShowConsole::save_output_destinations()
 {
     const auto* host = engine_.output_host();
     auto* store = library_.destination_store();
-    const auto key = engine_.setup().store_key();
+    const auto key = setup_.store_key();
     // A preview-only host has none to keep, and none kept may be lost to it.
     if (host == nullptr || host->preview_only() || store == nullptr || key.empty()) {
         return;

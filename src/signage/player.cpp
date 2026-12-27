@@ -6,7 +6,6 @@
 #include "schedule_player.hpp"
 #include "show_engine.hpp"
 #include "show_resources.hpp"
-#include "show_setup.hpp"
 #include "signage_entry_rows.hpp"
 
 #include "seventhslide/canvas/box.hpp"
@@ -20,7 +19,6 @@
 
 #include <QTimeZone>
 
-#include <stdexcept>
 #include <system_error>
 #include <utility>
 
@@ -29,47 +27,6 @@ namespace {
 
 namespace fs = std::filesystem;
 using nlohmann::json;
-
-/// A program's setup as its edition has it: read-only, as nothing on a
-/// signage machine changes it.
-class EditionSetup final : public app::IShowSetup {
-public:
-    explicit EditionSetup(const model::SignageProgram& program) : program_(program) {}
-
-    [[nodiscard]] std::vector<model::OutputConfig> load_outputs() override { return program_.outputs; }
-    [[nodiscard]] std::string new_output_id() const override { return model::new_program_output_id(); }
-    void save_outputs(const std::vector<model::OutputConfig>& /*outputs*/) override { refuse(); }
-    [[nodiscard]] int save_outputs_fitted(const std::vector<model::OutputConfig>& /*outputs*/,
-                                          const std::string& /*output_id*/,
-                                          geom::CanvasSize /*canvas*/) override
-    {
-        refuse();
-    }
-    [[nodiscard]] app::ShowStacks stacks() const override
-    {
-        return {program_.stacks, program_.stack_type_defaults, program_.stack_loops};
-    }
-    void save_stacks(const app::ShowStacks& /*stacks*/) override { refuse(); }
-    [[nodiscard]] bool keeps_loops() const override { return true; }
-    [[nodiscard]] std::vector<std::string> theme_priority() const override { return program_.theme_priority; }
-    /// Its levels and mutes are the program's.
-    [[nodiscard]] std::optional<library::LibraryMix> mix() override { return program_.mix; }
-    /// No one listens on a machine: none is set as new.
-    [[nodiscard]] bool listen_kept() const override { return true; }
-    [[nodiscard]] std::optional<QString> save_mix(const library::LibraryMix& /*mix*/) override
-    {
-        return std::nullopt;
-    }
-    [[nodiscard]] std::string store_key() const override { return {}; }
-
-private:
-    [[noreturn]] static void refuse()
-    {
-        throw std::logic_error("A signage machine changes nothing of the program it plays");
-    }
-
-    model::SignageProgram program_;
-};
 
 /// The files of an edition, laid out under ``media`` by their names in the
 /// library.
@@ -118,19 +75,16 @@ std::optional<model::SignageEntry> as_played_here(model::SignageEntry entry,
 }
 
 struct Player::Show {
-    EditionSetup setup;
     EditionResources resources;
     app::ShowEngine engine;
     app::SchedulePlayer schedule;
 
-    Show(const model::SignageProgram& program,
-         app::PreviewResources& previews,
+    Show(app::PreviewResources& previews,
          const fs::path& media,
          Factories factories,
          audio::AudioEngine& audio)
-        : setup(program)
-        , resources(previews, media, std::move(factories))
-        , engine(resources, setup, audio, app::ShowEngine::Sound::Outputs)
+        : resources(previews, media, std::move(factories))
+        , engine(resources, audio, app::ShowEngine::Sound::Outputs)
         , schedule(engine)
     {
         // An edition carries no timers: a clock that follows one shows nothing
@@ -174,16 +128,15 @@ std::string Player::play(const signage::EditionContent& content, const fs::path&
         app::FontStore::index_of(content.fonts, media / model::k_fonts_subdir));
     previews_.measurer().clear_cache();
 
-    show_ = std::make_unique<Show>(program, previews_, media, factories_, audio_);
+    show_ = std::make_unique<Show>(previews_, media, factories_, audio_);
     auto& engine = show_->engine;
     auto& session = engine.session();
-    session.set_outputs(show_->setup.load_outputs());
-    const auto stacks = show_->setup.stacks();
-    session.set_stacks(stacks.defs, stacks.type_defaults);
+    session.set_outputs(program.outputs);
+    session.set_stacks(program.stacks, program.stack_type_defaults);
     session.set_theme_priority(program.theme_priority);
     session.set_ccli_licence_number(content.ccli_licence);
     session.set_organization_name(content.organization_name);
-    engine.mixer().open(show_->setup);
+    engine.mixer().open(program.mix);
 
     std::vector<model::SignageEntry> entries;
     std::set<std::int64_t> ready;
