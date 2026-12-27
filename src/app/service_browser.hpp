@@ -16,6 +16,7 @@
 #include <QtQml/qqmlregistration.h>
 #include <QAbstractListModel>
 #include <QByteArray>
+#include <QDateTime>
 #include <QHash>
 #include <QPointer>
 #include <QQmlParserStatus>
@@ -35,13 +36,13 @@ class ServiceBrowser : public QAbstractListModel, public QQmlParserStatus {
 
     Q_PROPERTY(seventhslide::app::ServiceListModel* services READ services WRITE setServices)
     /// Only services with every one of these tags (any case); none, all.
-    Q_PROPERTY(QStringList filterTags READ filterTags WRITE setFilterTags)
+    Q_PROPERTY(QStringList filterTags MEMBER filter_tags_ NOTIFY viewChanged)
     /// Services whose name or a tag contains this (any case).
-    Q_PROPERTY(QString search READ search WRITE setSearch)
+    Q_PROPERTY(QString search MEMBER search_ NOTIFY viewChanged)
     /// "date" (the default: by day, then time) or "name".
-    Q_PROPERTY(QString sortKey READ sortKey WRITE setSortKey)
+    Q_PROPERTY(QString sortKey MEMBER sort_key_ NOTIFY viewChanged)
     /// A to Z, or oldest day first; the default, false, is newest first.
-    Q_PROPERTY(bool sortAscending READ sortAscending WRITE setSortAscending)
+    Q_PROPERTY(bool sortAscending MEMBER sort_ascending_ NOTIFY viewChanged)
     /// ``[{name, count}]`` over every service, by name.
     Q_PROPERTY(QVariantList tags READ tags NOTIFY changed)
     /// The services shown, in the order shown.
@@ -66,14 +67,6 @@ public:
 
     [[nodiscard]] ServiceListModel* services() const noexcept { return services_; }
     void setServices(ServiceListModel* services);
-    [[nodiscard]] QStringList filterTags() const { return filter_tags_; }
-    void setFilterTags(const QStringList& tags);
-    [[nodiscard]] QString search() const { return search_; }
-    void setSearch(const QString& search);
-    [[nodiscard]] QString sortKey() const { return sort_key_; }
-    void setSortKey(const QString& key);
-    [[nodiscard]] bool sortAscending() const noexcept { return sort_ascending_; }
-    void setSortAscending(bool ascending);
 
     [[nodiscard]] QVariantList tags() const { return tags_; }
     [[nodiscard]] QVariantList shownIds() const;
@@ -85,14 +78,15 @@ public:
 
 signals:
     void changed();
+    /// The tags picked, the search or the order was set.
+    void viewChanged();
 
 private:
     struct Row {
         std::int64_t id = -1;
         QString name;
-        QString time_label;
+        QDateTime when;
         bool open = false;
-        QString date_label;
     };
 
     /// The services changed, shown as they were; or how they are shown, which

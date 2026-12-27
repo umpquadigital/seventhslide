@@ -76,24 +76,25 @@ TEST_CASE("Service browser sorts by name or by date, either way", "[app][service
 {
     Fixture f;
     // By name, A to Z, case aside.
-    f.browser.setSortKey(QStringLiteral("name"));
-    f.browser.setSortAscending(true);
+    f.browser.setProperty("sortKey", QStringLiteral("name"));
+    f.browser.setProperty("sortAscending", true);
     CHECK(names(f.browser) == QStringList{"Baptism Sabbath", "Divine Worship", "Prayer Meeting",
                                           "Sabbath School", "Song Service", "Vespers"});
-    f.browser.setSortAscending(false);
+    f.browser.setProperty("sortAscending", false);
     CHECK(names(f.browser) == QStringList{"Vespers", "Song Service", "Sabbath School",
                                           "Prayer Meeting", "Divine Worship", "Baptism Sabbath"});
 
     // Oldest day first, by time within it; no date still last.
-    f.browser.setSortKey(QStringLiteral("date"));
-    f.browser.setSortAscending(true);
+    f.browser.setProperty("sortKey", QStringLiteral("date"));
+    f.browser.setProperty("sortAscending", true);
     CHECK(names(f.browser) == QStringList{"Prayer Meeting", "Sabbath School", "Divine Worship",
                                           "Vespers", "Baptism Sabbath", "Song Service"});
     CHECK(f.browser.shownIds().front().toLongLong() == 6);
 
     // Anything else is by date.
-    f.browser.setSortKey(QStringLiteral("size"));
-    CHECK(f.browser.sortKey() == QStringLiteral("date"));
+    f.browser.setProperty("sortKey", QStringLiteral("size"));
+    CHECK(names(f.browser) == QStringList{"Prayer Meeting", "Sabbath School", "Divine Worship",
+                                          "Vespers", "Baptism Sabbath", "Song Service"});
 
     // Numbers by value; one name's services newest first, either way.
     f.list.set_services({
@@ -102,10 +103,10 @@ TEST_CASE("Service browser sorts by name or by date, either way", "[app][service
         service(3, "Communion", "2026-01-03T11:00:00"),
         service(4, "communion", "2026-02-07T11:00:00"),
     });
-    f.browser.setSortKey(QStringLiteral("name"));
+    f.browser.setProperty("sortKey", QStringLiteral("name"));
     CHECK(names(f.browser) == QStringList{"communion", "Communion", "Week 2", "Week 10"});
     CHECK(f.browser.shownIds().front().toLongLong() == 4);
-    f.browser.setSortAscending(false);
+    f.browser.setProperty("sortAscending", false);
     CHECK(names(f.browser) == QStringList{"Week 10", "Week 2", "communion", "Communion"});
 }
 
@@ -134,11 +135,11 @@ TEST_CASE("Service browser changes rows in place while the order holds", "[app][
     CHECK(resets.isEmpty());
     CHECK(removed.size() == 1);
     CHECK(f.browser.rowCount() == shown - 1);
-    f.browser.setSearch(QStringLiteral(" "));
+    f.browser.setProperty("search", QStringLiteral(" "));
     CHECK(resets.isEmpty());
 
     // How they are shown is another view: from the top.
-    f.browser.setSearch(QStringLiteral("Divine"));
+    f.browser.setProperty("search", QStringLiteral("Divine"));
     CHECK(resets.size() == 1);
 }
 
@@ -152,20 +153,20 @@ TEST_CASE("Service browser counts tags and narrows to those picked, or to a sear
     CHECK(tags[1].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Youth"));
     CHECK(tags[1].toMap().value(QStringLiteral("count")).toInt() == 2);
 
-    f.browser.setFilterTags({QStringLiteral("YOUTH")});
+    f.browser.setProperty("filterTags", QStringList{QStringLiteral("YOUTH")});
     CHECK(f.browser.shownIds() == QVariantList{qint64(1), qint64(5)});
     // The counts stay those of the whole library.
     CHECK(f.browser.tags().size() == 2);
 
-    f.browser.setFilterTags({});
-    f.browser.setSearch(QStringLiteral("sabbath"));
+    f.browser.setProperty("filterTags", QStringList());
+    f.browser.setProperty("search", QStringLiteral("sabbath"));
     CHECK(f.browser.shownIds() == QVariantList{qint64(4), qint64(3)});
-    f.browser.setSearch(QStringLiteral("bapt"));  // a tag matches too
+    f.browser.setProperty("search", QStringLiteral("bapt"));  // a tag matches too
     CHECK(f.browser.shownIds() == QVariantList{qint64(4)});
 
     // It follows the list.
     f.list.set_services({service(9, "New", "2026-03-08T10:00:00")});
-    f.browser.setSearch({});
+    f.browser.setProperty("search", QString());
     CHECK(f.browser.shownIds() == QVariantList{qint64(9)});
     CHECK(f.browser.tags().isEmpty());
 }
@@ -175,7 +176,7 @@ TEST_CASE("Service browser's search takes a character beyond the basic plane int
     // The first character of the name searched for is U+20BB7.
     Fixture f;
     f.list.set_services({service(1, "\U00020BB7野", ""), service(2, "中野", "")});
-    f.browser.setSearch(QStringLiteral("\U00020BB7野"));
+    f.browser.setProperty("search", QStringLiteral("\U00020BB7野"));
     CHECK(f.browser.shownIds() == QVariantList{qint64(1)});
 }
 
@@ -187,7 +188,7 @@ TEST_CASE("Service browser lists the services a tag's count counted", "[app][ser
     f.list.set_services({service(1, "One", "2026-03-07T11:00:00", {"Église"}),
                          service(2, "Two", "2026-03-07T12:00:00", {"église"})});
     REQUIRE(f.browser.tags().size() == 2);
-    f.browser.setFilterTags({QStringLiteral("Église")});
+    f.browser.setProperty("filterTags", QStringList{QStringLiteral("Église")});
     CHECK(f.browser.shownIds() == QVariantList{qint64(1)});
 }
 
@@ -198,17 +199,17 @@ TEST_CASE("Service browser narrowed to several tags lists the services with ever
     f.list.set_services({service(1, "One", "2026-03-07T11:00:00", {"Youth", "Communion"}),
                          service(2, "Two", "2026-03-07T12:00:00", {"Youth"}),
                          service(3, "Three", "2026-03-07T13:00:00", {"communion"})});
-    f.browser.setFilterTags({QStringLiteral("youth"), QStringLiteral("Communion")});
+    f.browser.setProperty("filterTags", QStringList{QStringLiteral("youth"), QStringLiteral("Communion")});
     CHECK(f.browser.shownIds() == QVariantList{qint64(1)});
     // With a search as well, both narrow.
-    f.browser.setSearch(QStringLiteral("two"));
+    f.browser.setProperty("search", QStringLiteral("two"));
     CHECK(f.browser.shownIds().isEmpty());
-    f.browser.setSearch({});
-    f.browser.setFilterTags({QStringLiteral("Communion")});
+    f.browser.setProperty("search", QString());
+    f.browser.setProperty("filterTags", QStringList{QStringLiteral("Communion")});
     CHECK(f.browser.shownIds() == QVariantList{qint64(1), qint64(3)});
     // A tag no service has: none.
-    f.browser.setFilterTags({QStringLiteral("Easter")});
+    f.browser.setProperty("filterTags", QStringList{QStringLiteral("Easter")});
     CHECK(f.browser.shownIds().isEmpty());
-    f.browser.setFilterTags({});
+    f.browser.setProperty("filterTags", QStringList());
     CHECK(f.browser.rowCount() == 3);
 }

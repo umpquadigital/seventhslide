@@ -50,9 +50,8 @@ ServiceThumbs::ServiceThumbs(const session::Session& session,
 
 QSize ServiceThumbs::requested_or_default(const QSize& requested)
 {
-    const QSize want = size_or(requested, QSize(128, 72));
     // Never more than a thumbnail: a stray large request paints no slide.
-    return want.boundedTo(QSize(512, 512)).expandedTo(QSize(1, 1));
+    return size_or(requested, QSize(128, 72)).boundedTo(QSize(512, 512));
 }
 
 std::optional<ServiceThumbs::Source> ServiceThumbs::source_of(qint64 id) const
@@ -166,7 +165,7 @@ try {
 
 QImage ServiceThumbs::cached(const QString& key, const QSize& size)
 {
-    return key.isEmpty() ? QImage() : cache_.get(sized_key(key, size));
+    return cache_.get(sized_key(key, size));
 }
 
 PreviewJob ServiceThumbs::prepare(qint64 id, const QSize& size)
@@ -190,12 +189,11 @@ PreviewJob ServiceThumbs::prepare_from(std::optional<Source> src, const QSize& s
     paint_size.scale(box, Qt::KeepAspectRatio);
     paint_size = paint_size.expandedTo(QSize(1, 1));
 
-    // Kept under the key it was asked for at, unless the cache was cleared
-    // meanwhile, or a picture the slide shows was still missing as it painted
-    // (it is drawn again once that arrives).
+    // Kept under the key it was asked for at, unless a picture the slide
+    // shows was still missing as it painted (it is drawn again once that
+    // arrives).
     return {
-        .store = [this, key = sized_key(src->key, box),
-                  generation = cache_.generation()](const std::function<QImage()>& paint) {
+        .store = [this, key = sized_key(src->key, box)](const std::function<QImage()>& paint) {
             if (QImage hit = cache_.get(key); !hit.isNull()) {
                 return hit;
             }
@@ -203,7 +201,7 @@ PreviewJob ServiceThumbs::prepare_from(std::optional<Source> src, const QSize& s
             const auto misses_before = images->misses();
             QImage img = paint();
             if (images->misses() == misses_before) {
-                cache_.put_if_current(key, img, generation);
+                cache_.put(key, img);
             }
             return img;
         },

@@ -161,7 +161,7 @@ TEST_CASE("Every library tab and the remote search by the one rule", "[search][a
     seventhslide::app::ServiceBrowser services;
     services.setServices(library->services());
     check_every_case("Services", [&](const QString& q) {
-        services.setSearch(q);
+        services.setProperty("search", q);
         return role_values(services, seventhslide::app::ServiceBrowser::NameRole);
     });
     const std::vector<std::pair<const char*, FolderLibrary*>> tabs{
