@@ -628,8 +628,8 @@ QString SlideObjectsSession::setSelectedProperty(const QString& name, const QVar
 {
     const auto key = name.toStdString();
     // Moving or resizing touches only where the object sits.
-    const auto touched = freeform::is_geometry_property(key) ? Touched::Geometry
-                                                             : Touched::Anything;
+    const auto touched = freeform::geometry_member(key) != nullptr ? Touched::Geometry
+                                                                   : Touched::Anything;
     return apply(canvas_->set_property(key, to_json(value)), touched);
 }
 

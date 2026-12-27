@@ -27,7 +27,7 @@ using seventhslide::canvas::k_max_line_width;
 using seventhslide::freeform::IndicatorFallback;
 using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
-using seventhslide::freeform::is_geometry_property;
+using seventhslide::freeform::geometry_member;
 using seventhslide::freeform::k_max_font_size;
 using seventhslide::freeform::normalized_rotation;
 using seventhslide::freeform::object_property_ranges;
@@ -75,10 +75,10 @@ TEST_CASE("object properties refuse unknown names and geometry", "[freeform][pro
     // Geometry goes through the editors' geometry commands.
     for (const char* name : {"x", "y", "width", "height", "rotation"}) {
         INFO(name);
-        CHECK(is_geometry_property(name));
+        CHECK(geometry_member(name) != nullptr);
         CHECK_FALSE(set_object_property(o, name, 10));
     }
-    CHECK_FALSE(is_geometry_property("font_size"));
+    CHECK(geometry_member("font_size") == nullptr);
     CHECK(o == before);
 }
 
@@ -461,7 +461,7 @@ TEST_CASE("element properties read back by the names they are written by", "[the
     // one vocabulary both ways, geometry aside.
     for (const auto& [name, value] : read.items()) {
         INFO(name);
-        if (is_geometry_property(name)) {
+        if (geometry_member(name) != nullptr) {
             continue;
         }
         Element again = el;
@@ -873,7 +873,7 @@ TEST_CASE("Every property a box reads is one it is written by", "[freeform][prop
         o.text = "<p=align:center,before:50,after:25,indent:100,line:150>One\nTwo";
         const json values = object_property_values(o);
         for (const auto& [name, value] : values.items()) {
-            if (is_geometry_property(name)) {
+            if (geometry_member(name) != nullptr) {
                 continue;
             }
             INFO("property " << name);
@@ -904,7 +904,7 @@ TEST_CASE("Every number a box reads has a range, or is a place or a turn", "[fre
         const json ranges = object_property_ranges(o);
         const json values = object_property_values(o);
         for (const auto& [name, value] : values.items()) {
-            if (value.is_number() && !is_geometry_property(name) && !angles.contains(name)) {
+            if (value.is_number() && geometry_member(name) == nullptr && !angles.contains(name)) {
                 INFO("property " << name);
                 CHECK(ranges.contains(name));
             }
@@ -924,7 +924,7 @@ TEST_CASE("Every property takes back the value it reads, and nothing else change
         INFO("object type " << static_cast<int>(o.type) << ", shape " << static_cast<int>(o.shape_kind));
         const json values = object_property_values(o);
         for (const auto& [name, value] : values.items()) {
-            if (is_geometry_property(name)) {
+            if (geometry_member(name) != nullptr) {
                 continue;
             }
             INFO("property " << name << " = " << value.dump());

@@ -248,17 +248,9 @@ void map_object(Object& obj, const geom::CanvasMapping& mapping);
 void keep_proportions(Object& obj, const BoxRect& before, geom::CanvasSize from,
                       geom::CanvasSize to);
 
-/// True for ``x``, ``y``, ``width``, ``height`` and ``rotation``, which the
-/// editors set through their geometry commands.
-[[nodiscard]] bool is_geometry_property(std::string_view name) noexcept;
-
-/// ``frame`` with geometry property ``name`` (see is_geometry_property) set
-/// to ``value``; rotation is brought into one turn. Nothing for any other
-/// name. One table answers both, so a name cannot be geometry without a field
-/// to write.
-[[nodiscard]] std::optional<canvas::BoxFrame> with_geometry_property(canvas::BoxFrame frame,
-                                                                     std::string_view name,
-                                                                     double value) noexcept;
+/// The field that geometry property ``name`` sets (``x``, ``y``, ``width``,
+/// ``height``, ``rotation``); null for any other name.
+[[nodiscard]] double BoxFrame::*geometry_member(std::string_view name) noexcept;
 
 /// ``degrees`` turned into ``[0, 360)``, never -0; 0 when it is not finite.
 [[nodiscard]] double normalized_rotation(double degrees) noexcept;
