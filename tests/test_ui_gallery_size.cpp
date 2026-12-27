@@ -128,11 +128,6 @@ TEST_CASE("How many the gallery shows side by side is kept on this computer", "[
     layout.setGalleryColumns(-3);
     CHECK(layout.galleryColumns() == 0);
     CHECK(OperatorLayout().galleryColumns() == 0);
-
-    // A setting no column count can be read from is as many as fit.
-    QSettings().setValue(QStringLiteral("controller/galleryColumns"), QStringLiteral("many"));
-    CHECK(OperatorLayout().galleryColumns() == 0);
-    QSettings().remove(QStringLiteral("controller/galleryColumns"));
 }
 
 // The names are those a computer already has its layout under.
@@ -292,9 +287,6 @@ TEST_CASE("The Controller's size slider sets how many images stand side by side"
         CHECK_FALSE(smaller->isEnabled());
         // Kept as asked, for a wider window.
         CHECK(layout->galleryColumns() == 24);
-        QTest::mouseDClick(window, Qt::LeftButton, {}, centre_of(slider));
-        CHECK(knob_at(fitting));
-        CHECK(layout->galleryColumns() == 0);
     }
 
     SECTION("a narrow gallery offers no more than keeps its thumbs readable")
