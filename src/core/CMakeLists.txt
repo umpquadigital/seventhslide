@@ -295,7 +295,8 @@ target_link_libraries(seventhslide_core
         Qt6::Gui
         Qt6::Sql
 )
-target_link_libraries(seventhslide_core PRIVATE seventhslide_warnings pugixml::pugixml OpenSSL::Crypto)
+target_link_libraries(seventhslide_core PRIVATE seventhslide_warnings pugixml::pugixml OpenSSL::Crypto
+                      ${CMAKE_DL_LIBS})
 # macOS: the Computer Name (platform/computer_name.cpp).
 if(APPLE)
     target_link_libraries(seventhslide_core PRIVATE

@@ -18,6 +18,77 @@
 #include <string>
 #include <string_view>
 
+#if defined(__linux__)
+#include <dlfcn.h>
+
+// fontconfig does not lock the list Qt adds fonts to. Qt WebEngine searches it
+// on a thread of its own, and QRawFont without Qt's lock. The program's own
+// functions are found before a library's, so both call these, which let one
+// thread in at a time. Qt also reads the list directly, but only under the lock
+// it holds to change it.
+
+namespace {
+
+/// Recursive: a fontconfig built to call its own functions by name comes back here.
+std::recursive_mutex font_list_mu;
+
+template <class Fn>
+Fn* fontconfigs_own(const char* name)
+{
+    return reinterpret_cast<Fn*>(::dlsym(RTLD_NEXT, name));
+}
+
+}  // namespace
+
+extern "C" {
+
+[[gnu::visibility("default")]] void* FcFontSort(void* config, void* pattern, int trim,
+                                                void** charset, int* result)
+{
+    static const auto own = fontconfigs_own<decltype(FcFontSort)>("FcFontSort");
+    const std::lock_guard lock(font_list_mu);
+    return own(config, pattern, trim, charset, result);
+}
+
+[[gnu::visibility("default")]] void* FcFontMatch(void* config, void* pattern, int* result)
+{
+    static const auto own = fontconfigs_own<decltype(FcFontMatch)>("FcFontMatch");
+    const std::lock_guard lock(font_list_mu);
+    return own(config, pattern, result);
+}
+
+[[gnu::visibility("default")]] void* FcFontList(void* config, void* pattern, void* objects)
+{
+    static const auto own = fontconfigs_own<decltype(FcFontList)>("FcFontList");
+    const std::lock_guard lock(font_list_mu);
+    return own(config, pattern, objects);
+}
+
+[[gnu::visibility("default")]] int FcFontSetAdd(void* set, void* pattern)
+{
+    static const auto own = fontconfigs_own<decltype(FcFontSetAdd)>("FcFontSetAdd");
+    const std::lock_guard lock(font_list_mu);
+    return own(set, pattern);
+}
+
+[[gnu::visibility("default")]] int FcConfigAppFontAddFile(void* config, const unsigned char* file)
+{
+    static const auto own =
+        fontconfigs_own<decltype(FcConfigAppFontAddFile)>("FcConfigAppFontAddFile");
+    const std::lock_guard lock(font_list_mu);
+    return own(config, file);
+}
+
+[[gnu::visibility("default")]] void FcConfigAppFontClear(void* config)
+{
+    static const auto own = fontconfigs_own<decltype(FcConfigAppFontClear)>("FcConfigAppFontClear");
+    const std::lock_guard lock(font_list_mu);
+    own(config);
+}
+
+}  // extern "C"
+#endif
+
 namespace seventhslide::layout {
 namespace {
 
