@@ -159,25 +159,14 @@ TEST_CASE("Service browser counts tags and narrows to those picked, or to a sear
     CHECK(f.browser.tags().size() == 2);
 
     f.browser.setProperty("filterTags", QStringList());
-    f.browser.setProperty("search", QStringLiteral("sabbath"));
-    CHECK(f.browser.shownIds() == QVariantList{qint64(4), qint64(3)});
-    f.browser.setProperty("search", QStringLiteral("bapt"));  // a tag matches too
-    CHECK(f.browser.shownIds() == QVariantList{qint64(4)});
+    f.browser.setProperty("search", QStringLiteral("you"));  // a tag matches too
+    CHECK(f.browser.shownIds() == QVariantList{qint64(1), qint64(5)});
 
     // It follows the list.
     f.list.set_services({service(9, "New", "2026-03-08T10:00:00")});
     f.browser.setProperty("search", QString());
     CHECK(f.browser.shownIds() == QVariantList{qint64(9)});
     CHECK(f.browser.tags().isEmpty());
-}
-
-TEST_CASE("Service browser's search takes a character beyond the basic plane into account", "[app][services]")
-{
-    // The first character of the name searched for is U+20BB7.
-    Fixture f;
-    f.list.set_services({service(1, "\U00020BB7野", ""), service(2, "中野", "")});
-    f.browser.setProperty("search", QStringLiteral("\U00020BB7野"));
-    CHECK(f.browser.shownIds() == QVariantList{qint64(1)});
 }
 
 TEST_CASE("Service browser lists the services a tag's count counted", "[app][services]")

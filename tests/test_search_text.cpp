@@ -41,7 +41,7 @@ namespace {
 
 /// The titles every list holds, and what each search must find among them.
 const QStringList k_titles{"Église Saint-Pierre", "'Twas Grace, Sweet-Sounding", "Hymn #45",
-                           "Amazing Grace"};
+                           "Amazing Grace", "\U00020BB7野", "中野"};
 
 struct Case {
     const char* query;
@@ -57,6 +57,7 @@ const std::vector<Case> k_cases{
     {"grace", {"'Twas Grace, Sweet-Sounding", "Amazing Grace"}},
     {"#45", {"Hymn #45"}},                         // folds to "45", and is there as typed
     {"#", {"Hymn #45"}},                           // folds to nothing: as typed
+    {"\U00020BB7野", {"\U00020BB7野"}},              // a character beyond the basic plane counts
     {"zzz", {}},
 };
 
@@ -95,23 +96,15 @@ QStringList listed(FolderLibrary& library)
 TEST_CASE("One search rule: case, accents and punctuation aside", "[search]")
 {
     check_every_case("db::SearchQuery", [](const QString& q) {
-        QStringList out;
         const SearchQuery search(q);
-        for (const auto& t : k_titles) {
-            if (search.matches(t)) {
-                out << t;
-            }
-        }
+        QStringList out = k_titles;
+        out.removeIf([&](const QString& title) { return !search.matches(title); });
         return out;
     });
     const seventhslide::app::SearchText qml;
     check_every_case("SearchText (QML)", [&qml](const QString& q) {
-        QStringList out;
-        for (const auto& t : k_titles) {
-            if (qml.matches(t, q)) {
-                out << t;
-            }
-        }
+        QStringList out = k_titles;
+        out.removeIf([&](const QString& title) { return !qml.matches(title, q); });
         return out;
     });
 }
