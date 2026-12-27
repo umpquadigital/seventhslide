@@ -247,8 +247,7 @@ ThemeBackground read_theme_background(const nlohmann::json& style)
     // slide copying a theme uses. A style that is not an object keeps the
     // defaults.
     const auto fade = layout::background_fade_from_style(style);
-    return {layout::background_fill_from_style(style).value_or(layout::BackgroundFill{}),
-            fade.enabled, fade.duration_ms,
+    return {layout::background_fill_from_style(style), fade.enabled, fade.duration_ms,
             json::bool_or(style, "background_blanks", false)};
 }
 

@@ -13,7 +13,6 @@
 #include "seventhslide/model/output_config.hpp"
 #include "seventhslide/theme/resolved_theme.hpp"
 
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -70,9 +69,9 @@ struct OutputRuntime {
     /// for every slide (see ``theme_for_slide``).
     std::vector<theme::ResolvedTheme> segment_themes;
     std::vector<int> slide_style_index;
-    /// A Freeform slide's own background, by slide. A missing or empty entry
-    /// paints the theme's background.
-    std::vector<std::optional<layout::BackgroundFill>> slide_bg_overrides;
+    /// A Freeform slide's own background, by slide. A missing entry paints
+    /// the theme's background.
+    std::vector<layout::BackgroundFill> slide_bg_overrides;
     /// Freeform compiled slides (text / image / shape objects).
     std::vector<freeform::CompiledSlide> compiled_slides;
     /// By slide, whether it is another output's

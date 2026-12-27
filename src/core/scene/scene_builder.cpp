@@ -1073,8 +1073,7 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
 
     const theme::ResolvedTheme& theme = rt.theme_for_slide(slide_index);
     const auto* own_background = util::at(rt.slide_bg_overrides, slide_index);
-    frame.background =
-        own_background != nullptr && *own_background ? **own_background : theme.background;
+    frame.background = own_background != nullptr ? *own_background : theme.background;
     frame.background_blanks = theme.background.blanks && shows_background_theme(req.mode);
     const auto timing = frame_timing(req);
     frame.content_transition = timing.content;

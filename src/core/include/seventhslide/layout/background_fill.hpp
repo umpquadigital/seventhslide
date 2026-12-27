@@ -7,7 +7,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <optional>
 #include <string>
 #include <string_view>
 
@@ -52,12 +51,10 @@ struct BackgroundFill {
 /**
  * The fill a background theme's ``style`` paints.
  *
- * ``nullopt`` when ``style`` is not an object. A missing, blank or unknown
- * ``background_type`` is ``Transparent``. k_default_fill_color is filled in
- * only when the type is ``Color`` and the color is missing or blank.
+ * A missing, blank or unknown ``background_type`` is ``Transparent``.
+ * A blank color is k_default_fill_color only when the type is ``Color``.
  */
-[[nodiscard]] std::optional<BackgroundFill> background_fill_from_style(
-    const nlohmann::json& style);
+[[nodiscard]] BackgroundFill background_fill_from_style(const nlohmann::json& style);
 
 /// How a background theme's fill comes in: ``bg_enable_fade`` and
 /// ``bg_fade_duration``.

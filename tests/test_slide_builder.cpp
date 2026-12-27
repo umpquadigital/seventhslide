@@ -141,7 +141,7 @@ TEST_CASE("SlideBuilder song path matches the song fixtures", "[session][oracle]
                 {.runtime = rt, .mode = SceneMode::Song, .slide_index = slide, .extras = song_extras(in.song)});
             overlays.push_back(!frame.overlay.empty());
             const auto* own = seventhslide::util::at(rt.slide_bg_overrides, slide);
-            own_backgrounds.push_back(own != nullptr && own->has_value());
+            own_backgrounds.push_back(own != nullptr);
         }
         REQUIRE(overlays == want.at("overlay_nonempty").get<std::vector<bool>>());
         REQUIRE(own_backgrounds == want.at("bg_override_present").get<std::vector<bool>>());

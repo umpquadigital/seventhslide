@@ -7,6 +7,7 @@
 
 #include <nlohmann/json.hpp>
 
+using seventhslide::layout::BackgroundFill;
 using seventhslide::layout::BackgroundType;
 using seventhslide::layout::background_fill_from_style;
 
@@ -19,10 +20,9 @@ TEST_CASE("background_fill_from_style reads theme fill keys", "[layout][bg]")
         {"background_video", "/static/theme_backgrounds/loop.mp4"},
     };
     const auto got = background_fill_from_style(style);
-    REQUIRE(got.has_value());
-    REQUIRE(got->type == BackgroundType::Image);
-    REQUIRE(got->image == "/static/theme_backgrounds/a.png");
-    REQUIRE(got->video.empty());
+    REQUIRE(got.type == BackgroundType::Image);
+    REQUIRE(got.image == "/static/theme_backgrounds/a.png");
+    REQUIRE(got.video.empty());
 
     const nlohmann::json video = {
         {"background_type", "video"},
@@ -30,11 +30,10 @@ TEST_CASE("background_fill_from_style reads theme fill keys", "[layout][bg]")
         {"background_video", "/static/theme_backgrounds/loop.mp4"},
     };
     const auto v = background_fill_from_style(video);
-    REQUIRE(v.has_value());
-    REQUIRE(v->type == BackgroundType::Video);
-    REQUIRE(v->video == "/static/theme_backgrounds/loop.mp4");
-    REQUIRE(v->color == "#102030");
-    REQUIRE(v->video_loop_fade_ms == 0);
+    REQUIRE(v.type == BackgroundType::Video);
+    REQUIRE(v.video == "/static/theme_backgrounds/loop.mp4");
+    REQUIRE(v.color == "#102030");
+    REQUIRE(v.video_loop_fade_ms == 0);
 }
 
 TEST_CASE("a video background's loop fade is a length of time or none", "[layout][bg]")
@@ -43,7 +42,6 @@ TEST_CASE("a video background's loop fade is a length of time or none", "[layout
         return background_fill_from_style(nlohmann::json{{"background_type", type},
                                                          {"background_video", "/b.mp4"},
                                                          {"background_video_loop_fade", stored}})
-            .value()
             .video_loop_fade_ms;
     };
     REQUIRE(fade_of("video", 1200) == 1200);
@@ -58,40 +56,35 @@ TEST_CASE("an empty background theme is transparent", "[layout][bg]")
     // The seeded Base background theme is {}. The design panel shows
     // Transparent for a missing background_type.
     const auto fill = background_fill_from_style(nlohmann::json::object());
-    REQUIRE(fill.has_value());
-    REQUIRE(fill->type == BackgroundType::Transparent);
-    REQUIRE(fill->image.empty());
-    REQUIRE(fill->video.empty());
+    REQUIRE(fill.type == BackgroundType::Transparent);
+    REQUIRE(fill.image.empty());
+    REQUIRE(fill.video.empty());
 }
 
 TEST_CASE("background_fill_from_style defaults a blank or mistyped fill", "[layout][bg]")
 {
     const auto blank = background_fill_from_style(
         nlohmann::json{{"background_type", ""}, {"background_color", 5}});
-    REQUIRE(blank.has_value());
-    REQUIRE(blank->type == BackgroundType::Transparent);
-    REQUIRE(blank->color == "#000000");
+    REQUIRE(blank.type == BackgroundType::Transparent);
+    REQUIRE(blank.color == "#000000");
 
     const auto color = background_fill_from_style(nlohmann::json{{"background_type", "color"}});
-    REQUIRE(color.has_value());
-    REQUIRE(color->type == BackgroundType::Color);
-    REQUIRE(color->color == "#000000");
+    REQUIRE(color.type == BackgroundType::Color);
+    REQUIRE(color.color == "#000000");
 
     const nlohmann::json blank_color{{"background_type", "color"}, {"background_color", ""}};
     const auto color_fill = background_fill_from_style(blank_color);
-    REQUIRE(color_fill.has_value());
-    REQUIRE(color_fill->type == BackgroundType::Color);
-    REQUIRE(color_fill->color == "#000000");
+    REQUIRE(color_fill.type == BackgroundType::Color);
+    REQUIRE(color_fill.color == "#000000");
 
     // A blank poster is not a black plate. The stack underneath shows until
     // a frame is decoded.
     const nlohmann::json video{{"background_type", "video"}, {"background_color", ""}};
     const auto video_fill = background_fill_from_style(video);
-    REQUIRE(video_fill.has_value());
-    REQUIRE(video_fill->type == BackgroundType::Video);
-    REQUIRE(video_fill->color.empty());
+    REQUIRE(video_fill.type == BackgroundType::Video);
+    REQUIRE(video_fill.color.empty());
 
-    REQUIRE_FALSE(background_fill_from_style(nlohmann::json::array()).has_value());
+    REQUIRE(background_fill_from_style(nlohmann::json::array()) == BackgroundFill{});
 }
 
 // A slide copying a background theme (the editor's "From theme", or a song

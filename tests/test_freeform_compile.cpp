@@ -392,22 +392,18 @@ TEST_CASE("compile and SlideBuilder honor per-slide backgrounds", "[freeform][co
 
     const auto built = built_on(doc, {oc});
     REQUIRE(built.outputs[0].slide_bg_overrides.size() == 4);
-    REQUIRE(built.outputs[0].slide_bg_overrides[0].has_value());
-    REQUIRE(built.outputs[0].slide_bg_overrides[0]->type
+    REQUIRE(built.outputs[0].slide_bg_overrides[0].type
             == seventhslide::layout::BackgroundType::Color);
-    REQUIRE(built.outputs[0].slide_bg_overrides[0]->color == "#ff0000");
-    REQUIRE(built.outputs[0].slide_bg_overrides[1].has_value());
-    REQUIRE(built.outputs[0].slide_bg_overrides[1]->type
+    REQUIRE(built.outputs[0].slide_bg_overrides[0].color == "#ff0000");
+    REQUIRE(built.outputs[0].slide_bg_overrides[1].type
             == seventhslide::layout::BackgroundType::Video);
-    REQUIRE(built.outputs[0].slide_bg_overrides[1]->video == "/static/videos/clip.mp4");
-    REQUIRE(built.outputs[0].slide_bg_overrides[2].has_value());
-    REQUIRE(built.outputs[0].slide_bg_overrides[2]->type
+    REQUIRE(built.outputs[0].slide_bg_overrides[1].video == "/static/videos/clip.mp4");
+    REQUIRE(built.outputs[0].slide_bg_overrides[2].type
             == seventhslide::layout::BackgroundType::Image);
-    REQUIRE(built.outputs[0].slide_bg_overrides[2]->image == "/static/images/photo.png");
+    REQUIRE(built.outputs[0].slide_bg_overrides[2].image == "/static/images/photo.png");
     // A slide with no background of its own paints none: not the
     // background theme's.
-    REQUIRE(built.outputs[0].slide_bg_overrides[3].has_value());
-    REQUIRE(built.outputs[0].slide_bg_overrides[3]->type
+    REQUIRE(built.outputs[0].slide_bg_overrides[3].type
             == seventhslide::layout::BackgroundType::Transparent);
     REQUIRE(built.outputs[0].theme.background.color == "#000000");
 }
@@ -925,10 +921,10 @@ TEST_CASE("A Freeform takes nothing of a theme's: its own transitions, or cuts",
                                                 {"bg_fade_duration", 900}}}},
         .category_defaults = {{"song", {{"bg", "night"}}}, {"bible", {{"bg", "night"}}}}};
     const auto built = built_on(doc, {oc});
-    REQUIRE(built.outputs[0].slide_bg_overrides[2]->type
+    REQUIRE(built.outputs[0].slide_bg_overrides[2].type
             == seventhslide::layout::BackgroundType::Video);
-    CHECK(built.outputs[0].slide_bg_overrides[2]->video == "/static/videos/clip.mp4");
-    CHECK(built.outputs[0].slide_bg_overrides[2]->video_loop_fade_ms == 1200);
+    CHECK(built.outputs[0].slide_bg_overrides[2].video == "/static/videos/clip.mp4");
+    CHECK(built.outputs[0].slide_bg_overrides[2].video_loop_fade_ms == 1200);
     for (int s = 0; s < 3; ++s) {
         const auto frame = frame_at(built, s);
         CAPTURE(s);

@@ -19,7 +19,7 @@
 namespace seventhslide::build {
 namespace {
 
-[[nodiscard]] std::optional<layout::BackgroundFill> override_from_slide_background(
+[[nodiscard]] layout::BackgroundFill override_from_slide_background(
     const freeform::SlideBackground& bg)
 {
     using freeform::SlideBackgroundKind;
@@ -28,24 +28,23 @@ namespace {
     case SlideBackgroundKind::None:
         // Nothing of the background theme's: the slide paints no background,
         // and the stacks behind it show.
-        out.type = layout::BackgroundType::Transparent;
-        return out;
+        break;
     case SlideBackgroundKind::Color:
         out.type = layout::BackgroundType::Color;
         out.color = bg.color.empty() ? std::string(layout::k_default_fill_color) : bg.color;
-        return out;
+        break;
     case SlideBackgroundKind::Image:
         out.type = layout::BackgroundType::Image;
         out.image =
             model::media_ref_url(model::k_images_subdir, util::trim_view(bg.image)).value_or("");
-        return out;
+        break;
     case SlideBackgroundKind::Video:
         out.type = layout::BackgroundType::Video;
         out.video = model::media_ref_url(model::k_videos_subdir, bg.video).value_or("");
         out.video_loop_fade_ms = bg.video_loop_fade_ms;
-        return out;
+        break;
     }
-    return std::nullopt;
+    return out;
 }
 
 /// Identity of the output plus the theme resolved for one segment.
