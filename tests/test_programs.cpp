@@ -350,10 +350,7 @@ TEST_CASE("The theme designer edits the theme of the show it is opened in, and l
     const auto id = make_program(facade, QStringLiteral("Lobby"));
     REQUIRE(facade.openProgram(id).isEmpty());
     auto& program = facade.shown_show();
-    const auto made = program.themes()->create(QStringLiteral("Main"), QStringLiteral("song"),
-                                               QStringLiteral("Welcome"));
-    const auto theme = made.value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(theme.isEmpty());
+    const auto theme = make_theme(*program.themes(), QStringLiteral("song"), QStringLiteral("Welcome"));
     CHECK(facade.designedShow() == &facade.library_show());
 
     auto* edit = facade.slideEdit();

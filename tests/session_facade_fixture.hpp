@@ -63,10 +63,13 @@ using seventhslide::test::MemoryFacade;
 
 namespace seventhslide::test::facade {
 
+using seventhslide::test::add_text;
 using seventhslide::test::chip_pack;
 using seventhslide::test::element_text;
 using seventhslide::test::first_output_id;
 using seventhslide::test::insert_song;
+using seventhslide::test::make_theme;
+using seventhslide::test::new_freeform;
 using seventhslide::test::new_stack;
 using seventhslide::test::newest_freeform;
 using seventhslide::test::rundown_row;
@@ -202,14 +205,9 @@ inline qint64 new_profile(SessionFacade& facade, const QString& name)
 /// A new background theme of Main's in one flat ``color``; its id.
 inline QString make_bg(app::ThemeController& themes, const char* name, const char* color)
 {
-    const auto made = themes.create(
-        QStringLiteral("Main"), QStringLiteral("bg"), QString::fromUtf8(name),
-        {{QStringLiteral("background_type"), QStringLiteral("color")},
-         {QStringLiteral("background_color"), QString::fromUtf8(color)}});
-    REQUIRE_FALSE(made.contains(QStringLiteral("error")));
-    const auto id = made.value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(id.isEmpty());
-    return id;
+    return make_theme(themes, QStringLiteral("bg"), QString::fromUtf8(name),
+                      {{QStringLiteral("background_type"), QStringLiteral("color")},
+                       {QStringLiteral("background_color"), QString::fromUtf8(color)}});
 }
 inline QString make_bg(SessionFacade& facade, const char* name, const char* color)
 {

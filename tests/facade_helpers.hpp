@@ -2,8 +2,8 @@
 
 // SessionFacade as the tests open it: each type is the facade and an open
 // library in one line. Opening it is a check, so a library that does not open
-// fails the test. The functions put things in the library, or read its rundown
-// and its outputs; one gives a file's address.
+// fails the test. The functions put things in the library and on a slide, or
+// read its rundown and its outputs; one gives a file's address.
 
 #include "facade_all.hpp"
 #include "file_test_helpers.hpp"
@@ -80,6 +80,33 @@ inline qint64 newest_freeform(app::SessionFacade& facade)
         newest = std::max<qint64>(newest, item.id.value_or(-1));
     }
     return newest;
+}
+
+/// Make a Freeform item called ``name`` and open it in the slide editor: its id.
+inline qint64 new_freeform(app::SessionFacade& facade, const char* name)
+{
+    const auto id = facade.freeformLibrary()->createFreeform(QString::fromUtf8(name));
+    REQUIRE(id > 0);
+    REQUIRE(facade.slideEdit()->openFreeform(id));
+    return id;
+}
+
+/// Put a text box of ``words`` on the slide ``objects`` edits, and select it: its id.
+inline QString add_text(app::SlideObjectsSession& objects, const QString& words)
+{
+    REQUIRE(objects.insert(QStringLiteral("text")).isEmpty());
+    const auto id = objects.selection().value(QStringLiteral("id")).toString();
+    REQUIRE(objects.setText(id, words, false, false, false).isEmpty());
+    return id;
+}
+
+/// Make a theme of ``kind`` with ``style`` on Main; its id.
+inline QString make_theme(app::ThemeController& themes, const QString& kind, const QString& name,
+                          const QVariantMap& style = {})
+{
+    const auto id = themes.create(QStringLiteral("Main"), kind, name, style).value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(id.isEmpty());
+    return id;
 }
 
 /// Add a stack to the library show; its id.

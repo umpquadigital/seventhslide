@@ -497,13 +497,12 @@ TEST_CASE("Another video picked for a Freeform slide's background loops as the o
 TEST_CASE("SessionFacade Freeform editor thumbs render the draft slide", "[app][freeform]")
 {
     MemoryFacade facade;
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Thumbs"));
+    new_freeform(facade, "Thumbs");
     auto* edit = facade.slideEdit();
     auto* slides = edit->slides();
     const auto thumb = [slides](int slide) {
         return seventhslide::test::slide_thumb_url(*slides->list(), slide);
     };
-    REQUIRE(edit->openFreeform(id));
     REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
 
     const auto url = thumb(0);
@@ -540,10 +539,7 @@ TEST_CASE("Freeform library tiles follow theme and canvas edits, the same in eve
         CHECK_FALSE(tile_fresh(facade, id, first));  // making it painted nothing
 
         // Nothing else touches the browser: the edit alone moves the tile on.
-        REQUIRE_FALSE(facade.library_show().themes()
-                          ->create(QStringLiteral("Main"), QStringLiteral("song"),
-                                   QStringLiteral("Stage"))
-                          .contains(QStringLiteral("error")));
+        make_theme(*facade.library_show().themes(), QStringLiteral("song"), QStringLiteral("Stage"));
         const auto themed = freeform_tile_url(facade, QStringLiteral("Card"));
         CHECK(themed != first);
 
@@ -732,8 +728,7 @@ TEST_CASE("A Freeform tile drawn before its font came is drawn again once it has
 TEST_CASE("SessionFacade Freeform controller labels use cue verse codes", "[app][freeform]")
 {
     MemoryFacade facade;
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Verses"));
-    REQUIRE(facade.slideEdit()->openFreeform(id));
+    const auto id = new_freeform(facade, "Verses");
     auto* cues = facade.slideEdit()->cues();
     REQUIRE(cues->setLineControl(true).isEmpty());
     cues->select(0);
@@ -1046,11 +1041,9 @@ TEST_CASE("Slides picked in the slide editor copy and paste onto another output"
     MemoryFacade facade;
     const OutputConfig stage{.id = "out-stage", .name = "Stage"};
     facade.set_outputs({make_main(), stage});
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Slides"));
-    REQUIRE(id >= 0);
+    new_freeform(facade, "Slides");
     auto* edit = facade.slideEdit();
     auto* slides = edit->slides();
-    REQUIRE(edit->openFreeform(id));
     edit->setOutput(QStringLiteral("Main"));
     REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
     REQUIRE(slides->insert().isEmpty());
@@ -1087,7 +1080,7 @@ TEST_CASE("The slide editor's canvas commands announce what they changed",
     MemoryFacade facade;
     auto* edit = facade.slideEdit();
     auto* objects = edit->objects();
-    REQUIRE(edit->openFreeform(facade.freeformLibrary()->createFreeform(QStringLiteral("Said"))));
+    new_freeform(facade, "Said");
     REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
 
     QSignalSpy picks(objects, &SlideObjectsSession::selectionChanged);

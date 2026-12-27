@@ -95,6 +95,7 @@ using seventhslide::model::Song;
 using seventhslide::model::TransitionType;
 using seventhslide::render::ScenePresentation;
 using seventhslide::session::Session;
+using seventhslide::test::add_text;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::cell;
 using seventhslide::test::insert_song;
@@ -1071,13 +1072,7 @@ TEST_CASE("bench: freeform geometry edits", "[.bench]")
             session->slides()->select(s);
         }
         for (int b = 0; b < 6; ++b) {
-            REQUIRE(edit->insert(QStringLiteral("text")).isEmpty());
-            REQUIRE(edit->setText(edit->selection().value(QStringLiteral("id")).toString(),
-                                  QStringLiteral("{speaker} - point %1 of slide %2\nSecond line")
-                                      .arg(b)
-                                      .arg(s),
-                                  false, false, false)
-                        .isEmpty());
+            add_text(*edit, QStringLiteral("{speaker} - point %1 of slide %2\nSecond line").arg(b).arg(s));
         }
     }
     session->slides()->select(k_slides / 2);

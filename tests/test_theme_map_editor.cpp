@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "qvariant_json.hpp"
 #include "test_qml.hpp"
 #include "ui_test_helpers.hpp"
@@ -216,10 +217,8 @@ TEST_CASE("Theme map editor shows the theme a slot's Previous takes", "[ui][them
 {
     EditorWindow w;
     REQUIRE(w.facade.open_memory_database());
-    const auto created = w.facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("song"),
+    const auto id = seventhslide::test::make_theme(*w.facade.library_show().themes(), QStringLiteral("song"),
                                                    QStringLiteral("Dawn"));
-    const QString id = created.value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(id.isEmpty());
 
     w.editor->setProperty("scope", QStringLiteral("song"));
     w.editor->setProperty(
@@ -268,8 +267,7 @@ TEST_CASE("Theme map editor shows the output's own theme in a slot left on it", 
     REQUIRE_FALSE(first.isEmpty());
     shows_own();
 
-    const QString id = themes->create(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Dawn"))
-                           .value(QStringLiteral("id")).toString();
+    const auto id = seventhslide::test::make_theme(*themes, QStringLiteral("song"), QStringLiteral("Dawn"));
     REQUIRE(themes->setDefault(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("theme"), id)
                 .isEmpty());
     REQUIRE(own() == id);

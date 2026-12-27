@@ -112,7 +112,9 @@ using namespace seventhslide::test::rundown_adds;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using seventhslide::app::SessionFacade;
+using seventhslide::test::add_text;
 using seventhslide::test::first_output_id;
+using seventhslide::test::make_theme;
 using seventhslide::test::need;
 using seventhslide::test::new_stack;
 using seventhslide::test::OperatorUi;
@@ -2185,17 +2187,11 @@ std::vector<Scene> settings_scenes()
     // The missing family, and where it is used: one of each kind.
     s.push_back({"settings_fonts_missing", [font_page](F& facade, OperatorUi& ui, const L&) {
                      auto& db = *facade.open_library().database();
-                     REQUIRE_FALSE(facade.library_show().themes()
-                                       ->create(QStringLiteral("Main"), QStringLiteral("song"),
-                                                QStringLiteral("Lower Third"),
-                                                QVariantMap{{QStringLiteral("elements"),
-                                                             QVariantMap{{QStringLiteral("body"),
-                                                                          QVariantMap{{QStringLiteral(
-                                                                                           "verse_font_family"),
-                                                                                       QStringLiteral("Gotham")}}}}}})
-                                       .value(QStringLiteral("id"))
-                                       .toString()
-                                       .isEmpty());
+                     make_theme(*facade.library_show().themes(), QStringLiteral("song"), QStringLiteral("Lower Third"),
+                                {{QStringLiteral("elements"),
+                                  QVariantMap{{QStringLiteral("body"),
+                                               QVariantMap{{QStringLiteral("verse_font_family"),
+                                                            QStringLiteral("Gotham")}}}}}});
                      db.exec(R"(INSERT INTO songs (title, lyrics)
                                 VALUES ('Morning Has Broken', '<font=Gotham>Morning</font> has broken'))");
                      db.exec("INSERT INTO services (name) VALUES ('Easter Sunday')");
@@ -2815,11 +2811,7 @@ std::vector<Scene> freeform_editor_scenes()
                          {"gradient_from", "#2a6fdb"},
                          {"gradient_to", "#7b2cbf"},
                          {"gradient_angle", 45}});
-        REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
-        const auto words = objects->selection().value(QStringLiteral("id")).toString();
-        REQUIRE(objects->setText(words, QStringLiteral("Welcome\nFamily time\nPrayer\nOffering\nSermon\nBenediction"),
-                                 false, false, false)
-                    .isEmpty());
+        add_text(*objects, QStringLiteral("Welcome\nFamily time\nPrayer\nOffering\nSermon\nBenediction"));
         set_all(facade, {{"x", 660},
                          {"y", 620},
                          {"width", 520},
@@ -2861,14 +2853,8 @@ std::vector<Scene> freeform_editor_scenes()
                      auto* fe = facade.slideEdit();
                      REQUIRE(fe->openFreeform(lib.freeform));
                      auto* objects = fe->objects();
-                     REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
-                     const auto words = objects->selection().value(QStringLiteral("id")).toString();
-                     REQUIRE(objects
-                                 ->setText(words,
-                                           QStringLiteral("Welcome\n<p=align:center,before:40>Family time\n"
-                                                          "<p=align:right,before:40>Prayer"),
-                                           false, false, false)
-                                 .isEmpty());
+                     add_text(*objects, QStringLiteral("Welcome\n<p=align:center,before:40>Family time\n"
+                                                       "<p=align:right,before:40>Prayer"));
                      set_all(facade,
                              {{"x", 760}, {"y", 620}, {"width", 1000}, {"height", 340}, {"font_size", 60}});
                      REQUIRE(objects->insert(QStringLiteral("shape")).isEmpty());

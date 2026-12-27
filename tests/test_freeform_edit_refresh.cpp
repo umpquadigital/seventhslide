@@ -25,7 +25,9 @@ using seventhslide::app::SlideEditSession;
 using seventhslide::app::FreeformSlideListModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::model::OutputConfig;
+using seventhslide::test::add_text;
 using seventhslide::test::MemoryFacade;
+using seventhslide::test::new_freeform;
 using seventhslide::test::RowSignals;
 
 namespace {
@@ -34,10 +36,9 @@ namespace {
 SlideEditSession& open_deck(SessionFacade& facade)
 {
     facade.set_outputs({OutputConfig{.id = "out-main", .name = "Main"}});
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Deck"));
+    new_freeform(facade, "Deck");
     auto& edit = *facade.slideEdit();
     auto* objects = edit.objects();
-    REQUIRE(edit.openFreeform(id));
     for (int s = 0; s < 3; ++s) {
         if (s > 0) {
             REQUIRE(edit.slides()->insert().isEmpty());
@@ -47,11 +48,7 @@ SlideEditSession& open_deck(SessionFacade& facade)
         // always moves something.
         constexpr double k_x[] = {100.0, 250.0, 700.0};
         for (int b = 0; b < 3; ++b) {
-            REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());  // the new box arrives selected
-            const auto object_id = objects->selection().value(QStringLiteral("id")).toString();
-            REQUIRE(objects->setText(object_id, QStringLiteral("{speaker} %1.%2").arg(s).arg(b), false,
-                                     false, false)
-                        .isEmpty());
+            const auto object_id = add_text(*objects, QStringLiteral("{speaker} %1.%2").arg(s).arg(b));
             REQUIRE(objects->setGeometries(seventhslide::test::geometry(object_id, k_x[b],
                                                                         100.0 + 200.0 * b, 400, 100))
                         .isEmpty());

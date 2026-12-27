@@ -690,9 +690,7 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
     // A song's theme picture, which only what the outputs show names.
     facade.library_show().stacks()->clearAllStacks();
     auto* themes = facade.library_show().themes();
-    const auto bg = themes->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Bg"))
-                        .value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(bg.isEmpty());
+    const auto bg = make_theme(*themes, QStringLiteral("bg"), QStringLiteral("Bg"));
     const auto picture = seventhslide::theme::new_owned_asset_name(bg.toStdString(), "bg", ".png");
     change_style(facade, QStringLiteral("Main"), QStringLiteral("bg"), bg,
                  {{QStringLiteral("background_image"),

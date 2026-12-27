@@ -77,24 +77,16 @@ TEST_CASE("A Freeform editor slide painted off the GUI thread matches one painte
     MemoryFacade facade;
     const QSize size(320, 180);
 
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Untitled"));
+    new_freeform(facade, "Untitled");
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(id));
-    REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
-    REQUIRE(edit->objects()
-                ->setText(edit->objects()->selection().value(QStringLiteral("id")).toString(),
-                          QStringLiteral("Hello"), false, false, false)
-                .isEmpty());
+    const auto box = add_text(*edit->objects(), QStringLiteral("Hello"));
     const auto slide = edit->slides()->currentId();
     // Laid out where it is finished, not on the window's thread, from
     // the document as it was when it was asked for.
     const auto before = edit->slides()->prepare_preview({}, size, slide);
     CHECK_FALSE(before.still.has_value());
     REQUIRE(before.lay_out);
-    REQUIRE(edit->objects()
-                ->setText(edit->objects()->selection().value(QStringLiteral("id")).toString(),
-                          QStringLiteral("Goodbye"), false, false, false)
-                .isEmpty());
+    REQUIRE(edit->objects()->setText(box, QStringLiteral("Goodbye"), false, false, false).isEmpty());
     const QImage there = finish_elsewhere(edit->slides()->prepare_preview({}, size, slide));
     const QImage here = finish_preview(edit->slides()->prepare_preview({}, size, slide));
     REQUIRE_FALSE(here.isNull());
@@ -411,9 +403,7 @@ TEST_CASE("A stored theme thumb shows the picture as it is now", "[app][previews
 {
     MediaFacade facade;
     const auto folder = facade.media_root() / "theme_backgrounds";
-    const auto id = facade.library_show().themes()
-                        ->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Pictured"))
-                        .value(QStringLiteral("id")).toString();
+    const auto id = make_theme(*facade.library_show().themes(), QStringLiteral("bg"), QStringLiteral("Pictured"));
     const auto set_picture = [&](const QString& url) {
         change_style(facade, QStringLiteral("Main"), QStringLiteral("bg"), id,
                      {{QStringLiteral("background_type"), QStringLiteral("image")},
