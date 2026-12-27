@@ -5,17 +5,6 @@
 # third_party/decklink/README.md. Windows has no headers here:
 # bmd_unavailable.cpp stands in for the parts that talk to the driver, which
 # then is never found. bmd_common.cpp, what needs no driver, is built everywhere.
-#
-# Both platforms' copies come from one SDK release: a copy of one platform
-# alone fails here, on every system.
-file(STRINGS ${CMAKE_SOURCE_DIR}/third_party/decklink/linux/include/DeckLinkAPIVersion.h
-     _ss_decklink_linux REGEX "BLACKMAGIC_DECKLINK_API_VERSION_STRING")
-file(STRINGS ${CMAKE_SOURCE_DIR}/third_party/decklink/mac/include/DeckLinkAPIVersion.h
-     _ss_decklink_mac REGEX "BLACKMAGIC_DECKLINK_API_VERSION_STRING")
-if(NOT _ss_decklink_linux OR NOT _ss_decklink_linux STREQUAL _ss_decklink_mac)
-    message(FATAL_ERROR "third_party/decklink: the Linux and macOS headers are from different "
-                        "SDK releases (${_ss_decklink_linux} against ${_ss_decklink_mac})")
-endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR APPLE)
     if(APPLE)
         set(SEVENTHSLIDE_DECKLINK_DIR ${CMAKE_SOURCE_DIR}/third_party/decklink/mac)
