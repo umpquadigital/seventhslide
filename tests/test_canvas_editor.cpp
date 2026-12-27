@@ -196,6 +196,9 @@ TEMPLATE_TEST_CASE("a group made from a group is one flat group", "[canvas_edito
     TestType t;
     const auto ids = add_boxes(t, 4);
     const auto group = [&](std::size_t i) { return t.object(ids[i]).group_id; };
+    t.ed.select(ids[3]);
+    CHECK_FALSE(t.ed.group_selected());
+
     t.ed.select_ids({ids[0], ids[1]});
     REQUIRE(t.ed.group_selected());
     const auto inner = group(0);
