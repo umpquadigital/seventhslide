@@ -1,13 +1,7 @@
 #pragma once
 
 // A signage machine (``Machine``) as its own screens show it
-// (SignageWindow.qml): what it is called and where it is, the code it shows
-// while a computer pairs with it, and the status screen: what it plays and who
-// sent it, what went wrong, and how its updates stand, for anyone to see, and
-// controls (renaming it, leaving its library, restarting) that wait for its
-// PIN (``unlock``). With no PIN set, the first thing the status screen asks
-// is one. A wrong PIN given ``k_tries`` times running holds the next try
-// back a while; the controls lock again once left alone a while.
+// (SignageWindow.qml), its controls behind its PIN (``unlock``).
 //
 // Call on the GUI thread.
 
