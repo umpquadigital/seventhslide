@@ -53,9 +53,6 @@ class StackController : public QObject {
                    focusedIdChanged)
     /// Where the next "play" lands; empty = each content type's default stack.
     Q_PROPERTY(QString armedSendToId READ armedSendToId NOTIFY armedSendToChanged)
-    /// More than one stack has something live or cued, so the controller
-    /// shows stack tabs.
-    Q_PROPERTY(bool showTabs READ showStackTabs NOTIFY occupiedStacksChanged)
     /// Ids of every stack whose auto-advance timer is running.
     Q_PROPERTY(QStringList advancingIds READ advancingStackIds NOTIFY autoAdvanceChanged)
     /// Content type -> stack id, one for each of ``model::k_stack_type_keys``.
@@ -82,7 +79,6 @@ public:
     [[nodiscard]] QString focusedStackId() const;
     void setFocusedStackId(const QString& id);
     [[nodiscard]] QString armedSendToId() const;
-    [[nodiscard]] bool showStackTabs() const;
 
     /// The glyphs a stack may show, in picker order (model::k_stack_icons).
     Q_INVOKABLE [[nodiscard]] QStringList iconIds() const;

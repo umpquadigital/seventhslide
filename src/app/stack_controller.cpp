@@ -94,28 +94,19 @@ void StackController::refresh_state()
 {
     // Each property is notified only when its value actually moved: these
     // lists drive repeaters, and a spurious change rebuilds every delegate.
-    if (auto all = stacks(); all != notified_stacks_) {
-        notified_stacks_ = std::move(all);
-        emit stacksChanged();
-    }
-    if (auto occupied = occupiedStacks(); occupied != notified_occupied_) {
-        notified_occupied_ = std::move(occupied);
-        emit occupiedStacksChanged();
-    }
-    if (auto armed = armedSendToId(); armed != notified_armed_) {
-        notified_armed_ = std::move(armed);
-        emit armedSendToChanged();
-    }
-    if (auto focused = focusedStackId(); focused != notified_focused_) {
-        notified_focused_ = std::move(focused);
-        emit focusedIdChanged();
-    }
+    const auto tell = [this](auto& notified, auto now, auto signal) {
+        if (now != notified) {
+            notified = std::move(now);
+            emit (this->*signal)();
+        }
+    };
+    tell(notified_stacks_, stacks(), &StackController::stacksChanged);
+    tell(notified_occupied_, occupiedStacks(), &StackController::occupiedStacksChanged);
+    tell(notified_armed_, armedSendToId(), &StackController::armedSendToChanged);
+    tell(notified_focused_, focusedStackId(), &StackController::focusedIdChanged);
     // Type defaults move without the stack list changing, so they get their
     // own notify rather than riding on stacksChanged.
-    if (auto defaults = stackTypeDefaults(); defaults != notified_type_defaults_) {
-        notified_type_defaults_ = std::move(defaults);
-        emit typeDefaultsChanged();
-    }
+    tell(notified_type_defaults_, stackTypeDefaults(), &StackController::typeDefaultsChanged);
 }
 
 QString StackController::setStackLoop(const QString& stack_id, bool on)
@@ -233,11 +224,6 @@ void StackController::setFocusedStackId(const QString& id)
 QString StackController::armedSendToId() const
 {
     return QString::fromStdString(session_.armed_send_to());
-}
-
-bool StackController::showStackTabs() const
-{
-    return occupiedStacks().size() > 1;
 }
 
 QStringList StackController::iconIds() const
