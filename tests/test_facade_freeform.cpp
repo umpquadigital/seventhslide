@@ -2,6 +2,7 @@
 
 #include <catch2/generators/catch_generators.hpp>
 
+#include "background_theme_copier.hpp"
 #include "canvas_test_helpers.hpp"
 #include "fixture_files.hpp"
 #include "freeform_test_helpers.hpp"
@@ -300,13 +301,15 @@ namespace {
 struct StoreEditor {
     MemoryFacade facade;
     FakeDocumentStore host;
+    seventhslide::app::BackgroundThemeCopier copier{facade.library_show().themes()->session(),
+                                                    facade.open_library(), *facade.media()};
     std::unique_ptr<seventhslide::app::SlideEditSession> edit;
 
     explicit StoreEditor(std::vector<OutputConfig> outputs)
     {
         facade.set_outputs(std::move(outputs));
         edit = std::make_unique<seventhslide::app::SlideEditSession>(
-            facade.previews(), host, *facade.library_show().themes(), *facade.media());
+            facade.previews(), host, *facade.library_show().themes(), *facade.media(), copier);
     }
 };
 

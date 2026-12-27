@@ -122,6 +122,8 @@ SessionFacade::SessionFacade(QObject* parent)
     , bibles_(std::make_unique<BibleLibraryController>(this))
     , operator_layout_(std::make_unique<OperatorLayout>(this))
     , media_(std::make_unique<MediaController>(open_library_, this))
+    , bg_copier_(std::make_unique<BackgroundThemeCopier>(library_engine_->session(), open_library_,
+                                                         *media_, this))
     , freeform_library_(std::make_unique<FreeformLibraryController>(
           open_library_, library_engine_->session(), previews_,
           [this] { return live_freeform_documents(); }, this))
@@ -134,7 +136,8 @@ SessionFacade::SessionFacade(QObject* parent)
                       *live_library_},
           open_library_, this))
     , slide_edit_(std::make_unique<SlideEditSession>(previews_, *freeform_library_,
-                                                     *library_console_->themes(), *media_, this))
+                                                     *library_console_->themes(), *media_,
+                                                     *bg_copier_, this))
     , profile_ctl_(std::make_unique<ProfileController>(open_library_, this))
     , library_reg_(std::make_unique<LibraryRegistryController>(open_library_, *this, this))
     , service_thumbs_(std::make_unique<ServiceThumbs>(library_engine_->session(), *library_, open_library_,
@@ -155,9 +158,6 @@ SessionFacade::SessionFacade(QObject* parent)
     // The shipped Bibles' calls the sync code makes on the library reach
     // the Bibles.
     library_->set_bibles(bibles_.get());
-    bg_copier_ = std::make_unique<BackgroundThemeCopier>(library_engine_->session(), open_library_,
-                                                         *media_, this);
-    slide_edit_->set_background_copier(bg_copier_.get());
     live_library_->set_receiver_factory(resources_.live_receiver_factory());
     // Until main() asks for a device, the shows' sound keeps time on a timer.
     audio_->start_timer();
@@ -172,8 +172,6 @@ SessionFacade::~SessionFacade()
         host->set_device_watch(nullptr);
     }
     device_watch_.reset();
-    // A copy still coming in has nowhere to land.
-    slide_edit_->set_background_copier(nullptr);
     // The clock stops before the players it reads are taken down.
     audio_->stop();
     // The second show borrows the library context, and goes first.

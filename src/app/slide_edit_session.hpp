@@ -696,6 +696,7 @@ public:
                      IFreeformDocumentStore& documents,
                      ThemeController& themes,
                      MediaController& media,
+                     BackgroundThemeCopier& bg_copier,
                      QObject* parent = nullptr);
     ~SlideEditSession() override;
 
@@ -760,10 +761,6 @@ public:
     /// A theme or the organization's name changed under the open document:
     /// thumbnails, the preview and the canvas were built with the old ones.
     void on_theme_library_changed();
-
-    /// What copies a background theme into slides; null in tests that need
-    /// none (a copy then fails, saying so).
-    void set_background_copier(BackgroundThemeCopier* copier) noexcept { bg_copier_ = copier; }
 
 signals:
     void documentChanged();
@@ -833,6 +830,7 @@ private:
     ThemeController* themes_;
     /// What copies files into the open item (``importMedia``).
     MediaController& media_;
+    BackgroundThemeCopier& bg_copier_;
 
     SlideEditMode mode_ = SlideEditMode::None;
     /// The editor of each kind of document. ``close_document`` empties both,
@@ -846,7 +844,6 @@ private:
     /// Bumped whenever a document closes, which opening one does first, so a
     /// background copy that lands later knows whether it is still wanted.
     std::uint64_t opened_ = 0;
-    BackgroundThemeCopier* bg_copier_ = nullptr;
 
     // A theme: where it lives. What it holds (its elements, style, name and
     // tags) is theme_editor_'s design, and the context shown its context.

@@ -29,6 +29,7 @@ SlideEditSession::SlideEditSession(PreviewResources& previews,
                                    IFreeformDocumentStore& documents,
                                    ThemeController& themes,
                                    MediaController& media,
+                                   BackgroundThemeCopier& bg_copier,
                                    QObject* parent)
     : QObject(parent)
     , library_themes_(themes)
@@ -38,6 +39,7 @@ SlideEditSession::SlideEditSession(PreviewResources& previews,
     , documents_(&documents)
     , themes_(&themes)
     , media_(media)
+    , bg_copier_(bg_copier)
     , objects_(std::make_unique<SlideObjectsSession>(*this))
     , slides_(std::make_unique<SlideSlidesSession>(*this))
     , cues_(std::make_unique<SlideCuesSession>(*this))
@@ -137,9 +139,6 @@ QString SlideEditSession::copy_background_into(std::string output_id,
                                                std::string theme_id,
                                                std::string slide_id)
 {
-    if (bg_copier_ == nullptr) {
-        return tr("Background themes cannot be copied here.");
-    }
     const auto opened = opened_;
     // A copy that fails at once (a theme, or its file, that is gone) is the
     // caller's to report, through the return; one that fails later reports
@@ -149,28 +148,28 @@ QString SlideEditSession::copy_background_into(std::string output_id,
         bool returned = false;
     };
     auto outcome = std::make_shared<Outcome>();
-    bg_copier_->copy(output_id, theme_id, documents_->freeform_media_owner(item_id_),
-                     [this, opened, slide = std::move(slide_id),
-                      outcome](std::optional<freeform::BackgroundCopy> copied, QString error) {
-                         if (opened != opened_ || !freeform_mode()) {
-                             return;  // the editor has moved on
-                         }
-                         if (copied) {
-                             auto result = freeform_.set_background_of(slide, copied->background,
-                                                                       copied->transition);
-                             if (result) {
-                                 (void)apply(result);
-                             }
-                         }
-                         if (error.isEmpty()) {
-                             return;
-                         }
-                         if (outcome->returned) {
-                             emit errorOccurred(error);
-                         } else {
-                             outcome->failed = std::move(error);
-                         }
-                     });
+    bg_copier_.copy(output_id, theme_id, documents_->freeform_media_owner(item_id_),
+                    [this, opened, slide = std::move(slide_id),
+                     outcome](std::optional<freeform::BackgroundCopy> copied, QString error) {
+                        if (opened != opened_ || !freeform_mode()) {
+                            return;  // the editor has moved on
+                        }
+                        if (copied) {
+                            auto result = freeform_.set_background_of(slide, copied->background,
+                                                                      copied->transition);
+                            if (result) {
+                                (void)apply(result);
+                            }
+                        }
+                        if (error.isEmpty()) {
+                            return;
+                        }
+                        if (outcome->returned) {
+                            emit errorOccurred(error);
+                        } else {
+                            outcome->failed = std::move(error);
+                        }
+                    });
     outcome->returned = true;
     return outcome->failed;
 }

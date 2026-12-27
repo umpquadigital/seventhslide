@@ -169,23 +169,19 @@ QString SessionFacade::save_converted(freeform::Document doc)
     // Saved once its slides own their backgrounds: at once,
     // or, where a background theme's own picture or video is copied into the
     // library first, once that is in, and only into the library it came from.
-    struct Saving {
-        bool waited = false;
-        std::optional<qint64> id;
-    };
-    auto saving = std::make_shared<Saving>();
+    auto waited = std::make_shared<bool>(false);
     const std::string library = db::library_uid(*open_library_.database());
     // The item's uid is chosen now: the theme's files are copied in as its own
     // before it is stored.
     const auto owner = freeform::new_own_media_owner();
-    bg_copier_->own_theme_files(std::move(doc), owner, [this, saving, library, owner](
+    bg_copier_->own_theme_files(std::move(doc), owner, [this, waited, library, owner](
                                                            freeform::Document owned,
                                                            const QStringList& errors) {
         for (const auto& e : errors) {
             emit errorOccurred(e);
         }
-        if (!saving->waited) {
-            saving->id = freeform_library_->add_document(std::move(owned), owner);
+        if (!*waited) {
+            (void)freeform_library_->add_document(std::move(owned), owner);
             return;
         }
         // Not under the caller's catch: a failure is reported here.
@@ -203,11 +199,8 @@ QString SessionFacade::save_converted(freeform::Document doc)
             emit errorOccurred(report_entry_error("save_converted", ex));
         }
     });
-    if (!saving->id) {
-        saving->waited = true;
-        return {};
-    }
-    return *saving->id < 0 ? tr("The Freeform item was not saved: no library is open.") : QString();
+    *waited = true;
+    return {};
 }
 
 } // namespace seventhslide::app
