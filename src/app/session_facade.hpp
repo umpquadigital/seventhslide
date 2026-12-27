@@ -49,6 +49,7 @@
 #include <exception>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -92,10 +93,6 @@ class Changed;
 
 namespace seventhslide::build {
 struct SlideBuildInput;
-}
-
-namespace seventhslide::scene {
-struct FreeformConvertOptions;
 }
 
 namespace seventhslide::audio {
@@ -495,8 +492,9 @@ private:
     void tell_store_problems();
     /// Build ``in``'s slides on the library show's outputs and themes, and save
     /// them (``save_converted``) as ``name``, or ``title`` when it is blank.
+    /// ``values`` fill the tokens in their themes' text.
     QString save_built(build::SlideBuildInput in,
-                       scene::FreeformConvertOptions opts,
+                       std::map<std::string, std::string> values,
                        const QString& name,
                        const std::string& title);
     /// Save just-converted ``doc`` as a new item once its slides own their

@@ -25,6 +25,7 @@
 #include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/scene/freeform_convert.hpp>
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -62,10 +63,10 @@ try {
     in.kind = build::BuildKind::Song;
     in.selection.kind = model::ContentKind::Song;
     in.song = *song;
-    scene::FreeformConvertOptions opts;
-    opts.values =
-        layout::song_template_vars(*song, open_library_.settings().ccli_licence_number);
-    return save_built(std::move(in), std::move(opts), name, song->title);
+    return save_built(
+        std::move(in),
+        layout::song_template_vars(*song, open_library_.settings().ccli_licence_number), name,
+        song->title);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -88,26 +89,25 @@ try {
     in.kind = build::BuildKind::Bible;
     in.selection.kind = model::ContentKind::Bible;
     in.bible = *live;
-    scene::FreeformConvertOptions opts;
-    opts.values = scene::bible_ref_token_values(*live);
-    return save_built(std::move(in), std::move(opts), name, live->ref);
+    return save_built(std::move(in), scene::bible_ref_token_values(*live), name, live->ref);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
 
 QString SessionFacade::save_built(build::SlideBuildInput in,
-                                  scene::FreeformConvertOptions opts,
+                                  std::map<std::string, std::string> values,
                                   const QString& name,
                                   const std::string& title)
 {
     in.selection.theme_priority = library_engine_->session().theme_priority();
     in.outputs = library_engine_->session().outputs();
-    opts.values.insert_or_assign(std::string(layout::k_organization_token),
-                                 open_library_.settings().organization_name);
+    values.insert_or_assign(std::string(layout::k_organization_token),
+                            open_library_.settings().organization_name);
     const auto built = build::build_slides(in, previews_.measurer());
     const auto trimmed = name.trimmed();
-    opts.name = trimmed.isEmpty() ? title : trimmed.toStdString();
-    return save_converted(scene::document_from_build(built, in.outputs, previews_.measurer(), opts));
+    return save_converted(scene::document_from_build(
+        built, in.outputs, previews_.measurer(),
+        {.name = trimmed.isEmpty() ? title : trimmed.toStdString(), .values = std::move(values)}));
 }
 
 QString SessionFacade::saveImagesAsFreeform(const QStringList& filenames,
