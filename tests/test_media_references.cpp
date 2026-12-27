@@ -126,8 +126,7 @@ TEST_CASE_METHOD(Library, "retarget_file repoints every place referenced_files l
     (void)media.add_folder_item(MediaKind::Image, f1, "a.png");
     (void)media.add_folder_item(MediaKind::Image, f2, "a.png");
 
-    // Two folder links, three service items, one library Freeform.
-    CHECK(media.retarget_file(MediaKind::Image, "a.png", "n.webp") == 6);
+    media.retarget_file(MediaKind::Image, "a.png", "n.webp");
 
     CHECK(services.get_item(image)->data["filename"] == "n.webp");
     // The path before the leaf stays.
@@ -146,8 +145,10 @@ TEST_CASE_METHOD(Library, "retarget_file repoints every place referenced_files l
     CHECK(media.list_folder_filenames(MediaKind::Image, f2)[0] == "n.webp");
     REQUIRE_FALSE(referenced(media, "a.png"));
 
-    // Nothing else uses it now.
-    CHECK(media.retarget_file(MediaKind::Image, "a.png", "z.png") == 0);
+    // Nothing uses it now, so no row is written.
+    const auto writes = db.query_int("SELECT total_changes()", 0);
+    media.retarget_file(MediaKind::Image, "a.png", "z.png");
+    CHECK(db.query_int("SELECT total_changes()", 0) == writes);
 }
 
 TEST_CASE_METHOD(Library, "retarget_file repoints the service items that play a video or audio file",
@@ -158,7 +159,7 @@ TEST_CASE_METHOD(Library, "retarget_file repoints the service items that play a 
     const auto f = media.folders(MediaKind::Video).create("Clips");
     (void)media.add_folder_item(MediaKind::Video, f, "a.mp4");
 
-    CHECK(media.retarget_file(MediaKind::Video, "a.mp4", "n.webm") == 2);
+    media.retarget_file(MediaKind::Video, "a.mp4", "n.webm");
     CHECK(services.get_item(video)->data["filename"] == "n.webm");
     // The title it was made with stays; so does another kind's item.
     CHECK(services.get_item(video)->data["title"] == "A");
@@ -339,11 +340,11 @@ TEST_CASE_METHOD(Library, "A file a signage program shows or plays is in use, an
     CHECK(media.referenced_files(MediaKind::Video, {"loop.mp4"}).contains("loop.mp4"));
 
     // A file replaced is replaced in the program too.
-    CHECK(media.retarget_file(MediaKind::Image, "lobby.png", "lobby2.png") == 1);
+    media.retarget_file(MediaKind::Image, "lobby.png", "lobby2.png");
     CHECK(programs.list_entries(program.id).front().data.at("filename") == "lobby2.png");
-    CHECK(media.retarget_file(MediaKind::Image, "in-slides.png", "in-slides2.png") == 1);
+    media.retarget_file(MediaKind::Image, "in-slides.png", "in-slides2.png");
     CHECK(referenced(media, "in-slides2.png"));
-    CHECK(media.retarget_file(MediaKind::Video, "loop.mp4", "loop2.mp4") == 1);
+    media.retarget_file(MediaKind::Video, "loop.mp4", "loop2.mp4");
     CHECK(programs.list_entries(program.id).back().data.at("filename") == "loop2.mp4");
 }
 
@@ -365,7 +366,7 @@ TEST_CASE_METHOD(Library, "A Freeform's video objects use their videos and their
     CHECK(referenced(media, "still.png"));
 
     // Renamed, each follows.
-    CHECK(media.retarget_file(MediaKind::Video, "a.mp4", "b.mp4") == 2);
+    media.retarget_file(MediaKind::Video, "a.mp4", "b.mp4");
     CHECK(freeforms.get_item(id)->document["decks"][0]["slides"][0]["objects"][0]["filename"] == "b.mp4");
     CHECK(services.get_item(in_service)->data["document"]["decks"][0]["slides"][0]["objects"][0]["filename"]
           == "b.mp4");

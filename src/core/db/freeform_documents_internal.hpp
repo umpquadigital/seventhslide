@@ -10,7 +10,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <cstddef>
 #include <functional>
 
 namespace seventhslide::db {
@@ -23,8 +22,7 @@ void for_each_freeform_document(Database& db,
 
 /// ``edit(doc)`` for every Freeform document, in the same order; ``edit``
 /// says whether it changed ``doc``, and the rows it changed are written back
-/// (``edit_json_rows``). Returns how many were.
-std::size_t edit_freeform_documents(Database& db,
-                                    const std::function<bool(nlohmann::json& doc)>& edit);
+/// (``edit_json_rows``).
+void edit_freeform_documents(Database& db, const std::function<bool(nlohmann::json& doc)>& edit);
 
 }  // namespace seventhslide::db

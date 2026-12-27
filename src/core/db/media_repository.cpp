@@ -12,7 +12,6 @@
 #include "seventhslide/model/audio_fades.hpp"
 #include "seventhslide/model/static_media.hpp"
 
-#include <algorithm>
 #include <unordered_set>
 
 #include <QSqlQuery>
@@ -224,37 +223,6 @@ std::vector<std::string> MediaRepository::unlist_files(
     return removed;
 }
 
-namespace {
-
-/// Calls ``visit(name)`` for every ``kind`` file something shows or plays, as
-/// it names it (a name, or a path or URL ending in it). Rows whose data
-/// carries no string ``filename`` are skipped.
-template <typename Visit>
-void visit_refs(Database& db, MediaKind kind, Visit&& visit)
-{
-    // Service rows and program entries keep their filenames in the data JSON.
-    for (const auto table : k_item_data_tables) {
-        auto q = exec(db, in_table(table, "SELECT data FROM %1 WHERE item_type = ?"),
-                      {sql_text(media_item_type(kind))}, "read media refs");
-        while (q.next()) {
-            const auto data = parse_json_object(q.value(0).toString());
-            if (const auto* name = json::find(data, "filename"); name != nullptr && name->is_string()) {
-                visit(name->get_ref<const std::string&>());
-            }
-        }
-    }
-    // A Freeform document's pictures, or its video objects' files: in the
-    // library's items and the services' and programs' copies of them.
-    if (const auto ref = document_ref_kind(kind)) {
-        for_each_freeform_document(db, [&](const nlohmann::json& doc) {
-            visit_document_files(doc, *ref,
-                                 [&](const nlohmann::json& path) { visit(path.get_ref<const std::string&>()); });
-        });
-    }
-}
-
-}  // namespace
-
 std::unordered_set<std::string> MediaRepository::referenced_files(
     MediaKind kind, const std::vector<std::string>& filenames)
 {
@@ -269,7 +237,20 @@ std::unordered_set<std::string> MediaRepository::referenced_files(
             referenced.emplace(name);
         }
     };
-    visit_refs(db_, kind, note);
+    // Service rows and program entries keep their filenames in the data JSON.
+    for (const auto table : k_item_data_tables) {
+        auto q = exec(db_, in_table(table, "SELECT data FROM %1 WHERE item_type = ?"),
+                      {sql_text(media_item_type(kind))}, "read media refs");
+        while (q.next()) {
+            note(json::str_or(parse_json_object(q.value(0).toString()), "filename"));
+        }
+    }
+    if (const auto ref = document_ref_kind(kind)) {
+        for_each_freeform_document(db_, [&](const nlohmann::json& doc) {
+            visit_document_files(doc, *ref,
+                                 [&](const nlohmann::json& path) { note(path.get_ref<const std::string&>()); });
+        });
+    }
     return referenced;
 }
 
@@ -382,29 +363,23 @@ void MediaRepository::move_filenames_to_folder(MediaKind kind,
     tx.commit();
 }
 
-std::size_t MediaRepository::retarget_file(MediaKind kind,
-                                           std::string_view old_name,
-                                           std::string_view new_name)
+void MediaRepository::retarget_file(MediaKind kind,
+                                    std::string_view old_name,
+                                    std::string_view new_name)
 {
     Transaction tx(db_);
-    std::size_t changed = 0;
     if (kind == MediaKind::Audio) {
         // A file's own fades go with it to what replaces it.
-        auto fades = exec(db_,
-                          QStringLiteral("UPDATE audio_files SET audio_fades = (SELECT audio_fades "
-                                         "FROM audio_files WHERE filename = ?) WHERE filename = ? "
-                                         "AND EXISTS (SELECT 1 FROM audio_files WHERE filename = ?)"),
-                          {sql_text(old_name), sql_text(new_name), sql_text(old_name)},
-                          "carry audio file fades");
-        changed += static_cast<std::size_t>(std::max(0, fades.numRowsAffected()));
+        exec(db_,
+             QStringLiteral("UPDATE audio_files SET audio_fades = (SELECT audio_fades "
+                            "FROM audio_files WHERE filename = ?) WHERE filename = ? "
+                            "AND EXISTS (SELECT 1 FROM audio_files WHERE filename = ?)"),
+             {sql_text(old_name), sql_text(new_name), sql_text(old_name)}, "carry audio file fades");
     }
-    auto links = exec(db_, in_items(kind, "UPDATE %1 SET filename = ? WHERE filename = ?"),
-                      {sql_text(new_name), sql_text(old_name)}, "retarget folder links");
-    changed += static_cast<std::size_t>(std::max(0, links.numRowsAffected()));
-
-    // The image, video or audio rows of services and programs.
+    exec(db_, in_items(kind, "UPDATE %1 SET filename = ? WHERE filename = ?"),
+         {sql_text(new_name), sql_text(old_name)}, "retarget folder links");
     for (const auto table : k_item_data_tables) {
-        changed += edit_json_rows(
+        edit_json_rows(
             db_, in_table(table, "SELECT id, data FROM %1 WHERE item_type = ?"), {sql_text(media_item_type(kind))},
             in_table(table, "UPDATE %1 SET data = ? WHERE id = ?"), "retarget an item",
             [&](nlohmann::json& data) {
@@ -413,11 +388,8 @@ std::size_t MediaRepository::retarget_file(MediaKind kind,
                        && retarget_leaf(file->get_ref<std::string&>(), old_name, new_name);
             });
     }
-
-    // A Freeform document's pictures, or its video objects' files: the
-    // library's items and every copy of one.
     if (const auto ref = document_ref_kind(kind)) {
-        changed += edit_freeform_documents(db_, [&](nlohmann::json& doc) {
+        edit_freeform_documents(db_, [&](nlohmann::json& doc) {
             bool hit = false;
             visit_document_files(doc, *ref, [&](nlohmann::json& path) {
                 hit = retarget_leaf(path.get_ref<std::string&>(), old_name, new_name) || hit;
@@ -426,7 +398,6 @@ std::size_t MediaRepository::retarget_file(MediaKind kind,
         });
     }
     tx.commit();
-    return changed;
 }
 
 }  // namespace seventhslide::db

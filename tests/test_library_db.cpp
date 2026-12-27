@@ -144,8 +144,7 @@ TEST_CASE("retarget_file prepares each statement once, however many rows change"
         add_image_users(db, rows);
         MediaRepository media(db);
         const auto before = db.statements_prepared();
-        CHECK(media.retarget_file(MediaKind::Image, "a.png", "b.png")
-              == static_cast<std::size_t>(2 * rows));
+        media.retarget_file(MediaKind::Image, "a.png", "b.png");
         CHECK(rows_naming_a_png(db) == 0);
         return db.statements_prepared() - before;
     };
@@ -182,13 +181,14 @@ TEST_CASE("retarget_file changes everything or nothing", "[db][library][media]")
     {
         {
             seventhslide::db::Transaction tx(db);
-            CHECK(media.retarget_file(MediaKind::Image, "a.png", "b.png") == 4);
+            media.retarget_file(MediaKind::Image, "a.png", "b.png");
+            CHECK(rows_naming_a_png(db) == 0);
             CHECK(db.transaction_depth() == 1);
         }
         CHECK(rows_naming_a_png(db) == 4);
         {
             seventhslide::db::Transaction tx(db);
-            CHECK(media.retarget_file(MediaKind::Image, "a.png", "b.png") == 4);
+            media.retarget_file(MediaKind::Image, "a.png", "b.png");
             tx.commit();
         }
         CHECK(rows_naming_a_png(db) == 0);
