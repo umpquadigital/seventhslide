@@ -269,9 +269,6 @@ WriteOutcome write_bundle(const BundleSource& source, const fs::path& file, cons
     }
 
     outcome.media_not_included = m.media_not_included;
-    // Not the manifest's list: a family whose files could not be read is told
-    // of in font_files_unreadable.
-    outcome.fonts_not_included = source.fonts_not_included;
     for (const auto& title : outcome.media_unreadable) {
         m.media_not_included.push_back(title);
     }
@@ -332,7 +329,7 @@ WriteOutcome write_package(const fs::path& file, std::string_view bundle_name, c
                 outcome.stopped = true;
                 return outcome;
             }
-            outcome.media_not_included.push_back(f.name);
+            outcome.media_unreadable.push_back(f.title);
         }
     }
     return write_zip(file, std::move(outcome), tally,

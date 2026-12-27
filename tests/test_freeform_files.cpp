@@ -320,10 +320,10 @@ TEST_CASE("A line-control document keeps its lines on the decks that land", "[fr
 TEST_CASE("Only the library's outputs' decks leave it", "[freeform-files]")
 {
     auto doc = sample_document({"main", "deleted"}, "a.jpg");
-    CHECK(ex::keep_decks_of(doc, {"main", "stage"}));
+    CHECK(ex::keep_decks_of(doc, {{.id = "main"}, {.id = "stage"}}));
     REQUIRE(doc.decks.size() == 1);
     CHECK(doc.decks[0].output_id == "main");
-    CHECK_FALSE(ex::keep_decks_of(doc, {"stage"}));
+    CHECK_FALSE(ex::keep_decks_of(doc, {{.id = "stage"}}));
     CHECK(ex::entries_named(sample_document({"m"}, "media/x.jpg")) == std::set<std::string>{"media/x.jpg"});
 }
 
@@ -359,7 +359,6 @@ TEST_CASE("A Freeform file written opens again with its items, files and fonts",
     REQUIRE(written.ok);
     CHECK(written.media_not_included == std::vector<std::string>{"Lost picture"});
     CHECK(written.media_unreadable == std::vector<std::string>{"Unread picture"});
-    CHECK(written.fonts_not_included == std::vector<std::string>{"Gotham"});
     CHECK(written.font_files_unreadable == std::vector<std::string>{"Oswald Regular"});
 
     std::string refusal;

@@ -82,7 +82,6 @@ struct WriteOutcome {
     std::vector<std::string> media_not_included;
     /// Titles of those that were, but could not be read.
     std::vector<std::string> media_unreadable;
-    std::vector<std::string> fonts_not_included;
     /// Faces ("Lato Bold") whose files could not be read.
     std::vector<std::string> font_files_unreadable;
 };
@@ -92,10 +91,12 @@ struct WriteOutcome {
 [[nodiscard]] WriteOutcome write_bundle(const BundleSource& source, const std::filesystem::path& file,
                                         const Progress& progress);
 
-/// A package's loose file: its name in the package (``Media/…``) and where it is.
+/// A package's loose file: its name in the package (``Media/…``), where it is,
+/// and what people call it.
 struct LooseFile {
     std::string name;
     std::filesystem::path path;
+    std::string title;
 };
 
 /// Write a service's package at ``file`` (replaced): the Freeform file

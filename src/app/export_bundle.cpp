@@ -13,6 +13,7 @@
 #include <seventhslide/freeform/limits.hpp>
 #include <seventhslide/freeform/media_refs.hpp>
 #include <seventhslide/freeform/own_media.hpp>
+#include <seventhslide/library/library.hpp>
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/section.hpp>
@@ -23,8 +24,10 @@
 #include <seventhslide/session/still_frames.hpp>
 #include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/file_name.hpp>
+#include <seventhslide/util/find.hpp>
 #include <seventhslide/util/strings.hpp>
 
+#include <QScopeGuard>
 #include <QSize>
 #include <QString>
 
@@ -132,15 +135,6 @@ void find_fonts(const std::vector<db::LibraryFont>& library, const fs::path& med
     }
 }
 
-[[nodiscard]] std::set<std::string, std::less<>> output_ids(const std::vector<model::OutputConfig>& outputs)
-{
-    std::set<std::string, std::less<>> ids;
-    for (const auto& oc : outputs) {
-        ids.insert(oc.id);
-    }
-    return ids;
-}
-
 [[nodiscard]] bool too_large(const freeform::Document& doc)
 {
     // In the file each reference is an entry's name, which may be longer
@@ -192,7 +186,8 @@ namespace {
 }
 
 /// What did not go, as notes for people.
-void note_left_out(const exchange::WriteOutcome& written, ExportOutcome& out)
+void note_left_out(const exchange::WriteOutcome& written, const std::vector<std::string>& fonts_not_included,
+                   ExportOutcome& out)
 {
     // A file with no title of its own (see find_file) is said as what it is.
     for (const auto& title : written.media_not_included) {
@@ -207,7 +202,7 @@ void note_left_out(const exchange::WriteOutcome& written, ExportOutcome& out)
                           : ExportController::tr("“%1” could not be read, so it is not in the file.")
                                 .arg(QString::fromStdString(title)));
     }
-    for (const auto& family : written.fonts_not_included) {
+    for (const auto& family : fonts_not_included) {
         out.notes.push_back(ExportController::tr("The library has no font “%1”, so it is not in the file.")
                                 .arg(QString::fromStdString(family)));
     }
@@ -251,32 +246,21 @@ public:
     /// name it already has there.
     std::string add(const fs::path& path, std::size_t row, std::string_view name)
     {
-        const auto key = path.string();
-        if (const auto it = by_path_.find(key); it != by_path_.end()) {
-            return it->second;
+        if (const auto* there = util::find_by(files_, path, &exchange::LooseFile::path)) {
+            return there->name;
         }
         const auto ext = util::to_lower(path.extension().string());
         std::string entry =
             std::string(exchange::k_package_media_dir) + padded(row, rows_) + " " + std::string(name) + ext;
-        by_path_.emplace(key, entry);
-        titles_.emplace(entry, std::string(name));
-        files_.push_back({entry, path});
+        files_.push_back({entry, path, std::string(name)});
         return entry;
     }
 
     [[nodiscard]] const std::vector<exchange::LooseFile>& files() const noexcept { return files_; }
-    /// What a loose file was named for.
-    [[nodiscard]] std::string title_of(const std::string& entry) const
-    {
-        const auto it = titles_.find(entry);
-        return it != titles_.end() ? it->second : entry;
-    }
 
 private:
     const MediaIndex& media_;
     std::size_t rows_;
-    std::map<std::string, std::string, std::less<>> by_path_;
-    std::map<std::string, std::string, std::less<>> titles_;
     std::vector<exchange::LooseFile> files_;
 };
 
@@ -296,7 +280,7 @@ private:
     case model::ContentKind::Bible:
     case model::ContentKind::Freeform: {
         auto doc = session::freeform_from_service_item(item, ctx);
-        if (!doc || !exchange::keep_decks_of(*doc, output_ids(job.outputs))) {
+        if (!doc || !exchange::keep_decks_of(*doc, job.source.outputs)) {
             job.notes.push_back(ExportController::tr("“%1” has no slides to carry, so it is not in the file.").arg(row_title()));
             return false;
         }
@@ -399,30 +383,6 @@ void package_rows(PackageJob& job, const session::StackBuildContext& ctx, LooseF
     job.source.rundown = std::move(rundown);
 }
 
-/// Removes the files it is given. One moved to its place by then is not there
-/// to remove.
-class StagedFiles {
-public:
-    StagedFiles() = default;
-    StagedFiles(const StagedFiles&) = delete;
-    StagedFiles& operator=(const StagedFiles&) = delete;
-    ~StagedFiles()
-    {
-        for (const auto& path : paths_) {
-            util::remove_quietly(path);
-        }
-    }
-    /// ``path``, to be removed; a copy, as the list grows.
-    fs::path add(fs::path path)
-    {
-        paths_.push_back(path);
-        return path;
-    }
-
-private:
-    std::vector<fs::path> paths_;
-};
-
 /// Worker thread: each item's preview, from ``from`` to ``to`` of the way.
 [[nodiscard]] bool draw_previews(BundleJob& job, const session::StackBuildContext& ctx, PreviewResources& previews,
                                  const ExportProgress& progress, double from, double to)
@@ -451,13 +411,14 @@ private:
     if (!draw_previews(job, ctx, previews, progress, 0.0, 0.15)) {
         return out;
     }
-    StagedFiles staged;
-    const auto bundle = staged.add(staging_path(job.file.parent_path()));
+    const auto bundle = library::staging_path(job.file.parent_path());
+    // Once moved to its place, it is not there to remove.
+    const auto discard = qScopeGuard([&bundle] { util::remove_quietly(bundle); });
     const auto written = exchange::write_bundle(job.source, bundle, bundle_progress(progress, 0.15, 1.0));
     if (!wrote(written, progress, out)) {
         return out;
     }
-    note_left_out(written, out);
+    note_left_out(written, job.source.fonts_not_included, out);
     if (!util::move_file_durably(bundle, job.file)) {
         out.errors.push_back(ExportController::tr("Could not save %1.").arg(path_text(job.file)));
         return out;
@@ -492,25 +453,25 @@ private:
         return out;
     }
 
-    StagedFiles staged;
     const auto dir = job.file.parent_path();
-    const auto bundle = staged.add(staging_path(dir));
+    const auto bundle = library::staging_path(dir);
+    const auto zip = library::staging_path(dir);
+    const auto discard = qScopeGuard([&] {
+        util::remove_quietly(bundle);
+        util::remove_quietly(zip);
+    });
     const auto written = exchange::write_bundle(job.source, bundle, bundle_progress(progress, 0.25, 0.6));
     if (!wrote(written, progress, out)) {
         return out;
     }
-    note_left_out(written, out);
-    const auto zip = staged.add(staging_path(dir));
+    note_left_out(written, job.source.fonts_not_included, out);
     const auto bundle_name =
         util::portable_file_name(job.service.name, "Service") + std::string(exchange::k_bundle_extension);
     const auto packed = exchange::write_package(zip, bundle_name, bundle, loose.files(), bundle_progress(progress, 0.6, 1.0));
     if (!wrote(packed, progress, out)) {
         return out;
     }
-    for (const auto& name : packed.media_not_included) {
-        out.notes.push_back(ExportController::tr("“%1” could not be read, so it is not in the file.")
-                                .arg(QString::fromStdString(loose.title_of(name))));
-    }
+    note_left_out(packed, {}, out);
     if (!util::move_file_durably(zip, job.file)) {
         out.errors.push_back(ExportController::tr("Could not save %1.").arg(path_text(job.file)));
         return out;
