@@ -243,7 +243,6 @@ private:
     void clamp_view();
     /// Under line control, the current slide's first cue.
     void pick_current_cue();
-    [[nodiscard]] std::string_view slide_deck_arg() const noexcept;
 
     std::string output_id_;
     int slide_index_ = 0;

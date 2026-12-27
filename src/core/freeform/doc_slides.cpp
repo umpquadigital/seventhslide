@@ -4,6 +4,7 @@
 #include "seventhslide/freeform/doc_edit.hpp"
 
 #include "doc_internal.hpp"
+#include "seventhslide/util/find.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -59,11 +60,9 @@ void permute_cues(Document& doc, const std::vector<int>& new_order)
             && sections[static_cast<std::size_t>(old)] != sections[static_cast<std::size_t>(before)];
         const auto& id = doc.cues[static_cast<std::size_t>(i)].id;
         for (auto& deck : doc.decks) {
-            for (auto& flow : deck.cue_flow) {
-                if (flow.id == id) {
-                    flow.runs_on = false;
-                    flow.in_word = false;
-                }
+            if (auto* flow = util::find_by(deck.cue_flow, id, &CueFlow::id)) {
+                flow->runs_on = false;
+                flow->in_word = false;
             }
         }
     }
@@ -162,24 +161,13 @@ void move_slide(Deck& deck, int from, int to)
         }
         return fn(*deck);
     }
-    if (!output_id.empty()) {
-        return EditResult::fail("simple mode applies to every output");
-    }
     if (doc.decks.empty()) {
         return EditResult::fail("no decks");
     }
-    // All or nothing: a deck that refuses must not leave the ones before it
-    // changed (simple mode keeps every deck in step). The edits land deck by
-    // deck, so each Deck stays where it was for anyone holding it.
-    auto edited = doc.decks;
-    for (auto& deck : edited) {
-        const auto r = fn(deck);
-        if (!r) {
+    for (auto& deck : doc.decks) {
+        if (const auto r = fn(deck); !r) {
             return r;
         }
-    }
-    for (std::size_t i = 0; i < edited.size(); ++i) {
-        doc.decks[i] = std::move(edited[i]);
     }
     return EditResult::success();
 }

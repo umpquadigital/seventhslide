@@ -1,7 +1,5 @@
 // Editor: loading, the view (output, slide, cue), the ObjectEditor hooks,
-// and the slide list. Adding objects and the clipboard live in
-// editor_objects.cpp, text and the slide background in editor_properties.cpp,
-// and cues and fields in editor_cues.cpp.
+// and the slide list.
 
 #include "seventhslide/freeform/editor.hpp"
 
@@ -202,11 +200,6 @@ void Editor::clamp_view()
     cue_index_ = cues > 0 ? std::clamp(cue_index_, 0, cues - 1) : -1;
 }
 
-std::string_view Editor::slide_deck_arg() const noexcept
-{
-    return doc_.line_control ? std::string_view(output_id_) : std::string_view{};
-}
-
 EditResult Editor::set_name(std::string name)
 {
     if (name.empty()) {
@@ -222,7 +215,7 @@ EditResult Editor::insert_slide()
 {
     const int at = slide_index_ + 1;
     return commit_and_pick(at, [&](Document& doc) {
-        return freeform::insert_slide(doc, at, slide_deck_arg());
+        return freeform::insert_slide(doc, at, output_id_);
     });
 }
 
@@ -230,7 +223,7 @@ EditResult Editor::duplicate_slide()
 {
     const int from = slide_index_;
     return commit_and_pick(from + 1, [&](Document& doc) {
-        return freeform::duplicate_slide(doc, from, slide_deck_arg());
+        return freeform::duplicate_slide(doc, from, output_id_);
     });
 }
 
@@ -241,14 +234,14 @@ EditResult Editor::delete_slide()
     }
     const int index = slide_index_;
     return commit_and_pick(index, [&](Document& doc) {
-        return freeform::delete_slide(doc, index, slide_deck_arg());
+        return freeform::delete_slide(doc, index, output_id_);
     });
 }
 
 EditResult Editor::reorder_slides(int from, int to)
 {
     return commit_and_pick(to, [&](Document& doc) {
-        return freeform::reorder_slides(doc, from, to, slide_deck_arg());
+        return freeform::reorder_slides(doc, from, to, output_id_);
     });
 }
 

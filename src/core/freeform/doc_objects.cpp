@@ -5,6 +5,7 @@
 
 #include "seventhslide/freeform/paint.hpp"
 #include "seventhslide/layout/overlays.hpp"
+#include "seventhslide/util/find.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -45,18 +46,6 @@ void normalize_object_order(Slide& slide)
 
 namespace {
 
-/// Slide ``slide_index`` of ``output_id``'s deck in ``doc``, or null; const
-/// when ``doc`` is.
-template <typename Doc>
-auto slide_in(Doc& doc, std::string_view output_id, int slide_index)
-{
-    auto* deck = find_deck(doc, output_id);
-    if (deck == nullptr || slide_index < 0 || slide_index >= deck->slide_count()) {
-        return decltype(&deck->slides.front()){nullptr};
-    }
-    return &deck->slides[static_cast<std::size_t>(slide_index)];
-}
-
 [[nodiscard]] Object new_object(Document& doc, ObjectType type)
 {
     Object obj;
@@ -85,12 +74,14 @@ auto slide_in(Doc& doc, std::string_view output_id, int slide_index)
 
 Slide* find_slide(Document& doc, std::string_view output_id, int slide_index)
 {
-    return slide_in(doc, output_id, slide_index);
+    auto* deck = find_deck(doc, output_id);
+    return deck != nullptr ? util::at(deck->slides, slide_index) : nullptr;
 }
 
 const Slide* find_slide(const Document& doc, std::string_view output_id, int slide_index)
 {
-    return slide_in(doc, output_id, slide_index);
+    const auto* deck = find_deck(doc, output_id);
+    return deck != nullptr ? util::at(deck->slides, slide_index) : nullptr;
 }
 
 Object make_text_object(Document& doc, geom::CanvasSize canvas)
