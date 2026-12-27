@@ -381,11 +381,11 @@ TEST_CASE("How a frame comes in is what its frame says, read without building it
         const auto timings = stack.change_timing(
             {measurer, session.outputs_on(), {}, {}, {}, seventhslide::theme::OutputThemeMap{}});
         REQUIRE(frames.size() == timings.size());
-        for (std::size_t i = 0; i < frames.size(); ++i) {
-            CHECK(timings[i].output_id == frames[i].output_id);
-            CHECK(timings[i].timing.content == frames[i].content_transition);
-            CHECK(timings[i].timing.background == frames[i].background_transition);
-            CHECK(timings[i].timing.builds_end_ms == frames[i].builds_end_ms);
+        for (const auto& frame : frames) {
+            const auto& timing = timings.at(frame.output_id);
+            CHECK(timing.content == frame.content_transition);
+            CHECK(timing.background == frame.background_transition);
+            CHECK(timing.builds_end_ms == frame.builds_end_ms);
         }
     };
     check_stack();

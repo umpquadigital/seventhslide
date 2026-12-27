@@ -83,11 +83,9 @@ struct MediaPlayback {
     [[nodiscard]] bool empty() const noexcept { return filename.empty(); }
 };
 
-/// How one output's frame of a stack comes in (``StackRuntime::change_timing``).
-struct OutputChange {
-    std::string output_id;
-    scene::FrameTiming timing;
-};
+/// Something each output has its own of, by output id.
+template <class T>
+using ByOutput = std::map<std::string, T, std::less<>>;
 
 struct StackBuildContext {
     layout::ITextMeasurer& measurer;
@@ -130,8 +128,7 @@ struct FrameCache {
         Place place;
         scene::SceneFrame frame;
     };
-    /// By output id.
-    std::map<std::string, Entry, std::less<>> entries;
+    ByOutput<Entry> entries;
 };
 
 class StackRuntime {
@@ -140,7 +137,7 @@ public:
 
     [[nodiscard]] bool occupied() const noexcept;
     [[nodiscard]] model::ContentKind content_kind() const noexcept { return kind_; }
-    [[nodiscard]] bool has_build() const noexcept { return has_build_; }
+    [[nodiscard]] bool has_build() const noexcept { return build_id_ != 0; }
     /// Changes with every build. Unique across stacks, so it can key cached
     /// pictures of built slides. The scene extras that an image folder's place
     /// and a Bible's chrome write do not change it.
@@ -227,11 +224,9 @@ public:
     /// ``line_index`` at build step ``step``, shown as built.
     [[nodiscard]] bool jump_to_step(int line_index, int step);
 
-    /// Whether its video or audio is meant to be playing, told to no player:
-    /// the session's call as content arrives or changes side. The app's next
-    /// sync plays or holds the player to match. Nothing without video or
-    /// audio.
-    void set_media_playing(bool playing);
+    /// Mark its video or audio as not playing. Its player is not told: the
+    /// app's next sync holds it to match.
+    void hold_media() noexcept { playback_.is_playing = false; }
 
     // --- Transport for the side's video or audio. False when there is none. ---
     [[nodiscard]] bool media_play();
@@ -253,7 +248,7 @@ public:
         std::string_view only_output_id = {}) const;
     /// How each output's frame of ``scene_frames`` comes in, without building
     /// the frames. Empty before the first build.
-    [[nodiscard]] std::vector<OutputChange> change_timing(const StackBuildContext& ctx) const;
+    [[nodiscard]] ByOutput<scene::FrameTiming> change_timing(const StackBuildContext& ctx) const;
     /// The video objects its slides show now, on every output, the
     /// same clip shown twice listed once. Empty before the first build.
     [[nodiscard]] std::vector<scene::SceneObjectVideo> object_videos() const;
@@ -270,6 +265,10 @@ private:
     [[nodiscard]] theme::ThemeSelection theme_selection(const StackBuildContext& ctx) const;
     [[nodiscard]] build::SlideBuildInput make_build_input(const StackBuildContext& ctx) const;
     [[nodiscard]] scene::SceneMode scene_mode_for_frames() const noexcept;
+    [[nodiscard]] media::IMediaPlayer* loaded_player() const noexcept
+    {
+        return media_player_ != nullptr && media_player_->has_media() ? media_player_ : nullptr;
+    }
     /// Load what ``kind_`` plays from ``media_``. ``replaced`` is what
     /// ``reset_live_blobs`` let go.
     void engage_loaded_media(const std::optional<scene::SceneWebMedia>& replaced);
@@ -302,7 +301,6 @@ private:
 
     PlayerController player_;
     build::SlideBuildResult last_build_;
-    bool has_build_ = false;
     std::uint64_t build_id_ = 0;
     /// What ``arrival`` names.
     std::uint64_t arrival_ = 0;
