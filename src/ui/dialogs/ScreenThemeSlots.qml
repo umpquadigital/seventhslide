@@ -75,7 +75,7 @@ Rectangle {
                     Text {
                         visible: block.headed
                         width: parent.width
-                        text: String(group.modelData.label || "")
+                        text: group.modelData.label
                         color: Style.textCaption
                         font.pixelSize: Style.fontSmall
                         elide: Text.ElideRight

@@ -14,7 +14,7 @@ PickTile {
     required property var pick
     property string outputId: ""
     property string outputName: ""
-    readonly property string kind: String(slot.pick.kind || "")
+    readonly property string kind: slot.pick.kind
     readonly property string selectedId: slot.map.themeId(slot.outputId, slot.pick.category,
                                                           slot.pick.field)
     /// The map's inherit choice the slot holds, or null for a theme of its own.
@@ -35,20 +35,16 @@ PickTile {
     readonly property string thumbUrl: slot.map.thumbUrl(slot.outputName, slot.kind,
                                                          slot.shownId)
     /// The inherit choice's name ("Previous"), or "" for a theme of its own.
-    readonly property string choiceName: slot.isInherit
-                                         ? String(slot.inheritChoice.slotName || "") : ""
+    readonly property string choiceName: slot.isInherit ? slot.inheritChoice.slotName : ""
     /// Whether it takes the output's own theme: the thumbnail shows it, and
     /// the words stay the choice's ("Output Default").
     readonly property bool isOutputDefault: slot.isInherit && !!slot.inheritChoice.outputDefault
     /// The first line: what the slot is, and for an inherited theme named
     /// below, where it comes from ("Text · Previous"), so the name has the
     /// line to itself.
-    readonly property string labelText: {
-        const label = String(slot.pick.label || "")
-        if (!slot.isInherit || slot.isOutputDefault || !slot.shownId.length)
-            return label
-        return label.length ? qsTr("%1 · %2").arg(label).arg(slot.choiceName) : slot.choiceName
-    }
+    readonly property string labelText: slot.isInherit && !slot.isOutputDefault && slot.shownId.length > 0
+                                        ? qsTr("%1 · %2").arg(slot.pick.label).arg(slot.choiceName)
+                                        : slot.pick.label
     /// The second line: the theme's name, or the inherit choice's when the
     /// theme is not known or is the output's own.
     readonly property string nameText: slot.isInherit && (slot.isOutputDefault || !slot.shownId.length)

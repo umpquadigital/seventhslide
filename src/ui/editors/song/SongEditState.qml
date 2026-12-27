@@ -160,7 +160,7 @@ QtObject {
         { id: "", slotName: qsTr("Previous"), caption: qsTr("Inherit from Previous"),
           icon: "inheritPrevious", previous: true },
         { id: SongText.inheritAboveId, slotName: qsTr("Above"), caption: qsTr("Inherit from Above"),
-          icon: "inheritAbove", previous: false }
+          icon: "inheritAbove" }
     ]
     /// What the selected theme change's Previous takes, by output: what the
     /// change before it in the play order played with.

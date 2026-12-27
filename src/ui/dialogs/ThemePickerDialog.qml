@@ -18,8 +18,8 @@ ModalWindow {
     property string kind: "song" // one of show.themes.kinds
     property string selectedId: ""
     /// The tiles that lead the gallery for no theme of its own, each
-    /// ``{id, label, icon, caption}`` (ThemeGalleryView.inheritTiles): what a
-    /// pick of one hands back, the words or glyph in its frame and its name.
+    /// ``{id, icon, caption}`` (ThemeGalleryView.inheritTiles): what a pick
+    /// of one hands back, the glyph in its frame and its name.
     property var inheritTiles: []
     property int galleryRevision: 0
     property var defaults: ({})
@@ -30,15 +30,11 @@ ModalWindow {
         root.outputName = String(output || "")
         root.kind = String(themeKind || "")
         root.selectedId = String(currentId || "")
-        root.resetBrowse()
+        gallery.reset()
+        gallery.defaultsOnly = false
         root.defaults = root.outputName.length ? root.show.themes.categoryDefaults(root.outputName) : ({})
         root.galleryRevision += 1
         root.open = true
-    }
-
-    function close() {
-        root.open = false
-        root.resetBrowse()
     }
 
     /// The gallery's menus, when one is open.
@@ -47,11 +43,6 @@ ModalWindow {
             return false
         gallery.closeMenus()
         return true
-    }
-
-    function resetBrowse() {
-        gallery.reset()
-        gallery.defaultsOnly = false
     }
 
     function confirm() {

@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 import "../js/TagPick.js" as TagPick
-import "../js/ThemeGallery.js" as ThemeGallery
 
 // A scrolling gallery of theme cards, for the Output window's theme library pages
 // and the theme picker.
@@ -30,9 +29,9 @@ Item {
     property bool editable: false
 
     /// Leading tiles that stand for "no theme here" (the picker's Inherit
-    /// choices), each ``{id, label, icon, caption}``: the id it picks, the
-    /// words in its empty frame or the glyph drawn there in their place (an
-    /// ``Icons`` name), and its name. They lead the unfiltered list only.
+    /// choices), each ``{id, icon, caption}``: the id it picks, the glyph
+    /// in its frame (an ``Icons`` name) and its name. They lead the unfiltered
+    /// list only.
     property var inheritTiles: []
 
     /// A page header over the search, or none (the picker).
@@ -116,11 +115,11 @@ Item {
     })
     readonly property var items: (view.inheritTiles.length && !view.filtered)
                                  ? view.inheritTiles.map(tile => Object.assign(
-                                       { inherit: true, label: "", icon: "", caption: "" }, tile))
+                                       { inherit: true, icon: "", caption: "" }, tile))
                                    .concat(view.matches)
                                  : view.matches
     /// The tags in use, by name, each with how many themes carry it ({name, count}).
-    readonly property var tagCatalog: ThemeGallery.tagCatalog(view.themes)
+    readonly property var tagCatalog: TagPick.tagCatalog(view.themes)
                                       .sort((a, b) => SearchText.compareNames(a.name, b.name))
     // A tag no theme carries any more is no longer narrowed to.
     onTagCatalogChanged: {
@@ -300,8 +299,6 @@ Item {
                                         // It may be drawn at under half its size.
                                         mipmap: true
                                     }
-                                    // An inherit tile's glyph, or failing
-                                    // one its words.
                                     Glyph {
                                         id: inheritGlyph
                                         anchors.centerIn: parent
@@ -309,18 +306,6 @@ Item {
                                         visible: card.isInherit && card.modelData.icon.length > 0
                                         source: inheritGlyph.visible
                                                 ? Icons.url(card.modelData.icon, Style.iconIdle, 2) : ""
-                                    }
-                                    Text {
-                                        anchors.fill: parent
-                                        anchors.margins: 10
-                                        visible: card.isInherit && !inheritGlyph.visible
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                        wrapMode: Text.WordWrap
-                                        elide: Text.ElideRight
-                                        text: card.isInherit ? card.modelData.label : ""
-                                        color: Style.textCaption
-                                        font.pixelSize: Style.fontSmall
                                     }
                                     EdgeRule { color: Style.groupEdge }
                                 }
