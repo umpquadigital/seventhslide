@@ -238,6 +238,10 @@ void DownloadController::start(qint64 id)
     if (download == nullptr) {
         return;
     }
+    if (library_.media_root() != download->media_root) {
+        finish(id, {}, {tr("Another library was opened before it finished")});
+        return;
+    }
     const auto ytdlp = tools_.location(platform::k_tool_ytdlp);
     if (!ytdlp) {
         finish(id, {}, {QString::fromUtf8(k_no_ytdlp)});
