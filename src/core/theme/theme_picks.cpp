@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
-#include <ranges>
 #include <string>
 #include <utility>
 
@@ -143,21 +142,14 @@ nlohmann::json OutputThemeMap::to_json() const
 
 OutputThemeMap OutputThemeMap::following(const OutputThemeMap& previous) const
 {
-    OutputThemeMap out;
-    const auto add = [&](const std::string& output_id) {
-        if (out.picks_.contains(output_id)) {
-            return;
+    OutputThemeMap out = previous;
+    for (const auto& [output_id, its] : picks_) {
+        auto played = its.following(previous.picks(output_id));
+        if (played.empty()) {
+            out.picks_.erase(output_id);
+        } else {
+            out.picks_.insert_or_assign(output_id, std::move(played));
         }
-        auto played = picks(output_id).following(previous.picks(output_id));
-        if (!played.empty()) {
-            out.picks_.emplace(output_id, std::move(played));
-        }
-    };
-    for (const auto& output_id : std::views::keys(picks_)) {
-        add(output_id);
-    }
-    for (const auto& output_id : std::views::keys(previous.picks_)) {
-        add(output_id);
     }
     return out;
 }

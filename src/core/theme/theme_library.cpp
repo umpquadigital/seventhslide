@@ -131,9 +131,6 @@ void prune_theme_owned_files(std::string_view theme_id,
     const auto prefix = owned_prefix(theme_id, slot);
     const auto dir = theme_assets_dir(media_dir);
     std::error_code ec;
-    if (!std::filesystem::is_directory(dir, ec)) {
-        return;
-    }
     for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
         std::error_code entry_ec;
         if (!entry.is_regular_file(entry_ec)) {
@@ -171,10 +168,8 @@ std::vector<std::string> normalize_theme_tags(const nlohmann::json& raw)
     if (raw.is_string()) {
         const auto typed = util::split(raw.get_ref<const std::string&>(), ",");
         parts.assign(typed.begin(), typed.end());
-    } else if (raw.is_array()) {
-        parts = json::strings_in(raw);
     } else {
-        return {};
+        parts = json::strings_in(raw);
     }
 
     return util::normalize_word_list(parts, /*lower_case=*/true);
@@ -263,7 +258,6 @@ bool seed_default_themes(model::OutputConfig& oc)
         model::ThemeEntry t;
         t.id = base_theme_id(oc, kind);
         t.name = "Base";
-        t.style = nlohmann::json::object();
         if (kind != ThemeKind::Bg) {
             use_stock_design(kind, t.style, model::output_canvas(oc));
         }
@@ -285,8 +279,6 @@ model::OutputConfig new_output(std::string_view name,
     model::OutputConfig oc;
     oc.id = std::move(id);
     oc.name = model::unique_output_name(name, existing);
-    oc.canvas_width = geom::k_reference_canvas.width;
-    oc.canvas_height = geom::k_reference_canvas.height;
     seed_default_themes(oc);
     return oc;
 }
@@ -350,8 +342,6 @@ ThemeMutationResult create_theme(model::OutputConfig& oc,
     } else if (style_in.is_object() && !style_in.empty()) {
         theme.style = filter_theme_style(kind, style_in);
         set_elements_canvas(theme.style, model::output_canvas(oc));
-    } else {
-        theme.style = nlohmann::json::object();
     }
 
     if (!tags_in.is_null()) {
@@ -373,9 +363,6 @@ ThemeMutationResult update_theme(model::OutputConfig& oc,
                                  const nlohmann::json& style_in,
                                  const nlohmann::json& tags_in)
 {
-    if (theme_id.empty()) {
-        return ThemeMutationResult::fail("Missing theme id");
-    }
     auto* theme = find_theme(oc, kind, theme_id);
     if (theme == nullptr) {
         return ThemeMutationResult::fail("Theme not found");
@@ -391,12 +378,9 @@ ThemeMutationResult delete_theme(model::OutputConfig& oc,
                                  ThemeKind kind,
                                  std::string_view theme_id)
 {
-    if (theme_id.empty()) {
-        return ThemeMutationResult::fail("Missing theme id");
-    }
     auto& list = theme_list(oc, kind);
     const auto it = std::ranges::find(list, theme_id, &model::ThemeEntry::id);
-    if (it == list.end()) {
+    if (theme_id.empty() || it == list.end()) {
         return ThemeMutationResult::fail("Theme not found");
     }
     if (list.size() <= 1) {
@@ -428,9 +412,6 @@ ThemeMutationResult set_category_default(model::OutputConfig& oc,
     const auto theme_field = theme_field_from_string(field);
     if (!theme_field) {
         return ThemeMutationResult::fail("Invalid field");
-    }
-    if (theme_id.empty()) {
-        return ThemeMutationResult::fail("Missing theme id");
     }
     if (find_theme(oc, kind_of({*theme_category, *theme_field}), theme_id) == nullptr) {
         return ThemeMutationResult::fail("Theme not found");
@@ -483,9 +464,6 @@ ThemeMutationResult set_owned_theme_asset(model::ThemeEntry& theme,
     const auto* info = find_slot(slot);
     if (info == nullptr) {
         return ThemeMutationResult::fail("Invalid asset slot");
-    }
-    if (theme.id.empty()) {
-        return ThemeMutationResult::fail("Missing theme id");
     }
     if (!filename.starts_with(owned_prefix(theme.id, slot))) {
         return ThemeMutationResult::fail("Not an owned asset of this theme");
