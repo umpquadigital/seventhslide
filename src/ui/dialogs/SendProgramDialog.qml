@@ -15,7 +15,6 @@ import SeventhSlide
 // same way. Replacing what another computer sent it says so first.
 AppDialog {
     id: root
-    objectName: "sendProgramDialog"
 
     required property SignageMachinesController machines
     property var programId: -1

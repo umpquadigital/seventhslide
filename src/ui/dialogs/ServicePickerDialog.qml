@@ -11,7 +11,6 @@ ModalWindow {
     id: root
 
     required property SessionFacade session
-    readonly property ShowConsole libraryShow: root.session.libraryShow
     property string errorText: ""
     /// The page shown: "services" or "signage".
     property string page: "services"
@@ -35,7 +34,7 @@ ModalWindow {
     /// Time columns.
     readonly property int thumbH: 36
     readonly property int thumbW: {
-        const aspect = root.libraryShow.outputPreviews.slideAspect
+        const aspect = root.session.libraryShow.outputPreviews.slideAspect
         return Math.round(root.thumbH * Math.max(1, Math.min(aspect, 2.4)))
     }
     readonly property int dateW: 132
@@ -87,6 +86,7 @@ ModalWindow {
     }
 
     function close() {
+        // First: closed once this window is hidden, the menu leaves the keys in it.
         tagMenu.close()
         root.open = false
     }
@@ -153,7 +153,6 @@ ModalWindow {
                 SearchFilterField {
                     id: searchField
                     objectName: "serviceSearchField"
-                    Layout.preferredWidth: Style.fieldLongW
                     placeholder: qsTr("Search services")
                     text: services.search
                     filtering: root.filtering

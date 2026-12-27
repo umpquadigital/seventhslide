@@ -190,7 +190,7 @@ ColumnLayout {
             visible: page.editable
             enabled: page.selected !== null && page.canSend
             toggled: sendMenu.visible
-            onClicked: sendMenu.visible ? sendMenu.close() : sendMenu.openAt()
+            onClicked: sendMenu.toggle()
 
             // The library's machines, those connected here first.
             AppMenu {

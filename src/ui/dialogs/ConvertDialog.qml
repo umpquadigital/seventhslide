@@ -50,17 +50,15 @@ AppDialog {
     property int channels: 0
     property bool advanced: false
     property bool replaceOriginal: false
-    /// The name typed in; until then the name follows the choices.
-    property string name: ""
-    property bool nameEdited: false
+    /// The name typed in; null while the name follows the choices.
+    property var typedName: null
 
     readonly property bool single: root.sources.length === 1
     readonly property var first: root.sources.length ? root.sources[0] : ({ title: "", filename: "" })
     readonly property int sourceWidth: root.single ? (root.probe.width || 0) : 0
     readonly property int sourceHeight: root.single ? (root.probe.height || 0) : 0
     /// The shorter side, which names a size: 1080 for 1080 × 1920.
-    readonly property int sourceShort: root.sourceWidth > 0 && root.sourceHeight > 0
-                                       ? Math.min(root.sourceWidth, root.sourceHeight) : 0
+    readonly property int sourceShort: Math.min(root.sourceWidth, root.sourceHeight)
     /// What the choice makes: ``video``, ``audio`` or ``image``. The format
     /// alone decides it.
     readonly property string outKind: ConvertText.outputKind(root.kind, root.format)
@@ -140,11 +138,8 @@ AppDialog {
                                                              root.first.filename, root.choice,
                                                              root.probe,
                                                              root.replaceOriginal && root.sameKind)
-    readonly property string autoName: root.autoTitle.endsWith(root.extension)
-                                       ? root.autoTitle.slice(0, root.autoTitle.length
-                                                                 - root.extension.length)
-                                       : root.autoTitle
-    readonly property string shownName: root.nameEdited ? root.name : root.autoName
+    readonly property string autoName: root.autoTitle.slice(0, -root.extension.length)
+    readonly property string shownName: root.typedName ?? root.autoName
     readonly property bool sameKind: root.outKind === root.kind
     readonly property string sizeText: root.single
         ? ConvertText.estimatedSize(root.kind, root.choice, root.probe) : ""
@@ -183,8 +178,7 @@ AppDialog {
         root.channels = 0
         root.advanced = false
         root.replaceOriginal = false
-        root.name = ""
-        root.nameEdited = false
+        root.typedName = null
         root.open = true
     }
 
@@ -327,8 +321,7 @@ AppDialog {
                    && (!root.single || root.shownName.trim().length > 0)
                    && !root.sizeRefusal.length
     onAccepted: root.convertRequested(root.choice, root.replaceOriginal && root.sameKind,
-                                      root.single && root.nameEdited ? root.name.trim() : "",
-                                      root.outKind)
+                                      (root.typedName ?? "").trim(), root.outKind)
 
     // The file: its picture, its name and what it is.
     Rectangle {
@@ -644,7 +637,6 @@ AppDialog {
         }
         SettingRow {
             visible: root.advanced && root.makesVideo && root.soundIsLossy
-                     && root.audioCodec !== "copy"
             label: qsTr("Audio bit rate")
             OptionField {
                 options: root.bitrateOptions()
@@ -689,10 +681,7 @@ AppDialog {
                 DialogField {
                     implicitWidth: Style.fieldLongW - 40
                     text: root.shownName
-                    onEdited: function (v) {
-                        root.name = v
-                        root.nameEdited = true
-                    }
+                    onEdited: v => root.typedName = v
                     onSubmitted: root.submit()
                 }
                 Text {

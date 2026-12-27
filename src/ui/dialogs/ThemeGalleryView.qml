@@ -168,7 +168,6 @@ Item {
 
             SearchFilterField {
                 id: search
-                implicitWidth: Style.fieldLongW
                 text: view.searchText
                 filtering: view.filterTags.length > 0 || view.defaultsOnly
                 filterLabel: filterMenu.summary

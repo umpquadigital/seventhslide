@@ -399,8 +399,6 @@ MediaBrowserEntries {
         objectName: "DownloadDialog"
         sourceComponent: DownloadDialog {
             session: root.session
-            videoFolderId: root.session.media.videoFolderId
-            audioFolderId: root.session.media.audioFolderId
             onStarted: function (requestId) {
                 root.downloadRequests = root.downloadRequests.concat([requestId])
             }
