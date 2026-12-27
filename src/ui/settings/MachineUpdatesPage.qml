@@ -133,7 +133,7 @@ ScrollPage {
                         spacing: 6
                         AppButton {
                             label: qsTr("What’s new")
-                            onClicked: Qt.openUrlExternally(page.dialog.releaseUrl)
+                            onClicked: Qt.openUrlExternally(page.dialog.session.releaseNotes.pageUrl)
                         }
                         AppButton {
                             objectName: "machineInstallButton"
@@ -146,7 +146,7 @@ ScrollPage {
                 }
                 ReleaseNotesWell {
                     objectName: "machineReleaseNotes"
-                    notes: page.dialog.releaseNotes
+                    notes: page.dialog.session.releaseNotes.notes
                 }
             }
         }

@@ -320,7 +320,6 @@ ModalWindow {
             shown: root.open && root.tab === "library"
             objectName: "SettingsLibraryPanel"
             sourceComponent: SettingsLibraryPanel {
-                anchors.fill: parent
                 dialog: libraryState
             }
         }
@@ -335,7 +334,6 @@ ModalWindow {
             shown: root.open && root.tab === "signage"
             objectName: "SettingsSignagePanel"
             sourceComponent: SettingsSignagePanel {
-                anchors.fill: parent
                 dialog: signageState
             }
         }
@@ -343,7 +341,6 @@ ModalWindow {
             shown: root.open && root.tab === "outputs"
             objectName: "SettingsOutputsPanel"
             sourceComponent: SettingsOutputsPanel {
-                anchors.fill: parent
                 dialog: outputsState
             }
         }
@@ -359,7 +356,6 @@ ModalWindow {
             shown: root.open && root.tab === "timers"
             objectName: "SettingsTimersPanel"
             sourceComponent: SettingsTimersPanel {
-                anchors.fill: parent
                 session: root.session
                 onReported: function (error) { root.errorText = error }
                 onConfirmWanted: function (title, acceptLabel, danger, question, act) {
@@ -378,7 +374,6 @@ ModalWindow {
             shown: root.open && root.tab === "bibles"
             objectName: "SettingsBiblesPanel"
             sourceComponent: SettingsBiblesPanel {
-                anchors.fill: parent
                 dialog: bibleState
             }
         }
@@ -386,7 +381,6 @@ ModalWindow {
             shown: root.open && root.tab === "fonts"
             objectName: "SettingsFontsPanel"
             sourceComponent: SettingsFontsPanel {
-                anchors.fill: parent
                 dialog: fontState
             }
         }
@@ -515,7 +509,6 @@ ModalWindow {
         id: machineEditLoader
         objectName: "MachineEditDialog"
         sourceComponent: MachineEditDialog {
-            objectName: "machineEditDialog"
             session: root.session
             returnFocusTo: root
         }
@@ -694,7 +687,6 @@ ModalWindow {
         id: addMachineLoader
         objectName: "AddMachineDialog"
         sourceComponent: AddMachineDialog {
-            objectName: "addMachineDialog"
             sync: root.sync
             onAdded: name => syncState.noticeShown(qsTr("Signage machine added"),
                                                    qsTr("%1 belongs to the library now, and plays what it is sent.")

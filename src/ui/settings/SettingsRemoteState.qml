@@ -35,14 +35,10 @@ QtObject {
     readonly property string address: state.addresses.indexOf(state.pickedAddress) >= 0
                                       ? state.pickedAddress : state.addresses[0] ?? ""
 
-    /// The tokens, as the controller lists them, and why none can be made or
-    /// revoked now ("" when they can).
-    readonly property var tokens: state.remote.tokens
-    readonly property string tokensHeld: state.remote.tokensHeld
     /// The token picked in the table (its ``id``), which Revoke acts on.
     property string selectedTokenId: ""
-    readonly property var selectedToken: state.tokens.find(t => t.id === state.selectedTokenId) || null
-    readonly property bool canRevokeSelected: !!state.selectedToken && !state.tokensHeld.length
+    readonly property var selectedToken: state.remote.tokens.find(t => t.id === state.selectedTokenId) || null
+    readonly property bool canRevokeSelected: !!state.selectedToken && !state.remote.tokensHeld.length
 
     /// A result to show: an error, or "" to clear the last one.
     signal reported(string error)

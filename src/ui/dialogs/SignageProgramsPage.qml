@@ -21,7 +21,6 @@ ColumnLayout {
 
     /// The search: the programs listed are those whose names have its words.
     property string search: ""
-    readonly property bool searching: page.search.trim().length > 0
     readonly property var shownPrograms: page.programs.all
                                          .filter(p => SearchText.matches(String(p.name), page.search))
     /// The programs a machine was last sent, by id: those it plays, or will
@@ -258,9 +257,9 @@ ColumnLayout {
                 id: programList
                 objectName: "programList"
                 model: page.shownPrograms
-                emptyTitle: page.searching ? qsTr("No matches") : qsTr("No programs yet")
-                emptyHint: page.searching ? qsTr("Nothing found for “%1”.").arg(page.search.trim())
-                         : page.editable ? qsTr("Use New to make one.")
+                searchedFor: page.search
+                emptyTitle: qsTr("No programs yet")
+                emptyHint: page.editable ? qsTr("Use New to make one.")
                          : qsTr("Programs made on the library's other computers are listed here.")
 
                 delegate: TableRow {

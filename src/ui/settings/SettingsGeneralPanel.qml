@@ -64,7 +64,7 @@ ScrollPage {
         // well's outline.
         height: 30 + prioList.topMargin + prioList.bottomMargin
                 + panel.dialog.priority.length * Style.groupRowH
-                + Math.max(0, panel.dialog.priority.length - 1) * prioList.spacing + 2
+                + (panel.dialog.priority.length - 1) * prioList.spacing + 2
 
         WellPane {
             TableHeaderBar {
@@ -107,13 +107,13 @@ ScrollPage {
                     Glyph {
                         Layout.leftMargin: 10
                         side: 16
-                        source: Icons.url(panel.dialog.priorityIcons[prioRow.modelData],
+                        source: Icons.url(panel.dialog.priorityTiers[prioRow.modelData].icon,
                                           Style.textSoft, 2)
                     }
                     TableTextCell {
                         Layout.fillWidth: true
                         leftInset: 8
-                        text: panel.dialog.priorityLabels[prioRow.modelData] || prioRow.modelData
+                        text: panel.dialog.priorityTiers[prioRow.modelData].label
                         ink: Style.textBright
                         bold: true
                     }
@@ -200,8 +200,8 @@ ScrollPage {
                 required property int index
                 required property string modelData
                 readonly property var type: ContentTypes.ofTab(tabRow.modelData)
-                readonly property string labelText: tabRow.type ? tabRow.type.label : tabRow.modelData
-                readonly property string iconText: tabRow.type ? tabRow.type.icon : ""
+                readonly property string labelText: tabRow.type.label
+                readonly property string iconText: tabRow.type.icon
                 readonly property bool shown: panel.dialog.tabShown(tabRow.modelData)
                 readonly property var drag: panel.dialog.tabDrag
 

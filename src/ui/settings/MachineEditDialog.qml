@@ -29,7 +29,6 @@ ModalWindow {
         shell.errorText = ""
         updates.resetHours()
         card.open = true
-        card.forceActiveFocus()
         table.refreshRuntimes()
         table.loadDestinations()
     }
@@ -54,10 +53,8 @@ ModalWindow {
 
     MachineUpdatesState {
         id: updates
-        machines: card.machines
+        session: card.session
         machine: card.machine
-        notes: card.session.releaseNotes
-        thisVersion: card.session.updates.version
         shown: card.open && card.page === "updates"
         onReported: function (error) { shell.errorText = error }
     }

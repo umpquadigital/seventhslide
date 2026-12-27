@@ -27,7 +27,6 @@ ModalWindow {
     /// The Signage page, once it has been shown.
     readonly property SignageProgramsPage signagePage: signageLoader.item as SignageProgramsPage
 
-    readonly property bool searching: services.search.trim().length > 0
     readonly property bool filtering: services.filterTags.length > 0
     /// Bumped each time the window opens and Service or Program Settings
     /// closes: the thumbnails are read again, as of now.
@@ -242,11 +241,10 @@ ModalWindow {
                         id: serviceList
                         // Inset and apart, as Settings' tables' rows are.
                         model: services.browser
-                        emptyTitle: root.searching || root.filtering ? qsTr("No matches")
-                                                                     : qsTr("No services yet")
-                        emptyHint: root.searching ? qsTr("Nothing found for “%1”.").arg(services.search.trim())
-                                   : root.filtering ? qsTr("No service has every tag picked.")
-                                                    : qsTr("Use New to make one.")
+                        searchedFor: services.search
+                        emptyTitle: root.filtering ? qsTr("No matches") : qsTr("No services yet")
+                        emptyHint: root.filtering ? qsTr("No service has every tag picked.")
+                                                  : qsTr("Use New to make one.")
 
                         // One row per service, keyed by the model (its words
                         // are ServiceBrowser's roles): a change to a service

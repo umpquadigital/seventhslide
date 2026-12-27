@@ -188,7 +188,7 @@ ScrollPage {
                 primary: true
                 label: qsTr("New token")
                 icon: "plus"
-                enabled: !panel.dialog.tokensHeld.length
+                enabled: !panel.remote.tokensHeld.length
                 onClicked: panel.dialog.newTokenAsked()
             }
         ]
@@ -226,15 +226,14 @@ ScrollPage {
             Column {
                 id: tokenRows
                 Layout.fillWidth: true
-                padding: 6
+                Layout.margins: 6
                 spacing: 3
 
                 Repeater {
-                    model: panel.dialog.tokens
+                    model: panel.remote.tokens
                     delegate: TableRow {
                         id: tokenRow
                         required property var modelData
-                        width: tokenRows.width - tokenRows.leftPadding - tokenRows.rightPadding
                         implicitHeight: Style.groupRowH
                         selected: panel.dialog.selectedTokenId === tokenRow.modelData.id
                         onClicked: panel.dialog.selectedTokenId = tokenRow.modelData.id
@@ -268,8 +267,8 @@ ScrollPage {
                 }
 
                 EmptyListNote {
-                    visible: panel.dialog.tokens.length === 0
-                    width: tokenRows.width - tokenRows.leftPadding - tokenRows.rightPadding
+                    visible: panel.remote.tokens.length === 0
+                    width: tokenRows.width
                     topPadding: 14
                     bottomPadding: 14
                     title: qsTr("No tokens")
@@ -282,6 +281,6 @@ ScrollPage {
     NoteText {
         width: panel.columnWidth
         topPadding: 12
-        text: panel.dialog.tokensHeld
+        text: panel.remote.tokensHeld
     }
 }

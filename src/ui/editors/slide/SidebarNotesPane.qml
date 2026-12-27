@@ -8,7 +8,6 @@ Rectangle {
     required property SlideEditState dialog
     readonly property SlideSlidesSession slides: notesPane.dialog.edit.slides
     objectName: "sideNotesPane"
-    anchors.fill: parent
     radius: Style.radiusLarge
     color: Style.wellBg
     border.color: Style.wellEdge

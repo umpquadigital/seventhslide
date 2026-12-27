@@ -12,7 +12,6 @@ Item {
 
     required property SettingsFontsState dialog
     readonly property FontController fonts: panel.dialog.fonts
-    readonly property bool searching: panel.dialog.searchText.trim().length > 0
     /// The family showing, or null.
     readonly property var family: panel.dialog.shownFamily
     /// Why fonts cannot change now, or "".
@@ -90,8 +89,7 @@ Item {
                     id: familyList
                     objectName: "fontFamilies"
                     model: panel.dialog.familyRows
-                    emptyTitle: panel.searching ? qsTr("No matches") : ""
-                    emptyHint: qsTr("Nothing found for “%1”.").arg(panel.dialog.searchText.trim())
+                    searchedFor: panel.dialog.searchText
 
                     // The missing, then the library's, headed only to tell them
                     // apart. The view shows every section's item whatever its

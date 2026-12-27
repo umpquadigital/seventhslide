@@ -267,11 +267,11 @@ TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[u
 
     // Each tier is named in its row, beside a glyph the app has.
     CHECK(visible_text_under(dialog, QStringLiteral("Item")) != nullptr);
-    const QVariantMap icons = general->property("priorityIcons").toMap();
+    const QVariantMap tiers = general->property("priorityTiers").toMap();
     for (const QString& tier : general->property("priority").toStringList()) {
         INFO("tier: " << tier.toStdString());
-        CHECK(seventhslide::app::glyphs::find(icons.value(tier).toString().toStdString())
-              != nullptr);
+        const QString icon = tiers.value(tier).toMap().value(QStringLiteral("icon")).toString();
+        CHECK(seventhslide::app::glyphs::find(icon.toStdString()) != nullptr);
     }
 
     // None picked: the first is shown picked, and can only go down.

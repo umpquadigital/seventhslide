@@ -13,7 +13,6 @@ ColumnLayout {
     id: buildPane
     required property SlideEditState dialog
     objectName: "sideBuildPane"
-    anchors.fill: parent
     spacing: 8
     readonly property SlideAnimationsSession animations: buildPane.dialog.edit.animations
     readonly property var list: buildPane.dialog.animationList

@@ -15,7 +15,8 @@ import "../js/ListKeys.js" as ListKeys
 // the list. A row takes part by its RowKeys (PickRow, TableRow). Rows made again
 // under the keys give them back to the same control in the same place.
 //
-// With no rows it says ``emptyTitle``, and ``emptyHint`` under it, in their place.
+// With no rows it says ``emptyTitle``, and ``emptyHint`` under it, in their
+// place, or that nothing matches what they were ``searchedFor``.
 //
 //   WellPane { WellList { model: rows; delegate: PickRow {} } }
 ListView {
@@ -25,6 +26,9 @@ ListView {
     property string emptyTitle: ""
     /// What to do about it; "" for nothing.
     property string emptyHint: ""
+    /// What the rows were searched for; "" for nothing.
+    property string searchedFor: ""
+    readonly property string _sought: list.searchedFor.trim()
     /// A short well: its emptyTitle sits closer to the top.
     property bool shortWell: false
     /// Off for a well as tall as its rows, which gives the bar's room back
@@ -171,15 +175,16 @@ ListView {
     }
 
     EmptyListNote {
-        visible: list.count === 0 && list.emptyTitle.length > 0
+        id: note
+        visible: list.count === 0 && note.title.length > 0
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.margins: 14
         topPadding: list.shortWell ? 10 : 40
         spacing: list.shortWell ? 4 : 6
-        title: list.emptyTitle
-        hint: list.emptyHint
+        title: list._sought.length ? qsTr("No matches") : list.emptyTitle
+        hint: list._sought.length ? qsTr("Nothing found for “%1”.").arg(list._sought) : list.emptyHint
     }
 
     // Where Tab finds the list.

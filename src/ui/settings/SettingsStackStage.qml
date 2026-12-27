@@ -249,7 +249,6 @@ Flickable {
                 width: stage.layerW
                 height: stage.layerH
                 radius: 6
-                antialiasing: true
                 color: Style.stackLayerFace(sheet.tint, sheet.isPicked, grip.containsMouse)
                 opacity: sheet.over ? 0.6 : 1
                 border.width: sheet.isPicked ? 2 : 1
