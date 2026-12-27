@@ -14,7 +14,6 @@ AppDialog {
     required property SessionFacade session
     /// What the PDF is named for (a song's title, "Songs").
     property string fileTitle: ""
-    /// How many songs are exported.
     property int songCount: 1
     /// What the songs offer (session.exporter.songSheetChoices).
     property var choices: ({})

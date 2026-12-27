@@ -18,7 +18,6 @@ ModalWindow {
     property string draftName: ""
     property string draftZone: ""
     property bool draftAutoSend: false
-    /// What the program had when the window opened.
     property var saved: ({})
 
     /// Program ``which``'s settings; ``focusName`` puts the cursor in its

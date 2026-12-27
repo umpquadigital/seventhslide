@@ -18,7 +18,6 @@ ScrollPage {
         text: qsTr("Save a copy of this service to share with another library or use elsewhere.")
     }
 
-    // A gap under the header.
     Item {
         width: 1
         height: 14

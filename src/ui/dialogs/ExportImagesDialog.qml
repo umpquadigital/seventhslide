@@ -33,8 +33,6 @@ AppDialog {
     acceptLabel: qsTr("Export…")
     cardWidth: Style.modalWideW
 
-    /// Ask about exporting ``subject`` (``detail`` says what it is, ``icon``
-    /// is its glyph), naming the file for ``fileTitle``.
     function openFor(subject, detail, icon, fileTitle) {
         root.subject = subject
         root.detail = detail
@@ -49,7 +47,6 @@ AppDialog {
     }
 
     GroupList {
-        // What is exported.
         GroupRow {
             HandleTile {
                 iconSource: Icons.url(root.icon, Style.textSoft, 2)

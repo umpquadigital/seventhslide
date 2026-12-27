@@ -15,13 +15,11 @@ AppDialog {
     /// The ``row`` of each song ticked.
     readonly property alias chosen: songTicks.chosen
 
-    /// What importing the chosen songs came to: ``importReadSongs``' result.
     signal imported(var result)
 
     /// The read under way (``readSongFiles``), or -1.
     property real readRequest: -1
 
-    /// Read the files at ``paths`` and show what they hold, once read.
     function openFor(paths) {
         root.readRequest = root.session.library.readSongFiles(paths)
     }

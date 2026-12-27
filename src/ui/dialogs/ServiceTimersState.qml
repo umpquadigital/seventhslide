@@ -16,7 +16,6 @@ QtObject {
     property var saved: []
     property int _made: 0
 
-    /// Start again from service ``serviceId``'s.
     function load(serviceId) {
         state.saved = state.timers.fieldsOfService(serviceId)
         state.draft = state.saved

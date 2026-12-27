@@ -74,7 +74,6 @@ Item {
             ? qsTr("%1 of %2").arg(view.matches.length).arg(view.themes.length)
             : String(view.themes.length)
 
-    /// Search and tags cleared, scrolled to the top.
     function reset() {
         view.searchText = ""
         view.filterTags = []
@@ -90,7 +89,6 @@ Item {
         search.clearFocus()
     }
 
-    /// Narrow to tag ``name`` too, or no longer.
     function toggleTag(name) {
         view.filterTags = TagPick.toggled(view.filterTags, name, view.tagCatalog)
     }
@@ -160,8 +158,6 @@ Item {
             text: view.hint
         }
 
-        // The search and the owner's tools over the well, as Settings'
-        // Stacks has its tools.
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
@@ -217,9 +213,7 @@ Item {
                     readonly property int cellW: Math.floor((innerW - gap * (cols - 1)) / cols)
                     /// A card is a picture of the output: its shape.
                     readonly property int thumbH: Math.max(1, Math.round(cellW / view.canvasAspect))
-                    /// An inherit tile's glyph, centred in its frame.
                     readonly property int glyphSide: Math.min(36, Math.round(thumbH * 0.45))
-                    /// The name, centred.
                     readonly property int footH: 34
                     readonly property int cardH: thumbH + footH
 
@@ -338,7 +332,6 @@ Item {
                                     }
                                 }
 
-                                // The name, centred in the footer.
                                 Text {
                                     anchors.left: parent.left
                                     anchors.right: parent.right

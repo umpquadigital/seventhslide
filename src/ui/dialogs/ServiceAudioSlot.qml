@@ -12,7 +12,6 @@ Column {
     required property ServiceAudioDialog audioDialog
     required property string outputId
     required property string outputName
-    /// Whether the service sets any of the output's fades.
     readonly property bool adjusted: audioSlot.fades.adjusted(audioSlot.outputId)
 
     spacing: 4

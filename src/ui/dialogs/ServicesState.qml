@@ -29,7 +29,6 @@ QtObject {
     /// The service picked is one the page shows: Open, Settings and Delete act on it.
     readonly property bool canOpen: state.browser.shownIds.indexOf(state.selectedId) >= 0
 
-    /// What the page lists: the services by date, and the tags in use.
     readonly property ServiceBrowser browser: ServiceBrowser {
         services: state.session.library.services
         filterTags: state.filterTags
@@ -62,14 +61,12 @@ QtObject {
     /// The selected service was loaded; the window closes.
     signal opened()
 
-    /// The page opens on every service, with the open one selected.
     function reset() {
         state.filterTags = []
         state.search = ""
         state.selectedId = state.libraryShow.rundown.serviceId
     }
 
-    /// Narrow to tag ``name`` too, or no longer.
     function toggleTag(name) {
         state.filterTags = TagPick.toggled(state.filterTags, name, state.browser.tags)
     }
@@ -91,7 +88,6 @@ QtObject {
         state.selectedId = id
     }
 
-    /// Load the selected service, as Open does.
     function openSelected() {
         if (state.canOpen)
             state.openService(state.selectedId)
@@ -106,7 +102,6 @@ QtObject {
         }
     }
 
-    /// A new service, dated now: picked, to be named.
     function createService() {
         state.search = ""
         state.filterTags = []

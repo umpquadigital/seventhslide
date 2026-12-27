@@ -20,7 +20,6 @@ ModalWindow {
 
     property string errorText: ""
     property var entryId: -1
-    /// What the entry had when the window opened.
     property var saved: ({})
     property string draftStack: ""
     /// Whole seconds as typed; "0" with ``draftUntilEnd``.
@@ -80,7 +79,6 @@ ModalWindow {
         /// null for what is not a date and time.
         readonly property var at: !when.set ? ""
                                   : when._date && when._time ? when._date + "T" + when._time + ":00" : null
-        /// Why what is typed is not a date and time; empty when it is.
         readonly property string refusal: {
             if (!when.set)
                 return ""
@@ -96,7 +94,6 @@ ModalWindow {
             return ""
         }
 
-        /// ``at`` as kept: "" for Now or Forever.
         function load(at) {
             const kept = String(at || "")
             when.set = kept.length > 0

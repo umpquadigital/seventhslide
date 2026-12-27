@@ -64,13 +64,11 @@ Item {
         table.editingUid = uid
     }
 
-    /// ``fields`` with ``more`` in place of its own.
     function change(fields, more) {
         table.reported("")
         table.changed(Object.assign({}, fields, more))
     }
 
-    /// Close the name open, keeping ``text`` when ``keep``.
     function endEdit(keep, text) {
         const at = table.indexOf(table.editingUid)
         table.editingUid = ""
@@ -111,7 +109,6 @@ Item {
             remove()
     }
 
-    /// Move the timer picked ``step`` rows, keeping it in view.
     function moveShown(step) {
         const uid = table.rows[table.shownIndex].uid
         table.pickedUid = uid

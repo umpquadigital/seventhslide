@@ -33,7 +33,6 @@ AppDialog {
     property bool readingEncoders: false
     property string encodersError: ""
 
-    // The choice.
     property string format: ConvertText.defaultFormat("video")
     property int targetHeight: 0
     /// An exact size typed in, instead of a preset.
@@ -132,7 +131,6 @@ AppDialog {
     onMissingEncodersChanged: root.settle()
     onReadingEncodersChanged: root.settle()
 
-    /// The new file's extension, and the name the choices give it.
     readonly property string extension: ConvertText.extension(root.kind, root.choice)
     readonly property string autoTitle: ConvertText.newTitle(root.kind, root.first.title,
                                                              root.first.filename, root.choice,
@@ -150,7 +148,7 @@ AppDialog {
     readonly property var formatTags: root.single && !root.probing && !root.probeError.length
                                       ? ConvertText.formatTags(root.first.filename, root.probe)
                                       : []
-    /// What the file is, as the card lists it.
+
     readonly property var facts: root.single && !root.probing && !root.probeError.length
                                  ? ConvertText.details(root.kind, root.probe) : []
 
@@ -182,7 +180,6 @@ AppDialog {
         root.open = true
     }
 
-    /// What ffprobe read, or why it could not.
     function setProbe(probe, error) {
         root.probe = probe || ({})
         root.probeError = error || ""
@@ -207,7 +204,6 @@ AppDialog {
         root.audioCodec = codecFor(root.audioCodecs(f), root.audioCodec)
     }
 
-    /// The choice is one the menus hold.
     function isOffered() {
         if (!root.formatOptions().some(o => o.value === root.format))
             return false
@@ -234,7 +230,6 @@ AppDialog {
         return root.kind === "video" ? n - (n % 2) : n
     }
 
-    /// Start the exact size at the source's own.
     function chooseCustom() {
         root.customSize = true
         root.customHeight = root.sourceHeight > 0 ? root.sourceHeight : 1080
@@ -242,7 +237,6 @@ AppDialog {
                                                  : Math.round(root.customHeight * 16 / 9)
     }
 
-    /// The width typed in, the height following in the picture's shape.
     function setCustomWidth(w) {
         if (!(w > 0))
             return
@@ -323,7 +317,6 @@ AppDialog {
     onAccepted: root.convertRequested(root.choice, root.replaceOriginal && root.sameKind,
                                       (root.typedName ?? "").trim(), root.outKind)
 
-    // The file: its picture, its name and what it is.
     Rectangle {
         Layout.fillWidth: true
         Layout.bottomMargin: 4
@@ -403,7 +396,6 @@ AppDialog {
                         font.weight: Font.DemiBold
                         elide: Text.ElideMiddle
                     }
-                    // Its codecs and channels, each a tag of its own.
                     Flow {
                         Layout.fillWidth: true
                         visible: root.formatTags.length > 0
@@ -445,7 +437,6 @@ AppDialog {
                 }
             }
 
-            // What the file is, in columns: the label small over its value.
             Rule {
                 visible: root.facts.length > 0
                 color: Style.groupRule

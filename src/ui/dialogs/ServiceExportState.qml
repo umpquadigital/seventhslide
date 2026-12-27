@@ -15,7 +15,6 @@ QtObject {
     /// exported with.
     property string serviceUid: ""
     property var themeMap: ({})
-    /// The service's title: what the ZIP file is named for.
     property string serviceName: ""
 
     /// What the service is exported as: "package" (the whole service, for

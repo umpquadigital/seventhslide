@@ -66,7 +66,6 @@ AppDialog {
         root.lookupId = root.session.download.lookupUrl(root.url)
     }
 
-    /// Best, each smaller height, then Audio only.
     function getOptions() {
         if (!root.info)
             return []
@@ -141,7 +140,6 @@ AppDialog {
         }
     }
 
-    // How the lookup is going, or why it did not work.
     NoteText {
         visible: root.looking
         text: qsTr("Looking up…")
@@ -152,13 +150,10 @@ AppDialog {
         color: Style.textDanger
     }
 
-    // What the link holds, and what to get of it.
     GroupList {
         Layout.topMargin: 4
         visible: !!root.info
 
-        // The title over who posted it, and its length at the right,
-        // centred on the two.
         GroupRow {
             ColumnLayout {
                 Layout.fillWidth: true
@@ -208,7 +203,6 @@ AppDialog {
                 onPicked: v => root.get = v
             }
         }
-        // Advanced: what the file comes as.
         GroupDisclosureRow {
             label: qsTr("Advanced")
             open: root.advanced

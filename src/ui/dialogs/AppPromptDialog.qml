@@ -21,7 +21,6 @@ AppDialog {
     property string placeholder: ""
     /// Fixed trailing text the field cannot edit, e.g. a locked file extension.
     property string suffix: ""
-    /// What the field holds.
     property string value: ""
     readonly property string trimmedValue: root.value.trim()
     /// A password: shown as dots, even while it is typed.

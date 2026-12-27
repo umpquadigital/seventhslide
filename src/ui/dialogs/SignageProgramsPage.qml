@@ -39,7 +39,6 @@ ColumnLayout {
     readonly property var selected: page.shownPrograms.find(p => p.id === page.selectedId) || null
     readonly property bool canOpen: page.selected !== null
     readonly property bool editable: page.programs.editable
-    /// The Time zone and In use columns' widths.
     readonly property int zoneW: 170
     readonly property int inUseW: 64
     /// The thumbnails' size, as the Services page's; and the window's count
@@ -141,7 +140,6 @@ ColumnLayout {
                    + "playing.")
     }
 
-    // The search, and Settings, Duplicate, Delete, Send and New, over the well.
     RowLayout {
         Layout.fillWidth: true
         spacing: 6
