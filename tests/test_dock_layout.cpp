@@ -276,7 +276,7 @@ TEST_CASE("A saved layout reads back, and a damaged one as far as it makes sense
                 {"id": "library", "collapsed": true}]}]}})");
     const auto read = DockState::from_json(j);
     CHECK(read.describe()
-          == "row(outputs,controller,column(service:hidden,library:collapsed),mixer,timers)");
+          == "row(outputs,controller,column(service:hidden,library:collapsed),mixer,timers:hidden)");
     CHECK_THAT(read.find("outputs")->weight, WithinAbs(1.0, 1e-9));
     CHECK(read.find("outputs")->extent == 400);
     CHECK(read.find("controller")->shown);
@@ -285,6 +285,21 @@ TEST_CASE("A saved layout reads back, and a damaged one as far as it makes sense
     // Without the Controller it is no layout.
     CHECK(DockState::from_json(nlohmann::json::parse(R"({"root": {"id": "service"}})"))
           == DockState::defaults());
+}
+
+TEST_CASE("A layout saved before there were Timers has them hidden until they are asked for", "[app][dock]")
+{
+    auto s = DockState::from_json(nlohmann::json::parse(R"({"root": {
+        "axis": "row", "children": [
+            {"axis": "column", "children": [{"id": "service"}, {"id": "library"}]},
+            {"id": "controller"},
+            {"axis": "column", "children": [{"id": "outputs"}, {"id": "mixer"}]}]}})"));
+    CHECK(s.describe()
+          == "row(column(service,library),controller,column(outputs,mixer),timers:hidden)");
+    REQUIRE(s.set_shown("timers", true));
+    CHECK(place(s.layout(1400, 900, {}), "timers").width > 100);
+    // Turned on, they stay on.
+    CHECK(DockState::from_json(s.to_json()) == s);
 }
 
 TEST_CASE("The dock layout is kept on this computer as it changes", "[app][dock]")
