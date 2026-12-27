@@ -89,7 +89,6 @@ LibraryTab {
     readonly property int rowPadV: 12
 
     function enter() {
-        tab.suggestions = []
         tab.liveSearch()
     }
 

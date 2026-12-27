@@ -50,7 +50,7 @@ const TABS = [
 ];
 
 // How many tabs the strip shows; the rest are behind its arrow. One fewer
-// than the console's default six (LibraryPanel.stripTabCount), with Audio
+// than the console's default six (OperatorLayout.tabsShown), with Audio
 // behind the arrow too, so the rail fits a phone.
 const STRIP_TABS = 5;
 
