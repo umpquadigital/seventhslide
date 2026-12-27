@@ -37,7 +37,7 @@ using seventhslide::test::need_qml_object;
 using seventhslide::test::new_stack;
 using seventhslide::test::qml_object;
 using seventhslide::test::scrolled_to;
-using seventhslide::test::type_text;
+using seventhslide::test::type_over;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
@@ -162,16 +162,7 @@ struct GeneralTab {
     /// typed.
     void type_size(int index, const QString& text) const
     {
-        type_in(size_fields().at(index), text);
-    }
-
-    void type_in(QQuickItem* field, const QString& text) const
-    {
-        call(field, "focusInput");
-        QTest::keyClick(ui.window(), Qt::Key_A, Qt::ControlModifier);
-        QTest::keyClick(ui.window(), Qt::Key_Backspace);
-        type_text(ui.window(), text);
-        QTest::qWait(10);
+        type_over(size_fields().at(index), text);
     }
 };
 
@@ -303,11 +294,11 @@ TEST_CASE("An output's General tab sets how audio fades on it", "[ui][output-edi
 
     // All cuts to begin with, in seconds.
     CHECK(tab.on_row("Fade in", "NumberField")->property("text").toString() == QStringLiteral("0 s"));
-    tab.type_in(tab.on_row("Fade out", "NumberField"), "1.2");
-    tab.type_in(tab.on_row("Overlap", "NumberField"), "0.5");
+    type_over(tab.on_row("Fade out", "NumberField"), "1.2");
+    type_over(tab.on_row("Overlap", "NumberField"), "0.5");
     // An output sets every fade: emptied, one keeps the length it had.
-    tab.type_in(tab.on_row("Fade in", "NumberField"), "0.4");
-    tab.type_in(tab.on_row("Fade in", "NumberField"), "");
+    type_over(tab.on_row("Fade in", "NumberField"), "0.4");
+    type_over(tab.on_row("Fade in", "NumberField"), "");
     CHECK_FALSE(tab.on_row("Fades apply to play/pause", "ToggleSwitch")->property("checked").toBool());
     tab.click_toggle("Fades apply to play/pause");
     CHECK(fades() == seventhslide::model::AudioFades{});

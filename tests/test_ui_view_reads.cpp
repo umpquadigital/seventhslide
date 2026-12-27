@@ -88,6 +88,7 @@ using seventhslide::test::qml_object;
 using seventhslide::test::role_values;
 using seventhslide::test::row_of;
 using seventhslide::test::rundown_row;
+using seventhslide::test::type_over;
 using seventhslide::test::type_text;
 using seventhslide::test::url_of;
 using seventhslide::test::values_of;
@@ -1159,18 +1160,6 @@ QQuickItem* open_service_audio(QQuickWindow* window, QObject* settings,
     return dialog;
 }
 
-/// Replace what ``field`` (a DialogField or a NumberField) holds with
-/// ``text``, typed.
-void type_into(QQuickWindow* window, QQuickItem* field, const QString& text)
-{
-    REQUIRE(field != nullptr);
-    call(field, "focusInput");
-    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
-    QTest::keyClick(window, Qt::Key_Backspace);
-    type_text(window, text);
-    QTest::qWait(10);
-}
-
 }  // namespace
 
 // The date is typed in three fields in the locale's order: a full one, or a
@@ -1212,9 +1201,7 @@ TEST_CASE("Service Settings: General's date is typed in three fields, each movin
     };
 
     // Straight through, a separator ending each short part; tidied on leaving.
-    call(field(order.at(0)), "focusInput");
-    call(field(order.at(0)), "selectAll");
-    type_text(ui.window(), typed("3", "4", "26"));
+    type_over(field(order.at(0)), typed("3", "4", "26"));
     QTest::keyClick(ui.window(), Qt::Key_Tab);
     REQUIRE(wait_until(
         [&] {
@@ -1226,19 +1213,17 @@ TEST_CASE("Service Settings: General's date is typed in three fields, each movin
     CHECK_FALSE(call(general, "hasChanges").toBool());
 
     // Full parts move on by themselves, each replacing what the next held.
-    call(field(order.at(0)), "focusInput");
-    call(field(order.at(0)), "selectAll");
     QString digits;
     for (const QChar c : order) {
         digits += QLatin1String(c == QLatin1Char('D') ? "06" : c == QLatin1Char('M') ? "05" : "2027");
     }
-    type_text(ui.window(), digits);
+    type_over(field(order.at(0)), digits);
     REQUIRE(wait_until(
         [&] { return general->property("draftDate").toString() == QStringLiteral("2027-05-06"); }, 5000));
 
     // Emptied, there is no date, and no time to set.
     for (const QChar c : order) {
-        type_into(ui.window(), field(c), "");
+        type_over(field(c), "");
     }
     CHECK(general->property("draftDate").toString().isEmpty());
     CHECK_FALSE(general->property("dateTyped").toBool());
@@ -1268,7 +1253,7 @@ TEST_CASE("Service Settings: Themes sets the service's audio fades on each outpu
     QQuickItem* dialog = open_service_audio(ui.window(), settings, output);
     QQuickItem* fade_out = need(visible_named(dialog, QStringLiteral("serviceAudio_fade_out_ms")));
     CHECK(fade_out->property("text").toString().isEmpty());
-    type_into(ui.window(), fade_out, "1.5");
+    type_over(fade_out, "1.5");
     // Play/pause follows the output's until it is picked.
     REQUIRE(visible_named(dialog, QStringLiteral("serviceAudio_on_play_pause")) != nullptr);
     call(dialog, "setFade", QStringLiteral("on_play_pause"), QStringLiteral("on"));
@@ -1281,7 +1266,7 @@ TEST_CASE("Service Settings: Themes sets the service's audio fades on each outpu
 
     // Cancelled, what was typed is not the service's.
     dialog = open_service_audio(ui.window(), settings, output);
-    type_into(ui.window(), visible_named(dialog, QStringLiteral("serviceAudio_fade_in_ms")), "2");
+    type_over(visible_named(dialog, QStringLiteral("serviceAudio_fade_in_ms")), "2");
     call(dialog, "close");
 
     // Saved: the service has it on that output, and so does every audio item
@@ -1298,7 +1283,7 @@ TEST_CASE("Service Settings: Themes sets the service's audio fades on each outpu
     dialog = open_service_audio(ui.window(), settings, output);
     fade_out = need(visible_named(dialog, QStringLiteral("serviceAudio_fade_out_ms")));
     CHECK(fade_out->property("text").toString() == QStringLiteral("1.5 s"));
-    type_into(ui.window(), fade_out, "");
+    type_over(fade_out, "");
     call(dialog, "setFade", QStringLiteral("on_play_pause"), QString());
     call(dialog, "submit");
     call(settings, "save");
@@ -1503,7 +1488,7 @@ TEST_CASE("A fade's field steps a tenth of a second, is in the Tab order and emp
     CHECK(text_of(fade_in).isEmpty());
 
     // Past the longest, it is the longest once the caret leaves.
-    type_into(ui.window(), fade_out, "70");
+    type_over(fade_out, "70");
     CHECK(draft("fade_out_ms") == QStringLiteral("60000"));
     QTest::keyClick(ui.window(), Qt::Key_Tab);
     CHECK(text_of(fade_out) == QStringLiteral("60 s"));
@@ -1542,8 +1527,8 @@ TEST_CASE("The Library's Edit on an audio file sets its name and its own fades",
 
     // A new name and a fade in of its own; the rest left to the service and
     // the outputs.
-    type_into(ui.window(), visible_named(card, QStringLiteral("audioFileName")), "Walk in");
-    type_into(ui.window(), visible_named(card, QStringLiteral("audioFile_fade_in_ms")), "0.8");
+    type_over(visible_named(card, QStringLiteral("audioFileName")), "Walk in");
+    type_over(visible_named(card, QStringLiteral("audioFile_fade_in_ms")), "0.8");
     REQUIRE(visible_named(card, QStringLiteral("audioFile_on_play_pause")) != nullptr);
     call(dialog, "setFade", QStringLiteral("on_play_pause"), QStringLiteral("off"));
     // Enter in the fade's field saves, with what was typed.
@@ -1758,8 +1743,8 @@ TEST_CASE("Service panel: Edit is a menu of the item and its stack, once there a
         },
         5000));
     CHECK(shown("Edit audio item") != nullptr);
-    type_into(ui.window(), visible_named(card, QStringLiteral("audioFileName")), "Walk in");
-    type_into(ui.window(), visible_named(card, QStringLiteral("audioFile_fade_out_ms")), "1.5");
+    type_over(visible_named(card, QStringLiteral("audioFileName")), "Walk in");
+    type_over(visible_named(card, QStringLiteral("audioFile_fade_out_ms")), "1.5");
     QTest::keyClick(ui.window(), Qt::Key_Return);
     REQUIRE(wait_until([&] { return !card->property("open").toBool(); }, 5000));
     const auto audio = show.session().service_items().at(static_cast<std::size_t>(audio_row));
