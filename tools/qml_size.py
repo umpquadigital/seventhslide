@@ -11,8 +11,6 @@ shrinks: one longer than its entry fails, and so does one shorter, until its
 entry is lowered to its length, so that what a split takes out cannot come
 back. One no longer than LIMIT, or gone, leaves the list.
 """
-from __future__ import annotations
-
 import sys
 from collections.abc import Iterable
 

@@ -17,8 +17,6 @@ on itself. This fails on any other ``uses:`` in .github/workflows or a
 not checked: the release builds in each distribution's own image of the
 release it packages for.)
 """
-from __future__ import annotations
-
 import re
 import sys
 

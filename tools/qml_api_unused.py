@@ -26,8 +26,6 @@ never through the meta-object. Comments are not read, nor strings but a
 ``Binding``'s. A name is known by its spelling alone: a property ``count`` is
 used wherever any ``x.count`` is.
 """
-from __future__ import annotations
-
 import re
 import sys
 
