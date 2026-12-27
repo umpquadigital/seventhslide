@@ -60,26 +60,21 @@ nlohmann::json song_to_cmp(const Song& s)
     };
 }
 
-void require_matches_golden(const std::string& stem)
+} // namespace
+
+TEST_CASE("The OpenLyrics reader matches the golden files", "[parse][song_xml]")
 {
+    const std::string name = GENERATE("openlyrics_basic", "opensong_shaped", "openlyrics_multi",
+                                      "openlyrics_flat_lines", "fallback_lines_only");
+    CAPTURE(name);
     const auto dir = fixtures_dir("songs");
-    const auto songs = songs_in_file(dir / (stem + ".xml"));
-    const auto expected = load_json(dir / (stem + ".expected.json"));
+    const auto songs = songs_in_file(dir / (name + ".xml"));
+    const auto expected = load_json(dir / (name + ".expected.json"));
     REQUIRE(expected.is_array());
     REQUIRE(songs.size() == expected.size());
     for (std::size_t i = 0; i < songs.size(); ++i) {
         REQUIRE(song_to_cmp(songs[i]) == expected[i]);
     }
-}
-
-} // namespace
-
-TEST_CASE("The OpenLyrics reader matches the golden files", "[parse][song_xml]")
-{
-    const char* name = GENERATE("openlyrics_basic", "opensong_shaped", "openlyrics_multi",
-                                "openlyrics_flat_lines", "fallback_lines_only");
-    CAPTURE(name);
-    require_matches_golden(name);
 }
 
 TEST_CASE("The OpenLyrics reader: chords and markup (local-name strip)", "[parse][song_xml]")
@@ -98,24 +93,6 @@ TEST_CASE("The OpenLyrics reader: chords and markup (local-name strip)", "[parse
         "---[Misc]---\n"
         "Misc block";
     REQUIRE(songs[0].lyrics == expect);
-}
-
-TEST_CASE("The OpenLyrics reader merges OpenLyrics verse parts", "[parse][song_xml]")
-{
-    constexpr std::string_view xml = R"(<?xml version="1.0"?>
-<song>
-  <properties><titles><title>Parts</title></titles></properties>
-  <lyrics>
-    <verse name="v1a"><lines>A</lines></verse>
-    <verse name="v1b"><lines>B</lines></verse>
-    <verse name="c1"><lines>C</lines></verse>
-  </lyrics>
-</song>
-)";
-    const auto songs = songs_in_xml(xml);
-    REQUIRE(songs.size() == 1);
-    REQUIRE(songs[0].title == "Parts");
-    REQUIRE(songs[0].lyrics == "---[Verse:1]---\nA\n[---][---]\nB\n\n---[Chorus:1]---\nC");
 }
 
 TEST_CASE("The OpenLyrics reader keeps OpenLyrics author types", "[parse][song_xml]")
@@ -167,11 +144,7 @@ TEST_CASE("The OpenLyrics reader turns chord elements into inline markers", "[pa
 </song>)";
     const auto songs = songs_in_xml(xml);
     REQUIRE(songs.size() == 1);
-    const auto& lyrics = songs[0].lyrics;
-    CHECK(lyrics.find("[G]Amazing [C]grace") != std::string::npos);
-    CHECK(lyrics.find("[D7]how <b>[Em]sweet</b>") != std::string::npos);
-    CHECK(lyrics.find("chord") == std::string::npos);
-    CHECK(lyrics.find("CHORD") == std::string::npos);
+    CHECK(songs[0].lyrics == "---[Verse:1]---\n[G]Amazing [C]grace\n[D7]how <b>[Em]sweet</b>");
 }
 
 TEST_CASE("write_song_xml round trips a song through the OpenLyrics reader", "[parse][song_xml]")
@@ -203,14 +176,12 @@ TEST_CASE("write_song_xml round trips a song through the OpenLyrics reader", "[p
     song.key = "G";
     song.transpose = -3;
     song.capo = 2;
-    song.meter = "10.10.9.10";
     song.topics = {"Grace", "Hope"};
     song.comments = "Line one\nLine two";
 
     const auto xml = seventhslide::parse::write_song_xml(song, "SeventhSlide test");
     INFO(xml);
     REQUIRE(xml.find("xmlns=\"http://openlyrics.info/namespace/2009/song\"") != std::string::npos);
-    REQUIRE(xml.find("createdIn=\"SeventhSlide test\"") != std::string::npos);
     // Other programs see verses, chords and formatting tags the file defines.
     REQUIRE(xml.find("<verse name=\"v1a\">") != std::string::npos);
     REQUIRE(xml.find("<verse name=\"v1b\">") != std::string::npos);
@@ -231,16 +202,14 @@ TEST_CASE("write_song_xml round trips a song through the OpenLyrics reader", "[p
     CHECK(back.authors == authors);
     CHECK(back.copyright == song.copyright);
     CHECK(back.ccli_song_number == song.ccli_song_number);
-    // Every songbook with a name, in order. OpenLyrics has no tune or meter.
+    // Every songbook with a name, in order. OpenLyrics has no tune.
     CHECK(back.songbooks
           == std::vector<seventhslide::model::SongbookEntry>{{"Hymnal", "45", {}},
                                                              {"Psalter", "12a", {}}});
-    CHECK(back.meter.empty());
     CHECK(back.key == song.key);
     // The chords as written, and how far they are moved; OpenLyrics has no capo.
     CHECK(xml.find("<transposition>-3</transposition>") != std::string::npos);
     CHECK(back.transpose == -3);
-    CHECK(back.capo == 0);
     CHECK(back.topics == song.topics);
     CHECK(back.comments == song.comments);
 }

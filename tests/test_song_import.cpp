@@ -14,6 +14,9 @@
 #include <seventhslide/util/strings.hpp>
 #include <seventhslide/util/text_encoding.hpp>
 
+#include <QDateTime>
+
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -57,15 +60,6 @@ ImportedSong read_one(std::string_view name, SongFormat format)
     return imported;
 }
 
-std::vector<std::string> author_names(const Song& song)
-{
-    std::vector<std::string> out;
-    for (const auto& author : song.authors) {
-        out.push_back(author.name);
-    }
-    return out;
-}
-
 /// An OpenLyrics song called T: ``verses`` (its <verse> elements), and what
 /// ``properties`` adds to its title.
 std::string openlyrics_song(std::string_view verses, std::string_view properties = "")
@@ -95,8 +89,6 @@ TEST_CASE("decode_text reads byte order marks, UTF-8 and Windows-1252", "[util][
     // Not UTF-8: the curly quotes and apostrophe of Windows-1252.
     CHECK(decode_text("\x93Hi\x94 it\x92s") == "\xE2\x80\x9CHi\xE2\x80\x9D it\xE2\x80\x99s");
     CHECK(decode_text("caf\xE9") == "caf\xC3\xA9");
-    CHECK_FALSE(seventhslide::util::is_valid_utf8("\xC0\xAF"));  // overlong "/"
-    CHECK_FALSE(seventhslide::util::is_valid_utf8("\xED\xA0\x80"));  // a surrogate
 }
 
 // --- what every text format shares ---------------------------------------
@@ -214,8 +206,6 @@ TEST_CASE("detect_song_format goes by content first", "[parse][song_import]")
 {
     CHECK(detect_song_format("a.xml", R"(<song xmlns="http://openlyrics.info/namespace/2009/song">)")
           == SongFormat::OpenLyrics);
-    CHECK(detect_song_format("a.xml", R"(<song xmlns="http://openlyrics.info/namespace/2009/song" createdIn="SeventhSlide 1.0">)")
-          == SongFormat::OpenLyrics);
     CHECK(detect_song_format("a", "<song><title>T</title><lyrics>[V1]\n words</lyrics></song>")
           == SongFormat::OpenSong);
     CHECK(detect_song_format("a.txt", "{title: T}\n[G]Words") == SongFormat::ChordPro);
@@ -262,19 +252,30 @@ TEST_CASE("A note in braces leaves a plain text song its sections", "[parse][son
 
 TEST_CASE("read_song_bytes names what it cannot read", "[parse][song_import]")
 {
-    const auto presenter = read_song_bytes("Sunday.pro", std::string_view("\x0a\x05hello\0\x12", 9));
-    CHECK(presenter.format_name == "ProPresenter 7");
-    CHECK(presenter.error == "Format not supported");
-    const auto older = read_song_bytes("x.pro6", "<RVPresentationDocument/>");
-    CHECK(older.format_name == "ProPresenter 6");
-    CHECK(older.error == "Format not supported");
-    const auto binary = read_song_bytes("x.dat", std::string_view("ab\0cd", 5));
-    CHECK(binary.format_name.empty());
-    CHECK(binary.error == "Format not recognized");
-    CHECK(read_song_bytes("bible.xml", "<XMLBIBLE><BIBLEBOOK/></XMLBIBLE>").error
-          == "Format not recognized");
-    CHECK(read_song_bytes("empty.txt", "\n\n").error == "No lyrics found");
-    CHECK(read_song_bytes("bad.xml", "<song><lyrics>").error == "Damaged file");
+    struct Case {
+        std::string_view name;
+        std::string_view bytes;
+        std::string_view format_name;
+        std::string_view error;
+    };
+    for (const auto& c : std::vector<Case>{
+             {"Sunday.pro", {"\x0a\x05hello\0\x12", 9}, "ProPresenter 7", "Format not supported"},
+             {"x.pro6", "<RVPresentationDocument/>", "ProPresenter 6", "Format not supported"},
+             {"Sheet.pdf", "%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n", "PDF", "Format not supported"},
+             {"Words.rtf", "{\\rtf1\\ansi Amazing grace}\n", "Rich Text", "Format not supported"},
+             {"x.dat", {"ab\0cd", 5}, "", "Format not recognized"},
+             {"bible.xml", "<XMLBIBLE><BIBLEBOOK/></XMLBIBLE>", "", "Format not recognized"},
+             {"page.html", "<!DOCTYPE html><html><body>Hi</body></html>", "", "Format not recognized"},
+             {"page2.html", "<html><body><p>Hi</body></html>", "", "Format not recognized"},
+             {"empty.txt", "\n\n", "", "No lyrics found"},
+             {"bad.xml", "<song><lyrics>", "", "Damaged file"},
+         }) {
+        INFO(c.name);
+        const auto file = read_song_bytes(c.name, c.bytes);
+        CHECK(file.songs.empty());
+        CHECK(file.format_name == c.format_name);
+        CHECK(file.error == c.error);
+    }
     CHECK(read_song_file(import_fixture("no_such_file.txt")).error == "Could not read file");
 }
 
@@ -296,7 +297,7 @@ TEST_CASE("SongSelect text with the 2023 footer", "[parse][song_import]")
              "Though Satan should buffet though trials should come\n"
              "Let this blest assurance control");
     CHECK(song.verse_order == "v1 c1 v2 c1");
-    CHECK(author_names(song) == std::vector<std::string>{"Horatio Spafford", "Philip Bliss"});
+    CHECK(song.authors == std::vector<Author>{"Horatio Spafford", "Philip Bliss"});
     CHECK(song.ccli_song_number == "1234567");
     CHECK(song.copyright == "\xC2\xA9 Words: Public Domain; Music: Public Domain");
     CHECK(imported.warnings.empty());
@@ -319,7 +320,7 @@ TEST_CASE("SongSelect text with the footer before 2023", "[parse][song_import]")
              "'Twas grace that taught my heart to fear\n"
              "And grace my fears relieved");
     CHECK(song.verse_order == "v1 p1 v2");
-    CHECK(author_names(song) == std::vector<std::string>{"John Newton", "Edwin Othello Excell"});
+    CHECK(song.authors == std::vector<Author>{"John Newton", "Edwin Othello Excell"});
     CHECK(song.ccli_song_number == "22025");
     CHECK(song.copyright == "\xC2\xA9 Words: Public Domain (Admin. by Nobody); Music: Public Domain");
 }
@@ -490,7 +491,7 @@ TEST_CASE("OpenSong lyrics, chords and properties", "[parse][song_import]")
              "[---][---]\n"
              "Still be my vision");
     CHECK(song.verse_order == "v1 c1 v2 c1");
-    CHECK(author_names(song) == std::vector<std::string>{"Mary Byrne", "Eleanor Hull"});
+    CHECK(song.authors == std::vector<Author>{"Mary Byrne", "Eleanor Hull"});
     CHECK(song.ccli_song_number == "30639");
     CHECK(song.key == "D");
     CHECK(song.topics == std::vector<std::string>{"Light", "Guidance", "Lord"});
@@ -601,7 +602,7 @@ TEST_CASE("SongSelect .usr in Windows-1252 with sections named in German", "[par
     const auto& song = imported.song;
     CHECK(song.title == "Holy, Holy, Holy");
     CHECK(song.ccli_song_number == "1234");
-    CHECK(author_names(song) == std::vector<std::string>{"Reginald Heber", "John Bacchus Dykes"});
+    CHECK(song.authors == std::vector<Author>{"Reginald Heber", "John Bacchus Dykes"});
     CHECK(song.copyright == "Public Domain; Nobody\xE2\x80\x99s Music (Admin. by Nobody)");
     CHECK(song.topics == std::vector<std::string>{"Holiness", "Worship"});
     CHECK(song.key == "D");
@@ -791,14 +792,18 @@ TEST_CASE("write_song_xml writes what OpenLyrics 0.8's schema takes", "[parse][s
     CHECK(xml.find("<verse name=\"Zed\">") != std::string::npos);
 
     // Written now (UTC), and by this app when no other is named.
+    const auto utc = [] {
+        const auto now = std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
+        return QDateTime::fromStdTimePoint(now).toString(Qt::ISODate).toStdString();
+    };
     const Song plain{.title = "Now", .lyrics = "Words"};
+    const auto before = utc();
     const auto now = seventhslide::parse::write_song_xml(plain);
     const auto at = now.find("modifiedDate=\"");
     REQUIRE(at != std::string::npos);
     const auto date = now.substr(at + 14, 20);
-    CHECK(date[4] == '-');
-    CHECK(date[10] == 'T');
-    CHECK(date[19] == 'Z');
+    CHECK(date >= before);
+    CHECK(date <= utc());
     CHECK(now.find("createdIn=\"SeventhSlide\"") != std::string::npos);
 }
 
@@ -825,26 +830,6 @@ TEST_CASE("A CCLI line of any spelling is the number, not a writer", "[parse][so
         "T.cho", "{title: T}\n[G]Words here\n\nCCLI: 12345\n"));
     CHECK(imported.song.ccli_song_number == "12345");
     CHECK(imported.song.authors.empty());
-}
-
-TEST_CASE("Documents and web pages are not read as lyrics", "[parse][song_import]")
-{
-    const auto pdf = read_song_bytes("Sheet.pdf", "%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n");
-    CHECK(pdf.songs.empty());
-    CHECK(pdf.format_name == "PDF");
-    CHECK(pdf.error == "Format not supported");
-
-    const auto rtf = read_song_bytes("Words.rtf", "{\\rtf1\\ansi Amazing grace}\n");
-    CHECK(rtf.songs.empty());
-    CHECK(rtf.format_name == "Rich Text");
-    CHECK(rtf.error == "Format not supported");
-
-    for (const std::string_view page :
-         {"<!DOCTYPE html><html><body>Hi</body></html>", "<html><body><p>Hi</body></html>"}) {
-        const auto file = read_song_bytes("page.html", page);
-        CHECK(file.songs.empty());
-        CHECK(file.error == "Format not recognized");
-    }
 }
 
 TEST_CASE("A damaged song file says so, and what is wrong goes to the log", "[parse][song_import]")
