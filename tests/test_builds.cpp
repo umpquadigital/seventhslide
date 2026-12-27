@@ -607,9 +607,7 @@ TEST_CASE("A video object paints its player's picture in its box", "[builds][vid
     QImage red = solid_image({16, 9}, Qt::red, QImage::Format_RGB32);
     seventhslide::render::SourceFrames sources{
         {seventhslide::scene::video_object_key("/static/videos/clip.mp4"), {red, {}}}};
-    seventhslide::render::SceneResources res;
-    res.source_frames = &sources;
-    const QImage shown = paint(res);
+    const QImage shown = paint({{.source_frames = &sources}});
     CHECK(shown.pixelColor(150, 50) == QColor(Qt::red));
     CHECK(seventhslide::render::frame_sources_of(frame).size() == 1);
 }

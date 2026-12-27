@@ -54,10 +54,9 @@ struct RenderedSong {
     auto frames = session.scene_frames();
     REQUIRE_FALSE(frames.empty());
     auto frame = std::move(frames.front());
-    seventhslide::render::SceneResources resources;
-    resources.faces = &measurer.faces();
     QImage image = seventhslide::render::render_scene_frame_image(
-        frame, frame.canvas_width, frame.canvas_height, QColor(Qt::black), resources);
+        frame, frame.canvas_width, frame.canvas_height, QColor(Qt::black),
+        {{.faces = &measurer.faces()}});
     return {std::move(frame), std::move(image)};
 }
 

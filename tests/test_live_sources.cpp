@@ -104,10 +104,8 @@ QImage keyed(const seventhslide::render::ScenePresentation& pres,
              const seventhslide::render::SourceFrames& frames,
              QSize size = {192, 108})
 {
-    seventhslide::render::SceneResources res;
-    res.source_frames = &frames;
     return seventhslide::render::render_scene_presentation_image(
-        pres, size.width(), size.height(), QColor(Qt::transparent), res);
+        pres, size.width(), size.height(), QColor(Qt::transparent), {{.source_frames = &frames}});
 }
 
 /// What every media theme of ``output`` has a live source show once its
@@ -166,8 +164,7 @@ TEST_CASE("A live source's picture fills the Video area, contained", "[live][ren
     auto frame = camera_frame("ndi:CAM");
     const QImage square = solid_image({100, 100}, Qt::green);
     const seventhslide::render::SourceFrames pictures{{"ndi:CAM", {square, {}}}};
-    seventhslide::render::SceneResources res;
-    res.source_frames = &pictures;
+    const seventhslide::render::SceneResources res{{.source_frames = &pictures}};
     const QImage out = seventhslide::render::render_scene_frame_image(frame, 192, 108,
                                                                       QColor(Qt::black), res);
     CHECK(out.pixelColor(144, 54) == QColor(Qt::green));

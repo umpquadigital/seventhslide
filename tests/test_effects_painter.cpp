@@ -289,7 +289,6 @@ namespace sc = seventhslide::scene;
 using seventhslide::render::EffectsCache;
 using seventhslide::render::EffectsLook;
 using seventhslide::render::ScenePresentation;
-using seventhslide::render::SceneResources;
 
 /// A shadow, a glow and a soft edge.
 Effects every_effect()
@@ -323,9 +322,6 @@ QImage video_painted(const ScenePresentation& pres, const QImage& picture, Effec
     const auto url = seventhslide::canvas::object_media_url(*pres.current->objects.front().object);
     REQUIRE(url);
     sources[sc::video_object_key(*url)].image = picture;
-    SceneResources res;
-    res.source_frames = &sources;
-    res.effects = kept;
     QImage target(size, QImage::Format_ARGB32_Premultiplied);
     target.setDevicePixelRatio(dpr);
     target.fill(Qt::black);
@@ -337,7 +333,8 @@ QImage video_painted(const ScenePresentation& pres, const QImage& picture, Effec
     const auto fit = seventhslide::render::fit_canvas(1920, 1080, static_cast<int>(logical.width()),
                                                       static_cast<int>(logical.height()));
     seventhslide::render::paint_scene_presentation(painter, pres, fit,
-                                                   QRectF(QPointF(0, 0), logical), res);
+                                                   QRectF(QPointF(0, 0), logical),
+                                                   {{.effects = kept, .source_frames = &sources}});
     painter.end();
     return target;
 }
@@ -596,12 +593,11 @@ TEST_CASE("An object's effects are made once for its fade, pixel for pixel as ea
         seventhslide::render::ElementRasterCache rasters;
         seventhslide::render::ElementRasterCache plain_rasters;
         const auto paint = [&](const ScenePresentation& pres, bool keep) {
-            SceneResources res;
-            res.cache = &images;
-            res.rasters = keep ? &rasters : &plain_rasters;
-            res.effects = keep ? &kept : nullptr;
             return seventhslide::render::render_scene_presentation_image(
-                pres, size.width(), size.height(), QColor(Qt::black), res);
+                pres, size.width(), size.height(), QColor(Qt::black),
+                {{.cache = &images,
+                  .rasters = keep ? &rasters : &plain_rasters,
+                  .effects = keep ? &kept : nullptr}});
         };
         std::uint64_t made = 0;
         for (const double progress : {0.1, 0.35, 0.5, 0.8, 0.95}) {

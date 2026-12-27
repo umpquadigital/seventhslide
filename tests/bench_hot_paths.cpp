@@ -384,8 +384,7 @@ TEST_CASE("bench: effects paint", "[.bench]")
     sc::SceneObject text{.z = 1, .id = "words", .text = words};
     frame.objects.push_back(text);
 
-    seventhslide::render::SceneResources res;
-    res.faces = &measurer.faces();
+    seventhslide::render::SceneResources res{{.faces = &measurer.faces()}};
     QImage target;
     const auto draw_once = [&] {
         seventhslide::render::ElementRasterCache fresh;
@@ -1423,12 +1422,8 @@ TEST_CASE("bench: effects per frame", "[.bench]")
     // As a presenter's compositor paints: one of each for its output.
     const auto resources = [&](seventhslide::render::ElementRasterCache& rasters,
                                seventhslide::render::EffectsCache& kept) {
-        seventhslide::render::SceneResources res;
-        res.cache = &images;
-        res.faces = &measurer.faces();
-        res.rasters = &rasters;
-        res.effects = &kept;
-        return res;
+        return seventhslide::render::SceneResources{
+            {.cache = &images, .faces = &measurer.faces(), .rasters = &rasters, .effects = &kept}};
     };
 
     const auto pictures = seventhslide::test::colored_pictures(QSize(1280, 720));
