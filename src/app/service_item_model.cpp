@@ -5,6 +5,7 @@
 
 #include "qml_ids.hpp"
 
+#include <seventhslide/json/read.hpp>
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/stack.hpp>
@@ -37,9 +38,8 @@ QVariant ServiceItemModel::data(const QModelIndex& index, int role) const
     const auto& item = *found;
     const auto row = static_cast<std::size_t>(index.row());
     switch (role) {
-    case TitleRole: {
+    case TitleRole:
         return QString::fromStdString(item.title());
-    }
     case ItemTypeRole:
         return QString::fromStdString(item.item_type);
     case ItemIndexRole:
@@ -49,13 +49,8 @@ QVariant ServiceItemModel::data(const QModelIndex& index, int role) const
     case SelectedRole: {
         // Blue marks what the focused stack is showing. Other stacks may be
         // live with other items, but they are not the one being driven.
-        // A row with no id cannot be matched to a stack, so it keeps the
-        // plain last-selected rule. A row sent once to a stack it does not
-        // plan to play on (dropped on that stack's tab) is not the
-        // rundown's: it is not marked there.
-        if (!item.item_id) {
-            return index.row() == session_.service_item_index();
-        }
+        // A row sent once to a stack it does not plan to play on (dropped on
+        // that stack's tab) is not the rundown's: it is not marked there.
         const auto& focused = session_.focused_stack();
         return item.item_id == focused.program.service_item_id()
                && session_.resolve_planned_stack(item.item_type, model::service_item_stack_id(item))
@@ -63,7 +58,7 @@ QVariant ServiceItemModel::data(const QModelIndex& index, int role) const
     }
     case CuedRole: {
         const auto& preview = session_.focused_stack().preview;
-        return item.item_id && preview && item.item_id == preview->service_item_id();
+        return preview && item.item_id == preview->service_item_id();
     }
     case SectionIdRole:
         return derived_matches_rows() ? qint64(derived_.section_ids[row]) : qint64(-1);
@@ -71,16 +66,12 @@ QVariant ServiceItemModel::data(const QModelIndex& index, int role) const
         return derived_matches_rows() ? derived_.display_numbers[row] : 0;
     case MediaFileRole:
     case MediaKindRole: {
-        const auto kind = item.item_type == model::k_item_type_image   ? std::optional(MediaKindQml::Image)
-                          : item.item_type == model::k_item_type_video ? std::optional(MediaKindQml::Video)
-                          : item.item_type == model::k_item_type_audio ? std::optional(MediaKindQml::Audio)
-                                                                       : std::nullopt;
-        const auto file = kind && item.data.is_object() ? item.data.find("filename") : item.data.end();
-        const bool named = kind && file != item.data.end() && file->is_string();
+        const auto kind = kind_of(item.kind());
+        const auto file = kind ? json::str_or(item.data, "filename") : std::string();
         if (role == MediaKindRole) {
-            return named ? static_cast<int>(*kind) : -1;
+            return kind && !file.empty() ? static_cast<int>(*kind) : -1;
         }
-        return named ? QString::fromStdString(file->get<std::string>()) : QString();
+        return QString::fromStdString(file);
     }
     case StackIdRole:
         return QString::fromStdString(model::service_item_stack_id(item));
@@ -126,6 +117,7 @@ void ServiceItemModel::rebuild_derived()
     derived_.item_ids.reserve(items.size());
     derived_.display_numbers.reserve(items.size());
     derived_.section_ids.reserve(items.size());
+    derived_.contents.reserve(items.size());
 
     int num = 0;
     // The divider over the row.
@@ -139,20 +131,7 @@ void ServiceItemModel::rebuild_derived()
         derived_.item_ids.push_back(id);
         derived_.display_numbers.push_back(divider ? 0 : ++num);
         derived_.section_ids.push_back(section);
-    }
-
-    // What each row shows, the stacks aside: the item, and what the rows
-    // around it make of it.
-    derived_.contents.reserve(items.size());
-    for (std::size_t row = 0; row < items.size(); ++row) {
-        const auto& item = items[row];
-        std::size_t h = std::hash<std::string>{}(item.item_type);
-        const auto mix = [&h](std::size_t v) { h ^= v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2); };
-        mix(std::hash<std::int64_t>{}(item.item_id.value_or(-1)));
-        mix(std::hash<nlohmann::json>{}(item.data));
-        mix(std::hash<int>{}(derived_.display_numbers[row]));
-        mix(std::hash<std::int64_t>{}(derived_.section_ids[row]));
-        derived_.contents.push_back(h);
+        derived_.contents.push_back(std::hash<nlohmann::json>{}(item.data));
     }
 }
 
@@ -177,7 +156,7 @@ void ServiceItemModel::announce_rows(const Derived& previous)
         const int rows = rowCount();
         const auto changed = [&](int row) {
             const auto at = static_cast<std::size_t>(row);
-            return at >= previous.contents.size() || previous.contents[at] != derived_.contents[at];
+            return previous.contents[at] != derived_.contents[at];
         };
         for (int first = 0; first < rows;) {
             const bool content = changed(first);

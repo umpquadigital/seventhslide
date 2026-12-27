@@ -92,11 +92,9 @@ TEST_CASE("SessionFacade service select updates selected role", "[app]")
 {
     MainFacade facade;
 
-    std::vector<ServiceItem> items;
-    items.push_back(make_song_item("First", "[V1]\nOne\nTwo"));
-    items.push_back(make_song_item("Second", "[V1]\nThree\nFour"));
-
-    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(
+        1, seventhslide::test::memory_rows({seventhslide::test::song_item_on_stack(1, "First", "main"),
+                                            seventhslide::test::song_item_on_stack(2, "Second", "main")}));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 2);
     REQUIRE(facade.library_show().live()->service_item_index() == -1);
 
