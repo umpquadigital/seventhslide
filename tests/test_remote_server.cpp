@@ -55,8 +55,10 @@ using seventhslide::test::wait_until;
 constexpr std::chrono::milliseconds k_auth_wait{500};
 
 using seventhslide::library::ApiToken;
+using Config = RemoteServer::Config;
 
-struct Fixture {
+/// A server that listens.
+struct Listening {
     FakeBridge bridge;
     RemoteServer server{
         bridge,
@@ -71,6 +73,14 @@ struct Fixture {
     std::vector<std::string> used;
     /// Tokens made, so each has an id and a secret of its own.
     int made = 0;
+
+    explicit Listening(const Config& cfg) { REQUIRE(start(cfg)); }
+
+    explicit Listening(const QString& pin = {},
+                       std::chrono::seconds token_ttl = seventhslide::remote::Auth::k_token_ttl)
+        : Listening(Config{.pin = pin, .token_ttl = token_ttl, .limits = {.auth_wait = k_auth_wait}})
+    {
+    }
 
     /// Make a token named ``name`` that may do ``scopes`` and ``read``: its
     /// secret.
@@ -93,13 +103,7 @@ struct Fixture {
         server.token_revoked(id);
     }
 
-    bool listen(const QString& pin = {},
-                std::chrono::seconds token_ttl = seventhslide::remote::Auth::k_token_ttl)
-    {
-        return start({.pin = pin, .token_ttl = token_ttl, .limits = {.auth_wait = k_auth_wait}});
-    }
-
-    bool start(RemoteServer::Config cfg)
+    bool start(Config cfg)
     {
         cfg.port = 0;  // ask the OS for a free port
         return server.start(cfg);
@@ -108,15 +112,6 @@ struct Fixture {
     [[nodiscard]] QString base() const
     {
         return QStringLiteral("http://127.0.0.1:%1").arg(server.port());
-    }
-};
-
-/// A Fixture that listens.
-struct Listening : Fixture {
-    explicit Listening(const QString& pin = {},
-                       std::chrono::seconds token_ttl = seventhslide::remote::Auth::k_token_ttl)
-    {
-        REQUIRE(listen(pin, token_ttl));
     }
 };
 
@@ -174,7 +169,7 @@ Answer post(const QString& url, const QByteArray& body, const Headers& headers =
 }
 
 /// Sign a device in with ``pin``: its cookie, as it sends it back.
-QByteArray sign_in(Fixture& fx, const QString& pin)
+QByteArray sign_in(Listening& fx, const QString& pin)
 {
     const Answer answer =
         post(fx.base() + "/api/v1/sign-in", R"({"pin":")" + pin.toUtf8() + R"("})");
@@ -294,7 +289,7 @@ struct Client {
 
 /// What opens ``fx``'s WebSocket, sending ``headers``, with ``query`` on its
 /// address.
-QNetworkRequest socket_request(Fixture& fx, const Headers& headers = {}, const QString& query = {})
+QNetworkRequest socket_request(Listening& fx, const Headers& headers = {}, const QString& query = {})
 {
     return with_headers(
         QNetworkRequest{QUrl(
@@ -304,7 +299,7 @@ QNetworkRequest socket_request(Fixture& fx, const Headers& headers = {}, const Q
 
 /// Open ``client``, signed in with ``pin`` on ``fx``, and wait until it is
 /// greeted; the cookie it signed in by.
-QByteArray open_signed_in(Fixture& fx, Client& client, const QString& pin)
+QByteArray open_signed_in(Listening& fx, Client& client, const QString& pin)
 {
     const QByteArray cookie = sign_in(fx, pin);
     REQUIRE(client.open(socket_request(fx, {{"Cookie", cookie}})));
@@ -448,9 +443,8 @@ TEST_CASE("RemoteServer: a client gets hello then a full snapshot", "[remote]")
 
 TEST_CASE("RemoteServer: a page from another site cannot open the socket", "[remote]")
 {
-    Fixture fx;
     // No token is coming.
-    REQUIRE(fx.start({.limits = {.auth_wait = std::chrono::milliseconds(50)}}));
+    Listening fx{Config{.limits = {.auth_wait = std::chrono::milliseconds(50)}}};
 
     // A browser names the page that opens a socket; with no PIN, a page from
     // anywhere could otherwise drive the console. It is let in only to send
@@ -503,8 +497,7 @@ TEST_CASE("RemoteServer: a command reaches the bridge and a patch comes back", "
 TEST_CASE("RemoteServer: a refused command, a read, a library change and a level bring no patch",
           "[remote]")
 {
-    Fixture fx;
-    REQUIRE(fx.listen());
+    Listening fx;
     Client program;
     REQUIRE(program.open(socket_request(fx, bearer(fx.make_token({"control", "library"})))));
 
@@ -1026,8 +1019,7 @@ TEST_CASE("RemoteServer: a command over HTTP runs on the console's tab and moves
 TEST_CASE("RemoteServer: the state over HTTP is what a snapshot holds, of the stack asked for",
           "[remote]")
 {
-    Fixture fx;
-    REQUIRE(fx.start({.limits = {.state_reads_per_second = 100}}));
+    Listening fx{Config{.limits = {.state_reads_per_second = 100}}};
     const QString state = fx.base() + "/api/v1/state";
     const Headers program = bearer(fx.make_token({}));
     const auto read = [&program](const QString& url) { return get(url, program); };
@@ -1331,7 +1323,7 @@ QByteArray client_frame(char first, const QByteArray& payload)
 
 /// ``raw`` connected to ``fx``'s WebSocket and past its handshake, with what
 /// the server sends from then on gathered in ``in``.
-void open_raw(QTcpSocket& raw, QByteArray& in, Fixture& fx)
+void open_raw(QTcpSocket& raw, QByteArray& in, Listening& fx)
 {
     raw.connectToHost(QHostAddress::LocalHost, fx.server.port());
     REQUIRE(raw.waitForConnected(4000));
@@ -1405,10 +1397,7 @@ TEST_CASE("RemoteServer: a socket that answers no pings is closed", "[remote][li
 {
     // As a phone that went to sleep or left the network: its connection
     // is still open, and nothing comes back on it.
-    Fixture fx;
-    RemoteServer::Config cfg;
-    cfg.limits.ping_interval = std::chrono::milliseconds(300);
-    REQUIRE(fx.start(cfg));
+    Listening fx{Config{.limits = {.ping_interval = std::chrono::milliseconds(300)}}};
     QTcpSocket raw;
     QByteArray in;
     open_raw(raw, in, fx);
@@ -1418,14 +1407,13 @@ TEST_CASE("RemoteServer: a socket that answers no pings is closed", "[remote][li
     const auto frames = frames_in(in);
     CHECK(std::count_if(frames.begin(), frames.end(),
                         [](const ServerFrame& f) { return f.opcode == 0x9; })
-          == cfg.limits.unanswered_pings);
+          == RemoteServer::Limits{}.unanswered_pings);
 }
 
 TEST_CASE("RemoteServer: a socket that answers pings stays, and hears a tick each time",
           "[remote][limits]")
 {
-    Fixture fx;
-    REQUIRE(fx.start({.limits = {.ping_interval = std::chrono::milliseconds(300)}}));
+    Listening fx{Config{.limits = {.ping_interval = std::chrono::milliseconds(300)}}};
     // A QWebSocket answers pings by itself, as a browser does.
     Client client{socket_request(fx)};
     REQUIRE(wait_until([&client] { return client.count("tick") >= 5; }));
@@ -1518,8 +1506,7 @@ TEST_CASE("Listener: a connection sends what it has without waiting for an ackno
 TEST_CASE("RemoteServer: past the connections it takes, one more is closed as it opens",
           "[remote][limits]")
 {
-    Fixture fx;
-    REQUIRE(fx.start({.limits = {.http = {.connections = 3, .connections_per_address = 8}}}));
+    Listening fx{Config{.limits = {.http = {.connections = 3, .connections_per_address = 8}}}};
 
     std::vector<std::unique_ptr<QTcpSocket>> held;
     for (int i = 0; i < 3; ++i) {
@@ -1548,8 +1535,7 @@ TEST_CASE("RemoteServer: one address holds only its share of the connections", "
     // Every computer has two loopback addresses that are two addresses to
     // the server: 127.0.0.1 and ::1.
     {
-        Fixture fx;
-        REQUIRE(fx.start({.limits = {.http = {.connections = 10, .connections_per_address = 2}}}));
+        Listening fx{Config{.limits = {.http = {.connections = 10, .connections_per_address = 2}}}};
         QTcpSocket first;
         QTcpSocket second;
         QTcpSocket third;
@@ -1569,8 +1555,7 @@ TEST_CASE("RemoteServer: one address holds only its share of the connections", "
     {
         // When all are taken, the address holding the most gives up its
         // oldest to one holding fewer.
-        Fixture fx;
-        REQUIRE(fx.start({.limits = {.http = {.connections = 3, .connections_per_address = 3}}}));
+        Listening fx{Config{.limits = {.http = {.connections = 3, .connections_per_address = 3}}}};
         std::vector<std::unique_ptr<QTcpSocket>> held;
         for (int i = 0; i < 3; ++i) {
             held.push_back(std::make_unique<QTcpSocket>());
@@ -1589,8 +1574,7 @@ TEST_CASE("RemoteServer: one address holds only its share of the connections", "
 TEST_CASE("RemoteServer: a request larger than it takes is not read, and is cut off",
           "[remote][limits]")
 {
-    Fixture fx;
-    REQUIRE(fx.start({.limits = {.http = {.answer_within = std::chrono::seconds(5)}}}));
+    Listening fx{Config{.limits = {.http = {.answer_within = std::chrono::seconds(5)}}}};
 
     QTcpSocket raw;
     REQUIRE(connect_raw(raw, fx.server.port()));
@@ -1631,8 +1615,7 @@ TEST_CASE("RemoteServer: a request larger than it takes is not read, and is cut 
 
 TEST_CASE("RemoteServer: one address reads the state only so often", "[remote][limits]")
 {
-    Fixture fx;
-    REQUIRE(fx.start({.limits = {.state_reads_per_second = 2}}));
+    Listening fx{Config{.limits = {.state_reads_per_second = 2}}};
     const QString url = fx.base() + "/api/v1/state/show";
     const QByteArray secret = fx.make_token({});
 
@@ -1672,8 +1655,7 @@ TEST_CASE("RemoteServer: one address reads the state only so often", "[remote][l
 
 TEST_CASE("RemoteServer: a resync is a read of the state, and as limited", "[remote][limits]")
 {
-    Fixture fx;
-    REQUIRE(fx.start({.limits = {.state_reads_per_second = 2}}));
+    Listening fx{Config{.limits = {.state_reads_per_second = 2}}};
     Client phone{socket_request(fx)};
     phone.received.clear();
 
@@ -1691,8 +1673,7 @@ TEST_CASE("RemoteServer: a resync is a read of the state, and as limited", "[rem
 
 TEST_CASE("RemoteServer: a connection that sends nothing is closed", "[remote][limits]")
 {
-    Fixture fx;
-    REQUIRE(fx.start({.limits = {.http = {.answer_within = std::chrono::seconds(1)}}}));
+    Listening fx{Config{.limits = {.http = {.answer_within = std::chrono::seconds(1)}}}};
     QTcpSocket raw;
     REQUIRE(connect_raw(raw, fx.server.port()));
     QElapsedTimer clock;
@@ -1704,8 +1685,7 @@ TEST_CASE("RemoteServer: a connection that sends nothing is closed", "[remote][l
 TEST_CASE("RemoteServer: a connection answered in time is kept for its next request",
           "[remote][limits]")
 {
-    Fixture fx;
-    REQUIRE(fx.start({.limits = {.http = {.answer_within = std::chrono::seconds(2)}}}));
+    Listening fx{Config{.limits = {.http = {.answer_within = std::chrono::seconds(2)}}}};
     QTcpSocket raw;
     REQUIRE(connect_raw(raw, fx.server.port()));
     // Each answer gives the connection its time again: four requests over
@@ -1721,8 +1701,7 @@ TEST_CASE("RemoteServer: a connection answered in time is kept for its next requ
 
 TEST_CASE("RemoteServer: a WebSocket is not closed for sending no request", "[remote][limits]")
 {
-    Fixture fx;
-    REQUIRE(fx.start({.limits = {.http = {.answer_within = std::chrono::milliseconds(500)}}}));
+    Listening fx{Config{.limits = {.http = {.answer_within = std::chrono::milliseconds(500)}}}};
     Client client{socket_request(fx)};
     // Several times the time an HTTP connection has.
     run_events_for(2000);
@@ -1733,12 +1712,11 @@ TEST_CASE("RemoteServer: a WebSocket is not closed for sending no request", "[re
 TEST_CASE("RemoteServer: past the sockets it takes, one more is closed as it opens",
           "[remote][limits]")
 {
-    Fixture fx;
     int total = 3;
     int per_address = 3;
     SECTION("from everyone") { per_address = 8; }
     SECTION("from one address") { total = 32; }
-    REQUIRE(fx.start({.limits = {.sockets = total, .sockets_per_address = per_address}}));
+    Listening fx{Config{.limits = {.sockets = total, .sockets_per_address = per_address}}};
 
     const QNetworkRequest request = socket_request(fx);
     std::vector<std::unique_ptr<QWebSocket>> sockets;
@@ -1787,7 +1765,7 @@ struct PendingGet {
 };
 
 /// GET ``path``, with its number, ``count`` times at once: each is served.
-void require_served(const Fixture& fx, const QString& path, int count)
+void require_served(const Listening& fx, const QString& path, int count)
 {
     std::deque<PendingGet> gets;
     for (int i = 0; i < count; ++i) {
@@ -1876,7 +1854,7 @@ TEST_CASE("RemoteServer stops cleanly with a thumbnail encode in flight", "[remo
         run_events_for(200);
     }
 
-    REQUIRE(fx.listen());
+    REQUIRE(fx.start({}));
     const Answer afresh = get(fx.base() + "/api/v1/thumbs/output/Main?width=320&revision=9");
     CHECK(afresh.body == "encoded-pixels");
     CHECK(afresh.status == 200);
@@ -1886,9 +1864,8 @@ TEST_CASE("RemoteServer stops cleanly with a thumbnail encode in flight", "[remo
 TEST_CASE("RemoteServer draws a burst of new thumbnails at once and the rest in turn",
           "[remote][thumbs]")
 {
-    Fixture fx;
+    Listening fx{Config{.render_burst = 2, .render_interval = std::chrono::milliseconds(100)}};
     fx.bridge.thumbs = ready_thumb;
-    REQUIRE(fx.start({.render_burst = 2, .render_interval = std::chrono::milliseconds(100)}));
 
     QElapsedTimer clock;
     clock.start();
@@ -1902,10 +1879,9 @@ TEST_CASE("RemoteServer draws a burst of new thumbnails at once and the rest in 
 TEST_CASE("RemoteServer draws no new revision past its budget, and answers 503 past the queue",
           "[remote][thumbs]")
 {
-    Fixture fx;
+    Listening fx{Config{.render_burst = 1, .render_interval = std::chrono::hours(1),
+                        .max_waiting_renders = 2}};
     fx.bridge.thumbs = ready_thumb;
-    REQUIRE(fx.start({.render_burst = 1, .render_interval = std::chrono::hours(1),
-                      .max_waiting_renders = 2}));
 
     const auto url = [&fx](int r) {
         return fx.base() + QStringLiteral("/api/v1/thumbs/freeform/a7?width=320&revision=%1").arg(r);
@@ -1946,12 +1922,11 @@ TEST_CASE("RemoteServer draws no new revision past its budget, and answers 503 p
 TEST_CASE("RemoteServer draws waiting thumbnails first asked first drawn", "[remote][thumbs]")
 {
     std::vector<int> drawn;
-    Fixture fx;
+    Listening fx{Config{.render_burst = 1, .render_interval = std::chrono::seconds(1)}};
     fx.bridge.thumbs = [&drawn](const ThumbRequest& r) {
         drawn.push_back(r.slide_index);
         return ready_thumb(r);
     };
-    REQUIRE(fx.start({.render_burst = 1, .render_interval = std::chrono::seconds(1)}));
 
     const auto slide = [&fx](int i) {
         return std::make_unique<PendingGet>(
@@ -1976,9 +1951,8 @@ TEST_CASE("RemoteServer serves a large deck's gallery of new thumbnails, none tu
     // A tablet showing a deck of 120 slides asks for them all at once, each
     // on a connection of its own here, so all wait together. macOS keeps no
     // more than 128 waiting to be taken, whatever the listener asks for.
-    Fixture fx;
+    Listening fx{Config{.limits = {.http = {.connections = 200, .connections_per_address = 200}}}};
     fx.bridge.thumbs = ready_thumb;
-    REQUIRE(fx.start({.limits = {.http = {.connections = 200, .connections_per_address = 200}}}));
 
     require_served(fx, QStringLiteral("/api/v1/thumbs/output/Main?width=320&slide=%1&revision=1"),
                    120);
@@ -1991,7 +1965,7 @@ TEST_CASE("RemoteServer answers a waiting thumbnail the bridge cannot draw",
     // Slide 1's render throws (500) and slide 2 has no thumbnail (404), both
     // drawn after waiting their turn behind slide 0. Neither answer is kept:
     // asked again, each is drawn again.
-    Fixture fx;
+    Listening fx{Config{.render_burst = 1, .render_interval = std::chrono::milliseconds(500)}};
     bool fail = true;
     fx.bridge.thumbs = [&fail](const ThumbRequest& r) -> PendingThumb {
         if (fail && r.slide_index == 1) {
@@ -2002,7 +1976,6 @@ TEST_CASE("RemoteServer answers a waiting thumbnail the bridge cannot draw",
         }
         return ready_thumb(r);
     };
-    REQUIRE(fx.start({.render_burst = 1, .render_interval = std::chrono::milliseconds(500)}));
 
     const auto url = [&fx](int i) {
         return fx.base() + QStringLiteral("/api/v1/thumbs/output/Main?width=320&slide=%1&revision=1").arg(i);
@@ -2025,10 +1998,9 @@ TEST_CASE("RemoteServer answers a waiting thumbnail the bridge cannot draw",
 TEST_CASE("RemoteServer: a thumbnail drawn past the time to send a request is still answered",
           "[remote][limits]")
 {
-    Fixture fx;
+    Listening fx{Config{.limits = {.http = {.answer_within = std::chrono::seconds(1)}}}};
     HeldEncode held;
     fx.bridge.thumbs = [&held](const ThumbRequest&) { return held.pending(); };
-    REQUIRE(fx.start({.limits = {.http = {.answer_within = std::chrono::seconds(1)}}}));
 
     PendingGet get(fx.base() + "/api/v1/thumbs/output/main?width=160&revision=held");
     REQUIRE(wait_until([&held] { return held.runs == 1; }));
@@ -2187,7 +2159,7 @@ TEST_CASE("RemoteServer: a part answered after the server stopped answers no one
         fx.bridge.parts[0].answer(CommandResult::good());
     }
     // One whose client left meanwhile is answered all the same.
-    REQUIRE(fx.listen());
+    REQUIRE(fx.start({}));
     {
         QNetworkAccessManager nam;
         begin(nam);
@@ -2200,9 +2172,8 @@ TEST_CASE("RemoteServer: a part answered after the server stopped answers no one
 
 TEST_CASE("RemoteServer: a browser may ask before it sends a program's request", "[remote][tokens]")
 {
-    Fixture fx;
     // Answered with the web remote off all the same: tokens work then too.
-    REQUIRE(fx.start({.web_remote = false}));
+    Listening fx{Config{.web_remote = false}};
 
     // A browser asks with no token, from the page that will send it, which
     // may have any name for this computer.
@@ -2520,18 +2491,17 @@ TEST_CASE("RemoteServer: turning the web remote off ends every sign-in", "[remot
 TEST_CASE("RemoteServer: only so many sockets wait for a token, and none is a client",
           "[remote][limits]")
 {
-    Fixture fx;
     int total = 2;
     int per_sender = 2;
     SECTION("from everyone") { per_sender = 8; }
     SECTION("from one sender") { total = 8; }
     // So many unanswered pings that no client is dropped on a slow machine.
-    REQUIRE(fx.start({.limits = {.sockets = 1,
-                                 .ping_interval = std::chrono::milliseconds(100),
-                                 .unanswered_pings = 1000,
-                                 .auth_wait = std::chrono::minutes(5),
-                                 .waiting_sockets = total,
-                                 .waiting_sockets_per_sender = per_sender}}));
+    Listening fx{Config{.limits = {.sockets = 1,
+                                   .ping_interval = std::chrono::milliseconds(100),
+                                   .unanswered_pings = 1000,
+                                   .auth_wait = std::chrono::minutes(5),
+                                   .waiting_sockets = total,
+                                   .waiting_sockets_per_sender = per_sender}}};
     const QByteArray secret = fx.make_token();
 
     std::vector<std::unique_ptr<Client>> waiting;
@@ -2562,7 +2532,7 @@ namespace {
 
 /// Whatever ``fx`` has to send now is on its way to every client; once
 /// ``client`` has the ack of what it sends next, it has all of it.
-void sent_before_next(Fixture& fx, Client& client)
+void sent_before_next(Listening& fx, Client& client)
 {
     fx.server.flush_now();
     REQUIRE(client.run("tab.select", {{"stack", "console"}}).at("ok") == true);
