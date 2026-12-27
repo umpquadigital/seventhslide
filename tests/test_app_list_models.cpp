@@ -125,9 +125,11 @@ TEST_CASE("LineMapModel: isVisible marks other lines on the live slide", "[app][
 
     // The cursor's own row is current, and so not marked visible.
     CHECK(cell(*map, 0, LineMapModel::IsCurrentRole).toBool());
+    CHECK_FALSE(cell(*map, 1, LineMapModel::IsCurrentRole).toBool());
     CHECK(visible() == std::vector<bool>{false, true, false, false});
 
     REQUIRE(facade.library_show().program()->nextSlide());
+    CHECK_FALSE(cell(*map, 0, LineMapModel::IsCurrentRole).toBool());
     CHECK(cell(*map, 2, LineMapModel::IsCurrentRole).toBool());
     CHECK(visible() == std::vector<bool>{false, false, false, true});
 }
