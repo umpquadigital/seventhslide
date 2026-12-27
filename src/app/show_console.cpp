@@ -25,7 +25,7 @@
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 
-#include <algorithm>
+#include <optional>
 #include <utility>
 
 namespace seventhslide::app {
@@ -110,10 +110,8 @@ void ShowConsole::wire_controllers()
     connect(this, &ShowConsole::sessionChanged, sections_.get(), &SectionController::follow);
     connect(stack_ctl_.get(), &StackController::autoAdvanceChanged, sections_.get(),
             &SectionController::follow);
-    // A take traded a stack's sides; after_mutation says so for the focused
-    // stack's, once the console has its focus (see focusedSidesSwapping).
     connect(stack_ctl_.get(), &StackController::sidesSwapped, this,
-            [this](const QString& stack_id) { swapped_stacks_.push_back(stack_id.toStdString()); });
+            [this](const QString& stack_id) { swapped_stack_ = stack_id.toStdString(); });
     connect(&engine_, &ShowEngine::outputHostChanged, this, &ShowConsole::hand_out_output_host);
     auto& playback = engine_.playback();
     connect(&playback, &PlaybackController::previewChanged, this,
@@ -167,7 +165,7 @@ void ShowConsole::wire_controllers()
     // reads them.
     connect(stack_ctl_.get(), &StackController::focusedStackChanged, this, [this]() {
         for (auto* side : sides()) {
-            side->reload_lines();
+            side->lines()->reload();
         }
         rundown_->items()->notify_selection_changed();
         emit focusedStackChanged();
@@ -234,7 +232,7 @@ void ShowConsole::leave_view()
         after_mutation(scope.rebuild);
     } else if (swapped) {
         for (auto* side : sides()) {
-            side->reload_lines();
+            side->lines()->reload();
         }
         rundown_->items()->notify_selection_changed();
         stack_ctl_->refresh_state();
@@ -276,12 +274,8 @@ void ShowConsole::after_mutation(bool rebuild_models)
         return;
     }
     // Before anything reloads: the views on the focused stack's sides still
-    // stand as they did. Taken twice in one change (no command does that),
-    // each side is back as it was, so nothing trades and the reset only puts
-    // each list on its line.
-    const auto takes = std::ranges::count(swapped_stacks_, engine_.session().focused_stack_id());
-    swapped_stacks_.clear();
-    if (takes % 2 == 1) {
+    // stand as they did.
+    if (std::exchange(swapped_stack_, std::nullopt) == engine_.session().focused_stack_id()) {
         emit focusedSidesSwapping();
     }
     engine_.follow_live();
@@ -289,7 +283,7 @@ void ShowConsole::after_mutation(bool rebuild_models)
     if (rebuild_models) {
         rundown_->items()->reload();
         for (auto* side : sides()) {
-            side->reload_lines();
+            side->lines()->reload();
         }
         // An output added, removed, renamed or switched on or off: refresh
         // the host's names and which outputs the output strip shows open.
@@ -301,7 +295,7 @@ void ShowConsole::after_mutation(bool rebuild_models)
         outputs_model_->notify_rows_changed();
         outputs_on_model_->notify_rows_changed();
         for (auto* side : sides()) {
-            side->notify_lines_moved();
+            side->lines()->notify_rows_changed();
         }
     }
     // An output's canvas can change without the rows doing so.

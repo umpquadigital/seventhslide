@@ -35,7 +35,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <vector>
 
 // The controllers are held by pointer, so this header names them only; moc
 // still needs each one to register the properties below.
@@ -300,9 +299,9 @@ private:
         bool rebuild = false;
     };
     std::optional<ViewScope> view_scope_;
-    /// The stacks a take traded the sides of (once per take) since
-    /// after_mutation last announced; it says so for the focused one's.
-    std::vector<std::string> swapped_stacks_;
+    /// The stack a take traded the sides of since after_mutation last
+    /// announced.
+    std::optional<std::string> swapped_stack_;
 };
 
 }  // namespace seventhslide::app

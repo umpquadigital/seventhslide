@@ -8,8 +8,6 @@
 
 #include <QUrl>
 
-#include <exception>
-
 namespace seventhslide::app {
 
 int side_line(const session::StackRuntime& st)
@@ -200,32 +198,18 @@ bool SideView::mediaPause()
 }
 
 bool SideView::mediaSeek(double position_sec)
-try {
-    auto* st = runtime_mut();
-    if (st == nullptr || !st->media_seek(position_sec)) {
-        return false;
-    }
+{
+    const auto seek = [&] {
+        auto* st = runtime_mut();
+        return st != nullptr && st->media_seek(position_sec);
+    };
     // A scrub: nothing goes live, but the picture held there is drawn again.
-    emit sought();
-    return true;
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
-    return false;
+    return guarded_change(*this, __func__, seek, [this] { emit sought(); });
 }
 
 bool SideView::mediaRestart()
 {
     return act(__func__, [](session::StackRuntime& st) { return st.media_restart(); });
-}
-
-void SideView::reload_lines()
-{
-    lines_->reload();
-}
-
-void SideView::notify_lines_moved()
-{
-    lines_->notify_rows_changed();
 }
 
 // --- the web page ---

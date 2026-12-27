@@ -90,7 +90,6 @@ public:
     SideView(session::Session& session, session::StackSide side, WebSources& web, LiveSources& live,
              QObject* parent = nullptr);
 
-    [[nodiscard]] session::StackSide side() const noexcept { return side_; }
     [[nodiscard]] bool preview() const noexcept { return side_ == session::StackSide::Preview; }
     [[nodiscard]] bool occupied() const;
     /// The runtime it shows: ``side`` of the focused stack (under the web
@@ -156,10 +155,6 @@ public:
     /// there would: Previous comes back from it. Returns why it refused, or
     /// an empty string.
     Q_INVOKABLE QString webGoTo(const QString& text);
-
-    /// The side's slides changed: list them again, or only what moved.
-    void reload_lines();
-    void notify_lines_moved();
 
 signals:
     /// The application's signals of these names, forwarded: the properties

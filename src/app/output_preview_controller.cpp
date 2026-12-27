@@ -72,7 +72,7 @@ QString OutputPreviewController::slideThumbUrl(SideView* view,
     if (view == nullptr || slide_index < 0 || primary == nullptr) {
         return {};
     }
-    const bool preview = view->side() == session::StackSide::Preview;
+    const bool preview = view->preview();
     const QString id = QString::fromUtf8(QUrl::toPercentEncoding(QString::fromStdString(primary->id)));
     // Keyed by the build rather than the per-action preview revision: a built
     // slide renders the same until the build changes, so navigation, blank and
