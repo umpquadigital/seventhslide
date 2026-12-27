@@ -82,7 +82,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(CMAKE_AUTOMOC ON)
 
-# Export compile commands for IDEs / clangd.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(SEVENTHSLIDE_BUILD_TESTS "Build Catch2 unit tests" ON)
@@ -340,11 +339,8 @@ include(\"${CMAKE_SOURCE_DIR}/packaging/linux/deploy_qt.cmake\")
             DESTINATION /usr/share/polkit-1/rules.d)
         install(FILES "${_ss_signage}/labwc/rc.xml"
             DESTINATION /usr/share/seventhslide/signage/labwc)
-        # And the server's unit, off until a computer is set up as a server
-        # (docs/SERVER.md), in a slice of its own that puts it behind a
-        # signage machine's playback on the same computer. Every install
-        # restarts it when it runs (packaging/linux/debian/postinst,
-        # packaging/linux/rpm/posttrans).
+        # And the server's unit and its slice, off until a computer is set
+        # up as a server (docs/SERVER.md).
         install(FILES
             "${CMAKE_SOURCE_DIR}/packaging/server/seventhslide-server.service"
             "${CMAKE_SOURCE_DIR}/packaging/server/seventhslide.slice"

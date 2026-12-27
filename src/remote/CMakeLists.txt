@@ -1,10 +1,3 @@
-# seventhslide_remote - LAN web remote transport.
-#
-# Rules:
-#   - No Qt Quick, and no dependency on src/app. The only operator surface this
-#     library may touch is IRemoteBridge, which src/app implements.
-#   - Core stays HTTP-free (see src/core/CMakeLists.txt); all serving lives here.
-
 add_library(seventhslide_remote STATIC
     remote_bridge.cpp
     remote_protocol.cpp

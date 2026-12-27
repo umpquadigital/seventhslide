@@ -1,5 +1,3 @@
-# seventhslide - Qt/QML operator application.
-
 # Everything but main(): the operator application as a library, so the tests
 # link the same objects the app runs instead of compiling them a second time.
 set(SEVENTHSLIDE_APP_SOURCES
@@ -431,7 +429,6 @@ seventhslide_windows_executable(seventhslide ICON "${SEVENTHSLIDE_ICON_ICO}")
 # (camera, microphone, local network) - see packaging/macos/Info.plist.in.
 if(APPLE)
     set_target_properties(seventhslide PROPERTIES
-        # SeventhSlide.app, as Finder and the Dock show it.
         OUTPUT_NAME "SeventhSlide"
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/packaging/macos/Info.plist.in"
         MACOSX_BUNDLE_GUI_IDENTIFIER "com.seventhslide.app"
@@ -443,14 +440,10 @@ if(APPLE)
 
     # `cmake --build build --target macos_app`: a SeventhSlide.app that runs
     # on a Mac without Homebrew, and a disk image of it, in build/deploy.
-    # macdeployqt copies in Qt (its QML modules, its plugins: the TLS backend
-    # sync needs among them) and every Homebrew library (OpenSSL, mpv,
-    # FFmpeg); finish_bundle.sh lets WebEngine's helper find the copies, drops
-    # plugins of modules the app does not use, which came without their
-    # frameworks, and checks that the QML modules of web pages came. Not
-    # signed with a Developer ID, so not notarized: the copy changes the
-    # binaries, and an Apple Silicon Mac runs only signed code, so it is
-    # signed ad hoc (no identity). See docs/BUILDING.md, "macOS".
+    # macdeployqt copies in Qt and every Homebrew library; finish_bundle.sh
+    # mends what it leaves. The copy changes the binaries, and an Apple
+    # Silicon Mac runs only signed code, so it is signed ad hoc (no
+    # Developer ID). See docs/BUILDING.md, "macOS".
     get_target_property(_ss_qmake Qt6::qmake IMPORTED_LOCATION)
     get_filename_component(_ss_qt_bin "${_ss_qmake}" DIRECTORY)
     find_program(SEVENTHSLIDE_MACDEPLOYQT macdeployqt HINTS "${_ss_qt_bin}")

@@ -126,8 +126,6 @@ function(seventhslide_add_tests name)
         DL_PATHS ${SEVENTHSLIDE_TEST_DLL_PATHS} PROPERTIES LABELS ${name})
 endfunction()
 
-# util, model, parse, layout, canvas, freeform, theme, db, build, scene, session
-# and signage.
 seventhslide_add_tests(core LIBS seventhslide_flat_style SOURCES
         test_advance_clock.cpp
         test_api_token_store.cpp
@@ -487,7 +485,6 @@ target_include_directories(seventhslide_tests_sync SYSTEM PRIVATE ${ftxui_SOURCE
 target_compile_definitions(seventhslide_tests_sync
     PRIVATE SEVENTHSLIDE_SYNC_SRC_DIR="${CMAKE_SOURCE_DIR}/src/core/sync")
 
-# The QML: views, dialogs and editors.
 seventhslide_add_tests(ui QML
     LIBS SeventhSlide::signage seventhslide_signageplugin SeventhSlide::server seventhslide_fault_store
          seventhslide_flat_style Qt6::Network
@@ -578,17 +575,12 @@ if(UNIX AND NOT APPLE)
     endforeach()
 endif()
 
-# tools/sign_release.py, which the owner signs a release's checksums with:
-# with throwaway keys, a stand-in gh and, where installed, gpg and minisign.
-# Skipped where openssl cannot make an Ed25519 key (77).
 find_program(SEVENTHSLIDE_PYTHON3 python3)
 if(SEVENTHSLIDE_PYTHON3 AND NOT WIN32)
     add_test(NAME sign_release
         COMMAND ${SEVENTHSLIDE_PYTHON3} ${CMAKE_CURRENT_SOURCE_DIR}/packaging/test_sign_release.py)
     set_tests_properties(sign_release PROPERTIES LABELS packaging SKIP_RETURN_CODE 77)
 
-    # The helpers the checks in tools/ walk, blank and report through
-    # (tools/_check.py), and every other tests/tools/test_*.py.
     add_test(NAME tools_python
         COMMAND ${SEVENTHSLIDE_PYTHON3} -m unittest discover
                 -s ${CMAKE_CURRENT_SOURCE_DIR}/tools -p "test_*.py")
