@@ -692,7 +692,7 @@ QtObject {
     /// A song's slides or its title slides: the contexts that play beside a
     /// song, so its title-slide switch and copyright toggle reach them.
     readonly property bool songContext: state.themeContext === "song" || state.themeContext === "titles"
-    /// The context's own transition ({type, ms}); Titles shows the Song's.
+    /// The context's own transition ({type, ms, direction}); Titles shows the Song's.
     readonly property var contextTransition: {
         const all = state.settings.transitions || {}
         const key = state.themeContext === "titles" ? "song" : state.themeContext
@@ -703,9 +703,6 @@ QtObject {
     function setting(key) { return state.settings[key] }
     function setSetting(key, value) { state.report(state.edit.theme.setSetting(key, value)) }
     function setTags(tags) { state.report(state.edit.theme.setTags(tags)) }
-    function setContextTransition(type, ms, direction) {
-        state.report(state.edit.theme.setContextTransition(type, ms, direction))
-    }
     /// Paint the draft again; the box being typed into is left to QML.
     function refreshDraft() {
         if (state.isTheme)

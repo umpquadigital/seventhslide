@@ -1885,9 +1885,9 @@ TEST_CASE("A Freeform slide comes in by its gallery choice, from its side", "[ui
         return w.edit()->slides()->background().value(QString::fromLatin1(key)).toString();
     };
     CHECK(bg("slide_transition_type") == QStringLiteral("cut"));
-    w.pick("ribbonSlideTransition", QStringLiteral("wipe"));
-    w.pick("ribbonSlideDirection", QStringLiteral("left"));
-    w.commit("ribbonSlideTransitionMs", 750);
+    w.pick("ribbonSlideChange", QStringLiteral("wipe"));
+    w.pick("ribbonSlideChangeDirection", QStringLiteral("left"));
+    w.commit("ribbonSlideChangeMs", 750);
     CHECK(bg("slide_transition_type") == QStringLiteral("wipe"));
     CHECK(bg("slide_transition_direction") == QStringLiteral("left"));
     CHECK(w.edit()->slides()->background().value(QStringLiteral("slide_transition_ms")).toInt() == 750);

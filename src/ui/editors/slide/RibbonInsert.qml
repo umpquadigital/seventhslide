@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
@@ -6,7 +7,10 @@ import SeventhSlide
 Row {
     id: tab
     required property SlideEditState dialog
-    readonly property var kinds: tab.dialog.isTextTheme ? tab.dialog.edit.theme.insertKinds : []
+    /// The ids of the kinds offered; the theme's list leaves Message out.
+    readonly property var kinds: tab.dialog.isTextTheme
+        ? tab.dialog.edit.theme.insertKinds.map(k => k.id).concat("message")
+        : ["text", "image", "video", "table", "indicator", "clock", "message"]
     /// The palette's cells, in order. A theme has no drawing.
     readonly property var shapeCells: {
         const drawing = tab.dialog.isFreeform
@@ -34,87 +38,34 @@ Row {
         return cells
     }
 
-    function kindOffered(id) {
-        return !tab.dialog.isTextTheme || tab.kinds.some(k => k.id === id)
+    component InsertButton: RibbonButton {
+        id: button
+        required property string kind
+        visible: tab.kinds.includes(button.kind)
+        onClicked: tab.dialog.insert(button.kind)
     }
 
     RibbonGroup {
         row1: [
-            RibbonButton {
-                icon: "textBox"
-                label: qsTr("Text box")
-                onClicked: tab.dialog.insert("text")
-            },
-            RibbonButton {
-                visible: tab.dialog.isTextTheme && tab.kindOffered("lyrics")
-                icon: "song"
-                label: qsTr("Lyrics box")
-                onClicked: tab.dialog.insert("lyrics")
-            },
-            RibbonButton {
-                objectName: "ribbonInsertUpcoming"
-                visible: tab.dialog.isTextTheme && tab.kindOffered("upcoming")
-                icon: "advance"
-                label: qsTr("Upcoming lines")
-                onClicked: tab.dialog.insert("upcoming")
-            },
-            RibbonButton {
-                visible: tab.dialog.isTextTheme && tab.kindOffered("bible_text")
-                icon: "bible"
-                label: qsTr("Bible box")
-                onClicked: tab.dialog.insert("bible_text")
-            },
-            RibbonButton {
-                icon: "image"
-                label: qsTr("Picture")
-                onClicked: tab.dialog.insert("image")
-            },
-            RibbonButton {
-                objectName: "ribbonInsertVideo"
-                visible: tab.dialog.isFreeform
-                icon: "video"
-                label: qsTr("Video")
-                onClicked: tab.dialog.insert("video")
-            }
+            InsertButton { kind: "text"; icon: "textBox"; label: qsTr("Text box") },
+            InsertButton { kind: "lyrics"; icon: "song"; label: qsTr("Lyrics box") },
+            InsertButton { objectName: "ribbonInsertUpcoming"; kind: "upcoming"; icon: "advance"; label: qsTr("Upcoming lines") },
+            InsertButton { kind: "bible_text"; icon: "bible"; label: qsTr("Bible box") },
+            InsertButton { kind: "image"; icon: "image"; label: qsTr("Picture") },
+            InsertButton { objectName: "ribbonInsertVideo"; kind: "video"; icon: "video"; label: qsTr("Video") }
         ]
         row2: [
-            RibbonButton {
-                objectName: "ribbonInsertTable"
-                visible: tab.dialog.isFreeform
-                icon: "table"
-                label: qsTr("Table")
-                onClicked: tab.dialog.insert("table")
-            },
-            RibbonButton {
-                visible: tab.kindOffered("indicator")
-                icon: "indicator"
-                label: qsTr("Indicator")
-                onClicked: tab.dialog.insert("indicator")
-            },
-            RibbonButton {
-                icon: "clock"
-                label: qsTr("Clock")
-                onClicked: tab.dialog.insert("clock")
-            },
-            RibbonButton {
-                objectName: "ribbonInsertMessage"
-                icon: "message"
-                label: qsTr("Message")
-                onClicked: tab.dialog.insert("message")
-            },
-            RibbonButton {
-                visible: tab.kindOffered("countdown") && tab.dialog.isTextTheme
-                icon: "timer"
-                label: qsTr("Video countdown")
-                onClicked: tab.dialog.insert("countdown")
-            }
+            InsertButton { objectName: "ribbonInsertTable"; kind: "table"; icon: "table"; label: qsTr("Table") },
+            InsertButton { kind: "indicator"; icon: "indicator"; label: qsTr("Indicator") },
+            InsertButton { kind: "clock"; icon: "clock"; label: qsTr("Clock") },
+            InsertButton { objectName: "ribbonInsertMessage"; kind: "message"; icon: "message"; label: qsTr("Message") },
+            InsertButton { kind: "countdown"; icon: "timer"; label: qsTr("Video countdown") }
         ]
     }
     RibbonGroup {
         tall: [
             RibbonShapes {
                 objectName: "ribbonInsertShape"
-                columns: tab.dialog.isFreeform ? 7 : 6
                 cells: tab.shapeCells
                 onClicked: function (id) {
                     const kind = id.slice(id.indexOf(":") + 1)
@@ -127,29 +78,13 @@ Row {
         ]
     }
     RibbonGroup {
-        visible: tab.dialog.isTextTheme && (tab.kindOffered("video_area") || tab.kindOffered("image_area")
-                                            || tab.kindOffered("web_area"))
+        visible: ["video_area", "image_area", "web_area"].some(kind => tab.kinds.includes(kind))
         row1: [
-            RibbonButton {
-                visible: tab.kindOffered("video_area")
-                icon: "video"
-                label: qsTr("Video area")
-                onClicked: tab.dialog.insert("video_area")
-            },
-            RibbonButton {
-                visible: tab.kindOffered("image_area")
-                icon: "image"
-                label: qsTr("Image area")
-                onClicked: tab.dialog.insert("image_area")
-            }
+            InsertButton { kind: "video_area"; icon: "video"; label: qsTr("Video area") },
+            InsertButton { kind: "image_area"; icon: "image"; label: qsTr("Image area") }
         ]
         row2: [
-            RibbonButton {
-                visible: tab.kindOffered("web_area")
-                icon: "globe"
-                label: qsTr("Web area")
-                onClicked: tab.dialog.insert("web_area")
-            }
+            InsertButton { kind: "web_area"; icon: "globe"; label: qsTr("Web area") }
         ]
     }
     RibbonGroup {
