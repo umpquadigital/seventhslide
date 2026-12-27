@@ -2,7 +2,7 @@
 
 // A picture that changes many times a second, drawn stretched to its item:
 // each new picture goes to the GPU once, into the same texture while it keeps
-// its size. LiveFrameItem's and LiveThumbItem's.
+// its size.
 //
 // ``paint`` is called on the render thread, the rest on the GUI thread.
 

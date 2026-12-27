@@ -7,10 +7,11 @@
 #include "session_facade_fixture.hpp"
 
 #include "fake_live_receiver.hpp"
+#include "image_providers.hpp"
 #include "live_library_controller.hpp"
 #include "live_source_item.hpp"
+#include "live_source_list_model.hpp"
 #include "live_sources.hpp"
-#include "live_thumb_item.hpp"
 #include "open_library.hpp"
 #include "pixel_compare.hpp"
 #include "row_values.hpp"
@@ -35,13 +36,15 @@
 #include <QPointer>
 #include <QThread>
 #include <QProcess>
+#include <QQmlEngine>
+#include <QQuickImageProvider>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
+#include <QUrl>
 
 #include <atomic>
 #include <cmath>
-#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -50,8 +53,10 @@
 using namespace seventhslide::test::rundown_adds;
 
 using namespace seventhslide::test::facade;
+using seventhslide::app::LiveSourceListModel;
 using seventhslide::model::LiveSource;
 using seventhslide::session::StackSide;
+using seventhslide::test::cell;
 using seventhslide::test::centre;
 using seventhslide::test::FakeLiveReceivers;
 using seventhslide::test::map_with;
@@ -737,72 +742,41 @@ TEST_CASE("A source lost while it is live is looked at again once it is off", "[
     live->setSearching(false);
 }
 
-namespace {
-
-/// A source's thumbnail item, whose picture a test can look at.
-class ShownThumb : public seventhslide::app::LiveThumbItem {
-public:
-    /// The middle of the picture it shows; invalid for none.
-    [[nodiscard]] QColor shown() const { return frame().isNull() ? QColor() : centre(frame()); }
-};
-
-} // namespace
-
-TEST_CASE("A source's thumbnail is its session's, and follows only the one it holds", "[app][live]")
+TEST_CASE("A row of the Live tab gives its still by an address, a new one for each still", "[app][live]")
 {
-    FakeLiveReceivers first_receivers;
-    FakeLiveReceivers second_receivers;
-    // The second's source gives no picture until the test draws one.
-    second_receivers.on = false;
-    MemoryFacade first;
-    first.set_live_receiver_factory(first_receivers.factory());
-    auto second = std::make_unique<MemoryFacade>();
-    second->set_live_receiver_factory(second_receivers.factory());
-    const std::vector<LiveSource> camera{LiveSource{"ndi", "STAGE (Camera 1)"}};
-    first.liveLibrary()->set_finder([&] { return camera; });
-    second->liveLibrary()->set_finder([&] { return camera; });
+    MemoryFacade facade;
+    FakeLiveReceivers receivers{facade};
+    receivers.on = false;
+    auto* live = facade.liveLibrary();
+    live->set_finder([] { return std::vector<LiveSource>{}; });
+    const QString url = QStringLiteral("srt://stage.local:9000/a?passphrase=a%2Bb+c&latency=50");
+    REQUIRE(live->saveStream({}, QStringLiteral("Stage"), url).contains(QStringLiteral("key")));
 
-    ShownThumb thumb;
-    thumb.setSourceKey(QStringLiteral("ndi:STAGE (Camera 1)"));
-    QSignalSpy changed(&thumb, &seventhslide::app::LiveThumbItem::sessionChanged);
-    thumb.setSession(&first);
-    CHECK(changed.size() == 1);
-    // No still taken yet: nothing shown, and no size.
-    CHECK_FALSE(thumb.shown().isValid());
-    CHECK(thumb.implicitWidth() == 0);
-    // The session's still, as it is taken.
-    first.liveLibrary()->setSearching(true);
-    CHECK(thumb.shown() == QColor(Qt::blue));
-    CHECK(thumb.implicitWidth() == seventhslide::app::LiveLibraryController::k_thumb_w);
+    QQmlEngine engine;
+    seventhslide::app::add_image_providers(engine, facade);
+    const auto address = [&] {
+        return QUrl(cell(*live->rows(), 0, LiveSourceListModel::ThumbRole).toString());
+    };
+    /// The middle of the picture an Image with the address loads.
+    const auto shown = [&] {
+        auto* provider = static_cast<QQuickImageProvider*>(engine.imageProvider(QStringLiteral("livethumb")));
+        const QString id = address().toString(QUrl::RemoveScheme | QUrl::RemoveAuthority).mid(1);
+        return centre(provider->requestImage(id, nullptr, {}));
+    };
 
-    // Another session, with no still of the source yet: none shown, until
-    // its own is taken.
-    thumb.setSession(second.get());
-    CHECK(changed.size() == 2);
-    CHECK_FALSE(thumb.shown().isValid());
-    second->liveLibrary()->setSearching(true);
-    CHECK_FALSE(thumb.shown().isValid());
-    REQUIRE(second_receivers.last() != nullptr);
-    second_receivers.last()->draw(QColor(Qt::green));
-    CHECK(wait_until([&] { return thumb.shown() == QColor(Qt::green); }));
-    // The first's stills are no longer what it shows.
-    first.liveLibrary()->setSearching(false);
-    first.liveLibrary()->setSearching(true);
-    CHECK(thumb.shown() == QColor(Qt::green));
+    live->setSearching(true);
+    REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("stream"), url));
+    CHECK(address().isEmpty());
+    receivers.last()->draw(QColor(Qt::blue));
+    REQUIRE(wait_until([&] { return !address().isEmpty(); }));
+    CHECK(shown() == QColor(Qt::blue));
 
-    // The session going while the item holds it: it lets go of it as it
-    // goes, as if set to none, and shows nothing of it.
-    second.reset();
-    CHECK(thumb.session() == nullptr);
-    CHECK(changed.size() == 3);
-    CHECK_FALSE(thumb.shown().isValid());
-    thumb.setSourceKey(QStringLiteral("ndi:STAGE (Camera 2)"));
-    CHECK_FALSE(thumb.shown().isValid());
-    CHECK(thumb.implicitWidth() == 0);
-    // And it takes another.
-    thumb.setSourceKey(QStringLiteral("ndi:STAGE (Camera 1)"));
-    thumb.setSession(&first);
-    CHECK(thumb.shown() == QColor(Qt::blue));
+    const QUrl first = address();
+    live->setSearching(false);
+    receivers.last()->draw(QColor(Qt::red));
+    live->setSearching(true);
+    CHECK(address() != first);
+    CHECK(shown() == QColor(Qt::red));
 }
 
 TEST_CASE("A capture device's preview stream lets go of it before it goes live", "[app][live]")

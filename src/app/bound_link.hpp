@@ -1,9 +1,9 @@
 #pragma once
 
 // The object a QML item draws from, held weakly, and the connections the
-// item made to follow it: what the session of SessionBoundPaintedItem and
-// LiveThumbItem, ShowBoundItem's show and BuildPreviewItem's animations each
-// are to their items.
+// item made to follow it: what SessionBoundPaintedItem's session,
+// ShowBoundItem's show and BuildPreviewItem's animations each are to their
+// items.
 //
 // Call on the GUI thread.
 

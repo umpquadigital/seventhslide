@@ -31,6 +31,7 @@ public:
         DetailRole,
         /// ``ok``, ``lost`` or empty (LiveLibraryController::sources).
         SignalRole,
+        ThumbRole,
     };
     Q_ENUM(Roles)
 
@@ -42,6 +43,8 @@ public:
         QString url;
         QString detail;
         QString signal;
+        /// Its still (``image://livethumb``); empty until there is one.
+        QString thumb;
         /// Which of the rows with its key this is, from 0, should a system
         /// list two sources under one name. ``set_rows`` says it.
         int nth = 0;

@@ -6,6 +6,7 @@
 #include "function_image_provider.hpp"
 #include "gui_thread.hpp"
 #include "icon_image_provider.hpp"
+#include "live_library_controller.hpp"
 #include "media_thumb_provider.hpp"
 #include "output_preview_controller.hpp"
 #include "parallel_image_provider.hpp"
@@ -180,6 +181,13 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
     engine.addImageProvider(
         QStringLiteral("mediathumb"),
         new MediaThumbProvider(session.open_library()));
+    // ``image://livethumb/<source key>?r=<rev>``: a row's still in the Live tab.
+    engine.addImageProvider(
+        QStringLiteral("livethumb"),
+        new FunctionImageProvider([&session](const ImageRequest& request) {
+            return call_on_gui_thread(
+                &session, [&session, key = request.path] { return session.liveLibrary()->thumbnail(key); });
+        }));
     engine.addImageProvider(
         QStringLiteral("ssicon"),
         new IconImageProvider());
