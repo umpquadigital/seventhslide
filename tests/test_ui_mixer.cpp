@@ -18,7 +18,6 @@
 #include <QTest>
 
 #include <cmath>
-#include <filesystem>
 #include <limits>
 #include <string_view>
 #include <utility>
@@ -283,9 +282,7 @@ TEST_CASE("The Audio Mixer's Outputs tab, and the tab kept for next time", "[ui]
 TEST_CASE("The Audio Mixer's meters read the engine while they show", "[ui][audio]")
 {
     InOwnFolder<DiskFacade> facade;
-    const auto audio = facade.media_root() / "audio";
-    std::filesystem::create_directories(audio);
-    seventhslide::test::write_tone_wav(audio / "bed.wav", 2.0);
+    seventhslide::test::write_tone_wav(facade.media_root() / "audio" / "bed.wav", 2.0);
     facade.refresh_library();
     OperatorUi ui(facade);
     QTest::qWait(50);

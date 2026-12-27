@@ -41,11 +41,13 @@ inline void write_wav_header(std::ostream& out, int format, int channels, int ra
     u32(data_bytes);
 }
 
-/// Write ``seconds`` of a 440 Hz tone, 8 kHz mono 16-bit PCM, to ``path``.
+/// Write ``seconds`` of a 440 Hz tone, 8 kHz mono 16-bit PCM, to ``path``, its
+/// folder made first.
 inline void write_tone_wav(const std::filesystem::path& path, double seconds = 1.0)
 {
     constexpr int rate = 8000;
     const auto samples = static_cast<std::uint32_t>(seconds * rate);
+    std::filesystem::create_directories(path.parent_path());
     std::ofstream out(path, std::ios::binary);
     write_wav_header(out, 1, 1, rate, 16, samples * 2);
     for (std::uint32_t i = 0; i < samples; ++i) {

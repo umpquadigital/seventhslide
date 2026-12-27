@@ -43,9 +43,10 @@ inline void write_file(const std::filesystem::path& path, const std::string& byt
 }
 
 /// ``size`` bytes of ``filler`` as the whole of ``path``, written 64 KiB at a
-/// time, in a folder that is there. The test fails when it cannot be written.
+/// time, its folder made first. The test fails when it cannot be written.
 inline void write_filler_file(const std::filesystem::path& path, std::size_t size, char filler)
 {
+    std::filesystem::create_directories(path.parent_path());
     std::ofstream out(path, std::ios::binary);
     const std::string block(64u * 1024u, filler);
     for (std::size_t done = 0; done < size; done += block.size()) {

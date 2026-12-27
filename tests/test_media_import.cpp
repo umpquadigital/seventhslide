@@ -153,8 +153,6 @@ TEST_CASE("Imported videos get names of their own and keep their titles", "[app]
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     auto& media = *facade.media();
-    fs::create_directories(dir.path / "a");
-    fs::create_directories(dir.path / "b");
     write_filler_file(dir.path / "a" / "intro.mp4", 1000, 'v');
     write_filler_file(dir.path / "b" / "intro.mp4", 2000, 'v');
 
@@ -450,7 +448,6 @@ TEST_CASE("A library opens without the staging and thumbnail temp files a crash 
         {"thumbs/160/a.jpg", true},
     };
     for (const auto& file : files) {
-        fs::create_directories((root / file.path).parent_path());
         write_filler_file(root / file.path, 100, 'v');
         fs::last_write_time(root / file.path,
                             fs::file_time_type::clock::now() - std::chrono::hours(2));

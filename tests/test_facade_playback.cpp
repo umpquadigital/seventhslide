@@ -1372,9 +1372,7 @@ struct AudioFacade {
     /// Add an audio file of ``seconds`` to the library, titled with its name.
     void add_tone(const char* name, double seconds)
     {
-        const auto audio = facade.media_root() / "audio";
-        std::filesystem::create_directories(audio);
-        seventhslide::test::write_tone_wav(audio / name, seconds);
+        seventhslide::test::write_tone_wav(facade.media_root() / "audio" / name, seconds);
         facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, name, name);
         facade.refresh_library();
     }

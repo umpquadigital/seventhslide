@@ -6,6 +6,8 @@
 // comment). The app only checks signatures; these make them. And a version
 // that must read as one.
 
+#include "file_test_helpers.hpp"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/crypto/encoding.hpp>
@@ -14,7 +16,6 @@
 #include <seventhslide/update/releases.hpp>
 
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -64,10 +65,8 @@ public:
         for (const auto& [name, digest] : digests) {
             sums += digest + "  " + name + "\n";
         }
-        std::filesystem::create_directories(dir);
-        std::ofstream{dir / "SHA2-256SUMS", std::ios::binary} << sums;
-        std::ofstream{dir / "SHA2-256SUMS.sig", std::ios::binary}
-            << sign(sums, "SeventhSlide " + std::string(version));
+        write_file(dir / "SHA2-256SUMS", sums);
+        write_file(dir / "SHA2-256SUMS.sig", sign(sums, "SeventhSlide " + std::string(version)));
     }
 
 private:

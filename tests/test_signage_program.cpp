@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "file_test_helpers.hpp"
 #include "test_temp_dir.hpp"
 #include "theme_test_helpers.hpp"
 
@@ -16,7 +17,6 @@
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
-#include <fstream>
 #include <set>
 #include <string>
 
@@ -75,8 +75,7 @@ TEST_CASE("A duplicate has outputs and themes of its own, and what named them na
     // A background theme with a picture of its own, on disk.
     auto& bg = seventhslide::theme::theme_list(output, ThemeKind::Bg).front();
     const auto picture = seventhslide::theme::new_owned_asset_name(bg.id, "bg", ".png");
-    std::filesystem::create_directories(seventhslide::theme::theme_assets_dir(media.path));
-    std::ofstream(seventhslide::theme::theme_assets_dir(media.path) / picture) << "png";
+    seventhslide::test::write_file(seventhslide::theme::theme_assets_dir(media.path) / picture, "png");
     REQUIRE(seventhslide::theme::set_owned_theme_asset(bg, "bg", picture).ok);
     const auto old_url = seventhslide::theme::theme_asset_url(bg, "bg");
 

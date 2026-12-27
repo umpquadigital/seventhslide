@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "file_test_helpers.hpp"
 #include "output_host_test_helpers.hpp"
 #include "signage_machine_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
@@ -38,7 +39,7 @@
 #include <QTest>
 
 #include <algorithm>
-#include <fstream>
+#include <filesystem>
 #include <memory>
 #include <random>
 #include <set>
@@ -51,6 +52,7 @@ using seventhslide::crypto::SigningKey;
 using seventhslide::signage::Edition;
 using seventhslide::signage::Send;
 using seventhslide::sync::Role;
+using seventhslide::test::write_file;
 using namespace seventhslide::test::link_fixture;
 using namespace seventhslide::test::server_fixture;
 using namespace seventhslide::test::signage_machine;
@@ -69,14 +71,6 @@ struct Screens {
 std::filesystem::path media_of(OnNetwork& net)
 {
     return seventhslide::library::media_root(net.host.root(net.uid()));
-}
-
-/// Put ``bytes`` at ``path`` under the server's media folder.
-void put(OnNetwork& net, const std::string& path, const std::string& bytes)
-{
-    const auto file = media_of(net) / path;
-    std::filesystem::create_directories(file.parent_path());
-    std::ofstream(file, std::ios::binary) << bytes;
 }
 
 /// A red picture, as a PNG.
@@ -194,7 +188,7 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
     Screens screens;
     OnNetwork net(&screens.player);
     const auto display = seventhslide::test::first_display_key(screens.host);
-    put(net, "images/red.png", red_png());
+    write_file(media_of(net) / "images/red.png", red_png());
     const auto program = program_of(net, "image", "red.png", display);
     const auto output = QString::fromStdString(program.outputs.front().id);
     {
@@ -421,7 +415,7 @@ TEST_CASE("A signage machine takes only the newest Send, sealed by an editor of 
           "[signage][machine][send]")
 {
     OnNetwork net;
-    put(net, "images/red.png", red_png());
+    write_file(media_of(net) / "images/red.png", red_png());
     const auto program = program_of(net, "image", "red.png", QStringLiteral("serial:1"));
     const auto mine = edition_of(net, net.host->node(), program.uid, net.id());
     const auto server = net.host->node().identity(net.uid()).machine;
@@ -490,7 +484,7 @@ TEST_CASE("A Send made on a computer the machine never reaches comes to it throu
           "[signage][machine][send]")
 {
     OnNetwork net;
-    put(net, "images/red.png", red_png());
+    write_file(media_of(net) / "images/red.png", red_png());
     const auto program = program_of(net, "image", "red.png", QStringLiteral("serial:1"));
     const auto edition = edition_of(net, net.host->node(), program.uid, net.id());
     REQUIRE(settle_all({&net.church}, net.host));
@@ -519,7 +513,7 @@ TEST_CASE("A Send sealed by a computer the machine's list does not name yet is t
           "[signage][machine][send]")
 {
     OnNetwork net;
-    put(net, "images/red.png", red_png());
+    write_file(media_of(net) / "images/red.png", red_png());
     const auto program = program_of(net, "image", "red.png", QStringLiteral("serial:1"));
     const auto edition = edition_of(net, net.host->node(), program.uid, net.id());
     auto* from_server = connection_to(net.host->node().link(), net.uid(), net.id());
@@ -541,7 +535,7 @@ TEST_CASE("What one computer has not got of an edition comes from another that o
           "[signage][machine][send]")
 {
     OnNetwork net;
-    put(net, "images/red.png", red_png());
+    write_file(media_of(net) / "images/red.png", red_png());
     const auto program = program_of(net, "image", "red.png", QStringLiteral("serial:1"));
     const auto edition = edition_of(net, net.host->node(), program.uid, net.id());
     auto* from_server = connection_to(net.host->node().link(), net.uid(), net.id());
@@ -576,7 +570,7 @@ TEST_CASE("A program's transfer cut off goes on from where it stopped", "[signag
     for (auto& c : video) {
         c = static_cast<char>(random());
     }
-    put(net, "videos/long.mp4", video);
+    write_file(media_of(net) / "videos/long.mp4", video);
     const auto program = program_of(net, "video", "long.mp4", QStringLiteral("serial:1"));
     const auto edition = edition_of(net, net.host->node(), program.uid, net.id());
 
@@ -617,7 +611,7 @@ TEST_CASE("A program's transfer goes on when the sender's sync pauses part way",
     for (auto& c : video) {
         c = static_cast<char>(random());
     }
-    put(net, "videos/long.mp4", video);
+    write_file(media_of(net) / "videos/long.mp4", video);
     const auto program = program_of(net, "video", "long.mp4", QStringLiteral("serial:1"));
     const auto edition = edition_of(net, net.host->node(), program.uid, net.id());
 
