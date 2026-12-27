@@ -65,62 +65,6 @@ using nlohmann::json;
 }
 
 using Extracted = FreeformImportController::Extracted;
-using Got = FreeformImportController::Got;
-
-/// Worker thread: for each item's own file that more items than one name, a
-/// staged file for each item after the first (``Got::copies``), so the
-/// commit, which runs on the window's thread, copies nothing. False when it
-/// was stopped or could not make one (``plan.error`` says why).
-bool stage_copies(Extracted& plan, const std::atomic<bool>& cancelled)
-{
-    // Each item's own entry, as the need whose file it is.
-    std::map<std::string, std::size_t, std::less<>> own_need;
-    for (std::size_t n = 0; n < plan.needs.size(); ++n) {
-        if (!plan.needs[n].loose) {
-            own_need.emplace(plan.needs[n].entry, plan.got[n].same_as.value_or(n));
-        }
-    }
-    // How many items name each one: an item that names it twice has it once.
-    std::map<std::size_t, int> items_naming;
-    for (const auto& item : plan.items) {
-        std::set<std::size_t> named;
-        for (const auto& entry : exchange::entries_named(item.document)) {
-            if (const auto it = own_need.find(entry); it != own_need.end()) {
-                named.insert(it->second);
-            }
-        }
-        for (const auto n : named) {
-            ++items_naming[n];
-        }
-    }
-    for (const auto& [n, items] : items_naming) {
-        auto& got = plan.got[n];
-        if (got.staged.empty()) {
-            continue;
-        }
-        for (int k = 1; k < items; ++k) {
-            const auto copy = library::staging_path(got.staged.parent_path());
-            std::error_code ec;
-            if (plan.link_copies) {
-                fs::create_hard_link(got.staged, copy, ec);
-            }
-            if (!plan.link_copies || ec) {
-                const auto copied = util::copy_file_chunked(
-                    got.staged, copy, [&](std::uintmax_t) { return !cancelled.load(); });
-                if (copied != util::CopyOutcome::Copied) {
-                    util::remove_quietly(copy);
-                    if (copied == util::CopyOutcome::Failed) {
-                        plan.error = FreeformImportController::tr(
-                            "A picture or video the file brings could not be copied for each item.");
-                    }
-                    return false;
-                }
-            }
-            got.copies.push_back(copy);
-        }
-    }
-    return true;
-}
 
 }  // namespace
 
@@ -148,17 +92,16 @@ void extract_files(Extracted& plan, const std::atomic<bool>& cancelled, const st
         return true;
     };
 
-    // The library's files of each size, read once, and the hashes known.
+    // The library's files of each size, read once.
     std::map<db::MediaKind, std::multimap<std::uint64_t, std::string>> by_size;
-    std::map<std::string, std::string> library_sha;
-    // This import's own files by size, hashed only when another of a size
-    // comes, so the same bytes come in once and a file alone is read once.
+    // The rows' own files by size, hashed only when another of a size comes,
+    // so the same bytes come in once and a file alone is read once.
     std::multimap<std::uint64_t, std::size_t> taken;
-    std::map<std::size_t, std::string> own_sha;
-    const auto sha_of_need = [&](std::size_t n) -> const std::string& {
-        auto& known = own_sha[n];
+    std::map<fs::path, std::string> hashes;
+    const auto sha_of = [&](const fs::path& path) -> const std::string& {
+        auto& known = hashes[path];
         if (known.empty()) {
-            known = crypto::sha256_hex_of_file(plan.got[n].staged, &cancelled).value_or("-");
+            known = crypto::sha256_hex_of_file(path, &cancelled).value_or("-");
         }
         return known;
     };
@@ -167,10 +110,11 @@ void extract_files(Extracted& plan, const std::atomic<bool>& cancelled, const st
         // A row's own file goes to the library; an item's picture or video is
         // the item's own (freeform/own_media.hpp), staged where those are and
         // never matched to a library file.
-        const auto dir = need.loose ? plan.media_root / std::string(db::media_subdir(need.kind))
-                                    : plan.media_root / std::string(model::k_freeform_media_subdir);
+        const bool own = !need.items.empty();
+        const auto dir = plan.media_root
+                         / std::string(own ? model::k_freeform_media_subdir : db::media_subdir(need.kind));
         fs::create_directories(dir, ec);
-        if (need.loose && !by_size.contains(need.kind)) {
+        if (!own && !by_size.contains(need.kind)) {
             auto& sizes = by_size[need.kind];
             for (const auto& name : plan.library_files[need.kind]) {
                 std::error_code size_ec;
@@ -182,62 +126,67 @@ void extract_files(Extracted& plan, const std::atomic<bool>& cancelled, const st
         }
         // A row's own file is in the package; a file without one has no such
         // row, and reads as damaged.
-        const auto* zip = need.loose ? (file.package ? &*file.package : nullptr) : &file.bundle;
+        const auto* zip = own ? &file.bundle : (file.package ? &*file.package : nullptr);
         const auto* entry = zip != nullptr ? zip->find(need.entry) : nullptr;
         if (entry == nullptr) {
             plan.error = FreeformImportController::tr("The file is damaged: some of its files are missing.");
             return;
         }
-        Got got;
-        got.staged = library::staging_path(dir);
+        auto& here = plan.got.emplace_back();
+        here.staged.push_back(library::staging_path(dir));
         std::string why;
-        const auto copied = zip->extract(*entry, got.staged, progress, why);
+        const auto copied = zip->extract(*entry, here.staged.front(), progress, why);
         if (copied != util::CopyOutcome::Copied) {
             plan.error = q(why);  // empty when stopped
             return;
         }
         done += entry->size;
-        plan.got.push_back(std::move(got));
+        if (own) {
+            // A file for each further item too, so the commit, which runs on
+            // the window's thread, copies nothing.
+            while (here.staged.size() < need.items.size()) {
+                if (cancelled.load()) {
+                    return;
+                }
+                here.staged.push_back(library::staging_path(dir));
+                if (!library::link_or_copy(here.staged.front(), here.staged.back())) {
+                    plan.error = FreeformImportController::tr(
+                        "A picture or video the file brings could not be copied for each item.");
+                    return;
+                }
+            }
+            continue;
+        }
 
-        static const std::multimap<std::uint64_t, std::string> k_none;
-        const auto& library = need.loose ? by_size[need.kind] : k_none;
-        const auto [lib_lo, lib_hi] = library.equal_range(entry->size);
+        const auto [lib_lo, lib_hi] = by_size[need.kind].equal_range(entry->size);
         const auto [own_lo, own_hi] = taken.equal_range(entry->size);
         if (lib_lo == lib_hi && own_lo == own_hi) {
             taken.emplace(entry->size, n);
             continue;
         }
         // A map's entries stay where they are as others are added.
-        const std::string& sha = sha_of_need(n);
+        const std::string& sha = sha_of(here.staged.front());
         if (cancelled.load()) {
             return;
         }
-        auto& here = plan.got[n];
         for (auto it = own_lo; it != own_hi && !here.same_as; ++it) {
-            const auto& other = plan.needs[it->second];
-            if (other.kind == need.kind && other.loose == need.loose && sha_of_need(it->second) == sha) {
+            if (plan.needs[it->second].kind == need.kind
+                && sha_of(plan.got[it->second].staged.front()) == sha) {
                 here.same_as = it->second;
             }
         }
         for (auto it = lib_lo; !here.same_as && it != lib_hi; ++it) {
-            auto& known = library_sha[it->second];
-            if (known.empty()) {
-                known = crypto::sha256_hex_of_file(dir / it->second, &cancelled).value_or("-");
-            }
-            if (known == sha) {
+            if (sha_of(dir / it->second) == sha) {
                 here.reuse = it->second;  // the staged copy stays until the commit
                 break;
             }
         }
         if (here.same_as) {
-            util::remove_quietly(here.staged);
+            util::remove_quietly(here.staged.front());
             here.staged.clear();
         } else {
             taken.emplace(entry->size, n);
         }
-    }
-    if (!stage_copies(plan, cancelled)) {
-        return;
     }
     for (const auto i : plan.fonts) {
         const auto& font = file.manifest.fonts[i];
@@ -318,7 +267,7 @@ public:
     [[nodiscard]] qint64 service_id() const noexcept { return service_id_; }
     [[nodiscard]] int files_new() const noexcept
     {
-        return static_cast<int>(adopted_.size() + own_placed_.size());
+        return static_cast<int>(adopted_.size()) + own_files_;
     }
 
 private:
@@ -346,12 +295,8 @@ private:
         for (std::size_t n = 0; n < plan_.got.size(); ++n) {
             const auto& got = plan_.got[n];
             const auto& need = plan_.needs[n];
-            if (!need.loose) {
-                // An item's own: placed in each item's folder (``own_files``).
-                need_of_entry_.emplace(need.entry, n);
-                continue;
-            }
-            if (got.same_as) {
+            // An item's own go to each item's folder (``repoint_items``).
+            if (!need.items.empty() || got.same_as) {
                 continue;
             }
             if (!got.reuse.empty() && media_.get_file(need.kind, got.reuse)) {
@@ -362,7 +307,7 @@ private:
             }
             MediaImporter::StagedMedia file;
             file.kind = need.kind;
-            file.staged = got.staged;
+            file.staged = got.staged.front();
             file.extension = extension_of(need.entry);
             file.title = need.title;
             staged.push_back(std::move(file));
@@ -376,9 +321,6 @@ private:
         }
         // The same bytes twice in the file: one library file.
         for (std::size_t n = 0; n < plan_.got.size(); ++n) {
-            if (!plan_.needs[n].loose) {
-                continue;
-            }
             if (const auto same = plan_.got[n].same_as) {
                 name_of_.emplace(plan_.needs[n].entry, library_name(plan_.needs[*same].entry));
             }
@@ -406,68 +348,34 @@ private:
     /// it is stored under: an entry that did not come in is emptied.
     void repoint_items()
     {
-        for (auto& item : plan_.items) {
-            const auto owner = freeform::new_own_media_owner();
-            std::map<std::string, std::string, std::less<>> urls;
-            for (const auto& entry : exchange::entries_named(item.document)) {
-                if (auto url = own_file(entry, owner); !url.empty()) {
-                    urls.emplace(entry, std::move(url));
-                }
+        for (std::size_t i = 0; i < plan_.items.size(); ++i) {
+            owners_.push_back(freeform::new_own_media_owner());
+        }
+        std::vector<std::map<std::string, std::string, std::less<>>> urls(plan_.items.size());
+        for (std::size_t n = 0; n < plan_.needs.size(); ++n) {
+            const auto& need = plan_.needs[n];
+            if (need.items.empty()) {
+                continue;
             }
-            exchange::point_at_entries(item.document, urls);
-            freeform::normalize(item.document);
-            owners_.push_back(owner);
-        }
-    }
-
-    /// The file ``entry`` names, in ``owner``'s folder: the staged file moved
-    /// there the first time, and one of the further files the worker staged
-    /// (``Got::copies``) for each item after, under the one name. Its URL, or
-    /// empty when it did not come in.
-    [[nodiscard]] std::string own_file(const std::string& entry, const std::string& owner)
-    {
-        const auto found = need_of_entry_.find(entry);
-        if (found == need_of_entry_.end()) {
-            return {};
-        }
-        auto n = found->second;
-        if (const auto same = plan_.got[n].same_as) {
-            n = *same;
-        }
-        const auto& need = plan_.needs[n];
-        auto& got = plan_.got[n];
-        const auto dir = freeform::own_media_dir(plan_.media_root, owner);
-        std::error_code ec;
-        fs::create_directories(dir, ec);
-        if (const auto placed = own_placed_.find(n); placed != own_placed_.end()) {
-            const auto name = placed->second.filename().string();
-            const auto to = dir / name;
-            if (!fs::exists(to, ec)) {
-                if (got.copies.empty()) {
-                    throw std::logic_error("No file was staged for a further item naming a picture");
-                }
-                fs::rename(got.copies.back(), to, ec);
+            const auto name = freeform::new_own_media_name(need.title, extension_of(need.entry));
+            for (std::size_t k = 0; k < need.items.size(); ++k) {
+                const auto item = need.items[k];
+                const auto dir = freeform::own_media_dir(plan_.media_root, owners_[item]);
+                std::error_code ec;
+                fs::create_directories(dir, ec);
+                fs::rename(plan_.got[n].staged[k], dir / name, ec);
                 if (ec) {
                     throw std::runtime_error("Could not move a picture into an imported item");
                 }
-                got.copies.pop_back();
-                moved_.push_back(to);
+                moved_.push_back(dir / name);
+                urls[item].emplace(need.entry, freeform::own_media_url({owners_[item], name}));
             }
-            return freeform::own_media_url({owner, name});
+            ++own_files_;
         }
-        if (got.staged.empty()) {
-            return {};
+        for (std::size_t i = 0; i < plan_.items.size(); ++i) {
+            exchange::point_at_entries(plan_.items[i].document, urls[i]);
+            freeform::normalize(plan_.items[i].document);
         }
-        const auto name = freeform::new_own_media_name(need.title, extension_of(need.entry));
-        const auto to = dir / name;
-        fs::rename(got.staged, to, ec);
-        if (ec) {
-            throw std::runtime_error("Could not move a picture into an imported item");
-        }
-        got.staged.clear();  // the item's now
-        moved_.push_back(to);
-        own_placed_.emplace(n, to);
-        return freeform::own_media_url({owner, name});
     }
 
     /// The items, in their folders: a new folder named as asked, the file's
@@ -646,16 +554,14 @@ private:
     const std::vector<model::StackDef>& stacks_;
 
     std::map<std::string, std::string, std::less<>> name_of_;  // entry -> library name
-    /// An item's file by entry -> its need.
-    std::map<std::string, std::size_t, std::less<>> need_of_entry_;
-    /// Each need of an item's placed: where it was moved first.
-    std::map<std::size_t, fs::path> own_placed_;
     /// Each item's owner of its files, by place in ``plan_.items``.
     std::vector<std::string> owners_;
     std::map<db::MediaKind, std::int64_t> service_folders_;
     std::vector<MediaImporter::Placed> adopted_;
     /// The items' own files.
     std::vector<fs::path> moved_;
+    /// How many files those are in the import, each counted once.
+    int own_files_ = 0;
     qint64 service_id_ = -1;
 };
 
