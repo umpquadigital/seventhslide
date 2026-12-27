@@ -51,10 +51,6 @@ MediaBrowserEntries {
     }
     convertHint: root.canConvert && !root.canConvertFiles ? qsTr("Save as Freeform") : qsTr("Convert")
 
-    /// Save image files ``files`` and the images in ``folders`` as a Freeform
-    /// item, ``name`` suggested.
-    signal saveAsFreeformRequested(var files, var folders, string name)
-
     /// Files only: a folder is not one thing to convert.
     readonly property bool canConvertFiles: !root.isItemLibrary && root.selectedFilenames.length > 0
                                             && root.selectedFolderIds.length === 0
@@ -106,8 +102,8 @@ MediaBrowserEntries {
         if (files.length + folders.length === 1)
             name = folders.length ? root.entryName("folder", folders[0])
                                   : root.session.media.mediaFileTitleParts(root.kind, files[0]).stem
-        root.saveAsFreeformRequested(files, folders,
-                                     name.length ? name + qsTr(" (edit)") : qsTr("Untitled"))
+        root.panel.saveAsFreeformRequested(name.length ? name + qsTr(" (edit)") : qsTr("Untitled"), title =>
+                                           root.session.saveImagesAsFreeform(files, folders, title))
     }
 
     /// Open Convert on the selected files, reading the first for its choices.

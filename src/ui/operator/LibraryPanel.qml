@@ -17,9 +17,9 @@ Item {
     /// The Service panel, which takes what is dragged from here.
     required property ServicePanel serviceHost
 
-    signal requestSaveAsFreeform(int songId, string name)
-    signal requestSaveBibleAsFreeform(int verseStart, int verseEnd, string name)
-    signal requestSaveImagesAsFreeform(var files, var folders, string name)
+    /// Ask for a name, ``name`` suggested; then ``save(name)`` saves a new
+    /// Freeform item and returns "" or why not.
+    signal saveAsFreeformRequested(string name, var save)
 
     // The keys when no list has them. The tab with the keys answers the list
     // keys itself (LibraryTab); the add key goes on to the window (Main.qml),
@@ -407,9 +407,6 @@ Item {
                 id: songsTab
                 tabId: "songs"
                 panel: root
-                onSaveAsFreeformRequested: function (songId, name) {
-                    root.requestSaveAsFreeform(songId, name)
-                }
             }
 
             MediaBrowser {
@@ -423,9 +420,6 @@ Item {
                 tabId: "bibles"
                 panel: root
                 searchAnchor: searchField
-                onSaveAsFreeformRequested: function (verseStart, verseEnd, name) {
-                    root.requestSaveBibleAsFreeform(verseStart, verseEnd, name)
-                }
             }
 
             MediaBrowser {
@@ -438,9 +432,6 @@ Item {
                 id: imageBrowser
                 tabId: "images"
                 panel: root
-                onSaveAsFreeformRequested: function (files, folders, name) {
-                    root.requestSaveImagesAsFreeform(files, folders, name)
-                }
             }
 
             MediaBrowser {

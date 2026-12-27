@@ -258,18 +258,7 @@ Window {
                         session: root.session
                         show: root.show
                         serviceHost: servicePanel
-                        onRequestSaveAsFreeform: function (songId, name) {
-                            root.saveAsFreeform().prepareSong(songId)
-                            root.saveAsFreeform().ask(name)
-                        }
-                        onRequestSaveBibleAsFreeform: function (verseStart, verseEnd, name) {
-                            root.saveAsFreeform().prepareBible(verseStart, verseEnd)
-                            root.saveAsFreeform().ask(name)
-                        }
-                        onRequestSaveImagesAsFreeform: function (files, folders, name) {
-                            root.saveAsFreeform().prepareImages(files, folders)
-                            root.saveAsFreeform().ask(name)
-                        }
+                        onSaveAsFreeformRequested: (name, save) => root.saveAsFreeform().askFor(name, save)
                     }
                 }
 
@@ -455,7 +444,6 @@ Window {
         id: saveAsFreeformLoader
         objectName: "SaveAsFreeformDialog"
         sourceComponent: SaveAsFreeformDialog {
-            session: root.session
             onFailed: message => operationErrorDialog.tell(message)
         }
     }

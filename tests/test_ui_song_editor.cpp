@@ -960,8 +960,8 @@ TEST_CASE("Every name prompt is the one prompt, its button saying what it does",
     CHECK(shown() == Shown{QStringLiteral("New folder"), QStringLiteral("Create")});
 
     // A song saved as a new Freeform item: a prompt of its own type.
-    REQUIRE(QMetaObject::invokeMethod(panel, "requestSaveAsFreeform", Q_ARG(int, static_cast<int>(id)),
-                                      Q_ARG(QString, QStringLiteral("Plain (edit)"))));
+    REQUIRE(QMetaObject::invokeMethod(panel, "saveAsFreeformRequested",
+                                      Q_ARG(QString, QStringLiteral("Plain (edit)")), Q_ARG(QVariant, QVariant())));
     CHECK(shown("SaveAsFreeformDialog") == Shown{QStringLiteral("Save as Freeform"), QStringLiteral("Create")});
 
     // A divider in the service: a dialog of its own, to add one or edit it.
