@@ -4,8 +4,8 @@
 // remote, its bundled client.
 //
 // One listening socket serves everything: the embedded web app, the API's HTTP
-// routes, and the WebSocket the operator state, and the events a program
-// subscribes to, are pushed over.
+// routes, and the WebSocket the operator state, and the events and meters a
+// program asks for, are pushed over.
 // QAbstractHttpServer performs the upgrade on the same port, so the operator
 // hands out a single URL.
 //
@@ -178,6 +178,11 @@ private:
         /// The events it listens for, by Event (``subscribe``). Only a program
         /// has any.
         std::bitset<k_event_count> events;
+        /// It is sent the Audio Mixer's meters (``meters``). Only a program is.
+        bool meters = false;
+        /// The meters it was last sent, which are not sent again; empty to
+        /// send the next whatever they read.
+        QString meters_sent;
         /// This device's own stack tab (see IRemoteBridge).
         View view;
         /// Hash of each section as this client last got it, so a
@@ -242,6 +247,9 @@ private:
     /// A ``subscribe`` message from ``client``: the events it names are all
     /// it listens for from now on, if it may hear them.
     void on_subscribe(Client& client, const protocol::ClientMessage& msg);
+    /// A ``meters`` message from ``client``: turn its meters on or off, if it
+    /// may have them.
+    void on_meters(Client& client, const protocol::ClientMessage& msg);
     void drop_client(QWebSocket* socket);
     /// Close every web remote's socket with ``code``, and forget those let in
     /// whose sockets have not arrived; a program's stays.
@@ -265,6 +273,9 @@ private:
     void broadcast_dirty();
     /// Send each pending event to those who listen for it.
     void send_pending_events();
+    /// Read the meters and send them to each client with meters on that they
+    /// are news to. With no such client, stop meter_timer_.
+    void send_meters();
     /// Send ``c`` the hello frame, with its token's scopes, and a snapshot.
     void greet(Client& c);
     void send_snapshot(Client& c);
@@ -383,6 +394,8 @@ private:
 
     QTimer flush_timer_;
     QTimer beat_timer_;
+    /// Runs send_meters while a client has meters on.
+    QTimer meter_timer_;
     std::set<Section> dirty_;
     /// Events raised since the last flush, in the order raised, each with its
     /// frame.

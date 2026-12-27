@@ -349,6 +349,18 @@ TEST_CASE("Protocol: client frames decode tolerantly", "[remote]")
         REQUIRE(none.message);
         CHECK(none.message->events.is_null());
     }
+    SECTION("on is true, false, or nothing")
+    {
+        const auto on_of = [](std::string_view text) {
+            const auto d = protocol::decode_client_message(text);
+            REQUIRE(d.message);
+            return d.message->on;
+        };
+        CHECK(on_of(R"({"type":"meters","on":true})") == true);
+        CHECK(on_of(R"({"type":"meters","on":false})") == false);
+        CHECK_FALSE(on_of(R"({"type":"meters","on":1})").has_value());
+        CHECK_FALSE(on_of(R"({"type":"meters"})").has_value());
+    }
     SECTION("non-object args are kept for validate_args to refuse")
     {
         const auto d =

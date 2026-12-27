@@ -19,6 +19,7 @@
 #include "media_uploads.hpp"
 #include "memory_rundown_rows.hpp"
 #include "memory_show_setup.hpp"
+#include "mixer_test_helpers.hpp"
 #include "output_host_test_helpers.hpp"
 #include "pixel_compare.hpp"
 #include "fake_live_receiver.hpp"
@@ -35,6 +36,8 @@
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
+#include <seventhslide/audio/audio_engine.hpp>
+#include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
@@ -128,6 +131,7 @@ public:
         bridge_.settle(view_);
         return bridge_.section(s, view_);
     }
+    [[nodiscard]] nlohmann::json meters() const { return bridge_.meters(); }
     [[nodiscard]] seventhslide::remote::CommandResult invoke(Command command,
                                                            const nlohmann::json& args)
     {
@@ -713,6 +717,56 @@ TEST_CASE("Bridge: the mixer section has each stack's and output's strip, as the
     CHECK(stacks[main]["muted"] == false);
     CHECK(stacks[main]["preview"]
           == nlohmann::json{{"gainDb", 0.0}, {"muted", true}, {"listen", false}});
+}
+
+TEST_CASE("Bridge: the meters have the mixer section's strips, after the fader and before the mute",
+          "[app][remote][bridge]")
+{
+    seventhslide::test::TestSource tone(0.5f, 0.25f);
+    seventhslide::test::TestSource cued(0.25f, 0.5f);
+    LiveFixture fx;
+    // Blocks are mixed here alone, so each reading is of a known one.
+    fx.facade.audio().stop();
+    auto& show = fx.facade.library_show();
+    const std::string main = show.session().stack_defs().front().id;
+    const QString stack = QString::fromStdString(main);
+    REQUIRE(show.stacks()->setStackPreview(stack, true).isEmpty());
+
+    const nlohmann::json silence{{"levelDb", {-96.0, -96.0}}, {"peakHoldDb", {-96.0, -96.0}}};
+    const nlohmann::json quiet = fx.bridge.meters();
+    const nlohmann::json mixer = fx.bridge.section(Section::Mixer);
+    CHECK(keys_of(quiet["stacks"]) == keys_of(mixer["stacks"]));
+    CHECK(keys_of(quiet["outputs"]) == keys_of(mixer["outputs"]));
+    nlohmann::json with_preview = silence;
+    with_preview["preview"] = silence;
+    CHECK(quiet["stacks"][main] == with_preview);
+    CHECK(quiet["outputs"]["out-Main"] == silence);
+
+    // Set over a silent block, so the fader is down before the tone starts.
+    REQUIRE(show.mixer()->setGainDb(QStringLiteral("stack"), stack, -12.0).isEmpty());
+    REQUIRE(show.mixer()->setMuted(QStringLiteral("output"), QStringLiteral("out-Main"), true)
+                .isEmpty());
+    auto& sound = show.mixer()->mixer();
+    seventhslide::test::mix_block(sound);
+    sound.add_source(main, &tone);
+    sound.add_source(seventhslide::audio::cue_strip_id(main), &cued);
+    seventhslide::test::mix_block(sound);
+    const nlohmann::json heard{{"levelDb", {-18.0, -24.0}}, {"peakHoldDb", {-18.0, -24.0}}};
+    nlohmann::json beside_preview = heard;
+    beside_preview["preview"] = {{"levelDb", {-12.0, -6.0}}, {"peakHoldDb", {-12.0, -6.0}}};
+    const nlohmann::json loud = fx.bridge.meters();
+    CHECK(loud["stacks"][main] == beside_preview);
+    CHECK(loud["outputs"]["out-Main"] == heard);
+
+    // The sound over, the level falls and the peak is held.
+    sound.remove_source(&tone);
+    sound.remove_source(&cued);
+    for (int block = 0; block < 40; ++block) {
+        seventhslide::test::mix_block(sound);
+    }
+    const nlohmann::json after = fx.bridge.meters()["outputs"]["out-Main"];
+    CHECK(after["levelDb"][0] < -20.0);
+    CHECK(after["peakHoldDb"] == heard["peakHoldDb"]);
 }
 
 TEST_CASE("Bridge: a strip's level, mute and Listen are set as on the console",
