@@ -5363,6 +5363,62 @@ TEST_CASE("A video coming slowly goes on from a better computer that comes later
     CHECK(laptop.refused.empty());
 }
 
+TEST_CASE("A connection that closes as a media file goes in place asks for nothing more", "[link][routes]")
+{
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    const std::string path = "videos/cd34.mp4";
+    const auto video = big_video(static_cast<std::size_t>(k_media_piece_bytes) + 1000);
+    const auto founded = put_online(church, {{path, video}});
+    join_and_lose(church, laptop, founded, {{path, video}});
+    const auto keys = nlohmann::json::array({made_up_fingerprint(1)});
+    const nlohmann::json has_key{{"type", "have"}, {"library", church.uid}, {"admin_keys", keys}};
+    const auto let_in = [&](RawPeer& raw) {
+        REQUIRE(raw.connect_to(laptop.port()));
+        raw.hello(church.uid, church.members().invite(Role::Viewer, k_expires, founded.admin));
+        REQUIRE(raw.run_until("have"));
+    };
+    const auto asked_for_key = [&](RawPeer& raw) {
+        return run_until(raw, [&] {
+            return std::ranges::any_of(raw.got, [&](const nlohmann::json& m) {
+                return m.value("type", "") == "want" && m.value("admin_keys", nlohmann::json()) == keys;
+            });
+        });
+    };
+    RawPeer sender("sender");
+    let_in(sender);
+    sender.send({{"type", "have"}, {"library", church.uid}});
+    REQUIRE(run_until(sender, [&] { return media_wanted(sender).size() == 1; }));
+    // Asked of another meanwhile, the key is not asked of this one, which has it too.
+    RawPeer other("other");
+    let_in(other);
+    other.send(has_key);
+    REQUIRE(asked_for_key(other));
+    sender.send(has_key);
+
+    // All of the file comes, and it is put in place as the connection closes.
+    std::int64_t written = 0;
+    QObject::connect(connection_to(laptop, sender.me.key.public_key()), &Peer::media_progress,
+                     [&](const std::string&, const std::string&, std::int64_t bytes) { written = bytes; });
+    HeldThread checks(laptop.link.shared().checks);
+    seventhslide::test::TempDir scratch;
+    sender.send({{"type", "pieces"}, {"library", church.uid}, {"path", path}});
+    sender.send_bytes(Arrivals::hashes_of(video, scratch.path / "scratch"));
+    send_media(sender, church.uid, path, video, 0, static_cast<std::int64_t>(video.size()));
+    REQUIRE(wait_until([&] { return written == static_cast<std::int64_t>(video.size()); }));
+    checks.release();
+    laptop.link.shared().checks.waitForDone();
+    connection_to(laptop, sender.me.key.public_key())->close("The sender slept");
+    connection_to(laptop, other.me.key.public_key())->close("The other slept");
+
+    // Nothing holds the key: it is asked of the next one that has it.
+    RawPeer next("next");
+    let_in(next);
+    next.send(has_key);
+    CHECK(asked_for_key(next));
+    CHECK(laptop.file(path) == video);
+}
+
 TEST_CASE("A file let go of within a piece is gone on from by another connection, from the end of the last one "
           "written and without a read through",
           "[link][routes]")

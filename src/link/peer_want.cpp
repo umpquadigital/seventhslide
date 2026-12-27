@@ -460,6 +460,9 @@ bool Peer::wants_admin_keys(const SyncedLibrary& lib)
 
 void Peer::want_more(const std::string& uid)
 {
+    if (closed_) {
+        return;  // a media file put in place as it closed is told of after: nothing more comes over it
+    }
     if (undecided_.contains(uid)) {
         return;  // asked again as it goes on (``library_changed``)
     }
