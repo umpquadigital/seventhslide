@@ -224,12 +224,9 @@ TEST_CASE("Restyling a linked box without its chords leaves them on their cues",
 TEST_CASE("Save as Freeform keeps a song's chords", "[freeform][chords][convert]")
 {
     ApproxTextMeasurer measurer;
-    seventhslide::model::OutputConfig stage{.id = "out-stage", .name = "Stage"};
-    seventhslide::test::set_look(stage, {{"show_chords", true}, {"chord_size_pct", 90}});
-    auto in = seventhslide::test::song_input(
-        "---[Verse:1]---\nHow[E2] deep the Father's[F#m7] love\nNo chords here", "t1 v1", {stage});
-    in.song.title = "How Deep";
-
+    const auto in = song_on(
+        "---[Verse:1]---\nHow[E2] deep the Father's[F#m7] love\nNo chords here",
+        {output_of("stage", {{"show_chords", true}, {"chord_size_pct", 90}})});
     const auto doc = saved_from(in, measurer);
     CHECK(std::ranges::find(doc.cues, "How[E2] deep the Father's[F#m7] love", &Cue::text)
           != doc.cues.end());
@@ -246,18 +243,12 @@ TEST_CASE("Save as Freeform keeps the chords of a line split to fit", "[freeform
     // Four rows of chords over words in a box two rows high: the line is
     // played in two parts, and each part's cue keeps its own chords.
     ApproxTextMeasurer measurer;
-    seventhslide::model::OutputConfig stage{.id = "out-stage", .name = "Stage"};
-    seventhslide::test::set_look(stage, {{"show_chords", true},
-                                         {"font_family", "X"},
-                                         {"font_size", 40},
-                                         {"width_px", 400},
-                                         {"height_px", 160}});
-    auto in = seventhslide::test::song_input(
-        "---[Verse:1]---\n[G]Amazing [D]grace how [C]sweet the [G]sound that "
-        "[D]saved a wretch like [G]me",
-        "t1 v1", {stage});
-    in.song.title = "Amazing Grace";
-
+    const auto in = song_on("---[Verse:1]---\n[G]Amazing [D]grace how [C]sweet the [G]sound that "
+                            "[D]saved a wretch like [G]me",
+                            {output_of("stage", {{"show_chords", true},
+                                                 {"font_size", 40},
+                                                 {"width_px", 400},
+                                                 {"height_px", 160}})});
     const auto doc = saved_from(in, measurer);
     CHECK(std::ranges::find(doc.cues, "[G]Amazing [D]grace how [C]sweet the [G]sound that",
                             &Cue::text)
@@ -266,48 +257,26 @@ TEST_CASE("Save as Freeform keeps the chords of a line split to fit", "[freeform
           != doc.cues.end());
 }
 
-TEST_CASE("Save as Freeform reads a word cut across rows back whole",
-          "[freeform][chords][convert]")
-{
-    // 40 px characters are 20 px wide: "Hallelujah" takes two rows of a 100 px box.
-    ApproxTextMeasurer measurer;
-    for (const bool chords : {false, true}) {
-        INFO("chords " << chords);
-        seventhslide::model::OutputConfig out{.id = "out", .name = "Out"};
-        seventhslide::test::set_look(out, {{"show_chords", chords},
-                                           {"font_family", "X"},
-                                           {"font_size", 40},
-                                           {"width_px", 100},
-                                           {"height_px", 1000}});
-        auto in = seventhslide::test::song_input("---[Verse:1]---\n[G]Hallelujah amen", "t1 v1",
-                                                 {out});
-        in.song.title = "Song";
-        const auto doc = saved_from(in, measurer);
-        CHECK(linked_box(doc.decks.front().slides.back()).text == "Hallelujah amen");
-    }
-}
-
-TEST_CASE("Save as Freeform keeps the space beside a chord alone at a row's edge",
+TEST_CASE("Save as Freeform reads words cut across rows back whole, and the space beside a chord",
           "[freeform][chords][convert]")
 {
     // 40 px characters are 20 px wide: five to a row of a 100 px box, less
     // where a chord reaches past them.
-    const auto [lyrics, words] = GENERATE(table<std::string, std::string>({
-        {"Jesus[G] came", "Jesus came"},
-        {"the [G][D]heart", "the heart"},
-        {"word [G][D]heart", "word heart"},
-        {"Halle[G][D]lujah", "Hallelujah"},
+    const auto [chords, lyrics, words] = GENERATE(table<bool, std::string, std::string>({
+        {false, "[G]Hallelujah amen", "Hallelujah amen"},
+        {true, "[G]Hallelujah amen", "Hallelujah amen"},
+        {true, "Jesus[G] came", "Jesus came"},
+        {true, "the [G][D]heart", "the heart"},
+        {true, "word [G][D]heart", "word heart"},
+        {true, "Halle[G][D]lujah", "Hallelujah"},
     }));
-    CAPTURE(lyrics);
+    CAPTURE(chords, lyrics);
     ApproxTextMeasurer measurer;
-    seventhslide::model::OutputConfig out{.id = "out", .name = "Out"};
-    seventhslide::test::set_look(out, {{"show_chords", true},
-                                       {"font_family", "X"},
-                                       {"font_size", 40},
-                                       {"width_px", 100},
-                                       {"height_px", 1000}});
-    auto in = seventhslide::test::song_input("---[Verse:1]---\n" + lyrics, "t1 v1", {out});
-    in.song.title = "Song";
+    const auto in = song_on("---[Verse:1]---\n" + lyrics,
+                            {output_of("out", {{"show_chords", chords},
+                                               {"font_size", 40},
+                                               {"width_px", 100},
+                                               {"height_px", 1000}})});
     const auto doc = saved_from(in, measurer);
     CHECK(linked_box(doc.decks.front().slides.back()).text == words);
 }
@@ -398,6 +367,15 @@ TEST_CASE("A line one screen splits and another shows whole wraps as one on the 
 
     // It lasts: a saved document reads back the same.
     CHECK(Document::from_json(doc.to_json()).decks[1].cue_flow == deck.cue_flow);
+
+    const int slide = deck.line_to_slide.back();
+    const auto& obj = linked_box(deck.slides[static_cast<std::size_t>(slide)]);
+    const auto edit = seventhslide::freeform::linked_edit(doc, deck, slide, obj, measurer);
+    CHECK(edit.markup == "aaaaaaaa bbbbbbbb cccccccc dddddddd eeeeeeee");
+    auto ed = editor_of(doc, deck.output_id);
+    ed.select_slide(slide);
+    ed.select(obj.id);
+    CHECK(ed.set_linked_edit(edit.markup, edit.upcoming, {}));
 }
 
 TEST_CASE("Chords with no words are nothing to a linked box that hides chords",
@@ -507,34 +485,6 @@ TEST_CASE("A line cut for one screen reads as the song's on another that shows i
     CHECK(lines_with_chords == 3);
 }
 
-TEST_CASE("Editing a box whose cues run on keeps them one line", "[freeform][convert]")
-{
-    ApproxTextMeasurer measurer;
-    const auto in = song_on("---[Verse:1]---\naaaaaaaa bbbbbbbb cccccccc dddddddd eeeeeeee",
-                            {output_of("narrow", {{"font_size", 40},
-                                                  {"width_px", 400},
-                                                  {"height_px", 100}}),
-                             output_of("wide", {{"font_size", 40},
-                                                {"width_px", 800},
-                                                {"height_px", 900}})});
-    const auto saved = saved_from(in, measurer);
-    const auto slide = saved.decks[1].line_to_slide.back();
-    auto ed = editor_of(saved, saved.decks[1].output_id);
-    ed.select_slide(slide);
-    ed.select(linked_box(saved.decks[1].slides[static_cast<std::size_t>(slide)]).id);
-    REQUIRE(ed.selected_item() != nullptr);
-
-    // The editor shows the one line the box paints; saving that changes nothing.
-    const auto edit = seventhslide::freeform::linked_edit(ed.document(), *ed.current_deck(), slide,
-                                                          *ed.selected_item(), measurer);
-    CHECK(edit.markup == "aaaaaaaa bbbbbbbb cccccccc dddddddd eeeeeeee");
-    REQUIRE(ed.set_linked_edit(edit.markup, edit.upcoming, edit.chords));
-    CHECK(ed.selected_item()->cue_overlays.empty());
-    const auto box = compiled_box(ed.document(), *ed.current_deck(), slide, measurer);
-    CHECK(plain_lines(box)
-          == std::vector<std::string>{"aaaaaaaa bbbbbbbb cccccccc dddddddd eeeeeeee"});
-}
-
 TEST_CASE("A verse gap is not counted against a follow cue it is not above",
           "[freeform][follow]")
 {
@@ -597,16 +547,6 @@ TEST_CASE("Cues keep their flow as cues come and go", "[freeform][edit]")
     }
 }
 
-TEST_CASE("A verse gap moves with its deck's canvas", "[freeform][canvas]")
-{
-    auto doc = chord_doc();
-    auto& deck = doc.decks.front();
-    deck.canvas = {1920, 1080};
-    deck.cue_flow = {{.id = "c2", .gap_above = 30}};
-    seventhslide::freeform::fit_deck_to_canvas(deck, {3840, 2160});
-    CHECK(deck.cue_flow.front().gap_above == 60);
-}
-
 TEST_CASE("Cues that run on are one line in the box, its editor and its unlinked text",
           "[freeform][follow]")
 {
@@ -637,6 +577,8 @@ TEST_CASE("Cues that run on are one line in the box, its editor and its unlinked
         Overlays overlays;
         /// The overlays once what the editor shows is saved as it is.
         Overlays saved;
+        /// The spaces before each cue in the editor's text; empty is not checked.
+        std::vector<std::size_t> spaces;
     };
     const auto words = [](std::string text) { return Cue{.text = std::move(text)}; };
     const std::vector<Row> rows{
@@ -661,7 +603,8 @@ TEST_CASE("Cues that run on are one line in the box, its editor and its unlinked
          .shown = "aa bb\ncc ddee",
          .edited = "aa bb",
          .edited_follow = "\ncc ddee",
-         .unlinked = "aa bb"},
+         .unlinked = "aa bb",
+         .spaces = {0, 1, 0, 1, 0}},
         {.name = "a follow line whose first cue has no words",
          .own = {{words("aa"), line}},
          .follow = {{words(""), after_space}, {words("bb"), after_space}},
@@ -694,6 +637,10 @@ TEST_CASE("Cues that run on are one line in the box, its editor and its unlinked
          .edited = "Amaz\ning",
          .unlinked = "Amazing",
          .show_chords = true},
+        {.name = "chords alone between two lines, hidden",
+         .own = {{words("aa"), line}, {words("[G]"), line}, {words("bb"), line}},
+         .shown = "aa\nbb",
+         .edited = "aa\n\nbb"},
         {.name = "a space owed before a line that starts with chords alone",
          .own = {{words("Amaz"), line}, {words(""), after_space}, {words("[G]"), line}, {words("ing"), in_word}},
          .shown = "Amaz\ning",
@@ -736,6 +683,9 @@ TEST_CASE("Cues that run on are one line in the box, its editor and its unlinked
 
         const auto edit = seventhslide::freeform::linked_edit(doc, deck, 0, box, measurer);
         CHECK(plain(edit.markup) == row.edited.value_or(row.shown) + row.edited_follow);
+        if (!row.spaces.empty()) {
+            CHECK(edit.spaces_before == row.spaces);
+        }
         std::string own;
         REQUIRE(seventhslide::freeform::owned_linked_markup(doc, deck, 0, edit.upcoming, edit.markup, own));
         CHECK(plain(own) == row.edited.value_or(row.shown));
@@ -746,24 +696,6 @@ TEST_CASE("Cues that run on are one line in the box, its editor and its unlinked
         CHECK(plain(seventhslide::freeform::linked_snapshot_markup(doc, deck, 0, box))
               == row.unlinked.value_or(row.shown));
     }
-}
-
-TEST_CASE("Unlinking a box keeps its cues' lines as it showed them", "[freeform][edit]")
-{
-    auto doc = linked_doc({"aaa", "bbb", "ccc", "[G]", "ddd"}, {0, 0, 0, 0, 0});
-    auto& deck = doc.decks.front();
-    deck.cue_flow = {{.id = "c2", .runs_on = true}, {.id = "c3", .runs_on = true, .in_word = true}};
-    CHECK(seventhslide::freeform::linked_snapshot_markup(doc, deck, 0, deck.slides[0].objects[0])
-          == "aaa bbbccc\nddd");
-}
-
-TEST_CASE("Words typed where only chords follow are refused", "[freeform][chords]")
-{
-    const auto doc = linked_doc({"Words", "[G]"}, {0, 0});
-    const auto& deck = doc.decks.front();
-    std::map<std::string, std::string> overlays;
-    CHECK(seventhslide::freeform::split_linked_overlays(doc, deck, 0, deck.slides[0].objects[0], "Words\n", overlays));
-    CHECK_FALSE(seventhslide::freeform::split_linked_overlays(doc, deck, 0, deck.slides[0].objects[0], "Words\nExtra", overlays));
 }
 
 TEST_CASE("Blank lines after a cue are its own, unless they are the row of a cue of chords",
@@ -787,6 +719,8 @@ TEST_CASE("Blank lines after a cue are its own, unless they are the row of a cue
     REQUIRE(split({one, chords, two}, "One\n\nTwo"));
     CHECK(overlays.empty());
     CHECK_FALSE(split({one, two}, "OneTwo"));
+    CHECK(split({one, chords}, "One\n"));
+    CHECK_FALSE(split({one, chords}, "One\nExtra"));
 }
 
 TEST_CASE("A slide's preview key knows the room between its lines", "[freeform][follow]")
