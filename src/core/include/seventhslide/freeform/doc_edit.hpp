@@ -128,12 +128,13 @@ void normalize(Document& doc);
 
 struct CueSpan {
     int first_cue = 0;
-    int last_cue = -1; // inclusive; empty span when last < first
+    int last_cue = -1; // inclusive
+
+    [[nodiscard]] bool empty() const noexcept { return last_cue < first_cue; }
 };
 
-/// Slide ``slide_index``'s span; none for a slide the deck does not have.
-[[nodiscard]] std::optional<CueSpan> span_of(const Document& doc, const Deck& deck,
-                                             int slide_index);
+/// Slide ``slide_index``'s span; empty for a slide the deck does not have.
+[[nodiscard]] CueSpan span_of(const Document& doc, const Deck& deck, int slide_index);
 
 /// How a shown ``chapter:verse`` looks until a box restyles it: smaller, and
 /// raised like a Bible theme's verse numbers.
@@ -157,11 +158,6 @@ inline constexpr int k_cue_ref_size_pct = 60;
 /// places them) as its chords instead of the ones it has.
 [[nodiscard]] std::string cue_text_with_chords(const Deck& deck, const Cue& cue,
                                                std::vector<layout::ChordMark> display_chords);
-
-/// True when ``overlay`` is ``cue_text`` plus optional extra newlines (and/or
-/// inline markup). Character content must match after tags and newlines.
-[[nodiscard]] bool linked_overlay_matches(std::string_view cue_text,
-                                          std::string_view overlay_markup);
 
 /// ``cue`` as ``obj`` draws it with no overlay of it: the number in the box's look
 /// (``Object::verse_ref_look``), and where that or the cue's own text gives the

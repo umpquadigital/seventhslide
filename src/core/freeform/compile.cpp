@@ -80,11 +80,6 @@ void apply_upcoming_style(model::RichLine& line, const Object& obj)
     }
 }
 
-[[nodiscard]] CueSpan span_for_slide(const Document& doc, const Deck& deck, int slide_index)
-{
-    return span_of(doc, deck, slide_index).value_or(CueSpan{});
-}
-
 /// A linked box's lines for ``cue``: the box's overlay of it, or the cue as it
 /// shows in the upcoming style, with its chords when the box shows them.
 [[nodiscard]] std::vector<model::RichLine> linked_cue_lines(
@@ -171,8 +166,8 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
     if (fills_with_upcoming(doc, obj)) {
         box.paragraph.grow_to_fit = false;
     }
-    const auto span = span_for_slide(doc, deck, slide_index);
-    if (span.last_cue < span.first_cue) {
+    const auto span = span_of(doc, deck, slide_index);
+    if (span.empty()) {
         return box;
     }
     const int cues = static_cast<int>(doc.cues.size());
@@ -486,8 +481,8 @@ LinkedEdit linked_edit(const Document& doc, const Deck& deck, int slide_index,
     if (obj.type != ObjectType::Text || !obj.cue_linked || !doc.line_control) {
         return out;
     }
-    const auto span = span_for_slide(doc, deck, slide_index);
-    if (span.last_cue < span.first_cue) {
+    const auto span = span_of(doc, deck, slide_index);
+    if (span.empty()) {
         return out;
     }
     int last_shown = -1;
@@ -688,7 +683,7 @@ namespace {
                 const auto box = linked_text_box(doc, deck, slide_index, obj, values, nullptr);
                 item["text"] = model::format_markup_lines(box.lines);
                 if (obj.show_upcoming) {
-                    const int after = span_for_slide(doc, deck, slide_index).last_cue + 1;
+                    const int after = span_of(doc, deck, slide_index).last_cue + 1;
                     item["upcoming"] = upcoming[static_cast<std::size_t>(after)];
                 }
                 // The room between its lines shows in the preview, not in its text.

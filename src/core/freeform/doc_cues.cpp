@@ -480,10 +480,10 @@ std::vector<ListRow> deck_list_rows(const Document& doc, const Deck& deck)
     return rows;
 }
 
-std::optional<CueSpan> span_of(const Document& doc, const Deck& deck, int slide_index)
+CueSpan span_of(const Document& doc, const Deck& deck, int slide_index)
 {
     if (slide_index < 0 || slide_index >= deck.slide_count()) {
-        return std::nullopt;
+        return {};
     }
     const int cues = static_cast<int>(doc.cues.size());
     CueSpan span;

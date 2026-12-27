@@ -35,22 +35,6 @@ void for_each_line_range(Lines& lines, Fn&& fn)
     return at < s.size() && (static_cast<unsigned char>(s[at]) & 0xC0U) == 0x80U;
 }
 
-/// Append the byte range ``[from, to)`` of ``line``'s runs, styling preserved.
-void append_run_slice(RichLine& out, const RichLine& line, std::size_t from, std::size_t to)
-{
-    std::size_t seen = 0;
-    for (const TextSpan& sp : line) {
-        const std::size_t start = seen;
-        const std::size_t end = seen + sp.text.size();
-        seen = end;
-        const std::size_t a = std::max(from, start);
-        const std::size_t b = std::min(to, end);
-        if (b > a) {
-            append_styled(out, std::string_view(sp.text).substr(a - start, b - a), sp.style);
-        }
-    }
-}
-
 /// Run holding the character before byte ``offset`` (the first run at offset 0).
 [[nodiscard]] const TextSpan* run_at(const RichLine& line, std::size_t offset)
 {
@@ -69,6 +53,21 @@ void append_run_slice(RichLine& out, const RichLine& line, std::size_t from, std
 }
 
 } // namespace
+
+void append_run_slice(RichLine& out, const RichLine& line, std::size_t from, std::size_t to)
+{
+    std::size_t seen = 0;
+    for (const TextSpan& sp : line) {
+        const std::size_t start = seen;
+        const std::size_t end = seen + sp.text.size();
+        seen = end;
+        const std::size_t a = std::max(from, start);
+        const std::size_t b = std::min(to, end);
+        if (b > a) {
+            append_styled(out, std::string_view(sp.text).substr(a - start, b - a), sp.style);
+        }
+    }
+}
 
 RichLine reconcile_rich_line(const RichLine& prev, std::string_view next)
 {

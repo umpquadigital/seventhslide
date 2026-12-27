@@ -52,7 +52,7 @@ EditResult Editor::set_linked_edit(std::string markup, int upcoming,
         return split;
     }
     // The slide has cues: the split just matched the text to them.
-    const int first_cue = span_of(doc_, *deck, slide_index_).value_or(CueSpan{}).first_cue;
+    const int first_cue = span_of(doc_, *deck, slide_index_).first_cue;
     // What the cues' texts become; a cue whose chords did not change keeps
     // its text as it is.
     std::vector<std::pair<std::size_t, std::string>> texts;

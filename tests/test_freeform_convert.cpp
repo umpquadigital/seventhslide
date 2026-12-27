@@ -724,9 +724,7 @@ TEST_CASE("document_from_build keeps the title cue on the title slide", "[freefo
     // Every slide is reachable: cues are spread over the deck, not piled on one.
     for (int s = 0; s < deck.slide_count(); ++s) {
         INFO("slide " << s);
-        const auto span = span_of(doc, deck, s);
-        REQUIRE(span);
-        REQUIRE(span->last_cue >= span->first_cue);
+        REQUIRE_FALSE(span_of(doc, deck, s).empty());
     }
 }
 

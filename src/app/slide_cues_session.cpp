@@ -193,12 +193,9 @@ QString SlideCuesSession::setLinkedEdit(const QString& markup, int upcoming,
         return tr("This slide is in no deck.");
     }
     const auto& doc = editor.document();
-    int first_cue = -1;
-    if (const auto span = freeform::span_of(doc, *deck, editor.slide_index())) {
-        first_cue = span->first_cue;
-    }
+    const int first_cue = freeform::span_of(doc, *deck, editor.slide_index()).first_cue;
     std::vector<std::vector<layout::ChordMark>> chords;
-    for (qsizetype i = 0; i < cues.size() && first_cue >= 0; ++i) {
+    for (qsizetype i = 0; i < cues.size(); ++i) {
         const auto c = static_cast<std::size_t>(first_cue) + static_cast<std::size_t>(i);
         if (c >= doc.cues.size()) {
             break;
