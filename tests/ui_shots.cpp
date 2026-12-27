@@ -31,6 +31,7 @@
 #include "release_notes.hpp"
 #include "signage_machines_controller.hpp"
 #include "sample_library.hpp"
+#include "scene_object_helpers.hpp"
 #include "schedule_controller.hpp"
 #include "signed_release.hpp"
 #include "facade_all.hpp"
@@ -275,16 +276,17 @@ fs::path run_temp(const std::string& name, const std::string& extension = {})
     return QDir(QDir::tempPath()).filesystemPath() / (name + mark + extension);
 }
 
-/// Has the app look for its tools in ``folder`` of the temp folder alone:
-/// stand-ins on the PATH, each a name and the script it runs, and none in the
-/// app's own tools folder.
+/// Has the app look for its tools in ``folder`` of the temp folder alone.
+/// ``scripts``, each a name and what it runs, go in its ``into``: "bin", on
+/// the PATH, or "tools", the app's own.
 void use_fake_tools(SessionFacade& facade, const char* folder,
-                    const std::vector<std::pair<const char*, std::string>>& scripts)
+                    const std::vector<std::pair<const char*, std::string>>& scripts,
+                    const char* into = "bin")
 {
     const fs::path root = run_temp(folder);
     fs::remove_all(root);
     for (const auto& [name, body] : scripts) {
-        (void)seventhslide::test::write_fake_tool(root / "bin", name, body);
+        (void)seventhslide::test::write_fake_tool(root / into, name, body);
     }
     seventhslide::platform::ToolSearch search;
     search.platform_id = seventhslide::test::tool_platform();
@@ -298,14 +300,7 @@ void use_fake_tools(SessionFacade& facade, const char* folder,
 /// Settings. ``shoot`` forgets it after the scene.
 void ytdlp_newer_found(SessionFacade& facade)
 {
-    const fs::path root = run_temp("seventhslide-shots-ytdlp");
-    fs::remove_all(root);
-    (void)seventhslide::test::write_fake_tool(root / "tools", "yt-dlp", "echo 2025.10.22");
-    seventhslide::platform::ToolSearch search;
-    search.platform_id = seventhslide::test::tool_platform();
-    search.path_env = (root / "bin").string();
-    search.tools_dir = root / "tools";
-    facade.tools()->set_search(search);
+    use_fake_tools(facade, "seventhslide-shots-ytdlp", {{"yt-dlp", "echo 2025.10.22"}}, "tools");
     QSettings settings;
     settings.setValue(QString::fromLatin1(k_ytdlp_newer_keys[0]), QDateTime::currentDateTimeUtc());
     settings.setValue(QString::fromLatin1(k_ytdlp_newer_keys[1]), QString(64, QLatin1Char('0')));
@@ -526,10 +521,8 @@ QObject* shown_component(QObject* root, const char* name)
 QQuickItem* drawn_component(QObject* root, const char* name)
 {
     auto* item = need(qobject_cast<QQuickItem*>(root));
-    QQuickItem* found = seventhslide::test::visible_qml_items_of(item, name).value(0);
     INFO("component " << name);
-    REQUIRE(found != nullptr);
-    return found;
+    return need(seventhslide::test::visible_qml_items_of(item, name).value(0));
 }
 
 void set(QObject* object, const char* property, const QVariant& value)
@@ -551,9 +544,8 @@ void call(QObject* object, const char* method, const Args&... args)
 QObject* open_menu(OperatorUi& ui, const char* name)
 {
     Shooter::settle(*ui.window());
-    auto* menu = ui.window()->findChild<QObject*>(QString::fromLatin1(name));
     INFO("menu " << name);
-    REQUIRE(menu != nullptr);
+    auto* menu = need(ui.window()->findChild<QObject*>(QString::fromLatin1(name)));
     call(menu, "openAt");
     return menu;
 }
@@ -605,10 +597,8 @@ struct DestinationsTab {
 DestinationsTab open_destinations(OperatorUi& ui)
 {
     QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
-    auto* dests =
-        state_of(ui, "OutputEditDialog", "OutputEditState")->property("destState").value<QObject*>();
-    REQUIRE(dests != nullptr);
-    return {dialog, dests};
+    return {dialog, need(state_of(ui, "OutputEditDialog", "OutputEditState")
+                             ->property("destState").value<QObject*>())};
 }
 
 /// The id of a destination of kind ``type`` added to the first output.
@@ -787,8 +777,7 @@ void seed_theme_song(SessionFacade& facade, OperatorUi& ui)
                   "---[Chorus:1]---\nGreat is Thy faithfulness! Great is Thy faithfulness!\n"
                   "Morning by morning new mercies I see";
     song.verse_order = "v1 c1 v2 c1 v3 c1 c1";
-    const auto id = facade.song_repo()->insert(song);
-    QObject* state = ui.open_song(id).state;
+    QObject* state = ui.open_song(facade.song_repo()->insert(song)).state;
     set(state, "chipMaps", maps);
     set(state, "orderChips", QVariantList{"TH1", "T1", "V1", "C1", "V2", "C1", "TH2", "V3",
                                           "C1", "TH3", "C1"});
@@ -841,13 +830,7 @@ void mock_deck(SessionFacade& facade)
     auto& deck = doc.decks.front();
     deck.slides.resize(4);
     const auto text_box = [](const char* id, const char* text, int y, int h, int size) {
-        Object box;
-        box.id = id;
-        box.type = ObjectType::Text;
-        box.x = 300;
-        box.y = y;
-        box.w = 1320;
-        box.h = h;
+        auto box = seventhslide::test::placed<Object>(ObjectType::Text, 300, y, 1320, h, id);
         box.font_size = size;
         box.text = text;
         return box;
@@ -862,9 +845,7 @@ void mock_deck(SessionFacade& facade)
     deck.slides[2].objects.push_back(text_box("o2", "Prayer requests", 440, 200, 64));
     deck.slides[3].id = "s4";
     normalize(doc);
-    const auto id = facade.freeformLibrary()->add_document(std::move(doc));
-    REQUIRE(id >= 0);
-    REQUIRE(facade.slideEdit()->openFreeform(id));
+    REQUIRE(facade.slideEdit()->openFreeform(facade.freeformLibrary()->add_document(std::move(doc))));
     auto* fe = facade.slideEdit();
     fe->slides()->select(1);
     auto* objects = fe->objects();
@@ -1156,9 +1137,7 @@ std::vector<Scene> main_window_scenes()
                                                       std::pair{"Lower Third", "titles"},
                                                       std::pair{"Countdown", "clock"},
                                                       std::pair{"Captions", "captions"}}) {
-                         REQUIRE(facade.library_show().stacks()
-                                     ->addStack(QString::fromUtf8(name), QString::fromUtf8(icon))
-                                     .isEmpty());
+                         new_stack(facade, name, icon);
                      }
                  }});
     s.push_back({"main_library_hidden", [](F&, OperatorUi& ui, const L&) {
@@ -1199,9 +1178,8 @@ std::vector<Scene> main_window_scenes()
     s.push_back({"main_layout_flyout", [](F&, OperatorUi& ui, const L&) {
                      QObject* menu = open_menu(ui, "layoutMenu");
                      Shooter::settle(*ui.window());
-                     QQuickItem* row = seventhslide::test::visible_text_under(
-                         menu->property("contentItem").value<QQuickItem*>(), QStringLiteral("Outputs"));
-                     REQUIRE(row != nullptr);
+                     QQuickItem* row = need(seventhslide::test::visible_text_under(
+                         menu->property("contentItem").value<QQuickItem*>(), QStringLiteral("Outputs")));
                      QTest::mouseMove(ui.window(), seventhslide::test::centre_of(row));
                      REQUIRE(QTest::qWaitFor(
                          [&ui] {
@@ -1227,9 +1205,7 @@ std::vector<Scene> main_window_scenes()
                          outputs[1].canvas_height = 1920;
                          facade.set_outputs(outputs);
                          for (const char* name : {"Walk-in Music", "Countdown"}) {
-                             REQUIRE(facade.library_show().stacks()
-                                         ->addStack(QString::fromUtf8(name), QStringLiteral("audio"))
-                                         .isEmpty());
+                             new_stack(facade, name, "audio");
                          }
                          auto* dock = ui.dock_layout();
                          if (below) {
@@ -1259,7 +1235,7 @@ std::vector<Scene> main_window_scenes()
                  }});
     // The toolbar's Send to menu, with a second stack to send to.
     s.push_back({"main_send_to_menu", [](F& facade, OperatorUi& ui, const L&) {
-                     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby")).isEmpty());
+                     new_stack(facade, "Lobby");
                      open_menu(ui, "sendToMenu");
                  }});
     // The controller's message menu, with a message up.
@@ -1744,9 +1720,12 @@ std::vector<Scene> service_scenes()
                           QVariant::fromValue<qint64>(lib.other_service), false);
                  }});
     // ``openDialog(page)``: no page, General, as the toolbar's ⋯ menu opens it.
-    s.push_back({"service_settings_general", [](F&, OperatorUi& ui, const L&) {
-                     call(component(ui, "ServiceSettingsDialog"), "openDialog", QString());
-                 }});
+    for (const auto& [name, page] : {std::pair{"general", ""}, std::pair{"themes", "themes"},
+                                     std::pair{"timers_empty", "timers"}, std::pair{"export", "export"}}) {
+        s.push_back({std::string("service_settings_") + name, [page](F&, OperatorUi& ui, const L&) {
+                         call(component(ui, "ServiceSettingsDialog"), "openDialog", QString::fromLatin1(page));
+                     }});
+    }
     // Its Themes page: the service's own audio fades on the first output,
     // two set, in the tile beside its media theme...
     const auto service_audio = [](F& facade, const L& lib) {
@@ -1775,22 +1754,10 @@ std::vector<Scene> service_scenes()
                      call(dialog, "openFor", output,
                           QString::fromStdString(facade.library_show().session().outputs().front().name));
                  }});
-    s.push_back({"service_settings_themes", [](F&, OperatorUi& ui, const L&) {
-                     call(component(ui, "ServiceSettingsDialog"), "openDialog",
-                          QStringLiteral("themes"));
-                 }});
     s.push_back({"service_settings_timers", [](F& facade, OperatorUi& ui, const L& lib) {
                      add_timers(facade, lib);
                      call(component(ui, "ServiceSettingsDialog"), "openDialog",
                           QStringLiteral("timers"));
-                 }});
-    s.push_back({"service_settings_timers_empty", [](F&, OperatorUi& ui, const L&) {
-                     call(component(ui, "ServiceSettingsDialog"), "openDialog",
-                          QStringLiteral("timers"));
-                 }});
-    s.push_back({"service_settings_export", [](F&, OperatorUi& ui, const L&) {
-                     call(component(ui, "ServiceSettingsDialog"), "openDialog",
-                          QStringLiteral("export"));
                  }});
     // Export as images: the output they are shown on under the kind.
     s.push_back({"service_settings_export_images", [](F&, OperatorUi& ui, const L&) {
@@ -1815,6 +1782,22 @@ void chord_on_first_word(QObject* dialog, const char* chord)
     call(panel, "applyVerseChord", QString::fromUtf8(chord));
 }
 
+/// "Amazing Grace" in ``key``, played ``transpose`` semitones higher with a
+/// capo on ``capo``, open on its Details page.
+OperatorUi::SongEditor open_grace(SessionFacade& facade, OperatorUi& ui, const char* key, int transpose, int capo)
+{
+    seventhslide::model::Song song;
+    song.title = "Amazing Grace";
+    song.key = key;
+    song.transpose = transpose;
+    song.capo = capo;
+    song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace, how [G]sweet the [D7]sound\n";
+    song.verse_order = "v1";
+    const auto editor = ui.open_song(facade.song_repo()->insert(song));
+    set(editor.dialog, "tab", QStringLiteral("authors"));
+    return editor;
+}
+
 /// The song editor.
 std::vector<Scene> song_editor_scenes()
 {
@@ -1837,8 +1820,7 @@ std::vector<Scene> song_editor_scenes()
                      song.lyrics = "---[Verse:1]---\nOne";
                      for (int n = 1; n <= 12; ++n)
                          song.verse_order += "TH" + std::to_string(n) + " v1 ";
-                     const auto id = facade.song_repo()->insert(song);
-                     QObject* state = ui.open_song(id).state;
+                     QObject* state = ui.open_song(facade.song_repo()->insert(song)).state;
                      call(state, "selectOrderChip", 18);
                  }});
     // A song too long for either lyrics pane: both scroll, their bars alike.
@@ -1855,8 +1837,7 @@ std::vector<Scene> song_editor_scenes()
                          order += (v > 1 ? " v" : "v") + std::to_string(v);
                      }
                      song.verse_order = order;
-                     const auto id = facade.song_repo()->insert(song);
-                     (void)ui.open_song(id);
+                     (void)ui.open_song(facade.song_repo()->insert(song));
                  }});
     // The order's menus: its arrangements, and a title or theme change to add.
     for (const char* name : {"arrangementMenu", "addChipMenu"}) {
@@ -1892,8 +1873,7 @@ std::vector<Scene> song_editor_scenes()
                          song.meter = "CM";
                          song.copyright = "Public domain";
                          song.topics = {"Grace", "Redemption", "Assurance", "Thanksgiving"};
-                         const auto id = facade.song_repo()->insert(song);
-                         const auto [dialog, state] = ui.open_song(id);
+                         const auto [dialog, state] = ui.open_song(facade.song_repo()->insert(song));
                          set(dialog, "tab", QStringLiteral("authors"));
                          REQUIRE(QMetaObject::invokeMethod(state->property("songbookModel").value<QObject*>(),
                                                            "pick", Q_ARG(int, 0)));
@@ -1905,10 +1885,8 @@ std::vector<Scene> song_editor_scenes()
                              Shooter::settle(*ui.window());
                              QQuickItem* view = seventhslide::test::list_view_of(
                                  dialog, state->property("authorModel").value<QObject*>());
-                             REQUIRE(view != nullptr);
-                             QQuickItem* field = seventhslide::test::visible_named(
-                                 seventhslide::test::row_of(view, 3), QStringLiteral("authorCredits"));
-                             REQUIRE(field != nullptr);
+                             QQuickItem* field = need(seventhslide::test::visible_named(
+                                 seventhslide::test::row_of(view, 3), QStringLiteral("authorCredits")));
                              QTest::mouseClick(ui.window(), Qt::LeftButton, {}, seventhslide::test::centre_of(field));
                          }
                      }});
@@ -1952,32 +1930,14 @@ std::vector<Scene> song_editor_scenes()
                                MusicScene{"suggest", "", 0, 0}, MusicScene{"unread", "Key of G", 3, 0},
                                MusicScene{"unread_as_written", "Key of G", 0, 0}}) {
         s.push_back({std::string("song_edit_music_") + m.name, [m](F& facade, OperatorUi& ui, const L&) {
-                         seventhslide::model::Song song;
-                         song.title = "Amazing Grace";
-                         song.key = m.key;
-                         song.transpose = m.transpose;
-                         song.capo = m.capo;
-                         song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace, how [G]sweet the [D7]sound\n";
-                         song.verse_order = "v1";
-                         const auto id = facade.song_repo()->insert(song);
-                         QObject* dialog = ui.open_song(id).dialog;
-                         set(dialog, "tab", QStringLiteral("authors"));
+                         open_grace(facade, ui, m.key, m.transpose, m.capo);
                          Shooter::settle(*ui.window());
                      }});
     }
     // The menus of the key it is played in and of its capo.
     for (const char* field : {"playIn", "capoField"}) {
         s.push_back({std::string("song_edit_music_menu_") + field, [field](F& facade, OperatorUi& ui, const L&) {
-                         seventhslide::model::Song song;
-                         song.title = "Amazing Grace";
-                         song.key = "G";
-                         song.transpose = 2;
-                         song.capo = 2;
-                         song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace, how [G]sweet the [D7]sound\n";
-                         song.verse_order = "v1";
-                         const auto id = facade.song_repo()->insert(song);
-                         QObject* dialog = ui.open_song(id).dialog;
-                         set(dialog, "tab", QStringLiteral("authors"));
+                         open_grace(facade, ui, "G", 2, 2);
                          Shooter::settle(*ui.window());
                          auto* item = need(seventhslide::test::visible_named(ui.window()->contentItem(),
                                                                              QLatin1String(field)));
@@ -1986,16 +1946,7 @@ std::vector<Scene> song_editor_scenes()
     }
     // Asked before the chords are written out in the key they are played in.
     s.push_back({"song_edit_chord_rewrite", [](F& facade, OperatorUi& ui, const L&) {
-                     seventhslide::model::Song song;
-                     song.title = "Amazing Grace";
-                     song.key = "G";
-                     song.transpose = 2;
-                     song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace, how [G]sweet the [D7]sound\n";
-                     song.verse_order = "v1";
-                     const auto id = facade.song_repo()->insert(song);
-                     const auto [dialog, state] = ui.open_song(id);
-                     set(dialog, "tab", QStringLiteral("authors"));
-                     call(state, "askChordRewrite");
+                     call(open_grace(facade, ui, "G", 2, 0).state, "askChordRewrite");
                  }});
     // The Lyrics page of a song played moved: the chords as written, and a
     // marker that is no chord name under the cursor.
@@ -2007,8 +1958,7 @@ std::vector<Scene> song_editor_scenes()
                      song.lyrics = "---[Verse:1]---\nAmazing [C]grace, how [G]sweet the [D7]sound\n"
                                    "That [G]saved a wretch like [D]me\n";
                      song.verse_order = "v1";
-                     const auto id = facade.song_repo()->insert(song);
-                     QObject* dialog = ui.open_song(id).dialog;
+                     QObject* dialog = ui.open_song(facade.song_repo()->insert(song)).dialog;
                      chord_on_first_word(dialog, "N.C.");
                  }});
     s.push_back({"song_edit_rundown_item", [](F& facade, OperatorUi& ui, const L&) {
@@ -2495,8 +2445,7 @@ std::vector<Scene> settings_scenes()
                      auto* stacks = facade.library_show().stacks();
                      for (const char* name : {"Lyrics", "Lower Thirds", "Logo", "Announcements for the week",
                                               "Clock", "Alerts", "Captions", "Web"}) {
-                         REQUIRE(stacks->addStack(QString::fromLatin1(name), QStringLiteral("layers"))
-                                     .isEmpty());
+                         new_stack(facade, name, "layers");
                      }
                      ui.open_settings("stacks");
                      set(state_of(ui, "AppSettingsDialog", "SettingsStacksState"), "selectedStackId",
@@ -2523,9 +2472,8 @@ std::vector<Scene> output_scenes()
                          if (std::string_view(kind) != "song")
                              return;
                          Shooter::settle(*ui.window());
-                         QQuickItem* name = seventhslide::test::visible_text_under(
-                             ui.window()->contentItem(), QStringLiteral("Hymn Lyrics"));
-                         REQUIRE(name != nullptr);
+                         QQuickItem* name = need(seventhslide::test::visible_text_under(
+                             ui.window()->contentItem(), QStringLiteral("Hymn Lyrics")));
                          QTest::mouseMove(ui.window(), seventhslide::test::centre_of(name)
                                                            - QPoint(0, 40));
                      }});
@@ -2993,22 +2941,14 @@ std::vector<Scene> freeform_editor_scenes()
         deck.slides[0].id = "s1";
         deck.slides[1].id = "s2";
         deck.line_to_slide = {0, 0, 1};
-        Object box;
-        box.id = "t1";
-        box.type = ObjectType::Text;
-        box.x = 160;
-        box.y = 140;
-        box.w = 1600;
-        box.h = 800;
+        auto box = seventhslide::test::placed<Object>(ObjectType::Text, 160, 140, 1600, 800, "t1");
         box.font_size = 64;
         box.cue_linked = true;
         box.show_upcoming = true;
         box.show_chords = true;
         deck.slides[0].objects.push_back(box);
         normalize(doc);
-        const auto id = facade.freeformLibrary()->add_document(std::move(doc));
-        REQUIRE(id >= 0);
-        REQUIRE(facade.slideEdit()->openFreeform(id));
+        REQUIRE(facade.slideEdit()->openFreeform(facade.freeformLibrary()->add_document(std::move(doc))));
         facade.slideEdit()->objects()->selectObject(QStringLiteral("t1"));
     };
     s.push_back({"freeform_chords", [open_chord_doc](F& facade, OperatorUi& ui, const L&) {
@@ -3155,9 +3095,8 @@ std::vector<Scene> freeform_editor_scenes()
                              setup(facade, ui, lib);
                              set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "sectionClosed",
                                  QVariantMap{});
-                             auto* properties = component(ui, "SlideEditorWindow")
-                                                    ->findChild<QObject*>(QStringLiteral("sideProperties"));
-                             REQUIRE(properties != nullptr);
+                             auto* properties = need(component(ui, "SlideEditorWindow")
+                                                         ->findChild<QObject*>(QStringLiteral("sideProperties")));
                              // The opened sections lay out on the next polish.
                              QTest::qWait(100);
                              const double room = properties->property("height").toDouble();
@@ -3341,21 +3280,14 @@ std::vector<Scene> deck_editor_scenes()
                      deck.slides[0].id = "s1";
                      deck.slides[1].id = "s2";
                      deck.line_to_slide = {0, 0, 1, 1};
-                     Object box;
-                     box.id = "t1";
-                     box.type = ObjectType::Text;
-                     box.x = 160;
-                     box.y = 300;
-                     box.w = 1600;
-                     box.h = 480;
+                     auto box = seventhslide::test::placed<Object>(ObjectType::Text, 160, 300, 1600, 480, "t1");
                      box.font_size = 64;
                      box.cue_linked = true;
                      deck.slides[0].objects.push_back(box);
                      deck.slides[1].objects.push_back(box);
                      normalize(doc);
-                     const auto id = facade.freeformLibrary()->add_document(std::move(doc));
-                     REQUIRE(id >= 0);
-                     REQUIRE(facade.slideEdit()->openFreeform(id));
+                     REQUIRE(facade.slideEdit()->openFreeform(
+                         facade.freeformLibrary()->add_document(std::move(doc))));
                      facade.slideEdit()->slides()->select(1);
                      facade.slideEdit()->cues()->select(2);
                      set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "ribbonTab",
@@ -3637,8 +3569,7 @@ std::vector<Scene> section_scenes()
     };
     const auto press = [](OperatorUi& ui, const char* name) {
         auto* item = need(component(ui, "ServicePanel")->findChild<QQuickItem*>(QString::fromUtf8(name)));
-        QTest::mouseClick(ui.window(), Qt::LeftButton, {},
-                          item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+        QTest::mouseClick(ui.window(), Qt::LeftButton, {}, seventhslide::test::centre_of(item));
     };
     s.push_back({"actions_rows", [=](F& facade, OperatorUi& ui, const L& lib) {
                      add_actions(facade, ui, lib);
