@@ -83,6 +83,7 @@ using seventhslide::test::point_in;
 using seventhslide::test::list_view_of;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::new_stack;
+using seventhslide::test::open_dialog;
 using seventhslide::test::qml_object;
 using seventhslide::test::role_values;
 using seventhslide::test::row_of;
@@ -1177,19 +1178,16 @@ TEST_CASE("Service Settings: General's date is typed in three fields, each movin
     CHECK(shown(QLatin1Char('D')) == QStringLiteral("03"));
     CHECK(shown(QLatin1Char('M')) == QStringLiteral("04"));
     CHECK(shown(QLatin1Char('Y')) == QStringLiteral("2026"));
-    const auto typed = [&](const char* day, const char* month, const char* year) {
-        QString out;
-        for (const QChar c : order) {
-            if (!out.isEmpty()) {
-                out += QLatin1Char('/');
-            }
-            out += QLatin1String(c == QLatin1Char('D') ? day : c == QLatin1Char('M') ? month : year);
+    const auto typed = [&](const QVariantMap& parts, const QString& between) {
+        QStringList out;
+        for (const QChar part : order) {
+            out << parts.value(part).toString();
         }
-        return out;
+        return out.join(between);
     };
 
     // Straight through, a separator ending each short part; tidied on leaving.
-    type_over(field(order.at(0)), typed("3", "4", "26"));
+    type_over(field(order.at(0)), typed(date_parts("3", "4", "26"), QStringLiteral("/")));
     QTest::keyClick(ui.window(), Qt::Key_Tab);
     REQUIRE(wait_until(
         [&] {
@@ -1201,11 +1199,7 @@ TEST_CASE("Service Settings: General's date is typed in three fields, each movin
     CHECK_FALSE(call(general, "hasChanges").toBool());
 
     // Full parts move on by themselves, each replacing what the next held.
-    QString digits;
-    for (const QChar c : order) {
-        digits += QLatin1String(c == QLatin1Char('D') ? "06" : c == QLatin1Char('M') ? "05" : "2027");
-    }
-    type_over(field(order.at(0)), digits);
+    type_over(field(order.at(0)), typed(date_parts("06", "05", "2027"), QString()));
     REQUIRE(wait_until(
         [&] { return general->property("draftDate").toString() == QStringLiteral("2027-05-06"); }, 5000));
 
@@ -1586,10 +1580,7 @@ TEST_CASE("Service panel: the toolbar's menu configures, edits and closes servic
     click(ui.window(), name_field->mapToScene(QPointF(20, name_field->height() / 2)).toPoint());
     CHECK(ui.built_component("ServicePickerDialog") == nullptr);
 
-    const auto services_open = [&] {
-        const QObject* services = ui.built_component("ServicePickerDialog");
-        return services != nullptr && services->property("open").toBool();
-    };
+    const auto services_open = [&] { return open_dialog(ui.window(), "ServicePickerDialog") != nullptr; };
     const auto configure = [&] {
         REQUIRE(open_menu());
         click(ui.window(), centre_of(need(visible_text_under(overlay, QStringLiteral("Configure services")))));
@@ -1603,10 +1594,7 @@ TEST_CASE("Service panel: the toolbar's menu configures, edits and closes servic
 
     REQUIRE(open_menu());
     click(ui.window(), centre_of(need(visible_text_under(overlay, QStringLiteral("Edit service")))));
-    const auto settings_open = [&] {
-        const QObject* settings = ui.built_component("ServiceSettingsDialog");
-        return settings != nullptr && settings->property("open").toBool();
-    };
+    const auto settings_open = [&] { return open_dialog(ui.window(), "ServiceSettingsDialog") != nullptr; };
     REQUIRE(wait_until(settings_open, 5000));
     call(ui.built_component("ServiceSettingsDialog"), "close");
     REQUIRE(wait_until([&] { return !settings_open(); }, 5000));
@@ -1639,11 +1627,7 @@ TEST_CASE("Service panel: the divider button asks for a new divider", "[ui][serv
     auto* add = need(toolbar->findChild<QQuickItem*>(QStringLiteral("addDividerButton")));
     REQUIRE(wait_until([&] { return add->isEnabled(); }, 5000));
     click(ui.window(), centre_of(add));
-    const auto asked = [&] {
-        const QObject* divider = ui.built_component("DividerDialog");
-        return divider != nullptr && divider->property("open").toBool();
-    };
-    REQUIRE(wait_until(asked, 5000));
+    REQUIRE(wait_until([&] { return open_dialog(ui.window(), "DividerDialog") != nullptr; }, 5000));
     CHECK(ui.built_component("DividerDialog")->property("title").toString() == QStringLiteral("Add divider"));
 
     // Off with no service open.
@@ -1676,10 +1660,7 @@ TEST_CASE("Service panel: Edit is a menu of the item and its stack, once there a
     select(0);
     CHECK(edit->isEnabled());
 
-    const auto editor_open = [&] {
-        const QObject* editor = ui.built_component("SongEditDialog");
-        return editor != nullptr && editor->property("open").toBool();
-    };
+    const auto editor_open = [&] { return open_dialog(ui.window(), "SongEditDialog") != nullptr; };
     click(ui.window(), centre_of(edit));
     REQUIRE(wait_until([&] { return shown("Edit item") != nullptr; }, 5000));
     click(ui.window(), centre_of(shown("Edit item")));
@@ -1834,17 +1815,6 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
         call(notice, "close");
         return text;
     };
-    const auto entries_of = [](const std::filesystem::path& file) {
-        std::string why;
-        const auto zip = seventhslide::util::ZipReader::open(file, why);
-        INFO(why);
-        REQUIRE(zip);
-        std::vector<std::string> names;
-        for (const auto& entry : zip->entries())
-            names.push_back(entry.name);
-        return names;
-    };
-    const auto is_png = [](const std::string& name) { return name.ends_with(".png"); };
 
     // A package unless images are picked: no settings of its own.
     CHECK(state->property("kind").toString() == QStringLiteral("package"));
@@ -1865,9 +1835,16 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
     REQUIRE(wait_until(
         [&] { return visible_text_under(root, QStringLiteral("Slides as shown on")) != nullptr; }, 5000));
     CHECK(export_to(facade.path / "images.zip").isEmpty());
-    const auto images = entries_of(facade.path / "images.zip");
-    CHECK_FALSE(images.empty());
-    CHECK(std::ranges::all_of(images, is_png));
+    {
+        std::string why;
+        const auto zip = seventhslide::util::ZipReader::open(facade.path / "images.zip", why);
+        INFO(why);
+        REQUIRE(zip);
+        CHECK_FALSE(zip->entries().empty());
+        for (const auto& entry : zip->entries()) {
+            CHECK(entry.name.ends_with(".png"));
+        }
+    }
 
     // What a finished export says beyond that it is done: a package's own
     // notes name what it left out, so only images count it.
