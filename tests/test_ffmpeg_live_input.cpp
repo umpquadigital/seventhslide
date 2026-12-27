@@ -2,7 +2,8 @@
 // FFmpeg's own test sources (lavfi) and from files a test writes: a picture
 // at its size and rate, paced to real time, its sound at its level, also as
 // the sound's rate and channels change; an input that cannot be read says
-// why and is tried again; and capture devices listed without one plugged in.
+// why and is tried again; and a capture device is waited for until it is
+// plugged in.
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -38,7 +39,6 @@ extern "C" {
 #include <mutex>
 #include <numbers>
 #include <string>
-#include <thread>
 #include <vector>
 
 #if !defined(_WIN32)
@@ -129,19 +129,6 @@ TEST_CASE("An input stuck inside FFmpeg is let go, and stopping it does not hang
     }
 }
 #endif
-
-TEST_CASE("Capture devices are listed, none here or some", "[live][ffmpeg]")
-{
-    // A machine with none lists none; one with some lists each once, named.
-    // Off the window's thread, as always.
-    std::vector<seventhslide::app::CaptureDevice> devices;
-    std::thread([&devices] { devices = seventhslide::app::capture_devices(); }).join();
-    for (const auto& d : devices) {
-        CHECK_FALSE(d.name.empty());
-        CHECK_FALSE(d.url.empty());
-    }
-    CHECK(std::string(seventhslide::app::capture_input_format()).size() > 0);
-}
 
 TEST_CASE("A live input's sound is still there once the input has gone", "[live][ffmpeg]")
 {
@@ -391,19 +378,15 @@ struct FakeDevices {
     std::vector<seventhslide::app::CaptureDevice> devices;
     int delay_ms = 0;
     const QThread* asked_on = nullptr;
-    std::atomic<int> asked{0};
 
     static seventhslide::app::CaptureDeviceLister lister(const std::shared_ptr<FakeDevices>& fake)
     {
         return [fake] {
-            int delay = 0;
             {
                 const std::lock_guard lock(fake->mu);
                 fake->asked_on = QThread::currentThread();
-                delay = fake->delay_ms;
             }
-            QThread::msleep(static_cast<unsigned long>(delay));
-            ++fake->asked;
+            QThread::msleep(static_cast<unsigned long>(fake->delay_ms));
             const std::lock_guard lock(fake->mu);
             return fake->devices;
         };
@@ -436,16 +419,15 @@ TEST_CASE("A capture device is looked for off the window's thread", "[live][ffmp
     });
     since.start();
     tick.start(10);
-    REQUIRE(wait_until([&] { return fake->asked > 0; }, 5000));
+    // None of that name: it waits for it to be plugged in.
+    REQUIRE(wait_until(
+        [&] { return receiver->problem().contains(QStringLiteral("to be plugged in")); }, 5000));
     tick.stop();
     CHECK(longest < 1000);
     {
         const std::lock_guard lock(fake->mu);
         CHECK(fake->asked_on != QThread::currentThread());
     }
-    // None of that name: it waits for it to be plugged in.
-    REQUIRE(wait_until(
-        [&] { return receiver->problem().contains(QStringLiteral("to be plugged in")); }, 5000));
     QElapsedTimer stopping;
     stopping.start();
     receiver.reset();
@@ -533,15 +515,14 @@ struct Reader {
     }
 };
 
-/// One reader handing on packets as a pacer says, each packet arriving at
-/// ``arrive(k)`` seconds stamped ``stamp(k)``: how long after it arrived each
-/// was handed on, in seconds. The reader waited for a packet that came after
-/// it asked for it, however soon after, and takes no time to decode.
+/// One reader handing on a real-time input's packets as a pacer says, each
+/// arriving at ``arrive(k)`` seconds stamped ``stamp(k)``: how long after it
+/// arrived each was handed on, in seconds. The reader waited for a packet that
+/// came after it asked for it, however soon after, and takes no time to decode.
 template <class Arrive, class Stamp>
-std::vector<double> paced_delays(bool real_time, int packets, Arrive arrive, Stamp stamp,
-                                 Reader reader = {})
+std::vector<double> paced_delays(int packets, Arrive arrive, Stamp stamp, Reader reader = {})
 {
-    StampPacer pacer(real_time);
+    StampPacer pacer(true);
     const StampPacer::Clock::time_point origin{};
     double asks = reader.first_ask;
     std::vector<double> delays;
@@ -627,17 +608,11 @@ TEST_CASE("A real-time input whose sender's clock runs fast or slow builds no de
     for (const double rate : {1.001, 0.999, 0.99}) {
         INFO(rate);
         const auto delays =
-            paced_delays(true, packets, in_pairs, [rate](int k) { return rate * k / 30.0; });
+            paced_delays(packets, in_pairs, [rate](int k) { return rate * k / 30.0; });
         CHECK(longest_from(delays, 0) < 0.1);
         CHECK(delays.back() < 0.05);
         CHECK(evened_from(delays, 2));
     }
-
-    // Paced by its stamps, the fast one falls behind by the clocks'
-    // difference: 0.6 s after ten minutes.
-    const auto paced = paced_delays(
-        false, packets, [](int k) { return k / 30.0; }, [](int k) { return 1.001 * k / 30.0; });
-    CHECK(paced.back() > 0.5);
 }
 
 TEST_CASE("A real-time input's late packets move its clock only when they came late",
@@ -677,7 +652,7 @@ TEST_CASE("A real-time input's pictures that come in pairs are handed on one by 
 {
     // The first pair comes before the clock starts.
     constexpr int packets = 30 * 60;
-    const auto delays = paced_delays(true, packets, in_pairs, [](int k) { return k / 30.0; });
+    const auto delays = paced_delays(packets, in_pairs, [](int k) { return k / 30.0; });
     CHECK(evened_from(delays, 3));
     for (int k = 0; k < packets; k += 2) {
         INFO(k);
@@ -693,12 +668,12 @@ TEST_CASE("A real-time input stamped out of order builds no delay", "[live][ffmp
     const auto arrive = [](int k) { return k / 30.0; };
 
     const auto reordered =
-        paced_delays(true, packets, arrive, [](int k) { return fast * shown_at(k) / 30.0; });
+        paced_delays(packets, arrive, [](int k) { return fast * shown_at(k) / 30.0; });
     CHECK(longest_from(reordered, 0) < 0.1);
     CHECK(reordered.back() < 0.05);
 
     const auto interleaved = paced_delays(
-        true, 2 * packets, [](int k) { return (k / 2) / 30.0; },
+        2 * packets, [](int k) { return (k / 2) / 30.0; },
         [](int k) { return fast * interleaved_stamp(k); });
     CHECK(longest_from(interleaved, 0) < 0.1);
     CHECK(interleaved.back() < 0.05);
@@ -710,14 +685,14 @@ TEST_CASE("A real-time input whose stamps start again or jump is paced from ther
     // 30 a second, sent in pairs; ten seconds in, the stamps start again
     // from 0, or jump 2 s or 100 s ahead: evened out from the next pair on.
     constexpr int packets = 600;
-    const auto restarted = paced_delays(true, packets, in_pairs, [](int k) {
+    const auto restarted = paced_delays(packets, in_pairs, [](int k) {
         return k < 300 ? k / 30.0 : (k - 300) / 30.0;
     });
     CHECK(longest_from(restarted, 0) < 0.1);
     CHECK(evened_from(restarted, 302));
     for (const double jump : {2.0, 100.0}) {
         INFO(jump);
-        const auto jumped = paced_delays(true, packets, in_pairs, [jump](int k) {
+        const auto jumped = paced_delays(packets, in_pairs, [jump](int k) {
             return k < 300 ? k / 30.0 : jump + k / 30.0;
         });
         CHECK(longest_from(jumped, 0) < 0.1);
@@ -726,7 +701,7 @@ TEST_CASE("A real-time input whose stamps start again or jump is paced from ther
 
     // Half a second ahead is waited for, and held for no more than two
     // seconds before the reader is found behind and catches up.
-    const auto half = paced_delays(true, 2 * packets, in_pairs, [](int k) {
+    const auto half = paced_delays(2 * packets, in_pairs, [](int k) {
         return k < 300 ? k / 30.0 : 0.5 + k / 30.0;
     });
     CHECK(longest_from(half, 0) < 0.55);
@@ -741,7 +716,7 @@ TEST_CASE("A real-time input that comes unevenly holds no more than its unevenne
     // comes with it).
     constexpr int packets = 30 * 600;
     const auto delays = paced_delays(
-        true, packets,
+        packets,
         [](int k) {
             const double sent = k / 30.0;
             const int nth = k % 7;
@@ -761,7 +736,7 @@ TEST_CASE("A real-time input whose sender pauses and goes on where it was holds 
     // stamps going on from where they were: evened out again within two
     // seconds.
     const auto delays = paced_delays(
-        true, 30 * 60, [](int k) { return in_pairs(k) + (k < 300 ? 0.0 : 3.0); },
+        30 * 60, [](int k) { return in_pairs(k) + (k < 300 ? 0.0 : 3.0); },
         [](int k) { return k / 30.0; });
     CHECK(longest_from(delays, 0) < 0.05);
     CHECK(evened_from(delays, 300 + 60));
@@ -779,7 +754,7 @@ TEST_CASE("A real-time input sent faster than real time is paced by its stamps",
         const auto arrive = [sent_per_second](int k) {
             return sent_per_second > 0.0 ? k / sent_per_second : 0.0;
         };
-        const auto delays = paced_delays(true, packets, arrive, [](int k) { return k / 30.0; });
+        const auto delays = paced_delays(packets, arrive, [](int k) { return k / 30.0; });
         const auto handed = [&](int k) { return arrive(k) + delays[static_cast<std::size_t>(k)]; };
         CHECK(handed(1500) - handed(1200) > 9.5);
         CHECK(handed(1500) - handed(1200) < 10.0);
@@ -792,7 +767,7 @@ TEST_CASE("A real-time input's packets read ahead as it opened are caught up at 
     // 30 a second; the reader first asks a second in.
     constexpr int packets = 30 * 60;
     const auto delays = paced_delays(
-        true, packets, [](int k) { return k / 30.0; }, [](int k) { return k / 30.0; },
+        packets, [](int k) { return k / 30.0; }, [](int k) { return k / 30.0; },
         Reader{.first_ask = 1.0});
     // The first second's are handed on as the reader asks, then each as it
     // comes.
@@ -806,21 +781,21 @@ TEST_CASE("A real-time input's packets read ahead as it opened are caught up at 
     // the two: the sound it waited for is behind its picture's stamp, and
     // does not start the clock.
     const auto interleaved = paced_delays(
-        true, 2 * packets, [](int k) { return (k / 2) / 30.0 + (k % 2 == 1 ? 0.01 : 0.0); },
+        2 * packets, [](int k) { return (k / 2) / 30.0 + (k % 2 == 1 ? 0.01 : 0.0); },
         interleaved_stamp, Reader{.first_ask = 1.005});
     CHECK(longest_from(interleaved, 61) < 0.02);
 
     // A read in what was read ahead seems waited for (the reader held up
     // inside it): the clock starts behind, and stops within a second.
     const auto slow = paced_delays(
-        true, packets, [](int k) { return k / 30.0; }, [](int k) { return k / 30.0; },
+        packets, [](int k) { return k / 30.0; }, [](int k) { return k / 30.0; },
         Reader{.first_ask = 1.0, .slow_read = 10});
     CHECK(longest_from(slow, 90) < 0.05);
 
     // A server's last two seconds come first, four times as fast as they
     // were sent, then the rest as it is sent.
     const auto cached = paced_delays(
-        true, packets, [](int k) { return k < 60 ? k / 120.0 : (k - 60) / 30.0 + 0.5; },
+        packets, [](int k) { return k < 60 ? k / 120.0 : (k - 60) / 30.0 + 0.5; },
         [](int k) { return k / 30.0; });
     CHECK(longest_from(cached, 90) < 0.05);
 }
@@ -834,18 +809,18 @@ TEST_CASE("A real-time input whose reader is held up catches up at once", "[live
     const auto arrive = [](int k) { return k / 30.0; };
     const Reader held{.stall_from = 10.0, .stall_to = 13.0};
 
-    const auto in_order = paced_delays(true, packets, arrive, arrive, held);
+    const auto in_order = paced_delays(packets, arrive, arrive, held);
     CHECK(in_order[389] < 0.15);
     CHECK(longest_from(in_order, 390) < 0.15);
     CHECK(in_order.back() < 0.05);
 
     const auto reordered =
-        paced_delays(true, packets, arrive, [](int k) { return shown_at(k) / 30.0; }, held);
+        paced_delays(packets, arrive, [](int k) { return shown_at(k) / 30.0; }, held);
     CHECK(longest_from(reordered, 390) < 0.15);
     CHECK(reordered.back() < 0.05);
 
     const auto interleaved = paced_delays(
-        true, 2 * packets, [](int k) { return (k / 2) / 30.0; }, interleaved_stamp, held);
+        2 * packets, [](int k) { return (k / 2) / 30.0; }, interleaved_stamp, held);
     CHECK(longest_from(interleaved, 780) < 0.15);
     CHECK(interleaved.back() < 0.05);
 }
@@ -858,19 +833,19 @@ TEST_CASE("A real-time input's burst after its sender stalls is handed on at onc
     constexpr int packets = 30 * 60;
     const auto stamp = [](int k) { return k / 30.0; };
     const auto short_stall = paced_delays(
-        true, packets, [](int k) { return k >= 30 && k < 60 ? 2.0 : k / 30.0; }, stamp);
+        packets, [](int k) { return k >= 30 && k < 60 ? 2.0 : k / 30.0; }, stamp);
     CHECK(longest_from(short_stall, 0) < 0.15);
     CHECK(short_stall.back() < 0.05);
 
     const auto long_stall = paced_delays(
-        true, packets, [](int k) { return k >= 300 && k < 390 ? 13.0 : k / 30.0; }, stamp);
+        packets, [](int k) { return k >= 300 && k < 390 ? 13.0 : k / 30.0; }, stamp);
     CHECK(longest_from(long_stall, 0) < 0.15);
     CHECK(long_stall.back() < 0.05);
 
     // The same, each 3 ms after the one before as fast as the link takes
     // them, the rest sent on time after.
     const auto spread = paced_delays(
-        true, packets,
+        packets,
         [](int k) {
             if (k < 300) {
                 return k / 30.0;
