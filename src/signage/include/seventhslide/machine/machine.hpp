@@ -238,12 +238,10 @@ signals:
     /// Something its screens show changed: a library joined or left, a
     /// connection, its name, its hardware.
     void changed();
-    /// Its command asked it to end (``seventhslide --signage quit``), and
-    /// was answered: the program ends.
+    /// The program is to end: its command asked (``seventhslide --signage
+    /// quit``) and was answered, or an update was installed, and the service
+    /// that keeps it running starts the new version.
     void quit_asked();
-    /// An update was installed: the program ends, and starts again as the
-    /// new version.
-    void updated();
 
 private:
     /// Have the node hold its library, unless it does, or could not for what
@@ -272,8 +270,8 @@ private:
     /// The edition ``send`` sends of ``uid`` is all here: played.
     void edition_arrived(const std::string& uid, const signage::Send& send, const signage::EditionIndex& index);
     /// Play ``next``, read from its edition (``index``): off this thread,
-    /// then on it. ``done`` gets why it does not play, or nothing.
-    void play(Playing next, const signage::EditionIndex& index, std::function<void(std::string)> done);
+    /// then on it. ``failed`` gets why, when it does not play.
+    void play(Playing next, const signage::EditionIndex& index, std::function<void(std::string)> failed);
     /// Have the player play ``content``: why it does not, or nothing.
     [[nodiscard]] std::string show(const signage::EditionContent& content, const std::filesystem::path& media);
     void stop_player();

@@ -52,7 +52,6 @@ std::string could_not_reach(const QString& detail)
 
 MachineUpdater::MachineUpdater(Options options) : options_(std::move(options)), kept_(options_.kept)
 {
-    hashing_.setMaxThreadCount(1);
     if (const auto got = kept_.read(); got.state != library::StoreFileRead::State::Missing) {
         const auto kept = update::UpdateSettings::from_json(got.doc);
         if (got.state == library::StoreFileRead::State::Read && !kept) {
@@ -107,15 +106,10 @@ void MachineUpdater::end_trial_later()
 MachineUpdater::~MachineUpdater()
 {
     // Before the network manager they fetch with.
-    if (list_) {
-        list_->disconnect(this);
-        list_->abort();
-        delete list_.data();
-    }
+    app::drop_reply(list_, this);
     delete finding_.data();
     delete fetch_.data();
     delete download_.data();
-    hashing_.waitForDone();
 }
 
 void MachineUpdater::check()

@@ -901,7 +901,7 @@ TEST_CASE("A machine updates itself, whatever its editors run, and they are told
     OlderMachine older;
     older.releases.publish(OlderMachine::k_newer);
     OnNetwork net(nullptr, older.options());
-    QSignalSpy updated(net.machine.get(), &seventhslide::machine::Machine::updated);
+    QSignalSpy quit(net.machine.get(), &seventhslide::machine::Machine::quit_asked);
     REQUIRE(seventhslide::test::wait_until([&] { return !older.installer.asked.empty(); }, 30000));
     CHECK(older.installer.asked[0] == UpdateRequest{v(OlderMachine::k_newer), std::nullopt});
     // Its editors are told.
@@ -913,9 +913,9 @@ TEST_CASE("A machine updates itself, whatever its editors run, and they are told
                           == "installing";
         },
         20000));
-    CHECK(updated.isEmpty());
+    CHECK(quit.isEmpty());
     older.installer.done({});
-    CHECK(updated.count() == 1);
+    CHECK(quit.count() == 1);
 }
 
 TEST_CASE("An editor says how a machine's updates are set, to check for one, and to update now", "[update][signage][machine]")
