@@ -7,7 +7,6 @@ function wireSplitter() {
   const col = $('colLeft');
   const div = $('leftPanelDivider');
   div.addEventListener('pointerdown', (e) => {
-    if (col.classList.contains('collapsed-top') || col.classList.contains('collapsed-bottom')) return;
     col.classList.add('left-resizing');
     div.setPointerCapture(e.pointerId);
   });
@@ -17,9 +16,7 @@ function wireSplitter() {
     const ratio = (e.clientY - rect.top) / rect.height;
     col.style.setProperty('--split-top', String(Math.min(0.85, Math.max(0.15, ratio))));
   });
-  const end = () => col.classList.remove('left-resizing');
-  div.addEventListener('pointerup', end);
-  div.addEventListener('pointercancel', end);
+  div.addEventListener('lostpointercapture', () => col.classList.remove('left-resizing'));
 }
 
 function setDrawer(open) {

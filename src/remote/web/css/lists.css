@@ -16,7 +16,6 @@
    lighter and its words brighter when selected; a service row on the output
    is liveRow. */
 .list-item {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -89,6 +88,7 @@
 
 /* --- The library's tab strip (PanelTabStrip) ------------------------------- */
 .tab-strip {
+  position: relative;
   flex: none;
   height: 26px;
   /* Clipped, never scrolled: focusing a tab must not slide the page. */
@@ -98,7 +98,6 @@
 }
 /* Two pages, each the strip's width; the arrow slides one out and the other
    in. */
-.tab-pages { position: relative; height: 100%; }
 .tab-page {
   position: absolute;
   inset: 0;
