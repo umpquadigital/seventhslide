@@ -334,10 +334,8 @@ bool NdiSink::on_start(QSize /*size*/)
                 .arg(name));
         return false;
     }
-    if (api_->send_get_no_connections != nullptr) {
-        connections_ = 0;
-        status_timer_->start();
-    }
+    connections_ = 0;
+    status_timer_->start();
     pictures_ = std::make_unique<VideoPath>(*api_, sender_);
     attach_audio();
     return true;

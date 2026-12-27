@@ -187,7 +187,6 @@ struct Api {
     send_instance_t (*send_create)(const send_create_t*) = nullptr;
     void (*send_destroy)(send_instance_t) = nullptr;
     void (*send_send_video_async_v2)(send_instance_t, const video_frame_v2_t*) = nullptr;
-    /// Optional: without it a sender says nothing of its receivers.
     int (*send_get_no_connections)(send_instance_t, std::uint32_t timeout_ms) = nullptr;
     /// Optional: a runtime without it (before NDI 4.5) sends no audio.
     void (*send_send_audio_v3)(send_instance_t, const audio_frame_v3_t*) = nullptr;

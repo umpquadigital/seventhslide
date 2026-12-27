@@ -265,13 +265,10 @@ void set_config_dir_var(const std::optional<QByteArray>& value)
         || !load(api->is_supported_CPU, "NDIlib_is_supported_CPU")
         || !load(api->send_create, "NDIlib_send_create")
         || !load(api->send_destroy, "NDIlib_send_destroy")
-        || !load(api->send_send_video_async_v2, "NDIlib_send_send_video_async_v2")) {
+        || !load(api->send_send_video_async_v2, "NDIlib_send_send_video_async_v2")
+        || !load(api->send_get_no_connections, "NDIlib_send_get_no_connections")) {
         return false;
     }
-
-    // Optional: present since NDI 3, but looked for before it is called, so a
-    // stripped build still streams video.
-    load(api->send_get_no_connections, "NDIlib_send_get_no_connections");
 
     // Optional: without it the destination streams pictures only.
     load(api->send_send_audio_v3, "NDIlib_send_send_audio_v3");
