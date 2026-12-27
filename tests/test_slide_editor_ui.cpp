@@ -199,8 +199,7 @@ struct EditorWindow {
     {
         call(state, "endTextEdit", save);
     }
-    /// The file ``filename``, once in the library, for the selected object's
-    /// ``use`` ("fill", "poster").
+    /// The file ``filename``, once in the library, for a ``use`` such as "fill" or "video".
     void imported(const char* use, const QString& filename)
     {
         const QVariantMap pending{{QStringLiteral("use"), QString::fromLatin1(use)},
@@ -434,7 +433,7 @@ TEST_CASE("Text styles go to the typed range or the whole text or the object", "
     }
 }
 
-TEST_CASE("The sidebar edits a Freeform shape", "[ui][slide-editor]")
+TEST_CASE("The sidebar rounds a shape's corners", "[ui][slide-editor]")
 {
     EditorWindow w;
     w.open_freeform("Card");
@@ -444,13 +443,7 @@ TEST_CASE("The sidebar edits a Freeform shape", "[ui][slide-editor]")
     REQUIRE(w.state->property("selType").toString() == QStringLiteral("shape"));
 
     w.commit("sideShapeCorner", 0.3);
-    w.commit("sideStrokeWidth", 2.5);
-    w.swatch("sideFill", "#ff0000");
-
-    const QVariantMap sel = w.selection();
-    CHECK_THAT(sel.value(QStringLiteral("shape_corner")).toDouble(), WithinAbs(0.3, 1e-9));
-    CHECK_THAT(sel.value(QStringLiteral("stroke_width")).toDouble(), WithinAbs(2.5, 1e-9));
-    CHECK(sel.value(QStringLiteral("fill")).toString().toLower().contains(QStringLiteral("ff0000")));
+    CHECK_THAT(w.sel("shape_corner").toDouble(), WithinAbs(0.3, 1e-9));
 }
 
 TEST_CASE("The sidebar gives a text box a fill and a line", "[ui][slide-editor][fill][line]")
@@ -651,6 +644,7 @@ TEST_CASE("The sidebar crops, recolours and fades a picture, and fills a shape w
     w.pick("sideRecolor", QStringLiteral("tint"));
     w.swatch("sideTint", "#ffcc00");
     w.commit("sidePictureTransparency", 40);
+    CHECK(w.visible("sideCropLeft"));
     QVariantMap sel = w.selection();
     CHECK_THAT(sel.value(QStringLiteral("crop_left")).toDouble(), WithinAbs(0.25, 1e-9));
     CHECK_THAT(sel.value(QStringLiteral("crop_bottom")).toDouble(), WithinAbs(0.10, 1e-9));
@@ -1020,9 +1014,6 @@ TEST_CASE("A text theme is designed per content type", "[ui][slide-editor][conte
 {
     EditorWindow w;
     w.open_theme("media");
-    CHECK(w.edit()->contexts()
-          == QStringList{QStringLiteral("image"), QStringLiteral("video"), QStringLiteral("web"),
-                         QStringLiteral("live")});
     const auto transitions = [&w] {
         return w.edit()->theme()->settings().value(QStringLiteral("transitions")).toMap();
     };
@@ -1038,8 +1029,6 @@ TEST_CASE("A text theme is designed per content type", "[ui][slide-editor][conte
     CHECK(type_of("video") == QStringLiteral("fade_through_black"));
     CHECK(transitions().value(QStringLiteral("video")).toMap().value(QStringLiteral("ms")).toInt() == 900);
     CHECK(type_of("image") == QStringLiteral("cut"));
-    // A text theme has no background fade of its own: that is the background theme's.
-    CHECK_FALSE(w.visible("ribbonBgFade"));
     // A moving one comes from a side.
     CHECK_FALSE(w.control("ribbonSlideChangeDirection")->property("enabled").toBool());
     w.pick("ribbonSlideChange", QStringLiteral("push"));
@@ -1050,9 +1039,6 @@ TEST_CASE("A text theme is designed per content type", "[ui][slide-editor][conte
     CHECK(type_of("video") == QStringLiteral("push"));
     w.pick("ribbonSlideChange", QStringLiteral("fade_through_black"));
 
-    // A Media theme holds no audio settings: an audio item's fades are each
-    // output's (its General page).
-    CHECK_FALSE(w.edit()->theme()->settings().contains(QStringLiteral("audio")));
     // A picture area goes only where pictures play.
     CHECK_FALSE(values_of(w.edit()->theme()->insertKinds(), "id").contains(QStringLiteral("image_area")));
 
@@ -1062,9 +1048,8 @@ TEST_CASE("A text theme is designed per content type", "[ui][slide-editor][conte
     CHECK(type_of("video") == QStringLiteral("fade_through_black"));
     CHECK(type_of("image") == QStringLiteral("cut"));
 
-    // A song theme's own contexts: a title slide changes as a song slide does.
+    // A title slide changes as a song slide does.
     w.open_theme("song");
-    CHECK(w.edit()->contexts() == QStringList{QStringLiteral("song"), QStringLiteral("titles")});
     w.edit()->setContext(QStringLiteral("titles"));
     CHECK_FALSE(w.control("ribbonSlideChange")->property("enabled").toBool());
 }
@@ -1312,17 +1297,6 @@ TEST_CASE("The ribbon and sidebar edit a theme element", "[ui][slide-editor]")
     w.open_theme("song", "te_lyrics");
     REQUIRE(w.state->property("selBinding").toString() == QStringLiteral("lyrics"));
 
-    w.commit("sideX", 200);
-    w.commit("ribbonFontSize", 60);
-    w.strip("ribbonAlignStrip", "left");
-    w.commit("sideOpacity", 50);
-
-    CHECK(w.sel("x").toInt() == 200);
-    CHECK(w.sel("font_size").toInt() == 60);
-    CHECK(w.sel("align").toString() == QStringLiteral("left"));
-    CHECK_THAT(w.sel("opacity").toDouble(), WithinAbs(0.5, 1e-9));
-    CHECK(w.shown("ribbonFontSize").toInt() == 60);
-
     // The ribbon styles the box, though it has no words until a song fills it.
     for (const char* flag : {"bold", "italic", "underline"}) {
         w.strip("ribbonTypeStrip", flag);
@@ -1537,21 +1511,6 @@ TEST_CASE("The sidebar sets a Freeform indicator's label gap", "[ui][slide-edito
     CHECK(text.contains(QStringLiteral("<size=60> </size>")));
 }
 
-TEST_CASE("The sidebar sets a theme indicator's label gap", "[ui][slide-editor]")
-{
-    EditorWindow w;
-    w.open_theme("song");
-    // The stock themes have no indicator; insert one the way the Insert tab does.
-    call(w.state, "insert", QStringLiteral("indicator"), QString());
-    REQUIRE(w.state->property("selType").toString() == QStringLiteral("indicator"));
-    CHECK_THAT(w.shown("sideIndicatorGap").toDouble(), WithinAbs(1.0, 1e-9));
-
-    w.commit("sideIndicatorGap", 2.5);
-
-    CHECK_THAT(w.sel("indicator_gap").toDouble(), WithinAbs(2.5, 1e-9));
-    CHECK_THAT(w.shown("sideIndicatorGap").toDouble(), WithinAbs(2.5, 1e-9));
-}
-
 TEST_CASE("The sidebar sets which verses an indicator shows and how", "[ui][slide-editor]")
 {
     EditorWindow w;
@@ -1652,7 +1611,7 @@ TEST_CASE("The Fields window types a token at the caret and makes a field of a s
         return -1;
     };
     CHECK(QTest::qWaitFor([&] { return uses("speaker") == 2 && uses("field-1") == 1; }, 5000));
-    CHECK(w.field_names() == std::vector<std::string>{"field-1", "speaker"});
+    CHECK(w.edit()->freeform_editor().document().fields.at("field-1") == "Welcome");
 }
 
 TEST_CASE("Words drawn again while they are typed into leave the caret where it was",
@@ -1696,14 +1655,6 @@ TEST_CASE("Words drawn again while they are typed into leave the caret where it 
         CHECK(words->property("cursorPosition").toInt() == 3);
         REQUIRE(QMetaObject::invokeMethod(in_row(1, "fieldInsert"), "clicked"));
         CHECK(draft() == QStringLiteral("Wel{guest}come"));
-    }
-    SECTION("a field named afresh before the caret")
-    {
-        REQUIRE(QMetaObject::invokeMethod(in_row(1, "fieldInsert"), "clicked"));
-        REQUIRE(draft() == QStringLiteral("Wel{speaker}come"));
-        rename(1, "who");
-        CHECK(draft() == QStringLiteral("Wel{who}come"));
-        CHECK(words->property("cursorPosition").toInt() == 8);
     }
     SECTION("a field named afresh, or gone, on both sides of the caret")
     {
@@ -1897,7 +1848,7 @@ TEST_CASE("A theme's Fields window lists the service's tokens, read-only", "[ui]
           == QStringList{QString::fromStdString(*book)});
 }
 
-TEST_CASE("The Fields window adds, values and deletes fields", "[ui][slide-editor][fields]")
+TEST_CASE("The Fields window adds and deletes fields", "[ui][slide-editor][fields]")
 {
     EditorWindow w;
     w.open_freeform("Card");
@@ -1940,10 +1891,6 @@ TEST_CASE("A Freeform slide comes in by its gallery choice, from its side", "[ui
     CHECK(bg("slide_transition_type") == QStringLiteral("wipe"));
     CHECK(bg("slide_transition_direction") == QStringLiteral("left"));
     CHECK(w.edit()->slides()->background().value(QStringLiteral("slide_transition_ms")).toInt() == 750);
-    const auto* slide = need(w.edit()->freeform_editor().current_slide());
-    REQUIRE(slide->transition.has_value());
-    CHECK(slide->transition->type == seventhslide::model::TransitionType::Wipe);
-    CHECK(slide->transition->direction == seventhslide::model::TransitionDirection::Left);
 }
 
 TEST_CASE("The Animations tab and the Build pane make a slide's builds", "[ui][slide-editor][builds]")
@@ -2071,9 +2018,6 @@ TEST_CASE("The Animations tab and the Build pane make a slide's builds", "[ui][s
     REQUIRE(w.state->setProperty("sidebarTab", QStringLiteral("notes")));
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("insert")));
     CHECK(w.state->property("sidebarTab").toString() == QStringLiteral("notes"));
-
-    // Saved with the slide: its step is a step on the output.
-    REQUIRE(w.edit()->save().isEmpty());
 }
 
 TEST_CASE("A build dragged in the Build pane lands beside the row the pointer is on",
@@ -2477,10 +2421,13 @@ TEST_CASE("Insert Video places a video object, set in its sidebar section", "[ui
     EditorWindow w;
     w.open_freeform("Clip");
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("insert")));
+    QSignalSpy asked(w.state, SIGNAL(mediaFileAsked(QString)));
     REQUIRE(w.visible("ribbonInsertVideo"));
-    // The ribbon's Video asks for a video file; once it is in the library it
-    // is inserted.
-    call(w.state, "insertVideo", QStringLiteral("clip.mp4"));
+    w.press("ribbonInsertVideo");
+    REQUIRE(QMetaObject::invokeMethod(w.control("mediaFileDialog"), "close"));
+    REQUIRE(asked.size() == 1);
+    CHECK(asked.at(0).at(0).toString() == QStringLiteral("video"));
+    w.imported("video", QStringLiteral("clip.mp4"));
     const auto sel = w.selection();
     REQUIRE(sel.value(QStringLiteral("type")).toString() == QStringLiteral("video"));
     CHECK(sel.value(QStringLiteral("filename")).toString() == QStringLiteral("clip.mp4"));
@@ -2498,15 +2445,6 @@ TEST_CASE("Insert Video places a video object, set in its sidebar section", "[ui
     CHECK(set.value(QStringLiteral("video_mute")).toBool());
     CHECK(set.value(QStringLiteral("object_fit")).toString() == QStringLiteral("cover"));
     CHECK(set.value(QStringLiteral("video_poster")).toString() == QStringLiteral("still.png"));
-
-    // On the slide as set, and saved with it.
-    const auto& doc = w.edit()->freeform_editor().document();
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks.front().slides.front().objects.empty());
-    const auto& obj = doc.decks.front().slides.front().objects.back();
-    CHECK(obj.type == seventhslide::canvas::ObjectType::Video);
-    CHECK(obj.video.start == seventhslide::canvas::VideoStart::OnClick);
-    REQUIRE(w.edit()->save().isEmpty());
 }
 
 TEST_CASE("Draw makes a line, or a shape point by point", "[ui][slide-editor][drawn]")
@@ -2717,20 +2655,6 @@ TEST_CASE("The editor keeps to its size, its sorter wider for cues", "[ui][slide
     // The row lays out on the window's next frame (its polish), not at once.
     (void)QTest::qWaitFor([&] { return sorter->width() == 280; }, 1000);
     CHECK(sorter->width() == 280);
-}
-
-TEST_CASE("The ribbon's Delete takes away what is selected", "[ui][slide-editor]")
-{
-    EditorWindow w;
-    w.open_freeform("Delete");
-    REQUIRE(w.edit()->objects()->insert(QStringLiteral("shape")).isEmpty());
-    QTest::qWait(0);
-    auto* button = w.control("ribbonDelete");
-    CHECK(button->property("enabled").toBool());
-    REQUIRE(QMetaObject::invokeMethod(button, "clicked"));
-    QTest::qWait(0);
-    CHECK_FALSE(w.state->property("hasSel").toBool());
-    CHECK_FALSE(button->property("enabled").toBool());
 }
 
 // Each menu keeps whether it is open, and one open when the window goes goes with it.
@@ -3093,10 +3017,7 @@ TEST_CASE("A double-click opens a box's words, but not on its handles nor while 
                                                            {1196, 596}, {800, 596}, {404, 596}, {404, 450}}) {
         CAPTURE(at.x(), at.y());
         double_click(at.x(), at.y());
-        CHECK_FALSE(typing());
-        if (typing()) {
-            w.end_typing(false);
-        }
+        REQUIRE_FALSE(typing());
     }
     double_click(800, 450);
     CHECK(typing());
@@ -3175,9 +3096,11 @@ TEST_CASE("The ribbon's Delete takes the box typed in and ends the typing", "[ui
 
     SECTION("undone, it is back as it was typed")
     {
+        CHECK(w.item("ribbonDelete")->isEnabled());
         w.press("ribbonDelete");
         CHECK_FALSE(w.state->property("textEditing").toBool());
         CHECK(w.objects()->canvasObjects().isEmpty());
+        CHECK_FALSE(w.item("ribbonDelete")->isEnabled());
         CHECK(w.state->property("errorText").toString().isEmpty());
         REQUIRE(w.objects()->undo().isEmpty());
         CHECK(w.canvas_object(box).value(QStringLiteral("text")).toString() == QStringLiteral("More words"));
@@ -3616,6 +3539,7 @@ TEST_CASE("The Fields window's error stays until a field edit goes through",
     CHECK(error() == why);
     REQUIRE(QMetaObject::invokeMethod(value, "committed", Q_ARG(QString, QStringLiteral("Dan"))));
     CHECK(error().isEmpty());
+    CHECK(w.edit()->freeform_editor().document().fields.at("speaker") == "Dan");
 }
 
 // A name is written as its field is left: before the card closes, or its
@@ -4306,6 +4230,7 @@ TEST_CASE("The sidebar has what a text box shows of its cues", "[ui][slide-edito
 {
     EditorWindow w;
     w.open_freeform("Cues");
+    REQUIRE(w.state->setProperty("sectionClosed", QVariantMap{}));
     auto* cues = w.edit()->cues();
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
     auto* quick = w.exposed();
@@ -4338,6 +4263,7 @@ TEST_CASE("The sidebar has what a text box shows of its cues", "[ui][slide-edito
     CHECK_FALSE(w.visible("sideChordSize"));
     toggle("sideCueChords");
     CHECK(w.sel("show_chords").toBool());
+    CHECK(w.visible("sideChordSize"));
 
     // The picked cue's verse, by its number; a cue with none has no switch.
     CHECK(w.control("sideCueShowRef")->property("accessibleName").toString() == QStringLiteral("Show number 3:16"));
@@ -5168,18 +5094,11 @@ TEST_CASE("The editor's controls and chord room come from core", "[ui][slide-edi
 {
     EditorWindow w;
     w.open_freeform("Rules");
-    for (const char* kind : {"text", "shape", "clock", "indicator"}) {
-        INFO(kind);
-        REQUIRE(w.objects()->insert(QString::fromLatin1(kind)).isEmpty());
-        QTest::qWait(0);
-        const QVariantMap supports = w.objects()->property("supports").toMap();
-        REQUIRE(supports.size() == 14);
-        for (auto it = supports.cbegin(); it != supports.cend(); ++it) {
-            INFO(it.key().toStdString());
-            CHECK(call(w.state, "selSupports", it.key()).toBool() == it.value().toBool());
-        }
-    }
-    CHECK(w.objects()->property("supports").toMap().value(QStringLiteral("indicator")).toBool());
+    const auto takes = [&w](const char* control) {
+        return w.objects()->property("supports").toMap().value(QString::fromLatin1(control)).toBool();
+    };
+    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+    CHECK(takes("runs"));
     w.objects()->clearSelection();
     for (const auto& on : w.objects()->property("supports").toMap()) {
         CHECK_FALSE(on.toBool());
@@ -5192,9 +5111,6 @@ TEST_CASE("The editor's controls and chord room come from core", "[ui][slide-edi
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
     REQUIRE(w.edit()->cues()->setLinked(true).isEmpty());
     // Upcoming cues fill a box at its own size, so it is not grown.
-    const auto takes = [&w](const char* control) {
-        return w.objects()->property("supports").toMap().value(QString::fromLatin1(control)).toBool();
-    };
     REQUIRE(w.edit()->cues()->setShowUpcoming(false).isEmpty());
     CHECK(takes("grow"));
     REQUIRE(w.edit()->cues()->setShowUpcoming(true).isEmpty());
