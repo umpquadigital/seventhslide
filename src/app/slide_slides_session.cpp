@@ -1,7 +1,6 @@
 #include "slide_edit_session.hpp"
 
 #include "slide_edit_internal.hpp"
-#include "refusals.hpp"
 #include "freeform_slide_render.hpp"
 #include "requested_size.hpp"
 
@@ -172,9 +171,6 @@ QString SlideSlidesSession::copyBackgroundTheme(const QString& theme_id)
 QString SlideSlidesSession::setSlideTransition(const QString& type, int duration_ms,
                                               const QString& direction)
 {
-    if (!owner_.freeform_mode()) {
-        return refusal::nothing_open();
-    }
     return owner_.apply(
         owner_.freeform_.set_slide_transition(spec_from_qml(type, duration_ms, direction)));
 }
@@ -284,9 +280,6 @@ PreviewJob SlideSlidesSession::prepare_preview(const QString& output, const QSiz
     const auto& editor = owner_.freeform_;
     const std::string output_id = output.isEmpty() ? editor.output_id() : output.toStdString();
     const auto* deck = freeform::find_deck(editor.document(), output_id);
-    if (deck == nullptr) {
-        deck = editor.current_deck();
-    }
     if (deck == nullptr) {
         return {};
     }

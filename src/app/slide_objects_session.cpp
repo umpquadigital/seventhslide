@@ -101,9 +101,6 @@ void SlideObjectsSession::rebuild_canvas()
 
 QString SlideObjectsSession::draw(const QVariantList& points, bool smooth, bool closed)
 {
-    if (!owner_.freeform_mode()) {
-        return refusal::nothing_open();
-    }
     std::vector<geom::PathPoint> path;
     path.reserve(static_cast<std::size_t>(points.size()));
     for (const auto& entry : points) {
