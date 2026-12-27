@@ -28,13 +28,8 @@ public:
                                                const QVariantMap& rect) const;
     Q_INVOKABLE [[nodiscard]] QStringList hitMarquee(qreal x, qreal y, qreal w, qreal h) const;
     Q_INVOKABLE [[nodiscard]] QVariantMap unionBounds(const QVariantList& rects) const;
-    Q_INVOKABLE [[nodiscard]] QVariantList geometryFromDragMany(const QString& mode,
-                                                                const QVariantList& start, qreal dx,
-                                                                qreal dy) const;
-    Q_INVOKABLE [[nodiscard]] QVariantMap snapGeometryMany(const QVariantList& rects,
-                                                           const QString& mode,
-                                                           const QStringList& excludeIds,
-                                                           bool enabled) const;
+    Q_INVOKABLE [[nodiscard]] QVariantMap dragged(const QString& mode, const QVariantList& start,
+                                                  qreal dx, qreal dy, bool snap) const;
     Q_INVOKABLE [[nodiscard]] int cursorFor(const QString& handle) const;
 
 private:

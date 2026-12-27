@@ -239,10 +239,8 @@ Item {
             const dx = (mouse.x - intern.startMx) / sc
             const dy = (mouse.y - intern.startMy) / sc
             intern.moved = true
-            const next = tools.geometryFromDragMany(mode, intern.startRects, dx, dy)
-            const snapped = tools.snapGeometryMany(
-                        next, mode, intern.startRects.map(r => r.id),
-                        !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))
+            const snapped = tools.dragged(mode, intern.startRects, dx, dy,
+                                          !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))
             intern.snapV = snapped.vGuide
             intern.snapH = snapped.hGuide
             root.publishPreview(snapped.rects)
