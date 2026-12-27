@@ -48,10 +48,7 @@ void paint_image_media(QPainter& painter,
         return;
     }
 
-    QImage img;
-    if (ctx.cache) {
-        img = ctx.cache->get(frame.image->url);
-    }
+    const QImage img = ctx.cache != nullptr ? ctx.cache->get(frame.image->url) : QImage();
     if (img.isNull()) {
         return;
     }
@@ -293,12 +290,7 @@ void paint_one_scene_object(QPainter& painter,
 
 bool scene_objects_have_ids(const scene::SceneFrame& frame)
 {
-    for (const auto& obj : frame.objects) {
-        if (!obj.id.empty()) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(frame.objects, [](const auto& obj) { return !obj.id.empty(); });
 }
 
 QRectF wiped_part(const QRectF& whole, model::TransitionDirection from, double share)

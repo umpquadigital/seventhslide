@@ -42,7 +42,6 @@ add_library(seventhslide_render STATIC
     background_painter.cpp
     bmd_common.cpp
     canvas_fit.cpp
-    cover_fit.cpp
     css_color.cpp
     deinterlace.cpp
     destination.cpp

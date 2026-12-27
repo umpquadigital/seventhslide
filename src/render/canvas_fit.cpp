@@ -7,10 +7,6 @@ namespace seventhslide::render {
 CanvasFit fit_canvas(int canvas_w, int canvas_h, int viewport_w, int viewport_h) noexcept
 {
     CanvasFit out;
-    out.canvas_width = canvas_w;
-    out.canvas_height = canvas_h;
-    out.viewport_width = viewport_w;
-    out.viewport_height = viewport_h;
 
     // A degenerate canvas or viewport is drawn unscaled at the origin.
     if (canvas_w <= 0 || canvas_h <= 0 || viewport_w <= 0 || viewport_h <= 0) {

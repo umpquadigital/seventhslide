@@ -7,7 +7,7 @@
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/render/background_painter.hpp>
-#include <seventhslide/render/cover_fit.hpp>
+#include <seventhslide/render/object_fit.hpp>
 #include <seventhslide/render/static_assets.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/text_painter.hpp>
@@ -26,7 +26,7 @@ using seventhslide::render::BackgroundImageCache;
 using seventhslide::render::PaintContext;
 using seventhslide::render::background_hides_stacks;
 using seventhslide::render::fit_canvas;
-using seventhslide::render::cover_source;
+using seventhslide::render::object_fit;
 using seventhslide::render::paint_background;
 using seventhslide::render::read_scaled;
 using seventhslide::render::render_scene_frame_image;
@@ -64,31 +64,31 @@ QImage painted(const SceneBackground& bg, int size, const QColor& under, const P
 
 }  // namespace
 
-TEST_CASE("cover_source matches CSS background-size:cover crop", "[render]")
+TEST_CASE("object_fit cover matches CSS background-size:cover crop", "[render]")
 {
     SECTION("wider image crops horizontally")
     {
         // 200x100 into 100x100 -> scale=1, src 100x100 centered at x=50
-        const auto c = cover_source(200, 100, 100, 100);
-        REQUIRE(c.src_w == Catch::Approx(100.0));
-        REQUIRE(c.src_h == Catch::Approx(100.0));
-        REQUIRE(c.src_x == Catch::Approx(50.0));
-        REQUIRE(c.src_y == Catch::Approx(0.0));
+        const auto c = object_fit("cover", 200, 100, QRectF(0, 0, 100, 100)).source;
+        REQUIRE(c.width() == Catch::Approx(100.0));
+        REQUIRE(c.height() == Catch::Approx(100.0));
+        REQUIRE(c.x() == Catch::Approx(50.0));
+        REQUIRE(c.y() == Catch::Approx(0.0));
     }
 
     SECTION("taller image crops vertically")
     {
-        const auto c = cover_source(100, 200, 100, 100);
-        REQUIRE(c.src_w == Catch::Approx(100.0));
-        REQUIRE(c.src_h == Catch::Approx(100.0));
-        REQUIRE(c.src_x == Catch::Approx(0.0));
-        REQUIRE(c.src_y == Catch::Approx(50.0));
+        const auto c = object_fit("cover", 100, 200, QRectF(0, 0, 100, 100)).source;
+        REQUIRE(c.width() == Catch::Approx(100.0));
+        REQUIRE(c.height() == Catch::Approx(100.0));
+        REQUIRE(c.x() == Catch::Approx(0.0));
+        REQUIRE(c.y() == Catch::Approx(50.0));
     }
 
     SECTION("zero dims → empty")
     {
-        const auto c = cover_source(0, 10, 100, 100);
-        REQUIRE(c.src_w == Catch::Approx(0.0));
+        const auto c = object_fit("cover", 0, 10, QRectF(0, 0, 100, 100)).source;
+        REQUIRE(c.width() == Catch::Approx(0.0));
     }
 
     SECTION("a fractional destination keeps its own aspect")
@@ -97,17 +97,17 @@ TEST_CASE("cover_source matches CSS background-size:cover crop", "[render]")
         // must have the box's exact aspect, or the image is drawn stretched.
         const double dest_w = 100.9;
         const double dest_h = 50.0;
-        const auto c = cover_source(1000, 1000, dest_w, dest_h);
-        REQUIRE(c.src_w / c.src_h == Catch::Approx(dest_w / dest_h).epsilon(1e-12));
-        REQUIRE(c.src_x == Catch::Approx(0.0));
-        REQUIRE(c.src_y == Catch::Approx((1000 - c.src_h) * 0.5));
+        const auto c = object_fit("cover", 1000, 1000, QRectF(0, 0, dest_w, dest_h)).source;
+        REQUIRE(c.width() / c.height() == Catch::Approx(dest_w / dest_h).epsilon(1e-12));
+        REQUIRE(c.x() == Catch::Approx(0.0));
+        REQUIRE(c.y() == Catch::Approx((1000 - c.height()) * 0.5));
     }
 
     SECTION("a destination under one pixel still crops")
     {
-        const auto c = cover_source(200, 100, 0.5, 0.5);
-        REQUIRE(c.src_w == Catch::Approx(100.0));
-        REQUIRE(c.src_h == Catch::Approx(100.0));
+        const auto c = object_fit("cover", 200, 100, QRectF(0, 0, 0.5, 0.5)).source;
+        REQUIRE(c.width() == Catch::Approx(100.0));
+        REQUIRE(c.height() == Catch::Approx(100.0));
     }
 }
 
