@@ -77,6 +77,10 @@ ColumnLayout {
     readonly property bool canBlank: !!well.stackEntry
                                      && (well.blanked
                                          || (well.cued ? well.view.occupied : well.stackEntry.live))
+    /// Its Freeze works: the stack is live, or is still frozen off the air,
+    /// where Freeze lets it go.
+    readonly property bool canFreeze: !!well.stackEntry
+                                      && (well.stackEntry.live || well.stackEntry.frozen)
 
     /// Blank the side the well shows: a Program's stack on every output (the
     /// transport's Blank, and Shift+B), or what a Preview has cued, to go
@@ -90,17 +94,9 @@ ColumnLayout {
             well.show.stacks.toggleStackBlank(well.stackEntry.id)
     }
     /// Freeze the stack on every output (Freeze, Shift+F): a Program's.
-    /// Nothing while the stack is neither live nor frozen.
     function toggleStackFreeze() {
-        if (!well.cued && well.stackEntry
-                && (well.stackEntry.live || well.stackEntry.frozen))
+        if (well.canFreeze)
             well.show.stacks.toggleStackFreeze(well.stackEntry.id)
-    }
-
-    /// Drop what is cued (a Preview's Clear); what is live stays.
-    function clearCue() {
-        if (well.cued)
-            well.show.stacks.clearPreview(well.show.stacks.focusedId)
     }
 
     /// Scroll the line list / image gallery to the live item.
@@ -132,12 +128,7 @@ ColumnLayout {
         well.pendingScroll = state
         // Dropped once this change is over; until then every placing uses it.
         if (state)
-            Qt.callLater(well.dropPendingScroll)
-    }
-
-    /// The take's change is over: back to following the current line.
-    function dropPendingScroll() {
-        well.pendingScroll = null
+            Qt.callLater(() => well.pendingScroll = null)
     }
 
     /// The lines were replaced: put the list where it belongs at once,

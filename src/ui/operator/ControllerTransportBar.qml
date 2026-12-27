@@ -32,19 +32,23 @@ RowLayout {
     /// A Preview clears its cue where a Program freezes.
     readonly property string third: bar.well.cued ? "clear" : "freeze"
 
-    /// What each button says and does, and the glyph beside its word: the
-    /// steps' and the player's own, as the web remote draws them.
+    /// What each button says and does, whether it is lit, and whether it
+    /// works. Those with a glyph, as the web remote draws them, are primary.
     readonly property var actions: ({
         prev: { label: qsTr("Previous"), glyph: "chevronLeft", run: () => bar.well.navigatePrev() },
         next: { label: qsTr("Next"), glyph: "chevronRight", run: () => bar.well.navigateNext() },
-        blank: { label: qsTr("Blank"), glyph: "", run: () => bar.well.toggleBlank() },
-        freeze: { label: qsTr("Freeze"), glyph: "", run: () => bar.well.toggleStackFreeze() },
-        clear: { label: qsTr("Clear"), glyph: "", run: () => bar.well.clearCue() },
+        blank: { label: qsTr("Blank"), toggled: bar.well.blanked, enabled: bar.well.canBlank,
+                 run: () => bar.well.toggleBlank() },
+        freeze: { label: qsTr("Freeze"), toggled: !!bar.well.stackEntry?.frozen,
+                  enabled: bar.well.canFreeze, run: () => bar.well.toggleStackFreeze() },
+        clear: { label: qsTr("Clear"), enabled: bar.well.view.occupied,
+                 run: () => bar.well.show.stacks.clearPreview(bar.well.show.stacks.focusedId) },
         mediaToggle: { label: bar.playing ? qsTr("Pause") : qsTr("Play"), glyph: bar.playing ? "pause" : "play",
                        run: () => bar.well.toggleMedia() },
         mediaRestart: { label: qsTr("Restart"), glyph: "reset", run: () => bar.well.view.mediaRestart() },
         webReload: { label: qsTr("Reload"), glyph: "reload", run: () => bar.well.view.reloadWeb() },
-        webBack: { label: qsTr("Previous"), glyph: "chevronLeft", run: () => bar.well.view.webGoBack() }
+        webBack: { label: qsTr("Previous"), glyph: "chevronLeft", enabled: bar.well.view.webCanGoBack,
+                   run: () => bar.well.view.webGoBack() }
     })
 
     Repeater {
@@ -55,10 +59,8 @@ RowLayout {
              : bar.well.webControls ? ["webBack", "blank", bar.third, "webReload"]
              : ["prev", "blank", bar.third, "next"]
         delegate: AppButton {
-            id: transportBtn
             required property string modelData
-            readonly property string action: modelData
-            readonly property var act: bar.actions[action]
+            readonly property var act: bar.actions[modelData]
 
             Layout.fillWidth: true
             Layout.preferredWidth: 0
@@ -66,30 +68,14 @@ RowLayout {
             Layout.preferredHeight: 38
             size: "command"
             label: act.label
-            icon: act.glyph
-            iconAfter: transportBtn.action === "next"
+            icon: act.glyph ?? ""
+            iconAfter: modelData === "next"
             closeUp: bar.squeezed
-            readonly property bool stackToggle: transportBtn.action === "blank"
-                                                || transportBtn.action === "freeze"
-            primary: !transportBtn.stackToggle && transportBtn.action !== "clear"
-            toggled: {
-                if (transportBtn.action === "blank")
-                    return bar.well.blanked
-                const stack = bar.well.stackEntry
-                return transportBtn.action === "freeze" && !!(stack && stack.frozen)
-            }
-            toggledKind: transportBtn.stackToggle ? transportBtn.action : ""
-            // Previous goes back a page: there is one only after a link.
-            // Blank needs something on the well's side, Freeze a live stack
-            // (or a frozen one, taken off the air, to let go), and Clear
-            // something cued.
-            enabled: (transportBtn.action !== "webBack" || bar.well.view.webCanGoBack)
-                     && (transportBtn.action !== "blank" || bar.well.canBlank)
-                     && (transportBtn.action !== "freeze"
-                         || !!(bar.well.stackEntry
-                               && (bar.well.stackEntry.live || bar.well.stackEntry.frozen)))
-                     && (transportBtn.action !== "clear" || bar.well.view.occupied)
-            objectName: "transport_" + transportBtn.action
+            primary: !!act.glyph
+            toggled: act.toggled ?? false
+            toggledKind: modelData
+            enabled: act.enabled ?? true
+            objectName: "transport_" + modelData
             onPressed: bar.well.interacted()
             onClicked: act.run()
         }
