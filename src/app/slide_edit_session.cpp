@@ -142,7 +142,7 @@ QString SlideEditSession::copy_background_into(std::string output_id,
         bool returned = false;
     };
     auto outcome = std::make_shared<Outcome>();
-    bg_copier_.copy(output_id, theme_id, documents_->freeform_media_owner(item_id_),
+    bg_copier_.copy(output_id, theme_id, item_uid_,
                     [this, opened, slide = std::move(slide_id),
                      outcome](std::optional<freeform::BackgroundCopy> copied, QString error) {
                         if (opened != opened_ || !freeform_mode()) {
@@ -374,8 +374,7 @@ qint64 SlideEditSession::importMedia(bool video, const QString& url)
     const auto kind = video ? db::MediaKind::Video : db::MediaKind::Image;
     // An empty owner (no item open) has the import refused, reported as any
     // other import's end.
-    const auto owner = freeform_mode() ? documents_->freeform_media_owner(item_id_) : std::string();
-    return media_.importer().import_freeform_media(kind, {url}, owner);
+    return media_.importer().import_freeform_media(kind, {url}, item_uid_);
 }
 
 QString SlideEditSession::redo()

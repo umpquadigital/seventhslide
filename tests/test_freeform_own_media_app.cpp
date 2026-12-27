@@ -154,6 +154,23 @@ TEST_CASE("A picture brought into a Freeform item is its own, not the library's"
     CHECK(fs::exists(ff::own_media_path(facade.media_root(), *own)));
 }
 
+TEST_CASE("Media is brought into the open item without reading the item again", "[app][freeform][own-media]")
+{
+    MediaFacade facade;
+    const seventhslide::test::TempDir tmp;
+    const auto picked = picture_on_disk(tmp.path, "Sunrise.png", Qt::red);
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openFreeform(facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"))));
+
+    facade.open_library().database()->exec("DROP TABLE freeform_items");
+    SECTION("a picture") { CHECK(ff::own_media_of(import_into_open_item(facade, picked))); }
+    SECTION("a background theme")
+    {
+        CHECK(edit->slides()->copyBackgroundTheme(QStringLiteral("gone"))
+              == QStringLiteral("That background theme is gone"));
+    }
+}
+
 TEST_CASE("A Freeform's own video gets its picture the first time it is shown", "[app][freeform][own-media]")
 {
     // As it is when the video came from another computer: no import warmed it.
