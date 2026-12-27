@@ -59,7 +59,9 @@ Item {
 
     signal edited(string value)
 
-    readonly property color previewColor: CssColor.canonical(root.value) || "transparent"
+    // Through Qt.color: compiled ahead of time, a bare "transparent" here is
+    // read wrongly and can show black.
+    readonly property color previewColor: Qt.color(CssColor.canonical(root.value) || "transparent")
 
     function openDialog() {
         if (!root.enabled)
