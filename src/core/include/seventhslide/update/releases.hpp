@@ -152,15 +152,11 @@ enum class Installer {
 /// (packaging/linux/seventhslide-install-update).
 inline constexpr std::string_view k_install_helper = "/usr/libexec/seventhslide/install-update";
 
-/// The command that installs the package at ``path``, whose SHA-256 is
-/// ``sha256``, as root: pkexec (which asks for an administrator's password)
-/// runs ``k_install_helper``, which copies the package where only root can
-/// reach it, checks the copy against ``sha256``, and has apt-get (a deb) or
-/// dnf (an rpm) install the copy. So a package put in place of the one
-/// checked while the password is asked for is never installed. Each program
-/// by its full path, so none is looked for in the user's PATH. Empty for any
-/// other installer, a relative ``path`` or a ``sha256`` that is not 64
-/// lower-case hex digits.
+/// The command that installs the package at ``path`` as root: pkexec running
+/// ``k_install_helper``, which first checks its own copy of the package
+/// against ``sha256``. Each program by its full path, so none is looked for in
+/// the user's PATH. Empty for any other installer, a relative ``path`` or a
+/// ``sha256`` that is not 64 lower-case hex digits.
 [[nodiscard]] std::vector<std::string> install_command(Installer installer,
                                                        std::string_view path,
                                                        std::string_view sha256);
