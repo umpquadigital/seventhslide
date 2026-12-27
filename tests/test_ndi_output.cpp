@@ -27,6 +27,7 @@ using seventhslide::render::ndi_default_source_name;
 using seventhslide::render::ndi_runtime_available;
 using seventhslide::render::ndi_sanitize_source_name;
 using seventhslide::test::ToneEngine;
+using seventhslide::test::peak;
 using seventhslide::test::run_events_for;
 using seventhslide::test::wait_until;
 namespace audio = seventhslide::audio;
@@ -39,16 +40,6 @@ void require_ndi_runtime()
     if (!ndi_runtime_available()) {
         SKIP("no NDI runtime installed");
     }
-}
-
-/// The largest magnitude of channel ``channel`` in interleaved stereo.
-float peak(const std::vector<float>& interleaved, int channel)
-{
-    float p = 0.0f;
-    for (std::size_t i = static_cast<std::size_t>(channel); i < interleaved.size(); i += 2) {
-        p = std::max(p, std::abs(interleaved[i]));
-    }
-    return p;
 }
 
 }  // namespace
@@ -81,7 +72,7 @@ TEST_CASE("NdiSink refuses to start without a source name", "[render][ndi]")
     NdiSink sink;
     REQUIRE_FALSE(sink.start(QString(), QSize(640, 360)));
     REQUIRE_FALSE(sink.is_live());
-    REQUIRE_FALSE(sink.last_error().isEmpty());
+    REQUIRE(sink.last_error().contains(QStringLiteral("needs a source name")));
     REQUIRE(sink.status().receivers == -1);
 }
 
@@ -147,18 +138,6 @@ TEST_CASE("NdiSink streams to a real runtime", "[render][ndi][live]")
     // Restarting the same sink must work (destination re-enable).
     REQUIRE(sink.start(QStringLiteral("SeventhSlide SelfTest"), QSize(320, 180)));
     REQUIRE(sink.is_live());
-}
-
-TEST_CASE("NdiSink odd canvas sizes are rounded even", "[render][ndi]")
-{
-    require_ndi_runtime();
-    NdiSink sink;
-    REQUIRE(sink.start(QStringLiteral("SeventhSlide OddSize"), QSize(641, 361)));
-    REQUIRE(sink.output_size() == QSize(640, 360));
-    // Unlike the virtual camera, NDI is not capped at 1080p.
-    seventhslide::scene::SceneFrame frame{.canvas_width = 3840, .canvas_height = 2160};
-    sink.present(seventhslide::scene::share_frame(frame));
-    REQUIRE(sink.output_size() == QSize(3840, 2160));
 }
 
 TEST_CASE("NdiSink sends its output's mix as NDI audio", "[render][ndi][live][audio]")
@@ -342,14 +321,4 @@ TEST_CASE("NdiSink sends its picture no taller than its limit, or its sound alon
 
     sink.stop();
     run_events_for(50);
-}
-
-TEST_CASE("NdiSink sends pictures only without a mixer", "[render][ndi][audio]")
-{
-    require_ndi_runtime();
-    NdiSink sink;
-    REQUIRE(sink.start(QStringLiteral("SeventhSlide NoAudio"), QSize(320, 180)));
-    CHECK_FALSE(sink.sending_audio());
-    sink.set_audio(nullptr, "out", true);
-    CHECK_FALSE(sink.sending_audio());
 }

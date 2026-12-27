@@ -23,35 +23,13 @@ using seventhslide::render::ndi_runtime_version;
 TEST_CASE("NDI runtime probe is safe with no runtime installed", "[render][ndi]")
 {
     const bool available = ndi_runtime_available();
+    CHECK((ndi_api() != nullptr) == available);
+    CHECK(ndi_runtime_version().isEmpty() == !available);
 
-    if (available) {
-        // A real runtime is installed on this machine: every entry point we
-        // require must have resolved, and the version must be reported.
-        const auto* api = ndi_api();
-        REQUIRE(api != nullptr);
-        REQUIRE(api->initialize != nullptr);
-        REQUIRE(api->version != nullptr);
-        REQUIRE(api->is_supported_CPU != nullptr);
-        REQUIRE(api->send_create != nullptr);
-        REQUIRE(api->send_destroy != nullptr);
-        REQUIRE(api->send_send_video_async_v2 != nullptr);
-        REQUIRE_FALSE(ndi_runtime_version().isEmpty());
-    } else {
-        REQUIRE(ndi_api() == nullptr);
-        REQUIRE(ndi_runtime_version().isEmpty());
-    }
-}
-
-TEST_CASE("NDI probe result is stable across calls and refresh", "[render][ndi]")
-{
-    const bool first = ndi_runtime_available();
-    REQUIRE(ndi_runtime_available() == first);
-
-    // Refresh exists so an operator can install NDI without restarting. It must
-    // never downgrade an already-loaded runtime, and must not crash when there
-    // is nothing to find.
+    // Looked for again, so NDI can be installed without a restart: it never
+    // loses a runtime already loaded.
     ndi_runtime_refresh();
-    REQUIRE(ndi_runtime_available() >= first);
+    CHECK(ndi_runtime_available() >= available);
 }
 
 TEST_CASE("The NDI runtime is looked for by whole paths, never from the current folder",

@@ -61,6 +61,16 @@ struct ToneEngine {
     StereoTone tone;
 };
 
+/// The largest magnitude of channel ``channel`` in interleaved stereo.
+inline float peak(const std::vector<float>& interleaved, int channel)
+{
+    float p = 0.0f;
+    for (std::size_t i = static_cast<std::size_t>(channel); i < interleaved.size(); i += 2) {
+        p = std::max(p, std::abs(interleaved[i]));
+    }
+    return p;
+}
+
 /// Receives one NDI source on this machine: its sound, and if asked its
 /// pictures.
 class NdiTestReceiver {
