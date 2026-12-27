@@ -2,6 +2,7 @@
 
 #include "seventhslide/audio/audio_source.hpp"
 #include "seventhslide/media/audio_levels.hpp"
+#include "seventhslide/util/find.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -84,9 +85,8 @@ void Mixer::Level::advance(std::size_t frames) noexcept
 
 Mixer::Level* Mixer::Placed::on(std::string_view output_id) noexcept
 {
-    const auto it =
-        std::ranges::find(outputs, output_id, &std::pair<std::string, Level>::first);
-    return it != outputs.end() ? &it->second : nullptr;
+    auto* entry = util::find_by(outputs, output_id, &std::pair<std::string, Level>::first);
+    return entry != nullptr ? &entry->second : nullptr;
 }
 
 float Mixer::heard_at(const SoundPlan& sound, float Level::*part)
@@ -182,9 +182,8 @@ Mixer::Placed* Mixer::placed_locked(const AudioSource* source) const
 const Mixer::SoundPlan* Mixer::sound_of_locked(const Placed* placed) const
 {
     for (const auto& stack : plan_->stacks) {
-        const auto sound = std::ranges::find(stack.sounds, placed, &SoundPlan::placed);
-        if (sound != stack.sounds.end()) {
-            return &*sound;
+        if (const auto* sound = util::find_by(stack.sounds, placed, &SoundPlan::placed)) {
+            return sound;
         }
     }
     return nullptr;
@@ -192,9 +191,6 @@ const Mixer::SoundPlan* Mixer::sound_of_locked(const Placed* placed) const
 
 void Mixer::add_source(std::string_view stack_id, AudioSource* source, std::string_view type)
 {
-    if (source == nullptr) {
-        return;
-    }
     std::lock_guard changes(change_mu_);
     auto placed = std::make_unique<Placed>();
     placed->stack_id = std::string(stack_id);
@@ -292,7 +288,7 @@ std::optional<float> Mixer::source_level(const AudioSource* source,
 
 bool Mixer::add_sink(std::string_view output_id, OutputAudioSink* sink)
 {
-    if (sink == nullptr || listen_only()) {
+    if (listen_only()) {
         return false;
     }
     std::lock_guard changes(change_mu_);

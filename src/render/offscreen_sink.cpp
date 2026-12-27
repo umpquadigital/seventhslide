@@ -54,7 +54,7 @@ OffscreenSink::~OffscreenSink() = default;
 
 void OffscreenSink::set_presenter(ScenePresenter* presenter)
 {
-    if (presenter == nullptr || presenter == presenter_) {
+    if (presenter == presenter_) {
         return;
     }
     presenter_ = presenter;

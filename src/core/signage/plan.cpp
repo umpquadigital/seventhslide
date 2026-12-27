@@ -1,17 +1,12 @@
 #include "seventhslide/signage/plan.hpp"
 
+#include "seventhslide/util/find.hpp"
+
 #include <algorithm>
 #include <string_view>
 
 namespace seventhslide::signage {
 namespace {
-
-/// The entry with ``id``; null when there is none.
-[[nodiscard]] const PlanEntry* find(std::span<const PlanEntry> entries, std::int64_t id)
-{
-    const auto it = std::ranges::find(entries, id, &PlanEntry::id);
-    return it == entries.end() ? nullptr : &*it;
-}
 
 /// The entry stack ``stack_id`` plays next after ``state``'s position; none
 /// when no entry may play.
@@ -65,12 +60,12 @@ Plan plan(const PlanInput& input)
         // and only if it began to play after its start: one edited to start
         // later than it played has become due again.
         std::erase_if(state.played, [&](const auto& kept) {
-            const auto* e = find(input.entries, kept.first);
+            const auto* e = util::find_by(input.entries, kept.first, &PlanEntry::id);
             return e == nullptr || e->stack_id != stack_id || !is_due(*e, input.now)
                    || (e->starts && *e->starts > kept.second);
         });
         if (state.playing) {
-            const auto* e = find(input.entries, *state.playing);
+            const auto* e = util::find_by(input.entries, *state.playing, &PlanEntry::id);
             if (e == nullptr || e->stack_id != stack_id || !is_due(*e, input.now)) {
                 state.playing.reset();
             }

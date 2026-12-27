@@ -13,11 +13,10 @@ namespace seventhslide::parse {
 inline constexpr int k_max_xml_depth = 256;
 
 /// An element or attribute name without its namespace prefix.
-[[nodiscard]] inline std::string_view xml_local_name(const char* name) noexcept
+[[nodiscard]] inline std::string_view xml_local_name(std::string_view name) noexcept
 {
-    const std::string_view s = name != nullptr ? name : "";
-    const auto pos = s.rfind(':');
-    return pos == std::string_view::npos ? s : s.substr(pos + 1);
+    const auto pos = name.rfind(':');
+    return pos == std::string_view::npos ? name : name.substr(pos + 1);
 }
 
 }  // namespace seventhslide::parse
