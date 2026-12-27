@@ -21,7 +21,6 @@ namespace {
     return style.size_px > 0.0 ? style.size_px : box.font_size * (std::max(1, style.size_pct) / 100.0);
 }
 
-/// ``box``'s font at ``size_px``.
 [[nodiscard]] FontStyle overlay_font(const OverlayBox& box, double size_px)
 {
     return {.family = box.font_family,
@@ -311,7 +310,6 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
     return out;
 }
 
-/// ``box`` with its type scaled by ``scale``.
 [[nodiscard]] OverlayBox scaled_box(const OverlayBox& box, double scale)
 {
     OverlayBox copy = box;

@@ -1,11 +1,8 @@
 #pragma once
 
-// Per-stack auto-advance config.
-//
-// A stack's Auto steps through the item it shows, and stops at its end or
-// starts it again; going on to other rows is a section's
-// (``SectionPlay``). Living here lets the web remote both read and drive
-// it, and keeps one stack's timer settings alive across a focus change.
+// Per-stack auto-advance config: a stack's Auto steps through the item it
+// shows, and stops at its end or starts it again; going on to other rows is a
+// section's (``SectionPlay``).
 
 namespace seventhslide::session {
 

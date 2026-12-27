@@ -163,7 +163,6 @@ const std::vector<TableColumn>& Database::table_columns(std::string_view table)
 
 namespace {
 
-/// Savepoint name for one nesting level.
 [[nodiscard]] std::string savepoint_name(int depth)
 {
     return "ss_sp_" + std::to_string(depth);

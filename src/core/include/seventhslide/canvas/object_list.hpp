@@ -66,7 +66,6 @@ template <class List>
 
 }  // namespace detail
 
-/// The item of ``list`` with ``id``, or null; const when ``list`` is.
 template <class List>
 [[nodiscard]] auto* list_find(List& list, std::string_view id)
 {
@@ -75,7 +74,6 @@ template <class List>
     });
 }
 
-/// Any of ``ids`` is locked.
 template <class List>
 [[nodiscard]] bool list_selection_locked(const List& list, const std::vector<std::string>& ids)
 {

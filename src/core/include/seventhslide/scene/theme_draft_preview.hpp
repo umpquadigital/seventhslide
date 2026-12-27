@@ -21,27 +21,19 @@ namespace seventhslide::scene {
 /**
  * Build a paint frame for the theme designer stage.
  *
- * Text-theme callers should pass ``isolate_text_preview_style`` (transparent
- * surface). Without a ``context`` the frame is a background theme's fill alone: no
- * sample body, no chrome - the clock included, since it is a text-theme element.
+ * A text theme's ``style`` comes through ``isolate_text_preview_style`` (a
+ * transparent surface) or ``text_over_background_style``. Without a
+ * ``context`` the frame is a background theme's fill alone.
  *
- * Sample content is fixed fixtures (We Have This Hope / Revelation 14:6 NKJV),
- * not live service items.
- *
- * The samples are laid out as a live slide is, with ``measurer``: song layout
- * or Bible chunk packing, so wrap and vertical fit match the output.
- *
- * A media design (``Image``, ``Video``, ``Web``, ``Live``) is a frame in that
- * mode, its area placed as a frame that plays is (``place_frame_media``), with
- * a ``media_stand_in`` naming what plays there at showtime. Painted, every
- * element is at its own place in the stack, as on the output: the sample body
- * and the stand-in too.
+ * A media design's area (``Image``, ``Video``, ``Web``, ``Live``) is placed as
+ * at showtime (``place_frame_media``), with a ``media_stand_in`` naming what
+ * plays there.
  *
  * ``designer_stage`` marks the live designer preview rather than a gallery
  * thumbnail: a picture element with no picture yet gets a stand-in so it can
  * be seen and picked, and ``suppress_id`` leaves out the one element the
- * designer is drawing itself (the box whose text is being typed).
- * ``organization_name`` fills its token on a gallery thumbnail.
+ * designer is drawing itself. ``organization_name`` fills its token on a
+ * gallery thumbnail.
  */
 [[nodiscard]] SceneFrame build_theme_draft_frame(
     const nlohmann::json& style,

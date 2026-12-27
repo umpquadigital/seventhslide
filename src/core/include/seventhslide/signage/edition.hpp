@@ -91,7 +91,6 @@ struct EditionIndex {
 /// The SHA-256 of the index as written: the edition's name, lower-case hex.
 [[nodiscard]] std::string edition_hash(const EditionIndex& index);
 
-/// What an edition holds.
 struct EditionContent {
     /// Its settings, outputs and entries. Read back, the program and its
     /// entries have ids of their own (``entry_id_of``), no rows'.

@@ -45,7 +45,6 @@ struct BibleOutputSlides {
 /// font, color, rise, and the gap that stands for the space after it.
 [[nodiscard]] model::TextStyle bible_citation_look(const theme::ResolvedTheme& theme);
 
-/// One citation marker found in bible body text.
 struct BibleCitationMarker {
     /// Byte offset of ``ch:v`` in the searched text.
     std::size_t offset = 0;

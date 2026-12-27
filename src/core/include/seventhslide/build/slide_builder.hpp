@@ -78,7 +78,6 @@ struct OutputRuntime {
     std::vector<bool> led_slides;
 
     [[nodiscard]] int slide_count() const noexcept;
-    /// The theme the given slide was laid out with.
     [[nodiscard]] const theme::ResolvedTheme& theme_for_slide(int slide_index) const;
     /// Whether the given slide is another output's (``led_slides``).
     [[nodiscard]] bool follows_breaks(int slide_index) const;

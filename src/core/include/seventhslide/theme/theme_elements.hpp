@@ -1,10 +1,7 @@
 #pragma once
 
-// Text-theme elements - the freeform object model, applied to themes.
-//
-// A text theme's design is a list of canvas objects per design context, exactly
-// like a Freeform slide, so the designer can add, delete, duplicate and stack
-// them freely.
+// Text-theme elements: a text theme's design is a list of canvas objects per
+// design context, exactly like a Freeform slide.
 //
 // Two things a Freeform object does not need and a theme element does:
 //   - ``binding`` - what fills it at showtime (its own text, the song body,
@@ -89,17 +86,14 @@ inline constexpr ElementContext k_content_contexts[] = {
     return ctx == ElementContext::Titles ? ElementContext::Song : ctx;
 }
 /**
- * What fills this element at showtime.
+ * What fills this element at showtime. ``Static`` paints the object's own
+ * content with ``{token}``s substituted from the live song / passage; the rest
+ * are what only the running service knows.
  *
- * ``Static`` paints the object's own authored content with ``{token}``s
- * substituted from the live song / passage (a copyright line, a Bible
- * reference). The rest are the handful of things a theme
- * cannot author because only the running service knows them.
- *
- * A context may hold at most one ``Lyrics`` and one ``BibleText`` element: they
- * own the laid-out body, which the layout engine packs one box at a time.
- * ``Upcoming`` boxes only show lines of that body, so a context may hold any
- * number of them, and they never change where its slides break.
+ * A context may hold at most one ``Lyrics`` and one ``BibleText`` element:
+ * they own the laid-out body, which the layout engine packs one box at a time.
+ * ``Upcoming`` boxes only show lines of that body and never change where its
+ * slides break, so a context may hold any number of them.
  */
 enum class ElementBinding {
     Static,
@@ -220,13 +214,10 @@ enum class UpcomingShows {
 inline constexpr int k_max_upcoming_count = 20;
 
 /**
- * Paint settings that exist only for the dynamic body bindings.
- *
- * These are the parts of a laid-out body a theme styles but a static text box
- * has no use for: the follow-lines highlight/dim pair (Lyrics), the inline
- * verse-number run (BibleText) and which lines still to come are shown
- * (Upcoming). Each is one row of ``body_fields()`` (body_fields.hpp), which
- * stores, reads, scales and edits it.
+ * Paint settings that exist only for the dynamic body bindings: the
+ * follow-lines highlight/dim pair (Lyrics), the inline verse-number run
+ * (BibleText) and which lines still to come are shown (Upcoming). Each option
+ * is one row of ``body_fields()`` (body_fields.hpp).
  */
 struct BodyOptions {
     // Lyrics. Follow-lines sets the active line and the other lines each in a
@@ -237,7 +228,6 @@ struct BodyOptions {
     bool show_chords = false;
     /// How chords look when they are shown.
     layout::ChordStyle chords;
-    /// Which chords are shown.
     ChordShapes chord_shapes = ChordShapes::Sounding;
 
     // BibleText
@@ -259,13 +249,6 @@ struct BodyOptions {
     [[nodiscard]] bool operator==(const BodyOptions&) const noexcept = default;
 };
 
-/**
- * One thing on the canvas in one design context.
- *
- * ``object`` is the Freeform object schema verbatim, so geometry, typography,
- * shape outlines, image fit and clock format all mean exactly what they mean in
- * the Freeform editor, and both editors can share ribbon code.
- */
 struct Element {
     freeform::Object object;
     ElementBinding binding = ElementBinding::Static;
@@ -369,15 +352,10 @@ void set_elements_canvas(nlohmann::json& style, geom::CanvasSize canvas);
 
 /**
  * The stock design a brand-new text theme starts from, laid out on ``canvas``.
- *
- * Song: the lyrics box and the copyright notice. Bible: the passage and its
- * reference. Media: video and image areas filling the canvas. Titles: the
- * copyright notice. Everything else the designer inserts on purpose.
- *
  * A canvas taller than it is wide gets the portrait design, authored on
- * 1080x1920: the boxes span the width and the type is the landscape's. Any
- * other gets the landscape design, authored on ``geom::k_reference_canvas``.
- * Each is carried onto ``canvas`` as a resize is (``resize_element``).
+ * 1080x1920; any other the landscape design, authored on
+ * ``geom::k_reference_canvas``. Each is carried onto ``canvas`` as a resize is
+ * (``resize_element``).
  */
 [[nodiscard]] ElementSet default_elements(geom::CanvasSize canvas = geom::k_reference_canvas);
 

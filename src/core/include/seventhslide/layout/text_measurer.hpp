@@ -128,7 +128,6 @@ public:
 /// fallback when no font can be measured.
 [[nodiscard]] double approx_text_width(std::string_view text, const FontStyle& style) noexcept;
 
-/// Measures every string with ``approx_text_width``.
 class ApproxTextMeasurer final : public ITextMeasurer {
 public:
     [[nodiscard]] double measure_width(std::string_view text, const FontStyle& style) override

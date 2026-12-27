@@ -302,7 +302,6 @@ private:
     PlayerController player_;
     build::SlideBuildResult last_build_;
     std::uint64_t build_id_ = 0;
-    /// What ``arrival`` names.
     std::uint64_t arrival_ = 0;
     scene::SceneExtras scene_extras_;
 

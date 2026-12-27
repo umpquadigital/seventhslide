@@ -26,10 +26,8 @@ public:
 
     [[nodiscard]] Database& db() noexcept { return db_; }
 
-    /// The uid of ``table``'s record ``id``; nullopt when there is none.
     [[nodiscard]] std::optional<std::string> uid_of(std::string_view table, std::int64_t id);
 
-    /// The local id of ``table``'s record ``uid``; nullopt when there is none.
     [[nodiscard]] std::optional<std::int64_t> id_of(std::string_view table, std::string_view uid);
 
 private:

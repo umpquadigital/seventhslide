@@ -27,7 +27,6 @@ class QVariant;
 
 namespace seventhslide::db {
 
-/// A Send as its row keeps it.
 struct SignageSendRow {
     std::string uid;
     std::string machine_id;
@@ -117,7 +116,6 @@ public:
     /// Local ``yyyy-MM-ddTHH:mm:ss``; empty for Now, and Forever.
     void set_entry_times(std::int64_t entry_id, std::string_view starts_at, std::string_view ends_at);
     void set_entry_speed(std::int64_t entry_id, std::int64_t speed_ms);
-    /// Entry ``entry_id`` of program ``program_id``; none for no such entry.
     [[nodiscard]] std::optional<model::SignageEntry> get_entry(std::int64_t program_id, std::int64_t entry_id);
     /// In schedule order; entries with the same number by uid, so every
     /// computer lists them alike.
@@ -141,7 +139,6 @@ public:
     /// Keep ``row``, and let go of the Sends to its machine older than it
     /// (by ``sent_at``, then ``sender``, then ``uid``).
     void add_send(const SignageSendRow& row);
-    /// Let go of the Send of uid ``uid``.
     void remove_send(std::string_view uid);
     /// The newest Send to machine ``machine_id``; none when it was sent none.
     /// ``with_edition``: its edition read too.

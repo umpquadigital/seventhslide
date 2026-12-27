@@ -37,11 +37,9 @@ struct OutputNavState {
 };
 
 /**
- * Shared logical-line cursor across all outputs.
- *
- * ``next_slide`` / ``prev_slide`` skip lines where no output's slide index
- * changes. The cursor moves whether or not an output is frozen: freeze holds
- * the output's picture, not the cursor.
+ * Shared logical-line cursor across all outputs. ``next_slide`` /
+ * ``prev_slide`` skip lines where no output's slide index changes. Freeze
+ * holds an output's picture, not the cursor.
  */
 class PlayerController {
 public:
@@ -59,7 +57,6 @@ public:
     {
         return outputs_;
     }
-    /// The output with ``OutputConfig::id`` ``output_id``, or null.
     [[nodiscard]] const OutputNavState* find_output(std::string_view output_id) const noexcept;
 
     /// Next line where any output's slide differs from ``start``, or nullopt.

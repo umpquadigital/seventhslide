@@ -20,7 +20,6 @@
 
 namespace seventhslide::signage {
 
-/// How many digits a pairing code has.
 inline constexpr int k_pairing_code_digits = 6;
 
 /// A new nonce: 32 random bytes, as 64 lower-case hex digits.

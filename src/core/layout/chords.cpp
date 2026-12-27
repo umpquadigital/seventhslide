@@ -517,7 +517,6 @@ ChordLine parse_chord_line(std::string_view line)
                 ++i;
                 continue;
             }
-            // Space run
             if (util::is_space(run[i])) {
                 std::size_t j = i + 1;
                 while (j < run.size() && util::is_space(run[j])) {

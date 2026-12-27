@@ -39,7 +39,6 @@ inline constexpr std::string_view k_thumbs_dirname = "thumbs";
 /// and what the sweep after a crash removes from a library's media folders.
 /// Every one is named by this.
 [[nodiscard]] std::filesystem::path staging_path(const std::filesystem::path& dir);
-/// Whether ``name``, a file's own name, is a staging name.
 [[nodiscard]] bool is_staging_name(std::string_view name) noexcept;
 /// Whether ``name``, a file's own name, is one still being written: an import's
 /// staging copy, a file sync is still fetching, or a write's temp file.

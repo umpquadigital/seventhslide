@@ -40,10 +40,8 @@ namespace seventhslide::signage {
 /// Milliseconds since 1970-01-01 00:00 UTC.
 using Instant = std::int64_t;
 
-/// One entry, as planning sees it.
 struct PlanEntry {
     std::int64_t id = 0;
-    /// The stack it plays on.
     std::string stack_id;
     /// Due from; none is Now.
     std::optional<Instant> starts;
@@ -55,7 +53,6 @@ struct PlanEntry {
 
 [[nodiscard]] bool is_due(const PlanEntry& entry, Instant now) noexcept;
 
-/// What one stack is doing.
 struct StackState {
     /// The entry playing, or the last one that played.
     std::optional<std::int64_t> position;

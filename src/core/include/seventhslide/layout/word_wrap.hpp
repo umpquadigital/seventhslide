@@ -119,7 +119,6 @@ public:
     /// ``PlainWords::cut`` cuts them.
     [[nodiscard]] StyledWords cut(const RunMeasurer& measure, double max_width_px,
                                   WrapRun run) const;
-    /// Whether ``cut`` would cut any word of ``run``.
     [[nodiscard]] bool cuts_a_word(const RunMeasurer& measure, double max_width_px,
                                    WrapRun run) const;
     /// Words ``run`` as the line shows them, as markup.

@@ -53,7 +53,6 @@ public:
     /// lands, from the start again if it plays. False when there is no such
     /// divider or nothing under it lands; a section that played then stops.
     bool start(std::int64_t divider_id, Actions actions = Actions::Run);
-    /// Stop the section under ``divider_id``, if it plays.
     void stop(std::int64_t divider_id);
     /// The dividers whose sections play, in the order they started.
     [[nodiscard]] std::vector<std::int64_t> playing() const;
@@ -101,7 +100,6 @@ private:
     void end(const Run& run);
     /// ``run``'s stack is still paced as it set it (or ran out of it).
     [[nodiscard]] bool paced(const Run& run) const;
-    /// ``run``'s item is done.
     [[nodiscard]] bool done(const Run& run) const;
     /// The row of the divider over ``row``; -1 for none.
     [[nodiscard]] int divider_over(int row) const;

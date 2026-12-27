@@ -1,9 +1,7 @@
 #pragma once
 
-// ThemeResolver - which text and background theme a slide uses: the item's
-// (or song's), the service's or the output's category default, each for the
-// category the content takes it from, tried in the operator's theme priority
-// order.
+// Which text and background theme a slide uses, by the operator's theme
+// priority order.
 
 #include "seventhslide/model/content_kind.hpp"
 #include "seventhslide/model/output_config.hpp"

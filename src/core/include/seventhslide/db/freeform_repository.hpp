@@ -28,7 +28,6 @@ struct FreeformBrowserRow {
 /// of one (freeform/own_media.hpp). Whatever else is in those folders is no one's.
 [[nodiscard]] std::set<std::string, std::less<>> own_media_named(Database& db);
 
-/// Freeform items, filed in folders (``FolderedRepository``).
 class FreeformRepository : public FolderedRepository {
 public:
     explicit FreeformRepository(Database& db)

@@ -34,7 +34,6 @@ struct ListRow {
 
 [[nodiscard]] std::string alloc_id(Document& doc, char prefix);
 
-/// The deck painting output ``output_id``, or null.
 [[nodiscard]] Deck* find_deck(Document& doc, std::string_view output_id);
 [[nodiscard]] const Deck* find_deck(const Document& doc, std::string_view output_id);
 

@@ -2,15 +2,12 @@
 
 // The order a frame's content paints in, back to front.
 //
-// A frame's content is its body text, its title boxes, its objects and its
-// media (a picture, video, page or live source). Each paints at its own place
-// in the stack: an object at its z, and the body, a title box and the media at
-// the z of the theme element they are laid out in. So a theme paints as it is
-// designed, whatever is filled in at showtime.
+// Its body text, title boxes, objects and media each paint at their own place
+// in the stack: an object at its z, the others at the z of the theme element
+// they are laid out in.
 //
 // On equal z the body, the title boxes and the media paint under the objects.
-// Nothing the editor saves ties: it renumbers z on every reorder and gives a
-// new element the next one. The rule only settles a hand-edited file.
+// Nothing the editor saves ties; the rule only settles a hand-edited file.
 
 #include "seventhslide/scene/scene_frame.hpp"
 

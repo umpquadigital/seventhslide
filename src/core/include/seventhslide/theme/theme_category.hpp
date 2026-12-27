@@ -1,10 +1,7 @@
 #pragma once
 
 // The content families a theme is chosen for (songs, Bible passages, media),
-// and which of them each kind of content takes its looks from. Every tier of
-// theme choice (an output's defaults, a service, a song's theme chip, a
-// rundown item) picks per family, and the resolver asks this table which
-// family's pick a slide uses.
+// and which of them each kind of content takes its looks from.
 
 #include "seventhslide/model/content_kind.hpp"
 
@@ -15,7 +12,6 @@
 
 namespace seventhslide::theme {
 
-/// A content family with looks of its own at every tier.
 enum class ThemeCategory {
     Song,
     Bible,

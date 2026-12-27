@@ -30,7 +30,6 @@ struct SlidePlace {
     [[nodiscard]] bool operator==(const SlidePlace&) const noexcept = default;
 };
 
-/// The slide at ``place`` in ``doc``, or null.
 [[nodiscard]] Slide* slide_at(Document& doc, const SlidePlace& place) noexcept;
 
 /// What an edit of one slide may change: the slide and the id counter.

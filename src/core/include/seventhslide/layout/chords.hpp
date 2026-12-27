@@ -30,7 +30,6 @@ namespace seventhslide::layout {
                                const FontStyle& lyric,
                                const ChordStyle& style);
 
-/// One chord-over-lyric cell.
 struct ChordCell {
     /// What the chord shows (``music::chord_label``: ``F♯m7``, or text in
     /// brackets that is no chord name as written). ``nullopt`` = no chord

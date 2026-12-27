@@ -98,7 +98,6 @@ public:
     /// Begin a read (``ReadTransaction``): false, and nothing begun, inside
     /// a transaction or a read already.
     [[nodiscard]] bool begin_read();
-    /// End the read ``begin_read`` began.
     void end_read();
 
 private:

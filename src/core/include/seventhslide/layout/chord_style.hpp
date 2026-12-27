@@ -18,7 +18,6 @@ inline constexpr std::string_view k_default_chord_color = "#ffd400";
 /// How a lyrics box draws chords: a theme's Lyrics element sets it. Sizes are
 /// percents of the lyric size, so they hold at any canvas size.
 struct ChordStyle {
-    /// Chord glyph size.
     int size_pct = k_default_chord_size_pct;
     /// Room from the chords' baseline to the top of the capitals under them.
     int gap_pct = k_default_chord_gap_pct;

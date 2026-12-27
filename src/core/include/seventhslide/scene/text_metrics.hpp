@@ -1,8 +1,6 @@
 #pragma once
 
-// Scene text measured once, when a frame is built: the lyrics / passage box
-// lines (width, baseline, where each run or chord sits) and every overlay box
-// (wrapped and placed, see layout::lay_out_overlay). Paint draws from these
+// Scene text measured once, when a frame is built: paint draws from the metrics
 // and measures nothing for a frame that has them.
 
 #include "seventhslide/layout/text_measurer.hpp"
