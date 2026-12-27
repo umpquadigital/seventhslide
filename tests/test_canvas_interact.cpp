@@ -20,7 +20,6 @@ using seventhslide::canvas::geometry_from_drag;
 using seventhslide::canvas::hit_handle;
 using seventhslide::canvas::hit_object;
 using seventhslide::canvas::k_min_width;
-using seventhslide::canvas::nearest_snap;
 using seventhslide::canvas::point_in_rect;
 using seventhslide::canvas::snap_axis_targets;
 using seventhslide::canvas::snap_rect;
@@ -80,6 +79,8 @@ TEST_CASE("hit_handle uses stage pixels of a canvas rect", "[canvas][interact]")
     REQUIRE(hit_handle(50, 25, box, scale) == Handle::NW);
     REQUIRE(hit_handle(100, 25, box, scale) == Handle::N);
     REQUIRE(hit_handle(150, 25, box, scale) == Handle::NE);
+    REQUIRE(hit_handle(150, 45, box, scale) == Handle::E);
+    REQUIRE(hit_handle(50, 65, box, scale) == Handle::SW);
     REQUIRE(hit_handle(0, 0, box, scale) == Handle::None);
 }
 
@@ -277,8 +278,10 @@ TEST_CASE("snap_rect meets the canvas edges", "[canvas][interact]")
         // sides, and the size holds.
         {{"b", 6, -4, 200, 100}, Handle::Move, 0, 0, 200, 100, 0, 0},
         {{"b", 1725, 984, 200, 100}, Handle::Move, 1720, 980, 200, 100, 1920, 1080},
-        // Resizing: the dragged edge meets the canvas side and the other holds.
+        // Resizing: the dragged edge meets a canvas side in reach, and the
+        // other holds.
         {{"b", 100, 100, 1814, 100}, Handle::E, 100, 100, 1820, 100, 1920, -1},
+        {{"b", 100, 100, 1809, 100}, Handle::E, 100, 100, 1809, 100, -1, -1},
         {{"b", 7, 100, 293, 100}, Handle::W, 0, 100, 300, 100, 0, -1},
         {{"b", 100, -6, 200, 306}, Handle::N, 100, 0, 200, 300, -1, 0},
         {{"b", 100, 500, 200, 572}, Handle::S, 100, 500, 200, 580, -1, 1080},
@@ -377,12 +380,6 @@ TEST_CASE("A west or north edge snapped at the minimum size keeps the opposite e
     const auto corner = snap_rect(box, Handle::NW, targets, k_canvas, true);
     CHECK(corner.rect.x + corner.rect.w == Approx(140));
     CHECK(corner.rect.y + corner.rect.h == Approx(124));
-}
-
-TEST_CASE("nearest_snap prefers the first equally close target", "[canvas][interact]")
-{
-    REQUIRE(*nearest_snap(10, {0, 10, 20}, 5) == Approx(10));
-    REQUIRE_FALSE(nearest_snap(10, {0, 20}, 5).has_value());
 }
 
 TEST_CASE("apply_attrs_to_selection splits and restyles the middle run", "[model][rich_text][canvas]")

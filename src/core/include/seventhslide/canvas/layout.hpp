@@ -38,12 +38,6 @@ enum class FlipAxis {
 /// Union AABB of ``rects``. Empty input -> a zero rect.
 [[nodiscard]] Rect union_bounds(const std::vector<Rect>& rects) noexcept;
 
-/// ``{x,y,w,h}`` with positive extents, regardless of drag direction.
-[[nodiscard]] Rect normalized_rect(Rect rect) noexcept;
-
-/// True when the AABBs overlap (touching counts).
-[[nodiscard]] bool rects_intersect(const Rect& a, const Rect& b) noexcept;
-
 /// Ids whose AABB intersects the marquee, front-most first (``objects`` is
 /// back-to-front).
 [[nodiscard]] std::vector<std::string> hit_marquee(const Rect& marquee,
@@ -75,7 +69,8 @@ struct SnapManyResult {
 /// selection's union.
 [[nodiscard]] std::vector<Rect> align_rects(std::vector<Rect> rects, Align align, const Rect& frame);
 
-/// Even spacing of 3+ boxes along an axis. No-op for fewer.
+/// 3+ boxes spaced evenly along an axis, returned in their order along it.
+/// No-op for fewer.
 [[nodiscard]] std::vector<Rect> distribute_rects(std::vector<Rect> rects, Distribute dist);
 
 /// Translate by ``dx``/``dy`` and clamp; a move of nothing leaves the boxes be.

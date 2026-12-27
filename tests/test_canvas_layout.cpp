@@ -23,10 +23,8 @@ using seventhslide::canvas::distribute_rects;
 using seventhslide::canvas::flip_rects;
 using seventhslide::canvas::geometry_from_drag_many;
 using seventhslide::canvas::hit_marquee;
-using seventhslide::canvas::normalized_rect;
 using seventhslide::canvas::nudge_rects;
 using seventhslide::canvas::point_in_rect;
-using seventhslide::canvas::rects_intersect;
 using seventhslide::canvas::snap_axis_targets;
 using seventhslide::canvas::snap_many;
 using seventhslide::canvas::union_bounds;
@@ -37,15 +35,6 @@ namespace {
 constexpr CanvasSize k_canvas{1920, 1080};
 
 }  // namespace
-
-TEST_CASE("normalized_rect flips negative extents", "[canvas][layout]")
-{
-    const auto box = normalized_rect(Rect{"", 100, 80, -40, -20});
-    REQUIRE(box.x == Approx(60));
-    REQUIRE(box.y == Approx(60));
-    REQUIRE(box.w == Approx(40));
-    REQUIRE(box.h == Approx(20));
-}
 
 TEST_CASE("aabb of a 90-degree box is the swapped extents", "[canvas][layout]")
 {
@@ -82,6 +71,8 @@ TEST_CASE("hit_marquee returns front-most first", "[canvas][layout]")
     const std::vector<Rect> objects{{"back", 0, 0, 100, 100}, {"front", 40, 40, 20, 20}};
     const auto ids = hit_marquee(Rect{"", 30, 30, 30, 30}, objects);
     REQUIRE(ids == std::vector<std::string>{"front", "back"});
+    REQUIRE(hit_marquee(Rect{"", 90, 70, -80, -20}, objects) == ids);
+    REQUIRE(hit_marquee(Rect{"", 10, 40, 10, 10}, objects) == std::vector<std::string>{"back"});
     REQUIRE(hit_marquee(Rect{"", 200, 200, 10, 10}, objects).empty());
 }
 
@@ -230,7 +221,6 @@ TEST_CASE("flip_rects mirrors around the union centre and toggles flags", "[canv
     rects[0].rotation = 15;
     const auto spun = flip_rects(rects, FlipAxis::Horizontal);
     REQUIRE(spun[0].rotation == Approx(-15));
-    REQUIRE_FALSE(rects_intersect(Rect{"", 0, 0, 10, 10}, Rect{"", 20, 0, 10, 10}));
 }
 
 TEST_CASE("point_in_rect follows a clockwise rotation", "[canvas][interact][layout]")

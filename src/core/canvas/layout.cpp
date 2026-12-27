@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
-#include <numeric>
 
 namespace seventhslide::canvas {
 namespace {
@@ -86,7 +85,10 @@ Rect union_bounds(const std::vector<Rect>& rects) noexcept
     return out;
 }
 
-Rect normalized_rect(Rect rect) noexcept
+namespace {
+
+/// ``{x,y,w,h}`` with positive extents, regardless of drag direction.
+[[nodiscard]] Rect normalized_rect(Rect rect) noexcept
 {
     if (rect.w < 0.0) {
         rect.x += rect.w;
@@ -99,12 +101,15 @@ Rect normalized_rect(Rect rect) noexcept
     return rect;
 }
 
-bool rects_intersect(const Rect& a, const Rect& b) noexcept
+/// True when the AABBs overlap (touching counts).
+[[nodiscard]] bool rects_intersect(const Rect& a, const Rect& b) noexcept
 {
     const Rect aa = aabb(a);
     const Rect bb = aabb(b);
     return aa.x <= bb.x + bb.w && bb.x <= aa.x + aa.w && aa.y <= bb.y + bb.h && bb.y <= aa.y + aa.h;
 }
+
+} // namespace
 
 std::vector<std::string> hit_marquee(const Rect& marquee, const std::vector<Rect>& objects)
 {
@@ -215,22 +220,18 @@ std::vector<Rect> distribute_rects(std::vector<Rect> rects, Distribute dist)
     const bool across = dist == Distribute::Horizontal;
     double Rect::*const at = across ? &Rect::x : &Rect::y;
     double Rect::*const length = across ? &Rect::w : &Rect::h;
-    std::vector<std::size_t> order(rects.size());
-    std::iota(order.begin(), order.end(), std::size_t{0});
-    std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
-        return aabb(rects[a]).*at < aabb(rects[b]).*at;
-    });
-    const Rect first = aabb(rects[order.front()]);
-    const Rect last = aabb(rects[order.back()]);
+    std::ranges::sort(rects, {}, [&](const Rect& r) { return aabb(r).*at; });
+    const Rect first = aabb(rects.front());
+    const Rect last = aabb(rects.back());
     double span = 0;
-    for (std::size_t i = 1; i + 1 < order.size(); ++i) {
-        span += aabb(rects[order[i]]).*length;
+    for (std::size_t i = 1; i + 1 < rects.size(); ++i) {
+        span += aabb(rects[i]).*length;
     }
     const double gap_run = (last.*at) - (first.*at + first.*length);
-    const double gap = (gap_run - span) / static_cast<double>(order.size() - 1);
+    const double gap = (gap_run - span) / static_cast<double>(rects.size() - 1);
     double cursor = first.*at + first.*length + gap;
-    for (std::size_t i = 1; i + 1 < order.size(); ++i) {
-        Rect& r = rects[order[i]];
+    for (std::size_t i = 1; i + 1 < rects.size(); ++i) {
+        Rect& r = rects[i];
         const Rect box = aabb(r);
         r.*at += cursor - box.*at;
         cursor += box.*length + gap;
