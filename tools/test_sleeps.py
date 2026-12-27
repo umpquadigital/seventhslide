@@ -78,7 +78,7 @@ ALLOWED = {
                                "settle of its links"),
     "test_already_running.cpp": (20, 0, "settles after clicks (the click helper, ui_test_helpers.hpp)"),
     "test_atomic_file.cpp": (50, 0, "a read that must wait on a file held open on Windows"),
-    "test_audio_engine.cpp": (1310, 0, "past the half second a player counts the mixer gone after, "
+    "test_audio_engine.cpp": (1160, 0, "past the half second a player counts the mixer gone after, "
                                        "and FFmpeg left to read a slow file before it is unloaded"),
     "test_background_image_cache.cpp": (50, 0, "a second request given time to find the decode in "
                                                "flight"),
