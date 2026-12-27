@@ -347,8 +347,6 @@ signals:
     void sinkStatusChanged();
     /// The operator changed the destination list or a destination's settings.
     void destinationsEdited();
-    /// Live was turned on or off (``set_live``).
-    void liveChanged();
 
 private slots:
     void on_screen_added(QScreen* screen);

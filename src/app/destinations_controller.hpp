@@ -37,10 +37,10 @@ class DestinationsController final : public DestinationEditor {
 
     /// Live: the enabled destinations send. Off, only those that ignore
     /// Live do (OutputWindowHost::set_live). False with no host.
-    Q_PROPERTY(bool liveOn READ liveOn NOTIFY liveOnChanged)
+    Q_PROPERTY(bool liveOn READ liveOn NOTIFY changed)
     /// The show's outputs are previewed here only, and have no destinations
     /// (OutputWindowHost::preview_only).
-    Q_PROPERTY(bool previewOnly READ previewOnly NOTIFY liveOnChanged)
+    Q_PROPERTY(bool previewOnly READ previewOnly NOTIFY changed)
 
 public:
     /// ``session`` holds the outputs the destinations belong to.
@@ -113,7 +113,6 @@ signals:
     void repaintRequested();
     /// Live came on: the application opens the enabled destinations.
     void restoreRequested();
-    void liveOnChanged();
     /// Live state QML reads from the session changed.
     void liveStateChanged();
 
@@ -137,8 +136,6 @@ private:
 
     const session::Session& session_;
     render::OutputWindowHost* host_ = nullptr;
-    /// The host's liveChanged, to ``liveOnChanged``.
-    QMetaObject::Connection live_connection_;
     /// Encoders are being tried (``probe_encoders_soon``).
     mutable bool probing_encoders_ = false;
 };
