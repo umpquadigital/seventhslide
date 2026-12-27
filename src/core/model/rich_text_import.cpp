@@ -125,17 +125,11 @@ constexpr util::Named<char> k_html_entities[] = {
 
 /// A formatting element as an imported song file may spell it, with
 /// attributes (``<b class="x">``, ``</strong >``, ``<i/>``).
-struct HtmlStyleTag {
-    std::string name;
-    bool close = false;
-    std::size_t length = 0;
-};
-
 /// ``s`` begins with '<'. Only formatting elements qualify, and every
 /// attribute must be ``name=value``, so text such as ``< b and c >`` or
 /// ``<b and c>`` never matches. One longer than ``k_max_html_tag_bytes`` is
 /// text.
-[[nodiscard]] std::optional<HtmlStyleTag> match_html_style_tag(std::string_view s)
+[[nodiscard]] std::optional<MarkupTag> match_html_style_tag(std::string_view s)
 {
     s = s.substr(0, k_max_html_tag_bytes);
     std::size_t i = 1;
@@ -163,10 +157,10 @@ struct HtmlStyleTag {
             return std::nullopt;
         }
         if (s[i] == '>') {
-            return HtmlStyleTag{std::move(name), close, i + 1};
+            return MarkupTag{.close = close, .name = std::move(name), .length = i + 1};
         }
         if (s[i] == '/' && i + 1 < s.size() && s[i + 1] == '>') {
-            return HtmlStyleTag{std::move(name), close, i + 2};
+            return MarkupTag{.close = close, .name = std::move(name), .length = i + 2};
         }
         if (i == before) {
             return std::nullopt;  // an attribute must follow whitespace
@@ -228,14 +222,13 @@ std::string normalize_imported_markup(std::string_view text)
     for (std::size_t i = 0; i < s.size();) {
         if (s[i] == '<') {
             const std::string_view rest = s.substr(i);
-            if (const auto tag = match_markup_tag(rest)) {
+            auto tag = match_markup_tag(rest);
+            if (!tag) {
+                tag = match_html_style_tag(rest);
+            }
+            if (tag) {
                 out += tag_markup(*tag);
                 i += tag->length;
-                continue;
-            }
-            if (const auto html = match_html_style_tag(rest)) {
-                out += html->close ? "</" + html->name + ">" : "<" + html->name + ">";
-                i += html->length;
                 continue;
             }
         } else if (s[i] == '&' && markup_entity(s.substr(i))) {

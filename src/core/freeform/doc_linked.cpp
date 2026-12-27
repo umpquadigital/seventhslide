@@ -124,9 +124,7 @@ void append_plain_slice(model::RichLine& dest, const model::RichLine& src, std::
     }
     auto lines = model::parse_markup_lines(body);
     model::append_styled(line, " ", first_char_style(body));
-    for (const auto& run : lines.front()) {
-        model::append_styled(line, run.text, run.style);
-    }
+    model::append_styled(line, lines.front());
     lines.front() = std::move(line);
     return model::format_markup_lines(lines);
 }

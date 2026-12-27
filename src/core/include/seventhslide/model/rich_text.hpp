@@ -222,6 +222,13 @@ inline void append_styled(RichLine& line, std::string_view text, const TextStyle
     line.push_back(TextSpan{std::string(text), style});
 }
 
+inline void append_styled(RichLine& line, const RichLine& runs)
+{
+    for (const auto& run : runs) {
+        append_styled(line, run.text, run.style);
+    }
+}
+
 [[nodiscard]] std::vector<RichLine> apply_attrs_to_all(std::vector<RichLine> lines,
                                                        const SpanAttrs& attrs);
 
