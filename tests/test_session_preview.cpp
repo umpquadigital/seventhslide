@@ -729,6 +729,10 @@ TEST_CASE("A stack's Program says when its video has played to its end",
     auto& live = players.video_of(t.program());
     REQUIRE(live.load("intro.mp4", false));
     CHECK_FALSE(session.program_media_ended(t.main_id));
+    // Paused part way, Play goes on from there.
+    REQUIRE(t.program().media_pause());
+    REQUIRE(t.program().media_play());
+    CHECK(live.restarts == 0);
     live.end();
     CHECK(session.program_media_ended(t.main_id));
     // Played again, it is not at its end.
