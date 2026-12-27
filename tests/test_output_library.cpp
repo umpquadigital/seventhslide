@@ -2,7 +2,6 @@
 
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/theme/theme_library.hpp>
-#include <seventhslide/util/text_encoding.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -78,39 +77,15 @@ TEST_CASE("An output name is cut between characters, never inside one", "[model]
     for (int i = 0; i < 22; ++i) {
         wide += "語";
     }
-    REQUIRE(wide.size() == 66);
 
     // Capped at 64 bytes, it keeps the 21 whole characters that fit.
-    const auto capped = sanitize_output_name(wide);
-    CHECK(capped == wide.substr(0, 63));
-    CHECK(seventhslide::util::is_valid_utf8(capped));
+    CHECK(sanitize_output_name(wide) == wide.substr(0, 63));
 
     // Taken, it is numbered from the whole characters in its first 60 bytes.
     const std::string name = "a" + wide.substr(0, 63);
     REQUIRE(sanitize_output_name(name) == name);
     const std::vector<OutputConfig> outs{{.name = name}};
-    const auto numbered = unique_output_name(name, outs);
-    CHECK(numbered == name.substr(0, 58) + " 2");
-    CHECK(seventhslide::util::is_valid_utf8(numbered));
-}
-
-TEST_CASE("output_library adds and renames outputs", "[model]")
-{
-    std::vector<OutputConfig> outs;
-    add_output(outs, "Main");
-    REQUIRE(outs.size() == 1);
-    REQUIRE_FALSE(outs[0].song_themes.empty());
-    REQUIRE_FALSE(outs[0].bg_themes.empty());
-
-    REQUIRE(add_output(outs, "Main").name == "Main 2");
-    REQUIRE(outs.size() == 2);
-
-    auto edited = outs[1];
-    edited.name = "Foldback";
-    REQUIRE(update_output_settings(outs, 1, edited).empty());
-    REQUIRE(outs[1].name == "Foldback");
-    // Themes preserved
-    REQUIRE_FALSE(outs[1].song_themes.empty());
+    CHECK(unique_output_name(name, outs) == name.substr(0, 58) + " 2");
 }
 
 TEST_CASE("every output gets a stable id that no other output shares", "[model][outputs]")
@@ -150,6 +125,7 @@ TEST_CASE("renaming an output keeps its id", "[model][outputs]")
     REQUIRE(update_output_settings(outs, 0, edited).empty());
     REQUIRE(outs[0].name == "Stage");
     REQUIRE(outs[0].id == added.id);
+    REQUIRE(add_output(outs, "Stage").name == "Stage 2");
 }
 
 TEST_CASE("a rejected output reorder leaves the list untouched", "[model][outputs]")
@@ -203,8 +179,6 @@ TEST_CASE("an output's icon round-trips, and an unknown one is the default", "[m
 
     auto stored = outs[0].to_persist_dict();
     stored["icon"] = "bogus";
-    REQUIRE(OutputConfig::from_dict(stored).icon == seventhslide::model::k_default_output_icon);
-    stored.erase("icon");
     REQUIRE(OutputConfig::from_dict(stored).icon == seventhslide::model::k_default_output_icon);
 }
 

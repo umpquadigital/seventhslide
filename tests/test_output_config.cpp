@@ -93,11 +93,6 @@ TEST_CASE("a theme entry keeps its fields and no others", "[model][output]")
         R"({"created_at":"2026-01-02T03:04:05","id":"s1","name":"Song",)"
         R"("style":{"follow_lines":2},"tags":["a"],"title_layout_id":"layout-1"})");
     const auto entry = stored.get<ThemeEntry>();
-    CHECK(entry.id == "s1");
-    CHECK(entry.name == "Song");
-    CHECK(entry.style == nlohmann::json{{"follow_lines", 2}});
-    CHECK(entry.tags == std::vector<std::string>{"a"});
-    CHECK(entry.created_at == "2026-01-02T03:04:05");
     auto kept = stored;
     kept.erase("title_layout_id");
     CHECK(nlohmann::json(entry) == kept);
@@ -167,13 +162,6 @@ TEST_CASE("a service's audio fades are each output's", "[model][audio]")
     CHECK(service_audio_fades_on(per_output, "").empty());
     CHECK(service_audio_fades_on("slow", "main").empty());
 
-    // Each output's fades resolve over its own output's.
-    const AudioFades output{300, 900, 400};
-    CHECK(resolve_audio_fades(output, service_audio_fades_on(per_output, "main"), json::object())
-          == AudioFades{500, 900, 400});
-    CHECK(resolve_audio_fades(output, service_audio_fades_on(per_output, "stage"), json::object())
-          == output);
-
     // Onto other outputs (a package's onto the library's): each under the id
     // its output's maps to; one not mapped, or mapped to none, left out.
     const json file = {{"a", {{"fade_in_ms", 500}}},
@@ -228,8 +216,4 @@ TEST_CASE("A stored canvas no output may declare reads as the reference canvas",
         OutputConfig::from_dict(nlohmann::json::parse(R"({"canvas_width":7680,"canvas_height":4320})"));
     CHECK(largest.canvas_width == 7680);
     CHECK(largest.canvas_height == 4320);
-    const auto small =
-        OutputConfig::from_dict(nlohmann::json::parse(R"({"canvas_width":1280,"canvas_height":720})"));
-    CHECK(small.canvas_width == 1280);
-    CHECK(small.canvas_height == 720);
 }

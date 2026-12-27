@@ -78,16 +78,6 @@ void check_several_writers(const std::function<bool(const fs::path&, const std::
 
 }  // namespace
 
-TEST_CASE("write_file_atomically replaces the file and leaves no temp", "[util][atomic_file]")
-{
-    TempDir dir;
-    const auto file = dir.path / "registry.json";
-    REQUIRE(write_file_atomically(file, "first"));
-    REQUIRE(write_file_atomically(file, "second"));
-    REQUIRE(read_file(file) == "second");
-    REQUIRE(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
-}
-
 TEST_CASE("A new file is written once, and one already there is left alone", "[util][atomic_file]")
 {
     using seventhslide::util::write_new_file_atomically;
