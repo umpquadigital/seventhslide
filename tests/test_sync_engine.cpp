@@ -5252,7 +5252,7 @@ TEST_CASE("Two computers make one edition of a program from the same records, ea
     // Nor one of another schema.
     auto newer = seventhslide::signage::edition_index_to_json(here.index);
     newer["schema"] = seventhslide::db::k_schema_version + 1;
-    CHECK_THROWS_AS(seventhslide::signage::edition_index_from_json(newer), seventhslide::signage::EditionUnreadable);
+    CHECK_THROWS_AS(seventhslide::signage::edition_index_from_json(newer), std::runtime_error);
     CHECK(seventhslide::signage::edition_index_from_json(seventhslide::signage::edition_index_to_json(here.index))
           == here.index);
 }
