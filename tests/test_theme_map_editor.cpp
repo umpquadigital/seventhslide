@@ -81,10 +81,7 @@ struct EditorWindow {
 
     EditorWindow()
     {
-        // No base URL: the module's own types, as the app loads them. The
-        // editor's ``picker`` is typed, and a copy loaded from the source
-        // folder would be a different type.
-        window = scene.create(k_editor_qml, {},
+        window = scene.create(k_editor_qml,
                               {{QStringLiteral("facade"), QVariant::fromValue(&facade)}});
         editor = seventhslide::test::need(window->property("editor").value<QObject*>());
         picker = seventhslide::test::need(window->property("picker").value<QObject*>());

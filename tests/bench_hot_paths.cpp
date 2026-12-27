@@ -71,7 +71,6 @@
 #include <QProcess>
 #include <QSize>
 #include <QThread>
-#include <QUrl>
 #include <QVariant>
 #include <QString>
 
@@ -1371,9 +1370,7 @@ QtObject {
             last = Icons.url(i % 2 ? "song" : "settings", inks[i % 4], 2.5)
     }
 }
-)",
-                                  QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR)
-                                                      + QStringLiteral("/js/IconsProbe.qml")));
+)");
     const int n = 20000;
     std::printf("\nicons\n");
     report_us("Icons.url() from QML", ms_per_call(1, [&] {

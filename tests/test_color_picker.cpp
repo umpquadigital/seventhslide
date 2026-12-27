@@ -6,7 +6,6 @@
 #include "test_qml.hpp"
 #include "ui_test_helpers.hpp"
 
-#include <QQuickWindow>
 #include <QSignalSpy>
 #include <QVariant>
 
@@ -46,10 +45,8 @@ std::string reselect(QObject* picker, const QString& value, bool alpha)
 TEST_CASE("The colour picker opens on the colour it shows", "[ui][color-picker]")
 {
     seventhslide::test::QmlScene scene;
-    auto* window = qobject_cast<QQuickWindow*>(scene.create(k_picker_qml));
-    REQUIRE(window != nullptr);
-    QObject* picker = window->property("picker").value<QObject*>();
-    REQUIRE(picker != nullptr);
+    QObject* picker =
+        seventhslide::test::need(scene.create(k_picker_qml)->property("picker").value<QObject*>());
 
     CHECK(reselect(picker, QStringLiteral("#ff0000"), false) == "#ff0000");
     CHECK(reselect(picker, QStringLiteral("#336699"), false) == "#336699");

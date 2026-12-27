@@ -148,9 +148,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
 
         // The first card dropped after the last: the output off keeps its place.
         const QQuickItem* cards = list_view_of(column, show.outputsOn());
-        REQUIRE(cards != nullptr);
-        auto* reorder = cards->property("reorder").value<QObject*>();
-        REQUIRE(reorder != nullptr);
+        auto* reorder = need(cards->property("reorder").value<QObject*>());
         reorder->setProperty("from", 0);
         reorder->setProperty("insertBefore", 2);
         call(reorder, "finish");
@@ -698,9 +696,8 @@ TEST_CASE("The seek bar follows audio, and a drag seeks to where it lets go",
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, "bed.wav", "bed.wav");
     facade.refresh_library();
     OperatorUi ui(facade);
-    auto* bar = qobject_cast<QQuickItem*>(
-        need_qml_object(seventhslide::test::program_well(ui.window()), "ControllerSeekBar"));
-    REQUIRE(bar != nullptr);
+    auto* bar = need(qobject_cast<QQuickItem*>(
+        need_qml_object(seventhslide::test::program_well(ui.window()), "ControllerSeekBar")));
     QQuickItem* slider = nullptr;
     for (auto* item : bar->findChildren<QQuickItem*>()) {
         if (item->inherits("QQuickSlider")) {

@@ -18,6 +18,7 @@
 #include <QObject>
 #include <QQmlComponent>
 #include <QQmlEngine>
+#include <QQuickWindow>
 #include <QUrl>
 #include <QVariantMap>
 
@@ -52,15 +53,23 @@ public:
 
     [[nodiscard]] QQmlEngine& engine() { return *engine_; }
 
-    /// Create ``qml``, resolving relative imports against ``base``, with
-    /// ``properties`` set first (its required properties among them). The
-    /// scene owns the result.
-    QObject* create(const QByteArray& qml, const QUrl& base = {},
-                    const QVariantMap& properties = {})
+    /// Create ``qml`` with ``properties`` set first (its required properties
+    /// among them), resolving relative imports against ``base``. The scene
+    /// owns the result.
+    QObject* create(const QByteArray& qml, const QVariantMap& properties = {},
+                    const QUrl& base = {})
     {
         QQmlComponent component(engine_.get());
         component.setData(qml, base);
         return finish(component, properties);
+    }
+
+    /// The same, for a window.
+    QQuickWindow* create_window(const QByteArray& qml, const QVariantMap& properties = {})
+    {
+        auto* window = qobject_cast<QQuickWindow*>(create(qml, properties));
+        REQUIRE(window != nullptr);
+        return window;
     }
 
     /// Create the type ``type`` from the module ``uri``, as the app loads it.

@@ -14,7 +14,7 @@ using seventhslide::test::wheel;
 TEST_CASE("A modal scrim keeps hover, wheel and clicks off what is behind it", "[ui][modal]")
 {
     seventhslide::test::QmlScene scene;
-    auto* window = qobject_cast<QQuickWindow*>(scene.create(R"QML(
+    QQuickWindow* window = scene.create_window(R"QML(
 import QtQuick
 import SeventhSlide as Ui
 
@@ -41,8 +41,7 @@ Window {
         onClicked: win.scrimClicks++
     }
 }
-)QML"));
-    REQUIRE(window != nullptr);
+)QML");
     QCoreApplication::processEvents();
 
     const QPoint centre(100, 100);
@@ -75,7 +74,7 @@ Window {
 TEST_CASE("Stacked modal scrims dim the window once", "[ui][modal]")
 {
     seventhslide::test::QmlScene scene;
-    auto* window = qobject_cast<QQuickWindow*>(scene.create(R"QML(
+    QQuickWindow* window = scene.create_window(R"QML(
 import QtQuick
 import SeventhSlide as Ui
 
@@ -98,8 +97,7 @@ Window {
         tint: Ui.Style.modalScrim
     }
 }
-)QML"));
-    REQUIRE(window != nullptr);
+)QML");
     QCoreApplication::processEvents();
     const auto dimmer = [&] { return window->property("dimmer").toString(); };
 

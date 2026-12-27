@@ -157,8 +157,7 @@ TEST_CASE("A copy opened beside another takes the lock once it is free, and keep
             return tries == 1 ? Got::Held : tries == 2 ? Got::Failed : Got::Taken;
         },
         &parent, milliseconds(1));
-    auto* timer = parent.findChild<QTimer*>();
-    REQUIRE(timer != nullptr);
+    auto* timer = seventhslide::test::need(parent.findChild<QTimer*>());
     REQUIRE(seventhslide::test::wait_until([&] { return !timer->isActive(); }));
     CHECK(tries == 3);
 }
