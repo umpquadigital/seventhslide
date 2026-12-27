@@ -162,6 +162,7 @@ Rectangle {
             }
         }
         ServiceToolButton {
+            objectName: "serviceDeleteButton"
             icon: "trash"
             hint: qsTr("Delete")
             enabled: svcToolbar.panel.itemSelectionCount > 0

@@ -40,7 +40,6 @@ Rectangle {
         model: root.show.rundown.items
         keyRole: ServiceItemModel.ItemIdRole
         view: itemList
-        onChanged: root.syncItemType()
         // What is folded away in a collapsed section.
         function rowHidden(row) { return itemList.folded(row) }
     }
@@ -50,8 +49,8 @@ Rectangle {
     readonly property var selectedItemIds: root.itemSelection.keys
     readonly property var selectedItemId: root.itemSelection.current !== null
                                           ? root.itemSelection.current : -1
-    /// The current item's type; kept while its row is out of the model.
-    property string selectedItemType: ""
+    readonly property string selectedItemType: root.itemSelection.current !== null
+                                              ? root.itemTypeForId(root.itemSelection.current) : ""
     /// The items the toolbar's Edit stack sets the stack of.
     property var stackMenuIds: []
 
@@ -135,17 +134,6 @@ Rectangle {
         root.report(err)
     }
 
-    function syncItemType() {
-        const current = root.itemSelection.current
-        if (current === null) {
-            root.selectedItemType = ""
-            return
-        }
-        const row = root.itemSelection.rowOfKey(current)
-        if (row >= 0)
-            root.selectedItemType = root.serviceItemTypeAtRow(row)
-    }
-
     function serviceItemIdAtRow(row) {
         return Number(MultiSelect.modelValue(itemList.model, row, ServiceItemModel.ItemIdRole) || -1)
     }
@@ -154,10 +142,6 @@ Rectangle {
     /// nothing, or no such row.
     function itemValue(row, role) {
         return String(MultiSelect.modelValue(itemList.model, row, role) || "")
-    }
-
-    function serviceItemTypeAtRow(row) {
-        return root.itemValue(row, ServiceItemModel.ItemTypeRole)
     }
 
     /// A marquee begins in the rundown's empty space: the rundown takes the
@@ -178,7 +162,7 @@ Rectangle {
     }
 
     function itemTypeForId(itemId) {
-        return root.serviceItemTypeAtRow(root.rowOfItem(itemId))
+        return root.itemValue(root.rowOfItem(itemId), ServiceItemModel.ItemTypeRole)
     }
 
     function stackIdForItemId(itemId) {
