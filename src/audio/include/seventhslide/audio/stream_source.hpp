@@ -3,9 +3,9 @@
 // Sound handed in by something that keeps its own time (a web page's), as a
 // stack's source in the mixer. The sender pushes chunks as they come, at its
 // own rate; the mixer pulls a block every 10 ms by the engine's clock. A
-// DriftBuffer between them keeps about ``target`` frames in hand and absorbs
-// both the chunks' jitter and the two clocks' drift. Sound at another rate
-// than the mixer's is resampled (linearly) on the way in.
+// DriftBuffer between them keeps about 125 ms in hand and absorbs both the
+// chunks' jitter and the two clocks' drift. Sound at another rate than the
+// mixer's is resampled (linearly) on the way in.
 
 #include "seventhslide/audio/audio_format.hpp"
 #include "seventhslide/audio/audio_source.hpp"
@@ -26,10 +26,6 @@ public:
     static constexpr int k_min_rate = 8000;
     static constexpr int k_max_rate = 192000;
 
-    /// ``target_frames``: what it keeps in hand; 125 ms by default, enough for
-    /// a page's chunks of up to about 85 ms to arrive unevenly.
-    explicit StreamSource(std::size_t target_frames = k_sample_rate / 8);
-
     /// The sender's side, any thread: ``frames`` interleaved stereo frames at
     /// ``rate`` frames a second.
     void push(const float* frames, std::size_t count, int rate);
@@ -43,7 +39,8 @@ public:
     [[nodiscard]] const DriftBuffer& buffer() const noexcept { return drift_; }
 
 private:
-    DriftBuffer drift_;
+    /// Enough for a page's chunks of up to about 85 ms to arrive unevenly.
+    DriftBuffer drift_{k_sample_rate / 8, DriftBuffer::Backlog::Keep};
     /// The resampler's state, the sender's side only.
     std::mutex mu_;
     int rate_ = k_sample_rate;

@@ -68,22 +68,21 @@ void DriftBuffer::push(const float* frames, std::size_t count)
 void DriftBuffer::pull(float* out, std::size_t count)
 {
     std::lock_guard lock(mu_);
-    arrived_ = pushed_;
+    std::size_t beyond = pushed_ > count ? pushed_ - count : 0;
     pushed_ = 0;
-    pulling_ = count;
     while (count > 0) {
         const std::size_t n = std::min(count, k_max_chunk);
-        pull_chunk(out, n);
+        pull_chunk(out, n, beyond);
         // What arrived is the first piece's to judge: the rest came with it.
         // (Should a later piece start the sound again, a backlog is caught
         // at the next pull, faded across.)
-        arrived_ = 0;
+        beyond = 0;
         out += n * k_channels;
         count -= n;
     }
 }
 
-void DriftBuffer::pull_chunk(float* out, std::size_t count)
+void DriftBuffer::pull_chunk(float* out, std::size_t count, std::size_t beyond)
 {
     const auto silence = [&] { std::fill_n(out, count * k_channels, 0.0f); };
     // What to hold before a pull: the target, and at least twice the pull. A
@@ -123,10 +122,9 @@ void DriftBuffer::pull_chunk(float* out, std::size_t count)
     const auto keep =
         static_cast<std::size_t>(std::max(setpoint, 2.0 * static_cast<double>(count)));
     if (owed_ > 0) {
-        drop_backlog(count, keep, restarted);
+        drop_backlog(count, keep, beyond, restarted);
     } else if (!restarted) {
         // How bunched the pushes come while the sound plays on.
-        const std::size_t beyond = arrived_ > pulling_ ? arrived_ - pulling_ : 0;
         bunch_now_ = std::max(bunch_now_, beyond);
         bunch_period_ += count;
         if (bunch_period_ >= k_bunch_period) {
@@ -183,7 +181,8 @@ void DriftBuffer::pull_chunk(float* out, std::size_t count)
     phase_ = end - static_cast<double>(consumed);
 }
 
-void DriftBuffer::drop_backlog(std::size_t count, std::size_t keep, bool restarted)
+void DriftBuffer::drop_backlog(std::size_t count, std::size_t keep, std::size_t beyond,
+                               bool restarted)
 {
     // While the sink played silence, what it missed was not read; when the
     // engine's timer wakes late it pushes all it missed at once, and kept,
@@ -197,7 +196,7 @@ void DriftBuffer::drop_backlog(std::size_t count, std::size_t keep, bool restart
     // until the next bunch), but never by more than the sink missed.
     const std::size_t bunched = bunching();
     const std::size_t floor = keep + bunched - k_block_frames;
-    if (arrived_ > pulling_ + bunched && ring_.size() > floor) {
+    if (beyond > bunched && ring_.size() > floor) {
         const std::size_t drop = std::min(owed_, ring_.size() - floor);
         if (restarted) {
             // The sound starts from silence here anyway: a plain cut to a
@@ -287,8 +286,6 @@ void DriftBuffer::reset()
     owed_ = 0;
     recovering_ = 0;
     pushed_ = 0;
-    arrived_ = 0;
-    pulling_ = 0;
     bunch_now_ = 0;
     bunch_last_ = 0;
     bunch_period_ = 0;
