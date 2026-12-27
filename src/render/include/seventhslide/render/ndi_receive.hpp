@@ -45,7 +45,7 @@ private:
 
 /**
  * One NDI source, received on a thread of its own: its latest picture, and
- * its sound into ``sound()`` (any rate, any channels: the first two are kept,
+ * its sound pushed to ``sound`` (any rate, any channels: the first two are kept,
  * one is doubled). The source is asked for by name, so it is received as soon
  * as it appears on the network and again after it goes and comes back.
  */
@@ -58,7 +58,8 @@ public:
     /// NDI makes for multiviewers (a thumbnail's worth, little network).
     enum class Bandwidth { Full, Preview };
 
-    NdiReceiver(std::string source_name, FrameReady on_frame,
+    /// ``sound`` must outlive this receiver.
+    NdiReceiver(std::string source_name, FrameReady on_frame, audio::StreamSource& sound,
                 Bandwidth bandwidth = Bandwidth::Full);
     ~NdiReceiver();
     NdiReceiver(const NdiReceiver&) = delete;
@@ -69,7 +70,6 @@ public:
     [[nodiscard]] QImage frame() const;
     /// As the source declares it; 0 before the first picture.
     [[nodiscard]] double frame_rate() const;
-    [[nodiscard]] audio::StreamSource& sound() noexcept { return sound_; }
 
 private:
     void run();
@@ -78,8 +78,8 @@ private:
 
     std::string name_;
     FrameReady on_frame_;
+    audio::StreamSource& sound_;
     void* receiver_ = nullptr;
-    audio::StreamSource sound_;
     std::vector<float> interleaved_;
     mutable std::mutex mu_;
     QImage frame_;
