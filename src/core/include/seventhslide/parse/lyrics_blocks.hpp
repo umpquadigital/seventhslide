@@ -91,9 +91,6 @@ struct VerseLabel {
 };
 [[nodiscard]] VerseLabel verse_label_from_code(std::string_view code);
 
-/// Uppercased compact code for badges / chrome (``V1``). Empty type -> empty.
-[[nodiscard]] std::string verse_indicator_text(std::string_view type, int number);
-
 /// ``Verse:1`` / ``Verse:1a`` -> ``v1`` (section letters are not codes).
 /// Unknown labels -> ``misc``.
 [[nodiscard]] std::string label_to_code(std::string_view label);
