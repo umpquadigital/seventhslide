@@ -423,10 +423,9 @@ Rectangle {
                         sc: box.sc
                         selected: box.isSelected
                         editing: box.isEditing
-                        resizable: box.isSelected && !box.isEditing && stage.dialog.hasSingleSel
-                                   && !box.obj.locked
-                        showContent: !box.themeMode && !box.drawsAsOutput && box.textLike
-                        contentHtml: !box.themeMode && box.textLike ? stage.dialog.objectRichHtml(box.obj, box.sc) : ""
+                        resizable: stage.dialog.hasSingleSel && !box.obj.locked
+                        contentHtml: !box.themeMode && !box.drawsAsOutput && box.textLike
+                                     ? stage.dialog.objectRichHtml(box.obj, box.sc) : ""
                         selectedTint: box.themeMode ? stage.dialog.stageStandInTint(box.obj) : "transparent"
                     }
                 }
@@ -611,14 +610,11 @@ Rectangle {
                     if (!stage.dialog.editChordRoom || stage.dialog.editHtmlRev < 0
                             || stageEdit.contentHeight < 0 || stageEdit.width < 0 || stageEdit.topPadding < 0)
                         return []
-                    const raw = stage.dialog.editChordPlaces()
-                    const marks = []
-                    for (let i = 0; i < raw.length; ++i) {
-                        const r = stageEdit.positionToRectangle(raw[i].pos)
-                        const label = SongText.chordLabel(String(raw[i].chord))
-                        marks.push({ x: r.x, y: r.y, width: chordLabelMetrics.advanceWidth(label),
-                                     label: label })
-                    }
+                    const marks = stage.dialog.editChordPlaces().map(function (place) {
+                        const r = stageEdit.positionToRectangle(place.pos)
+                        const label = SongText.chordLabel(String(place.chord))
+                        return { x: r.x, y: r.y, width: chordLabelMetrics.advanceWidth(label), label: label }
+                    })
                     const xs = ChordLabels.place(marks, 4)
                     return marks.map(function (m, i) { return { x: xs[i], y: m.y, label: m.label } })
                 }
@@ -658,8 +654,7 @@ Rectangle {
                     // Out of any field, so what it holds lands first and the
                     // keys reach the editor.
                     stage.forceActiveFocus()
-                    if (stage.dialog.textEditing)
-                        stage.dialog.endTextEdit(true)
+                    stage.dialog.endTextEdit(true)
                 }
                 onSelected: function (objectId, additive) { stage.edit.objects.selectObject(objectId, !!additive) }
                 onMarqueeSelected: function (ids, additive) { stage.edit.objects.selectIds(ids, !!additive) }
@@ -670,8 +665,7 @@ Rectangle {
                     stage.edit.objects.endGesture()
                 }
                 onPreviewRectsChanged: {
-                    if (stage.dialog.isTextTheme && canvasStage.dragging && !stage.liftedMove
-                            && !gesturePaint.running)
+                    if (stage.dialog.isTextTheme && canvasStage.dragging && !stage.liftedMove)
                         gesturePaint.start()
                 }
                 onDragFinished: function (moved) {
@@ -688,9 +682,7 @@ Rectangle {
                         stage.edit.theme.liftDraft(canvasStage.selectedIds)
                 }
                 onDoubleClicked: function (objectId) {
-                    const obj = stage.dialog.objectById(objectId)
-                    if (obj)
-                        stage.dialog.beginTextEdit(obj)
+                    stage.dialog.beginTextEdit(stage.dialog.objectById(objectId))
                 }
             }
 
@@ -707,14 +699,13 @@ Rectangle {
                 /// [x, y] in canvas px.
                 property var points: []
                 property point pointer: Qt.point(-1, -1)
+                onPointsChanged: drawPreview.requestPaint()
+                onPointerChanged: drawPreview.requestPaint()
                 readonly property real nearPx: 10
                 // Points are for the slide they were put on.
                 readonly property int slideIndex: stage.dialog.isFreeform ? stage.edit.slides.index : -1
                 onSlideIndexChanged: if (drawLayer.visible) stage.dialog.startDrawing("")
-                onVisibleChanged: {
-                    drawLayer.points = []
-                    drawPreview.requestPaint()
-                }
+                onVisibleChanged: drawLayer.points = []
                 function finish(closed) {
                     stage.dialog.finishDrawing(drawLayer.points, closed)
                 }
@@ -762,14 +753,8 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.CrossCursor
-                    onPositionChanged: function (mouse) {
-                        drawLayer.pointer = Qt.point(mouse.x, mouse.y)
-                        drawPreview.requestPaint()
-                    }
-                    onExited: {
-                        drawLayer.pointer = Qt.point(-1, -1)
-                        drawPreview.requestPaint()
-                    }
+                    onPositionChanged: function (mouse) { drawLayer.pointer = Qt.point(mouse.x, mouse.y) }
+                    onExited: drawLayer.pointer = Qt.point(-1, -1)
                     onClicked: function (mouse) {
                         drawLayer.forceActiveFocus()
                         if (drawLayer.nearFirst(mouse.x, mouse.y)) {
@@ -778,7 +763,6 @@ Rectangle {
                         }
                         const s = stage.stageScale
                         drawLayer.points = drawLayer.points.concat([[mouse.x / s, mouse.y / s]])
-                        drawPreview.requestPaint()
                         if (stage.dialog.drawTool === "line" && drawLayer.points.length === 2)
                             drawLayer.finish(false)
                     }
