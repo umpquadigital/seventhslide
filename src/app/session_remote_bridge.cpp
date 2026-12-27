@@ -7,6 +7,7 @@
 #include "line_map_model.hpp"
 #include "live_controller.hpp"
 #include "live_library_controller.hpp"
+#include "media_controller.hpp"
 #include "media_thumb_provider.hpp"
 #include "media_uploads.hpp"
 #include "output_preview_controller.hpp"
@@ -694,6 +695,12 @@ Where where_it_runs(remote::Command command)
     case Command::WebPageCreate:
     case Command::WebPageUpdate:
     case Command::WebPageDelete:
+    case Command::ImageDelete:
+    case Command::ImageFolderDelete:
+    case Command::VideoDelete:
+    case Command::VideoFolderDelete:
+    case Command::AudioDelete:
+    case Command::AudioFolderDelete:
     case Command::UploadStart:
     case Command::UploadCancel:
     case Command::ServiceCreate:
@@ -719,10 +726,13 @@ std::string_view folder_table(remote::Command command, const nlohmann::json& arg
 {
     switch (command) {
     case Command::ImageFolderPlay:
+    case Command::ImageFolderDelete:
     case Command::RundownAddImageFolder:
         return "image_folders";
+    case Command::VideoFolderDelete:
     case Command::RundownAddVideoFolder:
         return "video_folders";
+    case Command::AudioFolderDelete:
     case Command::RundownAddAudioFolder:
         return "audio_folders";
     case Command::RundownAddFreeformFolder:
@@ -742,12 +752,15 @@ std::optional<db::MediaKind> file_kind(remote::Command command)
 {
     switch (command) {
     case Command::ImagePlay:
+    case Command::ImageDelete:
     case Command::RundownAddImage:
         return db::MediaKind::Image;
     case Command::VideoPlay:
+    case Command::VideoDelete:
     case Command::RundownAddVideo:
         return db::MediaKind::Video;
     case Command::AudioPlay:
+    case Command::AudioDelete:
     case Command::RundownAddAudio:
         return db::MediaKind::Audio;
     default:
@@ -872,6 +885,13 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     // invoke() found what is played; what still fails is told to the operator.
     const auto played = [](bool ok) {
         return from_bool(ok, tr("It could not be played."), remote::ErrorCode::Failed);
+    };
+    const auto delete_file = [&](MediaKindQml::Kind kind) {
+        return from_error(facade_.media()->library(kind)->deleteItems({qs(a, "filename")}, {}));
+    };
+    const auto delete_folder = [&](MediaKindQml::Kind kind) {
+        const auto id = id_arg(ids, a, "folder", folder_table(command, a));
+        return from_error(facade_.media()->library(kind)->deleteItems({}, {static_cast<qint64>(id)}));
     };
     SideView* side = cued ? show.preview() : show.program();
     if (cued && where_it_runs(command) == Where::Stack && !session.focused_stack().preview) {
@@ -1067,6 +1087,20 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::WebPageUpdate:
     case Command::WebPageDelete:
         return invoke_web_page_command(command, a);
+
+    // Media files and folders of them, deleted as on the console.
+    case Command::ImageDelete:
+        return delete_file(MediaKindQml::Image);
+    case Command::ImageFolderDelete:
+        return delete_folder(MediaKindQml::Image);
+    case Command::VideoDelete:
+        return delete_file(MediaKindQml::Video);
+    case Command::VideoFolderDelete:
+        return delete_folder(MediaKindQml::Video);
+    case Command::AudioDelete:
+        return delete_file(MediaKindQml::Audio);
+    case Command::AudioFolderDelete:
+        return delete_folder(MediaKindQml::Audio);
 
     case Command::UploadStart: {
         const auto kind = upload_kind(a);

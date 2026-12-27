@@ -2257,6 +2257,94 @@ TEST_CASE("Bridge: a web page is made where it is asked for, read, changed and d
     CHECK(fx.bridge.refused(Command::WebPageGet, {{"page", wall}}) == refusal::web_page_gone());
 }
 
+TEST_CASE("Bridge: a media file or folder is deleted from the library of its kind",
+          "[app][remote][bridge][other-clients][media]")
+{
+    using seventhslide::db::MediaKind;
+    SampleFixture fx;
+    auto* repo = fx.facade.media_repo();
+    struct Library {
+        MediaKind kind;
+        Command delete_file;
+        Command delete_folder;
+    };
+    const Library libraries[] = {
+        {MediaKind::Image, Command::ImageDelete, Command::ImageFolderDelete},
+        {MediaKind::Video, Command::VideoDelete, Command::VideoFolderDelete},
+        {MediaKind::Audio, Command::AudioDelete, Command::AudioFolderDelete},
+    };
+    const auto path = [](MediaKind kind, const char* name) {
+        return std::string(seventhslide::db::media_subdir(kind)) + "/" + name;
+    };
+    // The same names in every library: a delete in the wrong one is seen.
+    constexpr const char* names[] = {"loose.ogg", "filed.ogg"};
+    std::set<std::string> expected;
+    for (const auto& library : libraries) {
+        for (const char* name : names) {
+            seventhslide::test::add_file(fx.facade, library.kind, name, name, "x");
+            expected.insert(path(library.kind, name));
+        }
+    }
+    const auto left = [&] {
+        std::set<std::string> files;
+        for (const auto& library : libraries) {
+            for (const char* name : names) {
+                const bool listed = repo->get_file(library.kind, name).has_value();
+                CHECK(listed == std::filesystem::exists(fx.facade.media_root() / path(library.kind, name)));
+                if (listed) {
+                    files.insert(path(library.kind, name));
+                }
+            }
+        }
+        return files;
+    };
+
+    REQUIRE(fx.run(Command::TabSelect, {{"stack", fx.add_stack("Lower thirds")}}));
+    const QSignalSpy focused(&fx.facade.library_show(), &ShowConsole::focusedStackChanged);
+    for (const auto& library : libraries) {
+        INFO(seventhslide::db::media_subdir(library.kind));
+        auto folders = repo->folders(library.kind);
+        const auto outer = folders.create("Clips");
+        const auto inner = folders.create("More", outer);
+        (void)repo->add_folder_item(library.kind, inner, "filed.ogg");
+
+        REQUIRE(fx.run(library.delete_file, {{"filename", "loose.ogg"}}));
+        expected.erase(path(library.kind, "loose.ogg"));
+        CHECK(left() == expected);
+
+        const auto table = seventhslide::db::media_tables(library.kind).folders;
+        REQUIRE(fx.run(library.delete_folder, {{"folder", record_uid(fx.facade, table, outer)}}));
+        expected.erase(path(library.kind, "filed.ogg"));
+        CHECK(left() == expected);
+        CHECK_FALSE(folders.get(outer));
+        CHECK_FALSE(folders.get(inner));
+    }
+    // The console was not refreshed.
+    CHECK(focused.isEmpty());
+}
+
+TEST_CASE("Bridge: an image that is live is deleted from the library, and is not cleared",
+          "[app][remote][bridge][other-clients][media]")
+{
+    SampleFixture fx;
+    REQUIRE(fx.run(Command::ImagePlay, {{"filename", "city.png"}}));
+    REQUIRE(fx.run(Command::ImageDelete, {{"filename", "city.png"}}));
+    CHECK_FALSE(std::filesystem::exists(fx.facade.media_root() / "images" / "city.png"));
+    CHECK(fx.bridge.program()["filename"] == "city.png");
+}
+
+TEST_CASE("Bridge: media is not deleted from a library that is view only",
+          "[app][remote][bridge][other-clients][media]")
+{
+    SampleFixture fx;
+    fx.facade.set_read_only(true);
+    CHECK(fx.bridge.refused(Command::ImageDelete, {{"filename", "city.png"}}) == refusal::view_only());
+    CHECK(fx.bridge.refused(Command::ImageFolderDelete, {{"folder", fx.uids.image_folder}})
+          == refusal::view_only());
+    CHECK(std::filesystem::exists(fx.facade.media_root() / "images" / "city.png"));
+    CHECK(fx.facade.media_repo()->folders(seventhslide::db::MediaKind::Image).get(fx.lib.image_folder));
+}
+
 TEST_CASE("Bridge: a program cannot make a web page of a file on this computer",
           "[app][remote][bridge][other-clients][web]")
 {

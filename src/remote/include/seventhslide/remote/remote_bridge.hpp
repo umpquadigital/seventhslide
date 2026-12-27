@@ -132,6 +132,13 @@ enum class Command {
     WebPageCreate,
     WebPageUpdate,
     WebPageDelete,
+    // The library's media files, and folders of them: delete
+    ImageDelete,
+    ImageFolderDelete,
+    VideoDelete,
+    VideoFolderDelete,
+    AudioDelete,
+    AudioFolderDelete,
     // Files sent to the library
     UploadStart,
     UploadCancel,

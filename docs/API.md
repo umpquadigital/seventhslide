@@ -80,7 +80,7 @@ Settings, and its scopes can't be changed. `read` comes with every token:
 | `read` | | Reading the state, events, library lists and pictures |
 | `control` | Control the show | Playing things, slides, blanks, takes, sound levels, opening a service |
 | `rundown` | Edit services | Changing services and their items |
-| `library` | Edit library items | Changing songs and web pages, sending files |
+| `library` | Edit library items | Changing songs and web pages, sending and deleting files |
 | `setup` | Turn outputs on and off | Switching outputs, destinations and Live |
 
 The server accepts only connections from the local network, and speaks plain
@@ -530,6 +530,33 @@ theme) you find in it.
 `webPage.create` returns `{"page": "<id>"}`, and `webPage.get` returns `page`,
 `name`, `url`, `width`, `height` and `zoom`. Services and stacks hold their own
 copy of a page, which these commands don't change. Deleting can't be undone.
+
+### Deleting media files
+
+<!-- commands image.delete imageFolder.delete video.delete videoFolder.delete audio.delete audioFolder.delete: made by tools/api_docs.py -->
+
+Scope: `library`
+
+| Command | Arguments | What it does |
+| --- | --- | --- |
+| `image.delete` | `filename` | Delete an image from the library. |
+| `imageFolder.delete` | `folder` | Delete an image folder from the library, with all that is in it. |
+| `video.delete` | `filename` | Delete a video from the library. |
+| `videoFolder.delete` | `folder` | Delete a video folder from the library, with all that is in it. |
+| `audio.delete` | `filename` | Delete a sound from the library. |
+| `audioFolder.delete` | `folder` | Delete an audio folder from the library, with all that is in it. |
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `filename` | string | The file's name in the library. |
+| `folder` | string | The folder's id. |
+
+<!-- end -->
+
+Deleting can't be undone, and reaches every computer the library is synced to.
+A file that a service, a signage program or a Freeform item uses leaves the
+library's lists but still plays there. What is live can be deleted: its stack
+is not cleared, but it may not show or play again.
 
 ### Services
 

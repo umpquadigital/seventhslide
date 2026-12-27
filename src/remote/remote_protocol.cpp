@@ -278,6 +278,20 @@ std::vector<CommandSpec> build_table()
         {C::WebPageDelete, "webPage.delete", {page}, Scope::Library,
          "Delete a web page from the library."},
 
+        // ---- the library's media files, and folders of them: delete ----
+        {C::ImageDelete, "image.delete", {filename}, Scope::Library,
+         "Delete an image from the library."},
+        {C::ImageFolderDelete, "imageFolder.delete", {folder}, Scope::Library,
+         "Delete an image folder from the library, with all that is in it."},
+        {C::VideoDelete, "video.delete", {filename}, Scope::Library,
+         "Delete a video from the library."},
+        {C::VideoFolderDelete, "videoFolder.delete", {folder}, Scope::Library,
+         "Delete a video folder from the library, with all that is in it."},
+        {C::AudioDelete, "audio.delete", {filename}, Scope::Library,
+         "Delete a sound from the library."},
+        {C::AudioFolderDelete, "audioFolder.delete", {folder}, Scope::Library,
+         "Delete an audio folder from the library, with all that is in it."},
+
         // ---- files sent to the library (POST /api/v1/uploads/<upload>) ----
         {C::UploadStart, "upload.start",
          {{"kind", A::String, true, "The library list it is for.", {"images", "videos", "audio"}},

@@ -1429,6 +1429,84 @@
     {
       "args": [
         {
+          "description": "The file's name in the library.",
+          "name": "filename",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Delete an image from the library.",
+      "name": "image.delete",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The folder's id.",
+          "name": "folder",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Delete an image folder from the library, with all that is in it.",
+      "name": "imageFolder.delete",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The file's name in the library.",
+          "name": "filename",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Delete a video from the library.",
+      "name": "video.delete",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The folder's id.",
+          "name": "folder",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Delete a video folder from the library, with all that is in it.",
+      "name": "videoFolder.delete",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The file's name in the library.",
+          "name": "filename",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Delete a sound from the library.",
+      "name": "audio.delete",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The folder's id.",
+          "name": "folder",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Delete an audio folder from the library, with all that is in it.",
+      "name": "audioFolder.delete",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
           "description": "The library list it is for.",
           "name": "kind",
           "required": true,
