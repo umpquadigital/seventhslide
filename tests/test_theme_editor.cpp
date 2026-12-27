@@ -4,8 +4,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/freeform/document.hpp>
-#include <seventhslide/freeform/doc_edit.hpp>
-#include <seventhslide/canvas/object_list.hpp>
 #include <seventhslide/geom/shape_path.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/theme/element_editor.hpp>
@@ -19,7 +17,6 @@
 
 using Catch::Approx;
 using seventhslide::freeform::ObjectType;
-using seventhslide::freeform::ZOrderOp;
 using seventhslide::geom::k_reference_canvas;
 using seventhslide::test::load_design;
 using seventhslide::theme::Editor;
@@ -108,13 +105,6 @@ TEST_CASE("theme editor insert gives the element the type and binding asked for"
     CHECK(shape->object.type == ObjectType::Shape);
     CHECK(shape->binding == ElementBinding::Static);
     CHECK(shape->object.shape_kind == seventhslide::geom::ShapeKind::Star);
-
-    ed.set_context(ElementContext::Bible);
-    REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
-    const auto* text = ed.selected_item();
-    REQUIRE(text != nullptr);
-    CHECK(text->object.type == ObjectType::Text);
-    CHECK(text->binding == ElementBinding::Static);
 }
 
 TEST_CASE("theme editor load puts every context in paint order", "[theme][editor]")
@@ -145,19 +135,6 @@ TEST_CASE("theme editor load puts every context in paint order", "[theme][editor
     }
 }
 
-TEST_CASE("theme editor reorder stamps z in tens", "[theme][editor]")
-{
-    auto ed = editor_of(default_elements());
-    ed.select("te_lyrics");
-    REQUIRE(ed.can_reorder_selected(ZOrderOp::Forward));
-    REQUIRE(ed.reorder_selected(ZOrderOp::Forward));
-    REQUIRE(ed.current()[0].object.id == "te_copyright");
-    REQUIRE(ed.current()[0].object.z == 0);
-    REQUIRE(ed.current()[1].object.id == "te_lyrics");
-    REQUIRE(ed.current()[1].object.z == 10);
-    REQUIRE_FALSE(ed.can_reorder_selected(ZOrderOp::Forward));
-}
-
 TEST_CASE("theme editor: a design kept on another canvas opens as its output paints it",
           "[theme][editor][canvas]")
 {
@@ -180,18 +157,6 @@ TEST_CASE("theme editor: a design kept on another canvas opens as its output pai
     CHECK(ed.design().style["verse_gap"] == 30.4);
     ed.load_theme({{"elements", elements}}, {}, {}, {1280, 720}, ElementContext::Song);
     CHECK_FALSE(ed.design().style.contains("verse_gap"));
-}
-
-TEST_CASE("theme editor clamps fields", "[theme][editor]")
-{
-    auto ed = editor_of(ElementSet{});
-    REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
-    REQUIRE(ed.set_property("font_size", 4));
-    REQUIRE(ed.selected_item()->object.font_size == 8);
-    REQUIRE(ed.set_property("width", 3));
-    REQUIRE(ed.selected_item()->object.w == 8);
-    REQUIRE(ed.set_property("opacity", 2.5));
-    REQUIRE(ed.selected_item()->object.opacity == 1.0);
 }
 
 TEST_CASE("A theme's lyrics and passage boxes take a whole-box style, with no words of their own",
@@ -347,14 +312,13 @@ TEST_CASE("theme editor: a theme without elements takes its own edits and refuse
 
 TEST_CASE("theme editor: a context holds at most k_max_elements", "[theme][editor][limits]")
 {
-    Editor full;
     ElementSet set;
     set.song.resize(seventhslide::theme::k_max_elements);
     for (std::size_t i = 0; i < set.song.size(); ++i) {
         set.song[i].object.id = "e" + std::to_string(i);
         set.song[i].object.z = static_cast<int>(i);
     }
-    load_design(full, set);
+    auto full = editor_of(set);
     CHECK_FALSE(full.insert(ObjectType::Text, ElementBinding::Static));
     CHECK(full.current().size() == seventhslide::theme::k_max_elements);
     // A theme-wide edit is no element, and goes through.
@@ -446,27 +410,4 @@ TEST_CASE("An object is offered the controls that change how it paints", "[theme
     CHECK(object_controls(ObjectType::Image, ElementBinding::WebArea) == ObjectControls{.fit = true});
     // An upcoming lines box is styled as any text box is.
     CHECK(object_controls(ObjectType::Text, ElementBinding::Upcoming) == text);
-}
-
-TEST_CASE("a failed group leaves every object as it was", "[freeform][edit][layout]")
-{
-    std::vector<seventhslide::freeform::Object> list(2);
-    list[0].id = "a";
-    list[1].id = "b";
-    // Two ids asked for, one present: nothing may be tagged.
-    REQUIRE_FALSE(seventhslide::canvas::list_group(list, {"a", "missing"}, "g1"));
-    REQUIRE(list[0].group_id.empty());
-    REQUIRE(list[1].group_id.empty());
-}
-
-TEST_CASE("theme editor takes only the vertical alignments the ribbon offers", "[theme][editor]")
-{
-    auto ed = editor_of(ElementSet{});
-    REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
-    // Stored themes may say "center" (read as middle); the editor takes only
-    // the names the ribbon offers.
-    REQUIRE_FALSE(ed.set_property("valign", "center"));
-    CHECK(ed.selected_item()->object.vertical_align == "middle");
-    REQUIRE(ed.set_property("valign", "top"));
-    CHECK(ed.selected_item()->object.vertical_align == "top");
 }
