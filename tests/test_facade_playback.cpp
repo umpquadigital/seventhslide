@@ -751,12 +751,13 @@ TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
     // Fields left out keep their values.
     CHECK(kept.value(QStringLiteral("canvasWidth")).toInt() == 1280);
 
-    REQUIRE(settings->reorderOutputs({QStringLiteral("Stage"), QStringLiteral("Main")}).isEmpty());
+    const auto ids = outputs->ids();
+    REQUIRE(settings->reorderOutputs({ids[1], ids[0]}).isEmpty());
     REQUIRE(facade.library_show().session().outputs().front().name == "Stage");
 
     // A stale order list is refused and loses nothing: both outputs are still
     // live, and the next edit persists both.
-    REQUIRE_FALSE(settings->reorderOutputs({QStringLiteral("Main"), QStringLiteral("Gone")}).isEmpty());
+    REQUIRE_FALSE(settings->reorderOutputs({ids[0], QStringLiteral("gone")}).isEmpty());
     REQUIRE(facade.library_show().session().outputs().size() == 2);
     REQUIRE(facade.library_show().session().outputs().front().name == "Stage");
     REQUIRE(facade.library_show().outputs()->rowCount() == 2);

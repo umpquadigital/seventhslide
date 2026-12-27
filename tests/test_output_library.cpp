@@ -133,35 +133,35 @@ TEST_CASE("renaming an output keeps its id", "[model][outputs]")
 TEST_CASE("a rejected output reorder leaves the list untouched", "[model][outputs]")
 {
     std::vector<OutputConfig> outs;
-    add_output(outs, "Main");
-    add_output(outs, "Stage");
+    const auto main = add_output(outs, "Main").id;
+    const auto stage = add_output(outs, "Stage").id;
     add_output(outs, "Foldback");
     const auto before = output_names(outs);
 
-    SECTION("an unknown name after a known one")
+    SECTION("an unknown id after a known one")
     {
-        REQUIRE(reorder_outputs(outs, {"Stage", "Typo", "Main"}) == "The outputs have changed. Try again.");
+        REQUIRE(reorder_outputs(outs, {stage, "gone", main}) == "The outputs have changed. Try again.");
     }
-    SECTION("a repeated name")
+    SECTION("a repeated id")
     {
-        REQUIRE(reorder_outputs(outs, {"Stage", "stage", "Main"}) == "The outputs have changed. Try again.");
+        REQUIRE(reorder_outputs(outs, {stage, stage, main}) == "The outputs have changed. Try again.");
     }
-    SECTION("too few names")
+    SECTION("too few ids")
     {
-        REQUIRE(reorder_outputs(outs, {"Stage", "Main"}) == "The outputs have changed. Try again.");
+        REQUIRE(reorder_outputs(outs, {stage, main}) == "The outputs have changed. Try again.");
     }
 
     REQUIRE(output_names(outs) == before);
     REQUIRE_FALSE(outs[0].song_themes.empty());
 }
 
-TEST_CASE("output reorder matches names without regard to case", "[model][outputs]")
+TEST_CASE("outputs of one name are reordered", "[model][outputs]")
 {
-    std::vector<OutputConfig> outs;
-    add_output(outs, "Main");
-    add_output(outs, "Stage");
-    REQUIRE(reorder_outputs(outs, {"STAGE", "main"}).empty());
-    REQUIRE(output_names(outs) == std::vector<std::string>{"Stage", "Main"});
+    // Two computers may each add a "Stage".
+    std::vector<OutputConfig> outs{{.id = "a", .name = "Stage"}, {.id = "b", .name = "Stage"}};
+    REQUIRE(reorder_outputs(outs, {"b", "a"}).empty());
+    CHECK(outs[0].id == "b");
+    CHECK(outs[1].id == "a");
 }
 
 TEST_CASE("an output's icon round-trips, and an unknown one is the default", "[model][outputs]")

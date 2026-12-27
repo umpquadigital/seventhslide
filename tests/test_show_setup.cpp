@@ -120,7 +120,9 @@ TEST_CASE("Outputs are kept by the show's setup, a new canvas with what is laid 
         CHECK(refused.contains(QStringLiteral("error")));
         CHECK(setup.outputs.size() == 2);
         CHECK(session.outputs().size() == 2);
-        CHECK_FALSE(outputs.reorderOutputs({QStringLiteral("Stage"), QStringLiteral("Main")}).isEmpty());
+        CHECK_FALSE(outputs.reorderOutputs({QString::fromStdString(session.outputs()[1].id),
+                                            QString::fromStdString(session.outputs()[0].id)})
+                        .isEmpty());
         CHECK(session.outputs().front().name == "Main");
     }
 }
