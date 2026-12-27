@@ -140,19 +140,14 @@ public:
     Q_INVOKABLE void releasePreviews();
     /// Add the font files at ``urls``. Says what each came to by ``addFinished``.
     Q_INVOKABLE void addFiles(const QStringList& urls);
-    /// The same for an import: a face goes in only where the library has no
-    /// face in its slot, as its file says when it is added
-    /// (``FontStore::add_checked``'s ``keep_occupied``), so what the library
-    /// shows is never changed. While another add is under way it waits its
-    /// turn, even behind one of the page's that waits for nothing to be live.
-    /// While something is live the faces go in all the same, so that a library
-    /// closed or a program quit meanwhile has them; text is drawn in them once
-    /// nothing is. ``hold`` keeps the files there (an import's unpacked copies)
-    /// until this add is done with them, however it ends. Nothing is added to a
-    /// library this computer may not write to, or once the library closes. No
-    /// ``addFinished`` tells of it: that is for the Fonts page's own files.
-    /// The import has reported by then, so ``errorOccurred`` says how many
-    /// could not be added to the open library, and why.
+    /// The same for an import, with ``FontStore::add_checked``'s
+    /// ``keep_occupied``: what the library shows is never changed. It waits its
+    /// turn behind an add under way. While something is live the faces go in all
+    /// the same, so that a library closed meanwhile has them; text is drawn in
+    /// them once nothing is. Nothing is added to a library that is view only
+    /// here, or once it closes. ``hold`` keeps the files there until they are
+    /// read. ``errorOccurred`` says how many could not be added to the open
+    /// library, and why; there is no ``addFinished``.
     void add_files_keeping(std::vector<std::filesystem::path> paths, std::shared_ptr<void> hold);
     /// Why faces could not be removed, in words for people, or empty.
     Q_INVOKABLE [[nodiscard]] QString removeFaces(const QStringList& filenames);

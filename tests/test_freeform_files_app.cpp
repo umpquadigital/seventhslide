@@ -110,9 +110,7 @@ QVariantMap import_ok(FreeformImportController& import, qint64 id)
 
 [[nodiscard]] std::string png_bytes(QColor color)
 {
-    QImage image(16, 9, QImage::Format_RGB32);
-    image.fill(color);
-    return png_of(image);
+    return png_of(seventhslide::test::solid_image({16, 9}, color, QImage::Format_RGB32));
 }
 
 [[nodiscard]] model::OutputConfig output(SessionFacade& facade, std::string id, std::string name, int w, int h)

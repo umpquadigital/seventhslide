@@ -1,26 +1,12 @@
 #pragma once
 
 // Import: a Freeform file (.ssff, .ssfb) or a service's package (.zip) into
-// the open library, in two steps the Import window walks through.
-//
-//   1. ``readFile`` opens and checks the file whole on a worker thread, and
-//      reports what it holds on ``fileRead``: its items, its outputs with the
-//      outputs here each may go to and a first choice for each, what it came
-//      without, and its service when it has a rundown. What was read is kept
-//      until it is imported or let go of (``discardRead``).
-//   2. ``importRead`` takes what the window chose. Each item's decks go to
-//      the outputs chosen and are fitted to them (exchange::adapt_document).
-//      On the worker, the files the items still name and the service's own
-//      files are copied out of the file under staging names, and each of the
-//      service's that the library already holds, byte for byte, is used as it
-//      is. Then, on the GUI thread and in one transaction, the folders, the
-//      files, the items and the service are made; a failure leaves none of
-//      them. Fonts go to the font controller afterwards, only for slots the
-//      library has no face in; text is drawn in them once nothing is live.
-//
-// Nothing the library already has is changed. Each request reports once,
-// on ``fileRead`` or ``importFinished``; a library closed or switched while
-// one is on the worker drops its result.
+// the open library. ``readFile`` checks the file on a worker and says what it
+// holds; ``importRead`` then brings in what the window chose. The files come
+// out on the worker; the folders, files, items and service are made on the GUI
+// thread in one transaction, and a failure leaves none of them. The fonts go to
+// the font controller after it. What the library has is not changed. Each
+// request reports once.
 //
 // SessionFacade owns one and exposes it as ``session.freeformImport``.
 
