@@ -243,8 +243,10 @@ GroupList {
                                 // Not onClicked: let go of just outside the
                                 // chip, a press picks it too.
                                 onReleased: {
-                                    if (!chipDragArea.dragged)
-                                        group.dialog.selectOrderChip(chip.index)
+                                    if (chipDragArea.dragged)
+                                        return
+                                    group.panel.clearFieldFocus()
+                                    group.dialog.selectOrderChip(chip.index)
                                 }
                                 onDragStarted: {
                                     group.dialog.beginChipOrderDrag(chip.index)
