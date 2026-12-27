@@ -104,13 +104,13 @@ void Session::arm_send_to(std::string id)
 
 std::string Session::resolve_target_stack(std::string_view item_type) const
 {
-    return model::resolve_stack_id(stack_defs_, type_defaults_, armed_send_to_, {}, item_type);
+    return model::resolve_stack_id(stack_defs_, type_defaults_, armed_send_to_, item_type);
 }
 
 std::string Session::resolve_planned_stack(std::string_view item_type,
                                            std::string_view item_override) const
 {
-    return model::resolve_stack_id(stack_defs_, type_defaults_, {}, item_override, item_type);
+    return model::resolve_stack_id(stack_defs_, type_defaults_, item_override, item_type);
 }
 
 const model::ServiceItem* Session::find_service_item(std::int64_t item_id) const noexcept

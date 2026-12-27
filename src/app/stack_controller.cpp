@@ -292,8 +292,7 @@ bool StackController::toggleStackFreeze(const QString& stack_id)
 QString StackController::addStack(const QString& name, const QString& icon)
 try {
     auto stacks = setup_.stacks();
-    const auto result = model::add_stack(stacks.defs, name.isEmpty() ? "Stack" : name.toStdString(),
-                                         icon.toStdString());
+    const auto result = model::add_stack(stacks.defs, name.toStdString(), icon.toStdString());
     if (result.ok && setup_.keeps_loops()) {
         // As a new program's first stack does: it plays on through its
         // schedule.

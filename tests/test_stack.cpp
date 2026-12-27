@@ -65,19 +65,17 @@ TEST_CASE("add/reorder/remove stacks remaps type defaults", "[model][stacks]")
     REQUIRE(defaults.for_type("freeform") == k_default_stack_id);
 }
 
-TEST_CASE("resolve_stack_id uses armed then item then type default", "[model][stacks]")
+TEST_CASE("resolve_stack_id uses the stack asked for, then the type default", "[model][stacks]")
 {
     auto stacks = normalize_stacks({});
     auto extra = add_stack(stacks, "Lobby", "info");
     StackTypeDefaults defaults;
     defaults.for_type("image") = extra.id;
 
-    REQUIRE(resolve_stack_id(stacks, defaults, extra.id, "", "song") == extra.id);
-    REQUIRE(resolve_stack_id(stacks, defaults, "", extra.id, "song") == extra.id);
-    REQUIRE(resolve_stack_id(stacks, defaults, "", "", "image") == extra.id);
-    REQUIRE(resolve_stack_id(stacks, defaults, "", "", "song") == k_default_stack_id);
-    REQUIRE(resolve_stack_id(stacks, defaults, "missing", "also-missing", "video")
-            == k_default_stack_id);
+    REQUIRE(resolve_stack_id(stacks, defaults, extra.id, "song") == extra.id);
+    REQUIRE(resolve_stack_id(stacks, defaults, "", "image") == extra.id);
+    REQUIRE(resolve_stack_id(stacks, defaults, "", "song") == k_default_stack_id);
+    REQUIRE(resolve_stack_id(stacks, defaults, "missing", "video") == k_default_stack_id);
 }
 
 TEST_CASE("output_enables_type leaves out the types that are listed",
@@ -222,8 +220,14 @@ TEST_CASE("rename_stack renames in place", "[model][stacks]")
 
 TEST_CASE("StackTypeDefaults::for_type reaches every slot", "[model][stacks]")
 {
-    StackTypeDefaults d;
-    d.ids() = {"a", "b", "c", "d", "e", "f", "g", "h"};
+    auto d = StackTypeDefaults::from_json({{"song", "a"},
+                                           {"bible", "b"},
+                                           {"freeform", "c"},
+                                           {"image", "d"},
+                                           {"video", "e"},
+                                           {"audio", "f"},
+                                           {"web", "g"},
+                                           {"live", "h"}});
 
     const StackTypeDefaults& c = d;
     REQUIRE(c.for_type("song") == "a");
@@ -241,7 +245,7 @@ TEST_CASE("StackTypeDefaults::for_type reaches every slot", "[model][stacks]")
 
     // The non-const overload is a real reference into the struct.
     d.for_type("bible") = "changed";
-    REQUIRE(d.ids()[1] == "changed");
+    REQUIRE(c.for_type("bible") == "changed");
     REQUIRE(d.to_json() == nlohmann::json{{"song", "a"},
                                           {"bible", "changed"},
                                           {"freeform", "c"},
