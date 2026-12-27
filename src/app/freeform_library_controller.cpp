@@ -261,9 +261,7 @@ void FreeformLibraryController::own_files(freeform::Document& doc, const std::st
         if (ref.starts_with(theme::k_theme_bg_url_prefix)) {
             return "Background";
         }
-        const auto file = media.get_file(
-            kind == canvas::MediaRefKind::Video ? db::MediaKind::Video : db::MediaKind::Image,
-            model::media_basename(ref));
+        const auto file = media.get_file(db::media_kind_of(kind), model::media_basename(ref));
         return file ? file->title() : std::string();
     };
     const int failed = freeform::take_own_media(doc, owner, root, title_of);

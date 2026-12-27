@@ -42,28 +42,13 @@ namespace {
 
 /// ``fn(path)`` for every library file of ``kind`` a Freeform document names.
 template <class Json, class Fn>
-void visit_document_files(Json& doc, canvas::MediaRefKind kind, Fn&& fn)
+void visit_document_files(Json& doc, MediaKind kind, Fn&& fn)
 {
     freeform::visit_document_media(doc, [&](auto& path, canvas::MediaRefKind of) {
-        if (of == kind) {
+        if (media_kind_of(of) == kind) {
             fn(path);
         }
     });
-}
-
-/// What a Freeform document calls ``kind``'s files; none for audio, which it
-/// does not name.
-[[nodiscard]] std::optional<canvas::MediaRefKind> document_ref_kind(MediaKind kind)
-{
-    switch (kind) {
-    case MediaKind::Image:
-        return canvas::MediaRefKind::Picture;
-    case MediaKind::Video:
-        return canvas::MediaRefKind::Video;
-    case MediaKind::Audio:
-        break;
-    }
-    return std::nullopt;
 }
 
 /// ``path`` with its leaf ``old_name`` swapped for ``new_name``, any folder
@@ -245,9 +230,10 @@ std::unordered_set<std::string> MediaRepository::referenced_files(
             note(json::str_or(parse_json_object(q.value(0).toString()), "filename"));
         }
     }
-    if (const auto ref = document_ref_kind(kind)) {
+    // No document names a sound.
+    if (kind != MediaKind::Audio) {
         for_each_freeform_document(db_, [&](const nlohmann::json& doc) {
-            visit_document_files(doc, *ref,
+            visit_document_files(doc, kind,
                                  [&](const nlohmann::json& path) { note(path.get_ref<const std::string&>()); });
         });
     }
@@ -388,10 +374,10 @@ void MediaRepository::retarget_file(MediaKind kind,
                        && retarget_leaf(file->get_ref<std::string&>(), old_name, new_name);
             });
     }
-    if (const auto ref = document_ref_kind(kind)) {
+    if (kind != MediaKind::Audio) {
         edit_freeform_documents(db_, [&](nlohmann::json& doc) {
             bool hit = false;
-            visit_document_files(doc, *ref, [&](nlohmann::json& path) {
+            visit_document_files(doc, kind, [&](nlohmann::json& path) {
                 hit = retarget_leaf(path.get_ref<std::string&>(), old_name, new_name) || hit;
             });
             return hit;

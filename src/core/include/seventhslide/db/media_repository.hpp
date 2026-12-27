@@ -3,6 +3,7 @@
 // Each media kind's registry (``<kind>_files``) and folder tree.
 // Deleting the file is the caller's job.
 
+#include "seventhslide/canvas/media_refs.hpp"
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/db/folder_tree.hpp"
 #include "seventhslide/db/media_kind.hpp"
@@ -20,6 +21,12 @@
 #include <vector>
 
 namespace seventhslide::db {
+
+/// The library's kind of a file a Freeform document names.
+[[nodiscard]] constexpr MediaKind media_kind_of(canvas::MediaRefKind kind) noexcept
+{
+    return kind == canvas::MediaRefKind::Video ? MediaKind::Video : MediaKind::Image;
+}
 
 /// A file in a listing, of a folder or of the root.
 struct FiledMediaFile {

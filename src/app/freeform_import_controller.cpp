@@ -46,11 +46,6 @@ namespace fs = std::filesystem;
 /// Progress reaches the GUI thread at most this often.
 constexpr auto k_progress_interval = std::chrono::milliseconds(100);
 
-[[nodiscard]] db::MediaKind kind_of(canvas::MediaRefKind kind) noexcept
-{
-    return kind == canvas::MediaRefKind::Video ? db::MediaKind::Video : db::MediaKind::Image;
-}
-
 [[nodiscard]] QString size_text(geom::CanvasSize size)
 {
     return QStringLiteral("%1×%2").arg(size.width).arg(size.height);
@@ -453,7 +448,7 @@ try {
         if (items == named.end()) {
             continue;
         }
-        const auto kind = kind_of(f.kind);
+        const auto kind = db::media_kind_of(f.kind);
         const std::string title = !f.title.empty() ? f.title
                                   : kind == db::MediaKind::Video ? std::string("Imported video")
                                                                  : std::string("Imported picture");
