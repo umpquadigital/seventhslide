@@ -464,11 +464,11 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
 
     SECTION("a theme-wide setting and the tags mark it dirty and save with it")
     {
-        edit->theme()->setSetting(QStringLiteral("verse_gap"), 30);
-        CHECK(edit->property("dirty").toBool());
-        CHECK(edit->theme()->settings().value(QStringLiteral("verse_gap")).toInt() == 30);
         edit->theme()->setTags({QStringLiteral("Christmas"), QStringLiteral(" advent ")});
+        CHECK(edit->property("dirty").toBool());
         CHECK(edit->theme()->tags().size() == 2);
+        edit->theme()->setSetting(QStringLiteral("verse_gap"), 30);
+        CHECK(edit->theme()->settings().value(QStringLiteral("verse_gap")).toInt() == 30);
         REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
         const QString box = edit->objects()->selectedIds().front();
         REQUIRE(edit->objects()->setSelectedProperty(QStringLiteral("x"), 123).isEmpty());
