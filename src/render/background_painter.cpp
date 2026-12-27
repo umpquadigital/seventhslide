@@ -246,8 +246,10 @@ void paint_background(QPainter& painter,
             return;
         }
         // Nothing but the picture, into ``dest``: a fade copies its raster.
-        draw_element(painter, ctx.rasters, bg, ElementInputs{nullptr, img.cacheKey(), dest},
-                     {.bounds = dest, .one_picture = true}, [&](QPainter& p) { paint_cover(p, img); });
+        ElementRasterCache::draw(painter, ctx.rasters, bg,
+                                 ElementInputs{nullptr, img.cacheKey(), dest},
+                                 {.bounds = dest, .one_picture = true},
+                                 [&](QPainter& p) { paint_cover(p, img); });
         return;
     }
     }

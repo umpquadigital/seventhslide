@@ -600,10 +600,11 @@ void paint_text_content(QPainter& painter,
     }
     const QRectF box_rect = body_bounds(text.box);
     const QImage picture = fill_picture(text.box.fill, ctx);
-    draw_element(painter, ctx.rasters, text, ElementInputs{ctx.faces, picture.cacheKey()},
-                 {.bounds = box_rect,
-                  .replace_clip = [box_rect](QPainter& p) { p.setClipRect(box_rect); }},
-                 [&](QPainter& p) { paint_text_content_live(p, text, ctx.faces, &picture); });
+    ElementRasterCache::draw(
+        painter, ctx.rasters, text, ElementInputs{ctx.faces, picture.cacheKey()},
+        {.bounds = box_rect,
+         .replace_clip = [box_rect](QPainter& p) { p.setClipRect(box_rect); }},
+        [&](QPainter& p) { paint_text_content_live(p, text, ctx.faces, &picture); });
 }
 
 void paint_overlay_box(QPainter& painter, const layout::OverlayBox& box, const PaintContext& ctx)
@@ -615,10 +616,11 @@ void paint_overlay_box(QPainter& painter, const layout::OverlayBox& box, const P
     const QRectF bounds =
         overlay_turn(box).mapRect(QRectF(box.x, box.y, box.w, box.h).adjusted(-reach, -reach, reach, reach));
     EffectsCache* const kept = ctx.fading_effects(painter);
-    draw_element(painter, ctx.rasters, box, ElementInputs{ctx.faces},
-                 {.bounds = bounds,
-                  .replace_clip = [bounds](QPainter& p) { p.setClipRect(bounds, Qt::IntersectClip); }},
-                 [&](QPainter& p) { paint_overlay_box_live(p, box, ctx.faces, kept); });
+    ElementRasterCache::draw(
+        painter, ctx.rasters, box, ElementInputs{ctx.faces},
+        {.bounds = bounds,
+         .replace_clip = [bounds](QPainter& p) { p.setClipRect(bounds, Qt::IntersectClip); }},
+        [&](QPainter& p) { paint_overlay_box_live(p, box, ctx.faces, kept); });
 }
 
 std::optional<ClockFace> clock_face(const canvas::Object& clock, const PaintContext& ctx)

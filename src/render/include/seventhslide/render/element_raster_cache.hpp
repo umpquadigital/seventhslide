@@ -21,10 +21,8 @@
 //
 // Draws live (and caches nothing) whenever a raster could differ from the
 // direct draw: the painter is translucent (a fade without fade layers), uses
-// another composition mode, or has a projective transform. One exception: a
-// lone picture on whole device pixels (``ElementPlacement::one_picture``)
-// fades by copying its raster at the painter's opacity, which Qt blends
-// exactly as it would the picture drawn there.
+// another composition mode, or has a projective transform. One exception:
+// ``ElementPlacement::one_picture``.
 //
 // Use from the thread that paints with it.
 
@@ -106,14 +104,38 @@ public:
     /// Draw ``element`` through the cache: copy its raster when one matches,
     /// else draw it with ``paint`` once into a new raster. ``paint`` draws the
     /// element in the painter's current coordinates, exactly as it would
-    /// without a cache. Falls back to calling ``paint`` on ``painter`` when a
-    /// raster could not reproduce the direct draw exactly.
+    /// without a cache. Calls ``paint`` on ``painter`` when a raster could not
+    /// reproduce the direct draw exactly, or when there is no cache.
     template <typename T>
-    void draw(QPainter& painter,
-              const T& element,
-              const ElementInputs& inputs,
-              const ElementPlacement& placement,
-              const std::function<void(QPainter&)>& paint);
+    static void draw(QPainter& painter,
+                     ElementRasterCache* cache,
+                     const T& element,
+                     const ElementInputs& inputs,
+                     const ElementPlacement& placement,
+                     const std::function<void(QPainter&)>& paint)
+    {
+        const auto target =
+            cache != nullptr ? cache->target_for(painter, placement) : std::nullopt;
+        if (!target) {
+            paint(painter);
+            return;
+        }
+        for (auto& entry : cache->entries_) {
+            if (entry.hints == target->hints && entry.layer == target->layer
+                && entry.inputs == inputs && std::holds_alternative<T>(entry.element)
+                && std::get<T>(entry.element) == element) {
+                entry.last_pass = cache->pass_;
+                ++cache->hits_;
+                blit(painter, *target, placement, entry.raster);
+                return;
+            }
+        }
+        ++cache->misses_;
+        Entry entry{Element(std::in_place_type<T>, element), inputs, target->layer,
+                    target->hints, cache->render(*target, paint), cache->pass_};
+        blit(painter, *target, placement, entry.raster);
+        cache->insert(std::move(entry));
+    }
 
     [[nodiscard]] std::size_t size() const noexcept { return entries_.size(); }
     [[nodiscard]] std::size_t bytes() const noexcept { return bytes_; }
@@ -134,7 +156,6 @@ private:
     };
 
     struct Entry {
-        std::uint64_t hash = 0;
         Element element;
         ElementInputs inputs;
         QTransform layer;
@@ -152,12 +173,6 @@ private:
                      const ElementPlacement& placement,
                      const QImage& raster);
     void insert(Entry entry);
-    // Cheap fingerprints that pick the candidates; equality decides.
-    [[nodiscard]] static std::uint64_t hash_of(const scene::SceneTextContent& text);
-    [[nodiscard]] static std::uint64_t hash_of(const layout::OverlayBox& box);
-    [[nodiscard]] static std::uint64_t hash_of(const canvas::Object& object);
-    [[nodiscard]] static std::uint64_t hash_of(const scene::SceneBackground& background);
-    [[nodiscard]] static std::uint64_t hash_of(const scene::SceneImageMedia& media);
 
     std::size_t budget_bytes_;
     std::size_t bytes_ = 0;
@@ -166,52 +181,5 @@ private:
     std::uint64_t hits_ = 0;
     std::vector<Entry> entries_;
 };
-
-template <typename T>
-void ElementRasterCache::draw(QPainter& painter,
-                              const T& element,
-                              const ElementInputs& inputs,
-                              const ElementPlacement& placement,
-                              const std::function<void(QPainter&)>& paint)
-{
-    const auto target = target_for(painter, placement);
-    if (!target) {
-        paint(painter);
-        return;
-    }
-    // Hashed and compared in place: a hit copies nothing.
-    const std::uint64_t hash = hash_of(element);
-    for (auto& entry : entries_) {
-        if (entry.hash == hash && entry.hints == target->hints && entry.layer == target->layer
-            && entry.inputs == inputs && std::holds_alternative<T>(entry.element)
-            && std::get<T>(entry.element) == element) {
-            entry.last_pass = pass_;
-            ++hits_;
-            blit(painter, *target, placement, entry.raster);
-            return;
-        }
-    }
-    ++misses_;
-    Entry entry{hash, Element(std::in_place_type<T>, element), inputs, target->layer,
-                target->hints, render(*target, paint), pass_};
-    blit(painter, *target, placement, entry.raster);
-    insert(std::move(entry));
-}
-
-/// ``cache->draw(...)`` when there is a cache, else ``paint(painter)``.
-template <typename T>
-void draw_element(QPainter& painter,
-                  ElementRasterCache* cache,
-                  const T& element,
-                  const ElementInputs& inputs,
-                  const ElementPlacement& placement,
-                  const std::function<void(QPainter&)>& paint)
-{
-    if (cache == nullptr) {
-        paint(painter);
-        return;
-    }
-    cache->draw(painter, element, inputs, placement, paint);
-}
 
 }  // namespace seventhslide::render
