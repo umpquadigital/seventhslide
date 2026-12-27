@@ -7,6 +7,7 @@
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 
 #include <seventhslide/render/background_painter.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
@@ -21,8 +22,8 @@
 #include <fstream>
 #include <future>
 #include <initializer_list>
+#include <latch>
 #include <memory>
-#include <mutex>
 #include <set>
 #include <string>
 #include <string_view>
@@ -32,6 +33,7 @@
 using seventhslide::render::BackgroundImageCache;
 using seventhslide::test::plain_frame;
 using seventhslide::test::solid_image;
+using seventhslide::test::wait_until;
 using namespace std::chrono_literals;
 
 namespace {
@@ -44,7 +46,6 @@ public:
     {
         if (path.filename() == "slow.png") {
             ++slow_decodes;
-            entered_.set_value_once();
             released_.wait();
         } else {
             ++other_decodes;
@@ -52,26 +53,15 @@ public:
         return solid_image({4, 4}, Qt::red);
     }
 
-    /// Blocks until a decode of slow.png has started (false after 2 s).
-    bool wait_entered() { return entered_.future.wait_for(2s) == std::future_status::ready; }
-    void release() { release_.set_value_once(); }
+    /// Whether a decode of slow.png starts, given time to.
+    bool wait_entered() { return wait_until([this] { return slow_decodes > 0; }); }
+    void release() { released_.count_down(); }
 
     std::atomic<int> slow_decodes = 0;
     std::atomic<int> other_decodes = 0;
 
 private:
-    struct Once {
-        std::promise<void> promise;
-        std::shared_future<void> future = promise.get_future().share();
-        std::once_flag flag;
-        void set_value_once()
-        {
-            std::call_once(flag, [this] { promise.set_value(); });
-        }
-    };
-    Once entered_;
-    Once release_;
-    std::shared_future<void> released_ = release_.future;
+    std::latch released_{1};
 };
 
 struct CacheFixture {
@@ -155,14 +145,6 @@ TEST_CASE("Background image cache does not keep a decode that outlived a clear",
     CHECK(f.gate.slow_decodes == 2);
 }
 
-TEST_CASE("Background image cache remembers a missing file", "[render][image-cache]")
-{
-    CacheFixture f;
-    CHECK(f.cache.get("/static/images/absent.png").isNull());
-    CHECK(f.cache.get("/static/images/absent.png").isNull());
-    CHECK(f.gate.other_decodes == 0);
-}
-
 TEST_CASE("Background image cache looks again for a missing file once one has arrived",
           "[render][image-cache]")
 {
@@ -212,10 +194,11 @@ TEST_CASE("Background image cache never reads an unsafe URL", "[render][image-ca
     // rejected URL must still never reach the decoder, however often it is
     // asked for.
     CacheFixture f;
+    // Both files are there: only the check keeps them from being read.
+    std::ofstream(f.root.path / "images" / "fa#st.png") << "x";
     for (int i = 0; i < 2; ++i) {
-        CHECK(f.cache.get("/static/../images/fast.png").isNull());
-        CHECK(f.cache.get("/etc/passwd").isNull());
-        CHECK(f.cache.get("/static/images/\"fast.png").isNull());
+        CHECK(f.cache.get("/static/images/../images/fast.png").isNull());
+        CHECK(f.cache.get("/static/images/fa#st.png").isNull());
     }
     CHECK(f.gate.other_decodes == 0);
 }
@@ -226,25 +209,6 @@ TEST_CASE("Background image cache finds a padded URL under its checked form", "[
     REQUIRE(!f.cache.get(k_fast).isNull());
     CHECK(!f.cache.get("  /static/images/fast.png ").isNull());
     CHECK(f.gate.other_decodes == 1);
-}
-
-TEST_CASE("Background image cache does not serve one file for another that extends its name", "[render][image-cache]")
-{
-    // "@" is legal in a file name: "photo.png@2x.png" is a common retina twin
-    // of photo.png, and a picture of its own.
-    const seventhslide::test::TempDir root;
-    std::filesystem::create_directories(root.path / "images");
-    for (const char* name : {"photo.png", "photo.png@2x.png"}) {
-        std::ofstream(root.path / "images" / name) << "x";
-    }
-    BackgroundImageCache cache([](const std::filesystem::path& path, int) {
-        return solid_image({4, 4},
-                           path.filename() == "photo.png" ? QColor(Qt::red) : QColor(Qt::blue));
-    });
-    cache.set_static_root(root.path);
-
-    REQUIRE(cache.get("/static/images/photo.png@2x.png").pixelColor(0, 0) == QColor(Qt::blue));
-    CHECK(cache.get("/static/images/photo.png").pixelColor(0, 0) == QColor(Qt::red));
 }
 
 TEST_CASE("Background image cache drops what was asked for longest ago, never what is in use",

@@ -115,9 +115,9 @@ TEST_CASE("safe_static_url rejects unsafe paths", "[render]")
 {
     REQUIRE(safe_static_url("/static/theme_backgrounds/a.png")
             == std::string("/static/theme_backgrounds/a.png"));
-    // Spaces / parentheses are common in imported video filenames.
-    REQUIRE(safe_static_url("/static/videos/My Clip (1).webm")
-            == std::string("/static/videos/My Clip (1).webm"));
+    // Spaces, parentheses and "@" are common in imported file names.
+    REQUIRE(safe_static_url("/static/videos/My Clip (1)@2x.webm")
+            == std::string("/static/videos/My Clip (1)@2x.webm"));
     REQUIRE_FALSE(safe_static_url("https://evil.example/x.png").has_value());
     REQUIRE_FALSE(safe_static_url("/static/../etc/passwd").has_value());
     REQUIRE_FALSE(safe_static_url("/static/foo\"bar.png").has_value());
