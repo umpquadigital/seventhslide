@@ -181,22 +181,16 @@ void SongBuilder::end()
         section.lines.pop_back();
     }
     const auto same_type = [&](const Section& s) { return s.type == section.type; };
-    if (section.lines.empty()) {
-        // A heading alone repeats the section it names.
-        const auto named = std::find_if(sections_.begin(), sections_.end(), [&](const Section& s) {
-            return same_type(s) && (section.number == 0 || s.number == section.number);
-        });
-        if (named != sections_.end()) {
-            order_.push_back(verse_code_from_label(named->type, named->number));
-        }
+    // A heading alone repeats the section it names; words met again repeat theirs.
+    const auto met = std::ranges::find_if(sections_, [&](const Section& s) {
+        return same_type(s) && (section.number == 0 || s.number == section.number)
+            && (section.lines.empty() || s.lines == section.lines);
+    });
+    if (met != sections_.end()) {
+        order_.push_back(verse_code_from_label(met->type, met->number));
         return;
     }
-    const auto same = std::find_if(sections_.begin(), sections_.end(), [&](const Section& s) {
-        return same_type(s) && s.lines == section.lines
-            && (section.number == 0 || s.number == section.number);
-    });
-    if (same != sections_.end()) {
-        order_.push_back(verse_code_from_label(same->type, same->number));
+    if (section.lines.empty()) {
         return;
     }
     const auto numbered = [&](int number) {
@@ -231,18 +225,13 @@ bool SongBuilder::open_has_lines() const noexcept
 SongBuilder::Result SongBuilder::finish()
 {
     end();
-    Result out;
+    std::vector<LabelledVerse> verses;
     for (const auto& section : sections_) {
-        if (!out.lyrics.empty()) {
-            out.lyrics += "\n\n";
-        }
-        out.lyrics += "---[" + section.type + ":" + std::to_string(section.number) + "]---";
-        for (const auto& line : section.lines) {
-            out.lyrics += "\n" + line;
-        }
+        verses.push_back({.label = make_verse_label(section.type, section.number),
+                          .content = util::join(section.lines, "\n")});
     }
-    out.verse_order = util::join(order_, " ");
-    return out;
+    return {.lyrics = util::trim(join_labelled_verses(verses)),
+            .verse_order = util::join(order_, " ")};
 }
 
 void fill_verse_order(std::string& lyrics, std::string& verse_order)
@@ -298,38 +287,22 @@ bool is_chord_line(std::string_view line)
 
 std::string chords_over_words(std::string_view chord_line, std::string_view lyric)
 {
-    const auto chords = chords_with_columns(chord_line);
     std::string out;
-    std::size_t next = 0;
+    std::size_t at = 0;
     std::size_t column = 0;
-    std::size_t segment = 0;
-    const auto flush = [&](std::size_t end) {
-        out += model::escape_markup_text(lyric.substr(segment, end - segment));
-        segment = end;
-    };
-    for (std::size_t i = 0; i <= lyric.size(); ++i) {
-        const bool boundary =
-            i == lyric.size() || (static_cast<unsigned char>(lyric[i]) & 0xC0) != 0x80;
-        if (!boundary) {
-            continue;
+    for (const auto& [over, chord] : chords_with_columns(chord_line)) {
+        const auto from = at;
+        for (; column < over && at < lyric.size(); ++column) {
+            at = std::min(lyric.size(),
+                          at + util::utf8_sequence_length(static_cast<unsigned char>(lyric[at])));
         }
-        while (next < chords.size() && chords[next].first <= column && i < lyric.size()) {
-            flush(i);
-            out += "[" + chords[next].second + "]";
-            ++next;
-        }
-        if (i < lyric.size()) {
-            ++column;
-        }
-    }
-    flush(lyric.size());
-    for (; next < chords.size(); ++next) {
-        if (!out.empty() && out.back() != ' ') {
+        out += model::escape_markup_text(lyric.substr(from, at - from));
+        if (at == lyric.size() && !out.empty() && out.back() != ' ') {
             out.push_back(' ');
         }
-        out += "[" + chords[next].second + "]";
+        out += "[" + chord + "]";
     }
-    return out;
+    return out + model::escape_markup_text(lyric.substr(at));
 }
 
 std::string chords_only(std::string_view chord_line)
