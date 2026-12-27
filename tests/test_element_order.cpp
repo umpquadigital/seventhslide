@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <string>
 #include <utility>
+#include <vector>
 
 using seventhslide::render::BackgroundImageCache;
 using seventhslide::render::SceneFadeLayers;
@@ -64,10 +65,8 @@ struct Media {
 
     Media()
     {
-        for (const auto& [name, color] :
-             {std::pair{"red", QColor(255, 0, 0)}, std::pair{"blue", QColor(0, 0, 255)}}) {
-            save_picture(root.path / "images" / (std::string(name) + ".png"), {40, 20}, color);
-        }
+        save_picture(root.path / "images" / "red.png", {40, 20}, QColor(255, 0, 0));
+        save_picture(root.path / "images" / "blue.png", {40, 20}, QColor(0, 0, 255));
         cache.set_static_root(root.path);
         const QImage red = solid_image({k_w, k_h}, QColor(255, 0, 0));
         for (const char* source : {"video", "page", "camera"}) {
@@ -186,6 +185,14 @@ struct Media {
     return box;
 }
 
+/// A song slide with only ``boxes`` on it.
+[[nodiscard]] SceneFrame title_frame(std::vector<seventhslide::layout::OverlayBox> boxes)
+{
+    auto frame = plain_frame(SceneMode::Song, k_w, k_h, "#000000");
+    frame.overlay.boxes = std::move(boxes);
+    return frame;
+}
+
 /// ``shape`` moved to ``x``.
 [[nodiscard]] SceneObject at_x(SceneObject shape, double x)
 {
@@ -202,29 +209,18 @@ TEST_CASE("A theme's objects paint over or under the media by their place in the
     const auto mode = GENERATE(SceneMode::Image, SceneMode::Video, SceneMode::Web, SceneMode::Live);
     CAPTURE(static_cast<int>(mode));
 
-    SECTION("over the area, it shows")
-    {
+    const auto painted = [&](int shape_z) {
         auto frame = media_frame(mode, 10);
-        frame.objects = {green_shape("te10", 20)};
-        const QImage img = render_scene_frame_image(frame, k_w, k_h, Qt::black, media.resources());
-        CHECK(nearly_rgb(img.pixel(k_spot_x, k_spot_y), 0, 255, 0));
-        // The media is there around it.
-        CHECK(nearly_rgb(img.pixel(150, 50), 255, 0, 0));
-    }
-    SECTION("under the area, the media covers it")
-    {
-        auto frame = media_frame(mode, 10);
-        frame.objects = {green_shape("te10", 5)};
-        const QImage img = render_scene_frame_image(frame, k_w, k_h, Qt::black, media.resources());
-        CHECK(nearly_rgb(img.pixel(k_spot_x, k_spot_y), 255, 0, 0));
-    }
-    SECTION("on equal z, the media is under")
-    {
-        auto frame = media_frame(mode, 10);
-        frame.objects = {green_shape("te10", 10)};
-        const QImage img = render_scene_frame_image(frame, k_w, k_h, Qt::black, media.resources());
-        CHECK(nearly_rgb(img.pixel(k_spot_x, k_spot_y), 0, 255, 0));
-    }
+        frame.objects = {green_shape("te10", shape_z)};
+        return render_scene_frame_image(frame, k_w, k_h, Qt::black, media.resources());
+    };
+    const QImage over = painted(20);
+    CHECK(nearly_rgb(over.pixel(k_spot_x, k_spot_y), 0, 255, 0));
+    // The media is there around it.
+    CHECK(nearly_rgb(over.pixel(150, 50), 255, 0, 0));
+    CHECK(nearly_rgb(painted(5).pixel(k_spot_x, k_spot_y), 255, 0, 0));
+    // On equal z, the media is under.
+    CHECK(nearly_rgb(painted(10).pixel(k_spot_x, k_spot_y), 0, 255, 0));
 }
 
 TEST_CASE("A design preview's media stand-in paints at its area's place in the stack",
@@ -237,20 +233,11 @@ TEST_CASE("A design preview's media stand-in paints at its area's place in the s
         auto frame = plain_frame(mode, k_w, k_h, "#ffffff");
         const seventhslide::scene::SceneMediaArea area{
             .enabled = true, .x = 0, .y = 0, .width = k_w / 2, .height = k_h, .z = 10};
-        switch (mode) {
-        case SceneMode::Image:
-            frame.image = seventhslide::scene::SceneImageMedia{.area = area};
-            break;
-        case SceneMode::Video:
-            frame.video = seventhslide::scene::SceneVideoMedia{.area = area};
-            break;
-        case SceneMode::Web:
-            frame.web = seventhslide::scene::SceneWebMedia{.area = area};
-            break;
-        default:
-            frame.live = seventhslide::scene::SceneLiveMedia{.area = area};
-            break;
-        }
+        // Its mode picks which of them shows.
+        frame.image = seventhslide::scene::SceneImageMedia{.area = area};
+        frame.video = seventhslide::scene::SceneVideoMedia{.area = area};
+        frame.web = seventhslide::scene::SceneWebMedia{.area = area};
+        frame.live = seventhslide::scene::SceneLiveMedia{.area = area};
         frame.media_stand_in = seventhslide::scene::SceneMediaStandIn{
             .bars = bars,
             .label = seventhslide::scene::stand_in_label(
@@ -423,35 +410,25 @@ TEST_CASE("A media stand-in's label reads in the middle of its area", "[render][
     CHECK(count(bars, [](QRgb px) { return nearly_rgb(px, 0, 0, 0, 20); }) > 50);
 }
 
-TEST_CASE("The lyrics paint over or under a theme's objects by their place in the stack",
+TEST_CASE("Lyrics and title boxes paint over or under a theme's objects by their place in the stack",
           "[render][element_order]")
 {
-    auto frame = song_frame(10);
-    SECTION("a shape behind the lyrics: the words show over it")
+    const bool title = GENERATE(false, true);
+    CAPTURE(title);
+    auto frame = title ? title_frame({title_box(10)}) : song_frame(10);
+    SECTION("a shape behind the words: they show over it")
     {
         frame.objects = {green_shape("behind", 0)};
         const QImage img = render_scene_frame_image(frame, k_w, k_h);
         CHECK(white_in_shape(img) > 20);
     }
-    SECTION("a shape in front of the lyrics covers them")
+    SECTION("a shape in front of the words covers them")
     {
         frame.objects = {green_shape("front", 20)};
         const QImage img = render_scene_frame_image(frame, k_w, k_h);
         CHECK(white_in_shape(img) == 0);
         CHECK(nearly_rgb(img.pixel(k_spot_x, k_spot_y), 0, 255, 0));
     }
-}
-
-TEST_CASE("A title box paints at its place in the stack", "[render][element_order]")
-{
-    SceneFrame frame = song_frame(0);
-    frame.text.reset();
-    frame.overlay.boxes.push_back(title_box(10));
-
-    frame.objects = {green_shape("behind", 0)};
-    CHECK(white_in_shape(render_scene_frame_image(frame, k_w, k_h)) > 20);
-    frame.objects = {green_shape("front", 20)};
-    CHECK(white_in_shape(render_scene_frame_image(frame, k_w, k_h)) == 0);
 }
 
 TEST_CASE("Objects over the media stay over it through a dissolve", "[render][element_order]")
@@ -601,14 +578,15 @@ TEST_CASE("An object building in over the media builds over it", "[render][eleme
     CHECK(nearly_rgb(img.pixel(k_spot_x, k_spot_y), 0, 255, 0));
 }
 
-TEST_CASE("The lyrics keep their place among the objects through a dissolve",
+TEST_CASE("Lyrics and title boxes keep their place among the objects through a dissolve",
           "[render][element_order]")
 {
     const bool scratch = GENERATE(false, true);
-    CAPTURE(scratch);
+    const bool title = GENERATE(false, true);
+    CAPTURE(scratch, title);
 
-    auto outgoing = song_frame(10);
-    auto incoming = song_frame(10);
+    auto outgoing = title ? title_frame({title_box(10)}) : song_frame(10);
+    auto incoming = outgoing;
     ScenePresentation pres = change(outgoing, incoming);
     for (const double progress : {0.5, 1.0}) {
         pres.content_progress = progress;
@@ -677,37 +655,12 @@ TEST_CASE("Each side of a moving change keeps its order, the outgoing too",
     }
 }
 
-TEST_CASE("Title boxes keep their place among the objects through a dissolve",
-          "[render][element_order]")
-{
-    const bool scratch = GENERATE(false, true);
-    CAPTURE(scratch);
-
-    auto outgoing = song_frame(0);
-    outgoing.text.reset();
-    outgoing.overlay.boxes.push_back(title_box(10));
-    auto incoming = outgoing;
-    ScenePresentation pres = change(outgoing, incoming);
-    for (const double progress : {0.5, 1.0}) {
-        pres.content_progress = progress;
-        INFO("progress " << progress);
-        outgoing.objects = {green_shape("behind", 0)};
-        incoming.objects = {green_shape("behind", 0)};
-        CHECK(words_on_shape(paint(pres, {}, scratch)) > 20);
-        outgoing.objects = {green_shape("front", 20)};
-        incoming.objects = {green_shape("front", 20)};
-        CHECK(words_on_shape(paint(pres, {}, scratch)) == 0);
-    }
-}
-
 TEST_CASE("A change keeps at most a few pictures, and draws the rest anew",
           "[render][element_order]")
 {
     // Title boxes between shapes that change one by one: three runs a side,
     // six in all, more than a change keeps pictures of.
-    auto outgoing = song_frame(0);
-    outgoing.text.reset();
-    outgoing.overlay.boxes = {title_box(1), title_box(3), title_box(5)};
+    auto outgoing = title_frame({title_box(1), title_box(3), title_box(5)});
     outgoing.overlay.boxes[0].y = -30;
     outgoing.overlay.boxes[2].y = 30;
     outgoing.objects = {at_x(green_shape("a", 2), 10), at_x(green_shape("b", 4), 140)};
