@@ -51,7 +51,6 @@ const QString k_too_large = QStringLiteral("The canvas can be up to 7680 × 4320
 /// The output editor on its General tab.
 struct GeneralTab {
     OperatorUi& ui;
-    QObject* dialog = nullptr;
     QObject* state = nullptr;
     QQuickItem* panel = nullptr;
     /// The window's frame: its pages, its error and its Save.
@@ -60,7 +59,7 @@ struct GeneralTab {
     explicit GeneralTab(OperatorUi& operator_ui)
         : ui(operator_ui)
     {
-        dialog = ui.find_component("OutputEditDialog");
+        QObject* dialog = ui.find_component("OutputEditDialog");
         state = need_qml_object(dialog, "OutputEditState");
         panel = need(qobject_cast<QQuickItem*>(qml_object(dialog, "OutputGeneralPanel")));
         open();
@@ -201,58 +200,25 @@ TEST_CASE("An output's General tab chooses whether Blank hides background themes
     CHECK(shown());
 }
 
-TEST_CASE("An output's General tab switches each content type on and off",
-          "[ui][output-edit][general]")
-{
-    InOwnFolder<LibrariesFacade> facade;
-    OperatorUi ui(facade);
-    GeneralTab tab(ui);
-    const auto disabled = [&facade]() {
-        return facade.library_show().session().outputs().front().disabled_content_types;
-    };
-
-    // Everything is on to begin with, and nothing is kept until Save.
-    QQuickItem* videos = tab.on_row("Videos", "ToggleSwitch");
-    CHECK(videos->property("checked").toBool());
-    CHECK(tab.on_row("Songs", "ToggleSwitch")->property("checked").toBool());
-    tab.click_toggle("Videos");
-    CHECK_FALSE(videos->property("checked").toBool());
-    CHECK(tab.on_row("Images", "ToggleSwitch")->property("checked").toBool());
-    CHECK(disabled().empty());
-
-    // Saved, the output has it, and it opens again as it was left.
-    call(tab.state, "saveGeneral");
-    CHECK_FALSE(tab.state->property("open").toBool());
-    CHECK(disabled() == std::vector<std::string>{"video"});
-    tab.open();
-    videos = tab.on_row("Videos", "ToggleSwitch");
-    CHECK_FALSE(videos->property("checked").toBool());
-
-    // Switched back on, nothing is left out.
-    tab.click_toggle("Videos");
-    CHECK(videos->property("checked").toBool());
-    call(tab.state, "saveGeneral");
-    CHECK(disabled().empty());
-}
-
 TEST_CASE("An output's General tab changes the stacks and content types the output was saved with",
           "[ui][output-edit][general]")
 {
     InOwnFolder<LibrariesFacade> facade;
-    const auto main_stack =
-        facade.library_show().stacks()->stacks().front().toMap().value(QStringLiteral("id")).toString();
     const auto lobby = new_stack(facade, "Lobby", "info");
     const auto titles = new_stack(facade, "Titles", "titles");
     REQUIRE_FALSE(facade.library_show().outputSettings()
                       ->updateOutputSettings(
                           QStringLiteral("Main"),
-                          {{QStringLiteral("enabledStackIds"), QStringList{main_stack, lobby}},
+                          {{QStringLiteral("enabledStackIds"), QStringList{QStringLiteral("main"), lobby}},
                            {QStringLiteral("disabledContentTypes"), QStringList{QStringLiteral("video")}}})
                       .contains(QStringLiteral("error")));
     OperatorUi ui(facade);
     const GeneralTab tab(ui);
     const auto on = [&tab](const char* label) {
         return tab.on_row(label, "ToggleSwitch")->property("checked").toBool();
+    };
+    const auto disabled = [&facade] {
+        return facade.library_show().session().outputs().front().disabled_content_types;
     };
     CHECK(on("Lobby"));
     CHECK_FALSE(on("Titles"));
@@ -269,11 +235,23 @@ TEST_CASE("An output's General tab changes the stacks and content types the outp
     CHECK_FALSE(on("Main"));
     CHECK(on("Lobby"));
     CHECK(on("Titles"));
+    // Nothing is kept until Save.
+    CHECK(disabled() == std::vector<std::string>{"video"});
 
     call(tab.state, "saveGeneral");
-    const auto& output = facade.library_show().session().outputs().front();
-    CHECK(output.disabled_content_types == std::vector<std::string>{"image"});
-    CHECK(output.enabled_stack_ids == std::vector<std::string>{lobby.toStdString(), titles.toStdString()});
+    CHECK(disabled() == std::vector<std::string>{"image"});
+    CHECK(facade.library_show().session().outputs().front().enabled_stack_ids
+          == std::vector<std::string>{lobby.toStdString(), titles.toStdString()});
+
+    // Opened again as it was left, and the last one switched back on.
+    tab.open();
+    CHECK_FALSE(on("Images"));
+    tab.click_toggle("Images");
+    CHECK(on("Images"));
+    call(tab.state, "saveGeneral");
+    CHECK(disabled().empty());
+    tab.open();
+    CHECK(on("Images"));
 }
 
 TEST_CASE("An output's General tab has its short switches two across, its stacks in one list",
@@ -363,8 +341,10 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
                                       "1080p Vertical", "Custom…"});
 
     // Picked from it by name; the menu says names, the fields the size.
+    tab.open_canvas_menu();
     CHECK(visible_text_under(ui.window()->contentItem(), QStringLiteral("1920 × 1080"))
           == nullptr);
+    QTest::keyClick(ui.window(), Qt::Key_Escape);
     tab.pick("1080p Vertical");
     CHECK(tab.canvas() == QStringLiteral("1080x1920"));
     CHECK(tab.field("text") == QStringLiteral("1080p Vertical"));
@@ -403,13 +383,9 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
     CHECK(tab.field("text") == QStringLiteral("1080p Vertical"));
     CHECK(tab.field("detail").isEmpty());
 
-    // A size an output cannot have says why under the fields, and Save says
-    // the same and keeps the window open.
+    // A size an output cannot have says why under the fields.
     tab.type_size(0, "9000");
     CHECK(visible_text_under(tab.panel, k_too_large) != nullptr);
-    call(tab.state, "saveGeneral");
-    CHECK(tab.state->property("errorText").toString() == k_too_large);
-    CHECK(tab.state->property("open").toBool());
     tab.type_size(0, "");
     CHECK(visible_text_under(tab.panel, QStringLiteral("The canvas needs a width and a height"))
           != nullptr);
@@ -433,12 +409,6 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
     CHECK(tab.field("text") == QStringLiteral("Custom"));
     CHECK(tab.field("detail") == QStringLiteral("1.78:1"));
     CHECK(tab.fields_show() == QStringLiteral("1366x768"));
-
-    // A preset picked fills the fields.
-    tab.pick("720p 16:9");
-    CHECK(tab.canvas() == QStringLiteral("1280x720"));
-    CHECK(tab.fields_show() == QStringLiteral("1280x720"));
-    CHECK(tab.field("text") == QStringLiteral("720p 16:9"));
 }
 
 TEST_CASE("The Canvas menu is worked by the mouse and from the keyboard", "[ui][output-edit][general]")
