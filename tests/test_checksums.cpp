@@ -10,6 +10,7 @@
 #include <seventhslide/crypto/encoding.hpp>
 #include <seventhslide/crypto/minisign.hpp>
 #include <seventhslide/crypto/sha256.hpp>
+#include <seventhslide/util/strings.hpp>
 
 #include <atomic>
 #include <string>
@@ -25,10 +26,8 @@ TEST_CASE("A SHA2-256SUMS file gives each name its digest, in lower case", "[cry
                                        + "short  yt-dlp_macos\n" + std::string(64, 'g')
                                        + "  yt-dlp.exe\n\n");
     REQUIRE(sums.size() == 2);
-    CHECK_FALSE(sums.contains("yt-dlp.exe"));
     CHECK(sums.at("yt-dlp") == a);
     CHECK(sums.at("yt-dlp_linux") == std::string(63, 'b') + "c");
-    CHECK_FALSE(sums.contains("yt-dlp_macos"));
 }
 
 TEST_CASE("A file's SHA-256 is read from the file, and a missing file has none", "[crypto]")
@@ -83,10 +82,7 @@ TEST_CASE("A signature minisign made is taken, with its trusted comment", "[cryp
     REQUIRE(key);
     CHECK(key->verify(k_minisign_message, k_minisign_signature) == "SeventhSlide 9.0.0");
     // A Windows line end on each line changes nothing.
-    std::string crlf;
-    for (const char c : k_minisign_signature) {
-        crlf += c == '\n' ? std::string("\r\n") : std::string(1, c);
-    }
+    const auto crlf = seventhslide::util::replace_all(k_minisign_signature, "\n", "\r\n");
     CHECK(key->verify(k_minisign_message, crlf) == "SeventhSlide 9.0.0");
     // Nor does a last line without its line end.
     CHECK(key->verify(k_minisign_message, k_minisign_signature.substr(0, k_minisign_signature.size() - 1))

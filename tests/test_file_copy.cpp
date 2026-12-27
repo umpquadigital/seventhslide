@@ -66,7 +66,6 @@ TEST_CASE("A chunked copy of an empty file makes an empty file", "[util][copy]")
     { std::ofstream out(from, std::ios::binary); }
 
     REQUIRE(copy_file_chunked(from, to, {}) == CopyOutcome::Copied);
-    REQUIRE(fs::exists(to));
     REQUIRE(fs::file_size(to) == 0);
 }
 
