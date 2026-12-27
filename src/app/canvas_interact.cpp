@@ -8,6 +8,7 @@
 
 #include <QStringList>
 
+#include <string>
 #include <vector>
 
 namespace seventhslide::app {
@@ -69,23 +70,19 @@ QVariantMap CanvasInteract::unionBounds(const QVariantList& rects) const
     return map_from_rect(canvas::union_bounds(rects_from_list(rects)));
 }
 
-QVariantList CanvasInteract::geometryFromDragMany(const QString& mode, const QVariantList& start,
-                                                  qreal dx, qreal dy) const
+QVariantMap CanvasInteract::dragged(const QString& mode, const QVariantList& start, qreal dx,
+                                    qreal dy, bool snap) const
 {
     const auto handle = canvas::from_string<canvas::Handle>(mode.toStdString());
-    return list_from_rects(canvas::geometry_from_drag_many(handle, rects_from_list(start), dx, dy,
-                                                           {canvas_w_, canvas_h_}));
-}
-
-QVariantMap CanvasInteract::snapGeometryMany(const QVariantList& rects, const QString& mode,
-                                             const QStringList& excludeIds, bool enabled) const
-{
     const geom::CanvasSize canvas{canvas_w_, canvas_h_};
-    const auto objects = rects_from_list(objects_);
-    const auto targets = canvas::snap_axis_targets(canvas, objects, ids_from_list(excludeIds));
-    const auto handle = canvas::from_string<canvas::Handle>(mode.toStdString());
-    const auto snapped =
-        canvas::snap_many(rects_from_list(rects), handle, targets, canvas, enabled);
+    const auto from = rects_from_list(start);
+    std::vector<std::string> ids;
+    for (const auto& r : from) {
+        ids.push_back(r.id);
+    }
+    const auto targets = canvas::snap_axis_targets(canvas, rects_from_list(objects_), ids);
+    const auto snapped = canvas::snap_many(canvas::geometry_from_drag_many(handle, from, dx, dy, canvas),
+                                           handle, targets, canvas, snap);
     QVariantMap m;
     m.insert(QStringLiteral("rects"), list_from_rects(snapped.rects));
     m.insert(QStringLiteral("vGuide"), snapped.v_guide);
