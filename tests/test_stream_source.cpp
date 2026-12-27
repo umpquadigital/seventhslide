@@ -20,14 +20,14 @@ using seventhslide::audio::StreamSource;
 
 namespace {
 
-/// ``frames`` stereo frames of a sine at ``hz``, both sides alike, starting at
+/// ``frames`` stereo frames of a sine at 440 Hz, both sides alike, starting at
 /// frame ``from`` of the tone.
-std::vector<float> tone(std::size_t from, std::size_t frames, int rate, double hz = 440.0)
+std::vector<float> tone(std::size_t from, std::size_t frames, int rate)
 {
     std::vector<float> out(frames * k_channels);
     for (std::size_t i = 0; i < frames; ++i) {
         const auto v = static_cast<float>(
-            0.5 * std::sin(2.0 * std::numbers::pi * hz * static_cast<double>(from + i) / rate));
+            0.5 * std::sin(2.0 * std::numbers::pi * 440.0 * static_cast<double>(from + i) / rate));
         out[i * k_channels] = v;
         out[i * k_channels + 1] = v;
     }

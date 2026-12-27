@@ -88,13 +88,12 @@ struct Library {
                                            download.lookupUrl(url), k_tool_wait_ms);
     }
 
-    QVariantMap download(const QVariantMap& options, qint64 video_folder = -1,
-                         qint64 audio_folder = -1)
+    QVariantMap download(const QVariantMap& options, qint64 video_folder = -1)
     {
         auto& download = *facade.download();
         const qint64 id =
             download.downloadUrl(QStringLiteral("https://v.example/abc"), options,
-                                 QStringLiteral("Sunday"), video_folder, audio_folder);
+                                 QStringLiteral("Sunday"), video_folder, -1);
         return wait_for_reply<QVariantMap>(download, &DownloadController::downloadFinished, id,
                                            k_tool_wait_ms);
     }

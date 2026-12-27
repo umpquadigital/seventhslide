@@ -1170,14 +1170,13 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
 
 namespace {
 
-/// A song of ``verses`` four-line verses, every line its own, ``word`` and
-/// its place: more lines than a well shows at once.
-seventhslide::model::Song long_song(const std::string& title, const std::string& word,
-                                    int verses = 10)
+/// A song of 10 four-line verses, every line its own, ``word`` and its place:
+/// more lines than a well shows at once.
+seventhslide::model::Song long_song(const std::string& title, const std::string& word)
 {
     seventhslide::model::Song song;
     song.title = title;
-    for (int v = 1; v <= verses; ++v) {
+    for (int v = 1; v <= 10; ++v) {
         song.lyrics += "[V" + std::to_string(v) + "]\n";
         for (int l = 1; l <= 4; ++l) {
             song.lyrics += word + " " + std::to_string(v) + "." + std::to_string(l) + "\n";
