@@ -83,7 +83,7 @@ bool StackRuntime::occupied() const noexcept
     return scene_mode_for_frames() != scene::SceneMode::Empty;
 }
 
-StackRuntime::ReplacedPage StackRuntime::reset_live_blobs()
+std::optional<scene::SceneWebMedia> StackRuntime::reset_live_blobs()
 {
     song_ = {};
     bible_ = {};
@@ -92,47 +92,29 @@ StackRuntime::ReplacedPage StackRuntime::reset_live_blobs()
     kind_ = model::ContentKind::Empty;
     from_service_ = false;
     service_item_id_.reset();
-    clear_image_playlist();
-    clear_playback();
-    // The page being replaced, for a page arriving to keep its tab by.
-    ReplacedPage replaced;
-    if (scene_extras_.web && web_tab_ != 0) {
-        replaced = {page_of(*scene_extras_.web), web_tab_};
-    }
-    web_tab_ = 0;
-    scene_extras_.web = std::nullopt;
-    scene_extras_.live = std::nullopt;
-    return replaced;
-}
-
-void StackRuntime::clear_image_playlist()
-{
     image_playlist_ = {};
-    scene_extras_.image = std::nullopt;
+    // The player was the item's, and goes with it: the next item must not
+    // read the last one's clock. It is not stopped here: the app sees the
+    // item gone at its next sync and lets what it played go out as each
+    // output says.
+    media_player_ = nullptr;
+    playback_ = {};
+    return std::exchange(scene_extras_, {}).web;
 }
 
 void StackRuntime::load_image_playlist_from_media()
 {
-    ImagePlaylist pl;
-    if (json::member(media_.data, "images") != nullptr) {
-        // A library folder, played as a gallery.
-        pl.folder_name = json::str_or(media_.data, "folder_name");
-        pl.images = json::strings_or_empty(media_.data, "images");
-        std::erase(pl.images, "");
-    } else {
-        pl.folder_name = json::str_or(media_.data, "filename");
-        if (!pl.folder_name.empty()) {
-            pl.images.push_back(pl.folder_name);
-        }
-    }
-    image_playlist_ = std::move(pl);
+    auto images = json::member(media_.data, "images") != nullptr
+        ? json::strings_or_empty(media_.data, "images")
+        : std::vector{json::str_or(media_.data, "filename")};
+    std::erase(images, "");
+    image_playlist_ = {.images = std::move(images)};
     sync_image_scene_extras();
 }
 
 void StackRuntime::sync_image_scene_extras()
 {
     if (image_playlist_.empty()) {
-        scene_extras_.image = std::nullopt;
         return;
     }
     const auto& filename = image_playlist_.images[static_cast<std::size_t>(image_playlist_.index)];
@@ -143,43 +125,26 @@ void StackRuntime::sync_image_scene_extras()
     };
 }
 
-void StackRuntime::load_web_from_media(const ReplacedPage& replaced)
+void StackRuntime::load_web_from_media(const std::optional<scene::SceneWebMedia>& replaced)
 {
     const auto page = model::web_page_from_item_data(media_.data);
-    scene::SceneWebMedia web;
-    web.url = page.url;
-    web.width = page.width;
-    web.height = page.height;
-    web.zoom = page.zoom;
+    scene::SceneWebMedia web{.url = page.url, .width = page.width, .height = page.height, .zoom = page.zoom};
     // A page with no address it can show still owns the canvas (black), as
     // an image whose file is gone does; it names no renderer. The same page
     // sent again in place of itself stays in its tab, as it was.
     if (!web.url.empty()) {
-        web_tab_ = replaced.tab != 0 && replaced.page == page_of(web) ? replaced.tab : next_id();
-        web.source = scene::web_tab_key(web_tab_);
+        web.source = replaced && page_of(*replaced) == page_of(web) ? replaced->source
+                                                                    : scene::web_tab_key(next_id());
     }
     scene_extras_.web = std::move(web);
 }
 
 void StackRuntime::load_live_from_media()
 {
-    const auto source = model::live_source_from_item_data(media_.data);
-    scene::SceneLiveMedia live;
     // A source of a kind this build cannot receive still owns the canvas
     // (black), and names no receiver.
-    live.source = model::live_source_key(source);
-    scene_extras_.live = std::move(live);
-}
-
-void StackRuntime::clear_playback()
-{
-    // The player was the item's, and goes with it: the next item must not
-    // read the last one's clock. It is not stopped here: the app sees the
-    // item gone at its next sync and lets what it played go out as each
-    // output says.
-    media_player_ = nullptr;
-    playback_ = {};
-    scene_extras_.video = std::nullopt;
+    scene_extras_.live = scene::SceneLiveMedia{
+        .source = model::live_source_key(model::live_source_from_item_data(media_.data))};
 }
 
 void StackRuntime::load_playback_from_media()
@@ -190,7 +155,6 @@ void StackRuntime::load_playback_from_media()
     p.loop = json::bool_or(media_.data, "loop", false);
     p.autoplay_intent = json::bool_or(media_.data, "autoplay", true);
     p.is_playing = p.autoplay_intent && !p.filename.empty();
-    p.position_sec = 0.0;
     if (!p.filename.empty()) {
         p.instance = next_id();
     }
@@ -211,21 +175,12 @@ void StackRuntime::sync_playback()
 
 void StackRuntime::sync_video_scene_extras()
 {
-    if (!video_mode_active() || playback_.empty()) {
-        scene_extras_.video = std::nullopt;
-        return;
+    scene_extras_.video.reset();
+    const auto url = model::static_media_url(model::k_videos_subdir, playback_.filename);
+    if (video_mode_active() && url) {
+        scene_extras_.video = scene::SceneVideoMedia{
+            .source = scene::content_video_key(playback_.instance), .url = *url, .loop = playback_.loop};
     }
-    scene::SceneVideoMedia media;
-    media.source = scene::content_video_key(playback_.instance);
-    if (const auto url = model::static_media_url(model::k_videos_subdir, playback_.filename)) {
-        media.url = *url;
-    }
-    if (media.url.empty()) {
-        scene_extras_.video = std::nullopt;
-        return;
-    }
-    media.loop = playback_.loop;
-    scene_extras_.video = std::move(media);
 }
 
 bool StackRuntime::has_transport() const noexcept
@@ -375,6 +330,7 @@ bool StackRuntime::refresh_freeform(LiveFreeformContent content, const StackBuil
 void StackRuntime::play_media(LiveMediaContent media, const StackBuildContext& ctx)
 {
     const auto replaced = reset_live_blobs();
+    kind_ = media.kind;
     media_ = std::move(media);
     engage_loaded_media(replaced);
     rebuild(ctx);
@@ -413,24 +369,20 @@ bool StackRuntime::refresh_from_service_item(const model::ServiceItem& item,
     return false;
 }
 
-void StackRuntime::engage_loaded_media(const ReplacedPage& replaced)
+void StackRuntime::engage_loaded_media(const std::optional<scene::SceneWebMedia>& replaced)
 {
-    switch (media_.kind) {
+    switch (kind_) {
     case model::ContentKind::Video:
     case model::ContentKind::Audio:
-        kind_ = media_.kind;
         load_playback_from_media();
         break;
     case model::ContentKind::Image:
-        kind_ = media_.kind;
         load_image_playlist_from_media();
         break;
     case model::ContentKind::Web:
-        kind_ = media_.kind;
         load_web_from_media(replaced);
         break;
     case model::ContentKind::Live:
-        kind_ = media_.kind;
         load_live_from_media();
         break;
     case model::ContentKind::Song:
@@ -455,12 +407,9 @@ void StackRuntime::load_service_item_content(const model::ServiceItem& item)
         return;
     case model::ContentKind::Freeform: {
         auto row = freeform_row(item);
-        freeform_ = {};
-        freeform_.name = std::move(row.name);
         // An unreadable snapshot plays nothing; the rundown row is left as stored.
-        if (row.document) {
-            freeform_.document = std::move(*row.document);
-        }
+        freeform_ = {.name = std::move(row.name),
+                     .document = std::move(row.document).value_or(freeform::Document{})};
         return;
     }
     case model::ContentKind::Image:

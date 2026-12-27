@@ -56,7 +56,6 @@ struct LiveMediaContent {
 
 /// The images a stack steps through: a library folder's, or one alone.
 struct ImagePlaylist {
-    std::string folder_name;
     std::vector<std::string> images;
     int index = 0;
 
@@ -191,10 +190,7 @@ public:
     bool refresh_from_service_item(const model::ServiceItem& item,
                                    const StackBuildContext& ctx);
     /// Rundown item this stack is showing, or nullopt for library / ad-hoc content.
-    [[nodiscard]] std::optional<std::int64_t> service_item_id() const noexcept
-    {
-        return from_service_ ? service_item_id_ : std::nullopt;
-    }
+    [[nodiscard]] std::optional<std::int64_t> service_item_id() const noexcept { return service_item_id_; }
     void clear(const StackBuildContext& ctx);
     /// Build the current content from scratch; the line cursor starts at 0.
     void rebuild(const StackBuildContext& ctx);
@@ -274,26 +270,17 @@ private:
     [[nodiscard]] theme::ThemeSelection theme_selection(const StackBuildContext& ctx) const;
     [[nodiscard]] build::SlideBuildInput make_build_input(const StackBuildContext& ctx) const;
     [[nodiscard]] scene::SceneMode scene_mode_for_frames() const noexcept;
-    /// The page content replaced showed, and its tab: what a page arriving
-    /// keeps its tab by. Empty when what was replaced was not a page.
-    struct ReplacedPage {
-        std::string page;  ///< ``scene::web_source_key``
-        std::uint64_t tab = 0;
-    };
-    /// Video, audio, images and a web page load from ``media_`` and become the live
-    /// kind. Any other loaded media leaves ``kind_`` as the caller set it.
-    /// ``replaced`` is what ``reset_live_blobs`` let go.
-    void engage_loaded_media(const ReplacedPage& replaced);
+    /// Load what ``kind_`` plays from ``media_``. ``replaced`` is what
+    /// ``reset_live_blobs`` let go.
+    void engage_loaded_media(const std::optional<scene::SceneWebMedia>& replaced);
     void load_image_playlist_from_media();
-    void clear_image_playlist();
     void sync_image_scene_extras();
     void load_playback_from_media();
-    void clear_playback();
     void sync_video_scene_extras();
-    void load_web_from_media(const ReplacedPage& replaced);
+    void load_web_from_media(const std::optional<scene::SceneWebMedia>& replaced);
     void load_live_from_media();
     /// Let go of the content shown. Returns the page it showed, if any.
-    ReplacedPage reset_live_blobs();
+    std::optional<scene::SceneWebMedia> reset_live_blobs();
     /// Copy a rundown item's content into the live blobs (no build).
     void load_service_item_content(const model::ServiceItem& item);
     void build(const StackBuildContext& ctx, bool keep_position);
@@ -312,13 +299,6 @@ private:
     /// Holds a file only while the content is video or audio.
     MediaPlayback playback_;
     media::IMediaPlayer* media_player_ = nullptr;
-    /// What this runtime's web page is drawn by (``scene::web_tab_key``, its
-    /// ``SceneWebMedia::source``): new with each page that arrives, unique
-    /// across every runtime, so two stacks or two sides showing one page are
-    /// two tabs. A page sent again in place of the same page keeps it (it is
-    /// not loaded again), a refresh keeps it, and a swap moves it with the
-    /// runtime. 0 with no page, or a page with no address it can show.
-    std::uint64_t web_tab_ = 0;
 
     PlayerController player_;
     build::SlideBuildResult last_build_;
