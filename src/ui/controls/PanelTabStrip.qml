@@ -121,8 +121,6 @@ Rectangle {
         objectName: "moreTabsBack"
         visible: strip.page > 0
         anchors.left: parent.left
-        width: strip.arrowW
-        height: strip.height
         glyph: "chevronLeft"
         hint: qsTr("Previous tabs")
         onClicked: strip.page = strip.page - 1
@@ -131,8 +129,6 @@ Rectangle {
         objectName: "moreTabsArrow"
         visible: strip.page < strip.pageCount - 1
         anchors.right: parent.right
-        width: strip.arrowW
-        height: strip.height
         glyph: "chevronRight"
         hint: qsTr("More tabs")
         onClicked: strip.page = strip.page + 1
@@ -150,6 +146,8 @@ Rectangle {
         Accessible.focusable: false
         Accessible.onPressAction: arrow.clicked()
 
+        width: strip.arrowW
+        height: strip.height
         color: strip.color
 
         Rectangle {

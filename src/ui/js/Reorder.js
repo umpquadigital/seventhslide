@@ -58,13 +58,7 @@ function landing(from, insertBefore, count) {
 /// Where the item at ``index`` is once ``moved`` has put item ``from`` at
 /// ``to``: the moved item follows the move, the ones between shift by one.
 function indexAfterMove(index, from, to) {
-    if (index === from)
-        return to
-    if (from < index && index <= to)
-        return index - 1
-    if (to <= index && index < from)
-        return index + 1
-    return index
+    return indexAfterRowsMoved(index, from, from, to > from ? to + 1 : to)
 }
 
 /// Where the item at ``index`` is once items ``first``..``last`` have moved
@@ -72,13 +66,11 @@ function indexAfterMove(index, from, to) {
 /// follow the move, the ones they pass shift by their number. -1 stays -1.
 function indexAfterRowsMoved(index, first, last, insertBefore) {
     const span = last - first + 1
-    if (index < 0)
-        return index
     if (index >= first && index <= last)
         return insertBefore > last ? index + insertBefore - last - 1 : index - (first - insertBefore)
-    if (insertBefore > last && index > last && index < insertBefore)
+    if (index > last && index < insertBefore)
         return index - span
-    if (insertBefore < first && index >= insertBefore && index < first)
+    if (index >= insertBefore && index < first)
         return index + span
     return index
 }
