@@ -5,6 +5,7 @@
 #include "verified_download.hpp"
 
 #include <seventhslide/update/releases.hpp>
+#include <seventhslide/util/enum_names.hpp>
 #include <seventhslide/version.hpp>
 
 #include <QVariantMap>
@@ -12,26 +13,24 @@
 #include <chrono>
 
 namespace seventhslide::app {
+namespace {
+
+using Kind = update::NotesBlock::Kind;
+
+constexpr util::Named<Kind> k_kind_names[] = {
+    {Kind::paragraph, "paragraph"},
+    {Kind::heading, "heading"},
+    {Kind::item, "item"},
+    {Kind::code, "code"},
+};
+
+}  // namespace
 
 QVariantList notes_list(std::string_view markdown)
 {
     QVariantList out;
     for (const auto& block : update::notes_blocks(markdown, AppUpdater::repository())) {
-        const char* kind = "paragraph";
-        switch (block.kind) {
-        case update::NotesBlock::Kind::heading:
-            kind = "heading";
-            break;
-        case update::NotesBlock::Kind::item:
-            kind = "item";
-            break;
-        case update::NotesBlock::Kind::code:
-            kind = "code";
-            break;
-        case update::NotesBlock::Kind::paragraph:
-            break;
-        }
-        out.append(QVariantMap{{QStringLiteral("kind"), QString::fromLatin1(kind)},
+        out.append(QVariantMap{{QStringLiteral("kind"), QString::fromUtf8(util::name_of(k_kind_names, block.kind))},
                                {QStringLiteral("text"), QString::fromStdString(block.text)},
                                {QStringLiteral("marker"), QString::fromStdString(block.marker)},
                                {QStringLiteral("depth"), block.depth}});
