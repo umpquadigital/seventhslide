@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import SeventhSlide
 
 // A service section's title in a list row: the title, then a rule to the end
-// of the row. The web remote draws the same (.service-divider in app.css).
+// of the row. The web remote draws the same (.service-divider in lists.css).
 RowLayout {
     id: section
     property string title: ""

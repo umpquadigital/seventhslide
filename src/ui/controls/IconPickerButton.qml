@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
@@ -6,8 +7,8 @@ import SeventhSlide
 // button's right edge. ``icons`` are glyph ids.
 AppButton {
     id: button
-    property alias icons: grid.icons
-    property alias current: grid.current
+    property var icons: []
+    property string current: ""
     signal picked(string id)
 
     hint: qsTr("Icon")
@@ -17,9 +18,35 @@ AppButton {
     onClicked: grid.toggle()
     onMenuClicked: grid.toggle()
 
-    IconGridMenu {
+    AppMenu {
         id: grid
         anchorItem: button
-        onPicked: function (id) { button.picked(id) }
+        alignRight: true
+        minWidth: 0
+        columns: 6
+
+        MenuHeading { text: qsTr("Icon") }
+        Grid {
+            leftPadding: 4
+            rightPadding: 4
+            bottomPadding: 4
+            columns: grid.columns
+            spacing: 3
+            Repeater {
+                model: button.icons
+                delegate: AppButton {
+                    id: choice
+                    required property string modelData
+                    size: "standard"
+                    ghost: choice.modelData !== button.current
+                    primary: choice.modelData === button.current
+                    iconSource: Icons.url(choice.modelData, choice.ink, 2)
+                    onClicked: {
+                        grid.close()
+                        button.picked(choice.modelData)
+                    }
+                }
+            }
+        }
     }
 }

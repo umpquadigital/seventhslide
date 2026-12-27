@@ -4,12 +4,10 @@ import SeventhSlide
 
 // A column's name on a TableHeaderBar. A ``sortable`` one brightens under the
 // pointer and emits ``clicked``; the column the table is ``sorted`` by shows a
-// chevron, up when ``ascending``. A ``centered`` name sits over the middle of
-// its column, as a column of check boxes does.
+// chevron, up when ``ascending``.
 Item {
     id: head
     property string label: ""
-    property bool centered: false
     property bool sortable: false
     property bool sorted: false
     property bool ascending: true
@@ -40,7 +38,7 @@ Item {
 
     Row {
         id: labelRow
-        x: head.centered ? Math.round((head.width - labelRow.width) / 2) : 10
+        x: 10
         anchors.verticalCenter: parent.verticalCenter
         spacing: 4
         Text {

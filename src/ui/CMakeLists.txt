@@ -234,7 +234,6 @@ qt_add_qml_module(seventhslide_ui
         controls/RoundedImage.qml
         controls/RowKeys.qml
         controls/IconPickerButton.qml
-        controls/IconGridMenu.qml
         controls/Avatar.qml
         controls/BadgeText.qml
         controls/ListWell.qml

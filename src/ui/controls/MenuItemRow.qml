@@ -81,10 +81,9 @@ Rectangle {
     implicitWidth: layout.implicitWidth + 2 * Style.menuInset
     implicitHeight: entry.detail.length ? layout.implicitHeight + 2 * entry._padY : 28
     readonly property int _padY: 7
-    /// Down from the top of the text to centre a ``size`` glyph on the label line.
-    function _onLabel(size) {
-        return Math.max(0, Math.round((labelText.implicitHeight - size) / 2))
-    }
+    /// Down from the top of the text, to center a 14 pixel glyph on the label line.
+    readonly property real _glyphTop: entry.detail.length
+                                      ? Math.max(0, Math.round((labelText.implicitHeight - 14) / 2)) : 0
     radius: Style.radiusSmall
     color: {
         const lit = entry._lit && entry.enabled
@@ -102,18 +101,12 @@ Rectangle {
         anchors.bottomMargin: entry.detail.length ? entry._padY : 0
         spacing: Style.menuGap
 
-        Item {
+        Glyph {
             visible: entry.checkable
-            Layout.preferredWidth: 14
-            Layout.preferredHeight: 14
+            side: 14
             Layout.alignment: entry.detail.length ? Qt.AlignTop : Qt.AlignVCenter
-            Layout.topMargin: entry.detail.length ? entry._onLabel(14) : 0
-            Image {
-                anchors.fill: parent
-                visible: entry.checked
-                source: Icons.url("check", Style.textBright, 2.5)
-                sourceSize: Qt.size(14, 14)
-            }
+            Layout.topMargin: entry._glyphTop
+            source: entry.checked ? Icons.url("check", Style.textBright, 2.5) : ""
         }
         Glyph {
             visible: entry.icon.length > 0 || entry.iconSource.length > 0
@@ -121,7 +114,7 @@ Rectangle {
             // rows with a second line and rows without.
             side: 14
             Layout.alignment: entry.detail.length ? Qt.AlignTop : Qt.AlignVCenter
-            Layout.topMargin: entry.detail.length ? entry._onLabel(14) : 0
+            Layout.topMargin: entry._glyphTop
             source: entry.iconSource.length ? entry.iconSource
                                            : (entry.icon.length ? Icons.url(entry.icon, entry._glyphInk, 2) : "")
         }
