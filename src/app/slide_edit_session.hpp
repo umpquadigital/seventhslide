@@ -526,7 +526,6 @@ signals:
     void playingChanged();
 
 private:
-    friend class SlideEditSession;
     /// Step ``step`` of the preview, then the next once it has played.
     void play_step(int step, std::uint64_t run);
     SlideEditSession& owner_;

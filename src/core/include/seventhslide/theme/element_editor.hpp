@@ -8,6 +8,7 @@
 #include "seventhslide/canvas/object_editor.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/geom/canvas.hpp"
+#include "seventhslide/geom/shape_path.hpp"
 #include "seventhslide/theme/theme_elements.hpp"
 
 #include <nlohmann/json.hpp>
@@ -68,9 +69,9 @@ public:
     void set_context(ElementContext ctx);
 
     /// New element on the current context, laid out for the set's canvas.
-    /// ``shape_kind`` is only used for Shape objects (empty -> rectangle).
+    /// ``shape`` is only used for Shape objects.
     [[nodiscard]] freeform::EditResult insert(freeform::ObjectType type, ElementBinding binding,
-                                              std::string_view shape_kind = {});
+                                              geom::ShapeKind shape = geom::ShapeKind::Rectangle);
     /// A text box for the stage message, holding ``layout::k_message_token``.
     [[nodiscard]] freeform::EditResult insert_message();
 

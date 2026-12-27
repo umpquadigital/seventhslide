@@ -2,7 +2,6 @@
 
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/freeform/tokens.hpp"
-#include "seventhslide/geom/shape_path.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/theme/element_properties.hpp"
@@ -12,12 +11,9 @@
 #include <utility>
 
 namespace seventhslide::theme {
-namespace {
 
 using seventhslide::freeform::EditResult;
 using seventhslide::freeform::ObjectType;
-
-}  // namespace
 
 void Editor::load_theme(nlohmann::json style, std::string name, std::vector<std::string> tags,
                         geom::CanvasSize canvas, std::optional<ElementContext> first)
@@ -118,7 +114,7 @@ bool Editor::has_binding(ElementBinding binding) const noexcept
                        [&](const Element& el) { return el.binding == binding; });
 }
 
-EditResult Editor::insert(ObjectType type, ElementBinding binding, std::string_view shape_kind)
+EditResult Editor::insert(ObjectType type, ElementBinding binding, geom::ShapeKind shape)
 {
     if (!ctx_) {
         return EditResult::fail("this theme has no elements");
@@ -133,9 +129,8 @@ EditResult Editor::insert(ObjectType type, ElementBinding binding, std::string_v
         auto& set = design.elements;
         auto el = make_element(type, binding, set.mint_id(), set.canvas);
         if (type == ObjectType::Shape) {
-            el.object.shape_kind = geom::shape_kind_from_string(shape_kind);
-            el.object.shape_adjust =
-                geom::clamp_adjust(el.object.shape_kind, el.object.shape_adjust);
+            el.object.shape_kind = shape;
+            el.object.shape_adjust = geom::clamp_adjust(shape, el.object.shape_adjust);
         }
         return el;
     });
@@ -143,9 +138,6 @@ EditResult Editor::insert(ObjectType type, ElementBinding binding, std::string_v
 
 EditResult Editor::insert_message()
 {
-    if (!ctx_) {
-        return EditResult::fail("this theme has no elements");
-    }
     return add_item([&](Design& design) {
         auto& set = design.elements;
         auto el = make_element(ObjectType::Text, ElementBinding::Static, set.mint_id(), set.canvas);
@@ -158,9 +150,6 @@ EditResult Editor::insert_message()
 template <class Field>
 EditResult Editor::set_design(Field Design::* field, Field value)
 {
-    if (!active()) {
-        return EditResult::fail("editor inactive");
-    }
     if (doc_.*field == value) {
         return EditResult::success();
     }

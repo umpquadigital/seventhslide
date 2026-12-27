@@ -470,45 +470,19 @@ Element make_element(freeform::ObjectType type,
     return el;
 }
 
-namespace {
-
-/// The canvas the portrait stock design is authored on.
-constexpr geom::CanvasSize k_portrait_reference_canvas{1080, 1920};
-
-/// Where the stock boxes sit on their reference canvas.
-struct StockLayout {
-    geom::CanvasSize canvas;
-    /// The lyrics box and the Bible passage.
-    canvas::BoxRect body;
-    /// The copyright notice.
-    canvas::BoxRect copyright;
-    /// The Bible reference.
-    canvas::BoxRect reference;
-};
-
-[[nodiscard]] StockLayout stock_layout(geom::CanvasSize canvas)
-{
-    if (canvas.valid() && canvas.height > canvas.width) {
-        // Tall: the boxes span the width, the notice and reference along the
-        // foot.
-        return {.canvas = k_portrait_reference_canvas,
-                .body = {90, 640, 900, 640},
-                .copyright = {60, 1800, 960, 80},
-                .reference = {60, 1700, 960, 100}};
-    }
-    return {.canvas = geom::k_reference_canvas,
-            .body = {320, 340, 1280, 400},
-            .copyright = {100, 980, 1720, 80},
-            .reference = {100, 900, 800, 100}};
-}
-
-}  // namespace
-
 ElementSet default_elements(geom::CanvasSize canvas)
 {
-    const StockLayout at = stock_layout(canvas);
-    const double cw = at.canvas.width;
-    const double ch = at.canvas.height;
+    // The canvas the design is made on, and its boxes there.
+    const bool tall = canvas.valid() && canvas.height > canvas.width;
+    const auto made_on = tall ? geom::CanvasSize{1080, 1920} : geom::k_reference_canvas;
+    const auto body_box = tall ? canvas::BoxRect{90, 640, 900, 640}
+                               : canvas::BoxRect{320, 340, 1280, 400};
+    const auto copyright_box = tall ? canvas::BoxRect{60, 1800, 960, 80}
+                                    : canvas::BoxRect{100, 980, 1720, 80};
+    const auto reference_box = tall ? canvas::BoxRect{60, 1700, 960, 100}
+                                    : canvas::BoxRect{100, 900, 800, 100};
+    const double cw = made_on.width;
+    const double ch = made_on.height;
 
     const auto text_box = [](std::string id, const canvas::BoxRect& frame, int font_size,
                              std::string align) {
@@ -532,24 +506,24 @@ ElementSet default_elements(geom::CanvasSize canvas)
     ElementSet set;
 
     // Song: the lyrics box, and the copyright notice the per-song toggle governs.
-    Element lyrics = text_box("te_lyrics", at.body, 48, "center");
+    Element lyrics = text_box("te_lyrics", body_box, 48, "center");
     lyrics.binding = ElementBinding::Lyrics;
     lyrics.object.line_height = 1.2;
     set.song.push_back(std::move(lyrics));
 
-    Element copyright = text_box("te_copyright", at.copyright, 20, "left");
+    Element copyright = text_box("te_copyright", copyright_box, 20, "left");
     copyright.object.z = 20;
     copyright.object.text = std::string(k_default_copyright_template);
     copyright.conditions = when_song_shows_copyright();
     set.song.push_back(copyright);
 
     // Bible: the passage and its reference.
-    Element passage = text_box("te_bible_text", at.body, 48, "center");
+    Element passage = text_box("te_bible_text", body_box, 48, "center");
     passage.binding = ElementBinding::BibleText;
     passage.object.line_height = 1.2;
     set.bible.push_back(std::move(passage));
 
-    Element reference = text_box("te_bible_ref", at.reference, 30, "left");
+    Element reference = text_box("te_bible_ref", reference_box, 30, "left");
     reference.object.z = 20;
     reference.object.text = std::string(k_default_bible_ref_template);
     set.bible.push_back(std::move(reference));
@@ -565,11 +539,11 @@ ElementSet default_elements(geom::CanvasSize canvas)
     copyright.object.z = 0;
     set.titles.push_back(std::move(copyright));
 
-    set.canvas = at.canvas;
-    if (canvas.valid() && canvas != at.canvas) {
+    set.canvas = made_on;
+    if (canvas.valid() && canvas != made_on) {
         for (const auto ctx : k_element_contexts) {
             for (auto& el : set.at(ctx)) {
-                resize_element(el, at.canvas, canvas);
+                resize_element(el, made_on, canvas);
             }
         }
         set.canvas = canvas;

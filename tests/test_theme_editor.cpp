@@ -103,7 +103,7 @@ TEST_CASE("a theme without a Web area gets one, once, filling the canvas", "[the
 TEST_CASE("theme editor insert gives the element the type and binding asked for", "[theme][editor]")
 {
     auto ed = editor_of(default_elements());
-    REQUIRE(ed.insert(ObjectType::Shape, ElementBinding::Static, "star"));
+    REQUIRE(ed.insert(ObjectType::Shape, ElementBinding::Static, seventhslide::geom::ShapeKind::Star));
     const auto* shape = ed.selected_item();
     REQUIRE(shape != nullptr);
     CHECK(shape->object.type == ObjectType::Shape);

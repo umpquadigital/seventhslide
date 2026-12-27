@@ -53,9 +53,8 @@ namespace {
     return box;
 }
 
-/// ``o`` as a media area: shown, its rectangle in whole pixels and its place
-/// in the stack. The fit stays the default; an image area takes the element's
-/// own, and video fit is the painter's.
+/// ``o`` as a media area: shown, its rectangle in whole pixels, its place in
+/// the stack and its fit.
 [[nodiscard]] MediaRect media_area_of(const freeform::Object& o)
 {
     MediaRect area;
@@ -65,6 +64,7 @@ namespace {
     area.width = px(o.w);
     area.height = px(o.h);
     area.z = o.z;
+    area.fit = o.object_fit;
     return area;
 }
 
@@ -95,20 +95,16 @@ void project_boxes(ResolvedTheme& theme)
         project_body(theme.bible, *el);
     }
     // Each media type's area is in its own context.
-    if (const auto* el = find(theme.elements.image, ElementBinding::ImageArea)) {
-        theme.image = media_area_of(el->object);
-        theme.image.fit = el->object.object_fit;
-    }
-    if (const auto* el = find(theme.elements.video, ElementBinding::VideoArea)) {
-        theme.video = media_area_of(el->object);
-    }
-    if (const auto* el = find(theme.elements.web, ElementBinding::WebArea)) {
-        theme.web = media_area_of(el->object);
-        theme.web.fit = el->object.object_fit;
-    }
-    if (const auto* el = find(theme.elements.live, ElementBinding::VideoArea)) {
-        theme.live = media_area_of(el->object);
-    }
+    const auto place = [&find](MediaRect& area, const std::vector<Element>& elements,
+                               ElementBinding binding) {
+        if (const auto* el = find(elements, binding)) {
+            area = media_area_of(el->object);
+        }
+    };
+    place(theme.image, theme.elements.image, ElementBinding::ImageArea);
+    place(theme.video, theme.elements.video, ElementBinding::VideoArea);
+    place(theme.web, theme.elements.web, ElementBinding::WebArea);
+    place(theme.live, theme.elements.live, ElementBinding::VideoArea);
 
     if (theme.bible.font_family.empty()) {
         theme.bible.font_family = theme.song.font_family;

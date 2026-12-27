@@ -51,10 +51,8 @@ struct BodyBox : canvas::TextBox, BodyOptions {
 struct MediaRect : canvas::MediaArea {
     MediaRect() : canvas::MediaArea{.enabled = false} {}
 
-    /// The image or web area's object-fit.
+    /// The element's object-fit, which only an image or a web page takes.
     std::string fit = "contain";
-
-    [[nodiscard]] bool operator==(const MediaRect&) const noexcept = default;
 };
 
 /// The key a text theme stores its transitions under: one per content
@@ -131,8 +129,6 @@ struct ThemeBackground : layout::BackgroundFill {
     int fade_duration = model::k_default_transition_ms;
     /// A blank takes it with the rest, on every output.
     bool blanks = false;
-
-    [[nodiscard]] bool operator==(const ThemeBackground&) const noexcept = default;
 };
 
 struct ResolvedTheme {

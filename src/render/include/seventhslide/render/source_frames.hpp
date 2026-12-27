@@ -24,8 +24,6 @@ namespace seventhslide::render {
 struct SourceClock {
     double position_sec = 0.0;
     double duration_sec = 0.0;
-
-    [[nodiscard]] bool operator==(const SourceClock&) const noexcept = default;
 };
 
 /// A source's latest picture, and a video's clock as of it.
