@@ -222,11 +222,7 @@ TEST_CASE("ZipReader refuses damaged archives", "[zip]")
 
     const auto refused = [&](std::string bytes) {
         std::string why;
-        const bool ok = open_bytes(tmp.path, bytes, why).has_value();
-        if (!ok) {
-            CHECK_FALSE(why.empty());
-        }
-        return !ok;
+        return !open_bytes(tmp.path, bytes, why) && !why.empty();
     };
     CHECK(refused(""));
     CHECK(refused("not a zip at all, but long enough to have an end record"));
@@ -245,14 +241,14 @@ TEST_CASE("ZipReader refuses damaged archives", "[zip]")
     encrypted[dir + 8] = static_cast<char>(encrypted[dir + 8] | 1);
     CHECK(refused(encrypted));
 
-    // An entry's bytes run past where the directory starts. Its local
-    // header says its sizes follow the bytes (bit 3), so only the directory
-    // says how long it is.
-    auto past = good;
-    past[6] = static_cast<char>(past[6] | 0x08);
-    put32(past, dir + 20, 0x00100000u);
-    put32(past, dir + 24, 0x00100000u);
+    // The last entry's sizes, in its ZIP64 field: no entry follows for it to
+    // overlap, and added to where its bytes start they would wrap round.
+    auto past = sample_archive(tmp.path, 16);
+    const auto last = past.rfind("PK\x01\x02");
+    REQUIRE(last != std::string::npos);
+    past.replace(last + 46 + std::string_view("Café/b.bin").size() + 4, 16, 16, '\xFF');
     CHECK(refused(past));
+
     // Corrupt bytes are found when read, not opened.
     auto bad_bytes = good;
     bad_bytes[30 + 5] = 'X';  // in "first entry"
