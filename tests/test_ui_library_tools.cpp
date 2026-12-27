@@ -612,6 +612,7 @@ TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
     click(w, centre_of(row_of(list, 3)), k_ctrl);
     CHECK(active_tab(panel)->property("addItemCount").toInt() == 2);
     CHECK_FALSE(panel->property("canConvert").toBool());
+    REQUIRE(panel->property("canAdd").toBool());
     const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
     REQUIRE(wait_until(

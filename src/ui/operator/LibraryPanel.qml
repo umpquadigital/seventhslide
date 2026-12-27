@@ -34,9 +34,6 @@ Item {
     property int tabIndex: 0
     readonly property list<LibraryTab> tabs: [songsTab, freeformBrowser, biblesTab, videoBrowser,
                                               imageBrowser, audioBrowser, browserTab, liveTab]
-    /// How many tabs the strip shows at once at most, as Settings left it; the
-    /// rest are behind its arrow.
-    readonly property int stripTabCount: root.session.operatorLayout.tabsShown
     readonly property LibraryTab activeTab: root.tabs[root.tabIndex] ?? songsTab
     /// The tabs on the strip, in order, as Settings left them on this computer.
     readonly property list<string> shownTabIds:
@@ -55,7 +52,6 @@ Item {
         if (idx !== root.tabIndex) {
             root.tabIndex = idx
             root.activeTab.enter()
-            root.syncSearchField()
         }
         root.tabRemembered = true
     }
@@ -71,7 +67,6 @@ Item {
     }
 
     readonly property bool mediaIconsMode: root.session.media.mediaViewMode === "icons"
-    readonly property bool sessionReady: root.session.ready
 
     readonly property bool canEdit: root.activeTab.canEdit
     readonly property bool canConvert: root.activeTab.canConvert
@@ -116,13 +111,10 @@ Item {
     }
 
     function toolAdd() {
-        if (root.canAdd)
-            root.activeTab.addToService()
+        root.activeTab.addToService()
     }
 
     function toolDelete() {
-        if (!root.canDelete)
-            return
         const deletion = root.activeTab.deletion()
         deleteConfirm.askThen(qsTr("Delete"), qsTr("Delete"), true, root.activeTab.deleteText(),
                               () => root.performDelete(deletion))
@@ -155,30 +147,21 @@ Item {
         PanelTabStrip {
             Layout.fillWidth: true
             titles: root.shownTabIds.map(id => root.tabs[root.tabIndexOf(id)].title)
-            pageLimit: root.stripTabCount
+            pageLimit: root.session.operatorLayout.tabsShown
             currentIndex: root.shownTabIds.indexOf(root.activeTab.tabId)
             onTabClicked: index => root.selectTab(root.tabIndexOf(root.shownTabIds[index]))
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: Style.border
-        }
+        Rule {}
 
-        // The tab's tools, then its search, flat on the panel.
-        Rectangle {
+        Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 8 + Style.controlH + 6 + Style.controlH + 8
-            color: Style.panelBg
             clip: true
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 8
-                anchors.rightMargin: 8
-                anchors.topMargin: 8
-                anchors.bottomMargin: 8
+                anchors.margins: 8
                 spacing: 6
 
                 RowLayout {
@@ -203,7 +186,7 @@ Item {
                         hint: qsTr("New")
                         visible: root.activeTab.offersCreate
                         icon: "plus"
-                        enabled: root.sessionReady
+                        enabled: root.session.ready
                         menuOpen: createMenu.visible
                         onClicked: createMenu.choose()
 
@@ -237,7 +220,7 @@ Item {
                         hint: qsTr("Export")
                         visible: root.activeTab.offersExport
                         icon: "export"
-                        enabled: root.sessionReady && root.activeTab.canExport
+                        enabled: root.session.ready && root.activeTab.canExport
                         menuOpen: exportMenu.visible
                         onClicked: exportMenu.choose()
 
@@ -296,7 +279,7 @@ Item {
                         hint: root.mediaIconsMode ? qsTr("Show as a list") : qsTr("Show as icons")
                         visible: root.activeTab.offersViewToggle
                         icon: root.mediaIconsMode ? "list" : "grid"
-                        enabled: root.sessionReady
+                        enabled: root.session.ready
                         onClicked: root.activeTab.toggleView()
                     }
 
@@ -353,7 +336,6 @@ Item {
                             if (text !== root.activeTab.search)
                                 root.activeTab.search = text
                         }
-                        Component.onCompleted: root.syncSearchField()
                         Keys.onPressed: function (event) {
                             if (root.activeTab.searchKeyPressed(event.key))
                                 event.accepted = true
@@ -412,11 +394,7 @@ Item {
             }
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: Style.wellEdge
-        }
+        Rule { color: Style.wellEdge }
 
         // Body: the tab showing, in the panel's dark well.
         Rectangle {
