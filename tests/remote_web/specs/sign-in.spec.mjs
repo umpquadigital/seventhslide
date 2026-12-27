@@ -59,22 +59,20 @@ test('a wrong PIN makes the device wait before the next', async ({ remotePage: r
   // The first wrong PIN locks the device out for a second (then two, four
   // ...), so a second straight after is refused unseen, and the page says
   // how long to wait.
-  const statuses = [];
-  for (let attempt = 1; attempt <= 3 && !statuses.includes(429); attempt += 1) {
+  const wrong = async () => {
     await remote.pin.fill('0000');
     const answer = remote.page.waitForResponse((res) => res.url().endsWith('/api/v1/sign-in'));
     await remote.connect.click();
-    const res = await answer;
-    statuses.push(res.status());
-    if (res.status() === 429) {
-      const { retryAfterSec } = await res.json();
-      expect(retryAfterSec).toBeGreaterThan(0);
-      await expect(remote.gateError).toHaveText(`Too many attempts. Try again in ${retryAfterSec}s.`);
-    } else {
-      await expect(remote.gateError).toHaveText(/incorrect pin/i);
-    }
-  }
-  expect(statuses).toEqual([401, 429]);
+    return answer;
+  };
+  expect((await wrong()).status()).toBe(401);
+  await expect(remote.gateError).toHaveText(/incorrect pin/i);
+
+  const refused = await wrong();
+  expect(refused.status()).toBe(429);
+  const { retryAfterSec } = await refused.json();
+  expect(retryAfterSec).toBeGreaterThan(0);
+  await expect(remote.gateError).toHaveText(`Too many attempts. Try again in ${retryAfterSec}s.`);
   await expect(remote.appRoot).toBeHidden();
 });
 
@@ -119,8 +117,7 @@ async function droppableSockets(page) {
 const openCount = (sockets) => sockets.filter((s) => s.open).length;
 
 // The answer to a read whose token has ended.
-const ended = { status: 401, contentType: 'application/json',
-  body: '{"error":"unauthorized","code":"unauthorized"}' };
+const ended = { status: 401, json: { error: 'unauthorized', code: 'unauthorized' } };
 
 // One read refused as though the token had ended (it has not), which asks
 // for the PIN.
@@ -164,8 +161,7 @@ test('a reconnect answered after signing in again keeps the device signed in', a
     if (hellos > 1) return route.fallback();
     await held;
     return route.fulfill({
-      contentType: 'application/json',
-      body: '{"version":1,"webRemote":true,"needsPin":true,"signedIn":false}',
+      json: { version: 1, webRemote: true, needsPin: true, signedIn: false },
     });
   });
   const asked = page.waitForRequest(/\/api\/v1\/hello$/);

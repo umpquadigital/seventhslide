@@ -35,7 +35,6 @@ test('Audio lists its folders and files, and a double-click plays one', async ({
   await expect(remote.liveMark).toBeVisible();
   await expect(remote.videoPlay).toBeVisible();
 
-  await remote.apart();
   await remote.libraryRow('Preludes').dblclick();
   await expect(remote.libraryTitles).toHaveText(['..', 'Prelude in G.mp3']);
 });
