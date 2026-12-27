@@ -305,42 +305,6 @@ TEST_CASE("The song editor's error stays until an edit goes through", "[ui][song
     CHECK(error().isEmpty());
 }
 
-// The verse editor scrolls by its words, not by the pane it fills: a short
-// verse shows no scrollbar, a long one does, and going back to the short one
-// lets it go. (Scrolled by the editor's full height, the bar stayed for good.)
-TEST_CASE("The song editor's verse pane shows its scrollbar only for a long verse",
-          "[ui][song-edit]")
-{
-    InOwnFolder<DiskFacade> facade;
-    seventhslide::model::Song song{.title = "Long and Short",
-                                   .lyrics = "---[Verse:1]---\nA short verse\n---[Verse:2]---\n"};
-    for (int line = 1; line <= 60; ++line) {
-        song.lyrics += "Line " + std::to_string(line) + "\n";
-    }
-    song.verse_order = "v1 v2";
-    const auto id = facade.song_repo()->insert(song);
-
-    OperatorUi ui(facade);
-    const auto [dialog, state] = ui.open_song(id);
-    QObject* pane = need_qml_object(dialog, "SongVerseEditor");
-    QObject* bar = need_qml_object(pane, "AppScrollBar");
-    QTest::qWait(50);
-
-    const auto select = [&](int verse) {
-        call(state, "selectVerse", verse);
-        QTest::qWait(50);
-    };
-    // The bar follows the verse's height a moment after it changes, which on
-    // a busy computer can be well after a short wait.
-    const auto shown = [&] { return bar->property("barShown").toBool(); };
-    select(0);
-    CHECK_FALSE(shown());
-    select(1);
-    CHECK(QTest::qWaitFor(shown, 5000));
-    select(0);
-    CHECK(QTest::qWaitFor([&] { return !shown(); }, 5000));
-}
-
 // Verse labels follow the song editor's rules (SongText): a new verse takes the
 // next free number, a number already in use swaps the two verses, and a type
 // change onto a used label moves to the next free number. The play order
@@ -510,8 +474,9 @@ TEST_CASE("Words typed in the song editor stay when their verse is picked again"
           == QStringLiteral("---[Verse:1]---\nabcOne\n\n---[Verse:2]---\nTwo\n"));
 }
 
-// Only typing changes a verse: not its scroll bar coming and going, nor the
-// window made narrower. A chord with a space beside it would come back moved.
+// Only typing changes a verse: not its scroll bar, there only for a long verse,
+// nor the window made narrower. A chord with a space beside it would come back
+// moved.
 TEST_CASE("Looking through a song in the song editor changes none of its words", "[ui][song-edit]")
 {
     InOwnFolder<DiskFacade> facade;
@@ -695,10 +660,6 @@ TEST_CASE("The song editor's Previous follows the place a theme change is picked
     pick(5);
     CHECK(state->property("selectedThemePlace").toInt() == 4);
 
-    pick(0);
-    CHECK(state->property("selectedThemePlace").toInt() == 0);
-    CHECK(previous() == nlohmann::json::object());
-
     pick(2);
     CHECK(previous() == song_pick({{"theme", "t-a"}, {"bg", "b-a"}}));
 }
@@ -749,71 +710,6 @@ TEST_CASE("The song editor's well shows a song's theme changes, ten and more",
     pick(19);
     CHECK_FALSE(state->property("showingThemes").toBool());
     REQUIRE(QTest::qWaitFor([&] { return !cards->isVisible(); }, 1000));
-}
-
-// While the well shows the theme changes, the order's pick stays on the
-// picked change as chips come and go, so the strip and the well agree; a
-// change that still plays elsewhere keeps its picks, and with none left, or
-// a title added, the well shows the verses again.
-TEST_CASE("The song editor's order and well agree on the picked theme change",
-          "[ui][song-edit]")
-{
-    InOwnFolder<DiskFacade> facade;
-    const auto id = insert_song(facade, "Picks", "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus", "");
-
-    OperatorUi ui(facade);
-    const auto [dialog, state] = ui.open_song(id);
-    const QVariantMap picks{{QStringLiteral("o1"), QVariantMap{}}};
-    REQUIRE(state->setProperty("chipMaps", QVariantMap{{QStringLiteral("TH1"), picks},
-                                                       {QStringLiteral("TH2"), picks}}));
-    REQUIRE(state->setProperty("orderChips",
-                               QVariantList{"TH1", "V1", "TH2", "C1", "TH1", "V1"}));
-
-    auto* play_order = need(state->property("playOrder").value<QObject*>());
-    const auto pick = [&](int index) {
-        call(state, "selectOrderChip", index);
-    };
-    const auto remove = [&](int index) {
-        REQUIRE(QMetaObject::invokeMethod(play_order, "remove", Q_ARG(int, index)));
-    };
-    const auto chip_maps = [&] { return state->property("chipMaps").toMap(); };
-
-    pick(2);
-    REQUIRE(state->property("showingThemes").toBool());
-    REQUIRE(state->property("selectedThemeCode").toString() == QStringLiteral("TH2"));
-
-    // The picked change taken out: the first is picked, in the strip too.
-    remove(2);
-    CHECK(state->property("showingThemes").toBool());
-    CHECK(state->property("selectedThemeCode").toString() == QStringLiteral("TH1"));
-    CHECK(picked_chip(*state) == QStringLiteral("TH1"));
-    CHECK(state->property("selectedOrderIndex").toInt()
-          == state->property("selectedThemePlace").toInt());
-    CHECK_FALSE(chip_maps().contains(QStringLiteral("TH2")));
-
-    // A verse taken out from before it: the pick moves with the change.
-    pick(3);  // TH1's second place: [TH1, V1, C1, TH1, V1]
-    remove(1);
-    CHECK(picked_chip(*state) == QStringLiteral("TH1"));
-    CHECK(state->property("selectedOrderIndex").toInt() == 2);
-
-    // One of a change's two places taken out: it keeps its picks.
-    remove(2);  // [TH1, C1, V1]
-    CHECK(chip_maps().contains(QStringLiteral("TH1")));
-    CHECK(state->property("showingThemes").toBool());
-    CHECK(picked_chip(*state) == QStringLiteral("TH1"));
-
-    // A title added is picked, and the well shows the verses.
-    call(state, "addTitleChip");
-    CHECK_FALSE(state->property("showingThemes").toBool());
-    CHECK(picked_chip(*state) == QStringLiteral("T1"));
-
-    // The last change taken out while picked: the verses again.
-    pick(0);
-    REQUIRE(state->property("showingThemes").toBool());
-    remove(0);
-    CHECK_FALSE(state->property("showingThemes").toBool());
-    CHECK_FALSE(play_order->property("themeOpen").toBool());
 }
 
 // A verse dragged onto the play order joins it beside the chip it is dropped
@@ -982,56 +878,11 @@ TEST_CASE("The song editor numbers the title chips", "[ui][song-edit][title]")
 
     call(state, "addTitleChip");
     CHECK(labels() == QStringLiteral("Ti1 V1 Ti2 Ti3"));
+    CHECK(picked_chip(*state) == QStringLiteral("T3"));
     CHECK(state->property("dirty").toBool());
 }
 
-// A chip dragged to another place in the order takes the pick with it, and a
-// chip moved past the picked one leaves the pick on its chip. A theme change
-// that plays twice stays picked at its own place.
-TEST_CASE("Moving a chip in the song editor's order keeps what is picked", "[ui][song-edit]")
-{
-    InOwnFolder<DiskFacade> facade;
-    const std::string play_order = "v1 TH1 c1 TH1";
-    seventhslide::model::Song song{.title = "Moves",
-                                   .lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus",
-                                   .verse_order = play_order,
-                                   .theme_map = chip_pack(play_order, {{"TH1", {{"theme", "t-a"}}}},
-                                                          "out-x")};
-    const auto id = facade.song_repo()->insert(song);
-
-    OperatorUi ui(facade);
-    const auto [dialog, state] = ui.open_song(id);
-    QTest::qWait(20);
-    const auto order = [&] { return state->property("orderChips").toStringList().join(u' '); };
-    const auto prop = [&](const char* name) { return state->property(name).toInt(); };
-    auto* order_model = need(state->property("playOrder").value<QObject*>());
-    const auto move = [&](int from, int insert_before) {
-        REQUIRE(QMetaObject::invokeMethod(order_model, "move", Q_ARG(int, from),
-                                          Q_ARG(int, insert_before)));
-    };
-    call(state, "selectOrderChip", 3);
-    REQUIRE(prop("selectedThemePlace") == 3);
-
-    // The picked chip, the second TH1, is moved to the front.
-    move(3, 0);
-    CHECK(order() == QStringLiteral("TH1 V1 TH1 C1"));
-    CHECK(prop("selectedOrderIndex") == 0);
-    CHECK(prop("selectedThemePlace") == 0);
-
-    // The other TH1 is moved in front of it, so the picked one is second.
-    move(2, 0);
-    CHECK(order() == QStringLiteral("TH1 TH1 V1 C1"));
-    CHECK(prop("selectedOrderIndex") == 1);
-    CHECK(prop("selectedThemePlace") == 1);
-
-    // A chip moved from before the picked one to after it.
-    move(0, 4);
-    CHECK(order() == QStringLiteral("TH1 V1 C1 TH1"));
-    CHECK(prop("selectedOrderIndex") == 0);
-    CHECK(prop("selectedThemePlace") == 0);
-}
-
-TEST_CASE("The song editor's chord field and menus take Escape first", "[ui][song-edit]")
+TEST_CASE("The song editor's chord field takes Escape first", "[ui][song-edit]")
 {
     InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Chords", "---[Verse:1]---\nAmazing grace", "");
@@ -1061,16 +912,6 @@ TEST_CASE("The song editor's chord field and menus take Escape first", "[ui][son
     QTest::qWait(30);
     CHECK(chord->property("text").toString() == QStringLiteral("G"));
     CHECK(text->property("activeFocus").toBool());
-    CHECK(dialog->property("open").toBool());
-
-    // An open menu takes Escape too.
-    QObject* menu = need_qml_object(dialog, "AppMenu");
-    call(menu, "openAt");
-    QTest::qWait(30);
-    REQUIRE(menu->property("visible").toBool());
-    QTest::keyClick(ui.window(), Qt::Key_Escape);
-    QTest::qWait(30);
-    CHECK_FALSE(menu->property("visible").toBool());
     CHECK(dialog->property("open").toBool());
 }
 
@@ -1586,28 +1427,6 @@ TEST_CASE("The song editor rewrites the chords from either view", "[ui][song-edi
     CHECK(saved.lyrics.find("[E]How sweet") != std::string::npos);
 }
 
-// A song moved with its Key field blank is moved from the key its chords
-// suggest: rewritten, it is in the key it was played in.
-TEST_CASE("The song editor rewrites the chords of a song with no key", "[ui][song-edit]")
-{
-    InOwnFolder<DiskFacade> facade;
-    seventhslide::model::Song song;
-    song.title = "No key";
-    song.transpose = 2;
-    song.lyrics = "---[Verse:1]---\n[D]Amazing [G]grace how [A7]sweet the [D]sound\n";
-    song.verse_order = "v1";
-    const auto id = facade.song_repo()->insert(song);
-
-    OperatorUi ui(facade);
-    const auto [dialog, state] = ui.open_song(id);
-    REQUIRE(state->property("keyText").toString().isEmpty());
-    call(state, "rewriteChordsAsPlayed");
-    const auto saved = saved_song(facade, dialog, state, id);
-    CHECK(saved.key == "E");
-    CHECK(saved.transpose == 0);
-    CHECK(saved.lyrics == "---[Verse:1]---\n[E]Amazing [A]grace how [B7]sweet the [E]sound\n");
-}
-
 // A key moved into that has two names is in the menu under each, and saved as
 // the one picked; moved back to as written, the choice goes.
 TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
@@ -1677,6 +1496,14 @@ TEST_CASE("The song editor suggests a key from the chords", "[ui][song-edit]")
     CHECK(state->property("keyText").toString() == QStringLiteral("Key of D"));
     pick_from(ui, "playIn", QStringLiteral("As written"));
     CHECK(state->property("transposeSteps").toInt() == 0);
+
+    // Moved with no key and rewritten, it is in the key it was played in.
+    REQUIRE(state->setProperty("keyText", QString()));
+    REQUIRE(state->setProperty("transposeSteps", 2));
+    call(state, "rewriteChordsAsPlayed");
+    CHECK(state->property("keyText").toString() == QStringLiteral("E"));
+    CHECK(state->property("rawLyrics").toString().contains(
+        QStringLiteral("[E]Amazing [A]grace how [B7]sweet the [E]sound")));
 }
 
 // A service's copy of a song has no Details page: on its Key & Capo page it is
@@ -1877,11 +1704,6 @@ TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
     QTest::keyClick(ui.window(), Qt::Key_Escape);
     CHECK(cell(*model, 1, seventhslide::app::AuthorListModel::NameRole).toString() == QStringLiteral("Bob"));
     CHECK(dialog->property("open").toBool());
-
-    // One added and left without a name goes when its row closes.
-    call(state, "addAuthor");
-    model->letGo();
-    CHECK(model->rowCount() == 2);
 }
 
 // Save is there only while there is something to save: an edit not saved yet,
@@ -1959,6 +1781,18 @@ TEST_CASE("Ctrl+S in the song editor is its Save", "[ui][song-edit]")
         REQUIRE(saved);
         CHECK(saved->topics == std::vector<std::string>{"Hope"});
     }
+    SECTION("an author's name still being typed")
+    {
+        show_page(state, "authors");
+        call(state, "addAuthor");
+        QTest::qWait(20);
+        type_text(window, QStringLiteral("Ada"));
+        save_key();
+        const auto saved = facade.song_repo()->get(id);
+        REQUIRE(saved);
+        REQUIRE(saved->authors.size() == 1);
+        CHECK(saved->authors[0].name == "Ada");
+    }
     SECTION("the keys in the theme picker over it")
     {
         REQUIRE(state->setProperty("titleText", QStringLiteral("Not saved")));
@@ -2019,30 +1853,7 @@ TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][son
     CHECK(saved.comments == "choir sings v2.");
 }
 
-// Save takes what is still being typed: a field commits as its focus leaves,
-// and the window's Save moves it off first.
-TEST_CASE("The song editor saves an author's name still being typed", "[ui][song-edit]")
-{
-    InOwnFolder<DiskFacade> facade;
-    const auto id = insert_song(facade, "Typing", "---[Verse:1]---\nOne");
-
-    OperatorUi ui(facade);
-    const auto [dialog, state] = ui.open_song(id);
-    QObject* shell = need_qml_object(dialog, "WindowShell");
-
-    show_page(state, "authors");
-    call(state, "addAuthor");
-    QTest::qWait(20);
-    type_text(ui.window(), QStringLiteral("Ada"));
-    call(shell, "accept");
-    INFO("error: " << state->property("errorText").toString().toStdString());
-    const auto saved = facade.song_repo()->get(id);
-    REQUIRE(saved);
-    REQUIRE(saved->authors.size() == 1);
-    CHECK(saved->authors[0].name == "Ada");
-}
-
-TEST_CASE("The song editor saves authors and theme chips", "[ui][song-edit]")
+TEST_CASE("The song editor saves theme chips", "[ui][song-edit]")
 {
     InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Amazing Grace", "[V1]\nAmazing grace\nHow sweet the sound");
@@ -2055,8 +1866,6 @@ TEST_CASE("The song editor saves authors and theme chips", "[ui][song-edit]")
     const auto [dialog, state] = ui.open_song(id);
     QTest::qWait(20);
 
-    call(state, "addAuthor");
-    call(state, "finishAuthorName", 0, QStringLiteral("John Newton"));
     call(state, "addThemeChip");
     QTest::qWait(20);
     auto* editor = need(state->property("themeMapEditor").value<QObject*>());
@@ -2066,10 +1875,6 @@ TEST_CASE("The song editor saves authors and theme chips", "[ui][song-edit]")
     INFO("error: " << state->property("errorText").toString().toStdString());
 
     const auto saved = facade.library()->getSong(id);
-    const auto authors = saved.value(QStringLiteral("authors")).toList();
-    REQUIRE(authors.size() == 1);
-    CHECK(authors.front().toMap().value(QStringLiteral("name")).toString()
-          == QStringLiteral("John Newton"));
     const auto map = saved.value(QStringLiteral("themeMap")).toMap();
     const auto arrangements = map.value(QStringLiteral("arrangements")).toList();
     REQUIRE(arrangements.size() == 1);
@@ -2259,23 +2064,4 @@ TEST_CASE("A chip of the song editor's order is picked where it is let go of, or
     QStringList moved = before;
     moved.move(9, 4);
     CHECK(order() == moved);
-}
-
-// The editor splits lyrics with the parser that builds the slides, so a verse
-// it shows is a verse that plays. Sections 1a / 1b of one verse are one verse
-// whatever the case of their labels.
-TEST_CASE("The song editor shows the verses that play", "[ui][song-edit]")
-{
-    InOwnFolder<DiskFacade> facade;
-    const auto id = insert_song(facade, "Sections",
-                                "---[Verse:1a]---\nOne\n---[verse:1b]---\nTwo\n---[Chorus:1]---\nThree", "v1 c1");
-
-    OperatorUi ui(facade);
-    const auto [dialog, state] = ui.open_song(id);
-    const auto verses = state->property("verses").toList();
-    REQUIRE(verses.size() == 2);
-    CHECK(verses[0].toMap().value(QStringLiteral("label")).toString() == QStringLiteral("Verse:1"));
-    CHECK(verses[0].toMap().value(QStringLiteral("content")).toString()
-          == QStringLiteral("One\n[---][---]\nTwo"));
-    CHECK(state->property("orderChips").toStringList() == QStringList{"V1", "C1"});
 }

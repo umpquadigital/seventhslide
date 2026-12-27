@@ -103,6 +103,12 @@ QVariantMap verse(const char* label, const char* content)
 
 }  // namespace
 
+TEST_CASE("SongText: lettered sections are the one verse they play as", "[app][songtext]")
+{
+    CHECK(SongText::verses(QStringLiteral("---[Verse:1a]---\nOne\n---[verse:1b]---\nTwo\n"))
+          == QVariantList{verse("Verse:1", "One\n[---][---]\nTwo")});
+}
+
 TEST_CASE("SongText: a verse given another's number swaps with it, and the order follows",
           "[app][songtext]")
 {
