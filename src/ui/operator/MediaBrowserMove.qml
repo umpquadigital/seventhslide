@@ -76,6 +76,7 @@ MediaBrowserActions {
         // Where first, then what.
         const overStack = root.serviceHost.stackTabAt(root, mx, my).length > 0
         const at = overStack ? -1 : root.serviceHost.serviceDropIndexAt(root, mx, my)
+        root.serviceHost.openUnder(root, mx, my)
         const payload = overStack || at >= 0 ? root.dragPayload() : null
         if (!payload || (overStack && !root.serviceHost.stackSendable(payload))) {
             root.serviceHost.cancelLibAddDrag()
