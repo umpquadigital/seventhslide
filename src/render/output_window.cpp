@@ -107,8 +107,6 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QRect geometr
     sync_view_geometry();
 }
 
-OutputWindow::~OutputWindow() = default;
-
 void OutputWindow::set_up()
 {
     setObjectName(QStringLiteral("OutputWindow:%1").arg(destination_id_));

@@ -49,7 +49,6 @@ public:
     /// Pages' sound plays on ``mixer``'s stack strips; null leaves pages
     /// silent (tests). ``mixer`` must outlive this.
     WebSources(const session::Session& session, audio::Mixer* mixer, QObject* parent = nullptr);
-    ~WebSources() override;
 
     /// How pages are drawn; without one, a page live shows a black plate.
     /// Renderers already running are kept.

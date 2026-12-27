@@ -62,8 +62,6 @@ class OffscreenSink : public QObject {
     Q_OBJECT
 
 public:
-    ~OffscreenSink() override;
-
     /// Open the transport for an output of ``size``: at (or near) that, or at
     /// its view's part of it (``set_view``). ``target`` is the sink key: a
     /// device path for virtual cameras, a source name for NDI.

@@ -54,8 +54,6 @@ SignageMachinesController::SignageMachinesController(OpenLibrary& library, QObje
     connect(&destinations_, &MachineDestinations::errorOccurred, this, &SignageMachinesController::errorOccurred);
 }
 
-SignageMachinesController::~SignageMachinesController() = default;
-
 bool SignageMachinesController::editable() const
 {
     return why_not_change().isEmpty();

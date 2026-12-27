@@ -17,8 +17,6 @@ WebSources::WebSources(const session::Session& session, audio::Mixer* mixer, QOb
     connect(&routing_, &SourceRouting::framesChanged, this, [this] { previews_.poke(); });
 }
 
-WebSources::~WebSources() = default;
-
 void WebSources::set_factory(WebRendererFactory factory)
 {
     factory_ = std::move(factory);

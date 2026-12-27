@@ -50,8 +50,6 @@ OffscreenSink::OffscreenSink(QObject* parent)
     connect(timer_, &BeatTimer::tick, this, &OffscreenSink::tick);
 }
 
-OffscreenSink::~OffscreenSink() = default;
-
 void OffscreenSink::set_presenter(ScenePresenter* presenter)
 {
     if (presenter == presenter_) {
