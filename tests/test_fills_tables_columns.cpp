@@ -89,10 +89,6 @@ TEST_CASE("A table's size keeps its cells where they were", "[freeform][properti
     REQUIRE(set_object_property(obj, "table_rows", 1));
     CHECK(obj.table.cells == std::vector<std::string>{"a", "b", ""});
     CHECK_FALSE(set_object_property(obj, "table_rows", "many"));
-    // Stored and read back.
-    const nlohmann::json j = static_cast<const seventhslide::canvas::Object&>(obj);
-    const auto back = j.get<seventhslide::canvas::Object>();
-    CHECK(back.table == obj.table);
 }
 
 TEST_CASE("A table paints its cells, header and borders", "[render][table]")

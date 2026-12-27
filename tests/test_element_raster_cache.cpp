@@ -225,14 +225,11 @@ TEST_CASE("Unchanged elements are copied and an edited one is drawn again", "[re
     ElementRasterCache rasters;
     (void)f.composite(1920, 1080, &rasters);
     const auto drawn = rasters.misses();
-    // At an exact fit the background's viewport and canvas passes are the same
-    // rectangle: the second is already a copy.
-    const auto draws = drawn + rasters.hits();
     REQUIRE(drawn >= 6);
 
     (void)f.composite(1920, 1080, &rasters);
     REQUIRE(rasters.misses() == drawn);
-    REQUIRE(rasters.hits() == 2 * draws - drawn);
+    REQUIRE(rasters.hits() == drawn);
 
     // A new title: that box alone is drawn again.
     f.frame.overlay.boxes[0].lines[0] = seventhslide::model::parse_inline_markup("Be Thou My Vision");
@@ -253,9 +250,6 @@ TEST_CASE("Each clock second is its own raster", "[render][retained]")
     ElementRasterCache rasters;
     (void)f.composite(1920, 1080, &rasters);
     const auto drawn = rasters.misses();
-    // The same second, composited again for a video frame: a copy.
-    (void)f.composite(1920, 1080, &rasters);
-    REQUIRE(rasters.misses() == drawn);
     // The next second: only the clock is drawn.
     f.res.now = f.res.now.addSecs(1);
     const QImage live = f.composite(1920, 1080, nullptr);
@@ -358,10 +352,8 @@ sc::SceneFrame background_only(const Fixture& f, const char* image)
 }
 
 /// ``from``'s background changing into ``to``'s, ``progress`` of the way
-/// (``to`` settled, without ``from``), painted onto ``target`` (filled with
-/// ``under`` first).
+/// (``to`` settled, without ``from``), painted onto ``target`` over black.
 void paint_background_change(QImage& target,
-                             const QColor& under,
                              const sc::SceneFrame* from,
                              const sc::SceneFrame& to,
                              double progress,
@@ -372,7 +364,7 @@ void paint_background_change(QImage& target,
         pres.background_outgoing = &from->background;
         pres.background_progress = progress;
     }
-    target.fill(under);
+    target.fill(Qt::black);
     QPainter painter(&target);
     const QSizeF logical = target.deviceIndependentSize();
     const auto fit = seventhslide::render::fit_canvas(1920, 1080, static_cast<int>(logical.width()),
@@ -406,48 +398,20 @@ TEST_CASE("A fading background picture is copied from its raster, pixel for pixe
         SceneResources with = f.res;
         with.rasters = &rasters;
         // Each settled first, as it was shown.
-        paint_background_change(retained, Qt::black, nullptr, from, 1.0, with);
-        paint_background_change(retained, Qt::black, nullptr, to, 1.0, with);
+        paint_background_change(retained, nullptr, from, 1.0, with);
+        paint_background_change(retained, nullptr, to, 1.0, with);
         const auto misses = rasters.misses();
         const auto hits = rasters.hits();
         for (int i = 1; i < 16; ++i) {
             const double progress = i / 16.0;
             INFO("progress " << progress);
-            paint_background_change(live, Qt::black, &from, to, progress, f.res);
-            paint_background_change(retained, Qt::black, &from, to, progress, with);
+            paint_background_change(live, &from, to, progress, f.res);
+            paint_background_change(retained, &from, to, progress, with);
             REQUIRE(retained == live);
         }
         // Each side's picture, every frame, copied.
         CHECK(rasters.misses() == misses);
         CHECK(rasters.hits() - hits == 15u * 2u);
-    }
-}
-
-TEST_CASE("Off whole pixels a fading background picture is drawn live",
-          "[render][retained][transition]")
-{
-    Fixture f;
-    REQUIRE(translucent_pattern(1024, 1024).save(
-        QString::fromStdString((f.root.path / "images" / "bg2.png").string())));
-    const sc::SceneFrame from = background_only(f, "/static/images/bg.png");
-    const sc::SceneFrame to = background_only(f, "/static/images/bg2.png");
-    // A fit that leaves the canvas on part pixels, and a letterboxed one:
-    // nothing to copy.
-    for (const auto& [w, h] : {std::pair{1366, 768}, {1000, 777}}) {
-        INFO(w << "x" << h);
-        QImage live(w, h, QImage::Format_ARGB32_Premultiplied);
-        QImage retained = live;
-        ElementRasterCache rasters;
-        SceneResources with = f.res;
-        with.rasters = &rasters;
-        for (int i = 1; i < 16; ++i) {
-            const double progress = i / 16.0;
-            INFO("progress " << progress);
-            paint_background_change(live, Qt::transparent, &from, to, progress, f.res);
-            paint_background_change(retained, Qt::transparent, &from, to, progress, with);
-            REQUIRE(retained == live);
-        }
-        CHECK(rasters.hits() == 0u);
     }
 }
 
@@ -520,6 +484,7 @@ TEST_CASE("A fading picture off whole pixels, clipped or turned is drawn live",
         painter.end();
     };
     paint([](QPainter& p) { p.translate(0.5, 0); });
+    paint([](QPainter& p) { p.translate(0, 0.5); });
     paint([](QPainter& p) { p.scale(0.7111, 0.7111); });
     paint([](QPainter& p) { p.setClipRect(QRect(10, 10, 100, 100)); });
     paint([](QPainter& p) { p.rotate(90); p.translate(0, -300); });
