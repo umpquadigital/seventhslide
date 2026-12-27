@@ -478,6 +478,20 @@ TEMPLATE_TEST_CASE("a refused edit, or one that changes nothing, leaves redo as 
     CHECK(t.object(ids[1]).x == Approx(x + 5));
 }
 
+TEMPLATE_TEST_CASE("a refused or unchanged property adds no undo step", "[canvas_editor]",
+                   ThemeEditor, FreeformEditor)
+{
+    TestType t;
+    const auto id = add_boxes(t, 1).front();
+    CHECK_FALSE(t.ed.set_property("valign", "sideways"));
+    CHECK_FALSE(t.ed.set_property("no_such_field", 1));
+    REQUIRE(t.ed.set_property("font_size", t.object(id).font_size));
+    // The only step is the insert.
+    REQUIRE(t.ed.undo());
+    CHECK(t.ids().empty());
+    CHECK_FALSE(t.ed.can_undo());
+}
+
 TEST_CASE("a pasted theme binding that must stay unique becomes static", "[canvas_editor][theme]")
 {
     seventhslide::theme::Editor ed;

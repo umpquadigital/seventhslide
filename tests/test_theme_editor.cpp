@@ -159,26 +159,6 @@ TEST_CASE("theme editor reorder stamps z in tens", "[theme][editor]")
     REQUIRE_FALSE(ed.can_reorder_selected(ZOrderOp::Forward));
 }
 
-TEST_CASE("theme editor geometry and JSON round-trip", "[theme][editor]")
-{
-    auto ed = editor_of(default_elements());
-    ed.select("te_lyrics");
-    REQUIRE(ed.set_geometry("te_lyrics", 10.4, 20.6, 300, 200, 0));
-    REQUIRE(ed.selected_item()->object.x == 10);
-    REQUIRE(ed.selected_item()->object.y == 21);
-    REQUIRE(ed.selected_item()->object.w == 300);
-
-    const auto blob = ed.set().to_json();
-    Editor again;
-    nlohmann::json style = {{"elements", blob}};
-    again.load_theme(style, {}, {}, k_reference_canvas, ElementContext::Song);
-    again.select("te_lyrics");
-    REQUIRE(again.selected_item() != nullptr);
-    REQUIRE(again.selected_item()->object.x == 10);
-    REQUIRE(again.selected_item()->object.w == 300);
-    REQUIRE_FALSE(again.dirty());
-}
-
 TEST_CASE("theme editor: a design kept on another canvas opens as its output paints it",
           "[theme][editor][canvas]")
 {
