@@ -68,11 +68,6 @@ struct Author {
     void add_role(AuthorRole role);
 };
 
-/// Canonical slug for ``raw`` - case-, space- and punctuation-insensitive, and
-/// tolerant of the synonyms other song formats use ("lyrics", "composer",
-/// "arranger", ...). Empty when ``raw`` names no known role.
-[[nodiscard]] std::string normalize_author_role_type(std::string_view raw);
-
 /// Roles an imported song file names with one ``type`` string. ``wordsMusic``
 /// expands to both roles; an unrecognised non-empty string is an ``other``
 /// credit rather than none.

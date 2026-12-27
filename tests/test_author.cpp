@@ -16,7 +16,6 @@ using seventhslide::model::k_author_role_music;
 using seventhslide::model::k_author_role_other;
 using seventhslide::model::k_author_role_translation;
 using seventhslide::model::k_author_role_words;
-using seventhslide::model::normalize_author_role_type;
 
 namespace {
 
@@ -27,32 +26,23 @@ AuthorRole role(std::string_view type, std::string lang = {})
 
 }  // namespace
 
-TEST_CASE("Role names normalise across the vocabularies other apps use", "[model][author]")
+TEST_CASE("A song file's role string names its roles, whatever its program calls them", "[model][author]")
 {
-    REQUIRE(normalize_author_role_type("Words") == k_author_role_words);
-    REQUIRE(normalize_author_role_type("lyrics") == k_author_role_words);
-    REQUIRE(normalize_author_role_type("Composer") == k_author_role_music);
-    REQUIRE(normalize_author_role_type("translator") == k_author_role_translation);
-    REQUIRE(normalize_author_role_type("Arranged") == k_author_role_arrangement);
-    REQUIRE(normalize_author_role_type("arr.") == k_author_role_arrangement);
-    REQUIRE(normalize_author_role_type("").empty());
-    REQUIRE(normalize_author_role_type("paraphrase").empty());
-}
+    const auto one = [](std::string_view type) { return std::vector<AuthorRole>{role(type)}; };
+    CHECK(author_roles_from_type_string("Words") == one(k_author_role_words));
+    CHECK(author_roles_from_type_string("lyrics") == one(k_author_role_words));
+    CHECK(author_roles_from_type_string("Composer") == one(k_author_role_music));
+    CHECK(author_roles_from_type_string("music") == one(k_author_role_music));
+    CHECK(author_roles_from_type_string("translator") == one(k_author_role_translation));
+    CHECK(author_roles_from_type_string("Arranged") == one(k_author_role_arrangement));
+    CHECK(author_roles_from_type_string("arr.") == one(k_author_role_arrangement));
 
-TEST_CASE("wordsMusic expands to the two roles it always meant", "[model][author]")
-{
-    REQUIRE(author_roles_from_type_string("wordsMusic")
-            == std::vector<AuthorRole>{role(k_author_role_words), role(k_author_role_music)});
-    REQUIRE(author_roles_from_type_string("words and music")
-            == std::vector<AuthorRole>{role(k_author_role_words), role(k_author_role_music)});
-    REQUIRE(author_roles_from_type_string("music") == std::vector<AuthorRole>{role(k_author_role_music)});
-    REQUIRE(author_roles_from_type_string("").empty());
-}
+    const std::vector<AuthorRole> both{role(k_author_role_words), role(k_author_role_music)};
+    CHECK(author_roles_from_type_string("wordsMusic") == both);
+    CHECK(author_roles_from_type_string("words and music") == both);
 
-TEST_CASE("An unknown role is an Other credit instead of none", "[model][author]")
-{
-    REQUIRE(author_roles_from_type_string("Paraphrase")
-            == std::vector<AuthorRole>{role(k_author_role_other)});
+    CHECK(author_roles_from_type_string("Paraphrase") == one(k_author_role_other));
+    CHECK(author_roles_from_type_string("").empty());
 }
 
 TEST_CASE("add_role normalises, de-duplicates and drops empty credits", "[model][author]")
