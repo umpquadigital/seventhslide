@@ -7,18 +7,16 @@ SidebarSection {
     visible: sec.dialog.themeContext === "live" && sec.dialog.selBinding === "video_area"
     sectionId: "live"
     title: qsTr("Live source")
-    SidebarRow {
+    SidebarChoiceRow {
         label: qsTr("Signal lost")
-        SidebarChoice {
-            objectName: "sideLiveSignalLoss"
-            dialog: sec.dialog
-            from: "setting"
-            prop: "live_signal_loss"
-            fieldWidth: 160
-            options: [
-                { value: "hold", label: qsTr("Hold the last picture") },
-                { value: "clear", label: qsTr("Show clear") }
-            ]
-        }
+        controlName: "sideLiveSignalLoss"
+        dialog: sec.dialog
+        from: "setting"
+        prop: "live_signal_loss"
+        fieldWidth: 160
+        options: [
+            { value: "hold", label: qsTr("Hold the last picture") },
+            { value: "clear", label: qsTr("Show clear") }
+        ]
     }
 }

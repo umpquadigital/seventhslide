@@ -16,86 +16,70 @@ SidebarSection {
             countable: true
         }
     }
-    SidebarRow {
+    SidebarChoiceRow {
         visible: breaks.mode === "output"
         label: qsTr("Output")
-        SidebarChoice {
-            objectName: "sideSongBreaksOutput"
-            dialog: sec.dialog
-            from: "setting"
-            prop: "slide_breaks_from"
-            fieldWidth: 130
-            options: breaks.outputs
-        }
+        controlName: "sideSongBreaksOutput"
+        dialog: sec.dialog
+        from: "setting"
+        prop: "slide_breaks_from"
+        fieldWidth: 130
+        options: breaks.outputs
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: breaks.mode === "fixed"
         label: qsTr("Lines per slide")
-        SidebarNumber {
-            objectName: "sideFollowLines"
-            dialog: sec.dialog
-            from: "setting"
-            prop: "follow_lines"
-            minValue: 1
-        }
+        controlName: "sideFollowLines"
+        dialog: sec.dialog
+        from: "setting"
+        prop: "follow_lines"
+        minValue: 1
     }
-    SidebarRow {
+    SidebarToggleRow {
         visible: breaks.mode === "fixed"
         label: qsTr("Only show these lines")
-        SidebarToggle {
-            objectName: "sideActiveLinesOnly"
-            dialog: sec.dialog
-            from: "setting"
-            prop: "active_lines_only"
-        }
+        controlName: "sideActiveLinesOnly"
+        dialog: sec.dialog
+        from: "setting"
+        prop: "active_lines_only"
     }
-    SidebarRow {
+    SidebarToggleRow {
         label: qsTr("Fluid slides")
-        SidebarToggle {
-            objectName: "sideFluid"
-            dialog: sec.dialog
-            from: "setting"
-            prop: "fluid_slides"
-        }
+        controlName: "sideFluid"
+        dialog: sec.dialog
+        from: "setting"
+        prop: "fluid_slides"
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: !!sec.dialog.setting("fluid_slides")
         label: qsTr("Verse gap")
-        SidebarNumber {
-            dialog: sec.dialog
-            from: "setting"
-            prop: "verse_gap"
-            unit: "px"
-        }
+        dialog: sec.dialog
+        from: "setting"
+        prop: "verse_gap"
+        unit: "px"
     }
-    SidebarRow {
+    SidebarToggleRow {
         visible: breaks.mode === "fixed"
         label: qsTr("No mixed tops")
-        SidebarToggle {
-            objectName: "sideNoMixedTops"
-            dialog: sec.dialog
-            from: "setting"
-            prop: "prevent_mixed_active"
-        }
+        controlName: "sideNoMixedTops"
+        dialog: sec.dialog
+        from: "setting"
+        prop: "prevent_mixed_active"
     }
-    SidebarRow {
+    SidebarToggleRow {
         visible: !sec.side.following
         label: qsTr("Balance wrapped lines")
-        SidebarToggle {
-            dialog: sec.dialog
-            from: "setting"
-            prop: "balance_wrapped_lines"
-        }
+        dialog: sec.dialog
+        from: "setting"
+        prop: "balance_wrapped_lines"
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: !sec.side.following && !!sec.dialog.setting("balance_wrapped_lines")
         label: qsTr("Balance")
-        SidebarNumber {
-            dialog: sec.dialog
-            from: "setting"
-            prop: "balance_wrapped_strength"
-            unit: "%"
-            step: 5
-        }
+        dialog: sec.dialog
+        from: "setting"
+        prop: "balance_wrapped_strength"
+        unit: "%"
+        step: 5
     }
 }

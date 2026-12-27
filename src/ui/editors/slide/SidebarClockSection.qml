@@ -11,34 +11,28 @@ SidebarSection {
 
     readonly property bool showsTimer: sec.visible && sec.dialog.sel.clock_mode === "timer"
 
-    SidebarRow {
+    SidebarChoiceRow {
         label: qsTr("Shows")
-        SidebarChoice {
-            objectName: "sideClockMode"
-            dialog: sec.dialog
-            prop: "clock_mode"
-            options: [
-                { value: "wall_clock", label: qsTr("Time of day") },
-                { value: "timer", label: qsTr("Countdown") }
-            ]
-        }
+        controlName: "sideClockMode"
+        dialog: sec.dialog
+        prop: "clock_mode"
+        options: [
+            { value: "wall_clock", label: qsTr("Time of day") },
+            { value: "timer", label: qsTr("Countdown") }
+        ]
     }
-    SidebarRow {
+    SidebarToggleRow {
         visible: !sec.showsTimer
         label: qsTr("24-hour")
-        SidebarToggle {
-            objectName: "sideClock24h"
-            dialog: sec.dialog
-            prop: "clock_24h"
-        }
+        controlName: "sideClock24h"
+        dialog: sec.dialog
+        prop: "clock_24h"
     }
-    SidebarRow {
+    SidebarToggleRow {
         visible: !sec.showsTimer
         label: qsTr("Seconds")
-        SidebarToggle {
-            dialog: sec.dialog
-            prop: "clock_seconds"
-        }
+        dialog: sec.dialog
+        prop: "clock_seconds"
     }
     SidebarRow {
         visible: sec.showsTimer
@@ -52,20 +46,18 @@ SidebarSection {
             onPicked: function (v) { sec.dialog.report(sec.dialog.edit.objects.followTimer(v)) }
         }
     }
-    SidebarRow {
+    SidebarChoiceRow {
         visible: sec.showsTimer
         label: qsTr("At the end")
-        SidebarChoice {
-            objectName: "sideClockAtEnd"
-            dialog: sec.dialog
-            prop: "clock_at_end"
-            fieldWidth: 150
-            options: [
-                { value: "stop", label: qsTr("Stop") },
-                { value: "hide", label: qsTr("Disappear") },
-                { value: "keep_counting", label: qsTr("Go into overtime") }
-            ]
-        }
+        controlName: "sideClockAtEnd"
+        dialog: sec.dialog
+        prop: "clock_at_end"
+        fieldWidth: 150
+        options: [
+            { value: "stop", label: qsTr("Stop") },
+            { value: "hide", label: qsTr("Disappear") },
+            { value: "keep_counting", label: qsTr("Go into overtime") }
+        ]
     }
     SidebarRow {
         visible: sec.showsTimer

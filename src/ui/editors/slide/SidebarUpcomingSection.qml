@@ -9,26 +9,22 @@ SidebarSection {
     visible: sec.dialog.selBinding === "upcoming"
     sectionId: "upcoming"
     title: qsTr("Upcoming lines")
-    SidebarRow {
+    SidebarChoiceRow {
         label: qsTr("Shows")
-        SidebarChoice {
-            objectName: "sideUpcomingShows"
-            dialog: sec.dialog
-            prop: "next_shows"
-            fieldWidth: 130
-            options: [
-                { value: "next_slide", label: qsTr("Next slide") },
-                { value: "next_lines", label: sec.bible ? qsTr("Next verses") : qsTr("Next lines") }
-            ]
-        }
+        controlName: "sideUpcomingShows"
+        dialog: sec.dialog
+        prop: "next_shows"
+        fieldWidth: 130
+        options: [
+            { value: "next_slide", label: qsTr("Next slide") },
+            { value: "next_lines", label: sec.bible ? qsTr("Next verses") : qsTr("Next lines") }
+        ]
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: sec.side.sel.next_shows === "next_lines"
         label: sec.bible ? qsTr("Verses") : qsTr("Lines")
-        SidebarNumber {
-            objectName: "sideUpcomingCount"
-            dialog: sec.dialog
-            prop: "next_count"
-        }
+        controlName: "sideUpcomingCount"
+        dialog: sec.dialog
+        prop: "next_count"
     }
 }

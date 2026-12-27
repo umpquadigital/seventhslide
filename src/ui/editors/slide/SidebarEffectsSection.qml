@@ -8,13 +8,11 @@ SidebarSection {
     visible: sec.dialog.selSupports("effects")
     sectionId: "effects"
     title: qsTr("Effects")
-    SidebarRow {
+    SidebarToggleRow {
         label: qsTr("Shadow")
-        SidebarToggle {
-            objectName: "sideShadowOn"
-            dialog: sec.dialog
-            prop: "shadow_on"
-        }
+        controlName: "sideShadowOn"
+        dialog: sec.dialog
+        prop: "shadow_on"
     }
     SidebarRow {
         visible: !!sec.side.sel.shadow_on
@@ -26,43 +24,35 @@ SidebarSection {
             dialogTitle: qsTr("Shadow color")
         }
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: !!sec.side.sel.shadow_on
         label: qsTr("Blur")
-        SidebarNumber {
-            objectName: "sideShadowBlur"
-            dialog: sec.dialog
-            prop: "shadow_blur"
-            unit: "px"
-        }
+        controlName: "sideShadowBlur"
+        dialog: sec.dialog
+        prop: "shadow_blur"
+        unit: "px"
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: !!sec.side.sel.shadow_on
         label: qsTr("Distance")
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "shadow_distance"
-            unit: "px"
-        }
+        dialog: sec.dialog
+        prop: "shadow_distance"
+        unit: "px"
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: !!sec.side.sel.shadow_on
         label: qsTr("Angle")
-        SidebarNumber {
-            objectName: "sideShadowAngle"
-            dialog: sec.dialog
-            prop: "shadow_angle"
-            unit: "°"
-            step: 15
-        }
+        controlName: "sideShadowAngle"
+        dialog: sec.dialog
+        prop: "shadow_angle"
+        unit: "°"
+        step: 15
     }
-    SidebarRow {
+    SidebarToggleRow {
         label: qsTr("Glow")
-        SidebarToggle {
-            objectName: "sideGlowOn"
-            dialog: sec.dialog
-            prop: "glow_on"
-        }
+        controlName: "sideGlowOn"
+        dialog: sec.dialog
+        prop: "glow_on"
     }
     SidebarRow {
         visible: !!sec.side.sel.glow_on
@@ -75,35 +65,29 @@ SidebarSection {
             dialogTitle: qsTr("Glow color")
         }
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: !!sec.side.sel.glow_on
         label: qsTr("Size")
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "glow_size"
-            unit: "px"
-        }
+        dialog: sec.dialog
+        prop: "glow_size"
+        unit: "px"
     }
-    SidebarRow {
+    SidebarNumberRow {
         label: qsTr("Soft edge")
-        SidebarNumber {
-            objectName: "sideSoftEdge"
-            dialog: sec.dialog
-            prop: "soft_edge"
-            unit: "px"
-        }
+        controlName: "sideSoftEdge"
+        dialog: sec.dialog
+        prop: "soft_edge"
+        unit: "px"
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: sec.side.textLike
         label: qsTr("Text outline")
-        SidebarNumber {
-            objectName: "sideTextOutlineWidth"
-            dialog: sec.dialog
-            prop: "text_outline_width"
-            unit: "px"
-            isFloat: true
-            step: 0.5
-        }
+        controlName: "sideTextOutlineWidth"
+        dialog: sec.dialog
+        prop: "text_outline_width"
+        unit: "px"
+        isFloat: true
+        step: 0.5
     }
     SidebarRow {
         visible: sec.side.textLike && Number(sec.side.sel.text_outline_width) > 0
@@ -116,14 +100,12 @@ SidebarSection {
             dialogTitle: qsTr("Text outline color")
         }
     }
-    SidebarRow {
+    SidebarToggleRow {
         visible: sec.side.textLike
         label: qsTr("Text shadow")
-        SidebarToggle {
-            objectName: "sideTextShadowOn"
-            dialog: sec.dialog
-            prop: "text_shadow_on"
-        }
+        controlName: "sideTextShadowOn"
+        dialog: sec.dialog
+        prop: "text_shadow_on"
     }
     SidebarRow {
         visible: sec.side.textLike && !!sec.side.sel.text_shadow_on
@@ -136,33 +118,27 @@ SidebarSection {
             dialogTitle: qsTr("Text shadow color")
         }
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: sec.side.textLike && !!sec.side.sel.text_shadow_on
         label: qsTr("Blur")
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "text_shadow_blur"
-            unit: "px"
-        }
+        dialog: sec.dialog
+        prop: "text_shadow_blur"
+        unit: "px"
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: sec.side.textLike && !!sec.side.sel.text_shadow_on
         label: qsTr("Distance")
-        SidebarNumber {
-            objectName: "sideTextShadowDistance"
-            dialog: sec.dialog
-            prop: "text_shadow_distance"
-            unit: "px"
-        }
+        controlName: "sideTextShadowDistance"
+        dialog: sec.dialog
+        prop: "text_shadow_distance"
+        unit: "px"
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: sec.side.textLike && !!sec.side.sel.text_shadow_on
         label: qsTr("Angle")
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "text_shadow_angle"
-            unit: "°"
-            step: 15
-        }
+        dialog: sec.dialog
+        prop: "text_shadow_angle"
+        unit: "°"
+        step: 15
     }
 }

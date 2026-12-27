@@ -41,27 +41,23 @@ SidebarSection {
         }
     }
     // A gradient: its kind, its angle, the colours at its ends.
-    SidebarRow {
+    SidebarChoiceRow {
         visible: sec.side.fillKind === "gradient"
         label: qsTr("Gradient")
-        SidebarChoice {
-            dialog: sec.dialog
-            prop: "gradient_kind"
-            options: [
-                { value: "linear", label: qsTr("Linear") },
-                { value: "radial", label: qsTr("Radial") }
-            ]
-        }
+        dialog: sec.dialog
+        prop: "gradient_kind"
+        options: [
+            { value: "linear", label: qsTr("Linear") },
+            { value: "radial", label: qsTr("Radial") }
+        ]
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: sec.side.fillKind === "gradient" && String(sec.side.sel.gradient_kind) !== "radial"
         label: qsTr("Angle")
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "gradient_angle"
-            unit: "°"
-            step: 15
-        }
+        dialog: sec.dialog
+        prop: "gradient_angle"
+        unit: "°"
+        step: 15
     }
     SidebarPairRow {
         visible: sec.side.fillKind === "gradient" && String(sec.side.sel.gradient_kind) === "radial"
@@ -113,14 +109,12 @@ SidebarSection {
             onClicked: sec.dialog.mediaFileAsked("fill")
         }
     }
-    SidebarRow {
+    SidebarChoiceRow {
         visible: sec.side.fillKind === "picture"
         label: qsTr("Fit")
-        SidebarChoice {
-            objectName: "sideFillPictureFit"
-            dialog: sec.dialog
-            prop: "fill_picture_fit"
-            options: sec.side.fits
-        }
+        controlName: "sideFillPictureFit"
+        dialog: sec.dialog
+        prop: "fill_picture_fit"
+        options: sec.side.fits
     }
 }

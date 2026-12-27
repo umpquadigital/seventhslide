@@ -54,14 +54,12 @@ SidebarSection {
             dialogTitle: qsTr("Upcoming lines color")
         }
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: sec.side.linkedText && !!sec.side.sel.show_upcoming
         label: qsTr("Upcoming lines size")
-        SidebarNumber {
-            objectName: "sideUpcomingSize"
-            dialog: sec.dialog
-            prop: "upcoming_font_size"
-        }
+        controlName: "sideUpcomingSize"
+        dialog: sec.dialog
+        prop: "upcoming_font_size"
     }
     SidebarRow {
         visible: sec.side.linkedText && !!sec.side.sel.show_upcoming
@@ -72,13 +70,11 @@ SidebarSection {
             prefix: "upcoming_"
         }
     }
-    SidebarRow {
+    SidebarToggleRow {
         visible: sec.side.linkedText
         label: qsTr("Chords over words")
-        SidebarToggle {
-            objectName: "sideCueChords"
-            dialog: sec.dialog
-            prop: "show_chords"
-        }
+        controlName: "sideCueChords"
+        dialog: sec.dialog
+        prop: "show_chords"
     }
 }

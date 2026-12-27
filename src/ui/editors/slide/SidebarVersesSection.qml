@@ -7,12 +7,10 @@ SidebarSection {
     visible: sec.dialog.selBinding === "bible_text"
     sectionId: "verses"
     title: qsTr("Verses")
-    SidebarRow {
+    SidebarToggleRow {
         label: qsTr("Verse numbers")
-        SidebarToggle {
-            dialog: sec.dialog
-            prop: "verse_numbers"
-        }
+        dialog: sec.dialog
+        prop: "verse_numbers"
     }
     SidebarRow {
         visible: !!sec.side.sel.verse_numbers
@@ -26,13 +24,11 @@ SidebarSection {
             onPicked: function (v) { sec.dialog.setProp("verse_font_family", v) }
         }
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: !!sec.side.sel.verse_numbers
         label: qsTr("Size")
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "verse_font_size"
-        }
+        dialog: sec.dialog
+        prop: "verse_font_size"
     }
     SidebarRow {
         visible: !!sec.side.sel.verse_numbers
@@ -53,36 +49,30 @@ SidebarSection {
             dialogTitle: qsTr("Citation color")
         }
     }
-    SidebarRow {
+    SidebarChoiceRow {
         visible: !!sec.side.sel.verse_numbers
         label: qsTr("Placing")
-        SidebarChoice {
-            dialog: sec.dialog
-            prop: "verse_valign"
-            options: [
-                { value: "super", label: qsTr("Raised") },
-                { value: "middle", label: qsTr("Middle") },
-                { value: "baseline", label: qsTr("Baseline") }
-            ]
-        }
+        dialog: sec.dialog
+        prop: "verse_valign"
+        options: [
+            { value: "super", label: qsTr("Raised") },
+            { value: "middle", label: qsTr("Middle") },
+            { value: "baseline", label: qsTr("Baseline") }
+        ]
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: !!sec.side.sel.verse_numbers
         label: qsTr("Gap")
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "verse_margin_right_pct"
-            unit: "%"
-            step: 5
-        }
+        dialog: sec.dialog
+        prop: "verse_margin_right_pct"
+        unit: "%"
+        step: 5
     }
-    SidebarRow {
+    SidebarToggleRow {
         label: qsTr("Run on verses")
-        SidebarToggle {
-            dialog: sec.dialog
-            from: "setting"
-            prop: "bible_fluid_verses"
-        }
+        dialog: sec.dialog
+        from: "setting"
+        prop: "bible_fluid_verses"
     }
     SidebarRow {
         visible: breaks.options.length > 1
@@ -93,16 +83,14 @@ SidebarSection {
             dialog: sec.dialog
         }
     }
-    SidebarRow {
+    SidebarChoiceRow {
         visible: breaks.mode === "output"
         label: qsTr("Output")
-        SidebarChoice {
-            objectName: "sideBibleBreaksOutput"
-            dialog: sec.dialog
-            from: "setting"
-            prop: "slide_breaks_from"
-            fieldWidth: 130
-            options: breaks.outputs
-        }
+        controlName: "sideBibleBreaksOutput"
+        dialog: sec.dialog
+        from: "setting"
+        prop: "slide_breaks_from"
+        fieldWidth: 130
+        options: breaks.outputs
     }
 }

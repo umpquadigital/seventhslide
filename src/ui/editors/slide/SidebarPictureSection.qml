@@ -7,13 +7,11 @@ SidebarSection {
     visible: sec.side.has && sec.side.type === "image" && sec.dialog.selSupports("fit")
     sectionId: "picture"
     title: qsTr("Picture")
-    SidebarRow {
+    SidebarChoiceRow {
         label: qsTr("Fit")
-        SidebarChoice {
-            dialog: sec.dialog
-            prop: "object_fit"
-            options: sec.side.fits
-        }
+        dialog: sec.dialog
+        prop: "object_fit"
+        options: sec.side.fits
     }
     SidebarRow {
         visible: sec.side.binding === "static"
@@ -42,19 +40,17 @@ SidebarSection {
         labels: ["T", "B"]
         percent: true
     }
-    SidebarRow {
+    SidebarChoiceRow {
         visible: sec.side.binding === "static"
         label: qsTr("Recolor")
-        SidebarChoice {
-            objectName: "sideRecolor"
-            dialog: sec.dialog
-            prop: "recolor"
-            options: [
-                { value: "none", label: qsTr("None") },
-                { value: "grayscale", label: qsTr("Grayscale") },
-                { value: "tint", label: qsTr("Tint") }
-            ]
-        }
+        controlName: "sideRecolor"
+        dialog: sec.dialog
+        prop: "recolor"
+        options: [
+            { value: "none", label: qsTr("None") },
+            { value: "grayscale", label: qsTr("Grayscale") },
+            { value: "tint", label: qsTr("Tint") }
+        ]
     }
     SidebarRow {
         visible: sec.side.binding === "static" && String(sec.side.sel.recolor) === "tint"
@@ -66,14 +62,12 @@ SidebarSection {
             dialogTitle: qsTr("Tint color")
         }
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: sec.side.binding === "static"
         label: qsTr("Transparency")
-        SidebarNumber {
-            objectName: "sidePictureTransparency"
-            dialog: sec.dialog
-            prop: "picture_transparency"
-            percent: true
-        }
+        controlName: "sidePictureTransparency"
+        dialog: sec.dialog
+        prop: "picture_transparency"
+        percent: true
     }
 }

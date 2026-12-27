@@ -16,42 +16,34 @@ SidebarSection {
             onClicked: sec.dialog.mediaFileAsked("video_file")
         }
     }
-    SidebarRow {
+    SidebarChoiceRow {
         label: qsTr("Fit")
-        SidebarChoice {
-            objectName: "sideVideoFit"
-            dialog: sec.dialog
-            prop: "object_fit"
-            options: sec.side.fits
-        }
+        controlName: "sideVideoFit"
+        dialog: sec.dialog
+        prop: "object_fit"
+        options: sec.side.fits
     }
-    SidebarRow {
+    SidebarChoiceRow {
         label: qsTr("Start")
-        SidebarChoice {
-            objectName: "sideVideoStart"
-            dialog: sec.dialog
-            prop: "video_start"
-            options: [
-                { value: "on_show", label: qsTr("On show") },
-                { value: "on_click", label: qsTr("On click") }
-            ]
-        }
+        controlName: "sideVideoStart"
+        dialog: sec.dialog
+        prop: "video_start"
+        options: [
+            { value: "on_show", label: qsTr("On show") },
+            { value: "on_click", label: qsTr("On click") }
+        ]
     }
-    SidebarRow {
+    SidebarToggleRow {
         label: qsTr("Loop")
-        SidebarToggle {
-            objectName: "sideVideoLoop"
-            dialog: sec.dialog
-            prop: "video_loop"
-        }
+        controlName: "sideVideoLoop"
+        dialog: sec.dialog
+        prop: "video_loop"
     }
-    SidebarRow {
+    SidebarToggleRow {
         label: qsTr("Mute")
-        SidebarToggle {
-            objectName: "sideVideoMute"
-            dialog: sec.dialog
-            prop: "video_mute"
-        }
+        controlName: "sideVideoMute"
+        dialog: sec.dialog
+        prop: "video_mute"
     }
     // Shown until it plays: on a click's wait, and in thumbnails.
     SidebarRow {
