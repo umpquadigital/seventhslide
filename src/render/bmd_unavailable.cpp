@@ -50,9 +50,8 @@ std::vector<BmdDeviceInfo> bmd_list_devices()
     return {};
 }
 
-std::vector<BmdDisplayModeInfo> bmd_list_display_modes(const QString& device_id)
+std::vector<BmdDisplayModeInfo> bmd_list_display_modes(const QString& /*device_id*/)
 {
-    Q_UNUSED(device_id);
     return {};
 }
 
@@ -63,11 +62,9 @@ std::vector<BmdDeviceInfo> bmd_list_input_devices()
 
 struct BmdReceiver::Impl {};
 
-BmdReceiver::BmdReceiver(QString device_name, FrameReady on_frame, audio::StreamSource& sound)
+BmdReceiver::BmdReceiver(QString /*device_name*/, FrameReady /*on_frame*/,
+                         audio::StreamSource& /*sound*/)
 {
-    Q_UNUSED(device_name);
-    Q_UNUSED(on_frame);
-    Q_UNUSED(sound);
 }
 
 BmdReceiver::~BmdReceiver() = default;
@@ -101,63 +98,34 @@ BmdSink::~BmdSink()
     stop();
 }
 
-void BmdSink::set_mode_key(QString key)
-{
-    Q_UNUSED(key);
-}
+void BmdSink::set_mode_key(QString /*key*/) {}
 
-void BmdSink::set_alpha_enabled(bool on)
-{
-    Q_UNUSED(on);
-}
+void BmdSink::set_alpha_enabled(bool /*on*/) {}
 
-void BmdSink::set_external_key(bool on)
-{
-    Q_UNUSED(on);
-}
+void BmdSink::set_external_key(bool /*on*/) {}
 
-void BmdSink::set_premultiplied_fill(bool on)
-{
-    Q_UNUSED(on);
-}
+void BmdSink::set_premultiplied_fill(bool /*on*/) {}
 
 OffscreenSink::Status BmdSink::status() const
 {
     return {};
 }
 
-void BmdSink::set_audio(audio::Mixer* mixer, std::string output_id, bool on)
-{
-    Q_UNUSED(mixer);
-    Q_UNUSED(output_id);
-    Q_UNUSED(on);
-}
+void BmdSink::set_audio(audio::Mixer* /*mixer*/, std::string /*output_id*/, bool /*on*/) {}
 
-void BmdSink::push(const float* frames, std::size_t count)
-{
-    Q_UNUSED(frames);
-    Q_UNUSED(count);
-}
+void BmdSink::push(const float* /*frames*/, std::size_t /*count*/) {}
 
-bool BmdSink::on_start(QSize size)
+bool BmdSink::on_start(QSize /*size*/)
 {
-    Q_UNUSED(size);
     set_last_error(bmd_missing_message());
     return false;
 }
 
 void BmdSink::on_stop() {}
 
-void BmdSink::deliver(const QImage& image, bool changed)
-{
-    Q_UNUSED(image);
-    Q_UNUSED(changed);
-}
+void BmdSink::deliver(const QImage& /*image*/, bool /*changed*/) {}
 
-void BmdSink::on_resize(QSize size)
-{
-    Q_UNUSED(size);
-}
+void BmdSink::on_resize(QSize /*size*/) {}
 
 QSize BmdSink::negotiate_size(QSize want) const
 {

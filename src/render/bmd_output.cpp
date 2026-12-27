@@ -340,9 +340,8 @@ void BmdSink::on_resize(QSize /*size*/)
     // rather than dropping the feed out from under a live audience.
 }
 
-bool BmdSink::on_start(QSize size)
+bool BmdSink::on_start(QSize /*size*/)
 {
-    Q_UNUSED(size);
     if (!bmd_runtime_available()) {
         set_last_error(bmd_missing_message());
         return false;
