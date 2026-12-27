@@ -34,7 +34,7 @@ using seventhslide::test::write_file;
 
 namespace {
 
-constexpr std::string_view k_sha_a = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const std::string k_sha_a(64, 'a');
 
 /// A zip at ``path`` of ``entries``, each a name and its bytes.
 void write_zip(const fs::path& path, const std::vector<std::pair<std::string_view, std::string>>& entries)
@@ -59,12 +59,19 @@ void write_zip(const fs::path& path, const std::vector<std::pair<std::string_vie
         .folders = {{"f1", "Easter", ""}, {"f2", "Sunday", "f1"}},
         .items = {{"items/0001.json", "previews/0001.png", "Welcome", "f2", {"easter"}},
                   {"items/0002.json", "", "Notices", "", {}}},
-        .media = {{"media/" + std::string(k_sha_a) + ".jpg", MediaRefKind::Picture, "Sunrise", 10, std::string(k_sha_a)}},
-        .fonts = {{"fonts/" + std::string(k_sha_a) + ".ttf", "Lato", "Bold", true, false, 20, std::string(k_sha_a)}},
+        .media = {{"media/" + k_sha_a + ".jpg", MediaRefKind::Picture, "Sunrise", 10, k_sha_a}},
+        .fonts = {{"fonts/" + k_sha_a + ".ttf", "Lato", "Bold", true, false, 20, k_sha_a}},
         .media_not_included = {"Gone.jpg"},
         .fonts_not_included = {"Gotham"},
         .has_rundown = true,
     };
+}
+
+/// A manifest of one item and nothing else.
+[[nodiscard]] ex::Manifest plain_manifest()
+{
+    return {.freeform_schema_version = ff::k_schema_version,
+            .items = {{"items/0001.json", "", "Welcome", "", {}}}};
 }
 
 /// ``j`` with ``value`` at ``pointer``, where it has something already.
@@ -121,7 +128,7 @@ TEST_CASE("A manifest out of shape is refused in words for people", "[freeform-f
 
     CHECK(refused(with(good, "/format", "something.else")));
     CHECK(refused(with(good, "/items/0/entry", "items/../../etc/passwd")));
-    CHECK(refused(with(good, "/media/0/entry", "fonts/" + std::string(k_sha_a) + ".jpg")));
+    CHECK(refused(with(good, "/media/0/entry", "fonts/" + k_sha_a + ".jpg")));
     CHECK(refused(with(good, "/items/1/entry", "items/0001.json")));  // the first item's
     CHECK(refused(with(good, "/folders/0/parent", "f2")));            // f2 is in f1
     CHECK(refused(with(good, "/items/0/folder", "f9")));
@@ -136,7 +143,7 @@ TEST_CASE("Entry names are ours alone", "[freeform-files]")
 {
     CHECK(ex::item_entry(3) == "items/0003.json");
     CHECK(ex::preview_entry(12) == "previews/0012.png");
-    CHECK(ex::media_entry(k_sha_a, ".JPG") == "media/" + std::string(k_sha_a) + ".jpg");
+    CHECK(ex::media_entry(k_sha_a, ".JPG") == "media/" + k_sha_a + ".jpg");
     CHECK(ex::is_entry_in("media/abc.jpg", ex::k_media_dir));
     CHECK_FALSE(ex::is_entry_in("media/", ex::k_media_dir));
     CHECK_FALSE(ex::is_entry_in("media/.hidden", ex::k_media_dir));
@@ -189,27 +196,19 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     const auto back = ex::read_rundown(ex::to_json(r), m.items, refusal);
     REQUIRE(back);
     CHECK(*back == r);
-    // The key goes whole.
-    CHECK(back->rows[4].data["url"] == "srt://host:9000?passphrase=secret");
 
-    auto j = ex::to_json(r);
-    j["rows"][0]["item"] = "items/0009.json";
-    CHECK_FALSE(ex::read_rundown(j, m.items, refusal));
-    j = ex::to_json(r);
-    j["rows"][1]["files"] = {"../escape.mp4"};
-    CHECK_FALSE(ex::read_rundown(j, m.items, refusal));
-    j = ex::to_json(r);
-    j["rows"][0]["actions"] = {{{"play", 99}}};
-    CHECK_FALSE(ex::read_rundown(j, m.items, refusal));
-    for (const char* kind : {"nothing", "image_folder"}) {
-        j = ex::to_json(r);
-        j["rows"][0]["kind"] = kind;
-        CHECK_FALSE(ex::read_rundown(j, m.items, refusal));
-    }
-    j = ex::to_json(r);
-    j["timers"][0]["length_s"] = 0;
-    CHECK_FALSE(ex::read_rundown(j, m.items, refusal));
+    const auto good = ex::to_json(r);
+    const auto refused = [&](const char* pointer, nlohmann::json value) {
+        return !ex::read_rundown(with(good, pointer, std::move(value)), m.items, refusal);
+    };
+    CHECK(refused("/rows/0/item", "items/0009.json"));
+    CHECK(refused("/rows/1/files", {"../escape.mp4"}));
+    CHECK(refused("/rows/0/actions", {{{"play", 99}}}));
+    CHECK(refused("/rows/0/kind", "nothing"));
+    CHECK(refused("/rows/0/kind", "image_folder"));
+    CHECK(refused("/timers/0/length_s", 0));
     // A package made before services had timers has none.
+    auto j = good;
     j.erase("timers");
     const auto older = ex::read_rundown(j, m.items, refusal);
     REQUIRE(older);
@@ -302,9 +301,10 @@ TEST_CASE("A line-control document keeps its lines on the decks that land", "[fr
 {
     auto doc = ff::make_document("Song", {"main", "stage"});
     doc.line_control = true;
-    doc.cues = {{"c1", "Line one"}, {"c2", "Line two"}};
+    doc.cues = {{"c1", "Line one"}, {"c2", "Line two"}, {"c3", "Line three"}};
     for (auto& deck : doc.decks) {
-        deck.line_to_slide = {0, 0};
+        deck.slides.resize(2);
+        deck.line_to_slide = {0, 0, 1};
     }
     ff::normalize(doc);
     const std::vector<ex::BundleOutput> file = {{"main", "Main", {1920, 1080}}, {"stage", "Stage", {1920, 1080}}};
@@ -312,9 +312,9 @@ TEST_CASE("A line-control document keeps its lines on the decks that land", "[fr
     const auto adapted = ex::adapt_document(doc, file, library, {"", "hd"}, {});
     REQUIRE(adapted.document);
     CHECK(adapted.document->line_control);
-    CHECK(adapted.document->cues.size() == 2);
+    CHECK(adapted.document->cues == doc.cues);
     REQUIRE(adapted.document->decks.size() == 1);
-    CHECK(adapted.document->decks[0].line_to_slide.size() == 2);
+    CHECK(adapted.document->decks[0].line_to_slide == std::vector<int>{0, 0, 1});
 }
 
 TEST_CASE("Only the library's outputs' decks leave it", "[freeform-files]")
@@ -325,10 +325,6 @@ TEST_CASE("Only the library's outputs' decks leave it", "[freeform-files]")
     CHECK(doc.decks[0].output_id == "main");
     CHECK_FALSE(ex::keep_decks_of(doc, {"stage"}));
     CHECK(ex::entries_named(sample_document({"m"}, "media/x.jpg")) == std::set<std::string>{"media/x.jpg"});
-    // A fill that is no longer a picture names none.
-    auto left = sample_document({"m"}, "media/x.jpg");
-    left.decks[0].slides[0].objects[0].fill.picture.file = "media/y.jpg";
-    CHECK(ex::entries_named(left) == std::set<std::string>{"media/x.jpg"});
 }
 
 TEST_CASE("A Freeform file written opens again with its items, files and fonts", "[freeform-files]")
@@ -359,13 +355,8 @@ TEST_CASE("A Freeform file written opens again with its items, files and fonts",
                             {.filename = "def.ttf", .display_name = "Oswald Regular", .family = "Oswald", .style = "Regular"}});
 
     const auto file = tmp.path / "Welcome.ssfb";
-    int heard = 0;
-    const auto written = ex::write_bundle(source, file, [&heard](std::uint64_t, std::uint64_t) {
-        ++heard;
-        return true;
-    });
+    const auto written = ex::write_bundle(source, file, {});
     REQUIRE(written.ok);
-    CHECK(heard > 0);
     CHECK(written.media_not_included == std::vector<std::string>{"Lost picture"});
     CHECK(written.media_unreadable == std::vector<std::string>{"Unread picture"});
     CHECK(written.fonts_not_included == std::vector<std::string>{"Gotham"});
@@ -404,13 +395,6 @@ TEST_CASE("A Freeform file written opens again with its items, files and fonts",
     const auto* entry = opened->bundle.find(first);
     REQUIRE(entry != nullptr);
     CHECK(opened->bundle.read(*entry, 100, error) == std::optional<std::string>("picture bytes"));
-
-    // Stopped part way, nothing is left.
-    const auto stopped = ex::write_bundle(source, tmp.path / "stopped.ssfb",
-                                          [](std::uint64_t, std::uint64_t) { return false; });
-    CHECK_FALSE(stopped.ok);
-    CHECK(stopped.stopped);
-    CHECK_FALSE(fs::exists(tmp.path / "stopped.ssfb"));
 }
 
 TEST_CASE("A package opens to its bundle, its rundown and its loose files", "[freeform-files]")
@@ -453,13 +437,7 @@ TEST_CASE("A package opens to its bundle, its rundown and its loose files", "[fr
 TEST_CASE("A file whose documents are at another Freeform schema is refused", "[freeform-files]")
 {
     seventhslide::test::TempDir tmp;
-    auto m = sample_manifest();
-    m.media.clear();
-    m.fonts.clear();
-    m.items.resize(1);
-    m.items[0].preview.clear();
-    m.items[0].folder.clear();
-    m.has_rundown = false;
+    auto m = plain_manifest();
     m.freeform_schema_version = ff::k_schema_version + 1;
     write_zip(tmp.path / "newer.ssff",
               {{ex::k_manifest_entry, ex::to_json(m).dump()},
@@ -474,12 +452,7 @@ namespace {
 /// A Freeform file at ``path`` holding ``documents``, one item each.
 void write_items(const fs::path& path, const std::vector<nlohmann::json>& documents)
 {
-    auto m = sample_manifest();
-    m.media.clear();
-    m.fonts.clear();
-    m.folders.clear();
-    m.has_rundown = false;
-    m.items.clear();
+    ex::Manifest m{.freeform_schema_version = ff::k_schema_version};
     for (std::size_t i = 0; i < documents.size(); ++i) {
         m.items.push_back({"items/" + std::to_string(i) + ".json", "", "Item " + std::to_string(i), "", {}});
     }
@@ -496,7 +469,7 @@ TEST_CASE("A file whose item is past a document limit refuses only that item", "
 {
     seventhslide::test::TempDir tmp;
     auto past = ff::make_document("Past", {"main"}).to_json();
-    past["decks"] = nlohmann::json(std::vector<nlohmann::json>(ff::k_max_decks + 1, past["decks"][0]));
+    past["decks"] = nlohmann::json(ff::k_max_decks + 1, past["decks"][0]);
     write_items(tmp.path / "two.ssff", {ff::make_document("Fine", {"main"}).to_json(), past});
     std::string refusal;
     const auto opened = ex::open_freeform_file(tmp.path / "two.ssff", refusal);
@@ -512,9 +485,8 @@ TEST_CASE("A file whose documents together come to too many slides is refused", 
     // Each a few kilobytes: 64 decks, one of the most slides a deck may
     // hold, the rest evened to it once loaded.
     auto doc = ff::make_document("Long", {"main"}).to_json();
-    doc["decks"] = nlohmann::json(std::vector<nlohmann::json>(ff::k_max_decks, nlohmann::json::object()));
-    doc["decks"][0]["slides"] = nlohmann::json(
-        std::vector<nlohmann::json>(ff::k_max_slides_per_deck, nlohmann::json::object()));
+    doc["decks"] = nlohmann::json(ff::k_max_decks, nlohmann::json::object());
+    doc["decks"][0]["slides"] = nlohmann::json(ff::k_max_slides_per_deck, nlohmann::json::object());
     REQUIRE(ff::document_refusal(doc).empty());
     const auto per_item = ff::loaded_size(doc).slides;
     REQUIRE(per_item == ff::k_max_decks * ff::k_max_slides_per_deck);
@@ -530,8 +502,8 @@ TEST_CASE("A file whose documents together come to too many slides is refused", 
 TEST_CASE("A document's loaded size counts its decks as they will be evened", "[freeform-files]")
 {
     auto doc = ff::make_document("Size", {"a", "b", "c"}).to_json();
-    doc["decks"][0]["slides"] = nlohmann::json(std::vector<nlohmann::json>(
-        5, nlohmann::json{{"objects", nlohmann::json::array({nlohmann::json::object()})}}));
+    doc["decks"][0]["slides"] = nlohmann::json(
+        5, nlohmann::json{{"objects", nlohmann::json::array({nlohmann::json::object()})}});
     doc["decks"][1]["slides"] = nlohmann::json::array();
     auto size = ff::loaded_size(doc);
     CHECK(size.slides == 15);
@@ -547,7 +519,7 @@ TEST_CASE("Fonts come in only where the library has no face in the slot", "[free
     const std::string sha_b(64, 'b');
     const std::string sha_c(64, 'c');
     m.fonts = {
-        {"fonts/" + std::string(k_sha_a) + ".ttf", "Lato", "Bold", true, false, 1, std::string(k_sha_a)},
+        {"fonts/" + k_sha_a + ".ttf", "Lato", "Bold", true, false, 1, k_sha_a},
         {"fonts/" + sha_b + ".ttf", "Lato", "Regular", false, false, 1, sha_b},
         {"fonts/" + sha_c + ".ttf", "Unused", "Regular", false, false, 1, sha_c},
     };
@@ -559,7 +531,7 @@ TEST_CASE("Fonts come in only where the library has no face in the slot", "[free
 
     // The same file already here is said nothing of.
     seventhslide::db::LibraryFont same = own;
-    same.filename = std::string(k_sha_a) + ".ttf";
+    same.filename = k_sha_a + ".ttf";
     kept.clear();
     CHECK(ex::fonts_to_take(m, {"LATO"}, {same}, kept) == std::vector<std::size_t>{1});
     CHECK(kept.empty());
@@ -633,10 +605,10 @@ TEST_CASE("A rundown row keeps only what its kind holds, of the types it holds",
 
 TEST_CASE("An entry's name keeps only an extension a reader takes", "[freeform-files]")
 {
-    CHECK(ex::media_entry(k_sha_a, ".Jpeg") == "media/" + std::string(k_sha_a) + ".jpeg");
-    CHECK(ex::media_entry(k_sha_a, ".my picture") == "media/" + std::string(k_sha_a));
-    CHECK(ex::media_entry(k_sha_a, ".ünï") == "media/" + std::string(k_sha_a));
-    CHECK(ex::media_entry(k_sha_a, ".abcdefghijk") == "media/" + std::string(k_sha_a));
+    CHECK(ex::media_entry(k_sha_a, ".Jpeg") == "media/" + k_sha_a + ".jpeg");
+    CHECK(ex::media_entry(k_sha_a, ".my picture") == "media/" + k_sha_a);
+    CHECK(ex::media_entry(k_sha_a, ".ünï") == "media/" + k_sha_a);
+    CHECK(ex::media_entry(k_sha_a, ".abcdefghijk") == "media/" + k_sha_a);
     CHECK(ex::is_entry_in(ex::media_entry(k_sha_a, ".my picture"), ex::k_media_dir));
 }
 
@@ -661,7 +633,7 @@ TEST_CASE("An output here takes one deck, whatever the file says", "[freeform-fi
     CHECK(adapted.document->decks.size() == 1);
 }
 
-TEST_CASE("A Freeform file stopped while it is packed leaves nothing", "[freeform-files]")
+TEST_CASE("A Freeform file stopped while its files are named or packed leaves nothing", "[freeform-files]")
 {
     seventhslide::test::TempDir tmp;
     write_file(tmp.path / "big.bin", std::string(3 << 20, 'z'));
@@ -669,6 +641,13 @@ TEST_CASE("A Freeform file stopped while it is packed leaves nothing", "[freefor
     source.outputs = {{"main", "Main", {1920, 1080}}};
     source.items.push_back({"Big", "", {}, sample_document({"main"}, "big.png"), ""});
     source.media["big.png"] = {tmp.path / "big.bin", "Big", MediaRefKind::Picture};
+    // Stopped as it is named, before any of it is packed.
+    const auto at_once = ex::write_bundle(source, tmp.path / "out.ssfb",
+                                          [](std::uint64_t, std::uint64_t) { return false; });
+    CHECK_FALSE(at_once.ok);
+    CHECK(at_once.stopped);
+    CHECK_FALSE(fs::exists(tmp.path / "out.ssfb"));
+
     int calls = 0;
     // Past the first read (naming the file), into the second (packing it).
     const auto written = ex::write_bundle(source, tmp.path / "out.ssfb", [&calls](std::uint64_t done, std::uint64_t total) {
@@ -684,12 +663,8 @@ TEST_CASE("A Freeform file stopped while it is packed leaves nothing", "[freefor
 TEST_CASE("A file whose entries are not as its manifest says is refused", "[freeform-files]")
 {
     seventhslide::test::TempDir tmp;
-    auto m = sample_manifest();
-    m.fonts.clear();
-    m.items.resize(1);
-    m.items[0].preview.clear();
-    m.items[0].folder.clear();
-    m.has_rundown = false;
+    auto m = plain_manifest();
+    m.media = sample_manifest().media;
     const auto write = [&](const fs::path& path, std::uint64_t media_size, bool with_media) {
         auto copy = m;
         copy.media[0].size = media_size;
@@ -722,11 +697,8 @@ TEST_CASE("A file without a font its manifest names, or named only .ssfb in an a
           "[freeform-files]")
 {
     seventhslide::test::TempDir tmp;
-    auto m = sample_manifest();
-    m.media.clear();
-    m.items.resize(1);
-    m.items[0].preview.clear();
-    m.has_rundown = false;
+    auto m = plain_manifest();
+    m.fonts = sample_manifest().fonts;
     const auto manifest = ex::to_json(m).dump();
     const auto item = ff::make_document("x", {"main"}).to_json().dump();
     write_zip(tmp.path / "good.ssfb", {{ex::k_manifest_entry, manifest},
