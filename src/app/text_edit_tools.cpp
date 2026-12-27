@@ -60,20 +60,6 @@ QTextDocument* qml_text_document(QObject* edit)
     return {edit->property("selectionStart").toInt(), edit->property("selectionEnd").toInt()};
 }
 
-void layout_verse_edit(QObject* edit)
-{
-    QTextDocument* doc = qml_text_document(edit);
-    if (!doc) {
-        return;
-    }
-    const qreal w = edit->property("width").toReal()
-                    - edit->property("leftPadding").toReal()
-                    - edit->property("rightPadding").toReal();
-    const int pos = edit->property("cursorPosition").toInt();
-    apply_verse_editor_spacing(doc, w);
-    edit->setProperty("cursorPosition", pos);
-}
-
 }  // namespace
 
 void apply_text_edit_line_height(QTextDocument* doc, qreal css_factor, qreal fallback_pixel_size)
@@ -166,7 +152,7 @@ void VerseEditor::load(QObject* edit, const QString& markup, const QString& brea
         return;
     }
     load_verse_document(doc, markup, break_label);
-    layout_verse_edit(edit);
+    applySpacing(edit);
     edit->setProperty("cursorPosition", 0);
 }
 
@@ -202,7 +188,7 @@ void VerseEditor::insertBreak(QObject* edit, const QString& break_label) const
         return;
     }
     insert_verse_break(doc, edit->property("cursorPosition").toInt(), break_label);
-    layout_verse_edit(edit);
+    applySpacing(edit);
 }
 
 void VerseEditor::insertPlain(QObject* edit, const QString& text) const
@@ -223,12 +209,21 @@ void VerseEditor::setChord(QObject* edit, const QString& chord) const
     }
     const auto [start, end] = selection_range(edit);
     set_verse_chord(doc, start, end, chord);
-    layout_verse_edit(edit);
+    applySpacing(edit);
 }
 
 void VerseEditor::applySpacing(QObject* edit) const
 {
-    layout_verse_edit(edit);
+    QTextDocument* doc = qml_text_document(edit);
+    if (!doc) {
+        return;
+    }
+    const qreal w = edit->property("width").toReal()
+                    - edit->property("leftPadding").toReal()
+                    - edit->property("rightPadding").toReal();
+    const int pos = edit->property("cursorPosition").toInt();
+    apply_verse_editor_spacing(doc, w);
+    edit->setProperty("cursorPosition", pos);
 }
 
 bool VerseEditor::inBreak(QObject* edit) const
@@ -247,9 +242,7 @@ void VerseEditor::selectBreak(QObject* edit) const
     if (!doc) {
         return;
     }
-    int start = 0;
-    int end = 0;
-    verse_break_selection(doc, edit->property("cursorPosition").toInt(), start, end);
+    const auto [start, end] = verse_break_selection(doc, edit->property("cursorPosition").toInt());
     if (start == end) {
         return;
     }
@@ -263,7 +256,7 @@ void VerseEditor::deleteBreak(QObject* edit) const
         return;
     }
     delete_verse_break_at(doc, edit->property("cursorPosition").toInt());
-    layout_verse_edit(edit);
+    applySpacing(edit);
 }
 
 void VerseEditor::placeCursorAfterBreak(QObject* edit) const

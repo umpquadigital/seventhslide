@@ -28,16 +28,10 @@ namespace {
 
 constexpr int k_chord_prop = QTextFormat::UserProperty + 81;
 constexpr int k_break_prop = QTextFormat::UserProperty + 82;
-// A run's text style rides its char format, one property per field of
-// model::TextStyle the markup stores, and a line's own settings ride its block
+// A run's text style rides its char format and a line's own settings its block
 // format, so loading a verse and writing it back loses none of its markup.
-constexpr int k_size_pct_prop = QTextFormat::UserProperty + 83;
-constexpr int k_color_prop = QTextFormat::UserProperty + 84;
-constexpr int k_font_family_prop = QTextFormat::UserProperty + 85;
-constexpr int k_rise_pct_prop = QTextFormat::UserProperty + 86;
-constexpr int k_gap_pct_prop = QTextFormat::UserProperty + 87;
-constexpr int k_gap_space_prop = QTextFormat::UserProperty + 88;
-constexpr int k_line_format_prop = QTextFormat::UserProperty + 89;
+constexpr int k_style_prop = QTextFormat::UserProperty + 83;
+constexpr int k_line_format_prop = QTextFormat::UserProperty + 84;
 const QChar k_empty_chord_holder(0x200B);
 const QColor k_lyric_fg(0xd4, 0xd4, 0xd4);
 const QColor k_break_bg(36, 32, 24);
@@ -107,54 +101,39 @@ constexpr qreal k_line_height = 118.0;
 
 [[nodiscard]] model::TextStyle style_from_format(const QTextCharFormat& fmt)
 {
-    model::TextStyle st;
+    const QVariant kept = fmt.property(k_style_prop);
+    auto st = kept.value<model::TextStyle>();
     st.bold = fmt.fontWeight() >= QFont::Bold;
     st.italic = fmt.fontItalic();
     st.underline = fmt.fontUnderline();
-    if (fmt.hasProperty(k_size_pct_prop)) {
-        st.size_pct = fmt.intProperty(k_size_pct_prop);
-    }
-    st.color = fmt.stringProperty(k_color_prop).toStdString();
-    st.font_family = fmt.stringProperty(k_font_family_prop).toStdString();
-    st.baseline_rise_pct = fmt.intProperty(k_rise_pct_prop);
-    st.margin_right_pct = fmt.intProperty(k_gap_pct_prop);
-    st.margin_for_space = fmt.boolProperty(k_gap_space_prop);
     return st;
 }
 
-[[nodiscard]] QTextCharFormat format_from_style(const model::TextStyle& st, const QTextCharFormat& base)
+[[nodiscard]] QTextCharFormat format_from_style(model::TextStyle st, const QTextCharFormat& base)
 {
     QTextCharFormat fmt = base;
     fmt.setFontWeight(st.bold ? QFont::Bold : QFont::Normal);
     fmt.setFontItalic(st.italic);
     fmt.setFontUnderline(st.underline);
     if (st.size_pct != 100) {
-        fmt.setProperty(k_size_pct_prop, st.size_pct);
         const qreal pts = base.fontPointSize() > 0 ? base.fontPointSize() : 12.0;
         fmt.setFontPointSize(std::max(8.0, pts * static_cast<qreal>(st.size_pct) / 100.0));
     }
-    if (!st.color.empty()) {
-        const QString color = QString::fromStdString(st.color);
-        fmt.setProperty(k_color_prop, color);
-        QColor parsed(color);
-        if (parsed.isValid()) {
-            fmt.setForeground(parsed);
-        }
+    if (const QColor color(QString::fromStdString(st.color)); color.isValid()) {
+        fmt.setForeground(color);
     }
-    // Carried for the markup, not drawn: a font is drawn only by its painted
-    // name (session.fonts), and a raise, a gap or a paragraph's settings have
-    // no faithful look in the editor's text.
-    if (!st.font_family.empty()) {
-        fmt.setProperty(k_font_family_prop, QString::fromStdString(st.font_family));
-    }
-    if (st.baseline_rise_pct != 0) {
-        fmt.setProperty(k_rise_pct_prop, st.baseline_rise_pct);
-    }
-    if (st.margin_right_pct != 0) {
-        fmt.setProperty(k_gap_pct_prop, st.margin_right_pct);
-    }
-    if (st.margin_for_space) {
-        fmt.setProperty(k_gap_space_prop, true);
+    // The rest is carried for the markup, not drawn: a font is drawn only by
+    // its painted name (session.fonts), and a raise, a gap or a paragraph's
+    // settings have no faithful look in the editor's text.
+    // Bold, italic and underline are the font's, and the line's settings the
+    // block's: left in, they would part runs that look alike, and a chord over
+    // them would be marked more than once.
+    st.bold = false;
+    st.italic = false;
+    st.underline = false;
+    st.line = {};
+    if (st != model::TextStyle{}) {
+        fmt.setProperty(k_style_prop, QVariant::fromValue(st));
     }
     return fmt;
 }
@@ -162,25 +141,17 @@ constexpr qreal k_line_height = 118.0;
 /// The block's own paragraph settings (a line's leading ``<p=...>``).
 [[nodiscard]] model::LineFormat line_format_of(const QTextBlock& block)
 {
-    const QTextBlockFormat bf = block.blockFormat();
-    if (!bf.hasProperty(k_line_format_prop)) {
-        return {};
-    }
-    return model::parse_line_format(bf.stringProperty(k_line_format_prop).toStdString())
-        .value_or(model::LineFormat{});
+    const QVariant kept = block.blockFormat().property(k_line_format_prop);
+    return kept.value<model::LineFormat>();
 }
 
-/// Give the cursor's block ``format`` as its own paragraph settings, or none.
-/// A new block takes the format of the one it was split from, so every block
-/// that is given a line of its own is set here.
+/// Give the cursor's block ``format`` as its own paragraph settings. A new
+/// block takes the format of the one it was split from, so every block that is
+/// given a line of its own is set here.
 void set_line_format(QTextCursor& cursor, const model::LineFormat& format)
 {
     QTextBlockFormat bf = cursor.blockFormat();
-    if (format.any()) {
-        bf.setProperty(k_line_format_prop, QString::fromStdString(model::format_line_format(format)));
-    } else {
-        bf.clearProperty(k_line_format_prop);
-    }
+    bf.setProperty(k_line_format_prop, QVariant::fromValue(format));
     cursor.setBlockFormat(bf);
 }
 
@@ -384,12 +355,13 @@ void take_break_out(QTextCursor& cursor, const QTextBlock& block)
     return false;
 }
 
-/// Each fragment of ``doc`` that overlaps ``start`` .. ``end`` (start <= end),
-/// skipping slide-break blocks. A fragment that only touches an end is
-/// outside. ``visit`` returns false to stop.
-template <class Visit>
-void for_each_fragment(const QTextDocument* doc, int start, int end, Visit visit)
+/// Whether every run of words in ``start`` .. ``end`` (start <= end) has
+/// ``tag`` on, slide breaks aside; nothing for a range with no words. A run
+/// that only touches an end is outside.
+[[nodiscard]] std::optional<bool> range_has_format(const QTextDocument* doc, int start, int end,
+                                                   const QString& tag)
 {
+    std::optional<bool> on;
     QTextBlock block = doc->findBlock(start);
     while (block.isValid() && block.position() < end) {
         if (!is_break_block(block)) {
@@ -400,13 +372,15 @@ void for_each_fragment(const QTextDocument* doc, int start, int end, Visit visit
                 if (fe <= start || fs >= end) {
                     continue;
                 }
-                if (!visit(frag)) {
-                    return;
+                on = format_on(frag.charFormat(), tag);
+                if (!*on) {
+                    return on;
                 }
             }
         }
         block = block.next();
     }
+    return on;
 }
 
 void expand_to_word(const QTextDocument* doc, int pos, int& start, int& end)
@@ -440,45 +414,43 @@ void trim_range(const QTextDocument* doc, int& start, int& end)
     }
 }
 
+/// The chord of the character at ``at``; empty where there is none.
+[[nodiscard]] QString chord_on(const QTextDocument* doc, int at)
+{
+    const QTextBlock block = doc->findBlock(at);
+    for (auto it = block.begin(); !it.atEnd(); ++it) {
+        if (it.fragment().contains(at)) {
+            return chord_of(it.fragment().charFormat());
+        }
+    }
+    return {};
+}
+
 /// Where a chord on the words round ``start`` to ``end`` stops: past ``end``
 /// when it is on all of them, else ``end``.
 [[nodiscard]] int chord_end_past(const QTextDocument* doc, int start, int end)
 {
-    const auto chord_on = [doc](int at) {
-        const QTextBlock block = doc->findBlock(at);
-        for (auto it = block.begin(); !it.atEnd(); ++it) {
-            const QTextFragment frag = it.fragment();
-            if (at >= frag.position() && at < frag.position() + frag.length()) {
-                return doc->characterAt(at) == k_empty_chord_holder ? QString() : chord_of(frag.charFormat());
-            }
-        }
-        return QString();
+    const auto word_chord = [doc](int at) {
+        return doc->characterAt(at) == k_empty_chord_holder ? QString() : chord_on(doc, at);
     };
-    const QString chord = start > 0 ? chord_on(start - 1) : QString();
+    const QString chord = start > 0 ? word_chord(start - 1) : QString();
     if (chord.isEmpty()) {
         return end;
     }
     int at = start;
-    while (chord_on(at) == chord) {
+    while (word_chord(at) == chord) {
         ++at;
     }
     return std::max(at, end);
 }
 
-/// The empty-chord holder a cursor at ``pos`` in ``block`` is on, else the
-/// one just before it; -1 when neither is. Matches ``verse_chord_at``.
-[[nodiscard]] int chord_holder_at(const QTextDocument* doc, const QTextBlock& block, int pos)
+/// The empty-chord holder a cursor at ``pos`` is on, else the one just before
+/// it; -1 when neither is.
+[[nodiscard]] int chord_holder_at(const QTextDocument* doc, int pos)
 {
     for (const int at : {pos, pos - 1}) {
-        if (doc->characterAt(at) != k_empty_chord_holder) {
-            continue;
-        }
-        for (auto it = block.begin(); !it.atEnd(); ++it) {
-            const QTextFragment frag = it.fragment();
-            if (at >= frag.position() && at < frag.position() + frag.length()
-                && !chord_of(frag.charFormat()).isEmpty()) {
-                return at;
-            }
+        if (doc->characterAt(at) == k_empty_chord_holder && !chord_on(doc, at).isEmpty()) {
+            return at;
         }
     }
     return -1;
@@ -545,15 +517,11 @@ QString verse_document_markup(const QTextDocument* doc)
     if (!doc) {
         return {};
     }
-    QString out;
-    bool first = true;
+    QStringList lines;
     for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
-        if (!first) {
-            out += QLatin1Char('\n');
-        }
-        first = false;
-        out += serialize_block(block);
+        lines.push_back(serialize_block(block));
     }
+    QString out = lines.join(QLatin1Char('\n'));
     while (out.endsWith(QLatin1Char('\n'))) {
         out.chop(1);
     }
@@ -562,24 +530,17 @@ QString verse_document_markup(const QTextDocument* doc)
 
 void toggle_verse_format(QTextDocument* doc, int start, int end, const QString& tag)
 {
-    if (tag.isEmpty() || start == end) {
+    if (start == end) {
         return;
     }
     if (end < start) {
         std::swap(start, end);
     }
-    bool all_on = true;
-    bool any = false;
-    // One fragment that is off decides it: the range turns on.
-    for_each_fragment(doc, start, end, [&](const QTextFragment& frag) {
-        any = true;
-        all_on = format_on(frag.charFormat(), tag);
-        return all_on;
-    });
-    if (!any) {
+    const auto all_on = range_has_format(doc, start, end, tag);
+    if (!all_on.has_value()) {
         return;
     }
-    const bool on = !all_on;
+    const bool on = !*all_on;
     QTextCursor cursor(doc);
     cursor.setPosition(start);
     cursor.setPosition(end, QTextCursor::KeepAnchor);
@@ -598,9 +559,6 @@ void toggle_verse_format(QTextDocument* doc, int start, int end, const QString& 
 
 bool verse_has_format(const QTextDocument* doc, int start, int end, const QString& tag)
 {
-    if (tag.isEmpty()) {
-        return false;
-    }
     if (end < start) {
         std::swap(start, end);
     }
@@ -613,18 +571,12 @@ bool verse_has_format(const QTextDocument* doc, int start, int end, const QStrin
         cursor.setPosition(start);
         return format_on(cursor.charFormat(), tag);
     }
-    // Off too for a range with no words in it.
-    bool on = false;
-    for_each_fragment(doc, start, end, [&](const QTextFragment& frag) {
-        on = format_on(frag.charFormat(), tag);
-        return on;
-    });
-    return on;
+    return range_has_format(doc, start, end, tag).value_or(false);
 }
 
 void insert_verse_break(QTextDocument* doc, int pos, const QString& break_label)
 {
-    pos = std::clamp(pos, 0, doc->characterCount() > 0 ? doc->characterCount() - 1 : 0);
+    pos = std::clamp(pos, 0, doc->characterCount() - 1);
 
     QTextCursor cursor(doc);
     cursor.setPosition(pos);
@@ -634,36 +586,28 @@ void insert_verse_break(QTextDocument* doc, int pos, const QString& break_label)
     QTextCursor rest(cursor);
     rest.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
     const QTextDocumentFragment remainder = rest.selection();
-    const bool had_remainder = rest.hasSelection();
     rest.removeSelectedText();
 
     if (cursor.positionInBlock() > 0) {
         cursor.insertBlock();
-        clear_break_format(cursor);
     }
-
-    cursor.movePosition(QTextCursor::StartOfBlock);
-    cursor.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
-    cursor.removeSelectedText();
     apply_break_to_block(cursor, break_label);
 
     // Only split a following block when this line had leftover text. An extra
     // empty block after the break shows as a blank line that backspace then
     // treats as deleting the slide break itself.
-    if (had_remainder) {
-        cursor.movePosition(QTextCursor::EndOfBlock);
+    if (!remainder.isEmpty()) {
         cursor.insertBlock();
         clear_break_format(cursor);
         set_line_format(cursor, format);
         cursor.insertFragment(remainder);
-        cursor.setPosition(cursor.block().position());
     }
     cursor.endEditBlock();
 }
 
 int insert_verse_plain_text(QTextDocument* doc, int start, int end, const QString& text)
 {
-    const int last = std::max(0, doc->characterCount() - 1);
+    const int last = doc->characterCount() - 1;
     start = std::clamp(start, 0, last);
     end = std::clamp(end, 0, last);
     if (end < start) {
@@ -728,9 +672,9 @@ void set_verse_chord(QTextDocument* doc, int start, int end, const QString& chor
         if (!block.isValid() || is_break_block(block)) {
             return;
         }
-        // A cursor at a chord with no word (a holder) changes that chord,
-        // the one the chord field shows; clearing it removes the holder.
-        const int holder = chord_holder_at(doc, block, start);
+        // A cursor at a chord with no word (a holder) changes that chord;
+        // clearing it removes the holder.
+        const int holder = chord_holder_at(doc, start);
         if (holder >= 0) {
             QTextCursor cursor(doc);
             cursor.setPosition(holder);
@@ -902,16 +846,13 @@ int place_after_verse_break(QTextDocument* doc, int pos)
     return cursor.position();
 }
 
-void verse_break_selection(const QTextDocument* doc, int pos, int& start, int& end)
+std::pair<int, int> verse_break_selection(const QTextDocument* doc, int pos)
 {
-    start = pos;
-    end = pos;
     const QTextBlock block = doc->findBlock(pos);
     if (!is_break_block(block)) {
-        return;
+        return {pos, pos};
     }
-    start = block.position();
-    end = start + std::max(0, block.length() - 1);
+    return {block.position(), block.position() + block.length() - 1};
 }
 
 QString verse_chord_at(const QTextDocument* doc, int pos)
@@ -920,18 +861,9 @@ QString verse_chord_at(const QTextDocument* doc, int pos)
     if (!block.isValid() || is_break_block(block)) {
         return {};
     }
-    for (auto it = block.begin(); !it.atEnd(); ++it) {
-        const QTextFragment frag = it.fragment();
-        const int fs = frag.position();
-        const int fe = fs + frag.length();
-        if (pos >= fs && pos < fe) {
-            return chord_of(frag.charFormat());
-        }
-        if (pos == fe) {
-            const QString c = chord_of(frag.charFormat());
-            if (!c.isEmpty()) {
-                return c;
-            }
+    for (const int at : {pos - 1, pos}) {
+        if (const QString chord = chord_on(doc, at); !chord.isEmpty()) {
+            return chord;
         }
     }
     QTextCursor cursor(const_cast<QTextDocument*>(doc));

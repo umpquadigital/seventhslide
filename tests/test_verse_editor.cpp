@@ -292,6 +292,15 @@ TEST_CASE("A chord set on a word leaves the word's formatting as it was", "[app]
     REQUIRE(doc.markup() == QStringLiteral("[C]gr<b>ace</b>"));
 }
 
+TEST_CASE("A chord over words made alike is marked once", "[app][verse_editor]")
+{
+    VerseDoc doc;
+    doc.load(QStringLiteral("<b>Amazing</b> <b>grace</b>"));
+    toggle_verse_format(&doc, 0, 13, QStringLiteral("b"));
+    set_verse_chord(&doc, 0, 13, QStringLiteral("G"));
+    CHECK(verse_chord_marks(&doc).size() == 1);
+}
+
 // A slide break put inside a line with its own paragraph settings leaves them
 // on the text either side of it, and the break has none.
 TEST_CASE("A slide break inside a line keeps the line's paragraph settings", "[app][verse_editor]")
@@ -482,9 +491,7 @@ TEST_CASE("verse format reads and toggles over the range, the caret, and breaks"
 
     // A range with no words in it, a slide break's own line or empty lines,
     // reads as off.
-    int from = 0;
-    int to = 0;
-    verse_break_selection(&doc, doc.findBlockByNumber(1).position(), from, to);
+    const auto [from, to] = verse_break_selection(&doc, doc.findBlockByNumber(1).position());
     REQUIRE(from < to);
     VerseDoc gap;
     gap.load(QStringLiteral("Hello\n\n\nWorld"));
