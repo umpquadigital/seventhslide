@@ -104,6 +104,19 @@ test('a folder that cannot be read has its way back up', async ({ remote }) => {
   await expect(remote.libraryRow('city.png')).toBeVisible();
 });
 
+test('a double-click on a folder already chosen only opens it', async ({ remote }) => {
+  await remote.showLibrary('Images');
+  const folder = remote.libraryRow('Backgrounds');
+  await folder.click();
+  await folder.click();
+  await expect(remote.libraryTitles).toHaveText(['..', 'ocean.png', 'forest.png']);
+  // The second click of the gesture, on the row now under the pointer.
+  await remote.page.mouse.down({ clickCount: 2 });
+  await remote.page.mouse.up({ clickCount: 2 });
+  await remote.letPass(300);
+  await expect(remote.libraryTitles).toHaveText(['..', 'ocean.png', 'forest.png']);
+});
+
 test('the Live tab keeps its rows when a later read fails', async ({ remote }) => {
   await remote.showLibrary('Live');
   await expect(remote.libraryRow('Overflow room')).toBeVisible();

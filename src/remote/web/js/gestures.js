@@ -1,26 +1,26 @@
 // Telling a click from a double-click, the same way on every list.
 
-// The row whose first click of the current gesture already played it.
-let activatedByClick = null;
+// The row the current gesture's first click selected.
+let selectedByClick = null;
 
 /* A playable row's click: it selects, a click on the selected row plays, and a
    double-click plays. Each gesture plays once: when the first click of a
-   double-click already played (the row was selected), the second does not
-   play again. The browser's click count (``e.detail``) names the gesture; it
-   survives the row being drawn again between the clicks, which a patch
-   arriving between them may do. ``key`` names the row. */
+   double-click already played (the row was selected), the second does
+   nothing, whichever row is under it by then. The browser's click count
+   (``e.detail``) names the gesture; it survives the row being drawn again
+   between the clicks, which a patch arriving between them may do. ``key``
+   names the row. */
 export function selectOrActivate(e, key, isSelected, select, activate) {
   if (e.detail >= 2) {
-    if (e.detail === 2 && activatedByClick !== key) activate();
-    activatedByClick = key;
+    if (e.detail === 2 && selectedByClick === key) activate();
     return;
   }
   if (isSelected()) {
+    selectedByClick = null;
     activate();
-    activatedByClick = key;
   } else {
+    selectedByClick = key;
     select();
-    activatedByClick = null;
   }
 }
 
