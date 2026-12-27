@@ -175,8 +175,6 @@ private:
                                        const std::function<bool(db::BibleRepository&)>& change);
     [[nodiscard]] bool may_write() const { return !may_write_ || may_write_(); }
     [[nodiscard]] bool may_take_shipped() const { return !may_take_shipped_ || may_take_shipped_(); }
-    /// A shipped Bible is in the library ``generation`` was, or all are.
-    void took_shipped_bible(std::uint64_t generation);
     /// Tell ``bibleImported`` for request ``id`` after this call returns.
     qint64 refuse_bible(qint64 id, const QString& why);
 
@@ -195,8 +193,8 @@ private:
     std::function<bool()> may_write_;
     std::function<bool()> may_take_shipped_;
     QString shipped_bibles_dir_ = QLatin1String(k_shipped_bibles_dir);
-    /// Counts each database attached or let go: what a copy of the shipped
-    /// Bibles into one, or an import for one, says is not taken for another.
+    /// Counts each database attached or let go, so an import for one is not
+    /// taken for another.
     std::uint64_t generation_ = 0;
     /// The latest copy of the shipped Bibles; closed once over or stopped.
     std::shared_ptr<BibleWrite> bible_take_;
