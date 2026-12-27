@@ -131,8 +131,7 @@ QString SlideObjectsSession::insert(const QString& type, const QVariantMap& opti
         const auto binding = theme::element_binding_from_string(
             options.value(QStringLiteral("binding"), QStringLiteral("static"))
                 .toString().toStdString());
-        return apply(owner_.theme_editor_.insert(
-            kind, binding, std::string(geom::to_string(shape))));
+        return apply(owner_.theme_editor_.insert(kind, binding, shape));
     }
     if (!owner_.freeform_mode()) {
         return refusal::nothing_open();
