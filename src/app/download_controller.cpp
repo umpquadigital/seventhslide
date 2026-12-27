@@ -253,10 +253,6 @@ void DownloadController::start(qint64 id)
     if (download == nullptr) {
         return;
     }
-    if (download->cancelled) {
-        finish(id, {}, {tr("Stopped")});
-        return;
-    }
     const auto ytdlp = tools_.location(platform::k_tool_ytdlp);
     if (!ytdlp) {
         finish(id, {}, {QString::fromUtf8(k_no_ytdlp)});
@@ -288,8 +284,7 @@ void DownloadController::on_done(qint64 id, const ToolJob& job)
     if (download == nullptr) {
         return;
     }
-    download->job_id = 0;
-    if (download->cancelled || job.state == ToolJobState::Cancelled) {
+    if (job.state == ToolJobState::Cancelled) {
         finish(id, {}, {tr("Stopped")});
         return;
     }
@@ -352,17 +347,24 @@ void DownloadController::finish(qint64 id, QStringList filenames, QStringList er
 
 void DownloadController::cancelDownload(qint64 id)
 {
-    if (!downloads_.cancel(id, tools_.jobs())) {
+    const Download* download = downloads_.find(id);
+    if (download == nullptr) {
         return;
     }
-    // One running reports from its tool job. One still waiting for yt-dlp's
-    // check reports now, from the event loop: the check may take its time,
-    // and start() then finds it gone.
-    const Download* download = downloads_.find(id);
-    if (download != nullptr && download->job_id == 0) {
-        QMetaObject::invokeMethod(
-            this, [this, id] { finish(id, {}, {tr("Stopped")}); }, Qt::QueuedConnection);
+    if (download->job_id != 0) {
+        tools_.jobs().cancel(download->job_id);
+        return;
     }
+    // It waits for yt-dlp's update, which may take a while: start() then finds
+    // it gone.
+    (void)downloads_.take(id);
+    QMetaObject::invokeMethod(
+        this,
+        [this, id] {
+            emit jobsChanged();
+            emit downloadFinished(id, download_result({}, {tr("Stopped")}));
+        },
+        Qt::QueuedConnection);
 }
 
 QVariantList DownloadController::containers()

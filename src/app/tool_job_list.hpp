@@ -1,15 +1,14 @@
 #pragma once
 
-// The work Convert and Download each run with a tool (ffmpeg, yt-dlp), as
-// their QML job lists show it: one entry per conversion or download, found
-// by id, cancelled through the tool job running for it, and taken off the
-// list when it ends.
+// The work Convert, Download and the PowerPoint import each run with a tool,
+// as their QML job lists show it: one entry per conversion, download or
+// import, found by id, canceled through the tool job running for it, and taken
+// off the list when it ends.
 //
 // ``Entry`` is the controller's own struct. It has at least ``qint64 id``,
-// ``std::string title``, ``qint64 job_id`` (the tool job running for it; 0
-// while none is) and ``bool cancelled``. ``showing`` says when its tool
-// job's progress is its own: a conversion's only once it writes (its first
-// job only reads the source).
+// ``std::string title`` and ``qint64 job_id`` (its latest tool job; 0 before
+// the first). ``showing`` says when its tool job's progress is its own: a
+// conversion's only once it writes (its first job only reads the source).
 
 #include "tool_jobs.hpp"
 
@@ -59,18 +58,12 @@ public:
         return entry;
     }
 
-    /// Mark ``id`` cancelled and stop the tool job running for it, which
-    /// reports Cancelled. False when there is no such entry, or it already
-    /// was.
-    bool cancel(qint64 id, ToolJobs& tools)
+    /// Stop the tool job running for ``id``, which reports Cancelled.
+    void cancel(qint64 id, ToolJobs& tools)
     {
-        Entry* entry = find(id);
-        if (entry == nullptr || entry->cancelled) {
-            return false;
+        if (const Entry* entry = find(id)) {
+            tools.cancel(entry->job_id);
         }
-        entry->cancelled = true;
-        tools.cancel(entry->job_id);
-        return true;
     }
 
     /// ``[{id, title, running, progress}]``, in the order they were added.

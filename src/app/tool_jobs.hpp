@@ -13,7 +13,8 @@
 //
 // Cancelling asks nicely first (ffmpeg stops cleanly on ``q`` and finishes
 // the file it is writing), then terminates, then kills after a grace period.
-// A cancelled job reports Cancelled whatever its exit code was.
+// A canceled job reports Cancelled whatever its exit code was, and also when
+// its program had ended before the cancel.
 //
 // Call on the GUI thread.
 

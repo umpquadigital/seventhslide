@@ -153,7 +153,6 @@ private:
         /// asked for its encoders, if it has not been).
         qint64 job_id = 0;
         bool writing = false;
-        bool cancelled = false;
     };
 
     void start_probe(Conversion& conversion, const std::filesystem::path& ffprobe);

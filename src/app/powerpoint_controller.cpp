@@ -149,8 +149,7 @@ void PowerPointController::on_exported(qint64 id, const ToolJob& job)
     if (import == nullptr) {
         return;
     }
-    import->job_id = 0;
-    if (import->cancelled || job.state == ToolJobState::Cancelled) {
+    if (job.state == ToolJobState::Cancelled) {
         finish(id, tr("Stopped"));
         return;
     }
@@ -237,7 +236,7 @@ void PowerPointController::finish(qint64 id, const QString& error, std::int64_t 
 void PowerPointController::cancelImport(qint64 id)
 {
     // Its job reports Cancelled, and the import with it.
-    (void)imports_.cancel(id, tools_.jobs());
+    imports_.cancel(id, tools_.jobs());
 }
 
 }  // namespace seventhslide::app

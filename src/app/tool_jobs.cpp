@@ -223,10 +223,6 @@ void ToolJobs::on_finished(Entry& entry, int exit_code, QProcess::ExitStatus sta
         on_line(entry, QProcess::StandardError, entry.stderr_partial);
         entry.stderr_partial.clear();
     }
-    if (entry.cancel_asked) {
-        report(entry, ToolJobState::Cancelled);
-        return;
-    }
     if (status != QProcess::NormalExit || exit_code != 0) {
         std::string tail = util::join(entry.stderr_tail, "\n");
         if (tail.empty()) {
@@ -245,10 +241,6 @@ void ToolJobs::on_error(Entry& entry, QProcess::ProcessError error)
 {
     // Every other error ends in finished, which reports.
     if (error != QProcess::FailedToStart) {
-        return;
-    }
-    if (entry.cancel_asked) {
-        report(entry, ToolJobState::Cancelled);
         return;
     }
     report(entry, ToolJobState::Failed,
@@ -276,6 +268,10 @@ void ToolJobs::report(Entry& entry, ToolJobState state, std::string error)
             if (done->process) {
                 done->process->disconnect(this);
                 done->process.release()->deleteLater();
+            }
+            if (done->cancel_asked) {
+                done->job.state = ToolJobState::Cancelled;
+                done->job.error.clear();
             }
             emit changed();
             pump();

@@ -173,6 +173,25 @@ TEST_CASE("A job that stops cleanly when asked still reports Cancelled", "[tools
     CHECK(seventhslide::test::read_file(told) == "q\n");
 }
 
+TEST_CASE("A job canceled once its program has ended still reports Cancelled", "[tools][jobs]")
+{
+    // The last line has no break, so it is read when the program has ended.
+    FakeJob fake("echo boom >&2\nprintf 'progress=1.0'\nexit 3\n");
+    fake.spec.progress = parse_progress;
+    qint64 id = 0;
+    QObject::connect(&fake.jobs, &ToolJobs::changed, [&] {
+        const auto jobs = fake.jobs.jobs();
+        if (!jobs.empty() && jobs[0].progress == 1.0) {
+            // After what reads the line, and before the job's report.
+            QMetaObject::invokeMethod(&fake.jobs, [&] { fake.jobs.cancel(id); }, Qt::QueuedConnection);
+        }
+    });
+    id = fake.start();
+    REQUIRE(wait_delivered(fake.report));
+    CHECK(fake.report.job.state == ToolJobState::Cancelled);
+    CHECK(fake.report.job.error.empty());
+}
+
 TEST_CASE("Jobs of one tool run one at a time; another tool's runs beside them",
           "[tools][jobs]")
 {

@@ -319,8 +319,7 @@ void ConvertController::on_probed(qint64 conversion_id, const ToolJob& job)
     if (conversion == nullptr) {
         return;
     }
-    conversion->job_id = 0;
-    if (conversion->cancelled || job.state == ToolJobState::Cancelled) {
+    if (job.state == ToolJobState::Cancelled) {
         finish(conversion_id, tr("Stopped"));
         return;
     }
@@ -415,12 +414,7 @@ void ConvertController::write(qint64 conversion_id)
         const std::filesystem::path path = *ffmpeg;
         conversion->job_id =
             start_encoders_job(path, [this, conversion_id, path](const ToolJob& job) {
-                Conversion* asking = conversions_.find(conversion_id);
-                if (asking == nullptr) {
-                    return;
-                }
-                asking->job_id = 0;
-                if (asking->cancelled || job.state == ToolJobState::Cancelled) {
+                if (job.state == ToolJobState::Cancelled) {
                     finish(conversion_id, tr("Stopped"));
                     return;
                 }
@@ -490,8 +484,7 @@ void ConvertController::on_written(qint64 conversion_id, const ToolJob& job)
     if (conversion == nullptr) {
         return;
     }
-    conversion->job_id = 0;
-    if (conversion->cancelled || job.state == ToolJobState::Cancelled) {
+    if (job.state == ToolJobState::Cancelled) {
         finish(conversion_id, tr("Stopped"));
         return;
     }
@@ -551,7 +544,7 @@ void ConvertController::finish(qint64 conversion_id,
 void ConvertController::cancelConversion(qint64 id)
 {
     // Its job reports Cancelled, and finish() cleans up from there.
-    (void)conversions_.cancel(id, tools_.jobs());
+    conversions_.cancel(id, tools_.jobs());
 }
 
 QVariantList ConvertController::jobs() const

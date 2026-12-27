@@ -301,5 +301,9 @@ TEST_CASE("A download waiting for yt-dlp's update stops at once when stopped", "
     CHECK(spy[0][1].toMap().value(QStringLiteral("errors")).toStringList()
           == QStringList{QStringLiteral("Stopped")});
     CHECK(download.jobs().isEmpty());
+
+    // The update ends, and nothing starts.
+    emit lib.facade.tools()->ytdlp()->finished(true, {});
+    CHECK_FALSE(lib.facade.tools()->jobs().has_jobs(seventhslide::platform::k_tool_ytdlp));
     CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
 }
