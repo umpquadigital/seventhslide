@@ -29,13 +29,12 @@ public:
 
     /// The ids of ``library_id``'s stacks with a Preview here.
     [[nodiscard]] StackIds preview_stacks(std::string_view library_id) const;
-    /// Give ``library_id``'s stack ``stack_id`` a Preview here, or take it
-    /// away. False on I/O failure, and while the file is refused.
+    /// Give ``library_id``'s stack ``stack_id`` a Preview here, or take it away.
     bool set_stack_preview(std::string_view library_id, std::string_view stack_id, bool on) const;
 
     /// Forget what is kept for ``library_id``'s stacks other than ``stacks``:
     /// those deleted, here or on a computer the library syncs with. Writes
-    /// only when something goes. False as ``set_stack_preview``.
+    /// only when something goes.
     bool keep_only_stacks(std::string_view library_id, const StackIds& stacks) const;
 };
 

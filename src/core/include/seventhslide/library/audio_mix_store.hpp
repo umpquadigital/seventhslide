@@ -76,8 +76,6 @@ public:
 
     /// Replace ``library_id``'s mixer. The library stays known even when every
     /// strip is at the defaults, so first use is not applied to it again.
-    /// Other libraries keep theirs. False on I/O failure, and while the file
-    /// is refused.
     bool save(std::string_view library_id, const LibraryMix& mix) const;
 };
 

@@ -4,18 +4,15 @@
 // list, the destinations, its sync key, its settings), read and written so
 // that what is there is never lost.
 //
-// A file that is not there is a first run: it reads as nothing kept, and the
-// first write makes it. A file that is there but cannot be read (its
-// permissions, a folder in its place), or does not hold what the file holds
-// (it is damaged), also reads as nothing kept, but is never written over:
-// every write is refused until a later read finds it put right or moved aside.
-// The operator is told of it once (``take_problem_to_tell``). Every write is
-// whole (a temp file renamed over it) and the computer user's alone.
+// A file that is not there is a first run, and the first write makes it. One
+// that is there but cannot be read, or is damaged, is never written over:
+// every write is refused until a later read finds it put right or moved aside,
+// and the operator is told of it once.
 //
 // ``StoreFile`` reads bytes, for a file whose own reader says whether they are
 // damaged (``found_damaged``); ``JsonStoreFile`` holds one JSON object.
 //
-// Not thread-safe: each owner reads and writes it from one thread.
+// Not thread-safe: one thread at a time uses it.
 
 #include <nlohmann/json.hpp>
 

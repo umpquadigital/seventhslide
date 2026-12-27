@@ -9,15 +9,9 @@
 // computer's own and are not synced: each grants access to this computer's
 // show. A token does not run out; revoking it ends it.
 //
-// Lives in ``api_tokens.json``, beside the library registry in the app data
-// dir. The file is a ``JsonStoreFile``; one a newer SeventhSlide wrote
-// (``newer_refusal``) is refused as a damaged one is. While refused, it is
-// read again each time it is asked about, so the tokens work once it is put
-// right or moved aside.
-//
-// When a token was last used changes in memory only (``note_used``), and is
-// written when the app quits (``save_last_used``) and with every make and
-// revoke: a busy program would otherwise have the file written all the time.
+// The file is ``api_tokens.json`` in the app data dir. A token's last-used time
+// is written when the app quits and with every make and revoke: a busy program
+// would otherwise have the file written all the time.
 
 #include "seventhslide/library/store_file.hpp"
 #include "seventhslide/util/enum_names.hpp"
