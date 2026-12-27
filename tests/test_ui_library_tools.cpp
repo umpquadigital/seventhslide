@@ -2800,7 +2800,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     // One receiver for the outputs (the tab's thumbnails have their own).
     REQUIRE(facade.library_show().live_sources()->keys().size() == 1);
     auto* preview = need(
-        seventhslide::test::program_well(w)->findChild<QQuickItem*>(QStringLiteral("liveSourcePreview")));
+        seventhslide::test::program_well(w)->findChild<QQuickItem*>(QStringLiteral("liveVideoPreview")));
     CHECK(preview->isVisible());
     // Its picture from the start (the receiver had one when it was made).
     CHECK(facade.library_show().live_sources()->routing().frames().size() == 1);

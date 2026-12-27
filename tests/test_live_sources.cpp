@@ -9,9 +9,9 @@
 #include "fake_live_receiver.hpp"
 #include "image_providers.hpp"
 #include "live_library_controller.hpp"
-#include "live_source_item.hpp"
 #include "live_source_list_model.hpp"
 #include "live_sources.hpp"
+#include "live_video_item.hpp"
 #include "open_library.hpp"
 #include "pixel_compare.hpp"
 #include "row_values.hpp"
@@ -901,7 +901,7 @@ TEST_CASE("The Live tab looks again on the thread it looked on", "[app][live]")
 namespace {
 
 /// A well's picture of a live source, which a test can look at.
-class ShownSource : public seventhslide::app::LiveSourceItem {
+class ShownSource : public seventhslide::app::LiveVideoItem {
 public:
     /// The middle of the picture it shows; invalid for none.
     [[nodiscard]] QColor shown() const { return frame().isNull() ? QColor() : centre(frame()); }
