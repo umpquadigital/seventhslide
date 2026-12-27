@@ -37,7 +37,7 @@ WellPane {
         bottomMargin: 0
         leftMargin: 0
         model: listPane.dialog.verses
-        interactive: !listPane.dialog.verseDragActive && !listPane.dialog.chipDragActive
+        interactive: !listPane.dialog.orderGhostActive
         // The current row is only the one a drag holds: a view keeps its
         // current item made, so a drag that scrolls it far out of view
         // still has its mouse.
@@ -72,7 +72,7 @@ WellPane {
                                                : Style.textFaint
             selected: verseRow.selectedRow
             draggable: true
-            lifted: listPane.dialog.verseDragActive && listPane.dialog.verseDragFrom === index
+            lifted: listPane.dialog.verseDragFrom === index
             dropAbove: verseRow.landsHere && listPane.dialog.verseDropInsert === index
             dropBelow: verseRow.landsHere && index === verseList.count - 1
                        && listPane.dialog.verseDropInsert === verseList.count

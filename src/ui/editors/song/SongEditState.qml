@@ -174,8 +174,6 @@ QtObject {
         state.keyText,
         state.libraryMode && !state.keyText.trim().length ? state.lyricsAsEdited() : "",
         state.transposeSteps, state.playSpelling)
-    readonly property bool hasAuthorSelection: state.selectedAuthorIndex >= 0
-    readonly property bool hasSongbookSelection: state.selectedSongbookIndex >= 0
 
     function verseBreakLabel() {
         return qsTr("Slide break")

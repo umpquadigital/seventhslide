@@ -175,13 +175,11 @@ Item {
         panel.dialog.chipDropBefore = hit.before
         let insert = -1
         if (!overOrder) {
-            const lp = item.mapToItem(verseListPane.list, localX, localY)
-            const overList = lp.x >= 0 && lp.y >= 0
-                    && lp.x <= verseListPane.list.width && lp.y <= verseListPane.list.height
-            if (overList) {
-                const cy = item.mapToItem(verseListPane.list.contentItem, localX, localY).y
-                insert = Reorder.slotInView(verseListPane.list, cy)
-                MultiSelect.autoScrollView(verseListPane.list, lp.y, 28, 14)
+            const list = verseListPane.list
+            const lp = item.mapToItem(list, localX, localY)
+            if (lp.x >= 0 && lp.y >= 0 && lp.x <= list.width && lp.y <= list.height) {
+                insert = Reorder.slotInView(list, lp.y + list.contentY)
+                MultiSelect.autoScrollView(list, lp.y, 28, 14)
             }
         }
         panel.dialog.verseDropInsert = insert
@@ -196,19 +194,15 @@ Item {
         const left = titleOrder.stripFlick.contentX - titleOrder.chips.x
         const x = Math.max(left, Math.min(left + titleOrder.stripFlick.width, pt.x))
         let rowHover = -1
-        const kids = titleOrder.chips.children
-        for (let i = 0; i < kids.length; ++i) {
-            const child = kids[i]
-            if (!child || child.modelData === undefined || child.index === undefined)
+        for (let i = 0; i < titleOrder.chipRepeater.count; ++i) {
+            if (i === panel.dialog.chipDragFrom)
                 continue
-            const idx = child.index
-            if (idx === panel.dialog.chipDragFrom)
-                continue
+            const child = titleOrder.chipRepeater.itemAt(i)
             if (!anyHeight && (pt.y < child.y - 3 || pt.y > child.y + child.height + 3))
                 continue
             if (x < child.x + child.width / 2)
-                return { hover: idx, before: true }
-            rowHover = idx
+                return { hover: i, before: true }
+            rowHover = i
         }
         return { hover: rowHover, before: false }
     }

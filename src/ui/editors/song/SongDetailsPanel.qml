@@ -208,37 +208,22 @@ ScrollPage {
                         onMoved: step => panel.dialog.moveAuthor(step)
                     }
                     AppButton {
-                        hint: qsTr("Remove author")
-                        visible: panel.showsAuthors
+                        objectName: "listRemove"
+                        readonly property var rows: panel.showsAuthors ? panel.dialog.authorModel
+                                                                       : panel.dialog.songbookModel
+                        hint: panel.showsAuthors ? qsTr("Remove author") : qsTr("Remove songbook")
                         takesFocus: true
                         icon: "trash"
-                        enabled: panel.dialog.hasAuthorSelection
-                        onClicked: panel.dialog.authorModel.remove(panel.dialog.selectedAuthorIndex)
+                        enabled: rows.picked >= 0
+                        onClicked: rows.remove(rows.picked)
                     }
                     AppButton {
-                        visible: panel.showsAuthors
+                        objectName: "listAdd"
                         takesFocus: true
                         primary: true
                         label: qsTr("Add")
                         icon: "plus"
-                        onClicked: panel.dialog.addAuthor()
-                    }
-                    AppButton {
-                        hint: qsTr("Remove songbook")
-                        visible: !panel.showsAuthors
-                        takesFocus: true
-                        icon: "trash"
-                        enabled: panel.dialog.hasSongbookSelection
-                        onClicked: panel.dialog.songbookModel.remove(panel.dialog.selectedSongbookIndex)
-                    }
-                    AppButton {
-                        objectName: "songbookAdd"
-                        visible: !panel.showsAuthors
-                        takesFocus: true
-                        primary: true
-                        label: qsTr("Add")
-                        icon: "plus"
-                        onClicked: panel.dialog.addSongbook()
+                        onClicked: panel.showsAuthors ? panel.dialog.addAuthor() : panel.dialog.addSongbook()
                     }
                 }
             }
