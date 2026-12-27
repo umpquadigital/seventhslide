@@ -33,8 +33,7 @@ namespace {
         return nil;
     }
     // Qt's NSView for the window; its NSWindow once shown.
-    auto* view = reinterpret_cast<NSView*>(window.winId());
-    return view != nil ? [view window] : nil;
+    return [reinterpret_cast<NSView*>(window.winId()) window];
 }
 
 }  // namespace
@@ -42,9 +41,6 @@ namespace {
 void keep_above_menu_bar(QWindow& window)
 {
     NSWindow* ns = ns_window(window);
-    if (ns == nil) {
-        return;
-    }
     // The status level is above the menu bar's and the Dock's.
     [ns setLevel:NSStatusWindowLevel];
     [ns setCollectionBehavior:NSWindowCollectionBehaviorCanJoinAllSpaces
@@ -59,9 +55,6 @@ void keep_above_menu_bar(QWindow& window)
 void keep_as_window(QWindow& window)
 {
     NSWindow* ns = ns_window(window);
-    if (ns == nil) {
-        return;
-    }
     [ns setLevel:NSNormalWindowLevel];
     [ns setCollectionBehavior:NSWindowCollectionBehaviorDefault];
     [ns setHidesOnDeactivate:NO];
@@ -71,9 +64,6 @@ void keep_as_window(QWindow& window)
 void keep_above_outputs(QWindow& window)
 {
     NSWindow* ns = ns_window(window);
-    if (ns == nil) {
-        return;
-    }
     // Over the outputs' level (keep_above_menu_bar), on the Space they are on.
     [ns setLevel:NSStatusWindowLevel + 1];
     [ns setCollectionBehavior:NSWindowCollectionBehaviorCanJoinAllSpaces
@@ -84,9 +74,6 @@ void keep_above_outputs(QWindow& window)
 void hold_window_aspect(QWindow& window, QSize aspect)
 {
     NSWindow* ns = ns_window(window);
-    if (ns == nil) {
-        return;
-    }
     // The two are one setting: each cancels the other. Increments of a
     // point let go of the shape.
     if (aspect.isEmpty()) {
@@ -103,7 +90,7 @@ QString display_uuid(const QScreen& screen)
     }
     const auto* cocoa = screen.nativeInterface<QNativeInterface::QCocoaScreen>();
     NSScreen* ns = cocoa != nullptr ? cocoa->nativeScreen() : nil;
-    NSNumber* number = ns != nil ? ns.deviceDescription[@"NSScreenNumber"] : nil;
+    NSNumber* number = ns.deviceDescription[@"NSScreenNumber"];
     if (number == nil) {
         return {};
     }
