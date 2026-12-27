@@ -12,7 +12,6 @@ ScrollPage {
     required property SongEditState dialog
 
     PageHeader {
-        width: panel.columnWidth
         title: qsTr("Key & Capo")
         text: qsTr("Play this song in another key or with a capo. The library’s song and the "
                    + "chords in the lyrics stay as they are.")
@@ -22,8 +21,6 @@ ScrollPage {
         text: qsTr("Music")
     }
     GroupList {
-        width: panel.columnWidth
-
         // What Play in moves from. It is not changed here, only shown.
         SettingRow {
             label: qsTr("Written in")

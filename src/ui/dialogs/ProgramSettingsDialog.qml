@@ -73,7 +73,6 @@ ModalWindow {
             id: page
 
             PageHeader {
-                width: page.columnWidth
                 title: qsTr("General")
                 text: qsTr("The program’s name, the time zone its schedule’s times are in, "
                            + "wherever its signage machines are, and how its changes reach them.")
@@ -83,8 +82,6 @@ ModalWindow {
                 text: qsTr("Program")
             }
             GroupList {
-                width: page.columnWidth
-
                 SettingRow {
                     label: qsTr("Name")
                     DialogField {

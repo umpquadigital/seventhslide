@@ -14,7 +14,6 @@ ScrollPage {
     readonly property bool _images: page.dialog.kind === "images"
 
     PageHeader {
-        width: page.columnWidth
         title: qsTr("Export")
         text: qsTr("Save a copy of this service to share with another library or use elsewhere.")
     }
@@ -26,8 +25,6 @@ ScrollPage {
     }
 
     GroupList {
-        width: page.columnWidth
-
         SettingRow {
             label: qsTr("Export as")
             OptionField {

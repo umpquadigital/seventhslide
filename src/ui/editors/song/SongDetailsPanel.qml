@@ -164,7 +164,6 @@ ScrollPage {
 
     PageHeader {
         id: header
-        width: panel.columnWidth
         title: qsTr("Details")
         text: qsTr("The song’s authors and songbooks, its key and meter, its copyright, and the "
                    + "topics that group it.")

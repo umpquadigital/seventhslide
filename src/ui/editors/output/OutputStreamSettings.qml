@@ -32,8 +32,6 @@ Column {
         text: qsTr("Stream")
     }
     GroupList {
-        width: parent.width
-
         SettingRow {
             label: qsTr("Connection")
             OptionField {

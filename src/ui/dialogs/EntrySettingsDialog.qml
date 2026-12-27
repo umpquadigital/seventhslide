@@ -177,7 +177,6 @@ ModalWindow {
             id: page
 
             PageHeader {
-                width: page.columnWidth
                 title: String(root.saved.title || "")
                 text: qsTr("When this item plays, on which stack, and for how long. Times are "
                            + "in the program’s time zone, %1.")
@@ -188,8 +187,6 @@ ModalWindow {
                 text: qsTr("Playing")
             }
             GroupList {
-                width: page.columnWidth
-
                 SettingRow {
                     label: qsTr("Stack")
                     OptionField {
@@ -246,8 +243,6 @@ ModalWindow {
                 text: qsTr("When")
             }
             GroupList {
-                width: page.columnWidth
-
                 SettingRow {
                     label: qsTr("Starts")
                     SegmentedControl {
