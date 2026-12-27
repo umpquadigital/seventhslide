@@ -23,7 +23,6 @@ ToolsController::ToolsController(platform::ToolSearch search, QObject* parent)
     : QObject(parent)
     , search_(std::move(search))
 {
-    connect(&jobs_, &ToolJobs::changed, this, &ToolsController::toolsChanged);
 }
 
 void ToolsController::set_search(platform::ToolSearch search)

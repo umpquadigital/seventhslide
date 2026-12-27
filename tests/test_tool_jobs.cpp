@@ -334,15 +334,13 @@ TEST_CASE("A version still being read when the search changes answers for no too
     tools.refresh();
     REQUIRE(tools.probing());
     tools.set_search(search);
-    // toolsChanged follows each change of the jobs; an answer would add one.
-    const QSignalSpy jobs_changed(&tools.jobs(), &ToolJobs::changed);
+    REQUIRE(tools.jobs().busy());
     const QSignalSpy tools_changed(&tools, &ToolsController::toolsChanged);
     REQUIRE(QTest::qWaitFor([&tools] { return !tools.jobs().busy(); },
                             seventhslide::test::k_tool_wait_ms));
     CHECK_FALSE(tools.refreshed());
     CHECK(tools.found().empty());
-    CHECK(jobs_changed.size() > 0);
-    CHECK(tools_changed.size() == jobs_changed.size());
+    CHECK(tools_changed.isEmpty());
 }
 
 TEST_CASE("A tool that is there but will not run is found, with its error", "[tools]")
