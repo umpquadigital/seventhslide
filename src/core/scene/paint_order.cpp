@@ -10,23 +10,6 @@
 namespace seventhslide::scene {
 namespace {
 
-/// Where a step sorts among steps of the same z: the body, title boxes and
-/// media under the objects.
-[[nodiscard]] int part_rank(PaintPart part) noexcept
-{
-    switch (part) {
-    case PaintPart::Body:
-        return 0;
-    case PaintPart::TitleBox:
-        return 1;
-    case PaintPart::Media:
-        return 2;
-    case PaintPart::Object:
-        break;
-    }
-    return 3;
-}
-
 /// Where a step sorts among steps of the same z and part: an outgoing body,
 /// title box or media under the incoming one; an incoming object under an
 /// outgoing one.
@@ -83,9 +66,8 @@ void append_objects(std::vector<PaintStep>& out, const SceneFrame& frame, PaintS
 
 void sort_back_to_front(std::vector<PaintStep>& steps)
 {
-    std::stable_sort(steps.begin(), steps.end(), [](const PaintStep& a, const PaintStep& b) {
-        return std::tuple(a.z, part_rank(a.part), side_rank(a), a.index)
-               < std::tuple(b.z, part_rank(b.part), side_rank(b), b.index);
+    std::ranges::stable_sort(steps, {}, [](const PaintStep& step) {
+        return std::tuple(step.z, step.part, side_rank(step), step.index);
     });
 }
 
@@ -121,19 +103,13 @@ std::vector<PaintStep> paint_order(const SceneFrame& outgoing,
             }
         }
     }
-    if (!how.match_objects) {
-        append_objects(steps, outgoing, PaintSide::Outgoing);
-        append_objects(steps, incoming, PaintSide::Incoming);
-        sort_back_to_front(steps);
-        return steps;
-    }
 
     // An id names one object per frame; a second with the same id is its
     // frame's alone. One the outgoing frame took off by an exit is gone.
     std::map<std::string, std::size_t, std::less<>> outgoing_ids;
     for (std::size_t i = 0; i < outgoing.objects.size(); ++i) {
         const auto& obj = outgoing.objects[i];
-        if (!obj.id.empty() && !obj.exits()) {
+        if (how.match_objects && !obj.id.empty() && !obj.exits()) {
             outgoing_ids.try_emplace(obj.id, i);
         }
     }
