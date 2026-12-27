@@ -179,9 +179,6 @@ public:
     /// settings and previews work its destinations. A host destroyed while
     /// held is let go of.
     void set_output_host(render::OutputWindowHost* host);
-    /// Open the destinations kept for the show's outputs from now on
-    /// (``ShowEngine::enable_audience_outputs``), and open them.
-    void enable_audience_outputs();
 
     /// Live content or the rundown changed: the engine follows what is live,
     /// the models that follow it reload (``rebuild_models``: rows may have
@@ -211,9 +208,6 @@ public:
     /// Hand the output host the destinations this computer keeps for the
     /// show. Nothing without a store or a key to keep them under.
     void load_output_destinations();
-    /// Open every destination kept on, once audience outputs are enabled.
-    /// False, and nothing opens, before then or with no host.
-    bool restore_output_windows();
 
 signals:
     /// Live content or session state changed. Every mutation emits it; the

@@ -26,7 +26,6 @@
 #include <seventhslide/render/output_window_host.hpp>
 
 #include <algorithm>
-#include <type_traits>
 #include <utility>
 
 namespace seventhslide::app {
@@ -98,13 +97,9 @@ void ShowConsole::wire_side(SideView& side)
 void ShowConsole::wire_controllers()
 {
     // Live content (or the rundown) moved: reload what follows it and repaint.
-    const auto follow_live = [this](auto& controller) {
-        using Controller = std::remove_reference_t<decltype(controller)>;
-        connect(&controller, &Controller::liveChanged, this, &ShowConsole::after_mutation);
-    };
-    follow_live(*rundown_);
-    follow_live(*stack_ctl_);
-    follow_live(*live_);
+    connect(rundown_.get(), &RundownController::liveChanged, this, &ShowConsole::after_mutation);
+    connect(stack_ctl_.get(), &StackController::liveChanged, this, &ShowConsole::after_mutation);
+    connect(live_.get(), &LiveController::liveChanged, this, &ShowConsole::after_mutation);
     // A section played goes on, or stops, once each change is done: a step,
     // media that ended, a new service, anything that went live.
     connect(sections_.get(), &SectionController::liveChanged, this, &ShowConsole::played_on);
@@ -141,21 +136,18 @@ void ShowConsole::wire_controllers()
             &ShowConsole::apply_outputs_on);
     connect(destinations_.get(), &DestinationsController::repaintRequested, &engine_,
             &ShowEngine::present);
-    connect(destinations_.get(), &DestinationsController::restoreRequested, this,
-            &ShowConsole::restore_output_windows);
+    connect(destinations_.get(), &DestinationsController::restoreRequested, &engine_,
+            &ShowEngine::restore_destinations);
     connect(destinations_.get(), &DestinationsController::liveStateChanged, this,
             &ShowConsole::sessionChanged);
 
-    const auto report_errors = [this](auto& controller) {
-        using Controller = std::remove_reference_t<decltype(controller)>;
-        connect(&controller, &Controller::errorOccurred, this, &ShowConsole::errorOccurred);
-    };
-    report_errors(*rundown_);
-    report_errors(*themes_);
-    report_errors(*stack_ctl_);
-    report_errors(*output_settings_);
-    report_errors(*live_);
-    report_errors(engine_.mixer());
+    connect(rundown_.get(), &RundownController::errorOccurred, this, &ShowConsole::errorOccurred);
+    connect(themes_.get(), &ThemeController::errorOccurred, this, &ShowConsole::errorOccurred);
+    connect(stack_ctl_.get(), &StackController::errorOccurred, this, &ShowConsole::errorOccurred);
+    connect(output_settings_.get(), &OutputSettingsController::errorOccurred, this,
+            &ShowConsole::errorOccurred);
+    connect(live_.get(), &LiveController::errorOccurred, this, &ShowConsole::errorOccurred);
+    connect(&engine_.mixer(), &MixerController::errorOccurred, this, &ShowConsole::errorOccurred);
 
     connect(this, &ShowConsole::sessionChanged, this, &ShowConsole::mediaStateChanged);
     // Before anything reads the media state on a side, so the playback's
