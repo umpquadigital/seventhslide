@@ -31,13 +31,10 @@ inline constexpr std::string_view k_sums_signature_file = "SHA2-256SUMS.sig";
 /// nullopt while it has none.
 [[nodiscard]] std::optional<crypto::MinisignKey> release_key();
 
-/// The trusted comment that ``version``'s signature carries:
-/// ``SeventhSlide 1.3.1``.
-[[nodiscard]] std::string release_signature_comment(const Version& version);
-
 /// The checksums in ``sums`` (a release's SHA2-256SUMS), file name to
 /// lower-case hex digest, when ``signature`` (its SHA2-256SUMS.sig) is
-/// ``key``'s signature of them for ``version``. Nullopt otherwise.
+/// ``key``'s signature of them for ``version`` (trusted comment
+/// ``SeventhSlide <version>``). Nullopt otherwise.
 [[nodiscard]] std::optional<std::map<std::string, std::string>> signed_checksums(
     std::string_view sums, std::string_view signature, const crypto::MinisignKey& key,
     const Version& version);
