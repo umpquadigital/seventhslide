@@ -44,7 +44,6 @@ jobs:
       - name: Build
         run: cmake --build build --parallel
 
-      # What runs, and with which options, is the macos-ci test preset.
       - name: Test
         run: ctest --preset macos-ci
 
