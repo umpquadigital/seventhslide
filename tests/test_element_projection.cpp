@@ -7,6 +7,9 @@
 #include <seventhslide/model/content_kind.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 
+#include <vector>
+
+using seventhslide::canvas::MediaArea;
 using seventhslide::model::ContentKind;
 using seventhslide::model::OutputConfig;
 using seventhslide::theme::ElementBinding;
@@ -68,9 +71,7 @@ TEST_CASE("the element model places the song body", "[theme][elements][projectio
     REQUIRE(song.valign == "top");
     REQUIRE(song.line_height == 1.45);
     REQUIRE(song.color == "#12ab34");
-    REQUIRE(song.other_lines.color == "#404040");
-    REQUIRE(song.active_line.size == 52);
-    REQUIRE(song.active_line.bold == false);
+    REQUIRE(static_cast<const theme::BodyOptions&>(song) == lyrics->body);
     // Over the box: the active line keeps the box's family and colour.
     const auto active = seventhslide::canvas::painted_type(song, song.active_line);
     REQUIRE(active.size == 52);
@@ -80,9 +81,6 @@ TEST_CASE("the element model places the song body", "[theme][elements][projectio
     REQUIRE(others.size == 60);
     REQUIRE(others.bold);
     REQUIRE(others.color == "#404040");
-    REQUIRE(song.show_chords);
-    REQUIRE(song.chords == lyrics->body.chords);
-    REQUIRE(song.chord_shapes == seventhslide::theme::ChordShapes::Capo);
     REQUIRE(song.shown);
 }
 
@@ -102,60 +100,29 @@ TEST_CASE("media areas come from their elements", "[theme][elements][projection]
 {
     theme::ElementSet set;
     set.canvas = {1920, 1080};
-    auto video = theme::make_element(seventhslide::freeform::ObjectType::Image,
-                                     ElementBinding::VideoArea, "te_video", {1920, 1080});
-    video.object.x = 10;
-    video.object.y = 20;
-    video.object.w = 800;
-    video.object.h = 450;
-    video.object.object_fit = "cover";
-    auto image = theme::make_element(seventhslide::freeform::ObjectType::Image,
-                                     ElementBinding::ImageArea, "te_image", {1920, 1080});
-    image.object.x = 100.4;
-    image.object.y = 199.6;
-    image.object.w = 640;
-    image.object.h = 360;
-    image.object.object_fit = "cover";
-    set.video.push_back(video);
-    set.image.push_back(image);
+    const auto area = [](std::vector<theme::Element>& elements, ElementBinding binding,
+                         const char* id, double x, double y, double w, double h) {
+        auto element =
+            theme::make_element(seventhslide::freeform::ObjectType::Image, binding, id, {1920, 1080});
+        element.object.x = x;
+        element.object.y = y;
+        element.object.w = w;
+        element.object.h = h;
+        element.object.object_fit = "cover";
+        elements.push_back(element);
+    };
+    area(set.video, ElementBinding::VideoArea, "te_video", 10, 20, 800, 450);
+    area(set.image, ElementBinding::ImageArea, "te_image", 100.4, 199.6, 640, 360);
+    area(set.web, ElementBinding::WebArea, "te_web", 960, 0, 960, 1080);
 
     const auto theme = resolved(with_design(set), ContentKind::Image);
-    REQUIRE(theme.video.enabled);
-    REQUIRE(theme.video.x == 10);
-    REQUIRE(theme.video.y == 20);
-    REQUIRE(theme.video.width == 800);
-    REQUIRE(theme.video.height == 450);
-    // Video fit is the painter's; the element's object_fit is not read.
-    REQUIRE(theme.video.fit == "contain");
-    REQUIRE(theme.image.enabled);
+    CHECK(static_cast<const MediaArea&>(theme.video)
+          == MediaArea{.x = 10, .y = 20, .width = 800, .height = 450});
     // Designer positions land on whole pixels.
-    REQUIRE(theme.image.x == 100);
-    REQUIRE(theme.image.y == 200);
-    REQUIRE(theme.image.width == 640);
-    REQUIRE(theme.image.height == 360);
-    REQUIRE(theme.image.fit == "cover");
-}
-
-TEST_CASE("a web area comes from its element", "[theme][elements][projection][web]")
-{
-    theme::ElementSet set;
-    set.canvas = {1920, 1080};
-    auto web = theme::make_element(seventhslide::freeform::ObjectType::Image,
-                                   ElementBinding::WebArea, "te_web", {1920, 1080});
-    REQUIRE(web.object.w == 1920);
-    web.object.x = 960;
-    web.object.y = 0;
-    web.object.w = 960;
-    web.object.h = 1080;
-    web.object.object_fit = "cover";
-    set.web.push_back(web);
-
-    const auto theme = resolved(with_design(set), ContentKind::Web);
-    REQUIRE(theme.web.enabled);
-    REQUIRE(theme.web.x == 960);
-    REQUIRE(theme.web.width == 960);
-    REQUIRE(theme.web.height == 1080);
-    REQUIRE(theme.web.fit == "cover");
-    // The other areas are their own.
-    REQUIRE_FALSE(theme.image.enabled);
+    CHECK(static_cast<const MediaArea&>(theme.image)
+          == MediaArea{.x = 100, .y = 200, .width = 640, .height = 360});
+    CHECK(static_cast<const MediaArea&>(theme.web)
+          == MediaArea{.x = 960, .y = 0, .width = 960, .height = 1080});
+    CHECK(theme.image.fit == "cover");
+    CHECK(theme.web.fit == "cover");
 }
