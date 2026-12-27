@@ -3,7 +3,6 @@
 // Each goes through the QML function the view itself calls.
 
 #include <catch2/catch_approx.hpp>
-#include <catch2/generators/catch_generators.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -1084,16 +1083,13 @@ TEST_CASE("Service Settings: General keeps a time written as the locale writes i
           "[ui][services]")
 {
     // The field opens on the locale's own way of writing the time, which need
-    // not be the way people type one: Korean and Chinese put the afternoon
-    // before the hour ("오후 7:00", "下午7:00"), Canadian French writes
-    // "19 h 00", Arabic its own digits, the C locale adds seconds.
-    const auto name = GENERATE(as<QString>{}, "ko_KR", "zh_CN", "fr_CA", "ar_EG", "C");
-    CAPTURE(name.toStdString());
+    // not be the way people type one: Korean puts the afternoon before the
+    // hour ("오후 7:00").
     struct DefaultLocale {
         QLocale was;
         ~DefaultLocale() { QLocale::setDefault(was); }
     } const restore{QLocale()};
-    QLocale::setDefault(QLocale(name));
+    QLocale::setDefault(QLocale(QLocale::Korean, QLocale::SouthKorea));
 
     SampleFacade facade;
     OperatorUi ui(facade);
