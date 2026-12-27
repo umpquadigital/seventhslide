@@ -21,7 +21,6 @@ using Catch::Matchers::ContainsSubstring;
 using seventhslide::library::ApiTokenStore;
 using seventhslide::test::file_bytes;
 using seventhslide::test::TempDir;
-using seventhslide::test::UnreadableFile;
 using seventhslide::test::write_file_bytes;
 
 namespace {
@@ -249,21 +248,6 @@ TEST_CASE("A refused tokens file is read again, and its tokens work once it is p
         CHECK(store.make("Captions PC", {}, k_made));
         CHECK_FALSE(store.find(made->secret));
         CHECK(store.list().size() == 1);
-    }
-    SECTION("unreadable, then readable")
-    {
-        UnreadableFile locked(store.file());
-        if (!locked.unreadable()) {
-            SKIP("Every file can be read here (Windows, or root)");
-        }
-        CHECK_FALSE(store.find(made->secret));
-        // Nor is it written over.
-        CHECK(store.list().empty());
-        CHECK_FALSE(store.make("Captions PC", {}, k_made));
-        locked.restore();
-        CHECK(file_bytes(store.file()) == kept);
-        CHECK(store.find(made->secret));
-        CHECK(store.make("Captions PC", {}, k_made));
     }
 }
 

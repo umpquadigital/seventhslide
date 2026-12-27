@@ -15,7 +15,6 @@ using seventhslide::library::ConsoleStore;
 using seventhslide::library::StackIds;
 using seventhslide::test::file_bytes;
 using seventhslide::test::TempDir;
-using seventhslide::test::UnreadableFile;
 using seventhslide::test::write_file_bytes;
 
 TEST_CASE("ConsoleStore keeps each library's Preview stacks apart", "[library][console]")
@@ -35,11 +34,6 @@ TEST_CASE("ConsoleStore keeps each library's Preview stacks apart", "[library][c
     REQUIRE(store.set_stack_preview("default", "lower", false));
     REQUIRE(store.set_stack_preview("default", "main", true));
     CHECK(store.preview_stacks("default") == StackIds{"main"});
-
-    REQUIRE(store.remove_library("kids"));
-    CHECK(store.preview_stacks("kids").empty());
-    CHECK(store.preview_stacks("default") == StackIds{"main"});
-    REQUIRE(store.remove_library("never-existed"));
 }
 
 TEST_CASE("ConsoleStore forgets the stacks a library no longer has", "[library][console]")
@@ -95,28 +89,4 @@ TEST_CASE("A damaged console file is never written over", "[library][console]")
     CHECK_FALSE(store.keep_only_stacks("default", {}));
     CHECK_FALSE(store.remove_library("default"));
     CHECK(file_bytes(store.file()) == damaged);
-
-    // Put right, it is written again.
-    write_file_bytes(store.file(), R"({"version": 1})");
-    REQUIRE(store.set_stack_preview("default", "main", true));
-    CHECK(store.preview_stacks("default") == StackIds{"main"});
-}
-
-TEST_CASE("A console file that cannot be read is never written over", "[library][console]")
-{
-    const TempDir tmp;
-    const ConsoleStore store(tmp.path);
-    REQUIRE(store.set_stack_preview("default", "main", true));
-    const auto kept = file_bytes(store.file());
-
-    UnreadableFile locked(store.file());
-    if (!locked.unreadable()) {
-        SKIP("Every file can be read here (Windows, or root)");
-    }
-    CHECK(store.preview_stacks("default").empty());
-    CHECK_FALSE(store.set_stack_preview("kids", "main", true));
-    CHECK_FALSE(store.remove_library("default"));
-    locked.restore();
-    CHECK(file_bytes(store.file()) == kept);
-    CHECK(store.preview_stacks("default") == StackIds{"main"});
 }

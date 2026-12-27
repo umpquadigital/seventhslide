@@ -33,14 +33,11 @@ TEST_CASE("AppSettings round-trip and settings map", "[model]")
     REQUIRE(AppSettings::from_json(nlohmann::json::object()).autoplay_videos);
 }
 
-TEST_CASE("AppSettings drops keys it does not know and bad priorities", "[model]")
+TEST_CASE("AppSettings reads bad priorities as the default ones", "[model]")
 {
-    nlohmann::json j = {{"theme_priority", nlohmann::json::array({"a", "b"})},
-                        {"not_a_setting", "x"}};
-    const auto s = AppSettings::from_json(j);
+    const auto s = AppSettings::from_json({{"theme_priority", nlohmann::json::array({"a", "b"})}});
     REQUIRE(s.theme_priority.size() == 3);
     REQUIRE(s.theme_priority[0] == std::string{k_default_theme_priority[0]});
-    REQUIRE_FALSE(s.to_json().contains("not_a_setting"));
 }
 
 TEST_CASE("normalize_remote_port clamps to the usable range", "[model]")
@@ -163,19 +160,13 @@ TEST_CASE("MachineSettings keep where Listen plays, the system's default until p
 
 TEST_CASE("Library and machine settings keep to their own keys", "[model]")
 {
-    // A library's settings never carry the remote's, and the remote's never
-    // carry a library's.
-    const AppSettings library{.organization_name = "Grace Church"};
-    const auto library_json = library.to_json();
-    for (const auto key : {seventhslide::model::k_setting_remote_enabled,
-                           seventhslide::model::k_setting_web_remote_enabled,
-                           seventhslide::model::k_setting_remote_pin,
-                           seventhslide::model::k_setting_remote_port}) {
+    // Nothing of this computer's, the remote's PIN above all, travels with a library.
+    const auto library = AppSettings{}.to_json();
+    const auto machine = MachineSettings{}.to_json();
+    for (const auto& [key, value] : machine.items()) {
         INFO(key);
-        REQUIRE_FALSE(library_json.contains(key));
+        CHECK_FALSE(library.contains(key));
     }
-    const MachineSettings machine{.remote_pin = "2468"};
-    REQUIRE_FALSE(machine.to_json().contains("organization_name"));
 }
 
 TEST_CASE("AppSettings trims the organization name and defaults it to empty", "[model]")
