@@ -35,7 +35,8 @@ DropdownField {
         anchorItem: field
         minWidth: field.width
         Repeater {
-            model: field.options
+            // Built when it opens: a window can have many of these.
+            model: menu.visible ? field.options : []
             delegate: MenuItemRow {
                 required property var modelData
                 checkable: true
