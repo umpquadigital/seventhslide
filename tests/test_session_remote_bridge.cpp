@@ -1307,6 +1307,7 @@ TEST_CASE("Bridge: a thumb encodes the same off the GUI thread", "[app][remote][
     const auto pending = fx.bridge.thumb({.kind = "output", .name = "out-Main"});
     REQUIRE(pending.encode);
     const auto here = pending.encode();
+    REQUIRE(fx.bridge.run(Command::ShowClear));
     const auto there = std::async(std::launch::async, pending.encode).get();
     REQUIRE(there.ok);
     CHECK(there.mime == here.mime);
