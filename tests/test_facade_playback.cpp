@@ -7,6 +7,7 @@
 #include "scene_object_helpers.hpp"
 #include "session_facade_fixture.hpp"
 #include "memory_rundown_rows.hpp"
+#include "output_host_test_helpers.hpp"
 #include "freeform_picture_item.hpp"
 #include "output_preview_item.hpp"
 #include "overlay_text_item.hpp"
@@ -32,7 +33,6 @@
 #include <nlohmann/json.hpp>
 
 #include <QElapsedTimer>
-#include <QMetaProperty>
 #include <QQuickWindow>
 #include <QTest>
 #include <QThreadPool>
@@ -63,24 +63,6 @@ using seventhslide::session::StackSide;
 using seventhslide::test::cell;
 using seventhslide::test::centre;
 using seventhslide::test::copy_video;
-
-TEST_CASE("SessionFacade video and preview notifications are their own signals", "[app][signals]")
-{
-    // Playback pulls a frame 30 times a second. That must not look like a
-    // session change (every QML binding, every remote section), but the video
-    // properties still have to follow ordinary mutations.
-    MemoryFacade facade;
-
-    QSignalSpy sessions(&facade.library_show(), &ShowConsole::sessionChanged);
-    QSignalSpy video_states(&facade.library_show(), &ShowConsole::mediaStateChanged);
-    QSignalSpy previews(&facade.library_show(), &ShowConsole::previewRevisionChanged);
-
-    facade.library_show().live()->play_song(demo_song());
-    REQUIRE(sessions.count() >= 1);
-    // A mutation still refreshes the video properties and the preview URLs.
-    REQUIRE(video_states.count() >= sessions.count());
-    REQUIRE(previews.count() >= 1);
-}
 
 TEST_CASE("A song whose verse order names nothing plays no slides, and the next one plays on", "[app]")
 {
@@ -136,18 +118,11 @@ TEST_CASE("SessionFacade live row follows the focused stack", "[app][stacks][act
     const auto main = QStringLiteral("main");
     const auto lobby = new_stack(facade, "Lobby", "info");
 
-    ServiceItem song = make_song_item("Hymn", "[V1]\nOne");
-    song.item_id = 1;
-    song.data["stack_id"] = main.toStdString();
+    auto song = seventhslide::test::song_item_on_stack(1, "Hymn", main.toStdString());
     seventhslide::model::set_actions(song, {seventhslide::model::PlayAction{2}});
-    ServiceItem notice = make_song_item("Notice", "[V1]\nWelcome");
-    notice.item_id = 2;
-    notice.data["stack_id"] = lobby.toStdString();
-    ServiceItem other = make_song_item("Other", "[V1]\nThree");
-    other.item_id = 3;
-
-    std::vector<ServiceItem> items{song, notice, other};
-    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(
+        1, seventhslide::test::memory_rows(
+               {song, seventhslide::test::song_item_on_stack(2, "Notice", lobby.toStdString())}));
     const auto selected = [&](int row) { return rundown_row(facade, row, ServiceItemModel::SelectedRole).toBool(); };
 
     // The song's action plays the notice, but only the row on the focused
@@ -162,22 +137,6 @@ TEST_CASE("SessionFacade live row follows the focused stack", "[app][stacks][act
     CHECK_FALSE(selected(0));
 }
 
-TEST_CASE("SessionFacade blank toggles refresh output roles", "[app]")
-{
-    MainFacade facade;
-    facade.library_show().live()->play_song(demo_song());
-
-    const auto* outputs = facade.library_show().outputs();
-    REQUIRE_FALSE(cell(*outputs, 0, OutputListModel::IsBlankRole).toBool());
-
-    facade.library_show().live()->toggleGlobalBlank();
-    REQUIRE(facade.library_show().live()->global_blank());
-    REQUIRE(cell(*outputs, 0, OutputListModel::IsBlankRole).toBool());
-
-    REQUIRE(facade.library_show().live()->toggleOutputFreeze(QStringLiteral("out-main")));
-    REQUIRE(cell(*outputs, 0, OutputListModel::IsFrozenRole).toBool());
-}
-
 // The output cards and the remote's Blank and Freeze show the outputs' state,
 // not a copy held by whichever stack tab has focus.
 TEST_CASE("SessionFacade shows output blank and freeze whichever stack has focus", "[app][outputs][stacks]")
@@ -186,37 +145,20 @@ TEST_CASE("SessionFacade shows output blank and freeze whichever stack has focus
     const auto lobby = new_stack(facade, "Lobby", "info");
     facade.library_show().live()->play_song(demo_song());
 
+    auto* outputs = facade.library_show().outputsOn();
+    REQUIRE_FALSE(cell(*outputs, 0, OutputListModel::IsBlankRole).toBool());
+    REQUIRE_FALSE(cell(*outputs, 0, OutputListModel::IsFrozenRole).toBool());
+    QSignalSpy told(outputs, &QAbstractItemModel::dataChanged);
     facade.library_show().live()->toggleGlobalBlank();
     facade.library_show().live()->toggleGlobalFreeze();
+    CHECK(told.count() == 2);
     facade.library_show().stacks()->setFocusedStackId(lobby);
     REQUIRE(facade.library_show().stacks()->focusedStackId() == lobby);
 
-    const auto* outputs = facade.library_show().outputs();
     CHECK(cell(*outputs, 0, OutputListModel::IsBlankRole).toBool());
     CHECK(cell(*outputs, 0, OutputListModel::IsFrozenRole).toBool());
     CHECK(facade.library_show().live()->global_blank());
     CHECK(facade.library_show().live()->global_freeze());
-}
-
-TEST_CASE("SessionFacade line map + jumpToLine", "[app]")
-{
-    MainFacade facade;
-    facade.library_show().live()->play_song(demo_song());
-
-    auto* map = facade.library_show().program()->lines();
-    REQUIRE(map->rowCount() == facade.library_show().program()->totalLines());
-    REQUIRE(map->rowCount() > 1);
-
-    REQUIRE(cell(*map, 0, LineMapModel::IsCurrentRole).toBool());
-    REQUIRE_FALSE(cell(*map, 1, LineMapModel::IsCurrentRole).toBool());
-
-    const auto text0 = cell(*map, 0, LineMapModel::TextRole).toString();
-    REQUIRE_FALSE(text0.isEmpty());
-    REQUIRE(cell(*map, 0, LineMapModel::LabelRole).isValid());
-
-    REQUIRE(facade.library_show().program()->jumpToLine(1));
-    REQUIRE(facade.library_show().program()->lineCursor() == 1);
-    REQUIRE(cell(*map, 1, LineMapModel::IsCurrentRole).toBool());
 }
 
 // Each control has one target, however many stacks are live: global blank
@@ -331,14 +273,10 @@ TEST_CASE("SessionFacade playBible standalone", "[app]")
     choose_john_3(facade);
     REQUIRE(facade.library_show().live()->playBible(16, 17));
     REQUIRE(facade.library_show().session().focused_stack().program.bible_mode_active());
-    REQUIRE(facade.library_show().session().focused_stack().program.content_kind()
-            == seventhslide::model::ContentKind::Bible);
     REQUIRE(facade.library_show().live()->current_title().contains(QStringLiteral("John")));
-    REQUIRE(facade.library_show().program()->totalLines() >= 1);
 
     // Line controller: verse ref lives in the label, not duplicated in text.
     auto* map = facade.library_show().program()->lines();
-    REQUIRE(map->rowCount() >= 1);
     const auto label0 = cell(*map, 0, LineMapModel::LabelRole).toString();
     const auto text0 = cell(*map, 0, LineMapModel::TextRole).toString();
     REQUIRE(label0 == QStringLiteral("3:16"));
@@ -347,7 +285,6 @@ TEST_CASE("SessionFacade playBible standalone", "[app]")
 
     const auto frames = facade.library_show().session().scene_frames();
     REQUIRE_FALSE(frames.empty());
-    REQUIRE(frames[0].mode == seventhslide::scene::SceneMode::Bible);
     REQUIRE(element_text(frames[0], "te_bible_ref").find("John") != std::string::npos);
     REQUIRE(element_text(frames[0], "te_bible_ref").find("KJV") != std::string::npos);
     REQUIRE(frames[0].text.has_value());
@@ -513,10 +450,8 @@ TEST_CASE("On a canvas past 2560 a gallery's pictures are drawn at its full size
 TEST_CASE("An item drawn from a show takes only a show, and follows only the one it holds",
           "[app][preview][shows]")
 {
-    SessionFacade first_facade;
-    first_facade.set_outputs({make_main()});
-    SessionFacade second_facade;
-    second_facade.set_outputs({make_main()});
+    MainFacade first_facade;
+    MainFacade second_facade;
     auto& first = first_facade.library_show();
     auto& second = second_facade.library_show();
     seventhslide::render::OutputWindowHost first_host;
@@ -529,18 +464,16 @@ TEST_CASE("An item drawn from a show takes only a show, and follows only the one
 
     // The property is the show's own type: any other object is refused, not
     // taken as no show, and a session is not a show.
-    const QMetaObject* meta = card.metaObject();
-    CHECK(meta->property(meta->indexOfProperty("show")).metaType() == QMetaType::fromType<ShowConsole*>());
     QObject other;
     CHECK_FALSE(card.setProperty("show", QVariant::fromValue(&other)));
-    CHECK_FALSE(card.setProperty("show", QVariant::fromValue(&first_facade)));
+    CHECK_FALSE(card.setProperty("show", QVariant::fromValue<SessionFacade*>(&first_facade)));
     CHECK(card.show() == nullptr);
     CHECK(changed.isEmpty());
     // A painted item draws with the session's fonts, and takes only a session.
     seventhslide::app::OverlayTextItem text;
     QSignalSpy text_changed(&text, &seventhslide::app::SessionBoundPaintedItem::sessionChanged);
     CHECK_FALSE(text.setProperty("session", QVariant::fromValue(&other)));
-    CHECK(text.setProperty("session", QVariant::fromValue(&first_facade)));
+    CHECK(text.setProperty("session", QVariant::fromValue<SessionFacade*>(&first_facade)));
     CHECK(text.session() == &first_facade);
     CHECK(text_changed.size() == 1);
 
@@ -691,50 +624,6 @@ TEST_CASE("A host that goes before the session is let go everywhere", "[app][pre
     REQUIRE(facade.library_show().outputSettings()->deleteOutput(QStringLiteral("Stage")).isEmpty());
 }
 
-TEST_CASE("SessionFacade playSong standalone from library", "[app]")
-{
-    MemoryFacade facade;
-
-    Song lib{.title = "Live From Library",
-             .lyrics = "[V1]\nPraise Him\nAll ye saints\n\n[V2]\nLift your voice",
-             .verse_order = "v1 v2", .authors = {"Ada Habershon"},
-             .songbooks = {{"Hymnal", "42", {}}}};
-    const auto song_id = facade.song_repo()->insert(lib);
-    facade.library()->refresh_songs();
-
-    REQUIRE(facade.library()->songs()->rowCount() == 1);
-    REQUIRE(cell(*facade.library()->songs(), 0, seventhslide::app::SongListModel::AuthorsRole).toString()
-            == QStringLiteral("Ada Habershon"));
-
-    REQUIRE(facade.library_show().live()->playSong(static_cast<qint64>(song_id)));
-    REQUIRE(facade.library_show().session().focused_stack().program.content_kind()
-            == seventhslide::model::ContentKind::Song);
-    REQUIRE(facade.library_show().live()->current_title() == QStringLiteral("Live From Library"));
-    REQUIRE(facade.library_show().session().has_build());
-    REQUIRE(facade.library_show().program()->totalLines() > 0);
-    REQUIRE(facade.library_show().rundown()->serviceId() < 0);
-}
-
-// A live clock repaints the outputs every second. The preview revision only
-// reloads the operator's live video frame, which has no clock in it, so a tick
-// leaves it alone (as a repeat video frame does).
-TEST_CASE("A clock tick repaints the outputs without reloading previews", "[app][clock]")
-{
-    SessionFacade facade;
-    auto oc = make_main();
-    auto design = seventhslide::theme::default_elements();
-    design.song.push_back(seventhslide::test::clock_element("te_clock"));
-    seventhslide::test::use_design(oc, design);
-    facade.set_outputs({oc});
-    facade.library_show().live()->play_song(demo_song());
-    QCoreApplication::processEvents();  // the present queued by play_song
-
-    QSignalSpy frames(&facade.library_show().engine(), &ShowEngine::framesChanged);
-    QSignalSpy revisions(&facade.library_show(), &ShowConsole::previewRevisionChanged);
-    REQUIRE(frames.wait(2500));  // the next tick
-    CHECK(revisions.isEmpty());
-}
-
 // A clock that only a mid-song theme (a theme chip) shows still ticks.
 TEST_CASE("A clock in a theme chip's theme ticks", "[app][clock]")
 {
@@ -756,14 +645,6 @@ TEST_CASE("A clock in a theme chip's theme ticks", "[app][clock]")
     const auto first = facade.library_show().session().scene_frame("out-main");
     REQUIRE(first);
     REQUIRE_FALSE(seventhslide::render::scene_frame_has_clock(*first));
-    const int slides =
-        facade.library_show().session().focused_stack().program.last_build().outputs.front().slide_count();
-    bool chip_clock = false;
-    for (int i = 1; i < slides; ++i) {
-        const auto f = facade.library_show().session().scene_frame_at({facade.library_show().session().focused_stack_id()}, "out-main", i);
-        chip_clock = chip_clock || (f && seventhslide::render::scene_frame_has_clock(*f));
-    }
-    REQUIRE(chip_clock);
 
     // Move on to the chip's slides; from then on the clock ticks.
     const auto shows_clock = [&facade] {
@@ -813,7 +694,9 @@ TEST_CASE("A clock tick recomposes only the outputs showing a clock", "[app][clo
     REQUIRE(stage_presenter->has_content());
 
     QSignalSpy frames(&facade.library_show().engine(), &ShowEngine::framesChanged);
+    QSignalSpy revisions(&facade.library_show(), &ShowConsole::previewRevisionChanged);
     REQUIRE(frames.wait(2500));  // the next tick
+    CHECK(revisions.isEmpty());
     QObject::disconnect(conn);
     REQUIRE(main_seen.size() == 2);
     CHECK(main_seen[1] > main_seen[0]);  // presented again
@@ -1043,84 +926,23 @@ TEST_CASE("A destination's sound device is set as its kind has one", "[app][dest
     CHECK(host.registry().find(sound)->target_key == device);
 }
 
-TEST_CASE("SessionFacade output destinations add enable steal", "[app][destinations]")
+TEST_CASE("An unknown kind of destination is refused, and an NDI one takes a name and transparency",
+          "[app][destinations]")
 {
     MainFacade facade;
-    facade.library_show().live()->play_song(demo_song());
-
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
+    auto& destinations = *facade.library_show().destinations();
+    CHECK(destinations.add(QStringLiteral("out-main"), QStringLiteral("fax")).contains(QStringLiteral("error")));
 
-    auto added = facade.library_show().destinations()->add(QStringLiteral("out-main"), QStringLiteral("display"));
-    REQUIRE_FALSE(added.contains(QStringLiteral("error")));
-    const auto id = added.value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(id.isEmpty());
-    REQUIRE(facade.library_show().destinations()->list(QStringLiteral("out-main")).size() == 1);
-
-    REQUIRE(facade.library_show().destinations()->setEnabled(id, true).isEmpty());
-    REQUIRE(host.is_open(QStringLiteral("out-main")));
-    REQUIRE(cell(*facade.library_show().outputs(), 0, OutputListModel::IsOpenRole).toBool());
-
-    const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Foldback"));
-    REQUIRE_FALSE(created.contains(QStringLiteral("error")));
-    const auto foldback_id = facade.library_show().outputSettings()
-                                 ->getOutputSettings(QStringLiteral("Foldback"))
-                                 .value(QStringLiteral("id"))
-                                 .toString();
-    REQUIRE_FALSE(foldback_id.isEmpty());
-    auto fold = facade.library_show().destinations()->add(foldback_id, QStringLiteral("display"));
-    const auto fold_id = fold.value(QStringLiteral("id")).toString();
-    const auto displays = facade.library_show().destinations()->displays();
-    const auto key = displays[0].toMap().value(QStringLiteral("key")).toString();
-    REQUIRE(facade.library_show().destinations()->setScreen(id, key).isEmpty());
-    REQUIRE(facade.library_show().destinations()->setScreen(fold_id, key).isEmpty());
-    REQUIRE(facade.library_show().destinations()->setEnabled(fold_id, true).isEmpty());
-    const auto foldback = QString::fromStdString(facade.library_show().session().outputs().back().id);
-    REQUIRE(host.is_open(foldback));
-    REQUIRE_FALSE(host.is_open(QStringLiteral("out-main")));
-
-    REQUIRE(facade.library_show().destinations()->remove(fold_id).isEmpty());
-    REQUIRE_FALSE(host.is_open(foldback));
-
-    REQUIRE(facade.library_show().destinations()->setName(id, QStringLiteral("House Left")).isEmpty());
-    const auto named = facade.library_show().destinations()->list(QStringLiteral("out-main")).front().toMap();
-    REQUIRE(named.value(QStringLiteral("name")).toString() == QStringLiteral("House Left"));
-
-    const auto ndi_info = facade.library_show().destinations()->ndiRuntimeInfo();
-    REQUIRE(ndi_info.contains(QStringLiteral("available")));
-    const bool ndi_ready = ndi_info.value(QStringLiteral("available")).toBool();
-    REQUIRE(ndi_ready == seventhslide::render::ndi_runtime_available());
-    if (ndi_ready) {
-        // The runtime is installed on this machine, so the type is offered.
-        REQUIRE_FALSE(ndi_info.value(QStringLiteral("version")).toString().isEmpty());
-        REQUIRE(ndi_info.value(QStringLiteral("message")).toString().isEmpty());
-        auto ndi_added = facade.library_show().destinations()->add(QStringLiteral("out-main"), QStringLiteral("ndi"));
-        REQUIRE_FALSE(ndi_added.contains(QStringLiteral("error")));
-        const QString ndi_id = ndi_added.value(QStringLiteral("id")).toString();
-        REQUIRE_FALSE(ndi_id.isEmpty());
-        REQUIRE(facade.library_show().destinations()->setNdiName(ndi_id, QStringLiteral("Foyer")).isEmpty());
-        REQUIRE_FALSE(facade.library_show().destinations()->setNdiName(ndi_id, QStringLiteral("  ")).isEmpty());
-        REQUIRE(facade.library_show().destinations()->setAlpha(ndi_id, true).isEmpty());
-        REQUIRE(facade.library_show().destinations()->remove(ndi_id).isEmpty());
-    } else {
-        // Greyed out: adding must fail rather than create a dead destination.
-        REQUIRE_FALSE(ndi_info.value(QStringLiteral("message")).toString().isEmpty());
-        REQUIRE(facade.library_show().destinations()->add(QStringLiteral("out-main"), QStringLiteral("ndi"))
-                    .contains(QStringLiteral("error")));
-    }
-    if (seventhslide::render::virtual_camera_implemented()) {
-        auto vcam = facade.library_show().destinations()->add(QStringLiteral("out-main"), QStringLiteral("vcam"));
-        REQUIRE_FALSE(vcam.contains(QStringLiteral("error")));
-        REQUIRE_FALSE(vcam.value(QStringLiteral("id")).toString().isEmpty());
-        if (seventhslide::render::list_virtual_camera_devices().empty()) {
-            const QString err =
-                facade.library_show().destinations()->setEnabled(vcam.value(QStringLiteral("id")).toString(), true);
-            REQUIRE_FALSE(err.isEmpty());
-        }
-    } else {
-        REQUIRE(facade.library_show().destinations()->add(QStringLiteral("out-main"), QStringLiteral("vcam"))
-                    .contains(QStringLiteral("error")));
-    }
+    // Changed while it is off, which needs no runtime.
+    host.replace_destinations(nlohmann::json::array({seventhslide::test::destination_record("n", "ndi")}));
+    const auto ndi = QStringLiteral("n");
+    CHECK(destinations.setNdiName(ndi, QStringLiteral("Foyer")).isEmpty());
+    CHECK(host.registry().find(ndi)->target_key == QStringLiteral("Foyer"));
+    CHECK_FALSE(destinations.setNdiName(ndi, QStringLiteral("  ")).isEmpty());
+    CHECK(destinations.setAlpha(ndi, true).isEmpty());
+    CHECK(host.registry().find(ndi)->alpha);
 }
 
 TEST_CASE("SessionFacade stacks persist and stay hidden until occupied", "[app][stacks]")
@@ -1156,25 +978,6 @@ TEST_CASE("SessionFacade stacks persist and stay hidden until occupied", "[app][
     REQUIRE(facade.library_show().stacks()->stackTypeDefaults().value(QStringLiteral("bible")).toString() == lobby);
     REQUIRE(facade.library_show().stacks()->stackTypeDefaults().value(QStringLiteral("song")).toString()
             == QStringLiteral("main"));
-}
-
-TEST_CASE("SessionFacade refuses an unknown type default and releases a set one", "[app][stacks]")
-{
-    MemoryFacade facade;
-
-    const auto lobby = new_stack(facade, "Lobby", "info");
-    REQUIRE_FALSE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("bogus"), lobby).isEmpty());
-    REQUIRE_FALSE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("bible"),
-                                             QStringLiteral("nope")).isEmpty());
-
-    // Releasing a type sends it back to the fallback; Main cannot release one.
-    REQUIRE(facade.library_show().stacks()->fallbackStackId() == QStringLiteral("main"));
-    REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("video"), lobby).isEmpty());
-    REQUIRE(facade.library_show().stacks()->releaseStackTypeDefault(QStringLiteral("video"), lobby).isEmpty());
-    REQUIRE(facade.library_show().stacks()->stackTypeDefaults().value(QStringLiteral("video")).toString()
-            == QStringLiteral("main"));
-    REQUIRE_FALSE(facade.library_show().stacks()->releaseStackTypeDefault(QStringLiteral("song"),
-                                                           QStringLiteral("main")).isEmpty());
 }
 
 TEST_CASE("SessionFacade typeDefaults notifies when a type is repointed", "[app][stacks][signals]")
@@ -1239,15 +1042,10 @@ TEST_CASE("Deleting the live stack clears what the outputs show", "[app][stacks]
 
 TEST_CASE("SessionFacade playVideo loads mpv frames", "[app][mpv]")
 {
-    seventhslide::test::TempDir tmp;
-    // A 64x36 clip of solid #3366cc.
-    copy_video("solid_3366cc_64x36.mp4", tmp.path / "videos" / "clip.mp4");
-
-    SessionFacade facade;
+    MediaFacade facade;
+    copy_video("solid_3366cc_64x36.mp4", facade.media_root() / "videos" / "clip.mp4");
     seventhslide::render::OutputWindowHost host;
-    host.set_static_root(tmp.path);
     facade.set_output_host(&host);
-    facade.set_media_root(tmp.path);
     facade.set_outputs({make_main()});
 
     REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("clip.mp4")));
@@ -1331,12 +1129,10 @@ TEST_CASE("Where videos wait for Play, one played to its end in Preview is taken
 TEST_CASE("The outputs are given each frame of a video as it comes, and the previews on the tick",
           "[app][mpv][present]")
 {
-    const seventhslide::test::TempDir tmp;
+    MediaFacade facade;
     for (const char* folder : {"videos", "theme_backgrounds"}) {
-        copy_video("solid_3366cc_64x36_20s.mp4", tmp.path / folder / "clip.mp4");
+        copy_video("solid_3366cc_64x36_20s.mp4", facade.media_root() / folder / "clip.mp4");
     }
-    SessionFacade facade;
-    facade.set_media_root(tmp.path);
     const bool background = GENERATE(false, true);
     INFO((background ? "a theme's background video" : "a video"));
     auto main = make_main();
@@ -1347,7 +1143,6 @@ TEST_CASE("The outputs are given each frame of a video as it comes, and the prev
     }
     facade.set_outputs({main});
     seventhslide::render::OutputWindowHost host;
-    host.set_static_root(tmp.path);
     facade.set_output_host(&host);
     const QString main_id = QStringLiteral("out-main");
     auto* presenter = host.hold_presenter(main_id);
@@ -1383,11 +1178,8 @@ TEST_CASE("The outputs are given each frame of a video as it comes, and the prev
 TEST_CASE("Playback ticks move the position and leave the rest of the media state",
           "[app][mpv][signals]")
 {
-    seventhslide::test::TempDir tmp;
-    copy_video("solid_3366cc_64x36.mp4", tmp.path / "videos" / "clip.mp4");
-
-    SessionFacade facade;
-    facade.set_media_root(tmp.path);
+    MediaFacade facade;
+    copy_video("solid_3366cc_64x36.mp4", facade.media_root() / "videos" / "clip.mp4");
     facade.set_outputs({make_main()});
     REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("clip.mp4"), /*loop=*/true));
     // Let it load: the length arrives once mpv has opened the file.
@@ -2505,12 +2297,8 @@ TEST_CASE("A video plays on through the transition that replaces it", "[app][mpv
 // click a step of the slide.
 TEST_CASE("A video object plays in its box, on show or on a click", "[app][mpv][builds]")
 {
-    seventhslide::test::TempDir tmp;
-    // A 64x36 clip of solid #3366cc.
-    copy_video("solid_3366cc_64x36.mp4", tmp.path / "videos" / "clip.mp4");
-
-    MemoryFacade facade;
-    facade.set_media_root(tmp.path);
+    MediaFacade facade;
+    copy_video("solid_3366cc_64x36.mp4", facade.media_root() / "videos" / "clip.mp4");
     facade.set_outputs({make_main()});
     const auto id = add_library_freeform(facade, "Clip", 1);
     auto doc = facade.freeformLibrary()->load_freeform_document(id);

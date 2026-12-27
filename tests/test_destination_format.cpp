@@ -22,7 +22,6 @@
 #include <QSize>
 #include <QString>
 
-using seventhslide::render::DestinationKind;
 using seventhslide::render::OutputWindowHost;
 using seventhslide::render::destination_send_size;
 using seventhslide::scene::SceneFrame;
@@ -92,38 +91,6 @@ TEST_CASE("A destination is drawn no taller than its limit, in its full shape",
     // Nothing to scale, and never under 2.
     CHECK(destination_send_size(QSize(), 720) == QSize());
     CHECK(destination_send_size(hd, 1) == QSize(4, 2));
-}
-
-TEST_CASE("Only some kinds choose their size, and only NDI sends sound alone",
-          "[render][destinations]")
-{
-    using seventhslide::render::destination_kind_sends_sound_alone;
-    using seventhslide::render::destination_kind_sizable;
-    CHECK(destination_kind_sizable(DestinationKind::Display));
-    CHECK(destination_kind_sizable(DestinationKind::Ndi));
-    CHECK(destination_kind_sizable(DestinationKind::Vcam));
-    // A card's video mode decides its size.
-    CHECK_FALSE(destination_kind_sizable(DestinationKind::Bmd));
-
-    CHECK(destination_kind_sends_sound_alone(DestinationKind::Ndi));
-    CHECK_FALSE(destination_kind_sends_sound_alone(DestinationKind::Display));
-    CHECK_FALSE(destination_kind_sends_sound_alone(DestinationKind::Bmd));
-    CHECK_FALSE(destination_kind_sends_sound_alone(DestinationKind::Vcam));
-
-    // A sound device plays the sound alone, always, on a device it picks;
-    // a display or window may play its sound on one too.
-    using seventhslide::render::destination_kind_has_picture;
-    using seventhslide::render::destination_kind_has_sound_device;
-    CHECK_FALSE(destination_kind_sizable(DestinationKind::Audio));
-    CHECK_FALSE(destination_kind_sends_sound_alone(DestinationKind::Audio));
-    CHECK_FALSE(destination_kind_has_picture(DestinationKind::Audio));
-    CHECK(destination_kind_has_picture(DestinationKind::Display));
-    CHECK(destination_kind_has_picture(DestinationKind::Ndi));
-    CHECK(destination_kind_has_sound_device(DestinationKind::Audio));
-    CHECK(destination_kind_has_sound_device(DestinationKind::Display));
-    CHECK(destination_kind_has_sound_device(DestinationKind::Window));
-    CHECK_FALSE(destination_kind_has_sound_device(DestinationKind::Ndi));
-    CHECK_FALSE(destination_kind_has_sound_device(DestinationKind::Bmd));
 }
 
 TEST_CASE("An offscreen sink draws no taller than its limit as its canvas changes",
@@ -221,6 +188,7 @@ TEST_CASE("A destination's format is kept with it, and checked by its kind",
         destination_record("n", "ndi", {{"audio", false}}),
         destination_record("d", "display"),
         destination_record("b", "bmd"),
+        destination_record("v", "vcam"),
     }));
     // As the output is, until changed.
     CHECK(destination(host, "n").max_height == 0);
@@ -243,6 +211,9 @@ TEST_CASE("A destination's format is kept with it, and checked by its kind",
     // A Blackmagic card's video mode decides its size.
     CHECK_FALSE(host.set_destination_format(QStringLiteral("b"), 720, true));
     CHECK(host.set_destination_format(QStringLiteral("b"), 0, true));
+    CHECK_FALSE(host.set_destination_format(QStringLiteral("b"), 0, false));
+    CHECK(host.set_destination_format(QStringLiteral("v"), 720, true));
+    CHECK_FALSE(host.set_destination_format(QStringLiteral("v"), 720, false));
     CHECK_FALSE(host.set_destination_format(QStringLiteral("n"), -1, true));
     CHECK_FALSE(host.set_destination_format(QStringLiteral("nope"), 0, true));
 

@@ -35,8 +35,6 @@
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/render/background_painter.hpp>
 #include <seventhslide/render/output_window_host.hpp>
-#include <seventhslide/render/ndi_runtime.hpp>
-#include <seventhslide/render/virtual_camera.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/session/stack_runtime.hpp>
 

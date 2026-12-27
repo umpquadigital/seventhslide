@@ -55,6 +55,7 @@ TEST_CASE("SongListModel filter exposes only matching rows", "[app][songs]")
     SongListModel model;
     model.set_songs(songs);
     REQUIRE(model.rowCount() == 3);
+    CHECK(cell(model, 0, SongListModel::AuthorsRole).toString() == "Newton");
 
     CHECK(found(model, "grace") == QStringList{"Amazing Grace", "Holy Holy Holy"});
     REQUIRE(found(model, "HINE") == QStringList{"How Great Thou Art"});
