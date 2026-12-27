@@ -41,7 +41,6 @@ using SourceFrames = std::map<std::string, SourceFrame, std::less<>>;
 
 /// ``key``'s picture in ``frames``; null when there is none (or no frames).
 [[nodiscard]] const QImage* source_image(const SourceFrames* frames, std::string_view key);
-/// Whether ``key``'s signal is lost in ``frames`` (``SourceFrame::lost``).
 [[nodiscard]] bool source_lost(const SourceFrames* frames, std::string_view key);
 /// What ``key`` shows in ``frames``, as a value that changes when that does:
 /// its picture's cache key, another for that picture once its signal is

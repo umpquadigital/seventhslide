@@ -335,7 +335,6 @@ public:
                                   Qt::QueuedConnection);
     }
 
-    /// ``job``'s result, waited for.
     QImage wait_for(std::function<QImage()> job)
     {
         QImage out;

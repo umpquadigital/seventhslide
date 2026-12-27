@@ -20,7 +20,6 @@
 namespace seventhslide::render {
 namespace {
 
-/// Give ``win`` the format ``dest`` has.
 void set_format(OutputWindow& win, const Destination& dest)
 {
     win.set_max_height(dest.max_height);
@@ -29,7 +28,6 @@ void set_format(OutputWindow& win, const Destination& dest)
     win.set_keep_aspect(dest.keep_aspect);
 }
 
-/// Give ``sink`` the format ``dest`` has.
 void set_format(OffscreenSink& sink, const Destination& dest)
 {
     sink.set_max_height(dest.max_height);

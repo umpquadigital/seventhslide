@@ -1,9 +1,7 @@
 #pragma once
 
-// A frame's media: where its area is, the black plate its picture is fitted
-// into, and the video, web page or live source on it. The pictures are drawn
-// elsewhere (a player, the app's page renderer, a receiver); this only places
-// them. Image media goes through its raster first (image_painter.hpp).
+// A frame's media: where its area is, and the video, web page or live source
+// on it. Image media is image_painter.hpp's.
 
 #include "seventhslide/render/paint_context.hpp"
 #include "seventhslide/render/source_frames.hpp"

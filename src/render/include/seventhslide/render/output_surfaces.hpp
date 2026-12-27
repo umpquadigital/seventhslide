@@ -1,15 +1,12 @@
 #pragma once
 
-// What the enabled destinations are drawn on: one audience window per
-// display or desktop window destination, one OffscreenSink per NDI, Blackmagic,
-// virtual camera, SRT or sound device destination, and the ScenePresenter each
-// output's surfaces share - the operator's in-app preview of the output among
-// them. Frames are presented here and fan out to every surface of their
-// output; a sound device's sink has no picture, and draws from none.
+// What the enabled destinations are drawn on: one audience window per display
+// or desktop window destination, one OffscreenSink per NDI, Blackmagic, virtual
+// camera, SRT or sound device destination, and the ScenePresenter each output's
+// surfaces share - the operator's in-app preview of the output among them.
 //
 // Knows destinations only as they are opened; which ones should be open, and
-// on what, is OutputWindowHost's to decide.
-// Call on the GUI thread.
+// on what, is OutputWindowHost's to decide. Call on the GUI thread.
 
 #include "seventhslide/layout/qt_font_faces.hpp"
 #include "seventhslide/render/destination.hpp"
@@ -74,7 +71,6 @@ public:
     /// ``view``, ``video``, ``frame_rate``, ``keep_aspect``) now, without
     /// reopening it.
     void apply_format(const Destination& dest);
-    /// Close ``dest_id``'s window, if it has one.
     void close_window(const QString& dest_id);
     /// Stop and delete ``dest_id``'s sink, if it has one.
     void close_sink(const QString& dest_id);
@@ -155,11 +151,9 @@ public:
 signals:
     /// Escape on a destination's window, or a close not this object's.
     void closeRequested(const QString& destination_id);
-    /// A desktop window was moved or resized (OutputWindow::placeChanged).
     void windowPlaceChanged(const QString& destination_id, QRect geometry);
     /// What a destination's sink reports changed on its own.
     void sinkStatusChanged();
-    /// ``source_period`` changed.
     void sourcePeriodChanged();
 
 private:

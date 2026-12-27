@@ -1,10 +1,8 @@
 #pragma once
 
-// The one painter that fills and strokes a shape's outline, or a box's frame,
-// from an object's fill and line parts. Shared by audience windows,
-// thumbnails, and the editor canvas item so a shape, or a text box's frame,
-// looks identical everywhere. Geometry itself lives in core (geom/shape_path);
-// what paints is canvas::Fill and canvas::Line.
+// The one painter of a shape's outline or a box's frame, for the outputs, the
+// thumbnails and the editor canvas alike. Geometry lives in core
+// (geom/shape_path).
 
 #include "seventhslide/canvas/object.hpp"
 #include "seventhslide/geom/shape_path.hpp"
@@ -26,8 +24,7 @@ class EffectsCache;
 
 /// The frame behind a box's words: ``rect`` filled and outlined from
 /// ``fill`` and ``line`` (``picture`` is a picture fill's, decoded), with
-/// ``effects`` round it. What a text box's object, a theme's body box and
-/// the stage's frame item all paint. ``kept`` as for ``paint_with_effects``.
+/// ``effects`` round it. ``kept`` as for ``paint_with_effects``.
 void paint_rect_frame(QPainter& painter, const QRectF& rect, const canvas::Fill& fill,
                       const canvas::Line& line, const canvas::Effects& effects,
                       const QImage* picture, EffectsCache* kept = nullptr);

@@ -54,36 +54,19 @@ class SoundDeviceSink;
  * keeps the two in step as the operator edits them and screens come and go.
  *
  * Destinations survive monitor unplug and ``shutdown``; open windows are
- * runtime-only. Escape on a window, or closing it, closes it and leaves its
- * destination on (``is_closed``): it opens again when the destination is
- * switched off and on, when Live is turned on again (unless it ignores Live),
- * when its output is, or at the next start. An output
- * switched off (``set_outputs_off``) opens none of its destinations, and keeps
- * them for when it is back on; but a screen or device is still one
- * destination's, so one another output takes meanwhile is switched off there,
- * as it would be were the output on. Live off (``set_live``) holds back every
- * destination the same way, except those that ignore Live.
+ * runtime-only. An output switched off (``set_outputs_off``) keeps its
+ * destinations and opens none. If another output takes the screen or device of
+ * one meanwhile, that one is switched off. Live off (``set_live``) holds back
+ * every destination the same way, except those that ignore Live.
  *
- * A sound device plays one destination's sound at a time, whatever kind:
- * choosing it, for a sound device destination switched on or for a display's
- * or window's Sound, switches off a sound device destination on it, as a
- * screen is taken, and sets a display's or window's Sound on it to none. One
- * not plugged in leaves its destination on and silent, never falling back to
- * another; ``retry_sounds`` plays it once it is back.
+ * A sound device plays one destination's sound at a time. Taking it switches
+ * off a sound device destination on it, and sets a display's or window's Sound
+ * on it to none. While it is not plugged in, its destination stays on and
+ * silent; ``retry_sounds`` plays it once it is back.
  *
  * The host holds the open library's destinations and never stores them: the
  * owner loads them with ``replace_destinations`` and saves on
  * ``destinationsEdited`` (see library::DestinationStore).
- *
- * A preview-only host (``Kind::PreviewOnly``) is for a show that must not
- * take a screen or device from the one on this computer's outputs: it
- * presents to the in-app previews only, takes no destination, and so opens
- * none and sends no sound.
- *
- * An unattended host (``Kind::Unattended``, a signage machine's) has nobody
- * at the computer to open a closed window again, so Esc and the system's
- * close leave its windows open; and nobody to point at them, so no pointer
- * shows over them.
  */
 class OutputWindowHost final : public QObject {
     Q_OBJECT
@@ -92,10 +75,12 @@ public:
     enum class Kind {
         /// Destinations: screens, windows, devices and streams.
         Audience,
-        /// The in-app previews only.
+        /// The in-app previews only: for a show that must not take a screen or
+        /// device from the one on this computer's outputs.
         PreviewOnly,
-        /// As Audience, with its windows closed only by the host, and no
-        /// pointer over them.
+        /// As Audience, for a signage machine, where nobody can open a closed
+        /// window again or point at one: only the host closes its windows, and
+        /// no pointer shows over them.
         Unattended,
     };
 
@@ -104,16 +89,16 @@ public:
 
     [[nodiscard]] bool preview_only() const noexcept { return kind_ == Kind::PreviewOnly; }
 
-    /// The destinations, for the destination list.
     [[nodiscard]] const DestinationRegistry& registry() const noexcept { return registry_; }
-    /// The screens and devices they point at, and what to call them.
+    /// The screens and devices destinations point at, and what to call them.
     [[nodiscard]] const DeviceCatalog& devices() const noexcept { return devices_; }
     /// ``dest`` is running: its window is open, or its sink is started.
     [[nodiscard]] bool is_live(const Destination& dest) const { return surfaces_.is_live(dest); }
     /// ``dest_id``'s window was closed (Escape, its close button, the
-    /// system) while it stayed enabled: nothing opens it again until it is
-    /// switched off and on, Live or its output is turned on again, or the
-    /// destinations are loaded again. Never stored.
+    /// system) while it stayed enabled: nothing opens it again until an edit
+    /// starts it (switched off and on, another screen), Live (unless it ignores
+    /// Live) or its output is turned on again, or the destinations are loaded
+    /// again. Never stored.
     [[nodiscard]] bool is_closed(const QString& dest_id) const
     {
         return closed_.contains(dest_id);
@@ -357,7 +342,6 @@ public:
 
 signals:
     void changed();
-    /// ``source_period`` changed.
     void sourcePeriodChanged();
     /// What a running destination reports changed on its own: receivers came
     /// or went, a stream connected or lost its receiver (see

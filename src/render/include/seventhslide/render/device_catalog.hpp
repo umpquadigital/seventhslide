@@ -43,7 +43,6 @@ public:
     /// first and where an output stays an ordinary window (macOS). Null
     /// (the tests, the server) for none.
     static void set_operator_window(QWindow* window);
-    /// The screen the operator's window is on; null for none.
     [[nodiscard]] static QScreen* operator_screen();
     /// A screen for an output with nowhere else to go: one the operator is
     /// not on, else the first.

@@ -1,12 +1,10 @@
 #pragma once
 
-// libmpv backend for IMediaPlayer: a video's picture, its frames rendered in
-// software to QImage for QPainter outputs, on a thread of the player's own.
-// No call waits for mpv: a player's core is made on another thread, and every
-// call is answered from what mpv last said. A player that goes leaves its core
-// to that thread too, which closes its file: before deleting one, wait for it
-// (wait_for_files_closed). mpv plays no sound: a video's sound plays through
-// the Audio Mixer (audio::AudioFilePlayer), and the app keeps the picture in
+// libmpv backend for IMediaPlayer: a video's picture, rendered in software to
+// QImage. No call waits for mpv: each is answered from what mpv last said. A
+// player that goes leaves its core to another thread, which closes its file:
+// wait for that (wait_for_files_closed) before deleting the file. mpv plays no
+// sound: that is audio::AudioFilePlayer's, and the app keeps the picture in
 // step with it (set_speed).
 
 #include "seventhslide/media/media_player.hpp"

@@ -1,8 +1,6 @@
-// Cross-check src/render/include/seventhslide/render/ndi_abi.hpp against the
-// genuine NDI SDK headers.
-//
-// Built only with SEVENTHSLIDE_NDI_VERIFY_ABI, never in CI (docs/BUILDING.md,
-// "NDI"). Everything here is compile-time: that it compiles is the check.
+// Cross-checks ndi_abi.hpp against the genuine NDI SDK headers: that it
+// compiles is the check. Built only with SEVENTHSLIDE_NDI_VERIFY_ABI, never in
+// CI (docs/BUILDING.md, "NDI").
 
 #include <seventhslide/render/ndi_abi.hpp>
 
@@ -29,18 +27,12 @@ namespace ss = seventhslide::render::ndi;
         using type = ours;       \
     }
 
-// ---------------------------------------------------------------------------
-// NDIlib_send_create_t
-// ---------------------------------------------------------------------------
 SAME_SIZE(send_create_t);
 SAME_FIELD(send_create_t, p_ndi_name);
 SAME_FIELD(send_create_t, p_groups);
 SAME_FIELD(send_create_t, clock_video);
 SAME_FIELD(send_create_t, clock_audio);
 
-// ---------------------------------------------------------------------------
-// NDIlib_video_frame_v2_t
-// ---------------------------------------------------------------------------
 SAME_SIZE(video_frame_v2_t);
 SAME_FIELD(video_frame_v2_t, xres);
 SAME_FIELD(video_frame_v2_t, yres);
@@ -55,9 +47,6 @@ SAME_FIELD(video_frame_v2_t, line_stride_in_bytes);
 SAME_FIELD(video_frame_v2_t, p_metadata);
 SAME_FIELD(video_frame_v2_t, timestamp);
 
-// ---------------------------------------------------------------------------
-// NDIlib_audio_frame_v3_t
-// ---------------------------------------------------------------------------
 SAME_SIZE(audio_frame_v3_t);
 SAME_FIELD(audio_frame_v3_t, sample_rate);
 SAME_FIELD(audio_frame_v3_t, no_channels);
@@ -69,9 +58,6 @@ SAME_FIELD(audio_frame_v3_t, channel_stride_in_bytes);
 SAME_FIELD(audio_frame_v3_t, p_metadata);
 SAME_FIELD(audio_frame_v3_t, timestamp);
 
-// ---------------------------------------------------------------------------
-// Enum / constant values
-// ---------------------------------------------------------------------------
 static_assert(ss::k_fourcc_bgra == static_cast<std::int32_t>(NDIlib_FourCC_video_type_BGRA));
 static_assert(ss::k_fourcc_bgrx == static_cast<std::int32_t>(NDIlib_FourCC_video_type_BGRX));
 static_assert(ss::k_fourcc_fltp == static_cast<std::int32_t>(NDIlib_FourCC_audio_type_FLTP));
