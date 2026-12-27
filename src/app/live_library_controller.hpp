@@ -1,21 +1,11 @@
 #pragma once
 
 // The Live tab: the live sources found now (NDI on the network, capture
-// devices and DeckLink inputs on this computer) and the streams added by
-// hand, each with a still of its picture as its thumbnail, and its frame rate
-// and its size once they are known. It makes what a rundown row or
-// a live item showing a source carries (``item_data``); LiveController plays
-// it and the rundown controller adds it as a row. Sources are looked for every second while the tab shows, off
-// the GUI thread (listing devices can take a while). Each still is taken
-// once each time the tab shows: from the source's picture when it is live,
-// else from a preview stream opened for it and closed as soon as it has one.
-// Found sources are not saved; a service remembers a source by its kind and
-// name. While a signage program is open, the list is what a signage machine
-// can show: this computer's capture devices and DeckLink inputs give way to
-// the program's device specific live sources, named by hand, which a machine
-// shows with a device of its own picked as the program is sent to it. The API
-// lists the library's own all the while (``library_sources``).
-// SessionFacade owns one and exposes it as ``session.liveLibrary``.
+// devices and DeckLink inputs on this computer), which are not saved, and the
+// streams added by hand, each with a still, its frame rate and its size once
+// they are known. It makes what a rundown row or a live item showing a source
+// carries (``item_data``). Sources are looked for every second while the tab
+// shows, off the GUI thread (listing devices can take a while).
 
 #include "live_receiver.hpp"
 #include "live_source_list_model.hpp"
@@ -72,8 +62,9 @@ class LiveLibraryController : public QObject {
     Q_PROPERTY(bool searching READ searching WRITE setSearching)
     /// Why no sources can be found (no NDI runtime); empty when they can.
     Q_PROPERTY(QString unavailable READ unavailable CONSTANT)
-    /// A signage program is open: the list is a signage machine's (see the
-    /// top). Set by SessionFacade.
+    /// A signage program is open: the list is what a signage machine can show,
+    /// the program's device specific sources in place of this computer's
+    /// devices and DeckLink inputs. Set by SessionFacade.
     Q_PROPERTY(bool signage READ signage NOTIFY signageChanged)
 
 public:

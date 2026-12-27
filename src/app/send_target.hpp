@@ -13,9 +13,9 @@
 namespace seventhslide::app {
 
 /// ``stack_id`` trimmed, empty for the stack the content goes to by itself
-/// (the armed one, else its type's). None when it names a stack the session
-/// does not have, so the send is refused rather than landing on the focused
-/// stack.
+/// (the armed one, else its type's; for a rundown row, the one planned). None
+/// when it names a stack the session does not have, so the send is refused
+/// rather than landing on the focused stack.
 [[nodiscard]] inline std::optional<std::string> send_target(const session::Session& session,
                                                             const QString& stack_id)
 {

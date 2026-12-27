@@ -50,8 +50,7 @@ namespace seventhslide::app {
 /// stamp was ``seen`` (``freeform_thumb_stamp``). Skipped, returning false,
 /// when the stamp has changed since: another worker stored a tile, or the item
 /// was removed. ``tile_fonts`` is ``freeform_thumb_fonts`` from before it was
-/// laid out. Writes and removals never interleave: the stamp always describes
-/// the tiers beside it.
+/// laid out.
 bool write_freeform_thumbs_unless_changed(const std::filesystem::path& media_dir,
                                           std::int64_t freeform_id,
                                           const std::optional<std::string>& seen,
