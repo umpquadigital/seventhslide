@@ -20,18 +20,13 @@
 namespace seventhslide::render {
 namespace {
 
-/// A picture's node. Owns exactly the texture it shows, replacing and
-/// deleting it explicitly (on the render thread, where nodes live).
 class SurfaceNode final : public QSGSimpleTextureNode {
 public:
     SurfaceNode()
     {
-        setOwnsTexture(false);
+        setOwnsTexture(true);
         setFiltering(QSGTexture::Linear);
     }
-    ~SurfaceNode() override { delete texture_; }
-    SurfaceNode(const SurfaceNode&) = delete;
-    SurfaceNode& operator=(const SurfaceNode&) = delete;
 
     /// Show ``picture`` in ``window``, if it does not already: on a graphics
     /// API, in the texture shown now while it fits; on the software renderer,
@@ -44,28 +39,20 @@ public:
         shown_ = picture.cacheKey();
 #if SEVENTHSLIDE_RENDER_RHI
         if (window.rhi() != nullptr) {
-            if (auto* kept = dynamic_cast<PictureTexture*>(texture_);
+            if (auto* kept = dynamic_cast<PictureTexture*>(texture());
                 kept != nullptr && kept->fits(picture)) {
                 kept->set_picture(std::move(picture));
                 markDirty(QSGNode::DirtyMaterial);  // the same texture, with new pixels
                 return;
             }
-            replace(new PictureTexture(std::move(picture)));
+            setTexture(new PictureTexture(std::move(picture)));
             return;
         }
 #endif
-        replace(window.createTextureFromImage(picture));
+        setTexture(window.createTextureFromImage(picture));
     }
 
 private:
-    void replace(QSGTexture* texture)
-    {
-        setTexture(texture);
-        delete texture_;
-        texture_ = texture;
-    }
-
-    QSGTexture* texture_ = nullptr;
     /// The picture's ``QImage::cacheKey``.
     qint64 shown_ = 0;
 };
