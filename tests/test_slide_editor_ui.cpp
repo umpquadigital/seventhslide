@@ -4970,6 +4970,15 @@ TEST_CASE("The keys stay in the field clicked in Edit cues as a number typed in 
         CHECK(draft() == "[C]For God so loved");
         CHECK(quick->activeFocusItem() == words);
     }
+    SECTION("the verse, by Tab")
+    {
+        QTest::keyClick(quick, Qt::Key_Tab);
+        seventhslide::test::type_text(quick, QStringLiteral("16"));
+        QTest::keyClick(quick, Qt::Key_Return);
+        CHECK(code() == "3:16");
+        CHECK(draft() == "[C]For God so loved");
+        CHECK(quick->activeFocusItem() == words);
+    }
     SECTION("the chord")
     {
         click_on("cuesChord");
