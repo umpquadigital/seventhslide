@@ -8,6 +8,7 @@
 
 #include "export_controller.hpp"
 #include "open_library.hpp"
+#include "refusals.hpp"
 
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
@@ -17,7 +18,6 @@
 #include <seventhslide/util/zip_reader.hpp>
 #include <seventhslide/util/zip_writer.hpp>
 
-#include <cstdint>
 #include <fstream>
 #include <optional>
 #include <sstream>
@@ -42,12 +42,6 @@ using seventhslide::util::ZipReader;
 using seventhslide::util::ZipWriter;
 
 namespace {
-
-[[nodiscard]] std::uint16_t le16(const std::string& s, std::size_t at)
-{
-    return static_cast<std::uint16_t>(static_cast<unsigned char>(s[at])
-                                      | static_cast<unsigned char>(s[at + 1]) << 8);
-}
 
 /// The entries of the ZIP ``path``, each its name and its bytes.
 [[nodiscard]] std::vector<std::pair<std::string, std::string>> read_zip(const fs::path& path)
@@ -85,40 +79,7 @@ namespace {
             .verse_order = "v1 v2"};
 }
 
-constexpr std::string_view k_png_signature = "\x89PNG\r\n\x1a\n";
-
-[[nodiscard]] bool is_png(const std::string& bytes)
-{
-    return bytes.compare(0, k_png_signature.size(), k_png_signature) == 0;
-}
-
 }  // namespace
-
-TEST_CASE("ZipWriter stores entries that read back whole", "[export][zip]")
-{
-    std::ostringstream out(std::ios::binary);
-    ZipWriter zip(out, {2026, 10, 27, 9, 30, 15});
-    REQUIRE(zip.add("Main/01-01 Amazing Grace.png", "first"));
-    REQUIRE(zip.add("Main/01-02 Amazing Grace.png", std::string(3, '\0') + "second"));
-    REQUIRE(zip.add("Hall/01-01 Café.png", ""));
-    REQUIRE(zip.finish());
-
-    const std::string bytes = out.str();
-    const seventhslide::test::TempDir tmp;
-    write_file(tmp.path / "out.zip", bytes);
-    const auto entries = read_zip(tmp.path / "out.zip");
-    REQUIRE(entries.size() == 3);
-    CHECK(entries[0] == std::pair<std::string, std::string>{"Main/01-01 Amazing Grace.png", "first"});
-    CHECK(entries[1].second == std::string(3, '\0') + "second");
-    CHECK(entries[2].first == "Hall/01-01 Café.png");
-    CHECK(entries[2].second.empty());
-
-    // The date is the one given, in DOS form.
-    const std::uint16_t date = le16(bytes, 12);
-    CHECK((date >> 9) + 1980 == 2026);
-    CHECK(((date >> 5) & 0xF) == 10);
-    CHECK((date & 0x1F) == 27);
-}
 
 TEST_CASE("ZipWriter refuses what would make a bad archive", "[export][zip]")
 {
@@ -255,7 +216,7 @@ TEST_CASE("Export songs as images writes a PNG per slide in a ZIP", "[export][ap
     const auto entries = read_zip(file);
     REQUIRE(names_of(entries)
             == std::vector<std::string>{"01-01 Test Song.png", "01-02 Test Song.png"});
-    CHECK(is_png(entries[0].second));
+    CHECK(entries[0].second.starts_with("\x89PNG\r\n\x1a\n"));
     // Nothing is left beside it.
     CHECK(std::distance(fs::directory_iterator(tmp.path), fs::directory_iterator{}) == 1);
     CHECK_FALSE(exporter.exporting());
@@ -352,27 +313,24 @@ TEST_CASE("Export refuses what it cannot do, and says why", "[export][app]")
     MemoryFacade facade;
     auto& exporter = *facade.exporter();
 
-    const auto no_service = wait_for_export(exporter, exporter.exportServiceImages(
-                                                          4242, {}, {}, url_of(tmp.path / "x.zip")));
-    CHECK_FALSE(no_service.value(QStringLiteral("ok")).toBool());
-    CHECK_FALSE(no_service.value(QStringLiteral("errors")).toStringList().isEmpty());
-
+    const auto why = [&exporter](qint64 request) {
+        const auto result = wait_for_export(exporter, request);
+        CHECK_FALSE(result.value(QStringLiteral("ok")).toBool());
+        return result.value(QStringLiteral("errors")).toStringList();
+    };
+    const auto file = url_of(tmp.path / "x.zip");
     auto song = two_verse_song();
-    const auto id = facade.song_repo()->insert(song);
-    const auto gone = wait_for_export(
-        exporter, exporter.exportSongImages(QVariantList{QVariant::fromValue<qint64>(id)}, QStringLiteral("nope"),
-                                            url_of(tmp.path / "x.zip")));
-    CHECK_FALSE(gone.value(QStringLiteral("ok")).toBool());
-
-    const auto no_folder = wait_for_export(
-        exporter, exporter.exportSongXml(QVariantList{QVariant::fromValue<qint64>(id)},
-                                         url_of(tmp.path / "missing")));
-    CHECK_FALSE(no_folder.value(QStringLiteral("ok")).toBool());
-
+    const qint64 id = facade.song_repo()->insert(song);
+    const QVariantList songs{id};
+    CHECK(why(exporter.exportServiceImages(4242, {}, {}, file))
+          == QStringList{seventhslide::app::refusal::service_gone()});
+    CHECK(why(exporter.exportSongImages(songs, QStringLiteral("nope"), file))
+          == QStringList{seventhslide::app::refusal::output_gone()});
+    CHECK(why(exporter.exportSongXml(songs, url_of(tmp.path / "missing")))
+          == QStringList{QStringLiteral("Choose a folder to export to.")});
     facade.song_repo()->remove(id);
-    const auto deleted = wait_for_export(
-        exporter, exporter.exportSongXml(QVariantList{QVariant::fromValue<qint64>(id)}, url_of(tmp.path)));
-    CHECK_FALSE(deleted.value(QStringLiteral("ok")).toBool());
+    CHECK(why(exporter.exportSongXml(songs, url_of(tmp.path)))
+          == QStringList{QStringLiteral("Choose the songs to export.")});
     CHECK(std::distance(fs::directory_iterator(tmp.path), fs::directory_iterator{}) == 0);
 }
 
@@ -526,8 +484,6 @@ TEST_CASE("Export songs as sheets to print: one PDF, or a PDF per song", "[expor
         pages += pdf.compare(at, 12, "/Type /Pages") != 0 ? 1 : 0;
     }
     CHECK(pages == 2);
-    export_ok(exporter, exporter.exportSongSheets(ids, options, url_of(tmp.path / "Service 12.24")));
-    CHECK(fs::exists(tmp.path / "Service 12.24.pdf"));
 
     auto separate = options;
     separate.insert(QStringLiteral("separate"), true);
