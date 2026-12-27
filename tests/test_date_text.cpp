@@ -2,6 +2,7 @@
 // entry and machine-update windows read their fields by.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "date_text.hpp"
 
@@ -59,7 +60,11 @@ TEST_CASE("DateText: times as people type them", "[app][date-text]")
 
 TEST_CASE("DateText: a time as the locale writes it is read, and written", "[app][date-text]")
 {
-    const AppLocale korean(QLocale(QLocale::Korean, QLocale::SouthKorea));
+    // Korean puts the afternoon before the hour, Canadian French writes
+    // "19 h 30", Arabic its own digits, the C locale adds seconds.
+    const auto name = GENERATE(as<QString>{}, "ko_KR", "fr_CA", "ar_EG", "C");
+    CAPTURE(name.toStdString());
+    const AppLocale locale{QLocale(name)};
     const QString evening = DateText::timeExample(19, 30);
     CHECK(DateText::parseTime(evening) == QStringLiteral("19:30"));
     CHECK(DateText::timeText(QStringLiteral("19:30")) == evening);
