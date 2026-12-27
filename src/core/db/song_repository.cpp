@@ -9,7 +9,6 @@
 #include "seventhslide/parse/song_sections.hpp"
 #include "seventhslide/util/word_list.hpp"
 
-#include <array>
 #include <cstdint>
 #include <stdexcept>
 #include <utility>
@@ -20,67 +19,31 @@
 namespace seventhslide::db {
 namespace {
 
-/// What a listing reads of each song: everything, or (for the library's
-/// search) everything but the operator's comments, or (for a summary) neither
-/// the comments nor the lyrics. A column left out reads as ``''``, so every
-/// listing has the columns where ``song_from_query`` looks for them.
-enum class Reads : std::uint8_t { All, Searchable, Summary };
-
-struct SongColumn {
-    QLatin1StringView name;
-    /// The least a listing must read to read this column.
-    Reads read_by = Reads::Summary;
-};
-
 /// The song columns, in the order ``bind_song_columns`` binds them and (after
 /// ``id``) ``song_from_query`` reads them. Every statement below is built from
 /// this list, so a column is added here and in those two functions alone.
-constexpr std::array k_song_columns{
-    SongColumn{QLatin1StringView("title")},
-    SongColumn{QLatin1StringView("lyrics"), Reads::Searchable},
-    SongColumn{QLatin1StringView("verse_order")},
-    SongColumn{QLatin1StringView("authors")},
-    SongColumn{QLatin1StringView("songbooks")},
-    SongColumn{QLatin1StringView("theme_map")},
-    SongColumn{QLatin1StringView("copyright")},
-    SongColumn{QLatin1StringView("ccli_song_number")},
-    SongColumn{QLatin1StringView("show_copyright")},
-    SongColumn{QLatin1StringView("key")},
-    SongColumn{QLatin1StringView("transpose")},
-    SongColumn{QLatin1StringView("capo")},
-    SongColumn{QLatin1StringView("play_spelling")},
-    SongColumn{QLatin1StringView("meter")},
-    SongColumn{QLatin1StringView("topics")},
-    SongColumn{QLatin1StringView("comments"), Reads::All},
-};
-
-/// ``id`` and every column, as ``reads`` reads them.
-QString select_columns(Reads reads)
-{
-    QString out = QStringLiteral("id");
-    for (const auto& column : k_song_columns) {
-        out += QStringLiteral(", ");
-        // Reads is ordered most to least: a column is read by any listing
-        // that reads at least as much as it needs.
-        out += reads <= column.read_by ? QString(column.name) : QStringLiteral("''");
-    }
-    return out;
-}
-
-/// The columns' names.
 QStringList column_names()
 {
-    QStringList names;
-    for (const auto& column : k_song_columns) {
-        names.push_back(QString(column.name));
+    return QStringLiteral("title lyrics verse_order authors songbooks theme_map copyright "
+                          "ccli_song_number show_copyright key transpose capo play_spelling "
+                          "meter topics comments")
+        .split(QLatin1Char(' '));
+}
+
+/// ``id`` and every column. A ``summary`` reads ``''`` for the lyrics, so that
+/// every other column stays where ``song_from_query`` looks for it.
+QString select_columns(bool summary = false)
+{
+    auto names = column_names();
+    if (summary) {
+        names.replace(names.indexOf(QLatin1String("lyrics")), QStringLiteral("''"));
     }
-    return names;
+    return QStringLiteral("id, ") + names.join(QStringLiteral(", "));
 }
 
 model::Song song_from_query(QSqlQuery& q)
 {
-    // A NULL column reads as an empty string, and so does one a listing
-    // leaves out.
+    // A NULL column reads as an empty string.
     int at = 0;
     const auto next = [&q, &at] { return q.value(at++).toString(); };
     model::Song song;
@@ -129,10 +92,10 @@ void bind_song_columns(QSqlQuery& q, const model::Song& song)
     q.addBindValue(QString::fromStdString(song.comments));
 }
 
-/// Every song, by title, as ``reads`` reads them.
-std::vector<model::Song> list_songs(Database& db, Reads reads, std::string_view context)
+/// Every song, by title.
+std::vector<model::Song> list_songs(Database& db, bool summary, std::string_view context)
 {
-    const QString sql = QStringLiteral("SELECT ") + select_columns(reads)
+    const QString sql = QStringLiteral("SELECT ") + select_columns(summary)
                         + QStringLiteral(" FROM songs ORDER BY title COLLATE NOCASE ASC, id ASC");
     auto q = exec(db, sql, {}, context);
     return rows_of(q, song_from_query);
@@ -170,28 +133,26 @@ void SongRepository::update(const model::Song& song)
 
 std::optional<model::Song> SongRepository::get(std::int64_t id)
 {
-    const QString sql = QStringLiteral("SELECT ") + select_columns(Reads::All)
+    const QString sql = QStringLiteral("SELECT ") + select_columns()
                         + QStringLiteral(" FROM songs WHERE id = ?");
     return first_row(exec(db_, sql, {sql_id(id)}, "get song"), song_from_query);
 }
 
 std::vector<model::Song> SongRepository::list_summaries()
 {
-    // ``lyrics`` and ``comments`` are the long columns and no summary reads
-    // them.
-    return list_songs(db_, Reads::Summary, "list song summaries");
+    return list_songs(db_, true, "list song summaries");
 }
 
 std::vector<model::Song> SongRepository::list_searchable()
 {
-    return list_songs(db_, Reads::Searchable, "list searchable songs");
+    return list_songs(db_, false, "list searchable songs");
 }
 
 std::vector<model::Song> SongRepository::list_searchable(const std::set<std::string>& uids)
 {
     // One indexed lookup each, prepared once.
     auto q = prepare(db_,
-                     QStringLiteral("SELECT ") + select_columns(Reads::Searchable)
+                     QStringLiteral("SELECT ") + select_columns()
                          + QStringLiteral(" FROM songs WHERE uid = ?"),
                      "list searchable songs by uid");
     std::vector<model::Song> out;

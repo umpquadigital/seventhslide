@@ -25,7 +25,6 @@ using seventhslide::db::StyleProfileService;
 using seventhslide::db::apply_output_defaults;
 using seventhslide::db::blank_profile_data;
 using seventhslide::db::k_active_profile_setting;
-using seventhslide::db::normalize_profile_data;
 using seventhslide::db::snapshot_live;
 using seventhslide::db::theme_map_deltas;
 using seventhslide::db::verse_order_deltas;
@@ -234,17 +233,6 @@ TEST_CASE("Style profiles with the same number list in the order every computer 
     CHECK(svc.active_profile_id() == second);
 }
 
-TEST_CASE("normalize_profile_data fills missing keys", "[theme]")
-{
-    const auto none = nlohmann::json::object();
-    REQUIRE(normalize_profile_data(none)
-            == nlohmann::json{{"outputs", none},
-                              {"songs", none},
-                              {"song_verse_orders", none},
-                              {"theme_priority", {"content", "service", "global"}}});
-    REQUIRE(normalize_profile_data(nullptr)["songs"].is_object());
-}
-
 TEST_CASE("Profiles carry song verse order and theme priority", "[theme][db]")
 {
     using seventhslide::model::k_setting_theme_priority;
@@ -283,6 +271,15 @@ TEST_CASE("Profiles carry song verse order and theme priority", "[theme][db]")
     REQUIRE(svc.activate(spanish));
     REQUIRE(songs.get(sid)->verse_order == "V1 V1 C1");
     REQUIRE(config.get_setting(k_setting_theme_priority)->at(0) == "content");
+
+    // One that keeps nothing leaves the output its defaults and the song its
+    // order, and has the default priority.
+    REQUIRE(svc.activate(*sunday));
+    outputs[0].category_defaults = {{"song", {{"theme", "kept"}}}};
+    REQUIRE(svc.activate(profiles.create("Bare", nlohmann::json::object())));
+    CHECK(outputs[0].category_defaults["song"]["theme"] == "kept");
+    CHECK(songs.get(sid)->verse_order == "V1 C1 V2");
+    CHECK(config.get_setting(k_setting_theme_priority)->at(0) == "content");
 }
 
 TEST_CASE("A profile's verse order is used only while it fits the song", "[theme][db]")

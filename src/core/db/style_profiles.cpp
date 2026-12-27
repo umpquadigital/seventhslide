@@ -10,29 +10,16 @@
 namespace seventhslide::db {
 namespace {
 
+/// Profile blob keys beside ``outputs`` / ``songs``.
+constexpr std::string_view k_profile_key_theme_priority = "theme_priority";
+constexpr std::string_view k_profile_key_song_verse_orders = "song_verse_orders";
+
 [[nodiscard]] bool listed(const std::vector<model::StyleProfile>& profiles, std::int64_t id)
 {
     return std::ranges::any_of(profiles, [&](const auto& p) { return p.id == id; });
 }
 
 } // namespace
-
-nlohmann::json normalize_profile_data(const nlohmann::json& data)
-{
-    nlohmann::json out = model::StyleProfile::empty_data();
-    out[k_profile_key_song_verse_orders] = nlohmann::json::object();
-    out[k_profile_key_theme_priority] = profile_theme_priority(data);
-    if (!data.is_object()) {
-        return out;
-    }
-    for (const auto key : {std::string_view{"outputs"}, std::string_view{"songs"},
-                           k_profile_key_song_verse_orders}) {
-        if (const auto it = data.find(key); it != data.end() && it->is_object()) {
-            out[key] = *it;
-        }
-    }
-    return out;
-}
 
 nlohmann::json snapshot_live(const std::vector<model::OutputConfig>& outputs,
                              const std::vector<model::Song>& songs,
@@ -71,20 +58,12 @@ nlohmann::json blank_profile_data(nlohmann::json live_snapshot)
 void apply_output_defaults(std::vector<model::OutputConfig>& outputs,
                            const nlohmann::json& profile_outputs)
 {
-    if (!profile_outputs.is_object()) {
-        return;
-    }
     for (auto& oc : outputs) {
         const auto it = profile_outputs.find(oc.id);
         if (it != profile_outputs.end() && it->is_object()) {
             oc.category_defaults = *it;
         }
     }
-}
-
-std::vector<std::string> profile_theme_priority(const nlohmann::json& data)
-{
-    return model::normalize_theme_priority(json::strings_or_empty(data, k_profile_key_theme_priority));
 }
 
 std::vector<std::pair<std::int64_t, std::string>> verse_order_deltas(
@@ -139,20 +118,22 @@ nlohmann::json StyleProfileService::snapshot_live() const
 
 void StyleProfileService::apply_snapshot(const nlohmann::json& data)
 {
-    const auto blob = normalize_profile_data(data);
-    apply_output_defaults(outputs_, blob["outputs"]);
+    apply_output_defaults(outputs_, json::object_or_empty(data, "outputs"));
 
     const auto songs = songs_.list_summaries();
-    songs_.set_theme_maps(theme_map_deltas(songs, blob["songs"]));
+    songs_.set_theme_maps(theme_map_deltas(songs, json::object_or_empty(data, "songs")));
 
-    auto orders = verse_order_deltas(songs, blob[k_profile_key_song_verse_orders]);
+    auto orders =
+        verse_order_deltas(songs, json::object_or_empty(data, k_profile_key_song_verse_orders));
     // An order naming a verse the song no longer has is not used.
     std::erase_if(orders, [&](const auto& kept) {
         const auto song = songs_.get(kept.first);
         return !song || parse::validate_verse_order(kept.second, song->lyrics);
     });
     songs_.set_verse_orders(orders);
-    if (const auto priority = profile_theme_priority(blob); priority != live_theme_priority()) {
+    const auto priority =
+        model::normalize_theme_priority(json::strings_or_empty(data, k_profile_key_theme_priority));
+    if (priority != live_theme_priority()) {
         config_.set_setting(model::k_setting_theme_priority, priority);
     }
 }
@@ -223,7 +204,7 @@ std::optional<std::int64_t> StyleProfileService::duplicate(std::int64_t source_i
     if (!src) {
         return std::nullopt;
     }
-    return profiles_.create(name, normalize_profile_data(src->data));
+    return profiles_.create(name, src->data);
 }
 
 void StyleProfileService::ensure_seeded()
