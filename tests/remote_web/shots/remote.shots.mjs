@@ -73,7 +73,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       await shot('06-freeform-gallery');
 
       await observer.run('video.play', { filename: 'clip.mp4' });
-      await expect(remote.videoControls).toBeVisible();
+      await expect(remote.videoPlay).toBeVisible();
       // Paused once it has a picture to show.
       await observer.waitFor((st) => st.program.playback.positionSec > 0.5, 'the clip running');
       await observer.run('playback.pause');
@@ -90,7 +90,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
         if (drawer) await remote.closeDrawer();
       };
       await playFrom('Browser', 'Countdown');
-      await expect(remote.webControls).toBeVisible();
+      await expect(remote.webReload).toBeVisible();
       await shot('09-web-page');
       await playFrom('Live', 'Overflow room');
       await observer.waitFor((st) => st.program.content === 'live', 'the source live');

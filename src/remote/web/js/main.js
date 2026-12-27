@@ -22,12 +22,6 @@ import { wireBible } from './bible.js';
 import { menuKeydown, wireMenus } from './menus.js';
 import { listKeydown } from './gestures.js';
 
-function renderAll() {
-  renderService();
-  renderLive();
-  renderAdvance();
-}
-
 /* Redraw what reads the sections a patch brought. */
 function renderPatched(keys) {
   const any = (...sections) => sections.some((s) => keys.includes(s));
@@ -56,7 +50,9 @@ renderLibTabs();
 startConnection({
   snapshot() {
     resetFollow();
-    renderAll();
+    renderService();
+    renderLive();
+    renderAdvance();
   },
   patch: renderPatched,
   refused: renderLive,

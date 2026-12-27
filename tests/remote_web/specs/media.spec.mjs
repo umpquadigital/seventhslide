@@ -66,8 +66,7 @@ test.describe('pictures', () => {
 test.describe('video and audio', () => {
   test('a video plays with the transport: pause, seek and restart', async ({ remote, observer }) => {
     await remote.playFromLibrary('Videos', 'clip.mp4');
-    await expect(remote.videoControls).toBeVisible();
-    await expect(remote.slideControls).toBeHidden();
+    await expect(remote.transportButtons).toHaveText(['Pause', 'Blank', 'Freeze', 'Restart']);
     await expect(remote.videoBar).toBeVisible();
     await expect(remote.videoDuration).toHaveText('0:20');
     await expect(remote.videoPlay).toHaveText('Pause');
@@ -121,18 +120,10 @@ test.describe('video and audio', () => {
     expect(read).toEqual(['0:00', '1:05', '59:59', '1:00:00', '1:15:03', '10:01:02']);
   });
 
-  test('Blank works from the video controls too', async ({ remote, observer }) => {
-    await remote.playFromLibrary('Videos', 'clip.mp4');
-    await expect(remote.videoControls).toBeVisible();
-    await remote.videoBlank.click();
-    await expect(remote.videoBlank).toHaveClass(/\bis-blank\b/);
-    await observer.waitFor((s) => s.outputs.list.every((o) => o.blank), 'every output blank');
-  });
-
   test('audio plays with the transport and no picture', async ({ app, remote, observer }) => {
     await remote.openServiceFrom(observer, app.fixture.mediaServiceId, 'Media');
     await remote.serviceRow('Tone.wav').dblclick();
-    await expect(remote.videoControls).toBeVisible();
+    await expect(remote.videoPlay).toBeVisible();
     await expect(remote.videoDuration).toHaveText('0:04');
     await observer.waitFor((s) => s.program.content === 'audio' && s.program.playback.playing,
       'the audio playing');
