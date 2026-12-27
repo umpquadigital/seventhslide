@@ -21,6 +21,7 @@
 #include "icon_image_provider.hpp"
 #include "media_import_helpers.hpp"
 #include "operator_ui.hpp"
+#include "powerpoint_controller.hpp"
 #include "rundown_adds.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -124,8 +125,8 @@ QObject* opened(QObject* root, const char* type)
 void delete_confirmed(QObject* panel)
 {
     call(panel, "toolDelete");
-    REQUIRE(wait_until([&] { return open_dialog(panel, "AppDialog") != nullptr; }, 5000));
-    QObject* confirm = open_dialog(panel, "AppDialog");
+    REQUIRE(wait_until([&] { return open_dialog(panel, "ConfirmDialog") != nullptr; }, 5000));
+    QObject* confirm = open_dialog(panel, "ConfirmDialog");
     call(confirm, "submit");
     REQUIRE(wait_until([&] { return !confirm->property("open").toBool(); }, 5000));
 }
@@ -331,8 +332,8 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
 
     // Delete asks first, and nothing goes until it is answered.
     QTest::keyClick(w, Qt::Key_Delete);
-    REQUIRE(wait_until([&] { return open_dialog(panel, "AppDialog") != nullptr; }, 5000));
-    QObject* confirm = open_dialog(panel, "AppDialog");
+    REQUIRE(wait_until([&] { return open_dialog(panel, "ConfirmDialog") != nullptr; }, 5000));
+    QObject* confirm = open_dialog(panel, "ConfirmDialog");
     CHECK(songs->rowCount() == songs_before);
     call(confirm, "close");
     REQUIRE(wait_until([&] { return !confirm->property("open").toBool(); }, 5000));
@@ -1091,6 +1092,67 @@ TEST_CASE("Edit on an image renames its title, and Import asks for the tab's own
     CHECK(filters.front().startsWith(QStringLiteral("Images (*")));
 }
 
+// A PowerPoint import that ends meanwhile picks the folder it made; a live
+// source gone meanwhile leaves nothing picked.
+TEST_CASE("A delete or a rename is of what it was asked about, whatever is picked meanwhile",
+          "[ui][library-tools]")
+{
+    InOwnFolder<BuiltFacade> facade;
+    const auto old = image_folder(facade, "Old", {});
+    const auto slides = image_folder(facade, "Easter Sunday", {});
+    OperatorUi ui(facade);
+    QObject* panel = ui.open_library_tab(4);
+    QObject* browser = active_tab(panel);
+    const auto import_ends = [&] {
+        REQUIRE(browser->setProperty("powerPointRequests", QVariantList{1}));
+        emit facade.powerPoint()->importFinished(1, {{QStringLiteral("ok"), true},
+                                                     {QStringLiteral("error"), QString()},
+                                                     {QStringLiteral("folderId"), slides},
+                                                     {QStringLiteral("parentId"), -1}});
+        REQUIRE(browser->property("selectedFolderId").toLongLong() == slides);
+    };
+    auto& images = *facade.media_repo();
+    const auto folder_name = [&](qint64 id) {
+        const auto folder = images.folders(seventhslide::db::MediaKind::Image).get(id);
+        return folder ? folder->name : std::string("gone");
+    };
+    const auto title = [&] {
+        const auto file = images.get_file(seventhslide::db::MediaKind::Image, "b.png");
+        return file ? file->title() : std::string("gone");
+    };
+
+    const bool folder = GENERATE(true, false);
+    CAPTURE(folder);
+    if (folder) {
+        call(browser, "selectFolder", old, false);
+    } else {
+        call(browser, "selectFile", QStringLiteral("b.png"), false);
+    }
+    SECTION("deleted")
+    {
+        call(panel, "toolDelete");
+        if (GENERATE(true, false)) {
+            import_ends();
+        } else {
+            call(browser, "clearSelection");
+        }
+        call(need(open_dialog(panel, "ConfirmDialog")), "submit");
+        CHECK(folder_name(old) == (folder ? "gone" : "Old"));
+        CHECK(title() == (folder ? "b.png" : "gone"));
+    }
+    SECTION("renamed")
+    {
+        call(browser, "editSelected");
+        import_ends();
+        QObject* prompt = need(open_dialog(browser, "AppPromptDialog"));
+        REQUIRE(prompt->setProperty("value", QStringLiteral("New")));
+        call(prompt, "submit");
+        CHECK(folder_name(old) == (folder ? "New" : "Old"));
+        CHECK(title() == (folder ? "b.png" : "New.png"));
+    }
+    CHECK(folder_name(slides) == "Easter Sunday");
+}
+
 TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone for a folder",
           "[ui][library-tools][convert]")
 {
@@ -1198,7 +1260,7 @@ TEST_CASE("Deleting an image still on its way says it goes everywhere", "[ui][li
     const auto asked = [&] {
         call(panel, "toolDelete");
         QObject* confirm = nullptr;
-        REQUIRE(wait_until([&] { return (confirm = open_dialog(panel, "AppDialog")) != nullptr; }, 5000));
+        REQUIRE(wait_until([&] { return (confirm = open_dialog(panel, "ConfirmDialog")) != nullptr; }, 5000));
         const auto text = confirm->property("blurb").toString();
         call(confirm, "close");
         REQUIRE(wait_until([&] { return !confirm->property("open").toBool(); }, 5000));
@@ -1412,7 +1474,7 @@ TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
     CHECK(ask->property("icon").toString() == QStringLiteral("freeform"));
     CHECK(ask->property("fileTitle").toString() == QStringLiteral("Freeform"));
     call(ask, "close");
-    CHECK(call(browser, "deleteSelected").toString().isEmpty());
+    delete_confirmed(panel);
     CHECK(model->rowCount() == 0);
 }
 
@@ -2184,7 +2246,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     }
     REQUIRE(copy >= 0);
     call(browser, "selectItem", copy, true);
-    CHECK(call(browser, "deleteSelected").toString().isEmpty());
+    delete_confirmed(panel);
     CHECK(pages->rowCount() == had - 1);
     CHECK(facade.webLibrary()->page(second).isEmpty());
     CHECK(facade.webLibrary()->moveItems({QVariant::fromValue<qint64>(id)}, folder).isEmpty());

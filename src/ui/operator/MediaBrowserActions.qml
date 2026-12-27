@@ -61,6 +61,8 @@ MediaBrowserEntries {
                                             && root.selectedFolderIds.length === 0
 
     property string folderNameMode: "create"  // create | rename | renameFile
+    /// What the rename prompt was opened for: a folder's id, or a file's name.
+    property var renameTarget: null
     property string renameLockedExt: ""
 
     // ---- Library actions: the library toolbar, on this tab ----
@@ -267,9 +269,10 @@ MediaBrowserEntries {
         return note.length ? text + " " + note : text
     }
 
-    function deleteSelected() {
-        return root.library.deleteItems(root.isItemLibrary ? root.selectedItemIds : root.selectedFilenames,
-                                        root.selectedFolderIds)
+    function deletion() {
+        const items = root.isItemLibrary ? root.selectedItemIds : root.selectedFilenames
+        const folders = root.selectedFolderIds
+        return () => root.library.deleteItems(items, folders)
     }
 
     function newFolder() {
@@ -279,6 +282,7 @@ MediaBrowserEntries {
 
     function promptRenameFolder() {
         folderNameMode = "rename"
+        root.renameTarget = root.selectedFolderId
         folderNameDialog.ask(root.entryName("folder", root.selectedFolderId) || qsTr("Folder"))
     }
 
@@ -293,6 +297,7 @@ MediaBrowserEntries {
             return
         }
         folderNameMode = "renameFile"
+        root.renameTarget = root.selectedFilename
         folderNameDialog.ask(title.stem)
     }
 
@@ -327,12 +332,12 @@ MediaBrowserEntries {
     function submitFolderName() {
         const name = folderNameDialog.trimmedValue
         if (folderNameMode === "rename") {
-            const err = root.library.renameFolder(root.selectedFolderId, name)
+            const err = root.library.renameFolder(root.renameTarget, name)
             root.reportActionError(qsTr("Could not rename folder"), err)
             return
         }
         if (folderNameMode === "renameFile") {
-            const result = root.session.media.renameMediaFile(root.kind, root.selectedFilename, name)
+            const result = root.session.media.renameMediaFile(root.kind, root.renameTarget, name)
             root.reportActionError(qsTr("Could not rename"), result.error)
             return
         }

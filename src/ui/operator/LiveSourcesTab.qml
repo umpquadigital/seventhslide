@@ -134,10 +134,11 @@ LibraryTab {
                 : qsTr("Forget the stream \u201c%1\u201d?").arg(root.selectedName)
     }
 
-    function deleteSelected() {
-        return root.deviceSpecificSelected
-                ? root.session.liveLibrary.deleteDeviceSpecific(root.selectedName)
-                : root.session.liveLibrary.deleteStream(root.selectedUrl)
+    function deletion() {
+        const name = root.selectedName
+        const url = root.selectedUrl
+        return root.deviceSpecificSelected ? () => root.session.liveLibrary.deleteDeviceSpecific(name)
+                                           : () => root.session.liveLibrary.deleteStream(url)
     }
 
     /// Select the source a dialog saved, as its ``result`` names it.

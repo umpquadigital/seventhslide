@@ -112,8 +112,9 @@ LibraryTab {
         return qsTr("Permanently delete this song from the library?")
     }
 
-    function deleteSelected() {
-        return tab.session.library.deleteSongs(tab.selectedSongIds.slice())
+    function deletion() {
+        const ids = tab.selectedSongIds
+        return () => tab.session.library.deleteSongs(ids)
     }
 
     function syncSongTitle() {
