@@ -73,13 +73,9 @@ sc::SceneFrame rich_frame(seventhslide::layout::ITextMeasurer& measurer)
 
     auto below = plain_frame(sc::SceneMode::Empty, 1920, 1080, "#203040");
     sc::SceneObject panel;
-    panel.object.emplace();
-    panel.object->type = seventhslide::canvas::ObjectType::Shape;
+    panel.object = seventhslide::test::placed(seventhslide::canvas::ObjectType::Shape, 100, 880,
+                                              1720, 180);
     panel.object->shape_kind = seventhslide::geom::ShapeKind::RoundedRect;
-    panel.object->x = 100;
-    panel.object->y = 880;
-    panel.object->w = 1720;
-    panel.object->h = 180;
     panel.object->fill.color = "rgba(0,0,0,0.6)";
     below.objects.push_back(panel);
     frame.stacked_below.push_back(sc::share_frame(below));

@@ -30,13 +30,16 @@
 #include <optional>
 
 using seventhslide::canvas::Effects;
+using seventhslide::canvas::ObjectType;
 using seventhslide::render::blurred_coverage;
 using seventhslide::render::coverage_of;
 using seventhslide::render::paint_with_effects;
 using seventhslide::render::shrunk_to_show;
 using seventhslide::render::tinted_coverage;
+using seventhslide::test::placed;
 using seventhslide::test::plain_frame;
 using seventhslide::test::solid_image;
+using seventhslide::test::test_pattern;
 
 namespace {
 
@@ -302,29 +305,12 @@ sc::SceneFrame video_slide(const Effects& effects)
     auto frame = plain_frame(sc::SceneMode::Freeform, 1920, 1080, "#305070");
     sc::SceneObject video;
     video.plays = true;
-    video.object.emplace();
-    video.object->type = seventhslide::canvas::ObjectType::Video;
+    video.object = placed(ObjectType::Video, 500.5, 260.25, 800, 450);
     video.object->filename = "clip.mp4";
     video.object->object_fit = "contain";
-    video.object->x = 500.5;
-    video.object->y = 260.25;
-    video.object->w = 800;
-    video.object->h = 450;
     video.object->effects = effects;
     frame.objects.push_back(video);
     return frame;
-}
-
-/// The ``n``th picture of a video ``size`` big: opaque, no two alike.
-QImage video_picture(int n, QSize size = QSize(320, 180))
-{
-    QImage img(size, QImage::Format_ARGB32_Premultiplied);
-    for (int y = 0; y < img.height(); ++y) {
-        for (int x = 0; x < img.width(); ++x) {
-            img.setPixel(x, y, qRgb((x * 7 + n * 40) & 255, (y * 3) & 255, (x ^ (y + n)) & 255));
-        }
-    }
-    return img;
 }
 
 /// ``pres`` at ``size`` (device pixels) and ``dpr``, its video object showing
@@ -390,7 +376,7 @@ TEST_CASE("A playing video's effects are made once, and pixel for pixel what eac
         const auto pres = ScenePresentation::still(slide);
         EffectsCache kept;
         for (int n = 0; n < 3; ++n) {
-            const QImage picture = video_picture(n);
+            const QImage picture = test_pattern(320, 180, n);
             REQUIRE(video_painted(pres, picture, &kept, look.size, look.dpr, look.clip)
                     == video_painted(pres, picture, nullptr, look.size, look.dpr, look.clip));
         }
@@ -406,7 +392,7 @@ TEST_CASE("A video's effects are made again when they, its box or its shape chan
     auto& video = *slide.objects.front().object;
     EffectsCache kept;
     QSize size(960, 540);
-    QImage picture = video_picture(0);
+    QImage picture = test_pattern(320, 180);
     const auto made_again = [&] {
         const auto before = kept.misses();
         const auto pres = ScenePresentation::still(slide);
@@ -426,7 +412,7 @@ TEST_CASE("A video's effects are made again when they, its box or its shape chan
     CHECK(made_again() == 1);
     size = QSize(683, 384);  // another destination's
     CHECK(made_again() == 1);
-    picture = video_picture(1, QSize(200, 200));  // contained in its box otherwise
+    picture = test_pattern(200, 200, 1);  // contained in its box otherwise
     CHECK(made_again() == 1);
     // The shadow falls elsewhere, and is the same shadow.
     video.effects.shadow.angle = 200;
@@ -447,7 +433,7 @@ TEST_CASE("A video that moves, by its build or with its slide, keeps no effects"
             pres.content_type = type;
             pres.content_progress = progress;
             pres.elapsed_ms = 400.0 * progress;
-            const QImage picture = video_picture(0);
+            const QImage picture = test_pattern(320, 180);
             REQUIRE(video_painted(pres, picture, &kept, QSize(960, 540))
                     == video_painted(pres, picture, nullptr, QSize(960, 540)));
         }
@@ -481,7 +467,7 @@ TEST_CASE("A slide with nothing drawn live keeps no effects of the one before",
 {
     const auto video = video_slide(every_effect());
     const auto still = video_slide({});
-    const QImage picture = video_picture(0);
+    const QImage picture = test_pattern(320, 180);
     EffectsCache kept;
     (void)video_painted(ScenePresentation::still(video), picture, &kept, QSize(960, 540));
     CHECK(kept.size() == 1);
@@ -562,38 +548,28 @@ namespace {
 sc::SceneFrame fading_slide(int tag)
 {
     auto frame = plain_frame(sc::SceneMode::Freeform, 1920, 1080, "#305070");
-    const auto add = [&](const char* id, seventhslide::canvas::ObjectType type) -> sc::SceneObject& {
+    const auto add = [&](const char* id, ObjectType type, double x) -> sc::SceneObject& {
         sc::SceneObject obj;
         obj.id = id;
         obj.z = static_cast<int>(frame.objects.size());
         obj.transition.type = seventhslide::model::TransitionType::Fade;
-        obj.object.emplace();
-        obj.object->type = type;
-        obj.object->w = 420;
-        obj.object->h = 300;
-        obj.object->y = 300.25 + 20 * tag;
+        obj.object = placed(type, x, 300.25 + 20 * tag, 420, 300);
         obj.object->effects = every_effect();
         frame.objects.push_back(obj);
         return frame.objects.back();
     };
-    auto& star = *add("star", seventhslide::canvas::ObjectType::Shape).object;
-    star.x = 100;
+    auto& star = *add("star", ObjectType::Shape, 100).object;
     star.shape_kind = seventhslide::geom::ShapeKind::Star;
     star.rotation = 17;
     star.fill.color = "#80c81e3c";
     star.line.color = "#ffffff";
     star.line.width = 9;
-    auto& photo = *add("photo", seventhslide::canvas::ObjectType::Image).object;
-    photo.x = 700;
+    auto& photo = *add("photo", ObjectType::Image, 700).object;
     photo.filename = "photo.png";
-    auto& words = add("words", seventhslide::canvas::ObjectType::Text);
-    words.object->x = 1300;
+    auto& words = add("words", ObjectType::Text, 1300);
     words.object->fill.color = "#60000000";
     words.text.emplace();
-    words.text->x = 1300;
-    words.text->y = words.object->y;
-    words.text->w = 420;
-    words.text->h = 300;
+    static_cast<seventhslide::canvas::BoxRect&>(*words.text) = *words.object;
     words.text->font_family = "Liberation Sans";
     words.text->font_size = 72;
     words.text->effects.text_shadow.on = true;
@@ -608,7 +584,7 @@ TEST_CASE("An object's effects are made once for its fade, pixel for pixel as ea
 {
     const seventhslide::test::TempDir root;
     std::filesystem::create_directories(root.path / "images");
-    REQUIRE(video_picture(3).save(
+    REQUIRE(test_pattern(320, 180, 3).save(
         QString::fromStdString((root.path / "images" / "photo.png").string())));
     seventhslide::render::BackgroundImageCache images;
     images.set_static_root(root.path);

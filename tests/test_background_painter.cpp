@@ -283,12 +283,7 @@ TEST_CASE("transparency checkerboard alternates and composites", "[render]")
 TEST_CASE("An exactly fitting background paints the pixels it paints alone", "[render]")
 {
     // A frame image with structure, so a misplaced or rescaled draw would show.
-    QImage video(160, 90, QImage::Format_ARGB32_Premultiplied);
-    for (int y = 0; y < video.height(); ++y) {
-        for (int x = 0; x < video.width(); ++x) {
-            video.setPixel(x, y, qRgb((x * 7) % 256, (y * 13) % 256, (x * y) % 256));
-        }
-    }
+    const QImage video = seventhslide::test::test_pattern(160, 90);
 
     const auto alone = [](const SceneFrame& frame, const QImage* bg_video) {
         QImage img = solid_image({frame.canvas_width, frame.canvas_height}, Qt::black);

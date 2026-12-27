@@ -1,6 +1,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "fixture_files.hpp"
 #include "mixer_test_helpers.hpp"
 #include "store_file_helpers.hpp"
 #include "test_temp_dir.hpp"
@@ -60,6 +61,7 @@ using seventhslide::library::ChannelMix;
 using Catch::Approx;
 using seventhslide::test::all_are;
 using seventhslide::test::fade_out;
+using seventhslide::test::fixtures_dir;
 using seventhslide::test::mix_block;
 using seventhslide::test::TestSink;
 using seventhslide::test::TestSource;
@@ -71,11 +73,6 @@ namespace {
 
 constexpr std::size_t k_block = audio::k_block_frames;
 constexpr double k_inf = std::numeric_limits<double>::infinity();
-
-std::vector<float> block_of_silence()
-{
-    return std::vector<float>(k_block * audio::k_channels, 0.0f);
-}
 
 float gain(double db)
 {
@@ -131,11 +128,6 @@ struct RampPlayer {
     seventhslide::test::TempDir dir;
     audio::AudioFilePlayer player;
 };
-
-std::filesystem::path fixture(const char* name)
-{
-    return std::filesystem::path(SEVENTHSLIDE_FIXTURES_DIR) / name;
-}
 
 using Backend = audio::AudioEngine::Backend;
 
@@ -1483,7 +1475,7 @@ TEST_CASE("StereoResampler refuses sound it cannot mix, and drops what it held",
 TEST_CASE("AudioFilePlayer does not play the file another names", "[audio][player]")
 {
     const seventhslide::test::TempDir dir;
-    std::filesystem::copy_file(fixture("audio/tone_440hz_1s.mp3"), dir.path / "other.mp3");
+    std::filesystem::copy_file(fixtures_dir("audio/tone_440hz_1s.mp3"), dir.path / "other.mp3");
     std::ofstream(dir.path / "list.mp3") << "ffconcat version 1.0\nfile other.mp3\n";
     audio::AudioFilePlayer player;
     REQUIRE(player.load((dir.path / "list.mp3").string(), false));
@@ -1507,7 +1499,7 @@ TEST_CASE("AudioFilePlayer plays mono at full level on both sides", "[audio][pla
 TEST_CASE("AudioFilePlayer decodes an MP3 and resamples it to 48 kHz", "[audio][player]")
 {
     audio::AudioFilePlayer player;
-    REQUIRE(player.load(fixture("audio/tone_440hz_1s.mp3").string(), false));
+    REQUIRE(player.load(fixtures_dir("audio/tone_440hz_1s.mp3").string(), false));
     REQUIRE(player.wait_buffered(5s));
     REQUIRE(player.has_media());
     // A second of tone. FFmpeg 6 counts the encoder's padding in it (1.045 s);
@@ -1538,7 +1530,8 @@ TEST_CASE("AudioFilePlayer keeps a video's time: a late sound track starts late"
     // The picture starts at 0 and the sound at 0.5 s. mpv counts the
     // picture's time from the start of the file, so the sound must too.
     audio::AudioFilePlayer player;
-    REQUIRE(player.load(fixture("video/tone_3366cc_64x36_3s_sound_at_500ms.mp4").string(), false));
+    REQUIRE(player.load(fixtures_dir("video/tone_3366cc_64x36_3s_sound_at_500ms.mp4").string(),
+                        false));
     REQUIRE(player.wait_buffered(5s));
     REQUIRE(player.duration_sec() == Approx(3.0).margin(0.05));
     player.play();
@@ -1586,7 +1579,7 @@ TEST_CASE("AudioFilePlayer turns down what it cannot play", "[audio][player]")
     REQUIRE_FALSE(player.is_playing());
 
     // A video with no sound track.
-    REQUIRE(player.load(fixture("video/solid_3366cc_64x36.mp4").string(), false));
+    REQUIRE(player.load(fixtures_dir("video/solid_3366cc_64x36.mp4").string(), false));
     REQUIRE(wait_until([&] { return !player.has_media(); }));
 
     // Unloaded: nothing, and silence.
@@ -1596,7 +1589,7 @@ TEST_CASE("AudioFilePlayer turns down what it cannot play", "[audio][player]")
     player.unload();
     REQUIRE_FALSE(player.has_media());
     REQUIRE(player.duration_sec() == 0.0);
-    auto out = block_of_silence();
+    std::vector<float> out(k_block * 2);
     out[0] = 1.0f;
     player.read(out.data(), k_block);
     REQUIRE(all_are(out, 0.0f));
@@ -1644,7 +1637,7 @@ TEST_CASE("AudioEngine: another show's mixer is heard on Listen with its own, un
     other.add_source("main", &second);
     engine.set_other_mixer(&other);
 
-    auto listen = block_of_silence();
+    std::vector<float> listen(k_block * 2);
     engine.render(listen.data(), k_block);
     CHECK(listen[0] == Approx(0.6f + 0.5f * gain(-6.0)));
     CHECK(listen[1] == Approx(0.6f - 0.5f * gain(-6.0)));
