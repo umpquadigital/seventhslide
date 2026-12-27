@@ -133,15 +133,7 @@ std::vector<RichLine> reconcile_rich_lines(const std::vector<RichLine>& prev,
         prev_plain.push_back(plain_text(line));
     }
 
-    std::size_t head = 0;
-    while (head < prev.size() && head < parts.size() && prev_plain[head] == parts[head]) {
-        ++head;
-    }
-    std::size_t tail = 0;
-    while (tail < prev.size() - head && tail < parts.size() - head
-           && prev_plain[prev.size() - 1 - tail] == parts[parts.size() - 1 - tail]) {
-        ++tail;
-    }
+    const auto [head, tail] = util::shared_ends(prev_plain, parts);
     const std::size_t mid = prev.size() - head - tail;
 
     const RichLine none{};
