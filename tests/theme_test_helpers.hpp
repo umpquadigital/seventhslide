@@ -107,8 +107,7 @@ inline freeform::Object chrome_box(freeform::ObjectType type,
     return o;
 }
 
-/// A wall clock. By context the ids are ``te_clock`` (song), ``te_bible_clock``,
-/// ``te_media_clock`` and ``te_title_clock``.
+/// A wall clock.
 inline theme::Element clock_element(std::string id,
                                     double x = 10,
                                     double y = 10,

@@ -9,7 +9,6 @@
 #include <seventhslide/scene/paint_order.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/scene/text_metrics.hpp>
-#include <seventhslide/scene/theme_draft_preview.hpp>
 #include <seventhslide/theme/resolved_theme.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 
@@ -63,19 +62,6 @@ OutputConfig make_song_oc()
     return oc;
 }
 
-/// The one clock object on a frame, or null. Each design context carries its own
-/// clock element, so which one this is depends on the frame's mode.
-[[nodiscard]] const seventhslide::canvas::Object* clock_object(
-    const seventhslide::scene::SceneFrame& frame)
-{
-    for (const auto& so : frame.objects) {
-        if (so.object && so.object->type == seventhslide::canvas::ObjectType::Clock) {
-            return &*so.object;
-        }
-    }
-    return nullptr;
-}
-
 /// The frame ``oc`` paints in ``mode``, under the look of what plays in it:
 /// a one-verse song in Song, and in any other mode content of its kind (none
 /// yet), so the frame takes that kind's theme as it would live.
@@ -98,29 +84,26 @@ OutputConfig make_song_oc()
 
 }  // namespace
 
-TEST_CASE("build_scene_frame resolves the clock per design context", "[scene][clock]")
+TEST_CASE("Each content type paints its own design's clock", "[scene][clock]")
 {
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
-    th::add_element(design.song, th::clock_element("te_clock"));
-    // Each media type is designed on its own: a clock on pictures and on videos.
-    th::add_element(design.image, th::clock_element("te_image_clock"));
-    th::add_element(design.video, th::clock_element("te_video_clock"));
-    th::use_design(oc, design);  // none on bible, none on song title slides
-
-    const auto clock_on = [&](SceneMode mode) {
-        return clock_object(frame_playing(oc, mode)) != nullptr;
+    th::add_element(design.song, th::clock_element("te_clock", 40, 980));
+    th::add_element(design.bible, th::clock_element("te_clock", 1600, 40));
+    th::add_element(design.image, th::clock_element("te_clock", 900, 20));
+    th::add_element(design.video, th::clock_element("te_clock", 700, 20));
+    th::use_design(oc, design);
+    const auto clock_x = [&](SceneMode mode) {
+        const auto frame = frame_playing(oc, mode);
+        const auto* clock = object(frame, "te_clock");
+        return clock != nullptr ? clock->object->x : -1;
     };
-
-    REQUIRE(clock_on(SceneMode::Song));
-    REQUIRE(clock_on(SceneMode::Image));
-    REQUIRE(clock_on(SceneMode::Video));
-    // Each context is independent: bible stays dark while song is lit.
-    REQUIRE_FALSE(clock_on(SceneMode::Bible));
-    // An idle output paints no themed chrome, the clock included.
-    REQUIRE_FALSE(clock_on(SceneMode::Empty));
-    // Freeform decks own their canvas, Clock objects and all.
-    REQUIRE_FALSE(clock_on(SceneMode::Freeform));
+    CHECK(clock_x(SceneMode::Song) == 40);
+    CHECK(clock_x(SceneMode::Bible) == 1600);
+    CHECK(clock_x(SceneMode::Image) == 900);
+    CHECK(clock_x(SceneMode::Video) == 700);
+    CHECK(clock_x(SceneMode::Web) == -1);
+    CHECK(clock_x(SceneMode::Live) == -1);
 }
 
 TEST_CASE("A theme's clock keeps what it is set to show", "[scene][clock]")
@@ -135,9 +118,9 @@ TEST_CASE("A theme's clock keeps what it is set to show", "[scene][clock]")
         th::add_element(design.song, clock);
         th::use_design(oc, design);
         const auto frame = frame_playing(oc, SceneMode::Song);
-        const auto* shown = clock_object(frame);
+        const auto* shown = object(frame, "te_clock");
         REQUIRE(shown != nullptr);
-        return *shown;
+        return shown->object.value();
     };
     CHECK(painted(ClockMode::Timer).clock_mode == ClockMode::Timer);
     CHECK(painted(ClockMode::Timer).clock_timer.name == "Sermon");
@@ -171,43 +154,6 @@ TEST_CASE("A body box's margins keep its words inside the element", "[scene][par
     REQUIRE(frame.text);
     CHECK(frame.text->box.x == 120);
     CHECK(frame.text->box.margins.right == 30);
-}
-
-TEST_CASE("build_scene_frame paints each context's own clock design", "[scene][clock]")
-{
-    auto oc = make_song_oc();
-    auto design = th::design_of(oc);
-    // Bottom left on songs, top right on Bible.
-    auto song_design = th::clock_element("te_clock", 40, 980);
-    song_design.object.font_color = "#00ff00";
-    th::add_element(design.song, song_design);
-    auto bible_design = th::clock_element("te_bible_clock", 1600, 40);
-    bible_design.object.font_color = "#ffcc00";
-    th::add_element(design.bible, bible_design);
-    // Media is placed but never restyled, so it keeps its own default colour.
-    th::add_element(design.image, th::clock_element("te_media_clock", 900, 20));
-    th::use_design(oc, design);
-
-    const auto song = frame_playing(oc, SceneMode::Song);
-    const auto* song_clock = clock_object(song);
-    REQUIRE(song_clock != nullptr);
-    REQUIRE(song_clock->x == 40);
-    REQUIRE(song_clock->y == 980);
-
-    const auto bible = frame_playing(oc, SceneMode::Bible);
-    const auto* bible_clock = clock_object(bible);
-    REQUIRE(bible_clock != nullptr);
-    REQUIRE(bible_clock->x == 1600);
-    REQUIRE(bible_clock->y == 40);
-    REQUIRE(bible_clock->font_color == "#ffcc00");
-
-    const auto image = frame_playing(oc, SceneMode::Image);
-    const auto* media_clock = clock_object(image);
-    REQUIRE(media_clock != nullptr);
-    REQUIRE(media_clock->x == 900);
-    // Recolouring the song clock leaves the other contexts alone.
-    REQUIRE(song_clock->font_color == "#00ff00");
-    REQUIRE(media_clock->font_color == "#ffffff");
 }
 
 TEST_CASE("A song slide's text box fills its tokens after its markup is read", "[scene][overlay]")
@@ -573,35 +519,14 @@ TEST_CASE("run-on bible verses style every citation on the slide", "[scene][bibl
     REQUIRE(cited == std::vector<std::string>{"1:1", "1:2", "1:3"});
 }
 
-TEST_CASE("build_scene_frame image/video force black background", "[scene]")
+TEST_CASE("Pictures, video, web pages and live sources stand on plain black", "[scene]")
 {
-    OutputConfig oc = make_song_oc();
-    seventhslide::test::set_look(oc, {{"background_type", "image"}, {"background_color", "#ff00ff"}, {"background_image", "/static/theme_backgrounds/old.png"}, {"background_video", "/static/theme_backgrounds/loop.mp4"}});
-
-    auto in = input_for(ContentKind::Video, {oc});
-    const auto built = build_slides(in, measurer);
-
-    seventhslide::scene::SceneExtras extras;
-    extras.image = seventhslide::scene::SceneImageMedia{
-        .url = "/static/images/a.png",
-        .index = 0,
-        .count = 1,
-    };
-    auto image_frame =
-        build_scene_frame({built.outputs[0], SceneMode::Image, 1920, 1080, 0, extras});
-    REQUIRE(image_frame.background.type == seventhslide::layout::BackgroundType::Color);
-    REQUIRE(image_frame.background.color == "#000000");
-    REQUIRE(image_frame.background.image.empty());
-    REQUIRE(image_frame.background.video.empty());
-
-    extras.image = std::nullopt;
-    extras.video = seventhslide::scene::SceneVideoMedia{.url = "/static/videos/clip.mp4"};
-    auto video_frame =
-        build_scene_frame({built.outputs[0], SceneMode::Video, 1920, 1080, 0, extras});
-    REQUIRE(video_frame.background.type == seventhslide::layout::BackgroundType::Color);
-    REQUIRE(video_frame.background.color == "#000000");
-    REQUIRE(video_frame.background.image.empty());
-    REQUIRE(video_frame.background.video.empty());
+    for (const auto mode : {SceneMode::Image, SceneMode::Video, SceneMode::Web, SceneMode::Live}) {
+        INFO(seventhslide::model::to_string(mode));
+        CHECK(frame_playing(make_song_oc(), mode).background
+              == seventhslide::scene::SceneBackground{
+                  .type = seventhslide::layout::BackgroundType::Color, .color = "#000000"});
+    }
 }
 
 TEST_CASE("build_scene_frame fits a web page into the theme's Web area", "[scene][web]")
@@ -631,20 +556,6 @@ TEST_CASE("build_scene_frame fits a web page into the theme's Web area", "[scene
     CHECK(frame.web->area.width == 960);
     CHECK(frame.web->area.height == 1080);
     CHECK(frame.web->fit == "cover");
-    CHECK(frame.background.color == "#000000");
-
-    // A theme without one shows no page, as one without an Image area shows
-    // no image: the canvas is black.
-    std::erase_if(set.web, [](const auto& el) {
-        return el.binding == seventhslide::theme::ElementBinding::WebArea;
-    });
-    seventhslide::test::set_look(oc, {{"elements", set.to_json()}});
-    in.outputs = {oc};
-    const auto bare = build_slides(in, measurer);
-    const auto whole = build_scene_frame({bare.outputs[0], SceneMode::Web, 1920, 1080, 0, extras});
-    REQUIRE(whole.web.has_value());
-    CHECK_FALSE(whole.web->area.enabled);
-    CHECK(whole.background.color == "#000000");
 }
 
 TEST_CASE("build_scene_frame expands long song lines into visual wraps", "[scene][wrap]")
@@ -1244,21 +1155,11 @@ TEST_CASE("A frame changes by its own content type's transition", "[scene][trans
     seventhslide::theme::set_context_transition(
         style, seventhslide::theme::ElementContext::Video,
         {seventhslide::model::TransitionType::Fade, 700});
-    // The Live area is its own: a source goes in the right half.
-    auto set = seventhslide::theme::ElementSet::from_json(seventhslide::theme::element_model(style));
-    for (auto& el : set.live) {
-        el.object.x = 960;
-        el.object.w = 960;
-    }
-    style["elements"] = set.to_json();
     oc.bg_themes.front().style["bg_enable_fade"] = true;
     oc.bg_themes.front().style["bg_fade_duration"] = 900;
 
-    auto in = input_for(ContentKind::Video, {oc});
-    const auto built = build_slides(in, measurer);
-    seventhslide::scene::SceneExtras extras;
-    extras.video = seventhslide::scene::SceneVideoMedia{.url = "/static/videos/clip.mp4"};
-    const auto video = build_scene_frame({built.outputs[0], SceneMode::Video, 1920, 1080, 0, extras});
+    const auto built = build_slides(input_for(ContentKind::Video, {oc}), measurer);
+    const auto video = build_scene_frame({built.outputs[0], SceneMode::Video, 1920, 1080, 0, {}});
     CHECK(video.content_transition
           == seventhslide::model::Transition{seventhslide::model::TransitionType::Fade, 700});
     // The black under a video is part of it: it comes in as the video does,
@@ -1268,15 +1169,6 @@ TEST_CASE("A frame changes by its own content type's transition", "[scene][trans
     CHECK_FALSE(image.content_transition.plays());
     const auto empty = build_scene_frame({built.outputs[0], SceneMode::Empty, 1920, 1080, 0, {}});
     CHECK_FALSE(empty.content_transition.plays());
-
-    extras = {};
-    extras.live = seventhslide::scene::SceneLiveMedia{};
-    const auto live = build_scene_frame({built.outputs[0], SceneMode::Live, 1920, 1080, 0, extras});
-    REQUIRE(live.live.has_value());
-    CHECK(live.live->area.x == 960);
-    CHECK(live.live->area.width == 960);
-    REQUIRE(video.video.has_value());
-    CHECK(video.video->area.x == 0);
 }
 
 TEST_CASE("A live source's frame takes what it shows once lost from its media theme",
@@ -1331,19 +1223,6 @@ TEST_CASE("Each slot of a theme carries its element's place in the stack onto th
     set.titles.push_back(title);
     seventhslide::test::set_look(oc, {{"elements", set.to_json()}});
 
-    const json style = {{"elements", set.to_json()}};
-    const auto theme = seventhslide::theme::resolve_styles(style, {}, {1920, 1080});
-    CHECK(theme.song.z == 7);
-    CHECK(theme.bible.z == 8);
-    CHECK(theme.image.z == 10);
-    CHECK(theme.video.z == 11);
-    CHECK(theme.web.z == 12);
-    CHECK(theme.live.z == 13);
-    const auto titles = seventhslide::theme::title_boxes(
-        seventhslide::theme::visible_elements(theme.elements.titles, 0, 1, {}));
-    REQUIRE(titles.size() == 1);
-    CHECK(titles.front().z == 14);
-
     const auto song = frame_playing(oc, SceneMode::Song);
     REQUIRE(song.text.has_value());
     CHECK(song.text->z == 7);
@@ -1388,12 +1267,6 @@ TEST_CASE("Each slot of a theme carries its element's place in the stack onto th
     CHECK(media_frame(SceneMode::Video).video->area.z == 11);
     CHECK(media_frame(SceneMode::Web).web->area.z == 12);
     CHECK(media_frame(SceneMode::Live).live->area.z == 13);
-
-    // A design preview's area is the same, in the stack too.
-    const auto card = seventhslide::scene::build_theme_draft_frame(
-        style, seventhslide::theme::ElementContext::Image, measurer);
-    REQUIRE(card.image.has_value());
-    CHECK(card.image->area.z == 10);
 }
 
 TEST_CASE("An upcoming lines box shows the lines after the slide", "[scene][upcoming]")

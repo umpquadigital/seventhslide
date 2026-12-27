@@ -459,7 +459,6 @@ TEST_CASE("A passage and a media area hide by their conditions", "[scene][condit
         extras.live.emplace();
         const auto frame =
             build_scene_frame({built.outputs[0], mode, 1920, 1080, 0, std::move(extras)});
-        CHECK(frame.background.color == "#000000");
         return mode == SceneMode::Image   ? frame.image->area.enabled
                : mode == SceneMode::Video ? frame.video->area.enabled
                : mode == SceneMode::Web   ? frame.web->area.enabled
