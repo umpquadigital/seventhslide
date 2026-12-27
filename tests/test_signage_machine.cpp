@@ -930,9 +930,6 @@ TEST_CASE("Signage machine shots", "[.signageshots]")
 TEST_CASE("The program runs as a signage machine, and ends cleanly when the system or its quit command asks",
           "[signage][machine]")
 {
-#ifndef SEVENTHSLIDE_APP_PROGRAM
-    SKIP("The program is not built here");
-#else
     seventhslide::test::TempDir dir;
     const auto data = dir.path / "machine";
     // Found by nobody on this network.
@@ -1003,7 +1000,6 @@ TEST_CASE("The program runs as a signage machine, and ends cleanly when the syst
     REQUIRE((machine.state() == QProcess::NotRunning || machine.waitForFinished(5000)));
     CHECK(machine.exitStatus() == QProcess::NormalExit);
     CHECK(machine.exitCode() == 0);
-#endif
 }
 
 #ifndef Q_OS_WIN

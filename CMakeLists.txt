@@ -85,7 +85,6 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(SEVENTHSLIDE_BUILD_TESTS "Build Catch2 unit tests" ON)
-option(SEVENTHSLIDE_BUILD_APP "Build the Qt/QML application" ON)
 # Developer-only: compile-time check that our hand-written NDI ABI shim matches
 # the real SDK headers. Requires the NDI SDK; never needed for a normal build.
 option(SEVENTHSLIDE_NDI_VERIFY_ABI "Verify the NDI ABI shim against the NDI SDK headers" OFF)
@@ -195,44 +194,42 @@ add_subdirectory(src/stream)
 # Audience windows / paint.
 add_subdirectory(src/render)
 
-if(SEVENTHSLIDE_BUILD_APP)
-    # Vendored: the web remote's QR code (src/app).
-    add_subdirectory(third_party/qrcodegen)
-    add_subdirectory(src/ui)
-    add_subdirectory(src/app)
-    # `seventhslide --signage`: the same program, as a signage machine.
-    add_subdirectory(src/signage)
-    # The English forms of every string that counts with %n ("1 file", "3
-    # files"), built into applib as :/i18n/seventhslide_en.qm (plurals.hpp).
-    # The seventhslide_lupdate target brings src/i18n/seventhslide_en.ts up to
-    # date with the code. lupdate reads the
-    # sources, not what the build makes of them, and not the sync's
-    # sync_controller.cpp and Settings pages, which word their own counts.
-    find_package(Qt6 6.8 REQUIRED COMPONENTS LinguistTools)
-    foreach(source_target IN ITEMS seventhslide_applib seventhslide_ui seventhslide_signage
-                                 seventhslide_render seventhslide_remote)
-        set_property(TARGET ${source_target} APPEND PROPERTY QT_EXCLUDE_SOURCES_FROM_TRANSLATION
-                     "${CMAKE_BINARY_DIR}/*")
-    endforeach()
-    set_property(TARGET seventhslide_applib APPEND PROPERTY QT_EXCLUDE_SOURCES_FROM_TRANSLATION
-                 "${CMAKE_SOURCE_DIR}/src/app/sync_controller.cpp")
-    set_property(TARGET seventhslide_ui APPEND PROPERTY QT_EXCLUDE_SOURCES_FROM_TRANSLATION
-                 "${CMAKE_SOURCE_DIR}/src/ui/settings/SettingsSyncPanel.qml"
-                 "${CMAKE_SOURCE_DIR}/src/ui/settings/SettingsSyncState.qml"
-                 "${CMAKE_SOURCE_DIR}/src/ui/settings/AddMachineDialog.qml")
-    # Beside applib's other resources, so the .qm is the resource's own name.
-    set(plurals_ts "${CMAKE_SOURCE_DIR}/src/i18n/seventhslide_en.ts")
-    get_target_property(applib_binary_dir seventhslide_applib BINARY_DIR)
-    set_source_files_properties("${plurals_ts}" PROPERTIES OUTPUT_LOCATION "${applib_binary_dir}")
-    qt_add_translations(seventhslide_applib
-        SOURCE_TARGETS seventhslide_applib seventhslide_ui seventhslide_signage
-                       seventhslide_render seventhslide_remote
-        PLURALS_TS_FILE "${plurals_ts}"
-        LUPDATE_TARGET seventhslide_lupdate
-        LUPDATE_OPTIONS -locations none -no-obsolete -source-language en
-        RESOURCE_PREFIX /i18n
-    )
-endif()
+# Vendored: the web remote's QR code (src/app).
+add_subdirectory(third_party/qrcodegen)
+add_subdirectory(src/ui)
+add_subdirectory(src/app)
+# `seventhslide --signage`: the same program, as a signage machine.
+add_subdirectory(src/signage)
+# The English forms of every string that counts with %n ("1 file", "3
+# files"), built into applib as :/i18n/seventhslide_en.qm (plurals.hpp).
+# The seventhslide_lupdate target brings src/i18n/seventhslide_en.ts up to
+# date with the code. lupdate reads the
+# sources, not what the build makes of them, and not the sync's
+# sync_controller.cpp and Settings pages, which word their own counts.
+find_package(Qt6 6.8 REQUIRED COMPONENTS LinguistTools)
+foreach(source_target IN ITEMS seventhslide_applib seventhslide_ui seventhslide_signage
+                             seventhslide_render seventhslide_remote)
+    set_property(TARGET ${source_target} APPEND PROPERTY QT_EXCLUDE_SOURCES_FROM_TRANSLATION
+                 "${CMAKE_BINARY_DIR}/*")
+endforeach()
+set_property(TARGET seventhslide_applib APPEND PROPERTY QT_EXCLUDE_SOURCES_FROM_TRANSLATION
+             "${CMAKE_SOURCE_DIR}/src/app/sync_controller.cpp")
+set_property(TARGET seventhslide_ui APPEND PROPERTY QT_EXCLUDE_SOURCES_FROM_TRANSLATION
+             "${CMAKE_SOURCE_DIR}/src/ui/settings/SettingsSyncPanel.qml"
+             "${CMAKE_SOURCE_DIR}/src/ui/settings/SettingsSyncState.qml"
+             "${CMAKE_SOURCE_DIR}/src/ui/settings/AddMachineDialog.qml")
+# Beside applib's other resources, so the .qm is the resource's own name.
+set(plurals_ts "${CMAKE_SOURCE_DIR}/src/i18n/seventhslide_en.ts")
+get_target_property(applib_binary_dir seventhslide_applib BINARY_DIR)
+set_source_files_properties("${plurals_ts}" PROPERTIES OUTPUT_LOCATION "${applib_binary_dir}")
+qt_add_translations(seventhslide_applib
+    SOURCE_TARGETS seventhslide_applib seventhslide_ui seventhslide_signage
+                   seventhslide_render seventhslide_remote
+    PLURALS_TS_FILE "${plurals_ts}"
+    LUPDATE_TARGET seventhslide_lupdate
+    LUPDATE_OPTIONS -locations none -no-obsolete -source-language en
+    RESOURCE_PREFIX /i18n
+)
 
 if(SEVENTHSLIDE_BUILD_TESTS)
     enable_testing()
@@ -244,130 +241,128 @@ endif()
 # ---------------------------------------------------------------------------
 # Every rule here is component seventhslide, which is all the packages
 # install: what is fetched (pugixml) has install rules of its own.
-if(SEVENTHSLIDE_BUILD_APP)
-    set(CMAKE_INSTALL_DEFAULT_COMPONENT_NAME seventhslide)
-    include(GNUInstallDirs)
-    # macOS: the bundle goes in /Applications. One to give another Mac is
-    # the macos_app target's (src/app/CMakeLists.txt): this one still uses
-    # Homebrew's libraries where they are.
-    install(TARGETS seventhslide
-        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-        BUNDLE DESTINATION /Applications
-    )
-    # Windows: the server's console program (src/server/console_main.cpp).
-    if(TARGET seventhslide_server_console)
-        install(TARGETS seventhslide_server_console RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-    endif()
+set(CMAKE_INSTALL_DEFAULT_COMPONENT_NAME seventhslide)
+include(GNUInstallDirs)
+# macOS: the bundle goes in /Applications. One to give another Mac is
+# the macos_app target's (src/app/CMakeLists.txt): this one still uses
+# Homebrew's libraries where they are.
+install(TARGETS seventhslide
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    BUNDLE DESTINATION /Applications
+)
+# Windows: the server's console program (src/server/console_main.cpp).
+if(TARGET seventhslide_server_console)
+    install(TARGETS seventhslide_server_console RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif()
 
-    # Linux desktop launcher + hicolor icons. With its own Qt, the deb's are
-    # where the desktop looks, outside its prefix (/opt/seventhslide), as is
-    # the seventhslide the launcher starts. The icon goes at each size the
-    # hicolor theme lists (packaging/icons/hicolor, made from
-    # seventhslide-icon.png): a menu, a panel or a taskbar looks only there,
-    # and finds nothing at a size the theme does not list, as 1024x1024.
-    if(UNIX AND NOT APPLE)
-        set(_ss_share "${CMAKE_INSTALL_DATAROOTDIR}")
-        if(SEVENTHSLIDE_BUNDLE_QT)
-            set(_ss_share "/usr/share")
-        endif()
-        install(DIRECTORY "${CMAKE_SOURCE_DIR}/packaging/icons/hicolor"
-            DESTINATION "${_ss_share}/icons"
-        )
-        install(FILES "${CMAKE_SOURCE_DIR}/packaging/seventhslide.desktop"
-            DESTINATION "${_ss_share}/applications"
-        )
-        # The licence (GPL 3.0 or later) and the notice of its additional
-        # permission and of the other software in it.
-        install(FILES "${CMAKE_SOURCE_DIR}/LICENSE" "${CMAKE_SOURCE_DIR}/NOTICE.md"
-            DESTINATION "${_ss_share}/doc/seventhslide"
-        )
-    endif()
-
-    # A deb with its own Qt (Ubuntu 24.04's is below the 6.8 floor):
-    # packaging/linux/deploy_qt.cmake copies in the Qt it was built with,
-    # under the prefix; the program finds its libraries through its RPATH,
-    # and the rest through the qt.conf beside it. /usr/bin/seventhslide is a
-    # link to it. Qt writes CONTENT out with its variables filled in, so it
-    # names only paths known now.
+# Linux desktop launcher + hicolor icons. With its own Qt, the deb's are
+# where the desktop looks, outside its prefix (/opt/seventhslide), as is
+# the seventhslide the launcher starts. The icon goes at each size the
+# hicolor theme lists (packaging/icons/hicolor, made from
+# seventhslide-icon.png): a menu, a panel or a taskbar looks only there,
+# and finds nothing at a size the theme does not list, as 1024x1024.
+if(UNIX AND NOT APPLE)
+    set(_ss_share "${CMAKE_INSTALL_DATAROOTDIR}")
     if(SEVENTHSLIDE_BUNDLE_QT)
-        # Each folder in quotes of its own: a ; would end CONTENT, which Qt
-        # passes on unquoted.
-        list(JOIN SEVENTHSLIDE_QML_DIRS "\" \"" _ss_qml_dirs)
-        set(_ss_deploy_qt_tried 6.8.3)
-        if(NOT Qt6_VERSION VERSION_EQUAL _ss_deploy_qt_tried)
-            message(FATAL_ERROR "packaging/linux/deploy_qt.cmake is tried with Qt "
-                "${_ss_deploy_qt_tried}, not ${Qt6_VERSION}: it uses Qt's private deploy names. "
-                "Make a release by hand (release.yml) with this Qt, check its deb, then change "
-                "the version here and in .github/actions/linux-deps.")
-        endif()
-        set_target_properties(seventhslide PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
-        qt_generate_deploy_script(
-            TARGET seventhslide
-            OUTPUT_SCRIPT _ss_deploy_script
-            CONTENT "
+        set(_ss_share "/usr/share")
+    endif()
+    install(DIRECTORY "${CMAKE_SOURCE_DIR}/packaging/icons/hicolor"
+        DESTINATION "${_ss_share}/icons"
+    )
+    install(FILES "${CMAKE_SOURCE_DIR}/packaging/seventhslide.desktop"
+        DESTINATION "${_ss_share}/applications"
+    )
+    # The licence (GPL 3.0 or later) and the notice of its additional
+    # permission and of the other software in it.
+    install(FILES "${CMAKE_SOURCE_DIR}/LICENSE" "${CMAKE_SOURCE_DIR}/NOTICE.md"
+        DESTINATION "${_ss_share}/doc/seventhslide"
+    )
+endif()
+
+# A deb with its own Qt (Ubuntu 24.04's is below the 6.8 floor):
+# packaging/linux/deploy_qt.cmake copies in the Qt it was built with,
+# under the prefix; the program finds its libraries through its RPATH,
+# and the rest through the qt.conf beside it. /usr/bin/seventhslide is a
+# link to it. Qt writes CONTENT out with its variables filled in, so it
+# names only paths known now.
+if(SEVENTHSLIDE_BUNDLE_QT)
+    # Each folder in quotes of its own: a ; would end CONTENT, which Qt
+    # passes on unquoted.
+    list(JOIN SEVENTHSLIDE_QML_DIRS "\" \"" _ss_qml_dirs)
+    set(_ss_deploy_qt_tried 6.8.3)
+    if(NOT Qt6_VERSION VERSION_EQUAL _ss_deploy_qt_tried)
+        message(FATAL_ERROR "packaging/linux/deploy_qt.cmake is tried with Qt "
+            "${_ss_deploy_qt_tried}, not ${Qt6_VERSION}: it uses Qt's private deploy names. "
+            "Make a release by hand (release.yml) with this Qt, check its deb, then change "
+            "the version here and in .github/actions/linux-deps.")
+    endif()
+    set_target_properties(seventhslide PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+    qt_generate_deploy_script(
+        TARGET seventhslide
+        OUTPUT_SCRIPT _ss_deploy_script
+        CONTENT "
 set(_ss_executable \"$<TARGET_FILE:seventhslide>\")
 set(_ss_qml_dirs \"${_ss_qml_dirs}\")
 set(_ss_qt_qml \"${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}\")
 set(_ss_qmlimportscanner \"${QT6_INSTALL_PREFIX}/${QT6_INSTALL_LIBEXECS}/qmlimportscanner\")
 include(\"${CMAKE_SOURCE_DIR}/packaging/linux/deploy_qt.cmake\")
 ")
-        install(SCRIPT "${_ss_deploy_script}")
-        install(CODE "
+    install(SCRIPT "${_ss_deploy_script}")
+    install(CODE "
             file(MAKE_DIRECTORY \"\$ENV{DESTDIR}/usr/bin\")
             file(CREATE_LINK \"${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/seventhslide\"
                 \"\$ENV{DESTDIR}/usr/bin/seventhslide\" SYMBOLIC)
         ")
-    endif()
+endif()
 
-    # Every deb and rpm: the helper the app installs its own updates with, as
-    # root through pkexec (update::k_install_helper names it), outside the
-    # prefix as a deb with its own Qt has /opt/seventhslide.
-    if(SEVENTHSLIDE_PACKAGE MATCHES "^(deb|rpm)$")
-        install(PROGRAMS "${CMAKE_SOURCE_DIR}/packaging/linux/seventhslide-install-update"
-            DESTINATION /usr/libexec/seventhslide RENAME install-update)
-        # And what a computer is set up as a signage machine with, off until
-        # it is (docs/SIGNAGE_MACHINE.md): its services, what lets it update
-        # itself, and its compositor's settings.
-        set(_ss_signage "${CMAKE_SOURCE_DIR}/packaging/linux/signage")
-        install(PROGRAMS "${_ss_signage}/signage-trial"
-            DESTINATION /usr/libexec/seventhslide)
-        install(FILES
-            "${_ss_signage}/seventhslide-signage.service"
-            "${_ss_signage}/seventhslide-signage-update.service"
-            "${_ss_signage}/seventhslide-signage-passed.service"
-            DESTINATION /usr/lib/systemd/system)
-        install(FILES "${_ss_signage}/seventhslide-signage.rules"
-            DESTINATION /usr/share/polkit-1/rules.d)
-        install(FILES "${_ss_signage}/labwc/rc.xml"
-            DESTINATION /usr/share/seventhslide/signage/labwc)
-        # And the server's unit and its slice, off until a computer is set
-        # up as a server (docs/SERVER.md).
-        install(FILES
-            "${CMAKE_SOURCE_DIR}/packaging/server/seventhslide-server.service"
-            "${CMAKE_SOURCE_DIR}/packaging/server/seventhslide.slice"
-            DESTINATION /usr/lib/systemd/system)
-    endif()
+# Every deb and rpm: the helper the app installs its own updates with, as
+# root through pkexec (update::k_install_helper names it), outside the
+# prefix as a deb with its own Qt has /opt/seventhslide.
+if(SEVENTHSLIDE_PACKAGE MATCHES "^(deb|rpm)$")
+    install(PROGRAMS "${CMAKE_SOURCE_DIR}/packaging/linux/seventhslide-install-update"
+        DESTINATION /usr/libexec/seventhslide RENAME install-update)
+    # And what a computer is set up as a signage machine with, off until
+    # it is (docs/SIGNAGE_MACHINE.md): its services, what lets it update
+    # itself, and its compositor's settings.
+    set(_ss_signage "${CMAKE_SOURCE_DIR}/packaging/linux/signage")
+    install(PROGRAMS "${_ss_signage}/signage-trial"
+        DESTINATION /usr/libexec/seventhslide)
+    install(FILES
+        "${_ss_signage}/seventhslide-signage.service"
+        "${_ss_signage}/seventhslide-signage-update.service"
+        "${_ss_signage}/seventhslide-signage-passed.service"
+        DESTINATION /usr/lib/systemd/system)
+    install(FILES "${_ss_signage}/seventhslide-signage.rules"
+        DESTINATION /usr/share/polkit-1/rules.d)
+    install(FILES "${_ss_signage}/labwc/rc.xml"
+        DESTINATION /usr/share/seventhslide/signage/labwc)
+    # And the server's unit and its slice, off until a computer is set
+    # up as a server (docs/SERVER.md).
+    install(FILES
+        "${CMAKE_SOURCE_DIR}/packaging/server/seventhslide-server.service"
+        "${CMAKE_SOURCE_DIR}/packaging/server/seventhslide.slice"
+        DESTINATION /usr/lib/systemd/system)
+endif()
 
-    # Every deb: an AppArmor profile, for the program and for Qt WebEngine's
-    # process where the deb carries it (packaging/linux/apparmor-seventhslide.in
-    # says why).
-    if(SEVENTHSLIDE_PACKAGE STREQUAL "deb")
-        set(SS_PROGRAM "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/seventhslide")
-        set(SS_WEBENGINE_PROFILE "")
-        if(SEVENTHSLIDE_BUNDLE_QT)
-            set(SS_WEBENGINE_PROFILE "
+# Every deb: an AppArmor profile, for the program and for Qt WebEngine's
+# process where the deb carries it (packaging/linux/apparmor-seventhslide.in
+# says why).
+if(SEVENTHSLIDE_PACKAGE STREQUAL "deb")
+    set(SS_PROGRAM "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/seventhslide")
+    set(SS_WEBENGINE_PROFILE "")
+    if(SEVENTHSLIDE_BUNDLE_QT)
+        set(SS_WEBENGINE_PROFILE "
 profile seventhslide-webengine ${CMAKE_INSTALL_PREFIX}/libexec/QtWebEngineProcess flags=(unconfined) {
   userns,
 
   include if exists <local/seventhslide-webengine>
 }
 ")
-        endif()
-        configure_file("${CMAKE_SOURCE_DIR}/packaging/linux/apparmor-seventhslide.in"
-            "${CMAKE_BINARY_DIR}/packaging/apparmor-seventhslide" @ONLY)
-        install(FILES "${CMAKE_BINARY_DIR}/packaging/apparmor-seventhslide"
-            DESTINATION /etc/apparmor.d RENAME seventhslide)
     endif()
+    configure_file("${CMAKE_SOURCE_DIR}/packaging/linux/apparmor-seventhslide.in"
+        "${CMAKE_BINARY_DIR}/packaging/apparmor-seventhslide" @ONLY)
+    install(FILES "${CMAKE_BINARY_DIR}/packaging/apparmor-seventhslide"
+        DESTINATION /etc/apparmor.d RENAME seventhslide)
 endif()
 
 include(SeventhSlidePackaging)

@@ -54,16 +54,14 @@ endif()
 # asked for.
 
 # What a program with the app has: the bootstrap in the app's look, and the
-# sample library (sample_library.hpp). Only where the app is built.
-if(SEVENTHSLIDE_BUILD_APP)
-    add_library(seventhslide_test_support STATIC qt_app_look.cpp sample_library.cpp)
-    target_link_libraries(seventhslide_test_support
-        PUBLIC SeventhSlide::applib Catch2::Catch2 Qt6::Test
-        PRIVATE seventhslide_warnings)
-    target_compile_definitions(seventhslide_test_support
-        PUBLIC SEVENTHSLIDE_TESTS_HAVE_APP
-        PRIVATE SEVENTHSLIDE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/fixtures")
-endif()
+# sample library (sample_library.hpp).
+add_library(seventhslide_test_support STATIC qt_app_look.cpp sample_library.cpp)
+target_link_libraries(seventhslide_test_support
+    PUBLIC SeventhSlide::applib Catch2::Catch2 Qt6::Test
+    PRIVATE seventhslide_warnings)
+target_compile_definitions(seventhslide_test_support
+    PUBLIC SEVENTHSLIDE_TESTS_HAVE_APP
+    PRIVATE SEVENTHSLIDE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/fixtures")
 
 # A library's store that fails as a disk can (fault_store.hpp), for the
 # programs whose tests sync computers over the link.
@@ -82,14 +80,9 @@ target_link_libraries(seventhslide_flat_style
 # (shutdown_watchdog.hpp), and the files after
 # SOURCES, linking the libraries after LIBS. APP: it has the app (applib, and
 # the sample library). QML: it loads the QML module as the app does, and has
-# the app. DEV: built only when asked for, and not a ctest test. An APP or QML
-# program is made only where the app is built (SEVENTHSLIDE_BUILD_APP), so
-# what is said of one after it asks whether its target is there.
+# the app. DEV: built only when asked for, and not a ctest test.
 function(seventhslide_add_tests name)
     cmake_parse_arguments(PARSE_ARGV 1 ARG "APP;QML;DEV" "" "LIBS;SOURCES")
-    if((ARG_APP OR ARG_QML) AND NOT SEVENTHSLIDE_BUILD_APP)
-        return()
-    endif()
     set(target seventhslide_tests_${name})
     add_executable(${target} test_main.cpp shutdown_watchdog.cpp ${ARG_SOURCES})
     if(ARG_APP OR ARG_QML)
@@ -526,15 +519,13 @@ seventhslide_add_tests(ui QML
         test_ui_wheel.cpp
 )
 
-# These start the program itself, when it is built: to check its start-up, as a
-# server and as a signage machine.
-if(TARGET seventhslide)
-    foreach(_ss_tests IN ITEMS app sync ui)
-        add_dependencies(seventhslide_tests_${_ss_tests} seventhslide)
-        target_compile_definitions(seventhslide_tests_${_ss_tests}
-            PRIVATE SEVENTHSLIDE_APP_PROGRAM="$<TARGET_FILE:seventhslide>")
-    endforeach()
-endif()
+# These start the program itself: to check its start-up, as a server and as a
+# signage machine.
+foreach(_ss_tests IN ITEMS app sync ui)
+    add_dependencies(seventhslide_tests_${_ss_tests} seventhslide)
+    target_compile_definitions(seventhslide_tests_${_ss_tests}
+        PRIVATE SEVENTHSLIDE_APP_PROGRAM="$<TARGET_FILE:seventhslide>")
+endforeach()
 
 # The window with sync on: a program of its own, which the sanitizers' build
 # runs too, as it does the sync tests.
@@ -618,10 +609,10 @@ endif()
 
 # The web remote in a real browser (tests/remote_web, see its README): the app
 # and seventhslide_tests_remote_app, driven by Playwright. Skipped where Node or the
-# Playwright packages are not installed, or the app is not built. It runs its
-# own workers, so alone; `ctest -LE browser` leaves it out.
+# Playwright packages are not installed. It runs its own workers, so alone;
+# `ctest -LE browser` leaves it out.
 find_program(SEVENTHSLIDE_NODE node)
-if(SEVENTHSLIDE_NODE AND TARGET seventhslide_tests_remote_app)
+if(SEVENTHSLIDE_NODE)
     add_test(NAME remote_web_browser
         COMMAND ${CMAKE_COMMAND} -E env SEVENTHSLIDE_BUILD_DIR=${CMAKE_BINARY_DIR}
                 ${SEVENTHSLIDE_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/remote_web/run.mjs)
@@ -630,8 +621,7 @@ if(SEVENTHSLIDE_NODE AND TARGET seventhslide_tests_remote_app)
         RUN_SERIAL TRUE
         TIMEOUT 900
         LABELS browser)
-endif()
-if(SEVENTHSLIDE_NODE)
+
     # ESLint over the bundled client and the browser tests; skipped where it
     # is not installed (the same npm ci).
     add_test(NAME remote_web_lint

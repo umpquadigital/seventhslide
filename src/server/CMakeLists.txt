@@ -61,7 +61,7 @@ target_compile_features(seventhslide_server PUBLIC cxx_std_20)
 
 # Windows: the server as a console program of its own (console_main.cpp), as
 # seventhslide.exe is a window program, beside it in bin/.
-if(WIN32 AND SEVENTHSLIDE_BUILD_APP)
+if(WIN32)
     add_executable(seventhslide_server_console console_main.cpp)
     set_target_properties(seventhslide_server_console PROPERTIES
         OUTPUT_NAME seventhslide-server
