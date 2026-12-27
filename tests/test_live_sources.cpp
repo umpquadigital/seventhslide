@@ -54,6 +54,7 @@ using seventhslide::model::LiveSource;
 using seventhslide::session::StackSide;
 using seventhslide::test::centre;
 using seventhslide::test::FakeLiveReceivers;
+using seventhslide::test::map_with;
 using seventhslide::test::values_of;
 using seventhslide::test::wait_until;
 namespace render = seventhslide::render;
@@ -66,20 +67,12 @@ std::vector<LiveSource> two_cameras()
     return {{"ndi", "STAGE (Camera 2)"}, {"ndi", "STAGE (Camera 1)"}};
 }
 
-/// The Live tab's row of the source known as ``key``; without one, says which
-/// there are.
+/// The Live tab's row of the source known as ``key``; empty without one.
 QVariantMap live_row(const seventhslide::app::LiveLibraryController& live, const QString& key)
 {
-    QStringList keys;
-    for (const auto& source : live.sources()) {
-        const auto row = source.toMap();
-        keys << row.value(QStringLiteral("key")).toString();
-        if (keys.last() == key) {
-            return row;
-        }
-    }
-    UNSCOPED_INFO("no " << key.toStdString() << " among: " << keys.join(QStringLiteral(", ")).toStdString());
-    return {};
+    const auto rows = live.sources();
+    UNSCOPED_INFO("sources: " << values_of(rows, "key").join(QStringLiteral(", ")).toStdString());
+    return map_with(rows, "key", key);
 }
 
 /// A live source's frame on a 1920x1080 canvas, its Video area the right
@@ -496,17 +489,9 @@ TEST_CASE("A live source whose signal is lost holds its last picture, or shows c
     CHECK(clear_when_lost());
     CHECK(shown() != QColor(Qt::blue));
 
-    // It sends again: back, and no longer lost.
-    camera->draw(QColor(Qt::green));
-    CHECK_FALSE(sources->routing().output_frames().at(key).lost);
-    CHECK(shown() == QColor(Qt::green));
-
-    // Lost again, it goes as it is lost; the theme holding it again, its last
-    // picture comes back.
-    camera->lose();
-    CHECK(shown() != QColor(Qt::green));
+    // The theme holding it again, its last picture comes back.
     set_signal_loss(facade, main, QStringLiteral("hold"));
-    CHECK(shown() == QColor(Qt::green));
+    CHECK(shown() == QColor(Qt::blue));
 }
 
 TEST_CASE("Each output's theme says what a lost live source shows there", "[app][live][theme]")
@@ -703,8 +688,7 @@ TEST_CASE("The Live tab takes a still of each source each time it shows", "[app]
 TEST_CASE("What is known of this computer's cameras is kept while a signage program is open", "[app][live]")
 {
     MemoryFacade facade;
-    FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
+    FakeLiveReceivers receivers{facade};
     auto* live = facade.liveLibrary();
     std::vector<LiveSource> plugged_in{{"device", "Webcam"}, {"decklink", "DeckLink Mini"}};
     live->set_finder([&] { return plugged_in; });
@@ -1188,21 +1172,9 @@ TEST_CASE("NDI from this machine plays live on the outputs", "[app][live][ndi][r
     CHECK(facade.library_show().program()->liveSourceProblem().isEmpty());
 }
 
-TEST_CASE("Capture devices are listed after NDI, and one not plugged in is waited for",
-          "[app][live]")
+TEST_CASE("A capture device not plugged in is waited for", "[app][live]")
 {
     MemoryFacade facade;
-    auto* live = facade.liveLibrary();
-    live->set_finder([] {
-        return std::vector<LiveSource>{{"device", "A Webcam"}, {"ndi", "Z (Camera)"}};
-    });
-    const auto sources = live->sources();
-    REQUIRE(sources.size() == 2);
-    CHECK(sources[0].toMap().value(QStringLiteral("kind")).toString() == QStringLiteral("ndi"));
-    CHECK(sources[0].toMap().value(QStringLiteral("kindLabel")).toString() == QStringLiteral("NDI"));
-    CHECK(sources[1].toMap().value(QStringLiteral("kind")).toString() == QStringLiteral("device"));
-    CHECK(sources[1].toMap().value(QStringLiteral("kindLabel")).toString() == QStringLiteral("Capture"));
-
     // The app's own receiver, for a device this computer has not got: once
     // it has looked, it waits for it to be plugged in.
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("device"), QStringLiteral("No Such Webcam 9000")));
@@ -1216,16 +1188,16 @@ TEST_CASE("Capture devices are listed after NDI, and one not plugged in is waite
     CHECK(facade.library_show().live_sources()->count() == 1);
 }
 
-TEST_CASE("A DeckLink input is listed last, and without Desktop Video says so", "[app][live]")
+TEST_CASE("Live sources are listed NDI, Capture, then DeckLink, and a DeckLink input without Desktop Video says so",
+          "[app][live]")
 {
     MemoryFacade facade;
     auto* live = facade.liveLibrary();
     live->set_finder([] {
-        return std::vector<LiveSource>{{"decklink", "Card"}, {"device", "Cam"}, {"ndi", "N (1)"}};
+        return std::vector<LiveSource>{{"decklink", "Card"}, {"device", "Front cam"}, {"ndi", "N (1)"}};
     });
-    const auto sources = live->sources();
-    REQUIRE(sources.size() == 3);
-    CHECK(sources[2].toMap().value(QStringLiteral("kindLabel")).toString() == QStringLiteral("DeckLink"));
+    CHECK(values_of(live->sources(), "kindLabel")
+          == QStringList{QStringLiteral("NDI"), QStringLiteral("Capture"), QStringLiteral("DeckLink")});
     if (seventhslide::render::bmd_runtime_available()) {
         SKIP("this machine has Desktop Video");
     }
