@@ -23,6 +23,15 @@ using namespace seventhslide::media;
 using seventhslide::test::has;
 using seventhslide::test::run_tool;
 
+namespace {
+
+std::vector<std::string> args_for(const DownloadChoice& choice)
+{
+    return ytdlp_download_args("https://v.example/a", choice, "/m/x", {});
+}
+
+}  // namespace
+
 TEST_CASE("A video's description reads its title and the heights it comes in", "[ytdlp]")
 {
     const auto info = parse_ytdlp_info(R"({
@@ -92,9 +101,7 @@ TEST_CASE("The link always follows --, and no config file is read", "[ytdlp]")
 
 TEST_CASE("The download command follows the choice", "[ytdlp]")
 {
-    DownloadChoice video;
-    video.max_height = 720;
-    auto args = ytdlp_download_args("https://v.example/a", video, "/m/.import-x.part",
+    auto args = ytdlp_download_args("https://v.example/a", {.max_height = 720}, "/m/.import-x.part",
                                     "/usr/bin/ffmpeg");
     CHECK(has(args, "-o", (fs::path{"/m/.import-x.part"} / "%(id)s.%(ext)s").string()));
     CHECK(has(args, "-f", "bv*+ba/b"));
@@ -106,16 +113,12 @@ TEST_CASE("The download command follows the choice", "[ytdlp]")
     CHECK(has(args, "--progress"));
     CHECK_FALSE(has(args, "-x"));
 
-    video.max_height = 0;
-    video.playlist = true;
-    args = ytdlp_download_args("https://v.example/a", video, "/m/x", {});
+    args = args_for({.playlist = true});
     CHECK(has(args, "-S", "res,vcodec:h264,acodec:aac"));
     CHECK(has(args, "--yes-playlist"));
     CHECK_FALSE(has(args, "--ffmpeg-location"));
 
-    DownloadChoice audio;
-    audio.audio_only = true;
-    args = ytdlp_download_args("https://v.example/a", audio, "/m/x", {});
+    args = args_for({.audio_only = true});
     CHECK(has(args, "-f", "ba[ext=m4a]/ba/b"));
     CHECK(has(args, "--audio-format", "m4a"));
     CHECK(has(args, "-x"));
@@ -125,33 +128,21 @@ TEST_CASE("The download command follows the choice", "[ytdlp]")
 TEST_CASE("The container and the sound's format are the ones asked for, and only those",
           "[ytdlp]")
 {
-    DownloadChoice video;
-    video.container = "webm";
-    video.max_height = 1080;
-    auto args = ytdlp_download_args("https://v.example/a", video, "/m/x", {});
+    auto args = args_for({.max_height = 1080, .container = "webm"});
     CHECK(has(args, "--merge-output-format", "webm"));
     CHECK(has(args, "-S", "res:1080,vcodec:vp9,acodec:opus"));
-    video.container = "mkv";
-    args = ytdlp_download_args("https://v.example/a", video, "/m/x", {});
+    args = args_for({.max_height = 1080, .container = "mkv"});
     CHECK(has(args, "--merge-output-format", "mkv"));
     CHECK(has(args, "-S", "res:1080"));
-    video.container = "avi; rm -rf ~";
-    args = ytdlp_download_args("https://v.example/a", video, "/m/x", {});
-    CHECK(has(args, "--merge-output-format", "mp4"));
+    CHECK(has(args_for({.container = "avi; rm -rf ~"}), "--merge-output-format", "mp4"));
 
-    DownloadChoice audio;
-    audio.audio_only = true;
-    audio.audio_format = "opus";
-    args = ytdlp_download_args("https://v.example/a", audio, "/m/x", {});
+    args = args_for({.audio_only = true, .audio_format = "opus"});
     CHECK(has(args, "-f", "ba[acodec=opus]/ba/b"));
     CHECK(has(args, "--audio-format", "opus"));
-    audio.audio_format = "flac";
-    args = ytdlp_download_args("https://v.example/a", audio, "/m/x", {});
+    args = args_for({.audio_only = true, .audio_format = "flac"});
     CHECK(has(args, "-f", "ba/b"));
     CHECK(has(args, "--audio-format", "flac"));
-    audio.audio_format = "aiff";
-    CHECK(has(ytdlp_download_args("https://v.example/a", audio, "/m/x", {}), "--audio-format",
-              "m4a"));
+    CHECK(has(args_for({.audio_only = true, .audio_format = "aiff"}), "--audio-format", "m4a"));
 }
 
 TEST_CASE("Progress moves forward through picture, sound and a playlist's items", "[ytdlp]")
