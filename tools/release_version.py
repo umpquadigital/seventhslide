@@ -2,17 +2,11 @@
 """Check a release tag against the version in CMakeLists.txt, and say what to build.
 
 A release is tagged ``v`` and the project version (``v1.3.0``); a pre-release
-adds a label after a dash (``v1.3.0-beta.2``), which becomes
-SEVENTHSLIDE_VERSION_LABEL. A tag whose numbers are not the project's is
-refused, so the version is changed in CMakeLists.txt first, not only in the
-tag. A tag is refused too while the release key's public half is not in
-src/core/include/seventhslide/update/release_key.hpp as a minisign public key:
-a build without it checks for no updates. Without a tag (a release workflow
-started by hand on a branch), the project version is built with the label
-``alpha.dev.N``, N the workflow's run number: a trial calls itself 1.3.0-alpha.dev.N,
-which comes before every beta and release of 1.3.0 for the app, apt and rpm alike
-(``dev.N`` alone would come after ``beta``), so a beta or release installs over it
-as an upgrade and the app offers it one.
+adds a label after a dash (``v1.3.0-beta.2``). A tag whose numbers are not the
+project's is refused, and so is any tag while release_key.hpp has no release
+key: a build without one checks for no updates. Without a tag (a release
+workflow started by hand on a branch) the build is a trial, which every beta
+and release of the version installs over as an upgrade.
 
 Prints ``name=value`` lines, as $GITHUB_OUTPUT takes them:
 

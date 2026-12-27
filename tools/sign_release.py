@@ -118,7 +118,6 @@ class ReleaseKey:
             os.close(read_end)
 
     def sign(self, message: bytes) -> bytes:
-        """The key's Ed25519 signature of ``message``."""
         with tempfile.TemporaryDirectory() as work:
             path = pathlib.Path(work) / "message"
             path.write_bytes(message)

@@ -18,18 +18,10 @@ program loads at start-up. This fails on
     unfinished or still written with "(s)", and a form the code no longer
     uses.
 
-The strings read are the first argument of ``qsTr()``, ``tr()``,
-``QT_TR_NOOP()`` and ``QT_TR_N_NOOP()``, and the second of ``translate()``,
-``QT_TRANSLATE_NOOP()`` and ``QT_TRANSLATE_N_NOOP()``, the parts of a string
-joined with ``+`` (or set side by side in C++) read as one, in the QML,
-JavaScript and C++ of the folders lupdate reads (READ); a ``*_NOOP`` marks a
-string, so it is given its count where it is translated. The web remote has no
-Qt translations: its strings, in src/remote/web's JavaScript and HTML, are
-read for "(s)" only. SKIP's files are the sync's, which words its own counts,
-and are not read (nor does lupdate read them: CMakeLists.txt). CI also brings
-the .ts file up to date with the code (the seventhslide_lupdate target) and
-fails on any change, which a string moved to another file or class makes.
-Comments are not read.
+A ``*_NOOP`` marks a string, so it is given its count where it is translated.
+The web remote has no Qt translations: its strings are read for "(s)" only.
+SKIP's files are the sync's, which words its own counts; lupdate leaves them
+out too (CMakeLists.txt).
 """
 from __future__ import annotations
 

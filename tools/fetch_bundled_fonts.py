@@ -125,7 +125,6 @@ def check(path, family, style):
 
 
 def fetch(family, scratch):
-    """Fetch ``family`` into ``scratch`` and on into OUT."""
     folder = scratch / family
     folder.mkdir()
     for style, url in faces_of(family).items():
