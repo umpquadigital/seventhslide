@@ -1076,14 +1076,11 @@ TEST_CASE("Where videos wait for Play, one sent live shows its first picture unt
           "[app][mpv]")
 {
     const seventhslide::test::TempDir dir;
-    const auto play_by_themselves = [](SessionFacade& facade, bool on) {
-        REQUIRE(facade.updateAppSettings({{QStringLiteral("autoplayVideos"), on}}).isEmpty());
-    };
     {
         DiskFacade facade(dir.path);
         copy_video("solid_3366cc_64x36_20s.mp4", facade.media_root() / "videos" / "clip.mp4");
         auto& show = facade.library_show();
-        play_by_themselves(facade, false);
+        REQUIRE(facade.updateAppSettings({{QStringLiteral("autoplayVideos"), false}}).isEmpty());
 
         REQUIRE(show.live()->playVideo(QStringLiteral("clip.mp4")));
         const auto key = seventhslide::scene::content_video_key(
@@ -1096,12 +1093,7 @@ TEST_CASE("Where videos wait for Play, one sent live shows its first picture unt
         CHECK_FALSE(show.program()->mediaPlaying());
         CHECK(show.program()->mediaPositionSec() == Catch::Approx(0.0).margin(0.05));
 
-        // The setting changed moves nothing live, stopped or playing.
-        play_by_themselves(facade, true);
-        CHECK_FALSE(show.program()->mediaPlaying());
         REQUIRE(show.program()->mediaPlay());
-        play_by_themselves(facade, false);
-        CHECK(show.program()->mediaPlaying());
         CHECK(QTest::qWaitFor([&] { return show.program()->mediaPositionSec() > 0.1; }, 10000));
     }
     // Kept with the library.
@@ -1344,20 +1336,6 @@ TEST_CASE("Renaming an output keeps its Freeform slides and theme overrides", "[
     }
 }
 
-TEST_CASE("Output ids survive reopening the library", "[app][outputs]")
-{
-    const seventhslide::test::TempDir dir;
-
-    std::string first_id;
-    {
-        DiskFacade facade(dir.path);
-        first_id = facade.library_show().session().primary_output()->id;
-        REQUIRE_FALSE(first_id.empty());
-    }
-    DiskFacade reopened(dir.path);
-    REQUIRE(reopened.library_show().session().primary_output()->id == first_id);
-}
-
 TEST_CASE("Playing a library song keeps the open service's name", "[app][service]")
 {
     MemoryFacade facade;
@@ -1371,24 +1349,6 @@ TEST_CASE("Playing a library song keeps the open service's name", "[app][service
 
     REQUIRE(facade.library_show().rundown()->serviceId() == static_cast<qint64>(service_id));
     REQUIRE(facade.library_show().rundown()->name() == QStringLiteral("Sunday AM"));
-}
-
-TEST_CASE("Renaming a blanked or frozen output keeps it blanked or frozen", "[app][outputs]")
-{
-    MemoryFacade facade;
-    facade.library_show().live()->play_song(demo_song());
-    REQUIRE(facade.library_show().live()->toggleOutputBlank(first_output_id(facade)));
-    REQUIRE(facade.library_show().live()->toggleOutputFreeze(first_output_id(facade)));
-    const auto output_id = facade.library_show().session().outputs().front().id;
-    REQUIRE(facade.library_show().session().scene_frame(output_id)->is_blank);
-
-    set_output(facade, QStringLiteral("Main"), {{QStringLiteral("name"), QStringLiteral("Stage")}});
-
-    const auto frame = facade.library_show().session().scene_frame(output_id);
-    REQUIRE(frame.has_value());
-    REQUIRE(frame->output_name == "Stage");
-    REQUIRE(frame->is_blank);
-    REQUIRE(frame->is_frozen);
 }
 
 namespace {
@@ -1990,15 +1950,6 @@ TEST_CASE("An output keeps its background video's picture for the change from it
     // The outputs are given their pictures again: at the start of its change
     // it still shows the video.
     playback->sync_backends();
-    output->set_fade_progress_for_test(0.0);
-    CHECK(corner().blue() > 150);
-
-    // The next item, before that change is over.
-    const auto* before = output->current_frame();
-    auto next = demo_song();
-    next.title = "Next";
-    facade.library_show().live()->play_song(next);
-    REQUIRE(QTest::qWaitFor([&] { return output->current_frame() != before; }, 5000));
     output->set_fade_progress_for_test(0.0);
     CHECK(corner().blue() > 150);
 

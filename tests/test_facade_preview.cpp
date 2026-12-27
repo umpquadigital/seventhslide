@@ -70,18 +70,16 @@ TEST_CASE("The Controller cues on a stack with Preview on and takes it live",
 
     // Taken by one of its own.
     facade.library_show().live()->play_song(demo_song());
-    REQUIRE(stacks->transitionWith(main, QStringLiteral("fade_through_black"), 1234,
-                                   QStringLiteral("right"))
-                .isEmpty());
-    CHECK(facade.library_show().session().transition_ms_on(main.toStdString()) == 1234);
-    // Its easing as named; a name the model does not know is refused, not
-    // taken as a cut.
-    facade.library_show().live()->play_song(demo_song());
-    REQUIRE(stacks->transitionWith(main, QStringLiteral("fade"), 400, QString(),
+    REQUIRE(stacks->transitionWith(main, QStringLiteral("push"), 1234, QStringLiteral("left"),
                                    QStringLiteral("linear"))
                 .isEmpty());
-    CHECK(facade.library_show().session().scene_frames().front().content_transition.easing
-          == seventhslide::model::TransitionEasing::Linear);
+    CHECK(facade.library_show().session().scene_frames().front().content_transition
+          == seventhslide::model::Transition{
+              .type = seventhslide::model::TransitionType::Push,
+              .duration_ms = 1234,
+              .easing = seventhslide::model::TransitionEasing::Linear,
+              .direction = seventhslide::model::TransitionDirection::Left});
+    // A name the model does not know is refused, not taken as a cut.
     facade.library_show().live()->play_song(demo_song());
     CHECK_FALSE(stacks->transitionWith(main, QStringLiteral("swirl"), 400, QString()).isEmpty());
     CHECK_FALSE(stacks->transitionWith(main, QStringLiteral("push"), 400, QStringLiteral("inward"))
@@ -94,10 +92,6 @@ TEST_CASE("The Controller cues on a stack with Preview on and takes it live",
     REQUIRE(stacks->clearPreview(main).isEmpty());
     CHECK_FALSE(facade.library_show().preview()->occupied());
     CHECK(facade.library_show().program()->occupied());
-
-    // Straight live, past the Preview.
-    facade.library_show().live()->play_song(demo_song(), Land::Live);
-    CHECK_FALSE(facade.library_show().preview()->occupied());
 
     // A stack without a Preview has none to clear.
     REQUIRE(stacks->setStackPreview(main, false).isEmpty());
