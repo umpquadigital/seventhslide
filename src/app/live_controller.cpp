@@ -66,11 +66,9 @@ bool LiveController::selectServiceItem(int index, bool live, const QString& stac
                           [this] { changed(true); });
 }
 
-QString LiveController::resolvePlannedStack(const QString& item_type,
-                                            const QString& item_override) const
+QString LiveController::resolvePlannedStack(const QString& item_type) const
 {
-    return QString::fromStdString(session_.resolve_planned_stack(
-        item_type.trimmed().toStdString(), item_override.trimmed().toStdString()));
+    return QString::fromStdString(session_.resolve_planned_stack(item_type.toStdString(), {}));
 }
 
 QString LiveController::message() const

@@ -74,9 +74,8 @@ public:
                                        bool live = false,
                                        const QString& stack_id = QString(),
                                        int line = 0);
-    /// Rundown plan: item pin, then type default. Ignores the armed target button.
-    Q_INVOKABLE QString resolvePlannedStack(const QString& item_type,
-                                            const QString& item_override = QString()) const;
+    /// The stack an item of this type is planned for, whatever target button is armed.
+    Q_INVOKABLE QString resolvePlannedStack(const QString& item_type) const;
 
     /// Blank or freeze every output not exempt, or, when every one already
     /// is, lift it from all of them.
