@@ -36,10 +36,7 @@ Rectangle {
         anchors.leftMargin: 8
         anchors.rightMargin: 8
         anchors.topMargin: 8
-        // Flush to the panel's foot so a grey pad cannot cover the last
-        // preview as the list scrolls.
-        anchors.bottomMargin: 0
-        spacing: 8
+        // No margin below: the cards scroll to the foot of the panel.
 
         ListView {
             id: outputList
@@ -108,7 +105,7 @@ Rectangle {
                 width: root.horizontal ? cardShell.horizontalCardW
                                        : outputList.width - Style.scrollGutter(outputList)
                 // Topbar + preview - chrome stays outside the well.
-                readonly property int topbarH: 28
+                readonly property int topbarH: 26
                 // The card's edge, kept clear on every side so the well cannot
                 // paint over it.
                 readonly property int frameW: 1
@@ -122,8 +119,8 @@ Rectangle {
                 // AppScrollBar keeps the gutter sticky so the height
                 // following the width cannot toggle overflow on/off.
                 readonly property real previewAspect: cardShell.aspect > 0 ? cardShell.aspect : 16 / 9
-                // 26px title band + 1px hairline + frame on top/bottom.
-                readonly property int chromeH: (topbarH - 2) + 1 + 2 * frameW
+                // The title band, its hairline and the frame.
+                readonly property int chromeH: topbarH + 1 + 2 * frameW
                 // In a horizontal list the preview takes the height there is.
                 // The scroll bar's room is always kept: a card's width
                 // follows its height, so giving the room back would widen the
@@ -176,12 +173,11 @@ Rectangle {
                     anchors.fill: parent
                     anchors.margins: cardShell.frameW
 
-                    // ── Topbar: title + square controls ─────────────────────
                     Rectangle {
                         width: parent.width
                         // Even height so 22px buttons sit in 2px padding (hairline is
                         // a sibling below, not overlaid on this band).
-                        height: cardShell.topbarH - 2
+                        height: cardShell.topbarH
                         color: Style.cardTopbar
 
                         // The output's icon (Output window > General). Its box
@@ -324,15 +320,10 @@ Rectangle {
                         color: Style.cardHairline
                     }
 
-                    // ── Preview well ────────────────────────────────────────
-                    Item {
+                    Rectangle {
                         width: parent.width
                         height: cardShell.previewH
-
-                        Rectangle {
-                            anchors.fill: parent
-                            color: Style.previewWell
-                        }
+                        color: Style.previewWell
 
                         OutputPreviewItem {
                             anchors.centerIn: parent
@@ -343,8 +334,8 @@ Rectangle {
                         }
                     }
                     }
-                } // card
-            } // cardShell
+                }
+            }
 
             EmptyListNote {
                 x: 16
