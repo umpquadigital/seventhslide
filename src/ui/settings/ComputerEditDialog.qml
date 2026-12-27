@@ -101,8 +101,6 @@ ModalWindow {
 
     /// Add ``read`` (``{address}``, as the prompt read it), and pick it.
     function addAddress(read) {
-        if (!read || read.error)
-            return
         card.typed = card.typed.concat([read.address])
         card.selectedAddress = read.address
     }
@@ -203,7 +201,6 @@ ModalWindow {
                         font.pixelSize: Style.fontBody
                     }
                 }
-                // An editor always holds it.
                 SettingRow {
                     visible: card.role === "viewer"
                     label: qsTr("Holds the admin key")
@@ -320,7 +317,6 @@ ModalWindow {
         }
     }
 
-    // An address to add: read as it is typed, and refused with why.
     AppPromptDialog {
         id: addressPrompt
         /// What is typed, read: ``{address}`` or ``{error}``; null while

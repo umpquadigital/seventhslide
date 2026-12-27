@@ -3,12 +3,6 @@ import SeventhSlide
 
 // The Settings dialog's Fonts page: the library's fonts, what it names and has
 // none for, and adding and removing them. Every change persists at once.
-//
-// The dialog shows what this asks for: ``reported`` errors, a confirm for
-// ``confirmWanted``, a file chooser for ``addAsked``, what files added came to
-// for ``resultsShown``, and the editors a use of a missing font is opened in
-// (``outputAsked``, ``songAsked``, ``profileAsked``). The slide editor it opens
-// itself, as the Output window does.
 QtObject {
     id: state
 
@@ -130,8 +124,6 @@ QtObject {
     /// as does anything of a signage program's, which is edited in the
     /// program.
     function openUse(use) {
-        if (!use)
-            return
         state.reported("")
         switch (String(use.kind)) {
         case "theme":
@@ -197,8 +189,6 @@ QtObject {
     /// picked. All of a family's faces go as the family.
     function beginRemoveSelected() {
         const row = state.shownFamily
-        if (!state.canRemove)
-            return
         state.reported("")
         const faces = state.selectedFaces
         if (faces.length === 0 || faces.length >= row.faces) {

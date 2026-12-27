@@ -4,9 +4,6 @@ import SeventhSlide
 // The Settings dialog's Bibles page: the translations, searching them, and
 // renaming, abbreviating, switching off, deleting and importing one. Every
 // change persists at once.
-//
-// The dialog shows what this asks for: ``reported`` errors, a confirm for
-// ``confirmWanted``, and a file chooser for ``importAsked``.
 QtObject {
     id: state
 
@@ -19,10 +16,9 @@ QtObject {
     /// The translation picked in the list, or -1. What shows is
     /// ``shownBible``: this one while the search leaves it, else the first.
     property var selectedBibleId: -1
-    /// The request of the import under way (``importBible``), or -1: the file
-    /// is read and written off the window's thread, and told of once in.
-    property real importRequest: -1
-    readonly property bool importing: state.importRequest >= 0
+    /// An import is under way: the file is read and written off the window's
+    /// thread.
+    property bool importing: false
 
     /// A result to show: an error, or "" to clear the last one.
     signal reported(string error)
@@ -81,9 +77,7 @@ QtObject {
 
     /// Give translation ``id`` the name ``text``, when it is a change.
     function renameBible(id, text) {
-        if (id < 0)
-            return
-        const name = String(text || "").trim()
+        const name = text.trim()
         if (!name.length || name === state._row(id).name)
             return
         state.reported(state.session.bibles.renameBible(id, name))
@@ -92,9 +86,7 @@ QtObject {
     /// Give translation ``id`` the abbreviation ``text`` ("" for none), when
     /// it is a change.
     function setAbbreviation(id, text) {
-        if (id < 0)
-            return
-        const abbreviation = String(text || "").trim()
+        const abbreviation = text.trim()
         if (abbreviation === state._row(id).abbreviation)
             return
         state.reported(state.session.bibles.setBibleAbbreviation(id, abbreviation))
@@ -102,14 +94,10 @@ QtObject {
 
     /// Offer translation ``id`` for lookup, or not.
     function setEnabled(id, on) {
-        if (id < 0)
-            return
         state.reported(state.session.bibles.setBibleEnabled(id, on))
     }
 
     function beginDeleteBible(id) {
-        if (id < 0)
-            return
         state.selectedBibleId = id
         state.reported("")
         state.confirmWanted(qsTr("Delete translation"), qsTr("Delete"), true,
@@ -118,8 +106,6 @@ QtObject {
     }
 
     function performDeleteBible(id) {
-        if (id < 0)
-            return
         const err = state.session.bibles.deleteBible(id)
         if (state.selectedBibleId === id)
             state.selectedBibleId = -1
@@ -131,27 +117,17 @@ QtObject {
         if (state.importing)
             return
         state.reported("")
-        state.importRequest = state.session.bibles.importBible(url)
-    }
-
-    /// What import ``requestId`` came to: shown, or why not.
-    function _bibleImported(requestId, result) {
-        if (requestId !== state.importRequest)
-            return
-        state.importRequest = -1
-        if (result && result.error) {
-            state.reported(result.error)
-            return
-        }
-        state.reported("")
-        if (result && result.id >= 0)
-            state.selectedBibleId = result.id
+        state.importing = true
+        state.session.bibles.importBible(url)
     }
 
     readonly property Connections _imports: Connections {
         target: state.session.bibles
         function onBibleImported(requestId, result) {
-            state._bibleImported(requestId, result)
+            state.importing = false
+            state.reported(result.error ?? "")
+            if (!result.error)
+                state.selectedBibleId = result.id
         }
     }
 }

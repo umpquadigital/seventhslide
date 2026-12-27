@@ -5,9 +5,6 @@ import "../js/Reorder.js" as Reorder
 // The Settings dialog's Stacks page: the stacks front to back, what each one
 // receives, its name and icon, whether it has a Preview on this computer,
 // adding, reordering and deleting them. Every change persists at once.
-//
-// The dialog shows what this asks for: ``reported`` errors in its footer and
-// a confirm for ``confirmWanted``.
 QtObject {
     id: state
 
@@ -121,9 +118,7 @@ QtObject {
         if (err.length)
             return false
         // add_stack puts the new stack in front: the top row here. Pick it.
-        const rows = state.stackRows
-        if (rows.length)
-            state.selectedStackId = rows[0].id
+        state.selectedStackId = state.stackRows[0].id
         return true
     }
 
@@ -157,15 +152,11 @@ QtObject {
     /// Stack ``id`` goes on from the top of its schedule after its last
     /// entry, or not (a signage program's).
     function setLoop(id, on) {
-        if (!id.length)
-            return
         state.selectedStackId = id
         state.reported(state.show.stacks.setStackLoop(id, on))
     }
 
     function beginDeleteStack(id) {
-        if (state.stackDisplayIndex(id) < 0 || state.stackRows.length < 2)
-            return
         state.selectedStackId = id
         state.reported("")
         state.confirmWanted(qsTr("Delete stack"), qsTr("Delete"), true,

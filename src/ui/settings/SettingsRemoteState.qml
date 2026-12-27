@@ -61,8 +61,6 @@ QtObject {
     }
 
     function revokeSelected() {
-        if (!state.canRevokeSelected)
-            return
         const id = state.selectedTokenId
         state.confirmWanted(qsTr("Revoke token"), qsTr("Revoke"), true,
                             qsTr("Revoke “%1”? The program that uses it can no longer use the API, "

@@ -67,7 +67,6 @@ QtObject {
         state.filterTags = []
         state.search = ""
         state.selectedId = state.libraryShow.rundown.serviceId
-        state.reported("")
     }
 
     /// Narrow to tag ``name`` too, or no longer.
@@ -101,8 +100,6 @@ QtObject {
     /// Open service ``id`` in the library show, and show it: a program
     /// open closes.
     function openService(id) {
-        if (id < 0)
-            return
         if (state.libraryShow.rundown.openService(id)) {
             state.session.closeProgram()
             state.opened()
@@ -111,8 +108,6 @@ QtObject {
 
     /// A new service, dated now: picked, to be named.
     function createService() {
-        if (!state.session.ready)
-            return
         state.search = ""
         state.filterTags = []
         // A failure is reported by the library itself, in its own words.
@@ -126,8 +121,6 @@ QtObject {
     }
 
     function beginDelete(id, name) {
-        if (id < 0)
-            return
         state.reported("")
         state.confirmWanted(qsTr("Delete service"), qsTr("Delete"), true,
                             qsTr("Permanently delete the service “%1”?").arg(name),
@@ -135,8 +128,6 @@ QtObject {
     }
 
     function performDelete(id) {
-        if (id < 0)
-            return
         const place = state.browser.shownIds.indexOf(id)
         const picked = state.selectedId === id
         const err = state.session.library.deleteService(id)

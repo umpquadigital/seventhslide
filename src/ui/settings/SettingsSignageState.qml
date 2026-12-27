@@ -7,9 +7,6 @@ import SeventhSlide
 // whatever it plays (Send in Configure Programs picks which of a program's
 // outputs drives each), and its updates. Machines are added from the Sync page
 // (Add a Signage Machine…).
-//
-// The dialog shows what this asks for: ``reported`` errors in its footer,
-// and the machine's Edit window for ``editAsked``.
 QtObject {
     id: state
 
@@ -78,8 +75,7 @@ QtObject {
     }
     /// The picked machine, in its window.
     function edit() {
-        if (state.machine)
-            state.editAsked(state.machine.machine)
+        state.editAsked(state.machine.machine)
     }
 
     function stop() {
