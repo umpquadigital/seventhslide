@@ -44,7 +44,7 @@ class WebLibraryController : public FolderLibrary {
 
 public:
     /// The pages' thumbnails are kept in ``library``'s thumbs folder.
-    explicit WebLibraryController(const OpenLibrary& library, QObject* parent = nullptr);
+    explicit WebLibraryController(OpenLibrary& library, QObject* parent = nullptr);
 
     [[nodiscard]] WebThumbs& thumbs() noexcept { return thumbs_; }
 
@@ -86,9 +86,7 @@ protected:
     [[nodiscard]] db::FolderedRepository* item_rows() override { return repo_.get(); }
 
 private:
-    const OpenLibrary& library_;
-    /// The library's database while one is attached.
-    db::Database* db_ = nullptr;
+    OpenLibrary& library_;
     std::unique_ptr<db::WebPageRepository> repo_;
     WebThumbs thumbs_;
 };

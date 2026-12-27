@@ -19,21 +19,8 @@
 #include <vector>
 
 namespace seventhslide::app {
-namespace {
 
-QVariantMap page_map(const model::WebPage& p)
-{
-    return {{QStringLiteral("id"), qml_id(p.id)},
-            {QStringLiteral("name"), QString::fromStdString(p.name)},
-            {QStringLiteral("url"), QString::fromStdString(p.url)},
-            {QStringLiteral("width"), p.width},
-            {QStringLiteral("height"), p.height},
-            {QStringLiteral("zoom"), p.zoom}};
-}
-
-} // namespace
-
-WebLibraryController::WebLibraryController(const OpenLibrary& library, QObject* parent)
+WebLibraryController::WebLibraryController(OpenLibrary& library, QObject* parent)
     : FolderLibrary(parent)
     , library_(library)
     , thumbs_([this]() -> std::filesystem::path {
@@ -48,7 +35,6 @@ WebLibraryController::WebLibraryController(const OpenLibrary& library, QObject* 
 
 void WebLibraryController::attach(db::Database& db)
 {
-    db_ = &db;
     repo_ = std::make_unique<db::WebPageRepository>(db);
     folders_.attach(repo_->folders());
     // Thumbnails of pages since deleted, here or on another computer.
@@ -59,7 +45,6 @@ void WebLibraryController::detach()
 {
     thumbs_.stop();
     repo_.reset();
-    db_ = nullptr;
     folders_.detach();
     emit changed();
 }
@@ -72,15 +57,12 @@ std::vector<MediaBrowserEntry> WebLibraryController::file_rows(const db::SearchQ
     std::vector<MediaBrowserEntry> entries;
     std::vector<model::WebPage> unthumbed;
     for (const auto& page : repo_->list_items_in_folder(folders_.folder())) {
-        if (!page.id) {
-            continue;
-        }
         // A search finds a page by its address as well as its name.
         if (!matches(page.name) && !matches(page.url)) {
             continue;
         }
         MediaBrowserEntry e;
-        e.id = *page.id;
+        e.id = qml_id(page.id);
         e.name = page.name;
         e.thumb_url = thumbs_.url_for(page).toStdString();
         if (e.thumb_url.empty()) {
@@ -98,13 +80,17 @@ try {
         return {};
     }
     const auto p = repo_->get_item(page_id);
-    const auto uid = db::RecordUids(*db_).uid_of("web_pages", page_id);
+    const auto uid = db::RecordUids(*library_.database()).uid_of("web_pages", page_id);
     if (!p || !uid) {
         return {};
     }
-    auto out = page_map(*p);
-    out.insert(QStringLiteral("uid"), QString::fromStdString(*uid));
-    return out;
+    return {{QStringLiteral("id"), page_id},
+            {QStringLiteral("uid"), QString::fromStdString(*uid)},
+            {QStringLiteral("name"), QString::fromStdString(p->name)},
+            {QStringLiteral("url"), QString::fromStdString(p->url)},
+            {QStringLiteral("width"), p->width},
+            {QStringLiteral("height"), p->height},
+            {QStringLiteral("zoom"), p->zoom}};
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return {};
@@ -112,8 +98,12 @@ try {
 
 qint64 WebLibraryController::pageIdFor(const QString& uid)
 try {
-    return db_ != nullptr ? db::RecordUids(*db_).id_of("web_pages", uid.toStdString()).value_or(0)
-                          : 0;
+    if (!repo_) {
+        return 0;
+    }
+    return db::RecordUids(*library_.database())
+        .id_of("web_pages", uid.toStdString())
+        .value_or(0);
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return 0;
@@ -209,7 +199,7 @@ QString WebLibraryController::delete_items(const QVariantList& items,
     }
     std::size_t removed = 0;
     {
-        db::Transaction tx(*db_);
+        db::Transaction tx(*library_.database());
         for (const auto id : *ids) {
             // One already gone (deleted on another computer) is passed over.
             if (repo_->remove_item(id)) {
