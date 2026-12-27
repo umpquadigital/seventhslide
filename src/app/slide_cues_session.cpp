@@ -247,11 +247,6 @@ bool SlideCuesSession::linkedEditAllowed(const QString& plain, int upcoming) con
         && owner_.freeform_.linked_edit_allowed(plain.toStdString(), upcoming);
 }
 
-QString SlideCuesSession::setShowUpcoming(bool on)
-{
-    return owner_.apply(owner_.freeform_.set_show_upcoming(on));
-}
-
 bool SlideCuesSession::lineControl() const
 {
     return owner_.freeform_.line_control();

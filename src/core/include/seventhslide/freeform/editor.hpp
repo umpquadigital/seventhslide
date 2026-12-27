@@ -117,7 +117,6 @@ public:
     /// cues; true for any other box.
     [[nodiscard]] bool linked_edit_allowed(std::string_view plain, int upcoming) const;
     [[nodiscard]] EditResult set_cue_linked(bool on);
-    [[nodiscard]] EditResult set_show_upcoming(bool on);
 
     /// The current slide's background, stored as given: the caller fills in only
     /// what its kind has. A picture or a video without its file is refused.

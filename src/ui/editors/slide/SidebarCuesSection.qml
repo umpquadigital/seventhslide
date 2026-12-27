@@ -34,14 +34,12 @@ SidebarSection {
             }
         }
     }
-    SidebarRow {
+    SidebarToggleRow {
         visible: sec.side.linkedText
         label: qsTr("Upcoming lines")
-        ToggleSwitch {
-            objectName: "sideShowUpcoming"
-            checked: !!sec.side.sel.show_upcoming
-            onToggled: sec.dialog.report(sec.cues.setShowUpcoming(!checked))
-        }
+        controlName: "sideShowUpcoming"
+        dialog: sec.dialog
+        prop: "show_upcoming"
     }
     SidebarRow {
         visible: sec.side.linkedText && !!sec.side.sel.show_upcoming

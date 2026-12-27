@@ -5111,9 +5111,9 @@ TEST_CASE("The editor's controls and chord room come from core", "[ui][slide-edi
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
     REQUIRE(w.edit()->cues()->setLinked(true).isEmpty());
     // Upcoming cues fill a box at its own size, so it is not grown.
-    REQUIRE(w.edit()->cues()->setShowUpcoming(false).isEmpty());
+    REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("show_upcoming"), false).isEmpty());
     CHECK(takes("grow"));
-    REQUIRE(w.edit()->cues()->setShowUpcoming(true).isEmpty());
+    REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("show_upcoming"), true).isEmpty());
     CHECK_FALSE(takes("grow"));
     CHECK(takes("shrink"));
     REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("show_chords"), true).isEmpty());

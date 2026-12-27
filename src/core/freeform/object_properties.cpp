@@ -728,6 +728,7 @@ constexpr std::array k_properties = {
                 return s.obj.upcoming_color.empty() ? std::string(k_default_upcoming_color)
                                                     : s.obj.upcoming_color;
             }),
+    flag_row<&Object::show_upcoming>("show_upcoming"),
     flag_row<&Object::show_chords>("show_chords"),
     whole_row<&Object::chords, &layout::ChordStyle::size_pct>(
         "chord_size_pct", "expected a chord size", k_chord_size_range),
