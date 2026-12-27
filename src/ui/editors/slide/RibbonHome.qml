@@ -274,7 +274,7 @@ Row {
                 objectName: "ribbonLock"
                 icon: tab.objects.selectionLocked ? "lock" : "unlock"
                 hint: tab.objects.selectionLocked ? qsTr("Unlock") : qsTr("Lock")
-                on: tab.objects.selectionLocked
+                toggled: tab.objects.selectionLocked
                 onClicked: {
                     const locks = !tab.objects.selectionLocked
                     tab.dialog.report(tab.settled().setLocked(locks))

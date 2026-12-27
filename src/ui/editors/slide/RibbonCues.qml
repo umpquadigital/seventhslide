@@ -24,7 +24,7 @@ Row {
                 objectName: "ribbonLineControl"
                 icon: "cue"
                 label: qsTr("Line control")
-                on: tab.lineControl
+                toggled: tab.lineControl
                 onClicked: tab.dialog.toggleLineControl()
             }
         ]
@@ -85,7 +85,7 @@ Row {
                 objectName: "ribbonCueNewSection"
                 label: qsTr("Starts repeat")
                 enabled: !!tab.cue.can_start_section
-                on: !!tab.cue.section_start
+                toggled: !!tab.cue.section_start
                 onClicked: tab.dialog.report(tab.cues.setSectionStart(!tab.cue.section_start))
             }
         ]
