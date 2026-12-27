@@ -243,10 +243,8 @@ TEST_CASE_METHOD(LibraryOpen, "Service Settings saves to its service when it com
 TEST_CASE_METHOD(LibraryOpen, "The web page window saves to its page when it comes back", "[ui][web][sync]")
 {
     auto& web = *facade.webLibrary();
-    const auto made = web.savePage(-1, {{QStringLiteral("name"), QStringLiteral("Weather")},
-                                        {QStringLiteral("url"), QStringLiteral("https://example.org/weather")}});
-    REQUIRE(made.contains(QStringLiteral("id")));
-    const auto page = made.value(QStringLiteral("id")).toLongLong();
+    const auto page = seventhslide::test::save_page(facade, QStringLiteral("https://example.org/weather"),
+                                                    {{QStringLiteral("name"), QStringLiteral("Weather")}});
 
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");

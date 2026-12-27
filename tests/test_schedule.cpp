@@ -98,10 +98,8 @@ TEST_CASE("Every kind of library item is added to a schedule as a copy of its ow
     CHECK(rundown.name() == QStringLiteral("Lobby"));
     const auto library_rows = t.facade.library_show().session().service_items().size();
 
-    const auto page = t.facade.webLibrary()->savePage(
-        -1, {{QStringLiteral("name"), QStringLiteral("Weather")},
-             {QStringLiteral("url"), QStringLiteral("https://example.org/weather")}});
-    REQUIRE(page.contains(QStringLiteral("id")));
+    const auto page = seventhslide::test::save_page(t.facade, QStringLiteral("https://example.org/weather"),
+                                                    {{QStringLiteral("name"), QStringLiteral("Weather")}});
 
     // From each tab: Songs, Bibles, Freeform, the media tabs, Web, Live.
     REQUIRE(add_song(rundown, static_cast<qint64>(t.lib.first_song)));
@@ -114,7 +112,7 @@ TEST_CASE("Every kind of library item is added to a schedule as a copy of its ow
     REQUIRE(add_image_folder(rundown, t.lib.image_folder));
     REQUIRE(add_video(rundown, QStringLiteral("welcome loop.mp4")));
     REQUIRE(add_audio(rundown, QStringLiteral("Prelude in G.mp3")));
-    REQUIRE(add_web_page(rundown, page.value(QStringLiteral("id")).toLongLong()));
+    REQUIRE(add_web_page(rundown, page));
     REQUIRE(add_live_source(rundown, QStringLiteral("ndi"), QStringLiteral("STUDIO (Camera 1)")));
 
     const auto entries = t.entries();

@@ -126,12 +126,10 @@ TEST_CASE("Qt WebEngine draws a page off screen for the outputs", "[webengine][.
     write_file(file, "<body style='margin:0;background:#0000ff'></body>");
     MemoryFacade facade;
     facade.set_web_renderer_factory(seventhslide::app::webengine_renderer_factory());
-    const auto saved = facade.webLibrary()->savePage(
-        -1, {{QStringLiteral("url"), QString::fromStdString(file.string())},
-             {QStringLiteral("width"), 640},
-             {QStringLiteral("height"), 360}});
-    REQUIRE(saved.contains(QStringLiteral("id")));
-    REQUIRE(facade.library_show().live()->playWebPage(saved.value(QStringLiteral("id")).toLongLong()));
+    const auto page = seventhslide::test::save_page(
+        facade, QString::fromStdString(file.string()),
+        {{QStringLiteral("width"), 640}, {QStringLiteral("height"), 360}});
+    REQUIRE(facade.library_show().live()->playWebPage(page));
     const auto out_id = QString::fromStdString(facade.library_show().session().primary_output()->id);
     REQUIRE(wait_until([&] {
         const QImage preview = finish_preview(

@@ -87,6 +87,15 @@ inline QString new_stack(app::SessionFacade& facade, const char* name, const cha
     return stacks->stacks().back().toMap().value(QStringLiteral("id")).toString();
 }
 
+/// Save a page for ``url`` in the library, ``more`` its other fields; its id.
+inline qint64 save_page(app::SessionFacade& facade, const QString& url, QVariantMap more = {})
+{
+    more.insert(QStringLiteral("url"), url);
+    const auto saved = facade.webLibrary()->savePage(-1, more);
+    REQUIRE(saved.contains(QStringLiteral("id")));
+    return saved.value(QStringLiteral("id")).toLongLong();
+}
+
 /// The id of ``facade``'s first output (a new library's Main has a fresh one).
 inline QString first_output_id(const app::SessionFacade& facade)
 {

@@ -102,6 +102,7 @@ using seventhslide::test::demo_song;
 using seventhslide::test::make_output;
 using seventhslide::test::placed;
 using seventhslide::test::record_uid;
+using seventhslide::test::save_page;
 namespace protocol = seventhslide::remote::protocol;
 using seventhslide::app::refusal;
 
@@ -2262,10 +2263,7 @@ TEST_CASE("Bridge: a program cannot make a web page of a file on this computer",
     // It could then read the file from the page's picture.
     SampleFixture fx;
     auto* web = fx.facade.webLibrary();
-    const auto page = record_uid(
-        fx.facade, "web_pages",
-        web->savePage(-1, {{QStringLiteral("url"), QStringLiteral("/srv/wall.html")}})
-            .value(QStringLiteral("id")).toLongLong());
+    const auto page = record_uid(fx.facade, "web_pages", save_page(fx.facade, QStringLiteral("/srv/wall.html")));
     const auto pages = web->repo()->all_items();
     for (const char* file : {"file:///etc/passwd", " FILE://localhost/etc/passwd", "/etc/passwd",
                              "C:\\Users\\me\\notes.txt", "c:/notes.txt",
@@ -3110,11 +3108,8 @@ TEST_CASE("Bridge: audio, a web page and a live source play on the remote's tab"
     REQUIRE(bridge.run(Command::AudioPlay, {{"filename", "hymn.mp3"}}));
     CHECK(bridge.program()["content"] == "audio");
 
-    const auto saved = facade.webLibrary()->savePage(
-        -1, {{QStringLiteral("name"), QStringLiteral("Countdown")},
-             {QStringLiteral("url"), QStringLiteral("example.com/countdown")}});
-    const auto page = saved.value(QStringLiteral("id")).toLongLong();
-    REQUIRE(page > 0);
+    const auto page = save_page(facade, QStringLiteral("example.com/countdown"),
+                                {{QStringLiteral("name"), QStringLiteral("Countdown")}});
     REQUIRE(bridge.run(Command::WebPagePlay, {{"page", record_uid(facade, "web_pages", page)}}));
     auto program = bridge.program();
     CHECK(program["content"] == "web");

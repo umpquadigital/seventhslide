@@ -30,6 +30,7 @@ using seventhslide::test::SampleFacade;
 using seventhslide::test::insert_song;
 using seventhslide::test::new_stack;
 using seventhslide::test::rundown_row;
+using seventhslide::test::save_page;
 
 namespace {
 
@@ -376,15 +377,11 @@ TEST_CASE("A library add of every kind lands in order as one change", "[app][run
     REQUIRE(media->add_folder_item(MediaKind::Video, videos, "countdown.mp4"));
     const auto sounds = media->folders(MediaKind::Audio).create("Postludes");
     REQUIRE(media->add_folder_item(MediaKind::Audio, sounds, "Prelude in G.mp3"));
-    const auto page = [&](const char* url) {
-        return facade.webLibrary()
-            ->savePage(-1, {{QStringLiteral("url"), QString::fromUtf8(url)}})
-            .value(QStringLiteral("id"))
-            .toLongLong();
-    };
-    const auto weather = page("https://example.org/weather");
+    const auto weather = save_page(facade, QStringLiteral("https://example.org/weather"));
     const auto screens = facade.webLibrary()->createFolder(QStringLiteral("Screens"));
-    REQUIRE(facade.webLibrary()->moveItems({QVariant(page("https://example.org/clock"))}, screens).isEmpty());
+    REQUIRE(facade.webLibrary()
+                ->moveItems({save_page(facade, QStringLiteral("https://example.org/clock"))}, screens)
+                .isEmpty());
     const auto notices = facade.freeformLibrary()->createFreeform(QStringLiteral("Notices"));
     REQUIRE(facade.freeformLibrary()->moveItems({QVariant(notices)}, lib.freeform_folder).isEmpty());
     REQUIRE(facade.bibles()->selectBible(static_cast<qint64>(lib.bible)));

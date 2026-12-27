@@ -81,6 +81,7 @@ using seventhslide::test::role_values;
 using seventhslide::test::row_of;
 using seventhslide::test::row_with;
 using seventhslide::test::rundown_row;
+using seventhslide::test::save_page;
 using seventhslide::test::type_text;
 using seventhslide::test::values_of;
 using seventhslide::test::visible_button_under;
@@ -158,14 +159,6 @@ QVariantList twelve_books()
         out.push_back(QStringLiteral("Book %1").arg(i));
     }
     return out;
-}
-
-/// The id of a web page saved for ``url``.
-qint64 save_page(SessionFacade& facade, const QString& url)
-{
-    const auto saved = facade.webLibrary()->savePage(-1, {{QStringLiteral("url"), url}});
-    REQUIRE(saved.contains(QStringLiteral("id")));
-    return saved.value(QStringLiteral("id")).toLongLong();
 }
 
 /// The address bar in ``well`` (one of the Controller's), once it shows ``url``.

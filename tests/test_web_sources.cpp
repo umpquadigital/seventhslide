@@ -29,19 +29,9 @@ using namespace seventhslide::test::facade;
 using seventhslide::session::StackSide;
 using seventhslide::test::centre;
 using seventhslide::test::FakeWebRenderers;
+using seventhslide::test::save_page;
 
 namespace {
-
-qint64 save_page(SessionFacade& facade, const QString& url, int width = 1920, int height = 1080,
-                 double zoom = 1.0)
-{
-    const auto saved = facade.webLibrary()->savePage(-1, {{QStringLiteral("url"), url},
-                                                          {QStringLiteral("width"), width},
-                                                          {QStringLiteral("height"), height},
-                                                          {QStringLiteral("zoom"), zoom}});
-    REQUIRE(saved.contains(QStringLiteral("id")));
-    return saved.value(QStringLiteral("id")).toLongLong();
-}
 
 /// A well's picture of a web page, which a test can look at.
 class ShownPage : public seventhslide::app::LiveWebItem {
@@ -56,7 +46,10 @@ TEST_CASE("A web page plays live, drawn by one renderer at its own size", "[app]
 {
     MemoryFacade facade;
     FakeWebRenderers renderers{facade};
-    const auto id = save_page(facade, QStringLiteral("example.com/clock"), 1280, 720, 1.25);
+    const auto id = save_page(facade, QStringLiteral("example.com/clock"),
+                              {{QStringLiteral("width"), 1280},
+                               {QStringLiteral("height"), 720},
+                               {QStringLiteral("zoom"), 1.25}});
 
     REQUIRE(facade.library_show().live()->playWebPage(id));
     CHECK(facade.library_show().program()->webMode());
@@ -112,11 +105,8 @@ TEST_CASE("A web page in a service plays as it was added", "[app][web]")
     MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Web svc")) > 0);
     FakeWebRenderers renderers{facade};
-    const auto id = save_page(facade, QStringLiteral("https://example.com/welcome"));
-    REQUIRE(facade.webLibrary()->savePage(id, {{QStringLiteral("url"),
-                                                QStringLiteral("https://example.com/welcome")},
-                                               {QStringLiteral("name"), QStringLiteral("Welcome")}})
-                .contains(QStringLiteral("id")));
+    const auto id = save_page(facade, QStringLiteral("https://example.com/welcome"),
+                              {{QStringLiteral("name"), QStringLiteral("Welcome")}});
 
     REQUIRE(add_web_page(*facade.library_show().rundown(), id));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
@@ -314,8 +304,9 @@ TEST_CASE("A page cued in Preview is on no output, and the same tab goes live at
     FakeWebRenderers renderers{facade};
     const auto main = facade.library_show().stacks()->focusedStackId();
     REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
-    const auto live_id = save_page(facade, QStringLiteral("example.com/live"), 1280, 720);
-    const auto cued_id = save_page(facade, QStringLiteral("example.com/cued"), 1280, 720);
+    const QVariantMap size{{QStringLiteral("width"), 1280}, {QStringLiteral("height"), 720}};
+    const auto live_id = save_page(facade, QStringLiteral("example.com/live"), size);
+    const auto cued_id = save_page(facade, QStringLiteral("example.com/cued"), size);
     auto* web = facade.library_show().web_sources();
     const auto& routing = web->routing();
     const auto main_stack = main.toStdString();
@@ -459,7 +450,8 @@ TEST_CASE("Web pages are drawn as often as the fastest destination wants", "[app
     MemoryFacade facade;
     facade.set_output_host(&host);
     FakeWebRenderers renderers{facade};
-    const auto id = save_page(facade, QStringLiteral("example.com/clock"), 640, 360);
+    const auto id = save_page(facade, QStringLiteral("example.com/clock"),
+                              {{QStringLiteral("width"), 640}, {QStringLiteral("height"), 360}});
     const auto out_id =
         QString::fromStdString(facade.library_show().session().primary_output()->id);
     const QString dest = seventhslide::test::open_on_first_display(host, out_id);

@@ -334,11 +334,7 @@ TEST_CASE("One item of every kind goes to the tab it is dropped on, and nothing 
                 .value(QStringLiteral("success"))
                 .toBool());
     // A page nobody serves: it is live, and shows nothing.
-    const auto page = facade.webLibrary()
-                          ->savePage(-1, {{QStringLiteral("name"), QStringLiteral("Page")},
-                                          {QStringLiteral("url"), QStringLiteral("http://127.0.0.1:9/")}})
-                          .value(QStringLiteral("id"));
-    REQUIRE(page.toLongLong() > 0);
+    const auto page = seventhslide::test::save_page(facade, QStringLiteral("http://127.0.0.1:9/"));
 
     const auto lobby = add_lobby(facade);
     const QString lobby_id = QString::fromStdString(lobby);
