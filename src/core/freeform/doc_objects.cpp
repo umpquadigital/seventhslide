@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <optional>
 #include <utility>
 
 namespace seventhslide::freeform {
@@ -283,18 +282,6 @@ namespace {
     return canvas.valid() && deck.canvas != canvas;
 }
 
-/// The canvas ``deck`` has to move onto, if any. A deck whose output is not in
-/// ``canvases`` stays where it is.
-[[nodiscard]] std::optional<geom::CanvasSize> pending_fit(const Deck& deck,
-                                                          const DeckCanvases& canvases)
-{
-    const auto it = canvases.find(deck.output_id);
-    if (it == canvases.end() || !deck_needs_fit(deck, it->second)) {
-        return std::nullopt;
-    }
-    return it->second;
-}
-
 }  // namespace
 
 bool resize_deck(Deck& deck, geom::CanvasSize canvas)
@@ -341,16 +328,10 @@ bool resize_output_deck(Document& doc, std::string_view output_id, geom::CanvasS
 void fit_decks_to_canvases(Document& doc, const DeckCanvases& canvases)
 {
     for (auto& deck : doc.decks) {
-        if (const auto canvas = pending_fit(deck, canvases)) {
-            fit_deck_to_canvas(deck, *canvas);
+        if (const auto it = canvases.find(deck.output_id); it != canvases.end()) {
+            fit_deck_to_canvas(deck, it->second);
         }
     }
-}
-
-bool decks_fit_canvases(const Document& doc, const DeckCanvases& canvases)
-{
-    return std::none_of(doc.decks.begin(), doc.decks.end(),
-                        [&](const Deck& deck) { return pending_fit(deck, canvases).has_value(); });
 }
 
 } // namespace seventhslide::freeform

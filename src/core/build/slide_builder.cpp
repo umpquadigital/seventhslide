@@ -557,22 +557,17 @@ void build_freeform(SlideBuildResult& result,
                     layout::ITextMeasurer& measurer)
 {
     // A deck keeps the canvas it was designed on; each output paints its deck
-    // mapped onto its own canvas. Copy the document only when a deck moves.
-    const auto canvases = output_deck_canvases(outputs);
+    // mapped onto its own canvas.
+    auto fitted = input.freeform;
+    freeform::fit_decks_to_canvases(fitted, output_deck_canvases(outputs));
     // Only these outputs' decks are read below; laying out the others (a
     // thumbnail builds one output of a deck made for several) is wasted.
     std::set<std::string, std::less<>> wanted;
     for (const auto& oc : outputs) {
         wanted.insert(oc.id);
     }
-    if (freeform::decks_fit_canvases(input.freeform, canvases)) {
-        apply_compiled_playback(result, input, outputs,
-                                freeform::compile(input.freeform, &measurer, &wanted));
-        return;
-    }
-    auto fitted = input.freeform;
-    freeform::fit_decks_to_canvases(fitted, canvases);
-    apply_compiled_playback(result, input, outputs, freeform::compile(fitted, &measurer, &wanted));
+    apply_compiled_playback(result, input, outputs,
+                            freeform::compile(std::move(fitted), &measurer, &wanted));
 }
 
 void build_empty(SlideBuildResult& result,

@@ -29,7 +29,6 @@ std::vector<StepPlan> plan_steps(const std::vector<ObjectAnimations>& objects)
 
     std::vector<StepPlan> steps(1);
     int previous_start = 0;
-    int previous_end = 0;
     for (const auto& entry : entries) {
         const auto& animation = *entry.animation;
         if (animation.trigger == canvas::AnimationTrigger::OnClick) {
@@ -37,16 +36,14 @@ std::vector<StepPlan> plan_steps(const std::vector<ObjectAnimations>& objects)
             steps.back().shown_after = shown;
             steps.emplace_back();
             previous_start = 0;
-            previous_end = 0;
         }
         StepPlan& step = steps.back();
         const int start =
-            later_ms(animation.trigger == canvas::AnimationTrigger::AfterPrevious ? previous_end
+            later_ms(animation.trigger == canvas::AnimationTrigger::AfterPrevious ? step.end_ms
                                                                                   : previous_start,
                      animation.delay_ms);
         TimedAnimation play{*entry.object_id, animation, start};
         previous_start = start;
-        previous_end = std::max(previous_end, play.end_ms());
         step.end_ms = std::max(step.end_ms, play.end_ms());
         step.plays.push_back(std::move(play));
         switch (canvas::animation_kind(animation.effect)) {
