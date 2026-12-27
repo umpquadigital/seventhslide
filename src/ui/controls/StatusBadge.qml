@@ -17,7 +17,7 @@ Rectangle {
     radius: 2
     color: badge.tone === "blue" ? Style.badgeBlueBg
          : badge.tone === "accent" ? Style.accent
-         : badge.tone === "danger" ? Style.btnDangerHover
+         : badge.tone === "danger" ? Style.badgeDangerBg
          : badge.tone === "freeze" ? Style.btnFreezeOnBot
          : badge.tone === "ghost" ? Style.badgeGhostBg
          : Style.badgeBg
@@ -30,7 +30,7 @@ Rectangle {
         text: badge.capitals ? badge.text.toUpperCase() : badge.text
         color: badge.tone === "blue" ? Style.badgeBlueInk
              : badge.tone === "accent" || badge.tone === "freeze" ? Style.textOnAccent
-             : badge.tone === "danger" ? Style.btnDangerInkHover
+             : badge.tone === "danger" ? Style.badgeDangerInk
              : badge.tone === "ghost" ? Style.badgeGhostInk
              : Style.badgeInk
         font.pixelSize: Style.fontCaption

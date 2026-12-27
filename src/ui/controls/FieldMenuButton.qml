@@ -2,7 +2,7 @@ import QtQuick
 import SeventhSlide
 
 // The button fused to the right end of a field, which opens a menu that goes
-// with the field. ``lit`` tints it: what its menu sets is on. The owner gives
+// with the field. ``lit`` fills it blue: what its menu sets is on. The owner gives
 // its menu this as ``anchorItem``, and opens it on ``clicked``.
 Rectangle {
     id: button
@@ -20,14 +20,14 @@ Rectangle {
     signal pressed()
     signal clicked()
 
-    readonly property color _ink: button.lit ? Style.onGlyph : Style.iconIdle
+    readonly property color _ink: button.lit ? Style.textOnAccent : Style.iconIdle
 
     anchors.right: parent.right
     anchors.top: parent.top
     anchors.bottom: parent.bottom
     anchors.margins: 1
     width: face.implicitWidth + 16
-    color: button.lit ? Style.onTint
+    color: button.lit ? Style.accent
          : (button.hovered || button.open ? Style.btnNeutralHoverTop : "transparent")
     Accessible.role: Accessible.Button
     Accessible.name: button.accessibleName
@@ -41,6 +41,7 @@ Rectangle {
     Keys.forwardTo: [ring]
     FocusRing {
         id: ring
+        ink: button.lit ? Style.textOnAccent : Style.focusEdge
         onPressed: button.clicked()
     }
 
@@ -65,7 +66,7 @@ Rectangle {
             width: Math.min(implicitWidth, 90)
             text: button.label
             textFormat: Text.PlainText
-            color: Style.onInk
+            color: button._ink
             font.pixelSize: Style.fontBody
             elide: Text.ElideRight
         }

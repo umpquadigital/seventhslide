@@ -24,12 +24,21 @@ AppButton {
     readonly property int choiceSize: 20
     readonly property int swatchSize: 14
 
-    // Each choice shows the picture it makes, so the chosen one is marked
-    // with the "on" tint rather than a fill that would hide its color.
+    // Each choice shows the picture it makes: the chosen one's is over a disc
+    // of the other choices' face, so its color reads on the blue.
     component Choice: AppButton {
+        id: choice
         size: "standard"
         ghost: true
-        toggledKind: "on"
+
+        Rectangle {
+            anchors.centerIn: parent
+            visible: choice.toggled
+            width: button.choiceSize
+            height: button.choiceSize
+            radius: width / 2
+            color: Style.btnGhost
+        }
     }
 
     hint: qsTr("Picture")

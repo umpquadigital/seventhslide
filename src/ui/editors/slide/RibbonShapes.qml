@@ -36,11 +36,11 @@ Rectangle {
                 Accessible.name: cell.hint
                 width: palette.cellSize
                 height: (palette.height - 2) / 2
-                color: cell.on ? Style.onTint : (hover.containsMouse ? Style.btnGhostHover : "transparent")
+                color: cell.on ? Style.accent : (hover.containsMouse ? Style.btnGhostHover : "transparent")
                 Glyph {
                     anchors.centerIn: parent
                     side: palette.glyph
-                    source: Icons.url(String(cell.modelData.icon), cell.on ? Style.onInk : Style.text, 2)
+                    source: Icons.url(String(cell.modelData.icon), cell.on ? Style.textOnAccent : Style.text, 2)
                 }
                 HintTip {
                     text: cell.hint

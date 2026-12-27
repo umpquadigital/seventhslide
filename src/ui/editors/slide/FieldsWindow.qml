@@ -381,7 +381,7 @@ Item {
             visible: root.errorText.length > 0
             wrapMode: Text.WordWrap
             text: root.errorText
-            color: Style.btnDangerInk
+            color: Style.textDanger
             font.pixelSize: Style.fontSmall
         }
 

@@ -108,7 +108,7 @@ Window {
             Ui.StatusBadge { text: "In use"; tone: "blue" }
             Ui.SearchField { width: 180 }
             Ui.SegmentedControl { options: ["Guided", "XML"] }
-            Ui.AppButton { objectName: "boldOn"; size: "control"; label: "B"; toggled: true; toggledKind: "on" }
+            Ui.AppButton { objectName: "boldOn"; size: "control"; label: "B"; toggled: true }
         }
     }
 }
@@ -129,6 +129,64 @@ TEST_CASE("The shared controls load together, a field as high as a button and at
     CHECK(item(window, "boldOn")->height() == 26);
     const QPointF right = field->mapToItem(row, QPointF(field->width(), 0));
     CHECK(right.x() == row->width());
+}
+
+TEST_CASE("What is switched on is the primary blue, a button that destroys red, a footer's plain button flat",
+          "[ui][unified]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+
+Window {
+    width: 600; height: 300
+    /// How a button is painted: its fill, its outline and its label's ink.
+    function look(button) {
+        const stops = button.gradient.stops
+        return [stops[0].color, stops[1].color, button.border.color, button.ink].join(" ")
+    }
+    readonly property string dangerWanted: [Ui.Style.btnDangerTop, Ui.Style.btnDangerBot,
+                                            Ui.Style.btnDangerEdge, Ui.Style.textOnAccent].join(" ")
+    readonly property string cancelWanted: [Ui.Style.btnFlat, Ui.Style.btnFlat,
+                                            Ui.Style.btnFlat, Ui.Style.text].join(" ")
+    readonly property color accent: Ui.Style.accent
+    Column {
+        spacing: 6
+        Ui.AppButton { objectName: "primary"; label: "Save"; primary: true }
+        Ui.RibbonButton { objectName: "ribbon"; label: "Line control"; toggled: true }
+        Ui.AppButton { objectName: "danger"; label: "Delete"; danger: true }
+        Ui.AppButton { objectName: "cancel"; label: "Cancel"; size: "standard" }
+        Ui.RibbonStrip { objectName: "strip"; items: [{ id: "b", label: "B", on: true }, { id: "i", label: "I" }] }
+        Ui.SearchFilterField { objectName: "filter"; width: 300; filtering: true; filterLabel: "Easter" }
+    }
+}
+)QML");
+    // On none of them: a button under the pointer is painted lighter.
+    QTest::mouseMove(window, QPoint(590, 290));
+    const auto look = [&](const char* name) {
+        return call(window, "look", QVariant::fromValue(item(window, name))).toString().toStdString();
+    };
+    CHECK(look("ribbon") == look("primary"));
+    CHECK(look("danger") == window->property("dangerWanted").toString().toStdString());
+    CHECK(look("cancel") == window->property("cancelWanted").toString().toStdString());
+
+    const QVariant blue = window->property("accent");
+    const auto filled_blue = [&](const char* name) {
+        int count = 0;
+        for (QQuickItem* part : visible_items_of(item(window, name), "QQuickRectangle")) {
+            count += part->property("color") == blue ? 1 : 0;
+        }
+        return count;
+    };
+    CHECK(filled_blue("strip") == 1);
+    CHECK(filled_blue("filter") == 1);
+
+    // Its label keeps its weight, so what is after it on the ribbon stays put.
+    QQuickItem* ribbon = item(window, "ribbon");
+    const qreal width = ribbon->width();
+    REQUIRE(ribbon->setProperty("toggled", false));
+    CHECK(ribbon->width() == width);
 }
 
 TEST_CASE("The shared controls show a name as it is written", "[ui][unified]")

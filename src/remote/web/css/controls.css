@@ -187,7 +187,7 @@
   background: var(--knob);
   transition: transform 0.15s ease;
 }
-.toggle-switch input:checked + .toggle-slider { background: var(--accent); border-color: var(--on-edge); }
+.toggle-switch input:checked + .toggle-slider { background: var(--accent); border-color: var(--accent); }
 .toggle-switch input:checked + .toggle-slider::before { transform: translateX(14px); }
 .toggle-switch input:focus-visible + .toggle-slider { outline: 2px solid var(--focus-edge); outline-offset: 1px; }
 
@@ -250,14 +250,14 @@
   font-size: var(--font-caption);
   line-height: 15px;
 }
-.menu-tag.is-blank { background: var(--btn-danger-hover); color: var(--btn-danger-ink-hover); }
-.menu-tag.is-frozen { background: var(--on-tint); color: var(--on-ink); }
+.menu-tag.is-blank { background: var(--badge-danger-bg); color: var(--badge-danger-ink); }
+.menu-tag.is-frozen { background: var(--btn-freeze-on-bot); color: var(--text-on-accent); }
 .menu-item:disabled { opacity: 0.4; pointer-events: none; }
 
 @media (hover: hover) {
   .menu-item:hover { background: var(--menu-hover); color: var(--text-strong); }
   .menu-item.is-chosen:hover { background: var(--menu-chosen-hover); }
-  .menu-item.is-danger:hover { background: var(--btn-danger-hover); color: var(--btn-danger-ink-hover); }
+  .menu-item.is-danger:hover { background: var(--badge-danger-bg); color: var(--badge-danger-ink); }
 }
 @media (pointer: coarse) {
   .menu-item { min-height: 40px; }
@@ -294,4 +294,4 @@
   font-size: var(--font-body);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 55%, transparent);
 }
-.app-toast.error { border-color: var(--btn-danger-edge); color: var(--text-danger); }
+.app-toast.error { border-color: color-mix(in srgb, var(--text-danger) 40%, var(--menu-bg)); color: var(--text-danger); }

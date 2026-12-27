@@ -206,7 +206,6 @@ Rectangle {
                 icon: "play"
                 strokeWidth: 2
                 toggled: root.scheduled && root.show.schedule.running
-                toggledKind: "on"
                 onPressed: root.interacted()
                 onClicked: root.runSchedule(!root.show.schedule.running)
             }

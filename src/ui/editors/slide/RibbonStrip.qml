@@ -45,7 +45,7 @@ Rectangle {
                 Accessible.name: cell.modelData.label ? String(cell.modelData.label) : cell.hint
                 width: strip.cellH
                 height: strip.cellH - 2
-                color: cell.on ? Style.onTint : (hover.containsMouse ? Style.btnNeutralHoverTop : "transparent")
+                color: cell.on ? Style.accent : (hover.containsMouse ? Style.btnNeutralHoverTop : "transparent")
                 Rectangle {
                     visible: cell.index > 0
                     width: 1
@@ -57,13 +57,13 @@ Rectangle {
                     anchors.centerIn: parent
                     side: strip.glyph
                     source: cell.modelData.icon
-                            ? Icons.url(cell.modelData.icon, cell.on ? Style.onInk : Style.text, 2) : ""
+                            ? Icons.url(cell.modelData.icon, cell.on ? Style.textOnAccent : Style.text, 2) : ""
                 }
                 BadgeText {
                     visible: !cell.modelData.icon
                     anchors.centerIn: parent
                     text: cell.modelData.label || ""
-                    color: cell.on ? Style.onInk : Style.text
+                    color: cell.on ? Style.textOnAccent : Style.text
                     font.pixelSize: strip.compact ? Style.fontBody : Style.ribbonFont
                     font.bold: !!cell.modelData.bold
                     font.italic: !!cell.modelData.italic

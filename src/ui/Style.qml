@@ -87,13 +87,17 @@ QtObject {
     /// A button with no face (AppButton ``bare``): its glyph muted until
     /// pointed at (solid: a glyph's ink has no alpha).
     readonly property color btnBareInk: style.textMuted
-    readonly property color btnDangerFill: "#1c1616"
-    readonly property color btnDangerHover: "#2a1818"
-    readonly property color btnDangerPress: "#181010"
-    readonly property color btnDangerEdge: "#5a3030"
-    readonly property color btnDangerEdgeHover: "#803030"
-    readonly property color btnDangerInk: style.textDanger
-    readonly property color btnDangerInkHover: "#d88888"
+    /// A window footer's plain button (Cancel): one flat fill, no outline.
+    readonly property color btnFlat: "#303030"
+    readonly property color btnFlatHover: "#3b3b3b"
+    readonly property color btnFlatPress: "#282828"
+    readonly property color btnDangerTop: "#a42e2e"
+    readonly property color btnDangerBot: "#8f2424"
+    readonly property color btnDangerHoverTop: "#b53838"
+    readonly property color btnDangerHoverBot: "#a02c2c"
+    readonly property color btnDangerPressTop: "#862424"
+    readonly property color btnDangerPressBot: "#7a1f1f"
+    readonly property color btnDangerEdge: "#6a1919"
     readonly property color btnPrimaryTop: "#05509c"
     readonly property color btnPrimaryBot: "#004791"
     readonly property color btnPrimaryHoverTop: "#0a5cad"
@@ -313,7 +317,7 @@ QtObject {
     /// Stack icons at rest; video time labels.
     readonly property color iconSoft: style.inkGrey80
     /// Addresses the user can open (remote URLs).
-    readonly property color linkInk: style.onGlyph
+    readonly property color linkInk: style.statusTagInk
     /// A caption while something can be dropped on it.
     readonly property color dropInk: "#7ab8e8"
 
@@ -547,7 +551,7 @@ QtObject {
 
     // ------------------------------------------------------------- unified --
     // The shared look: one dark well, one field, one control edge, one focus
-    // blue and one "on" tint.
+    // blue.
 
     /// Control heights. Fields and the buttons beside them; window footer
     /// buttons are btnStandardH, bar buttons btnCompactH, the transport
@@ -616,12 +620,6 @@ QtObject {
     readonly property color keyCap: "#2c2c2c"
     readonly property color keyCapEdge: "#4a4a4a"
     readonly property color fieldPlaceholder: style.textCaption
-    /// Something switched on (B / I / U, a filter, Edit Mode, author credits):
-    /// a blue tint, its edge, its text and its glyph.
-    readonly property color onTint: Qt.rgba(0, 71 / 255, 145 / 255, 0.28)
-    readonly property color onEdge: "#2a5a8a"
-    readonly property color onInk: "#dbe9f8"
-    readonly property color onGlyph: style.statusTagInk
     /// A drag tile (a Library tab's glyph, a build step's number); under the pointer.
     readonly property color tileBg: "#232323"
     readonly property color tileEdge: "#2e2e2e"
@@ -641,6 +639,8 @@ QtObject {
     readonly property color badgeGhostInk: "#c8c8c8"
     readonly property color badgeBlueBg: style.statusTagBg
     readonly property color badgeBlueInk: style.statusTagInk
+    readonly property color badgeDangerBg: "#2a1818"
+    readonly property color badgeDangerInk: "#d88888"
     /// Window chrome: the title bar and footer bar, the left rail, the
     /// rail's current page, the window's outline.
     readonly property color windowBar: style.headerBg

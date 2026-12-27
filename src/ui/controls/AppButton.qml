@@ -3,9 +3,9 @@ import SeventhSlide
 
 // Shared operator button. Variants: Neutral (default), Ghost, Primary, Danger.
 // Sizes: compact (24, bars), control (26, the default: beside a field or over
-// a table), standard (28, window footers), command (36, the transport).
-// Toggled on, it looks primary, unless ``toggledKind`` says blank, freeze or
-// "on" (the tint of anything switched on).
+// a table), standard (28, window footers: a neutral one is flat), command (36,
+// the transport). Toggled on, it looks primary, unless ``toggledKind`` says
+// blank or freeze.
 //
 // Tab reaches it (Modals.tabReaches), and Space, Return or Enter presses it;
 // Down opens a split one's menu. A click does not give it the focus.
@@ -35,7 +35,7 @@ Rectangle {
 
     property string size: "control" // compact | control | ribbon | standard | command
     property bool toggled: false
-    property string toggledKind: "" // "" | on | blank | freeze
+    property string toggledKind: "" // "" | blank | freeze
 
     property int minWidth: 0
 
@@ -90,8 +90,9 @@ Rectangle {
         return "neutral"
     }
 
-    readonly property bool _emphasis: _role === "primary" || _role === "blank"
-                                      || _role === "freeze"
+    /// Filled with a color: its label and its focus ring are white.
+    readonly property bool _emphasis: _role === "primary" || _role === "danger"
+                                      || _role === "blank" || _role === "freeze"
 
     readonly property color ink: root._face.ink
 
@@ -107,12 +108,11 @@ Rectangle {
                         edge(Style.btnEdge, Style.btnEdgeHover), hov ? Style.text : Style.textMuted)
         case "bare":
             return flat("transparent", "transparent", edge(Style.btnBareInk, Style.textStrong))
-        case "on":
-            return flat(Style.onTint, Style.onEdge, Style.onInk)
         case "danger":
-            return flat(pick(Style.btnDangerFill, Style.btnDangerHover, Style.btnDangerPress),
-                        edge(Style.btnDangerEdge, Style.btnDangerEdgeHover),
-                        hov ? Style.btnDangerInkHover : Style.btnDangerInk)
+            return { top: pick(Style.btnDangerTop, Style.btnDangerHoverTop, Style.btnDangerPressTop),
+                     bot: pick(Style.btnDangerBot, Style.btnDangerHoverBot, Style.btnDangerPressBot),
+                     edge: Style.btnDangerEdge,
+                     sheen: pick(0.06, 0.08, 0.03), ink: Style.textOnAccent }
         case "primary":
             return { top: pick(Style.btnPrimaryTop, Style.btnPrimaryHoverTop, Style.btnPrimaryPressTop),
                      bot: pick(Style.btnPrimaryBot, Style.btnPrimaryHoverBot, Style.btnPrimaryPressBot),
@@ -127,6 +127,10 @@ Rectangle {
                      bot: hov ? Style.btnFreezeOnHoverBot : Style.btnFreezeOnBot,
                      edge: Style.btnFreezeOnEdge, sheen: 0.06, ink: Style.textOnAccent }
         default:
+            if (root.size === "standard") {
+                const fill = pick(Style.btnFlat, Style.btnFlatHover, Style.btnFlatPress)
+                return flat(fill, fill, hov ? Style.btnInkHover : Style.text)
+            }
             return { top: pick(Style.btnNeutralTop, Style.btnNeutralHoverTop, Style.btnNeutralPressTop),
                      bot: pick(Style.btnNeutralBot, Style.btnNeutralHoverBot, Style.btnNeutralPressBot),
                      edge: edge(Style.btnEdge, Style.btnEdgeHover),
@@ -233,7 +237,9 @@ Rectangle {
                 text: root.label
                 color: root.ink
                 font.pixelSize: root._metrics.font
-                font.bold: root._emphasis || root.size === "command"
+                // Not on the ribbon: a bold label is wider, and would move
+                // the buttons after one that is switched on.
+                font.bold: (root._emphasis && root.size !== "ribbon") || root.size === "command"
             }
         }
 
