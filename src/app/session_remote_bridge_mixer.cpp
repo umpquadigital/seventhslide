@@ -101,7 +101,6 @@ nlohmann::json SessionRemoteBridge::meters() const
 CommandResult SessionRemoteBridge::invoke_mixer_command(remote::Command command,
                                                         const nlohmann::json& a)
 {
-    using remote::Command;
     auto& show = facade_.library_show();
     auto* mixer = show.mixer();
     const bool of_output = command == Command::OutputSetGain || command == Command::OutputMute

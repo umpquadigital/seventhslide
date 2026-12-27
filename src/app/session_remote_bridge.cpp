@@ -660,7 +660,6 @@ enum class Where {
 
 Where where_it_runs(remote::Command command)
 {
-    using remote::Command;
     switch (command) {
     case Command::SlideNext:
     case Command::SlidePrevious:
@@ -718,7 +717,6 @@ db::MediaKind upload_kind(const nlohmann::json& args)
 /// The table of the folder ``command`` takes; empty for one that takes none.
 std::string_view folder_table(remote::Command command, const nlohmann::json& args)
 {
-    using remote::Command;
     switch (command) {
     case Command::ImageFolderPlay:
     case Command::RundownAddImageFolder:
@@ -742,7 +740,6 @@ std::string_view folder_table(remote::Command command, const nlohmann::json& arg
 /// The kind of the file ``command`` takes; none for one that takes none.
 std::optional<db::MediaKind> file_kind(remote::Command command)
 {
-    using remote::Command;
     switch (command) {
     case Command::ImagePlay:
     case Command::RundownAddImage:
@@ -820,13 +817,13 @@ CommandResult SessionRemoteBridge::invoke(remote::Command command,
 {
     const std::string named = json::str_or(a, "stack");
     // Only rundown.setStack takes an empty one: the item goes by its type.
-    const bool by_type = command == remote::Command::RundownSetStack && named.empty();
+    const bool by_type = command == Command::RundownSetStack && named.empty();
     if (sent(a, "stack") && !by_type
         && facade_.library_show().session().find_stack(named) == nullptr) {
         return not_found(refusal::stack_gone());
     }
     // Picking a tab changes only the client's own.
-    if (command == remote::Command::TabSelect) {
+    if (command == Command::TabSelect) {
         view.stack = named;
         return CommandResult::good();
     }
@@ -857,7 +854,6 @@ CommandResult SessionRemoteBridge::invoke(remote::Command command,
 
 CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const nlohmann::json& a)
 {
-    using remote::Command;
     // A client works the library show alone: what it plays goes live there,
     // whatever the console shows.
     auto& show = facade_.library_show();

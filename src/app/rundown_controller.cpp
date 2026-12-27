@@ -516,7 +516,7 @@ try {
 
 QVariantMap RundownController::songItem(qint64 item_id)
 try {
-    if (!rows_ || item_id < 0) {
+    if (!rows_) {
         return {};
     }
     const auto item = rows_->get(item_id);

@@ -25,6 +25,7 @@
 
 namespace seventhslide::app::bridge_internal {
 
+using remote::Command;
 using remote::CommandResult;
 
 inline QString qs(const nlohmann::json& args, const char* key)

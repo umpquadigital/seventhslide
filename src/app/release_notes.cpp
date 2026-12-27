@@ -72,10 +72,10 @@ void ReleaseNotes::setVersion(const QString& version)
     const auto url = base_.resolved(QUrl(QStringLiteral("v") + QString::fromStdString(release->text())));
     auto* reply = get_small(network_, github_api_request(url), k_max_bytes, std::chrono::seconds(30));
     reply_ = reply;
-    connect(reply, &QNetworkReply::finished, this, [this, reply, version] { on_reply(reply, version); });
+    connect(reply, &QNetworkReply::finished, this, [this, reply] { on_reply(reply); });
 }
 
-void ReleaseNotes::on_reply(QNetworkReply* reply, const QString& version)
+void ReleaseNotes::on_reply(QNetworkReply* reply)
 {
     reply->deleteLater();
     reply_ = nullptr;
@@ -83,10 +83,10 @@ void ReleaseNotes::on_reply(QNetworkReply* reply, const QString& version)
         return;
     }
     const auto release = update::parse_release(reply->readAll().toStdString());
-    if (!release || release->version != update::parse_version(version.toStdString())) {
+    if (!release || release->version != update::parse_version(version_.toStdString())) {
         return;
     }
-    kept_.insert(version, notes_list(release->notes));
+    kept_.insert(version_, notes_list(release->notes));
     emit changed();
 }
 

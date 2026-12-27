@@ -52,18 +52,13 @@ WebEngineView {
         else
             request.dialogReject()
     }
-    onFileDialogRequested: function (request) {
+    function refuse(request) {
         request.accepted = true
         request.dialogReject()
     }
-    onColorDialogRequested: function (request) {
-        request.accepted = true
-        request.dialogReject()
-    }
-    onAuthenticationDialogRequested: function (request) {
-        request.accepted = true
-        request.dialogReject()
-    }
+    onFileDialogRequested: function (request) { view.refuse(request) }
+    onColorDialogRequested: function (request) { view.refuse(request) }
+    onAuthenticationDialogRequested: function (request) { view.refuse(request) }
     onTooltipRequested: function (request) { request.accepted = true }
     onLoadingChanged: function (info) {
         if (info.status === WebEngineView.LoadSucceededStatus) {

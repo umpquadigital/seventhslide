@@ -4,6 +4,7 @@
 
 #include "session_remote_bridge_internal.hpp"
 
+#include "qvariant_json.hpp"
 #include "refusals.hpp"
 #include "session_facade.hpp"
 #include "web_library_controller.hpp"
@@ -25,18 +26,10 @@ namespace {
 /// of its own.
 void put_sent(QVariantMap& page, const nlohmann::json& args)
 {
-    for (const char* key : {"name", "url"}) {
+    for (const char* key : {"name", "url", "width", "height", "zoom"}) {
         if (sent(args, key)) {
-            page.insert(QString::fromLatin1(key), qs(args, key));
+            page.insert(QString::fromLatin1(key), to_qvariant(args.at(key)));
         }
-    }
-    for (const char* key : {"width", "height"}) {
-        if (sent(args, key)) {
-            page.insert(QString::fromLatin1(key), arg_int(args, key));
-        }
-    }
-    if (sent(args, "zoom")) {
-        page.insert(QStringLiteral("zoom"), json::num_or(args, "zoom", 0.0));
     }
 }
 
@@ -53,7 +46,6 @@ bool names_a_file(const QString& address)
 CommandResult SessionRemoteBridge::invoke_web_page_command(remote::Command command,
                                                            const nlohmann::json& a)
 {
-    using remote::Command;
     auto* web = facade_.webLibrary();
     WireIds ids(facade_.open_library().database());
 
