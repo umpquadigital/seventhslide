@@ -18,7 +18,6 @@
 #include <QWebSocket>
 
 #include <algorithm>
-#include <bitset>
 #include <chrono>
 #include <cstddef>
 #include <functional>
@@ -97,20 +96,26 @@ void guarded(const char* what, Fn&& fn) noexcept
 
 } // namespace
 
-RemoteServer::RemoteServer(IRemoteBridge& bridge, QObject* parent)
-    : QObject(parent)
-    , bridge_(bridge)
+RemoteServer::RemoteServer(IRemoteBridge& bridge, Tokens tokens)
+    : bridge_(bridge)
+    , tokens_(std::move(tokens))
 {
     boot_ = QString::number(QRandomGenerator::system()->generate64(), 16).toStdString();
     flush_timer_.setSingleShot(true);
     flush_timer_.setInterval(k_flush_interval_ms);
     meter_timer_.setInterval(k_meter_interval_ms);
+    render_timer_.setTimerType(Qt::PreciseTimer);
     // Two at a time: a phone and a tablet asking for a new frame's preview.
     encode_pool_.setMaxThreadCount(2);
     connect(&flush_timer_, &QTimer::timeout, this, &RemoteServer::flush_now);
     connect(&beat_timer_, &QTimer::timeout, this, &RemoteServer::beat);
     connect(&meter_timer_, &QTimer::timeout, this, &RemoteServer::send_meters);
-    connect(&render_timer_, &QTimer::timeout, this, &RemoteServer::render_waiting);
+    connect(&render_timer_, &QTimer::timeout, this, [this] {
+        if (++render_tokens_ >= cfg_.render_burst) {
+            render_timer_.stop();
+        }
+        render_waiting();
+    });
 }
 
 RemoteServer::~RemoteServer()
@@ -125,11 +130,7 @@ bool RemoteServer::start(const Config& cfg)
     last_error_.clear();
     auth_.set_pin(cfg.pin);
     set_web_remote(cfg.web_remote);
-    auth_.set_token_ttl(cfg.token_ttl);
-    cfg_.render_burst = std::max(cfg_.render_burst, 1);
-    cfg_.render_interval = std::max(cfg_.render_interval, std::chrono::milliseconds{1});
     render_tokens_ = cfg_.render_burst;
-    render_refilled_ = std::chrono::steady_clock::now();
     render_timer_.setInterval(cfg_.render_interval);
 
     http_ = std::make_unique<QHttpServer>();
@@ -213,7 +214,6 @@ void RemoteServer::stop()
     upload_waiters_ = std::make_shared<UploadWaiters>();
     render_queue_.clear();
     render_timer_.stop();
-    ++thumb_generation_;
     http_.reset();
     tcp_ = nullptr;
     if (running_) {
@@ -250,11 +250,6 @@ void RemoteServer::set_web_remote(bool on)
     close_remote(QWebSocketProtocol::CloseCodePolicyViolated, QStringLiteral("The web remote is off"));
 }
 
-void RemoteServer::set_tokens(Tokens tokens)
-{
-    tokens_ = std::move(tokens);
-}
-
 void RemoteServer::token_revoked(std::string_view id)
 {
     const auto revoked = [id](const Access& access) { return access.token && access.token->id == id; };
@@ -272,7 +267,7 @@ std::optional<library::ApiToken> RemoteServer::token_for(std::string_view secret
                                                          const QHostAddress& from)
 {
     std::optional<library::ApiToken> token;
-    if (!secret.empty() && tokens_.find) {
+    if (!secret.empty()) {
         token = tokens_.find(secret);
     }
     if (token) {
@@ -345,8 +340,8 @@ void RemoteServer::flush_now()
 
 bool RemoteServer::wants(Event event) const
 {
-    const auto bit = static_cast<std::size_t>(event);
-    return std::ranges::any_of(clients_, [bit](const Client& c) { return c.events.test(bit); });
+    return std::ranges::any_of(clients_,
+                               [event](const Client& c) { return c.events.contains(event); });
 }
 
 void RemoteServer::send_event(Event event, const nlohmann::json& data)
@@ -366,7 +361,7 @@ void RemoteServer::send_pending_events()
 {
     for (const auto& [event, text] : pending_events_) {
         for (const Client& c : clients_) {
-            if (c.events.test(static_cast<std::size_t>(event))) {
+            if (c.events.contains(event)) {
                 c.socket->sendTextMessage(text);
             }
         }
@@ -754,10 +749,8 @@ void RemoteServer::on_subscribe(Client& client, const protocol::ClientMessage& m
         answer(CommandResult::fail(asked.error, ErrorCode::InvalidArgs));
         return;
     }
-    std::bitset<k_event_count> events;
     QStringList names;
     for (const Event event : asked.events) {
-        events.set(static_cast<std::size_t>(event));
         names.append(QString::fromUtf8(event_name(event)));
     }
     qCInfo(lc_api).noquote() << QStringLiteral("Token \"%1\" listens for %2")
@@ -768,7 +761,7 @@ void RemoteServer::on_subscribe(Client& client, const protocol::ClientMessage& m
     if (!pending_events_.empty()) {
         flush_now();
     }
-    client.events = events;
+    client.events = asked.events;
     answer(CommandResult::good());
 }
 

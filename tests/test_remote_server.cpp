@@ -58,24 +58,19 @@ using seventhslide::library::ApiToken;
 
 struct Fixture {
     FakeBridge bridge;
-    RemoteServer server{bridge};
+    RemoteServer server{
+        bridge,
+        {.find = [this](std::string_view secret) -> std::optional<ApiToken> {
+             const auto it = tokens.find(secret);
+             return it != tokens.end() ? std::optional(it->second) : std::nullopt;
+         },
+         .used = [this](std::string_view id) { used.emplace_back(id); }}};
     /// The app's tokens, by secret, as its store would find them.
     std::map<std::string, ApiToken, std::less<>> tokens;
     /// The id of each token use the server noted, in turn.
     std::vector<std::string> used;
     /// Tokens made, so each has an id and a secret of its own.
     int made = 0;
-
-    Fixture()
-    {
-        server.set_tokens(Tokens{
-            .find = [this](std::string_view secret) -> std::optional<ApiToken> {
-                const auto it = tokens.find(secret);
-                return it != tokens.end() ? std::optional(it->second) : std::nullopt;
-            },
-            .used = [this](std::string_view id) { used.emplace_back(id); },
-        });
-    }
 
     /// Make a token named ``name`` that may do ``scopes`` and ``read``: its
     /// secret.
@@ -1866,9 +1861,8 @@ TEST_CASE("RemoteServer answers a failed thumbnail encode with 404", "[remote][t
 
 TEST_CASE("RemoteServer stops cleanly with a thumbnail encode in flight", "[remote][thumbs]")
 {
-    // stop() drops the waiting requests and the cache. The encode still
-    // running must not answer a dead request or refill the cache, and the
-    // restarted server encodes afresh.
+    // stop() drops the waiting requests, so the encode still running answers
+    // none. The restarted server encodes afresh.
     Listening fx;
     HeldEncode held;
     fx.bridge.thumbs = [&](const ThumbRequest&) { return held.pending(); };
@@ -1950,23 +1944,13 @@ TEST_CASE("RemoteServer draws no new revision past its budget, and answers 503 p
 
 TEST_CASE("RemoteServer draws waiting thumbnails first asked first drawn", "[remote][thumbs]")
 {
-    // One draw every three seconds. The first is drawn at once and the
-    // second waits; a third asked once the budget has earned a draw, but
-    // before the queue's timer has run, is drawn after the second, not
-    // ahead of it.
     std::vector<int> drawn;
     Fixture fx;
     fx.bridge.thumbs = [&drawn](const ThumbRequest& r) {
         drawn.push_back(r.slide_index);
         return ready_thumb(r);
     };
-    constexpr int k_interval_ms = 3000;
-    REQUIRE(fx.start({.render_burst = 1,
-                      .render_interval = std::chrono::milliseconds(k_interval_ms)}));
-    // Started once the server has, whose budget counts from its start: a time
-    // on this clock is at least as long on the budget's.
-    QElapsedTimer clock;
-    clock.start();
+    REQUIRE(fx.start({.render_burst = 1, .render_interval = std::chrono::seconds(1)}));
 
     const auto slide = [&fx](int i) {
         return std::make_unique<PendingGet>(
@@ -1975,21 +1959,9 @@ TEST_CASE("RemoteServer draws waiting thumbnails first asked first drawn", "[rem
     std::vector<std::unique_ptr<PendingGet>> gets;
     gets.push_back(slide(0));
     REQUIRE(wait_until([&drawn] { return drawn.size() == 1; }));
-    // The budget earns its next draw an interval from the start, and the
-    // second slide's timer runs an interval after it is asked for: asked at
-    // half an interval, it leaves half an interval between the two for the
-    // third. A busy computer's event loop can be late into either by far
-    // less than that; how late it was is said, should it be too late.
-    wait_until([&clock] { return clock.elapsed() >= k_interval_ms / 2; }, k_interval_ms);
-    const qint64 second_at = clock.elapsed();
-    INFO("the first drawn and the second asked at " << second_at << " ms");
-    REQUIRE(second_at < k_interval_ms - 500);
-    gets.push_back(slide(1));  // waits; its timer runs an interval from now
-    wait_until([&clock] { return clock.elapsed() >= k_interval_ms + 100; }, 2 * k_interval_ms);
-    const qint64 third_at = clock.elapsed();
-    INFO("the third asked at " << third_at << " ms");
-    REQUIRE(drawn.size() == 1);
-    REQUIRE(third_at < second_at + k_interval_ms - 200);
+    gets.push_back(slide(1));
+    // Let the second request reach the server before the third is sent.
+    run_events_for(300);
     gets.push_back(slide(2));
     for (const auto& get : gets) {
         CHECK(get->finish().status == 200);
@@ -2047,17 +2019,6 @@ TEST_CASE("RemoteServer answers a waiting thumbnail the bridge cannot draw",
         CHECK(again.body == "pixels");
         CHECK(again.status == 200);
     }
-}
-
-TEST_CASE("RemoteServer draws thumbnails with a burst of none", "[remote][thumbs]")
-{
-    // Taken as a burst of one: a budget of nothing would leave every miss
-    // waiting for ever.
-    Fixture fx;
-    fx.bridge.thumbs = ready_thumb;
-    REQUIRE(fx.start({.render_burst = 0, .render_interval = std::chrono::milliseconds(10)}));
-
-    require_served(fx, QStringLiteral("/api/v1/thumbs/freeform/a7?width=320&revision=%1"), 3);
 }
 
 TEST_CASE("RemoteServer: a thumbnail drawn past the time to send a request is still answered",

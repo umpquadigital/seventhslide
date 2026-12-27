@@ -9,11 +9,8 @@
 // QAbstractHttpServer performs the upgrade on the same port, so the operator
 // hands out a single URL.
 //
-// Everything that reads the session runs on the GUI thread. Session and
-// SessionFacade have no locking, and a thumbnail shows live session state.
-// The one exception is making a prepared thumbnail - painting or decoding it
-// and encoding the result - which reads nothing else: it runs on
-// encode_pool_, and the request is answered when it finishes.
+// Everything that reads the session runs on the GUI thread, for Session has no
+// locking. Only a PendingThumb's encode runs elsewhere, on encode_pool_.
 
 #include <seventhslide/model/machine_settings.hpp>
 #include <seventhslide/remote/remote_access.hpp>
@@ -22,7 +19,6 @@
 #include <seventhslide/remote/remote_listener.hpp>
 #include <seventhslide/remote/remote_thumbs.hpp>
 
-#include <QByteArray>
 #include <QFuture>
 #include <QHash>
 #include <QPromise>
@@ -33,10 +29,8 @@
 #include <QWebSocketProtocol>
 #include <QtGlobal>
 
-#include <bitset>
 #include <chrono>
 #include <cstddef>
-#include <cstdint>
 #include <deque>
 #include <functional>
 #include <list>
@@ -104,21 +98,20 @@ public:
         /// its token expires its socket closes too, and the PIN is asked
         /// for again.
         std::chrono::seconds token_ttl = Auth::k_token_ttl;
-        /// Thumbnails the bridge draws on the GUI thread (an output's
+        /// Thumbnails the bridge prepares on the GUI thread (an output's
         /// picture, a Freeform item's) that cache misses may draw at once,
         /// and how often they may draw one more after those, so asking for
         /// new revisions cannot keep the GUI thread drawing. The rest wait
         /// their turn; beyond max_waiting_renders waiting a miss is answered
         /// 503. The rate is what spares the GUI thread; the queue's cap only
         /// bounds its memory, and is above a large deck's gallery.
-        /// render_burst is at least 1, render_interval at least 1 ms.
         int render_burst = 32;
         std::chrono::milliseconds render_interval{25};
         std::size_t max_waiting_renders = 512;
         Limits limits;
     };
 
-    explicit RemoteServer(IRemoteBridge& bridge, QObject* parent = nullptr);
+    RemoteServer(IRemoteBridge& bridge, Tokens tokens);
     ~RemoteServer() override;
 
     /// Bind and begin serving. Returns false and sets last_error() on failure -
@@ -140,8 +133,6 @@ public:
     /// keep working.
     void set_web_remote(bool on);
 
-    /// The app's tokens. Until this is called no token is known.
-    void set_tokens(Tokens tokens);
     /// Token ``id`` was revoked: every socket it opened is closed.
     void token_revoked(std::string_view id);
 
@@ -175,9 +166,8 @@ private:
         Access access;
         /// Pings sent since it was last heard from.
         int unanswered = 0;
-        /// The events it listens for, by Event (``subscribe``). Only a program
-        /// has any.
-        std::bitset<k_event_count> events;
+        /// The events it listens for (``subscribe``). Only a program has any.
+        std::set<Event> events;
         /// It is sent the Audio Mixer's meters (``meters``). Only a program is.
         bool meters = false;
         /// The meters it was last sent, which are not sent again; empty to
@@ -285,9 +275,6 @@ private:
     void register_routes();
     void register_asset_routes();
     void register_api_routes();
-    /// index.html with the bridge's glyph sprite where its marker is; made
-    /// once, on the first request.
-    [[nodiscard]] QHttpServerResponse index_page();
     /// True with no PIN set, or when the request carries a sign-in that is
     /// still good.
     [[nodiscard]] bool signed_in(const QHttpServerRequest& request) const;
@@ -324,20 +311,14 @@ private:
                                     std::string_view name,
                                     const nlohmann::json& args,
                                     View& view);
-    /// A cached thumbnail at once; otherwise its pixels are rendered here
-    /// (an output's picture and a Freeform item's in turn, render_waiting)
-    /// and encoded on encode_pool_, and the response follows. ``route`` is
-    /// the thumbnail's, as refused_route takes it; ``r`` says what is shown,
-    /// and its width is the request's own (?width=).
+    /// The thumbnail ``r``, cached or made. ``route`` is as refused_route
+    /// takes it; the width is the request's own (?width=).
     [[nodiscard]] QFuture<QHttpServerResponse> serve_thumb(const QHttpServerRequest& request,
                                                           std::string_view route,
                                                           ThumbRequest r);
     /// Answer everyone waiting for ``key`` with ``response()``.
     void answer_waiting(const std::string& key,
                         const std::function<QHttpServerResponse()>& response);
-    /// Take one draw from the render budget (Config::render_burst); false
-    /// when it is spent.
-    [[nodiscard]] bool take_render();
     /// Draw the misses waiting in render_queue_ that the budget allows now,
     /// first asked first.
     void render_waiting();
@@ -371,8 +352,6 @@ private:
     /// logged.
     QHash<QString, std::chrono::steady_clock::time_point> wrong_token_logged_;
     ThumbCache thumbs_;
-    /// index_page's answer, once made.
-    QByteArray index_html_;
     /// Requests waiting on an encode, by cache key. The first one starts the
     /// encode; the rest share it.
     std::unordered_map<std::string, std::vector<QPromise<QHttpServerResponse>>> waiting_;
@@ -381,15 +360,11 @@ private:
     /// weakly.
     using UploadWaiters = std::list<QPromise<QHttpServerResponse>>;
     std::shared_ptr<UploadWaiters> upload_waiters_ = std::make_shared<UploadWaiters>();
-    /// Bumped by stop(), which empties thumbs_: an encode that started
-    /// before is not cached after.
-    std::uint64_t thumb_generation_ = 0;
     /// Cache misses waiting for the render budget, in the order asked.
     std::deque<ThumbDraw> render_queue_;
-    /// Draws the budget holds now, and when it last earned one.
+    /// Draws the budget holds now.
     int render_tokens_ = 0;
-    std::chrono::steady_clock::time_point render_refilled_;
-    /// Runs render_waiting while render_queue_ holds anything.
+    /// Earns the budget one draw at each tick, until it is full.
     QTimer render_timer_;
 
     QTimer flush_timer_;

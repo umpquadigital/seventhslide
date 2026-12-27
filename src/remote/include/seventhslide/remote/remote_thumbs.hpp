@@ -1,15 +1,8 @@
 #pragma once
 
-// ThumbCache - revision-keyed LRU over rendered thumbnails.
-//
-// The operator UI gets its imagery from QQuickImageProviders, which are QML-only
-// URLs. The remote mirrors them over HTTP, and this bounds the cost: rendering a
-// SceneFrame is not free, and a phone scrolling a media grid would otherwise ask
-// for dozens of renders a second.
-//
-// Entries are keyed on the revision the client asked for, so a bumped revision
-// misses naturally and stale entries age out of the LRU rather than needing
-// explicit invalidation.
+// ThumbCache - an LRU of encoded thumbnails, so a phone scrolling a media grid
+// does not have each made again. The revision asked for is part of the key: a
+// new one misses, and old ones age out.
 
 #include <seventhslide/remote/remote_bridge.hpp>
 

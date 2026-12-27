@@ -57,7 +57,14 @@ QString access_text(const std::vector<std::string>& scopes)
 RemoteController::RemoteController(SessionFacade& facade)
     : facade_(facade)
     , bridge_(facade)
-    , server_(bridge_, this)
+    , server_(bridge_,
+              // The store is asked each time, as OpenLibrary makes it when the
+              // registry loads.
+              {.find = [this](std::string_view secret) {
+                   const auto* store = token_store();
+                   return store != nullptr ? store->find(secret) : std::nullopt;
+               },
+               .used = [this](std::string_view id) { note_used(id); }})
     , events_(facade,
               bridge_,
               {.wants = [this](remote::Event event) { return server_.wants(event); },
@@ -80,15 +87,6 @@ RemoteController::RemoteController(SessionFacade& facade)
 {
     connect(&server_, &remote::RemoteServer::runningChanged, this,
             &RemoteController::statusChanged);
-    // The store is asked each time, as OpenLibrary makes it when the
-    // registry loads.
-    server_.set_tokens({
-        .find = [this](std::string_view secret) {
-            const auto* store = token_store();
-            return store != nullptr ? store->find(secret) : std::nullopt;
-        },
-        .used = [this](std::string_view id) { note_used(id); },
-    });
     wire_facade_signals();
     connect(&facade_, &SessionFacade::appSettingsChanged, this,
             &RemoteController::apply_settings);

@@ -343,10 +343,8 @@ public:
     /// index.html, so the page draws the same art as the console.
     [[nodiscard]] virtual std::string glyph_sprite() const = 0;
 
-    /// Prepare one thumbnail: read what it shows. Called on the GUI thread;
-    /// implementations must not block, and leave the paint, decode and encode
-    /// to the returned encode, which runs on a worker thread. No encode, or an
-    /// encoded result with ok unset, yields a 404.
+    /// Prepare one thumbnail, on the GUI thread, without blocking. No encode,
+    /// or a result with ok unset, yields a 404.
     [[nodiscard]] virtual PendingThumb thumb(const ThumbRequest& r) const = 0;
 };
 
