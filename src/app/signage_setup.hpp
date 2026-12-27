@@ -66,7 +66,7 @@ private:
 
     OpenLibrary& library_;
     std::string uid_;
-    /// The program's levels and mutes as last read or written here.
+    /// The mixer's levels and mutes here when last read or saved.
     library::LibraryMix levels_read_;
 };
 
