@@ -1,5 +1,6 @@
 #include "tools_controller.hpp"
 
+#include <seventhslide/util/find.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <QVariantMap>
@@ -28,30 +29,22 @@ ToolsController::ToolsController(platform::ToolSearch search, QObject* parent)
 void ToolsController::set_search(platform::ToolSearch search)
 {
     search_ = std::move(search);
-    for (const qint64 id : probes_) {
-        jobs_.cancel(id);
+    for (const Tool& tool : tools_) {
+        jobs_.cancel(tool.probe);
     }
-    probes_.clear();
     tools_.clear();
     emit toolsChanged();
 }
 
 void ToolsController::refresh()
 {
-    // A probe still out would answer for a tool that may have moved.
-    for (const qint64 id : probes_) {
-        jobs_.cancel(id);
+    for (const Tool& tool : tools_) {
+        jobs_.cancel(tool.probe);
     }
-    probes_.clear();
     tools_.clear();
     for (const std::string_view name : platform::k_tool_names) {
-        Tool tool;
-        tool.name = std::string{name};
-        tool.location = platform::find_tool(name, search_);
-        tools_.push_back(std::move(tool));
-    }
-    for (Tool& tool : tools_) {
-        probe(tool);
+        tools_.push_back({.name = std::string{name}, .location = platform::find_tool(name, search_)});
+        probe(tools_.back());
     }
     emit toolsChanged();
 }
@@ -83,7 +76,7 @@ QVariantList ToolsController::tools() const
             {QStringLiteral("path"),
              tool.location ? QString::fromStdString(tool.location->string()) : QString{}},
             {QStringLiteral("version"), QString::fromStdString(tool.version)},
-            {QStringLiteral("probing"), tool.probing},
+            {QStringLiteral("probing"), tool.probe != 0},
             {QStringLiteral("error"), QString::fromStdString(tool.error)},
         });
     }
@@ -92,8 +85,7 @@ QVariantList ToolsController::tools() const
 
 bool ToolsController::probing() const
 {
-    return std::any_of(tools_.begin(), tools_.end(),
-                       [](const Tool& tool) { return tool.probing; });
+    return std::ranges::any_of(tools_, [](const Tool& tool) { return tool.probe != 0; });
 }
 
 QString ToolsController::toolsDir() const
@@ -116,25 +108,19 @@ void ToolsController::probe(Tool& tool)
     spec.program = *tool.location;
     spec.args = {version_flag(tool.name)};
     spec.capture_stdout = true;
-    tool.probing = true;
-    const qint64 id = jobs_.start(std::move(spec), this, [this, &tool](const ToolJob& job) {
-        // A probe a refresh cancelled reports after the refresh's own has
-        // started; it must not answer for the tool found since, and its
-        // ``tool`` is gone.
-        const auto out = std::find(probes_.begin(), probes_.end(), job.id);
-        if (out == probes_.end()) {
-            return;
+    tool.probe = jobs_.start(std::move(spec), this, [this](const ToolJob& job) {
+        Tool* probed = util::find_by(tools_, job.id, &Tool::probe);
+        if (probed == nullptr) {
+            return;  // Its tool went with a refresh or another search.
         }
-        probes_.erase(out);
-        tool.probing = false;
+        probed->probe = 0;
         if (job.state == ToolJobState::Done) {
-            tool.version = platform::parse_tool_version(util::first_line(job.output));
+            probed->version = platform::parse_tool_version(util::first_line(job.output));
         } else if (job.state == ToolJobState::Failed) {
-            tool.error = job.error;
+            probed->error = job.error;
         }
         emit toolsChanged();
     });
-    probes_.push_back(id);
 }
 
 } // namespace seventhslide::app
