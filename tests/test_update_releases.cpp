@@ -58,11 +58,8 @@ TEST_CASE("A version reads with or without its v, and with a label", "[update]")
 {
     CHECK(v("1.3.0") == Version{1, 3, 0, {}});
     CHECK(v("v1.3.0") == Version{1, 3, 0, {}});
-    CHECK(v("V0.0.12") == Version{0, 0, 12, {}});
     CHECK(v("v1.3.0-beta.2") == Version{1, 3, 0, {"beta", "2"}});
     CHECK(v("1.3.0-rc-1") == Version{1, 3, 0, {"rc-1"}});
-    CHECK(v("1.3.0+build.7") == Version{1, 3, 0, {}});
-    CHECK(v("1.3.0-beta.2+20261127") == Version{1, 3, 0, {"beta", "2"}});
 
     CHECK(v("v1.3.0-beta.2").text() == "1.3.0-beta.2");
     CHECK(v("v1.3.0").text() == "1.3.0");
@@ -81,7 +78,7 @@ TEST_CASE("Anything else is not a version", "[update]")
 {
     for (const char* text : {"", "v", "1", "1.3", "1.3.0.1", "01.3.0", "1.03.0", "1.3.00",
                              "1.3.0-", "1.3.0-beta..1", "1.3.0-beta.01", "1.3.0-beta_1",
-                             "1.3.0+", "1.3.0+a..b", " 1.3.0", "1.3.0 ", "nightly", "1.-3.0",
+                             "1.3.0+build.7", "1.3.0-beta.2+20261127", "V1.3.0", " 1.3.0", "1.3.0 ", "nightly", "1.-3.0",
                              "1.3.x", "99999999999.0.0", "vv1.3.0"}) {
         INFO(text);
         CHECK_FALSE(parse_version(text));
@@ -103,7 +100,6 @@ TEST_CASE("Versions are ordered as Semantic Versioning orders them", "[update]")
         CHECK(ordered[i + 1] > ordered[i]);
         CHECK(ordered[i] != ordered[i + 1]);
     }
-    CHECK((v("v1.3.0") <=> v("1.3.0+build.5")) == std::strong_ordering::equal);
 }
 
 TEST_CASE("GitHub's list of releases reads without drafts and stray tags", "[update]")

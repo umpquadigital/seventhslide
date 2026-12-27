@@ -54,8 +54,6 @@ AppUpdater::AppUpdater(QObject* parent)
     , releases_url_(QString::fromLatin1(k_releases_url))
     , program_(QCoreApplication::applicationFilePath())
 {
-    // version_string() is the project's own version, which CMake checks is
-    // one; a build that broke that would offer every release.
     running_ = update::parse_version(version_string()).value_or(update::Version{});
     connect(&timer_, &QTimer::timeout, this, &AppUpdater::on_timer);
 }

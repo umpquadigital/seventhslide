@@ -46,13 +46,11 @@ struct Version {
     [[nodiscard]] bool operator==(const Version&) const = default;
 };
 
-/// Semantic Versioning's order. Build metadata (after a ``+``) is not kept,
-/// so it plays no part.
+/// Semantic Versioning's order.
 [[nodiscard]] std::strong_ordering operator<=>(const Version& a, const Version& b);
 
 /// ``1.3.0``, ``v1.3.0`` or ``1.3.0-beta.2``; nullopt for anything else,
-/// including a number with a leading zero. Build metadata is accepted and
-/// dropped.
+/// including a number with a leading zero.
 [[nodiscard]] std::optional<Version> parse_version(std::string_view text);
 
 /// The repository the releases come from.

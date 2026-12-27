@@ -20,8 +20,7 @@ namespace {
 
 constexpr std::string_view k_github = "https://github.com/";
 
-/// A dotted identifier of a label or build metadata: letters, digits and
-/// dashes, never empty.
+/// A dotted identifier of a label: letters, digits and dashes, never empty.
 bool is_identifier(std::string_view s) noexcept
 {
     return !s.empty()
@@ -43,16 +42,13 @@ std::strong_ordering compare_identifier(std::string_view a, std::string_view b)
 {
     const bool a_number = util::all_digits(a);
     const bool b_number = util::all_digits(b);
-    if (a_number && b_number) {
-        // Neither has a leading zero, so the longer one is the larger, and
-        // two of one length compare as text. No number is too big to order.
-        if (a.size() != b.size()) {
-            return a.size() <=> b.size();
-        }
-        return a <=> b;
-    }
     if (a_number != b_number) {
         return a_number ? std::strong_ordering::less : std::strong_ordering::greater;
+    }
+    // Neither number has a leading zero, so the longer one is the larger, and
+    // two of one length compare as text. No number is too big to order.
+    if (a_number && a.size() != b.size()) {
+        return a.size() <=> b.size();
     }
     return a <=> b;
 }
@@ -285,26 +281,14 @@ std::strong_ordering operator<=>(const Version& a, const Version& b)
     if (a.label.empty() || b.label.empty()) {
         return a.label.empty() <=> b.label.empty();
     }
-    const auto n = std::min(a.label.size(), b.label.size());
-    for (std::size_t i = 0; i < n; ++i) {
-        if (const auto c = compare_identifier(a.label[i], b.label[i]); c != 0) {
-            return c;
-        }
-    }
-    return a.label.size() <=> b.label.size();
+    return std::lexicographical_compare_three_way(a.label.begin(), a.label.end(), b.label.begin(), b.label.end(),
+                                                  compare_identifier);
 }
 
 std::optional<Version> parse_version(std::string_view text)
 {
-    if (text.starts_with('v') || text.starts_with('V')) {
+    if (text.starts_with('v')) {
         text.remove_prefix(1);
-    }
-    if (const auto plus = text.find('+'); plus != std::string_view::npos) {
-        const auto build = util::split(text.substr(plus + 1), ".");
-        if (!std::all_of(build.begin(), build.end(), is_identifier)) {
-            return std::nullopt;
-        }
-        text = text.substr(0, plus);
     }
     const auto dash = text.find('-');
     const auto numbers = util::split(text.substr(0, dash), ".");
@@ -577,16 +561,13 @@ std::vector<NotesBlock> notes_blocks(std::string_view markdown, const Repository
             open = true;
         }
     }
-    std::vector<NotesBlock> out;
     for (auto& block : blocks) {
         if (block.kind != Kind::code) {
             block.text = util::trim(shorten_links(block.text, repo));
         }
-        if (!util::trim_view(block.text).empty()) {
-            out.push_back(std::move(block));
-        }
     }
-    return out;
+    std::erase_if(blocks, [](const NotesBlock& block) { return util::trim_view(block.text).empty(); });
+    return blocks;
 }
 
 } // namespace seventhslide::update
