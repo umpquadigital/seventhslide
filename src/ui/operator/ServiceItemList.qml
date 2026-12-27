@@ -451,7 +451,7 @@ ListView {
                         itemList.currentIndex = -1
                     }
                     onCanceled: {
-                        itemList.panel.endStackDrop()
+                        itemList.panel.setStackDrop("")
                         itemList.endRowDrag()
                         rowDrag.dragging = false
                         itemList.panel.itemSelection.keepOnRelease()

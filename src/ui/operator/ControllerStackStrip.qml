@@ -26,18 +26,9 @@ Item {
     /// The stack whose tab is under ``mx``, ``my`` of ``mapItem``; "" for
     /// none. Only tabs shown count: not the stacks behind "+N more".
     function stackAt(mapItem, mx, my) {
-        if (!mapItem || !stripWrap.visible)
-            return ""
-        const inStrip = mapItem.mapToItem(stripWrap, mx, my)
-        if (inStrip.x < 0 || inStrip.y < 0
-                || inStrip.x >= stripWrap.width || inStrip.y >= stripWrap.height)
-            return ""
-        for (let i = 0; i < stripWrap.shownCount && i < tabRepeater.count; ++i) {
+        for (let i = 0; i < stripWrap.shownCount; ++i) {
             const tab = tabRepeater.itemAt(i)
-            if (!tab)
-                continue
-            const p = mapItem.mapToItem(tab, mx, my)
-            if (p.x >= 0 && p.y >= 0 && p.x < tab.width && p.y < tab.height)
+            if (tab.contains(mapItem.mapToItem(tab, mx, my)))
                 return stripWrap.stacks[i].id
         }
         return ""

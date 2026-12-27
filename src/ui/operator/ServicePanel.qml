@@ -251,7 +251,7 @@ Rectangle {
     property real libAddGrabX: 16
     property real libAddGrabY: 16
     /// The stack whose tab a dragged row (Library or rundown) is over; "" for none.
-    property string stackDropId: ""
+    readonly property string stackDropId: root.controllerColumn.strip.dropHoverId
     readonly property string stackDropName:
         Stacks.findById(root.show.stacks.occupied, root.stackDropId)?.name ?? ""
     /// Some stack has a tab a row could be dropped on.
@@ -267,7 +267,6 @@ Rectangle {
             return false
         if (root.serviceOpen && toService)
             root.dropIncoming()
-        root.stackDropId = ""
         root.libAddPayload = payload
         root.libAddLabel = label || (root.scheduleShown ? qsTr("Add to schedule")
                                                         : qsTr("Add to service"))
@@ -281,9 +280,8 @@ Rectangle {
         return true
     }
 
-    /// Hit-test the service order without requiring an active library-add
-    /// drag. Used so media tabs can arm the drop only when the pointer is
-    /// actually over the service list (never while the panel is hidden).
+    /// The slot of the rundown under ``mx``, ``my`` of ``mapItem``; -1 when it
+    /// is not over the list, or no service is open.
     function serviceDropIndexAt(mapItem, mx, my) {
         if (!root.serviceOpen || !itemList.visible)
             return -1
@@ -298,9 +296,7 @@ Rectangle {
 
     /// The stack whose tab is under ``mx``, ``my`` of ``mapItem``; "" for none.
     function stackTabAt(mapItem, mx, my) {
-        if (!root.stackTabsShown || !mapItem)
-            return ""
-        return root.controllerColumn.stackTabAt(mapItem, mx, my)
+        return root.controllerColumn.strip.stackAt(mapItem, mx, my)
     }
 
     /// The same, when ``payload`` is one item a stack can take; "" otherwise.
@@ -308,15 +304,9 @@ Rectangle {
         return root.stackSendable(payload) ? root.stackTabAt(mapItem, mx, my) : ""
     }
 
-    /// Remember stack ``stackId`` as where the drag would drop, and light its
-    /// tab; "" for none.
+    /// Light stack ``stackId``'s tab as where the drag would drop; "" for none.
     function setStackDrop(stackId) {
-        root.stackDropId = stackId
-        root.controllerColumn.lightStackTab(stackId)
-    }
-
-    function endStackDrop() {
-        root.setStackDrop("")
+        root.controllerColumn.strip.dropHoverId = stackId
     }
 
     function updateLibAddDragFrom(mapItem, mx, my) {
@@ -342,7 +332,7 @@ Rectangle {
     function cancelLibAddDrag() {
         root.libAddPayload = null
         root.libAddLabel = ""
-        root.endStackDrop()
+        root.setStackDrop("")
         itemList.reorder.insertBefore = -1
         dragGhost.hide()
     }
@@ -438,7 +428,7 @@ Rectangle {
         const stackId = root.stackDropId
         // Over a tab that cannot take it, it drops nowhere.
         const insertBefore = overTab ? -1 : itemList.reorder.insertBefore
-        root.endStackDrop()
+        root.setStackDrop("")
         // Let go of the row held before the rows change: all that is read of
         // it (``mapItem``) has been.
         itemList.currentIndex = -1
