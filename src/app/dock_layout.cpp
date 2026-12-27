@@ -1,6 +1,7 @@
 #include "dock_layout.hpp"
 
 #include <seventhslide/json/read.hpp>
+#include <seventhslide/util/enum_names.hpp>
 #include <seventhslide/util/numbers.hpp>
 
 #include <algorithm>
@@ -25,10 +26,12 @@ constexpr std::string_view k_orientable_panels[] = {"outputs", "mixer"};
 constexpr int k_default_left_width = 360;
 constexpr int k_default_right_width = 290;
 
-QString settings_key()
-{
-    return QString::fromUtf8(DockLayout::k_settings_key);
-}
+constexpr util::Named<Edge> k_edges[] = {
+    {Edge::Left, "left"},
+    {Edge::Right, "right"},
+    {Edge::Top, "top"},
+    {Edge::Bottom, "bottom"},
+};
 
 Node leaf(std::string_view id, double weight = 1.0)
 {
@@ -123,48 +126,34 @@ std::pair<Node*, std::size_t> find_parent(Node& n, std::string_view id)
 /// same way as its parent gives its children to it.
 void normalize(Node& n)
 {
-    if (n.is_leaf()) {
-        return;
-    }
     std::vector<Node> kids;
     for (auto& c : n.children) {
         normalize(c);
-        if (!c.is_leaf() && c.children.size() == 1) {
-            Node only = std::move(c.children.front());
-            only.weight = c.weight;
-            only.extent = c.extent;
-            c = std::move(only);
-        }
-        if (!c.is_leaf() && c.axis == n.axis) {
-            double sum = 0;
-            for (const auto& g : c.children) {
-                sum += g.weight;
-            }
-            for (auto& g : c.children) {
-                if (sum > 0) {
-                    // Between them they keep the length the split had.
-                    if (c.extent > 0) {
-                        g.extent = std::max(1, static_cast<int>(std::lround(c.extent * g.weight / sum)));
-                    }
-                    g.weight = g.weight * c.weight / sum;
-                }
-                kids.push_back(std::move(g));
-            }
+        if (c.is_leaf() || c.axis != n.axis) {
+            kids.push_back(std::move(c));
             continue;
         }
-        kids.push_back(std::move(c));
+        double sum = 0;
+        for (const auto& g : c.children) {
+            sum += g.weight;
+        }
+        for (auto& g : c.children) {
+            if (sum > 0) {
+                // Between them they keep the length the split had.
+                if (c.extent > 0) {
+                    g.extent = std::max(1, static_cast<int>(std::lround(c.extent * g.weight / sum)));
+                }
+                g.weight = g.weight * c.weight / sum;
+            }
+            kids.push_back(std::move(g));
+        }
     }
     n.children = std::move(kids);
-}
-
-void normalize_root(Node& root)
-{
-    normalize(root);
-    if (!root.is_leaf() && root.children.size() == 1) {
-        Node only = std::move(root.children.front());
-        only.weight = 1.0;
-        only.extent = 0;
-        root = std::move(only);
+    if (n.children.size() == 1) {
+        Node only = std::move(n.children.front());
+        only.weight = n.weight;
+        only.extent = n.extent;
+        n = std::move(only);
     }
 }
 
@@ -237,10 +226,9 @@ void describe(const Node& n, std::string& out)
     out += ')';
 }
 
-template <class N>
-N* node_at(N& root, std::string_view path)
+Node* node_at(Node& root, std::string_view path)
 {
-    N* n = &root;
+    Node* n = &root;
     while (!path.empty()) {
         const auto dot = path.find('.');
         const auto part = path.substr(0, dot);
@@ -273,22 +261,14 @@ bool known_leaf(std::string_view id)
 /// where nothing is left.
 std::optional<Node> read_node(const nlohmann::json& j, std::unordered_set<std::string>& seen)
 {
-    if (!j.is_object()) {
-        return std::nullopt;
-    }
     Node n;
     if (const double weight = json::num_or(j, "weight", 1.0); weight > 0) {
         n.weight = weight;
     }
-    if (const auto e = j.find("extent"); e != j.end() && e->is_number_integer()) {
-        n.extent = std::clamp(e->get<int>(), 0, DockState::k_max_extent);
-    }
-    if (const auto id = j.find("id"); id != j.end()) {
-        if (!id->is_string()) {
-            return std::nullopt;
-        }
-        n.id = id->get<std::string>();
-        if (n.id.empty() || !known_leaf(n.id) || !seen.insert(n.id).second) {
+    n.extent = std::clamp(json::int_or(j, "extent", 0), 0, DockState::k_max_extent);
+    if (j.contains("id")) {
+        n.id = json::str_or(j, "id");
+        if (!known_leaf(n.id) || !seen.insert(n.id).second) {
             return std::nullopt;
         }
         if (n.id != DockState::k_controller) {
@@ -298,12 +278,8 @@ std::optional<Node> read_node(const nlohmann::json& j, std::unordered_set<std::s
         }
         return n;
     }
-    const auto children = j.find("children");
-    if (children == j.end() || !children->is_array()) {
-        return std::nullopt;
-    }
     n.axis = json::str_or(j, "axis") == "column" ? Axis::Column : Axis::Row;
-    for (const auto& c : *children) {
+    for (const auto& c : json::array_or_empty(j, "children")) {
         if (auto child = read_node(c, seen)) {
             n.children.push_back(std::move(*child));
         }
@@ -447,18 +423,15 @@ void lay(const Node& n, DockState::Rect r, bool in_row, const std::string& path,
     }
 }
 
-Edge edge_from(const QString& name)
+/// Set ``flag`` of panel ``id``; false when nothing changed.
+bool set_flag(Node& root, std::string_view id, bool Node::*flag, bool on)
 {
-    if (name == QStringLiteral("right")) {
-        return Edge::Right;
+    Node* n = find_leaf(root, id);
+    if (n == nullptr || id == DockState::k_controller || n->*flag == on) {
+        return false;
     }
-    if (name == QStringLiteral("top")) {
-        return Edge::Top;
-    }
-    if (name == QStringLiteral("bottom")) {
-        return Edge::Bottom;
-    }
-    return Edge::Left;
+    n->*flag = on;
+    return true;
 }
 
 QString line_key(const DockState::Geometry::Line& line)
@@ -496,15 +469,8 @@ DockState DockState::defaults()
 
 DockState DockState::from_json(const nlohmann::json& j)
 {
-    if (!j.is_object()) {
-        return defaults();
-    }
-    const auto saved = j.find("root");
-    if (saved == j.end()) {
-        return defaults();
-    }
     std::unordered_set<std::string> seen;
-    auto root = read_node(*saved, seen);
+    auto root = read_node(json::object_or_empty(j, "root"), seen);
     if (!root || !contains(*root, k_controller)) {
         return defaults();
     }
@@ -518,7 +484,7 @@ DockState DockState::from_json(const nlohmann::json& j)
             insert(s.root, id == "timers" ? timers_leaf() : leaf(id), "", Edge::Right);
         }
     }
-    normalize_root(s.root);
+    normalize(s.root);
     return s;
 }
 
@@ -562,12 +528,12 @@ bool DockState::move(std::string_view id, std::string_view target, Edge edge)
     const DockState was = *this;
     Node moving = parent->children[at];
     parent->children.erase(parent->children.begin() + static_cast<std::ptrdiff_t>(at));
-    normalize_root(root);
+    normalize(root);
     moving.shown = true;
     moving.weight = 1.0;
     moving.extent = 0;
     insert(root, std::move(moving), target, edge);
-    normalize_root(root);
+    normalize(root);
     if (same_places(was)) {
         *this = was;
         return false;
@@ -577,32 +543,17 @@ bool DockState::move(std::string_view id, std::string_view target, Edge edge)
 
 bool DockState::set_shown(std::string_view id, bool shown)
 {
-    Node* n = find_leaf(root, id);
-    if (n == nullptr || id == k_controller || n->shown == shown) {
-        return false;
-    }
-    n->shown = shown;
-    return true;
+    return set_flag(root, id, &Node::shown, shown);
 }
 
 bool DockState::set_collapsed(std::string_view id, bool collapsed)
 {
-    Node* n = find_leaf(root, id);
-    if (n == nullptr || id == k_controller || n->collapsed == collapsed) {
-        return false;
-    }
-    n->collapsed = collapsed;
-    return true;
+    return set_flag(root, id, &Node::collapsed, collapsed);
 }
 
 bool DockState::set_horizontal(std::string_view id, bool horizontal)
 {
-    Node* n = find_leaf(root, id);
-    if (n == nullptr || !orientable(id) || n->horizontal == horizontal) {
-        return false;
-    }
-    n->horizontal = horizontal;
-    return true;
+    return orientable(id) && set_flag(root, id, &Node::horizontal, horizontal);
 }
 
 bool DockState::resize_line(std::string_view path, int before, int after, int before_px,
@@ -652,7 +603,7 @@ DockLayout::DockLayout(QObject* parent)
     : QObject(parent)
     , state_(DockState::defaults())
 {
-    const QByteArray saved = settings_.value(settings_key()).toByteArray();
+    const QByteArray saved = settings_.value(k_settings_key).toByteArray();
     if (!saved.isEmpty()) {
         const auto j = nlohmann::json::parse(saved.toStdString(), nullptr, false);
         state_ = DockState::from_json(j);
@@ -724,7 +675,7 @@ void DockLayout::setEditMode(bool on)
 void DockLayout::movePanel(const QString& id, const QString& target, const QString& edge)
 {
     DockState next = state_;
-    next.move(id.toStdString(), target.toStdString(), edge_from(edge));
+    next.move(id.toStdString(), target.toStdString(), util::value_of(k_edges, edge.toStdString()));
     apply(next);
 }
 
@@ -770,7 +721,7 @@ void DockLayout::apply(const DockState& next)
     const bool places = !state_.same_places(next);
     state_ = next;
     ++revision_;
-    settings_.setValue(settings_key(), QByteArray::fromStdString(state_.to_json().dump()));
+    settings_.setValue(k_settings_key, QByteArray::fromStdString(state_.to_json().dump()));
     if (places) {
         emit placesChanged();
     }
