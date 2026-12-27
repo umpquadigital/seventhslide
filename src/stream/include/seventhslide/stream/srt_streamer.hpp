@@ -14,7 +14,6 @@
 // lost, or a receiver that cannot be reached, is tried again every two
 // seconds (``Options``) until stopped; each connection starts its encoders
 // afresh so the receiver has a keyframe at once, of the picture being sent.
-// FFmpeg stays in the .cpp.
 
 #include "seventhslide/stream/encoder_catalog.hpp"
 #include "seventhslide/stream/stream_settings.hpp"

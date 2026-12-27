@@ -26,17 +26,13 @@
 //
 // A stack with a Preview has a cue strip too (``Routing::cues``), for what is
 // cued there: read, metered and heard on Listen as a stack's strip is, and
-// summed into no output, whatever an output's stacks name. Its id is
-// ``cue_strip_id`` of the stack, and it is a stack strip in every other way:
-// its settings are set and kept by that id. No output carries it, so it
-// hears a source at the level ``fade_source`` gives outputs it names none
-// for.
+// summed into no output, whatever an output's stacks name. It is a stack
+// strip in every other way, its settings set and kept by its id
+// (``cue_strip_id``).
 //
-// A mixer is one show's. A show that plays on this computer's outputs feeds
-// their sinks; any other show's is Listen only (``Feeds::ListenOnly``): its
-// strips are metered and heard on Listen, and its outputs feed no sink, so
-// nothing of it reaches a destination. AudioEngine runs every show's mixer
-// on one clock and sums their Listen.
+// A mixer is one show's. Only that of the show playing on this computer's
+// outputs feeds sinks (``Feeds``); AudioEngine runs every show's on one clock
+// and sums their Listen.
 
 #include "seventhslide/audio/audio_format.hpp"
 #include "seventhslide/library/audio_mix_store.hpp"
@@ -147,9 +143,8 @@ struct MeterReading {
  * at its swap, since they must start from where the blocks before it left
  * their source.
  *
- * A plan keeps the fade-outs still ``pending`` when it is made, on a stack it
- * has, and drops the rest. Old plans, sources and fade-outs are freed on the
- * app's thread, after it lets go of ``block_mu_``.
+ * Old plans, sources and fade-outs are freed on the app's thread, after it
+ * lets go of ``block_mu_``.
  */
 class Mixer {
 public:
@@ -308,8 +303,7 @@ private:
     struct SoundPlan {
         Placed* placed;
         std::size_t block;
-        /// The source's level on each output carrying it: the stack's strip
-        /// hears it at the loudest (its ``rest`` level when none do).
+        /// The source's level on each output carrying it.
         std::vector<const Level*> carried = {};
     };
     /// The largest ``part`` among the levels of the outputs carrying a
@@ -358,10 +352,11 @@ private:
     };
 
     /// Under ``change_mu_``: give every source a level on every output
-    /// routed, make a plan from routing_, strips, sources, tails and sinks,
-    /// and swap it in with ``swap``'s work done under ``block_mu_``. A plan
-    /// that cannot be made ends the program: once a removal has begun, a
-    /// source the plan in still names would otherwise be freed under it.
+    /// routed (the plan points at them), make a plan from routing_, strips,
+    /// sources, tails and sinks, and swap it in with ``swap``'s work done
+    /// under ``block_mu_``. A plan that cannot be made ends the program: once
+    /// a removal has begun, a source the plan in still names would otherwise
+    /// be freed under it.
     void replan_locked(Swap swap) noexcept;
     /// The plan as it stands. Tails that have played or whose stack is not
     /// planned leave ``tails_`` for ``dropped``.

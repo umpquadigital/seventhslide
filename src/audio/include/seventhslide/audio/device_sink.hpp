@@ -15,8 +15,6 @@
 // pair opens the device in stereo, as the default does, and the system maps
 // it to the device's channels; any other opens it with all its own channels
 // and writes silence to the rest.
-//
-// Devices open through miniaudio, whose own header stays out of this one.
 
 #include "seventhslide/audio/audio_engine.hpp"
 #include "seventhslide/audio/drift_buffer.hpp"

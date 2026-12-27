@@ -11,19 +11,16 @@
 // over once its callback has been quiet a while, so the outputs' sound never
 // stops with the headphones.
 //
-// Listen plays on the system's default device, on one chosen, or nowhere
-// (``ListenDevice``). A chosen device that is not there leaves Listen
-// silent and the timer keeping time; it never falls back to the default.
-// Changing the device while the engine runs hands the time to the timer and
-// back, so the outputs' sound never stops; the two overlap by at most the one
-// block the device was making as it was handed over.
+// A chosen device that is not there leaves Listen silent and the timer keeping
+// time; it never falls back to the default. Changing the device while the
+// engine runs hands the time to the timer and back, so the outputs' sound
+// never stops; the two overlap by at most the one block the device was making
+// as it was handed over.
 //
 // The engine's own mixer is the show that plays on this computer's outputs.
 // A second show running beside it has a mixer of its own, Listen only
 // (``Mixer::Feeds::ListenOnly``), which the engine runs on the same clock
 // while it is set: the Listen device plays the sum of the two.
-//
-// Devices open through miniaudio, whose own header stays out of this one.
 
 #include "seventhslide/audio/mixer.hpp"
 

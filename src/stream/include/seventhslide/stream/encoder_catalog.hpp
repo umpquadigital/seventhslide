@@ -5,7 +5,7 @@
 // encoder leaves the processor for rendering, and adds less delay). Which
 // encoders a build has says little - NVENC is compiled into most builds and
 // opens only beside an NVIDIA card - so each is tried once, and remembered.
-// FFmpeg stays in the .cpp. Call on any thread.
+// Call on any thread.
 
 #include "seventhslide/stream/stream_settings.hpp"
 
