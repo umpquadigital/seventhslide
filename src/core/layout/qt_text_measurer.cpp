@@ -67,14 +67,11 @@ double QtTextMeasurer::measured_width(std::string_view text, const FontStyle& st
 
     const QFontMetricsF metrics(face.font);
     const QString qtext = QString::fromUtf8(text);
-    double advance = metrics.horizontalAdvance(qtext);
+    const double advance = metrics.horizontalAdvance(qtext);
     if (!(advance > 0.0) && !qtext.isEmpty()) {
         return approx_text_width(text, style);
     }
-    if (face.needs_synthetic_embolden()) {
-        advance += face.synthetic_embolden_px;
-    }
-    return advance;
+    return advance + face.synthetic_embolden_px;
 }
 
 FontMetrics QtTextMeasurer::font_metrics(const FontStyle& style)

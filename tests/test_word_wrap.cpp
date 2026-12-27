@@ -76,10 +76,6 @@ concept wraps_to_styled_rows = requires(const Words& words, const layout::RunMea
     layout::wrap_styled_rows(words, {}, measure, 1.0, 1.0);
 };
 template <class Words>
-concept counts_rows = requires(const Words& words, const layout::RunMeasurer& measure) {
-    layout::wrapped_row_count(words, {}, measure, 1.0);
-};
-template <class Words>
 concept finds_wide_words = requires(const Words& words, const layout::RunMeasurer& measure) {
     layout::has_word_wider_than(words, {}, measure, 1.0);
 };
@@ -96,8 +92,6 @@ static_assert(wraps_by_runs<StyledWords>);
 static_assert(!wraps_by_runs<PlainWords>);
 static_assert(wraps_to_styled_rows<StyledWords>);
 static_assert(!wraps_to_styled_rows<PlainWords>);
-static_assert(counts_rows<StyledWords>);
-static_assert(!counts_rows<PlainWords>);
 static_assert(finds_wide_words<StyledWords>);
 static_assert(!finds_wide_words<PlainWords>);
 static_assert(wraps_whole<PlainWords>);

@@ -43,13 +43,11 @@ void SlideGrouper::push_group(SlideGroup group)
     groups_.push_back(std::move(group));
 }
 
-std::pair<std::vector<int>, std::size_t> SlideGrouper::pack_from(
-    std::size_t start, int active_count) const
+std::vector<int> SlideGrouper::pack_from(std::size_t start, int active_count) const
 {
     std::vector<int> slide_grp;
     int used_h = 0;
-    std::size_t k = start;
-    while (k < buffer_.size()) {
+    for (std::size_t k = start; k < buffer_.size(); ++k) {
         const auto& line = buffer_[k];
         const int h = (static_cast<int>(k - start) < active_count) ? line.active_h
                                                                    : line.base_h;
@@ -59,9 +57,8 @@ std::pair<std::vector<int>, std::size_t> SlideGrouper::pack_from(
         }
         slide_grp.push_back(line.index);
         used_h += h;
-        ++k;
     }
-    return {std::move(slide_grp), k};
+    return slide_grp;
 }
 
 void SlideGrouper::flush_follow_mode()
@@ -79,12 +76,12 @@ void SlideGrouper::flush_follow_mode()
             ++actual_active;
         }
 
-        auto slide_grp = pack_from(curr_start, actual_active).first;
+        auto slide_grp = pack_from(curr_start, actual_active);
         // Active lines that do not fit wait for the next slide, which starts
         // with the first of them; what room is left here shows them following.
         if (static_cast<int>(slide_grp.size()) < actual_active) {
             actual_active = static_cast<int>(slide_grp.size());
-            slide_grp = pack_from(curr_start, actual_active).first;
+            slide_grp = pack_from(curr_start, actual_active);
         }
         if (active_only_ && slide_grp.size() > static_cast<std::size_t>(actual_active)) {
             slide_grp.resize(static_cast<std::size_t>(actual_active));
@@ -98,10 +95,10 @@ void SlideGrouper::flush_paging_mode()
 {
     std::size_t curr_start = 0;
     while (curr_start < buffer_.size()) {
-        auto [slide_grp, k] = pack_from(curr_start, 0);
+        auto slide_grp = pack_from(curr_start, 0);
         const int active = static_cast<int>(slide_grp.size());
         groups_.push_back({.indices = std::move(slide_grp), .active_count = active});
-        curr_start = k;
+        curr_start += static_cast<std::size_t>(active);
     }
 }
 
@@ -109,8 +106,6 @@ std::vector<int> build_line_to_slide(
     const std::vector<SlideGroup>& groups,
     std::size_t line_count)
 {
-    // Later slides overwrite, so a follow-lines upcoming line maps to the
-    // slide where it is active again.
     std::vector<int> map(line_count, 0);
     for (std::size_t gi = 0; gi < groups.size(); ++gi) {
         const int owner = groups[gi].owner_line;
