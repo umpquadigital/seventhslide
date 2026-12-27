@@ -149,12 +149,6 @@ private:
     /// name of its own in the owner's folder, and nothing registered.
     void finish_freeform_import(db::MediaKind kind, const std::string& owner,
                                 const std::string& title, ImportBatch batch) noexcept;
-    /// Place a batch's copied files, register them and announce them. Fills
-    /// ``errors`` and returns the names the files now have.
-    [[nodiscard]] QStringList commit_import(db::MediaKind kind,
-                                            std::optional<std::int64_t> folder_id,
-                                            ImportBatch& batch,
-                                            QStringList& errors);
     /// A copied batch for ``dir``: each of ``local_paths``, refused before it
     /// is copied when it is not a file of ``kind``.
     [[nodiscard]] ImportBatch batch_for(db::MediaKind kind, std::filesystem::path dir,
