@@ -2,11 +2,10 @@
 
 import { defineConfig } from '@playwright/test';
 
-// The shots (shots/, see its header) run only when asked for by their
-// directory, so a plain run is the specs alone.
-const shots = !!process.env.SEVENTHSLIDE_REMOTE_SHOTS_DIR;
-
 export default defineConfig({
+  // The specs, or with a folder to write them to, the pictures for review.
+  testDir: process.env.SEVENTHSLIDE_REMOTE_SHOTS_DIR ? './shots' : './specs',
+  testMatch: '*.mjs',
   globalSetup: './harness/global-setup.mjs',
   // Every test has an app and a library of its own, so any two can run at once.
   fullyParallel: true,
@@ -22,8 +21,4 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: [
-    { name: 'specs', testDir: './specs' },
-    ...(shots ? [{ name: 'shots', testDir: './shots', testMatch: '*.shots.mjs' }] : []),
-  ],
 });

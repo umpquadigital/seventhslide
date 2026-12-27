@@ -642,15 +642,9 @@ endif()
 # own workers, so alone; `ctest -LE browser` leaves it out.
 find_program(SEVENTHSLIDE_NODE node)
 if(SEVENTHSLIDE_NODE AND TARGET seventhslide_tests_remote_app)
-    # The programs by their real paths: an .exe, a macOS bundle, a
-    # multi-config generator's bin/<Config>/.
-    set(_ss_web_programs SEVENTHSLIDE_TESTS_BINARY=$<TARGET_FILE:seventhslide_tests_remote_app>
-                         SEVENTHSLIDE_APP_BINARY=$<TARGET_FILE:seventhslide>)
     add_test(NAME remote_web_browser
         COMMAND ${CMAKE_COMMAND} -E env SEVENTHSLIDE_BUILD_DIR=${CMAKE_BINARY_DIR}
-                ${_ss_web_programs}
-                ${SEVENTHSLIDE_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/remote_web/run.mjs
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/remote_web)
+                ${SEVENTHSLIDE_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/remote_web/run.mjs)
     set_tests_properties(remote_web_browser PROPERTIES
         SKIP_RETURN_CODE 77
         RUN_SERIAL TRUE
@@ -661,7 +655,6 @@ if(SEVENTHSLIDE_NODE)
     # ESLint over the bundled client and the browser tests; skipped where it
     # is not installed (the same npm ci).
     add_test(NAME remote_web_lint
-        COMMAND ${SEVENTHSLIDE_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/remote_web/lint.mjs
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/remote_web)
+        COMMAND ${SEVENTHSLIDE_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/remote_web/lint.mjs)
     set_tests_properties(remote_web_lint PROPERTIES SKIP_RETURN_CODE 77)
 endif()

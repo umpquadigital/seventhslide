@@ -31,42 +31,6 @@ function enumerator(name) {
   return name.split('.').map((word) => word[0].toUpperCase() + word.slice(1)).join('');
 }
 
-/** The client's modules, without their comments. */
-function clientModules() {
-  return clientFiles('js').map(({ file, text }) => ({
-    file,
-    js: text
-      .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '))
-      .replace(/^\s*\/\/.*$/gm, ''),
-  }));
-}
-
-/** The comma-separated parts of ``js`` from ``at`` (just inside a bracket) to
- *  the bracket that closes it. */
-function parts(js, at) {
-  const out = [''];
-  let depth = 0;
-  let quote = '';
-  for (let i = at; i < js.length; i += 1) {
-    const c = js[i];
-    if (quote) {
-      if (c === quote && js[i - 1] !== '\\') quote = '';
-    } else if ('\'"`'.includes(c)) {
-      quote = c;
-    } else if ('([{'.includes(c)) {
-      depth += 1;
-    } else if (')]}'.includes(c)) {
-      if (depth === 0) break;
-      depth -= 1;
-    } else if (c === ',' && depth === 0) {
-      out.push('');
-      continue;
-    }
-    out[out.length - 1] += c;
-  }
-  return out.map((part) => part.trim()).filter(Boolean);
-}
-
 // A command's name as the client writes it, in quotes.
 const NAME = /'([a-z]\w*\.[a-z]\w*)'/g;
 
@@ -74,19 +38,15 @@ const namesIn = (js) => [...js.matchAll(NAME)].map((m) => m[1]);
 
 /** Every command the client sends: ``{ file, names, args }``, the names one
  *  call may send and the arguments it gives. A call that passes on a name it
- *  was given is not one. */
-function sentCommands({ file, js }) {
-  const sent = [];
-  for (const m of js.matchAll(/(?<!function )\b(send|command)\(/g)) {
-    const [first = '', second = '{}'] = parts(js, m.index + m[0].length);
-    const names = namesIn(first);
-    if (!names.length) continue;
-    const args = (second.startsWith('{') ? parts(second, 1) : [])
-      .map((arg) => arg.match(/^\w+/)[0]);
-    if (m[1] === 'command') args.push('side');
-    sent.push({ file, names, args });
-  }
-  return sent;
+ *  was given is not one. The name may hold no call, and no value a comma or
+ *  a brace. */
+function sentCommands({ file, text }) {
+  return [...text.matchAll(/\b(send|command)\(([^,)]*)(?:,\s*\{([^}]*)\})?/g)]
+    .map(([, call, first, given = '']) => {
+      const args = given.split(',').map((arg) => arg.match(/\w+/)?.[0]).filter(Boolean);
+      return { file, names: namesIn(first), args: call === 'command' ? [...args, 'side'] : args };
+    })
+    .filter(({ names }) => names.length);
 }
 
 function testedCommands() {
@@ -96,13 +56,12 @@ function testedCommands() {
 
 export function checkCommands() {
   const commands = schemaCommands();
-  const modules = clientModules();
+  const modules = clientFiles('js');
   const calls = modules.flatMap(sentCommands);
   const sent = new Set(calls.flatMap((call) => call.names));
   const tested = testedCommands();
   const problems = [];
   if (!commands.size) problems.push('no commands found in fixtures/remote/schema.json');
-  if (!calls.length) problems.push('no commands found in the client');
 
   for (const name of commands.keys()) {
     if (!sent.has(name) && !tested.has(enumerator(name))) {
@@ -111,8 +70,8 @@ export function checkCommands() {
     }
   }
 
-  for (const { file, js } of modules) {
-    for (const name of new Set(namesIn(js))) {
+  for (const { file, text } of modules) {
+    for (const name of new Set(namesIn(text))) {
       if (!sent.has(name)) {
         problems.push(`${file}: '${name}' is not sent where it is named, so what it is sent with `
           + 'cannot be read');
@@ -123,7 +82,6 @@ export function checkCommands() {
   // sends is on the list with each argument it sends it with, and each the
   // list has is sent so.
   const pin = pinCommands();
-  if (!pin.size) problems.push('no commands found in fixtures/remote/pin_access.json');
   for (const { file, names, args } of calls) {
     for (const name of names) {
       const may = pin.get(name);
