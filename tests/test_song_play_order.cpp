@@ -116,6 +116,26 @@ TEST_CASE("SongPlayOrder keeps its picks on their chips as chips come, go and mo
         play.remove(1);
         CHECK(play.picked() == 0);  // the last
     }
+    SECTION("a theme change that plays twice, at the place it was picked")
+    {
+        play.setChips(order("V1 TH1 C1 V2 TH1"));
+        REQUIRE(play.pick(4).isEmpty());
+        play.remove(3);  // a verse before it
+        CHECK(play.picked() == 3);
+        CHECK(play.themePlace() == 3);
+        play.move(3, 0);  // itself, to the front
+        CHECK(play.chips() == order("TH1 V1 TH1 C1"));
+        CHECK(play.picked() == 0);
+        CHECK(play.themePlace() == 0);
+        play.move(2, 0);  // the other one, in front of it
+        CHECK(play.chips() == order("TH1 TH1 V1 C1"));
+        CHECK(play.picked() == 1);
+        CHECK(play.themePlace() == 1);
+        play.move(0, 4);  // and from there to the end
+        CHECK(play.chips() == order("TH1 V1 C1 TH1"));
+        CHECK(play.picked() == 0);
+        CHECK(play.themePlace() == 0);
+    }
 }
 
 TEST_CASE("SongPlayOrder keeps a theme change's map until its last place goes", "[app][play-order]")
