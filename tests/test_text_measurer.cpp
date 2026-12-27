@@ -21,11 +21,13 @@
 #include <QImage>
 #include <QPainter>
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <limits>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 using seventhslide::fonts::FontRegistry;
@@ -240,6 +242,34 @@ TEST_CASE("A library's font file larger than any font is not read", "[layout][fo
     };
     CHECK(loads(font));
     CHECK_FALSE(loads(large));
+}
+
+TEST_CASE("Fonts load on several threads while another removes some", "[layout][fonts]")
+{
+    seventhslide::test::ensure_qt_application();
+    using seventhslide::layout::QtFontFaces;
+    const seventhslide::fonts::FontMatch font{
+        .path = seventhslide::test::fixture_font("SSFixturePlain-Regular.ttf")};
+    std::array<std::vector<int>, 3> kept;
+    {
+        std::vector<std::jthread> threads;
+        for (auto& ids : kept) {
+            threads.emplace_back([&] {
+                for (int n = 0; n < 100; ++n) {
+                    ids.push_back(QtFontFaces::load_file(font).qt_font_id);
+                }
+            });
+        }
+        // Removed on this thread alone: on macOS, removing on another waits for this one.
+        for (int n = 0; n < 100; ++n) {
+            CHECK(QFontDatabase::removeApplicationFont(QtFontFaces::load_file(font).qt_font_id));
+        }
+    }
+    for (const auto& ids : kept) {
+        for (const int id : ids) {
+            CHECK(QFontDatabase::removeApplicationFont(id));
+        }
+    }
 }
 
 TEST_CASE("Text never takes a face of the family's name from the system", "[layout][fonts]")

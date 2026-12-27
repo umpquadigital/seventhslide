@@ -9,6 +9,7 @@
 #ifdef SEVENTHSLIDE_HAS_WEBENGINE
 
 #include "file_test_helpers.hpp"
+#include "font_fixtures.hpp"
 #include "session_facade_fixture.hpp"
 #include "test_wait.hpp"
 #include "wav_fixture.hpp"
@@ -18,8 +19,10 @@
 
 #include <seventhslide/audio/audio_format.hpp>
 #include <seventhslide/audio/audio_source.hpp>
+#include <seventhslide/layout/qt_font_faces.hpp>
 
 #include <QDeadlineTimer>
+#include <QFontDatabase>
 #include <QTest>
 
 #include <cmath>
@@ -135,6 +138,34 @@ TEST_CASE("Qt WebEngine draws a page off screen for the outputs", "[webengine][.
             facade.library_show().outputPreviews()->prepare_output_preview(out_id, QSize(160, 90)));
         return !preview.isNull() && preview.pixelColor(80, 45) == QColor(Qt::blue);
     }));
+}
+
+TEST_CASE("Fonts come and go while a page looks for its own", "[webengine][.]")
+{
+    need_webengine();
+    // Each family is a new one, looked for among every font there is. The page
+    // turns green after 1000 of them, or 5 seconds where there are many fonts.
+    auto renderer = seventhslide::app::webengine_renderer_factory()();
+    renderer->load(QUrl(QStringLiteral(
+                       "data:text/html,<body style='margin:0;background:red'><p>text</p><script>"
+                       "let n=0;const timer=setInterval(()=>{for(let i=0;i<20;++i){"
+                       "document.querySelector('p').style.fontFamily='none'+n++;"
+                       "document.body.offsetWidth}"
+                       "if(n>=1000||performance.now()>5000){"
+                       "clearInterval(timer);document.body.style.background='lime'}"
+                       "},0)</script></body>")),
+                   QSize(320, 180), 1.0);
+
+    const seventhslide::fonts::FontMatch font{
+        .path = seventhslide::test::fixture_font("SSFixturePlain-Regular.ttf")};
+    const bool looked = wait_until([&] {
+        const auto face = seventhslide::layout::QtFontFaces::load_file(font);
+        CHECK(QFontDatabase::removeApplicationFont(face.qt_font_id));
+        const QImage frame = renderer->frame();
+        return !frame.isNull() && frame.pixelColor(300, 170) == QColor(Qt::green);
+    });
+    INFO("page problem: " << renderer->problem().toStdString());
+    CHECK(looked);
 }
 
 TEST_CASE("Qt WebEngine's page answers a click, a key and the wheel", "[webengine][.]")
