@@ -667,41 +667,6 @@ TEST_CASE("linked text paints cue span instead of object.text", "[freeform][comp
     REQUIRE(seventhslide::model::plain_text(painted_lines(doc).at(0)) == "Renamed");
 }
 
-TEST_CASE("show upcoming paints later cues without owning them", "[freeform][compile][link]")
-{
-    auto doc = linked_doc({"Now", "Next", "Later"}, {0, 1, 1});
-    auto& box = doc.decks[0].slides[0].objects[0];
-    box.text = "stale";
-    box.show_upcoming = true;
-    box.upcoming_color = "#888888";
-
-    ApproxTextMeasurer measurer;
-    const auto tall = compile(doc, &measurer);
-    REQUIRE(tall.decks[0].line_to_slide[0] == 0);
-    REQUIRE(tall.decks[0].line_to_slide[1] == 1);
-    REQUIRE(tall.decks[0].line_to_slide[2] == 1);
-
-    const auto& painted = tall.decks[0].slides[0].objects[0].text;
-    REQUIRE(painted);
-    REQUIRE(painted->lines.size() >= 2);
-    REQUIRE(seventhslide::model::plain_text(painted->lines[0]) == "Now");
-    REQUIRE(painted->lines[0].front().style.color.empty());
-    bool saw_next = false;
-    for (const auto& line : painted->lines) {
-        const auto text = seventhslide::model::plain_text(line);
-        if (text == "Next" || text == "Later") {
-            saw_next = true;
-            REQUIRE(line.front().style.color == "#888888");
-        }
-    }
-    REQUIRE(saw_next);
-
-    box.h = 20;
-    const auto clipped = painted_lines(doc);
-    REQUIRE(clipped.size() == 1);
-    REQUIRE(seventhslide::model::plain_text(clipped[0]) == "Now");
-}
-
 TEST_CASE("A linked box grows to fit only while it shows its own cues alone", "[freeform][compile][link][fit]")
 {
     auto doc = linked_doc({"Now", "Next"}, {0, 1});
@@ -750,28 +715,20 @@ TEST_CASE("growing a linked span promotes upcoming cues to active", "[freeform][
     auto& box = doc.decks[0].slides[0].objects[0];
     box.text = "Fortress\nBulwark\nHelper\nPrevailing";
     box.show_upcoming = true;
-    box.upcoming_color = "#888888";
+    box.upcoming_color = "#336699";
 
-    ApproxTextMeasurer measurer;
-    const auto before = compile(doc, &measurer);
-    REQUIRE(before.decks[0].line_to_slide == std::vector<int>{0, 0, 0, 0, 1});
-    const auto& painted = before.decks[0].slides[0].objects[0].text;
-    REQUIRE(painted);
-    REQUIRE(painted->lines.size() >= 5);
-    REQUIRE(seventhslide::model::plain_text(painted->lines[0]) == "Fortress");
-    REQUIRE(seventhslide::model::plain_text(painted->lines[3]) == "Prevailing");
-    REQUIRE(painted->lines[3].front().style.color.empty());
-    REQUIRE(seventhslide::model::plain_text(painted->lines[4]) == "Ancient foe");
-    REQUIRE(painted->lines[4].front().style.color == "#888888");
+    const std::vector<std::string> all{"Fortress", "Bulwark", "Helper", "Prevailing", "Ancient foe"};
+    CHECK(compile(doc).decks[0].line_to_slide == std::vector<int>{0, 0, 0, 0, 1});
+    const auto before = painted_lines(doc);
+    REQUIRE(plain_lines(before) == all);
+    CHECK(before[3].front().style.color.empty());
+    CHECK(before[4].front().style.color == "#336699");
 
     doc.decks[0].line_to_slide = {0, 0, 0, 0, 0};
-    const auto after = compile(doc, &measurer);
-    REQUIRE(after.decks[0].line_to_slide == std::vector<int>{0, 0, 0, 0, 0});
-    const auto& grown = after.decks[0].slides[0].objects[0].text;
-    REQUIRE(grown);
-    REQUIRE(grown->lines.size() >= 5);
-    REQUIRE(seventhslide::model::plain_text(grown->lines[4]) == "Ancient foe");
-    REQUIRE(grown->lines[4].front().style.color.empty());
+    CHECK(compile(doc).decks[0].line_to_slide == std::vector<int>{0, 0, 0, 0, 0});
+    const auto grown = painted_lines(doc);
+    REQUIRE(plain_lines(grown) == all);
+    CHECK(grown[4].front().style.color.empty());
 }
 
 TEST_CASE("slide_preview_key holds every cue a box showing upcoming cues may show",
@@ -786,7 +743,7 @@ TEST_CASE("slide_preview_key holds every cue a box showing upcoming cues may sho
     box.h = 20;
     const auto& deck = doc.decks[0];
 
-    REQUIRE(painted_lines(doc).size() == 1);
+    REQUIRE(plain_lines(painted_lines(doc)) == std::vector<std::string>{"Now"});
 
     const auto before = slide_preview_key(doc, deck, 0);
     REQUIRE(rename_cue(doc, 1, "Next, reworded"));
