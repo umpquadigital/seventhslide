@@ -60,7 +60,7 @@ BibleLookup resolve_reference(BibleRepository& repo,
     }
 
     const auto books = repo.list_books(bible_id);
-    const auto parsed = parse::parse_bible_reference(std::string(trimmed), books);
+    const auto parsed = parse::parse_bible_reference(trimmed, books);
     if (!parsed) {
         return refuse("Could not find \"" + std::string(trimmed) + "\" in this bible.");
     }

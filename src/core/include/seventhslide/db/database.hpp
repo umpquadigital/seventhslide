@@ -87,11 +87,8 @@ public:
     [[nodiscard]] std::int64_t last_insert_id();
 
     /// ``table``'s columns, in order; none for a table that is not there.
-    /// Read once per table: the schema is made in one step (``ensure_schema``,
-    /// which calls ``forget_columns``) and does not change while it is open.
+    /// Read once per table, so not before ``ensure_schema`` has made it.
     [[nodiscard]] const std::vector<TableColumn>& table_columns(std::string_view table);
-    /// The schema changed: read each table's columns again when next asked.
-    void forget_columns() noexcept { columns_.clear(); }
 
     /// How many statements ``db::prepare`` has prepared on this connection,
     /// which tests hold a loop to.
@@ -147,8 +144,6 @@ public:
 
     Transaction(const Transaction&) = delete;
     Transaction& operator=(const Transaction&) = delete;
-    Transaction(Transaction&&) = delete;
-    Transaction& operator=(Transaction&&) = delete;
 
     ~Transaction()
     {
@@ -186,8 +181,6 @@ public:
 
     ReadTransaction(const ReadTransaction&) = delete;
     ReadTransaction& operator=(const ReadTransaction&) = delete;
-    ReadTransaction(ReadTransaction&&) = delete;
-    ReadTransaction& operator=(ReadTransaction&&) = delete;
 
     ~ReadTransaction()
     {
