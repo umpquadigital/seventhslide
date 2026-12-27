@@ -5,9 +5,7 @@
 //
 // FAKE_DECKLINK_API_VERSION is the driver version it reports, packed as the
 // SDK packs it. FAKE_DECKLINK_ITERATOR (0 or 1) is whether it has the device
-// iterator entry point this build's dispatch looks for. Below version 16.0 it
-// answers only the interfaces a driver of that age had of those the build
-// uses: IUnknown and IDeckLink.
+// iterator entry point this build's dispatch looks for.
 //
 // One card, "Fake DeckLink (1)", with four modes: 1080p23.98, 1080p59.94 and
 // 1080p29.97, which it plays in BGRA or 8-bit YUV, and 1080i59.94, in 8-bit
@@ -21,8 +19,8 @@
 
 #include "DeckLinkAPI.h"
 
+#include <array>
 #include <atomic>
-#include <cstdlib>
 #include <cstring>
 #include <iterator>
 #include <mutex>
@@ -38,10 +36,6 @@
 #define FAKE_DECKLINK_EXPORT extern "C" __attribute__((visibility("default")))
 
 namespace {
-
-/// The interfaces this build calls were last changed in SDK 16.0; an older
-/// driver does not know them.
-constexpr bool k_current = FAKE_DECKLINK_API_VERSION >= 0x10000000;
 
 struct State {
     std::mutex mu;
@@ -77,6 +71,10 @@ bool same(REFIID a, REFIID b)
     return std::memcmp(&a, &b, sizeof(REFIID)) == 0;
 }
 
+/// An SDK call the program never makes.
+#define NOT_USED(call) \
+    HRESULT call override { return E_NOTIMPL; }
+
 /// IUnknown for one interface ``I``, known by ``Iid``: counted, deleted on its
 /// last release.
 // The SDK declares some interfaces (IDeckLinkIterator) with no destructor of
@@ -92,9 +90,6 @@ public:
 
     HRESULT QueryInterface(REFIID iid, LPVOID* out) override
     {
-        if (out == nullptr) {
-            return E_POINTER;
-        }
         if (same(iid, IID_IUnknown) || same(iid, Iid)) {
             AddRef();
             *out = static_cast<I*>(this);
@@ -123,15 +118,6 @@ private:
     std::atomic<ULONG> refs_{1};
 };
 #pragma GCC diagnostic pop
-
-const char* copy_string(const char* s)
-{
-    // The SDK's strings on Linux are malloc'd, for the caller to free.
-    const std::size_t n = std::strlen(s) + 1;
-    auto* out = static_cast<char*>(std::malloc(n));
-    std::memcpy(out, s, n);
-    return out;
-}
 
 struct ModeInfo {
     BMDDisplayMode mode;
@@ -165,7 +151,7 @@ public:
     explicit FakeMode(const ModeInfo& info) : info_(info) {}
     HRESULT GetName(const char** name) override
     {
-        *name = copy_string(info_.name);
+        *name = ::strdup(info_.name);
         return S_OK;
     }
     BMDDisplayMode GetDisplayMode() override { return info_.mode; }
@@ -207,7 +193,7 @@ public:
     explicit FakeBuffer(std::size_t size) : bytes_(size, 0) {}
     HRESULT GetBytes(void** buffer) override
     {
-        if (accesses_ <= 0) {
+        if (!accessed()) {
             fault();
             *buffer = nullptr;
             return E_ACCESSDENIED;
@@ -215,50 +201,39 @@ public:
         *buffer = bytes_.data();
         return S_OK;
     }
-    HRESULT GetSize(uint64_t* size) override
-    {
-        *size = bytes_.size();
-        return S_OK;
-    }
+    NOT_USED(GetSize(uint64_t*))
     HRESULT StartAccess(BMDBufferAccessFlags flags) override
     {
-        if (flags == 0 || flags > bmdBufferAccessReadAndWrite) {
+        if (flags == 0 || flags > bmdBufferAccessReadAndWrite || accessed()) {
             fault();
             return E_INVALIDARG;
         }
-        std::lock_guard lock(mu_);
-        ++by_flags_[flags];
-        ++accesses_;
+        access_ = flags;
         return S_OK;
     }
     HRESULT EndAccess(BMDBufferAccessFlags flags) override
     {
-        // Each end matches a start with the same flags.
-        std::lock_guard lock(mu_);
-        if (flags == 0 || flags > bmdBufferAccessReadAndWrite || by_flags_[flags] <= 0) {
+        if (flags == 0 || flags != access_) {
             fault();
             return E_INVALIDARG;
         }
-        --by_flags_[flags];
-        --accesses_;
+        access_ = 0;
         return S_OK;
     }
 
-    [[nodiscard]] bool accessed() const { return accesses_ > 0; }
+    [[nodiscard]] bool accessed() const { return access_ != 0; }
     std::vector<std::uint8_t>& bytes() { return bytes_; }
 
 private:
     ~FakeBuffer() override
     {
-        if (accesses_ > 0) {
+        if (accessed()) {
             fault();
         }
     }
     std::vector<std::uint8_t> bytes_;
-    std::atomic<int> accesses_{0};
-    std::mutex mu_;
-    /// Accesses started and not ended, by their flags.
-    int by_flags_[bmdBufferAccessReadAndWrite + 1] = {};
+    /// The flags of the access started and not ended; 0 while there is none.
+    BMDBufferAccessFlags access_ = 0;
 };
 
 /// What the output and input frames share: size, format and a buffer.
@@ -275,16 +250,8 @@ public:
     long GetRowBytes() override { return row_bytes_; }
     BMDPixelFormat GetPixelFormat() override { return format_; }
     BMDFrameFlags GetFlags() override { return bmdFrameFlagDefault; }
-    HRESULT GetTimecode(BMDTimecodeFormat, IDeckLinkTimecode** timecode) override
-    {
-        *timecode = nullptr;
-        return E_NOTIMPL;
-    }
-    HRESULT GetAncillaryData(IDeckLinkVideoFrameAncillary** ancillary) override
-    {
-        *ancillary = nullptr;
-        return E_NOTIMPL;
-    }
+    NOT_USED(GetTimecode(BMDTimecodeFormat, IDeckLinkTimecode**))
+    NOT_USED(GetAncillaryData(IDeckLinkVideoFrameAncillary**))
 
     [[nodiscard]] FakeBuffer& buffer() { return *buffer_; }
 
@@ -312,50 +279,36 @@ class FakeOutputFrame final
     : public FrameBase<IDeckLinkMutableVideoFrame, IID_IDeckLinkMutableVideoFrame> {
 public:
     using FrameBase::FrameBase;
-    HRESULT SetFlags(BMDFrameFlags) override { return S_OK; }
-    HRESULT SetTimecode(BMDTimecodeFormat, IDeckLinkTimecode*) override { return E_NOTIMPL; }
-    HRESULT SetTimecodeFromComponents(BMDTimecodeFormat, uint8_t, uint8_t, uint8_t, uint8_t,
-                                      BMDTimecodeFlags) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT SetAncillaryData(IDeckLinkVideoFrameAncillary*) override { return E_NOTIMPL; }
-    HRESULT SetTimecodeUserBits(BMDTimecodeFormat, BMDTimecodeUserBits) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT SetInterfaceProvider(REFIID, IUnknown*) override { return E_NOTIMPL; }
+    NOT_USED(SetFlags(BMDFrameFlags))
+    NOT_USED(SetTimecode(BMDTimecodeFormat, IDeckLinkTimecode*))
+    NOT_USED(SetTimecodeFromComponents(BMDTimecodeFormat, uint8_t, uint8_t, uint8_t, uint8_t,
+                                       BMDTimecodeFlags))
+    NOT_USED(SetAncillaryData(IDeckLinkVideoFrameAncillary*))
+    NOT_USED(SetTimecodeUserBits(BMDTimecodeFormat, BMDTimecodeUserBits))
+    NOT_USED(SetInterfaceProvider(REFIID, IUnknown*))
 };
 
 class FakeInputFrame final
     : public FrameBase<IDeckLinkVideoInputFrame, IID_IDeckLinkVideoInputFrame> {
 public:
     using FrameBase::FrameBase;
-    HRESULT GetStreamTime(BMDTimeValue*, BMDTimeValue*, BMDTimeScale) override { return E_NOTIMPL; }
-    HRESULT GetHardwareReferenceTimestamp(BMDTimeScale, BMDTimeValue*, BMDTimeValue*) override
-    {
-        return E_NOTIMPL;
-    }
+    NOT_USED(GetStreamTime(BMDTimeValue*, BMDTimeValue*, BMDTimeScale))
+    NOT_USED(GetHardwareReferenceTimestamp(BMDTimeScale, BMDTimeValue*, BMDTimeValue*))
 };
 
 class FakeAudioPacket final
     : public Counted<IDeckLinkAudioInputPacket, IID_IDeckLinkAudioInputPacket> {
 public:
-    FakeAudioPacket(long frames, int channels)
-        : frames_(frames), samples_(std::size_t(frames) * std::size_t(channels), 1 << 30)
-    {
-    }
-    long GetSampleFrameCount() override { return frames_; }
+    long GetSampleFrameCount() override { return 2; }
     HRESULT GetBytes(void** buffer) override
     {
         *buffer = samples_.data();
         return S_OK;
     }
-    HRESULT GetPacketTime(BMDTimeValue*, BMDTimeScale) override { return E_NOTIMPL; }
+    NOT_USED(GetPacketTime(BMDTimeValue*, BMDTimeScale))
 
 private:
-    long frames_;
-    std::vector<std::int32_t> samples_;
+    std::array<std::int32_t, 4> samples_{1 << 30, 1 << 30, 1 << 30, 1 << 30};
 };
 
 class FakeAttributes final
@@ -381,25 +334,18 @@ public:
             *value = bmdDeviceSupportsPlayback | bmdDeviceSupportsCapture;
             return S_OK;
         }
-        if (id == BMDDeckLinkPersistentID) {
-            *value = 0x5e7e;
-            return S_OK;
-        }
         return E_NOTIMPL;
     }
-    HRESULT GetFloat(BMDDeckLinkAttributeID, double*) override { return E_NOTIMPL; }
+    NOT_USED(GetFloat(BMDDeckLinkAttributeID, double*))
     HRESULT GetString(BMDDeckLinkAttributeID id, const char** value) override
     {
         if (id == BMDDeckLinkDeviceHandle) {
-            *value = copy_string("fake:1");
+            *value = ::strdup("fake:1");
             return S_OK;
         }
         return E_NOTIMPL;
     }
-    HRESULT GetStringWithParam(BMDDeckLinkAttributeID, uint64_t, const char**) override
-    {
-        return E_NOTIMPL;
-    }
+    NOT_USED(GetStringWithParam(BMDDeckLinkAttributeID, uint64_t, const char**))
 };
 
 class FakeKeyer final : public Counted<IDeckLinkKeyer, IID_IDeckLinkKeyer> {
@@ -407,7 +353,7 @@ public:
     HRESULT Enable(bool external) override
     {
         std::lock_guard lock(state().mu);
-        if ((state().refuse_keyer & (external ? 2 : 1)) != 0
+        if (state().refuse_keyer == (external ? 2 : 1)
             || !(external ? state().external_keyer : state().internal_keyer)) {
             return E_FAIL;
         }
@@ -420,8 +366,8 @@ public:
         state().log.keyer_level = level;
         return S_OK;
     }
-    HRESULT RampUp(uint32_t) override { return E_NOTIMPL; }
-    HRESULT RampDown(uint32_t) override { return E_NOTIMPL; }
+    NOT_USED(RampUp(uint32_t))
+    NOT_USED(RampDown(uint32_t))
     HRESULT Disable() override
     {
         std::lock_guard lock(state().mu);
@@ -435,8 +381,8 @@ public:
 /// through it until it is released.
 class FakeConfiguration final : public Counted<IDeckLinkConfiguration, IID_IDeckLinkConfiguration> {
 public:
-    HRESULT SetFlag(BMDDeckLinkConfigurationID, bool) override { return E_NOTIMPL; }
-    HRESULT GetFlag(BMDDeckLinkConfigurationID, bool*) override { return E_NOTIMPL; }
+    NOT_USED(SetFlag(BMDDeckLinkConfigurationID, bool))
+    NOT_USED(GetFlag(BMDDeckLinkConfigurationID, bool*))
     HRESULT SetInt(BMDDeckLinkConfigurationID id, int64_t value) override
     {
         if (id != bmdDeckLinkConfigInternalKeyingAncillaryDataSource) {
@@ -446,44 +392,20 @@ public:
         state().log.ancillary_source = std::uint32_t(value);
         return S_OK;
     }
-    HRESULT GetInt(BMDDeckLinkConfigurationID, int64_t*) override { return E_NOTIMPL; }
-    HRESULT SetFloat(BMDDeckLinkConfigurationID, double) override { return E_NOTIMPL; }
-    HRESULT GetFloat(BMDDeckLinkConfigurationID, double*) override { return E_NOTIMPL; }
-    HRESULT SetString(BMDDeckLinkConfigurationID, const char*) override { return E_NOTIMPL; }
-    HRESULT GetString(BMDDeckLinkConfigurationID, const char**) override { return E_NOTIMPL; }
-    HRESULT SetFlagWithParam(BMDDeckLinkConfigurationID, uint64_t, bool) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT GetFlagWithParam(BMDDeckLinkConfigurationID, uint64_t, bool*) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT SetIntWithParam(BMDDeckLinkConfigurationID, uint64_t, int64_t) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT GetIntWithParam(BMDDeckLinkConfigurationID, uint64_t, int64_t*) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT SetFloatWithParam(BMDDeckLinkConfigurationID, uint64_t, double) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT GetFloatWithParam(BMDDeckLinkConfigurationID, uint64_t, double*) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT SetStringWithParam(BMDDeckLinkConfigurationID, uint64_t, const char*) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT GetStringWithParam(BMDDeckLinkConfigurationID, uint64_t, const char**) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT WriteConfigurationToPreferences() override { return E_NOTIMPL; }
+    NOT_USED(GetInt(BMDDeckLinkConfigurationID, int64_t*))
+    NOT_USED(SetFloat(BMDDeckLinkConfigurationID, double))
+    NOT_USED(GetFloat(BMDDeckLinkConfigurationID, double*))
+    NOT_USED(SetString(BMDDeckLinkConfigurationID, const char*))
+    NOT_USED(GetString(BMDDeckLinkConfigurationID, const char**))
+    NOT_USED(SetFlagWithParam(BMDDeckLinkConfigurationID, uint64_t, bool))
+    NOT_USED(GetFlagWithParam(BMDDeckLinkConfigurationID, uint64_t, bool*))
+    NOT_USED(SetIntWithParam(BMDDeckLinkConfigurationID, uint64_t, int64_t))
+    NOT_USED(GetIntWithParam(BMDDeckLinkConfigurationID, uint64_t, int64_t*))
+    NOT_USED(SetFloatWithParam(BMDDeckLinkConfigurationID, uint64_t, double))
+    NOT_USED(GetFloatWithParam(BMDDeckLinkConfigurationID, uint64_t, double*))
+    NOT_USED(SetStringWithParam(BMDDeckLinkConfigurationID, uint64_t, const char*))
+    NOT_USED(GetStringWithParam(BMDDeckLinkConfigurationID, uint64_t, const char**))
+    NOT_USED(WriteConfigurationToPreferences())
 
 private:
     ~FakeConfiguration() override
@@ -515,33 +437,18 @@ public:
         *value = state().input_detected;
         return S_OK;
     }
-    HRESULT GetFloat(BMDDeckLinkStatusID, double*) override { return E_NOTIMPL; }
-    HRESULT GetString(BMDDeckLinkStatusID, const char**) override { return E_NOTIMPL; }
-    HRESULT GetBytes(BMDDeckLinkStatusID, void*, uint32_t*) override { return E_NOTIMPL; }
-    HRESULT GetInterface(BMDDeckLinkStatusID, void**) override { return E_NOTIMPL; }
-    HRESULT GetFlagWithParam(BMDDeckLinkStatusID, uint64_t, bool*) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT GetIntWithParam(BMDDeckLinkStatusID, uint64_t, int64_t*) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT GetFloatWithParam(BMDDeckLinkStatusID, uint64_t, double*) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT GetStringWithParam(BMDDeckLinkStatusID, uint64_t, const char**) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT GetBytesWithParam(BMDDeckLinkStatusID, uint64_t, void*, uint32_t*) override
-    {
-        return E_NOTIMPL;
-    }
+    NOT_USED(GetFloat(BMDDeckLinkStatusID, double*))
+    NOT_USED(GetString(BMDDeckLinkStatusID, const char**))
+    NOT_USED(GetBytes(BMDDeckLinkStatusID, void*, uint32_t*))
+    NOT_USED(GetInterface(BMDDeckLinkStatusID, void**))
+    NOT_USED(GetFlagWithParam(BMDDeckLinkStatusID, uint64_t, bool*))
+    NOT_USED(GetIntWithParam(BMDDeckLinkStatusID, uint64_t, int64_t*))
+    NOT_USED(GetFloatWithParam(BMDDeckLinkStatusID, uint64_t, double*))
+    NOT_USED(GetStringWithParam(BMDDeckLinkStatusID, uint64_t, const char**))
+    NOT_USED(GetBytesWithParam(BMDDeckLinkStatusID, uint64_t, void*, uint32_t*))
 };
 
-/// Whether the card plays or takes ``mode`` in ``format``.
+/// Whether the card plays ``mode`` in ``format``.
 bool supports(BMDDisplayMode mode, BMDPixelFormat format)
 {
     const ModeInfo* info = find_mode(mode);
@@ -561,43 +468,23 @@ bool keys(BMDDisplayMode mode, BMDPixelFormat format)
            && (state().internal_keyer || state().external_keyer);
 }
 
-/// The calls the card's output and its input answer alike.
-template <class I, const REFIID& Iid>
-class FakePort : public Counted<I, Iid> {
+class FakeOutput final : public Counted<IDeckLinkOutput, IID_IDeckLinkOutput> {
 public:
-    HRESULT GetDisplayMode(BMDDisplayMode mode, IDeckLinkDisplayMode** out) override
+    HRESULT DoesSupportVideoMode(BMDVideoConnection, BMDDisplayMode mode, BMDPixelFormat format,
+                                 BMDVideoOutputConversionMode, BMDSupportedVideoModeFlags flags,
+                                 BMDDisplayMode*, bool* supported) override
     {
-        const ModeInfo* info = find_mode(mode);
-        *out = info != nullptr ? new FakeMode(*info) : nullptr;
-        return info != nullptr ? S_OK : E_INVALIDARG;
+        *supported = (flags & bmdSupportedVideoModeKeying) != 0 ? keys(mode, format)
+                                                                 : supports(mode, format);
+        return S_OK;
     }
+    NOT_USED(GetDisplayMode(BMDDisplayMode, IDeckLinkDisplayMode**))
     HRESULT GetDisplayModeIterator(IDeckLinkDisplayModeIterator** iterator) override
     {
         *iterator = new FakeModeIterator;
         return S_OK;
     }
-    HRESULT SetScreenPreviewCallback(IDeckLinkScreenPreviewCallback*) override
-    {
-        return E_NOTIMPL;
-    }
-};
-
-class FakeOutput final : public FakePort<IDeckLinkOutput, IID_IDeckLinkOutput> {
-public:
-    HRESULT DoesSupportVideoMode(BMDVideoConnection, BMDDisplayMode mode, BMDPixelFormat format,
-                                 BMDVideoOutputConversionMode, BMDSupportedVideoModeFlags flags,
-                                 BMDDisplayMode* actual, bool* supported) override
-    {
-        if (supported == nullptr) {
-            return E_INVALIDARG;
-        }
-        *supported = (flags & bmdSupportedVideoModeKeying) != 0 ? keys(mode, format)
-                                                                 : supports(mode, format);
-        if (actual != nullptr) {
-            *actual = *supported ? mode : BMDDisplayMode(bmdModeUnknown);
-        }
-        return S_OK;
-    }
+    NOT_USED(SetScreenPreviewCallback(IDeckLinkScreenPreviewCallback*))
     HRESULT EnableVideoOutput(BMDDisplayMode mode, BMDVideoOutputFlags) override
     {
         std::lock_guard lock(state().mu);
@@ -630,18 +517,10 @@ public:
         *out = new FakeOutputFrame(width, height, row_bytes, format);
         return S_OK;
     }
-    HRESULT CreateVideoFrameWithBuffer(int32_t, int32_t, int32_t, BMDPixelFormat, BMDFrameFlags,
-                                       IDeckLinkVideoBuffer*,
-                                       IDeckLinkMutableVideoFrame** out) override
-    {
-        *out = nullptr;
-        return E_NOTIMPL;
-    }
-    HRESULT RowBytesForPixelFormat(BMDPixelFormat, int32_t, int32_t*) override { return E_NOTIMPL; }
-    HRESULT CreateAncillaryData(BMDPixelFormat, IDeckLinkVideoFrameAncillary**) override
-    {
-        return E_NOTIMPL;
-    }
+    NOT_USED(CreateVideoFrameWithBuffer(int32_t, int32_t, int32_t, BMDPixelFormat, BMDFrameFlags,
+                                        IDeckLinkVideoBuffer*, IDeckLinkMutableVideoFrame**))
+    NOT_USED(RowBytesForPixelFormat(BMDPixelFormat, int32_t, int32_t*))
+    NOT_USED(CreateAncillaryData(BMDPixelFormat, IDeckLinkVideoFrameAncillary**))
     HRESULT DisplayVideoFrameSync(IDeckLinkVideoFrame* frame) override
     {
         auto* ours = dynamic_cast<FakeOutputFrame*>(frame);
@@ -666,16 +545,9 @@ public:
         }
         return S_OK;
     }
-    HRESULT ScheduleVideoFrame(IDeckLinkVideoFrame*, BMDTimeValue, BMDTimeValue,
-                               BMDTimeScale) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT SetScheduledFrameCompletionCallback(IDeckLinkVideoOutputCallback*) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT GetBufferedVideoFrameCount(uint32_t*) override { return E_NOTIMPL; }
+    NOT_USED(ScheduleVideoFrame(IDeckLinkVideoFrame*, BMDTimeValue, BMDTimeValue, BMDTimeScale))
+    NOT_USED(SetScheduledFrameCompletionCallback(IDeckLinkVideoOutputCallback*))
+    NOT_USED(GetBufferedVideoFrameCount(uint32_t*))
     HRESULT EnableAudioOutput(BMDAudioSampleRate rate, BMDAudioSampleType type, uint32_t channels,
                               BMDAudioOutputStreamType) override
     {
@@ -693,70 +565,45 @@ public:
         state().log.audio_channels = 0;
         return S_OK;
     }
-    HRESULT WriteAudioSamplesSync(void* buffer, uint32_t frames, uint32_t* written) override
+    HRESULT WriteAudioSamplesSync(void*, uint32_t frames, uint32_t* written) override
     {
         std::lock_guard lock(state().mu);
-        if (buffer == nullptr || state().log.audio_channels == 0) {
+        if (state().log.audio_channels == 0) {
             return E_FAIL;
         }
         state().log.audio_frames_written += frames;
-        if (written != nullptr) {
-            *written = frames;
-        }
+        *written = frames;
         return S_OK;
     }
-    HRESULT BeginAudioPreroll() override { return E_NOTIMPL; }
-    HRESULT EndAudioPreroll() override { return E_NOTIMPL; }
-    HRESULT ScheduleAudioSamples(void*, uint32_t, BMDTimeValue, BMDTimeScale, uint32_t*) override
-    {
-        return E_NOTIMPL;
-    }
+    NOT_USED(BeginAudioPreroll())
+    NOT_USED(EndAudioPreroll())
+    NOT_USED(ScheduleAudioSamples(void*, uint32_t, BMDTimeValue, BMDTimeScale, uint32_t*))
     HRESULT GetBufferedAudioSampleFrameCount(uint32_t* buffered) override
     {
         // Played as soon as written: the sink tops it up each frame.
         *buffered = 0;
         return S_OK;
     }
-    HRESULT FlushBufferedAudioSamples() override { return S_OK; }
-    HRESULT SetAudioCallback(IDeckLinkAudioOutputCallback*) override { return E_NOTIMPL; }
-    HRESULT StartScheduledPlayback(BMDTimeValue, BMDTimeScale, double) override { return E_NOTIMPL; }
-    HRESULT StopScheduledPlayback(BMDTimeValue, BMDTimeValue*, BMDTimeScale) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT IsScheduledPlaybackRunning(bool*) override { return E_NOTIMPL; }
-    HRESULT GetScheduledStreamTime(BMDTimeScale, BMDTimeValue*, double*) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT GetReferenceStatus(BMDReferenceStatus*) override { return E_NOTIMPL; }
-    HRESULT GetHardwareReferenceClock(BMDTimeScale, BMDTimeValue*, BMDTimeValue*,
-                                      BMDTimeValue*) override
-    {
-        return E_NOTIMPL;
-    }
-    HRESULT GetFrameCompletionReferenceTimestamp(IDeckLinkVideoFrame*, BMDTimeScale,
-                                                 BMDTimeValue*) override
-    {
-        return E_NOTIMPL;
-    }
+    NOT_USED(FlushBufferedAudioSamples())
+    NOT_USED(SetAudioCallback(IDeckLinkAudioOutputCallback*))
+    NOT_USED(StartScheduledPlayback(BMDTimeValue, BMDTimeScale, double))
+    NOT_USED(StopScheduledPlayback(BMDTimeValue, BMDTimeValue*, BMDTimeScale))
+    NOT_USED(IsScheduledPlaybackRunning(bool*))
+    NOT_USED(GetScheduledStreamTime(BMDTimeScale, BMDTimeValue*, double*))
+    NOT_USED(GetReferenceStatus(BMDReferenceStatus*))
+    NOT_USED(GetHardwareReferenceClock(BMDTimeScale, BMDTimeValue*, BMDTimeValue*, BMDTimeValue*))
+    NOT_USED(GetFrameCompletionReferenceTimestamp(IDeckLinkVideoFrame*, BMDTimeScale,
+                                                  BMDTimeValue*))
 };
 
-class FakeInput final : public FakePort<IDeckLinkInput, IID_IDeckLinkInput> {
+class FakeInput final : public Counted<IDeckLinkInput, IID_IDeckLinkInput> {
 public:
-    HRESULT DoesSupportVideoMode(BMDVideoConnection, BMDDisplayMode mode, BMDPixelFormat format,
-                                 BMDVideoInputConversionMode, BMDSupportedVideoModeFlags,
-                                 BMDDisplayMode* actual, bool* supported) override
-    {
-        if (supported == nullptr) {
-            return E_INVALIDARG;
-        }
-        *supported = supports(mode, format);
-        if (actual != nullptr) {
-            *actual = *supported ? mode : BMDDisplayMode(bmdModeUnknown);
-        }
-        return S_OK;
-    }
+    NOT_USED(DoesSupportVideoMode(BMDVideoConnection, BMDDisplayMode, BMDPixelFormat,
+                                  BMDVideoInputConversionMode, BMDSupportedVideoModeFlags,
+                                  BMDDisplayMode*, bool*))
+    NOT_USED(GetDisplayMode(BMDDisplayMode, IDeckLinkDisplayMode**))
+    NOT_USED(GetDisplayModeIterator(IDeckLinkDisplayModeIterator**))
+    NOT_USED(SetScreenPreviewCallback(IDeckLinkScreenPreviewCallback*))
     HRESULT EnableVideoInput(BMDDisplayMode mode, BMDPixelFormat format,
                              BMDVideoInputFlags) override
     {
@@ -768,12 +615,9 @@ public:
         state().log.input_format = format;
         return S_OK;
     }
-    HRESULT EnableVideoInputWithAllocatorProvider(BMDDisplayMode, BMDPixelFormat,
-                                                  BMDVideoInputFlags,
-                                                  IDeckLinkVideoBufferAllocatorProvider*) override
-    {
-        return E_NOTIMPL;
-    }
+    NOT_USED(EnableVideoInputWithAllocatorProvider(BMDDisplayMode, BMDPixelFormat,
+                                                   BMDVideoInputFlags,
+                                                   IDeckLinkVideoBufferAllocatorProvider*))
     HRESULT DisableVideoInput() override
     {
         std::lock_guard lock(state().mu);
@@ -781,7 +625,7 @@ public:
         state().log.input_format = 0;
         return S_OK;
     }
-    HRESULT GetAvailableVideoFrameCount(uint32_t*) override { return E_NOTIMPL; }
+    NOT_USED(GetAvailableVideoFrameCount(uint32_t*))
     HRESULT EnableAudioInput(BMDAudioSampleRate rate, BMDAudioSampleType type,
                              uint32_t channels) override
     {
@@ -798,7 +642,7 @@ public:
         state().log.input_audio_channels = 0;
         return S_OK;
     }
-    HRESULT GetAvailableAudioSampleFrameCount(uint32_t*) override { return E_NOTIMPL; }
+    NOT_USED(GetAvailableAudioSampleFrameCount(uint32_t*))
     HRESULT StartStreams() override
     {
         std::lock_guard lock(state().mu);
@@ -832,32 +676,25 @@ public:
         }
         return S_OK;
     }
-    HRESULT GetHardwareReferenceClock(BMDTimeScale, BMDTimeValue*, BMDTimeValue*,
-                                      BMDTimeValue*) override
-    {
-        return E_NOTIMPL;
-    }
+    NOT_USED(GetHardwareReferenceClock(BMDTimeScale, BMDTimeValue*, BMDTimeValue*, BMDTimeValue*))
 };
 
 class FakeDevice final : public Counted<IDeckLink, IID_IDeckLink> {
 public:
     HRESULT GetModelName(const char** name) override
     {
-        *name = copy_string("Fake DeckLink");
+        *name = ::strdup("Fake DeckLink");
         return S_OK;
     }
     HRESULT GetDisplayName(const char** name) override
     {
-        *name = copy_string("Fake DeckLink (1)");
+        *name = ::strdup("Fake DeckLink (1)");
         return S_OK;
     }
 
 private:
     HRESULT query_other(REFIID iid, LPVOID* out) override
     {
-        if (!k_current) {
-            return E_NOINTERFACE;
-        }
         if (same(iid, IID_IDeckLinkProfileAttributes)) {
             *out = static_cast<IDeckLinkProfileAttributes*>(new FakeAttributes);
         } else if (same(iid, IID_IDeckLinkOutput)) {
@@ -901,7 +738,7 @@ private:
 
 class FakeInformation final : public Counted<IDeckLinkAPIInformation, IID_IDeckLinkAPIInformation> {
 public:
-    HRESULT GetFlag(BMDDeckLinkAPIInformationID, bool*) override { return E_NOTIMPL; }
+    NOT_USED(GetFlag(BMDDeckLinkAPIInformationID, bool*))
     HRESULT GetInt(BMDDeckLinkAPIInformationID id, int64_t* value) override
     {
         if (id != BMDDeckLinkAPIVersion) {
@@ -910,8 +747,8 @@ public:
         *value = FAKE_DECKLINK_API_VERSION;
         return S_OK;
     }
-    HRESULT GetFloat(BMDDeckLinkAPIInformationID, double*) override { return E_NOTIMPL; }
-    HRESULT GetString(BMDDeckLinkAPIInformationID, const char**) override { return E_NOTIMPL; }
+    NOT_USED(GetFloat(BMDDeckLinkAPIInformationID, double*))
+    NOT_USED(GetString(BMDDeckLinkAPIInformationID, const char**))
 };
 
 /// The input callback, held for one call: null when no input is streaming.
@@ -963,7 +800,7 @@ int send_frame(std::uint8_t y, std::uint8_t u, std::uint8_t v)
             bytes[i + 3] = y;
         }
     }
-    auto* sound = new FakeAudioPacket(2, 2);
+    auto* sound = new FakeAudioPacket;
     callback->VideoInputFrameArrived(frame, sound);
     sound->Release();
     frame->Release();
@@ -971,7 +808,7 @@ int send_frame(std::uint8_t y, std::uint8_t u, std::uint8_t v)
     return 1;
 }
 
-int change_signal(std::uint32_t mode, int rgb)
+int change_signal(std::uint32_t mode)
 {
     BMDPixelFormat format = 0;
     const ModeInfo* info = find_mode(mode);
@@ -982,7 +819,7 @@ int change_signal(std::uint32_t mode, int rgb)
     auto* display_mode = new FakeMode(*info);
     callback->VideoInputFormatChanged(
         bmdVideoInputDisplayModeChanged | bmdVideoInputColorspaceChanged, display_mode,
-        rgb != 0 ? bmdDetectedVideoInputRGB444 : bmdDetectedVideoInputYCbCr422);
+        bmdDetectedVideoInputRGB444);
     display_mode->Release();
     callback->Release();
     return 1;
