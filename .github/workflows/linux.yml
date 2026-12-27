@@ -21,13 +21,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
-# The release packages are for any x86-64 processor, but this runner's GCC
-# builds for x86-64-v3 unless told. The linux-asan preset sets its own flags,
-# so the sanitizers job does not use these.
-env:
-  CFLAGS: -march=x86-64
-  CXXFLAGS: -march=x86-64
-
 jobs:
   build-and-test:
     runs-on: ubuntu-26.04
@@ -74,13 +67,9 @@ jobs:
       - name: Configure without the app
         run: cmake --preset linux-ci -B build-noapp -DSEVENTHSLIDE_BUILD_APP=OFF
 
+      # With the benchmarks and screenshots, which a plain build leaves out.
       - name: Build
-        run: cmake --build build --parallel
-
-      # Not built by default, so built here, where it would otherwise stop
-      # compiling unseen: the benchmarks and the screenshots.
-      - name: Build the benchmarks and tools
-        run: cmake --build build --parallel --target seventhslide_tests_dev seventhslide_bench_sync_memory
+        run: cmake --build build --parallel --target all seventhslide_tests_dev seventhslide_bench_sync_memory
 
       # The web remote's browser tests and its lint (tests/remote_web) run
       # inside ctest; without Node and these packages they skip.
@@ -132,10 +121,9 @@ jobs:
 
       # Computers syncing in worlds of their own, seeded, and every store call
       # failed once: one at a time, last, as they take minutes. A seed that
-      # fails says how to run it again by itself, after its trace, so all of a
-      # failed test's output is kept.
+      # fails says how to run it again by itself, after its trace.
       - name: Test the sync worlds
-        run: ctest --preset linux-ci-worlds --test-output-size-failed 10000000
+        run: ctest --preset linux-ci-worlds
 
   # AddressSanitizer and UBSan find a read past an end, a use after free, a
   # signed overflow or a float too large for its integer where the tests above
@@ -223,7 +211,7 @@ jobs:
         run: cmake --preset linux-ci -DSEVENTHSLIDE_REQUIRE_WEBENGINE=ON
 
       - name: Build
-        run: cmake --build build --parallel --target seventhslide seventhslide_tests_app
+        run: cmake --build build --parallel --target seventhslide_tests_app
 
       # The clang-tidy job's checks, over the files whose Qt WebEngine code
       # only this build compiles: the renderer, and the branches for it in
