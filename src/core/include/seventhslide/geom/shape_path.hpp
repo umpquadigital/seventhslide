@@ -70,12 +70,8 @@ struct ShapeAdjust {
     [[nodiscard]] bool operator==(const ShapeAdjust&) const noexcept = default;
 };
 
-// --- Which adjustments a kind uses -----------------------------------------
+// --- Drawn shapes ----------------------------------------------------------
 
-[[nodiscard]] bool uses_corner(ShapeKind kind) noexcept;
-[[nodiscard]] bool uses_points(ShapeKind kind) noexcept;
-[[nodiscard]] bool uses_inner(ShapeKind kind) noexcept;
-[[nodiscard]] bool uses_arrow(ShapeKind kind) noexcept;
 /// A drawn shape: its points are its outline.
 [[nodiscard]] bool uses_path(ShapeKind kind) noexcept;
 /// Its outline is open (a drawn shape not closed): it has ends and no fill.

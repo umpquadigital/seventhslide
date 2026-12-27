@@ -143,32 +143,29 @@ TEST_CASE("a slide's speaker notes are stored only when there are any", "[freefo
     CHECK(again == doc);
 }
 
-TEST_CASE("every file field in the object table is one to_json writes", "[freeform][document][media]")
+TEST_CASE("every file an object holds is found in its stored form", "[freeform][document][media]")
 {
-    // The table in canvas/media_refs.hpp is what the database walks; an
-    // object part that holds a file and is not in it would be missed when a
-    // file is deleted or renamed. Each row: a file set through the model is
-    // found again in the object's JSON.
-    for (const auto& field : seventhslide::canvas::k_object_media_fields) {
-        seventhslide::freeform::Object obj;
-        obj.type = seventhslide::canvas::from_string<seventhslide::canvas::ObjectType>(field.type);
-        if (field.key == "fill_picture") {
-            obj.fill.kind = seventhslide::canvas::FillKind::Picture;
-        }
-        int set = 0;
-        seventhslide::freeform::visit_media(obj, [&](std::string& path, seventhslide::canvas::MediaRefKind) {
-            path = "file-" + std::to_string(set++);
+    // The database walks the stored form: a part that holds a file and is not
+    // in that walk would be missed when a file is deleted or renamed.
+    std::vector<seventhslide::freeform::Object> objects(3);
+    objects[0].type = ObjectType::Image;
+    objects[1].type = ObjectType::Video;
+    objects[1].video.poster = "poster.png";
+    objects[2].type = ObjectType::Text;
+    objects[2].fill.kind = cv::FillKind::Picture;
+    for (auto& obj : objects) {
+        std::vector<std::string> set;
+        seventhslide::freeform::visit_media(obj, [&](std::string& path, cv::MediaRefKind) {
+            path = "file-" + std::to_string(set.size());
+            set.push_back(path);
         });
-        REQUIRE(set > 0);
-        nlohmann::json j;
-        seventhslide::freeform::to_json(j, obj);
+        REQUIRE_FALSE(set.empty());
+        const nlohmann::json stored = obj;
         std::vector<std::string> found;
-        seventhslide::canvas::visit_object_media(std::as_const(j), [&](const nlohmann::json& path,
-                                                                       seventhslide::canvas::MediaRefKind) {
+        cv::visit_object_media(stored, [&](const nlohmann::json& path, cv::MediaRefKind) {
             found.push_back(path.get<std::string>());
         });
-        REQUIRE(found.size() == static_cast<std::size_t>(set));
-        REQUIRE(found.front() == "file-0");
+        CHECK(found == set);
     }
 }
 

@@ -34,7 +34,6 @@ using canvas::IndicatorLabel;
 using canvas::IndicatorLook;
 using canvas::IndicatorShows;
 using canvas::ObjectType;
-using canvas::clamp_indicator_gap;
 using canvas::k_default_indicator_gap;
 using canvas::k_default_box_fill;
 using canvas::k_default_shape_fill;

@@ -35,7 +35,7 @@ namespace {
  */
 void append_indicator_gap(model::RichLine& line, double gap)
 {
-    const auto pct = static_cast<int>(std::lround(freeform::clamp_indicator_gap(gap) * 100.0));
+    const auto pct = static_cast<int>(std::lround(canvas::k_indicator_gap_range.clamp(gap) * 100.0));
     const int whole = pct / 100;
     const int rest = pct % 100;
     if (whole > 0) {
@@ -212,7 +212,8 @@ model::RichLine indicator_line(const std::vector<IndicatorItem>& items, double g
 {
     // The default gap is one space ending each label, in the label's own
     // style; any other gap is a span of its own between labels.
-    const bool default_gap = freeform::clamp_indicator_gap(gap) == freeform::k_default_indicator_gap;
+    const bool default_gap =
+        canvas::k_indicator_gap_range.clamp(gap) == canvas::k_default_indicator_gap;
     model::RichLine line;
     line.reserve(default_gap ? items.size() : items.size() * 3);
     for (std::size_t i = 0; i < items.size(); ++i) {
