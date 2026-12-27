@@ -46,15 +46,14 @@ inline QString open_on_first_display(render::OutputWindowHost& host, const QStri
     return id;
 }
 
-/// A stored destination record of ``type`` on "out-main", with ``extra``.
+/// A stored destination record of ``type``: on "out-main" and off, unless
+/// ``extra`` says otherwise.
 [[nodiscard]] inline nlohmann::json destination_record(const char* id, const char* type,
-                                                       nlohmann::json extra = nlohmann::json::object())
+                                                       const nlohmann::json& extra = nlohmann::json::object())
 {
-    extra["id"] = id;
-    extra["output"] = "out-main";
-    extra["type"] = type;
-    extra["enabled"] = false;
-    return extra;
+    nlohmann::json record{{"id", id}, {"output", "out-main"}, {"type", type}, {"enabled", false}};
+    record.update(extra);
+    return record;
 }
 
 }  // namespace seventhslide::test

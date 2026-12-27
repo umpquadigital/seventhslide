@@ -217,15 +217,46 @@ TEST_CASE("A destination's format is kept with it, and checked by its kind",
     CHECK_FALSE(host.set_destination_format(QStringLiteral("n"), -1, true));
     CHECK_FALSE(host.set_destination_format(QStringLiteral("nope"), 0, true));
 
-    // What the list shows, and what the next launch reads back.
+    // What the list shows.
     const auto row = seventhslide::app::destination_rows(host).front().toMap();
     CHECK(row.value(QStringLiteral("maxHeight")).toInt() == 720);
     CHECK_FALSE(row.value(QStringLiteral("video")).toBool());
     CHECK(row.value(QStringLiteral("sizable")).toBool());
     CHECK(row.value(QStringLiteral("soundAloneCapable")).toBool());
-    OutputWindowHost reloaded;
-    reloaded.replace_destinations(host.destination_records());
-    CHECK(seventhslide::app::destination_rows(reloaded) == seventhslide::app::destination_rows(host));
+}
+
+TEST_CASE("A destination's record keeps its settings under their own keys", "[render][destinations]")
+{
+    // Each unlike what is read where its key is missing, on a kind that has it.
+    const auto given = nlohmann::json::array({
+        destination_record("b", "bmd", {{"key", "dev-1"}, {"label", "DeckLink Mini"}, {"mode", "Hi59"},
+                                        {"external_key", true}, {"premultiplied", false},
+                                        {"audio", false}, {"ignore_live", true}}),
+        destination_record("w", "window", {{"bounds", "100,120,640,360"}, {"audio_device", "hdmi-2"},
+                                           {"keep_aspect", true}, {"frame_rate", 47.123},
+                                           {"sound", {{"first", 1}, {"channels", 2}, {"mono", true},
+                                                      {"delay_ms", 40}}}}),
+        destination_record("n", "ndi", {{"name", "Foyer"}, {"alpha", true}, {"video", false},
+                                        {"max_height", 720}}),
+        destination_record("s", "srt", {{"stream", {{"mode", "caller"}, {"host", "studio.local"},
+                                                    {"port", 9100}, {"preset", "reliable"},
+                                                    {"codec", "h264"}, {"bitrate_kbps", 8000},
+                                                    {"passphrase", "correct horse battery"}}}}),
+    });
+    OutputWindowHost host;
+    host.replace_destinations(given);
+    const auto records = host.destination_records();
+    REQUIRE(records.size() == given.size());
+    for (std::size_t i = 0; i < given.size(); ++i) {
+        for (const auto& [key, value] : given[i].items()) {
+            INFO(key);
+            CHECK(records[i].value(key, nlohmann::json()) == value);
+        }
+    }
+    CHECK(destination(host, "b").external_key);
+    CHECK_FALSE(destination(host, "b").premultiplied);
+    CHECK(destination(host, "w").keep_aspect);
+    CHECK(destination(host, "s").target_key == QStringLiteral("srt://studio.local:9100"));
 }
 
 TEST_CASE("A stored format a kind cannot have is read back as it can",

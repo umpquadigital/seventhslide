@@ -26,6 +26,7 @@ using seventhslide::render::OutputWindowHost;
 using seventhslide::stream::SrtMode;
 using seventhslide::stream::StreamSettings;
 using seventhslide::test::added_destination;
+using seventhslide::test::destination_record;
 using namespace std::chrono_literals;
 
 namespace {
@@ -77,9 +78,8 @@ TEST_CASE("An SRT destination's stream settings are checked and kept with it",
           "[render][srt][destinations]")
 {
     OutputWindowHost host;
-    const nlohmann::json srt{{"id", "s"}, {"output", "out-main"}, {"type", "srt"}, {"enabled", false}};
-    const nlohmann::json ndi{{"id", "n"}, {"output", "out-main"}, {"type", "ndi"}};
-    host.replace_destinations(nlohmann::json::array({srt, ndi}));
+    host.replace_destinations(
+        nlohmann::json::array({destination_record("s", "srt"), destination_record("n", "ndi")}));
     // A record with no stream settings streams as a new one does.
     REQUIRE(host.registry().find(QStringLiteral("s"))->stream == StreamSettings{});
 

@@ -395,17 +395,10 @@ TEST_CASE("A destination's frame rate is kept with it, and checked by its kind",
     CHECK_FALSE(host.set_destination_frame_rate(QStringLiteral("b"), 60));
     CHECK_FALSE(host.set_destination_frame_rate(QStringLiteral("nope"), 60));
 
-    // What the list shows, and what the next launch reads back; one left at 30
-    // is stored as it always was.
+    // What the list shows; one left at 30 is not in its record.
     CHECK(seventhslide::app::destination_rows(host).front().toMap().value(QStringLiteral("frameRate"))
           == 60);
-    const auto records = host.destination_records();
-    CHECK(records.at(0).value("frame_rate", 0) == 60);
-    CHECK_FALSE(records.at(3).contains("frame_rate"));
-    OutputWindowHost reloaded;
-    reloaded.replace_destinations(records);
-    CHECK(reloaded.registry().find(QStringLiteral("n"))->frame_rate == 60);
-    CHECK(reloaded.registry().find(QStringLiteral("d"))->frame_rate == 47.123);
+    CHECK_FALSE(host.destination_records().at(3).contains("frame_rate"));
 }
 
 TEST_CASE("Sources follow the destinations that are running", "[render][window][destinations][frame-rate]")
