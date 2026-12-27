@@ -73,9 +73,7 @@ bool TimerRepository::update(const model::Timer& timer)
 
 bool TimerRepository::remove(std::int64_t id)
 {
-    auto q = exec(db_, QStringLiteral("DELETE FROM timers WHERE id = ?"),
-                  {sql_id(id)}, "delete timer");
-    return q.numRowsAffected() > 0;
+    return delete_row(db_, "timers", id, "delete timer");
 }
 
 void TimerRepository::reorder(std::optional<std::int64_t> service_id,

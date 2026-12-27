@@ -6,7 +6,7 @@ for each row of a loop is prepared once (``prepare``) and run with each row's
 values (``exec`` on the prepared query). This fails on a call that prepares a
 statement inside the body of a ``for``, ``while`` or ``do`` loop in
 src/core/db: ``prepare(``, ``prepare_forward_only(``, the one-statement
-``exec(db, ...)``, and ``next_order(`` (``NextOrder`` is prepared once).
+``exec(db, ...)``, ``delete_row(`` and ``next_order(``.
 
 A loop over a list of tables named for them (``k_item_data_tables``) runs a
 different statement for each and is not one. Nor is a loop over a few tables
@@ -24,12 +24,10 @@ import sys
 from _check import arguments, blank, closing, problem_at, report, source_files, unused
 
 LOOP = re.compile(r"\b(?:for|while)\s*\(|\bdo\s*\{")
-CALL = re.compile(r"\b(?:prepare|prepare_forward_only|next_order)\s*\(|\bexec\s*\(\s*\*?(?:db_?|database)\b\s*[,)]")
+CALL = re.compile(r"\b(?:prepare|prepare_forward_only|delete_row|next_order)\s*\(|\bexec\s*\(\s*\*?(?:db_?|database)\b\s*[,)]")
 
 # "<file>: <what>" for each call allowed in a loop, and why.
 ALLOWED = {
-    'src/core/db/list_order.cpp: "list orders"':
-        "insert_order reads the list again once, after spacing it out",
     'src/core/db/signage_repository.cpp: "forget a signage machine"':
         "one statement for each of the machine's tables",
     'src/core/db/signage_repository.cpp: "remove a machine\'s destination"':

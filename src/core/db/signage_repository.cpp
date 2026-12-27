@@ -177,9 +177,7 @@ std::optional<model::SignageProgram> SignageRepository::program_settings(std::in
 
 bool SignageRepository::delete_program(std::int64_t id)
 {
-    auto q = exec(db_, QStringLiteral("DELETE FROM signage_programs WHERE id = ?"),
-                  {sql_id(id)}, "delete a program");
-    return q.numRowsAffected() > 0;
+    return delete_row(db_, "signage_programs", id, "delete a program");
 }
 
 void SignageRepository::set_column(std::int64_t id, const char* column, const QVariant& value)
@@ -375,9 +373,7 @@ model::SignageEntry SignageRepository::insert_entry(std::int64_t program_id,
 
 bool SignageRepository::remove_entry(std::int64_t entry_id)
 {
-    auto q = exec(db_, QStringLiteral("DELETE FROM signage_entries WHERE id = ?"),
-                  {sql_id(entry_id)}, "remove an entry");
-    return q.numRowsAffected() > 0;
+    return delete_row(db_, "signage_entries", entry_id, "remove an entry");
 }
 
 void SignageRepository::reorder_entries(std::int64_t program_id,

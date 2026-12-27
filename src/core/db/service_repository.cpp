@@ -187,9 +187,7 @@ void ServiceRepository::set_service_audio_fades(std::int64_t id, const nlohmann:
 
 bool ServiceRepository::delete_service(std::int64_t id)
 {
-    auto q = exec(db_, QStringLiteral("DELETE FROM services WHERE id = ?"),
-                  {sql_id(id)}, "delete service");
-    return q.numRowsAffected() > 0;
+    return delete_row(db_, "services", id, "delete service");
 }
 
 std::optional<model::Service> ServiceRepository::get_service(std::int64_t id)
