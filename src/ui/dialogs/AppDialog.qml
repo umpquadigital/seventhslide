@@ -42,7 +42,6 @@ Item {
     default property alias body: bodyCol.data
 
     signal accepted()
-    /// The second way to accept (``otherLabel``).
     signal otherChosen()
     signal closed()
 

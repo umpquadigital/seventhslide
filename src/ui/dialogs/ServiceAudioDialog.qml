@@ -11,13 +11,10 @@ AppDialog {
 
     required property ServiceAudioState fades
 
-    /// The output edited.
     property string outputId: ""
     /// As typed (js/Fades.js): each "" to follow the output's own.
     property var typed: Fades.typed(null)
 
-    /// Open on output ``outputId`` (named ``outputName``), with what the
-    /// service sets there now.
     function openFor(outputId, outputName) {
         root.outputId = outputId
         root.title = qsTr("Audio on %1").arg(outputName)

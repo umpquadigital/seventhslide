@@ -23,12 +23,10 @@ QtObject {
         state.loaded = JSON.stringify(state.fadesSet())
     }
 
-    /// Output ``outputId``'s fields, all of them, as typed.
     function setFades(outputId, typed) {
         state.draft = Object.assign({}, state.draft, { [outputId]: typed })
     }
 
-    /// Whether output ``outputId``'s fields set anything of their own.
     function adjusted(outputId) {
         return !!state.fadesSet()[outputId]
     }

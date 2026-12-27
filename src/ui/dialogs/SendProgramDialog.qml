@@ -122,7 +122,6 @@ AppDialog {
                    + "in Settings › Signage, with Edit.")
     }
 
-    // The live sources the machine shows with a device of its own.
     GroupHeading {
         Layout.fillWidth: true
         visible: root.plan.sources.length > 0

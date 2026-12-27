@@ -15,9 +15,7 @@ ModalWindow {
     property string outputName: ""
     property string kind: "song" // one of show.themes.kinds
     property string selectedId: ""
-    /// The tiles that lead the gallery for no theme of its own, each
-    /// ``{id, icon, caption}`` (ThemeGalleryView.inheritTiles): what a pick
-    /// of one hands back, the glyph in its frame and its name.
+    /// The gallery's ``inheritTiles`` (ThemeGalleryView).
     property var inheritTiles: []
     property int galleryRevision: 0
     property var defaults: ({})

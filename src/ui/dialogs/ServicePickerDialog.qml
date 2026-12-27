@@ -55,8 +55,6 @@ ModalWindow {
         }
     }
 
-    /// Back from Service or Program Settings, the keys are this window's
-    /// again, and the thumbnails show what it changed.
     function settingsClosed() {
         root.showing += 1
         if (root.open)
@@ -69,7 +67,6 @@ ModalWindow {
         return root.session.library.serviceItemCount(id)
     }
 
-    /// Open on ``page``: "services" or "signage".
     function showPage(page) {
         root.page = page === "signage" ? "signage" : "services"
         services.reset()
@@ -145,7 +142,6 @@ ModalWindow {
                 text: qsTr("Every service in this library, past and upcoming, ready to open, plan or organize.")
             }
 
-            // The search, Settings, Delete, Import and New, over the well.
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
@@ -260,7 +256,6 @@ ModalWindow {
                             onClicked: services.select(serviceRow.serviceId)
                             onDoubleClicked: services.openService(serviceRow.serviceId)
 
-                            // Its first slide, or a glyph for no slide to show.
                             TableThumbCell {
                                 url: root.session.serviceThumbs.thumbUrl(serviceRow.serviceId, root.showing)
                                 thumbW: root.thumbW
@@ -295,7 +290,6 @@ ModalWindow {
         }
     }
 
-    // The tags, from the search field's tag button.
     TagFilterMenu {
         id: tagMenu
         objectName: "serviceTagMenu"
@@ -341,7 +335,6 @@ ModalWindow {
         }
     }
 
-    /// Open what is picked on the page shown, as Open does.
     function openSelected() {
         if (root.page !== "signage")
             services.openSelected()

@@ -173,7 +173,6 @@ AppDialog {
         }
     }
 
-    // A page larger than 4K is drawn, at a price.
     NoteText {
         objectName: "webPageHeavy"
         visible: root.sizeHeavy

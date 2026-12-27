@@ -14,7 +14,6 @@ QtObject {
     id: editor
 
     required property ShowConsole show
-    /// The picker a slot opens.
     required property ThemePickerDialog picker
     /// Whose map it is: "service", or a content kind ("song" for a song's
     /// theme chips). It decides the slots.
@@ -40,7 +39,6 @@ QtObject {
     readonly property var slotGroups: editor.show
                                       ? editor.show.themes.pickSlots(editor.scope) : []
 
-    /// A slot changed the map.
     signal edited()
 
     property string _pickerOutputId: ""
@@ -83,8 +81,8 @@ QtObject {
     /// there is none by that id.
     function themeRow(outputName, kind, themeId) {
         const id = String(themeId || "")
-        // libraryRevision is read as a value, so renames, replacements and
-        // deletions are followed.
+        // libraryRevision is read so that a theme renamed, replaced or deleted
+        // is followed.
         if (!id.length || !editor.show || editor.show.themes.libraryRevision < 0)
             return null
         const row = editor.show.themes.themeRow(outputName, kind, id)

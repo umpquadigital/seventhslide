@@ -20,13 +20,11 @@ QtObject {
     /// a date (a field left empty, February 30).
     readonly property var draftDate: DateText.dateOf(state.draftDateParts.D, state.draftDateParts.M,
                                                      state.draftDateParts.Y)
-    /// Whether any of the date's fields has something in it.
     readonly property bool dateTyped: Object.values(state.draftDateParts).join("").trim().length > 0
     /// The time as typed: "7:30 PM", "1930"...
     property string draftTimeText: ""
     property var draftTags: []
 
-    /// Start again from ``details`` (serviceDetails).
     function load(details) {
         state.saved = details
         state.draftName = details.name

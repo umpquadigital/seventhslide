@@ -9,7 +9,6 @@ import SeventhSlide
 Item {
     id: cell
 
-    /// The picture; "" for none.
     property string url: ""
     property int thumbW: 64
     property int thumbH: 36

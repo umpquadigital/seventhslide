@@ -12,7 +12,6 @@ Rectangle {
     required property string outputName
     /// The output's glyph (Output window > General).
     required property string outputIcon
-    /// What sits beside the last row's one slot; none for nothing.
     property Component beside: null
     readonly property bool headed: block.map.slotGroups.length > 1
     /// The width of one slot, two to a row.
@@ -30,7 +29,6 @@ Rectangle {
         width: parent.width - 24
         spacing: 10
 
-        // Its icon, tiled as the Outputs settings show it, and its name.
         Row {
             width: parent.width
             spacing: 8

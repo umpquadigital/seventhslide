@@ -105,18 +105,15 @@ ModalWindow {
         root.close()
     }
 
-    /// General's drafts: the title, date, time and tags, kept on Save.
     ServiceGeneralState {
         id: general
         session: root.session
     }
 
-    /// Themes' audio fades, each output's, kept on Save.
     ServiceAudioState {
         id: audio
     }
 
-    /// The service's own timers, kept on Save.
     ServiceTimersState {
         id: ownTimers
         session: root.session
@@ -160,7 +157,6 @@ ModalWindow {
             dialog: general
         }
 
-        // The other pages are made the first time they show, and kept.
         LazyPage {
             objectName: "serviceThemesPage"
             shown: root.tab === "themes"
@@ -181,9 +177,6 @@ ModalWindow {
                     hint: qsTr("Add one in Settings › Outputs.")
                 }
 
-                // One block per screen: its icon and name, then a text theme and a
-                // background for songs and for Bible, and a text theme for media
-                // with the audio fades beside it.
                 Repeater {
                     id: themeOutRepeater
                     model: root.libraryShow.outputs
