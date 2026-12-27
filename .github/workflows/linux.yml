@@ -193,7 +193,9 @@ jobs:
         run: cmake --build build --parallel --target autogen seventhslide_wayland_protocols
 
       - name: clang-tidy
-        run: python3 tools/clang_tidy.py
+        run: >-
+          run-clang-tidy-20 -p build -quiet
+          -header-filter="^$PWD/(src|tests)/" "^$PWD/(src|tests)/"
 
   # Qt WebEngine's renderer, which the jobs above build without: its Qt
   # modules are large, so only this job installs them. It builds the app and
@@ -232,7 +234,8 @@ jobs:
 
       - name: clang-tidy
         run: >-
-          python3 tools/clang_tidy.py src/app/webengine_renderer.cpp src/app/main.cpp
+          clang-tidy-20 -p build --quiet --header-filter="^$PWD/(src|tests)/"
+          src/app/webengine_renderer.cpp src/app/main.cpp
           tests/test_main.cpp tests/test_webengine.cpp
 
       # On a virtual display (Xvfb): Qt's offscreen platform has no OpenGL,
