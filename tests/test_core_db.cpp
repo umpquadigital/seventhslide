@@ -82,6 +82,16 @@ TEST_CASE("Transaction commits once and nests with savepoints", "[db][core][tx]"
     REQUIRE(db.transaction_depth() == 0);
     REQUIRE(rows() == 2);
     REQUIRE(db.query_int("SELECT COUNT(*) FROM t WHERE n = 4", -1) == 0);
+
+    // An inner one committed still goes when the outer is dropped.
+    {
+        seventhslide::db::Transaction outer(db);
+        seventhslide::db::Transaction inner(db);
+        db.exec("INSERT INTO t (n) VALUES (5)");
+        inner.commit();
+        REQUIRE(rows() == 3);
+    }
+    REQUIRE(rows() == 2);
 }
 
 TEST_CASE("SongRepository CRUD round-trip", "[db][core][songs]")
