@@ -48,10 +48,10 @@ QtObject {
 
     /// Whether Tab reaches ``item``: one in the modal on top or, with none
     /// open, in a window not worked live. (A menu is over the modal, not in
-    /// it, and moves the keys among its rows itself.) A list's row that says
-    /// ``tabPasses`` is passed over, with all in it (WellList). One that has
-    /// the keys stays a stop until they leave it: Qt will not take it out
-    /// before.
+    /// it, and moves the keys among its rows itself.) A list's row is
+    /// passed over, with all in it, while its ``rowKeys`` say ``passed``
+    /// (WellList). One that has the keys stays a stop until they leave it: Qt
+    /// will not take it out before.
     function tabReaches(item) {
         if (item.activeFocus)
             return true
@@ -59,7 +59,7 @@ QtObject {
             return false
         let at = item
         while (at && at !== top) {
-            if (at.tabPasses === true)
+            if (at.rowKeys?.passed === true)
                 return false
             at = at.parent
         }

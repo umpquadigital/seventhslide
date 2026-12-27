@@ -8,7 +8,7 @@ import SeventhSlide
 //
 // It holds the keys, never the row: a ListView gives its first row the focus
 // itself whenever its model is replaced, which nobody at the keyboard asked for.
-// The row says ``rowKeys`` and ``tabPasses`` (PickRow).
+// The row says ``rowKeys`` (PickRow).
 Item {
     id: keys
 

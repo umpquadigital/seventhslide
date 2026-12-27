@@ -104,9 +104,9 @@ ColumnLayout {
                                                                        : Style.textSoft
 
                     title: String(buildRow.modelData.name)
-                    accessibleName: [buildRow.title, buildRow.effect,
-                                     buildRow.step > 0 ? qsTr("click %1").arg(buildRow.step)
-                                                       : qsTr("before the first click")].join(", ")
+                    rowLabel: [buildRow.title, buildRow.effect,
+                               buildRow.step > 0 ? qsTr("click %1").arg(buildRow.step)
+                                                 : qsTr("before the first click")].join(", ")
                     selected: buildPane.isPicked(buildRow.modelData)
                     draggable: true
                     lifted: buildPane.drag.active && buildPane.drag.from === buildRow.index

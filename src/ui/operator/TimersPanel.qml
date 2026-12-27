@@ -105,7 +105,6 @@ Rectangle {
                     required property bool worked
 
                     objectName: "timerRow"
-                    accessibleName: row.name
                     selected: root.picked.uid === row.uid
                     onClicked: root.shownList.pick(row.uid)
                     onDoubleClicked: root.timers.startOrPause(row.uid)
