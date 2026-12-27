@@ -70,72 +70,38 @@ std::int64_t text_tile(SessionFacade& facade, int w, int h, std::string text)
 
 }  // namespace
 
-TEST_CASE("A preview painted off the GUI thread matches one painted on it", "[app][previews]")
+TEST_CASE("A Freeform editor slide painted off the GUI thread matches one painted on it",
+          "[app][previews]")
 {
     MemoryFacade facade;
-    facade.library_show().live()->play_song(demo_song());
     const QSize size(320, 180);
 
-    SECTION("an output preview")
-    {
-        const QString out = first_output_id(facade);
-        const QImage here =
-            finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(out, size));
-        REQUIRE(here.size() == size);
-        const auto job = facade.library_show().outputPreviews()->prepare_output_preview(out, size);
-        REQUIRE(job.still.has_value());  // the paint is left to the worker
-        CHECK(finish_elsewhere(job) == here);
-    }
-
-    SECTION("a theme preview")
-    {
-        const QString url = text_theme_url(facade, QStringLiteral("Main"));
-        // Both prepared before either is painted, so neither is a cache hit.
-        const auto mine = facade.library_show().themes()->prepare_preview(url, size);
-        const auto theirs = facade.library_show().themes()->prepare_preview(url, size);
-        // The layout, too, is left to the worker.
-        REQUIRE(mine.lay_out);
-        REQUIRE_FALSE(mine.still.has_value());
-        REQUIRE(theirs.lay_out);
-        const QImage here = finish_preview(mine);
-        REQUIRE_FALSE(here.isNull());
-        CHECK(finish_elsewhere(theirs) == here);
-        // Painted, it is kept: the next ask is a hit with nothing to paint.
-        const auto again = facade.library_show().themes()->prepare_preview(url, size);
-        CHECK_FALSE(again.still.has_value());
-        CHECK_FALSE(again.lay_out);
-        CHECK(again.image == here);
-    }
-
-    SECTION("a Freeform editor slide")
-    {
-        const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Untitled"));
-        auto* edit = facade.slideEdit();
-        REQUIRE(edit->openFreeform(id));
-        REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
-        REQUIRE(edit->objects()
-                    ->setText(edit->objects()->selection().value(QStringLiteral("id")).toString(),
-                              QStringLiteral("Hello"), false, false, false)
-                    .isEmpty());
-        const auto slide = edit->slides()->currentId();
-        // Laid out where it is finished, not on the window's thread, from
-        // the document as it was when it was asked for.
-        const auto before = edit->slides()->prepare_preview({}, size, slide);
-        CHECK_FALSE(before.still.has_value());
-        REQUIRE(before.lay_out);
-        REQUIRE(edit->objects()
-                    ->setText(edit->objects()->selection().value(QStringLiteral("id")).toString(),
-                              QStringLiteral("Goodbye"), false, false, false)
-                    .isEmpty());
-        const QImage there = finish_elsewhere(edit->slides()->prepare_preview({}, size, slide));
-        const QImage here = finish_preview(edit->slides()->prepare_preview({}, size, slide));
-        REQUIRE_FALSE(here.isNull());
-        CHECK(there == here);
-        const QImage was = finish_elsewhere(before);
-        REQUIRE_FALSE(was.isNull());
-        CHECK(was != here);
-        edit->cancel();
-    }
+    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Untitled"));
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openFreeform(id));
+    REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
+    REQUIRE(edit->objects()
+                ->setText(edit->objects()->selection().value(QStringLiteral("id")).toString(),
+                          QStringLiteral("Hello"), false, false, false)
+                .isEmpty());
+    const auto slide = edit->slides()->currentId();
+    // Laid out where it is finished, not on the window's thread, from
+    // the document as it was when it was asked for.
+    const auto before = edit->slides()->prepare_preview({}, size, slide);
+    CHECK_FALSE(before.still.has_value());
+    REQUIRE(before.lay_out);
+    REQUIRE(edit->objects()
+                ->setText(edit->objects()->selection().value(QStringLiteral("id")).toString(),
+                          QStringLiteral("Goodbye"), false, false, false)
+                .isEmpty());
+    const QImage there = finish_elsewhere(edit->slides()->prepare_preview({}, size, slide));
+    const QImage here = finish_preview(edit->slides()->prepare_preview({}, size, slide));
+    REQUIRE_FALSE(here.isNull());
+    CHECK(there == here);
+    const QImage was = finish_elsewhere(before);
+    REQUIRE_FALSE(was.isNull());
+    CHECK(was != here);
+    edit->cancel();
 }
 
 // An edit renews the build that Play and the thumbnails both draw from.
@@ -178,7 +144,7 @@ TEST_CASE("A live library image paints off the GUI thread as it does on it", "[a
     const auto job = facade.library_show().outputPreviews()->prepare_output_preview(out, size);
     REQUIRE(job.still.has_value());
     const QImage there = finish_elsewhere(job);
-    REQUIRE_FALSE(there.isNull());
+    REQUIRE(there.size() == size);
     CHECK(QColor(there.pixel(size.width() / 2, size.height() / 2)).green() > 150);
     CHECK(there
           == finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(out, size)));
@@ -302,16 +268,14 @@ namespace {
 // picture without anything being laid out or painted.
 TEST_CASE("A theme thumb painted once comes back from the disk", "[app][previews]")
 {
-    seventhslide::test::TempDir tmp;
-    MemoryFacade facade;
-    facade.set_media_root(tmp.path);
+    MediaFacade facade;
     const QString url = text_theme_url(facade, QStringLiteral("Main"));
     const QSize size(200, 113);
 
     const QImage painted = finish_elsewhere(facade.library_show().themes()->prepare_preview(url, size));
     REQUIRE_FALSE(painted.isNull());
     CHECK(painted.size() == size);
-    CHECK(stored_theme_thumbs(tmp.path) == 1);
+    CHECK(stored_theme_thumbs(facade.media_root()) == 1);
 
     // Finishes the job for ``size``; says whether it had to paint.
     const auto painted_for = [&](const QSize& ask) {
@@ -334,7 +298,7 @@ TEST_CASE("A theme thumb painted once comes back from the disk", "[app][previews
     // A gallery resized within the tier needs nothing painted, or stored.
     CHECK_FALSE(painted_for(QSize(240, 135)));
     CHECK_FALSE(painted_for(QSize(251, 141)));
-    CHECK(stored_theme_thumbs(tmp.path) == 1);
+    CHECK(stored_theme_thumbs(facade.media_root()) == 1);
 
     // An edit makes another thumb; the old one is not served.
     const auto listed = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"))
@@ -350,19 +314,17 @@ TEST_CASE("A theme thumb painted once comes back from the disk", "[app][previews
                          theme.value(QStringLiteral("name")).toString(), seventhslide::app::to_json(QVariant(style)), QString())
                 .isEmpty());
     CHECK(painted_for(size));
-    CHECK(stored_theme_thumbs(tmp.path) == 2);
+    CHECK(stored_theme_thumbs(facade.media_root()) == 2);
 
     // Larger than any tier, it is painted each time and never stored.
     CHECK(painted_for(QSize(960, 540)));
     CHECK(painted_for(QSize(960, 540)));
-    CHECK(stored_theme_thumbs(tmp.path) == 2);
+    CHECK(stored_theme_thumbs(facade.media_root()) == 2);
 }
 
 TEST_CASE("Gallery thumbs are made ahead of being asked for", "[app][previews]")
 {
-    seventhslide::test::TempDir tmp;
-    MemoryFacade facade;
-    facade.set_media_root(tmp.path);
+    MediaFacade facade;
     auto& themes = *facade.library_show().themes();
     const auto main = QStringLiteral("Main");
     const auto song = QStringLiteral("song");
@@ -389,7 +351,7 @@ TEST_CASE("Gallery thumbs are made ahead of being asked for", "[app][previews]")
     CHECK_FALSE(ready());
     REQUIRE(QTest::qWaitFor([&] { return !themes.warming(); }, 30000));
     CHECK(ready());
-    CHECK(stored_theme_thumbs(tmp.path) == in_all);
+    CHECK(stored_theme_thumbs(facade.media_root()) == in_all);
 
     // A change makes them again.
     themes.library_changed();
@@ -429,9 +391,7 @@ TEST_CASE("A theme thumb looks the same painted as read back from the disk", "[a
     // At a size it is kept at, and at one it is kept larger than.
     for (const QSize size : {QSize(320, 180), QSize(200, 113)}) {
         CAPTURE(size.width());
-        seventhslide::test::TempDir tmp;
-        MemoryFacade facade;
-        facade.set_media_root(tmp.path);
+        MediaFacade facade;
         auto& themes = *facade.library_show().themes();
         const QString url = text_theme_url(facade, QStringLiteral("Main"));
 
@@ -443,8 +403,13 @@ TEST_CASE("A theme thumb looks the same painted as read back from the disk", "[a
         const QImage first = finish_elsewhere(first_job);
         const QImage second = finish_elsewhere(second_job);
         REQUIRE_FALSE(first.isNull());
-        CHECK(stored_theme_thumbs(tmp.path) == 1);
+        CHECK(stored_theme_thumbs(facade.media_root()) == 1);
         CHECK(second == first);
+        // Painted, it is kept in memory: the next ask has nothing to paint.
+        const auto again = themes.prepare_preview(url, size);
+        CHECK_FALSE(again.still.has_value());
+        CHECK_FALSE(again.lay_out);
+        CHECK(again.image == first);
         // And the next time, from the disk alone.
         themes.clear_previews();
         CHECK(finish_elsewhere(themes.prepare_preview(url, size)) == first);
@@ -455,10 +420,8 @@ TEST_CASE("A theme thumb looks the same painted as read back from the disk", "[a
 // has gone stale: the shared cache knows a picture only by its URL.
 TEST_CASE("A stored theme thumb shows the picture as it is now", "[app][previews]")
 {
-    seventhslide::test::TempDir tmp;
-    MemoryFacade facade;
-    facade.set_media_root(tmp.path);
-    const auto folder = tmp.path / "theme_backgrounds";
+    MediaFacade facade;
+    const auto folder = facade.media_root() / "theme_backgrounds";
     const auto created = facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("bg"),
                                                  QStringLiteral("Pictured"));
     const auto id = created.value(QStringLiteral("id")).toString();
@@ -497,8 +460,8 @@ TEST_CASE("A stored theme thumb shows the picture as it is now", "[app][previews
         shared_decode_of(url);
         CHECK(centre().red() > 150);
 
-        const auto file = tmp.path / std::filesystem::path(url.toStdString()).relative_path()
-                                         .lexically_relative("static");
+        const auto file = facade.media_root()
+                          / std::filesystem::path(url.toStdString()).relative_path().lexically_relative("static");
         save_picture(file, {128, 128}, QColor(30, 30, 220));
         const QColor now = centre();
         CHECK(now.blue() > 150);
