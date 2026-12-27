@@ -743,10 +743,10 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     CHECK(screen.value(QStringLiteral("screenLabel")) == QStringLiteral("Lobby TV"));
     CHECK(seventhslide::test::visible_text_under(card_item, QStringLiteral("Lobby TV")) != nullptr);
     CHECK(seventhslide::test::visible_text_under(card_item, QStringLiteral("Ignore Live")) == nullptr);
-    CHECK_FALSE(call(dests, "setDestinationScreen", screen.value(QStringLiteral("id")), QStringLiteral("serial:X"))
-                    .toBool());
-    CHECK(call(dests, "setDestinationSoundDevice", screen.value(QStringLiteral("id")), QStringLiteral("hdmi-0"))
-              .toBool());
+    auto* editor = need(dests->property("editor").value<seventhslide::app::DestinationEditor*>());
+    const QString screen_id = screen.value(QStringLiteral("id")).toString();
+    CHECK_FALSE(editor->setScreen(screen_id, QStringLiteral("serial:X")).isEmpty());
+    CHECK(editor->setSoundDevice(screen_id, QStringLiteral("hdmi-0")).isEmpty());
     CHECK(repo.load_machine_destinations("lobby").front().value("audio_device", std::string()) == "hdmi-0");
     // Its size is a height alone: whichever output drives it gives the shape.
     const auto sizes = call(dests, "destSizeChoices", call(dests, "selectedDestination")).toList();
@@ -754,7 +754,7 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     CHECK(sizes[0].toMap().value(QStringLiteral("label")) == QStringLiteral("Match output"));
     CHECK(sizes[1].toMap().value(QStringLiteral("label")) == QStringLiteral("2160p"));
     CHECK(sizes[1].toMap().value(QStringLiteral("note")).toString().isEmpty());
-    call(dests, "setDestinationSize", screen.value(QStringLiteral("id")), 720);
+    call(dests, "setDestinationSize", screen_id, 720);
     CHECK(repo.load_machine_destinations("lobby").front().value("max_height", 0) == 720);
     CHECK(call(dests, "destSizeChoice", call(dests, "selectedDestination")).toInt() == 720);
     // A passphrase its stream cannot have keeps the window open, on its page.
@@ -790,7 +790,7 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     switch_in_list();
     CHECK(stream().at("enabled").get<bool>());
     CHECK(stream().at("stream").at("passphrase") == "a long passphrase");
-    call(dests, "removeDestination", dests->property("selectedDestId"));
+    CHECK(editor->remove(dests->property("selectedDestId").toString()).isEmpty());
     call(card, "close");
     QTest::qWait(20);
     CHECK_FALSE(card->property("open").toBool());

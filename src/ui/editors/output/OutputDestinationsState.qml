@@ -22,10 +22,10 @@ QtObject {
     readonly property bool local: !!state.editor && state.editor.local
     /// The table is on screen: the list follows its editor while it is.
     property bool shown: false
-    /// A setter's change is with the editor (``edit``): the ``changed`` the
-    /// editor sends meanwhile is answered by the setter's own reload.
+    /// ``change`` is running: it reloads the list itself, so the editor's
+    /// ``changed`` does not.
     property bool editing: false
-    /// The editor said it changed during the last ``edit``, while shown.
+    /// The editor said it changed during the last ``change``, while shown.
     property bool changedWhileEditing: false
     /// The output's canvas in pixels (as General has it, saved or not): the
     /// size a destination matches, or scales down from. Not used for a
@@ -101,7 +101,7 @@ QtObject {
         // asks the sound system, and this runs after every change; a
         // machine's as it says it has them now.
         const shown = state.selectedDestination()
-        if (state.destHasSoundDevice(shown) && (!state.local || state.soundDevices.length === 0))
+        if (shown?.sound && (!state.local || state.soundDevices.length === 0))
             state.loadSoundDevices()
         state.loadStreamCodecs()
     }
@@ -132,24 +132,7 @@ QtObject {
     /// The selected destination's sound devices, when it has a device.
     function loadSoundDevices() {
         const dest = state.selectedDestination()
-        state.soundDevices = state.editor && state.destHasSoundDevice(dest)
-                             ? state.editor.soundDevices(dest.id) : []
-    }
-
-    /// ``dest``'s sound plays on a device of its own (a display's or
-    /// window's, or a sound device's), rather than sent with its picture.
-    function destHasSoundDevice(dest) {
-        return !!dest && (dest.type === "display" || dest.type === "window" || dest.type === "audio")
-    }
-
-    /// A device picked from the sound menu, for any destination with one.
-    function setDestinationSoundDevice(id, key) {
-        return state.tryChange(id, () => state.editor.setSoundDevice(id, key))
-    }
-
-    /// Change ``id``'s channels, mono or delay (its row's ``sound`` names).
-    function setDestinationSoundLayout(id, changes) {
-        state.change(id, () => state.editor.setSoundLayout(id, changes))
+        state.soundDevices = state.editor && dest?.sound ? state.editor.soundDevices(dest.id) : []
     }
 
     function selectedDestination() {
@@ -188,129 +171,39 @@ QtObject {
             state.destTypes = next
     }
 
-    /// The types the "add destination" menu offers, in its order: those
-    /// this system can have at all (no virtual camera off Linux).
-    function destAddChoices() {
-        return state.destTypes.filter(t => t.built)
-    }
-
-    /// Run ``change()``, an editor call that changes a destination, with
-    /// ``editing`` set; return what it returns.
-    function edit(change) {
+    /// Make one change by ``call``, an editor call that returns why it was
+    /// refused, or "". Whether it was taken. The list reloads once it was, or
+    /// when the host changed all the same (a card that could not start is
+    /// switched off).
+    function change(call) {
+        let refusal = ""
         state.changedWhileEditing = false
         state.editing = true
         try {
-            return change()
+            refusal = call()
         } finally {
             state.editing = false
         }
-    }
-
-    /// The list again after a change that may have been refused (``err``):
-    /// when it was taken, or when the host changed all the same.
-    function reloadIfChanged(err) {
-        if (!err.length || state.changedWhileEditing)
+        state.reported(refusal)
+        if (!refusal.length || state.changedWhileEditing)
             state.reloadList()
+        return !refusal.length
     }
 
     function addDestination(type) {
         if (!state.editor || !state.destTypeAvailable(type))
             return
-        const result = state.edit(() => state.editor.add(state.outputId, type))
-        if (result.error) {
-            state.reported(result.error)
-            state.reloadIfChanged(result.error)
-            return
-        }
-        state.reported("")
-        state.selectedDestId = result.id
-        state.reloadList()
-    }
-
-    // --- Changing a destination ---
-    // Each setter sends one change (``edit``) and shows its result (an empty
-    // result clears the last error); an accepted change reloads the list
-    // (not the devices) once, so the inspector matches the host.
-    // tests/test_ui_destinations.cpp pins each.
-    //   - A target picked from a menu (screen, camera, Blackmagic device or
-    //     mode, sound device) says whether it was taken, and the menu closes
-    //     once it was. A refusal leaves it open, with the reason shown, to
-    //     pick another; nothing reloads unless the host changed all the same
-    //     (a destination that could not start is switched off).
-    //   - A refused rename, move or remove also reloads only when the host
-    //     changed, so the field keeps what was typed.
-    //   - Enabled, NDI name, alpha, audio and format reload either way.
-    // An accepted remove also drops the selection.
-
-    /// Make change ``call`` to destination ``id``; the list reloads either way.
-    function change(id, call) {
-        if (!state.editor || !id)
-            return
-        state.reported(state.edit(call))
-        state.reloadList()
-    }
-
-    /// Make change ``call`` to destination ``id``: whether it was taken. The
-    /// list reloads only when the host changed.
-    function tryChange(id, call) {
-        if (!state.editor || !id)
-            return false
-        const err = state.edit(call)
-        state.reported(err)
-        state.reloadIfChanged(err)
-        return !err.length
-    }
-
-    function removeDestination(id) {
-        if (!state.editor || !id)
-            return
-        const err = state.edit(() => state.editor.remove(id))
-        state.reported(err)
-        if (!err.length && state.selectedDestId === id)
-            state.selectedDestId = ""
-        state.reloadIfChanged(err)
+        state.change(() => {
+            const added = state.editor.add(state.outputId, type)
+            if (!added.error)
+                state.selectedDestId = added.id
+            return added.error || ""
+        })
     }
 
     /// The position of destination ``id`` in the list, or -1.
     function destinationIndex(id) {
         return state.destinations.findIndex(function (d) { return d.id === id })
-    }
-
-    function moveDestination(id, step) {
-        state.tryChange(id, () => state.editor.move(id, step))
-    }
-
-    function setDestinationName(id, name) {
-        state.tryChange(id, () => state.editor.setName(id, name))
-    }
-
-    function setDestinationEnabled(id, enabled) {
-        state.change(id, () => state.editor.setEnabled(id, enabled))
-    }
-
-    function setDestinationIgnoreLive(id, ignore) {
-        state.change(id, () => state.editor.setIgnoreLive(id, ignore))
-    }
-
-    function setDestinationKeepAspect(id, keep) {
-        state.change(id, () => state.editor.setKeepAspect(id, keep))
-    }
-
-    function setDestinationNdiName(id, name) {
-        state.change(id, () => state.editor.setNdiName(id, name))
-    }
-
-    function setDestinationAlpha(id, on) {
-        state.change(id, () => state.editor.setAlpha(id, on))
-    }
-
-    /// Blackmagic keying: "off", "external" or "internal".
-    function setDestinationBmdKeying(id, keying) {
-        state.change(id, () => state.editor.setBmdKeying(id, keying))
-    }
-
-    function setDestinationPremultiplied(id, on) {
-        state.change(id, () => state.editor.setPremultiplied(id, on))
     }
 
     /// This computer's NDI transport, a session.ndiTransport key: every NDI
@@ -320,26 +213,6 @@ QtObject {
             state.reported(state.session.setNdiTransport(transport))
     }
 
-    function setDestinationAudio(id, on) {
-        state.change(id, () => state.editor.setAudio(id, on))
-    }
-
-    function setDestinationScreen(id, key) {
-        return state.tryChange(id, () => state.editor.setScreen(id, key))
-    }
-
-    function setDestinationBmdDevice(id, key) {
-        return state.tryChange(id, () => state.editor.setBmdDevice(id, key))
-    }
-
-    function setDestinationBmdMode(id, key) {
-        return state.tryChange(id, () => state.editor.setBmdMode(id, key))
-    }
-
-    function setDestinationCamera(id, key) {
-        return state.tryChange(id, () => state.editor.setCamera(id, key))
-    }
-
     // --- A destination's format ---
     // A destination is drawn as the output is, or (not matching it) no
     // taller than a height picked, in the same shape: never larger, as there
@@ -347,11 +220,6 @@ QtObject {
     // alone. Not Blackmagic: its video mode decides its size. The host
     // keeps each destination's (maxHeight, video) and applies it live. Any
     // but a sound device can show just a part of the output (``part``).
-
-    /// The destination can be given a size of its own.
-    function destSizable(dest) {
-        return !!dest && !!dest.sizable
-    }
 
     /// The sizes ``dest`` can be drawn at, largest first ({w, h, label}):
     /// in full, then the usual heights under it in its shape.
@@ -401,7 +269,7 @@ QtObject {
 
     /// Give ``id`` one of ``destSizeChoices``, by its value.
     function setDestinationSize(id, choice) {
-        state.change(id, () => state.editor.setFormat(id, Math.max(0, choice), choice !== -1))
+        state.change(() => state.editor.setFormat(id, Math.max(0, choice), choice !== -1))
     }
 
     /// The Frame rate dropdown: the usual ones, and Custom (-1).
@@ -414,16 +282,6 @@ QtObject {
     /// ``dest`` has a frame rate of its own, not one the dropdown lists.
     function destFrameRateTyped(dest) {
         return !!dest && !!state.editor && !state.editor.frameRates.includes(dest.frameRate)
-    }
-
-    /// Draw ``id`` ``rate`` times a second.
-    function setDestinationFrameRate(id, rate) {
-        state.change(id, () => state.editor.setFrameRate(id, rate))
-    }
-
-    /// Change the part ``id`` shows, by its row's ``part`` names.
-    function setDestinationPart(id, changes) {
-        state.change(id, () => state.editor.setPart(id, changes))
     }
 
     /// The black bars the part ``dest`` shows leaves on its monitor, and the
@@ -442,12 +300,6 @@ QtObject {
     }
 
     // --- An SRT stream ---
-
-    /// Change how SRT destination ``id`` streams: ``changes`` by its row's
-    /// ``stream`` names, and "passphrase".
-    function setDestinationStream(id, changes) {
-        state.change(id, () => state.editor.setStream(id, changes))
-    }
 
     /// The Video dropdown: each codec the editor's computer can encode,
     /// with the kind of encoder it would use where that is known (not a
@@ -501,11 +353,6 @@ QtObject {
             return dest.streamError
         }
         return ""
-    }
-
-    /// The stream is going: its status line reads as good news.
-    function streamStatusOk(dest) {
-        return !!dest && dest.streamState === "sending"
     }
 
     /// A destination menu entry: its name, and the output already using it
@@ -610,12 +457,11 @@ QtObject {
     /// The targets a ``kind`` menu lists (see OutputDestinationMenu), asked
     /// for again as it opens.
     function loadTargets(kind) {
-        if (state.editor)
-            state.editor.refreshDisplays()
-        state.cameras = state.editor ? state.editor.virtualCameras() : []
+        state.editor.refreshDisplays()
+        state.cameras = state.editor.virtualCameras()
         if (kind === "sound")
             state.loadSoundDevices()
-        if (state.editor && (kind === "bmd" || kind === "bmdmode")) {
+        if (kind === "bmd" || kind === "bmdmode") {
             state.bmdDevices = state.editor.blackmagicDevices()
             const d = state.selectedDestination()
             state.bmdModes = d && d.targetKey ? state.editor.blackmagicModes(d.targetKey) : []

@@ -47,7 +47,7 @@ Column {
 
     function change(changes) {
         if (rows.dest)
-            rows.dialog.setDestinationSoundLayout(rows.dest.id, changes)
+            rows.dialog.change(() => rows.dialog.editor.setSoundLayout(rows.dest.id, changes))
     }
 
     SettingRow {

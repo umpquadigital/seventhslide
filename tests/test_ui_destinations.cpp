@@ -1,9 +1,9 @@
 // The output editor's Destinations tab: the pickers that open a target menu,
-// and what each destination setter does with a refusal. Destinations
-// of every kind are put straight into OutputDestinationsState, since only a
-// display can be added on a machine without NDI, Desktop Video, or a virtual
-// camera; the state is told it is not shown so the session does not reload
-// them underneath the test.
+// and what a refused change of a destination does. Destinations of every kind
+// are put straight into OutputDestinationsState, since only a display can be
+// added on a machine without NDI, Desktop Video, or a virtual camera; the state
+// is told it is not shown so the session does not reload them underneath the
+// test.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -23,6 +23,8 @@
 #include <seventhslide/stream/stream_settings.hpp>
 
 #include <QGuiApplication>
+#include <QJSValue>
+#include <QQmlEngine>
 #include <QQuickItem>
 #include <QRectF>
 #include <QSignalSpy>
@@ -114,6 +116,19 @@ struct DestinationsTab {
         QTest::qWait(20);
     }
 
+    /// Change destination ``id`` as the page does, by the editor's ``how``,
+    /// which takes ``args`` after it: whether it was taken.
+    bool change(const char* how, const QString& id, const QVariantList& args = {}) const
+    {
+        auto* engine = need(qmlEngine(dests));
+        const auto change_by = engine->evaluate(
+            QStringLiteral("(dests, how, id, args) => () => dests.editor[how](id, ...args)"));
+        return call(dests, "change",
+                    QVariant::fromValue(change_by.call({engine->newQObject(dests), QString::fromLatin1(how),
+                                                        id, engine->toScriptValue(args)})))
+            .toBool();
+    }
+
     /// Add two displays, named so their rows can be told apart: their ids.
     [[nodiscard]] QStringList add_booth_and_stage() const
     {
@@ -121,7 +136,7 @@ struct DestinationsTab {
         for (const char* name : {"Booth", "Stage"}) {
             call(dests, "addDestination", QStringLiteral("display"));
             ids << text("selectedDestId");
-            call(dests, "setDestinationName", ids.back(), QString::fromLatin1(name));
+            REQUIRE(change("setName", ids.back(), {QString::fromLatin1(name)}));
         }
         REQUIRE_FALSE(ids.contains(QString()));
         QTest::qWait(50);
@@ -390,68 +405,44 @@ TEST_CASE_METHOD(HostedDestinations,
 }
 
 TEST_CASE_METHOD(HostedDestinations,
-                 "Each destination setter reports a refusal and reloads or says it was not taken",
+                 "A refused change of a destination says why and changes nothing",
                  "[ui][output-edit][destinations]")
 {
     // Every call names a destination the session does not have, so each is
-    // refused. A reload swaps the fake list for the session's own.
+    // refused. A reload would swap the fake list for the session's own.
     struct Row {
-        const char* method;
-        QVariant second;
-        bool reloads;
-        bool picks;
+        const char* how;
+        QVariantList args;
     };
     const Row rows[] = {
-        {"setDestinationName", QStringLiteral("X"), false, false},
-        {"setDestinationScreen", QStringLiteral("k"), false, true},
-        {"setDestinationEnabled", true, true, false},
-        {"setDestinationNdiName", QStringLiteral("n"), true, false},
-        {"setDestinationAlpha", true, true, false},
-        {"setDestinationBmdKeying", QStringLiteral("external"), true, false},
-        {"setDestinationPremultiplied", false, true, false},
-        {"setDestinationSize", 720, true, false},
-        {"setDestinationIgnoreLive", true, true, false},
-        {"setDestinationKeepAspect", true, true, false},
-        {"setDestinationAudio", true, true, false},
-        {"setDestinationFrameRate", 25, true, false},
-        {"setDestinationPart", QVariantMap{{QStringLiteral("shows"), QStringLiteral("grid")}}, true, false},
-        {"setDestinationStream", QVariantMap{{QStringLiteral("port"), 9001}}, true, false},
-        // A pick from a menu says it was not taken, so the menu stays open to
-        // pick another.
-        {"setDestinationBmdDevice", QStringLiteral("k"), false, true},
-        {"setDestinationBmdMode", QStringLiteral("k"), false, true},
-        {"setDestinationCamera", QStringLiteral("k"), false, true},
-        {"setDestinationSoundDevice", QStringLiteral("k"), false, true},
-        // A change of channels or delay is read back as the host took it.
-        {"setDestinationSoundLayout", QVariantMap{{QStringLiteral("delayMs"), 40}}, true, false},
+        {"setName", {QStringLiteral("X")}},
+        {"setScreen", {QStringLiteral("k")}},
+        {"setEnabled", {true}},
+        {"setNdiName", {QStringLiteral("n")}},
+        {"setAlpha", {true}},
+        {"setBmdKeying", {QStringLiteral("external")}},
+        {"setPremultiplied", {false}},
+        {"setFormat", {720, true}},
+        {"setIgnoreLive", {true}},
+        {"setKeepAspect", {true}},
+        {"setAudio", {true}},
+        {"setFrameRate", {25}},
+        {"setPart", {QVariantMap{{QStringLiteral("shows"), QStringLiteral("grid")}}}},
+        {"setStream", {QVariantMap{{QStringLiteral("port"), 9001}}}},
+        {"setBmdDevice", {QStringLiteral("k")}},
+        {"setBmdMode", {QStringLiteral("k")}},
+        {"setCamera", {QStringLiteral("k")}},
+        {"setSoundDevice", {QStringLiteral("k")}},
+        {"setSoundLayout", {QVariantMap{{QStringLiteral("delayMs"), 40}}}},
+        {"remove", {}},
     };
     const QVariantList fake_list{fake("display")};
-    const QVariantList fake_devices{QVariantMap{{QStringLiteral("key"), QStringLiteral("k1")},
-                                                {QStringLiteral("label"), QStringLiteral("Fake")}}};
     for (const auto& row : rows) {
-        INFO(row.method);
+        INFO(row.how);
         tab.show(fake_list, QStringLiteral("d1"));
-        REQUIRE(tab.dests->setProperty("cameras", fake_devices));
-        REQUIRE(tab.dests->setProperty("bmdDevices", fake_devices));
-        QVariant taken;
-        CHECK_FALSE(tab.said([&] {
-                           taken = call(tab.dests, row.method, QStringLiteral("nope"), row.second);
-                       }).isEmpty());
-        const bool reloaded = tab.dests->property("destinations").toList() != fake_list;
-        CHECK(reloaded == row.reloads);
-        // Reloaded or not, the devices are not asked for again.
-        CHECK(tab.dests->property("cameras").toList() == fake_devices);
-        CHECK(tab.dests->property("bmdDevices").toList() == fake_devices);
-        if (row.picks) {
-            CHECK(taken.typeId() == QMetaType::Bool);
-            CHECK_FALSE(taken.toBool());
-        }
-    }
-
-    SECTION("a refused remove changes nothing")
-    {
-        tab.show(fake_list, QStringLiteral("d1"));
-        CHECK_FALSE(tab.said([&] { call(tab.dests, "removeDestination", QStringLiteral("nope")); }).isEmpty());
+        bool taken = true;
+        CHECK_FALSE(tab.said([&] { taken = tab.change(row.how, QStringLiteral("nope"), row.args); }).isEmpty());
+        CHECK_FALSE(taken);
         CHECK(tab.dests->property("destinations").toList() == fake_list);
         CHECK(tab.text("selectedDestId") == QStringLiteral("d1"));
     }
@@ -469,12 +460,12 @@ TEST_CASE_METHOD(HostedDestinations,
         QTest::qWait(20);
         click(ui.window(), centre_of(tab.picker("display")));
         REQUIRE(tab.menu_open());
-        CHECK(tab.said([&] { call(tab.dests, "setDestinationName", id, QStringLiteral("Stage")); }).isEmpty());
+        CHECK(tab.said([&] { tab.change("setName", id, {QStringLiteral("Stage")}); }).isEmpty());
         CHECK(tab.menu_open());  // a rename leaves the menu alone
 
         // Removing the destination the menu is open for closes it and drops
         // the selection.
-        CHECK(tab.said([&] { call(tab.dests, "removeDestination", id); }).isEmpty());
+        CHECK(tab.said([&] { tab.change("remove", id); }).isEmpty());
         CHECK_FALSE(tab.menu_open());
         CHECK(tab.text("selectedDestId") != id);
     }
@@ -742,9 +733,9 @@ TEST_CASE_METHOD(HostedDestinations,
     CHECK(tab.text("selectedDestId") == ids[1]);
 
     // Removing the one selected shows the first that is left.
-    call(tab.dests, "removeDestination", ids[1]);
+    CHECK(tab.change("remove", ids[1]));
     CHECK(tab.text("selectedDestId") == ids[0]);
-    call(tab.dests, "removeDestination", ids[0]);
+    CHECK(tab.change("remove", ids[0]));
     CHECK(tab.text("selectedDestId").isEmpty());
 }
 
@@ -795,24 +786,21 @@ TEST_CASE_METHOD(HostedDestinations,
     const QString second = tab.text("selectedDestId");
     REQUIRE(second != first);
 
-    const auto once = [&](const char* method, const QVariant& second_arg, const QString& id) {
-        INFO(method);
+    const auto once = [&](const char* how, const QVariantList& args) {
+        INFO(how);
         reloads.clear();
-        CHECK(tab.said([&] { call(tab.dests, method, id, second_arg); }).isEmpty());
+        CHECK(tab.said([&] { tab.change(how, second, args); }).isEmpty());
         CHECK(reloads.count() == 1);
     };
-    once("setDestinationName", QStringLiteral("Stage"), second);
-    once("setDestinationEnabled", false, second);
-    once("moveDestination", -1, second);
-    once("setDestinationIgnoreLive", true, second);
-
-    reloads.clear();
-    call(tab.dests, "removeDestination", second);
-    CHECK(reloads.count() == 1);
+    once("setName", {QStringLiteral("Stage")});
+    once("setEnabled", {false});
+    once("move", {-1});
+    once("setIgnoreLive", {true});
+    once("remove", {});
 
     // A refusal that changed nothing reloads nothing.
     reloads.clear();
-    call(tab.dests, "setDestinationName", QStringLiteral("nope"), QStringLiteral("X"));
+    CHECK_FALSE(tab.change("setName", QStringLiteral("nope"), {QStringLiteral("X")}));
     CHECK(reloads.count() == 0);
 
     // A pick refused once the host had changed the destination all the same
@@ -820,12 +808,11 @@ TEST_CASE_METHOD(HostedDestinations,
     host.replace_destinations(
         nlohmann::json::array({tab.record("b1", "bmd", {{"enabled", true}, {"ignore_live", true}})}));
     reloads.clear();
-    QVariant taken;
+    bool taken = true;
     CHECK_FALSE(tab.said([&] {
-                       taken = call(tab.dests, "setDestinationBmdDevice", QStringLiteral("b1"),
-                                    QStringLiteral("k1"));
+                       taken = tab.change("setBmdDevice", QStringLiteral("b1"), {QStringLiteral("k1")});
                    }).isEmpty());
-    CHECK_FALSE(taken.toBool());
+    CHECK_FALSE(taken);
     CHECK(reloads.count() == 1);
     const auto card = tab.dests->property("destinations").toList().value(0).toMap();
     CHECK(card.value(QStringLiteral("id")) == QStringLiteral("b1"));
@@ -1071,8 +1058,8 @@ TEST_CASE_METHOD(HostedDestinations,
 
     // A wrong port is refused, and said why.
     CHECK_FALSE(tab.said([&] {
-                       call(tab.dests, "setDestinationStream", QStringLiteral("s1"),
-                            QVariantMap{{QStringLiteral("port"), 0}});
+                       tab.change("setStream", QStringLiteral("s1"),
+                                  {QVariantMap{{QStringLiteral("port"), 0}}});
                    }).isEmpty());
     CHECK(stored().port == 9000);
 
@@ -1080,8 +1067,8 @@ TEST_CASE_METHOD(HostedDestinations,
     click(w, centre_of(tab.control("Encryption", "ToggleSwitch")));
     CHECK(visible_text_under(tab.panel, QStringLiteral("Passphrase")) != nullptr);
     CHECK(stored().passphrase.empty());
-    call(tab.dests, "setDestinationStream", QStringLiteral("s1"),
-         QVariantMap{{QStringLiteral("passphrase"), QStringLiteral("a long passphrase")}});
+    CHECK(tab.change("setStream", QStringLiteral("s1"),
+                     {QVariantMap{{QStringLiteral("passphrase"), QStringLiteral("a long passphrase")}}}));
     CHECK(stored().passphrase == "a long passphrase");
     // Off again takes it away.
     click(w, centre_of(tab.control("Encryption", "ToggleSwitch")));

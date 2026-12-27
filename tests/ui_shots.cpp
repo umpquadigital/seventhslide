@@ -2506,7 +2506,7 @@ std::vector<Scene> output_scenes()
             const QVariant id = add_destination(facade, "display");
             const auto [dialog, dests] = open_destinations(ui);
             set(dests, "selectedDestId", id);
-            call(dests, "setDestinationPart", id, part);
+            REQUIRE(facade.library_show().destinations()->setPart(id.toString(), part).isEmpty());
             Shooter::settle(*ui.window());
             seventhslide::test::scrolled_to(
                 need(dialog->findChild<QQuickItem*>(QStringLiteral("partMap"))), 200);

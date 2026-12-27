@@ -17,6 +17,7 @@ Item {
 
     /// The destinations' state.
     required property OutputDestinationsState dialog
+    readonly property DestinationEditor editor: panel.dialog.editor
     /// What the settings side says while there are none.
     property string emptyTitle: qsTr("Nowhere to send this output yet")
     property string emptyHint: qsTr("Use New to add a monitor, projector or other destination.")
@@ -48,7 +49,7 @@ Item {
             if (streamSettings.passphraseMissing)
                 return
         }
-        panel.dialog.setDestinationEnabled(id, on)
+        panel.dialog.change(() => panel.editor.setEnabled(id, on))
     }
 
     /// Why type ``type`` cannot be added here, or "" when it can: the
@@ -74,7 +75,7 @@ Item {
     /// Move the destination selected up (-1) or down (1), keeping it in view.
     function moveSelected(step) {
         const id = panel.dialog.selectedDestId
-        panel.dialog.moveDestination(id, step)
+        panel.dialog.change(() => panel.editor.move(id, step))
         destList.positionViewAtIndex(panel.dialog.destinationIndex(id), ListView.Contain)
     }
 
@@ -109,7 +110,7 @@ Item {
                     removeConfirm.askThen(qsTr("Remove destination"), qsTr("Remove"), true,
                                           qsTr("Remove the destination “%1” and its settings?")
                                               .arg(panel.dest.name),
-                                          () => panel.dialog.removeDestination(id))
+                                          () => panel.dialog.change(() => panel.editor.remove(id)))
                 }
             }
             AppButton {
@@ -133,7 +134,7 @@ Item {
                     anchorItem: newButton
                     alignRight: true
                     Repeater {
-                        model: panel.dialog.destAddChoices()
+                        model: panel.dialog.destTypes.filter(t => t.built)
                         delegate: MenuItemRow {
                             required property var modelData
                             icon: modelData.icon
@@ -249,7 +250,7 @@ Item {
                                         placeholder: qsTr("Destination name")
                                         onCommitted: function (v) {
                                             if (panel.dest && v !== panel.dest.name)
-                                                panel.dialog.setDestinationName(panel.dest.id, v)
+                                                panel.dialog.change(() => panel.editor.setName(panel.dest.id, v))
                                         }
                                     }
                                 }
@@ -314,7 +315,7 @@ Item {
                                         placeholder: qsTr("SeventhSlide Main")
                                         onCommitted: function (v) {
                                             if (panel.dest && v !== (panel.dest.targetKey || ""))
-                                                panel.dialog.setDestinationNdiName(panel.dest.id, v)
+                                                panel.dialog.change(() => panel.editor.setNdiName(panel.dest.id, v))
                                         }
                                     }
                                 }
@@ -330,7 +331,7 @@ Item {
                                         options: panel.dialog.destBmdKeyingOptions(panel.dest)
                                         value: panel.dialog.destBmdKeying(panel.dest)
                                         onPicked: function (value) {
-                                            panel.dialog.setDestinationBmdKeying(panel.dest.id, value)
+                                            panel.dialog.change(() => panel.editor.setBmdKeying(panel.dest.id, value))
                                         }
                                     }
                                 }
@@ -347,8 +348,8 @@ Item {
                                         value: panel.dest && panel.dest.premultiplied === false
                                                ? "unshaped" : "shaped"
                                         onPicked: function (value) {
-                                            panel.dialog.setDestinationPremultiplied(
-                                                panel.dest.id, value === "shaped")
+                                            panel.dialog.change(
+                                                () => panel.editor.setPremultiplied(panel.dest.id, value === "shaped"))
                                         }
                                     }
                                 }
@@ -360,8 +361,8 @@ Item {
                                     label: qsTr("Transparent background")
                                     ToggleSwitch {
                                         checked: !!(panel.dest && panel.dest.alpha)
-                                        onToggled: panel.dialog.setDestinationAlpha(panel.dest.id,
-                                                                                   !panel.dest.alpha)
+                                        onToggled: panel.dialog.change(
+                                            () => panel.editor.setAlpha(panel.dest.id, !panel.dest.alpha))
                                     }
                                 }
                                 // This computer's, not the destination's: the
@@ -389,8 +390,8 @@ Item {
                                     label: qsTr("Ignore Live")
                                     ToggleSwitch {
                                         checked: !!(panel.dest && panel.dest.ignoreLive)
-                                        onToggled: panel.dialog.setDestinationIgnoreLive(panel.dest.id,
-                                                                                        !panel.dest.ignoreLive)
+                                        onToggled: panel.dialog.change(
+                                            () => panel.editor.setIgnoreLive(panel.dest.id, !panel.dest.ignoreLive))
                                     }
                                 }
                             }
@@ -409,16 +410,14 @@ Item {
                             // the output's mix sent with the picture (NDI,
                             // Blackmagic, a virtual camera's microphone).
                             GroupHeading {
-                                visible: panel.dialog.destHasSoundDevice(panel.dest)
-                                         || !!(panel.dest && panel.dest.audioCapable)
+                                visible: !!panel.dest?.sound || !!panel.dest?.audioCapable
                                 text: qsTr("Audio")
                             }
                             GroupList {
-                                visible: panel.dialog.destHasSoundDevice(panel.dest)
-                                         || !!(panel.dest && panel.dest.audioCapable)
+                                visible: !!panel.dest?.sound || !!panel.dest?.audioCapable
 
                                 DestinationSoundRows {
-                                    visible: panel.dialog.destHasSoundDevice(panel.dest)
+                                    visible: !!panel.dest?.sound
                                     width: parent.width
                                     dialog: panel.dialog
                                     dest: panel.dest
@@ -437,8 +436,8 @@ Item {
                                                                     : qsTr("Send audio")
                                     ToggleSwitch {
                                         checked: !!panel.dest && panel.dest.audio !== false
-                                        onToggled: panel.dialog.setDestinationAudio(
-                                                       panel.dest.id, panel.dest.audio === false)
+                                        onToggled: panel.dialog.change(
+                                            () => panel.editor.setAudio(panel.dest.id, panel.dest.audio === false))
                                     }
                                 }
                             }
@@ -453,10 +452,10 @@ Item {
                             }
                             GroupList {
                                 id: formatGroup
-                                visible: panel.dialog.destSizable(panel.dest) || !!panel.dest?.part
+                                visible: !!panel.dest?.sizable || !!panel.dest?.part
 
                                 SettingRow {
-                                    visible: panel.dialog.destSizable(panel.dest)
+                                    visible: !!panel.dest?.sizable
                                     label: qsTr("Size")
                                     OptionField {
                                         width: panel.controlW
@@ -472,7 +471,7 @@ Item {
                                 // output: an output is drawn as often as its
                                 // fastest destination.
                                 SettingRow {
-                                    visible: panel.dialog.destSizable(panel.dest)
+                                    visible: !!panel.dest?.sizable
                                     label: qsTr("Frame rate")
                                     OptionField {
                                         width: panel.controlW
@@ -486,7 +485,8 @@ Item {
                                         onPicked: function (value) {
                                             panel.typeRate = value === -1
                                             if (value !== -1)
-                                                panel.dialog.setDestinationFrameRate(panel.dest.id, value)
+                                                panel.dialog.change(
+                                                    () => panel.editor.setFrameRate(panel.dest.id, value))
                                         }
                                     }
                                 }
@@ -503,12 +503,12 @@ Item {
                                         stepper: false
                                         isFloat: true
                                         unit: qsTr("fps")
-                                        minValue: panel.dialog.editor?.minFrameRate ?? 0
-                                        maxValue: panel.dialog.editor?.maxFrameRate ?? 0
+                                        minValue: panel.editor?.minFrameRate ?? 0
+                                        maxValue: panel.editor?.maxFrameRate ?? 0
                                         tabFocus: true
                                         value: panel.dest?.frameRate ?? 0
                                         onCommit: function (n) {
-                                            panel.dialog.setDestinationFrameRate(panel.dest.id, n)
+                                            panel.dialog.change(() => panel.editor.setFrameRate(panel.dest.id, n))
                                         }
                                     }
                                 }
@@ -519,8 +519,8 @@ Item {
                                     label: qsTr("Lock aspect ratio")
                                     ToggleSwitch {
                                         checked: !!(panel.dest && panel.dest.keepAspect)
-                                        onToggled: panel.dialog.setDestinationKeepAspect(panel.dest.id,
-                                                                                        !panel.dest.keepAspect)
+                                        onToggled: panel.dialog.change(
+                                            () => panel.editor.setKeepAspect(panel.dest.id, !panel.dest.keepAspect))
                                     }
                                 }
                                 DestinationPartRows {
@@ -600,7 +600,7 @@ Item {
                             Note {
                                 visible: text.length > 0
                                 text: panel.dialog.streamStatusText(panel.dest)
-                                color: panel.dialog.streamStatusOk(panel.dest) ? Style.textOk
+                                color: panel.dest?.streamState === "sending" ? Style.textOk
                                      : panel.dest && (panel.dest.streamState === "retrying"
                                                       || panel.dest.streamState === "failed")
                                        ? Style.textWarning : Style.textCaption
