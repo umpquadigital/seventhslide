@@ -8,7 +8,9 @@ test.describe('pictures', () => {
   test('folders come first, then pictures, each with its thumbnail', async ({ remote }) => {
     await expect(remote.libraryTitles)
       .toHaveText(['Backgrounds', 'Seasons', 'city.png', 'snow.png', 'sunrise.png']);
-    await expectLoaded(remote.libraryRow('city.png').locator('img'));
+    const thumb = remote.libraryRow('city.png').locator('img');
+    await expect(thumb).toHaveAttribute('src', /&revision=[0-9a-f]+-\d+$/);
+    await expectLoaded(thumb);
   });
 
   test('a folder opens on a double-click, and ".." comes back', async ({ remote }) => {
@@ -32,7 +34,7 @@ test.describe('pictures', () => {
     await observer.waitFor((s) => s.program.content === 'image'
       && s.programImages.filenames[0] === 'city.png', 'city.png live');
     await expect(remote.mediaPreview)
-      .toHaveAttribute('src', '/api/v1/thumbs/media/images/city.png?width=640');
+      .toHaveAttribute('src', /^\/api\/v1\/thumbs\/media\/images\/city\.png\?width=640&revision=[0-9a-f]+-\d+$/);
     await expectLoaded(remote.mediaPreview);
   });
 
@@ -46,7 +48,7 @@ test.describe('pictures', () => {
 
   test('a picture that did not load is asked for again', async ({ remote, observer }) => {
     let asked = 0;
-    await remote.page.route(/\/thumbs\/media\/images\/city\.png\?width=640$/, (route) => {
+    await remote.page.route(/\/thumbs\/media\/images\/city\.png\?width=640&/, (route) => {
       asked += 1;
       return asked === 1 ? route.abort() : route.fallback();
     });

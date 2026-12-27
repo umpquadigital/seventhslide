@@ -8,7 +8,9 @@
 
 #include "already_running.hpp"
 #include "facade_helpers.hpp"
+#include "library_registry_controller.hpp"
 #include "library_switcher.hpp"
+#include "pixel_compare.hpp"
 #include "remote_controller.hpp"
 #include "row_values.hpp"
 #include "sample_library.hpp"
@@ -24,7 +26,9 @@
 
 #include <nlohmann/json.hpp>
 
+#include <QByteArray>
 #include <QHostAddress>
+#include <QImage>
 #include <QLocale>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -50,6 +54,7 @@ using seventhslide::session::Land;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::demo_song;
 using seventhslide::test::map_with;
+using seventhslide::test::save_picture;
 
 namespace {
 
@@ -61,9 +66,14 @@ int free_port()
     return probe.serverPort();
 }
 
-/// The status of GET ``path`` on ``port``, with ``secret`` as its token when
+struct Answer {
+    int status = 0;
+    QByteArray body;
+};
+
+/// The answer to GET ``path`` on ``port``, with ``secret`` as its token when
 /// one is given.
-int status_of(int port, const QString& path, const QString& secret = {})
+Answer get(int port, const QString& path, const QString& secret = {})
 {
     QNetworkAccessManager nam;
     QNetworkRequest request{QUrl(QStringLiteral("http://127.0.0.1:%1%2").arg(port).arg(path))};
@@ -72,9 +82,14 @@ int status_of(int port, const QString& path, const QString& secret = {})
     }
     QNetworkReply* reply = nam.get(request);
     REQUIRE(seventhslide::test::wait_until([reply] { return reply->isFinished(); }));
-    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    Answer answer{reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), reply->readAll()};
     reply->deleteLater();
-    return status;
+    return answer;
+}
+
+int status_of(int port, const QString& path, const QString& secret = {})
+{
+    return get(port, path, secret).status;
 }
 
 /// The API on at ``port``, the web remote ``web_remote``.
@@ -372,6 +387,38 @@ TEST_CASE("Beside another copy, tokens are neither made nor revoked", "[app][rem
     CHECK(remote.tokens().size() == 1);
     // Its token works here.
     CHECK(status_of(port, QStringLiteral("/api/v1/schema"), secret) == 200);
+}
+
+TEST_CASE("A picture asked for with the libraryRevision is the open library's",
+          "[app][remote][thumbs]")
+{
+    ApiOn api;
+    auto& facade = api.facade;
+    const QString secret = api.token(QStringLiteral("Wall"));
+    const auto picture = [&] {
+        const auto show = nlohmann::json::parse(
+            get(api.port, QStringLiteral("/api/v1/state/show"), secret).body.toStdString());
+        const auto image = QImage::fromData(
+            get(api.port,
+                QStringLiteral("/api/v1/thumbs/media/images/logo.png?width=160&revision=%1")
+                    .arg(show.at("libraryRevision").get<int>()),
+                secret)
+                .body);
+        REQUIRE_FALSE(image.isNull());
+        return image.pixelColor(image.rect().center());
+    };
+    const auto file = [&] { return facade.media_root() / "images" / "logo.png"; };
+
+    save_picture(file(), {320, 180}, Qt::red);
+    CHECK(picture().red() > 200);
+
+    REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
+    REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
+    save_picture(file(), {320, 180}, Qt::blue);
+    CHECK(picture().blue() > 200);
+
+    REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
+    CHECK(picture().red() > 200);
 }
 
 TEST_CASE("A program is sent the Audio Mixer as a fader moves on the console", "[app][remote]")

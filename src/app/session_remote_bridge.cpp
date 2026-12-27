@@ -7,6 +7,7 @@
 #include "line_map_model.hpp"
 #include "live_controller.hpp"
 #include "live_library_controller.hpp"
+#include "media_controller.hpp"
 #include "media_thumb_provider.hpp"
 #include "media_uploads.hpp"
 #include "output_preview_controller.hpp"
@@ -280,6 +281,7 @@ nlohmann::json SessionRemoteBridge::section_show() const
         {"frozen", show.live()->global_freeze()},
         // As Transition's menu offers it.
         {"takeFadeMs", show.stacks()->takeFadeMs()},
+        {"libraryRevision", facade_.media()->library_revision()},
     };
 }
 
@@ -1150,7 +1152,8 @@ remote::PendingThumb SessionRemoteBridge::thumb(const remote::ThumbRequest& r) c
 
     if (r.kind == "media") {
         const QString id = QString::fromStdString(r.sub) + QLatin1Char('/')
-            + QString::fromUtf8(QUrl::toPercentEncoding(QString::fromStdString(r.name)));
+            + QString::fromUtf8(QUrl::toPercentEncoding(QString::fromStdString(r.name)))
+            + QStringLiteral("?v=%1").arg(facade_.media()->library_revision());
         // Needs no session state: the decode (and a thumbnail write on a
         // miss) runs on the pool with the rest of the encode.
         return {[thumbs = media_thumbs_.get(), id, width = r.width] {
