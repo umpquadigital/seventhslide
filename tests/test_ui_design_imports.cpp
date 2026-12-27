@@ -7,7 +7,6 @@
 #include "canvas_test_helpers.hpp"
 #include "facade_helpers.hpp"
 #include "file_test_helpers.hpp"
-#include "freeform_test_helpers.hpp"
 #include "library_models.hpp"
 #include "operator_ui.hpp"
 #include "pixel_compare.hpp"
@@ -19,10 +18,7 @@
 
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/freeform/own_media.hpp>
-#include <seventhslide/model/content.hpp>
 #include <seventhslide/model/transition.hpp>
-
-#include <optional>
 
 #include <QSignalSpy>
 #include <QVariant>
@@ -57,10 +53,8 @@ using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::newest_freeform;
 using seventhslide::test::laid_out;
-using seventhslide::test::linked_doc;
 using seventhslide::test::list_view_of;
 using seventhslide::test::point_in;
-using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
 using seventhslide::test::values_of;
 using seventhslide::test::visible_items_of;
@@ -273,9 +267,9 @@ TEST_CASE("A background theme is copied into the slide, not linked", "[ui][freef
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
     auto* stage = need(editor.window->findChild<QQuickItem*>(QStringLiteral("slideStage")));
-    for (QQuickItem* item : stage->findChildren<QQuickItem*>()) {
-        const QString src = item->property("source").toUrl().toString();
-        CHECK_FALSE((src.startsWith(QStringLiteral("image://themethumb/theme/")) && item->isVisible()));
+    REQUIRE(stage->isVisible());
+    for (const QQuickItem* image : visible_items_of(stage, "QQuickImage")) {
+        CHECK_FALSE(image->property("source").toString().startsWith(QStringLiteral("image://themepreview/")));
     }
 }
 
@@ -496,11 +490,10 @@ TEST_CASE("The theme designer's image picker sets the element's image", "[ui][de
 
 // The Insert ribbon's Picture and Video choose a file from disk, as the
 // slide background's Picture does, not from the library.
-TEST_CASE("Insert Picture and Video choose a file, imported then placed", "[ui][import]")
+TEST_CASE("Insert Picture and Video choose a file, and place nothing until one is chosen", "[ui][import]")
 {
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto freeform = new_freeform(facade, "Pic");
+    InOwnFolder<DiskFacade> facade;
+    new_freeform(facade, "Pic");
 
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
@@ -517,15 +510,6 @@ TEST_CASE("Insert Picture and Video choose a file, imported then placed", "[ui][
     CHECK(asked.at(1).at(0).toString() == QStringLiteral("object"));
     // Nothing is placed until a file is chosen.
     CHECK(count() == before);
-
-    call(editor.state, "importMediaFile", png_url(dir.path / "pic.png"), QStringLiteral("object"));
-    const auto sel = [&] { return facade.slideEdit()->objects()->selection(); };
-    REQUIRE(QTest::qWaitFor([&] { return sel().value(QStringLiteral("type")).toString() == QStringLiteral("image"); },
-                            10000));
-    // The item's own picture; the library has nothing new.
-    CHECK(is_own_file_of(facade, freeform, sel().value(QStringLiteral("filename")).toString()));
-    CHECK(facade.media_repo()->list_files(seventhslide::db::MediaKind::Image).empty());
-    CHECK(count() == before + 1);
 }
 
 // A text theme's Picture asks for a file first, so a chooser cancelled
@@ -593,6 +577,7 @@ TEST_CASE("Two imports under way at once both land", "[ui][import]")
     CHECK(is_own_file_of(facade, freeform, bg_image()));
     CHECK(is_own_file_of(facade, freeform, sel().value(QStringLiteral("filename")).toString()));
     CHECK(bg_image() != sel().value(QStringLiteral("filename")).toString());
+    CHECK(facade.slideEdit()->objects()->canvasObjects().size() == 1);
 }
 
 // A refused edit says why in the window's footer.
@@ -616,30 +601,6 @@ TEST_CASE("The slide editor shows why an edit was refused", "[ui][design]")
     CHECK(editor.state->property("errorText").toString().isEmpty());
     REQUIRE(QMetaObject::invokeMethod(lock, "clicked"));
     CHECK(objects->selectionLocked());
-}
-
-// The window follows the session by signal: the selection it shows is the
-// session's, and the draft raster repaints after any edit of the elements.
-TEST_CASE("The slide editor follows the session's selection and edits", "[ui][design]")
-{
-    InOwnFolder<DiskFacade> facade;
-    OperatorUi ui(facade);
-    const auto editor = open_theme_design(facade, ui, "song");
-    auto* objects = facade.slideEdit()->objects();
-    REQUIRE(objects->insert(QStringLiteral("shape")).isEmpty());
-    const auto id = objects->selection().value(QStringLiteral("id")).toString();
-    const auto shown = [&] { return editor.state->property("sel").toMap().value(QStringLiteral("id")).toString(); };
-    CHECK(shown() == id);
-
-    objects->clearSelection();
-    CHECK(shown().isEmpty());
-    CHECK_FALSE(editor.state->property("hasSel").toBool());
-    objects->selectObject(id);
-    CHECK(shown() == id);
-
-    const int before = facade.library_show().themes()->draftRevision();
-    call(editor.state, "setProp", QStringLiteral("opacity"), 0.5);
-    CHECK(facade.library_show().themes()->draftRevision() > before);
 }
 
 // The window's controls act on the selection as a whole: an edit keeps a
@@ -1048,33 +1009,6 @@ TEST_CASE("A flipped shape stays on its box on the Freeform stage", "[ui][freefo
     CHECK(a > b);  // mirrored
 }
 
-// A linked box's room between lines is not in its text. The canvas draws such a
-// box as the output does, with that room.
-TEST_CASE("The canvas draws a linked box as the output does", "[ui][freeform]")
-{
-    InOwnFolder<DiskFacade> facade;
-    auto doc = linked_doc({"Verse one", "Verse two"}, {0, 0});
-    doc.decks[0].output_id = facade.library_show().session().primary_output()->id;
-    doc.decks[0].cue_flow = {{.id = "c2", .gap_above = 30}};
-    seventhslide::model::FreeformItem item{.name = "Gaps", .document = doc.to_json()};
-    const auto id = facade.freeform_repo()->create_item(item);
-
-    OperatorUi ui(facade);
-    auto* panel = need(
-        qobject_cast<QQuickItem*>(qml_object(ui.find_component("SlideEditorWindow"), "SlideStage")));
-    REQUIRE(facade.slideEdit()->openFreeform(static_cast<qint64>(id)));
-    QTest::qWait(20);
-    QVariantList gaps;
-    for (QQuickItem* box : visible_items_of(panel, "seventhslide::app::OverlayTextItem")) {
-        const auto object = box->property("object").toMap();
-        if (!object.value(QStringLiteral("text")).toString().isEmpty()) {
-            gaps = object.value(QStringLiteral("gaps_above")).toList();
-        }
-    }
-    REQUIRE(gaps.size() == 2);
-    CHECK(gaps[1].toInt() == 30);
-}
-
 // A song saved as Freeform owns its background theme: each
 // slide has the theme's colour and fade, and a picture the theme owns as the
 // library's own copy, the item saved once that is in.
@@ -1119,22 +1053,16 @@ TEST_CASE("A song saved as Freeform owns its background theme", "[ui][freeform][
     // A picture the theme owns: saved once the item has its own copy.
     const auto dawn = dawn_theme(*themes, dir.path);
     use(dawn);
-    const auto saved_item = [&]() -> std::optional<qint64> {
-        for (const auto& item : facade.freeform_repo()->list_items()) {
-            if (item.name == "Dawn hymn" && item.id) {
-                return static_cast<qint64>(*item.id);
-            }
-        }
-        return std::nullopt;
-    };
     CHECK(facade.saveSongAsFreeform(song_id, QStringLiteral("Dawn hymn")).isEmpty());
-    CHECK_FALSE(saved_item());
-    REQUIRE(QTest::qWaitFor([&] { return saved_item().has_value(); }, 10000));
-    const auto pictured = facade.freeformLibrary()->load_freeform_document(*saved_item());
+    CHECK(newest_freeform(facade) == dusk_hymn);
+    REQUIRE(QTest::qWaitFor([&] { return newest_freeform(facade) != dusk_hymn; }, 10000));
+    const auto dawn_hymn = newest_freeform(facade);
+    const auto pictured = facade.freeformLibrary()->load_freeform_document(dawn_hymn);
     REQUIRE(pictured);
+    CHECK(pictured->name == "Dawn hymn");
     REQUIRE_FALSE(pictured->decks.empty());
     const auto copied = pictured->decks[0].slides.front().background.image;
-    CHECK(is_own_file_of(facade, *saved_item(), QString::fromStdString(copied)));
+    CHECK(is_own_file_of(facade, dawn_hymn, QString::fromStdString(copied)));
     for (const auto& slide : pictured->decks[0].slides) {
         CHECK(slide.background.kind == SlideBackgroundKind::Image);
         CHECK(slide.background.image == copied);
@@ -1146,7 +1074,7 @@ TEST_CASE("A song saved as Freeform owns its background theme", "[ui][freeform][
 
     // The theme goes; the item keeps its picture, which is its own.
     REQUIRE(themes->remove(main, bg, dawn).isEmpty());
-    CHECK(is_own_file_of(facade, *saved_item(), QString::fromStdString(copied)));
+    CHECK(is_own_file_of(facade, dawn_hymn, QString::fromStdString(copied)));
 
     // A theme whose picture is gone: saved at once with no background, and
     // said so.

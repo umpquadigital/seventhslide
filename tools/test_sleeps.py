@@ -152,7 +152,7 @@ ALLOWED = {
     "test_throttle.cpp": (1270, 0, "a call that must not come, and a rate over a second"),
     "test_tool_jobs.cpp": (50, 0, "a report that must not be delivered"),
     "test_two_shows.cpp": (60, 0, "a closed show's mixer, which nothing must read"),
-    "test_ui_design_imports.cpp": (340, 0, "settles after clicks, keys and drags, its own and the "
+    "test_ui_design_imports.cpp": (320, 0, "settles after clicks, keys and drags, its own and the "
                                            "click and drag helpers' (ui_test_helpers.hpp), and a "
                                            "window let draw"),
     "test_ui_destinations.cpp": (730, 0, "settles after clicks, keys and drags, its own and the "
