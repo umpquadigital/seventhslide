@@ -115,6 +115,7 @@ using seventhslide::test::first_output_id;
 using seventhslide::test::need;
 using seventhslide::test::new_stack;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::output_id;
 using seventhslide::test::rundown_row;
 using seventhslide::test::url_of;
 
@@ -736,8 +737,7 @@ void seed_theme_song(SessionFacade& facade, OperatorUi& ui)
     for (const char* name : {"Main", "Stage", "Livestream"}) {
         const QString output = QString::fromLatin1(name);
         Looks l;
-        l.id = facade.library_show().outputSettings()->getOutputSettings(output).value(QStringLiteral("id")).toString();
-        REQUIRE_FALSE(l.id.isEmpty());
+        l.id = output_id(facade, output);
         l.sunrise = make_bg(output, "Sunrise", QColor(240, 150, 70), QColor(170, 60, 110));
         l.water = make_bg(output, "Deep Water", QColor(20, 40, 90), QColor(30, 130, 140));
         l.candle = make_bg(output, "Candlelight", QColor(30, 18, 10), QColor(190, 120, 40));
@@ -912,16 +912,14 @@ std::vector<Scene> main_window_scenes()
     s.push_back({"main_live_off_confirm", [](F& facade, OperatorUi& ui, const L&) {
                      auto& host = *facade.library_show().engine().output_host();
                      facade.enable_audience_outputs();
-                     auto* outputs = facade.library_show().outputSettings();
-                     REQUIRE(outputs->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
-                     const auto id_of = [outputs](const QString& name) {
-                         return outputs->getOutputSettings(name).value(QStringLiteral("id")).toString();
-                     };
-                     const QString screen = host.add_destination(id_of(QStringLiteral("Main")),
+                     REQUIRE(facade.library_show().outputSettings()
+                                 ->createOutput(QStringLiteral("Stage"))
+                                 .contains(QStringLiteral("name")));
+                     const QString screen = host.add_destination(output_id(facade, QStringLiteral("Main")),
                                                                  QStringLiteral("display"));
                      REQUIRE(host.set_destination_screen(screen, seventhslide::test::first_display_key(host)));
                      REQUIRE(host.set_destination_enabled(screen, true));
-                     const QString window = host.add_destination(id_of(QStringLiteral("Stage")),
+                     const QString window = host.add_destination(output_id(facade, QStringLiteral("Stage")),
                                                                  QStringLiteral("window"));
                      REQUIRE(host.set_destination_enabled(window, true));
                      facade.library_show().destinations()->setLiveOn(true);
@@ -958,11 +956,7 @@ std::vector<Scene> main_window_scenes()
         QObject* ask = seventhslide::test::need_qml_object(songs, "ExportImagesDialog");
         REQUIRE(ask->property("open").toBool());
         if (output != nullptr) {
-            const QString id = facade.library_show().outputSettings()
-                                   ->getOutputSettings(QString::fromLatin1(output))
-                                   .value(QStringLiteral("id")).toString();
-            REQUIRE_FALSE(id.isEmpty());
-            set(ask, "outputId", id);
+            set(ask, "outputId", output_id(facade, QString::fromLatin1(output)));
         }
     };
     s.push_back({"library_export_images", [export_songs](F& facade, OperatorUi& ui, const L& lib) {
@@ -2372,9 +2366,7 @@ std::vector<Scene> settings_scenes()
                                  ->setOutputOn(QStringLiteral("Livestream"), false)
                                  .isEmpty());
                      set(state_of(ui, "AppSettingsDialog", "SettingsOutputsState"),
-                         "selectedId", facade.library_show().outputSettings()
-                                           ->getOutputSettings(QStringLiteral("Stage"))
-                                           .value(QStringLiteral("id")));
+                         "selectedId", output_id(facade, QStringLiteral("Stage")));
                  }});
     s.push_back({"settings_bibles_open", [](F&, OperatorUi& ui, const L& lib) {
                      ui.open_settings("bibles");
@@ -2702,13 +2694,11 @@ std::vector<Scene> theme_designer_scenes()
                  }});
     // The Lyrics box showing another output's slides.
     s.push_back({"designer_slide_breaks", [](F& facade, OperatorUi& ui, const L&) {
-                     auto* settings = facade.library_show().outputSettings();
                      const auto stage = QStringLiteral("Stage");
-                     REQUIRE(settings->createOutput(stage).contains(QStringLiteral("name")));
+                     REQUIRE(facade.library_show().outputSettings()->createOutput(stage).contains(QStringLiteral("name")));
                      open_theme(facade, ui, "song");
                      facade.slideEdit()->theme()->setSetting(
-                         QStringLiteral("slide_breaks_from"),
-                         settings->getOutputSettings(stage).value(QStringLiteral("id")));
+                         QStringLiteral("slide_breaks_from"), output_id(facade, stage));
                      facade.slideEdit()->objects()->selectObject(QStringLiteral("te_lyrics"));
                  }});
     s.push_back({"designer_indicator", [](F& facade, OperatorUi& ui, const L&) {
