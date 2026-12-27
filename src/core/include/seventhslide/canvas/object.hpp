@@ -103,9 +103,6 @@ inline constexpr double k_default_indicator_gap = 1.0;
 /// What an indicator's gap is held to, stored and edited.
 inline constexpr Range k_indicator_gap_range{0.1, 4.0};
 
-/// ``gap`` in the range an indicator takes; not-a-number reads as the default.
-[[nodiscard]] double clamp_indicator_gap(double gap) noexcept;
-
 /// What a clock object counts. ``Countdown`` reads the playing video's
 /// remaining time; a theme's Countdown element is a Clock with this mode, and
 /// no editor sets it otherwise. ``Timer`` is one of the timers
@@ -231,10 +228,6 @@ void map_object(Object& obj, const geom::CanvasMapping& mapping);
 // one that covered the whole canvas still does, and one that no longer fits
 // is pulled in.
 
-/// True for the kinds whose frame keeps its proportions through a resize (a
-/// picture, a video, a shape); a text box's frame stretches per axis.
-[[nodiscard]] bool keeps_proportions(ObjectType type) noexcept;
-
 /// Where a proportion-keeping frame ``before``, on ``from``, lands on ``to``:
 /// per axis when it covered ``from`` (so it still covers), else at the mean
 /// scale about its moved centre, shrunk to fit ``to`` if it is larger, and
@@ -243,8 +236,8 @@ void map_object(Object& obj, const geom::CanvasMapping& mapping);
                                     geom::CanvasSize to);
 
 /// The step after ``map_object(obj, CanvasMapping::resize(from, to))``: a
-/// picture or shape whose frame was ``before`` takes ``resized_frame``; a
-/// text box keeps the per-axis frame it was mapped to.
+/// picture, video or shape whose frame was ``before`` takes ``resized_frame``;
+/// any other object keeps the per-axis frame it was mapped to.
 void keep_proportions(Object& obj, const BoxRect& before, geom::CanvasSize from,
                       geom::CanvasSize to);
 

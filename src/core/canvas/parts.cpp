@@ -110,10 +110,9 @@ void to_json(nlohmann::json& j, const PictureFill& v)
 
 void from_json(const nlohmann::json& j, PictureFill& v)
 {
-    const PictureFill d;
+    v = PictureFill();
     v.file = str_or(j, "file");
-    v.fit = str_or(j, "fit", d.fit);
-    v.crop = {};
+    v.fit = str_or(j, "fit", v.fit);
     json::read_object(j, "crop", v.crop);
 }
 
@@ -155,16 +154,14 @@ void from_json(const nlohmann::json& j, Effects& v)
     v = {};
     json::read_object(j, "shadow", v.shadow);
     if (const auto* g = json::find(j, "glow"); g != nullptr && g->is_object()) {
-        const Glow d;
-        v.glow.on = bool_or(*g, "on", d.on);
-        v.glow.color = str_or(*g, "color", d.color);
-        v.glow.size = within_reach(num_or(*g, "size", d.size));
+        v.glow.on = bool_or(*g, "on", v.glow.on);
+        v.glow.color = str_or(*g, "color", v.glow.color);
+        v.glow.size = within_reach(num_or(*g, "size", v.glow.size));
     }
     v.soft_edge = within_reach(num_or(j, "soft_edge", 0.0));
     if (const auto* o = json::find(j, "text_outline"); o != nullptr && o->is_object()) {
-        const TextOutline d;
-        v.text_outline.color = str_or(*o, "color", d.color);
-        v.text_outline.width = within_reach(num_or(*o, "width", d.width));
+        v.text_outline.color = str_or(*o, "color", v.text_outline.color);
+        v.text_outline.width = within_reach(num_or(*o, "width", v.text_outline.width));
     }
     json::read_object(j, "text_shadow", v.text_shadow);
 }
@@ -223,12 +220,11 @@ void to_json(nlohmann::json& j, const Picture& v)
 
 void from_json(const nlohmann::json& j, Picture& v)
 {
-    const Picture d;
     v = {};
     json::read_object(j, "crop", v.crop);
     v.recolor = from_string<Recolor>(str_or(j, "recolor"));
     v.tint = str_or(j, "tint");
-    v.transparency = k_share_range.clamp(num_or(j, "transparency", d.transparency));
+    v.transparency = k_share_range.clamp(num_or(j, "transparency", v.transparency));
 }
 
 void to_json(nlohmann::json& j, const Video& v)
@@ -261,10 +257,10 @@ void to_json(nlohmann::json& j, const Table& v)
 
 void from_json(const nlohmann::json& j, Table& v)
 {
-    const Table d;
     v = {};
-    v.rows = std::clamp(int_or(j, "rows", 0), 0, k_max_table_side);
-    v.columns = std::clamp(int_or(j, "columns", 0), 0, k_max_table_side);
+    // A table has a cell at least.
+    v.rows = std::clamp(int_or(j, "rows", 1), 1, k_max_table_side);
+    v.columns = std::clamp(int_or(j, "columns", 1), 1, k_max_table_side);
     const auto count = static_cast<std::size_t>(v.rows) * static_cast<std::size_t>(v.columns);
     if (const auto* cells = json::find(j, "cells"); cells != nullptr && cells->is_array()) {
         for (const auto& c : *cells) {
@@ -275,10 +271,10 @@ void from_json(const nlohmann::json& j, Table& v)
         }
     }
     v.cells.resize(count);
-    v.border_color = str_or(j, "border_color", d.border_color);
-    v.border_width = within_reach(num_or(j, "border_width", d.border_width));
-    v.header = bool_or(j, "header", d.header);
-    v.banding = bool_or(j, "banding", d.banding);
+    v.border_color = str_or(j, "border_color", v.border_color);
+    v.border_width = within_reach(num_or(j, "border_width", v.border_width));
+    v.header = bool_or(j, "header", v.header);
+    v.banding = bool_or(j, "banding", v.banding);
 }
 
 void to_json(nlohmann::json& j, const LineType& v)
@@ -301,9 +297,6 @@ void to_json(nlohmann::json& j, const LineType& v)
 void from_json(const nlohmann::json& j, LineType& v)
 {
     v = {};
-    if (!j.is_object()) {
-        return;
-    }
     v.family = str_or(j, "family");
     v.size = std::clamp(int_or(j, "size", 0), 0, static_cast<int>(k_max_reach));
     v.bold = optional_bool(j, "bold");
@@ -327,9 +320,6 @@ void to_json(nlohmann::json& j, const Animation& v)
 void from_json(const nlohmann::json& j, Animation& v)
 {
     v = {};
-    if (!j.is_object()) {
-        return;
-    }
     v.order = int_or(j, "order", 0);
     v.effect = from_string<AnimationEffect>(str_or(j, "effect"));
     v.trigger = from_string<AnimationTrigger>(str_or(j, "trigger"));

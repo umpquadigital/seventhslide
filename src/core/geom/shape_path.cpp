@@ -193,26 +193,6 @@ ShapeKind shape_kind_from_string(std::string_view s) noexcept
     return util::value_of(k_shape_kinds, s);
 }
 
-bool uses_corner(ShapeKind kind) noexcept
-{
-    return kind == ShapeKind::RoundedRect;
-}
-
-bool uses_points(ShapeKind kind) noexcept
-{
-    return kind == ShapeKind::Polygon || kind == ShapeKind::Star;
-}
-
-bool uses_inner(ShapeKind kind) noexcept
-{
-    return kind == ShapeKind::Star;
-}
-
-bool uses_arrow(ShapeKind kind) noexcept
-{
-    return kind == ShapeKind::Arrow || kind == ShapeKind::DoubleArrow;
-}
-
 bool uses_path(ShapeKind kind) noexcept
 {
     return kind == ShapeKind::Drawn;

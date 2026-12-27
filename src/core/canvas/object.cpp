@@ -52,26 +52,9 @@ constexpr std::array k_geometry_fields = {
 
 bool paints_frame(const Object& obj) noexcept
 {
-    switch (obj.type) {
-    case ObjectType::Text:
-    case ObjectType::Indicator:
-    case ObjectType::Clock:
-        return fill_paints(obj.fill) || line_paints(obj.line);
-    case ObjectType::Image:
-    case ObjectType::Video:
-    case ObjectType::Shape:
-    case ObjectType::Table:
-        return false;
-    }
-    return false;
-}
-
-double clamp_indicator_gap(double gap) noexcept
-{
-    if (std::isnan(gap)) {
-        return k_default_indicator_gap;
-    }
-    return k_indicator_gap_range.clamp(gap);
+    const bool framed = obj.type == ObjectType::Text || obj.type == ObjectType::Indicator
+                        || obj.type == ObjectType::Clock;
+    return framed && (fill_paints(obj.fill) || line_paints(obj.line));
 }
 
 std::string read_vertical_align(std::string_view value)
@@ -94,17 +77,11 @@ std::optional<geom::PathPoint> path_point_from_json(const nlohmann::json& j)
 
 std::optional<std::string> object_media_url(const Object& obj)
 {
-    switch (obj.type) {
-    case ObjectType::Image:
+    if (obj.type == ObjectType::Image) {
         return model::media_ref_url(model::k_images_subdir, obj.filename);
-    case ObjectType::Video:
+    }
+    if (obj.type == ObjectType::Video) {
         return model::media_ref_url(model::k_videos_subdir, obj.filename);
-    case ObjectType::Text:
-    case ObjectType::Shape:
-    case ObjectType::Table:
-    case ObjectType::Indicator:
-    case ObjectType::Clock:
-        break;
     }
     return std::nullopt;
 }
@@ -118,10 +95,9 @@ std::optional<std::string> video_poster_url(const Object& obj)
 
 std::optional<std::string> fill_picture_url(const Fill& fill)
 {
-    if (fill.kind != FillKind::Picture || fill.picture.file.empty()) {
-        return std::nullopt;
-    }
-    return model::media_ref_url(model::k_images_subdir, fill.picture.file);
+    return fill.kind == FillKind::Picture
+               ? model::media_ref_url(model::k_images_subdir, fill.picture.file)
+               : std::nullopt;
 }
 
 void map_object(Object& obj, const geom::CanvasMapping& mapping)
@@ -163,22 +139,6 @@ void map_object(Object& obj, const geom::CanvasMapping& mapping)
     }
 }
 
-bool keeps_proportions(ObjectType type) noexcept
-{
-    switch (type) {
-    case ObjectType::Image:
-    case ObjectType::Video:
-    case ObjectType::Shape:
-        return true;
-    case ObjectType::Text:
-    case ObjectType::Table:
-    case ObjectType::Indicator:
-    case ObjectType::Clock:
-        break;
-    }
-    return false;
-}
-
 BoxRect resized_frame(const BoxRect& before, geom::CanvasSize from, geom::CanvasSize to)
 {
     const geom::CanvasSize f = geom::canvas_or_reference(from);
@@ -216,10 +176,10 @@ BoxRect resized_frame(const BoxRect& before, geom::CanvasSize from, geom::Canvas
 void keep_proportions(Object& obj, const BoxRect& before, geom::CanvasSize from,
                       geom::CanvasSize to)
 {
-    if (!keeps_proportions(obj.type)) {
-        return;
+    if (obj.type == ObjectType::Image || obj.type == ObjectType::Video
+        || obj.type == ObjectType::Shape) {
+        static_cast<BoxRect&>(obj) = resized_frame(before, from, to);
     }
-    static_cast<BoxRect&>(obj) = resized_frame(before, from, to);
 }
 
 void to_json(nlohmann::json& j, const Object& v)
@@ -283,23 +243,24 @@ void to_json(nlohmann::json& j, const Object& v)
         }
         break;
     case ObjectType::Shape: {
-        j["shape_kind"] = geom::to_string(v.shape_kind);
+        const auto kind = v.shape_kind;
+        j["shape_kind"] = geom::to_string(kind);
         // Adjustments the kind ignores are dropped so the JSON stays readable
         // and preview keys do not churn on values nothing paints.
-        if (geom::uses_corner(v.shape_kind)) {
+        if (kind == geom::ShapeKind::RoundedRect) {
             j["shape_corner"] = v.shape_adjust.corner;
         }
-        if (geom::uses_points(v.shape_kind)) {
+        if (kind == geom::ShapeKind::Polygon || kind == geom::ShapeKind::Star) {
             j["shape_points"] = v.shape_adjust.points;
         }
-        if (geom::uses_inner(v.shape_kind)) {
+        if (kind == geom::ShapeKind::Star) {
             j["shape_inner"] = v.shape_adjust.inner;
         }
-        if (geom::uses_arrow(v.shape_kind)) {
+        if (kind == geom::ShapeKind::Arrow || kind == geom::ShapeKind::DoubleArrow) {
             j["shape_head"] = v.shape_adjust.head;
             j["shape_thickness"] = v.shape_adjust.thickness;
         }
-        if (geom::uses_path(v.shape_kind)) {
+        if (geom::uses_path(kind)) {
             // Each point [x, y], or [x, y, 1] when smooth.
             auto points = nlohmann::json::array();
             for (const auto& pt : v.shape_adjust.path) {
@@ -380,13 +341,12 @@ void from_json(const nlohmann::json& j, Object& v)
     v.filename = str_or(j, "filename");
     v.object_fit = str_or(j, "object_fit", "contain");
     v.shape_kind = geom::shape_kind_from_string(str_or(j, "shape_kind", "rectangle"));
-    const geom::ShapeAdjust adj_defaults;
     geom::ShapeAdjust adj;
-    adj.corner = num_or(j, "shape_corner", adj_defaults.corner);
-    adj.points = int_or(j, "shape_points", adj_defaults.points);
-    adj.inner = num_or(j, "shape_inner", adj_defaults.inner);
-    adj.head = num_or(j, "shape_head", adj_defaults.head);
-    adj.thickness = num_or(j, "shape_thickness", adj_defaults.thickness);
+    adj.corner = num_or(j, "shape_corner", adj.corner);
+    adj.points = int_or(j, "shape_points", adj.points);
+    adj.inner = num_or(j, "shape_inner", adj.inner);
+    adj.head = num_or(j, "shape_head", adj.head);
+    adj.thickness = num_or(j, "shape_thickness", adj.thickness);
     if (const auto* points = json::member(j, "shape_path"); points != nullptr && points->is_array()) {
         for (const auto& entry : *points) {
             // Shares of the box, as the writer keeps them.
@@ -399,18 +359,16 @@ void from_json(const nlohmann::json& j, Object& v)
     }
     adj.closed = bool_or(j, "shape_closed", false);
     v.shape_adjust = geom::clamp_adjust(v.shape_kind, adj);
-    const Line default_line;
     // A stored shape without them has a new shape's colours.
     const bool shape = v.type == ObjectType::Shape;
     v.fill.kind = from_string<FillKind>(str_or(j, "fill_kind"));
     v.fill.color = str_or(j, "fill", shape ? k_default_shape_fill : "");
     json::read_object(j, "gradient", v.fill.gradient);
-    if (const auto* p = json::find(j, "fill_picture");
-        p != nullptr && p->is_object() && v.fill.kind == FillKind::Picture) {
-        v.fill.picture = p->get<PictureFill>();
+    if (v.fill.kind == FillKind::Picture) {
+        json::read_object(j, "fill_picture", v.fill.picture);
     }
     v.line.color = str_or(j, "stroke", shape ? k_default_shape_stroke : "");
-    v.line.width = k_line_width_range.clamp(num_or(j, "stroke_width", default_line.width));
+    v.line.width = k_line_width_range.clamp(num_or(j, "stroke_width", v.line.width));
     v.line.dash = from_string<LineDash>(str_or(j, "line_dash"));
     v.line.start = from_string<LineEnd>(str_or(j, "line_start"));
     v.line.end = from_string<LineEnd>(str_or(j, "line_end"));
@@ -420,27 +378,18 @@ void from_json(const nlohmann::json& j, Object& v)
     json::read_object(j, "video", v.video);
     // Only a table has cells: what another object's stored form says of
     // them is not read.
-    if (const auto* t = json::find(j, "table");
-        t != nullptr && t->is_object() && v.type == ObjectType::Table) {
-        v.table = t->get<Table>();
-    }
-    if (v.type == ObjectType::Table && (v.table.rows < 1 || v.table.columns < 1)) {
-        // A table has a cell at least, as every one the editor makes.
-        v.table.rows = std::max(1, v.table.rows);
-        v.table.columns = std::max(1, v.table.columns);
-        v.table.cells.resize(static_cast<std::size_t>(v.table.rows)
-                             * static_cast<std::size_t>(v.table.columns));
+    if (v.type == ObjectType::Table) {
+        v.table = json::object_or_empty(j, "table").get<Table>();
     }
     v.indicator_fallback = from_string<IndicatorFallback>(str_or(j, "indicator_fallback"));
     v.indicator_shows = from_string<IndicatorShows>(str_or(j, "indicator_shows"));
     v.indicator_label = parse::section_label_from_string(str_or(j, "indicator_label", "code"));
-    v.indicator_gap = clamp_indicator_gap(num_or(j, "indicator_gap", k_default_indicator_gap));
+    v.indicator_gap =
+        k_indicator_gap_range.clamp(num_or(j, "indicator_gap", k_default_indicator_gap));
     v.clock_24h = bool_or(j, "clock_24h", false);
     v.clock_seconds = bool_or(j, "clock_seconds", false);
     v.clock_mode = from_string<ClockMode>(str_or(j, "clock_mode"));
-    if (const auto* timer = json::find(j, "clock_timer"); timer != nullptr && timer->is_object()) {
-        v.clock_timer = timer->get<ClockTimer>();
-    }
+    json::read_object(j, "clock_timer", v.clock_timer);
     v.transition = model::optional_transition(j, "transition").value_or(model::Transition{});
 }
 
