@@ -174,7 +174,7 @@ void paint_scene_presentation(QPainter& painter,
                               const ScenePresentation& presentation,
                               const CanvasFit& fit,
                               const QRectF& viewport,
-                              const SceneResources& resources = {});
+                              const SceneResources& resources);
 
 /**
  * ``layer``'s content alone - its words, objects and media, mid-transition
@@ -202,8 +202,8 @@ void render_scene_presentation_into(QImage& target,
                                     const ScenePresentation& presentation,
                                     int viewport_w,
                                     int viewport_h,
-                                    const QColor& letterbox_color = QColor(Qt::black),
-                                    const SceneResources& resources = {});
+                                    const QColor& letterbox_color,
+                                    const SceneResources& resources);
 
 /**
  * Composite a presentation into a new image.
@@ -214,8 +214,7 @@ void render_scene_presentation_into(QImage& target,
 [[nodiscard]] QImage render_scene_presentation_image(const ScenePresentation& presentation,
                                                      int viewport_w,
                                                      int viewport_h,
-                                                     const QColor& letterbox_color = QColor(
-                                                         Qt::black),
+                                                     const QColor& letterbox_color,
                                                      const SceneResources& resources = {});
 
 /// Composite one settled frame into a new image (thumbnails, theme previews,

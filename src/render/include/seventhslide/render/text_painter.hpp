@@ -55,7 +55,7 @@ struct ClockFace {
 /// designer has something to place. None when it shows nothing, its frame
 /// included: a timer that is not there, or hidden at its end.
 [[nodiscard]] std::optional<ClockFace> clock_face(const canvas::Object& clock,
-                                                  const PaintContext& ctx = {});
+                                                  const PaintContext& ctx);
 
 /**
  * One clock object (design px), showing ``face``.
@@ -66,7 +66,7 @@ struct ClockFace {
 void paint_clock_object(QPainter& painter,
                         const canvas::Object& clock,
                         const ClockFace& face,
-                        const PaintContext& ctx = {});
+                        const PaintContext& ctx);
 
 /// True when ``frame`` (or a stack under it) shows a clock object, whose text is
 /// only known at paint time and so needs a repaint even when the frame is unchanged.
