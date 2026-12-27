@@ -55,7 +55,7 @@ public:
 
     /// Read the list again: a library opened or closed, programs arrived by
     /// sync, or the list shows again (a schedule's items changed while a
-    /// program was worked). Notifies only what changed.
+    /// program was worked). programsChanged is sent only when the list changed.
     Q_INVOKABLE void refresh();
     /// The library is closing: copies under way for it stop.
     void library_closing();
@@ -71,13 +71,10 @@ public:
     Q_INVOKABLE QString deleteProgram(qint64 id);
     /// Program ``id`` as ``all`` lists it; empty for no such program.
     Q_INVOKABLE [[nodiscard]] QVariantMap program(qint64 id) const;
-    /// Empty when kept; else why not. A name is trimmed, and none is refused.
-    Q_INVOKABLE QString renameProgram(qint64 id, const QString& name);
-    /// ``zone`` is one of ``timeZones``. Empty when kept; else why not.
-    Q_INVOKABLE QString setTimeZone(qint64 id, const QString& zone);
-    /// Send the program's changes to the machines that play it by themselves,
-    /// or no longer (``link::AutoSender``). Empty when kept; else why not.
-    Q_INVOKABLE QString setAutoSend(qint64 id, bool on);
+    /// Keep ``change``, all of it or none: those of program ``id``'s ``name``
+    /// (trimmed; "Program" when empty), ``timeZone`` and ``autoSend`` that
+    /// changed, as ``all`` has them. Empty when kept; else why not.
+    Q_INVOKABLE QString updateProgram(qint64 id, const QVariantMap& change);
 
 signals:
     void programsChanged();
@@ -107,7 +104,6 @@ private:
     signage::StillComing still_coming_;
     FileImporter copier_;
     QVariantList programs_;
-    bool notified_editable_ = false;
 };
 
 }  // namespace seventhslide::app

@@ -7,9 +7,11 @@
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/theme/theme_kind.hpp>
 #include <seventhslide/theme/theme_library.hpp>
+#include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <QCoreApplication>
+#include <QScopeGuard>
 #include <QTimeZone>
 
 #include <algorithm>
@@ -97,10 +99,7 @@ void ProgramsController::refresh()
         programs_ = std::move(next);
         emit programsChanged();
     }
-    if (const bool now = editable(); now != notified_editable_) {
-        notified_editable_ = now;
-        emit editableChanged();
-    }
+    emit editableChanged();
 }
 
 void ProgramsController::library_closing()
@@ -187,7 +186,7 @@ QVariantMap ProgramsController::program(qint64 id) const
     return {};
 }
 
-QString ProgramsController::renameProgram(qint64 id, const QString& name)
+QString ProgramsController::updateProgram(qint64 id, const QVariantMap& change)
 try {
     if (const auto why = why_not_change(); !why.isEmpty()) {
         return why;
@@ -195,43 +194,31 @@ try {
     if (program(id).isEmpty()) {
         return refusal::program_gone();
     }
-    db::SignageRepository(*library_.database()).rename_program(id, program_name(name));
+    const auto end = change.cend();
+    const auto name = change.constFind(QStringLiteral("name"));
+    const auto zone = change.constFind(QStringLiteral("timeZone"));
+    const auto auto_send = change.constFind(QStringLiteral("autoSend"));
+    if (zone != end && !QTimeZone::isTimeZoneIdAvailable(zone->toString().toUtf8())) {
+        return tr("“%1” is not a time zone this computer knows.").arg(zone->toString());
+    }
+    {
+        db::Transaction tx(*library_.database());
+        db::SignageRepository repo(*library_.database());
+        if (name != end) {
+            repo.rename_program(id, program_name(name->toString()));
+        }
+        if (zone != end) {
+            repo.set_time_zone(id, zone->toString().toStdString());
+        }
+        if (auto_send != end) {
+            repo.set_auto_send(id, auto_send->toBool());
+        }
+        tx.commit();
+    }
     refresh();
-    emit programEdited(id);
-    return {};
-} catch (const std::exception& ex) {
-    return report_entry_error(__func__, ex);
-}
-
-QString ProgramsController::setTimeZone(qint64 id, const QString& zone)
-try {
-    if (const auto why = why_not_change(); !why.isEmpty()) {
-        return why;
+    if (name != end || zone != end) {
+        emit programEdited(id);
     }
-    if (program(id).isEmpty()) {
-        return refusal::program_gone();
-    }
-    if (!QTimeZone::isTimeZoneIdAvailable(zone.toUtf8())) {
-        return tr("“%1” is not a time zone this computer knows.").arg(zone);
-    }
-    db::SignageRepository(*library_.database()).set_time_zone(id, zone.toStdString());
-    refresh();
-    emit programEdited(id);
-    return {};
-} catch (const std::exception& ex) {
-    return report_entry_error(__func__, ex);
-}
-
-QString ProgramsController::setAutoSend(qint64 id, bool on)
-try {
-    if (const auto why = why_not_change(); !why.isEmpty()) {
-        return why;
-    }
-    if (program(id).isEmpty()) {
-        return refusal::program_gone();
-    }
-    db::SignageRepository(*library_.database()).set_auto_send(id, on);
-    refresh();
     return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
@@ -262,10 +249,11 @@ void ProgramsController::own_background(std::int64_t program_id,
                                         const ImportBatch& batch)
 {
     const auto& file = batch.files.front();
-    std::error_code ec;
+    // Whatever happens below, no file is left that no theme names.
+    auto left = file.staged;
+    auto discard = qScopeGuard([&left] { util::remove_quietly(left); });
     if (!file.error.empty() || library_.database() == nullptr
         || theme::theme_assets_dir(library_.media_root()) != batch.dir) {
-        std::filesystem::remove(file.staged, ec);
         return;
     }
     db::SignageRepository repo(*library_.database());
@@ -279,27 +267,22 @@ void ProgramsController::own_background(std::int64_t program_id,
     }
     // Gone, or the slot moved on while the file copied: not needed.
     if (theme == nullptr || theme::theme_asset_url(*theme, copy.copy.slot) != copy.copy.url) {
-        std::filesystem::remove(file.staged, ec);
         return;
     }
     const auto filename = theme::new_owned_asset_name(copy.theme_id, copy.copy.slot,
                                                       file.source.extension().string());
     const auto owned = batch.dir / filename;
+    std::error_code ec;
     std::filesystem::rename(file.staged, owned, ec);
     if (ec) {
-        std::filesystem::remove(file.staged, ec);
         return;
     }
+    left = owned;
     if (!theme::set_owned_theme_asset(*theme, copy.copy.slot, filename).ok) {
-        std::filesystem::remove(owned, ec);
         return;
     }
-    try {
-        repo.save_outputs(program_id, outputs);
-    } catch (...) {
-        std::filesystem::remove(owned, ec);
-        throw;
-    }
+    repo.save_outputs(program_id, outputs);
+    discard.dismiss();
     emit programEdited(program_id);
 }
 

@@ -715,7 +715,9 @@ TEST_CASE_METHOD(SignagePage,
 
     // Changed here since (the app's edit watch says so): changes not sent,
     // until it is sent again.
-    REQUIRE(facade.programs()->renameProgram(program, QStringLiteral("Front lobby")).isEmpty());
+    REQUIRE(facade.programs()
+                ->updateProgram(program, {{QStringLiteral("name"), QStringLiteral("Front lobby")}})
+                .isEmpty());
     machines.library_changed();
     REQUIRE(seventhslide::test::wait_until([&] { return lobby().value(QStringLiteral("upToDate")) == QVariant(false); },
                                            10000));
@@ -746,7 +748,7 @@ TEST_CASE_METHOD(SignagePage,
     // One whose changes are sent by themselves: its machines are sent the
     // Stop as it is deleted.
     const auto other = facade.programs()->createProgram(QStringLiteral("Hall")).value(QStringLiteral("id")).toLongLong();
-    REQUIRE(facade.programs()->setAutoSend(other, true).isEmpty());
+    REQUIRE(facade.programs()->updateProgram(other, {{QStringLiteral("autoSend"), true}}).isEmpty());
     const auto its_output = QString::fromStdString(repo.load_outputs(other).front().id);
     REQUIRE(machines.send(other, QStringLiteral("lobby"), {{dest, its_output}}, {}).isEmpty());
     REQUIRE(seventhslide::test::wait_until(
@@ -797,7 +799,9 @@ TEST_CASE_METHOD(SignagePage, "Two machines sent a program since deleted are eac
     }
     send(yard, kept, kept_output);
 
-    REQUIRE(facade.programs()->renameProgram(kept, QStringLiteral("Back yard")).isEmpty());
+    REQUIRE(facade.programs()
+                ->updateProgram(kept, {{QStringLiteral("name"), QStringLiteral("Back yard")}})
+                .isEmpty());
     REQUIRE(facade.programs()->deleteProgram(program).isEmpty());
     machines.library_changed();
     REQUIRE(seventhslide::test::wait_until(
