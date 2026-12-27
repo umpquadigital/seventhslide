@@ -1397,17 +1397,22 @@ TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
     REQUIRE(wait_until([&] { return !facade.slideEdit()->active(); }, 5000));
     laid_out(ui.window());
 
-    QQuickItem* list = list_view_of(browser_of(panel, "isFreeform"), model);
-    click(ui.window(), centre_of(row_of(list, 0)));
+    QObject* browser = browser_of(panel, "isFreeform");
+    click(ui.window(), centre_of(row_of(list_view_of(browser, model), 0)));
+    CHECK(browser->property("selectedItemId").toLongLong()
+          == cell(*model, 0, MediaBrowserModel::IdRole).toLongLong());
+    CHECK(browser->property("selectedFilenames").toStringList().isEmpty());
     REQUIRE(panel->property("canDuplicate").toBool());
     call(active_tab(panel), "duplicateSelected");
     REQUIRE(wait_until([&] { return model->rowCount() == 2; }, 5000));
 
     // Both deleted from the tab.
-    QObject* browser = browser_of(panel, "isFreeform");
     for (int r = 0; r < model->rowCount(); ++r) {
         call(browser, "selectItem", cell(*model, r, MediaBrowserModel::IdRole), r > 0);
     }
+    // Return plays the one picked last.
+    CHECK(browser->property("selectedItemId").toLongLong()
+          == cell(*model, 1, MediaBrowserModel::IdRole).toLongLong());
     // Both exported as images: counted, under the tab's glyph, the file
     // named for the tab.
     call(browser, "exportChosen", QStringLiteral("images"));

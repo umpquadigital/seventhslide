@@ -172,7 +172,7 @@ ALLOWED = {
     "test_ui_mixer.cpp": (470, 0, UI_SETTLES),
     "test_ui_output_general.cpp": (120, 0, UI_SETTLES),
     "test_ui_programs.cpp": (1300, 0, UI_SETTLES),
-    "test_ui_selection.cpp": (710, 0, UI_SETTLES),
+    "test_ui_selection.cpp": (660, 0, UI_SETTLES),
     "test_ui_shows.cpp": (150, 0, UI_SETTLES),
     "test_ui_song_editor.cpp": (1540, 0, UI_SETTLES),
     "test_ui_stack_drop.cpp": (530, 0, UI_SETTLES),
