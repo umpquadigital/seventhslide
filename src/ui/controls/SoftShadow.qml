@@ -3,18 +3,18 @@ import QtQuick
 import SeventhSlide
 
 // The soft shadow round a surface that floats over others: a menu, or a
-// window or dialog stacked over another (ModalShadow). Give it the surface's
-// size and corners, under it (``anchors.fill: parent; z: -1``). It reaches
-// past those bounds and takes no input.
+// window or dialog stacked over another (ModalShadow). Declare it in the
+// surface, whose corners are Style.radiusLarge; where the surface clips,
+// beside it, with ``anchors.fill`` given. It reaches past those bounds and
+// takes no input.
 //
 // It is rounded rings, each farther out and fainter, since the software
 // renderer draws no effects. Style.shadowDrop lowers them, so they start that
 // far inside the surface: a gap would show along its foot otherwise.
 Item {
     id: shadow
-
-    /// The surface's corner radius.
-    property real radius: 0
+    anchors.fill: parent
+    z: -1
 
     /// The ring's width. Each ring is one shade, so this is the size of a step
     /// in the fade; at this size no step is seen.
@@ -40,7 +40,7 @@ Item {
             width: shadow.width + 2 * outer
             height: shadow.height + 2 * outer
             // Its inner edge has the next ring in's outer corner.
-            radius: Math.max(0, shadow.radius + outer)
+            radius: Math.max(0, Style.radiusLarge + outer)
             color: "transparent"
             border.color: Style.shadow
             border.width: shadow.step

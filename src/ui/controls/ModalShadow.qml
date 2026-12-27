@@ -7,11 +7,6 @@ import SeventhSlide
 // falling across the one below. The window that dimmed the screen needs none:
 // the dim sets it apart, so its shadow stays hidden.
 //
-// Give it the surface's size and corners: as the surface's child, under it
-// (``anchors.fill: parent; z: -1``), or, where the surface clips its
-// children, as a sibling declared just before it (``anchors.fill: box``). It
-// reaches past those bounds and takes no input.
-//
 // Its window's scrim is found, not given: the nearest shown scrim (Modals)
 // that is an ancestor of the shadow (a dialog's card is its scrim's child) or
 // a child of one (a window's shell sits beside its scrim). A surface must keep
