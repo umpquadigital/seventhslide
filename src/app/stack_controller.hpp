@@ -15,7 +15,6 @@
 #include "open_library.hpp"
 #include "show_setup.hpp"
 
-#include <seventhslide/model/stack.hpp>
 #include <seventhslide/model/transition.hpp>
 #include <seventhslide/session/advance_clock.hpp>
 #include <seventhslide/session/session.hpp>

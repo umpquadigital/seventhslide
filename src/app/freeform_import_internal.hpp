@@ -10,7 +10,6 @@
 #include "utf8_text.hpp"
 
 #include <seventhslide/db/media_kind.hpp>
-#include <seventhslide/exchange/bundle.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/model/stack.hpp>
