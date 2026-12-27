@@ -9,7 +9,7 @@
 // browser's build: the shown folder's folders that match the search, then
 // the library's own rows. Each library says what is its own: its rows, how
 // its items are keyed (media files by name, Freeform items and web pages by
-// id) and moved, and what deleting a folder does to what is in it.
+// id), and what deleting a folder does to what is in it.
 //
 // Ids arrive as QML sends them, where -1 (any negative) means none: the root.
 
@@ -28,6 +28,7 @@
 #include <vector>
 
 namespace seventhslide::db {
+class FolderedRepository;
 class SearchQuery;
 }
 
@@ -96,13 +97,16 @@ protected:
     /// folders under it and what is in them, all or none, and rebuild. Empty
     /// on success, else why not.
     virtual QString delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders) = 0;
+    /// The open library's items where they are filed by id; null where they
+    /// go by name, and the library moves and orders them itself.
+    [[nodiscard]] virtual db::FolderedRepository* item_rows() { return nullptr; }
     /// Move ``items`` into ``folder`` (which exists; nullopt: the root), all
     /// or none. Empty on success, else why not.
-    virtual QString move_items(const QVariantList& items, std::optional<std::int64_t> folder) = 0;
+    virtual QString move_items(const QVariantList& items, std::optional<std::int64_t> folder);
     /// Put the rows ``ids`` of ``folder`` in that order. False when this
     /// library cannot.
     virtual bool reorder_items(std::optional<std::int64_t> folder,
-                               const std::vector<std::int64_t>& ids) = 0;
+                               const std::vector<std::int64_t>& ids);
 
     FolderBrowser folders_;
     MediaBrowserModel browser_model_;

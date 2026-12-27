@@ -83,9 +83,7 @@ protected:
     /// The folder's pages, found by name or address.
     [[nodiscard]] std::vector<MediaBrowserEntry> file_rows(const db::SearchQuery& query) override;
     QString delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders) override;
-    QString move_items(const QVariantList& items, std::optional<std::int64_t> folder) override;
-    bool reorder_items(std::optional<std::int64_t> folder,
-                       const std::vector<std::int64_t>& ids) override;
+    [[nodiscard]] db::FolderedRepository* item_rows() override { return repo_.get(); }
 
 private:
     const OpenLibrary& library_;

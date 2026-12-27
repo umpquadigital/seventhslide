@@ -3,6 +3,7 @@
 #include "entry_error.hpp"
 #include "refusals.hpp"
 
+#include <seventhslide/db/foldered_rows.hpp>
 #include <seventhslide/db/search_text.hpp>
 
 #include <algorithm>
@@ -36,6 +37,23 @@ void FolderLibrary::rebuild_browser()
     auto entries = folders_.folder_entries(folders);
     std::ranges::move(file_rows(query), std::back_inserter(entries));
     browser_model_.set_entries(std::move(entries), folders_.view());
+}
+
+QString FolderLibrary::move_items(const QVariantList& items, std::optional<std::int64_t> folder)
+{
+    const auto ids = parse_id_list(items);
+    if (!ids) {
+        return refusal::items_gone();
+    }
+    item_rows()->move_items(*ids, folder);
+    return {};
+}
+
+bool FolderLibrary::reorder_items(std::optional<std::int64_t> folder,
+                                  const std::vector<std::int64_t>& ids)
+{
+    item_rows()->reorder_items(folder, ids);
+    return true;
 }
 
 bool FolderLibrary::changed_by(const char* entry, const std::function<bool()>& change)

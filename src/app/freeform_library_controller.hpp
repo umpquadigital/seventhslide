@@ -133,9 +133,7 @@ protected:
     /// Items and folders with the items in them, their thumbnails and their
     /// own files.
     QString delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders) override;
-    QString move_items(const QVariantList& items, std::optional<std::int64_t> folder) override;
-    bool reorder_items(std::optional<std::int64_t> folder,
-                       const std::vector<std::int64_t>& ids) override;
+    [[nodiscard]] db::FolderedRepository* item_rows() override { return repo_.get(); }
 
 private:
     OpenLibrary& library_;
