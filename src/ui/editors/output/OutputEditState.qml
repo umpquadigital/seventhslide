@@ -7,8 +7,8 @@ import "../../js/Fades.js" as Fades
 // (session.slideEdit); the gallery reloads when that closes. OutputEditDialog
 // is the sheet around it and its panels show it.
 //
-// What only the view can do is asked for, through the ``...Asked`` and
-// ``...Requested`` signals (confirms, the gallery's own paging and menus).
+// What only the view can do is asked for, through ``confirmWanted`` and the
+// ``...Requested`` signals (the gallery's own paging and menus).
 QtObject {
     id: state
 
@@ -16,9 +16,7 @@ QtObject {
     /// The show whose output it edits, as it was opened.
     property ShowConsole show: null
 
-    /// Deleting the selected theme needs the operator's word. On yes, call
-    /// confirmDeleteTheme.
-    signal themeDeleteAsked(string message)
+    signal confirmWanted(string title, string acceptLabel, bool danger, string question, var act)
     /// The gallery goes back to the top, unfiltered.
     signal galleryResetRequested()
     /// The gallery closes its menus.
@@ -284,8 +282,9 @@ QtObject {
         if (!state.selectedId)
             return
         state.galleryMenusCloseRequested()
-        state.themeDeleteAsked(qsTr("Permanently delete the theme “%1”?")
-                               .arg(state.selectedThemeName()))
+        state.confirmWanted(qsTr("Delete theme"), qsTr("Delete"), true,
+                            qsTr("Permanently delete the theme “%1”?").arg(state.selectedThemeName()),
+                            () => state.confirmDeleteTheme())
     }
 
     function confirmDeleteTheme() {

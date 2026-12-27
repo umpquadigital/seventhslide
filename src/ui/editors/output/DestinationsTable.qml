@@ -67,15 +67,9 @@ Item {
         destList.positionViewAtIndex(panel.dialog.destinationIndex(id), ListView.Contain)
     }
 
-    AppDialog {
+    ConfirmDialog {
         id: removeConfirm
         objectName: "destinationRemoveConfirm"
-        /// The destination it asks about.
-        property string destId: ""
-        title: qsTr("Remove destination")
-        acceptLabel: qsTr("Remove")
-        danger: true
-        onAccepted: panel.dialog.removeDestination(removeConfirm.destId)
     }
 
     ColumnLayout {
@@ -100,9 +94,11 @@ Item {
                 iconSource: Icons.url("trash", ink)
                 enabled: panel.dest !== null
                 onClicked: {
-                    removeConfirm.destId = panel.dest.id
-                    removeConfirm.ask(qsTr("Remove the destination “%1” and its settings?")
-                                      .arg(panel.dest.name))
+                    const id = panel.dest.id
+                    removeConfirm.askThen(qsTr("Remove destination"), qsTr("Remove"), true,
+                                          qsTr("Remove the destination “%1” and its settings?")
+                                              .arg(panel.dest.name),
+                                          () => panel.dialog.removeDestination(id))
                 }
             }
             AppButton {

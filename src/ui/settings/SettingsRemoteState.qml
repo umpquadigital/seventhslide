@@ -49,8 +49,7 @@ QtObject {
     signal reported(string error)
     /// New token was pressed.
     signal newTokenAsked()
-    /// Confirm before revoking the picked token.
-    signal revokeAsked(string message)
+    signal confirmWanted(string title, string acceptLabel, bool danger, string question, var act)
 
     /// Take the stored values from app settings ``d``.
     function load(d) {
@@ -67,12 +66,12 @@ QtObject {
     }
 
     function revokeSelected() {
-        if (state.canRevokeSelected)
-            state.revokeAsked(qsTr("Revoke “%1”? The program that uses it can no longer use the API, "
-                                   + "and its connections close.").arg(state.selectedToken.name))
-    }
-    /// The confirm was accepted.
-    function performRevoke() {
-        state.reported(state.remote.revokeToken(state.selectedTokenId))
+        if (!state.canRevokeSelected)
+            return
+        const id = state.selectedTokenId
+        state.confirmWanted(qsTr("Revoke token"), qsTr("Revoke"), true,
+                            qsTr("Revoke “%1”? The program that uses it can no longer use the API, "
+                                 + "and its connections close.").arg(state.selectedToken.name),
+                            () => state.reported(state.remote.revokeToken(id)))
     }
 }
