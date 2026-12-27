@@ -117,9 +117,9 @@ public:
     static constexpr int k_thumb_h = 180;
 
     [[nodiscard]] QVariantList sources() const;
-    /// The same of the library's own, whether or not a signage program is
-    /// open: what the API lists.
-    [[nodiscard]] QVariantList library_sources() const;
+    /// The library's own sources, whether or not a signage program is open:
+    /// what the API lists.
+    [[nodiscard]] std::vector<LiveSourceListModel::Row> library_sources() const;
     [[nodiscard]] LiveSourceListModel* rows() noexcept { return &rows_; }
     [[nodiscard]] QString search() const { return search_; }
     void setSearch(const QString& search);
@@ -170,8 +170,6 @@ private:
     /// ``sources`` as ``rows`` shows them.
     [[nodiscard]] std::vector<LiveSourceListModel::Row> source_rows(
         const std::vector<model::LiveSource>& sources) const;
-    /// ``sources`` as the property of that name gives them.
-    [[nodiscard]] QVariantList source_maps(const std::vector<model::LiveSource>& sources) const;
     /// ``rows`` from the sources and the search, as they are now.
     void update_rows();
     /// Take the list as it is now (``listed``).

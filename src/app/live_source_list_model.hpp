@@ -41,6 +41,7 @@ public:
         QString url;
         QString detail;
         QString signal;
+        bool live = false;
         /// Its still (``image://livethumb``); empty until there is one.
         QString thumb;
         /// Which of the rows with its key this is, from 0, should a system
