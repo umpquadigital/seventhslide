@@ -5,7 +5,7 @@
 // Fade instead and sets how long this computer's Fade takes. A cued web page
 // is worked from the console only.
 
-import { $, clock, setPlayButton } from './dom.js';
+import { $, clock, setPlayButton, setText } from './dom.js';
 import { focusedEntry, stackEntry, state } from './state.js';
 import { send } from './connection.js';
 import { makeWell } from './well.js';
@@ -29,11 +29,6 @@ function fadeMs() {
   return fadeAsked ?? state.show.takeFadeMs;
 }
 
-/* ``ms`` in seconds, as the field and the menu show it: "0.5". */
-function seconds(ms) {
-  return String(Math.round(ms / 10) / 100);
-}
-
 /* Set the Fade's length, brought into its range. One the server refuses goes
    back to the length kept. */
 function setFade(ms) {
@@ -45,17 +40,19 @@ function setFade(ms) {
       fadeAsked = null;
       // The answer comes before the show section that says so.
       if (ack.ok) state.show.takeFadeMs = next;
-      renderFade(fadeMs());
+      renderFade();
     });
   }
-  renderFade(next);
+  renderFade();
 }
 
-/* The menu's Fade and its length, while the field is not being typed in. */
-function renderFade(ms) {
-  $('takeFadeShown').textContent = `${seconds(ms)} s`;
+/* The menu's Fade and its length in seconds ("0.5"), while the field is not
+   being typed in. */
+function renderFade() {
+  const sec = String(Math.round(fadeMs() / 10) / 100);
+  $('takeFadeShown').textContent = `${sec} s`;
   const field = $('takeFadeSec');
-  if (document.activeElement !== field) field.value = seconds(ms);
+  if (document.activeElement !== field) field.value = sec;
 }
 
 /* The stack has a Preview. Which stack is read from the Preview's own
@@ -101,14 +98,10 @@ export function renderPreview() {
   $('btnTransition').disabled = !canTake();
   $('btnTakeMenu').disabled = !canTake();
   if (!canTake() && menuOpen($('takeMenu'))) closeMenu();
-  renderFade(fadeMs());
+  renderFade();
   // The take will not show: the stack's outputs are frozen. (A blank goes
   // with its side.)
-  const stack = focusedEntry();
-  const held = stack && stack.frozen ? 'Frozen: the take will not show' : '';
-  const note = $('takeHeld');
-  note.hidden = !held;
-  if (note.textContent !== held) note.textContent = held;
+  setText($('takeHeld'), focusedEntry()?.frozen ? 'Frozen: the take will not show' : '');
   $('previewMedia').hidden = !playback;
   if (playback) {
     setPlayButton($('btnPreviewPlay'), playback.playing);
@@ -129,7 +122,7 @@ export function previewKeydown(e) {
 
 export function wirePreview() {
   $('btnTransition').onclick = () => take();
-  wireMenu($('btnTakeMenu'), $('takeMenu'), () => renderFade(fadeMs()));
+  wireMenu($('btnTakeMenu'), $('takeMenu'), renderFade);
   $('takeCut').onclick = () => take('cut');
   $('takeFade').onclick = () => take('fade');
   $('takeFadeLess').onclick = () => setFade(fadeMs() - FADE_STEP_MS);
@@ -137,7 +130,7 @@ export function wirePreview() {
   $('takeFadeSec').onchange = (e) => {
     const sec = Number(e.target.value);
     if (Number.isFinite(sec) && sec > 0) setFade(sec * 1000);
-    else renderFade(fadeMs());
+    else renderFade();
   };
   $('btnPreviewClear').onclick = () =>
     send('stack.clear', { stack: state.preview.stack, side: 'preview' });
