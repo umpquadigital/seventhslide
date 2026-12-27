@@ -335,10 +335,9 @@ QVariantMap SongText::previousThemeMap(const QVariantMap& chips,
     if (place < 0 || place >= order.size()) {
         return {};
     }
-    const auto picks = theme::previous_chip_picks(theme::chip_maps_from_json(to_json(chips)),
-                                                  order.join(QLatin1Char(' ')).toStdString(),
-                                                  static_cast<std::size_t>(place));
-    return to_qvariant(picks.to_json()).toMap();
+    const auto runs = theme::theme_runs(theme::chip_maps_from_json(to_json(chips)),
+                                        order.first(place).join(QLatin1Char(' ')).toStdString());
+    return runs.empty() ? QVariantMap() : to_qvariant(runs.back().picks.to_json()).toMap();
 }
 
 }  // namespace seventhslide::app

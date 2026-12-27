@@ -242,19 +242,3 @@ TEST_CASE("A theme change takes what the one before it played with", "[theme][so
                                {"TH2", {{"out-b", {{"song", {{"bg", above}}}}}}}});
     CHECK(played(two, "TH1 V1 TH2 C1").back() == json{{"out-a", {{"song", {{"bg", "b-a"}}}}}});
 }
-
-TEST_CASE("A theme change's Previous is what played before its place in the order",
-          "[theme][song_pack]")
-{
-    using seventhslide::theme::chip_maps_from_json;
-    using seventhslide::theme::previous_chip_picks;
-    // Chip ids in any case are the one chip, as a song stores them.
-    const auto chips = chip_maps_from_json({{"th1", main_song({{"theme", "t-a"}, {"bg", "b-a"}})},
-                                            {"TH2", main_song({{"theme", "t-b"}})}});
-    const std::string_view order = "TH1 V1 TH2 C1 TH1 V2";
-    CHECK(previous_chip_picks(chips, order, 0).empty());
-    CHECK(previous_chip_picks(chips, order, 2).to_json()
-          == main_song({{"theme", "t-a"}, {"bg", "b-a"}}));
-    CHECK(previous_chip_picks(chips, order, 4).to_json()
-          == main_song({{"theme", "t-b"}, {"bg", "b-a"}}));
-}

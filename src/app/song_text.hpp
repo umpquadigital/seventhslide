@@ -116,9 +116,8 @@ public:
                                                               const QString& active);
     /// What the theme change at ``place`` in the play order ``order`` takes
     /// for Previous ({outputId: {category: {theme, bg}}}): what the change
-    /// before it played with (theme::previous_chip_picks). ``chips`` is the
-    /// editor's ``{TH1: map}``. ``{}`` when no change comes before it, or
-    /// ``place`` is not in the order.
+    /// before it played with. ``chips`` is the editor's ``{TH1: map}``. ``{}``
+    /// when no change comes before it, or ``place`` is not in the order.
     Q_INVOKABLE [[nodiscard]] static QVariantMap previousThemeMap(const QVariantMap& chips,
                                                                   const QStringList& order,
                                                                   int place);

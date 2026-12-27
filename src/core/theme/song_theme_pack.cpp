@@ -52,22 +52,6 @@ std::vector<ThemeRun> theme_runs(const ChipMaps& chips, std::string_view verse_o
     return out;
 }
 
-OutputThemeMap previous_chip_picks(const ChipMaps& chips,
-                                   std::string_view verse_order,
-                                   std::size_t place)
-{
-    std::string before;
-    std::size_t index = 0;
-    for (const auto token : util::split_ws(verse_order)) {
-        if (index++ == place) {
-            break;
-        }
-        before.append(token).push_back(' ');
-    }
-    auto runs = theme_runs(chips, before);
-    return runs.empty() ? OutputThemeMap{} : std::move(runs.back().picks);
-}
-
 SongThemeMap SongThemeMap::from_json(const nlohmann::json& j)
 {
     SongThemeMap map;
