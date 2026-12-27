@@ -306,9 +306,12 @@ void DownloadController::on_done(qint64 id, const ToolJob& job)
             continue;
         }
         QString error;
-        const auto taken = media_.importer().adopt_staged(download->kind, path, extension,
-                                               name + extension, download->folder_id,
-                                               std::nullopt, error);
+        const auto taken = media_.importer().adopt_staged({.kind = download->kind,
+                                                           .staged = path,
+                                                           .extension = extension,
+                                                           .title = name + extension,
+                                                           .folder_id = download->folder_id},
+                                                          std::nullopt, error);
         if (taken) {
             filenames.push_back(QString::fromStdString(*taken));
         } else {

@@ -488,10 +488,13 @@ void ConvertController::on_written(qint64 conversion_id, const ToolJob& job)
     const std::optional<std::string> replacing =
         conversion->replace ? std::optional<std::string>{conversion->filename} : std::nullopt;
     QString error;
-    const std::string extension{media::extension_of(conversion->choice)};
-    const auto filename =
-        media_.importer().adopt_staged(conversion->out_kind, conversion->staged, extension,
-                                       conversion->title, conversion->folder_id, replacing, error);
+    const auto filename = media_.importer().adopt_staged(
+        {.kind = conversion->out_kind,
+         .staged = conversion->staged,
+         .extension = std::string(media::extension_of(conversion->choice)),
+         .title = conversion->title,
+         .folder_id = conversion->folder_id},
+        replacing, error);
     // adopt_staged has the staged file either way.
     conversion->staged.clear();
     finish(conversion_id, error, filename);

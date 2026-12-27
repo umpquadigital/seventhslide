@@ -72,30 +72,26 @@ qint64 MediaImporter::refuse(const QString& why)
     return id;
 }
 
-std::optional<MediaImporter::Placed> MediaImporter::place_file(db::MediaKind kind,
-                                                               const std::filesystem::path& staged,
-                                                               std::string_view extension,
-                                                               std::string_view title,
-                                                               std::optional<std::int64_t> folder_id)
+std::optional<MediaImporter::Placed> MediaImporter::place_file(const StagedMedia& file)
 {
     // The name is opaque and never changes (the registry holds what the
     // library shows), so two files may share a source name, and a name means
     // one file on every computer the library is shared with.
     Placed placed;
-    placed.kind = kind;
-    placed.filename = crypto::random_hex(16) + std::string(extension);
-    placed.path = media_.library_.media_root() / db::media_subdir(kind) / placed.filename;
-    placed.title = std::string(title);
+    placed.kind = file.kind;
+    placed.filename = crypto::random_hex(16) + file.extension;
+    placed.path = media_.library_.media_root() / db::media_subdir(file.kind) / placed.filename;
+    placed.title = file.title;
     std::error_code ec;
-    std::filesystem::rename(staged, placed.path, ec);
+    std::filesystem::rename(file.staged, placed.path, ec);
     if (ec) {
         return std::nullopt;
     }
     try {
-        media_.media_repo_->upsert_file(kind, placed.filename, placed.title);
+        media_.media_repo_->upsert_file(file.kind, placed.filename, placed.title);
         // A folder deleted meanwhile: the file lands loose instead.
-        if (folder_id && media_.library_for(kind).has_folder(*folder_id)) {
-            (void)media_.media_repo_->add_folder_item(kind, *folder_id, placed.filename);
+        if (file.folder_id && media_.library_for(file.kind).has_folder(*file.folder_id)) {
+            (void)media_.media_repo_->add_folder_item(file.kind, *file.folder_id, placed.filename);
         }
     } catch (...) {
         // A file the library does not know about is litter.
@@ -139,38 +135,34 @@ void MediaImporter::announce_placed(const std::vector<Placed>& placed, const std
 }
 
 std::optional<std::string> MediaImporter::adopt_staged(
-    db::MediaKind kind,
-    const std::filesystem::path& staged,
-    std::string_view extension,
-    std::string_view title,
-    std::optional<std::int64_t> folder_id,
-    const std::optional<std::string>& replacing,
-    QString& error)
+    StagedMedia file, const std::optional<std::string>& replacing, QString& error)
 {
     const auto media_dir = media_.library_.media_root();
     if (!media_.media_repo_ || media_dir.empty()) {
-        util::remove_quietly(staged);
+        util::remove_quietly(file.staged);
         error = refusal::no_library();
         return std::nullopt;
+    }
+    if (replacing) {
+        file.folder_id.reset();
     }
     std::optional<Placed> placed;
     try {
         db::Transaction tx(*media_.library_.database());
-        placed = place_file(kind, staged, extension, title,
-                            replacing ? std::optional<std::int64_t>{} : folder_id);
+        placed = place_file(file);
         if (!placed) {
-            util::remove_quietly(staged);
+            util::remove_quietly(file.staged);
             error = MediaController::tr("The new file could not be moved into the library.");
             return std::nullopt;
         }
         if (replacing) {
-            media_.media_repo_->retarget_file(kind, *replacing, placed->filename);
-            media_.media_repo_->remove_file(kind, *replacing);
+            media_.media_repo_->retarget_file(file.kind, *replacing, placed->filename);
+            media_.media_repo_->remove_file(file.kind, *replacing);
         }
         tx.commit();
     } catch (const std::exception& ex) {
         // Nothing points at it: the rows were rolled back.
-        util::remove_quietly(staged);
+        util::remove_quietly(file.staged);
         if (placed) {
             util::remove_quietly(placed->path);
         }
@@ -180,8 +172,8 @@ std::optional<std::string> MediaImporter::adopt_staged(
     if (replacing) {
         // A file still open somewhere (a stack playing it) may refuse to go
         // on some systems; it is out of the library either way.
-        (void)util::remove_file(media_dir / db::media_subdir(kind) / *replacing);
-        remove_thumbs(media_dir, kind, *replacing);
+        (void)util::remove_file(media_dir / db::media_subdir(file.kind) / *replacing);
+        remove_thumbs(media_dir, file.kind, *replacing);
     }
     try {
         // A new file in the library has an import's size note (a synced
@@ -204,7 +196,7 @@ void MediaImporter::adopt_staged_batch(const std::vector<StagedMedia>& files,
         throw std::runtime_error("No library is open");
     }
     for (const auto& file : files) {
-        auto one = place_file(file.kind, file.staged, file.extension, file.title, file.folder_id);
+        auto one = place_file(file);
         if (!one) {
             throw std::runtime_error("Could not move a new file into the library");
         }
@@ -322,8 +314,11 @@ void MediaImporter::finish_import(db::MediaKind kind, std::optional<std::int64_t
             if (!tx) {
                 tx.emplace(*media_.library_.database());
             }
-            auto one = place_file(kind, file.staged, file.source.extension().string(),
-                                  file.display, folder_id);
+            auto one = place_file({.kind = kind,
+                                   .staged = file.staged,
+                                   .extension = file.source.extension().string(),
+                                   .title = file.display,
+                                   .folder_id = folder_id});
             if (!one) {
                 errors.push_back(file_error(file, import_not_copied()));
                 continue;

@@ -340,15 +340,21 @@ TEST_CASE("Every new file the library takes in asks the import note once, and no
     {
         write_png(images / "staged-a.png");
         QString error;
-        const auto first = media.importer().adopt_staged(MediaKind::Image, images / "staged-a.png", ".png",
-                                                         "First", std::nullopt, std::nullopt, error);
+        const auto first = media.importer().adopt_staged({.kind = MediaKind::Image,
+                                                          .staged = images / "staged-a.png",
+                                                          .extension = ".png",
+                                                          .title = "First"},
+                                                         std::nullopt, error);
         REQUIRE(first);
         REQUIRE(asked == std::vector<QStringList>{{QStringLiteral("First")}});
         REQUIRE(last_bytes == static_cast<std::int64_t>(fs::file_size(images / *first)));
 
         write_png(images / "staged-b.png");
-        const auto second = media.importer().adopt_staged(MediaKind::Image, images / "staged-b.png", ".png",
-                                                          "Second", std::nullopt, *first, error);
+        const auto second = media.importer().adopt_staged({.kind = MediaKind::Image,
+                                                           .staged = images / "staged-b.png",
+                                                           .extension = ".png",
+                                                           .title = "Second"},
+                                                          *first, error);
         REQUIRE(second);
         REQUIRE(asked.size() == 1);
     }
