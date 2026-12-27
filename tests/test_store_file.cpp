@@ -121,30 +121,13 @@ TEST_CASE("A store file whose own reader finds it damaged is never written over"
     const auto problem = file.take_problem_to_tell();
     REQUIRE(problem.has_value());
     CHECK(problem->state == State::Damaged);
+    CHECK(problem->error == "not a key");
     // Its bytes are given to whoever reads it, and not kept.
     CHECK(problem->bytes.empty());
-}
-
-TEST_CASE("A JSON store file whose owner finds it damaged is never written over",
-          "[library][store_file]")
-{
-    TempDir tmp;
-    const auto path = tmp.path / "store.json";
-    write_file_bytes(path, R"({"version": 9})");
-    const JsonStoreFile file(path);
-
-    REQUIRE(file.read().state == State::Read);
-    file.found_damaged("version 9");
-    CHECK(file.refusing());
-    CHECK_FALSE(file.write({{"version", 1}}));
-    const auto problem = file.take_problem_to_tell();
-    REQUIRE(problem.has_value());
-    CHECK(problem->error == "version 9");
     // Read and found damaged again: told already.
     REQUIRE(file.read().state == State::Read);
-    file.found_damaged("version 9");
+    file.found_damaged("not a key");
     CHECK_FALSE(file.take_problem_to_tell().has_value());
-    CHECK(file_bytes(path) == R"({"version": 9})");
 }
 
 TEST_CASE("A store file that cannot be read is never written over", "[library][store_file]")

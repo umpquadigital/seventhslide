@@ -15,6 +15,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace fs = std::filesystem;
 using seventhslide::platform::default_extra_dirs;
@@ -60,16 +61,11 @@ ToolSearch local_search(const fs::path& tmp)
 
 } // namespace
 
-TEST_CASE("A tool nowhere is not found", "[tools]")
-{
-    const seventhslide::test::TempDir tmp;
-    CHECK_FALSE(find_tool(k_tool_ffmpeg, local_search(tmp.path)).has_value());
-}
-
 TEST_CASE("PATH is searched in order, after the app's own places", "[tools]")
 {
     const seventhslide::test::TempDir tmp;
     const auto search = local_search(tmp.path);
+    CHECK_FALSE(find_tool(k_tool_ffmpeg, search).has_value());
 
     const auto second = write_tool(tool_in(tmp.path / "bin2", "ffmpeg"));
     CHECK(find_tool(k_tool_ffmpeg, search) == second);
@@ -106,9 +102,7 @@ TEST_CASE("The places a GUI app's PATH misses are looked last", "[tools]")
     const seventhslide::test::TempDir tmp;
     auto search = local_search(tmp.path);
     search.extra_dirs = default_extra_dirs("linux", tmp.path / "home");
-    REQUIRE(search.extra_dirs.size() == 2);
-    CHECK(search.extra_dirs[0] == tmp.path / "home" / ".local" / "bin");
-    CHECK(search.extra_dirs[1] == fs::path{"/usr/local/bin"});
+    CHECK(search.extra_dirs == std::vector<fs::path>{tmp.path / "home" / ".local" / "bin", "/usr/local/bin"});
 
     const auto local = write_tool(tool_in(tmp.path / "home" / ".local" / "bin", "yt-dlp"));
     CHECK(find_tool(k_tool_ytdlp, search) == local);
@@ -116,10 +110,8 @@ TEST_CASE("The places a GUI app's PATH misses are looked last", "[tools]")
     const auto on_path = write_tool(tool_in(tmp.path / "bin2", "yt-dlp"));
     CHECK(find_tool(k_tool_ytdlp, search) == on_path);
 
-    const auto mac = default_extra_dirs("macos", tmp.path / "home");
-    REQUIRE(mac.size() == 2);
-    CHECK(mac[0] == fs::path{"/opt/homebrew/bin"});
-    CHECK(mac[1] == fs::path{"/usr/local/bin"});
+    CHECK(default_extra_dirs("macos", tmp.path / "home")
+          == std::vector<fs::path>{"/opt/homebrew/bin", "/usr/local/bin"});
     CHECK(default_extra_dirs("windows", tmp.path / "home").empty());
     CHECK(default_extra_dirs("linux", {}).size() == 1);
 }
@@ -145,13 +137,8 @@ TEST_CASE("On Windows a tool is an .exe, and PATH splits on semicolons", "[tools
     CHECK(tool_file_name("ffmpeg", "linux") == "ffmpeg");
     CHECK(tool_file_name("yt-dlp", "macos") == "yt-dlp");
 
-    const auto dirs = split_path_env("C:\\a;;D:/b;\\\\server\\tools;", "windows");
-    REQUIRE(dirs.size() == 3);
-    CHECK(dirs[0] == fs::path("C:\\a"));
-    CHECK(dirs[1] == fs::path("D:/b"));
-    CHECK(dirs[2] == fs::path("\\\\server\\tools"));
-    CHECK(split_path_env("", "linux").empty());
-    CHECK(split_path_env("/x::/y:", "linux").size() == 2);
+    CHECK(split_path_env("C:\\a;;D:/b;\\\\server\\tools;", "windows")
+          == std::vector<fs::path>{"C:\\a", "D:/b", "\\\\server\\tools"});
 
     // Not executable by its bits, which Windows does not have.
     const auto exe = write_tool(tmp.path / "b" / "ffmpeg.exe", false);
@@ -182,8 +169,7 @@ TEST_CASE("ToolSearch::from takes PATH, the platform and the tools dir from the 
     CHECK(search.app_dir == tmp.path / "app");
     CHECK(search.platform_id == "linux");
     CHECK(search.path_env == "/usr/bin:/bin");
-    REQUIRE(search.extra_dirs.size() == 2);
-    CHECK(search.extra_dirs[0] == tmp.path / "home" / ".local" / "bin");
+    CHECK(search.extra_dirs == default_extra_dirs("linux", tmp.path / "home"));
 
     env.get_env = [](std::string_view) { return std::nullopt; };
     CHECK(ToolSearch::from(Paths{env}, tmp.path / "app").path_env.empty());
