@@ -148,14 +148,8 @@ Rectangle {
         root.keyedWell.toggleMedia()
     }
 
-    /// ControllerStackStrip.stackAt, for the Service panel's row and Library drags.
-    function stackTabAt(mapItem, mx, my) {
-        return stackStrip.stackAt(mapItem, mx, my)
-    }
-    /// Light stack ``stackId``'s tab as where a drag would drop; "" for none.
-    function lightStackTab(stackId) {
-        stackStrip.dropHoverId = stackId
-    }
+    /// The stack tabs, for the Service panel's row and Library drags.
+    readonly property alias strip: stackStrip
 
     /// Give up the keys: the address bars show where the pages are again.
     function clearFieldFocus() {
