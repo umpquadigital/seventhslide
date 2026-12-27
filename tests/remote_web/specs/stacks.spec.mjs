@@ -15,7 +15,6 @@ const held = (s) => s.stacks.list.filter((stack) => stack.live || stack.cued);
 async function playBoth(remote) {
   await remote.serviceRow('Amazing Grace').dblclick();
   await expect(remote.currentWords).toHaveText(GRACE_FIRST);
-  await remote.apart();
   await remote.serviceRow('John 3:16-17').dblclick();
   await expect(remote.stackTabs).toHaveCount(2);
 }
@@ -31,7 +30,6 @@ test('a tab shows for each stack live, from the first, and the device follows wh
   // A row's stack is marked while more than one stack is up.
   const stackMark = remote.serviceRow('John 3:16-17').locator('.svc-mark-img');
   await expect(stackMark).toHaveCount(0);
-  await remote.apart();
   await remote.serviceRow('John 3:16-17').dblclick();
   await expect(remote.stackTabs).toHaveText(['Main', 'Lower thirds']);
   await expect(stackMark).toHaveCount(1);
@@ -117,7 +115,6 @@ test('Clear stack clears the device\'s stack; Clear all clears every one', async
   await expect(remote.clearAllStacks).toBeHidden();  // only offered while the tabs show
   await remote.page.keyboard.press('Escape');
 
-  await remote.apart();
   await remote.serviceRow('John 3:16-17').dblclick();
   await expect(remote.stackTabs).toHaveCount(2);
   await remote.openControllerMenu();

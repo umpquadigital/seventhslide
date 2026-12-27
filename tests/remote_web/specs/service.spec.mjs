@@ -43,9 +43,7 @@ test.describe('the rundown', () => {
     ]);
 
     // Selected already: the first click plays, the second does not again.
-    await remote.apart();
     await remote.serviceRow('Amazing Grace').click();
-    await remote.apart();
     await remote.serviceRow('Amazing Grace').dblclick();
     await observer.waitFor((s) => s.program.item === grace, 'item 1 live');
     await expect(remote.serviceRow('Holy Holy Holy')).not.toHaveClass(/\bplaying\b/);

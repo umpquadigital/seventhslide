@@ -4,8 +4,7 @@
 import { expect, test } from '../harness/test.mjs';
 
 // What the server answers when it cannot read the library.
-const unreadable = { status: 500, contentType: 'application/json',
-  body: '{"error":"failed","code":"failed"}' };
+const unreadable = { status: 500, json: { error: 'failed', code: 'failed' } };
 
 test.describe('a long list', () => {
   // 250 more songs: the six the sample has, then "Hymn 001" to "Hymn 250".

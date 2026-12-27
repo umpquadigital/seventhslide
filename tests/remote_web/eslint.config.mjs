@@ -6,8 +6,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 
 export default defineConfig([
-  globalIgnores(['tests/remote_web/node_modules/', 'tests/remote_web/test-results/',
-    'tests/remote_web/playwright-report/']),
+  globalIgnores(['tests/remote_web/test-results/', 'tests/remote_web/playwright-report/']),
   {
     files: ['src/remote/web/**/*.js'],
     extends: [js.configs.recommended],
@@ -16,7 +15,7 @@ export default defineConfig([
   {
     // Node, with the browser's names for code a test runs in the page. A
     // test waits for what it expects (README.md): a fixed sleep is the
-    // harness's apart() or letPass(), each saying why it is fixed.
+    // harness's letPass(), which says why it is fixed.
     files: ['tests/remote_web/**/*.mjs'],
     extends: [js.configs.recommended],
     languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } },
@@ -25,13 +24,13 @@ export default defineConfig([
         {
           selector: "CallExpression[callee.property.name='waitForTimeout']",
           message: 'Wait for what the test expects (expect, observer.waitFor); a fixed sleep is '
-            + "RemotePage's apart() or letPass() (README.md).",
+            + "RemotePage's letPass() (README.md).",
         },
         {
           selector: "NewExpression[callee.name='Promise'] CallExpression[callee.name='setTimeout']"
             + '[arguments.0.type="Identifier"]',
           message: 'A promise that only sleeps is a fixed sleep: wait for what the test expects '
-            + "(README.md), or use RemotePage's apart() or letPass().",
+            + "(README.md), or use RemotePage's letPass().",
         },
       ],
     },

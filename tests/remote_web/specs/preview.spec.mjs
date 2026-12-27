@@ -86,7 +86,6 @@ test('T takes what is cued, and what was live goes back to the Preview', async (
   await expect(remote.currentWords).toHaveText(GRACE_FIRST);
   expect(remote.commands('stack.take')).toHaveLength(1);
 
-  await remote.apart();
   await remote.serviceRow('Holy Holy Holy').dblclick();
   await expect(remote.previewCurrentWords).toHaveText(HOLY_FIRST);
   await remote.page.keyboard.press('t');
@@ -175,7 +174,6 @@ test('a take with nothing cued sends what is live back; with neither side, nothi
   // Nothing cued, something live: the take sends it back to the Preview.
   await expect(remote.transition).toBeEnabled();
   await expect(remote.takeMenuButton).toBeEnabled();
-  await remote.apart();
   await remote.page.keyboard.press('t');
   await observer.waitFor((s) => s.preview.content && !s.program.content,
     'Grace back in the Preview, nothing live on Stage');
@@ -203,7 +201,6 @@ test('the arrows drive what is live; T not while typing', async ({ app, remote, 
     'what is live moved, nothing cued');
 
   // A T typed into a search box is a letter.
-  await remote.apart();
   await remote.serviceRow('Holy Holy Holy').dblclick();
   await expect(remote.previewCurrentWords).toHaveText(HOLY_FIRST);
   await remote.librarySearch.click();
@@ -225,7 +222,6 @@ test('a blank goes with its side at the take', async ({ app, remote, observer })
   // live comes back blanked.
   await remote.page.keyboard.press('Shift+B');
   await observer.waitFor((s) => stage(s) && stage(s).blank, 'Stage blanked');
-  await remote.apart();
   await remote.serviceRow('Holy Holy Holy').dblclick();
   await expect(remote.previewCurrentWords).toHaveText(HOLY_FIRST);
   await expect(remote.previewBlank).toBeEnabled();
@@ -264,7 +260,6 @@ test('Shift+click on a tab clears what is live, then what is cued; middle-click 
   await cueGrace(app, remote, observer);
   await remote.transition.click();
   await expect(remote.currentWords).toHaveText(GRACE_FIRST);
-  await remote.apart();
   await remote.serviceRow('Holy Holy Holy').dblclick();
   await expect(remote.previewCurrentWords).toHaveText(HOLY_FIRST);
 
@@ -283,7 +278,6 @@ test('Shift+click on a tab clears what is live, then what is cued; middle-click 
   await expect(remote.stackTab('Stage')).toHaveCount(0);
 
   // Cued alone from the first, one middle-click closes it.
-  await remote.apart();
   await remote.serviceRow('Amazing Grace').dblclick();
   await expect(remote.previewCurrentWords).toHaveText(GRACE_FIRST);
   await remote.stackTab('Stage').click({ button: 'middle' });
