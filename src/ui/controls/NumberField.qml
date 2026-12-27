@@ -1,6 +1,7 @@
 import QtQuick
 import SeventhSlide
 import "../js/InSight.js" as InSight
+import "../js/RowLabels.js" as RowLabels
 
 // A number with a + and - at its right (``stepper``), and a quiet label
 // before it: the slide editor's ribbon and sidebar, and a form's (an audio
@@ -39,6 +40,8 @@ Row {
     property bool empty: false
     property string placeholder: ""
     property bool tabFocus: false
+    /// What a screen reader calls the field: its row's label, then its own.
+    property string accessibleName: [RowLabels.of(field), field.label].filter(words => words.length).join(" ")
     readonly property alias text: input.text
     /// A number is typed that is not ``value`` yet: leaving the field commits it.
     readonly property bool uncommitted: {
@@ -161,6 +164,7 @@ Row {
             color: Style.text
             font.pixelSize: field.compact ? Style.fontBody : Style.ribbonFont
             activeFocusOnTab: field.tabFocus && (!Modals.open || Modals.tabReaches(input))
+            Accessible.name: field.accessibleName
             Binding on text {
                 when: !input.activeFocus
                 value: field.shown()

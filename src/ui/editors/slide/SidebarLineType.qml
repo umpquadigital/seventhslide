@@ -32,6 +32,7 @@ SidebarSection {
         }
         SidebarNumber {
             objectName: "side" + sec.tag + "Size"
+            accessibleName: qsTr("Size")
             dialog: sec.dialog
             prop: sec.line + "_size"
             fieldWidth: 66

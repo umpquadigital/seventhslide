@@ -285,6 +285,15 @@ struct EditorWindow {
     }
 };
 
+/// What a screen reader calls the text input of ``field``.
+QString told(const QObject* field)
+{
+    const auto parts = field->findChildren<QQuickItem*>();
+    const auto input = std::ranges::find_if(parts, [](const QQuickItem* part) { return part->inherits("QQuickTextInput"); });
+    REQUIRE((input != parts.end()));
+    return need(QAccessible::queryAccessibleInterface(*input))->text(QAccessible::Name);
+}
+
 }  // namespace
 
 TEST_CASE("The ribbon and sidebar edit a Freeform text box", "[ui][slide-editor]")
@@ -1188,13 +1197,6 @@ TEST_CASE("A screen reader hears what the slide editor's fields are", "[ui][slid
 {
     EditorWindow w;
     w.open_freeform("Card");
-    const auto told = [](QObject* field) {
-        const auto parts = field->findChildren<QQuickItem*>();
-        const auto input = std::ranges::find_if(parts, [](const QQuickItem* part) { return part->inherits("QQuickTextInput"); });
-        REQUIRE((input != parts.end()));
-        auto* heard = need(QAccessible::queryAccessibleInterface(*input));
-        return heard->text(QAccessible::Name);
-    };
     CHECK(told(w.control("slideEditorName")) == QStringLiteral("Name"));
 
     REQUIRE(w.objects()->insert(QStringLiteral("table")).isEmpty());
@@ -1207,6 +1209,9 @@ TEST_CASE("A screen reader hears what the slide editor's fields are", "[ui][slid
     }
     REQUIRE(cells.size() == 6);
     CHECK(cells.at(2) == QStringLiteral("Row 2, column 1"));
+    CHECK(told(w.control("side_x")) == QStringLiteral("Position X"));
+    CHECK(told(w.control("sideOpacity")) == QStringLiteral("Opacity"));
+    CHECK(told(w.control("ribbonCueVerse")) == QStringLiteral("Verse"));
 
     REQUIRE(w.edit()->fields()->add(QStringLiteral("speaker")).isEmpty());
     REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
@@ -5224,6 +5229,9 @@ void check_sidebar_fields(EditorWindow& w)
         const bool setting = field->property("from").toString() == QStringLiteral("setting");
         INFO("a field that reads " << prop.toStdString());
         CHECK((setting ? settings : selection).contains(prop));
+        if (number) {
+            CHECK_FALSE(told(field).isEmpty());
+        }
         if (number && !unbounded.contains(prop)) {
             CHECK((setting ? setting_ranges : ranges).contains(prop));
         }
