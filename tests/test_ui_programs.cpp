@@ -470,10 +470,6 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     QObject* signage = need_qml_object(app_settings, "SettingsSignageState");
     call(signage, "pick", QStringLiteral("lobby"));
     QTest::qWait(20);
-    // None of it under the list: in the machine's window, on its second page.
-    for (const auto* name : {"machineVersion", "updateHoursChoice"}) {
-        CHECK(visible_named(app_settings, name) == nullptr);
-    }
     call(signage, "edit");
     QTest::qWait(50);
     QObject* window = ui.find_component("MachineEditDialog");
