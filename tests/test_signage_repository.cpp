@@ -204,7 +204,7 @@ TEST_CASE("A program's outputs keep their rows however their list is edited", "[
     const auto other = repo.create_program(seventhslide::signage::new_program("Foyer", "UTC"));
     auto borrowed = read;
     borrowed.push_back(other.outputs.front());
-    CHECK_THROWS_AS(repo.save_outputs(program.id, borrowed), std::invalid_argument);
+    CHECK_THROWS_AS(repo.save_outputs(program.id, borrowed), seventhslide::db::DatabaseError);
     CHECK(repo.load_outputs(program.id).size() == 2);
 }
 
