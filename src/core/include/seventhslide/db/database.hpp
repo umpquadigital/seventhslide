@@ -49,22 +49,14 @@ struct TableColumn {
     std::string type;
 };
 
-/**
- * RAII wrapper around a named ``QSqlDatabase`` connection.
- *
- * Connection names are unique per instance so tests can open several DBs at once.
- * Destroy the ``Database`` before the process tears down Qt SQL (tests: keep instances
- * in scope until assertions finish).
- *
- * File-backed opens enable WAL + busy_timeout.
- * In-memory opens skip WAL (not meaningful) but still set foreign_keys + busy_timeout.
- */
+/// Owns one ``QSqlDatabase`` connection. Destroy it before the process tears
+/// down Qt SQL.
 class Database {
 public:
     /// Open (or create) a file-backed SQLite database.
     [[nodiscard]] static Database open_file(const std::filesystem::path& path);
 
-    /// Open a private in-memory database (useful for Catch2).
+    /// Open a private in-memory database.
     [[nodiscard]] static Database open_memory();
 
     /// Empty for in-memory databases.

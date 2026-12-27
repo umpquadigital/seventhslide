@@ -2,15 +2,10 @@
 
 // The library database schema and its version.
 //
-// The version lives in SQLite's own ``PRAGMA user_version``. This build makes
-// and reads exactly ``k_schema_version``; a library at any other version is
-// refused, a beta's included: betas' libraries are not upgraded. The number
-// goes on from the ones betas and development builds made, so a library one of
-// them made is refused rather than read as something it is not. The schema
-// every library has is checked in as fixtures/schema/library.txt
-// (test_schema.cpp holds the two the same), so a change to it is a reviewed
-// diff. The first change after a release that is not a beta brings back a
-// migration from that version, and a copy of the file kept before it runs.
+// The version lives in SQLite's own ``PRAGMA user_version``. The number goes
+// on from the ones betas made, so a beta's library is refused rather than
+// misread. The schema is checked in as fixtures/schema/library.txt
+// (test_schema.cpp).
 //
 // Every record that syncs has a ``uid`` beside its ``id``: the ``id`` names
 // it in this file, the ``uid`` on every computer. The library has one too

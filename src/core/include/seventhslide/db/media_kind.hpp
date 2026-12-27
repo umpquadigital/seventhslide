@@ -10,10 +10,6 @@
 // stores the file under an opaque name that never changes, so renaming
 // changes only the title, and a name means the same file on every computer
 // the library is shared with.
-//
-// Code that treats the kinds differently asks a question of this header
-// (``max_import_bytes``) rather than testing for one kind, so a new kind is
-// a new row in media_kind.cpp.
 
 #include <array>
 #include <cstddef>
