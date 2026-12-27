@@ -80,8 +80,7 @@ ModalWindow {
     }
 
     // ---- the cue picked ----------------------------------------------------
-    /// Put the cue picked in the words, the caret at ``at``.
-    function load(at = 0) {
+    function showRows() {
         const next = root.cues.rows
         if (JSON.stringify(next) !== JSON.stringify(root.rows)) {
             const y = list.contentY
@@ -89,6 +88,10 @@ ModalWindow {
             list.forceLayout()
             list.contentY = y
         }
+    }
+    /// Put the cue picked in the words, the caret at ``at``.
+    function load(at = 0) {
+        root.showRows()
         root.showPicked()
         root.loading = true
         VerseEditor.load(words, String(root.cues.current.text || ""), "")
@@ -191,7 +194,12 @@ ModalWindow {
                     CueLabelNumber {
                         named: "cuesLabel"
                         cues: root.cues
-                        onAsked: function (change) { root.change(change) }
+                        // Asked as its field is left: the keys stay where they went.
+                        onAsked: function (change) {
+                            if (root.error.report(change()))
+                                root.showRows()
+                        }
+                        onSubmitted: words.forceActiveFocus()
                     }
                     Item { Layout.fillWidth: true }
                     AppButton {

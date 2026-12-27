@@ -5100,6 +5100,68 @@ TEST_CASE("A number being typed in Edit cues stays on its cue, whatever is done 
           == cues->current().value(bible ? QStringLiteral("chapter") : QStringLiteral("verse_number")).toInt());
 }
 
+TEST_CASE("The keys stay in the field clicked in Edit cues as a number typed in another is kept",
+          "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Cues");
+    auto* cues = w.edit()->cues();
+    REQUIRE(cues->setLineControl(true).isEmpty());
+    cues->select(0);
+    REQUIRE(cues->rename(QStringLiteral("[C]For God so loved")).isEmpty());
+    REQUIRE(cues->setScripture(1, 1).isEmpty());
+    auto* quick = w.exposed();
+    activate(quick);
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("cues")));
+    w.press("ribbonEditCues");
+    auto* words = w.item("cuesWords");
+    REQUIRE(seventhslide::test::wait_until([&] { return quick->activeFocusItem() == words; }));
+    const auto type_over = [&](const char* text) {
+        QTest::keyClick(quick, Qt::Key_A, Qt::ControlModifier);
+        seventhslide::test::type_text(quick, QString::fromLatin1(text));
+    };
+    const auto click_on = [&](const char* field) {
+        QTest::mouseClick(quick, Qt::LeftButton, {}, seventhslide::test::centre_of(w.item(field)));
+    };
+    const auto code = [&] { return values_of(cues->rows(), "code").front().toStdString(); };
+    const auto draft = [&] {
+        return need_qml_object(w.dialog, "SlideCuesWindow")->property("draft").toString().toStdString();
+    };
+
+    // The chord field has been in the first word, and the caret is in the last.
+    click_on("cuesChord");
+    QTest::keyClick(quick, Qt::Key_Return);
+    REQUIRE(words->setProperty("cursorPosition", 13));
+    click_on("cuesLabelChapter");
+    type_over("3");
+    SECTION("the verse")
+    {
+        click_on("cuesLabelVerse");
+        type_over("16");
+        QTest::keyClick(quick, Qt::Key_Return);
+        CHECK(code() == "3:16");
+        CHECK(draft() == "[C]For God so loved");
+        CHECK(quick->activeFocusItem() == words);
+    }
+    SECTION("the chord")
+    {
+        click_on("cuesChord");
+        type_over("G");
+        QTest::keyClick(quick, Qt::Key_Return);
+        CHECK(code() == "3:1");
+        CHECK(draft() == "[C]For God so [G]loved");
+    }
+    SECTION("the number itself, stepped")
+    {
+        QTest::keyClick(quick, Qt::Key_Up);
+        QTest::keyClick(quick, Qt::Key_Up);
+        CHECK(code() == "5:1");
+        CHECK(draft() == "[C]For God so loved");
+        QTest::keyClick(quick, Qt::Key_Return);
+        CHECK(quick->activeFocusItem() == words);
+    }
+}
+
 // What the selection takes and the room its chords need are core's rules,
 // read from the session.
 TEST_CASE("The editor's controls and chord room come from core", "[ui][slide-editor]")
