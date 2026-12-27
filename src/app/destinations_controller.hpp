@@ -100,7 +100,6 @@ public:
     /// destination's in the system's order.
     [[nodiscard]] QVariantList soundDevices(const QString& dest_id) const override;
     /// The separately-installed NDI runtime.
-    [[nodiscard]] QVariantMap ndiRuntimeInfo() const override;
     QVariantMap refreshNdiRuntime() override;
     QString setBmdDevice(const QString& dest_id, const QString& device_id) override;
     QString setBmdMode(const QString& dest_id, const QString& mode_key) override;

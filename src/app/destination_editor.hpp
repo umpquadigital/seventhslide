@@ -143,9 +143,7 @@ public:
     /// display's or window's none first; a sound device destination's only
     /// devices.
     Q_INVOKABLE [[nodiscard]] virtual QVariantList soundDevices(const QString& dest_id) const = 0;
-    /// What sends NDI: {available, version, message}.
-    Q_INVOKABLE [[nodiscard]] virtual QVariantMap ndiRuntimeInfo() const = 0;
-    /// Look for it again (installed since).
+    /// What sends NDI, looked for again: {available, version, message}.
     Q_INVOKABLE virtual QVariantMap refreshNdiRuntime() = 0;
     /// Put a Blackmagic destination on DeckLink device ``device_id``.
     Q_INVOKABLE virtual QString setBmdDevice(const QString& dest_id, const QString& device_id) = 0;

@@ -629,16 +629,11 @@ QVariantList MachineDestinations::soundDevices(const QString& dest_id) const
     return sound_device_rows(d != nullptr ? screen_label(hardware, d->target_key) : QString(), devices);
 }
 
-QVariantMap MachineDestinations::ndiRuntimeInfo() const
+QVariantMap MachineDestinations::refreshNdiRuntime()
 {
     return {{QStringLiteral("available"), true},
             {QStringLiteral("version"), QString()},
             {QStringLiteral("message"), QString()}};
-}
-
-QVariantMap MachineDestinations::refreshNdiRuntime()
-{
-    return ndiRuntimeInfo();
 }
 
 QString MachineDestinations::setBmdDevice(const QString& dest_id, const QString& device_id)

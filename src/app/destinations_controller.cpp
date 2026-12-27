@@ -418,11 +418,6 @@ QVariantList DestinationsController::soundDevices(const QString& dest_id) const
                              !sound_device);
 }
 
-QVariantMap DestinationsController::ndiRuntimeInfo() const
-{
-    return ndi_runtime_row();
-}
-
 QVariantMap DestinationsController::refreshNdiRuntime()
 {
     if (host_ != nullptr) {
@@ -430,7 +425,7 @@ QVariantMap DestinationsController::refreshNdiRuntime()
     } else {
         seventhslide::render::ndi_runtime_refresh();
     }
-    return ndiRuntimeInfo();
+    return ndi_runtime_row();
 }
 
 QString DestinationsController::setBmdDevice(const QString& dest_id,
