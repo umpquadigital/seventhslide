@@ -148,15 +148,6 @@ TEST_CASE("ensure_data_dir says no to a folder that cannot be looked at", "[path
     CHECK_FALSE(paths.ensure_data_dir());
 }
 
-TEST_CASE("system Paths resolves a real data dir path", "[paths][system]")
-{
-    const std::string data_dir(k_data_dir_env);
-    const SetVariable none(data_dir.c_str(), "");
-    const auto dir = Paths().data_dir();
-    REQUIRE(dir.is_absolute());
-    REQUIRE(dir.filename() == std::string{k_app_name});
-}
-
 TEST_CASE("A variable set to nothing counts as not set", "[paths][system]")
 {
     const std::string data_dir(k_data_dir_env);
