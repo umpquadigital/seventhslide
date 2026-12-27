@@ -553,6 +553,20 @@ TEST_CASE("A key before a picked verse has loaded changes no other verse", "[ui]
           == QStringLiteral("One"));
 }
 
+TEST_CASE("A key after a theme change is clicked in the song editor's order changes no words", "[ui][song-edit]")
+{
+    InOwnFolder<DiskFacade> facade;
+    const auto id = insert_song(facade, "Hidden", "---[Verse:1]---\nOne", "v1 TH1");
+
+    OperatorUi ui(facade);
+    const auto [dialog, state] = ui.open_song(id);
+    const auto* words = focused_words(dialog, state);
+    QTest::mouseClick(ui.window(), Qt::LeftButton, {}, centre_of(row_of(chip_repeater(dialog), 1)));
+    REQUIRE_FALSE(words->isVisible());
+    type_text(ui.window(), QStringLiteral("x"));
+    CHECK(state->property("draftContent").toString() == QStringLiteral("One"));
+}
+
 // A slide break is one thing to the keys: Backspace just after it, and
 // Backspace or Delete on it, take it out whole, and a letter typed on it goes
 // after it.
