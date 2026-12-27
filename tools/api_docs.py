@@ -18,8 +18,6 @@ outside them is written by hand, and is not read.
     python3 tools/api_docs.py            # exit 1 and name each part that differs
     python3 tools/api_docs.py --write    # make the parts again
 """
-from __future__ import annotations
-
 import functools
 import json
 import sys

@@ -16,8 +16,6 @@ and says why. The check sees only calls written in the loop: a function a loop
 calls that prepares its own statement is for the tests'
 ``statements_prepared`` counts to hold.
 """
-from __future__ import annotations
-
 import re
 import sys
 
