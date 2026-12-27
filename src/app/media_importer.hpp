@@ -16,6 +16,7 @@
 
 #include <QString>
 #include <QStringList>
+#include <QVariantMap>
 
 #include <cstdint>
 #include <filesystem>
@@ -33,6 +34,10 @@ class MediaController;
 /// name ("notes.txt: ..."), as file_importer.hpp's reasons are. Each kind's
 /// words are whole, for a translation to word as its language does.
 [[nodiscard]] QString not_a_kind_of(db::MediaKind kind);
+
+/// The result an import, a download and a conversion report: ok when there is
+/// no error.
+[[nodiscard]] QVariantMap taken_in_result(const QStringList& filenames, const QStringList& errors);
 
 class MediaImporter {
 public:

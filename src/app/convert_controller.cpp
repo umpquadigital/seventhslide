@@ -515,11 +515,7 @@ void ConvertController::finish(qint64 conversion_id,
                                           .arg(QString::fromStdString(done->source_title), error));
         }
         if (--request->pending == 0) {
-            const QVariantMap result{
-                {QStringLiteral("ok"), request->errors.isEmpty()},
-                {QStringLiteral("filenames"), request->filenames},
-                {QStringLiteral("errors"), request->errors},
-            };
+            const QVariantMap result = taken_in_result(request->filenames, request->errors);
             const qint64 id = request->id;
             requests_.erase(request);
             emit jobsChanged();
@@ -561,11 +557,7 @@ qint64 ConvertController::refuse(const QString& why)
     const qint64 id = ++last_request_id_;
     QMetaObject::invokeMethod(
         this,
-        [this, id, why] {
-            emit convertFinished(id, {{QStringLiteral("ok"), false},
-                                      {QStringLiteral("filenames"), QStringList{}},
-                                      {QStringLiteral("errors"), QStringList{why}}});
-        },
+        [this, id, why] { emit convertFinished(id, taken_in_result({}, {why})); },
         Qt::QueuedConnection);
     return id;
 }

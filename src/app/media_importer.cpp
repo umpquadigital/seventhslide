@@ -13,7 +13,6 @@
 #include <seventhslide/util/atomic_file.hpp>
 
 #include <QMetaObject>
-#include <QVariantMap>
 
 #include <map>
 #include <optional>
@@ -36,16 +35,14 @@ QString not_a_kind_of(db::MediaKind kind)
     return MediaController::tr("not a file SeventhSlide can use");
 }
 
-namespace {
-
-[[nodiscard]] QVariantMap import_result(const QStringList& errors, const QStringList& filenames)
+QVariantMap taken_in_result(const QStringList& filenames, const QStringList& errors)
 {
-    QVariantMap out;
-    out.insert(QStringLiteral("ok"), errors.isEmpty());
-    out.insert(QStringLiteral("errors"), errors);
-    out.insert(QStringLiteral("filenames"), filenames);
-    return out;
+    return {{QStringLiteral("ok"), errors.isEmpty()},
+            {QStringLiteral("filenames"), filenames},
+            {QStringLiteral("errors"), errors}};
 }
+
+namespace {
 
 [[nodiscard]] QString file_error(const ImportFile& file, const std::string& why)
 {
@@ -67,7 +64,7 @@ qint64 MediaImporter::refuse(const QString& why)
     const qint64 id = ++last_id_;
     QMetaObject::invokeMethod(
         &media_,
-        [&media = media_, id, why] { emit media.importFinished(id, import_result({why}, {})); },
+        [&media = media_, id, why] { emit media.importFinished(id, taken_in_result({}, {why})); },
         Qt::QueuedConnection);
     return id;
 }
@@ -292,7 +289,7 @@ void MediaImporter::finish_freeform_import(db::MediaKind kind, const std::string
     } catch (const std::exception& ex) {
         errors.push_back(app::report_entry_error(__func__, ex));
     }
-    emit media_.importFinished(batch.id, import_result(errors, urls));
+    emit media_.importFinished(batch.id, taken_in_result(urls, errors));
 }
 
 void MediaImporter::finish_import(db::MediaKind kind, std::optional<std::int64_t> folder_id,
@@ -352,7 +349,7 @@ void MediaImporter::finish_import(db::MediaKind kind, std::optional<std::int64_t
         errors.push_back(message);
         emit media_.errorOccurred(message);
     }
-    emit media_.importFinished(batch.id, import_result(errors, filenames));
+    emit media_.importFinished(batch.id, taken_in_result(filenames, errors));
 }
 
 }  // namespace seventhslide::app

@@ -68,15 +68,6 @@ QVariantMap lookup_failure(const QString& why)
     return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), why}};
 }
 
-/// What came of a download, as ``downloadFinished`` tells it: ok when there
-/// is no error.
-QVariantMap download_result(const QStringList& filenames, const QStringList& errors)
-{
-    return {{QStringLiteral("ok"), errors.isEmpty()},
-            {QStringLiteral("filenames"), filenames},
-            {QStringLiteral("errors"), errors}};
-}
-
 /// ``path`` sits directly in ``dir``: yt-dlp prints the paths it wrote, and
 /// only those the app asked for are taken in.
 bool directly_in(const fs::path& path, const fs::path& dir)
@@ -198,7 +189,7 @@ qint64 DownloadController::refuse_download(const QString& why)
     const qint64 id = ++last_id_;
     QMetaObject::invokeMethod(
         this,
-        [this, id, why] { emit downloadFinished(id, download_result({}, {why})); },
+        [this, id, why] { emit downloadFinished(id, taken_in_result({}, {why})); },
         Qt::QueuedConnection);
     return id;
 }
@@ -333,7 +324,7 @@ void DownloadController::finish(qint64 id, QStringList filenames, QStringList er
     std::error_code ec;
     fs::remove_all(done->staging, ec);
     emit jobsChanged();
-    emit downloadFinished(id, download_result(filenames, errors));
+    emit downloadFinished(id, taken_in_result(filenames, errors));
 }
 
 void DownloadController::cancelDownload(qint64 id)
@@ -353,7 +344,7 @@ void DownloadController::cancelDownload(qint64 id)
         this,
         [this, id] {
             emit jobsChanged();
-            emit downloadFinished(id, download_result({}, {tr("Stopped")}));
+            emit downloadFinished(id, taken_in_result({}, {tr("Stopped")}));
         },
         Qt::QueuedConnection);
 }
