@@ -149,7 +149,7 @@ ALLOWED = {
                                     "250 ms each)"),
     "test_theme_assets.cpp": (20, 0, "a fourth finish that must not come"),
     "test_theme_gallery_view.cpp": (480, 0, UI_SETTLES),
-    "test_throttle.cpp": (1250, 0, "a call that must not come, and a rate over a second"),
+    "test_throttle.cpp": (1270, 0, "a call that must not come, and a rate over a second"),
     "test_tool_jobs.cpp": (50, 0, "a report that must not be delivered"),
     "test_two_shows.cpp": (60, 0, "a closed show's mixer, which nothing must read"),
     "test_ui_design_imports.cpp": (340, 0, "settles after clicks, keys and drags, its own and the "

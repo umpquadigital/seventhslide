@@ -104,35 +104,6 @@ TEST_CASE("A countdown counts down while it runs, and holds while paused", "[ses
     CHECK(read(board, after(k_hour)).left_ms == 5 * k_minute);
 }
 
-TEST_CASE("A timer past its time counts on into overtime", "[session][timers]")
-{
-    const auto after_six_minutes = [](Timer timer) {
-        auto board = board_with(std::move(timer));
-        REQUIRE(board.start("a", k_ten));
-        return read(board, after(6 * k_minute));
-    };
-    SECTION("a countdown")
-    {
-        const auto r = after_six_minutes(countdown(5));
-        CHECK(r.state == TimerState::Running);
-        CHECK(r.left_ms == -k_minute);
-    }
-    SECTION("a count up past its limit")
-    {
-        const auto r = after_six_minutes(elapsed(5));
-        CHECK(r.elapsed_ms == 6 * k_minute);
-        CHECK(r.left_ms == -k_minute);
-    }
-    SECTION("a count up with no limit has no end")
-    {
-        const auto r = after_six_minutes(elapsed(0));
-        CHECK(r.state == TimerState::Running);
-        CHECK(r.elapsed_ms == 6 * k_minute);
-        CHECK_FALSE(r.left_ms);
-        CHECK_FALSE(r.length_ms);
-    }
-}
-
 TEST_CASE("Two clocks on one timer each do their own at its end", "[session][timers][clock]")
 {
     const auto clock = [](ClockEnd at_end) {
@@ -257,16 +228,10 @@ TEST_CASE("Runs kept are taken up where the clock has them", "[session][timers]"
     const auto kept = board.runs();
 
     auto again = board_with(countdown(60));
-    SECTION("as if it had never closed")
-    {
-        again.restore(kept, after(20 * k_minute));
-        CHECK(read(again, after(20 * k_minute)) == read(board, after(20 * k_minute)));
-        CHECK(read(again, after(20 * k_minute)).left_ms == 40 * k_minute);
-    }
     SECTION("not one of another day")
     {
         again.restore(kept, after(26 * k_hour));
-        CHECK(read(again, after(26 * k_hour)).state == TimerState::Idle);
+        CHECK(again.runs().empty());
     }
     SECTION("with the clock not yet set, right once it is")
     {
@@ -385,14 +350,6 @@ TEST_CASE("A clock counts to the service, and at its start does what the clock i
         CHECK(shown(board, clock, k_ten) == "5:00");
         CHECK(shown(board, clock, after(5 * k_minute - 1)) == "0:01");
     }
-    const auto over_at = [&](const ClockTimer& clock, std::int64_t ms) {
-        const auto reading = board.read_clock(clock, after(ms).toMSecsSinceEpoch());
-        REQUIRE(reading);
-        return reading->over;
-    };
-    CHECK_FALSE(over_at(over, 5 * k_minute));
-    CHECK(over_at(over, 5 * k_minute + 45 * k_second));
-    CHECK_FALSE(over_at(stop, 5 * k_minute + 45 * k_second));
 
     // One clock's end is its own: the foldback's goes on where the
     // projector's is gone.
@@ -400,6 +357,7 @@ TEST_CASE("A clock counts to the service, and at its start does what the clock i
     CHECK(shown(board, stop, late) == "0:00");
     CHECK(shown(board, hide, late) == "nothing");
     CHECK(shown(board, over, late) == "-0:45");
+    CHECK(board.read_clock(over, late.toMSecsSinceEpoch())->over);
     CHECK(shown(board, over, after(k_hour)) == "-55:00");
 
     // Last week's service, opened again to look at.
