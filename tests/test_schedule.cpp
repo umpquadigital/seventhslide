@@ -337,6 +337,21 @@ TEST_CASE("An entry's stack, speed and times are kept, and what cannot be is ref
     CHECK(schedule->entry(ids[0]).value(QStringLiteral("stackId")) == main);
 }
 
+TEST_CASE("The operator is told when an entry's settings cannot be read", "[app][signage][schedule][errors]")
+{
+    ProgramOpen t;
+    REQUIRE(add_image(t.rundown(), QStringLiteral("ocean.png")));
+    ProgramOpen::settle();
+    const auto id = t.entries().front().id;
+    QSignalSpy errors(&t.facade, &SessionFacade::errorOccurred);
+    t.facade.open_library().database()->exec("ALTER TABLE signage_entries RENAME TO gone");
+    QVariantMap entry;
+    CHECK_NOTHROW(entry = t.schedule()->entry(id));
+    CHECK(entry.isEmpty());
+    REQUIRE(errors.size() == 1);
+    CHECK(errors[0][0].toString() == QStringLiteral("The library could not do that."));
+}
+
 TEST_CASE("A schedule's times are read in its program's time zone, across daylight saving",
           "[app][signage][schedule]")
 {

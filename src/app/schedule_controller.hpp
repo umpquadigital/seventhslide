@@ -98,7 +98,7 @@ public:
     /// Entry ``entry_id``'s settings: ``{itemType, pace, stackId, speedMs,
     /// startsAt, endsAt, title}``, its times as stored; empty for none.
     /// ``pace`` is ``steps``, ``hold`` or ``media`` (``signage::Pace``).
-    Q_INVOKABLE [[nodiscard]] QVariantMap entry(qint64 entry_id) const;
+    Q_INVOKABLE [[nodiscard]] QVariantMap entry(qint64 entry_id);
     /// The date it is now in the program's time zone, ``yyyy-MM-dd``.
     Q_INVOKABLE [[nodiscard]] QString today() const;
     /// Keep entry ``entry_id``'s stack (one of the program's), speed
