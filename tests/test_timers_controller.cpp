@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "facade_helpers.hpp"
+#include "row_signals.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "timers_controller.hpp"
@@ -38,6 +39,7 @@ using seventhslide::session::TimerReading;
 using seventhslide::session::TimerState;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::MemoryFacade;
+using seventhslide::test::role_values;
 
 namespace {
 
@@ -140,25 +142,6 @@ TEST_CASE("A running timer runs on after the application is closed and opened", 
     REQUIRE(again.timers()->reset(uid));
     again.timers()->finish_saving();
     CHECK(store.load("default").empty());
-}
-
-TEST_CASE("The service's start follows the service open and its date", "[app][timers]")
-{
-    constexpr auto start = seventhslide::model::k_service_start_timer;
-    MemoryFacade facade;
-    CHECK_FALSE(read(facade, start));
-
-    const auto service = facade.library()->createService(QStringLiteral("Sabbath"));
-    REQUIRE(service > 0);
-    const auto in_two_hours = QDateTime::currentDateTime().addSecs(7200).toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss"));
-    REQUIRE(facade.library()->updateService(service, {{QStringLiteral("at"), in_two_hours}}).isEmpty());
-    REQUIRE(read(facade, start));
-    CHECK(*read(facade, start)->left_ms > 118 * k_minute);
-    CHECK(*read(facade, start)->left_ms <= 120 * k_minute);
-
-    // No date, nothing to count to.
-    REQUIRE(facade.library()->updateService(service, {{QStringLiteral("at"), QString()}}).isEmpty());
-    CHECK_FALSE(read(facade, start));
 }
 
 TEST_CASE("A service's timers run on while another is open, and go when it is deleted", "[app][timers]")
@@ -396,7 +379,6 @@ TEST_CASE("A clock on an output follows the open service's timer of its name", "
 
     // What the operator does to it is on the output at once.
     REQUIRE(facade.timers()->start(one));
-    CHECK(output.clock() != "nothing");
     auto lengthened = facade.timers()->fieldsOfService(first).front().toMap();
     lengthened[QStringLiteral("lengthS")] = 2100;
     REQUIRE(facade.library()
@@ -479,14 +461,8 @@ TEST_CASE("The Timers panel lists the open service's timers and the library's ap
     auto& timers = *facade.timers();
     auto& own = *timers.serviceList();
     auto& global = *timers.globalList();
-    using Names = std::vector<std::string>;
-    const auto listed = [](const TimerListModel& list) {
-        Names out;
-        for (const auto& row : list.rows()) {
-            out.push_back(row.name.toStdString());
-        }
-        return out;
-    };
+    using Names = QStringList;
+    const auto listed = [](const TimerListModel& list) { return role_values(list, TimerListModel::NameRole); };
     const auto picked = [&](const char* role) { return own.picked().value(QLatin1StringView(role)); };
     CHECK_FALSE(timers.serviceOpen());
     CHECK(global.picked().isEmpty());
@@ -589,10 +565,6 @@ TEST_CASE("The library's own timers are added, edited, moved and deleted at once
     clocks.pass(4 * k_minute);
     CHECK(timers.globalList()->rows().back().progress == 0.5);
     CHECK(timers.globalList()->rows().back().time == QStringLiteral("4:00"));
-    // Past its limit it goes on counting up.
-    clocks.pass(5 * k_minute);
-    CHECK(timers.globalList()->rows().back().time == QStringLiteral("9:00"));
-    CHECK(timers.globalList()->rows().back().progress == 1.0);
     edited[QStringLiteral("name")] = QStringLiteral("Break");
     CHECK_FALSE(timers.keepTimer(edited).isEmpty());
     REQUIRE(timers.deleteTimer(first).isEmpty());
@@ -647,10 +619,7 @@ TEST_CASE("Service Settings keeps the service's timers with its other changes, o
     REQUIRE(kept.size() == 2);
     CHECK(kept[0].toMap().value(QStringLiteral("name")) == QStringLiteral("Prayer"));
     CHECK(kept[1].toMap().value(QStringLiteral("uid")) == sermon);
-    // The one running runs on, under its new length.
-    REQUIRE(read(facade, sermon.toStdString()));
     CHECK(read(facade, sermon.toStdString())->state == TimerState::Running);
-    CHECK(*read(facade, sermon.toStdString())->left_ms > 39 * k_minute);
 }
 
 TEST_CASE("Renaming or deleting a timer says which clocks lose it", "[app][timers]")

@@ -41,6 +41,7 @@ TEST_CASE("Throttle with no interval calls for each poke", "[app][throttle]")
     CHECK(calls == 3);
     throttle.set_interval(0ms);
     throttle.poke();
+    QTest::qWait(20);  // a held one would come now
     CHECK(calls == 4);
 }
 
