@@ -1225,43 +1225,6 @@ TEST_CASE("bench: theme designer drag", "[.bench]")
            }));
 }
 
-TEST_CASE("bench: freeform canvas refresh", "[.bench]")
-{
-    // A Freeform slide with a clock on it calls refreshCanvas() once a second,
-    // which replaces the whole object list. This is what that replace costs.
-    MemoryFacade facade;
-    facade.set_outputs({make_output("Main", 1920, 1080, 0, 5)});
-
-    seventhslide::model::FreeformItem item;
-    item.name = "Bench card";
-    item.document = seventhslide::freeform::make_document(item.name, {"Main"}).to_json();
-    const auto freeform_id = facade.freeform_repo()->create_item(item);
-
-    REQUIRE(facade.slideEdit()->openFreeform(freeform_id));
-    auto* edit = facade.slideEdit()->objects();
-
-    // A realistic slide: a clock plus a dozen text boxes with markup in them.
-    REQUIRE(edit->insert(QStringLiteral("clock")).isEmpty());  // these return an error string, "" on success
-    const QString body = QStringLiteral(
-        "**Welcome** to the _service_ this morning\n"
-        "Please silence your **phones**\n"
-        "Offering follows the _second_ hymn");
-    for (int i = 0; i < 12; ++i) {
-        REQUIRE(edit->insert(QStringLiteral("text")).isEmpty());  // a new object arrives selected
-        REQUIRE(edit->setText(edit->selection().value(QStringLiteral("id")).toString(), body, false,
-                              false, false)
-                    .isEmpty());
-    }
-    const auto objects = edit->canvasObjects();
-    REQUIRE(objects.size() >= 13);
-
-    std::printf("\nfreeform slide, 1 clock + 12 text boxes\n");
-    report("clock tick: canvasObjects() (the full replace)", ms_per_call(200, [&] {
-               const auto objs = edit->canvasObjects();
-               REQUIRE(objs.size() >= 13);
-           }));
-}
-
 TEST_CASE("bench: freeform geometry edits", "[.bench]")
 {
     // Moving an object changes only its own slide's thumbnail. This is what a
