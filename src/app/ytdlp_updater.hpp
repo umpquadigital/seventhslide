@@ -141,7 +141,7 @@ public:
 
 signals:
     void changed();
-    void finished(bool ok, const QString& message);
+    void finished();
 
 private:
     /// Fetch the checksums: for ``update`` (``installing``) or ``check``;
@@ -155,9 +155,8 @@ private:
     void on_timer();
     void fetch_build(const QString& asset, const std::string& digest);
     void on_build_done(VerifiedDownload::Outcome outcome, const QString& detail);
-    /// The check is over: ``finished`` reports ``message``, ``status`` keeps
-    /// it when it is ``news`` (more than whether yt-dlp is installed).
-    void done(bool ok, const QString& message, bool news = true);
+    /// The check, install or update is over: ``message`` is its ``status``.
+    void done(bool ok, const QString& message = {});
     /// ``uninstall`` refused: ``why`` is its ``status``.
     QString refuse_uninstall(const QString& why);
     [[nodiscard]] QUrl url_of(const QString& name) const;
