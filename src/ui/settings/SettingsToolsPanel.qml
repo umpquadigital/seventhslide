@@ -171,7 +171,7 @@ ScrollPage {
                             onClicked: {
                                 if (!panel.updates.downloaded)
                                     panel.updates.download()
-                                else if (panel.updates.installCloses)
+                                else if (panel.updates.installNote.length)
                                     panel.installAsked()
                                 else
                                     panel.updates.install()

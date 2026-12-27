@@ -322,16 +322,13 @@ TEST_CASE("Installing says what happens when it closes the app, and only then",
 {
     {
         Fixture f("1.3.0", "SeventhSlide-1.3.0-macos.dmg");
-        CHECK(f.updater.installCloses());
         CHECK(f.updater.installNote().contains(QStringLiteral("disk image")));
     }
     {
         Fixture f("1.3.0", "SeventhSlide-1.3.0-windows-setup.exe");
-        CHECK(f.updater.installCloses());
         CHECK(f.updater.installNote().contains(QStringLiteral("installer opens")));
     }
     Fixture f;
-    CHECK_FALSE(f.updater.installCloses());
     CHECK(f.updater.installNote().isEmpty());
 }
 
