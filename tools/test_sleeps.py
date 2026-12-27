@@ -91,7 +91,7 @@ ALLOWED = {
                                      "computers' links (settle, settle_all: 250 ms each)"),
     "test_facade_media.cpp": (500, 0, "the thumbnail warmer's look for a file not there, which "
                                       "changes nothing"),
-    "test_facade_playback.cpp": (2650, 0, "a paused clock and a background that must not move or "
+    "test_facade_playback.cpp": (1900, 0, "a paused clock and a background that must not move or "
                                           "stop, and a thread kept busy on purpose"),
     "test_ffmpeg_live_input.cpp": (1300, 1, "a rate in pictures a second, an input held open while "
                                             "it blocks, and a device list slow to come"),
