@@ -17,10 +17,9 @@ LibraryTab {
 
     searchPlaceholder: qsTr("Search Live…")
     addableSelectionCount: root.selectedKeys.length
+    readonly property bool signage: root.session.liveLibrary.signage
     // Streams and device specific sources are added by hand, and forgotten
     // here (a stream edited too); found sources come and go by themselves.
-    offersCreate: true
-    readonly property bool signage: root.session.liveLibrary.signage
     createChoices: root.signage
                    ? [{ id: "stream", label: qsTr("Add a stream…"), icon: "plus" },
                       { id: "deviceSpecific", label: qsTr("Device-specific live…"), icon: "tv" }]
@@ -36,7 +35,6 @@ LibraryTab {
     canDelete: root.streamSelected || root.deviceSpecificSelected
 
     readonly property var found: root.session.liveLibrary.sources
-    readonly property string unavailable: root.session.liveLibrary.unavailable
 
     marqueeSelection: root.selection
 
@@ -78,7 +76,7 @@ LibraryTab {
 
     /// Source ``key`` as found, or null.
     function sourceOf(key) {
-        return key === null ? null : root.found.find(s => s.key === key) ?? null
+        return root.found.find(s => s.key === key) ?? null
     }
 
     /// What a call names a source by: a stream its address, the others their
@@ -97,19 +95,14 @@ LibraryTab {
 
     /// The selected sources, in the list's order, as the service takes them.
     function dragPayload() {
-        const sources = []
-        for (const key of root.selectedKeys) {
-            const source = root.sourceOf(key)
-            if (source)
-                sources.push({ kind: source.kind, name: root.callName(source) })
-        }
-        return { kind: "live", sources: sources }
+        const sources = root.selectedKeys.map(key => root.sourceOf(key)).filter(source => source)
+        return { kind: "live",
+                 sources: sources.map(source => ({ kind: source.kind, name: root.callName(source) })) }
     }
 
     /// The current source alone, played as its double-click plays it.
     function activateSelected(live) {
-        if (root.selection.current !== null)
-            root.play(root.selection.current, live)
+        root.play(root.selection.current, live)
     }
 
     function dragLabel() {
@@ -121,7 +114,7 @@ LibraryTab {
         if (id === "stream")
             root.streamDialog().openNew()
         else if (id === "deviceSpecific")
-            root.deviceSpecificDialog().openNew()
+            (deviceSpecificLoader.load() as DeviceSpecificDialog).openNew()
     }
 
     function editSelected() {
@@ -152,11 +145,6 @@ LibraryTab {
         return streamLoader.load() as StreamDialog
     }
 
-    /// The device specific source dialog, made the first time it is asked for.
-    function deviceSpecificDialog(): DeviceSpecificDialog {
-        return deviceSpecificLoader.load() as DeviceSpecificDialog
-    }
-
     LazyLoader {
         id: deviceSpecificLoader
         objectName: "DeviceSpecificDialog"
@@ -183,7 +171,7 @@ LibraryTab {
         model: root.session.liveLibrary.rows
         // A search that finds nothing leaves the list empty, with no note.
         emptyText: root.search.trim().length > 0 ? "" : qsTr("No live sources found")
-        emptyHint: root.unavailable
+        emptyHint: root.session.liveLibrary.unavailable
 
         delegate: Rectangle {
             id: row
@@ -191,7 +179,6 @@ LibraryTab {
             required property string kind
             required property string kindLabel
             required property string name
-            required property string url
             required property string detail
             required property string signal
             required property string thumb

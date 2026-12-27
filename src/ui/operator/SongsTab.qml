@@ -17,7 +17,6 @@ LibraryTab {
     searchPlaceholder: qsTr("Search songs…")
     onSearchChanged: tab.session.library.songs.filter = tab.search
 
-    offersCreate: true
     // One button for both ways a song arrives: written here, or imported.
     createChoices: [{ id: "new", label: qsTr("New song…"), icon: "pen" },
                     { id: "computer", label: qsTr("From this computer…"), icon: "import" }]
@@ -160,7 +159,6 @@ LibraryTab {
             required property string authors
             /// The lyric line a search found the song by, if that was all.
             required property string matchedLine
-            required property int index
             readonly property string subtitle: songDelegate.matchedLine.length
                                                ? "\u201c" + songDelegate.matchedLine + "\u201d"
                                                : songDelegate.authors

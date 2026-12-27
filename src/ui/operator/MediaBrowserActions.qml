@@ -10,7 +10,6 @@ import SeventhSlide
 // the first time it is asked for.
 MediaBrowserEntries {
     id: root
-    offersCreate: true
     // A Freeform item or a web page is made here; video and sound can come
     // from the internet too, images from this computer, and a PowerPoint
     // presentation's slides as an image folder where PowerPoint is installed.

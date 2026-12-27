@@ -26,8 +26,6 @@ public:
         KindRole,
         KindLabelRole,
         NameRole,
-        /// A stream's address; empty for the others.
-        UrlRole,
         DetailRole,
         /// ``ok``, ``lost`` or empty (LiveLibraryController::sources).
         SignalRole,
