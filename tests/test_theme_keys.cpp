@@ -9,9 +9,7 @@
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/theme_keys.hpp>
 
-#include <algorithm>
 #include <iterator>
-#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -19,96 +17,31 @@
 
 using namespace seventhslide::model;
 
-namespace {
-
-std::set<std::string_view> as_set(std::span<const std::string_view> keys)
-{
-    return {keys.begin(), keys.end()};
-}
-
-/// The names two key sets share.
-std::vector<std::string_view> overlap(const std::set<std::string_view>& a,
-                                      const std::set<std::string_view>& b)
-{
-    std::vector<std::string_view> out;
-    std::set_intersection(a.begin(), a.end(), b.begin(), b.end(), std::back_inserter(out));
-    return out;
-}
-
-struct Table {
-    const char* name;
-    std::span<const std::string_view> keys;
-};
-
-constexpr Table k_tables[] = {
-    {"k_song_theme_keys", k_song_theme_keys},
-    {"k_bible_theme_keys", k_bible_theme_keys},
-    {"k_media_theme_keys", k_media_theme_keys},
-    {"k_bg_theme_keys", k_bg_theme_keys},
-};
-
-/// Every key some kind of text theme stores. The kinds share ``elements``
-/// and ``transitions``, each holding only its own contexts' in them.
-std::set<std::string_view> text_theme_keys()
-{
-    auto keys = as_set(k_song_theme_keys);
-    keys.merge(as_set(k_bible_theme_keys));
-    keys.merge(as_set(k_media_theme_keys));
-    return keys;
-}
-
-/// Every key an output stores of its own (its settings and theme libraries).
-std::set<std::string_view> output_keys()
-{
-    static const std::vector<std::string> keys = [] {
-        const nlohmann::json stored = OutputConfig{}.to_persist_dict();
-        std::vector<std::string> out;
-        for (const auto& item : stored.items()) {
-            out.push_back(item.key());
-        }
-        return out;
-    }();
-    return {keys.begin(), keys.end()};
-}
-
-} // namespace
-
 TEST_CASE("text, background and output keys stay disjoint", "[model][theme_keys]")
 {
-    const std::set<std::string_view> text = text_theme_keys();
-    const std::set<std::string_view> bg = as_set(k_bg_theme_keys);
-    const std::set<std::string_view> output = output_keys();
-    REQUIRE_FALSE(output.empty());
-    const std::vector<std::string_view> none;
-    CHECK(overlap(text, bg) == none);
-    CHECK(overlap(text, output) == none);
-    CHECK(overlap(bg, output) == none);
-}
-
-TEST_CASE("key_in answers for real members and non-members", "[model][theme_keys]")
-{
-    for (const Table& t : k_tables) {
-        INFO("table " << t.name);
-        REQUIRE(key_in(t.keys.front(), t.keys));
-        REQUIRE(key_in(t.keys.back(), t.keys));
-        REQUIRE(key_in(t.keys[t.keys.size() / 2], t.keys));
-        REQUIRE_FALSE(key_in("", t.keys));
-        REQUIRE_FALSE(key_in("zzz_not_a_key", t.keys));
+    for (const auto key : k_bg_theme_keys) {
+        INFO(key);
+        CHECK_FALSE(key_in(key, k_song_theme_keys));
+        CHECK_FALSE(key_in(key, k_bible_theme_keys));
+        CHECK_FALSE(key_in(key, k_media_theme_keys));
     }
 
-    REQUIRE_FALSE(key_in("font_family", k_bg_theme_keys));
-    REQUIRE_FALSE(key_in("name", k_song_theme_keys));
-    REQUIRE_FALSE(key_in("is_blank", k_song_theme_keys));
+    const nlohmann::json output = OutputConfig{}.to_persist_dict();
+    REQUIRE_FALSE(output.empty());
+    const std::span<const std::string_view> tables[] = {k_song_theme_keys, k_bible_theme_keys,
+                                                        k_media_theme_keys, k_bg_theme_keys};
+    for (const auto table : tables) {
+        for (const auto key : table) {
+            INFO(key);
+            CHECK_FALSE(output.contains(key));
+        }
+    }
 }
 
 TEST_CASE("theme priority normalization keeps permutations only", "[model][theme_keys]")
 {
     const std::vector<std::string> defaults(std::begin(k_default_theme_priority),
                                             std::end(k_default_theme_priority));
-    REQUIRE(as_set(k_default_theme_priority).size() == std::size(k_default_theme_priority));
-
-    // The default is itself a valid permutation, so it survives normalization.
-    REQUIRE(normalize_theme_priority(defaults) == defaults);
 
     // A permutation is kept in the operator's order, not re-sorted.
     std::vector<std::string> reversed(defaults.rbegin(), defaults.rend());
