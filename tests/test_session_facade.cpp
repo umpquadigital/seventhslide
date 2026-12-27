@@ -1446,13 +1446,10 @@ TEST_CASE("The facade follows what every controller announces", "[app][wiring]")
     SECTION("repaints and previews")
     {
         emit facade.library_show().playback()->repaintRequested();
-        emit facade.library_show().destinations()->repaintRequested();
-        CHECK(frames.count() == 2);
+        CHECK(frames.count() == 1);
         QSignalSpy preview(&facade.library_show(), &ShowConsole::previewRevisionChanged);
         emit facade.library_show().playback()->previewChanged();
         CHECK(preview.count() == 1);
-        emit facade.library_show().destinations()->liveStateChanged();
-        CHECK(session_changed.count() == 1);
     }
     SECTION("a profile switch re-reads the profiles")
     {

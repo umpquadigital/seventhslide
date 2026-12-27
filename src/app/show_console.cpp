@@ -128,12 +128,8 @@ void ShowConsole::wire_controllers()
     });
     connect(output_settings_.get(), &OutputSettingsController::outputsSwitched, this,
             &ShowConsole::apply_outputs_on);
-    connect(destinations_.get(), &DestinationsController::repaintRequested, &engine_,
-            &ShowEngine::present);
     connect(destinations_.get(), &DestinationsController::restoreRequested, &engine_,
             &ShowEngine::restore_destinations);
-    connect(destinations_.get(), &DestinationsController::liveStateChanged, this,
-            &ShowConsole::sessionChanged);
 
     connect(rundown_.get(), &RundownController::errorOccurred, this, &ShowConsole::errorOccurred);
     connect(themes_.get(), &ThemeController::errorOccurred, this, &ShowConsole::errorOccurred);

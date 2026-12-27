@@ -73,7 +73,6 @@ void DestinationsController::setLiveOn(bool on)
         // Opened, synced and painted as a restore is.
         emit restoreRequested();
     }
-    emit liveStateChanged();
 }
 
 bool DestinationsController::liveOffStops() const
@@ -82,8 +81,8 @@ bool DestinationsController::liveOffStops() const
 }
 
 template <class Method, class... Values>
-QString DestinationsController::change(const QString& dest_id, const QString& failure, Refresh refresh,
-                                       Method method, const Values&... values)
+QString DestinationsController::change(const QString& dest_id, const QString& failure, Method method,
+                                       const Values&... values)
 {
     if (host_ == nullptr) {
         return outputs_not_running();
@@ -95,18 +94,12 @@ QString DestinationsController::change(const QString& dest_id, const QString& fa
         const QString err = host_->last_error();
         return err.isEmpty() ? failure : err;
     }
-    if (refresh == Refresh::LiveStateAndRepaint) {
-        emit repaintRequested();
-    }
-    if (refresh != Refresh::None) {
-        emit liveStateChanged();
-    }
     return {};
 }
 
 QString DestinationsController::setIgnoreLive(const QString& dest_id, bool ignore)
 {
-    return change(dest_id, not_changed(), Refresh::LiveStateAndRepaint,
+    return change(dest_id, not_changed(),
                   &render::OutputWindowHost::set_destination_ignore_live, ignore);
 }
 
@@ -162,36 +155,31 @@ QString DestinationsController::remove(const QString& dest_id)
 
 QString DestinationsController::move(const QString& dest_id, int step)
 {
-    // Only the list's order changes: nothing to repaint.
-    return change(dest_id, tr("The destination could not be moved."), Refresh::None,
+    return change(dest_id, tr("The destination could not be moved."),
                   &render::OutputWindowHost::move_destination, step);
 }
 
 QString DestinationsController::setEnabled(const QString& dest_id, bool enabled)
 {
-    // Nothing to paint to a destination that was just switched off.
-    return change(dest_id, not_changed(), enabled ? Refresh::LiveStateAndRepaint : Refresh::LiveState,
+    return change(dest_id, not_changed(),
                   &render::OutputWindowHost::set_destination_enabled, enabled);
 }
 
 QString DestinationsController::setScreen(const QString& dest_id, const QString& screen_key)
 {
     return change(dest_id, tr("The destination could not be put on that display."),
-                  Refresh::LiveStateAndRepaint,
                   &render::OutputWindowHost::set_destination_screen, screen_key);
 }
 
 QString DestinationsController::setCamera(const QString& dest_id, const QString& device_path)
 {
     return change(dest_id, tr("The destination could not be sent to that camera."),
-                  Refresh::LiveStateAndRepaint,
                   &render::OutputWindowHost::set_destination_camera, device_path);
 }
 
 QString DestinationsController::setName(const QString& dest_id, const QString& name)
 {
-    return change(dest_id, not_changed(), Refresh::None,
-                  &render::OutputWindowHost::set_destination_name, name);
+    return change(dest_id, not_changed(), &render::OutputWindowHost::set_destination_name, name);
 }
 
 QVariantList DestinationsController::types() const
@@ -230,14 +218,13 @@ void DestinationsController::probe_encoders_soon() const
 QString DestinationsController::setNdiName(const QString& dest_id,
                                            const QString& source_name)
 {
-    return change(dest_id, tr("The NDI source name could not be set."), Refresh::LiveStateAndRepaint,
+    return change(dest_id, tr("The NDI source name could not be set."),
                   &render::OutputWindowHost::set_destination_ndi_name, source_name);
 }
 
 QString DestinationsController::setAlpha(const QString& dest_id, bool alpha)
 {
-    return change(dest_id, not_changed(), Refresh::LiveStateAndRepaint,
-                  &render::OutputWindowHost::set_destination_alpha, alpha);
+    return change(dest_id, not_changed(), &render::OutputWindowHost::set_destination_alpha, alpha);
 }
 
 QString DestinationsController::setBmdKeying(const QString& dest_id, const QString& keying)
@@ -250,36 +237,30 @@ QString DestinationsController::setBmdKeying(const QString& dest_id, const QStri
     if (!to) {
         return not_changed();
     }
-    return change(dest_id, not_changed(), Refresh::LiveStateAndRepaint,
+    return change(dest_id, not_changed(),
                   &render::OutputWindowHost::set_destination_keying, to->alpha, to->external);
 }
 
 QString DestinationsController::setPremultiplied(const QString& dest_id, bool premultiplied)
 {
-    return change(dest_id, not_changed(), Refresh::LiveStateAndRepaint,
+    return change(dest_id, not_changed(),
                   &render::OutputWindowHost::set_destination_premultiplied, premultiplied);
 }
 
 QString DestinationsController::setAudio(const QString& dest_id, bool audio)
 {
-    // The pictures are unchanged; the mixer's Outputs tab shows which
-    // outputs send sound.
-    return change(dest_id, not_changed(), Refresh::LiveState,
-                  &render::OutputWindowHost::set_destination_audio, audio);
+    return change(dest_id, not_changed(), &render::OutputWindowHost::set_destination_audio, audio);
 }
 
 QString DestinationsController::setFormat(const QString& dest_id, int max_height, bool video)
 {
-    // The sinks resize (or stop drawing) themselves; the output state behind
-    // them is unchanged, but sound alone may have turned the sound on.
-    return change(dest_id, not_changed(), Refresh::LiveState,
+    return change(dest_id, not_changed(),
                   &render::OutputWindowHost::set_destination_format, max_height, video);
 }
 
 QString DestinationsController::setFrameRate(const QString& dest_id, double frame_rate)
 {
-    // What draws it follows by itself; the output is as it was.
-    return change(dest_id, not_changed(), Refresh::None,
+    return change(dest_id, not_changed(),
                   &render::OutputWindowHost::set_destination_frame_rate, frame_rate);
 }
 
@@ -293,9 +274,7 @@ QString DestinationsController::setPart(const QString& dest_id, const QVariantMa
     if (!part) {
         return not_changed();
     }
-    // What draws it follows by itself; the output is as it was.
-    return change(dest_id, not_changed(), Refresh::None,
-                  &render::OutputWindowHost::set_destination_part, *part);
+    return change(dest_id, not_changed(), &render::OutputWindowHost::set_destination_part, *part);
 }
 
 QVariantMap DestinationsController::partFit(const QString& dest_id, int width, int height) const
@@ -311,8 +290,7 @@ QVariantMap DestinationsController::partFit(const QString& dest_id, int width, i
 
 QString DestinationsController::setKeepAspect(const QString& dest_id, bool keep)
 {
-    // The window resizes itself; the output is as it was.
-    return change(dest_id, not_changed(), Refresh::None,
+    return change(dest_id, not_changed(),
                   &render::OutputWindowHost::set_destination_keep_aspect, keep);
 }
 
@@ -328,7 +306,7 @@ QString DestinationsController::setStream(const QString& dest_id, const QVariant
     if (!settings) {
         return tr("That is not a setting a stream has.");
     }
-    return change(dest_id, tr("The stream could not be changed."), Refresh::LiveStateAndRepaint,
+    return change(dest_id, tr("The stream could not be changed."),
                   &render::OutputWindowHost::set_destination_stream, *settings);
 }
 
@@ -358,7 +336,7 @@ QString DestinationsController::setSoundDevice(const QString& dest_id, const QSt
 {
     const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
     const bool sound_device = d != nullptr && d->kind == render::DestinationKind::Audio;
-    return change(dest_id, tr("The sound device could not be set."), Refresh::LiveState,
+    return change(dest_id, tr("The sound device could not be set."),
                   sound_device ? &render::OutputWindowHost::set_destination_sound_device
                                : &render::OutputWindowHost::set_destination_audio_device,
                   device_id);
@@ -374,7 +352,7 @@ QString DestinationsController::setSoundLayout(const QString& dest_id, const QVa
     if (!layout) {
         return tr("That is not a setting a sound has.");
     }
-    return change(dest_id, tr("The sound could not be changed."), Refresh::LiveState,
+    return change(dest_id, tr("The sound could not be changed."),
                   &render::OutputWindowHost::set_destination_sound_layout, *layout);
 }
 
@@ -403,14 +381,14 @@ QVariantMap DestinationsController::refreshNdiRuntime()
 QString DestinationsController::setBmdDevice(const QString& dest_id,
                                              const QString& device_id)
 {
-    return change(dest_id, tr("The Blackmagic device could not be set."), Refresh::LiveStateAndRepaint,
+    return change(dest_id, tr("The Blackmagic device could not be set."),
                   &render::OutputWindowHost::set_destination_bmd_device, device_id);
 }
 
 QString DestinationsController::setBmdMode(const QString& dest_id,
                                            const QString& mode_key)
 {
-    return change(dest_id, tr("The video mode could not be set."), Refresh::LiveStateAndRepaint,
+    return change(dest_id, tr("The video mode could not be set."),
                   &render::OutputWindowHost::set_destination_bmd_mode, mode_key);
 }
 
