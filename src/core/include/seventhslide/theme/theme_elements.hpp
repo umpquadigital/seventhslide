@@ -357,13 +357,10 @@ void from_json(const nlohmann::json& j, Element& v);
 void map_element(Element& el, const geom::CanvasMapping& mapping);
 
 /**
- * Lay ``set`` out on ``canvas`` as paint does.
- *
- * A model is kept on its output's canvas (``resize_elements`` when the output
- * changes); one that is on another all the same is mapped here onto the
- * canvas that paints it (``geom::CanvasMapping::stretch``), together with the
- * theme's ``verse_gap``, and restamped. False, and nothing moved, when it is
- * on ``canvas`` already or that is not a usable size.
+ * Lay ``set`` out on ``canvas`` as paint does: a model on another canvas is
+ * mapped onto it (``geom::CanvasMapping::stretch``), together with the theme's
+ * ``verse_gap``, and restamped. False, and nothing moved, when it is on
+ * ``canvas`` already or that is not a usable size.
  */
 bool fit_element_set(ElementSet& set, int& verse_gap, geom::CanvasSize canvas);
 

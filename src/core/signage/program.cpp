@@ -98,7 +98,7 @@ DuplicatedProgram duplicate_program(const model::SignageProgram& from,
     for (auto& output : program.outputs) {
         for (const auto kind : theme::k_theme_kinds) {
             for (auto& each : theme::theme_list(output, kind)) {
-                for (auto& copy : theme::sync_theme_owned_assets(each, media_dir).copies) {
+                for (auto& copy : theme::sync_theme_owned_assets(each, media_dir)) {
                     out.copies.push_back({output.id, each.id, std::move(copy)});
                 }
             }

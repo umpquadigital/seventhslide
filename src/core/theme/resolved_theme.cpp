@@ -27,8 +27,6 @@ namespace {
 [[nodiscard]] canvas::TextBox text_box_of(const freeform::Object& o)
 {
     canvas::TextBox box;
-    // The words' rectangle: the element's, less its margins; the frame is
-    // painted back out to the element's.
     const auto& m = o.paragraph.margins;
     box.x = px(o.x + std::max(0.0, m.left));
     box.y = px(o.y + std::max(0.0, m.top));
