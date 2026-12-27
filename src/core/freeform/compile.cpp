@@ -148,9 +148,7 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
         }
         model::append_styled(into, " ", gap.front().style);
     }
-    for (const auto& run : more.front()) {
-        model::append_styled(into, run.text, run.style);
-    }
+    model::append_styled(into, more.front());
     lines.insert(lines.end(), std::make_move_iterator(more.begin() + 1),
                  std::make_move_iterator(more.end()));
     return space;

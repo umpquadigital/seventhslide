@@ -298,18 +298,11 @@ template <typename Runs>
 [[nodiscard]] model::RichLine row_pieces(const StyledWords& words, WrapRun run)
 {
     model::RichLine out;
-    const auto append = [&out](const model::TextSpan& piece) {
-        model::append_styled(out, piece.text, piece.style);
-    };
     for (std::size_t i = run.start; i < run.end; ++i) {
         if (i > run.start) {
-            for (const auto& piece : words.gap_before(i)) {
-                append(piece);
-            }
+            model::append_styled(out, words.gap_before(i));
         }
-        for (const auto& piece : words.pieces(i)) {
-            append(piece);
-        }
+        model::append_styled(out, words.pieces(i));
     }
     return out;
 }

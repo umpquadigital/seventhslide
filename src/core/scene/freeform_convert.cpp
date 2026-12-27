@@ -43,13 +43,6 @@ void keep_margin_spaces(model::RichLine& rich)
     }
 }
 
-void append_runs(model::RichLine& line, const model::RichLine& runs)
-{
-    for (const auto& run : runs) {
-        model::append_styled(line, run.text, run.style);
-    }
-}
-
 /// ``row``, the next of the rows ``line`` was wrapped into, back onto it. No row
 /// starts or ends with a space: the one between the two is in neither.
 void join_wrapped_row(model::RichLine& line, const model::RichLine& row)
@@ -58,7 +51,7 @@ void join_wrapped_row(model::RichLine& line, const model::RichLine& row)
         const auto style = line.back().style == row.front().style ? row.front().style : model::TextStyle{};
         model::append_styled(line, " ", style);
     }
-    append_runs(line, row);
+    model::append_styled(line, row);
 }
 
 /// Add the laid-out ``line`` to ``lines``, the spaces its margins stand for kept. A
@@ -74,7 +67,7 @@ void append_scene_line(std::vector<model::RichLine>& lines, const SceneTextLine&
         }
         lines.push_back(std::move(rich));
     } else if (line.wrap_in_word && !lines.empty()) {
-        append_runs(lines.back(), rich);
+        model::append_styled(lines.back(), rich);
     } else if (line.wrap_continue && !lines.empty()) {
         join_wrapped_row(lines.back(), rich);
     } else {

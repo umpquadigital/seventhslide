@@ -260,6 +260,7 @@ TEST_CASE("parse_inline_markup builds styled spans", "[model][rich_text]")
         {"<size=50><sup>3:16</sup></size>",
          {span("3:16", {.size_pct = 50, .baseline_rise_pct = 40})}},
         {"<rise=20>mid</rise>", {span("mid", {.baseline_rise_pct = 20})}},
+        {"<super>a<rise=0>b</rise></super>", {span("ab", {.baseline_rise_pct = 40})}},
     };
     for (const auto& [markup, line] : cases) {
         CAPTURE(markup);

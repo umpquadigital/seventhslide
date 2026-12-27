@@ -12,6 +12,8 @@
 #include <seventhslide/util/strings.hpp>
 
 #include <algorithm>
+#include <functional>
+#include <map>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -75,89 +77,52 @@ namespace {
 }
 
 struct StyleState {
-    int bold = 0;
-    int italic = 0;
-    int underline = 0;
-    int super = 0;
-    std::vector<int> size_stack{100};
-    std::vector<int> rise_stack{0};
-    std::vector<int> gap_stack{-1};  // -1: no gap asked for
-    std::vector<std::string> color_stack{""};
-    std::vector<std::string> font_stack{""};
+    /// The tags open here by name, the innermost last.
+    std::map<std::string, std::vector<MarkupTag>, std::less<>> open;
 
-    [[nodiscard]] TextStyle current() const noexcept
+    /// A closer with nothing open changes nothing.
+    void take(const MarkupTag& tag)
+    {
+        auto& same = open[tag.name];
+        if (!tag.close) {
+            same.push_back(tag);
+        } else if (!same.empty()) {
+            same.pop_back();
+        }
+    }
+
+    [[nodiscard]] const MarkupTag* innermost(std::string_view name) const
+    {
+        const auto it = open.find(name);
+        return it != open.end() && !it->second.empty() ? &it->second.back() : nullptr;
+    }
+
+    [[nodiscard]] TextStyle current() const
     {
         TextStyle s;
-        s.bold = bold > 0;
-        s.italic = italic > 0;
-        s.underline = underline > 0;
-        s.size_pct = size_stack.back();
-        s.color = color_stack.back();
-        s.font_family = font_stack.back();
-        if (gap_stack.back() >= 0) {
-            s.margin_right_pct = gap_stack.back();
+        s.bold = innermost("b") != nullptr;
+        s.italic = innermost("i") != nullptr;
+        s.underline = innermost("u") != nullptr;
+        if (const auto* size = innermost("size")) {
+            s.size_pct = clamp_size_pct(size->number);
+        }
+        if (const auto* color = innermost("color")) {
+            s.color = color->value;
+        }
+        if (const auto* font = innermost("font")) {
+            s.font_family = font->value;
+        }
+        if (const auto* gap = innermost("gap")) {
+            s.margin_right_pct = std::clamp(gap->number, 0, k_max_gap_pct);
             s.margin_for_space = true;
         }
-        const int rise = rise_stack.back();
-        if (rise > 0) {
-            s.baseline_rise_pct = rise;
-        } else if (super > 0) {
+        const auto* rise = innermost("rise");
+        if (rise != nullptr && clamp_rise_pct(rise->number) > 0) {
+            s.baseline_rise_pct = clamp_rise_pct(rise->number);
+        } else if (innermost("super") != nullptr) {
             s.baseline_rise_pct = k_super_rise_pct;
         }
         return s;
-    }
-
-    void open(const MarkupTag& tag)
-    {
-        if (tag.name == "size") {
-            size_stack.push_back(clamp_size_pct(tag.number));
-        } else if (tag.name == "rise") {
-            rise_stack.push_back(clamp_rise_pct(tag.number));
-        } else if (tag.name == "gap") {
-            gap_stack.push_back(std::clamp(tag.number, 0, k_max_gap_pct));
-        } else if (tag.name == "color") {
-            color_stack.push_back(tag.value);
-        } else if (tag.name == "font") {
-            font_stack.push_back(tag.value);
-        } else if (tag.name == "b") {
-            ++bold;
-        } else if (tag.name == "i") {
-            ++italic;
-        } else if (tag.name == "u") {
-            ++underline;
-        } else if (tag.name == "super") {
-            ++super;
-        }
-    }
-
-    /// A closer with nothing open changes nothing.
-    void close(std::string_view name)
-    {
-        // The first of each stack is the style outside every tag.
-        const auto pop = [](auto& stack) {
-            if (stack.size() > 1) {
-                stack.pop_back();
-            }
-        };
-        if (name == "size") {
-            pop(size_stack);
-        } else if (name == "rise") {
-            pop(rise_stack);
-        } else if (name == "gap") {
-            pop(gap_stack);
-        } else if (name == "color") {
-            pop(color_stack);
-        } else if (name == "font") {
-            pop(font_stack);
-        } else if (name == "b" && bold > 0) {
-            --bold;
-        } else if (name == "i" && italic > 0) {
-            --italic;
-        } else if (name == "u" && underline > 0) {
-            --underline;
-        } else if (name == "super" && super > 0) {
-            --super;
-        }
     }
 };
 
@@ -400,11 +365,7 @@ RichLine parse_inline_markup(std::string_view text)
                 }
                 append_styled(line, pending, state.current());
                 pending.clear();
-                if (tag->close) {
-                    state.close(tag->name);
-                } else {
-                    state.open(*tag);
-                }
+                state.take(*tag);
                 i += tag->length;
                 continue;
             }
@@ -469,26 +430,7 @@ std::string plain_text(const RichLine& line)
 
 std::string strip_markup_tags(std::string_view text)
 {
-    std::string out;
-    out.reserve(text.size());
-    for (std::size_t i = 0; i < text.size();) {
-        const std::string_view rest = text.substr(i);
-        if (text[i] == '<') {
-            if (const auto tag = match_markup_tag(rest)) {
-                i += tag->length;
-                continue;
-            }
-        } else if (text[i] == '&') {
-            if (const auto entity = markup_entity(rest)) {
-                out.push_back(entity->first);
-                i += entity->second;
-                continue;
-            }
-        }
-        out.push_back(text[i]);
-        ++i;
-    }
-    return out;
+    return plain_text(parse_inline_markup(text));
 }
 
 bool is_forced_break_line(const RichLine& line)
