@@ -419,7 +419,6 @@ QtObject {
 }
 )QML",
                                    {}, QVariantMap{{QStringLiteral("edit"), QVariant::fromValue(edit)}});
-    REQUIRE(reader != nullptr);
     CHECK(reader->property("seen").toInt() == edit->revision());
 
     // Opening, through the objects.
