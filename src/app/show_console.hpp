@@ -14,6 +14,7 @@
 //
 // Call on the GUI thread.
 
+#include "library_tabs.hpp"
 #include "schedule_controller.hpp"
 #include "show_engine.hpp"
 
@@ -48,13 +49,8 @@ class OutputWindowHost;
 
 namespace seventhslide::app {
 
-class BibleLibraryController;
 class DestinationsController;
-class FreeformLibraryController;
-class LibraryController;
 class LiveController;
-class LiveLibraryController;
-class MediaController;
 class MixerController;
 class OpenLibrary;
 class OutputListModel;
@@ -66,18 +62,6 @@ class RundownController;
 class SideView;
 class StackController;
 class ThemeController;
-class WebLibraryController;
-
-/// The library's tabs, which turn its items into content a show plays or
-/// adds to its rundown.
-struct LibraryTabs {
-    const LibraryController& library;
-    const BibleLibraryController& bibles;
-    FreeformLibraryController& freeform;
-    const MediaController& media;
-    const WebLibraryController& web;
-    const LiveLibraryController& live;
-};
 
 class ShowConsole : public QObject {
     Q_OBJECT

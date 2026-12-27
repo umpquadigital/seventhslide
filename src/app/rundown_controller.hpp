@@ -5,6 +5,7 @@
 // IRundownRows keeps the rows, and the show's session plays them. What is live
 // stays live through an edit; at most the edited row is shown again, in place.
 
+#include "library_tabs.hpp"
 #include "rundown_rows.hpp"
 #include "service_item_model.hpp"
 
@@ -28,13 +29,6 @@
 
 namespace seventhslide::app {
 
-class BibleLibraryController;
-class FreeformLibraryController;
-class LibraryController;
-class LiveLibraryController;
-class MediaController;
-class WebLibraryController;
-
 class RundownController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
@@ -51,16 +45,7 @@ class RundownController : public QObject {
     Q_PROPERTY(qint64 serviceId READ serviceId NOTIFY serviceOpened)
 
 public:
-    /// The rundown ``session`` plays, of ``library``'s services, its rows
-    /// made by the library tabs.
-    RundownController(session::Session& session,
-                      const LibraryController& library,
-                      const BibleLibraryController& bibles,
-                      const MediaController& media,
-                      const FreeformLibraryController& freeform,
-                      const WebLibraryController& web,
-                      const LiveLibraryController& live,
-                      QObject* parent = nullptr);
+    RundownController(session::Session& session, LibraryTabs tabs, QObject* parent = nullptr);
 
     [[nodiscard]] ServiceItemModel* items() noexcept { return &items_; }
     [[nodiscard]] QString name() const { return name_; }
@@ -205,12 +190,7 @@ private:
     void set_name(QString name);
 
     session::Session& session_;
-    const LibraryController& library_;
-    const BibleLibraryController& bibles_;
-    const MediaController& media_;
-    const FreeformLibraryController& freeform_;
-    const WebLibraryController& web_;
-    const LiveLibraryController& live_;
+    LibraryTabs tabs_;
     ServiceItemModel items_;
     /// Where the open rundown's rows are kept; null when none is open.
     std::unique_ptr<IRundownRows> rows_;

@@ -87,22 +87,10 @@ std::vector<RundownRow> rows_of(std::string_view item_type, std::vector<nlohmann
 
 }  // namespace
 
-RundownController::RundownController(session::Session& session,
-                                     const LibraryController& library,
-                                     const BibleLibraryController& bibles,
-                                     const MediaController& media,
-                                     const FreeformLibraryController& freeform,
-                                     const WebLibraryController& web,
-                                     const LiveLibraryController& live,
-                                     QObject* parent)
+RundownController::RundownController(session::Session& session, LibraryTabs tabs, QObject* parent)
     : QObject(parent)
     , session_(session)
-    , library_(library)
-    , bibles_(bibles)
-    , media_(media)
-    , freeform_(freeform)
-    , web_(web)
-    , live_(live)
+    , tabs_(tabs)
     , items_(session, this)
 {
 }
@@ -120,7 +108,7 @@ void RundownController::set_name(QString name)
 
 bool RundownController::openService(qint64 service_id)
 try {
-    auto rows = library_.service_rows(service_id);
+    auto rows = tabs_.library.service_rows(service_id);
     if (!rows) {
         return false;
     }
@@ -154,7 +142,7 @@ void RundownController::service_synced(std::int64_t service_id)
 try {
     const bool returned = this->service_id() != service_id;
     if (returned) {
-        auto rows = library_.service_rows(service_id);
+        auto rows = tabs_.library.service_rows(service_id);
         if (!rows) {
             return;
         }
@@ -274,12 +262,12 @@ void RundownController::payload_rows(const QVariantMap& payload,
             if (fn.empty()) {
                 return std::vector<RundownRow>{};
             }
-            return row_of(item_type, media_.item_data(media_kind, fn));
+            return row_of(item_type, tabs_.media.item_data(media_kind, fn));
         });
     };
     const auto media_folders = [&](db::MediaKind media_kind, std::string_view item_type) {
         each(list("folderIds"), [this, media_kind, item_type](const QVariant& folder_id) {
-            return rows_of(item_type, media_.folder_items_data(media_kind, folder_id.toLongLong()));
+            return rows_of(item_type, tabs_.media.folder_items_data(media_kind, folder_id.toLongLong()));
         });
     };
     const auto kind = payload.value(QStringLiteral("kind")).toString();
@@ -289,7 +277,7 @@ void RundownController::payload_rows(const QVariantMap& payload,
         }
     } else if (kind == QLatin1String("songs")) {
         each(list("songIds"), [this](const QVariant& song_id) {
-            const auto song = library_.song(song_id.toLongLong());
+            const auto song = tabs_.library.song(song_id.toLongLong());
             if (!song) {
                 return std::vector<RundownRow>{};
             }
@@ -297,16 +285,18 @@ void RundownController::payload_rows(const QVariantMap& payload,
         });
     } else if (kind == QLatin1String("bible")) {
         const auto ranges = list("ranges");
-        const auto bible = payload.value(QStringLiteral("bibleId"), bibles_.selectedBibleId()).toLongLong();
-        const auto book = payload.value(QStringLiteral("book"), bibles_.selectedBibleBook()).toString();
+        const auto bible =
+            payload.value(QStringLiteral("bibleId"), tabs_.bibles.selectedBibleId()).toLongLong();
+        const auto book =
+            payload.value(QStringLiteral("book"), tabs_.bibles.selectedBibleBook()).toString();
         const auto chapter =
-            payload.value(QStringLiteral("chapter"), bibles_.selectedBibleChapter()).toInt();
+            payload.value(QStringLiteral("chapter"), tabs_.bibles.selectedBibleChapter()).toInt();
         each(ranges.isEmpty() ? QVariantList{payload} : ranges, [&](const QVariant& range) {
             const auto verses = range.toMap();
             const auto passage =
-                bibles_.bible_passage(bible, book, chapter,
-                                      verses.value(QStringLiteral("verseStart")).toInt(),
-                                      verses.value(QStringLiteral("verseEnd")).toInt());
+                tabs_.bibles.bible_passage(bible, book, chapter,
+                                           verses.value(QStringLiteral("verseStart")).toInt(),
+                                           verses.value(QStringLiteral("verseEnd")).toInt());
             if (!passage) {
                 return std::vector<RundownRow>{};
             }
@@ -315,12 +305,12 @@ void RundownController::payload_rows(const QVariantMap& payload,
     } else if (kind == QLatin1String("freeform")) {
         each({payload.value(QStringLiteral("freeformId"))}, [this](const QVariant& freeform_id) {
             return row_of(model::k_item_type_freeform,
-                          freeform_.item_data(freeform_id.toLongLong()));
+                          tabs_.freeform.item_data(freeform_id.toLongLong()));
         });
     } else if (kind == QLatin1String("freeform_folder")) {
         each(list("folderIds"), [this](const QVariant& folder_id) {
             return rows_of(model::k_item_type_freeform,
-                           freeform_.folder_items_data(folder_id.toLongLong()));
+                           tabs_.freeform.folder_items_data(folder_id.toLongLong()));
         });
     } else if (kind == QLatin1String("image")) {
         files(db::MediaKind::Image, model::k_item_type_image);
@@ -336,18 +326,18 @@ void RundownController::payload_rows(const QVariantMap& payload,
         media_folders(db::MediaKind::Audio, model::k_item_type_audio);
     } else if (kind == QLatin1String("web")) {
         each(list("pageIds"), [this](const QVariant& page_id) {
-            return row_of(model::k_item_type_web, web_.item_data(page_id.toLongLong()));
+            return row_of(model::k_item_type_web, tabs_.web.item_data(page_id.toLongLong()));
         });
     } else if (kind == QLatin1String("web_folder")) {
         each(list("folderIds"), [this](const QVariant& folder_id) {
-            return rows_of(model::k_item_type_web, web_.folder_items_data(folder_id.toLongLong()));
+            return rows_of(model::k_item_type_web, tabs_.web.folder_items_data(folder_id.toLongLong()));
         });
     } else if (kind == QLatin1String("live")) {
         each(list("sources"), [this](const QVariant& source) {
             const auto named = source.toMap();
             return row_of(model::k_item_type_live,
-                          live_.item_data(named.value(QStringLiteral("kind")).toString(),
-                                          named.value(QStringLiteral("name")).toString()));
+                          tabs_.live.item_data(named.value(QStringLiteral("kind")).toString(),
+                                               named.value(QStringLiteral("name")).toString()));
         });
     }
 }

@@ -6,10 +6,10 @@ session and setup) and announce changes by signals; a show's ShowConsole
 decides what follows within the show, and SessionFacade::wire_controllers what
 follows across the library and its shows. A controller that holds another
 controller is a dependency ALLOWED below has to name; an entry that matches
-nothing fails too. This lists every ``SomethingController&`` or ``*`` a header
-in src/app holds or takes, other than its own class's, and fails on any not in
-ALLOWED. It knows a controller by that name alone: a class that is one, named
-otherwise, is not seen.
+nothing fails too. This lists every ``SomethingController&`` or ``*``, and every
+``LibraryTabs``, a header in src/app holds or takes, other than its own class's,
+and fails on any not in ALLOWED. It knows a controller by its name alone: a
+class that is one, named otherwise, is not seen.
 
 SessionFacade, the composition root, and main.cpp make them all, and a
 show's ShowEngine and ShowConsole make its own, so they are not checked.
@@ -24,12 +24,11 @@ ALLOWED = {
     # The use cases that reach across areas by what they are. What plays and
     # what a rundown row carries are made by the library tab that holds it;
     # these two play it and add it.
-    "live_controller.hpp": {"LibraryController", "BibleLibraryController",
-                            "FreeformLibraryController", "MediaController",
-                            "WebLibraryController", "LiveLibraryController"},
-    "rundown_controller.hpp": {"LibraryController", "BibleLibraryController",
-                               "FreeformLibraryController", "MediaController",
-                               "WebLibraryController", "LiveLibraryController"},
+    "live_controller.hpp": {"LibraryTabs"},
+    "rundown_controller.hpp": {"LibraryTabs"},
+    "library_tabs.hpp": {"LibraryController", "BibleLibraryController",
+                         "FreeformLibraryController", "MediaController",
+                         "WebLibraryController", "LiveLibraryController"},
     "export_controller.hpp": {"LibraryController", "BibleLibraryController",
                               "FreeformLibraryController", "MediaController"},
     # An import adds to every library a file can hold: Freeform, media,
@@ -69,7 +68,7 @@ ALLOWED = {
 
 SKIPPED = {"session_facade.hpp", "show_engine.hpp", "show_console.hpp"}
 
-HELD = re.compile(r"\b([A-Z]\w*Controller)\s*[&*]")
+HELD = re.compile(r"\b([A-Z]\w*Controller(?=\s*[&*])|(?<!struct )LibraryTabs\b)")
 OWN = re.compile(r"^\s*class\s+(\w+)\b[^;]*$", re.MULTILINE)
 
 

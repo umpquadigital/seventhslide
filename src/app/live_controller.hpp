@@ -10,6 +10,8 @@
 // web remote drives the same calls (session_remote_bridge.cpp), inside
 // ShowConsole::run_in_view.
 
+#include "library_tabs.hpp"
+
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/session/session.hpp>
@@ -25,13 +27,6 @@
 
 namespace seventhslide::app {
 
-class BibleLibraryController;
-class FreeformLibraryController;
-class LibraryController;
-class LiveLibraryController;
-class MediaController;
-class WebLibraryController;
-
 class LiveController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
@@ -40,14 +35,7 @@ class LiveController : public QObject {
     Q_PROPERTY(QString message READ message NOTIFY messageChanged)
 
 public:
-    LiveController(session::Session& session,
-                   const LibraryController& library,
-                   const BibleLibraryController& bibles,
-                   FreeformLibraryController& freeform_library,
-                   const MediaController& media,
-                   const WebLibraryController& web_library,
-                   const LiveLibraryController& live_library,
-                   QObject* parent = nullptr);
+    LiveController(session::Session& session, LibraryTabs tabs, QObject* parent = nullptr);
 
     /// Every output not exempt is blank (frozen): what the web remote's
     /// Blank and Freeze show.
@@ -165,13 +153,7 @@ private:
     void changed(bool rebuild_models) { emit liveChanged(rebuild_models); }
 
     session::Session& session_;
-    const LibraryController& library_;
-    const BibleLibraryController& bibles_;
-    FreeformLibraryController& freeform_library_;
-    /// Titles the library files played from it.
-    const MediaController& media_;
-    const WebLibraryController& web_library_;
-    const LiveLibraryController& live_library_;
+    LibraryTabs tabs_;
 };
 
 }  // namespace seventhslide::app
