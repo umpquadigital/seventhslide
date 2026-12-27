@@ -32,15 +32,9 @@ QtObject {
     property var _requests: ({})
 
     /// An export ended with something to tell: ``title`` says whether it
-    /// failed, ``text`` why, or what is not as asked (a picture not on this
-    /// computer, a row a package could not carry, items with no slides left
-    /// out of images).
+    /// failed, ``text`` why, or what is not as asked (notesOf).
     signal noticeShown(string title, string text)
 
-    /// Export the service as ``kind`` into ``file`` (a ZIP): its slides as
-    /// images, as ``outputId`` shows them; or the whole service as a package
-    /// (its rundown, its songs, Bible passages and Freeform items as a
-    /// Freeform file, and its pictures, videos and audio).
     function exportTo(file) {
         if (!state.serviceUid.length)
             return

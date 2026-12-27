@@ -1,10 +1,8 @@
 import QtQuick
 import SeventhSlide
 
-// Picks a theme of one kind (song, Bible, media or background) for one output
-// (song editor, service settings, Freeform fill), in a WindowShell: the theme
-// gallery the Output window shows, led by its Inherit tiles, with Cancel /
-// Select.
+// Picks a theme of one kind for one output, in the gallery the Output window
+// shows.
 ModalWindow {
     id: root
     z: Style.pickerZ

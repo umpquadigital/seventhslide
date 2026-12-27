@@ -2,9 +2,7 @@ import QtQuick
 import SeventhSlide
 
 // Import songs: several files picked at once, read but not yet saved. One row
-// for each song, checked to begin with, and for each file that gave none,
-// saying why; the format each was read as on the right. Import saves what is
-// checked; Cancel saves nothing. A song's words are for the song editor, after.
+// for each song, and for each file that gave none, saying why.
 AppDialog {
     id: root
 

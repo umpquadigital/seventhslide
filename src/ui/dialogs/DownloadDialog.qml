@@ -2,11 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Download from the internet: paste a link, look it up, and pick what to
-// get - the best picture, a smaller one, or the sound alone. Video goes to
-// Videos and sound to Audio, each into the folder that tab is showing.
-// yt-dlp does the work (session.download); the downloads show in the bottom
-// bar.
+// Download from the internet: a video goes to Videos and sound to Audio, each
+// into the folder that tab is showing. yt-dlp does the work (session.download).
 AppDialog {
     id: root
 

@@ -3,13 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// A schedule entry's settings (Item Settings), in a WindowShell over the main window: the
-// stack it plays on, its speed, and when it starts and ends, as its program's
-// clocks read them. What its speed means follows its content: a time for
-// each step; a time, or Until it ends; To the end, or a time it loops for.
-// It starts Now or at a date and time, and ends Forever or at one, each typed
-// as Service Settings' date is (DateParts). A speed or a time that cannot be
-// is said as it is typed; nothing is kept until Save.
+// A schedule entry's settings (Item Settings).
 ModalWindow {
     id: root
     z: Style.sheetZ + 1

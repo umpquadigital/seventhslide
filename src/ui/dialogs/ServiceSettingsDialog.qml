@@ -3,12 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// A service's settings, in a WindowShell: its title, date, time and tags
-// (General), its theme and audio fades on each screen (Themes), its own
-// timers (Timers), and the service saved as a package or as images (Export).
-// The service toolbar opens it on the open service, the Services window on the
-// one picked there. Nothing is kept until Save; an export runs when it is
-// asked for.
+// A service's settings. Nothing is kept until Save; an export runs at once.
 ModalWindow {
     id: root
     // Over the Services window, which opens it on the service picked there.

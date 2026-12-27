@@ -1,12 +1,8 @@
 import QtQuick
 import SeventhSlide
 
-// One of an output's theme choices in a theme map: a tile with the theme's
-// thumbnail (an empty frame for Inherit, or faded, the theme it inherits when
-// the map knows it), what it is (Text, Background, Theme) and its name;
-// clicking opens the picker. Shared by the song editor's and the service
-// settings' theme maps, which each hand it their ThemeMapEditor and one of
-// its slots. Two sit side by side.
+// One of an output's theme choices in a theme map, as a tile that opens the
+// picker.
 PickTile {
     id: slot
     required property ThemeMapEditor map

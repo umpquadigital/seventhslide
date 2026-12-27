@@ -3,11 +3,8 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import SeventhSlide
 
-// Export as images, from a library tab. One group, as Service Settings'
-// Export page has it: what is exported (its glyph, its name and what it is)
-// over the output its slides are drawn for. Export… then asks where the ZIP
-// file goes. The tab starts the export with what was chosen (``chosen``) and
-// hears how it went from session.exporter.
+// Export as images, from a library tab. The tab starts the export with what was
+// chosen (``chosen``) and hears how it went from session.exporter.
 AppDialog {
     id: root
 
