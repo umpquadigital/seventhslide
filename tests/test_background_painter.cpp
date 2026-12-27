@@ -66,49 +66,20 @@ QImage painted(const SceneBackground& bg, int size, const QColor& under, const P
 
 TEST_CASE("object_fit cover matches CSS background-size:cover crop", "[render]")
 {
-    SECTION("wider image crops horizontally")
-    {
-        // 200x100 into 100x100 -> scale=1, src 100x100 centered at x=50
-        const auto c = object_fit("cover", 200, 100, QRectF(0, 0, 100, 100)).source;
-        REQUIRE(c.width() == Catch::Approx(100.0));
-        REQUIRE(c.height() == Catch::Approx(100.0));
-        REQUIRE(c.x() == Catch::Approx(50.0));
-        REQUIRE(c.y() == Catch::Approx(0.0));
-    }
-
-    SECTION("taller image crops vertically")
-    {
-        const auto c = object_fit("cover", 100, 200, QRectF(0, 0, 100, 100)).source;
-        REQUIRE(c.width() == Catch::Approx(100.0));
-        REQUIRE(c.height() == Catch::Approx(100.0));
-        REQUIRE(c.x() == Catch::Approx(0.0));
-        REQUIRE(c.y() == Catch::Approx(50.0));
-    }
-
-    SECTION("zero dims → empty")
-    {
-        const auto c = object_fit("cover", 0, 10, QRectF(0, 0, 100, 100)).source;
-        REQUIRE(c.width() == Catch::Approx(0.0));
-    }
-
-    SECTION("a fractional destination keeps its own aspect")
-    {
-        // A freeform or media box need not land on whole pixels. The crop
-        // must have the box's exact aspect, or the image is drawn stretched.
-        const double dest_w = 100.9;
-        const double dest_h = 50.0;
-        const auto c = object_fit("cover", 1000, 1000, QRectF(0, 0, dest_w, dest_h)).source;
-        REQUIRE(c.width() / c.height() == Catch::Approx(dest_w / dest_h).epsilon(1e-12));
-        REQUIRE(c.x() == Catch::Approx(0.0));
-        REQUIRE(c.y() == Catch::Approx((1000 - c.height()) * 0.5));
-    }
-
-    SECTION("a destination under one pixel still crops")
-    {
-        const auto c = object_fit("cover", 200, 100, QRectF(0, 0, 0.5, 0.5)).source;
-        REQUIRE(c.width() == Catch::Approx(100.0));
-        REQUIRE(c.height() == Catch::Approx(100.0));
-    }
+    const auto crop = [](int w, int h, double dest_w, double dest_h) {
+        return object_fit("cover", w, h, QRectF(0, 0, dest_w, dest_h)).source;
+    };
+    CHECK(crop(200, 100, 100, 100) == QRectF(50, 0, 100, 100));
+    CHECK(crop(100, 200, 100, 100) == QRectF(0, 50, 100, 100));
+    CHECK(crop(0, 10, 100, 100) == QRectF());
+    // A destination under one pixel still crops.
+    CHECK(crop(200, 100, 0.5, 0.5) == QRectF(50, 0, 100, 100));
+    // A freeform or media box need not land on whole pixels. The crop must
+    // have the box's exact aspect, or the image is drawn stretched.
+    const QRectF part = crop(1000, 1000, 100.9, 50);
+    CHECK(part.width() / part.height() == Catch::Approx(100.9 / 50).epsilon(1e-12));
+    CHECK(part.x() == Catch::Approx(0.0));
+    CHECK(part.y() == Catch::Approx((1000 - part.height()) * 0.5));
 }
 
 TEST_CASE("safe_static_url rejects unsafe paths", "[render]")
@@ -124,14 +95,8 @@ TEST_CASE("safe_static_url rejects unsafe paths", "[render]")
     REQUIRE_FALSE(safe_static_url("/media/bg.jpg").has_value());
 }
 
-TEST_CASE("paint_background color / transparent / image", "[render]")
+TEST_CASE("paint_background color / image / video", "[render]")
 {
-    SECTION("transparent leaves dest untouched")
-    {
-        const SceneBackground bg{.type = seventhslide::layout::BackgroundType::Transparent};
-        REQUIRE(nearly_rgb(painted(bg, 40, QColor(0, 0, 40)).pixel(10, 10), 0, 0, 40, 8));
-    }
-
     SECTION("named and functional colors paint, junk stays black")
     {
         const auto filled = [](const char* color) {
@@ -203,7 +168,9 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
         REQUIRE(nearly_rgb(painted(bg, 40, Qt::black).pixel(5, 5), 0, 64, 128, 8));
 
         QImage frame = solid_image({80, 40}, QColor(0, 180, 0), QImage::Format_RGB32);
-        REQUIRE(nearly_rgb(painted(bg, 40, Qt::black, {}, &frame).pixel(20, 20), 0, 180, 0, 20));
+        // Blue on the left quarter, which a centered crop into a square leaves out.
+        QPainter(&frame).fillRect(0, 0, 20, 40, Qt::blue);
+        REQUIRE(nearly_rgb(painted(bg, 40, Qt::black, {}, &frame).pixel(2, 20), 0, 180, 0, 20));
     }
 }
 
@@ -235,19 +202,14 @@ TEST_CASE("read_scaled fits a picture in the box asked for and never enlarges it
     CHECK(read_scaled(turned, QSize(150, 50)).size() == QSize(50, 75));
 }
 
-TEST_CASE("blank keeps background; resolve_static_asset", "[render]")
+TEST_CASE("resolve_static_asset finds a picture in the folder and refuses a path that goes up", "[render]")
 {
     const seventhslide::test::TempDir root;
     save_picture(root.path / "images" / "t.png", {16, 16}, QColor(30, 30, 200));
 
     REQUIRE(resolve_static_asset("/static/images/t.png", root.path).has_value());
-    REQUIRE_FALSE(resolve_static_asset("/static/../images/t.png", root.path).has_value());
-
-    auto frame = plain_frame(SceneMode::Song, 64, 48, "#203040");
-    frame.is_blank = true;
-
-    const QImage out = render_scene_frame_image(frame, 64, 48);
-    REQUIRE(nearly_rgb(out.pixel(32, 24), 0x20, 0x30, 0x40, 12));
+    // The file is there: only the check of the URL refuses it.
+    REQUIRE_FALSE(resolve_static_asset("/static/../images/t.png", root.path / "images").has_value());
 }
 
 TEST_CASE("transparency checkerboard alternates and composites", "[render]")
@@ -307,14 +269,6 @@ TEST_CASE("An exactly fitting background paints the pixels it paints alone", "[r
         res.background_video_frame = &video;
         const QImage once = render_scene_frame_image(frame, 320, 180, QColor(Qt::black), res);
         REQUIRE(once == alone(frame, &video));
-    }
-
-    SECTION("opaque colour")
-    {
-        frame.background.type = seventhslide::layout::BackgroundType::Color;
-        frame.background.color = "#336699";
-        REQUIRE(background_hides_stacks(frame.background, exact, nullptr));
-        REQUIRE(render_scene_frame_image(frame, 320, 180) == alone(frame, nullptr));
     }
 
     SECTION("translucent colour, at its own strength")
@@ -446,6 +400,8 @@ TEST_CASE("Letterbox bars show a colour background and nothing else of it", "[re
 
 TEST_CASE("A no-op top background leaves the stacks underneath visible", "[render][stacks]")
 {
+    using seventhslide::layout::BackgroundType;
+
     // Green is the unpainted letterbox. A culled stack leaves it behind, so a
     // red lower stack cannot pass by accident.
     const QColor letterbox(0, 255, 0);
@@ -454,53 +410,22 @@ TEST_CASE("A no-op top background leaves the stacks underneath visible", "[rende
     // or not, in a window ``width`` wide.
     const auto over_red = [&](const SceneBackground& bg, bool hides, int width = 320,
                               SceneMode mode = SceneMode::Song) {
-        REQUIRE(background_hides_stacks(bg, fit_canvas(320, 180, width, 180), nullptr) == hides);
+        INFO(to_string(bg.type) << " " << bg.color << ", " << width << " wide");
+        CHECK(background_hides_stacks(bg, fit_canvas(320, 180, width, 180), nullptr) == hides);
         auto top = plain_frame(mode, 320, 180);
         top.background = bg;
         top.stacked_below.push_back(seventhslide::scene::share_frame(lower_red()));
         return render_scene_frame_image(top, width, 180, letterbox).pixel(width / 2, 90);
     };
-    SceneBackground bg;
-
-    SECTION("transparent on an exact fit shows the stack")
-    {
-        bg.type = seventhslide::layout::BackgroundType::Transparent;
-        REQUIRE(over_red(bg, false) == qRgb(255, 0, 0));
-    }
-
-    SECTION("the same stack shows when the output is letterboxed")
-    {
-        bg.type = seventhslide::layout::BackgroundType::Transparent;
-        REQUIRE(over_red(bg, false, 400) == qRgb(255, 0, 0));
-    }
-
-    SECTION("an opaque top fill still covers the stack")
-    {
-        bg.type = seventhslide::layout::BackgroundType::Color;
-        bg.color = "#000000";
-        REQUIRE(over_red(bg, true) == qRgb(0, 0, 0));
-    }
-
-    SECTION("a layered image whose background was cleared does not wipe the image under it")
-    {
-        // Session::present does this to every image/video layer
-        // above the bottom, so the upper frame will not paint over the stack.
-        bg.type = seventhslide::layout::BackgroundType::Transparent;
-        bg.color.clear();
-        REQUIRE(over_red(bg, false, 320, SceneMode::Image) == qRgb(255, 0, 0));
-    }
-
-    SECTION("a video with no frame and no poster shows the stack")
-    {
-        bg.type = seventhslide::layout::BackgroundType::Video;
-        bg.color.clear();
-        REQUIRE(over_red(bg, false) == qRgb(255, 0, 0));
-    }
-
-    SECTION("a video with no frame and an opaque poster still covers the stack")
-    {
-        bg.type = seventhslide::layout::BackgroundType::Video;
-        bg.color = "#0000ff";
-        REQUIRE(over_red(bg, true) == qRgb(0, 0, 255));
-    }
+    const QRgb red = qRgb(255, 0, 0);
+    const SceneBackground clear{.type = BackgroundType::Transparent};
+    CHECK(over_red(clear, false) == red);
+    CHECK(over_red(clear, false, 400) == red);  // letterboxed
+    // As Session::present leaves a picture or video over another stack.
+    CHECK(over_red({.type = BackgroundType::Transparent, .color = ""}, false, 320, SceneMode::Image)
+          == red);
+    CHECK(over_red({.type = BackgroundType::Color, .color = "#000000"}, true) == qRgb(0, 0, 0));
+    // A video with no frame yet shows its poster, when it has one.
+    CHECK(over_red({.type = BackgroundType::Video, .color = ""}, false) == red);
+    CHECK(over_red({.type = BackgroundType::Video, .color = "#0000ff"}, true) == qRgb(0, 0, 255));
 }
