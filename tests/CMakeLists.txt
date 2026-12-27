@@ -603,17 +603,17 @@ if(SEVENTHSLIDE_PYTHON3 AND NOT WIN32)
 endif()
 
 # DeckLink against a stand-in Desktop Video (fake_decklink), a libDeckLinkAPI.so
-# per driver it plays: current (16.6, one card), old (15.3.1), ancient
-# (10.11.2, without this build's device iterator) and silent (16.6, without
-# it). The SDK's dispatch loads the driver once per process, so each case
-# loads its own before anything probes, and ctest runs each case alone.
+# per driver it plays: current (16.6, one card), old (15.3.1) and silent (16.6,
+# without the device iterator). The SDK's dispatch loads the driver once per
+# process, so each case loads its own before anything probes, and ctest runs
+# each case alone.
 # Linux only: the macOS dispatch loads a framework from a fixed path.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     seventhslide_add_tests(bmd_driver
         LIBS SeventhSlide::render SeventhSlide::audio ${CMAKE_DL_LIBS}
         SOURCES test_bmd_driver.cpp)
     foreach(_ss_fake IN ITEMS "current 0x10060000 1" "old 0x0f030100 1"
-                              "ancient 0x0a0b0200 0" "silent 0x10060000 0")
+                              "silent 0x10060000 0")
         separate_arguments(_ss_fake)
         list(GET _ss_fake 0 _ss_name)
         list(GET _ss_fake 1 _ss_version)

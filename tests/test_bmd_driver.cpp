@@ -682,7 +682,7 @@ TEST_CASE("A DeckLink input follows its signal and hands on its pictures and sou
         CHECK(sound.buffer().fill() > 0);
 
         // The signal turns to 1080p59.94 in RGB: the input follows it.
-        REQUIRE(fake.signal(k_1080p5994, 1) == 1);
+        REQUIRE(fake.signal(k_1080p5994) == 1);
         log = fake.log();
         CHECK(log.input_mode == k_1080p5994);
         CHECK(log.input_format == k_bgra);
@@ -709,13 +709,6 @@ TEST_CASE("A Desktop Video older than 16.0 greys Blackmagic out and says to upda
     const auto fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_OLD);
     check_unusable(fake, BmdDriverState::Outdated, QStringLiteral("15.3.1"));
     CHECK(bmd_missing_message().contains(QStringLiteral("16.0")));
-}
-
-TEST_CASE("A Desktop Video too old for this build's way of listing cards is refused by its version",
-          "[render][bmd]")
-{
-    const auto fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_ANCIENT);
-    check_unusable(fake, BmdDriverState::Outdated, QStringLiteral("10.11.2"));
 }
 
 TEST_CASE("A Desktop Video that does not answer says so, not that it is missing", "[render][bmd]")

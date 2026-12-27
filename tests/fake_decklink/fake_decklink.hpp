@@ -57,9 +57,9 @@ struct FakeDeckLinkControls {
     /// green ``u``, red ``v``), with two sample frames of sound at half of full
     /// scale. 0 when no input is streaming.
     int (*send_frame)(std::uint8_t y, std::uint8_t u, std::uint8_t v);
-    /// Tells the input callback the signal changed to ``mode``, RGB or not.
+    /// Tells the input callback the signal changed to ``mode``, in RGB.
     /// 0 when no input is streaming.
-    int (*signal)(std::uint32_t mode, int rgb);
+    int (*signal)(std::uint32_t mode);
     /// Which keyers the card has (internal keys over its input, external sends
     /// fill and key out). It starts with the internal one only. Its keyer
     /// refuses to turn on as one it lacks.
@@ -68,7 +68,7 @@ struct FakeDeckLinkControls {
     /// 1080i59.94, played only in YUV, never keys.
     void (*set_keyable)(int keyable);
     /// The keyer refuses to turn on though the card says it has one: as
-    /// internal (1), as external (2), as either (3) or never (0).
+    /// internal (1), as external (2) or never (0).
     void (*refuse_keyer)(int refuse);
     /// What the card says of its input: a signal (1) or none (0), and the mode
     /// it detects there (bmdModeUnknown when it cannot tell); -1 says nothing,
