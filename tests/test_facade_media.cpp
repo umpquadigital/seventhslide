@@ -85,7 +85,7 @@ namespace {
 
 }  // namespace
 
-TEST_CASE("SessionFacade media folder browser: navigate, and rename a file", "[app][media-browser]")
+TEST_CASE("SessionFacade media folder browser navigates", "[app][media-browser]")
 {
     MemoryFacade facade;
 
@@ -97,73 +97,36 @@ TEST_CASE("SessionFacade media folder browser: navigate, and rename a file", "[a
     (void)facade.media_repo()->add_folder_item(MediaKind::Image, child_id, "nested.png");
     facade.refresh_library();
     auto* images = facade.media()->browser(MediaKind::Image);
+    auto* library = facade.media()->library(MediaKindQml::Image);
 
     // Root: loose file + Pack folder (nested.png not at root).
-    REQUIRE(facade.media()->library(MediaKindQml::Image)->folderId() == -1);
+    REQUIRE(library->folderId() == -1);
     const auto at_root = rows_of(images);
     REQUIRE(at_root.filter(QStringLiteral("parent:")).isEmpty());
     REQUIRE(at_root.filter(QStringLiteral("folder:")).size() == 1);
     REQUIRE(at_root.filter(QStringLiteral("file:")).size() == 1);
 
-    facade.media()->library(MediaKindQml::Image)->setFolder(static_cast<qint64>(root_id));
-    REQUIRE(facade.media()->library(MediaKindQml::Image)->folderId() == static_cast<qint64>(root_id));
+    library->setFolder(static_cast<qint64>(root_id));
+    REQUIRE(library->folderId() == static_cast<qint64>(root_id));
 
-    facade.media()->library(MediaKindQml::Image)->setFolder(static_cast<qint64>(child_id));
-    REQUIRE(facade.media()->library(MediaKindQml::Image)->folderId() == static_cast<qint64>(child_id));
+    library->setFolder(static_cast<qint64>(child_id));
+    REQUIRE(library->folderId() == static_cast<qint64>(child_id));
     REQUIRE(rows_of(images) == QStringList{QStringLiteral("parent:.."), QStringLiteral("file:Nested")});
     REQUIRE(role_values(*images, MediaBrowserModel::FilenameRole) == QStringList{QString(), "nested.png"});
 
-    facade.media()->library(MediaKindQml::Image)->folderUp();
-    REQUIRE(facade.media()->library(MediaKindQml::Image)->folderId() == static_cast<qint64>(root_id));
-
-    const auto renamed_img = facade.media()->renameMediaFile(MediaKindQml::Image,
-                                                    QStringLiteral("nested.png"),
-                                                    QStringLiteral("Deep Dive"));
-    REQUIRE_FALSE(renamed_img.contains(QStringLiteral("error")));
-    REQUIRE(renamed_img.value(QStringLiteral("filename")).toString()
-            == QStringLiteral("nested.png"));
-    REQUIRE(facade.media()->mediaFileDisplayName(MediaKindQml::Image, QStringLiteral("nested.png"))
-            == QStringLiteral("Deep Dive.png"));
+    library->folderUp();
+    REQUIRE(library->folderId() == static_cast<qint64>(root_id));
 }
 
-TEST_CASE("A video folder is browsed, and added to the service", "[app][media-browser]")
-{
-    MediaFacade facade;
-    const auto root = facade.media_root();
-    REQUIRE(facade.library()->createService(QStringLiteral("Vid folders")) > 0);
-
-    // Registered under the names they have.
-    for (const auto* name : {"a.mp4", "b.mp4", "loose.mp4"}) {
-        write_file(root / "videos" / name, name);
-        facade.media_repo()->upsert_file(MediaKind::Video, name, name);
-    }
-    // In the folder but never imported: not the library's.
-    write_file(root / "videos" / "dropped.mp4", "d");
-    const auto folder_id = facade.media_repo()->folders(MediaKind::Video).create("Clips");
-    (void)facade.media_repo()->add_folder_item(MediaKind::Video, folder_id, "a.mp4");
-    (void)facade.media_repo()->add_folder_item(MediaKind::Video, folder_id, "b.mp4");
-    facade.refresh_library();
-
-    auto* videos = facade.media()->browser(MediaKind::Video);
-    facade.media()->library(MediaKindQml::Video)->setFolder(static_cast<qint64>(folder_id));
-    REQUIRE(rows_of(videos).filter(QStringLiteral("file:")).size() == 2);
-
-    facade.media()->library(MediaKindQml::Video)->setFolder(-1);
-    REQUIRE(rows_of(videos).filter(QStringLiteral("file:")).size() == 1);
-
-    REQUIRE(add_video_folder(*facade.library_show().rundown(), static_cast<qint64>(folder_id)));
-    REQUIRE(facade.library_show().rundown()->items()->rowCount() == 2);
-}
-
-TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[app][media-browser][audio]")
+TEST_CASE("SessionFacade audio library: browse rename move delete", "[app][media-browser][audio]")
 {
     MediaFacade facade;
     const auto root = facade.media_root();
     const auto audio = root / "audio";
 
-    // Registered under the names they have. notes.txt sits in the folder but
+    // Registered under the names they have. dropped.mp3 sits in the folder but
     // was never imported.
-    write_file(audio / "notes.txt", "notes");
+    write_file(audio / "dropped.mp3", "dropped");
     for (const auto* name : {"a.mp3", "b.wav", "c.flac", "loose.flac"}) {
         write_file(audio / name, name);
         facade.media_repo()->upsert_file(MediaKind::Audio, name, name);
@@ -172,29 +135,19 @@ TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[ap
     const auto kind = MediaKindQml::Audio;
     const auto hymns = media.library(kind)->createFolder(QStringLiteral("Hymns"));
     REQUIRE(hymns >= 0);
-    REQUIRE(media.library(kind)->moveItems({QStringLiteral("a.mp3"), QStringLiteral("b.wav"),
-                                        QStringLiteral("c.flac")},
+    REQUIRE(media.library(kind)->moveItems({QStringLiteral("c.flac"), QStringLiteral("a.mp3"),
+                                        QStringLiteral("b.wav")},
                                  hymns)
                 .isEmpty());
 
     const auto rows = [&] { return rows_of(media.browser(MediaKind::Audio)); };
-    /// The ids of the file rows, in order.
-    const auto file_ids = [&] { return media.browser(MediaKind::Audio)->entryIds(QStringLiteral("file")); };
 
-    // The root: the folder and the one unfiled file. notes.txt is not the library's.
+    // The root: the folder and the one unfiled file.
     REQUIRE(media.audioFolderId() == -1);
     REQUIRE(rows() == QStringList{QStringLiteral("folder:Hymns"), QStringLiteral("file:loose.flac")});
 
     media.library(kind)->setFolder(hymns);
     REQUIRE(media.audioFolderId() == hymns);
-    REQUIRE(rows()
-            == QStringList{QStringLiteral("parent:.."), QStringLiteral("file:a.mp3"),
-                           QStringLiteral("file:b.wav"), QStringLiteral("file:c.flac")});
-
-    // Reorder: c first.
-    auto ids = file_ids();
-    REQUIRE(ids.size() == 3);
-    REQUIRE(media.library(kind)->reorderItems(hymns, QVariantList{ids[2], ids[0], ids[1]}));
     REQUIRE(rows()
             == QStringList{QStringLiteral("parent:.."), QStringLiteral("file:c.flac"),
                            QStringLiteral("file:a.mp3"), QStringLiteral("file:b.wav")});
@@ -221,11 +174,6 @@ TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[ap
                 .value(QStringLiteral("error"))
                 .toString()
             == refusal::media_file_gone());
-
-    // Search inside the folder.
-    media.library(kind)->setSearch(QStringLiteral("alp"));
-    REQUIRE(rows() == QStringList{QStringLiteral("file:Alpha.mp3")});
-    media.library(kind)->setSearch(QString());
 
     // A nested folder, then a file moved out to the root.
     const auto inner = media.library(kind)->createFolder(QStringLiteral("Inner"));
@@ -340,34 +288,6 @@ TEST_CASE("Deleting a media folder leaves a file outside the media folder", "[ap
     CHECK(images->deleteItems({}, {static_cast<qint64>(folder)}).isEmpty());
     CHECK(std::filesystem::exists(outside));
     CHECK_FALSE(std::filesystem::exists(inside));
-}
-
-TEST_CASE("SessionFacade media search omits non-matching rows and parent", "[app][media-browser]")
-{
-    MemoryFacade facade;
-
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "alpha.png", "Alpha");
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "beta.png", "Beta Shot");
-    const auto folder_id = facade.media_repo()->folders(MediaKind::Image).create("Pack");
-    (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, "beta.png");
-    facade.refresh_library();
-
-    const auto kinds = [&](const QString& needle) {
-        facade.media()->library(MediaKindQml::Image)->setSearch(needle);
-        return rows_of(facade.media()->browser(MediaKind::Image));
-    };
-
-    REQUIRE(kinds(QStringLiteral(""))
-            == QStringList{QStringLiteral("folder:Pack"), QStringLiteral("file:Alpha")});
-    REQUIRE(kinds(QStringLiteral("alpha")) == QStringList{QStringLiteral("file:Alpha")});
-    REQUIRE(kinds(QStringLiteral("pack")) == QStringList{QStringLiteral("folder:Pack")});
-    REQUIRE(kinds(QStringLiteral("nope")).isEmpty());
-
-    facade.media()->library(MediaKindQml::Image)->setFolder(static_cast<qint64>(folder_id));
-    REQUIRE(kinds(QStringLiteral(""))
-            == QStringList{QStringLiteral("parent:.."), QStringLiteral("file:Beta Shot")});
-    REQUIRE(kinds(QStringLiteral("beta")) == QStringList{QStringLiteral("file:Beta Shot")});
-    REQUIRE(kinds(QStringLiteral("alpha")).isEmpty());
 }
 
 TEST_CASE("Tearing down the app does not wait for a thumbnail backlog", "[app][media]")

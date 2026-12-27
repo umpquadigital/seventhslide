@@ -1360,42 +1360,38 @@ TEST_CASE("Several songs are deleted in one step, one already gone passed over",
     auto* songs = facade.library()->songs();
     REQUIRE(songs->rowCount() == 4);
     auto* library = facade.library();
-    REQUIRE(library->deleteSongs({static_cast<qint64>(ids[1])}).isEmpty());
+    REQUIRE(library->deleteSongs({ids[1]}).isEmpty());
     REQUIRE(songs->rowCount() == 3);
 
     // Alpha and Charlie, the first two rows left, go as one run of rows.
     RowSignals seen(*songs);
-    CHECK(library->deleteSongs({QVariant::fromValue(ids[0]), QVariant::fromValue(ids[1]),
-                                QVariant::fromValue(ids[2])})
-              .isEmpty());
+    CHECK(library->deleteSongs({ids[0], ids[1], ids[2]}).isEmpty());
     CHECK(songs->rowCount() == 1);
     CHECK(seen.resets == 0);
     CHECK(seen.removes == 1);
     CHECK_FALSE(facade.song_repo()->get(ids[0]).has_value());
     CHECK_FALSE(facade.song_repo()->get(ids[2]).has_value());
     // With none left to delete, they are gone.
-    CHECK(library->deleteSongs({QVariant::fromValue(ids[0])}) == refusal::song_gone());
+    CHECK(library->deleteSongs({ids[0]}) == refusal::song_gone());
 }
 
 TEST_CASE("Freeform items and web pages are deleted with folders in one step",
           "[app][freeform][web]")
 {
     MemoryFacade facade;
-    const auto id = [](qint64 v) { return QVariant::fromValue(v); };
-
     auto* freeform = facade.freeformLibrary();
     const auto a = freeform->createFreeform(QStringLiteral("A"));
     const auto b = freeform->createFreeform(QStringLiteral("B"));
-    const auto c = freeform->createFreeform(QStringLiteral("C"));
     const auto folder = freeform->createFolder(QStringLiteral("Folder"));
     REQUIRE(folder >= 0);
-    REQUIRE(freeform->moveItems({id(c)}, folder).isEmpty());
+    freeform->setFolder(folder);
+    const auto c = freeform->createFreeform(QStringLiteral("C"));
     REQUIRE(freeform->deleteItems({b}, {}).isEmpty());
-    CHECK(freeform->deleteItems({id(a), id(b)}, {id(folder)}).isEmpty());
+    CHECK(freeform->deleteItems({a, b}, {folder}).isEmpty());
     CHECK_FALSE(facade.freeform_repo()->get_item(a).has_value());
     CHECK_FALSE(facade.freeform_repo()->get_item(c).has_value());
     CHECK(facade.freeform_repo()->folders().children(std::nullopt).empty());
-    CHECK(freeform->deleteItems({id(a)}, {}) == refusal::freeform_gone());
+    CHECK(freeform->deleteItems({a}, {}) == refusal::freeform_gone());
     CHECK(freeform->deleteItems({-1}, {}) == refusal::freeform_gone());
 
     auto* web = facade.webLibrary();
@@ -1410,13 +1406,13 @@ TEST_CASE("Freeform items and web pages are deleted with folders in one step",
     const auto three = page("Three");
     const auto pages = web->createFolder(QStringLiteral("Pages"));
     REQUIRE(pages >= 0);
-    REQUIRE(web->moveItems({id(three)}, pages).isEmpty());
-    CHECK(web->deleteItems({id(one), id(two)}, {id(pages)}).isEmpty());
+    REQUIRE(web->moveItems({three}, pages).isEmpty());
+    CHECK(web->deleteItems({one, two}, {pages}).isEmpty());
     CHECK(web->page(one).isEmpty());
     CHECK(web->page(two).isEmpty());
     CHECK(web->page(three).isEmpty());
     CHECK(web->browser()->entryIds(QStringLiteral("folder")).isEmpty());
-    CHECK(web->deleteItems({id(one)}, {}) == refusal::web_page_gone());
+    CHECK(web->deleteItems({one}, {}) == refusal::web_page_gone());
 }
 
 TEST_CASE("A service tag added is tidied", "[app][services]")
