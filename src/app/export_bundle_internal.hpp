@@ -71,7 +71,6 @@ struct BundleJob {
     std::string organization_name;
     theme::OutputThemeMap service_themes;
     std::filesystem::path file;
-    int skipped = 0;
     QStringList notes;
 };
 
