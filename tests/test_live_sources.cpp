@@ -55,6 +55,8 @@ using seventhslide::session::StackSide;
 using seventhslide::test::centre;
 using seventhslide::test::FakeLiveReceivers;
 using seventhslide::test::map_with;
+using seventhslide::test::output_id;
+using seventhslide::test::solid_image;
 using seventhslide::test::values_of;
 using seventhslide::test::wait_until;
 namespace render = seventhslide::render;
@@ -157,8 +159,7 @@ TEST_CASE("A live source's picture fills the Video area, contained", "[live][ren
 {
     // A square picture in the right half of the canvas.
     auto frame = camera_frame("ndi:CAM");
-    QImage square(100, 100, QImage::Format_RGB32);
-    square.fill(Qt::green);
+    const QImage square = solid_image({100, 100}, Qt::green);
     const seventhslide::render::SourceFrames pictures{{"ndi:CAM", {square, {}}}};
     seventhslide::render::SceneResources res;
     res.source_frames = &pictures;
@@ -178,8 +179,7 @@ TEST_CASE("A live source's picture fills the Video area, contained", "[live][ren
 TEST_CASE("A live source shown clear paints nothing, so the stack beneath shows", "[live][render]")
 {
     using render::ScenePresentation;
-    QImage square(100, 100, QImage::Format_RGB32);
-    square.fill(Qt::green);
+    const QImage square = solid_image({100, 100}, Qt::green);
     const render::SourceFrames sending{{"ndi:CAM", {square, {}}}};
     // Lost: its last picture kept, for a theme that holds it.
     const render::SourceFrames lost{{"ndi:CAM", {square, {}, /*lost=*/true}}};
@@ -269,8 +269,7 @@ TEST_CASE("A live source shown clear paints nothing, so the stack beneath shows"
 TEST_CASE("The black behind a live source shown clear comes and goes with the change",
           "[live][render]")
 {
-    QImage square(100, 100, QImage::Format_RGB32);
-    square.fill(Qt::green);
+    const QImage square = solid_image({100, 100}, Qt::green);
     // Camera A lost; camera B sending. Both frames' themes let go of a lost
     // source.
     const render::SourceFrames frames{{"ndi:A", {square, {}, /*lost=*/true}},
@@ -336,8 +335,7 @@ TEST_CASE("The black behind a live source shown clear comes and goes with the ch
 
 TEST_CASE("An output repaints as its live source is lost, its picture the same", "[live][render]")
 {
-    QImage square(100, 100, QImage::Format_RGB32);
-    square.fill(Qt::green);
+    const QImage square = solid_image({100, 100}, Qt::green);
     const render::SourceFrames sending{{"ndi:CAM", {square, {}}}};
     const render::SourceFrames lost{{"ndi:CAM", {square, {}, /*lost=*/true}}};
     const auto alpha = [](render::ScenePresenter& presenter) {
@@ -500,12 +498,9 @@ TEST_CASE("Each output's theme says what a lost live source shows there", "[app]
     const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Stream"));
     REQUIRE_FALSE(created.contains(QStringLiteral("error")));
     const auto main = QString::fromStdString(facade.library_show().session().primary_output()->name);
-    const auto output_id = [&](const QString& name) {
-        return facade.library_show().outputSettings()->getOutputSettings(name).value(QStringLiteral("id")).toString();
-    };
     const auto shown = [&](const QString& name) {
         return centre(finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(
-            output_id(name), QSize(160, 90))));
+            output_id(facade, name), QSize(160, 90))));
     };
     // The stream lets go of a lost source; the room holds it.
     set_signal_loss(facade, QStringLiteral("Stream"), QStringLiteral("clear"));

@@ -6,6 +6,7 @@
 
 #include "freeform_thumb_cache.hpp"
 #include "media_thumb_cache.hpp"
+#include "pixel_compare.hpp"
 #include "preview_job.hpp"
 #include "rundown_adds.hpp"
 #include "service_thumbs.hpp"
@@ -29,6 +30,8 @@ using namespace seventhslide::test::rundown_adds;
 using namespace seventhslide::test::facade;
 using seventhslide::app::PreviewJob;
 using seventhslide::app::finish_preview;
+using seventhslide::test::save_picture;
+using seventhslide::test::solid_image;
 
 namespace {
 
@@ -167,11 +170,7 @@ TEST_CASE("The animation preview and a slide's thumbnail both follow an edit", "
 TEST_CASE("A live library image paints off the GUI thread as it does on it", "[app][previews]")
 {
     InOwnFolder<DiskFacade> facade;
-    const auto images = facade.media_root() / "images";
-    std::filesystem::create_directories(images);
-    QImage green(64, 64, QImage::Format_RGB32);
-    green.fill(QColor(30, 200, 60));
-    REQUIRE(green.save(QString::fromStdString((images / "green.png").string())));
+    save_picture(facade.media_root() / "images" / "green.png", {64, 64}, QColor(30, 200, 60));
     REQUIRE(facade.library_show().live()->playImage(QStringLiteral("green.png")));
 
     const QString out = first_output_id(facade);
@@ -215,8 +214,7 @@ TEST_CASE("A stale Freeform tile painted across a save does not replace the save
     REQUIRE(job.lay_out);
 
     // The save, while the worker has not laid it out or painted it yet.
-    QImage saved(640, 360, QImage::Format_RGB32);
-    saved.fill(QColor(40, 40, 200));
+    const QImage saved = solid_image({640, 360}, QColor(40, 40, 200), QImage::Format_RGB32);
     REQUIRE(seventhslide::app::write_freeform_thumbs_unless_changed(
         root, id, seventhslide::app::freeform_thumb_stamp(root, id), "saved", "themes",
         seventhslide::app::freeform_thumb_fonts({}, facade.previews().fonts().drawn_with({}).key),
@@ -461,12 +459,6 @@ TEST_CASE("A stored theme thumb shows the picture as it is now", "[app][previews
     MemoryFacade facade;
     facade.set_media_root(tmp.path);
     const auto folder = tmp.path / "theme_backgrounds";
-    std::filesystem::create_directories(folder);
-    const auto save = [](const std::filesystem::path& file, const QColor& color, int side) {
-        QImage img(side, side, QImage::Format_RGB32);
-        img.fill(color);
-        REQUIRE(img.save(QString::fromStdString(file.string())));
-    };
     const auto created = facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("bg"),
                                                  QStringLiteral("Pictured"));
     const auto id = created.value(QStringLiteral("id")).toString();
@@ -500,14 +492,14 @@ TEST_CASE("A stored theme thumb shows the picture as it is now", "[app][previews
 
     SECTION("replaced under the same name")
     {
-        save(folder / "first.png", QColor(220, 30, 30), 64);
+        save_picture(folder / "first.png", {64, 64}, QColor(220, 30, 30));
         const QString url = set_picture(QStringLiteral("/static/theme_backgrounds/first.png"));
         shared_decode_of(url);
         CHECK(centre().red() > 150);
 
         const auto file = tmp.path / std::filesystem::path(url.toStdString()).relative_path()
                                          .lexically_relative("static");
-        save(file, QColor(30, 30, 220), 128);
+        save_picture(file, {128, 128}, QColor(30, 30, 220));
         const QColor now = centre();
         CHECK(now.blue() > 150);
         CHECK(now.red() < 100);
@@ -519,7 +511,7 @@ TEST_CASE("A stored theme thumb shows the picture as it is now", "[app][previews
         shared_decode_of(url);  // remembered as missing
         CHECK(centre().green() < 150);
 
-        save(folder / "late.png", QColor(30, 220, 30), 64);
+        save_picture(folder / "late.png", {64, 64}, QColor(30, 220, 30));
         CHECK(centre().green() > 150);
     }
 }

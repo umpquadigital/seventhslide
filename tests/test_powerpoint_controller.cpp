@@ -7,12 +7,12 @@
 #include "facade_helpers.hpp"
 #include "fake_tool.hpp"
 #include "media_import_helpers.hpp"
+#include "pixel_compare.hpp"
 #include "powerpoint_controller.hpp"
 #include "powerpoint_export.hpp"
 #include "test_temp_dir.hpp"
 
 #include <QColor>
-#include <QImage>
 #include <QSignalSpy>
 #include <QString>
 #include <QTest>
@@ -29,17 +29,9 @@ namespace powerpoint = seventhslide::app::powerpoint;
 using seventhslide::app::PowerPointController;
 using seventhslide::db::MediaKind;
 using seventhslide::test::any_staging;
+using seventhslide::test::save_picture;
 
 namespace {
-
-/// A picture as PowerPoint would leave one: ``<n>.png``.
-void write_slide(const fs::path& dir, const std::string& name)
-{
-    fs::create_directories(dir);
-    QImage picture(16, 9, QImage::Format_RGB32);
-    picture.fill(QColor(20, 40, 60));
-    REQUIRE(picture.save(QString::fromStdString((dir / name).string()), "PNG"));
-}
 
 struct Library {
     seventhslide::test::TempDir dir;
@@ -61,8 +53,8 @@ struct Library {
             });
     }
 
-    /// The stand-in copies the pictures in ``made`` (left there by
-    /// ``write_slide``) to where it is told.
+    /// The stand-in copies the pictures the test left in ``made`` to where it
+    /// is told.
     [[nodiscard]] static std::string copying(const fs::path& made)
     {
         return "cp \"" + made.generic_string() + "\"/*.png \"$2\"\necho 'SSSLIDE 1 1'\n";
@@ -118,7 +110,7 @@ TEST_CASE("A presentation comes in as an image folder named for it, its slides i
 {
     const seventhslide::test::TempDir made;
     for (const char* name : {"1.png", "2.png", "10.png"}) {
-        write_slide(made.path, name);
+        save_picture(made.path / name, {16, 9}, QColor(20, 40, 60));
     }
     Library lib(Library::copying(made.path));
     auto& media = *lib.facade.media();
@@ -180,7 +172,7 @@ TEST_CASE("A presentation whose slides the library refuses leaves none of them",
 {
     const seventhslide::test::TempDir made;
     for (const char* name : {"1.png", "2.png", "3.png"}) {
-        write_slide(made.path, name);
+        save_picture(made.path / name, {16, 9}, QColor(20, 40, 60));
     }
     Library lib(Library::copying(made.path));
     // The first two slides are in when the third is refused.
