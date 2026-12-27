@@ -88,7 +88,6 @@ struct FreeformImportController::Got {
 /// An import's plan, made on the GUI thread, and what the worker made of it.
 struct FreeformImportController::Extracted {
     std::shared_ptr<exchange::OpenedFile> file;
-    std::string library;
     std::filesystem::path media_root;
 
     struct Item {

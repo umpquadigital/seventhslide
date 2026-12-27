@@ -120,8 +120,6 @@ private:
     [[nodiscard]] QVariantMap summary() const;
     /// Why the open library cannot take an import, or empty.
     [[nodiscard]] QString why_not_here() const;
-    /// The open library's identity, to know a result is still its.
-    [[nodiscard]] std::string library_key() const;
     void commit(qint64 id, const std::shared_ptr<Extracted>& extracted, const CancelFlag& cancelled);
 
     session::Session& session_;
@@ -133,7 +131,6 @@ private:
 
     std::shared_ptr<exchange::OpenedFile> read_;
     std::string read_name_;
-    std::string read_library_;
     /// Each item's preview as a ``data:`` URL, made on the worker.
     QStringList read_previews_;
     qint64 last_request_id_ = 0;
