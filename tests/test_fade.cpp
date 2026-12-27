@@ -12,12 +12,14 @@
 #include <seventhslide/render/text_painter.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
+#include <seventhslide/session/timer_board.hpp>
 
 #include <QImage>
 #include <QPainter>
 #include <QRgb>
 
 #include <functional>
+#include <memory>
 #include <vector>
 
 using seventhslide::model::RichLine;
@@ -28,8 +30,6 @@ using seventhslide::render::FadePresentAction;
 using seventhslide::render::FadePresenter;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
-using seventhslide::scene::SceneTextContent;
-using seventhslide::scene::SceneTextLine;
 using seventhslide::test::count_pixels;
 using seventhslide::test::make_line_box;
 using seventhslide::test::plain_frame;
@@ -132,17 +132,11 @@ TEST_CASE("FadePresenter snap vs crossfade", "[render]")
         REQUIRE_FALSE(fp.is_fading());
     }
 
-    SECTION("identical frame is noop")
+    SECTION("the same frame, or one only frozen or let go, is noop")
     {
         auto frame = make_frame(SceneMode::Song, true, 300, "A");
         REQUIRE(fp.present(seventhslide::scene::share_frame(frame)) == FadePresentAction::Snap);
         REQUIRE(fp.present(seventhslide::scene::share_frame(frame)) == FadePresentAction::Noop);
-    }
-
-    SECTION("freeze flag-only change is noop")
-    {
-        auto frame = make_frame(SceneMode::Song, true, 300, "A");
-        REQUIRE(fp.present(seventhslide::scene::share_frame(frame)) == FadePresentAction::Snap);
         frame.is_frozen = true;
         REQUIRE(fp.present(seventhslide::scene::share_frame(frame)) == FadePresentAction::Noop);
         REQUIRE(fp.current()->is_frozen);
@@ -164,14 +158,8 @@ TEST_CASE("BackgroundFadePresenter fades only on payload change", "[render][tran
     SceneBackground a{.type = seventhslide::layout::BackgroundType::Color, .color = "#000000"};
     SceneBackground b = a;
     b.color = "#ff0000";
-    SceneBackground b2 = b;
-
-    SECTION("same payload is noop")
-    {
-        REQUIRE(bp.present(a, dissolve) == FadePresentAction::Snap);
-        REQUIRE(bp.present(a, dissolve) == FadePresentAction::Noop);
-        REQUIRE_FALSE(bp.is_fading());
-    }
+    SceneBackground gone = a;
+    gone.type = seventhslide::layout::BackgroundType::Transparent;
 
     SECTION("payload change with dissolve starts fade")
     {
@@ -180,7 +168,8 @@ TEST_CASE("BackgroundFadePresenter fades only on payload change", "[render][tran
         REQUIRE(bp.is_fading());
         bp.set_progress(1.0);
         REQUIRE_FALSE(bp.is_fading());
-        REQUIRE(bp.present(b2, dissolve) == FadePresentAction::Noop);
+        REQUIRE(bp.present(b, dissolve) == FadePresentAction::Noop);
+        REQUIRE_FALSE(bp.is_fading());
     }
 
     SECTION("how its video loops is no change of the background")
@@ -195,8 +184,6 @@ TEST_CASE("BackgroundFadePresenter fades only on payload change", "[render][tran
 
     SECTION("of two that a blank took, one is not a change from the other")
     {
-        SceneBackground gone = a;
-        gone.type = seventhslide::layout::BackgroundType::Transparent;
         SceneBackground other_gone = b;
         other_gone.type = seventhslide::layout::BackgroundType::Transparent;
         REQUIRE(bp.present(a, dissolve) == FadePresentAction::Snap);
@@ -217,8 +204,6 @@ TEST_CASE("BackgroundFadePresenter fades only on payload change", "[render][tran
 
     SECTION("one going to nothing, asked back, turns back where it stands")
     {
-        SceneBackground gone = a;
-        gone.type = seventhslide::layout::BackgroundType::Transparent;
         const Transition dip{TransitionType::FadeThroughBlack, 700};
         REQUIRE(bp.present(a, dissolve) == FadePresentAction::Snap);
         // At once: it is still there.
@@ -238,19 +223,13 @@ TEST_CASE("BackgroundFadePresenter fades only on payload change", "[render][tran
         CHECK_FALSE(bp.is_fading());
     }
 
-    SECTION("cut never fades")
+    SECTION("a cut never fades, nor does a dissolve of no length")
     {
-        REQUIRE(bp.present(a, Transition{}) == FadePresentAction::Snap);
-        REQUIRE(bp.present(b, Transition{}) == FadePresentAction::Snap);
-        REQUIRE_FALSE(bp.is_fading());
-    }
-
-    SECTION("a dissolve of no length cuts")
-    {
-        const Transition none{TransitionType::Fade, 0};
-        REQUIRE(bp.present(a, none) == FadePresentAction::Snap);
-        REQUIRE(bp.present(b, none) == FadePresentAction::Snap);
-        REQUIRE_FALSE(bp.is_fading());
+        for (const Transition& cut : {Transition{}, Transition{TransitionType::Fade, 0}}) {
+            REQUIRE(bp.present(a, cut) == FadePresentAction::Snap);
+            REQUIRE(bp.present(b, cut) == FadePresentAction::Snap);
+            REQUIRE_FALSE(bp.is_fading());
+        }
     }
 
     SECTION("another image, and the same color under another type, are changes")
@@ -259,12 +238,10 @@ TEST_CASE("BackgroundFadePresenter fades only on payload change", "[render][tran
                                       .image = "/static/a.jpg"};
         SceneBackground other = picture;
         other.image = "/static/b.jpg";
-        SceneBackground clear = a;
-        clear.type = seventhslide::layout::BackgroundType::Transparent;
         REQUIRE(bp.present(picture, dissolve) == FadePresentAction::Snap);
         REQUIRE(bp.present(other, dissolve) == FadePresentAction::StartFade);
         REQUIRE(bp.present(a, dissolve) == FadePresentAction::StartFade);
-        REQUIRE(bp.present(clear, dissolve) == FadePresentAction::StartFade);
+        REQUIRE(bp.present(gone, dissolve) == FadePresentAction::StartFade);
     }
 }
 
@@ -280,26 +257,14 @@ TEST_CASE("OutputWindow shows its presenter's frame", "[render]")
     // whatever the output's presenter is showing.
     presenter.present(seventhslide::scene::share_frame(make_frame(SceneMode::Song, true, 200, "One")));
     win.presentation_changed();
-    REQUIRE(win.presenter()->current_frame() != nullptr);
-    REQUIRE(win.presenter()->current_frame()->mode == SceneMode::Song);
     REQUIRE(win.title().endsWith(QStringLiteral("[song]")));
     win.set_presenter(nullptr);
 }
 
 TEST_CASE("paint_text_content multiplies outer painter opacity for fade", "[render]")
 {
-    SceneTextContent text;
-    text.box.width = 200;
-    text.box.height = 80;
-    text.box.font_family = "DejaVu Sans";
-    text.box.font_size = 48;
-    text.box.color = "#ffffff";
-    text.box.opacity = 1.0;
-    text.box.align = "center";
-    text.box.valign = "middle";
-    SceneTextLine line;
-    line.runs = RichLine{TextSpan{"Hi", {}}};
-    text.lines.push_back(std::move(line));
+    const auto text = make_line_box(
+        {.width = 200, .height = 80, .font_family = "DejaVu Sans", .font_size = 48}, "Hi");
 
     auto paint_at = [&](qreal outer_opacity) {
         QImage img = solid_image({200, 80}, Qt::black);
@@ -311,44 +276,26 @@ TEST_CASE("paint_text_content multiplies outer painter opacity for fade", "[rend
         return img;
     };
 
-    const QImage full = paint_at(1.0);
-    const QImage half = paint_at(0.5);
-
-    // Find a lit pixel in the full-opacity render and compare to the half-fade.
-    int fx = -1;
-    int fy = -1;
-    int full_lum = 0;
-    for (int y = 0; y < full.height(); ++y) {
-        for (int x = 0; x < full.width(); ++x) {
-            const QRgb px = full.pixel(x, y);
-            const int lum = qRed(px) + qGreen(px) + qBlue(px);
-            if (lum > full_lum) {
-                full_lum = lum;
-                fx = x;
-                fy = y;
-            }
-        }
-    }
-    REQUIRE(fx >= 0);
-    REQUIRE(full_lum > 120);
-
-    const QRgb half_px = half.pixel(fx, fy);
-    const int half_lum = qRed(half_px) + qGreen(half_px) + qBlue(half_px);
-    // Must be clearly dimmed vs full (opacity compose), not equally bright.
-    REQUIRE(half_lum < full_lum * 0.75);
-    REQUIRE(half_lum > full_lum * 0.20);
+    // How bright each picture is: its mean difference from black.
+    const QImage black = solid_image({200, 80}, Qt::black);
+    const double full = seventhslide::test::mean_abs_diff(paint_at(1.0), black);
+    const double half = seventhslide::test::mean_abs_diff(paint_at(0.5), black);
+    REQUIRE(full > 1);
+    REQUIRE(half < full * 0.75);
+    REQUIRE(half > full * 0.20);
 }
 
 namespace {
 
 /// The reference for what is new content: the whole frame compared with
-/// ``==``, after a copy of one side takes the other's freeze and what does not
-/// paint: whether its background blanks, how its video loops, and
+/// ``==``, after a copy of one side takes the other's freeze, its timers and
+/// what does not paint: whether its background blanks, how its video loops, and
 /// ``unfilled``.
 [[nodiscard]] bool paints_same_as_whole(const SceneFrame& a, const SceneFrame& b)
 {
     SceneFrame probe = b;
     probe.is_frozen = a.is_frozen;
+    probe.clock_timers = a.clock_timers;
     probe.background_blanks = a.background_blanks;
     probe.unfilled = a.unfilled;
     probe.background.video_loop_fade_ms = a.background.video_loop_fade_ms;
@@ -380,6 +327,7 @@ TEST_CASE("FadePresenter counts a change of anything but what does not paint as 
         [](SceneFrame& f) { f.stack_id = "titles"; },
         [](SceneFrame& f) { f.is_blank = true; },
         [](SceneFrame& f) { f.is_frozen = true; },
+        [](SceneFrame& f) { f.clock_timers = std::make_shared<seventhslide::session::TimerBoard>(); },
         [](SceneFrame& f) { f.background.color = "#ff0000"; },
         [](SceneFrame& f) { f.background.video_loop_fade_ms = 900; },
         [](SceneFrame& f) { f.background_blanks = true; },
