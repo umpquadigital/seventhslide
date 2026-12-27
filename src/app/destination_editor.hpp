@@ -86,7 +86,7 @@ public:
     Q_INVOKABLE [[nodiscard]] virtual QVariantList virtualCameras() const = 0;
     /// The NDI source name receivers see.
     Q_INVOKABLE virtual QString setNdiName(const QString& dest_id, const QString& source_name) = 0;
-    /// NDI and Blackmagic: a transparent background, to key downstream.
+    /// NDI: a transparent background, to key downstream.
     Q_INVOKABLE virtual QString setAlpha(const QString& dest_id, bool alpha) = 0;
     /// Blackmagic: how its keyer keys: "off", "external" (fill and key on
     /// two connectors) or "internal" (over the card's input).

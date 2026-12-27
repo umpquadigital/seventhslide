@@ -246,8 +246,8 @@ QVariantMap destination_setting_row(const render::DestinationRegistry& registry,
     m.insert(QStringLiteral("alpha"), d.alpha);
     m.insert(QStringLiteral("audio"), d.audio);
     m.insert(QStringLiteral("audioCapable"), render::destination_kind_carries_audio(d.kind));
-    m.insert(QStringLiteral("sizable"), render::destination_kind_sizable(d.kind));
-    m.insert(QStringLiteral("soundAloneCapable"), render::destination_kind_sends_sound_alone(d.kind));
+    m.insert(QStringLiteral("sizable"), render::destination_kind_info(d.kind).sizable);
+    m.insert(QStringLiteral("soundAloneCapable"), render::destination_kind_info(d.kind).sound_alone);
     m.insert(QStringLiteral("maxHeight"), d.max_height);
     m.insert(QStringLiteral("frameRate"), d.frame_rate);
     m.insert(QStringLiteral("video"), d.video);

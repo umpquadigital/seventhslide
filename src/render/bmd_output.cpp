@@ -352,10 +352,6 @@ bool BmdSink::on_start(QSize size)
         set_last_error(bmd_missing_message());
         return false;
     }
-    if (target().isEmpty()) {
-        set_last_error(bmd_no_device_message());
-        return false;
-    }
     const BmdDisplayModeInfo mode = active_mode();
     if (mode.width <= 0 || mode.height <= 0) {
         set_last_error(bmd_no_device_message());

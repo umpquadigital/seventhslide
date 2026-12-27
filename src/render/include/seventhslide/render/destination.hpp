@@ -24,20 +24,33 @@ namespace seventhslide::render {
 /// device (a sound card, an audio interface) playing the output's mix alone.
 enum class DestinationKind { Display, Ndi, Bmd, Vcam, Srt, Window, Audio };
 
+struct DestinationKindInfo {
+    DestinationKind kind;
+    const char* name;
+    /// What new destinations are called: "Display" for "Display 1".
+    const char* title;
+    /// Drawn in a window of its own (a display's over its screen, or a desktop
+    /// window), whose sound can play on a device (``audio_device``); every
+    /// other kind is served by an OffscreenSink.
+    bool windowed;
+    /// Sends pictures: every kind but a sound device, which is its output's
+    /// mix alone. One that does not is never given its output's presenter.
+    bool picture;
+    /// Can be drawn smaller than its output (its ``max_height``), and at a
+    /// frame rate of its own (``frame_rate``). Not Blackmagic: the card's
+    /// video mode decides both.
+    bool sizable;
+    /// Can be sent as sound alone (its ``video`` off): NDI only, as a sound
+    /// device has no picture to leave out.
+    bool sound_alone;
+};
+[[nodiscard]] const DestinationKindInfo& destination_kind_info(DestinationKind kind);
+
 /// The kind's name in stored records and in QML: "display", "ndi", "bmd",
 /// "vcam", "srt", "window", "audio".
 [[nodiscard]] QString destination_kind_name(DestinationKind kind);
 /// The kind ``name`` names; nullopt for none.
 [[nodiscard]] std::optional<DestinationKind> destination_kind_from_name(const QString& name);
-/// What new destinations of the kind are called: "Display" for "Display 1".
-[[nodiscard]] QString destination_kind_title(DestinationKind kind);
-/// Drawn in a window of its own (a display's over its screen, or a desktop
-/// window), whose sound can play on a device (``audio_device``); every other
-/// kind is served by an OffscreenSink.
-[[nodiscard]] bool destination_kind_windowed(DestinationKind kind);
-/// Sends pictures: every kind but a sound device, which is its output's mix
-/// alone. One that does not is never given its output's presenter.
-[[nodiscard]] bool destination_kind_has_picture(DestinationKind kind);
 /// Its sound plays on a sound device of its own, placed and delayed as its
 /// ``sound`` says: a sound device's (``target_key``), and a display's or
 /// window's (``audio_device``).
@@ -55,13 +68,6 @@ enum class DestinationKind { Display, Ndi, Bmd, Vcam, Srt, Window, Audio };
 /// A destination of this kind can send its output's sound ("Send audio").
 /// Not a sound device: the sound is all it sends.
 [[nodiscard]] bool destination_kind_carries_audio(DestinationKind kind);
-/// A destination of this kind can be drawn smaller than its output (its
-/// ``max_height``), and at a frame rate of its own (``frame_rate``). Not
-/// Blackmagic: the card's video mode decides both.
-[[nodiscard]] bool destination_kind_sizable(DestinationKind kind);
-/// A destination of this kind can be sent as sound alone (its ``video``
-/// off). NDI only.
-[[nodiscard]] bool destination_kind_sends_sound_alone(DestinationKind kind);
 
 /// The size a destination draws at, given the size it would draw at in full
 /// (the output's canvas for a sink, the screen in pixels for a window) and
@@ -120,13 +126,13 @@ struct Destination {
     /// (a virtual camera as a microphone beside it). On unless turned off;
     /// always on for a sound device.
     bool audio = true;
-    /// The tallest it is drawn (where ``destination_kind_sizable``), in the
+    /// The tallest it is drawn (where its kind is ``sizable``), in the
     /// shape it would have in full (its ``view``'s part of the output); see
     /// ``destination_send_size``. 0 matches the output.
     int max_height = 0;
-    /// How many pictures a second it is drawn at (where
-    /// ``destination_kind_sizable``; ``is_frame_rate``). Its output is
-    /// composited no more often than the fastest of its destinations.
+    /// How many pictures a second it is drawn at (where its kind is
+    /// ``sizable``; ``is_frame_rate``). Its output is composited no more often
+    /// than the fastest of its destinations.
     double frame_rate = k_default_frame_rate;
     /// ndi: send the picture. Off sends the output's sound alone, and then
     /// ``audio`` is on. Always off for a sound device, which has none.

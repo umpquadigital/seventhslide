@@ -34,7 +34,7 @@ void set_format(OffscreenSink& sink, const Destination& dest)
 {
     sink.set_max_height(dest.max_height);
     sink.set_view(dest.view);
-    sink.set_video_enabled(destination_kind_has_picture(dest.kind) && dest.video);
+    sink.set_video_enabled(destination_kind_info(dest.kind).picture && dest.video);
     sink.set_frame_rate(dest.frame_rate);
 }
 
@@ -107,7 +107,7 @@ void OutputSurfaces::add_window(OutputWindow* win, const Destination& dest)
 bool OutputSurfaces::start_sink(const Destination& dest, OffscreenSink* sink, QSize size,
                                 QString& error)
 {
-    const bool picture = destination_kind_has_picture(dest.kind);
+    const bool picture = destination_kind_info(dest.kind).picture;
     // Share the output's presentation before starting, so the very first
     // composite is already the shared one.
     // The presenter carries the output's resources (media root, video, fonts).
