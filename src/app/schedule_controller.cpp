@@ -18,6 +18,7 @@
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/signage/needs.hpp>
 #include <seventhslide/signage/schedule.hpp>
+#include <seventhslide/util/enum_names.hpp>
 
 #include <algorithm>
 #include <exception>
@@ -28,18 +29,11 @@
 namespace seventhslide::app {
 namespace {
 
-[[nodiscard]] QString pace_name(std::optional<signage::Pace> pace)
-{
-    switch (pace.value_or(signage::Pace::Hold)) {
-    case signage::Pace::Steps:
-        return QStringLiteral("steps");
-    case signage::Pace::Hold:
-        return QStringLiteral("hold");
-    case signage::Pace::Media:
-        return QStringLiteral("media");
-    }
-    return {};
-}
+constexpr util::Named<signage::Pace> k_pace_names[] = {
+    {signage::Pace::Hold, "hold"},
+    {signage::Pace::Steps, "steps"},
+    {signage::Pace::Media, "media"},
+};
 
 /// "8 s", "2 min", "1 min 30 s".
 [[nodiscard]] QString duration_text(std::int64_t ms)
@@ -107,44 +101,17 @@ QString ScheduleController::zone_refusal() const
                                  .arg(zone_name_);
 }
 
-std::optional<model::SignageProgram> ScheduleController::program() const
-{
-    auto* db = sources_.library.database();
-    if (db == nullptr) {
-        return std::nullopt;
-    }
-    db::SignageRepository repo(*db);
-    return repo.program_settings(repo.program_id(program_uid_));
-}
-
-std::vector<model::SignageEntry> ScheduleController::list_entries() const
-{
-    auto* db = sources_.library.database();
-    if (db == nullptr) {
-        return {};
-    }
-    db::SignageRepository repo(*db);
-    return repo.list_entries(repo.program_id(program_uid_));
-}
-
 std::optional<model::SignageEntry> ScheduleController::find_entry(std::int64_t id) const
 {
-    auto* db = sources_.library.database();
-    if (db == nullptr) {
-        return std::nullopt;
-    }
-    db::SignageRepository repo(*db);
+    db::SignageRepository repo(*sources_.library.database());
     return repo.get_entry(repo.program_id(program_uid_), id);
 }
 
 void ScheduleController::open()
 {
-    auto* db = sources_.library.database();
-    if (db == nullptr) {
-        return;
-    }
-    show_.rundown.open_rundown(db::SignageRepository(*db).program_id(program_uid_),
-                               std::make_unique<SignageEntryRows>(*db, program_uid_,
+    auto& db = *sources_.library.database();
+    show_.rundown.open_rundown(db::SignageRepository(db).program_id(program_uid_),
+                               std::make_unique<SignageEntryRows>(db, program_uid_,
                                                                   sources_.library_outputs));
     follow();
 }
@@ -188,7 +155,9 @@ void ScheduleController::edited()
 
 void ScheduleController::follow()
 try {
-    const auto settings = program();
+    db::SignageRepository repo(*sources_.library.database());
+    const auto id = repo.program_id(program_uid_);
+    const auto settings = repo.program_settings(id);
     if (!settings) {
         return;
     }
@@ -200,7 +169,7 @@ try {
         (void)setRunning(false);
         emit errorOccurred(why);
     }
-    kept_ = list_entries();
+    kept_ = repo.list_entries(id);
     player_.set_schedule(*settings, zone_, kept_, ready_entries());
     if (!running()) {
         refresh_entries();
@@ -264,10 +233,11 @@ QVariantMap ScheduleController::entry(qint64 entry_id) const
         return {};
     }
     model::ServiceItem row = entry_row(*e);
+    const auto pace = signage::pace_of(e->item_type).value_or(signage::Pace::Hold);
     const auto pin = model::service_item_stack_id(row);
     return {
         {QStringLiteral("itemType"), QString::fromStdString(e->item_type)},
-        {QStringLiteral("pace"), pace_name(signage::pace_of(e->item_type))},
+        {QStringLiteral("pace"), QString::fromUtf8(util::name_of(k_pace_names, pace))},
         {QStringLiteral("stackId"),
          QString::fromStdString(show_.engine.session().resolve_planned_stack(e->item_type, pin))},
         {QStringLiteral("speedMs"), static_cast<qint64>(e->speed_ms)},
@@ -283,10 +253,6 @@ QString ScheduleController::setEntry(qint64 entry_id,
                                      const QString& starts_at,
                                      const QString& ends_at)
 try {
-    auto* db = sources_.library.database();
-    if (db == nullptr) {
-        return refusal::no_library();
-    }
     const auto e = find_entry(entry_id);
     if (!e) {
         return refusal::entry_gone();
@@ -303,9 +269,10 @@ try {
     if (const auto why = timesRefusal(starts_at, ends_at); !why.isEmpty()) {
         return why;
     }
-    db::SignageRepository repo(*db);
+    auto& db = *sources_.library.database();
+    db::SignageRepository repo(db);
     {
-        db::Transaction tx(*db);
+        db::Transaction tx(db);
         if (json::str_or(e->data, "stack_id") != stack) {
             auto data = e->data;
             data["stack_id"] = stack;
@@ -393,10 +360,6 @@ std::optional<freeform::Document> ScheduleController::load_freeform_document(std
 
 QString ScheduleController::commit_freeform_document(std::int64_t id, const freeform::Document& doc)
 try {
-    auto* db = sources_.library.database();
-    if (db == nullptr) {
-        return refusal::no_library();
-    }
     const auto e = find_entry(id);
     if (!e || e->item_type != model::k_item_type_freeform) {
         return refusal::entry_gone();
@@ -406,7 +369,7 @@ try {
     auto data = signage::content_data(e->data);
     data["name"] = model::freeform_name_or_untitled(owned.name);
     data["document"] = owned.to_json();
-    db::SignageRepository(*db).replace_entry_data(id, data);
+    db::SignageRepository(*sources_.library.database()).replace_entry_data(id, data);
     // What plays the entry shows the saved copy in place.
     (void)show_.rundown.reload(id);
     return {};
@@ -422,8 +385,7 @@ std::string ScheduleController::freeform_media_owner(std::int64_t id)
 
 std::optional<std::int64_t> ScheduleController::freeform_item_id(std::string_view uid)
 {
-    auto* db = sources_.library.database();
-    return db != nullptr ? db::record_id(*db, "signage_entries", uid) : std::nullopt;
+    return db::record_id(*sources_.library.database(), "signage_entries", uid);
 }
 
 void ScheduleController::freeform_document_closed(std::int64_t id)

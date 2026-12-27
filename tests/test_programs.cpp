@@ -285,6 +285,15 @@ TEST_CASE("A program's levels changed on another computer reach it, and a change
     const auto kept = repo.program_settings(id)->mix;
     CHECK(kept.output(output).gain_db == -6.0);
     CHECK(kept.stack(stack).gain_db == -20.0);
+
+    // Synced, and back at 0 dB here: it is kept so, and the stack as it was
+    // set there.
+    facade.reload_after_sync(changed);
+    REQUIRE(mixer->setGainDb(QStringLiteral("output"), QString::fromStdString(output), 0.0).isEmpty());
+    mixer->flush();
+    const auto after = repo.program_settings(id)->mix;
+    CHECK(after.output(output).gain_db == 0.0);
+    CHECK(after.stack(stack).gain_db == -20.0);
 }
 
 TEST_CASE("A program with levels opened on a computer that has never opened it listens as new",

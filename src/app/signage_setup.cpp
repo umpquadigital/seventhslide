@@ -15,7 +15,6 @@
 #include <QCoreApplication>
 
 #include <map>
-#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -50,19 +49,15 @@ using Strips = std::map<std::string, library::ChannelMix, std::less<>>;
 /// Into ``into``, each strip ``mine`` has other than ``read`` had it.
 void take_changes(const Strips& mine, const Strips& read, Strips& into)
 {
-    const auto at = [](const Strips& strips, const std::string& id) {
-        const auto it = strips.find(id);
-        return it == strips.end() ? library::ChannelMix{} : it->second;
-    };
-    std::set<std::string, std::less<>> ids;
-    for (const auto* strips : {&mine, &read}) {
-        for (const auto& [id, strip] : *strips) {
-            ids.insert(id);
+    for (const auto& [id, strip] : mine) {
+        if (const auto was = read.find(id); was == read.end() || was->second != strip) {
+            into[id] = strip;
         }
     }
-    for (const auto& id : ids) {
-        if (const auto strip = at(mine, id); strip != at(read, id)) {
-            into[id] = strip;
+    // One no longer in ``mine`` is at the defaults now.
+    for (const auto& [id, strip] : read) {
+        if (!mine.contains(id)) {
+            into.erase(id);
         }
     }
 }

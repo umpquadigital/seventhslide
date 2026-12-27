@@ -4,13 +4,13 @@
 
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/update/releases.hpp>
+#include <seventhslide/util/find.hpp>
 #include <seventhslide/version.hpp>
 
 #include <QString>
 
 #include <algorithm>
 #include <set>
-#include <utility>
 
 namespace seventhslide::app {
 namespace {
@@ -62,147 +62,97 @@ namespace {
     return ids;
 }
 
-/// A row as it is put together.
-class RowMaker {
-public:
-    RowMaker(const SignageMachineSources& sources, const std::string& id) : s_(sources)
-    {
-        if (const auto it = s_.recorded.find(id); it != s_.recorded.end()) {
-            recorded_ = &it->second;
-        }
-        if (const auto it = s_.heard.find(id); it != s_.heard.end()) {
-            heard_ = &it->second;
-        }
-        member_ = s_.members ? s_.members->find(id) : nullptr;
-        row_.machine = id;
+/// What ``sent`` was, as the page has it; ``program`` is what it plays, null
+/// for none here.
+[[nodiscard]] QVariantMap sent_map(const SignageMachineSources& s, const signage::Send& sent,
+                                   const db::SignageProgramRow* program)
+{
+    const auto* from = s.members ? s.members->find(sent.sender) : nullptr;
+    return {{QStringLiteral("stop"), sent.stop()},
+            {QStringLiteral("programId"), static_cast<qint64>(program != nullptr ? program->id : 0)},
+            {QStringLiteral("name"), program != nullptr ? q(program->name) : QString()},
+            {QStringLiteral("fromName"), q(from != nullptr && !from->name.empty() ? from->name : sent.sender)},
+            {QStringLiteral("sentAt"), q(sent.sent_at)},
+            {QStringLiteral("mine"), !s.me.empty() && sent.sender == s.me},
+            {QStringLiteral("gone"), !sent.stop() && program == nullptr}};
+}
+
+/// Whether a machine plays ``sent``, as its ``status`` says.
+[[nodiscard]] bool delivered(const nlohmann::json& status, const signage::Send& sent)
+{
+    const auto* said = json::find(status, "playing");
+    if (said == nullptr || !said->is_object()) {
+        return sent.stop();
+    }
+    return !sent.stop()
+           && (json::str_or(*said, "send") == sent.uid || json::str_or(*said, "edition") == sent.edition);
+}
+
+[[nodiscard]] SignageMachineRow make_row(const SignageMachineSources& s, const std::string& id)
+{
+    const auto recorded_it = s.recorded.find(id);
+    const auto* recorded = recorded_it != s.recorded.end() ? &recorded_it->second : nullptr;
+    const auto heard_it = s.heard.find(id);
+    const bool is_heard = heard_it != s.heard.end();
+    const auto heard = is_heard ? heard_it->second : MachineHeard{};
+    const auto* member = s.members ? s.members->find(id) : nullptr;
+
+    SignageMachineRow row;
+    row.machine = id;
+    row.name = member != nullptr ? member->name : std::string();
+    if (row.name.empty() && recorded != nullptr) {
+        row.name = recorded->name;
+    }
+    if (row.name.empty()) {
+        row.name = id;
+    }
+    // Of one that speaks another protocol nothing is known now: what it has
+    // stays as it was last recorded.
+    if (is_heard && !heard.other_protocol) {
+        row.hardware = model::SignageMachine::from_status(id, heard.status, {}).hardware;
+    } else if (recorded != nullptr) {
+        row.hardware = recorded->hardware;
     }
 
-    [[nodiscard]] SignageMachineRow make() &&
-    {
-        put("machine", q(row_.machine));
-        add_name();
-        add_reached();
-        add_hardware();
-        add_updates();
-        add_sent();
-        add_delivered();
-        row_.shown = std::move(shown_);
-        return std::move(row_);
-    }
-
-private:
-    void put(const char* key, QVariant value) { shown_.insert(QString::fromLatin1(key), std::move(value)); }
-
-    /// It is heard, in this computer's own protocol: what it says is known.
-    [[nodiscard]] bool said() const { return heard_ != nullptr && !heard_->other_protocol; }
-
-    void add_name()
-    {
-        row_.name = member_ != nullptr ? member_->name : std::string();
-        if (row_.name.empty() && recorded_ != nullptr) {
-            row_.name = recorded_->name;
-        }
-        if (row_.name.empty()) {
-            row_.name = row_.machine;
-        }
-        put("name", q(row_.name));
-    }
-
-    void add_reached()
-    {
-        put("found", heard_ != nullptr && heard_->connected);
-        put("heardThrough", heard_ != nullptr ? q(heard_->through) : QString());
-        put("heardAt", heard_ != nullptr ? q(heard_->at) : QString());
-        put("reportedAt", recorded_ != nullptr ? q(recorded_->reported_at) : QString());
-        put("otherProtocol", heard_ != nullptr && heard_->other_protocol);
-    }
-
-    void add_hardware()
-    {
-        // Of one that speaks another protocol nothing is known now: what it
-        // has stays as it was last recorded.
-        if (said()) {
-            row_.hardware = model::SignageMachine::from_status(row_.machine, heard_->status, {}).hardware;
-        } else if (recorded_ != nullptr) {
-            row_.hardware = recorded_->hardware;
-        }
-    }
-
-    void add_updates()
-    {
-        const auto app = heard_ != nullptr ? json::str_or(heard_->status, "app") : std::string();
-        put("app", q(app));
-        put("versions", beside_ours(app));
-        put("update", heard_ != nullptr ? machine_update_map(heard_->status) : QVariantMap());
-        const auto settings =
-            heard_ != nullptr ? machine_update_settings(heard_->status) : update::UpdateSettings{};
-        put("updateAutomatic", settings.automatic);
-        put("updateHours", hours_map(settings.hours));
-    }
-
-    [[nodiscard]] const db::SignageProgramRow* program(const std::string& uid) const
-    {
-        const auto it = std::ranges::find(s_.programs, uid, &db::SignageProgramRow::uid);
-        return it != s_.programs.end() ? &*it : nullptr;
-    }
-
-    /// What the library last sent it.
-    void add_sent()
-    {
-        QVariant sent;
-        QVariant up_to_date;
-        if (const auto it = s_.sent.find(row_.machine); it != s_.sent.end()) {
-            const auto& send = it->second;
-            const auto* of = send.stop() ? nullptr : program(send.program);
-            const auto* from = s_.members ? s_.members->find(send.sender) : nullptr;
-            row_.sent = send;
-            row_.program = of != nullptr ? of->id : 0;
-            sent = QVariantMap{{QStringLiteral("stop"), send.stop()},
-                               {QStringLiteral("programId"), static_cast<qint64>(row_.program)},
-                               {QStringLiteral("name"), of != nullptr ? q(of->name) : QString()},
-                               {QStringLiteral("fromName"),
-                                q(from != nullptr && !from->name.empty() ? from->name : send.sender)},
-                               {QStringLiteral("sentAt"), q(send.sent_at)},
-                               {QStringLiteral("mine"), !s_.me.empty() && send.sender == s_.me},
-                               {QStringLiteral("gone"), !send.stop() && of == nullptr}};
-            if (of != nullptr && s_.up_to_date) {
-                if (const auto same = s_.up_to_date(row_.machine, send.edition)) {
-                    up_to_date = *same;
-                }
+    QVariant sent;
+    QVariant up_to_date;
+    if (const auto it = s.sent.find(id); it != s.sent.end()) {
+        const auto& send = it->second;
+        const auto* program =
+            send.stop() ? nullptr : util::find_by(s.programs, send.program, &db::SignageProgramRow::uid);
+        row.sent = send;
+        sent = sent_map(s, send, program);
+        if (program != nullptr) {
+            row.program = program->id;
+            if (const auto same = s.up_to_date ? s.up_to_date(id, send.edition) : std::nullopt) {
+                up_to_date = *same;
             }
         }
-        put("sent", sent);
-        put("upToDate", up_to_date);
     }
 
-    /// Whether it plays what was sent, or is getting it, as it said.
-    void add_delivered()
-    {
-        bool fetching = false;
-        bool delivered = false;
-        if (heard_ != nullptr) {
-            const auto& status = heard_->status;
-            if (const auto* said = json::find(status, "playing"); said != nullptr && said->is_object()) {
-                delivered = row_.sent && !row_.sent->stop()
-                            && (json::str_or(*said, "send") == row_.sent->uid
-                                || json::str_or(*said, "edition") == row_.sent->edition);
-            } else {
-                delivered = row_.sent && row_.sent->stop();
-            }
-            fetching = json::object_or_empty(status, "fetching").contains("parts");
-        }
-        put("fetching", fetching);
-        put("delivered", delivered);
-        put("problem", heard_ != nullptr ? q(json::str_or(heard_->status, "problem")) : QString());
-    }
-
-    const SignageMachineSources& s_;
-    const model::SignageMachine* recorded_ = nullptr;
-    const MachineHeard* heard_ = nullptr;
-    const sync::Member* member_ = nullptr;
-    SignageMachineRow row_;
-    QVariantMap shown_;
-};
+    const auto app = json::str_or(heard.status, "app");
+    const auto settings = machine_update_settings(heard.status);
+    row.shown = {
+        {QStringLiteral("machine"), q(id)},
+        {QStringLiteral("name"), q(row.name)},
+        {QStringLiteral("found"), heard.connected},
+        {QStringLiteral("heardThrough"), q(heard.through)},
+        {QStringLiteral("heardAt"), q(heard.at)},
+        {QStringLiteral("reportedAt"), recorded != nullptr ? q(recorded->reported_at) : QString()},
+        {QStringLiteral("otherProtocol"), heard.other_protocol},
+        {QStringLiteral("app"), q(app)},
+        {QStringLiteral("versions"), beside_ours(app)},
+        {QStringLiteral("update"), machine_update_map(heard.status)},
+        {QStringLiteral("updateAutomatic"), settings.automatic},
+        {QStringLiteral("updateHours"), hours_map(settings.hours)},
+        {QStringLiteral("sent"), sent},
+        {QStringLiteral("upToDate"), up_to_date},
+        {QStringLiteral("fetching"), json::object_or_empty(heard.status, "fetching").contains("parts")},
+        {QStringLiteral("delivered"), is_heard && row.sent && delivered(heard.status, *row.sent)},
+        {QStringLiteral("problem"), q(json::str_or(heard.status, "problem"))},
+    };
+    return row;
+}
 
 }  // namespace
 
@@ -231,7 +181,7 @@ std::vector<SignageMachineRow> signage_machine_rows(const SignageMachineSources&
 {
     std::vector<SignageMachineRow> out;
     for (const auto& id : known_machines(sources)) {
-        out.push_back(RowMaker(sources, id).make());
+        out.push_back(make_row(sources, id));
     }
     std::ranges::stable_sort(out, [](const SignageMachineRow& a, const SignageMachineRow& b) {
         return q(a.name).localeAwareCompare(q(b.name)) < 0;

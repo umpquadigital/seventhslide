@@ -66,12 +66,8 @@ void SignagePairing::stop()
 
 void SignagePairing::follow()
 {
-    auto* discovery = sync_.node().discovery();
-    if (!looking_ || discovery == nullptr) {
-        return;
-    }
     std::set<std::string> heard;
-    for (const auto& machine : discovery->pairable()) {
+    for (const auto& machine : sync_.node().discovery()->pairable()) {
         heard.insert(machine.fingerprint);
         if (guests_.contains(machine.fingerprint)) {
             continue;
