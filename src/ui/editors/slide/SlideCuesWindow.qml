@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import SeventhSlide
 import "../../js/InSight.js" as InSight
@@ -300,17 +299,12 @@ ModalWindow {
                 WellPane {
                     ruleLeft: true
                     title: qsTr("Words")
-                    Flickable {
+                    ScrollArea {
                         id: flick
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.margins: 6
-                        contentWidth: width - Style.scrollGutter(flick)
                         contentHeight: words.implicitHeight
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        flickableDirection: Flickable.VerticalFlick
-                        ScrollBar.vertical: AppScrollBar {}
 
                         TextEdit {
                             id: words
