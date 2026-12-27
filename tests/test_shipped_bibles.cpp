@@ -30,7 +30,6 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::app::ILibrarySwitcher;
 using seventhslide::app::read_shipped_bibles;
 using seventhslide::app::BibleWrite;
 using seventhslide::app::take_shipped_bibles_into;
@@ -315,7 +314,7 @@ TEST_CASE("A library closed while the shipped Bibles wait to go in gets none", "
         REQUIRE(wait_until([&library] { return library.taking_bibles(); }));
         // It lets itself go: closing writes to the library too.
         lock.release_after(std::chrono::milliseconds(1000));
-        static_cast<ILibrarySwitcher&>(open.facade).close_library();
+        open.facade.close_library();
         CHECK_FALSE(library.taking_bibles());
     }
     const auto old = held_in(open.file);

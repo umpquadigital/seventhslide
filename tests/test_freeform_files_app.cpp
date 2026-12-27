@@ -802,7 +802,7 @@ TEST_CASE("An import stopped, or whose library closes, leaves nothing", "[freefo
     // The library closes before it commits.
     read_ok(import, file);
     const auto closed_id = import.importRead(choices);
-    static_cast<seventhslide::app::ILibrarySwitcher&>(facade).close_library();
+    facade.close_library();
     const auto closed = wait_for_import(import, closed_id);
     CHECK_FALSE(closed.value(QStringLiteral("ok")).toBool());
     CHECK(closed.value(QStringLiteral("error")).toString().contains(QStringLiteral("stopped")));

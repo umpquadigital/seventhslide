@@ -3,11 +3,9 @@
 // The set of content libraries and which one is open.
 //
 // The registry and the destination store are the open library's (OpenLibrary
-// loads them). Switching closes one library and opens another through
-// ILibrarySwitcher, which only the application can do. SessionFacade owns one
-// and exposes it as `session.libraries`.
+// loads them). Only SessionFacade, which owns this and exposes it as
+// `session.libraries`, can close one library and open another.
 
-#include "library_switcher.hpp"
 #include "open_library.hpp"
 
 #include <QtQml/qqmlregistration.h>
@@ -20,6 +18,8 @@
 #include <utility>
 
 namespace seventhslide::app {
+
+class SessionFacade;
 
 class LibraryRegistryController : public QObject {
     Q_OBJECT
@@ -36,7 +36,7 @@ class LibraryRegistryController : public QObject {
 
 public:
     LibraryRegistryController(OpenLibrary& library,
-                              ILibrarySwitcher& switcher,
+                              SessionFacade& facade,
                               QObject* parent = nullptr);
 
     [[nodiscard]] QVariantList libraries() const;
@@ -107,7 +107,7 @@ private:
         const std::function<library::LibraryResult(library::LibraryRegistry&)>& change);
 
     OpenLibrary& library_;
-    ILibrarySwitcher& switcher_;
+    SessionFacade& facade_;
     OpenCheck open_check_;
     std::function<void()> delete_wait_;
     std::function<bool()> thumbs_busy_;

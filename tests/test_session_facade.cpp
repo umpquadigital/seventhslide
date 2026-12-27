@@ -1078,10 +1078,9 @@ TEST_CASE("Whether a library opens read-only is asked of the library opening", "
     });
 
     // Opened while another is the active one.
-    auto& switcher = static_cast<seventhslide::app::ILibrarySwitcher&>(facade);
-    switcher.close_library();
+    facade.close_library();
     REQUIRE(facade.open_library().registry()->active_id() == "default");
-    REQUIRE(switcher.open_library(*facade.open_library().registry()->find("kids")));
+    REQUIRE(facade.open_library(*facade.open_library().registry()->find("kids")));
     CHECK(asked == std::vector<std::string>{"kids"});
     CHECK(facade.readOnly());
 }
@@ -1095,7 +1094,7 @@ TEST_CASE("A read-only library closing is not ready before it is not read-only",
     QObject::connect(&lib.facade, &SessionFacade::readOnlyChanged, [&] {
         seen.emplace_back(lib.facade.readOnly(), lib.facade.ready());
     });
-    static_cast<seventhslide::app::ILibrarySwitcher&>(lib.facade).close_library();
+    lib.facade.close_library();
     REQUIRE(seen.size() == 1);
     CHECK_FALSE(seen.front().first);
     CHECK_FALSE(seen.front().second);
@@ -1110,7 +1109,7 @@ TEST_CASE("A stage message is one line, and closes with its library", "[app][mes
     CHECK(live->message() == QStringLiteral("Please stand"));
     live->sendMessage(QStringLiteral("Please stand"));
     CHECK(changed.count() == 1);
-    static_cast<seventhslide::app::ILibrarySwitcher&>(lib.facade).close_library();
+    lib.facade.close_library();
     CHECK(live->message().isEmpty());
     CHECK(changed.count() == 2);
 }
@@ -1122,10 +1121,9 @@ TEST_CASE("A library opened while another is active keeps its own outputs' setti
     LibrariesFacade facade(tmp.path);
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
 
-    auto& switcher = static_cast<seventhslide::app::ILibrarySwitcher&>(facade);
-    switcher.close_library();
+    facade.close_library();
     REQUIRE(facade.open_library().registry()->active_id() == "default");
-    REQUIRE(switcher.open_library(*facade.open_library().registry()->find("kids")));
+    REQUIRE(facade.open_library(*facade.open_library().registry()->find("kids")));
     REQUIRE(facade.library_setup().store_key() == "kids");
 
     // What this computer keeps for it is kept under it, not the active one.

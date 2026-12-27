@@ -3,6 +3,7 @@
 #include "entry_error.hpp"
 #include "refusals.hpp"
 #include "local_file_path.hpp"
+#include "session_facade.hpp"
 #include "store_problems.hpp"
 
 #include <seventhslide/library/cloud_folder.hpp>
@@ -21,11 +22,11 @@
 namespace seventhslide::app {
 
 LibraryRegistryController::LibraryRegistryController(OpenLibrary& library,
-                                                     ILibrarySwitcher& switcher,
+                                                     SessionFacade& facade,
                                                      QObject* parent)
     : QObject(parent)
     , library_(library)
-    , switcher_(switcher)
+    , facade_(facade)
 {
 }
 
@@ -95,19 +96,19 @@ try {
     }
 
     const auto previous_id = registry->active_id();
-    switcher_.close_library();
+    facade_.close_library();
 
     const auto result = registry->set_active(key);
     if (!result.ok()) {
         if (const auto* previous = registry->active()) {
-            (void)switcher_.open_library(*previous);
+            (void)facade_.open_library(*previous);
         }
         emit librariesChanged();
         return QString::fromStdString(result.error);
     }
 
     const auto* target = registry->active();
-    if (target != nullptr && switcher_.open_library(*target)) {
+    if (target != nullptr && facade_.open_library(*target)) {
         emit librariesChanged();
         return {};
     }
@@ -117,10 +118,10 @@ try {
     const QString failure = library_.last_error().isEmpty()
                                 ? tr("Could not open that library")
                                 : library_.last_error();
-    switcher_.close_library();
+    facade_.close_library();
     if (registry->set_active(previous_id).ok()) {
         if (const auto* fallback = registry->active()) {
-            (void)switcher_.open_library(*fallback);
+            (void)facade_.open_library(*fallback);
         }
     }
     emit librariesChanged();

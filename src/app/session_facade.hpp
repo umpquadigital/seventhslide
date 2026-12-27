@@ -19,14 +19,13 @@
 // wire_controllers() is the one place that decides what follows across
 // them: passing what changed in the library to the shows that hold it,
 // reloading after sync, the fonts. Only switching libraries is a request
-// back to this object (ILibrarySwitcher), because only it can rebuild
-// everything that belongs to one library.
+// back to this object, because only it can rebuild everything that belongs
+// to one library.
 //
 // The web remote works the library show (session_remote_bridge.cpp).
 
 #include "library_resources.hpp"
 #include "library_setup.hpp"
-#include "library_switcher.hpp"
 #include "open_library.hpp"
 #include "preview_resources.hpp"
 #include "schedule_controller.hpp"
@@ -134,8 +133,7 @@ class TimersController;
 class WebLibraryController;
 class LiveLibraryController;
 
-class SessionFacade : public QObject,
-                      public ILibrarySwitcher {
+class SessionFacade : public QObject {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("main() creates the one session and hands it to the UI")
@@ -450,6 +448,12 @@ public:
     /// for the tests that need no sync. The app makes its sync between the
     /// two (main.cpp), so a library it only views opens read-only.
     bool init_libraries(std::filesystem::path data_dir);
+    /// Tear down every per-library object so another database can be opened.
+    void close_library();
+    /// Point media/theme roots at ``entry`` and open its database. False when
+    /// it will not open (``databaseError`` says why). The profiles are read
+    /// again, whether or not it opened.
+    [[nodiscard]] bool open_library(const library::LibraryEntry& entry);
 
 signals:
     void readyChanged();
@@ -517,12 +521,6 @@ private:
     /// still listed or cached for previews. Not ready after; the caller says
     /// so (``readyChanged``).
     void release_library();
-    // --- ILibrarySwitcher ---
-    /// Tear down every per-library object so another database can be opened.
-    void close_library() override;
-    /// Point media/theme roots at ``entry`` and open its database. The
-    /// profiles are read again, whether or not it opened.
-    [[nodiscard]] bool open_library(const library::LibraryEntry& entry) override;
     /// Re-read everything a profile switch just rewrote and repaint.
     void apply_profile_switch();
     /// Write what opening the library put right while it was read-only: the

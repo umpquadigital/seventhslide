@@ -239,7 +239,7 @@ TEST_CASE("A library closed takes the Bible selected and its verses with it", "[
     REQUIRE(library->resolveBibleRef(QStringLiteral("John 3:16")).value(QStringLiteral("success")).toBool());
     REQUIRE(library->bibleVerses()->rowCount() == 1);
 
-    static_cast<seventhslide::app::ILibrarySwitcher&>(facade).close_library();
+    facade.close_library();
     CHECK(library->selectedBibleId() < 0);
     CHECK(library->bibleVerses()->rowCount() == 0);
 }

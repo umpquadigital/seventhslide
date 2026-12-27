@@ -9,7 +9,6 @@
 #include "already_running.hpp"
 #include "facade_helpers.hpp"
 #include "library_registry_controller.hpp"
-#include "library_switcher.hpp"
 #include "pixel_compare.hpp"
 #include "remote_controller.hpp"
 #include "row_values.hpp"
@@ -479,7 +478,7 @@ TEST_CASE("Closing the library: a subscriber gets the patch that shows it, then 
     Program listening(api.port, api.token(QStringLiteral("Captions")));
     REQUIRE(listening.subscribe(nlohmann::json::array({"service.opened", "stack.cleared"})));
 
-    static_cast<seventhslide::app::ILibrarySwitcher&>(facade).close_library();
+    facade.close_library();
     REQUIRE(seventhslide::test::wait_until(
         [&] { return listening.event("stack.cleared") < listening.received.size(); }));
     CHECK(listening.events() == std::vector<std::string>{"service.opened", "stack.cleared"});
