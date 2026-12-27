@@ -193,18 +193,9 @@ void SessionFacade::start_listen_device()
 
 void SessionFacade::watch_sound_devices(std::unique_ptr<audio::DeviceWatch> watch)
 {
-    // The one before stops before the next is kept.
-    auto* host = library_engine_->output_host();
-    if (host != nullptr) {
-        host->set_device_watch(nullptr);
-    }
-    device_watch_.reset();
     device_watch_ = std::move(watch);
-    if (!device_watch_) {
-        return;
-    }
     // The sound-device destinations are named and found by what it lists.
-    if (host != nullptr) {
+    if (auto* host = library_engine_->output_host(); host != nullptr) {
         host->set_device_watch(device_watch_.get());
     }
     // Told on the watch's thread, so passed to this one. The watch goes
