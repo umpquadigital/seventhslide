@@ -929,6 +929,8 @@ TEST_CASE("A signage machine in a library that plays nothing says so on its scre
     CHECK_THAT(shown.text("headline").toStdString(), ContainsSubstring("No program is playing"));
     CHECK_FALSE(shown.item("pairingCode")->isVisible());
     CHECK(shown.text("machineLine").startsWith(QStringLiteral("Lobby screen")));
+    send_by_hand(net, net.host->node(), make_program(net, "Lobby"));
+    CHECK_FALSE(screen->isVisible());
     INFO(shown.warnings.join(QStringLiteral("\n")).toStdString());
     CHECK(shown.warnings.isEmpty());
 }

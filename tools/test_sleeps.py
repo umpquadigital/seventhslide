@@ -132,7 +132,7 @@ ALLOWED = {
     "test_signage_auto_send.cpp": (22250, 0, "settles of the automatic sender over which nothing "
                                              "must be sent, and the settles of the server and its "
                                              "computers (settle_all, 250 ms each)"),
-    "test_signage_machine.cpp": (4080, 0, "a write that must not come when nothing changed, the "
+    "test_signage_machine.cpp": (4330, 0, "a write that must not come when nothing changed, the "
                                           "settles of the server and its computers (settle_all, 250 "
                                           "ms each), and a pairing computer's asking again until its "
                                           "hold has passed (300 ms)"),
