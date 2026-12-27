@@ -116,15 +116,13 @@ void append_runs_line(SceneTextContent& content,
                       std::string_view text,
                       SceneLineRole role,
                       const canvas::LineType& type,
-                      int margin_top_px,
-                      bool wrap_continue = false)
+                      int margin_top_px)
 {
     SceneTextLine line;
     line.runs = model::parse_inline_markup(text);
     line.role = role;
     line.type = type;
     line.margin_top_px = margin_top_px;
-    line.wrap_continue = wrap_continue;
     content.lines.push_back(std::move(line));
 }
 
@@ -141,24 +139,21 @@ void append_visual_fragments(SceneTextContent& content,
     const std::string whole = model::plain_text(model::parse_inline_markup(source));
     std::size_t at = 0;
     for (std::size_t f = 0; f < fragments.size(); ++f) {
-        append_runs_line(content,
-                         fragments[f],
-                         role,
-                         type,
-                         f == 0 ? margin_top_px : 0,
-                         f > 0);
+        append_runs_line(content, fragments[f], role, type, f == 0 ? margin_top_px : 0);
         const std::size_t after_row = at;
         while (at < whole.size() && util::is_space(whole[at])) {
             ++at;
         }
-        content.lines.back().wrap_in_word = f > 0 && at == after_row && at < whole.size();
-        at += model::plain_text(content.lines.back().runs).size();
+        auto& row = content.lines.back();
+        row.wrap_continue = f > 0;
+        row.wrap_in_word = f > 0 && at == after_row && at < whole.size();
+        at += model::plain_text(row.runs).size();
     }
 }
 
-[[nodiscard]] int text_avail_w(const SceneTextBoxStyle& box) noexcept
+[[nodiscard]] double text_avail_w(const SceneTextBoxStyle& box) noexcept
 {
-    return std::max(1, box.width);
+    return static_cast<double>(std::max(1, box.width));
 }
 
 /// ``text`` as the rows it wraps to in ``content``'s box, set in ``type``.
@@ -176,8 +171,8 @@ void append_wrapped_text(SceneTextContent& content,
     }
     const auto measure =
         layout::bind_run_measurer(*measurer, layout::make_font_style(content.box, type));
-    const auto fragments = layout::wrap_marked_text_to_width(
-        text, measure, static_cast<double>(text_avail_w(content.box)));
+    const auto fragments =
+        layout::wrap_marked_text_to_width(text, measure, text_avail_w(content.box));
     append_visual_fragments(content, fragments, text, role, type, margin_top_px);
 }
 
@@ -194,8 +189,7 @@ void append_chord_rows(SceneTextContent& content,
     layout::ChordRows wrapped;
     if (measurer != nullptr) {
         wrapped = layout::wrap_chord_line(chords, layout::make_font_style(content.box, type),
-                                          content.chords, *measurer,
-                                          static_cast<double>(text_avail_w(content.box)));
+                                          content.chords, *measurer, text_avail_w(content.box));
     }
     if (wrapped.rows.empty()) {
         wrapped.line = chords;
@@ -274,6 +268,8 @@ SceneTextContent build_song_slide_text(const build::LayoutResult& layout,
     static const canvas::LineType k_box_type;
     const canvas::LineType& others = follow > 0 ? theme.song.other_lines : k_box_type;
     const canvas::LineType& active = follow > 0 ? theme.song.active_line : k_box_type;
+    const bool split =
+        follow > 0 || group->active_count < static_cast<int>(group->indices.size());
 
     for (std::size_t i = 0; i < group->indices.size(); ++i) {
         const int idx = group->indices[i];
@@ -282,21 +278,16 @@ SceneTextContent build_song_slide_text(const build::LayoutResult& layout,
             continue;
         }
 
+        const bool is_active = split && static_cast<int>(i) < group->active_count;
         SceneLineRole role = SceneLineRole::Normal;
-        const canvas::LineType* type = &others;
-        const bool leftover =
-            group->active_count < static_cast<int>(group->indices.size());
-        if (follow > 0 || leftover) {
-            const bool is_active = static_cast<int>(i) < group->active_count;
+        if (split) {
             role = is_active ? SceneLineRole::Active : SceneLineRole::Follow;
-            if (is_active) {
-                type = &active;
-            }
         }
 
         const int margin =
             i > 0 ? build::verse_gap_px(layout, theme.behavior, idx, group->indices[i - 1]) : 0;
-        append_layout_line(content, *ln, role, *type, others, margin, measurer, rewrap);
+        append_layout_line(content, *ln, role, is_active ? active : others, others, margin,
+                           measurer, rewrap);
     }
     return content;
 }
@@ -335,11 +326,8 @@ namespace {
     if (raw == nullptr || raw->empty()) {
         return std::nullopt;
     }
-    // Runtimes built outside ``build_bible`` may carry text without citations.
-    static const std::vector<std::string> k_no_citations;
-    const auto* citations = util::at(rt.slide_citations, slide_index);
     auto content = build_bible_text_content(
-        *raw, citations != nullptr ? *citations : k_no_citations, theme, measurer);
+        *raw, rt.slide_citations[static_cast<std::size_t>(slide_index)], theme, measurer);
     if (content.lines.empty()) {
         return std::nullopt;
     }
@@ -477,21 +465,10 @@ struct StepAt {
                                 int after_ms)
 {
     const auto at = step_at(rt, slide_index, step, animate);
-    int end_ms = 0;
-    if (at.slide == nullptr || !at.animate) {
-        return end_ms;
+    if (at.slide == nullptr || !at.animate || at.plan->plays.empty()) {
+        return 0;
     }
-    for (const auto& obj : at.slide->objects) {
-        if (obj.indicator) {
-            continue;
-        }
-        for (const auto& play : at.plan->plays) {
-            if (play.object_id == obj.id) {
-                end_ms = std::max(end_ms, freeform::later_ms(after_ms, play.end_ms()));
-            }
-        }
-    }
-    return end_ms;
+    return freeform::later_ms(after_ms, at.plan->end_ms);
 }
 
 /// What an indicator reads of ``rt``: a song's or a Freeform item's sections.
@@ -757,14 +734,11 @@ void lift_title_boxes(SceneFrame& frame, const std::vector<theme::Element>& elem
 [[nodiscard]] std::ptrdiff_t section_plays(const build::OutputRuntime& rt, int slide_index)
 {
     const int current = section_on_slide(sections_of(rt), slide_index).current;
-    if (current < 0 || static_cast<std::size_t>(current) >= rt.verse_codes.size()) {
+    const auto* code = util::at(rt.verse_codes, current);
+    if (code == nullptr || code->empty() || parse::is_title_code(*code)) {
         return 0;
     }
-    const auto here = rt.verse_codes.begin() + current;
-    if (here->empty() || parse::is_title_code(*here)) {
-        return 0;
-    }
-    return std::count(rt.verse_codes.begin(), here + 1, *here);
+    return std::count(rt.verse_codes.begin(), rt.verse_codes.begin() + current + 1, *code);
 }
 
 /// ``lines``, each broken in two wherever a filled-in value has a line break.
@@ -928,15 +902,14 @@ SceneTextContent build_bible_text_content(std::string_view slide_text,
     const auto citation_look = build::bible_citation_look(theme);
     const layout::WidthMeasurer measure = measurer != nullptr
         ? build::bible_text_measurer(layout::make_font_style(content.box, {}), citation_look,
-                                     citations, *measurer,
-                                     static_cast<double>(text_avail_w(content.box)))
+                                     citations, *measurer, text_avail_w(content.box))
         : layout::WidthMeasurer{};
 
     for (const auto piece : util::split(slide_text, "\n")) {
         if (measure && !piece.empty()) {
             // Verse text is plain, measured with its citations.
-            auto rows = layout::wrap_plain_text_to_width(
-                piece, measure, static_cast<double>(text_avail_w(content.box)));
+            auto rows =
+                layout::wrap_plain_text_to_width(piece, measure, text_avail_w(content.box));
             if (rows.size() <= 1) {
                 rows = {std::string(piece)};
             }
@@ -990,11 +963,10 @@ FrameTiming frame_timing(const SceneFrameRequest& req)
         model::transition_from_fade(theme.background.enable_fade, theme.background.fade_duration);
     // A Freeform slide carries its own transitions, nothing of a theme's:
     // a background transition it leaves unset is a cut.
-    const bool freeform_slide = slide_index < static_cast<int>(rt.compiled_slides.size());
-    if (freeform_slide) {
-        const auto& cs = rt.compiled_slides[static_cast<std::size_t>(slide_index)];
-        timing.content = cs.transition;
-        timing.background = cs.background_transition.value_or(model::Transition{});
+    const auto* freeform_slide = util::at(rt.compiled_slides, slide_index);
+    if (freeform_slide != nullptr) {
+        timing.content = freeform_slide->transition;
+        timing.background = freeform_slide->background_transition.value_or(model::Transition{});
     }
     // The black that media shows is part of what it shows, so it comes and
     // goes with it: media takes no background theme to fade it any other way.
@@ -1004,7 +976,7 @@ FrameTiming frame_timing(const SceneFrameRequest& req)
     // A slide's builds: a step within the slide plays only its builds;
     // coming in, the slide's transition plays first, then what it comes in
     // with.
-    if (freeform_slide && req.within_slide) {
+    if (freeform_slide != nullptr && req.within_slide) {
         timing.content = {};
         timing.background = {};
     }
@@ -1178,6 +1150,13 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
             std::ranges::find(all.rbegin(), all.rend(), binding, &theme::Element::binding);
         return last != all.rend() && theme::element_shows(*last, at.index, at.count, values);
     };
+    // A media area that does not show leaves the black the media plays on.
+    const auto hide_unshown = [&](auto& media, theme::ElementContext ctx,
+                                  theme::ElementBinding binding) {
+        if (media && !shows(ctx, binding, pos)) {
+            media->area.enabled = false;
+        }
+    };
     auto tokens = values;
     if (has_sections && req.keep_live_tokens) {
         for (const auto& token : parse::k_section_tokens) {
@@ -1221,30 +1200,17 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
                 });
         }
         break;
-    // A media area that does not show leaves the black the media plays on.
     case SceneMode::Image:
-        if (frame.image
-            && !shows(theme::ElementContext::Image, theme::ElementBinding::ImageArea, pos)) {
-            frame.image->area.enabled = false;
-        }
+        hide_unshown(frame.image, theme::ElementContext::Image, theme::ElementBinding::ImageArea);
         break;
     case SceneMode::Video:
-        if (frame.video
-            && !shows(theme::ElementContext::Video, theme::ElementBinding::VideoArea, pos)) {
-            frame.video->area.enabled = false;
-        }
+        hide_unshown(frame.video, theme::ElementContext::Video, theme::ElementBinding::VideoArea);
         break;
     case SceneMode::Web:
-        if (frame.web
-            && !shows(theme::ElementContext::Web, theme::ElementBinding::WebArea, pos)) {
-            frame.web->area.enabled = false;
-        }
+        hide_unshown(frame.web, theme::ElementContext::Web, theme::ElementBinding::WebArea);
         break;
     case SceneMode::Live:
-        if (frame.live
-            && !shows(theme::ElementContext::Live, theme::ElementBinding::VideoArea, pos)) {
-            frame.live->area.enabled = false;
-        }
+        hide_unshown(frame.live, theme::ElementContext::Live, theme::ElementBinding::VideoArea);
         break;
     case SceneMode::Freeform:
     case SceneMode::Audio:

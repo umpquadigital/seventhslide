@@ -134,6 +134,19 @@ TEST_CASE("A slide's animations are steps", "[builds]")
     CHECK(with_slide[0].plays.size() == 1);
 }
 
+TEST_CASE("An indicator's animations take no click of their own", "[builds]")
+{
+    auto doc = deck();
+    auto indicator = seventhslide::freeform::make_indicator_object(doc, doc.decks[0].canvas);
+    indicator.animations = {anim(4, AnimationEffect::Fade, AnimationTrigger::OnClick, 60000)};
+    doc.decks[0].slides[0].objects.push_back(indicator);
+    seventhslide::layout::ApproxTextMeasurer measurer;
+    const auto built = seventhslide::freeform::compile(doc, &measurer);
+    const auto& slide = built.decks[0].slides[0];
+    REQUIRE(slide.objects.size() == 4);
+    CHECK(slide.steps.size() == 3);
+}
+
 TEST_CASE("Animations are stored with their object", "[builds][json]")
 {
     const auto doc = deck();
@@ -340,39 +353,18 @@ TEST_CASE("How a frame comes in is what its frame says, read without building it
         }
     }
 
-    // A play aimed at an indicator, or at no object of the slide, ends
-    // nothing.
-    auto odd = rt;
-    auto& first_slide = odd.compiled_slides.front();
-    seventhslide::freeform::CompiledObject marker;
-    marker.id = "marker";
-    marker.indicator = seventhslide::freeform::CompiledIndicator{};
-    first_slide.objects.push_back(marker);
-    for (auto& plan : first_slide.steps) {
-        for (const char* id : {"marker", "nowhere"}) {
-            seventhslide::freeform::TimedAnimation play;
-            play.object_id = id;
-            play.animation.duration_ms = 60000;
-            plan.plays.push_back(play);
-        }
-    }
-    for (int step = 0; step < static_cast<int>(first_slide.steps.size()); ++step) {
-        for (const bool within : {false, true}) {
-            const auto request = [&](const seventhslide::build::OutputRuntime& from) {
-                auto req = seventhslide::session::frame_request(
-                    from, session.outputs_on(), stack.player(), {}, SceneMode::Freeform, &measurer);
-                req.slide_index = 0;
-                req.step = step;
-                req.animate_step = true;
-                req.within_slide = within;
-                return req;
-            };
-            const int plain = seventhslide::scene::frame_timing(request(rt)).builds_end_ms;
-            CHECK(plain < 60000);
-            CHECK(seventhslide::scene::frame_timing(request(odd)).builds_end_ms == plain);
-            CHECK(seventhslide::scene::build_scene_frame(request(odd)).builds_end_ms == plain);
-        }
-    }
+    // Builds start once the slide's own transition is in.
+    const auto builds_end = [&](bool within) {
+        auto req = seventhslide::session::frame_request(
+            rt, session.outputs_on(), stack.player(), {}, SceneMode::Freeform, &measurer);
+        req.slide_index = 0;
+        req.step = 1;
+        req.animate_step = true;
+        req.within_slide = within;
+        return seventhslide::scene::frame_timing(req).builds_end_ms;
+    };
+    CHECK(builds_end(false) == 1300);
+    CHECK(builds_end(true) == 800);
 
     // The stack's own, step by step, as the session reads it.
     const auto check_stack = [&] {
