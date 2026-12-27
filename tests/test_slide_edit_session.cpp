@@ -263,6 +263,7 @@ TEST_CASE("Nothing of the item last open is read once a theme is, or nothing", "
     REQUIRE(edit->cues()->setLineControl(true).isEmpty());
     // A second line for the second slide, so either of its two can go.
     edit->slides()->select(1);
+    REQUIRE_FALSE(edit->cues()->canDelete());
     REQUIRE(edit->cues()->insert(QStringLiteral("Amazing grace")).isEmpty());
     const int line = edit->cues()->index();
     REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());

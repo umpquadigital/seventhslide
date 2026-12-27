@@ -4186,7 +4186,7 @@ TEST_CASE("The ribbon sets a cue's label, its repeat and its Bible verse", "[ui]
     auto* cues = w.edit()->cues();
     REQUIRE(cues->setLineControl(true).isEmpty());
     cues->select(0);
-    REQUIRE(cues->setVerse(QStringLiteral("Chorus"), 1).isEmpty());
+    REQUIRE(cues->setVerse(QStringLiteral("Chorus"), 2).isEmpty());
     REQUIRE(cues->insert(QStringLiteral("Sung again")).isEmpty());
     w.exposed();
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("cues")));
@@ -4195,6 +4195,7 @@ TEST_CASE("The ribbon sets a cue's label, its repeat and its Bible verse", "[ui]
     const auto cue = [&](const char* key) { return cues->current().value(QString::fromLatin1(key)); };
 
     CHECK(shown() == "Chorus");
+    CHECK(cue("verse_number").toInt() == 2);
     auto* repeat = w.control("ribbonCueNewSection");
     REQUIRE(QMetaObject::invokeMethod(repeat, "clicked"));
     CHECK(cue("section_start").toBool());
