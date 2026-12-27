@@ -36,7 +36,7 @@ namespace seventhslide::app {
 
 /// What one job runs, and how its output reads.
 struct ToolJobSpec {
-    /// ffmpeg, ffprobe or yt-dlp: jobs of one tool run one at a time.
+    /// The name it queues under: a tool's, or one of its caller's.
     std::string tool;
     std::filesystem::path program;
     std::vector<std::string> args;

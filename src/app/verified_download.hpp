@@ -6,16 +6,11 @@
 // The file is written to a part file as it arrives and hashed as it is
 // written. Only once the whole of it has arrived, every byte was written
 // and its SHA-256 is the one expected is it put in place of the target, in
-// one step (util::move_file_durably). Anything else (a cancel, a network
-// that stops or goes quiet for ``timeout``, a disk that will not take it, a
-// file longer than ``max_bytes``, another digest) removes the part file and
-// leaves the target as it was. ``finished`` says which, once.
+// one step (util::move_file_durably). Anything else (``Outcome``) removes the
+// part file and leaves the target as it was. ``finished`` says which, once.
 //
 // The digest proves only that the file is the one it names. Where the
 // digest itself comes from decides what that is worth: see the callers.
-//
-// ``get_small`` is the same rules for a small file read whole: a list of
-// releases, a checksums file, a signature.
 //
 // The owner deletes one with deleteLater, never in a slot of its own
 // ``finished``. Call on the GUI thread.
