@@ -19,9 +19,9 @@
 // block the device was making as it was handed over.
 //
 // The engine's own mixer is the show that plays on this computer's outputs.
-// Any other show running beside it has a mixer of its own, Listen only
+// A second show running beside it has a mixer of its own, Listen only
 // (``Mixer::Feeds::ListenOnly``), which the engine runs on the same clock
-// while it is added: the Listen device plays the sum of every show's.
+// while it is set: the Listen device plays the sum of the two.
 //
 // Devices open through miniaudio, whose own header stays out of this one.
 
@@ -59,11 +59,10 @@ public:
     /// The mixer of the show that plays on this computer's outputs.
     [[nodiscard]] Mixer& mixer() noexcept { return mixer_; }
 
-    /// Run ``mixer`` (another show's) from the next block on, its Listen
-    /// summed with the others'. Once ``remove_mixer`` returns, no block reads
-    /// it, and the caller may destroy it.
-    void add_mixer(Mixer& mixer);
-    void remove_mixer(Mixer& mixer);
+    /// Run ``mixer`` (a second show's; null for none) from the next block on,
+    /// its Listen summed with the engine's own. No block reads the mixer set
+    /// before once this returns, so the caller may destroy it.
+    void set_other_mixer(Mixer* mixer);
 
     /// Start the clock on ``listen``'s device, or on the timer when it is
     /// off or will not open. True when a device plays; false on the timer.
