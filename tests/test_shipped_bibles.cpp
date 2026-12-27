@@ -14,11 +14,9 @@
 #include <QElapsedTimer>
 #include <QString>
 #include <QTest>
-#include <QScopeGuard>
 #include <QTimer>
 
 #include <algorithm>
-#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <filesystem>
@@ -86,8 +84,8 @@ public:
     {
         std::promise<void> held;
         auto holding = held.get_future();
-        thread_ = std::thread([this, library = std::move(library), write = std::move(write),
-                               held = std::move(held)]() mutable {
+        thread_ = std::jthread([this, library = std::move(library), write = std::move(write),
+                                held = std::move(held)]() mutable {
             try {
                 auto db = Database::open_file(library);
                 seventhslide::db::Transaction tx(db);
@@ -105,19 +103,10 @@ public:
                 held.set_exception(std::current_exception());
             }
         });
-        try {
-            holding.get();
-        } catch (...) {
-            thread_.join();
-            throw;
-        }
+        holding.get();
     }
 
-    ~WriteLock()
-    {
-        release();
-        thread_.join();
-    }
+    ~WriteLock() { release(); }
 
     void release() { release_after({}); }
 
@@ -136,7 +125,8 @@ private:
     std::mutex mutex_;
     std::condition_variable released_cv_;
     std::optional<std::chrono::steady_clock::time_point> release_at_;
-    std::thread thread_;
+    // Last, so it is destroyed first: joined while what it waits on is there.
+    std::jthread thread_;
 };
 
 /// A library's database at ``path``, made, as the app makes one.
@@ -348,6 +338,8 @@ TEST_CASE("A library that turns view only while the shipped Bibles wait to go in
     WriteLock lock(open.file);
     library.take_shipped_bibles();
     REQUIRE(wait_until([&library] { return library.taking_bibles(); }));
+    QElapsedTimer stopping;
+    stopping.start();
     SECTION("viewed")
     {
         open.facade.set_read_only(true);
@@ -359,6 +351,7 @@ TEST_CASE("A library that turns view only while the shipped Bibles wait to go in
     }
     // Told, it has let go.
     CHECK_FALSE(library.taking_bibles());
+    CHECK(stopping.elapsed() < 2500);
     lock.release();
     const auto held = held_in(open.file);
     CHECK(held.bibles.empty());
@@ -502,30 +495,6 @@ TEST_CASE("Shipped Bibles go in one at a time, each checked as it goes", "[bible
         CHECK(took == 0);
         CHECK(held_in(file).taken);
     }
-}
-
-TEST_CASE("A copy of the shipped Bibles waiting on another writer stops when told", "[bible][app]")
-{
-    const ShippedFixtures shipped;
-    const seventhslide::test::TempDir tmp;
-    const auto file = tmp.path / "library.db";
-    make_library(file);
-    const auto bibles = read_shipped_bibles(shipped.dir());
-    BibleWrite take;
-    WriteLock lock(file);
-    std::atomic<bool> took_all{true};
-    {
-        // Joined however the test goes.
-        const std::jthread worker([&] { took_all = take_shipped_bibles_into(file, bibles, take); });
-        const auto stopped = qScopeGuard([&take] { take.close(); });
-        REQUIRE(wait_until([&take] { return take.holding(); }));
-        QElapsedTimer stopping;
-        stopping.start();
-        take.stop();
-        CHECK(stopping.elapsed() < 2500);
-    }
-    CHECK_FALSE(took_all);
-    lock.release();
 }
 
 TEST_CASE("Shipped Bibles waiting on a sync that brings the note are not taken", "[bible][app]")
