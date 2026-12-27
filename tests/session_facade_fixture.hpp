@@ -148,6 +148,24 @@ inline void set_output(SessionFacade& facade, const QString& output, const QVari
     REQUIRE(error.empty());
 }
 
+/// Save ``changes`` in theme ``id`` of ``output``, the rest of its style as it is.
+inline void change_style(SessionFacade& facade, const QString& output, const QString& kind,
+                         const QString& id, const QVariantMap& changes,
+                         std::source_location at = std::source_location::current())
+{
+    auto* themes = facade.library_show().themes();
+    const auto theme = themes->theme_map(output, kind, id);
+    auto style = theme.value(QStringLiteral("style")).toMap();
+    style.insert(changes);
+    const auto error = themes->update_theme(output, kind, id,
+                                            theme.value(QStringLiteral("name")).toString(),
+                                            app::to_json(QVariant(style)), {})
+                           .toStdString();
+    INFO("theme " << id.toStdString() << " of " << output.toStdString() << " changed at "
+                  << at.file_name() << ':' << at.line() << ": " << error);
+    REQUIRE(error.empty());
+}
+
 /// Stack ``id``'s entry in ``stacks.occupied``; empty while nothing is live or
 /// cued on it.
 [[nodiscard]] inline QVariantMap entry_of(SessionFacade& facade, const QString& id)

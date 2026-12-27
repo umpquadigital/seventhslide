@@ -703,12 +703,10 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
                         .value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(bg.isEmpty());
     const auto picture = seventhslide::theme::new_owned_asset_name(bg.toStdString(), "bg", ".png");
-    auto style = themes->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), bg).value(QStringLiteral("style")).toMap();
-    style.insert(QStringLiteral("background_image"),
-                 QString::fromStdString("/static/theme_backgrounds/" + picture));
-    style.insert(QStringLiteral("background_type"), QStringLiteral("image"));
-    REQUIRE(themes->update_theme(QStringLiteral("Main"), QStringLiteral("bg"), bg, QStringLiteral("Bg"), seventhslide::app::to_json(QVariant(style)), {})
-                .isEmpty());
+    change_style(facade, QStringLiteral("Main"), QStringLiteral("bg"), bg,
+                 {{QStringLiteral("background_image"),
+                   QString::fromStdString("/static/theme_backgrounds/" + picture)},
+                  {QStringLiteral("background_type"), QStringLiteral("image")}});
     REQUIRE(themes->setDefault(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("bg"), bg).isEmpty());
     media->set_arrivals({{"theme_backgrounds/" + picture, {FileArrival::State::Queued, 0, 0}}});
     facade.library_show().live()->play_song(demo_song());

@@ -1417,16 +1417,9 @@ void set_theme_transition(SessionFacade& facade,
                           const QString& context,
                           const QVariantMap& change)
 {
-    auto* themes = facade.library_show().themes();
-    for (const auto& entry : themes->list(output, kind)) {
-        const auto theme = entry.toMap();
-        const auto id = theme.value(QStringLiteral("id")).toString();
-        auto style = themes->theme_map(output, kind, id).value(QStringLiteral("style")).toMap();
-        style.insert(QStringLiteral("transitions"), QVariantMap{{context, change}});
-        REQUIRE(themes
-                    ->update_theme(output, kind, id, theme.value(QStringLiteral("name")).toString(),
-                                   seventhslide::app::to_json(QVariant(style)), {})
-                    .isEmpty());
+    for (const auto& entry : facade.library_show().themes()->list(output, kind)) {
+        change_style(facade, output, kind, entry.toMap().value(QStringLiteral("id")).toString(),
+                     {{QStringLiteral("transitions"), QVariantMap{{context, change}}}});
     }
 }
 
