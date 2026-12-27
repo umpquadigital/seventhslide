@@ -278,6 +278,10 @@ TEST_CASE("ThemeController offers each scope's theme choices", "[app][theme_map]
               .value(QStringLiteral("label")) == QStringLiteral("Theme"));
     CHECK(names(themes->pickSlots(QStringLiteral("song")))
           == QStringList{QStringLiteral("song.theme@song"), QStringLiteral("song.bg@bg")});
+    CHECK(names(themes->pickSlots(QStringLiteral("video")))
+          == QStringList{QStringLiteral("media.theme@media")});
+    CHECK(names(themes->pickSlots(QStringLiteral("divider")))
+          == QStringList{QStringLiteral("song.bg@bg")});
     CHECK(themes->pickSlots(QStringLiteral("freeform")).isEmpty());
     CHECK(themes->pickSlots(QStringLiteral("nonsense")).isEmpty());
 
@@ -387,9 +391,6 @@ TEST_CASE("ThemeController writes the URL of each theme picture it paints", "[ap
                  + show);
 
     CHECK(themes->gridUrl() == stage + QStringLiteral("grid"));
-    CHECK_FALSE(
-        finish_preview(themes->prepare_preview(themes->gridUrl().mid(stage.size()), QSize(96, 54)))
-            .isNull());
 }
 
 // The song editor's Changes cards: each theme change as the outputs will

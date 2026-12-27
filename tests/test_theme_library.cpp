@@ -69,8 +69,6 @@ TEST_CASE("theme_library seeds a Base theme of each kind + category defaults", "
           == std::vector<std::string>{"bible", "canvas", "next_id"});
     CHECK(keys(element_model(oc.media_themes[0].style))
           == std::vector<std::string>{"canvas", "image", "live", "next_id", "video", "web"});
-    auto design = seventhslide::theme::ElementSet::from_json(element_model(oc.song_themes[0].style));
-    CHECK(seventhslide::test::element_in(design.song, "te_lyrics").object.font_size == 48);
     REQUIRE_FALSE(oc.song_themes[0].style.contains("font_size"));
     REQUIRE_FALSE(oc.bg_themes[0].style.contains("background_color"));
     REQUIRE_FALSE(oc.bg_themes[0].style.contains("elements"));

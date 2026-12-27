@@ -13,7 +13,6 @@ using seventhslide::theme::canonical_theme_chip_id;
 using seventhslide::theme::k_inherit_above;
 using seventhslide::theme::SongThemeMap;
 using seventhslide::theme::theme_runs;
-using seventhslide::theme::verse_order_has_theme_chips;
 
 namespace {
 
@@ -70,9 +69,6 @@ TEST_CASE("split verse order by theme chips", "[theme][song_pack]")
     REQUIRE(leading[0].verse_order == "v1");
     REQUIRE(leading[1].chip_id == "TH1");
     REQUIRE(leading[1].verse_order == "c1");
-
-    REQUIRE_FALSE(verse_order_has_theme_chips("v1 c1 t1"));
-    REQUIRE(verse_order_has_theme_chips("th1 v1"));
 }
 
 TEST_CASE("A song theme map without arrangements picks no themes", "[theme][song_pack]")

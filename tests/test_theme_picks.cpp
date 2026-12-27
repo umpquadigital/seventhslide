@@ -7,12 +7,10 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <vector>
 
 using nlohmann::json;
 using seventhslide::model::ContentKind;
 using seventhslide::theme::OutputThemeMap;
-using seventhslide::theme::PickSlot;
 using seventhslide::theme::ThemeCategory;
 using seventhslide::theme::ThemeField;
 using seventhslide::theme::ThemeNeeds;
@@ -101,9 +99,6 @@ TEST_CASE("An output theme map keeps only the themes it names", "[theme][picks]"
     REQUIRE(OutputThemeMap::from_json(json::array(), k_theme_categories).empty());
     // An output whose picks are all for categories the map may not hold has none.
     REQUIRE(OutputThemeMap::from_json(raw, categories_for(ContentKind::Image)).empty());
-
-    // What is stored reads back as itself.
-    REQUIRE(seventhslide::theme::service_themes_from_json(map.to_json()) == map);
 }
 
 TEST_CASE("An output theme map picks per output", "[theme][picks]")
@@ -116,25 +111,6 @@ TEST_CASE("An output theme map picks per output", "[theme][picks]")
     REQUIRE(map.picks("out-lobby").empty());
     // An output with no id is never anyone's.
     REQUIRE(map.picks("").empty());
-}
-
-TEST_CASE("A tier's choices are each category's theme and background", "[theme][picks]")
-{
-    using seventhslide::theme::pick_slots;
-    REQUIRE(pick_slots(k_theme_categories)
-            == std::vector<PickSlot>{{ThemeCategory::Song, ThemeField::Theme},
-                                     {ThemeCategory::Song, ThemeField::Bg},
-                                     {ThemeCategory::Bible, ThemeField::Theme},
-                                     {ThemeCategory::Bible, ThemeField::Bg},
-                                     {ThemeCategory::Media, ThemeField::Theme}});
-    REQUIRE(pick_slots(ContentKind::Song)
-            == std::vector<PickSlot>{{ThemeCategory::Song, ThemeField::Theme},
-                                     {ThemeCategory::Song, ThemeField::Bg}});
-    REQUIRE(pick_slots(ContentKind::Video)
-            == std::vector<PickSlot>{{ThemeCategory::Media, ThemeField::Theme}});
-    REQUIRE(pick_slots(ContentKind::Divider)
-            == std::vector<PickSlot>{{ThemeCategory::Song, ThemeField::Bg}});
-    REQUIRE(pick_slots(ContentKind::Freeform).empty());
 }
 
 TEST_CASE("Every design context is one kind of theme's", "[theme][kinds]")

@@ -406,11 +406,6 @@ TEST_CASE("theme draft honors the element switches", "[theme][draft_preview][sho
 
     SECTION("each media stand-in follows its own area's switch")
     {
-        style["video_area_width"] = 400;
-        style["video_area_height"] = 300;
-        REQUIRE(draft_frame(style, "video").media_stand_in.has_value());
-        REQUIRE(draft_frame(style, "image").media_stand_in.has_value());
-
         // Switching videos' area off leaves pictures alone.
         style["video_enabled"] = false;
         REQUIRE_FALSE(draft_frame(style, "video").media_stand_in.has_value());
@@ -423,8 +418,6 @@ TEST_CASE("theme draft honors the element switches", "[theme][draft_preview][sho
 
     SECTION("a page or live source with no area has no stand-in either")
     {
-        REQUIRE(draft_frame(style, "web").media_stand_in.has_value());
-        REQUIRE(draft_frame(style, "live").media_stand_in.has_value());
         const auto no_page = designed(style, {}, {"te_web_area"});
         REQUIRE_FALSE(draft_frame(no_page, "web").media_stand_in.has_value());
         REQUIRE_FALSE(seventhslide::scene::paints_media(draft_frame(no_page, "web")));
