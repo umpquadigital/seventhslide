@@ -29,15 +29,8 @@ FocusScope {
     /// What is selected in the tab: its rows' presses select in it, and a
     /// press in the tab's empty space draws a marquee over it.
     required property ListSelection marqueeSelection
-    // A press on a row may become a drag (LibraryRowPress).
+    /// A row's press has become a drag (LibraryRowPress).
     property bool libDragging: false
-    property real pressX: 0
-    property real pressY: 0
-    property real pressMs: 0
-    /// A row's drag starts at twice the distance a reorder's does (and twice
-    /// that again just after the press, MultiSelect.shouldStartDrag), so a
-    /// click never arms a service ghost.
-    readonly property real dragThreshold: Style.dragStart * 2
 
     /// Its name: ContentTypes finds its kind by it, and the tab showing is
     /// remembered by it, per computer.

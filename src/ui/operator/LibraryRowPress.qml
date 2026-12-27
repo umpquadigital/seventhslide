@@ -3,14 +3,12 @@ import SeventhSlide
 import "../js/MultiSelect.js" as MultiSelect
 
 // A library list row under the pointer: a press selects in the tab's
-// ``marqueeSelection`` by its rules, a drag past the tab's threshold carries
-// the selection away, and a double-click is ``activated``. Where a drag goes
-// is the tab's: by default to the service column or a stack's tab
-// (``dragStarted``: the tab begins it with what it carries; Shift held at a
-// tab's drop sends it live), and a media tab's own moves in its folders
-// (MediaBrowserItem). The press state is the tab's (``pressX``,
-// ``libDragging``), so one drag runs at a time. A press gives the tab the
-// keys.
+// ``marqueeSelection`` by its rules, a drag carries the selection away, and
+// a double-click is ``activated``. Where a drag goes is the tab's: by default
+// to the service column or a stack's tab (``dragStarted``: the tab begins it
+// with what it carries; Shift held at a tab's drop sends it live), and a
+// media tab's own moves in its folders (MediaBrowserItem). A press gives the
+// tab the keys.
 ClickArea {
     id: press
     required property LibraryTab libraryTab
@@ -22,6 +20,11 @@ ClickArea {
     property bool canDrag: true
     /// A double-click selects the row alone before it is ``activated``.
     property bool activatesAlone: true
+
+    property real _pressX: 0
+    property real _pressY: 0
+    property real _pressMs: 0
+
     /// The press selected: how ``selection`` took it ("select", "keep",
     /// "toggle", "range"), or "none" for a row with no key.
     signal rowPressed(string mode)
@@ -35,9 +38,9 @@ ClickArea {
         const tab = press.libraryTab
         tab.panel.clearFieldFocus()
         tab.libDragging = false
-        tab.pressX = mouse.x
-        tab.pressY = mouse.y
-        tab.pressMs = Date.now()
+        press._pressX = mouse.x
+        press._pressY = mouse.y
+        press._pressMs = Date.now()
         press.rowPressed(press.key === null ? "none"
                                             : press.selection.press(press.key, mouse.modifiers))
         tab.forceActiveFocus()
@@ -50,8 +53,8 @@ ClickArea {
             tab.rowDragMoved(press, mouse.x, mouse.y)
             return
         }
-        if (!MultiSelect.shouldStartDrag(mouse.x - tab.pressX, mouse.y - tab.pressY,
-                                         tab.dragThreshold, Date.now() - tab.pressMs))
+        if (!MultiSelect.shouldStartDrag(mouse.x - press._pressX, mouse.y - press._pressY,
+                                         Style.dragStart * 2, Date.now() - press._pressMs))
             return
         if (!press.canDrag)
             return
