@@ -332,6 +332,9 @@ struct Slot {
 struct Stack {
     StackRuntime program;
     std::optional<StackRuntime> preview;
+    /// The service row ``program`` shows, by item id; none for other content,
+    /// a row sent here off its plan, or one since taken out of the service.
+    std::optional<std::int64_t> service_item;
 
     [[nodiscard]] const std::string& id() const noexcept { return program.id; }
     /// Something is live on it, or cued: a stack the operator is working.

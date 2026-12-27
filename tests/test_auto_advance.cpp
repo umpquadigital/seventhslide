@@ -103,6 +103,9 @@ TEST_CASE("A stack's row follows its item through edits, and goes with what it s
     CHECK(session.service_item_index_on(t.lobby) == -1);
     CHECK(session.service_item_index() == -1);
     CHECK(session.service_item_index_on(t.main) == 0);
+    // Brought back, it is no stack's row.
+    session.replace_service_items({second, first, one});
+    CHECK(session.service_item_index_on(t.lobby) == -1);
 
     // Library content in its place, or a clear, leaves a stack none.
     const Song song{.title = "From the library", .lyrics = "---[Verse:1]---\nA\n",
@@ -116,7 +119,6 @@ TEST_CASE("A stack's row follows its item through edits, and goes with what it s
     CHECK(session.service_item_index() == -1);
 
     // A stack removed takes its row with it.
-    session.replace_service_items({second, first, one});
     REQUIRE(session.select_service_item(2));
     CHECK(session.service_item_index_on(t.lobby) == 2);
     auto stacks = session.stack_defs();

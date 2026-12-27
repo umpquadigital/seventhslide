@@ -179,7 +179,7 @@ std::vector<std::int64_t> Session::run_actions(const model::ServiceItem& item, s
             continue;
         }
         auto& target = stack_or_focused(planned_stack_of(played));
-        show_service_row(target.id(), static_cast<int>(&played - service_items_.data()), false);
+        show_service_row(target, played, false);
         if (target.program.service_item_id() != id) {
             target.program.apply_live_from_service_item(played, build_context());
             arrive(target.program, StackSide::Program, land);
@@ -224,8 +224,6 @@ void Session::set_stacks(std::vector<model::StackDef> defs, model::StackTypeDefa
     if (!find_stack(focused_stack_id_)) {
         focused_stack_id_ = stacks_.back().id();
     }
-    // A removed stack's row went with what it showed.
-    std::erase_if(service_rows_, [this](const auto& row) { return find_stack(row.first) == nullptr; });
     if (!find_stack(service_stack_id_)) {
         service_stack_id_.clear();
     }
@@ -353,20 +351,18 @@ void Session::lift_preview_blank(std::string_view stack_id)
     }
 }
 
-void Session::show_service_row(const std::string& stack_id, int index, bool selected)
+void Session::show_service_row(Stack& stack, const model::ServiceItem& item, bool selected)
 {
-    service_rows_.insert_or_assign(stack_id, index);
+    stack.service_item = item.item_id;
     if (selected) {
-        service_stack_id_ = stack_id;
+        service_stack_id_ = stack.id();
     }
 }
 
-void Session::drop_service_row(std::string_view stack_id)
+void Session::drop_service_row(Stack& stack)
 {
-    if (const auto it = service_rows_.find(stack_id); it != service_rows_.end()) {
-        service_rows_.erase(it);
-    }
-    if (service_stack_id_ == stack_id) {
+    stack.service_item.reset();
+    if (service_stack_id_ == stack.id()) {
         service_stack_id_.clear();
     }
 }
@@ -386,7 +382,7 @@ Slot Session::send_library(std::string_view item_type, std::string stack_id, Lan
     if (side == StackSide::Preview) {
         lift_preview_blank(stack.id());
     } else {
-        drop_service_row(stack.id());
+        drop_service_row(stack);
     }
     return {stack.id(), side};
 }
@@ -440,7 +436,7 @@ std::optional<Slot> Session::select_service_item(int index, bool focus_target, L
         return std::nullopt;
     }
     const auto& item = service_items_[static_cast<std::size_t>(index)];
-    return land_service_item(index, stack_or_focused(planned_stack_of(item)), focus_target, land, actions);
+    return land_service_item(item, stack_or_focused(planned_stack_of(item)), focus_target, land, actions);
 }
 
 std::optional<Slot> Session::send_service_item_to(int index, std::string_view stack_id, Land land)
@@ -449,13 +445,13 @@ std::optional<Slot> Session::send_service_item_to(int index, std::string_view st
     if (stack == nullptr || index < 0 || index >= static_cast<int>(service_items_.size())) {
         return std::nullopt;
     }
-    return land_service_item(index, *stack, true, land, Actions::Run);
+    return land_service_item(service_items_[static_cast<std::size_t>(index)], *stack, true, land,
+                             Actions::Run);
 }
 
-std::optional<Slot> Session::land_service_item(int index, Stack& stack, bool focus_target, Land land,
-                                              Actions actions)
+std::optional<Slot> Session::land_service_item(const model::ServiceItem& item, Stack& stack,
+                                              bool focus_target, Land land, Actions actions)
 {
-    const auto& item = service_items_[static_cast<std::size_t>(index)];
     const auto side = landing_side(stack, land);
     auto& landed = landed_on(stack, side);
     landed.apply_live_from_service_item(item, build_context());
@@ -473,10 +469,10 @@ std::optional<Slot> Session::land_service_item(int index, Stack& stack, bool foc
         // Sent off its plan, once: the row alone, and the rundown keeps its
         // place, as it does for a library send. The stack keeps no row of
         // the service, so nothing steps on from it there.
-        drop_service_row(stack.id());
+        drop_service_row(stack);
         return Slot{stack.id(), side};
     }
-    show_service_row(stack.id(), index, true);
+    show_service_row(stack, item, true);
     if (actions == Actions::Run) {
         (void)run_actions(item, stack.id(), land);
     }
@@ -500,26 +496,14 @@ bool Session::patch_service_item_data(std::int64_t item_id, nlohmann::json data)
 
 void Session::replace_service_items(std::vector<model::ServiceItem> items)
 {
-    // Each stack's row is its item, wherever that now stands.
-    std::map<std::string, std::optional<std::int64_t>, std::less<>> shown;
-    for (const auto& [stack_id, index] : service_rows_) {
-        shown.emplace(stack_id, service_items_.at(static_cast<std::size_t>(index)).item_id);
-    }
     if (items != service_items_) {
         ++service_items_revision_;
     }
     service_items_ = std::move(items);
-    service_rows_.clear();
-    for (const auto& [stack_id, item_id] : shown) {
-        if (!item_id) {
-            continue;
+    for (auto& stack : stacks_) {
+        if (stack.service_item && find_service_item(*stack.service_item) == nullptr) {
+            drop_service_row(stack);
         }
-        if (const int row = service_row_of(*item_id); row >= 0) {
-            service_rows_.emplace(stack_id, row);
-        }
-    }
-    if (!service_rows_.contains(service_stack_id_)) {
-        service_stack_id_.clear();
     }
 }
 
@@ -613,12 +597,12 @@ bool Session::transition(std::string_view stack_id, std::optional<model::Transit
     // Where it plans to play is asked now, at the take: a row whose stack
     // is changed while it waits cued is taken by its plan as it then is.
     if (item != nullptr && planned_stack_of(*item) == stack->id()) {
-        show_service_row(stack->id(), static_cast<int>(item - service_items_.data()), true);
+        show_service_row(*stack, *item, true);
         (void)run_actions(*item, stack->id(), Land::Live);
     } else {
         // Content, or a row sent here off its plan (send_service_item_to),
         // which goes alone and leaves the rundown where it was.
-        drop_service_row(stack->id());
+        drop_service_row(*stack);
     }
     return true;
 }
@@ -637,7 +621,7 @@ bool Session::clear_stack(std::string_view id)
         it->second = StackDisplay{};
         it->second.preview_blank = cued_blank;
     }
-    drop_service_row(stack->id());
+    drop_service_row(*stack);
     refocus_if_emptied(*stack);
     return true;
 }
@@ -653,10 +637,11 @@ void Session::refocus_if_emptied(const Stack& stack)
 
 void Session::clear_all_stacks()
 {
-    service_rows_.clear();
-    service_stack_id_.clear();
     const auto ctx = build_context();
     for_every_side([&](StackRuntime& st) { st.clear(ctx); });
+    for (auto& stack : stacks_) {
+        drop_service_row(stack);
+    }
     stack_display_.clear();
 }
 
@@ -667,8 +652,8 @@ int Session::service_item_index() const
 
 int Session::service_item_index_on(std::string_view stack_id) const
 {
-    const auto it = service_rows_.find(stack_id);
-    return it != service_rows_.end() ? it->second : -1;
+    const auto* stack = find_stack(stack_id);
+    return stack != nullptr && stack->service_item ? service_row_of(*stack->service_item) : -1;
 }
 
 bool Session::has_build() const noexcept
