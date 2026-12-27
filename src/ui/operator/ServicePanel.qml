@@ -245,13 +245,11 @@ Rectangle {
     }
 
     // Library -> service drag-to-add.
-    property bool libAddDragActive: false
     property var libAddPayload: null
+    readonly property bool libAddDragActive: root.libAddPayload !== null
     property string libAddLabel: ""
     property real libAddGrabX: 16
     property real libAddGrabY: 16
-    /// This drag has asked the window to open the panel (requestServiceDrop).
-    property bool libAddServiceAsked: false
     /// The stack whose tab a dragged row (Library or rundown) is over; "" for none.
     property string stackDropId: ""
     readonly property string stackDropName:
@@ -259,20 +257,17 @@ Rectangle {
     /// Some stack has a tab a row could be dropped on.
     readonly property bool stackTabsShown: root.show.stacks.occupied.length > 0
 
-    /// Begin a Library drag of ``payload``, unless it can land nowhere: not
-    /// in an open rundown, nor on a stack's tab. ``toService``: it is headed
-    /// for the service, so a collapsed panel opens for it; false for one that
-    /// begins over a stack's tab.
+    /// Begin a Library drag of ``payload`` if it can land: in the open
+    /// rundown, or on a stack's tab. A collapsed panel opens for it, unless
+    /// ``toService`` is false: it begins over a stack's tab.
     function beginLibAddDrag(payload, label, grabX, grabY, toService = true) {
         if (!payload)
             return false
         if (!root.serviceOpen && !(root.stackTabsShown && root.stackSendable(payload)))
             return false
-        root.libAddServiceAsked = false
-        if (toService)
-            root.requestServiceDrop()
+        if (root.serviceOpen && toService)
+            root.dropIncoming()
         root.stackDropId = ""
-        root.libAddDragActive = true
         root.libAddPayload = payload
         root.libAddLabel = label || (root.scheduleShown ? qsTr("Add to schedule")
                                                         : qsTr("Add to service"))
@@ -299,15 +294,6 @@ Rectangle {
         itemList.forceLayout()
         const cy = mapItem.mapToItem(itemList.contentItem, mx, my).y
         return Reorder.slotInView(itemList, cy)
-    }
-
-    /// The drag is headed for the service: the window opens the panel if it
-    /// is collapsed, once a drag.
-    function requestServiceDrop() {
-        if (!root.serviceOpen || root.libAddServiceAsked)
-            return
-        root.libAddServiceAsked = true
-        root.dropIncoming()
     }
 
     /// The stack whose tab is under ``mx``, ``my`` of ``mapItem``; "" for none.
@@ -354,7 +340,6 @@ Rectangle {
     }
 
     function cancelLibAddDrag() {
-        root.libAddDragActive = false
         root.libAddPayload = null
         root.libAddLabel = ""
         root.endStackDrop()
