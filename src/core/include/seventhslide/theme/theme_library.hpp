@@ -159,10 +159,11 @@ inline constexpr std::string_view k_theme_bg_url_prefix = "/static/theme_backgro
                                                         std::string_view slot,
                                                         std::string_view filename);
 
-/// Delete the files ``theme`` owns that its style no longer names: copies a
-/// draft made and did not keep, or what a saved change replaced. Only
-/// ``slot``'s, when it is given.
-void prune_unused_theme_assets(const model::ThemeEntry& theme,
+/// Delete the files ``theme_id`` owns that no theme of ``oc`` names: copies a
+/// draft made and did not keep, what a saved change replaced, or a deleted
+/// theme's. Only ``slot``'s, when it is given.
+void prune_unused_theme_assets(const model::OutputConfig& oc,
+                               std::string_view theme_id,
                                const std::filesystem::path& media_dir,
                                std::string_view slot = {});
 

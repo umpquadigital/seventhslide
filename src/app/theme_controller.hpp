@@ -183,7 +183,7 @@ public:
                         const QString& slot,
                         const QString& local_path,
                         bool draft = false);
-    /// Delete the background files the saved theme owns but does not use.
+    /// Delete the background files the saved theme owns that no theme uses.
     void prune_assets(const QString& output_name, const QString& theme_id);
     /// No one wants draft upload ``request_id`` any more (its editor closed,
     /// or a later pick replaced it): its copy is thrown away, not put in place.
