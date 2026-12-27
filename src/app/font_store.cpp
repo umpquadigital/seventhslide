@@ -125,31 +125,29 @@ void FontStore::discard(const Checked& checked)
 
 FontStore::Added FontStore::add_checked(const Checked& checked, bool keep_occupied)
 {
-    Added added;
     if (!checked.error.empty()) {
-        added.error = checked.error;
-        return added;
+        return {.error = checked.error};
     }
+    Added added;
     try {
         std::set<std::string> gone;
         std::set<std::string> left_out;
-        std::size_t already = 0;
-        std::vector<db::LibraryFont> faces;
         db::Transaction tx(db_);
         for (const auto& row : checked.rows) {
+            const bool had = fonts_.get(row.filename).has_value();
             // Another face of the family in this one's slot.
             const auto same_slot = [&row](const db::LibraryFont& other) {
                 return other.filename != row.filename && other.bold == row.bold
                        && other.italic == row.italic;
             };
-            if (keep_occupied && !fonts_.get(row.filename)
+            if (keep_occupied && !had
                 && std::ranges::any_of(fonts_.list_family(row.family), same_slot)) {
                 added.kept.push_back(row.display_name);
                 left_out.insert(row.filename);
                 continue;
             }
-            faces.push_back(row);
-            already += fonts_.get(row.filename) ? 1 : 0;
+            added.faces.push_back(row);
+            added.already += had ? 1 : 0;
             for (const auto& other : fonts_.list_family(row.family)) {
                 if (same_slot(other)) {
                     fonts_.remove(other.filename);
@@ -170,12 +168,10 @@ FontStore::Added FontStore::add_checked(const Checked& checked, bool keep_occupi
             }
         }
         added.replaced = gone.size();
-        added.already = already;
-        added.faces = std::move(faces);
     } catch (const std::exception& ex) {
         // Only what this wrote goes: the rest is the library's.
         discard(checked);
-        added.error = report_entry_error("adding a font", ex).toStdString();
+        return {.error = report_entry_error("adding a font", ex).toStdString()};
     }
     return added;
 }
