@@ -23,7 +23,7 @@ Rectangle {
     property bool horizontal: false
     /// A press in the panel: the window ends a search being typed elsewhere.
     signal interacted()
-    signal outputSettingsRequested(string name)
+    signal outputSettingsRequested(string id)
     /// The new order was not saved: why.
     signal failed(string message)
 
@@ -277,7 +277,7 @@ Rectangle {
                             PreviewCtrlBtn {
                                 hint: qsTr("Output settings")
                                 icon: "settings"
-                                onClicked: root.outputSettingsRequested(cardShell.name)
+                                onClicked: root.outputSettingsRequested(cardShell.outputId)
                             }
                         }
                     }

@@ -7,9 +7,6 @@ import "../js/ThemeMap.js" as ThemeMap
 // ThemeSlots show, and the round trip through the theme picker that changes
 // a slot. ThemeMap.js holds the map rules; which slots there are is the
 // C++'s (ThemeController.pickSlots), for the map's ``scope``.
-//
-// The map is keyed by output id; theme libraries and thumbnails are looked up
-// by output name.
 QtObject {
     id: editor
 
@@ -65,43 +62,43 @@ QtObject {
 
     /// The theme ``outputId``'s slot takes through its inherit choice
     /// ``themeId``, where the editor knows it; "" otherwise.
-    function inheritedId(outputId, outputName, category, field, themeId) {
+    function inheritedId(outputId, category, field, themeId) {
         const choice = editor.inheritChoice(themeId)
         // libraryRevision is read as a value, so a new default is followed.
         if (choice && choice.outputDefault && editor.show
                 && editor.show.themes.libraryRevision >= 0) {
-            const defaults = editor.show.themes.categoryDefaults(outputName) || {}
+            const defaults = editor.show.themes.categoryDefaults(outputId) || {}
             return String((defaults[category] || {})[field] || "")
         }
         return choice && choice.previous
                ? ThemeMap.themeId(editor.previousMap, outputId, category, field) : ""
     }
 
-    /// Theme ``themeId`` in ``outputName``'s ``kind`` library, or null when
+    /// Theme ``themeId`` in ``outputId``'s ``kind`` library, or null when
     /// there is none by that id.
-    function themeRow(outputName, kind, themeId) {
+    function themeRow(outputId, kind, themeId) {
         const id = String(themeId || "")
         // libraryRevision is read so that a theme renamed, replaced or deleted
         // is followed.
         if (!id.length || !editor.show || editor.show.themes.libraryRevision < 0)
             return null
-        const row = editor.show.themes.themeRow(outputName, kind, id)
+        const row = editor.show.themes.themeRow(outputId, kind, id)
         return row && row.id !== undefined ? row : null
     }
 
-    function thumbUrl(outputName, kind, themeId) {
+    function thumbUrl(outputId, kind, themeId) {
         if (!editor.show)
             return ""
-        return editor.show.themes.themeThumbUrl(outputName, kind, themeId,
+        return editor.show.themes.themeThumbUrl(outputId, kind, themeId,
                                                 editor.show.themes.libraryRevision)
     }
 
     /// Open the picker for one of ``outputId``'s slots (a ``slotGroups`` slot).
-    function openPicker(outputId, outputName, slot) {
+    function openPicker(outputId, slot) {
         editor._pickerOutputId = outputId
         editor._pickerSlot = slot
         editor.picker.inheritTiles = editor.inheritChoices
-        editor.picker.openFor(outputName, slot.kind,
+        editor.picker.openFor(outputId, slot.kind,
                               editor.themeId(outputId, slot.category, slot.field))
     }
 

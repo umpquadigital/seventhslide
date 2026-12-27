@@ -18,12 +18,12 @@ Item {
     id: view
 
     required property ShowConsole show
-    /// ``show.themes.list(outputName, kind)``, by name, their tags tidied.
+    /// ``show.themes.list(outputId, kind)``, by name, their tags tidied.
     property var themes: []
-    /// ``show.themes.categoryDefaults(outputName)``: marks the defaults a
+    /// ``show.themes.categoryDefaults(outputId)``: marks the defaults a
     /// card holds (``defaultSlots``) on it.
     property var defaults: ({})
-    property string outputName: ""
+    property string outputId: ""
     property string kind: "song" // one of show.themes.kinds
     property string selectedId: ""
     property bool editable: false
@@ -58,8 +58,8 @@ Item {
     /// again with the themes, which reload when the output is edited.
     readonly property real canvasAspect: {
         const reload = view.themes
-        const s = view.show && view.outputName
-                  ? view.show.outputSettings.getOutputSettings(view.outputName) : null
+        const s = view.show && view.outputId
+                  ? view.show.outputSettings.getOutputSettings(view.outputId) : null
         return s && s.canvasWidth > 0 && s.canvasHeight > 0 ? s.canvasWidth / s.canvasHeight : 16 / 9
     }
 
@@ -129,7 +129,7 @@ Item {
     function thumbUrl(themeId) {
         if (!view.show)
             return ""
-        return view.show.themes.galleryThumbUrl(view.outputName, view.kind, themeId,
+        return view.show.themes.galleryThumbUrl(view.outputId, view.kind, themeId,
                                                 view.show.themes.libraryRevision)
     }
 

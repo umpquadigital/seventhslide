@@ -695,7 +695,7 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
                  {{QStringLiteral("background_image"),
                    QString::fromStdString("/static/theme_backgrounds/" + picture)},
                   {QStringLiteral("background_type"), QStringLiteral("image")}});
-    REQUIRE(themes->setDefault(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("bg"), bg).isEmpty());
+    REQUIRE(themes->setDefault(first_output_id(facade), QStringLiteral("song"), QStringLiteral("bg"), bg).isEmpty());
     media->set_arrivals({{"theme_backgrounds/" + picture, {FileArrival::State::Queued, 0, 0}}});
     facade.library_show().live()->play_song(demo_song());
     REQUIRE(QTest::qWaitFor([&] { return coming() == QStringList{QString::fromStdString(picture)}; }, 2000));

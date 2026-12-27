@@ -95,6 +95,7 @@ using seventhslide::remote::Section;
 using seventhslide::model::Song;
 using seventhslide::test::demo_song;
 using seventhslide::test::make_output;
+using seventhslide::test::output_id;
 using seventhslide::test::placed;
 using seventhslide::test::record_uid;
 using seventhslide::test::save_page;
@@ -416,7 +417,9 @@ TEST_CASE("Bridge: an output switched off is left out of every section", "[app][
     REQUIRE(fx.bridge.section(Section::Outputs)["list"].size() == 2);
     REQUIRE(keys_of(fx.bridge.program()["slides"]) == both);
 
-    REQUIRE(fx.facade.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
+    REQUIRE(fx.facade.library_show().outputSettings()
+                ->setOutputOn(output_id(fx.facade, QStringLiteral("Stage")), false)
+                .isEmpty());
     const nlohmann::json list = fx.bridge.section(Section::Outputs)["list"];
     REQUIRE(list.size() == 1);
     CHECK(list[0]["id"] == "out-Main");
@@ -427,6 +430,18 @@ TEST_CASE("Bridge: an output switched off is left out of every section", "[app][
     CHECK(keys_of(fx.bridge.section(Section::Mixer)["outputs"]) == one);
     CHECK(fx.bridge.refused(Command::OutputMute, {{"output", "out-Stage"}})
           == SessionRemoteBridge::tr("That output is switched off."));
+}
+
+TEST_CASE("Bridge: of two outputs with one name, the one asked for is switched", "[app][remote][bridge]")
+{
+    LiveFixture fx;
+    auto other = make_output("Main");
+    other.id = "out-other";
+    fx.facade.set_outputs({make_output("Main"), other});
+    const auto& session = fx.facade.library_show().session();
+    REQUIRE(fx.bridge.run(Command::OutputSetOn, {{"output", "out-other"}, {"on", false}}));
+    CHECK(session.output_is_on("out-Main"));
+    CHECK_FALSE(session.output_is_on("out-other"));
 }
 
 TEST_CASE("Bridge: an output's blank and freeze toggle, or go where they are asked to",

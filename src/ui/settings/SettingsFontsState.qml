@@ -25,8 +25,8 @@ QtObject {
     /// The operator wants to pick files to add; pass them to addFiles.
     signal addAsked()
     signal resultsShown(var results, string note)
-    /// Output ``name``'s settings, to open over Settings.
-    signal outputAsked(string name)
+    /// Output ``id``'s settings, to open over Settings.
+    signal outputAsked(string id)
     /// Library song ``id``, or with ``item`` the song of service row ``id``, to
     /// open in the song editor over Settings.
     signal songAsked(int id, bool item)
@@ -126,14 +126,14 @@ QtObject {
         state.reported("")
         switch (String(use.kind)) {
         case "theme":
-            state.session.slideEdit.openTheme(state.session.libraryShow.themes, String(use.within),
+            state.session.slideEdit.openTheme(state.session.libraryShow.themes, String(use.outputId),
                                               String(use.type), String(use.id))
             break
         case "freeform":
             state.session.slideEdit.openFreeform(Number(use.id))
             break
         case "output":
-            state.outputAsked(String(use.name))
+            state.outputAsked(String(use.id))
             break
         case "song":
             state.songAsked(Number(use.id), false)

@@ -267,17 +267,25 @@ TEST_CASE("With a program open, each window edits the show it was opened on, and
     OperatorUi ui(facade);
     QTest::qWait(50);
     auto* content = ui.window()->contentItem();
-    const auto name = QString::fromStdString(facade.library_show().session().primary_output()->name);
     const auto shown_by = [](QObject* editor) { return editor->property("show").value<seventhslide::app::ShowConsole*>(); };
 
     // What the Fonts page names is the library's, whatever show is shown.
     QObject* settings = ui.open_settings("fonts");
     QObject* fonts = need_qml_object(settings, "SettingsFontsState");
+    const auto main = seventhslide::test::first_output_id(facade);
     call(fonts, "openUse", QVariantMap{{QStringLiteral("kind"), QStringLiteral("output")},
-                                       {QStringLiteral("name"), name}});
+                                       {QStringLiteral("id"), main}});
     QObject* output = ui.find_component("OutputEditDialog");
     CHECK(output->property("open").toBool());
     CHECK(shown_by(output) == &facade.library_show());
+    const auto theme = facade.library_show().themes()->list(main, QStringLiteral("song")).front().toMap();
+    call(fonts, "openUse", QVariantMap{{QStringLiteral("kind"), QStringLiteral("theme")},
+                                       {QStringLiteral("type"), QStringLiteral("song")},
+                                       {QStringLiteral("id"), theme.value(QStringLiteral("id"))},
+                                       {QStringLiteral("outputId"), main}});
+    CHECK(facade.slideEdit()->active());
+    CHECK(facade.designedShow() == &facade.library_show());
+    facade.slideEdit()->cancel();
 
     // The program closes: the library's output is edited on, and Settings
     // keeps what is typed in it.
@@ -325,10 +333,9 @@ TEST_CASE("The theme designer draws the draft of the show it edits", "[ui][signa
         facade.programs()->createProgram(QStringLiteral("Lobby")).value(QStringLiteral("id")).toLongLong();
     REQUIRE(facade.openProgram(program).isEmpty());
     auto& show = facade.shown_show();
-    const auto output = QString::fromStdString(show.session().outputs().front().name);
-    const auto theme = show.themes()->create(output, QStringLiteral("song"), QStringLiteral("Welcome"))
-                           .value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(theme.isEmpty());
+    const auto output = seventhslide::test::first_output_id(show);
+    const auto theme =
+        seventhslide::test::make_theme(*show.themes(), QStringLiteral("song"), QStringLiteral("Welcome"));
     OperatorUi ui(facade);
     QTest::qWait(50);
     REQUIRE(facade.slideEdit()->openTheme(show.themes(), output, QStringLiteral("song"), theme));

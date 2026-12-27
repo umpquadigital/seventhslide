@@ -16,8 +16,8 @@ WellPane {
         change => Number(change.orderIndex) === listPane.dialog.selectedThemePlace)
     /// The screen the pictures show: the first.
     readonly property var outputs: listPane.dialog.show ? listPane.dialog.show.outputs : null
-    readonly property string outputName: listPane.outputs && listPane.outputs.names.length
-                                         ? String(listPane.outputs.names[0]) : ""
+    readonly property string outputId: listPane.outputs && listPane.outputs.ids.length
+                                       ? String(listPane.outputs.ids[0]) : ""
 
     /// The picture of each change's look on that screen, in play order. The
     /// theme priority and the service's picks cannot change while the editor is
@@ -25,9 +25,9 @@ WellPane {
     readonly property var looks: {
         const themes = listPane.dialog.show ? listPane.dialog.show.themes : null
         // libraryRevision is read so an edited, renamed or deleted theme repaints.
-        if (!themes || themes.libraryRevision < 0 || !listPane.outputName.length)
+        if (!themes || themes.libraryRevision < 0 || !listPane.outputId.length)
             return []
-        return themes.songChangeLooks(listPane.outputName, listPane.dialog.chipMaps,
+        return themes.songChangeLooks(listPane.outputId, listPane.dialog.chipMaps,
                                       listPane.dialog.orderChips)
     }
 

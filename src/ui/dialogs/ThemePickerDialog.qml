@@ -12,7 +12,7 @@ ModalWindow {
     /// The show whose outputs' themes it shows.
     required property ShowConsole show
 
-    property string outputName: ""
+    property string outputId: ""
     property string kind: "song" // one of show.themes.kinds
     property string selectedId: ""
     /// The gallery's ``inheritTiles`` (ThemeGalleryView).
@@ -22,13 +22,13 @@ ModalWindow {
 
     signal accepted(string themeId)
 
-    function openFor(output, themeKind, currentId) {
-        root.outputName = String(output || "")
+    function openFor(outputId, themeKind, currentId) {
+        root.outputId = String(outputId || "")
         root.kind = String(themeKind || "")
         root.selectedId = String(currentId || "")
         gallery.reset()
         gallery.defaultsOnly = false
-        root.defaults = root.outputName.length ? root.show.themes.categoryDefaults(root.outputName) : ({})
+        root.defaults = root.outputId.length ? root.show.themes.categoryDefaults(root.outputId) : ({})
         root.galleryRevision += 1
         root.open = true
     }
@@ -51,7 +51,7 @@ ModalWindow {
     readonly property var themes: (
         root.show.themes.libraryRevision,
         root.galleryRevision,
-        root.outputName.length ? root.show.themes.list(root.outputName, root.kind) : []
+        root.outputId.length ? root.show.themes.list(root.outputId, root.kind) : []
     )
 
     readonly property string resolvedTitle: {
@@ -87,7 +87,7 @@ ModalWindow {
             show: root.show
             themes: root.themes
             defaults: root.defaults
-            outputName: root.outputName
+            outputId: root.outputId
             kind: root.kind
             selectedId: root.selectedId
             inheritTiles: root.inheritTiles

@@ -130,6 +130,18 @@ TEST_CASE("renaming an output keeps its id", "[model][outputs]")
     REQUIRE(add_output(outs, "Stage").name == "Stage 2");
 }
 
+TEST_CASE("An output edited under the name it had keeps it, though another has it too", "[model][outputs]")
+{
+    std::vector<OutputConfig> outs;
+    add_output(outs, "Main");
+    add_output(outs, "Side");
+    outs[1].name = "Main";
+    auto edited = outs[1];
+    edited.icon = "projector";
+    REQUIRE(update_output_settings(outs, 1, edited).empty());
+    CHECK(output_names(outs) == std::vector<std::string>{"Main", "Main"});
+}
+
 TEST_CASE("a rejected output reorder leaves the list untouched", "[model][outputs]")
 {
     std::vector<OutputConfig> outs;

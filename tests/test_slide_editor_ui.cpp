@@ -54,6 +54,7 @@ using Catch::Matchers::WithinAbs;
 namespace canvas = seventhslide::canvas;
 using seventhslide::test::activate;
 using seventhslide::test::call;
+using seventhslide::test::first_output_id;
 using seventhslide::test::insert_song;
 using seventhslide::test::is_qml_type;
 using seventhslide::test::made_row;
@@ -263,9 +264,9 @@ struct EditorWindow {
     /// named.
     void open_theme(const char* kind, const char* box = nullptr)
     {
-        const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QString::fromLatin1(kind));
+        const auto themes = facade.library_show().themes()->list(first_output_id(facade), QString::fromLatin1(kind));
         REQUIRE(!themes.isEmpty());
-        REQUIRE(edit()->openTheme(nullptr, QStringLiteral("Main"), QString::fromLatin1(kind),
+        REQUIRE(edit()->openTheme(nullptr, first_output_id(facade), QString::fromLatin1(kind),
                                   themes.front().toMap().value(QStringLiteral("id")).toString()));
         REQUIRE(dialog->property("visible").toBool());
         if (box != nullptr) {
@@ -1343,8 +1344,8 @@ TEST_CASE("A lyrics or passage box's slides break to fit, by count or as another
     auto* outputs = w.facade.library_show().outputSettings();
     QStringList ids;
     for (const auto& name : {QStringLiteral("Stage"), QStringLiteral("Band")}) {
-        REQUIRE(outputs->createOutput(name).contains(QStringLiteral("name")));
-        ids.push_back(outputs->getOutputSettings(name).value(QStringLiteral("id")).toString());
+        ids.push_back(outputs->createOutput(name).value(QStringLiteral("id")).toString());
+        REQUIRE_FALSE(ids.back().isEmpty());
     }
     CHECK(choices("sideSongBreaks") == QStringList{fit, fixed, output});
 
@@ -3279,7 +3280,7 @@ TEST_CASE("A tag typed and not yet added is saved with its theme", "[ui][slide-e
     REQUIRE(save->isEnabled());
     w.press("slideEditorSave");
     REQUIRE_FALSE(w.dialog->property("visible").toBool());
-    const auto themes = w.facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
+    const auto themes = w.facade.library_show().themes()->list(first_output_id(w.facade), QStringLiteral("song"));
     CHECK(themes.front().toMap().value(QStringLiteral("tags")).toStringList().contains(QStringLiteral("hymn")));
 }
 

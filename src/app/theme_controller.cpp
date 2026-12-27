@@ -128,23 +128,23 @@ constexpr qsizetype k_cache_bytes = qsizetype{48} * 1024 * 1024;
 /// other sizes, do not push them out at once.
 constexpr qsizetype k_warm_bytes = k_cache_bytes * 3 / 4;
 /// A theme's thumb as ``prepare_preview`` names it.
-[[nodiscard]] QString thumb_id(const QString& output_name, const QString& kind,
+[[nodiscard]] QString thumb_id(const QString& output_id, const QString& kind,
                                const QString& theme_id)
 {
     const auto encoded = [](const QString& text) {
         return QString::fromUtf8(QUrl::toPercentEncoding(text));
     };
-    return QStringLiteral("theme/") + encoded(output_name) + QLatin1Char('/') + encoded(kind)
+    return QStringLiteral("theme/") + encoded(output_id) + QLatin1Char('/') + encoded(kind)
            + QLatin1Char('/') + encoded(theme_id);
 }
 
 /// What a picture is cached under in memory: ``shown`` (a theme's id, or a
 /// look's words) of ``kind``, on an output of ``canvas``, at ``size``.
-[[nodiscard]] QString thumb_key(const QString& output_name, const QString& kind,
+[[nodiscard]] QString thumb_key(const QString& output_id, const QString& kind,
                                 const QString& shown, const geom::CanvasSize& canvas,
                                 const QSize& size)
 {
-    return sized_key(output_name + QLatin1Char('\n') + kind + QLatin1Char('\n') + shown
+    return sized_key(output_id + QLatin1Char('\n') + kind + QLatin1Char('\n') + shown
                          + QLatin1Char('\n') + QString::number(canvas.width) + QLatin1Char('x')
                          + QString::number(canvas.height),
                      size);
@@ -196,14 +196,14 @@ ThemeController::~ThemeController()
     preview_cache_->clear();
 }
 
-const model::OutputConfig* ThemeController::find_output(const QString& name) const
+const model::OutputConfig* ThemeController::find_output(const QString& id) const
 {
-    return model::find_output_by_name(session_.outputs(), name.toStdString());
+    return model::find_output_by_id(session_.outputs(), id.toStdString());
 }
 
-model::OutputConfig* ThemeController::find_output_mutable(const QString& name)
+model::OutputConfig* ThemeController::find_output_mutable(const QString& id)
 {
-    return model::find_output_by_name(session_.outputs(), name.toStdString());
+    return model::find_output_by_id(session_.outputs(), id.toStdString());
 }
 
 QString ThemeController::save_or_put_back(model::OutputConfig& oc, model::OutputConfig before)
@@ -248,16 +248,16 @@ void ThemeController::start_warming()
         return;
     }
     for (const auto& oc : session_.outputs()) {
-        const auto name = QString::fromStdString(oc.name);
+        const auto output_id = QString::fromStdString(oc.id);
         const QSize size = gallery_size_of(oc);
         for (const auto kind : theme::k_theme_kinds) {
             const auto kind_name = QString::fromUtf8(theme::to_string(kind));
             // In the order a gallery shows them.
-            const auto themes = list(name, kind_name);
+            const auto themes = list(output_id, kind_name);
             for (qsizetype i = 0; i < themes.size(); ++i) {
                 const auto id = themes.at(i).toMap().value(QStringLiteral("id")).toString();
                 warm_queue_.push_back(
-                    {.id = thumb_id(name, kind_name, id), .size = size, .place = i});
+                    {.id = thumb_id(output_id, kind_name, id), .size = size, .place = i});
             }
         }
     }
@@ -297,10 +297,10 @@ void ThemeController::warm_next()
     }
 }
 
-QVariantList ThemeController::list(const QString& output_name, const QString& kind) const
+QVariantList ThemeController::list(const QString& output_id, const QString& kind) const
 {
     QVariantList out;
-    const auto* oc = find_output(output_name);
+    const auto* oc = find_output(output_id);
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
     if (oc == nullptr || !parsed) {
         return out;
@@ -314,19 +314,19 @@ QVariantList ThemeController::list(const QString& output_name, const QString& ki
     return out;
 }
 
-QVariantMap ThemeController::themeRow(const QString& output_name,
+QVariantMap ThemeController::themeRow(const QString& output_id,
                                       const QString& kind,
                                       const QString& theme_id) const
 {
-    const auto* t = theme_entry(output_name, kind, theme_id);
+    const auto* t = theme_entry(output_id, kind, theme_id);
     return t != nullptr ? theme_entry_to_map(*t, WithStyle::No) : QVariantMap();
 }
 
-const model::ThemeEntry* ThemeController::theme_entry(const QString& output_name,
+const model::ThemeEntry* ThemeController::theme_entry(const QString& output_id,
                                                       const QString& kind,
                                                       const QString& theme_id) const
 {
-    const auto* oc = find_output(output_name);
+    const auto* oc = find_output(output_id);
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
     if (oc == nullptr || !parsed) {
         return nullptr;
@@ -334,17 +334,17 @@ const model::ThemeEntry* ThemeController::theme_entry(const QString& output_name
     return theme::find_theme(*oc, *parsed, theme_id.toStdString());
 }
 
-QVariantMap ThemeController::theme_map(const QString& output_name,
+QVariantMap ThemeController::theme_map(const QString& output_id,
                                        const QString& kind,
                                        const QString& theme_id) const
 {
-    const auto* t = theme_entry(output_name, kind, theme_id);
+    const auto* t = theme_entry(output_id, kind, theme_id);
     return t != nullptr ? theme_entry_to_map(*t) : QVariantMap();
 }
 
-QVariantMap ThemeController::categoryDefaults(const QString& output_name)
+QVariantMap ThemeController::categoryDefaults(const QString& output_id)
 {
-    const auto* oc = find_output(output_name);
+    const auto* oc = find_output(output_id);
     if (oc == nullptr) {
         return {};
     }
@@ -352,14 +352,14 @@ QVariantMap ThemeController::categoryDefaults(const QString& output_name)
     return v.toMap();
 }
 
-QVariantMap ThemeController::create(const QString& output_name,
+QVariantMap ThemeController::create(const QString& output_id,
                                        const QString& kind,
                                        const QString& name,
                                        const QVariantMap& style,
                                        const QString& tags,
                                        const QString& duplicate_from_id)
 try {
-    auto* oc = find_output_mutable(output_name);
+    auto* oc = find_output_mutable(output_id);
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
     if (oc == nullptr || !parsed) {
         return {{QStringLiteral("error"),
@@ -397,20 +397,20 @@ try {
     }
     emit outputsEdited();
     library_changed();
-    copy_shared_assets(output_name, result.theme.id, copies);
+    copy_shared_assets(output_id, result.theme.id, copies);
     return theme_entry_to_map(result.theme);
 } catch (const std::exception& ex) {
     return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
 }
 
-QString ThemeController::update_theme(const QString& output_name,
+QString ThemeController::update_theme(const QString& output_id,
                                       const QString& kind,
                                       const QString& theme_id,
                                       const QString& name,
                                       nlohmann::json style,
                                       const QString& tags)
 try {
-    auto* oc = find_output_mutable(output_name);
+    auto* oc = find_output_mutable(output_id);
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
     if (oc == nullptr) {
         return refusal::output_gone();
@@ -458,7 +458,7 @@ try {
     }
     emit outputsEdited();
     library_changed();
-    copy_shared_assets(output_name, id, copies);
+    copy_shared_assets(output_id, id, copies);
     return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
@@ -476,11 +476,11 @@ QString ThemeController::why_still_coming(const model::ThemeEntry& theme,
     return {};
 }
 
-QString ThemeController::remove(const QString& output_name,
+QString ThemeController::remove(const QString& output_id,
                                    const QString& kind,
                                    const QString& theme_id)
 try {
-    auto* oc = find_output_mutable(output_name);
+    auto* oc = find_output_mutable(output_id);
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
     if (oc == nullptr) {
         return refusal::output_gone();
@@ -508,12 +508,12 @@ try {
     return report_entry_error(__func__, ex);
 }
 
-QString ThemeController::setDefault(const QString& output_name,
+QString ThemeController::setDefault(const QString& output_id,
                                        const QString& category,
                                        const QString& field,
                                        const QString& theme_id)
 try {
-    auto* oc = find_output_mutable(output_name);
+    auto* oc = find_output_mutable(output_id);
     if (oc == nullptr) {
         return refusal::output_gone();
     }
@@ -656,7 +656,7 @@ QVariantList ThemeController::defaultSlots(const QString& kind) const
     return out;
 }
 
-qint64 ThemeController::upload_asset(const QString& output_name,
+qint64 ThemeController::upload_asset(const QString& output_id,
                                    const QString& theme_id,
                                    const QString& slot,
                                    const QString& local_path,
@@ -671,7 +671,7 @@ qint64 ThemeController::upload_asset(const QString& output_name,
         return id;
     };
     try {
-        auto* oc = find_output_mutable(output_name);
+        auto* oc = find_output_mutable(output_id);
         if (oc == nullptr) {
             return refuse(refusal::output_gone());
         }
@@ -691,7 +691,7 @@ qint64 ThemeController::upload_asset(const QString& output_name,
                           .files = {{.source = source, .display = source.filename().string()}}};
         asset_copier_.start(
             std::move(batch),
-            [this, output_name, theme_id = theme_id.toStdString(), slot = slot.toStdString(),
+            [this, output_id, theme_id = theme_id.toStdString(), slot = slot.toStdString(),
              draft](ImportBatch done) {
                 if (dropped_drafts_.erase(done.id) > 0) {
                     util::remove_quietly(done.files.front().staged);
@@ -702,7 +702,7 @@ qint64 ThemeController::upload_asset(const QString& output_name,
                 QString error;
                 std::string drafted;
                 try {
-                    error = commit_asset(output_name, theme_id, slot, {}, done,
+                    error = commit_asset(output_id, theme_id, slot, {}, done,
                                          draft ? &drafted : nullptr);
                 } catch (const std::exception& ex) {
                     error = report_entry_error("uploadAsset", ex);
@@ -715,7 +715,7 @@ qint64 ThemeController::upload_asset(const QString& output_name,
     }
 }
 
-void ThemeController::copy_shared_assets(const QString& output_name,
+void ThemeController::copy_shared_assets(const QString& output_id,
                                          const std::string& theme_id,
                                          const std::vector<theme::PendingAssetCopy>& copies)
 {
@@ -727,10 +727,10 @@ void ThemeController::copy_shared_assets(const QString& output_name,
         ImportBatch batch{
             .dir = theme::theme_assets_dir(media_dir),
             .files = {{.source = copy.source, .display = copy.source.filename().string()}}};
-        asset_copier_.start(std::move(batch), [this, output_name, theme_id, copy](ImportBatch done) {
+        asset_copier_.start(std::move(batch), [this, output_id, theme_id, copy](ImportBatch done) {
             // A copy that fails leaves the theme on the shared file, as it was.
             try {
-                (void)commit_asset(output_name, theme_id, copy.slot, copy.url, done);
+                (void)commit_asset(output_id, theme_id, copy.slot, copy.url, done);
             } catch (const std::exception& ex) {
                 emit errorOccurred(report_entry_error("copy_shared_assets", ex));
             }
@@ -738,7 +738,7 @@ void ThemeController::copy_shared_assets(const QString& output_name,
     }
 }
 
-QString ThemeController::commit_asset(const QString& output_name,
+QString ThemeController::commit_asset(const QString& output_id,
                                       const std::string& theme_id,
                                       const std::string& slot,
                                       const std::string& expected_url,
@@ -757,7 +757,7 @@ QString ThemeController::commit_asset(const QString& output_name,
     if (media_dir.empty() || theme::theme_assets_dir(media_dir) != batch.dir) {
         return asset_not_imported(file, import_stopped());
     }
-    auto* oc = find_output_mutable(output_name);
+    auto* oc = find_output_mutable(output_id);
     auto* theme =
         oc != nullptr ? theme::find_theme(*oc, theme::ThemeKind::Bg, theme_id) : nullptr;
     if (theme == nullptr) {
@@ -799,9 +799,9 @@ QString ThemeController::commit_asset(const QString& output_name,
     return {};
 }
 
-void ThemeController::prune_assets(const QString& output_name, const QString& theme_id)
+void ThemeController::prune_assets(const QString& output_id, const QString& theme_id)
 try {
-    const auto* oc = find_output(output_name);
+    const auto* oc = find_output(output_id);
     const auto* theme =
         oc != nullptr ? theme::find_theme(*oc, theme::ThemeKind::Bg, theme_id.toStdString()) : nullptr;
     if (theme != nullptr) {
@@ -816,11 +816,11 @@ void ThemeController::drop_draft_upload(qint64 request_id)
     dropped_drafts_.insert(request_id);
 }
 
-QStringList ThemeController::songChangeLooks(const QString& outputName,
+QStringList ThemeController::songChangeLooks(const QString& outputId,
                                              const QVariantMap& chips,
                                              const QStringList& order) const
 {
-    const auto* oc = find_output(outputName);
+    const auto* oc = find_output(outputId);
     if (oc == nullptr) {
         return {};
     }
@@ -849,46 +849,46 @@ QStringList ThemeController::songChangeLooks(const QString& outputName,
         query.addQueryItem(QStringLiteral("r"), revision);
         query.addQueryItem(QStringLiteral("show"), show_id_);
         out.push_back(QStringLiteral("image://themethumb/look/")
-                      + QString::fromUtf8(QUrl::toPercentEncoding(outputName)) + QLatin1Char('/')
+                      + QString::fromUtf8(QUrl::toPercentEncoding(outputId)) + QLatin1Char('/')
                       + text_kind + QLatin1Char('?') + query.toString(QUrl::FullyEncoded));
     }
     return out;
 }
 
-QString ThemeController::themeThumbUrl(const QString& outputName,
+QString ThemeController::themeThumbUrl(const QString& outputId,
                                        const QString& kind,
                                        const QString& themeId,
                                        int /*revision*/) const
 {
-    if (show_id_.isEmpty() || outputName.isEmpty() || kind.isEmpty() || themeId.isEmpty()) {
+    if (show_id_.isEmpty() || outputId.isEmpty() || kind.isEmpty() || themeId.isEmpty()) {
         return {};
     }
     QUrlQuery query;
     query.addQueryItem(QStringLiteral("r"), QString::number(libraryRevision()));
     query.addQueryItem(QStringLiteral("show"), show_id_);
-    return QStringLiteral("image://themethumb/") + thumb_id(outputName, kind, themeId)
+    return QStringLiteral("image://themethumb/") + thumb_id(outputId, kind, themeId)
            + QLatin1Char('?') + query.toString(QUrl::FullyEncoded);
 }
 
-QString ThemeController::galleryThumbUrl(const QString& outputName,
+QString ThemeController::galleryThumbUrl(const QString& outputId,
                                          const QString& kind,
                                          const QString& themeId,
                                          int /*revision*/) const
 {
-    const auto* oc = find_output(outputName);
+    const auto* oc = find_output(outputId);
     if (oc == nullptr || show_id_.isEmpty() || kind.isEmpty() || themeId.isEmpty()) {
-        return themeThumbUrl(outputName, kind, themeId);
+        return themeThumbUrl(outputId, kind, themeId);
     }
     const QSize size = gallery_size_of(*oc);
     const bool ready = !preview_cache_
-                            ->get(thumb_key(outputName, kind, themeId, model::output_canvas(*oc), size))
+                            ->get(thumb_key(outputId, kind, themeId, model::output_canvas(*oc), size))
                             .isNull();
     QUrlQuery query;
     query.addQueryItem(QStringLiteral("size"), QStringLiteral("%1x%2").arg(size.width()).arg(size.height()));
     query.addQueryItem(QStringLiteral("r"), QString::number(libraryRevision()));
     query.addQueryItem(QStringLiteral("show"), show_id_);
     return (ready ? QStringLiteral("image://themeready/") : QStringLiteral("image://themethumb/"))
-           + thumb_id(outputName, kind, themeId) + QLatin1Char('?') + query.toString(QUrl::FullyEncoded);
+           + thumb_id(outputId, kind, themeId) + QLatin1Char('?') + query.toString(QUrl::FullyEncoded);
 }
 
 QString ThemeController::draftUrl(int /*revision*/, const QString& layer) const
@@ -950,13 +950,13 @@ QVariantMap ThemeController::style_settings(const nlohmann::json& style) const
     };
 }
 
-void ThemeController::update_draft_preview(const QString& output_name,
+void ThemeController::update_draft_preview(const QString& output_id,
                                            const QString& kind,
                                            const QString& context,
                                            nlohmann::json style,
                                            const QString& suppress_id)
 try {
-    const auto* oc = find_output(output_name);
+    const auto* oc = find_output(output_id);
     const geom::CanvasSize canvas = oc != nullptr ? model::output_canvas(*oc) : geom::k_reference_canvas;
     if (!style.is_object()) {
         style = nlohmann::json::object();
@@ -1052,11 +1052,11 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& want
         return {};
     }
 
-    const QString output_name = QUrl::fromPercentEncoding(parts.at(1).toUtf8());
+    const QString output_id = QUrl::fromPercentEncoding(parts.at(1).toUtf8());
     const QString kind = parts.at(2);
     const auto context = draft_context_for(kind);
 
-    const auto* oc = find_output(output_name);
+    const auto* oc = find_output(output_id);
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
     if (oc == nullptr || !parsed || (look && *parsed == theme::ThemeKind::Bg)) {
         return {};
@@ -1094,7 +1094,7 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& want
     const bool checkerboard = !look;
 
     const auto [cw, ch] = model::output_canvas(*oc);
-    const QString cache_key = thumb_key(output_name, kind, shown, model::output_canvas(*oc), want);
+    const QString cache_key = thumb_key(output_id, kind, shown, model::output_canvas(*oc), want);
     if (QImage hit = preview_cache_->get(cache_key); !hit.isNull()) {
         return {.image = std::move(hit)};
     }

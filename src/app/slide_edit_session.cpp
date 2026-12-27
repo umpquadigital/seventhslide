@@ -256,11 +256,11 @@ try {
     return false;
 }
 
-bool SlideEditSession::openTheme(ThemeController* themes, const QString& output_name,
+bool SlideEditSession::openTheme(ThemeController* themes, const QString& output_id,
                                  const QString& kind, const QString& theme_id)
 try {
     auto* in = themes != nullptr ? themes : &library_themes_;
-    const auto* found = in->theme_entry(output_name, kind, theme_id);
+    const auto* found = in->theme_entry(output_id, kind, theme_id);
     if (found == nullptr) {
         return false;
     }
@@ -269,7 +269,7 @@ try {
     edit_in(*in);
     mode_ = kind == QLatin1String("bg") ? SlideEditMode::BackgroundTheme
                                         : SlideEditMode::TextTheme;
-    theme_output_ = output_name;
+    theme_output_ = output_id;
     theme_kind_ = kind;
     theme_id_ = theme_id;
     // A text theme opens on its kind's first context (Song, Bible, Picture);
@@ -307,12 +307,12 @@ QString SlideEditSession::setName(const QString& name)
                                  : theme_editor_.set_name(trimmed.toStdString()));
 }
 
-void SlideEditSession::setOutput(const QString& name)
+void SlideEditSession::setOutput(const QString& output_id)
 {
     if (!freeform_mode()) {
         return;
     }
-    if (const auto* oc = model::find_output_by_name(session_->outputs(), name.toStdString())) {
+    if (const auto* oc = model::find_output_by_id(session_->outputs(), output_id.toStdString())) {
         freeform_.set_output(oc->id);
     }
     document_changed();
@@ -427,13 +427,7 @@ QString SlideEditSession::name() const
 
 geom::CanvasSize SlideEditSession::canvas() const
 {
-    if (freeform_mode()) {
-        return model::output_canvas(session_->outputs(), freeform_.output_id());
-    }
-    const auto* oc =
-        theme_mode() ? model::find_output_by_name(session_->outputs(), theme_output_.toStdString())
-                     : nullptr;
-    return oc != nullptr ? model::output_canvas(*oc) : geom::k_reference_canvas;
+    return model::output_canvas(session_->outputs(), output().toStdString());
 }
 
 int SlideEditSession::canvasWidth() const
@@ -450,7 +444,7 @@ QString SlideEditSession::output() const
 {
     if (freeform_mode()) {
         const auto* oc = model::find_output_by_id(session_->outputs(), freeform_.output_id());
-        return oc != nullptr ? QString::fromStdString(oc->name) : QString();
+        return oc != nullptr ? QString::fromStdString(oc->id) : QString();
     }
     return theme_mode() ? theme_output_ : QString();
 }

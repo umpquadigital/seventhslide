@@ -67,14 +67,14 @@ void for_each_naming(Database& db,
         while (rows.next()) {
             auto document = parse_json_object(rows.value(0).toString());
             const auto output = json::str_or(document, "name");
+            const auto output_id = json::str_or(document, "id");
             for (const auto& list : model::k_output_theme_lists) {
                 for (const auto& theme : json::array_or_empty(document, list.key)) {
-                    give(theme_use(theme, list, output), font_families_named_in(theme));
+                    give(theme_use(theme, list, output, output_id), font_families_named_in(theme));
                 }
                 document.erase(list.key);
             }
-            outputs_named.emplace_back(output_use(output, json::str_or(document, "id")),
-                                       font_families_named_in(document));
+            outputs_named.emplace_back(output_use(output, output_id), font_families_named_in(document));
         }
         for (const auto& [use, families] : outputs_named) {
             give(use, families);
@@ -96,9 +96,10 @@ void for_each_naming(Database& db,
                         {}, "read which fonts the outputs name");
     give_outputs(
         outputs,
-        [](const nlohmann::json& theme, const model::OutputThemeList& list, const std::string& output) {
+        [](const nlohmann::json& theme, const model::OutputThemeList& list, const std::string& output,
+           const std::string& output_id) {
             return FontUse{FontUse::Kind::Theme, json::str_or(theme, "name"), output,
-                           json::str_or(theme, "id"), std::string(list.kind)};
+                           json::str_or(theme, "id"), std::string(list.kind), output_id};
         },
         [](const std::string& output, const std::string& id) {
             return FontUse{FontUse::Kind::Output, output, {}, id, {}};
@@ -172,7 +173,9 @@ void for_each_naming(Database& db,
         give_outputs(
             program_outputs,
             [&use](const nlohmann::json& theme, const model::OutputThemeList& /*list*/,
-                   const std::string& /*output*/) { return use(json::str_or(theme, "name"), "theme"); },
+                   const std::string& /*output*/, const std::string& /*output_id*/) {
+                return use(json::str_or(theme, "name"), "theme");
+            },
             [&use](const std::string& output, const std::string& /*id*/) { return use(output, "output"); });
         exec(entries, {programs.value(0)}, "read which fonts a program's entries name");
         give_items(entries, [&use](const model::ServiceItem& item) { return use(item.title(), item.item_type); });

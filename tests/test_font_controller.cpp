@@ -799,9 +799,9 @@ TEST_CASE("What names a missing font is found by what the library calls it", "[f
 
     using Kind = seventhslide::db::FontUse::Kind;
     const std::vector<seventhslide::db::FontUse> expected{
-        {Kind::Theme, "Lyrics", "Stage", "t1", "song"},
-        {Kind::Theme, "Passage", "Stage", "v1", "bible"},
-        {Kind::Theme, "Sky", "Stage", "b1", "bg"},
+        {Kind::Theme, "Lyrics", "Stage", "t1", "song", "out-stage"},
+        {Kind::Theme, "Passage", "Stage", "v1", "bible", "out-stage"},
+        {Kind::Theme, "Sky", "Stage", "b1", "bg", "out-stage"},
         {Kind::Output, "Stage", "", "out-stage", ""},
         {Kind::Profile, "Evening", "", "40", ""},
         {Kind::Song, "Amazing Grace", "", "50", ""},
@@ -827,6 +827,7 @@ TEST_CASE("What names a missing font is found by what the library calls it", "[f
     CHECK(field(0, "kind") == QStringLiteral("theme"));
     CHECK(field(0, "within") == QStringLiteral("Stage"));
     CHECK(field(0, "id") == QStringLiteral("t1"));
+    CHECK(field(0, "outputId") == QStringLiteral("out-stage"));
     // The kind the theme designer opens it as.
     CHECK(field(0, "type") == QStringLiteral("song"));
     CHECK(field(1, "type") == QStringLiteral("bible"));

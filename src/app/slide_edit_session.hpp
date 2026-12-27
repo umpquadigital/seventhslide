@@ -322,10 +322,10 @@ public:
     Q_INVOKABLE QString setSlideTransition(const QString& type, int duration_ms,
                                            const QString& direction = {});
     Q_INVOKABLE QString setNotes(const QString& notes);
-    /// The outputs whose deck can be edited, by name, in the outputs' own
-    /// order: the one edited and every other on with a deck. A menu of them
-    /// keeps its order whichever is picked.
-    Q_INVOKABLE QStringList deckOutputs() const;
+    /// The outputs whose deck can be edited, in the outputs' own order: the
+    /// one edited and every other on with a deck. A menu of them keeps its
+    /// order whichever is picked. Each is {value: its id, label: its name}.
+    Q_INVOKABLE QVariantList deckOutputs() const;
 
     [[nodiscard]] FreeformSlideListModel* list() noexcept { return &list_; }
     [[nodiscard]] QString currentId() const;
@@ -660,7 +660,8 @@ class SlideEditSession : public QObject {
     Q_PROPERTY(QString name READ name NOTIFY documentChanged)
     Q_PROPERTY(int canvasWidth READ canvasWidth NOTIFY documentChanged)
     Q_PROPERTY(int canvasHeight READ canvasHeight NOTIFY documentChanged)
-    /// The output being edited (a Freeform deck's), or the theme's output.
+    /// The id of the output being edited (a Freeform deck's), or of the
+    /// theme's output.
     Q_PROPERTY(QString output READ output NOTIFY documentChanged)
     /// A theme's design context: song | titles (a song theme's), bible,
     /// image | video | web | live (a media theme's), bg (a background
@@ -693,12 +694,12 @@ public:
     /// The Freeform copy of entry ``entry_id`` of ``schedule``, on the
     /// outputs of the program show it plays in; saved, it is the entry's.
     Q_INVOKABLE bool openEntry(seventhslide::app::ScheduleController* schedule, qint64 entry_id);
-    /// Theme ``theme_id`` of output ``output_name`` of the show whose themes
+    /// Theme ``theme_id`` of output ``output_id`` of the show whose themes
     /// ``themes`` are (null: the library show's). ``kind``: one of
     /// ``ThemeController.kinds`` (``song``, ``bible``, ``media``, ``bg``).
     /// False when the output has no such theme.
     Q_INVOKABLE bool openTheme(seventhslide::app::ThemeController* themes,
-                               const QString& output_name, const QString& kind,
+                               const QString& output_id, const QString& kind,
                                const QString& theme_id);
     /// The themes of the show whose outputs it edits for now: the show a
     /// theme is opened in, the library show for a Freeform item.
@@ -711,8 +712,8 @@ public:
     /// A sync changed Freeform items: the one open may have another id.
     void items_changed();
     Q_INVOKABLE QString setName(const QString& name);
-    /// A Freeform deck by its output's name.
-    Q_INVOKABLE void setOutput(const QString& name);
+    /// Edit the Freeform deck of output ``output_id``.
+    Q_INVOKABLE void setOutput(const QString& output_id);
     Q_INVOKABLE void setContext(const QString& context);
     Q_INVOKABLE QString save();
     Q_INVOKABLE void cancel();

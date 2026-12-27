@@ -610,7 +610,7 @@ QVariant add_destination(SessionFacade& facade, const char* type)
 
 QString first_theme_id(SessionFacade& facade, const char* kind)
 {
-    const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QString::fromLatin1(kind));
+    const auto themes = facade.library_show().themes()->list(first_output_id(facade), QString::fromLatin1(kind));
     REQUIRE_FALSE(themes.isEmpty());
     return themes.front().toMap().value(QStringLiteral("id")).toString();
 }
@@ -623,7 +623,7 @@ void add_tagged_themes(SessionFacade& facade, const char* kind)
     for (const auto& [name, tags] : {std::pair{"Hymn Lyrics", "hymn, worship"},
                                      std::pair{"Lower Third", "stage"},
                                      std::pair{"Youth Night Large Print", "youth, large print, events"}}) {
-        const QVariantMap made = facade.library_show().themes()->create(QStringLiteral("Main"), k,
+        const QVariantMap made = facade.library_show().themes()->create(first_output_id(facade), k,
                                                          QString::fromUtf8(name), {},
                                                          QString::fromUtf8(tags));
         REQUIRE_FALSE(made.contains(QStringLiteral("error")));
@@ -731,15 +731,14 @@ void seed_theme_song(SessionFacade& facade, OperatorUi& ui)
     };
     std::vector<Looks> screens;
     for (const char* name : {"Main", "Stage", "Livestream"}) {
-        const QString output = QString::fromLatin1(name);
         Looks l;
-        l.id = output_id(facade, output);
-        l.sunrise = make_bg(output, "Sunrise", QColor(240, 150, 70), QColor(170, 60, 110));
-        l.water = make_bg(output, "Deep Water", QColor(20, 40, 90), QColor(30, 130, 140));
-        l.candle = make_bg(output, "Candlelight", QColor(30, 18, 10), QColor(190, 120, 40));
-        l.hymn = make_text(output, "Hymn Lyrics", hymn);
-        l.lower = make_text(output, "Lower Third", lower);
-        l.large = make_text(output, "Large Print", large);
+        l.id = output_id(facade, QString::fromLatin1(name));
+        l.sunrise = make_bg(l.id, "Sunrise", QColor(240, 150, 70), QColor(170, 60, 110));
+        l.water = make_bg(l.id, "Deep Water", QColor(20, 40, 90), QColor(30, 130, 140));
+        l.candle = make_bg(l.id, "Candlelight", QColor(30, 18, 10), QColor(190, 120, 40));
+        l.hymn = make_text(l.id, "Hymn Lyrics", hymn);
+        l.lower = make_text(l.id, "Lower Third", lower);
+        l.large = make_text(l.id, "Large Print", large);
         screens.push_back(l);
     }
     const auto pick = [](const QString& theme, const QString& bg) {
@@ -2315,7 +2314,7 @@ std::vector<Scene> settings_scenes()
                      }
                      ui.open_settings("outputs");
                      REQUIRE(facade.library_show().outputSettings()
-                                 ->setOutputOn(QStringLiteral("Livestream"), false)
+                                 ->setOutputOn(output_id(facade, QStringLiteral("Livestream")), false)
                                  .isEmpty());
                      set(state_of(ui, "AppSettingsDialog", "SettingsOutputsState"),
                          "selectedId", output_id(facade, QStringLiteral("Stage")));
@@ -3276,12 +3275,11 @@ void open_theme_picker(SessionFacade& facade, OperatorUi& ui)
     call(seventhslide::test::need_qml_object(song, "SongEditState"), "addThemeChip");
     // Opened as a theme slot opens it, Inherit tile and all.
     QObject* map = seventhslide::test::need_qml_object(song, "ThemeMapEditor");
-    const auto& out = facade.library_show().session().outputs().front();
     // The chip's song theme slot.
     const QVariantMap slot{{QStringLiteral("category"), QStringLiteral("song")},
                            {QStringLiteral("field"), QStringLiteral("theme")},
                            {QStringLiteral("kind"), QStringLiteral("song")}};
-    call(map, "openPicker", QString::fromStdString(out.id), QString::fromStdString(out.name), slot);
+    call(map, "openPicker", first_output_id(facade), slot);
 }
 
 /// Small dialogs, and windows stacked over windows.

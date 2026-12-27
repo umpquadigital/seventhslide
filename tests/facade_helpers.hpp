@@ -102,11 +102,12 @@ inline QString add_text(app::SlideObjectsSession& objects, const QString& words)
     return id;
 }
 
-/// Make a theme of ``kind`` with ``style`` on Main; its id.
+/// Make a theme of ``kind`` with ``style`` on the first output; its id.
 inline QString make_theme(app::ThemeController& themes, const QString& kind, const QString& name,
                           const QVariantMap& style = {})
 {
-    const auto id = themes.create(QStringLiteral("Main"), kind, name, style).value(QStringLiteral("id")).toString();
+    const auto main = QString::fromStdString(themes.session().outputs().front().id);
+    const auto id = themes.create(main, kind, name, style).value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(id.isEmpty());
     return id;
 }
@@ -146,19 +147,31 @@ inline void after_sync(app::SessionFacade& facade, std::initializer_list<const c
     facade.reload_after_sync(changed);
 }
 
+/// The id of ``show``'s first output.
+inline QString first_output_id(const app::ShowConsole& show)
+{
+    return QString::fromStdString(show.session().outputs().front().id);
+}
+
 /// The id of ``facade``'s first output (a new library's Main has a fresh one).
 inline QString first_output_id(const app::SessionFacade& facade)
 {
-    return QString::fromStdString(facade.library_show().session().outputs().front().id);
+    return first_output_id(facade.library_show());
 }
 
-/// The id of ``facade``'s output called ``name``.
-inline QString output_id(app::SessionFacade& facade, const QString& name)
+/// The id of ``show``'s output called ``name``.
+inline QString output_id(const app::ShowConsole& show, const QString& name)
 {
-    const auto id =
-        facade.library_show().outputSettings()->getOutputSettings(name).value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(id.isEmpty());
-    return id;
+    const auto& outputs = show.session().outputs();
+    const auto found = std::ranges::find(outputs, name.toStdString(), &model::OutputConfig::name);
+    REQUIRE((found != outputs.end()));
+    return QString::fromStdString(found->id);
+}
+
+/// The id of the library show's output called ``name``.
+inline QString output_id(const app::SessionFacade& facade, const QString& name)
+{
+    return output_id(facade.library_show(), name);
 }
 
 /// What the open service's rundown gives for ``role`` in row ``row``.

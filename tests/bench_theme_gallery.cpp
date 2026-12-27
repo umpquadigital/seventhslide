@@ -135,9 +135,10 @@ TEST_CASE("bench: theme gallery", "[.bench][gallery]")
                            {QStringLiteral("background_image"),
                             QString::fromStdString("/static/theme_backgrounds/" + file)}};
             const auto name = QStringLiteral("Theme %1").arg(i);
-            REQUIRE_FALSE(themes.create(QStringLiteral("Main"), QStringLiteral("bg"), name, bg)
+            const auto main = seventhslide::test::first_output_id(facade);
+            REQUIRE_FALSE(themes.create(main, QStringLiteral("bg"), name, bg)
                               .contains(QStringLiteral("error")));
-            REQUIRE_FALSE(themes.create(QStringLiteral("Main"), QStringLiteral("song"), name)
+            REQUIRE_FALSE(themes.create(main, QStringLiteral("song"), name)
                               .contains(QStringLiteral("error")));
         }
     }

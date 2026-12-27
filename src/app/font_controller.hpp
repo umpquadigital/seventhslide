@@ -122,10 +122,10 @@ public:
     Q_INVOKABLE [[nodiscard]] QVariantList faces(const QString& family, int revision = 0);
     /// What in the library names ``family``, for Settings to say where a font
     /// is used and open it: ``{ kind ("theme" | "output" | "profile" | "song" |
-    /// "freeform" | "service" | "program"), name, within, id, type }`` each, as
-    /// ``db::FontUse`` has them. Reads the whole library, so for a page to ask
-    /// once per family it shows. ``revision`` is only there for a binding to
-    /// follow. A library that cannot be read answers none, and says so by
+    /// "freeform" | "service" | "program"), name, within, id, type, outputId }``
+    /// each, as ``db::FontUse`` has them. Reads the whole library, so for a page
+    /// to ask once per family it shows. ``revision`` is only there for a binding
+    /// to follow. A library that cannot be read answers none, and says so by
     /// ``errorOccurred``: the page would otherwise say nothing uses it.
     Q_INVOKABLE [[nodiscard]] QVariantList uses(const QString& family, int revision = 0);
     /// Let go of what ``faces`` loaded into Qt.

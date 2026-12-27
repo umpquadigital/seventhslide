@@ -9,7 +9,6 @@
 #include "timers_controller.hpp"
 
 #include <seventhslide/db/timer_repository.hpp>
-#include <seventhslide/model/output_library.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 
@@ -23,6 +22,7 @@
 #include <vector>
 
 using seventhslide::app::SlideEditSession;
+using seventhslide::test::first_output_id;
 using seventhslide::test::make_theme;
 using seventhslide::test::map_with;
 using seventhslide::test::new_freeform;
@@ -65,7 +65,7 @@ QString open_new_theme(SessionFacade& facade, const QString& kind,
                        const QString& name = QStringLiteral("Base"))
 {
     const auto id = make_theme(*facade.library_show().themes(), kind, name);
-    REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), kind, id));
+    REQUIRE(facade.slideEdit()->openTheme(nullptr, first_output_id(facade), kind, id));
     return id;
 }
 
@@ -138,11 +138,10 @@ SavedTheme save_edited_theme(const QString& kind, Edits&& edits, bool with_undo)
     auto* edit = facade.slideEdit();
     edits(edit, with_undo);
     REQUIRE(edit->save().isEmpty());
-    const auto* oc = seventhslide::model::find_output_by_name(facade.library_show().session().outputs(), "Main");
-    REQUIRE(oc != nullptr);
+    const auto& main = facade.library_show().session().outputs().front();
     const auto parsed = seventhslide::theme::parse_theme_kind(kind.toStdString());
     REQUIRE(parsed.has_value());
-    const auto* saved = seventhslide::theme::find_theme(*oc, *parsed, id.toStdString());
+    const auto* saved = seventhslide::theme::find_theme(main, *parsed, id.toStdString());
     REQUIRE(saved != nullptr);
     return {saved->style.dump(), saved->name, saved->tags};
 }
@@ -184,7 +183,7 @@ TEST_CASE("The slide editor opens a Freeform item and its parts read the documen
     CHECK(documents.count() == 1);
     CHECK(edit->property("mode").toString() == QStringLiteral("freeform"));
     CHECK(edit->property("name").toString() == QStringLiteral("Welcome"));
-    CHECK(edit->property("output").toString() == QStringLiteral("Main"));
+    CHECK(edit->property("output").toString() == first_output_id(facade));
     CHECK(edit->property("canvasWidth").toInt() == 1920);
     CHECK_FALSE(edit->property("dirty").toBool());
     CHECK(edit->slides()->property("count").toInt() == 1);
@@ -412,11 +411,12 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
         REQUIRE(edit->objects()->setSelectedProperty(QStringLiteral("x"), 123).isEmpty());
         REQUIRE(edit->save().isEmpty());
         CHECK_FALSE(edit->property("active").toBool());
-        const auto saved = facade.library_show().themes()->theme_map(QStringLiteral("Main"), QStringLiteral("song"), theme_id);
+        const auto saved =
+            facade.library_show().themes()->theme_map(first_output_id(facade), QStringLiteral("song"), theme_id);
         CHECK(saved.value(QStringLiteral("style")).toMap().value(QStringLiteral("verse_gap")).toInt() == 30);
         CHECK(saved.value(QStringLiteral("tags")).toStringList().size() == 2);
         // The element went in with the rest of the design.
-        REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"), theme_id));
+        REQUIRE(edit->openTheme(nullptr, first_output_id(facade), QStringLiteral("song"), theme_id));
         edit->setContext(QStringLiteral("titles"));
         CHECK(element_x(edit, box) == 123);
     }
@@ -431,7 +431,7 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
         edit->theme()->setSetting(QStringLiteral("verse_gap"), 30);
         REQUIRE(edit->save().isEmpty());
         const auto style = facade.library_show().themes()
-                               ->theme_map(QStringLiteral("Main"), QStringLiteral("bible"), bible_id)
+                               ->theme_map(first_output_id(facade), QStringLiteral("bible"), bible_id)
                                .value(QStringLiteral("style"))
                                .toMap();
         CHECK(style.value(QStringLiteral("bible_fluid_verses")).toBool());

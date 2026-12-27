@@ -25,6 +25,7 @@
 using seventhslide::test::DiskFacade;
 using seventhslide::test::InOwnFolder;
 using seventhslide::test::LibrariesFacade;
+using seventhslide::test::first_output_id;
 using seventhslide::test::need;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::call;
@@ -198,7 +199,7 @@ TEST_CASE("An output's General tab changes the stacks and content types the outp
     const auto titles = new_stack(facade, "Titles", "titles");
     REQUIRE_FALSE(facade.library_show().outputSettings()
                       ->updateOutputSettings(
-                          QStringLiteral("Main"),
+                          first_output_id(facade),
                           {{QStringLiteral("enabledStackIds"), QStringList{QStringLiteral("main"), lobby}},
                            {QStringLiteral("disabledContentTypes"), QStringList{QStringLiteral("video")}}})
                       .contains(QStringLiteral("error")));

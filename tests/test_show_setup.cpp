@@ -93,16 +93,17 @@ TEST_CASE("Outputs are kept by the show's setup, a new canvas with what is laid 
     CHECK(setup.outputs_saved == 1);
     REQUIRE(setup.outputs.size() == 2);
     CHECK(setup.outputs.back().name == "Side");
+    const auto side = created.value(QStringLiteral("id")).toString();
     CHECK(setup.fitted.empty());
 
     // A new name keeps the outputs alone; a new canvas carries what the show
     // keeps laid out for that output with them.
-    REQUIRE_FALSE(outputs.updateOutputSettings(QStringLiteral("Side"),
+    REQUIRE_FALSE(outputs.updateOutputSettings(side,
                                                {{QStringLiteral("name"), QStringLiteral("Stage")}})
                       .contains(QStringLiteral("error")));
     CHECK(setup.outputs.back().name == "Stage");
     CHECK(setup.fitted.empty());
-    REQUIRE_FALSE(outputs.updateOutputSettings(QStringLiteral("Stage"),
+    REQUIRE_FALSE(outputs.updateOutputSettings(side,
                                                {{QStringLiteral("canvasWidth"), 1080},
                                                 {QStringLiteral("canvasHeight"), 1920}})
                       .contains(QStringLiteral("error")));
@@ -134,8 +135,9 @@ TEST_CASE("Themes are kept with the outputs by the show's setup", "[app][themes]
     OpenLibrary library;
     ThemeController themes(session, setup, library, previews, QStringLiteral("show"));
     session.set_outputs({seventhslide::theme::new_output("Main", {})});
+    const auto main = QString::fromStdString(session.outputs().front().id);
 
-    const auto created = themes.create(QStringLiteral("Main"), QStringLiteral("song"),
+    const auto created = themes.create(main, QStringLiteral("song"),
                                        QStringLiteral("Evening"));
     REQUIRE_FALSE(created.contains(QStringLiteral("error")));
     const auto id = created.value(QStringLiteral("id")).toString().toStdString();
@@ -147,7 +149,7 @@ TEST_CASE("Themes are kept with the outputs by the show's setup", "[app][themes]
     SECTION("a setup that refuses to keep it says why, and the output does not take it")
     {
         setup.refuse = true;
-        const auto refused = themes.create(QStringLiteral("Main"), QStringLiteral("song"),
+        const auto refused = themes.create(main, QStringLiteral("song"),
                                            QStringLiteral("Morning"));
         CHECK(refused.contains(QStringLiteral("error")));
         CHECK(session.outputs().front().song_themes.size()
@@ -156,7 +158,6 @@ TEST_CASE("Themes are kept with the outputs by the show's setup", "[app][themes]
 
     SECTION("a setup that refuses to keep a default says why, and the output keeps the one it had")
     {
-        const auto main = QStringLiteral("Main");
         const auto before = themes.categoryDefaults(main);
         setup.refuse = true;
         CHECK_FALSE(themes.setDefault(main, QStringLiteral("song"), QStringLiteral("theme"),

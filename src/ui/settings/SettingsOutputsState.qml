@@ -19,8 +19,8 @@ QtObject {
     readonly property string shownId: state.shownIndex >= 0 ? state.ids[state.shownIndex] : ""
     readonly property string shownName: state.shownIndex >= 0 ? state.outputs.names[state.shownIndex] : ""
 
-    /// Open output ``name``'s settings (the Output window, over Settings).
-    signal outputSettingsRequested(string name)
+    /// Open output ``id``'s settings (the Output window, over Settings).
+    signal outputSettingsRequested(string id)
     /// A result to show: an error, or "" to clear the last one.
     signal reported(string error)
     signal confirmWanted(string title, string acceptLabel, bool danger, string question, var act)
@@ -37,18 +37,16 @@ QtObject {
             return
         }
         state.reported("")
-        const at = state.outputs.names.indexOf(created.name)
-        if (at >= 0)
-            state.selectedId = state.ids[at]
-        state.outputSettingsRequested(created.name)
+        state.selectedId = created.id
+        state.outputSettingsRequested(created.id)
     }
 
     function openShown() {
-        state.outputSettingsRequested(state.shownName)
+        state.outputSettingsRequested(state.shownId)
     }
 
     function beginDeleteOutput() {
-        const name = state.shownName
+        const id = state.shownId
         state.reported("")
         state.confirmWanted(qsTr("Delete output"), qsTr("Delete"), true,
                             (state.ids.length === 1
@@ -57,8 +55,8 @@ QtObject {
                                     + "Its themes and destinations go with it.")
                              : qsTr("Permanently delete the output “%1”? Its themes and "
                                     + "destinations go with it. Switching it off instead "
-                                    + "keeps them.")).arg(name),
-                            () => state.reported(state.show.outputSettings.deleteOutput(name)))
+                                    + "keeps them.")).arg(state.shownName),
+                            () => state.reported(state.show.outputSettings.deleteOutput(id)))
     }
 
     function moveShown(step) {
@@ -71,8 +69,6 @@ QtObject {
     /// Switch output ``id`` on or off; the last one on stays on, and says so.
     function setOutputOn(id, on) {
         state.selectedId = id
-        const at = state.ids.indexOf(id)
-        if (at >= 0)
-            state.reported(state.show.outputSettings.setOutputOn(state.outputs.names[at], on))
+        state.reported(state.show.outputSettings.setOutputOn(id, on))
     }
 }

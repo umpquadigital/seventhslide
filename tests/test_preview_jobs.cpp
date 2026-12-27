@@ -45,12 +45,13 @@ QImage finish_elsewhere(const PreviewJob& job)
     return out;
 }
 
-/// The id of the first text theme of the output ``output``, as a themepreview URL.
+/// The first text theme of the output called ``output``, as a themepreview URL.
 QString text_theme_url(SessionFacade& facade, const QString& output)
 {
-    const auto themes = facade.library_show().themes()->list(output, QStringLiteral("song"));
+    const auto id = output_id(facade, output);
+    const auto themes = facade.library_show().themes()->list(id, QStringLiteral("song"));
     REQUIRE_FALSE(themes.isEmpty());
-    return QStringLiteral("theme/") + output + QStringLiteral("/song/")
+    return QStringLiteral("theme/") + id + QStringLiteral("/song/")
            + themes.front().toMap().value(QStringLiteral("id")).toString();
 }
 
@@ -292,7 +293,7 @@ TEST_CASE("A theme thumb painted once comes back from the disk", "[app][previews
     CHECK(stored_theme_thumbs(facade.media_root()) == 1);
 
     // An edit makes another thumb; the old one is not served.
-    const auto listed = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"))
+    const auto listed = facade.library_show().themes()->list(first_output_id(facade), QStringLiteral("song"))
                             .front()
                             .toMap();
     change_style(facade, QStringLiteral("Main"), QStringLiteral("song"),
@@ -311,14 +312,14 @@ TEST_CASE("Gallery thumbs are made ahead of being asked for", "[app][previews]")
 {
     MediaFacade facade;
     auto& themes = *facade.library_show().themes();
-    const auto main = QStringLiteral("Main");
+    const auto main = first_output_id(facade);
     const auto song = QStringLiteral("song");
     const auto id = themes.list(main, song).front().toMap().value(QStringLiteral("id")).toString();
     std::size_t in_all = 0;
     for (const auto& output : facade.library_show().session().outputs()) {
         for (const auto* kind : {"song", "bible", "media", "bg"}) {
             in_all += static_cast<std::size_t>(
-                themes.list(QString::fromStdString(output.name), QString::fromLatin1(kind)).size());
+                themes.list(QString::fromStdString(output.id), QString::fromLatin1(kind)).size());
         }
     }
     REQUIRE(in_all > 0);
@@ -345,7 +346,7 @@ TEST_CASE("Gallery thumbs are made ahead of being asked for", "[app][previews]")
 
     // So does another shape for the output, at its size and from its address.
     const auto was = themes.galleryThumbUrl(main, song, id);
-    set_output(facade, main,
+    set_output(facade, QStringLiteral("Main"),
                {{QStringLiteral("canvasWidth"), 1080}, {QStringLiteral("canvasHeight"), 1920}});
     CHECK_FALSE(ready());
     REQUIRE(QTest::qWaitFor(ready, 30000));
@@ -354,7 +355,7 @@ TEST_CASE("Gallery thumbs are made ahead of being asked for", "[app][previews]")
     CHECK(now.queryItemValue(QStringLiteral("size")).endsWith(QStringLiteral("x512")));
 
     // And back: its themes were fitted both ways, so none is as it was before.
-    set_output(facade, main,
+    set_output(facade, QStringLiteral("Main"),
                {{QStringLiteral("canvasWidth"), 1920}, {QStringLiteral("canvasHeight"), 1080}});
     CHECK_FALSE(ready());
 
@@ -407,13 +408,13 @@ TEST_CASE("A stored theme thumb shows the picture as it is now", "[app][previews
                      {{QStringLiteral("background_type"), QStringLiteral("image")},
                       {QStringLiteral("background_image"), url}});
         return facade.library_show().themes()
-            ->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), id)
+            ->theme_map(first_output_id(facade), QStringLiteral("bg"), id)
             .value(QStringLiteral("style"))
             .toMap()
             .value(QStringLiteral("background_image"))
             .toString();
     };
-    const QString thumb = QStringLiteral("theme/Main/bg/") + id;
+    const QString thumb = QStringLiteral("theme/") + first_output_id(facade) + QStringLiteral("/bg/") + id;
     const QSize size(320, 180);
     const auto centre = [&] {
         facade.library_show().themes()->clear_previews();

@@ -117,7 +117,7 @@ Item {
                         implicitHeight: Style.groupRowH
                         selected: output.outputId === panel.dialog.shownId
                         onClicked: panel.dialog.selectedId = output.outputId
-                        onDoubleClicked: panel.dialog.outputSettingsRequested(output.name)
+                        onDoubleClicked: panel.dialog.outputSettingsRequested(output.outputId)
 
                         // Its place, 1 the first.
                         TableTextCell {

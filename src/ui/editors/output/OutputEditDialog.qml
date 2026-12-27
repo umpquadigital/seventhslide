@@ -50,10 +50,10 @@ ModalWindow {
         return true
     }
 
-    /// Open on ``show``'s output ``name``, at tab ``startTab`` ("general" by
+    /// Open on ``show``'s output ``id``, at tab ``startTab`` ("general" by
     /// default).
-    function openFor(show, name, startTab) {
-        outputEditState.openFor(show, name, startTab)
+    function openFor(show, id, startTab) {
+        outputEditState.openFor(show, id, startTab)
     }
 
     function clearFieldFocus() {

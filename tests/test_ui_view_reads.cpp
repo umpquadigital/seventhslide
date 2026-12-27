@@ -7,6 +7,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "date_text.hpp"
+#include "destination_rows.hpp"
 #include "export_controller.hpp"
 #include "facade_helpers.hpp"
 #include "font_controller.hpp"
@@ -33,6 +34,7 @@
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/stack.hpp>
+#include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/util/zip_reader.hpp>
 
 #include <QAccessible>
@@ -71,6 +73,7 @@ using seventhslide::test::InOwnFolder;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::cell;
+using seventhslide::test::first_output_id;
 using seventhslide::test::need;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::SampleFacade;
@@ -80,6 +83,7 @@ using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::date_parts;
 using seventhslide::test::insert_song;
+using seventhslide::test::output_id;
 using seventhslide::test::point_in;
 using seventhslide::test::list_view_of;
 using seventhslide::test::map_with;
@@ -142,7 +146,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
             const auto created = show.outputSettings()->createOutput(QString::fromLatin1(name));
             REQUIRE(created.value(QStringLiteral("error")).toString().isEmpty());
         }
-        REQUIRE(show.outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
+        REQUIRE(show.outputSettings()->setOutputOn(output_id(show, QStringLiteral("Stage")), false).isEmpty());
         const QStringList before = show.outputs()->names();
         REQUIRE(before.size() == 3);
         REQUIRE(show.outputsOn()->names() == QStringList{before[0], QStringLiteral("Lobby")});
@@ -1297,18 +1301,19 @@ TEST_CASE("Service Settings makes its Themes and Export pages when they show",
     QTest::qWait(30);
     CHECK(made(themes_page) == themes_made);
 
+    const QString main = first_output_id(facade);
     const QString output = QString::fromStdString(facade.library_show().session().outputs().front().name);
     const QQuickItem* output_name = need(visible_text_under(themes_made, output));
     CHECK(output_name->property("textFormat").toInt() == Qt::PlainText);
-    const auto themes = facade.library_show().themes()->list(output, QStringLiteral("song"));
+    const auto themes = facade.library_show().themes()->list(main, QStringLiteral("song"));
     REQUIRE_FALSE(themes.isEmpty());
     const auto theme = themes.front().toMap();
     QObject* editor = need_qml_object(settings, "ThemeMapEditor");
-    CHECK(call(editor, "themeRow", output, QStringLiteral("song"), theme.value(QStringLiteral("id")))
+    CHECK(call(editor, "themeRow", main, QStringLiteral("song"), theme.value(QStringLiteral("id")))
               .toMap()
               .value(QStringLiteral("name"))
           == theme.value(QStringLiteral("name")));
-    CHECK(call(editor, "themeRow", output, QStringLiteral("song"), QStringLiteral("no-such-theme"))
+    CHECK(call(editor, "themeRow", main, QStringLiteral("song"), QStringLiteral("no-such-theme"))
               .toMap()
               .isEmpty());
 }
@@ -1319,9 +1324,9 @@ TEST_CASE("Service Settings shows each output's own themes in the slots left on 
           "[ui][services]")
 {
     SampleFacade facade;
-    const QString stage = QStringLiteral("Stage");
-    REQUIRE(facade.library_show().outputSettings()->createOutput(stage)
-                .value(QStringLiteral("error")).toString().isEmpty());
+    const QString stage = facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage"))
+                              .value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(stage.isEmpty());
     auto* themes = facade.library_show().themes();
     const QString dawn = themes->create(stage, QStringLiteral("song"), QStringLiteral("Dawn"))
                              .value(QStringLiteral("id")).toString();
@@ -1341,7 +1346,7 @@ TEST_CASE("Service Settings shows each output's own themes in the slots left on 
 
     bool stage_song = false;
     for (const QQuickItem* slot : slots_shown()) {
-        const QString output = slot->property("outputName").toString();
+        const QString output = slot->property("outputId").toString();
         const QVariantMap pick = slot->property("pick").toMap();
         const QString category = pick.value(QStringLiteral("category")).toString();
         const QString field = pick.value(QStringLiteral("field")).toString();
@@ -2134,13 +2139,50 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
     // Renamed, it stays the one picked, and moves up.
     QObject* panel = need_qml_object(settings, "SettingsOutputsState");
     REQUIRE(facade.library_show().outputSettings()
-                ->updateOutputSettings(QStringLiteral("Stage"),
+                ->updateOutputSettings(output_id(facade, QStringLiteral("Stage")),
                                        {{QStringLiteral("name"), QStringLiteral("Stage 2")}})
                 .contains(QStringLiteral("name")));
     REQUIRE(wait_until([&] { return panel->property("shownName").toString() == QStringLiteral("Stage 2"); }));
     click(ui.window(), centre_of(up));
     REQUIRE(wait_until(
         [&] { return first() == QStringLiteral("Stage 2") && !up->isEnabled() && down->isEnabled(); }, 5000));
+}
+
+TEST_CASE("Settings > Outputs: of two outputs with one name, the one picked is edited, switched off and deleted",
+          "[ui][settings]")
+{
+    seventhslide::render::OutputWindowHost host;
+    InOwnFolder<DiskFacade> facade;
+    facade.set_output_host(&host);
+    auto& show = facade.library_show();
+    REQUIRE(show.outputSettings()->createOutput(QStringLiteral("Side")).contains(QStringLiteral("name")));
+    // As when two computers each added one.
+    auto outputs = show.session().outputs();
+    outputs.back().name = outputs.front().name;
+    facade.set_outputs(outputs);
+    const auto& first = outputs.front().id;
+    const auto& second = outputs.back().id;
+
+    OperatorUi ui(facade);
+    QQuickItem* settings = ui.open_settings("outputs");
+    REQUIRE(wait_until([&] { return visible_qml_items_of(settings, "ToggleSwitch").size() == 2; }, 5000));
+    click(ui.window(), centre_of(visible_qml_items_of(settings, "ToggleSwitch")[1]));
+    CHECK(show.session().output_is_on(first));
+    CHECK_FALSE(show.session().output_is_on(second));
+
+    QObject* page = need_qml_object(settings, "SettingsOutputsState");
+    call(page, "openShown");
+    QObject* editor = ui.find_component("OutputEditDialog");
+    CHECK(need_qml_object(editor, "OutputEditState")->property("outputId").toString().toStdString() == second);
+    call(editor, "close");
+
+    const auto kept = host.add_destination(QString::fromStdString(first), QStringLiteral("window"));
+    host.add_destination(QString::fromStdString(second), QStringLiteral("window"));
+    call(page, "beginDeleteOutput");
+    call(need(seventhslide::test::dialog_titled(settings, QStringLiteral("Delete output"))), "submit");
+    REQUIRE(show.session().outputs().size() == 1);
+    CHECK(show.session().outputs().front().id == first);
+    CHECK(values_of(seventhslide::app::destination_rows(host), "id") == QStringList{kept});
 }
 
 TEST_CASE("Settings > Outputs switches an output off, and the main page drops its card", "[ui][settings]")

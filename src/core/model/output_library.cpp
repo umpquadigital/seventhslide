@@ -89,16 +89,9 @@ const OutputConfig* find_output_by_id(const std::vector<OutputConfig>& outputs,
     return id.empty() ? nullptr : util::find_by(outputs, id, &OutputConfig::id);
 }
 
-const OutputConfig* find_output_by_name(const std::vector<OutputConfig>& outputs,
-                                        std::string_view name) noexcept
+OutputConfig* find_output_by_id(std::vector<OutputConfig>& outputs, std::string_view id) noexcept
 {
-    return util::find_by(outputs, name, &OutputConfig::name);
-}
-
-OutputConfig* find_output_by_name(std::vector<OutputConfig>& outputs,
-                                  std::string_view name) noexcept
-{
-    return util::find_by(outputs, name, &OutputConfig::name);
+    return id.empty() ? nullptr : util::find_by(outputs, id, &OutputConfig::id);
 }
 
 geom::CanvasSize output_canvas(const OutputConfig& oc) noexcept
@@ -114,9 +107,9 @@ geom::CanvasSize output_canvas(const std::vector<OutputConfig>& outputs,
 }
 
 std::optional<std::size_t> find_output_index(const std::vector<OutputConfig>& outputs,
-                                             std::string_view name) noexcept
+                                             std::string_view id) noexcept
 {
-    const auto* oc = find_output_by_name(outputs, name);
+    const auto* oc = find_output_by_id(outputs, id);
     if (oc == nullptr) {
         return std::nullopt;
     }
@@ -131,7 +124,9 @@ std::string update_output_settings(std::vector<OutputConfig>& outputs,
         !problem.empty()) {
         return problem;
     }
-    edited.name = unique_output_name(edited.name, outputs, index);
+    if (edited.name != outputs[index].name) {
+        edited.name = unique_output_name(edited.name, outputs, index);
+    }
     edited.icon = normalize_output_icon(edited.icon);
     outputs[index] = std::move(edited);
     return {};

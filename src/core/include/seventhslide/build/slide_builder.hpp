@@ -39,7 +39,7 @@ struct SlideBuildInput {
 struct OutputRuntime {
     /// ``OutputConfig::id``: what a Freeform deck is looked up by.
     std::string output_id;
-    /// ``OutputConfig::name``: what frames, the player and the host address.
+    /// ``OutputConfig::name``: what frames, the player and the host show.
     std::string name;
     /// The look this build resolved: elements fitted to the canvas, body boxes
     /// and behaviour flags ready for layout and paint. Carries no theme library.

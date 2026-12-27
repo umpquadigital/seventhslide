@@ -49,6 +49,7 @@ using seventhslide::test::centre_of;
 using seventhslide::test::chip_pack;
 using seventhslide::test::click;
 using seventhslide::test::drag;
+using seventhslide::test::first_output_id;
 using seventhslide::test::insert_song;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need;
@@ -1786,7 +1787,7 @@ TEST_CASE("Ctrl+S in the song editor is its Save", "[ui][song-edit]")
     {
         REQUIRE(state->setProperty("titleText", QStringLiteral("Not saved")));
         QObject* picker = need_qml_object(dialog, "ThemePickerDialog");
-        call(picker, "openFor", QStringLiteral("Main"), QStringLiteral("song"), QString());
+        call(picker, "openFor", first_output_id(facade), QStringLiteral("song"), QString());
         REQUIRE(picker->property("open").toBool());
         save_key();
         CHECK(saves.isEmpty());
@@ -1846,8 +1847,8 @@ TEST_CASE("The song editor saves theme chips", "[ui][song-edit]")
 {
     InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Amazing Grace", "[V1]\nAmazing grace\nHow sweet the sound");
-    const QString output = seventhslide::test::first_output_id(facade);
-    const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
+    const QString output = first_output_id(facade);
+    const auto themes = facade.library_show().themes()->list(output, QStringLiteral("song"));
     REQUIRE_FALSE(themes.isEmpty());
     const QString theme = themes.front().toMap().value(QStringLiteral("id")).toString();
 

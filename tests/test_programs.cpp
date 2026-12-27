@@ -148,7 +148,7 @@ TEST_CASE("A program's outputs, stacks and themes are its own, and the library's
     REQUIRE_FALSE(made.contains(QStringLiteral("error")));
     REQUIRE(program.stacks()->addStack(QStringLiteral("Ticker")).isEmpty());
     REQUIRE_FALSE(program.themes()
-                      ->create(QStringLiteral("Window"), QStringLiteral("song"),
+                      ->create(made.value(QStringLiteral("id")).toString(), QStringLiteral("song"),
                                QStringLiteral("Welcome"))
                       .contains(QStringLiteral("error")));
 
@@ -203,7 +203,7 @@ TEST_CASE("A program opened has its theme galleries' thumbs made ahead, as the l
     REQUIRE(facade.openProgram(make_program(facade, QStringLiteral("Lobby"))).isEmpty());
     auto& themes = *facade.shown_show().themes();
     REQUIRE(&themes != facade.library_show().themes());
-    const auto output = QString::fromStdString(facade.shown_show().session().outputs().front().name);
+    const auto output = first_output_id(facade.shown_show());
     const auto song = QStringLiteral("song");
     const auto id = themes.list(output, song).front().toMap().value(QStringLiteral("id")).toString();
     CHECK(QTest::qWaitFor(
@@ -328,7 +328,7 @@ TEST_CASE("An output a program changes canvas on fits its Freeform entries' slid
     REQUIRE(facade.openProgram(id).isEmpty());
 
     const auto result = facade.shown_show().outputSettings()->updateOutputSettings(
-        QString::fromStdString(output.name),
+        QString::fromStdString(output.id),
         {{QStringLiteral("canvasWidth"), 1080}, {QStringLiteral("canvasHeight"), 1920}});
     INFO(result.value(QStringLiteral("error")).toString().toStdString());
     REQUIRE_FALSE(result.contains(QStringLiteral("error")));
@@ -348,15 +348,16 @@ TEST_CASE("The theme designer edits the theme of the show it is opened in, and l
     const auto id = make_program(facade, QStringLiteral("Lobby"));
     REQUIRE(facade.openProgram(id).isEmpty());
     auto& program = facade.shown_show();
+    const auto main = first_output_id(program);
     const auto theme = make_theme(*program.themes(), QStringLiteral("song"), QStringLiteral("Welcome"));
     CHECK(facade.designedShow() == &facade.library_show());
 
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openTheme(program.themes(), QStringLiteral("Main"), QStringLiteral("song"), theme));
+    REQUIRE(edit->openTheme(program.themes(), main, QStringLiteral("song"), theme));
     CHECK(facade.designedShow() == &program);
     // Not the library's: it has no such theme.
-    CHECK_FALSE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"), theme));
-    REQUIRE(edit->openTheme(program.themes(), QStringLiteral("Main"), QStringLiteral("song"), theme));
+    CHECK_FALSE(edit->openTheme(nullptr, first_output_id(facade), QStringLiteral("song"), theme));
+    REQUIRE(edit->openTheme(program.themes(), main, QStringLiteral("song"), theme));
 
     facade.closeProgram();
     CHECK_FALSE(edit->active());

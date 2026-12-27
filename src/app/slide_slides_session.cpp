@@ -175,16 +175,17 @@ QString SlideSlidesSession::setSlideTransition(const QString& type, int duration
         owner_.freeform_.set_slide_transition(spec_from_qml(type, duration_ms, direction)));
 }
 
-QStringList SlideSlidesSession::deckOutputs() const
+QVariantList SlideSlidesSession::deckOutputs() const
 {
-    QStringList out;
+    QVariantList out;
     const auto& current = owner_.freeform_.output_id();
     const auto& on = owner_.session_->outputs_on();
     for (const auto& oc : owner_.session_->outputs()) {
         const bool is_on = std::ranges::any_of(on, [&](const auto& o) { return o.id == oc.id; });
         if (oc.id == current
             || (is_on && freeform::find_deck(owner_.freeform_.document(), oc.id))) {
-            out.push_back(QString::fromStdString(oc.name));
+            out.push_back(QVariantMap{{QStringLiteral("value"), QString::fromStdString(oc.id)},
+                                      {QStringLiteral("label"), QString::fromStdString(oc.name)}});
         }
     }
     return out;

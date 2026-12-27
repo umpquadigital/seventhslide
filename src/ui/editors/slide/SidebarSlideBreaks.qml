@@ -19,7 +19,7 @@ RibbonDropdown {
         const own = breaks.dialog.edit.output
         const out = []
         for (let i = 0; i < outputs.ids.length; ++i) {
-            if (outputs.names[i] !== own)
+            if (outputs.ids[i] !== own)
                 out.push({ value: outputs.ids[i], label: outputs.names[i] })
         }
         return out
