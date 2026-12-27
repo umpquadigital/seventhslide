@@ -12,8 +12,9 @@ MouseArea {
     /// The last press became a drag; it stays so until the next press.
     property bool dragged: false
 
-    property real _pressX: 0
-    property real _pressY: 0
+    /// Where it was pressed, for a ghost held there.
+    property real pressX: 0
+    property real pressY: 0
 
     /// The pointer at ``x``, ``y`` of this area. The first ``dragMoved`` comes
     /// with ``dragStarted``.
@@ -28,14 +29,14 @@ MouseArea {
 
     onPressed: function (mouse) {
         area.dragged = false
-        area._pressX = mouse.x
-        area._pressY = mouse.y
+        area.pressX = mouse.x
+        area.pressY = mouse.y
     }
     onPositionChanged: function (mouse) {
         if (!area.pressed || !area.draggable)
             return
-        const dx = mouse.x - area._pressX
-        const dy = mouse.y - area._pressY
+        const dx = mouse.x - area.pressX
+        const dy = mouse.y - area.pressY
         if (!area.dragged && dx * dx + dy * dy > Style.dragStart * Style.dragStart) {
             area.dragged = true
             area.dragStarted(mouse.x, mouse.y)
