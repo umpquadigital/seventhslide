@@ -151,7 +151,7 @@ TEST_CASE("A song's theme chips go to the program's outputs and themes, else to 
     {
         auto wide = program_output("Wide", 1920, 1080);
         wide.bg_themes = {ThemeEntry{"w-black", "Black"}};
-        auto foldback_to = program_output("FOLDBACK", 1920, 1080);
+        auto foldback_to = program_output(" FOLDBACK ", 1920, 1080);
         foldback_to.bg_themes = {ThemeEntry{"f-black", "Black"}};
         auto by_id = output("main", "Stage", 1920, 1080);
         by_id.bg_themes = {ThemeEntry{"s-night", "Night"}};
