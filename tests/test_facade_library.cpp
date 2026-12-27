@@ -195,6 +195,7 @@ TEST_CASE("SessionFacade resolveBibleRef + rename/delete", "[app][bible]")
     std::vector<BibleVerse> verses{
         {.book = "John", .chapter = 3, .verse_num = 16, .text = "For God so loved"},
         {.book = "John", .chapter = 3, .verse_num = 17, .text = "For God sent not"},
+        {.book = "John", .chapter = 3, .verse_num = 18, .text = "He that believeth on him"},
         {.book = "Revelation", .chapter = 1, .verse_num = 1, .text = "The Revelation of Jesus Christ"},
     };
     const auto bible_id = facade.bible_repo()->import_bible("KJV", "", verses);
@@ -885,6 +886,9 @@ TEST_CASE("SessionFacade service song themeMap round-trip", "[app][theme_map]")
     REQUIRE(song_pick(first_chip(facade.library_show().rundown()->songItem(item_id).value(QStringLiteral("themeMap"))),
                       "Main", "bg")
             == QStringLiteral("svc-bg"));
+
+    // The library's song keeps its own.
+    CHECK(facade.song_repo()->get(song_id)->theme_map == lib.theme_map);
 }
 
 TEST_CASE("SessionFacade service-level themeMap round-trip", "[app][service_settings][theme_map]")
