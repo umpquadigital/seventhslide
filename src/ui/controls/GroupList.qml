@@ -11,7 +11,7 @@ Rectangle {
     /// Spacing is fixed: rows draw their own dividers.
     readonly property alias column: column
 
-    // As wide as the layout it stands in; in a Column give it a width.
+    width: parent ? parent.width : implicitWidth
     Layout.fillWidth: true
     implicitWidth: column.implicitWidth + 2
     implicitHeight: column.implicitHeight + 2

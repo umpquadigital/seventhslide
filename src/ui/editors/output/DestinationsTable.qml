@@ -234,8 +234,6 @@ Item {
                             // Its settings on an island, as Settings' pages
                             // have them, so they stand off the dark well.
                             GroupList {
-                                width: parent.width
-
                                 SettingRow {
                                     label: qsTr("Name")
                                     DialogField {
@@ -410,7 +408,6 @@ Item {
                             GroupList {
                                 visible: panel.dialog.destHasSoundDevice(panel.dest)
                                          || !!(panel.dest && panel.dest.audioCapable)
-                                width: parent.width
 
                                 DestinationSoundRows {
                                     visible: panel.dialog.destHasSoundDevice(panel.dest)
@@ -447,7 +444,6 @@ Item {
                             }
                             GroupList {
                                 visible: panel.dialog.destSizable(panel.dest)
-                                width: parent.width
 
                                 SettingRow {
                                     label: qsTr("Size")

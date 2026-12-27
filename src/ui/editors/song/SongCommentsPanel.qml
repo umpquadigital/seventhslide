@@ -12,7 +12,6 @@ ScrollPage {
     required property SongEditState dialog
 
     PageHeader {
-        width: panel.columnWidth
         title: qsTr("Comments")
         text: qsTr("Notes for whoever uses this song next.")
     }

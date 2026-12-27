@@ -14,7 +14,6 @@ ScrollPage {
     required property OutputEditState dialog
 
     PageHeader {
-        width: panel.columnWidth
         title: qsTr("General")
         text: qsTr("Give this output a name and size, and choose what it shows. A screen facing "
                    + "the platform, for example, might show only the words.")
@@ -24,8 +23,6 @@ ScrollPage {
         text: qsTr("Output")
     }
     GroupList {
-        width: panel.columnWidth
-
         SettingRow {
             label: qsTr("Name")
             DialogField {
@@ -130,8 +127,6 @@ ScrollPage {
         text: qsTr("Stacks")
     }
     GroupList {
-        width: panel.columnWidth
-
         Repeater {
             model: panel.dialog.show ? panel.dialog.show.stacks.all : []
             delegate: IconToggleRow {
@@ -163,8 +158,6 @@ ScrollPage {
         text: qsTr("Audio")
     }
     GroupList {
-        width: panel.columnWidth
-
         // How an audio item's sound comes and goes here, unless the service
         // or the audio file says otherwise. A video's sound goes with its
         // picture instead, over this output's Media theme's Video transition.
@@ -207,8 +200,6 @@ ScrollPage {
             }
         }
         GroupList {
-            width: parent.width
-
             SettingRow {
                 label: qsTr("Blank hides background themes")
                 ToggleSwitch {

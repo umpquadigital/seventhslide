@@ -27,7 +27,6 @@ ScrollPage {
 
     PageHeader {
         id: header
-        width: panel.columnWidth
         title: qsTr("Stacks")
         text: qsTr("A higher stack shows over the ones beneath it. Drag a stack to move it.")
     }
@@ -89,7 +88,6 @@ ScrollPage {
     }
     SettingsStackDetails {
         id: details
-        width: panel.columnWidth
         dialog: panel.dialog
     }
 }

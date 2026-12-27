@@ -233,7 +233,6 @@ AppDialog {
                 }
                 GroupList {
                     id: placeList
-                    width: parent.width
                     visible: !!root.service || root.single || itemTicks.tickable.length > 0
 
                     GroupRow {
@@ -322,7 +321,6 @@ AppDialog {
                 }
                 GroupList {
                     id: outputList
-                    width: parent.width
                     visible: !root.oneOutput && root.outputRows.length > 0
                     Repeater {
                         model: root.oneOutput ? [] : root.outputRows

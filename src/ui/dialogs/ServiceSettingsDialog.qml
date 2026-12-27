@@ -173,7 +173,6 @@ ModalWindow {
                 id: themesPage
 
                 PageHeader {
-                    width: themesPage.columnWidth
                     title: qsTr("Themes")
                     text: qsTr("Choose how this service looks and how its audio fades on "
                                + "each screen. Anything left on Output Default keeps the "

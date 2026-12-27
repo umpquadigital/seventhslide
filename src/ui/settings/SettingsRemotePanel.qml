@@ -20,7 +20,6 @@ ScrollPage {
     readonly property int usedW: 140
 
     PageHeader {
-        width: panel.columnWidth
         title: qsTr("Remote & API")
         text: qsTr("Run the show from a phone or tablet on the same Wi-Fi, or from other programs "
                    + "with the API.")
@@ -30,8 +29,6 @@ ScrollPage {
         text: qsTr("API")
     }
     GroupList {
-        width: panel.columnWidth
-
         SettingRow {
             label: qsTr("Enabled")
             ToggleSwitch {
@@ -88,8 +85,6 @@ ScrollPage {
         text: qsTr("Web remote")
     }
     GroupList {
-        width: panel.columnWidth
-
         // The API serves it, so it shows off while the API is. Its own value
         // is kept.
         SettingRow {

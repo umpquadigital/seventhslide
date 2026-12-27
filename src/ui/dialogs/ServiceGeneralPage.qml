@@ -15,7 +15,6 @@ ScrollPage {
     }
 
     PageHeader {
-        width: page.columnWidth
         title: qsTr("General")
         text: qsTr("This page holds the service’s title, date and tags.")
     }
@@ -24,8 +23,6 @@ ScrollPage {
         text: qsTr("Service")
     }
     GroupList {
-        width: page.columnWidth
-
         SettingRow {
             label: qsTr("Title")
             DialogField {

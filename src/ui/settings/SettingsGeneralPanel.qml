@@ -14,7 +14,6 @@ ScrollPage {
     interactive: !panel.dialog.tabDrag.active
 
     PageHeader {
-        width: panel.columnWidth
         title: qsTr("General")
         text: qsTr("Set your organization’s name and CCLI number here. You can also choose which "
                    + "theme wins when more than one applies, and which library tabs this computer "
@@ -26,8 +25,6 @@ ScrollPage {
         text: qsTr("Organization")
     }
     GroupList {
-        width: panel.columnWidth
-
         SettingRow {
             label: qsTr("Organization name")
             DialogField {
@@ -126,8 +123,6 @@ ScrollPage {
         text: qsTr("Live control")
     }
     GroupList {
-        width: panel.columnWidth
-
         SettingRow {
             label: qsTr("Blank hides background themes")
             ToggleSwitch {
@@ -150,8 +145,6 @@ ScrollPage {
         text: qsTr("Sound")
     }
     GroupList {
-        width: panel.columnWidth
-
         SettingRow {
             label: qsTr("Listen plays on")
             OptionField {
@@ -168,8 +161,6 @@ ScrollPage {
         text: qsTr("Library tabs")
     }
     GroupList {
-        width: panel.columnWidth
-
         SettingRow {
             label: qsTr("Tabs shown at once")
             OptionField {
@@ -190,7 +181,6 @@ ScrollPage {
     }
     GroupList {
         id: tabList
-        width: panel.columnWidth
 
         Repeater {
             model: panel.dialog.tabOrder

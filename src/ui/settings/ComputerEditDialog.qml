@@ -145,8 +145,6 @@ ModalWindow {
             // The row: its picture, its name and when it joined (an invite:
             // when it expires).
             GroupList {
-                width: page.columnWidth
-
                 GroupRow {
                     implicitHeight: 60
                     Avatar {
@@ -186,7 +184,6 @@ ModalWindow {
             }
             GroupList {
                 visible: !card.invite
-                width: page.columnWidth
 
                 SettingRow {
                     label: qsTr("Role")

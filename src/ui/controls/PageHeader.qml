@@ -12,6 +12,7 @@ ColumnLayout {
     /// The page's button(s), right of the title.
     property alias tools: toolRow.data
 
+    width: parent ? parent.width : implicitWidth
     spacing: 5
 
     RowLayout {

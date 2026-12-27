@@ -66,7 +66,6 @@ ScrollPage {
     }
 
     PageHeader {
-        width: panel.columnWidth
         title: qsTr("Updates & Tools")
         text: qsTr("Keep SeventhSlide up to date, and see the programs it uses to convert and "
                    + "download media.")
@@ -76,8 +75,6 @@ ScrollPage {
         text: qsTr("SeventhSlide")
     }
     GroupList {
-        width: panel.columnWidth
-
         SettingRow {
             label: qsTr("Version")
             hint: panel.updates.checks
@@ -131,7 +128,6 @@ ScrollPage {
         visible: panel.updates.available
     }
     GroupList {
-        width: panel.columnWidth
         visible: panel.updates.available
 
         // A newer release: what can be done with it, then its notes across
@@ -206,8 +202,6 @@ ScrollPage {
         }
     }
     GroupList {
-        width: panel.columnWidth
-
         Repeater {
             model: panel.tools.tools
             delegate: GroupRow {
@@ -286,8 +280,6 @@ ScrollPage {
         text: qsTr("yt-dlp")
     }
     GroupList {
-        width: panel.columnWidth
-
         SettingRow {
             label: qsTr("Version")
             // The version, and under it, as the Programs list puts a path,
@@ -367,7 +359,6 @@ ScrollPage {
         visible: panel.ytdlp.available
     }
     GroupList {
-        width: panel.columnWidth
         visible: panel.ytdlp.available
 
         SettingRow {

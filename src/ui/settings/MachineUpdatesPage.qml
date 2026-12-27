@@ -11,7 +11,6 @@ ScrollPage {
     required property MachineUpdatesState dialog
 
     PageHeader {
-        width: page.columnWidth
         title: qsTr("Updates")
         text: qsTr("The machine checks GitHub for a newer SeventhSlide on its release channel, and updates itself.")
     }
@@ -20,8 +19,6 @@ ScrollPage {
         text: qsTr("SeventhSlide")
     }
     GroupList {
-        width: page.columnWidth
-
         SettingRow {
             label: qsTr("Version")
             Text {
@@ -115,7 +112,6 @@ ScrollPage {
     }
     GroupList {
         objectName: "machineRelease"
-        width: page.columnWidth
         visible: page.dialog.available.length > 0
 
         GroupRow {
