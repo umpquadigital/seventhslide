@@ -61,7 +61,7 @@ public:
     void set_service_audio_fades(std::int64_t id, const nlohmann::json& fades);
     /// ``at`` is as ``service_at_from_text`` gives it: empty for no date.
     void set_service_at(std::int64_t id, std::string_view at);
-    /// Replace the service's tags (normalize_service_tags).
+    /// Replace the service's tags (util::normalize_word_list).
     void set_service_tags(std::int64_t id, const std::vector<std::string>& tags);
     /// Its items and its own timers go with it (their foreign keys cascade).
     bool delete_service(std::int64_t id);

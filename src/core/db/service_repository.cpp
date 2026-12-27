@@ -10,6 +10,7 @@
 #include "seventhslide/model/action.hpp"
 #include "seventhslide/model/audio_fades.hpp"
 #include "seventhslide/util/strings.hpp"
+#include "seventhslide/util/word_list.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -57,7 +58,7 @@ model::Service service_from_row(QSqlQuery& q)
     s.name = row_text(q, 1);
     s.theme_map = parse_json_object(q.value(2).toString());
     const auto tags = parse_json_text(q.value(3).toString(), nlohmann::json::array());
-    s.tags = model::normalize_service_tags(json::strings_in(tags));
+    s.tags = util::normalize_word_list(json::strings_in(tags));
     s.created_at = row_text(q, 4);
     s.service_at = row_text(q, 5);  // NULL: no date
     s.audio_fades = model::set_service_audio_fades(parse_json_object(q.value(6).toString()));
@@ -167,7 +168,7 @@ void ServiceRepository::set_service_at(std::int64_t id, std::string_view at)
 void ServiceRepository::set_service_tags(std::int64_t id, const std::vector<std::string>& tags)
 {
     exec(db_, QStringLiteral("UPDATE services SET tags = ? WHERE id = ?"),
-         {json_to_qstring(nlohmann::json(model::normalize_service_tags(tags))),
+         {json_to_qstring(nlohmann::json(util::normalize_word_list(tags))),
           sql_id(id)},
          "set service tags");
 }

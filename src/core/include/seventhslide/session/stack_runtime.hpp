@@ -264,7 +264,6 @@ private:
     void sync_values(const StackBuildContext& ctx);
     [[nodiscard]] theme::ThemeSelection theme_selection(const StackBuildContext& ctx) const;
     [[nodiscard]] build::SlideBuildInput make_build_input(const StackBuildContext& ctx) const;
-    [[nodiscard]] scene::SceneMode scene_mode_for_frames() const noexcept;
     [[nodiscard]] media::IMediaPlayer* loaded_player() const noexcept
     {
         return media_player_ != nullptr && media_player_->has_media() ? media_player_ : nullptr;
