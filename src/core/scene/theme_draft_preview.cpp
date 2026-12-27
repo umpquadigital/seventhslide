@@ -157,11 +157,10 @@ constexpr const char* k_surface_keys[] = {
                                                           layout::ITextMeasurer& measurer)
 {
     const std::vector<const theme::ResolvedTheme*> outs{&theme};
-    std::vector<build::BibleVerseInput> verses;
+    std::vector<model::PassageVerse> verses;
     for (const auto verse : k_sample_bible_verses) {
-        verses.push_back(build::BibleVerseInput{
-            .verse_num = k_sample_bible_first_verse + static_cast<int>(verses.size()),
-            .text = std::string(verse)});
+        verses.push_back({.verse_num = k_sample_bible_first_verse + static_cast<int>(verses.size()),
+                          .text = std::string(verse)});
     }
     const auto plan = build::plan_bible_chunks(k_sample_bible_chapter, verses, outs, measurer);
     const auto slides = build::build_bible_slides_for_output(theme, plan, measurer);

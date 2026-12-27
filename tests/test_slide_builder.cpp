@@ -732,7 +732,7 @@ TEST_CASE("A Bible output shows the slides of the output it takes its breaks fro
     CHECK(hidden.outputs[0].follows_breaks(0));
     CHECK(hidden.outputs[0].slide_count() == main_rt.slide_count());
     CHECK(hidden.outputs[0].line_to_slide == main_rt.line_to_slide);
-    CHECK_FALSE(hidden.outputs[0].bible_plan.verses.empty());
+    CHECK_FALSE(hidden.outputs[0].bible_plan.plain_lines.empty());
 
     // One that shows no passage gives no breaks: the stage cuts its own.
     seventhslide::test::set_look(stage, {{"show_bible_text", true}});
