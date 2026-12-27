@@ -341,7 +341,7 @@ void PlaybackController::tick_leaving()
         // Played out, or stopped on its own (an audio item at its end): gone,
         // or back in the Preview a take sent it to.
         if (now >= deck.until_ms || (!deck.video && !deck.player().is_playing())) {
-            const auto* preview = deck.then_cued ? cued_runtime(it->first) : nullptr;
+            const auto* preview = cued_runtime(it->first);
             if (preview == nullptr) {
                 it = release(it);
                 continue;
@@ -394,8 +394,6 @@ void PlaybackController::sync_backends()
         if (preview != cued.end()) {
             if (deck.state == MediaDeck::State::Live) {
                 take_out(deck, *preview->second);
-            } else if (deck.state == MediaDeck::State::Leaving) {
-                deck.then_cued = true;
             }
             ++it;
             continue;
@@ -405,8 +403,6 @@ void PlaybackController::sync_backends()
             it = end_deck(it);
             break;
         case MediaDeck::State::Leaving:
-            // Cleared from the Preview it was going back to: it only goes.
-            deck.then_cued = false;
             ++it;
             break;
         case MediaDeck::State::Made:
@@ -433,7 +429,6 @@ void PlaybackController::sync_backends()
             // An item that is live again before it had played out (a take
             // back and forth) keeps its deck, coming in again over its
             // stack's change.
-            deck.then_cued = false;
             fade_sound(deck, 1.0f, take_in_ms(deck, st->id));
         }
         deck.state = MediaDeck::State::Live;
@@ -499,14 +494,12 @@ void PlaybackController::take_out(MediaDeck& deck, const session::StackRuntime& 
         return;
     }
     deck.state = MediaDeck::State::Leaving;
-    deck.then_cued = true;
     deck.until_ms = leaving_clock_.elapsed() + fade_sound(deck, 0.0f, ms);
 }
 
 void PlaybackController::cue(MediaDeck& deck, const session::StackRuntime& st)
 {
     deck.state = MediaDeck::State::Cued;
-    deck.then_cued = false;
     if (deck.transport) {
         // A Pause fading out on the outputs is over: it is cued as it is.
         deck.transport->set_pausing(false);

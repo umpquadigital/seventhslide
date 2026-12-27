@@ -201,8 +201,8 @@ private:
             /// sound on its stack's strip, a video's picture on the outputs.
             Live,
             /// Its item has just left the Program it played on: it plays on
-            /// over the change, fading on its strip, then goes, or
-            /// is Cued again (``then_cued``).
+            /// over the change, fading on its strip, then goes, or is Cued
+            /// again when a take sent it back to its Preview.
             Leaving,
         };
         bool video = false;
@@ -223,9 +223,6 @@ private:
         /// Audio, Leaving since this sync: how long it goes on is settled by
         /// the sync's end, once it is known whether the next item overlaps it.
         bool fresh = false;
-        /// Leaving: a take sent its item back to its stack's Preview, where it
-        /// is Cued once it has played out.
-        bool then_cued = false;
         /// Audio: its stack's fades on each output as of the last sync it was
         /// Live in, which it leaves by: once the stack has moved on, its fades
         /// are another item's.
