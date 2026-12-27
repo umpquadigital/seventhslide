@@ -39,7 +39,6 @@ public:
     void play() override;
     void pause() override;
     void seek(double position_sec) override;
-    void restart() override;
     void unload() override;
 
     [[nodiscard]] bool has_media() const override;

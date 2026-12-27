@@ -33,8 +33,11 @@ public:
     virtual void pause() = 0;
     /// Absolute seek (clamped by impl).
     virtual void seek(double position_sec) = 0;
-    /// Seek 0 and play.
-    virtual void restart() = 0;
+    virtual void restart()
+    {
+        seek(0.0);
+        play();
+    }
     virtual void unload() = 0;
 
     [[nodiscard]] virtual bool has_media() const = 0;
