@@ -44,6 +44,9 @@ inline constexpr std::string_view k_thumbs_dirname = "thumbs";
 [[nodiscard]] std::filesystem::path staging_path(const std::filesystem::path& dir);
 /// Whether ``name``, a file's own name, is a staging name.
 [[nodiscard]] bool is_staging_name(std::string_view name) noexcept;
+/// Whether ``name``, a file's own name, is one still being written: an import's
+/// staging copy, a file sync is still fetching, or a write's temp file.
+[[nodiscard]] bool is_unfinished(std::string_view name) noexcept;
 
 /// ``<root>/seventhslide.db`` - the one place this path is spelled out.
 [[nodiscard]] std::filesystem::path database_file(const std::filesystem::path& root);
@@ -51,18 +54,6 @@ inline constexpr std::string_view k_thumbs_dirname = "thumbs";
 [[nodiscard]] std::filesystem::path media_root(const std::filesystem::path& root);
 /// ``<root>/sync`` - what sync keeps on this computer (``k_sync_dirname``).
 [[nodiscard]] std::filesystem::path sync_root(const std::filesystem::path& root);
-
-/// True when ``relative``, a path inside a library's root, is not a file of
-/// the library, so sync never copies it to another computer as one nor
-/// removes it here. That is what is rebuilt or temporary: SQLite's working
-/// files beside the database (``-wal``, ``-shm``, ``-journal``), thumbnails
-/// (``media/thumbs``), a file an import is still copying, and the temp file
-/// of a write (``*.tmp``); and the sync folder (``sync/``), whose files the
-/// link trades each on its own.
-///
-/// The rest is the library. The database syncs by its changes, never as a
-/// file; the media files sync as files.
-[[nodiscard]] bool is_local_only(const std::filesystem::path& relative);
 
 /// ``from`` at ``to``: a hard link, or a copy where there are none (another
 /// disk). A file that is a link is copied: from ``to`` the link could lead
@@ -75,10 +66,9 @@ inline constexpr std::string_view k_thumbs_dirname = "thumbs";
 [[nodiscard]] bool link_or_copy(const std::filesystem::path& from, const std::filesystem::path& to);
 /// Every media file of the library at ``from`` in the library at ``to``, at
 /// the same place, each by ``link_or_copy``: not thumbnails, nor what is not
-/// whole yet (``is_local_only``, a file sync is still fetching). The media
-/// folder may be a link, and so may the folders and files in it; one of those
-/// to nothing is passed by, as ``from`` lacks it too. Whether every other file
-/// is there.
+/// whole yet (``is_unfinished``). The media folder may be a link, and so may
+/// the folders and files in it; one of those to nothing is passed by, as
+/// ``from`` lacks it too. Whether every other file is there.
 [[nodiscard]] bool link_media(const std::filesystem::path& from, const std::filesystem::path& to);
 /// The bytes the media files in ``media`` (a library's ``media_root``) take
 /// on the disk: not thumbnails; a file sync is still fetching (``*.part``), as
@@ -112,10 +102,6 @@ struct LibraryResult {
     {
         return LibraryResult{std::move(message), {}};
     }
-    [[nodiscard]] static LibraryResult success(std::string id)
-    {
-        return LibraryResult{{}, std::move(id)};
-    }
 };
 
 /**
@@ -129,7 +115,6 @@ public:
     explicit LibraryRegistry(std::filesystem::path data_dir);
 
     [[nodiscard]] const std::filesystem::path& data_dir() const noexcept { return data_dir_; }
-    [[nodiscard]] std::filesystem::path registry_file() const;
 
     /// Read the registry. A missing file is a first run: the list is empty and
     /// ``ensure_default`` makes the default library. A file that is there but
