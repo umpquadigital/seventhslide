@@ -2,19 +2,11 @@
 
 // What goes live. QML: ``show.live``.
 //
-// Putting content on the stacks (playSong, playBible, playImage,
-// playImageFolder, playVideo, playAudio, playFreeform, playWebPage,
-// playLiveSource, selectServiceItem): each lands in its stack's Preview when
-// it has one, or with ``live`` straight on the outputs (the operator's
-// Shift+double-click). Each also takes a ``stack_id`` (a row dropped on a
-// stack's tab): empty, the content's own stack; one the session does not
-// have refuses. The library tabs make what plays; this plays it. Blank and
-// freeze of the outputs are here too (a stack's own are StackController's).
-// What a well shows of the focused stack, and moving within it, is SideView's
-// (``show.program``). The stage message is here too; it shows where a theme or
-// a Freeform slide has its token. Each change announces liveChanged; the
-// application reloads what follows and repaints. The web remote drives the
-// same calls (session_remote_bridge.cpp), inside ShowConsole::run_in_view.
+// Each play lands in its stack's Preview when it has one, or with ``live``
+// straight on the outputs. ``stack_id``: see send_target.hpp. A stack's own
+// blank and freeze are StackController's, what a well shows and moving within
+// it SideView's. The web remote drives the same calls
+// (session_remote_bridge.cpp), inside ShowConsole::run_in_view.
 
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/model/content.hpp>
@@ -41,7 +33,8 @@ class WebLibraryController;
 class LiveController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
-    /// The stage message up; empty for none.
+    /// The stage message up, shown where a theme or a Freeform slide has its
+    /// token; empty for none.
     Q_PROPERTY(QString message READ message NOTIFY messageChanged)
 
 public:
@@ -95,13 +88,10 @@ public:
     /// no words takes down the message up.
     Q_INVOKABLE void sendMessage(const QString& text);
 
-    /// Standalone live Freeform from the library (Play).
     Q_INVOKABLE bool playFreeform(qint64 freeform_id,
                                   bool live = false,
                                   const QString& stack_id = QString());
-    /// Standalone live song from the library.
     Q_INVOKABLE bool playSong(qint64 song_id, bool live = false, const QString& stack_id = QString());
-    /// Standalone live image from the library.
     Q_INVOKABLE bool playImage(const QString& filename,
                                bool live = false,
                                const QString& stack_id = QString());
@@ -111,12 +101,10 @@ public:
                                      int start_index = 0,
                                      bool live = false,
                                      const QString& stack_id = QString());
-    /// Play a library video live. No open service required.
     Q_INVOKABLE bool playVideo(const QString& filename,
                                bool loop = false,
                                bool live = false,
                                const QString& stack_id = QString());
-    /// Play a library audio file live, on the audio stack. No open service required.
     Q_INVOKABLE bool playAudio(const QString& filename,
                                bool loop = false,
                                bool live = false,

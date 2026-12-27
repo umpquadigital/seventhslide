@@ -264,8 +264,6 @@ bool LiveController::playBible(int verse_start,
                                bool live,
                                const QString& stack_id)
 {
-    // The browse selection is resolved here; the work happens in the
-    // explicit-coordinate overload.
     const auto stack = send_target(session_, stack_id);
     if (!stack) {
         return false;
