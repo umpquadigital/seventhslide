@@ -216,7 +216,7 @@ std::optional<QString> SignageSetup::save_mix(const library::LibraryMix& mix)
         if (next != now) {
             db::SignageRepository(database_of(library_)).set_mix(program_id(), next);
         }
-        levels_read_ = next;
+        levels_read_ = mine;
     } catch (const std::exception& ex) {
         qWarning("SeventhSlide: a program's Audio Mixer could not be kept in the library: %s", ex.what());
         not_kept = mix_not_saved_to(QCoreApplication::translate("StoreProblem", "the library"));

@@ -277,6 +277,11 @@ TEST_CASE("A program's levels changed on another computer reach it, and a change
     CHECK(kept.output(output).gain_db == -6.0);
     CHECK(kept.stack(stack).gain_db == -20.0);
 
+    // And the output once more, the stack still not synced.
+    REQUIRE(mixer->setGainDb(QStringLiteral("output"), QString::fromStdString(output), -9.0).isEmpty());
+    mixer->flush();
+    CHECK(repo.program_settings(id)->mix.stack(stack).gain_db == -20.0);
+
     // Synced, and back at 0 dB here: it is kept so, and the stack as it was
     // set there.
     facade.reload_after_sync(changed);
