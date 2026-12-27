@@ -1,6 +1,8 @@
 #include "library_models.hpp"
 #include "list_model_replace.hpp"
 
+#include <seventhslide/util/find.hpp>
+
 #include <tuple>
 
 namespace seventhslide::app {
@@ -14,14 +16,11 @@ int BibleVerseListModel::rowCount(const QModelIndex& parent) const
 
 QVariant BibleVerseListModel::data(const QModelIndex& index, int role) const
 {
-    if (!index.isValid()) {
+    const auto* found = util::at(verses_, index.row());
+    if (found == nullptr) {
         return {};
     }
-    const auto row = static_cast<std::size_t>(index.row());
-    if (row >= verses_.size()) {
-        return {};
-    }
-    const auto& v = verses_[row];
+    const auto& v = *found;
     switch (role) {
     case VerseNumRole:
         return v.verse_num;
@@ -54,14 +53,11 @@ int MediaBrowserModel::rowCount(const QModelIndex& parent) const
 
 QVariant MediaBrowserModel::data(const QModelIndex& index, int role) const
 {
-    if (!index.isValid()) {
+    const auto* found = util::at(entries_, index.row());
+    if (found == nullptr) {
         return {};
     }
-    const auto row = static_cast<std::size_t>(index.row());
-    if (row >= entries_.size()) {
-        return {};
-    }
-    const auto& e = entries_[row];
+    const auto& e = *found;
     switch (role) {
     case KindRole:
         switch (e.kind) {

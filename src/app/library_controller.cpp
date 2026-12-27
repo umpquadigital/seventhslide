@@ -19,6 +19,7 @@
 #include <seventhslide/parse/song_import.hpp>
 #include <seventhslide/theme/song_theme_pack.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
+#include <seventhslide/util/find.hpp>
 
 #include <QCollator>
 #include <QDateTime>
@@ -416,9 +417,8 @@ try {
     {
         db::Transaction tx(*db_);
         for (const auto& row : rows) {
-            const auto at = row.toInt();
-            if (at >= 0 && static_cast<std::size_t>(at) < songs.size()) {
-                added.push_back(song_repo_->insert(songs[static_cast<std::size_t>(at)]));
+            if (auto* song = util::at(songs, row.toInt())) {
+                added.push_back(song_repo_->insert(*song));
             }
         }
         tx.commit();

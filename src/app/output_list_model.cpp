@@ -1,6 +1,7 @@
 #include "output_list_model.hpp"
 
 #include <seventhslide/render/output_window_host.hpp>
+#include <seventhslide/util/find.hpp>
 
 namespace seventhslide::app {
 
@@ -26,15 +27,11 @@ int OutputListModel::rowCount(const QModelIndex& parent) const
 
 QVariant OutputListModel::data(const QModelIndex& index, int role) const
 {
-    if (!index.isValid()) {
+    const auto* found = util::at(rows(), index.row());
+    if (found == nullptr) {
         return {};
     }
-    const auto& outputs = rows();
-    const auto row = static_cast<std::size_t>(index.row());
-    if (row >= outputs.size()) {
-        return {};
-    }
-    const auto& oc = outputs[row];
+    const auto& oc = *found;
     const QString qid = QString::fromStdString(oc.id);
 
     switch (role) {

@@ -16,6 +16,7 @@
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/text_painter.hpp>
 #include <seventhslide/session/advance_clock.hpp>
+#include <seventhslide/util/find.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -38,11 +39,9 @@ namespace {
 [[nodiscard]] std::optional<std::string> gallery_picture_url(const session::ImagePlaylist& gallery,
                                                              int index)
 {
-    if (index < 0 || index >= gallery.count()) {
-        return std::nullopt;
-    }
-    return model::static_media_url(model::k_images_subdir,
-                                   gallery.images[static_cast<std::size_t>(index)]);
+    const auto* picture = util::at(gallery.images, index);
+    return picture != nullptr ? model::static_media_url(model::k_images_subdir, *picture)
+                              : std::nullopt;
 }
 
 }  // namespace
