@@ -13,7 +13,6 @@
 #include <QStringList>
 #include <QUrl>
 
-#include <algorithm>
 #include <utility>
 
 namespace seventhslide::app {
@@ -22,9 +21,6 @@ namespace {
 QString make_thumb_url(const QString& output_id, const QString& slide_id,
                        const QString& preview_key, int canvas_w, int canvas_h, int theme_rev)
 {
-    if (slide_id.isEmpty() || preview_key.isEmpty()) {
-        return {};
-    }
     const QString name = QString::fromUtf8(QUrl::toPercentEncoding(output_id));
     const QString id = QString::fromUtf8(QUrl::toPercentEncoding(slide_id));
     return QStringLiteral("image://freeformpreview/%1?id=%2&v=%3&t=%4&cw=%5&ch=%6")
@@ -49,16 +45,8 @@ QString chords_alone(const layout::ChordMarks& taken)
 
 QString FreeformSlideListModel::row_key(const Row& row)
 {
-    if (row.kind == QStringLiteral("cue")) {
-        if (!row.cue_id.isEmpty()) {
-            return QStringLiteral("c:") + row.cue_id;
-        }
-        return QStringLiteral("c#") + QString::number(row.cue_index);
-    }
-    if (!row.slide_id.isEmpty()) {
-        return QStringLiteral("s:") + row.slide_id;
-    }
-    return QStringLiteral("s#") + QString::number(row.index);
+    return row.kind == QStringLiteral("cue") ? QStringLiteral("c:") + row.cue_id
+                                             : QStringLiteral("s:") + row.slide_id;
 }
 
 int FreeformSlideListModel::rowCount(const QModelIndex& parent) const
@@ -78,8 +66,6 @@ QVariant FreeformSlideListModel::data(const QModelIndex& index, int role) const
     switch (role) {
     case IndexRole:
         return row.index;
-    case SlideIdRole:
-        return row.slide_id;
     case SelectedRole:
         return row.selected;
     case KindRole:
@@ -105,7 +91,6 @@ QHash<int, QByteArray> FreeformSlideListModel::roleNames() const
 {
     return {
         {IndexRole, "slideIndex"},
-        {SlideIdRole, "slideId"},
         {SelectedRole, "selected"},
         {KindRole, "kind"},
         {CueIndexRole, "cueIndex"},
@@ -127,8 +112,6 @@ void FreeformSlideListModel::reload(const freeform::Editor& editor, int canvas_w
         const auto list = freeform::deck_list_rows(editor.document(), *deck);
         const auto preview_keys = preview_keys_.keys(editor.document(), *deck);
         const QString output = QString::fromStdString(editor.output_id());
-        const int cw = std::max(1, canvas_w);
-        const int ch = std::max(1, canvas_h);
         for (const auto& item : list) {
             Row row;
             row.index = item.slide_index;
@@ -149,9 +132,8 @@ void FreeformSlideListModel::reload(const freeform::Editor& editor, int canvas_w
                     util::to_upper(freeform::cue_label_code(cue)));
                 row.cue_selected = item.cue_index == editor.cue_index();
             } else {
-                row.kind = QStringLiteral("slide");
-                row.thumb_url = make_thumb_url(output, row.slide_id, row.preview_key, cw, ch,
-                                               theme_rev);
+                row.thumb_url = make_thumb_url(output, row.slide_id, row.preview_key, canvas_w,
+                                               canvas_h, theme_rev);
             }
             next.push_back(std::move(row));
         }
@@ -181,8 +163,7 @@ void FreeformSlideListModel::refresh_slide(const freeform::Editor& editor, int s
         }
         row.preview_key = key;
         row.thumb_url = make_thumb_url(QString::fromStdString(editor.output_id()), row.slide_id,
-                                       key, std::max(1, canvas_w), std::max(1, canvas_h),
-                                       theme_rev);
+                                       key, canvas_w, canvas_h, theme_rev);
         const auto idx = index(static_cast<int>(i));
         emit dataChanged(idx, idx, {ThumbUrlRole});
         return;

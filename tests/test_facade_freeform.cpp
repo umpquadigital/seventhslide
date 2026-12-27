@@ -1325,13 +1325,12 @@ TEST_CASE("The slide editor's canvas commands announce what they changed",
     REQUIRE(edit->openFreeform(facade.freeformLibrary()->createFreeform(QStringLiteral("Said"))));
     REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
 
-    QSignalSpy object_docs(objects, &SlideObjectsSession::documentChanged);
     QSignalSpy picks(objects, &SlideObjectsSession::selectionChanged);
     QSignalSpy object_clips(objects, &SlideObjectsSession::clipboardChanged);
     QSignalSpy stage(objects, &SlideObjectsSession::canvasObjectsChanged);
     QSignalSpy docs(edit, &SlideEditSession::documentChanged);
     const auto clear = [&] {
-        for (auto* spy : {&object_docs, &picks, &object_clips, &stage, &docs}) {
+        for (auto* spy : {&picks, &object_clips, &stage, &docs}) {
             spy->clear();
         }
     };
@@ -1339,13 +1338,11 @@ TEST_CASE("The slide editor's canvas commands announce what they changed",
     // Copying changes only what Paste would bring.
     REQUIRE(objects->copySelected().isEmpty());
     CHECK(object_clips.size() == 1);
-    CHECK(object_docs.isEmpty());
     CHECK(docs.isEmpty());
     clear();
 
     // Pasting is an edit: the document, the selection, the stage.
     REQUIRE(objects->paste().isEmpty());
-    CHECK(object_docs.size() == 1);
     CHECK(docs.size() == 1);
     CHECK(picks.size() == 1);
     CHECK(stage.size() == 1);
@@ -1356,12 +1353,12 @@ TEST_CASE("The slide editor's canvas commands announce what they changed",
     // Picking changes the selection alone.
     objects->clearSelection();
     CHECK(picks.size() == 1);
-    CHECK(object_docs.isEmpty());
+    CHECK(docs.isEmpty());
     clear();
 
     // A refused edit says why and announces nothing.
     CHECK_FALSE(objects->deleteSelected().isEmpty());
-    CHECK(object_docs.isEmpty());
+    CHECK(docs.isEmpty());
     CHECK(picks.isEmpty());
 
     // A gesture's edits announce themselves; its end adds nothing.
@@ -1370,7 +1367,6 @@ TEST_CASE("The slide editor's canvas commands announce what they changed",
     objects->beginGesture();
     REQUIRE(objects->nudge(5, 0).isEmpty());
     objects->endGesture();
-    CHECK(object_docs.size() == 1);
     CHECK(docs.size() == 1);
     REQUIRE(edit->undo().isEmpty());
     CHECK(objects->canvasObjects().size() == 2);

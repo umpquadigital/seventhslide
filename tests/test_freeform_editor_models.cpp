@@ -51,7 +51,7 @@ TEST_CASE("FreeformSlideListModel moves a slide's row when the slide moves", "[f
 
     FreeformSlideListModel model;
     model.reload(ed);
-    const auto before = role_values(model, FreeformSlideListModel::SlideIdRole);
+    const auto before = role_values(model, FreeformSlideListModel::ThumbUrlRole);
     REQUIRE(before.size() == 4);
     const QPersistentModelIndex held(model.index(0));
 
@@ -63,12 +63,12 @@ TEST_CASE("FreeformSlideListModel moves a slide's row when the slide moves", "[f
     CHECK(spy.removes == 0);
     CHECK(spy.inserts == 0);
     CHECK(spy.moves >= 1);
-    CHECK(role_values(model, FreeformSlideListModel::SlideIdRole)
+    CHECK(role_values(model, FreeformSlideListModel::ThumbUrlRole)
           == QStringList() << before[1] << before[2] << before[3] << before[0]);
     CHECK(role_values(model, FreeformSlideListModel::IndexRole) == QStringList{"0", "1", "2", "3"});
     // Its row followed it: a view keeps its thumbnail.
     REQUIRE(held.isValid());
-    CHECK(model.data(held, FreeformSlideListModel::SlideIdRole).toString() == before[0]);
+    CHECK(model.data(held, FreeformSlideListModel::ThumbUrlRole).toString() == before[0]);
 }
 
 TEST_CASE("FreeformSlideListModel selection change does not rebuild rows", "[freeform][editor][models]")

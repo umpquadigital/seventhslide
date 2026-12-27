@@ -35,7 +35,6 @@ class FreeformSlideListModel : public QAbstractListModel {
 public:
     enum Roles {
         IndexRole = Qt::UserRole + 1,
-        SlideIdRole,
         SelectedRole,
         KindRole,
         CueIndexRole,
@@ -84,8 +83,7 @@ private:
 
         [[nodiscard]] bool operator==(const Row&) const noexcept = default;
     };
-    /// What a row is kept by: its slide's or cue's id (its place, without
-    /// one).
+    /// What a row is kept by: its slide's or cue's id.
     [[nodiscard]] static QString row_key(const Row& row);
     std::vector<Row> rows_;
     freeform::SlidePreviewKeys preview_keys_;
