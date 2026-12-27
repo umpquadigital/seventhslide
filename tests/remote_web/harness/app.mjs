@@ -84,16 +84,13 @@ async function buildLibrary(dir, port, options) {
   return JSON.parse(fs.readFileSync(path.join(dir, 'fixture.json'), 'utf8'));
 }
 
-/** The app serving one test's library. */
 export class App {
   constructor(dir, port, fixture) {
     this.dir = dir;
     this.port = port;
-    /** What the library holds (tests/remote_web_fixture.cpp). */
     this.fixture = fixture;
     this.logPath = path.join(dir, 'app.log');
     this.process = null;
-    /** Set when the app exits without being asked to. */
     this.unexpectedExit = null;
   }
 
@@ -101,7 +98,6 @@ export class App {
     return `http://127.0.0.1:${this.port}`;
   }
 
-  /** Start the app and wait until the remote answers. */
   async start() {
     const log = fs.openSync(this.logPath, 'a');
     const child = spawn(appBinary, [], {
@@ -147,13 +143,11 @@ export class App {
     clearTimeout(timer);
   }
 
-  /** Stop and start again on the same library and port. */
   async restart() {
     await this.stop();
     await this.start();
   }
 
-  /** The log's last lines. */
   logTail() {
     return fs.readFileSync(this.logPath, 'utf8').split('\n').slice(-40).join('\n');
   }

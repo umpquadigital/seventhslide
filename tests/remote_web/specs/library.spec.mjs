@@ -1,6 +1,3 @@
-// The library's lists: read a page at a time as they scroll, and a search
-// that is typed on answered by its own rows only.
-
 import { expect, test } from '../harness/test.mjs';
 
 // What the server answers when it cannot read the library.

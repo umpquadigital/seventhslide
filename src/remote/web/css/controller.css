@@ -313,7 +313,6 @@
   .img-thumb-ctrl:not(.active):hover { border-color: var(--edge-strong); }
 }
 
-/* A picture whole: an image, a live source. */
 .media-preview {
   display: flex;
   flex-direction: column;
@@ -350,7 +349,6 @@
   pointer-events: none;
 }
 .media-rim.is-lost { border-color: var(--signal-lost); }
-/* Why the picture is not showing, over it. */
 .media-note {
   position: absolute;
   inset: 0;

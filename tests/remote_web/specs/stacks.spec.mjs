@@ -1,7 +1,5 @@
-// Stacks: two things live at once, each device on a tab of its own.
-//
 // The library's "Sunday Service" plays its reading (John 3:16-17) on the
-// second stack, "Lower thirds"; everything else plays on "Main".
+// second stack, "Lower thirds", and the rest on "Main".
 
 import { RemotePage } from '../harness/remote-page.mjs';
 import { expect, test } from '../harness/test.mjs';

@@ -246,7 +246,6 @@ export function wireBible() {
   });
 }
 
-/* The Bibles tab's part of the library toolbar: the Bible chosen. */
 export function syncBibleToolbar() {
   $('bibleSelectLabel').textContent = bible.current.name || 'Select bible…';
 }

@@ -1,6 +1,3 @@
-// The song library and the controller: putting a song live, moving through
-// it, blank and freeze, a live source's picture, and what a web page says.
-
 import { expect, test } from '../harness/test.mjs';
 
 const GRACE = [

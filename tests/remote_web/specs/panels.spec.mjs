@@ -1,5 +1,3 @@
-// The left column's two panels: folding one away, and the line between them.
-
 import { expect, test } from '../harness/test.mjs';
 
 test('a panel folds away under its title, and the other takes the room', async ({ remote }) => {

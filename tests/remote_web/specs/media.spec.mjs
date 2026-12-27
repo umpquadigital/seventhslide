@@ -1,5 +1,3 @@
-// Pictures, video and audio: the Images and Videos tabs, and the transport.
-
 import { expect, expectLoaded, test } from '../harness/test.mjs';
 
 test.describe('pictures', () => {

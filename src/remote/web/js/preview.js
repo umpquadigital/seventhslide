@@ -11,7 +11,6 @@ import { send } from './connection.js';
 import { makeWell } from './well.js';
 import { closeMenu, menuOpen, wireMenu } from './menus.js';
 
-/* What is cued: the Preview's well. */
 export const preview = makeWell($('p_lines'), 'preview');
 
 // The Fade's length, as the console's Transition menu keeps it: from a tenth
@@ -24,7 +23,6 @@ const FADE_STEP_MS = 100;
 // then goes on from it.
 let fadeAsked = null;
 
-/* How long this computer's Fade takes, in ms. */
 function fadeMs() {
   return fadeAsked ?? state.show.takeFadeMs;
 }
@@ -80,7 +78,6 @@ function take(type) {
   else send('stack.take', { stack, transition: type, durationMs: fadeMs() });
 }
 
-/* Show the Preview and the take while this device's stack has a Preview. */
 export function renderPreview() {
   const on = hasPreview();
   $('wells').classList.toggle('has-preview', on);

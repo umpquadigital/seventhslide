@@ -1,5 +1,3 @@
-// The Freeform tab and a Freeform deck live: its slides as pictures.
-
 import { expect, expectLoaded, test } from '../harness/test.mjs';
 
 test.beforeEach(async ({ remote }) => {

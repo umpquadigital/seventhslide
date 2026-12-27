@@ -1,7 +1,5 @@
-/* The lists: the rundown and the library, their rows, the library's tab
-   strip and toolbar, and the Bible tab's verses. */
+/* The lists: the rundown and the library. */
 
-/* A list in the panel's dark well. */
 .scroll-list {
   flex: 1;
   min-height: 0;
@@ -11,10 +9,7 @@
 }
 .scroll-list:focus-visible { outline-offset: -2px; }
 
-/* --- Rows (the rundown's and the library's) --------------------------------
-   Style.listRowH high, panelRow: a step lighter under the pointer, clearly
-   lighter and its words brighter when selected; a service row on the output
-   is liveRow. */
+/* --- Rows (the rundown's and the library's) -------------------------------- */
 .list-item {
   display: flex;
   align-items: center;

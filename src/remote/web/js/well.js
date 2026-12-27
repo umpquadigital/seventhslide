@@ -352,11 +352,10 @@ export function makeWell(box, side) {
     target: (dir) => changeTarget(cursor(), dir),
     /* A move this device asks for: followed when it lands. */
     navigated() { follow.nav = true; },
-    /* A snapshot redraws everything: place the view again, without
-       animating. A picture asked for before the connection was lost may never
-       come, so none is waited for. */
     resetFollow() {
       follow.deck = '';
+      // A picture asked for before the connection was lost may never come, so
+      // none is waited for.
       delete box.querySelector('.media-preview-img')?.dataset.loadingSrc;
     },
     followCurrent,

@@ -78,9 +78,7 @@ export function checkCommands() {
       }
     }
   }
-  // The client and the web remote's list say the same: each command it
-  // sends is on the list with each argument it sends it with, and each the
-  // list has is sent so.
+
   const pin = pinCommands();
   for (const { file, names, args } of calls) {
     for (const name of names) {

@@ -1,10 +1,8 @@
-// Every picture width the client asks for (`width=` in a module's URLs) is one the
-// server serves (`k_widths` in src/remote/remote_thumbs.cpp): it sends the
-// nearest width it has, so a page asking for another gets what it did not ask
-// for, and no browser says so. And every live source's id goes into its
-// picture's path encoded twice (docs/API.md "Pictures"): encoded once, an id
-// with slashes in it (`stream:srt://cam:9000`) is never found. lint.mjs runs
-// it.
+// Every picture width the client asks for (`width=` in a module's URLs) is one
+// the server serves (`k_widths` in src/remote/remote_thumbs.cpp): it answers
+// any other with one of those, and no browser says so. And every live source's
+// id goes into its picture's path encoded twice (docs/API.md "Pictures"):
+// encoded once, an id with slashes in it is never found. lint.mjs runs it.
 
 import { clientFiles, read } from './tree.mjs';
 

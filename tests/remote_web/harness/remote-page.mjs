@@ -24,7 +24,6 @@ export class RemotePage {
     this.app = app;
     /** Every command the page sent, in order: ``{ name, args }``. */
     this.sent = [];
-    /** Every socket the page opened, open or closed. */
     this.sockets = [];
     page.on('websocket', (ws) => {
       this.sockets.push(ws);
@@ -99,7 +98,7 @@ export class RemotePage {
     this.liveMark = this.live.locator('.well-mark');
     this.title = page.locator('#mobileNavTitle');
 
-    // A stack's Preview, beside what is live, and the take between them.
+    // Preview
     this.previewColumn = page.locator('#previewCol');
     this.preview = page.locator('#p_lines');
     this.previewLines = this.preview.locator('.lyric-line');
@@ -161,7 +160,6 @@ export class RemotePage {
     await this.page.waitForTimeout(ms);
   }
 
-  /** Enter the PIN and wait for the first snapshot to be drawn. */
   async signIn(pin = this.app.fixture.pin) {
     await expect(this.gate).toBeVisible();
     await this.pin.fill(pin);
@@ -177,7 +175,6 @@ export class RemotePage {
     await expect(this.live).toHaveAttribute('data-mode', /\w/);
   }
 
-  /** The commands the page sent named ``name``. */
   commands(name) {
     return this.sent.filter((c) => c.name === name);
   }
@@ -219,7 +216,6 @@ export class RemotePage {
 
   // --- Phone --------------------------------------------------------------------
 
-  /** Open the drawer that holds the service and the library (a phone). */
   async openDrawer() {
     await this.drawerButton.click();
     await expect(this.page.locator('body')).toHaveClass(/\bdrawer-left-open\b/);
@@ -264,14 +260,12 @@ export class RemotePage {
     }, reference);
   }
 
-  /** The library row titled exactly ``title``. */
   libraryRow(title) {
     return this.libraryRows.filter({
       has: this.page.locator('.row-title', { hasText: exactly(title) }),
     });
   }
 
-  /** Play ``title`` from the library tab ``label``. */
   async playFromLibrary(label, title) {
     await this.showLibrary(label);
     await this.libraryRow(title).dblclick();
@@ -324,7 +318,6 @@ export class RemotePage {
     return asked;
   }
 
-  /** The live line whose text is ``text``. */
   line(text) {
     return this.lines.filter({
       has: this.page.locator('.line-content', { hasText: exactly(text) }),
@@ -345,7 +338,6 @@ export class RemotePage {
     return this.stackTabs.filter({ hasText: exactly(name) });
   }
 
-  /** The Preview's line whose text is ``text``. */
   previewLine(text) {
     return this.previewLines.filter({
       has: this.page.locator('.line-content', { hasText: exactly(text) }),

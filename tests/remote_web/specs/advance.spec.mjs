@@ -1,5 +1,3 @@
-// Auto-advance: the chip, its settings, and slides moving on their own.
-
 import { expect, test } from '../harness/test.mjs';
 
 /** Amazing Grace live (two slides: lines 0 and 4) with a one-second interval. */
@@ -14,7 +12,6 @@ async function songWithOneSecond(remote, observer) {
   await observer.waitFor((s) => s.autoAdvance.stacks.main?.intervalSec === 1, 'a one-second interval');
 }
 
-/** No stack is moving on its own. */
 const noneAdvancing = (s) => Object.values(s.autoAdvance.stacks).every((a) => !a.enabled);
 
 test('it moves through the slides on its own and stops at the end', async ({ remote, observer }) => {

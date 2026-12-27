@@ -1,10 +1,4 @@
-// A stack's Preview: what is sent to it is cued beside what is live, worked
-// there, and taken live by Transition, T, or a Cut or a Fade from
-// Transition's menu.
-//
-// The library's third stack, "Stage", has a Preview; nothing goes to it
-// unless a test sends it there: the service's songs are put on Stage, and
-// played from the page.
+// The library's third stack, "Stage", has a Preview.
 
 import { expect, test } from '../harness/test.mjs';
 
