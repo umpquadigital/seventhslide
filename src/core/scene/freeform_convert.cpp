@@ -308,69 +308,6 @@ void apply_transition(freeform::Object& obj, const model::Transition& spec)
     return obj;
 }
 
-/// Own only the group's active lines (plus a title slide's own line). Follow /
-/// upcoming leftovers are paint-only.
-///
-/// ``normalize`` clamps the deck map to non-decreasing, so an unclaimed cue must
-/// never be filled with a slide that sits *after* the ones its neighbours own:
-/// a single early ``last`` would drag every later cue onto the final slide.
-/// Unclaimed cues therefore inherit the previous cue's slide, and only the
-/// trailing run - cues past this output's own lines, from a longer master -
-/// falls back to the last slide.
-[[nodiscard]] std::vector<int> active_line_to_slide(const build::LayoutResult& layout,
-                                                    int cue_count, int slide_count)
-{
-    const int cues = std::max(0, cue_count);
-    const int last = std::max(0, slide_count - 1);
-    std::vector<int> map(static_cast<std::size_t>(cues), -1);
-    const int n_groups = static_cast<int>(layout.groups.size());
-    int last_owned = -1;
-    const auto claim_cue = [&](int cue, int slide) {
-        if (cue < 0 || cue >= cues) {
-            return;
-        }
-        map[static_cast<std::size_t>(cue)] = std::min(slide, last);
-        last_owned = std::max(last_owned, cue);
-    };
-    // A cue is a row of the song, and a line of this output shows no row, one,
-    // or several (see LayoutResult::row_lines): a line's number is not a cue's.
-    std::vector<std::vector<int>> line_cues(layout.lines.size());
-    for (std::size_t row = 0; row < layout.row_lines.size(); ++row) {
-        const int line = layout.row_lines[row];
-        if (line >= 0 && static_cast<std::size_t>(line) < line_cues.size()) {
-            line_cues[static_cast<std::size_t>(line)].push_back(static_cast<int>(row));
-        }
-    }
-    const auto claim = [&](int line_index, int slide) {
-        if (line_index < 0 || static_cast<std::size_t>(line_index) >= line_cues.size()) {
-            return;
-        }
-        if (layout.row_lines.empty()) {
-            claim_cue(line_index, slide);
-        }
-        for (const int cue : line_cues[static_cast<std::size_t>(line_index)]) {
-            claim_cue(cue, slide);
-        }
-    };
-    for (int s = 0; s < n_groups; ++s) {
-        const auto& g = layout.groups[static_cast<std::size_t>(s)];
-        claim(g.owner_line, s);
-        for (int i = 0; i < g.active_count; ++i) {
-            claim(g.indices[static_cast<std::size_t>(i)], s);
-        }
-    }
-    int carry = 0;
-    for (int i = 0; i < cues; ++i) {
-        int& v = map[static_cast<std::size_t>(i)];
-        if (v >= 0) {
-            carry = v;
-        } else {
-            v = (i > last_owned) ? last : carry;
-        }
-    }
-    return map;
-}
-
 void stamp_linked_overlays(freeform::Document& doc, freeform::Deck& deck)
 {
     for (int s = 0; s < deck.slide_count(); ++s) {
@@ -441,9 +378,9 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
         if (ref) {
             cue.chapter = ref->chapter;
             cue.verse = ref->verse;
-            if (const auto lead = parse::split_leading_verse_ref(cue.text);
-                lead && lead->ref == *ref) {
-                cue.text = std::string(lead->rest);
+            const auto space = cue.text.find(' ');
+            if (parse::parse_verse_ref(std::string_view(cue.text).substr(0, space)) == ref) {
+                cue.text = space == std::string::npos ? std::string() : cue.text.substr(space + 1);
                 cue.show_ref = show_refs;
             }
         } else {
@@ -541,12 +478,7 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
             deck.slides.push_back(std::move(slide));
         }
 
-        if (!rt.layout.groups.empty()) {
-            deck.line_to_slide = active_line_to_slide(
-                rt.layout, static_cast<int>(doc.cues.size()), deck.slide_count());
-        } else {
-            deck.line_to_slide = rt.line_to_slide;
-        }
+        deck.line_to_slide = rt.line_to_slide;
         // A passage's text runs on across the verses and pieces a slide holds.
         if (bible && rt.theme.bible.shown) {
             deck.hide_verse_refs = show_refs && !rt.theme.bible.show_verse_numbers;

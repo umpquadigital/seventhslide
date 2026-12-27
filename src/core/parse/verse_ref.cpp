@@ -29,16 +29,4 @@ std::optional<VerseRef> parse_verse_ref(std::string_view text)
     return ref;
 }
 
-std::optional<LeadingVerseRef> split_leading_verse_ref(std::string_view text)
-{
-    const auto space = text.find(' ');
-    const auto ref = parse_verse_ref(text.substr(0, space));
-    if (!ref) {
-        return std::nullopt;
-    }
-    return LeadingVerseRef{.ref = *ref,
-                           .rest = space == std::string_view::npos ? std::string_view{}
-                                                                   : text.substr(space + 1)};
-}
-
 }  // namespace seventhslide::parse

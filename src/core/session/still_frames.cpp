@@ -65,7 +65,7 @@ std::vector<OutputStills> still_frames(const StillSource& source, const StackBui
     out.reserve(ctx.outputs.size());
     for (const auto& oc : ctx.outputs) {
         OutputStills stills{oc.id, {}};
-        const int count = stack.has_build() ? still_count(stack, oc.id) : 0;
+        const int count = still_count(stack, oc.id);
         stills.frames.reserve(static_cast<std::size_t>(count));
         for (int i = 0; i < count; ++i) {
             // An image playlist shows its current image whatever slide is asked for.
@@ -87,7 +87,7 @@ std::optional<scene::SceneFrame> first_still_frame(const StillSource& source,
 {
     StackRuntime stack;
     load(stack, source, ctx);
-    if (!stack.has_build() || still_count(stack, output_id) == 0) {
+    if (still_count(stack, output_id) == 0) {
         return std::nullopt;
     }
     return stack.scene_frame_at(ctx, output_id, 0);
@@ -111,13 +111,9 @@ std::optional<freeform::Document> freeform_from_service_item(const model::Servic
     }
     StackRuntime stack;
     stack.apply_live_from_service_item(item, ctx);
-    if (!stack.has_build()) {
-        return std::nullopt;
-    }
-    scene::FreeformConvertOptions opts;
-    opts.name = item.title().empty() ? "Untitled" : item.title();
-    opts.values = stack.scene_extras().values;
-    return scene::document_from_build(stack.last_build(), ctx.outputs, ctx.measurer, opts);
+    return scene::document_from_build(
+        stack.last_build(), ctx.outputs, ctx.measurer,
+        {.name = item.title(), .values = stack.scene_extras().values});
 }
 
 }  // namespace seventhslide::session
