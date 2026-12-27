@@ -135,10 +135,9 @@ private:
     /// What keeps ``mix_``; null for nothing.
     IShowSetup* setup_ = nullptr;
     library::LibraryMix mix_;
-    /// What the mixer was last given.
+    /// What the mixer was last given; emptied when a show opens, reloads or
+    /// closes, so that the next sync sets every strip and prunes none.
     audio::Routing routing_;
-    /// The next sync sets every strip, not only new ones: the show opened.
-    bool set_every_strip_ = true;
 };
 
 } // namespace seventhslide::app

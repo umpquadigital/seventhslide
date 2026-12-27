@@ -264,6 +264,7 @@ TEST_CASE("A program's levels changed on another computer reach it, and a change
     facade.reload_after_sync(changed);
     CHECK(mixer->library_mix().output(output).gain_db == -12.0);
     CHECK(mixer->library_mix().stack(stack).gain_db == -3.0);
+    CHECK(mixer->mixer().strip(seventhslide::audio::StripKind::Output, output).gain_db == -12.0);
     // The first output is still listened to here.
     CHECK(mixer->library_mix().output(output).listen);
 
