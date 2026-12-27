@@ -166,7 +166,7 @@ TEST_CASE("With Replace original the new file takes the source's place everywher
                 .isEmpty());
 
     const std::string made =
-        one_file(lib.convert({{QStringLiteral("format"), QStringLiteral("webm")}}, true));
+        one_file(lib.convert({{QStringLiteral("format"), QStringLiteral("webm")}}, true, folder));
 
     auto& repo = *media.media_repo();
     // The original is gone: its row and its bytes.
