@@ -14,8 +14,8 @@ WellPane {
     id: listPane
     /// The song being edited.
     required property SongEditState dialog
-    /// The picked change's place in ``dialog.themeChipList``, or -1.
-    readonly property int selectedIndex: listPane.dialog.themeChipList.findIndex(
+    /// The picked change's place in ``dialog.playOrder.themeChips``, or -1.
+    readonly property int selectedIndex: listPane.dialog.playOrder.themeChips.findIndex(
         change => Number(change.orderIndex) === listPane.dialog.selectedThemePlace)
     /// The screen the pictures show: the first.
     readonly property var outputs: listPane.dialog.show ? listPane.dialog.show.outputs : null
@@ -24,7 +24,7 @@ WellPane {
 
     /// The picture of each change's look on that screen, in play order, as
     /// the song is edited: an address for each of
-    /// ``dialog.themeChipList``. The theme priority and the service's picks
+    /// ``dialog.playOrder.themeChips``. The theme priority and the service's picks
     /// cannot change while the editor is open, so the chips, the order and
     /// the themes are all it follows.
     readonly property var looks: {
@@ -49,7 +49,7 @@ WellPane {
         font.pixelSize: Style.fontBody
         font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
-        text: listPane.changeName(Math.max(1, listPane.dialog.themeChipList.length))
+        text: listPane.changeName(Math.max(1, listPane.dialog.playOrder.themeChips.length))
     }
 
     onSelectedIndexChanged: listPane.showPicked()
@@ -91,7 +91,7 @@ WellPane {
         boundsBehavior: Flickable.StopAtBounds
         cellWidth: Math.floor((cards.width - cards.leftMargin - cards.rightMargin) / cards.columns)
         cellHeight: Math.round((cards.cellWidth - cards.gap) * 9 / 16) + cards.footerH + cards.gap
-        model: listPane.dialog.themeChipList
+        model: listPane.dialog.playOrder.themeChips
         ScrollBar.vertical: AppScrollBar {}
         // The list is made anew whenever the order changes, which puts the
         // view back at the top: the picked card is brought back into view.
