@@ -1,11 +1,8 @@
 import QtQuick
 import SeventhSlide
 
-// A signage machine's status screen (Ctrl+Alt+S): what it plays and who sent
-// it, what went wrong, and how its updates stand, for anyone to see; then its
-// library and who of it is connected. Its controls (renaming it, leaving its
-// library, restarting) wait for its PIN; with none set, it asks for one first.
-// Leaving and restarting are asked again before they are done.
+// A signage machine's status screen (Ctrl+Alt+S). Anyone may see it; its
+// controls wait for its PIN, and with none set it asks for one first.
 Rectangle {
     id: screen
 
@@ -42,7 +39,6 @@ Rectangle {
         pinField.focusInput()
     }
 
-    /// Do what was asked again.
     function confirm() {
         const asked = screen.confirming
         screen.confirming = null
@@ -71,7 +67,6 @@ Rectangle {
             elide: Text.ElideRight
         }
 
-        // What it plays, and what went wrong: for anyone to see.
         Text {
             objectName: "playingText"
             width: parent.width
@@ -141,7 +136,6 @@ Rectangle {
             }
         }
 
-        // The controls.
         Column {
             width: parent.width
             spacing: 10
@@ -243,7 +237,6 @@ Rectangle {
                 }
             }
 
-            // Asked again before it is done.
             Row {
                 spacing: 8
                 visible: screen.confirming !== null

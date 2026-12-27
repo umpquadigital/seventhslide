@@ -4,19 +4,14 @@ import QtQuick.Layouts
 import SeventhSlide
 import "../js/ListKeys.js" as ListKeys
 
-// A list that fills a dark well (a WellPane, a ListWell's pane): its rows
-// inset 6 and 3 apart, as the Libraries & Profiles wells' are, and its bar a
-// gap in from the well's edge, as the Library's is. Give it a model and a
-// delegate; a row is the list's width less its margins.
+// A list that fills a dark well (a WellPane, a ListWell's pane). Give it a
+// model and a delegate; a row is the list's width less its margins.
 //
 // Tab comes to the list once: to the row selected, when it is in sight, or else
 // the one the keys were last on, or the first in sight. Up, Down, Home and End
 // move between the rows, and Tab goes on to that row's own controls, then past
 // the list. A row takes part by its RowKeys (PickRow, TableRow). Rows made again
 // under the keys give them back to the same control in the same place.
-//
-// With no rows it says ``emptyTitle``, and ``emptyHint`` under it, in their
-// place, or that nothing matches what they were ``searchedFor``.
 //
 //   WellPane { WellList { model: rows; delegate: PickRow {} } }
 ListView {

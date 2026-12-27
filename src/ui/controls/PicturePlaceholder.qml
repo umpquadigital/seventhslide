@@ -1,10 +1,8 @@
 import QtQuick
 import SeventhSlide
 
-// In an editor, where a library picture not here would be: a box that says
-// so, with how far it has come when it is on its way, so the slide does not
-// look empty and the picture is not taken for gone. The outputs draw nothing
-// in its place.
+// In an editor, where a library picture not here would be: a box that says so,
+// or how far it has come. The outputs draw nothing in its place.
 Rectangle {
     id: holder
 

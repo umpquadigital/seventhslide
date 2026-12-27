@@ -2,11 +2,9 @@ import QtQuick
 import SeventhSlide
 import "../js/Reorder.js" as Reorder
 
-// One drag-to-reorder over a list: the row held, the slot it would drop
-// into, and what its floating ghost shows. A row's press drives it (a
-// PressDragArea, or a list's own); the list draws the insert line at
-// ``insertBefore`` and fades the row held while ``active``. The drag keeps
-// ``ghost`` under the pointer; the list's owner moves the row on ``moved``.
+// One drag-to-reorder over a list: the row held, the slot it would drop into,
+// and what its floating ghost shows. A row's press drives it; the list's owner
+// moves the row on ``moved``.
 QtObject {
     id: drag
 

@@ -33,11 +33,9 @@ Window {
         controller.clearFieldFocus()
     }
 
-    /// The Controller was worked (a press, a step through its slides, its
-    /// media played or paused) or the window's own space pressed: a library
-    /// tab or the rundown gives up the list keys, so Return there sends
-    /// nothing again; the library panel holds the keys, as when nothing was
-    /// picked.
+    /// The Controller was worked, or the window's own space pressed: a library
+    /// tab or the rundown gives up the list keys, so Return there sends nothing
+    /// again.
     function dropListKeys() {
         if (libraryPanel.activeTab.activeFocus || servicePanel.hasListKeys)
             libraryPanel.forceActiveFocus()
@@ -206,8 +204,6 @@ Window {
             anchors.fill: parent
             spacing: 0
 
-            // The Controller, with the Service, Library, Outputs, Audio Mixer
-            // and Timers panels docked round it.
             DockArea {
                 id: dock
                 Layout.fillWidth: true

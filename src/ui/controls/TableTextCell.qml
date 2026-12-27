@@ -2,17 +2,11 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// A table cell of words, padded (``leftInset`` at its start), or while
-// ``open`` a field over them with its text where theirs was: Enter or
-// clicking away keeps it (``committed``), Escape drops it (``canceled``). The
-// table opens it, on a double click; one born open (a row for a new author,
-// whose name is wanted first) takes the keyboard at once. ``escapeKeeps``
-// makes Escape keep the text as Enter does, the song editor's rule for every
-// field. ``dim`` fades the words (a Bible that is off); ``centered`` sets
-// them in the middle of the cell (a row's place in an Order column). In a row
-// of several cells that open, ``tabMoves`` makes Tab and Shift+Tab hand the
-// text over with ``tabbed`` instead, for the table to open the next cell.
-// In a selected TableRow its words are a step brighter (Style.selectedInk).
+// A table cell of words, or while ``open`` a field over them: Enter or clicking
+// away keeps what is typed (``committed``), Escape drops it (``canceled``), or
+// keeps it too with ``escapeKeeps``. The table opens it, on a double click. In
+// a row of several cells that open, ``tabMoves`` makes Tab and Shift+Tab hand
+// the text over with ``tabbed`` instead, for the table to open the next cell.
 Item {
     id: cell
     property string text: ""

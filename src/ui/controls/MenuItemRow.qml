@@ -4,13 +4,9 @@ import SeventhSlide
 
 // One item in an AppMenu: an icon (a glyph name from Icons, or an
 // ``iconSource`` URL), the label, and optionally a shortcut on the right.
-// ``checkable`` items keep a slot for a check before the icon. In a menu that
-// picks one, the checked row is filled too; one of several that can each be on
-// (``several``) has its check alone. ``danger`` is red. A ``detail`` goes on a
-// second line (a disabled item may say why there); the check and icon stay
-// level with the label, not the pair. A ``hint`` shows as a tip while the
-// pointer rests on the row, even a disabled one (why it is off). A row with a
-// ``flyout`` ends in an arrow, and opens it while the pointer rests on the row.
+// ``checkable`` items keep a slot for a check before the icon. A ``detail``
+// goes on a second line. A ``hint`` shows as a tip, even on a disabled item
+// (why it is off).
 Rectangle {
     id: entry
     property string icon: ""
@@ -32,7 +28,6 @@ Rectangle {
     readonly property bool hovered: area.containsMouse
     readonly property bool _lit: area.containsMouse || entry.current || ring.shown
                                  || (!!entry.flyout && entry.flyout.visible && entry.flyout.row === entry)
-    /// The one picked, filled to say so.
     readonly property bool _chosen: entry.checkable && entry.checked && !entry.several
     signal triggered()
 

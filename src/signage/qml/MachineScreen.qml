@@ -1,13 +1,8 @@
 import QtQuick
 import SeventhSlide
 
-// What a signage machine shows on its own screen while it plays nothing: the
-// logo, a line saying what is next, and under it the machine's name and where
-// it is on its network. Linked to no library, how to add it (from Settings ›
-// Sync on a computer of the library on its network); while one pairs with
-// it, the code to type there and that computer's key, then, the code typed,
-// the name it gives. Linked, that no program plays. While an update
-// is installed, that instead. An invite made for it elsewhere is given over
+// What a signage machine shows on its own screen while it plays nothing, or
+// while an update is installed. An invite made for it elsewhere is given over
 // SSH (``seventhslide --signage join``).
 Rectangle {
     id: screen

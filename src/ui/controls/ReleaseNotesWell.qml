@@ -4,11 +4,8 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// A release's notes in a well, as GitHub's page lays them out: headings,
-// bulleted and numbered items, paragraphs, all plain text. It keeps one
-// height; notes longer than it scroll. Hidden while there are none. Shown
-// under a newer release in Settings' Updates & Tools and in a signage
-// machine's Updates.
+// A release's notes in a well: headings, bulleted and numbered items,
+// paragraphs, all plain text.
 ListWell {
     id: well
 

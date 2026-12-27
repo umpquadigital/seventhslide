@@ -2,10 +2,8 @@ import QtQuick
 import SeventhSlide
 import "../js/RowLabels.js" as RowLabels
 
-// Bare on/off switch: the knob only, for rows that carry their own label.
-// Emits ``toggled``; the caller flips ``checked``. Off (``enabled`` false),
-// it fades as a switched-off control does. Tab reaches it, and Space or Return
-// turns it over.
+// Bare on/off switch, for rows that carry their own label; the caller flips
+// ``checked``.
 Item {
     id: sw
 

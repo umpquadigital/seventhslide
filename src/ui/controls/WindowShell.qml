@@ -3,17 +3,13 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// The frame every window shares (Settings, Output, the song editor,
-// Services): a title bar with the window's name, a rail of pages on the
-// left, the page itself, and a footer bar with Cancel and Save. The window's
-// scrim, keys and confirms stay with the window; this is only the box, in the
-// window's middle. The window sizes it.
+// The frame every window shares: a title bar, a rail of pages on the left, the
+// page itself, and a footer bar with Cancel and Save. The window sizes it; its
+// scrim, keys and confirms stay with the window.
 //
-// ``pages`` are { id, label, icon } (icon: an Icons glyph); none, no rail. A
-// long rail scrolls.
-// The window owns which page shows: bind ``page`` and switch on
-// ``pageActivated``. What is declared inside is the page area, inset by the
-// page padding.
+// ``pages`` are { id, label, icon } (icon: an Icons glyph); none, no rail. The
+// window owns which page shows: bind ``page`` and switch on ``pageActivated``.
+// What is declared inside is the page area, inset by the page padding.
 Rectangle {
     id: shell
 
@@ -56,7 +52,6 @@ Rectangle {
     /// The page area, for layers that place things in its coordinates.
     readonly property alias body: body
 
-    // A page in the rail.
     component RailItem: Rectangle {
         id: railItem
         required property var modelData

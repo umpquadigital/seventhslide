@@ -5,9 +5,7 @@ import "../js/RowLabels.js" as RowLabels
 
 // Two or three choices in one outlined strip (Guided / XML). ``options`` are
 // the labels, ``current`` the chosen index; ``chosen(index)`` asks for a
-// change. Off (``enabled`` false), it fades as a switched-off control does.
-// It is one stop for Tab, and Left and Right choose. ``vertical`` stacks the
-// options in the height it is given, and Up and Down choose.
+// change. ``vertical`` stacks the options in the height it is given.
 Rectangle {
     id: seg
     property var options: []

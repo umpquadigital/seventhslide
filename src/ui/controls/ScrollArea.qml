@@ -8,9 +8,7 @@ import SeventhSlide
 Flickable {
     id: area
 
-    /// Whether the scrollbar's gutter stays once the content fits again, as it
-    /// does for 16:9 lists (AppScrollBar). Off for a page whose window grows and
-    /// shrinks with it, or content that does not grow with its width.
+    /// Off for content that does not grow with its width (AppScrollBar).
     property alias stickyGutter: bar.stickyGutter
 
     contentWidth: width - Style.scrollGutter(area)

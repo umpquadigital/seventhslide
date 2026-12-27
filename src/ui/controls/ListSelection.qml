@@ -46,7 +46,6 @@ QtObject {
     /// The row last picked: what a one-row action acts on. Always one of
     /// ``keys``; null exactly when nothing is selected.
     property var current: null
-    /// Where a Shift range starts.
     property var anchor: null
 
     /// A plain press landed on a selected row: on release, select only it.

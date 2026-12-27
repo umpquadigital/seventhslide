@@ -5,16 +5,12 @@ import QtQuick.Controls
 import SeventhSlide
 import "../js/TagPick.js" as TagPick
 
-// The tag menu a SearchFilterField's tag button opens, the same on every
-// page that narrows by tag: a search over the tags; the tags picked as
-// chips, each with an × to drop it; and the rest the search leaves, each with its count, in a list that scrolls past
-// ``rowsShown``. A tag picked leaves the list for the chips, the menu staying
-// open to pick another; the keys step through the list from the search, and
-// Enter picks the one they are on; Backspace in the empty search drops the
-// last one picked.
+// The tag menu a SearchFilterField's tag button opens: a search over the tags,
+// the tags picked as chips, and the rest the search leaves, each with its
+// count. It stays open as tags are picked.
 //
-// The page owns what is picked: ``tags`` is every tag in use ({name, count}),
-// ``picked`` the names narrowed to; ``toggled(name)`` asks it to change. Rows declared inside a TagFilterMenu follow the tags.
+// The page owns what is picked: ``toggled(name)`` asks it to change. Rows
+// declared inside a TagFilterMenu follow the tags.
 AppMenu {
     id: menu
 
@@ -24,7 +20,6 @@ AppMenu {
     property var picked: []
     /// Under "No tags yet": where a tag is given.
     property string emptyDetail: ""
-    /// Tag ``name`` is asked to be narrowed to too, or no longer.
     signal toggled(string name)
 
     /// What the tag button shows: the tag picked, "N tags" for several, or
@@ -43,7 +38,6 @@ AppMenu {
     readonly property int rowsShown: 6
     /// The chips of the tags picked take up to this, then scroll.
     readonly property int chipsH: 44
-    /// The caret is in the menu's search.
     readonly property bool searchFocused: searchField.inputFocused
 
     /// The list: the tags in use not picked (those are the chips) that the
@@ -65,7 +59,6 @@ AppMenu {
         menu.cursor = -1
     }
 
-    /// Open, the caret in the search; or closed, when open.
     function toggle() {
         if (menu.visible) {
             menu.close()

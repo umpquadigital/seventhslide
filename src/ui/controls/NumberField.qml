@@ -39,7 +39,6 @@ Row {
     property bool empty: false
     property string placeholder: ""
     property bool tabFocus: false
-    /// What the field holds, as typed.
     readonly property alias text: input.text
     /// A number is typed that is not ``value`` yet: leaving the field commits it.
     readonly property bool uncommitted: {

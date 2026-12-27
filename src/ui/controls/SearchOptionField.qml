@@ -6,11 +6,8 @@ import SeventhSlide
 
 // An OptionField for a long list (fonts, time zones): while its menu is open
 // the field is typed in, and the menu lists the ``options``
-// (``[{value, label}]``) that match. It opens with the choice's name selected,
-// so typing replaces it, and closed it shows the choice again. The keys move
-// through the list as it is typed in, and Return picks the one they are on.
-// ``picked`` asks for another; the caller sets ``value``. A value that is none
-// of the options shows as it is.
+// (``[{value, label}]``) that match. A value that is none of the options shows
+// as it is.
 DropdownField {
     id: field
 

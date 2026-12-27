@@ -1,5 +1,3 @@
-# SeventhSlide QML operator UI.
-
 set_source_files_properties(
     Style.qml
     Modals.qml

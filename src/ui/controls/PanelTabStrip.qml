@@ -3,19 +3,14 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// A panel's tab strip (underline style), a step under its title bar: the
-// tabs choose what the panel shows, so they are part of its heading. The
-// Library's, the Audio Mixer's and the Timers'. A click asks for a tab
-// (``tabClicked``); the panel decides, and sets ``currentIndex``.
-//
-// Tabs that do not fit are on further pages, however narrow the panel gets: a
-// ``›`` after a page's last tab slides the strip on, and a ``‹`` at its start
-// slides back. The page follows the tab open.
+// A panel's tab strip (underline style). A click asks for a tab
+// (``tabClicked``); the panel decides, and sets ``currentIndex``. Tabs that do
+// not fit are on further pages, which a ``›`` and a ``‹`` turn; the page
+// follows the tab open.
 //
 // It is the operator window's, which is worked live, so Tab does not reach it.
 Rectangle {
     id: strip
-    /// One tab per title, in order.
     property list<string> titles
     /// The most tabs a page takes, however wide the strip; 0 for no limit.
     property int pageLimit: 0
@@ -66,7 +61,6 @@ Rectangle {
         return place ? place.page : 0
     }
 
-    /// The page showing.
     property int page: strip.pageOf(strip.currentIndex)
     // Set again whenever the tab or the fit changes, as the arrows' assignments
     // end the binding: the arrows turn the page without opening a tab.

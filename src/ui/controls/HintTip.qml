@@ -4,12 +4,10 @@ import QtQuick
 import QtQuick.Controls
 import SeventhSlide
 
-// The tip a control shows while the pointer rests on it: ``text`` in a small
-// menu-faced box under its parent, or over it where there is no room below,
-// after Style.hintDelay. It is drawn on the window's overlay, so a panel that
-// clips cannot cut it, and it takes no input, so it never stands in the way
-// of a click. A press puts it away until the pointer leaves, so it never
-// covers what the press opened. Nothing of it is made until it is ``shown``.
+// The tip a control shows while the pointer rests on it, after Style.hintDelay.
+// It is on the window's overlay, so a panel that clips cannot cut it. A press
+// puts it away until the pointer leaves, so it never covers what the press
+// opened.
 //
 //   HintTip { text: qsTr("Delete"); shown: area.containsMouse; down: area.pressed }
 Loader {

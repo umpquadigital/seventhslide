@@ -3,14 +3,10 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// The colour picker's card, opened by a RibbonSwatch (``openDialog``).
-//
-// It is an in-window overlay (same pattern as AppDialog), not
-// QtQuick.Dialogs.ColorDialog. That type's native GTK helper is WindowModal
-// and regularly fails to map on QGuiApplication + Wayland/GTK - the operator
-// UI then looks frozen because the grab is held by a dialog that never
-// appears. Qt 6.10+ also defaults the Quick fallback to a separate Window,
-// which hits the same grab-without-surface failure from these editor overlays.
+// The color picker's card, opened by a RibbonSwatch (``openDialog``): an
+// in-window overlay, not QtQuick.Dialogs.ColorDialog. Its window, native or Qt
+// Quick's, can fail to map on Wayland and GTK while it holds the grab, and the
+// operator UI looks frozen.
 Item {
     // A bar's handle (hue, opacity) and the press that drags it: it stands at
     // ``value`` (0 to 1 across the bar), and a press or drag says where in
@@ -290,7 +286,6 @@ Item {
                             }
                         }
 
-                        // Opacity: from clear to the colour itself.
                         Item {
                             visible: root.alpha
                             width: parent.width

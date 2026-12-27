@@ -117,12 +117,9 @@ ScrollBar {
                                 : flick.width + flick.contentWidth
     }
 
-    // Deferred, and coalesced: reserving the gutter narrows the rows, which
-    // can change the content height ``overflowing`` reads. Run from inside
-    // its change notification, that re-entered the binding (a binding loop
-    // on "overflowing" when a 16:9 list resized). A timer rather than
-    // Qt.callLater: it dies with the bar, so a list delegate destroyed before
-    // the sync runs (a rebuilt rail) never runs it against a torn-down object.
+    // Deferred: reserving the gutter narrows the rows, which can change the
+    // content height, a binding loop while ``overflowing`` is changing. A
+    // timer, not Qt.callLater, so that it never runs once the bar is gone.
     Timer {
         id: syncTimer
         interval: 0
@@ -182,10 +179,8 @@ ScrollBar {
         visible: control.barShown
     }
 
-    // Qt sizes this item to control.size. Paint a possibly shorter/narrower
-    // thumb inside it and remap along the track so a capped handle still
-    // travels from start to end - pointer mapping uses visualLen so the
-    // handle stays under the cursor.
+    // Qt sizes this item to control.size; the thumb inside it may be shorter
+    // (visualLen).
     contentItem: Item {
         visible: control.barShown
 
