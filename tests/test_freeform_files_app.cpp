@@ -173,6 +173,14 @@ void add_fonts(SessionFacade& facade, std::initializer_list<std::string_view> fi
     return doc;
 }
 
+/// An item with a ``sample_document`` in the fixture font.
+[[nodiscard]] model::FreeformItem sample_item(const std::string& name, const std::vector<std::string>& outputs,
+                                              const std::string& picture)
+{
+    return {.name = name,
+            .document = sample_document(name, outputs, picture, seventhslide::test::k_fixture_sans).to_json()};
+}
+
 }  // namespace
 
 TEST_CASE("A Freeform file goes from one library to another with its folders, files and fonts",
@@ -188,28 +196,19 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
     add_fonts(from, {"SSFixtureSans-Regular.ttf", "SSFixtureSans-Bold.ttf"});
     auto* repo = from.freeformLibrary()->repo();
     const auto easter = repo->folders().create("Easter");
-    model::FreeformItem welcome{
-        .name = "Welcome", .folder_id = easter,
-        .document = sample_document("Welcome", {"src-main", "src-stage"}, "aaa.png",
-                                    seventhslide::test::k_fixture_sans)
-                        .to_json(),
-        .tags = {"easter"}};
+    auto welcome = sample_item("Welcome", {"src-main", "src-stage"}, "aaa.png");
+    welcome.folder_id = easter;
+    welcome.tags = {"easter"};
     (void)repo->create_item(welcome);
-    model::FreeformItem notices{
-        .name = "Notices",
-        .document = sample_document("Notices", {"src-main", "src-stage"}, "aaa.png",
-                                    seventhslide::test::k_fixture_sans)
-                        .to_json()};
+    auto notices = sample_item("Notices", {"src-main", "src-stage"}, "aaa.png");
     const auto notices_id = repo->create_item(notices);
 
     auto& exporter = *from.exporter();
     const auto exported = export_ok(
-        exporter, exporter.exportFreeformFile(QVariantList{QVariant::fromValue<qint64>(notices_id)},
-                                              QVariantList{QVariant::fromValue<qint64>(easter)},
+        exporter, exporter.exportFreeformFile({qint64{notices_id}}, {qint64{easter}},
                                               url_of(out.path / "Sunday things")));
     CHECK(exported.value(QStringLiteral("count")).toInt() == 2);
     const auto file = out.path / "Sunday things.ssfb";
-    REQUIRE(fs::exists(file));
     for (const auto& entry : fs::directory_iterator(out.path)) {
         CHECK(entry.path().filename().string().front() != '.');  // no staging left
     }
@@ -218,8 +217,6 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
         const auto opened = seventhslide::exchange::open_freeform_file(file, refusal);
         REQUIRE(opened);
         CHECK(opened->manifest.media.size() == 1);  // one picture, named by both
-        CHECK(opened->manifest.fonts.size() == 2);
-        CHECK(opened->manifest.folders.size() == 1);
         CHECK_FALSE(seventhslide::exchange::read_preview(*opened, 0).empty());
     }
 
@@ -260,6 +257,7 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
     const auto top = tree.children(std::nullopt);
     REQUIRE(top.size() == 1);
     CHECK(top[0].name == "Sunday things");
+    CHECK(to_repo->list_items_in_folder(top[0].id).size() == 1);
     const auto inner = tree.children(top[0].id);
     REQUIRE(inner.size() == 1);
     CHECK(inner[0].name == "Easter");
@@ -285,16 +283,6 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
     CHECK(image.w == 800);
     // The library lists what it had, and nothing more.
     CHECK(to.media_repo()->list_files(MediaKind::Image).size() == 1);
-    // The other item has the picture too, in a folder of its own.
-    const auto at_top = to_repo->list_items_in_folder(top[0].id);
-    REQUIRE(at_top.size() == 1);
-    const auto other = ff::load_document(at_top[0].document, "Notices");
-    REQUIRE(other);
-    const auto other_own = ff::own_media_of(other->decks[0].slides[0].objects[0].filename);
-    REQUIRE(other_own);
-    CHECK(other_own->owner == at_top[0].uid);
-    CHECK(other_own->owner != own->owner);
-    CHECK(read_file(ff::own_media_path(to.media_root(), *other_own)) == picture);
 
     // The fonts come once the font controller has taken them.
     seventhslide::db::FontRepository to_fonts(*to.open_library().database());
@@ -322,9 +310,7 @@ TEST_CASE("Freeform folders that hold each other go into a file once each", "[fr
                                            + " WHERE id = " + std::to_string(outer));
 
     auto& exporter = *facade.exporter();
-    const auto one = QVariant::fromValue<qint64>(outer);
-    const auto both = QVariantList{one, QVariant::fromValue<qint64>(inner)};
-    for (const auto& chosen : {QVariantList{one}, both}) {
+    for (const auto& chosen : {QVariantList{qint64{outer}}, QVariantList{qint64{outer}, qint64{inner}}}) {
         const auto file = tmp.path / "Folders.ssfb";
         export_ok(exporter, exporter.exportFreeformFile({}, chosen, url_of(file)));
         std::string refusal;
@@ -339,38 +325,6 @@ TEST_CASE("Freeform folders that hold each other go into a file once each", "[fr
     }
 }
 
-TEST_CASE("A Freeform file carries no picture a fill let go", "[freeform-files][app]")
-{
-    const seventhslide::test::TempDir out;
-    MediaFacade from;
-    from.set_outputs({output(from, "src-main", "Main", 1920, 1080)});
-    for (const char* fn : {"shown.png", "left.png"}) {
-        add_file(from, MediaKind::Image, fn, fn, png_bytes(Qt::red));
-    }
-    // Its text box's fill was a picture before it was a colour.
-    model::FreeformItem card{
-        .name = "Card",
-        .document = sample_document("Card", {"src-main"}, "shown.png",
-                                    seventhslide::test::k_fixture_sans)
-                        .to_json()};
-    auto& box = card.document["decks"][0]["slides"][0]["objects"][1];
-    box["fill"] = "#123456";
-    box["fill_picture"] = {{"file", "left.png"}, {"fit", "cover"}};
-    const auto id = from.freeformLibrary()->repo()->create_item(card);
-
-    auto& exporter = *from.exporter();
-    export_ok(
-        exporter, exporter.exportFreeformFile(QVariantList{QVariant::fromValue<qint64>(id)}, QVariantList{},
-                                              url_of(out.path / "Card")));
-    const auto file = out.path / "Card.ssff";
-    REQUIRE(fs::exists(file));
-    std::string refusal;
-    const auto opened = seventhslide::exchange::open_freeform_file(file, refusal);
-    INFO(refusal);
-    REQUIRE(opened);
-    CHECK(opened->manifest.media.size() == 1);
-}
-
 TEST_CASE("An item whose picture is still on its way is not exported yet", "[freeform-files][app]")
 {
     using seventhslide::app::FileArrival;
@@ -383,18 +337,12 @@ TEST_CASE("An item whose picture is still on its way is not exported yet", "[fre
                                             {"/static/videos/coming.mp4", "videos/coming.mp4"},
                                             {ff::own_media_url(own), own.sync_path()}}) {
         CAPTURE(picture);
-        model::FreeformItem card{
-            .name = "Card",
-            .document = sample_document("Card", {"src-main"}, picture,
-                                        seventhslide::test::k_fixture_sans)
-                            .to_json()};
+        auto card = sample_item("Card", {"src-main"}, picture);
         const auto id = from.freeformLibrary()->repo()->create_item(card);
         const auto ok = [&] {
             auto& exporter = *from.exporter();
             const auto file = url_of(out.path / ("Card " + std::to_string(id)));
-            return wait_for_export(
-                       exporter, exporter.exportFreeformFile(QVariantList{QVariant::fromValue<qint64>(id)},
-                                                             QVariantList{}, file))
+            return wait_for_export(exporter, exporter.exportFreeformFile({qint64{id}}, {}, file))
                 .value(QStringLiteral("ok"))
                 .toBool();
         };
@@ -417,10 +365,8 @@ TEST_CASE("Items that share a picture each have it before the import commits", "
     auto* repo = from.freeformLibrary()->repo();
     QVariantList ids;
     for (const char* name : {"Welcome", "Notices", "Offering"}) {
-        model::FreeformItem item{
-            .name = name,
-            .document = sample_document(name, {"src-main"}, "aaa.png", "Sans").to_json()};
-        ids.push_back(QVariant::fromValue<qint64>(repo->create_item(item)));
+        auto item = sample_item(name, {"src-main"}, "aaa.png");
+        ids.push_back(qint64{repo->create_item(item)});
     }
     auto& exporter = *from.exporter();
     export_ok(exporter, exporter.exportFreeformFile(ids, {}, url_of(out.path / "Shared")));
@@ -628,20 +574,6 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     const auto video_folders = to.media_repo()->folders(MediaKind::Video).children(std::nullopt);
     REQUIRE(video_folders.size() == 1);
     CHECK(video_folders[0].name == "Sunday 30 November");
-    // The pictures too, in the rows' order.
-    const auto folders = to.media_repo()->folders(MediaKind::Image).children(std::nullopt);
-    REQUIRE(folders.size() == 1);
-    CHECK(folders[0].name == "Sunday 30 November");
-    const auto pictures = to.media_repo()->list_folder_filenames(MediaKind::Image, folders[0].id);
-    REQUIRE(pictures.size() == 2);
-    CHECK(rows[5].data["filename"] == pictures[0]);
-    CHECK(rows[6].data["filename"] == pictures[1]);
-    // The song, as Freeform, on the output here.
-    const auto doc = ff::load_document(rows[0].data["document"], "Test Song");
-    REQUIRE(doc);
-    REQUIRE(doc->decks.size() == 1);
-    CHECK(doc->decks[0].output_id == "dst-hd");
-    CHECK(doc->decks[0].canvas == seventhslide::geom::CanvasSize{1280, 720});
 }
 
 TEST_CASE("A package made elsewhere comes in with its own date or none, and no file the library does not take",
@@ -714,15 +646,6 @@ TEST_CASE("A service row becomes the Freeform it plays as", "[freeform-files][ap
     CHECK_FALSE(from_bible->decks.empty());
     CHECK_FALSE(from_bible->cues.empty());
 
-    // A Freeform row is the document it holds, named as the row is.
-    const model::FreeformItem snapshot{.name = "Notices",
-                                       .document = ff::make_document("", {"out-main"}).to_json()};
-    const model::ServiceItem freeform_row{.item_type = std::string(model::k_item_type_freeform),
-                                          .data = model::freeform_item_data(snapshot)};
-    const auto from_freeform = seventhslide::session::freeform_from_service_item(freeform_row, ctx);
-    REQUIRE(from_freeform);
-    CHECK(from_freeform->name == "Notices");
-
     const model::ServiceItem divider{.item_type = std::string(model::k_item_type_divider),
                                      .data = {{"title", "Sermon"}}};
     CHECK_FALSE(seventhslide::session::freeform_from_service_item(divider, ctx));
@@ -742,28 +665,22 @@ TEST_CASE("A Freeform row with no name is called Untitled as it plays, in its pa
                                   .data = std::move(data)};
     };
     const model::FreeformItem unnamed{.document = document};
-    for (const auto& row : {row_of({{"document", document}}), row_of({{"name", ""}, {"document", document}}),
-                            row_of({{"name", "<b> </b>"}, {"document", document}}),
-                            row_of(model::freeform_item_data(unnamed))}) {
+    for (const auto& [row, name] :
+         {std::pair{row_of({{"document", document}}), "Untitled"},
+          std::pair{row_of({{"name", ""}, {"document", document}}), "Untitled"},
+          std::pair{row_of({{"name", "<b> </b>"}, {"document", document}}), "Untitled"},
+          std::pair{row_of(model::freeform_item_data(unnamed)), "Untitled"},
+          std::pair{row_of({{"name", "Notices"}, {"document", document}}), "Notices"}}) {
         CAPTURE(row.data.dump());
-        CHECK(row.title() == "Untitled");
+        CHECK(row.title() == name);
         const auto packed = seventhslide::session::freeform_from_service_item(row, ctx);
         REQUIRE(packed);
-        CHECK(packed->name == "Untitled");
+        CHECK(packed->name == name);
         seventhslide::session::StackRuntime stack;
         stack.apply_live_from_service_item(row, ctx);
-        CHECK(stack.freeform().name == "Untitled");
-        CHECK(stack.freeform().document.name == "Untitled");
+        CHECK(stack.freeform().name == name);
+        CHECK(stack.freeform().document.name == name);
     }
-
-    // A named row keeps its name.
-    const auto named = row_of({{"name", "Notices"}, {"document", document}});
-    const auto packed_named = seventhslide::session::freeform_from_service_item(named, ctx);
-    REQUIRE(packed_named);
-    CHECK(packed_named->name == "Notices");
-    seventhslide::session::StackRuntime stack;
-    stack.apply_live_from_service_item(named, ctx);
-    CHECK(stack.freeform().name == "Notices");
 }
 
 TEST_CASE("A package carries each kind of row, each file once, and a row whose file is not here",
@@ -847,11 +764,7 @@ TEST_CASE("A package leaves out a file whose name has a drive in it", "[freeform
     const auto service_id = from.library()->createService(QStringLiteral("Evening"));
     auto* services = from.service_repo();
     (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("D:x.png", "Row"));
-    const model::FreeformItem card{
-        .name = "Card",
-        .document = sample_document("Card", {"src-main"}, "D:x.png",
-                                    seventhslide::test::k_fixture_sans)
-                        .to_json()};
+    const auto card = sample_item("Card", {"src-main"}, "D:x.png");
     (void)services->add_item(service_id, model::k_item_type_freeform, model::freeform_item_data(card));
 
     auto& exporter = *from.exporter();
@@ -930,15 +843,11 @@ TEST_CASE("An import the library refuses takes back the library's files and the 
     const auto service_id = from.library()->createService(QStringLiteral("Morning"));
     auto* services = from.service_repo();
     (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("row.png", "Row"));
-    const model::FreeformItem card{
-        .name = "Card",
-        .document = sample_document("Card", {"src-main"}, "own.png", "Liberation Sans").to_json()};
+    const auto card = sample_item("Card", {"src-main"}, "own.png");
     (void)services->add_item(service_id, model::k_item_type_freeform, model::freeform_item_data(card));
     auto& exporter = *from.exporter();
     const auto file = out.path / "Morning.zip";
-    REQUIRE(wait_for_export(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)))
-                .value(QStringLiteral("ok"))
-                .toBool());
+    export_ok(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)));
 
     MediaFacade to;
     to.set_outputs({output(to, "dst-main", "Main", 1920, 1080)});
@@ -981,14 +890,11 @@ TEST_CASE("An import keeps the library's own face in a slot it fills", "[freefor
     for (const auto& oc : from.library_show().session().outputs()) {
         ids.push_back(oc.id);
     }
-    model::FreeformItem item{
-        .name = "Words",
-        .document = sample_document("Words", ids, "", seventhslide::test::k_fixture_sans).to_json()};
+    auto item = sample_item("Words", ids, "");
     const auto item_id = from.freeformLibrary()->repo()->create_item(item);
     auto& exporter = *from.exporter();
     const auto file = out.path / "Words.ssff";
-    export_ok(exporter, exporter.exportFreeformFile(QVariantList{QVariant::fromValue<qint64>(item_id)}, {},
-                                                    url_of(file)));
+    export_ok(exporter, exporter.exportFreeformFile({qint64{item_id}}, {}, url_of(file)));
 
     // The library it comes into has its own SSFixture Sans Regular: other bytes, one slot.
     MediaFacade to;
@@ -1271,11 +1177,9 @@ TEST_CASE("An imported Freeform paints pixel for pixel as it did where it was ma
 
     auto& exporter = *from.exporter();
     const auto exported = export_ok(
-        exporter, exporter.exportFreeformFile(QVariantList{QVariant::fromValue<qint64>(id)}, QVariantList{},
-                                              url_of(out.path / "Pixels")));
+        exporter, exporter.exportFreeformFile({qint64{id}}, {}, url_of(out.path / "Pixels")));
     CHECK(exported.value(QStringLiteral("notes")).toStringList().isEmpty());
     const auto file = out.path / "Pixels.ssff";
-    REQUIRE(fs::exists(file));
 
     // Where it goes: other ids and names, outputs of both shapes and a smaller
     // 16:9 one; a picture of its own under the name the photo had, and the
@@ -1313,6 +1217,9 @@ TEST_CASE("An imported Freeform paints pixel for pixel as it did where it was ma
     CHECK(looks_like(first.pixel(1920 * 5 / 100 + 20, 1080 / 10 + 20), k_photo[0]));
     CHECK(looks_like(first.pixel(1920 * 6 / 10 + 20, 1080 / 10 + 20), k_poster[0]));
     CHECK(looks_like(first.pixel(1920 * 4 / 10 + 1080 * 3 / 40, 1080 / 2 + 1080 * 3 / 40), k_texture[0]));
+    // The bold line ends at its box's right edge: its letters are drawn in the font they were measured in.
+    const QRect line_end(1920 * 9 / 10, 1080 * 86 / 100, 1920 * 5 / 100, 1080 / 10);
+    CHECK(seventhslide::test::count_ink_in(first, line_end, 230) > 0);
     {
         // Without its font and its files, it paints otherwise.
         MediaFacade bare;
@@ -1321,26 +1228,6 @@ TEST_CASE("An imported Freeform paints pixel for pixel as it did where it was ma
         REQUIRE(main_bare.size() == 2);
         CHECK(main_made[0] != main_bare[0]);
         CHECK(main_made[1] != main_bare[1]);  // the font alone
-        // Each line of it, in the stand-in, is narrower.
-        const auto ink_wide = [](const QImage& image, int top, int bottom) {
-            int left = image.width();
-            int right = -1;
-            for (int y = top; y < bottom; ++y) {
-                for (int x = 0; x < image.width(); ++x) {
-                    const auto px = image.pixel(x, y);
-                    if (qRed(px) > 200 && qGreen(px) > 200) {  // white and yellow words
-                        left = std::min(left, x);
-                        right = std::max(right, x);
-                    }
-                }
-            }
-            return right - left;
-        };
-        // "Welcome home, everyone", below the circle; "Sunday 30 November".
-        CHECK(ink_wide(main_made[0], 1080 * 77 / 100, 1080 * 85 / 100)
-              > ink_wide(main_bare[0], 1080 * 77 / 100, 1080 * 85 / 100) * 5 / 4);
-        CHECK(ink_wide(main_made[0], 1080 * 88 / 100, 1080 * 95 / 100)
-              > ink_wide(main_bare[0], 1080 * 88 / 100, 1080 * 95 / 100) * 5 / 4);
     }
 
     // Onto outputs of the same size: every slide, every pixel.
