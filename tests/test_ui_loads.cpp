@@ -33,6 +33,8 @@
 #include <QtQml/qqmlextensionplugin.h>
 
 #include <cmath>
+#include <initializer_list>
+#include <source_location>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1224,14 +1226,19 @@ qreal settled_y(const QQuickItem* view)
     return last;
 }
 
-/// ``view`` stays at ``y`` over the next few frames: nothing scrolls it.
-void stays_at(QQuickItem* view, qreal y)
+/// Each view stands at its place, at once and over the next few frames:
+/// nothing scrolls it.
+void stay_at(std::initializer_list<std::pair<QQuickItem*, qreal>> views,
+             std::source_location at = std::source_location::current())
 {
+    INFO("asked for at " << at.file_name() << ':' << at.line());
     // Longer than either follow's animation (280 ms for lines, 220 for thumbs).
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i <= 8; ++i) {
+        INFO("after " << i * 50 << " ms");
+        for (const auto& [view, y] : views) {
+            CHECK(content_y(view) == Catch::Approx(y).margin(0.5));
+        }
         QTest::qWait(50);
-        INFO("after " << (i + 1) * 50 << " ms");
-        CHECK(content_y(view) == Catch::Approx(y).margin(0.5));
     }
 }
 
@@ -1280,18 +1287,12 @@ TEST_CASE("A take puts each well's lines where the other well's stood, not scrol
     REQUIRE(call(controller, "take", QVariant()).toBool());
     CHECK(facade.library_show().program()->lineCursor() == 12);
     CHECK(facade.library_show().preview()->lineCursor() == 30);
-    CHECK(content_y(live_lines) == Catch::Approx(cued_y).margin(0.5));
-    CHECK(content_y(cued_lines) == Catch::Approx(live_y).margin(0.5));
-    stays_at(live_lines, cued_y);
-    stays_at(cued_lines, live_y);
+    stay_at({{live_lines, cued_y}, {cued_lines, live_y}});
 
     // With Follow live line off, the same: each list comes back where it was.
     REQUIRE(controller->setProperty("autoScroll", false));
     REQUIRE(call(controller, "take", QVariant()).toBool());
-    CHECK(content_y(live_lines) == Catch::Approx(live_y).margin(0.5));
-    CHECK(content_y(cued_lines) == Catch::Approx(cued_y).margin(0.5));
-    stays_at(live_lines, live_y);
-    stays_at(cued_lines, cued_y);
+    stay_at({{live_lines, live_y}, {cued_lines, cued_y}});
     REQUIRE(controller->setProperty("autoScroll", true));
 
     // A step within what is live still scrolls to it, as it did. From mid
@@ -1315,11 +1316,9 @@ TEST_CASE("A take puts each well's lines where the other well's stood, not scrol
     const qreal lobby_y = settled_y(live_lines);
     REQUIRE(lobby_y > 0);
     facade.library_show().stacks()->setFocusedStackId(main);
-    CHECK(content_y(live_lines) == Catch::Approx(stepped_y).margin(0.5));
-    stays_at(live_lines, stepped_y);
+    stay_at({{live_lines, stepped_y}});
     facade.library_show().stacks()->setFocusedStackId(lobby);
-    CHECK(content_y(live_lines) == Catch::Approx(lobby_y).margin(0.5));
-    stays_at(live_lines, lobby_y);
+    stay_at({{live_lines, lobby_y}});
 }
 
 TEST_CASE("With Follow live line off the line list stays where it is", "[ui][scroll]")
@@ -1338,10 +1337,10 @@ TEST_CASE("With Follow live line off the line list stays where it is", "[ui][scr
     // down, out of sight above.
     REQUIRE(ui.find_component("ControllerColumn")->setProperty("autoScroll", false));
     REQUIRE(facade.library_show().program()->jumpToLine(30));
-    stays_at(lines, 0);
+    stay_at({{lines, 0}});
     REQUIRE(lines->setProperty("contentY", 300));
     REQUIRE(facade.library_show().program()->jumpToLine(0));
-    stays_at(lines, 300);
+    stay_at({{lines, 300}});
 
     // Its lines listed anew, by another stack's tab and back: on the live
     // line at once.
@@ -1355,7 +1354,7 @@ TEST_CASE("With Follow live line off the line list stays where it is", "[ui][scr
     const qreal live_top = 20 * row - content_y(lines);
     CHECK(live_top >= 0);
     CHECK(live_top + row <= lines->height());
-    stays_at(lines, content_y(lines));
+    stay_at({{lines, content_y(lines)}});
 }
 
 TEST_CASE("The line list stays where it is after a program was open", "[ui][scroll][signage]")
@@ -1390,7 +1389,7 @@ TEST_CASE("The line list stays where it is after a program was open", "[ui][scro
     CHECK(live_top + row <= lines->height());
     REQUIRE(lines->setProperty("contentY", 100));
     REQUIRE(show.program()->jumpToLine(30));
-    stays_at(lines, 100);
+    stay_at({{lines, 100}});
 }
 
 TEST_CASE("A take puts each well's thumbnails where the other well's stood",
@@ -1439,10 +1438,7 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
     REQUIRE(call(controller, "take", QVariant()).toBool());
     CHECK(facade.library_show().program()->lineCursor() == 9);
     CHECK(facade.library_show().preview()->lineCursor() == 34);
-    CHECK(content_y(live_thumbs) == Catch::Approx(cued_y).margin(0.5));
-    CHECK(content_y(cued_thumbs) == Catch::Approx(live_y).margin(0.5));
-    stays_at(live_thumbs, cued_y);
-    stays_at(cued_thumbs, live_y);
+    stay_at({{live_thumbs, cued_y}, {cued_thumbs, live_y}});
 
     // Lines cued over thumbnails live: each well turns to the other's kind
     // of list, and each list is where it stood in the other well.
@@ -1458,10 +1454,7 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
     REQUIRE(call(controller, "take", QVariant()).toBool());
     REQUIRE(live_lines->isVisible());
     REQUIRE(cued_thumbs->isVisible());
-    CHECK(content_y(live_lines) == Catch::Approx(song_y).margin(0.5));
-    CHECK(content_y(cued_thumbs) == Catch::Approx(thumbs_y).margin(0.5));
-    stays_at(live_lines, song_y);
-    stays_at(cued_thumbs, thumbs_y);
+    stay_at({{live_lines, song_y}, {cued_thumbs, thumbs_y}});
 }
 
 // The operator window starts with what it shows. Each window, page and dialog
