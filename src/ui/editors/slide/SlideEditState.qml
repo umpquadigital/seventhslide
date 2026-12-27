@@ -61,8 +61,6 @@ QtObject {
         return picked || list.find(a => a.objectId === id) || null
     }
     function selectAnimation(entry) {
-        if (!entry)
-            return
         state.fieldLeaveRequested()
         state.endTextEdit(true)
         state.selectedAnimation = { objectId: entry.objectId, order: entry.order }
@@ -201,23 +199,11 @@ QtObject {
     /// the chords the edit has moved.
     property var editCues: []
     property int editUpcoming: 0
-    property int editChordsRev: 0
     readonly property bool editingChords: state.textEditing && !!state.sel.cue_linked
     /// Room over the lines for chord labels, as the output makes it: only
     /// for a box that shows its chords.
     readonly property bool editChordRoom: state.editingChords && !!state.sel.show_chords
 
-    /// An object's type as the canvas text editor takes a box.
-    function boxHtmlStyle(obj) {
-        return {
-            fontSize: obj.font_size,
-            fontColor: obj.font_color,
-            fontFamily: obj.font_family,
-            lineHeight: obj.line_height,
-            letterSpacing: obj.letter_spacing,
-            lineGap: obj.line_gap
-        }
-    }
     /// The case a box's words show in (``text_case``), as a font's capitalization.
     function objectCapitalization(obj) {
         const c = obj && obj.text_case
@@ -250,9 +236,8 @@ QtObject {
         if (obj.cue_linked) {
             const info = state.edit.cues.linkedEditInfo()
             src = info.markup || ""
-            state.editCues = JSON.parse(JSON.stringify(info.cues || []))
+            state.editCues = info.cues || []
             state.editUpcoming = Number(info.upcoming) || 0
-            state.editChordsRev = state.editChordsRev + 1
         }
         state.richEdit.loadMarkup(src, !!obj.bold, !!obj.italic, !!obj.underline)
         state.textEditDraft = state.richEdit.plain
@@ -260,10 +245,9 @@ QtObject {
         state.editSelEnd = 0
         state.textEditing = true
         state.refreshEditHtml()
-        // The raster paints this box with its tokens filled in; QML draws the
-        // source over the same rectangle, so the raster drops it.
-        if (state.isTheme)
-            state.refreshDraft()
+        // A theme's raster paints this box with its tokens filled in; QML
+        // draws the source over the same rectangle, so the raster drops it.
+        state.refreshDraft()
     }
 
     /// Put away the box typed in, its words kept with ``save``: before any change
@@ -273,7 +257,6 @@ QtObject {
             state.fieldLeaveRequested()
         if (!state.textEditing)  // a cue's number, left, has ended it itself
             return
-        const id = state.textEditId
         if (save)
             state.commitEditLines()
         state.textEditing = false
@@ -284,8 +267,7 @@ QtObject {
         state.editHtml = ""
         state.editSelStart = 0
         state.editSelEnd = 0
-        if (state.isTheme)
-            state.refreshDraft()
+        state.refreshDraft()
     }
 
     function commitEditLines() {
@@ -315,7 +297,7 @@ QtObject {
     function refreshEditHtml() {
         if (!state.textEditing)
             return
-        state.editHtml = state.richEdit.html(state.boxHtmlStyle(state.sel), state.stageScale)
+        state.editHtml = state.richEdit.html(state.sel, state.stageScale)
         state.editHtmlRev = state.editHtmlRev + 1
     }
 
@@ -331,25 +313,19 @@ QtObject {
 
     /// What a box shows on the stage: its text styled, a clock's time.
     function objectRichHtml(obj, stageScale) {
-        if (!obj)
-            return ""
         const text = obj.type === "clock" ? state.clockText(obj) : (obj.text || "")
         return state.richEdit.htmlFor(text, !!obj.bold, !!obj.italic, !!obj.underline,
-                                      state.boxHtmlStyle(obj), stageScale)
+                                      obj, stageScale)
     }
 
     // ---- chords in a linked box being edited -----------------------------
     // Where each chord sits, and which one the caret is on, are the cues
     // session's (linked_chords.hpp).
     function editChordPlaces() {
-        // Read as values, as caretStyle's tick.
-        if (state.editChordsRev < 0 || state.textEditDraft.length < 0)
-            return []
         return state.edit.cues.chordPlaces(state.editCues, state.textEditDraft)
     }
     readonly property string caretChord: {
-        // Read as values, as caretStyle's tick.
-        if (!state.editingChords || state.editChordsRev < 0 || state.editSelTick < 0)
+        if (!state.editingChords)
             return ""
         return state.edit.cues.chordAt(state.editCues, state.textEditDraft,
                                        state.editSelStart, state.editSelEnd)
@@ -363,7 +339,6 @@ QtObject {
         if (!cues.length)
             return
         state.editCues = cues
-        state.editChordsRev = state.editChordsRev + 1
     }
 
     // ---- type, where the operator means it -------------------------------
@@ -574,9 +549,8 @@ QtObject {
             options.shapeKind = String(shapeKind)
         if (!state.report(state.edit.objects.insert(type, options)))
             return
-        const obj = state.objectById(String(state.sel.id))
-        if (obj && type === "text" && binding === "static")
-            state.beginTextEdit(obj)
+        if (type === "text" && binding === "static")
+            state.beginTextEdit(state.objectById(String(state.sel.id)))
     }
     function insertVideo(filename) {
         state.report(state.edit.objects.insert("video", { filename: filename }))
@@ -616,20 +590,13 @@ QtObject {
             state.report(state.edit.cues.setLineControl(!on))
     }
     function applySlideBgKind(kind) {
-        if (kind === "color") {
-            state.report(state.edit.slides.setBackground("color", ""))
+        if (kind === "image" || kind === "video") {
+            state.mediaFileAsked(kind === "image" ? "background_image" : "background_video")
+            return
+        }
+        state.report(state.edit.slides.setBackground(kind, ""))
+        if (kind === "color")
             state.slideBgColorAsked()
-            return
-        }
-        if (kind === "image") {
-            state.mediaFileAsked("background_image")
-            return
-        }
-        if (kind === "video") {
-            state.mediaFileAsked("background_video")
-            return
-        }
-        state.report(state.edit.slides.setBackground("none", ""))
     }
     /// A file from disk, into a Freeform item's own files first (never the
     /// library's; a theme's go into the library), then used as ``use`` says
@@ -661,19 +628,17 @@ QtObject {
         case "background_video":
             state.report(state.edit.slides.setBackground("video", filename))
             return
-        }
-        if (pending.use === "video") {
+        case "video":
             state.insertVideo(filename)
             return
-        }
-        if (pending.use === "object") {
+        case "object":
             state.insertImage(filename)
             return
         }
         const prop = state.imports.propertyFor(pending.use)
         // The object it was chosen for, if it is still there; what is
         // selected now is selected again after.
-        if (!prop.length || !pending.objectId.length || !state.objectById(pending.objectId))
+        if (!state.objectById(pending.objectId))
             return
         // A copy: the list read from the session reads it again when used.
         const before = Array.from(state.edit.objects.selectedIds || [], String)
@@ -756,8 +721,6 @@ QtObject {
     /// a picture not chosen yet. The raster paints the stand-in itself, at its
     /// place in the stack; this is chrome that says what kind of box it is.
     function stageStandInTint(el) {
-        if (!el)
-            return "transparent"
         if (el.binding === "video_area")
             return Style.placeholderVideo
         if (el.binding === "image_area")
@@ -771,10 +734,7 @@ QtObject {
     /// A picture's or video's name as the library shows it; files are
     /// stored under names of their own.
     function mediaName(video, filename) {
-        const file = String(filename || "")
-        if (!file.length)
-            return file
-        return state.session.media.mediaFileDisplayName(video ? MediaKind.Video : MediaKind.Image, file)
+        return state.session.media.mediaFileDisplayName(video ? MediaKind.Video : MediaKind.Image, filename)
     }
 
     // ---- lifecycle -------------------------------------------------------

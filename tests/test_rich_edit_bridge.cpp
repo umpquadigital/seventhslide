@@ -153,17 +153,17 @@ TEST_CASE("freeform overlay HTML wraps at word boundaries", "[app][rich_edit][wr
     REQUIRE_FALSE(split_inside_word);
 }
 
-TEST_CASE("CanvasRichEdit::html styles a box from its camelCase keys, or the defaults",
+TEST_CASE("CanvasRichEdit::html styles a box from its property names, or the defaults",
           "[app][canvas_rich_edit]")
 {
     CanvasRichEdit edit;
     edit.loadMarkup(QStringLiteral("Hello"), false, false, false);
-    const QVariantMap box{{QStringLiteral("fontSize"), 60},
-                          {QStringLiteral("fontColor"), QStringLiteral("#123456")},
-                          {QStringLiteral("fontFamily"), QStringLiteral("Liberation Serif")},
-                          {QStringLiteral("lineHeight"), 1.5},
-                          {QStringLiteral("letterSpacing"), 2},
-                          {QStringLiteral("lineGap"), 0}};
+    const QVariantMap box{{QStringLiteral("font_size"), 60},
+                          {QStringLiteral("font_color"), QStringLiteral("#123456")},
+                          {QStringLiteral("font_family"), QStringLiteral("Liberation Serif")},
+                          {QStringLiteral("line_height"), 1.5},
+                          {QStringLiteral("letter_spacing"), 2},
+                          {QStringLiteral("line_gap"), 0}};
     const QString styled = edit.html(box, 1.0);
     CHECK(styled.contains(QStringLiteral("font-size:60px")));
     CHECK(styled.contains(QStringLiteral("color:#123456")));
