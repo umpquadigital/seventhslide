@@ -68,8 +68,7 @@ public:
     /// downstream switcher can key the output. Takes effect on the next frame.
     void set_alpha_enabled(bool on) override;
 
-    /// Receivers connected: -1 while not live, or with a runtime that cannot
-    /// count them.
+    /// Receivers connected: -1 while not live.
     [[nodiscard]] Status status() const override;
 
     void set_audio(audio::Mixer* mixer, std::string output_id, bool on) override;
@@ -101,7 +100,7 @@ private:
     ndi::send_instance_t sender_ = nullptr;
     bool alpha_ = false;
     int connections_ = -1;
-    /// Runs poll_status while live, with a runtime that can count receivers.
+    /// Runs poll_status while live.
     QTimer* status_timer_ = nullptr;
 
     /// While sending sound; set and cleared only outside the mixer's reach
