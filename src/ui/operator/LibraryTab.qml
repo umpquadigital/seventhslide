@@ -22,7 +22,7 @@ FocusScope {
     readonly property SessionFacade session: tab.panel.session
     /// The show its items play on and are added to the rundown of.
     readonly property ShowConsole show: tab.panel.show
-    /// The Service panel, which takes what is added or dragged from here.
+    /// The Service panel, which takes what is dragged from here.
     readonly property ServicePanel serviceHost: tab.panel.serviceHost
     /// The tab showing.
     readonly property bool current: tab.panel.activeTab === tab
@@ -114,13 +114,16 @@ FocusScope {
     function deletion() {
         return () => ""
     }
-    /// What the selection adds to a service, as the Service panel takes it.
+    /// What the selection adds to a service, as RundownController::addPayload takes it.
     function dragPayload() {
         return null
     }
     /// Add what is selected at the end of the open service.
     function addToService() {
-        tab.serviceHost.applyLibAddPayload(tab.dragPayload(), -1)
+        // Null where a search hides all that is selected.
+        const payload = tab.dragPayload()
+        if (payload)
+            tab.show.rundown.addPayload(payload)
     }
     /// Return on the selection: what a double-click on its current row does,
     /// leaving the rest selected; ``live`` with Shift held.
