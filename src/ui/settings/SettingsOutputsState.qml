@@ -66,11 +66,10 @@ QtObject {
 
     /// Move the output picked ``step`` rows (-1 up, 1 down).
     function moveShown(step) {
-        const names = state.outputs.names
         const from = state.shownIndex
         state.selectedId = state.shownId
         state.reported(state.show.outputSettings.reorderOutputs(
-                           Reorder.moved(names, from, from + step)))
+                           Reorder.moved(state.ids, from, from + step)))
     }
 
     /// Switch output ``id`` on or off; the last one on stays on, and says so.

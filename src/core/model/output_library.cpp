@@ -138,16 +138,9 @@ std::string update_output_settings(std::vector<OutputConfig>& outputs,
 }
 
 std::string reorder_outputs(std::vector<OutputConfig>& outputs,
-                            const std::vector<std::string>& names)
+                            const std::vector<std::string>& ids)
 {
-    // Names match without regard to case, as they are unique that way.
-    std::vector<std::string> keys;
-    keys.reserve(names.size());
-    for (const auto& name : names) {
-        keys.push_back(util::to_lower(name));
-    }
-    if (!util::reorder_by_key(outputs, keys,
-                              [](const OutputConfig& oc) { return util::to_lower(oc.name); })) {
+    if (!util::reorder_by_key(outputs, ids, [](const OutputConfig& oc) { return oc.id; })) {
         return "The outputs have changed. Try again.";
     }
     return {};

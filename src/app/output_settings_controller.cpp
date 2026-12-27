@@ -258,11 +258,11 @@ try {
     return report_entry_error(__func__, ex);
 }
 
-QString OutputSettingsController::reorderOutputs(const QStringList& ordered_names)
+QString OutputSettingsController::reorderOutputs(const QStringList& ordered_ids)
 try {
     // The session takes the new order once it is saved.
     auto outputs = session_.outputs();
-    if (const auto why = model::reorder_outputs(outputs, ids_from_list(ordered_names)); !why.empty()) {
+    if (const auto why = model::reorder_outputs(outputs, ids_from_list(ordered_ids)); !why.empty()) {
         return QString::fromStdString(why);
     }
     setup_.save_outputs(outputs);

@@ -77,10 +77,10 @@ bool ensure_output_ids(std::vector<OutputConfig>& outputs);
                                                  std::size_t index,
                                                  OutputConfig edited);
 
-/// Reorder to match ``names``, which must name every output exactly once
-/// (case-insensitive). Any other list is refused and ``outputs`` is unchanged.
-/// Returns why it was refused, or "".
+/// Reorder to match ``ids``, which must name every output exactly once. Any
+/// other list is refused and ``outputs`` is unchanged. Returns why it was
+/// refused, or "".
 [[nodiscard]] std::string reorder_outputs(std::vector<OutputConfig>& outputs,
-                                          const std::vector<std::string>& names);
+                                          const std::vector<std::string>& ids);
 
 } // namespace seventhslide::model

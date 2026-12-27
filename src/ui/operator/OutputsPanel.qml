@@ -77,11 +77,11 @@ Rectangle {
                 ghost: outputGhost
                 onMoved: function (from, to) {
                     // The cards are the outputs on; those off keep their places among them.
-                    const moved = Reorder.moved(root.show.outputsOn.names, from, to)
+                    const moved = Reorder.moved(root.show.outputsOn.ids, from, to)
                     let next = 0
-                    const names = root.show.outputs.names.map(
-                                    name => moved.includes(name) ? moved[next++] : name)
-                    const err = root.show.outputSettings.reorderOutputs(names)
+                    const ids = root.show.outputs.ids.map(
+                                    id => moved.includes(id) ? moved[next++] : id)
+                    const err = root.show.outputSettings.reorderOutputs(ids)
                     if (err.length)
                         root.failed(err)
                 }
