@@ -271,11 +271,8 @@ private:
         std::string key;
         FadePresenter content;
         BackgroundFadePresenter background;
-        /// The live source whose frame the current background came with, when
-        /// that frame shows it clear once lost, and the outgoing one's
-        /// (``LayerPresentation::background_outgoing_live``); empty for any
-        /// other frame.
-        std::string background_live;
+        /// ``LayerPresentation::background_outgoing_live``, for the
+        /// background's change.
         std::string background_outgoing_live;
         /// ``LayerPresentation::hides_below``, for the background's change.
         bool hides_below = false;

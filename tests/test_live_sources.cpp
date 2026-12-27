@@ -234,8 +234,7 @@ TEST_CASE("A live source shown clear paints nothing, so the stack beneath shows"
     // Coming in over it from another shown clear, it hides it only as it comes.
     scene::SceneFrame sends = camera_frame("ndi:OTHER");
     sends.stacked_below = above.stacked_below;
-    ScenePresentation coming;
-    coming.current = &sends;
+    auto coming = ScenePresentation::still(sends);
     coming.outgoing = &above;
     coming.content_progress = 0.5;
     const render::SourceFrames one_lost{{"ndi:CAM", {square, {}, /*lost=*/true}},

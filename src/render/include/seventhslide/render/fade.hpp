@@ -43,18 +43,17 @@ public:
     /// ``t`` without finishing at 1: the transition is in, its builds play on.
     void hold_progress(double t) noexcept
     {
-        if (fading_) {
+        if (is_fading()) {
             progress_ = std::clamp(t, 0.0, 1.0);
         }
     }
     void finish() noexcept
     {
         outgoing_ = T{};
-        fading_ = false;
         progress_ = 1.0;
     }
 
-    [[nodiscard]] bool is_fading() const noexcept { return fading_; }
+    [[nodiscard]] bool is_fading() const noexcept { return static_cast<bool>(outgoing_); }
     [[nodiscard]] double progress() const noexcept { return progress_; }
     [[nodiscard]] const T& current() const noexcept { return current_; }
     [[nodiscard]] const T& outgoing() const noexcept { return outgoing_; }
@@ -66,11 +65,10 @@ protected:
         finish();
         if (plays && current_) {
             outgoing_ = std::move(current_);
-            fading_ = true;
             progress_ = 0.0;
         }
         current_ = std::move(next);
-        return fading_ ? FadePresentAction::StartFade : FadePresentAction::Snap;
+        return is_fading() ? FadePresentAction::StartFade : FadePresentAction::Snap;
     }
 
     /// Go back to what it is changing from, from where it stands: over
@@ -79,14 +77,13 @@ protected:
     {
         std::swap(current_, outgoing_);
         set_progress(1.0 - progress_);
-        return fading_ ? FadePresentAction::StartFade : FadePresentAction::Snap;
+        return is_fading() ? FadePresentAction::StartFade : FadePresentAction::Snap;
     }
 
     T current_{};
 
 private:
     T outgoing_{};
-    bool fading_ = false;
     double progress_ = 1.0;
 };
 
