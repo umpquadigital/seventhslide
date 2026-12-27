@@ -47,8 +47,6 @@ SlideEditSession::SlideEditSession(PreviewResources& previews,
     , animations_(std::make_unique<SlideAnimationsSession>(*this))
     , theme_(std::make_unique<SlideThemeSession>(*this))
 {
-    connect(objects_.get(), &SlideObjectsSession::documentChanged, this,
-            &SlideEditSession::emit_document_changed);
     // The children's values follow the document.
     connect(this, &SlideEditSession::documentChanged, slides_.get(), &SlideSlidesSession::changed);
     connect(this, &SlideEditSession::documentChanged, cues_.get(), &SlideCuesSession::changed);
@@ -118,12 +116,12 @@ void SlideEditSession::document_changed()
         slides_->reload();
         fields_->list_.reload(freeform_);
     }
-    // Through the objects: the stage reads them, and these reach this session.
     objects_->emit_all();
 }
 
 void SlideEditSession::emit_document_changed()
 {
+    objects_->rebuild_canvas();
     ++revision_;
     emit documentChanged();
 }
@@ -321,7 +319,9 @@ void SlideEditSession::setOutput(const QString& name)
     if (!freeform_mode()) {
         return;
     }
-    freeform_.set_output(output_id_for(name));
+    if (const auto* oc = model::find_output_by_name(session_->outputs(), name.toStdString())) {
+        freeform_.set_output(oc->id);
+    }
     document_changed();
 }
 
@@ -466,7 +466,8 @@ int SlideEditSession::canvasHeight() const
 QString SlideEditSession::output() const
 {
     if (freeform_mode()) {
-        return output_name_for(freeform_.output_id());
+        const auto* oc = model::find_output_by_id(session_->outputs(), freeform_.output_id());
+        return oc != nullptr ? QString::fromStdString(oc->name) : QString();
     }
     return theme_mode() ? theme_output_ : QString();
 }
@@ -528,18 +529,6 @@ freeform::Document SlideEditSession::document_to_lay_out() const
     auto doc = freeform_.document();
     freeform::set_organization_name(doc, session_->organization_name());
     return doc;
-}
-
-std::string SlideEditSession::output_id_for(const QString& name) const
-{
-    const auto* oc = model::find_output_by_name(session_->outputs(), name.toStdString());
-    return oc != nullptr ? oc->id : std::string{};
-}
-
-QString SlideEditSession::output_name_for(std::string_view output_id) const
-{
-    const auto* oc = model::find_output_by_id(session_->outputs(), output_id);
-    return oc != nullptr ? QString::fromStdString(oc->name) : QString();
 }
 
 }  // namespace seventhslide::app

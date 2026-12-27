@@ -55,7 +55,6 @@
 #include <mutex>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace seventhslide::render {
@@ -123,8 +122,6 @@ class SlideObjectsSession final : public QObject {
     /// Which of them the selected clock follows.
     Q_PROPERTY(QString clockTimer READ clockTimer NOTIFY clockTimersChanged)
     /// Every object on the stage, back to front, with the text each shows.
-    /// Its own signal, sent once the list is rebuilt: QML hears
-    /// documentChanged before the slot that rebuilds it runs.
     Q_PROPERTY(QVariantList canvasObjects READ canvasObjects NOTIFY canvasObjectsChanged)
     /// The same, as rows kept by object id: what the stage draws from.
     Q_PROPERTY(QAbstractListModel* canvasModel READ canvasModel CONSTANT)
@@ -220,10 +217,6 @@ public:
     [[nodiscard]] QAbstractListModel* canvasModel() noexcept { return &canvas_model_; }
 
 signals:
-    /// The document or the view of it changed: an edit, undo / redo, opening
-    /// or closing. ``selectionChanged`` follows, since what the selection can
-    /// do may have.
-    void documentChanged();
     /// The selection, or what it can do, changed. A click emits only this.
     void selectionChanged();
     void clipboardChanged();
@@ -791,9 +784,8 @@ private:
     QString apply(const freeform::EditResult& result);
     /// Everything about the document may have changed.
     void document_changed();
-    /// Count the change, then say so: every documentChanged goes through
-    /// here. QML hears the signal before any C++ slot, so a slot that counted
-    /// it would leave QML reading the old count.
+    /// The one way documentChanged goes out. QML hears it before any C++ slot,
+    /// so what QML reads is rebuilt and counted first.
     void emit_document_changed();
     /// Only the slide or cue picked moved: the list's selection follows, the
     /// stage shows the slide.
@@ -801,8 +793,6 @@ private:
     /// The lists after an edit: the whole document, or one slide's look.
     void after_edit(bool geometry_only);
     void close_document();
-    [[nodiscard]] std::string output_id_for(const QString& name) const;
-    [[nodiscard]] QString output_name_for(std::string_view output_id) const;
     /// The Freeform document as an output lays it out, with the organization's
     /// name to fill its token.
     [[nodiscard]] freeform::Document document_to_lay_out() const;

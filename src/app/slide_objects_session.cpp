@@ -89,7 +89,6 @@ SlideObjectsSession::SlideObjectsSession(SlideEditSession& owner)
     , owner_(owner)
     , canvas_(&owner.freeform_)
 {
-    connect(this, &SlideObjectsSession::documentChanged, this, &SlideObjectsSession::rebuild_canvas);
     connect(this, &SlideObjectsSession::selectionChanged, this, &SlideObjectsSession::clockTimersChanged);
 }
 
@@ -450,7 +449,7 @@ QString SlideObjectsSession::apply(const freeform::EditResult& result, Touched t
         return QString::fromStdString(result.error);
     }
     owner_.after_edit(touched == Touched::Geometry);
-    emit documentChanged();
+    owner_.emit_document_changed();
     emit selectionChanged();
     return {};
 }
@@ -467,7 +466,7 @@ QString SlideObjectsSession::apply_copy(const freeform::EditResult& result)
 
 void SlideObjectsSession::emit_all()
 {
-    emit documentChanged();
+    owner_.emit_document_changed();
     emit selectionChanged();
     emit clipboardChanged();
 }

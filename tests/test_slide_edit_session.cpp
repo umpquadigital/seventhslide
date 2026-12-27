@@ -158,10 +158,8 @@ TEST_CASE("SessionFacade exposes the slide editor as session.slideEdit, split fo
     REQUIRE(edit == facade.slideEdit());
     REQUIRE(edit->parent() == &facade);
     require_properties_notify(edit, {"documentChanged"});
-    // canvasObjectsChanged follows each documentChanged, once the list is rebuilt.
-    require_properties_notify(edit->objects(), {"documentChanged", "selectionChanged",
-                                                "clipboardChanged", "canvasObjectsChanged",
-                                                "clockTimersChanged"});
+    require_properties_notify(edit->objects(), {"selectionChanged", "clipboardChanged",
+                                                "canvasObjectsChanged", "clockTimersChanged"});
     for (const QObject* child : {static_cast<QObject*>(edit->slides()),
                                  static_cast<QObject*>(edit->cues()),
                                  static_cast<QObject*>(edit->fields()),
@@ -362,7 +360,6 @@ QtObject {
                                    {}, QVariantMap{{QStringLiteral("edit"), QVariant::fromValue(edit)}});
     CHECK(reader->property("seen").toInt() == edit->revision());
 
-    // Opening, through the objects.
     REQUIRE(edit->openFreeform(id));
     REQUIRE(edit->revision() > 0);
     CHECK(reader->property("seen").toInt() == edit->revision());
