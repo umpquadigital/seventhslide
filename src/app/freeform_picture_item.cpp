@@ -1,6 +1,5 @@
 #include "freeform_picture_item.hpp"
 
-#include "media_controller.hpp"
 #include "preview_resources.hpp"
 #include "qvariant_json.hpp"
 #include "session_facade.hpp"
@@ -22,11 +21,6 @@ FreeformPictureItem::FreeformPictureItem(QQuickItem* parent)
 {
     setAntialiasing(true);
     connect(this, &FreeformPictureItem::pictureChanged, this, [this] { update(); });
-}
-
-void FreeformPictureItem::connect_session(SessionFacade& session)
-{
-    keep(connect(session.media(), &MediaController::filesArrived, this, [this] { update(); }));
 }
 
 void FreeformPictureItem::paint(QPainter* painter)

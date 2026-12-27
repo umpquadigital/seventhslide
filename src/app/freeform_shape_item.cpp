@@ -1,6 +1,5 @@
 #include "freeform_shape_item.hpp"
 
-#include "media_controller.hpp"
 #include "preview_resources.hpp"
 #include "qvariant_json.hpp"
 #include "session_facade.hpp"
@@ -24,11 +23,6 @@ FreeformShapeItem::FreeformShapeItem(QQuickItem* parent)
 {
     setAntialiasing(true);
     connect(this, &FreeformShapeItem::shapeChanged, this, [this] { update(); });
-}
-
-void FreeformShapeItem::connect_session(SessionFacade& session)
-{
-    keep(connect(session.media(), &MediaController::filesArrived, this, [this] { update(); }));
 }
 
 void FreeformShapeItem::paint(QPainter* painter)

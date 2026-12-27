@@ -2,16 +2,14 @@
 
 // The items that paint from the library context: the editor stage's shapes,
 // pictures and text, with its fonts and image cache. Each takes the session
-// as a typed ``session`` property, follows what it needs of it while it holds
-// it, and draws again when it changes. What draws a show is ShowBoundItem's
+// as a typed ``session`` property, and draws again when it changes and when a
+// library file arrives in it. What draws a show is ShowBoundItem's
 // (show_bound_item.hpp).
 
 #include "bound_link.hpp"
 
 #include <QtQml/qqmlregistration.h>
 #include <QQuickPaintedItem>
-
-#include <utility>
 
 // The property's type is only named here; moc needs it whole to register it.
 Q_MOC_INCLUDE("session_facade.hpp")
@@ -36,12 +34,6 @@ public:
 
 signals:
     void sessionChanged();
-
-protected:
-    /// Connect what the item follows of the session just taken, each
-    /// connection kept with keep().
-    virtual void connect_session(SessionFacade& /*session*/) {}
-    void keep(QMetaObject::Connection connection) { link_.keep(std::move(connection)); }
 
 private:
     BoundLink<SessionFacade> link_;

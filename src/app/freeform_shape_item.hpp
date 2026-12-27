@@ -36,11 +36,6 @@ public:
 signals:
     void shapeChanged();
 
-protected:
-    /// The session's image cache decodes a picture fill's file; it is painted
-    /// again when a library file arrives, as its picture may be it.
-    void connect_session(SessionFacade& session) override;
-
 private:
     QVariantMap object_;
     qreal scale_factor_ = 1.0;
