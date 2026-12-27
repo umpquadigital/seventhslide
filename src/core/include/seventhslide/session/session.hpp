@@ -127,7 +127,7 @@ public:
     [[nodiscard]] std::string resolve_target_stack(std::string_view item_type) const;
     /// Rundown plan: item pin, then type default. Ignores the armed target button.
     [[nodiscard]] std::string resolve_planned_stack(std::string_view item_type,
-                                                    std::string_view item_override = {}) const;
+                                                    std::string_view item_override) const;
     /// Every stack, in ``stack_defs`` order: paint order, back to front.
     [[nodiscard]] const std::vector<Stack>& stacks() const noexcept { return stacks_; }
     [[nodiscard]] const Stack* find_stack(std::string_view id) const noexcept;

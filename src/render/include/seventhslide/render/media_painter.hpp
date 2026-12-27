@@ -43,7 +43,7 @@ void paint_plate(QPainter& painter,
  */
 void paint_source_media(QPainter& painter,
                         const scene::SceneFrame& frame,
-                        const PaintContext& ctx = {});
+                        const PaintContext& ctx);
 
 /// Draw ``source`` of a ``picture`` that moves over ``dest``, or leave a hole
 /// there when it is ``layer``'s.

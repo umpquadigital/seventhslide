@@ -30,7 +30,7 @@ namespace seventhslide::render {
  */
 void paint_image_media(QPainter& painter,
                        const scene::SceneFrame& frame,
-                       const PaintContext& ctx = {});
+                       const PaintContext& ctx);
 
 /// One object of a frame, of any type (design px), on a ``canvas`` big: a
 /// theme's element and a Freeform deck's alike. What stands still of it is
@@ -44,7 +44,7 @@ void paint_scene_object(QPainter& painter,
                         const scene::SceneObject& obj,
                         const QSizeF& canvas,
                         const PaintContext& ctx,
-                        std::optional<double> builds_at_ms = std::nullopt);
+                        std::optional<double> builds_at_ms);
 
 /// The object ``step`` of a change from ``outgoing`` to ``incoming``
 /// (``scene::paint_order`` with objects shared by id) ``progress`` of the way

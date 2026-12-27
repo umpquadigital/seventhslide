@@ -166,7 +166,7 @@ public:
     [[nodiscard]] EditResult delete_field(std::string name);
 
     [[nodiscard]] EditResult set_line_control(bool on, bool flatten = false);
-    [[nodiscard]] EditResult insert_cue(std::string text = {});
+    [[nodiscard]] EditResult insert_cue(std::string text);
     /// ``freeform::duplicate_cue``; the double is selected.
     [[nodiscard]] EditResult duplicate_cue();
     /// ``freeform::split_cue``; the last of its lines is selected.

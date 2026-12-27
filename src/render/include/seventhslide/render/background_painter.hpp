@@ -143,7 +143,7 @@ private:
 void paint_background(QPainter& painter,
                       const scene::SceneBackground& bg,
                       const QRectF& dest,
-                      const PaintContext& ctx = {},
+                      const PaintContext& ctx,
                       const QImage* video_frame = nullptr);
 
 /**
