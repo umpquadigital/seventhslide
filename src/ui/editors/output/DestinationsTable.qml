@@ -42,6 +42,15 @@ Item {
         streamSettings.checkPassphrase()
     }
 
+    function setDestinationEnabled(id, on) {
+        if (on && id === panel.destId && streamSettings.passphraseMissing) {
+            panel.finishTyping()
+            if (streamSettings.passphraseMissing)
+                return
+        }
+        panel.dialog.setDestinationEnabled(id, on)
+    }
+
     /// Why type ``type`` cannot be added here, or "" when it can: the
     /// editor's word for it where it has one.
     function unavailableReason(type) {
@@ -183,8 +192,8 @@ Item {
                         trailing: ToggleSwitch {
                             anchors.verticalCenter: parent.verticalCenter
                             checked: !!destRow.modelData.enabled
-                            onToggled: panel.dialog.setDestinationEnabled(destRow.modelData.id,
-                                                                         !destRow.modelData.enabled)
+                            onToggled: panel.setDestinationEnabled(destRow.modelData.id,
+                                                                  !destRow.modelData.enabled)
                         }
                     }
                 }

@@ -154,7 +154,7 @@ ALLOWED = {
     "test_ui_design_imports.cpp": (320, 0, "settles after clicks, keys and drags, its own and the "
                                            "click and drag helpers' (ui_test_helpers.hpp), and a "
                                            "window let draw"),
-    "test_ui_destinations.cpp": (760, 0, "settles after clicks, keys and drags, its own and the "
+    "test_ui_destinations.cpp": (770, 0, "settles after clicks, keys and drags, its own and the "
                                          "click and drag helpers' (ui_test_helpers.hpp), and a "
                                          "window let draw"),
     "test_ui_dock.cpp": (800, 0, "settles after clicks, keys and drags, its own and the click and "
@@ -170,7 +170,7 @@ ALLOWED = {
     "test_ui_loads.cpp": (2180, 0, UI_SETTLES),
     "test_ui_mixer.cpp": (340, 0, UI_SETTLES),
     "test_ui_output_general.cpp": (110, 0, UI_SETTLES),
-    "test_ui_programs.cpp": (1330, 0, UI_SETTLES),
+    "test_ui_programs.cpp": (1350, 0, UI_SETTLES),
     "test_ui_selection.cpp": (560, 0, UI_SETTLES),
     "test_ui_shows.cpp": (150, 0, UI_SETTLES),
     "test_ui_song_editor.cpp": (1250, 0, UI_SETTLES),
