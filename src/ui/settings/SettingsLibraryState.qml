@@ -4,12 +4,6 @@ import SeventhSlide
 // The Settings dialog's Libraries & Profiles page: a column of libraries and
 // a column of the open library's profiles, with one set of buttons acting on
 // whichever column was used last. Every change persists at once.
-//
-// The dialog shows what this asks for: ``reported`` errors, confirms for
-// ``removeLibraryAsked`` and ``confirmWanted``, a folder chooser for
-// ``attachAsked``, a name prompt for ``nameAsked`` and an invite card for
-// ``joinAsked``. On ``settingsReplaced`` it reloads its stored fields: they
-// came from a library or profile that is no longer the one in use.
 QtObject {
     id: state
 
@@ -33,7 +27,10 @@ QtObject {
     readonly property var libraryRows: state.session.libraries.all
     readonly property var profileRows: state.session.profiles.all
     readonly property string activeLibraryId: state.session.libraries.activeId
-    readonly property var selectedLibrary: state.rowFor(state.libraryRows, state.selectedLibraryId)
+    readonly property var selectedLibrary: state.libraryRows.find(row => row.id === state.selectedLibraryId)
+                                           ?? null
+    readonly property var selectedProfile: state.profileRows.find(row => row.id === state.selectedProfileId)
+                                           ?? null
     /// Profiles belong to the library that is open; another library's are not
     /// readable until it is opened.
     readonly property bool showsProfiles: state.selectedLibraryId === state.activeLibraryId
@@ -80,17 +77,6 @@ QtObject {
         return err.length === 0
     }
 
-    /// The row in ``rows`` whose id is ``id``, or null. Ids compare as text:
-    /// a library id is a string, a profile id a number.
-    function rowFor(rows, id) {
-        return rows.find(row => String(row.id) === String(id)) ?? null
-    }
-
-    function rowName(rows, id) {
-        const row = state.rowFor(rows, id)
-        return row ? String(row.name) : ""
-    }
-
     /// The page opens fresh: the open library and its active profile picked.
     function reset() {
         state.activeColumn = "library"
@@ -135,8 +121,6 @@ QtObject {
     }
 
     function askJoinLibrary() {
-        if (!state.canJoin)
-            return
         state.inviteCode = ""
         state.reported("")
         state.joinAsked()
@@ -145,8 +129,6 @@ QtObject {
     /// Join the library ``inviteCode`` is for. It arrives in the background;
     /// SettingsSyncState says so when it has started.
     function joinLibrary() {
-        if (!state.canJoin)
-            return
         state.libraryError(state.sync.joinLibrary(state.inviteCode))
     }
 
@@ -169,16 +151,13 @@ QtObject {
     }
 
     function askRenameLibrary() {
-        if (!state.selectedLibrary)
-            return
         state.nameAsked(qsTr("Rename library"), qsTr("Rename"), String(state.selectedLibrary.name),
                         name => state.libraryError(
                             state.session.libraries.renameLibrary(state.selectedLibraryId, name)))
     }
 
     function showLibraryFolder() {
-        if (state.selectedLibraryId.length)
-            state.libraryError(state.session.libraries.showFolder(state.selectedLibraryId))
+        state.libraryError(state.session.libraries.showFolder(state.selectedLibraryId))
     }
 
     function beginRemoveLibrary() {
@@ -238,15 +217,11 @@ QtObject {
     }
 
     function duplicateSelectedProfile() {
-        if (state.selectedProfileId >= 0)
-            state._addProfile(() => state.session.profiles.duplicateProfile(state.selectedProfileId, ""))
+        state._addProfile(() => state.session.profiles.duplicateProfile(state.selectedProfileId, ""))
     }
 
     function askRenameProfile() {
-        if (state.selectedProfileId < 0)
-            return
-        state.nameAsked(qsTr("Rename profile"), qsTr("Rename"),
-                        state.rowName(state.profileRows, state.selectedProfileId),
+        state.nameAsked(qsTr("Rename profile"), qsTr("Rename"), state.selectedProfile?.name ?? "",
                         name => state.libraryError(
                             state.session.profiles.renameProfile(state.selectedProfileId, name)))
     }
@@ -258,7 +233,7 @@ QtObject {
         state.reported("")
         state.confirmWanted(qsTr("Delete profile"), qsTr("Delete"), true,
                             qsTr("Permanently delete the profile “%1”?")
-                                .arg(state.rowName(state.profileRows, id)),
+                                .arg(state.selectedProfile?.name ?? ""),
                             () => state.performDeleteProfile(id))
     }
 

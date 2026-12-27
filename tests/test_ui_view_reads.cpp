@@ -2228,8 +2228,8 @@ TEST_CASE("Settings > Libraries & Profiles: what is named in the prompt is made 
         call(prompt, "submit");
         CHECK_FALSE(prompt->property("open").toBool());
     };
-    const auto picked = [&](const char* rows, const char* selected) {
-        return call(state, "rowName", state->property(rows), state->property(selected)).toString();
+    const auto picked = [&](const char* selected) {
+        return state->property(selected).toMap().value(QStringLiteral("name")).toString();
     };
     const auto count = [&](const char* rows) { return state->property(rows).toList().size(); };
 
@@ -2237,23 +2237,23 @@ TEST_CASE("Settings > Libraries & Profiles: what is named in the prompt is made 
     call(state, "askNewProfile");
     answer("Evening");
     CHECK(count("profileRows") == profiles + 1);
-    CHECK(picked("profileRows", "selectedProfileId") == QStringLiteral("Evening"));
+    CHECK(picked("selectedProfile") == QStringLiteral("Evening"));
     call(state, "askRenameProfile");
     CHECK(prompt->property("value").toString() == QStringLiteral("Evening"));
     answer("Night");
     CHECK(count("profileRows") == profiles + 1);
-    CHECK(picked("profileRows", "selectedProfileId") == QStringLiteral("Night"));
+    CHECK(picked("selectedProfile") == QStringLiteral("Night"));
 
     const auto libraries = count("libraryRows");
     call(state, "askNewLibrary");
     answer("Kids");
     CHECK(count("libraryRows") == libraries + 1);
-    CHECK(picked("libraryRows", "selectedLibraryId") == QStringLiteral("Kids"));
+    CHECK(picked("selectedLibrary") == QStringLiteral("Kids"));
     call(state, "askRenameLibrary");
     CHECK(prompt->property("value").toString() == QStringLiteral("Kids"));
     answer("Youth");
     CHECK(count("libraryRows") == libraries + 1);
-    CHECK(picked("libraryRows", "selectedLibraryId") == QStringLiteral("Youth"));
+    CHECK(picked("selectedLibrary") == QStringLiteral("Youth"));
 }
 
 TEST_CASE("Settings > Outputs opens an output's settings over Settings", "[ui][settings]")
@@ -2407,7 +2407,6 @@ TEST_CASE("Settings > Bibles deletes the translation it asked about", "[ui][sett
     QObject* state = need_qml_object(settings, "SettingsBiblesState");
 
     call(state, "beginDeleteBible", QVariant::fromValue(static_cast<qint64>(facade.lib.bible)));
-    REQUIRE(state->setProperty("importRequest", 1));
     emit facade.bibles()->bibleImported(1, {{QStringLiteral("id"), other}});
     REQUIRE(state->property("selectedBibleId").toLongLong() == other);
     call(need(seventhslide::test::dialog_titled(settings, QStringLiteral("Delete translation"))), "submit");

@@ -126,8 +126,8 @@ QtObject {
     readonly property bool hoursSet: state.hoursTold ? state.hoursTold.from.length > 0 : !!state.hours
     onHoursKeptChanged: state.hoursTold = null
 
-    // checkNow, install, setAutomatic and setChannel are asked for by controls
-    // that are off without a machine.
+    // checkNow, install, setAutomatic, setChannel and chooseHours are asked for
+    // by controls that are off or hidden without a machine.
     function checkNow() {
         state.reported(state.machines.checkNow(state.machine.machine))
     }
@@ -150,8 +150,6 @@ QtObject {
     }
     /// Update between the two times, or (``between`` off) at any time.
     function chooseHours(between) {
-        if (between === state.hoursSet || !state.machine)
-            return
         if (between)
             state.keepHours()
         else

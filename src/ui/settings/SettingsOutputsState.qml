@@ -47,14 +47,11 @@ QtObject {
     }
 
     function openShown() {
-        if (state.shownName.length)
-            state.outputSettingsRequested(state.shownName)
+        state.outputSettingsRequested(state.shownName)
     }
 
     function beginDeleteOutput() {
         const name = state.shownName
-        if (!name.length)
-            return
         state.reported("")
         state.confirmWanted(qsTr("Delete output"), qsTr("Delete"), true,
                             (state.ids.length === 1
