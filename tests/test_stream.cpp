@@ -511,8 +511,8 @@ TEST_CASE("A stream stopped while its encoders are being tried stops at once", "
     CHECK_FALSE(known_encoders(VideoCodec::H264));
 }
 
-// What the application's end waits for (render::wait_at_application_end): a
-// probe that a stopped stream left running holds it until the probe ends.
+// What the application's end waits for: a probe that a stopped stream left
+// running holds it until the probe ends.
 TEST_CASE("The encoders a stopped stream was trying can be waited for", "[stream]")
 {
     const auto s = on_free_port(VideoCodec::H264);

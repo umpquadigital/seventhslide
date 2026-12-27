@@ -1,9 +1,9 @@
 #include <seventhslide/render/srt_output.hpp>
 
-#include <seventhslide/render/application_end.hpp>
-
+#include <QCoreApplication>
 #include <QMetaObject>
 
+#include <chrono>
 #include <mutex>
 #include <utility>
 
@@ -16,8 +16,11 @@ SrtSink::SrtSink(QObject* parent)
     // stream stopped while they are tried leaves them to be tried.
     static std::once_flag waited;
     std::call_once(waited, [] {
-        wait_at_application_end("the encoders were still being tried",
-                                &stream::SrtStreamer::finish_encoder_probes);
+        qAddPostRoutine([] {
+            if (!stream::SrtStreamer::finish_encoder_probes(std::chrono::seconds(5))) {
+                qWarning("SeventhSlide: the encoders were still being tried as the program ended");
+            }
+        });
     });
     // Told on the streaming thread; said on this one. Dropped if the sink
     // has gone by then, and the streamer stops before it does.
