@@ -460,7 +460,7 @@ void PlaybackController::sync_backends()
             mixer_.fade_source(deck.sound.get(), {}, 0.0f, std::chrono::milliseconds(0));
         }
     }
-    if (any_audio_playing() || any_audio_opening() || any_leaving()) {
+    if (any_audio_running() || any_leaving()) {
         start_tick();
     }
     if (objects_.sync(leaving_clock_.elapsed())) {
@@ -623,15 +623,7 @@ session::ByOutput<int> PlaybackController::overlap_leaving(const MediaDeck& deck
     return overlapping ? overlap : session::ByOutput<int>{};
 }
 
-bool PlaybackController::any_audio_playing() const
-{
-    return std::any_of(decks_.begin(), decks_.end(), [](const auto& entry) {
-        const auto& deck = entry.second;
-        return !deck.video && deck.shown() && deck.sound->is_playing();
-    });
-}
-
-bool PlaybackController::any_audio_opening() const
+bool PlaybackController::any_audio_running() const
 {
     return std::any_of(decks_.begin(), decks_.end(), [](const auto& entry) {
         const auto& deck = entry.second;
@@ -642,8 +634,9 @@ bool PlaybackController::any_audio_opening() const
         // failed) it has opened the file: a length not known by then is known
         // only at the file's end.
         const auto& player = *deck.sound;
-        return player.has_media() && player.duration_sec() <= 0.0
-               && !player.wait_buffered(std::chrono::milliseconds(0));
+        return player.is_playing()
+               || (player.has_media() && player.duration_sec() <= 0.0
+                   && !player.wait_buffered(std::chrono::milliseconds(0)));
     });
 }
 
@@ -789,24 +782,21 @@ void PlaybackController::on_tick()
 {
     finish_pauses();
     announce_ends();
-    const bool videos = any_video_shown();
-    const bool audio = any_audio_playing();
-    const bool opening = any_audio_opening();
     const auto background = background_.tick();
     const auto objects = objects_.tick(leaving_clock_.elapsed());
     tick_leaving();
+    // Read after it: a sound back in its Preview may play on there.
+    const bool audio = any_audio_running();
     const bool leaving = any_leaving();
     // One taken since the last tick counts: the previews have yet to hear.
     bool frame_changed =
         std::exchange(pictures_moved_, false) || background.moved || objects.moved;
-    const bool active = videos || audio || opening || background.active || objects.active
-                        || leaving || frame_changed;
     for (auto& [instance, deck] : decks_) {
         if (deck.video && deck.shown()) {
             deck.av->keep_in_step();
         }
     }
-    if (videos || leaving) {
+    if (any_video_shown() || leaving) {
         frame_changed = publish_content_frames() || frame_changed;
     } else {
         // A background's on every tick, moved or not: a frozen output refuses
@@ -814,9 +804,7 @@ void PlaybackController::on_tick()
         if (background.active || objects.moved) {
             give_windows();
         }
-        if (audio) {
-            session_.sync_playback();
-        }
+        session_.sync_playback();
     }
     for (auto& [instance, deck] : decks_) {
         if (deck.loaded_path.empty() || deck.player().has_media()
@@ -828,16 +816,6 @@ void PlaybackController::on_tick()
                  deck.loaded_path.c_str());
         deck.loaded_path.clear();
     }
-    if (!active) {
-        // What last ran (audio reaching its end) shows where it stopped.
-        session_.sync_playback();
-        announce_clock();
-        // A file may have reached its end since it was asked above: it is
-        // told before the ticks stop, or never.
-        announce_ends();
-        tick_->stop();
-        return;
-    }
     // Windows and sinks already have the new frame images above; the scene
     // frames themselves did not change. Only the frame images moved, and only
     // when a clip actually advanced: a repeat frame would reload every operator
@@ -847,11 +825,9 @@ void PlaybackController::on_tick()
     }
     // The clock moves on every tick, repeat frame or not.
     announce_clock();
-    // Still clips need ticks only until their pictures arrive, or until the
-    // player gives up on a file; audio only while it plays or opens, and a
-    // background video always.
-    if (videos && shown_videos_settled() && !audio && !opening && !background.active
-        && !objects.active && !leaving) {
+    if (shown_videos_settled() && !audio && !background.active && !objects.active && !leaving) {
+        // A file may have reached its end since it was asked above: it is
+        // told before the ticks stop, or never.
         announce_ends();
         tick_->stop();
     }
