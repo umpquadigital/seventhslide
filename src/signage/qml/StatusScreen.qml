@@ -86,24 +86,19 @@ Rectangle {
             font.pixelSize: Style.fontUi
             wrapMode: Text.Wrap
         }
-        Text {
+        NoteText {
             objectName: "problemText"
             width: parent.width
-            visible: text.length > 0
             text: screen.machine.problem
-            textFormat: Text.PlainText
-            color: Style.textWarning
             font.pixelSize: Style.fontBody
-            wrapMode: Text.Wrap
         }
 
-        Text {
+        NoteText {
             objectName: "updateText"
             width: parent.width
             text: qsTr("SeventhSlide %1. %2").arg(screen.machine.app).arg(screen.machine.update)
             color: Style.textCaption
             font.pixelSize: Style.fontBody
-            wrapMode: Text.Wrap
         }
 
         // The PIN: set first, then asked.
@@ -280,13 +275,11 @@ Rectangle {
             }
         }
 
-        Text {
+        NoteText {
             width: parent.width
-            visible: screen.errorText.length > 0
             text: screen.errorText
             color: Style.textDanger
             font.pixelSize: Style.fontBody
-            wrapMode: Text.Wrap
         }
         AppButton {
             objectName: "closeStatusButton"
