@@ -11,7 +11,6 @@ MixerChannel {
 
     implicitHeight: buttons.y + buttons.height + 9
 
-    // The hairline between rows.
     EdgeRule { color: Style.wellEdge }
 
     // The name and the level, over the buttons and the fader.
@@ -24,14 +23,13 @@ MixerChannel {
 
         Glyph {
             id: glyph
-            visible: row.icon.length > 0
             anchors.verticalCenter: title.verticalCenter
             side: 12
-            source: row.icon.length ? Icons.url(row.icon, Style.cardLabel, 2) : ""
+            source: Icons.url(row.icon, Style.cardLabel, 2)
         }
         Text {
             id: title
-            x: glyph.visible ? glyph.width + 5 : 0
+            x: glyph.width + 5
             width: level.x - 8 - x
             text: row.name
             textFormat: Text.PlainText

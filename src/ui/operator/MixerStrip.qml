@@ -38,14 +38,12 @@ MixerChannel {
                 id: glyph
                 anchors.verticalCenter: parent.verticalCenter
                 side: 12
-                visible: strip.icon.length > 0
-                source: strip.icon.length ? Icons.url(strip.icon, Style.cardLabel, 2) : ""
+                source: Icons.url(strip.icon, Style.cardLabel, 2)
             }
             Text {
                 id: title
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, heading.width - 10
-                                - (glyph.visible ? glyph.width + parent.spacing : 0))
+                width: Math.min(implicitWidth, heading.width - 10 - glyph.width - parent.spacing)
                 text: strip.name
                 textFormat: Text.PlainText
                 color: Style.cardLabel
