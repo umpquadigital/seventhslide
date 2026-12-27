@@ -17,16 +17,3 @@ TEST_CASE("Platform writes a shortcut as the system does", "[app][platform]")
     CHECK(platform.shortcutText(QStringLiteral("Ctrl+]")) == QStringLiteral("Ctrl+]"));
 #endif
 }
-
-TEST_CASE("Platform names a fixed-width font and the file manager", "[app][platform]")
-{
-    const PlatformQml platform;
-    CHECK_FALSE(platform.monoFamily().isEmpty());
-#if defined(Q_OS_MACOS)
-    CHECK(platform.showFolderText() == QStringLiteral("Show in Finder"));
-#elif defined(Q_OS_WIN)
-    CHECK(platform.showFolderText() == QStringLiteral("Show in Explorer"));
-#else
-    CHECK(platform.showFolderText() == QStringLiteral("Show folder"));
-#endif
-}

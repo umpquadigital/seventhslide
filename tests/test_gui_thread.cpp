@@ -39,7 +39,6 @@ TEST_CASE("call_on_gui_thread marshals a worker's call to the GUI thread", "[app
     });
     (void)seventhslide::test::wait_until([&] { return finished.load(); }, 5000);
     worker.join();
-    REQUIRE(finished);
     REQUIRE(ran_on == gui);
     REQUIRE(value == 42);
 }

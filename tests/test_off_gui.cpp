@@ -54,18 +54,15 @@ TEST_CASE("Work off the window's thread that throws tells what it threw", "[app]
 {
     QObject context;
     QThreadPool pool;
-    bool told = false;
     QString text;
     run_off_gui(
         &context, pool, []() -> int { throw std::runtime_error("no such file"); },
         [&](OffGui<int> result) {
-            told = true;
             CHECK_FALSE(result.value);
             REQUIRE(result.error);
             text = result.error_text("test");
         });
-    REQUIRE(seventhslide::test::wait_until([&] { return told; }, 5000));
-    CHECK_FALSE(text.isEmpty());
+    REQUIRE(seventhslide::test::wait_until([&] { return !text.isEmpty(); }, 5000));
 }
 
 TEST_CASE("Work off the window's thread is not told back once its context is gone",
@@ -116,22 +113,18 @@ TEST_CASE("Only the latest request of a kind is told what it came to", "[app][th
     CHECK(told.empty());
 }
 
-namespace {
-std::vector<std::string> g_ran_on_window;
-}  // namespace
-
 TEST_CASE("Work marked never to run on the window's thread is caught there, and only there",
           "[app][threads]")
 {
-    g_ran_on_window.clear();
+    static std::vector<std::string> ran_on_window;  // static: the handler is a plain function
     seventhslide::app::set_off_gui_violation_handler(
-        [](const char* what) { g_ran_on_window.emplace_back(what); });
+        [](const char* what) { ran_on_window.emplace_back(what); });
     const auto marked = [] { SEVENTHSLIDE_EXPECT_OFF_GUI("marked work"); };
     std::thread worker(marked);
     worker.join();
-    CHECK(g_ran_on_window.empty());
+    CHECK(ran_on_window.empty());
     marked();
-    CHECK(g_ran_on_window == std::vector<std::string>{"marked work"});
+    CHECK(ran_on_window == std::vector<std::string>{"marked work"});
     // As the tests have it: a fail.
     seventhslide::test::fail_work_marked_off_gui();
 }

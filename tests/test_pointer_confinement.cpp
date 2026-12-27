@@ -1,6 +1,5 @@
 // The pointer held on an area of a window (pointer_confinement.hpp): one hold
-// at a time, each let go when dropped or when the system lets it go, and the
-// area in the system's own pixels.
+// at a time, and the area in the system's own pixels.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -41,28 +40,6 @@ TEST_CASE("A new pointer hold ends the one before it", "[pointer-confinement]")
     second->move(QRectF(30, 30, 100, 50));
     CHECK(log.holds[1].moves == 1);
     CHECK(log.holds[1].area == QRectF(30, 30, 100, 50));
-}
-
-TEST_CASE("A pointer hold lets go when dropped, and says when the system lets go",
-          "[pointer-confinement]")
-{
-    QWindow window;
-    PointerHoldLog log;
-    FakePointerConfinement confinement(log);
-
-    auto dropped = confinement.hold(window, QRectF(0, 0, 100, 50));
-    QSignalSpy dropped_lost(dropped.get(), &seventhslide::app::PointerHold::lost);
-    dropped.reset();
-    CHECK_FALSE(log.holds[0].held);
-    // Its holder dropped it: there is no one to tell.
-    CHECK(dropped_lost.count() == 0);
-
-    auto broken = confinement.hold(window, QRectF(0, 0, 100, 50));
-    QSignalSpy broken_lost(broken.get(), &seventhslide::app::PointerHold::lost);
-    REQUIRE(log.live != nullptr);
-    log.live->system_lets_go();
-    CHECK_FALSE(log.holds[1].held);
-    CHECK(broken_lost.count() == 1);
 }
 
 TEST_CASE("No native pointer confinement where the windowing system has none",

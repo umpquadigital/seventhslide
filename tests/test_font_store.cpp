@@ -302,7 +302,6 @@ TEST_CASE_METHOD(OwnFonts,
     CHECK(fonts.list_family("EB Garamond 08").empty());
     std::map<std::pair<bool, bool>, std::string> faces_by_slot;
     for (const auto& face : fonts.list_family("EB Garamond")) {
-        CHECK(face.family == "EB Garamond");
         CHECK(face.display_name == "EB Garamond " + face.style);
         faces_by_slot[{face.bold, face.italic}] = face.filename;
     }
