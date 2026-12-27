@@ -1,5 +1,6 @@
 #include "session_bound_item.hpp"
 
+#include "media_controller.hpp"
 #include "session_facade.hpp"
 
 namespace seventhslide::app {
@@ -16,8 +17,8 @@ void SessionBoundPaintedItem::setSession(SessionFacade* session)
     }
     if (session != nullptr) {
         // A session destroyed first is let go of as if set to none.
-        keep(connect(session, &QObject::destroyed, this, [this] { setSession(nullptr); }));
-        connect_session(*session);
+        link_.keep(connect(session, &QObject::destroyed, this, [this] { setSession(nullptr); }));
+        link_.keep(connect(session->media(), &MediaController::filesArrived, this, [this] { update(); }));
     }
     emit sessionChanged();
     update();
