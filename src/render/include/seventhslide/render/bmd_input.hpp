@@ -1,10 +1,7 @@
 #pragma once
 
 // Receiving a DeckLink input: a card's SDI or HDMI input, its picture and its
-// sound. The driver (Desktop Video) is loaded at run time by the SDK's own
-// dispatch, as for output (bmd_runtime.hpp); without it there are no inputs
-// and nothing is received. No SDK header is included here: its types stay
-// inside src/render.
+// sound (see bmd_runtime.hpp).
 
 #include <seventhslide/audio/stream_source.hpp>
 #include <seventhslide/render/bmd_runtime.hpp>

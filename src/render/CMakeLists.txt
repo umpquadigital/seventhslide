@@ -117,8 +117,7 @@ if(WIN32)
 endif()
 
 target_include_directories(seventhslide_render PUBLIC include)
-# PRIVATE on purpose: bmd_runtime.hpp exposes no SDK type, so nothing downstream
-# needs (or gets) the DeckLink headers. SYSTEM: vendored, not held to our warnings.
+# SYSTEM: vendored, not held to our warnings.
 target_include_directories(seventhslide_render SYSTEM
     PRIVATE
         ${SEVENTHSLIDE_DECKLINK_DIR}/include
@@ -136,8 +135,7 @@ target_link_libraries(seventhslide_render
     PRIVATE
         Qt6::GuiPrivate
         # dlopen/dlsym for the optional NDI runtime and for the DeckLink
-        # dispatch. Neither vendor's library is ever linked or shipped -
-        # see ndi_runtime.cpp and third_party/decklink/README.md.
+        # dispatch.
         ${CMAKE_DL_LIBS}
 )
 target_link_libraries(seventhslide_render PRIVATE seventhslide_warnings)

@@ -3,10 +3,7 @@
 // Shared DeckLink internals for bmd_runtime.cpp, bmd_output.cpp and
 // bmd_input.cpp.
 //
-// PRIVATE to src/render - deliberately not under include/. It pulls in the
-// vendored SDK headers, and nothing outside this library may see those (see
-// bmd_runtime.hpp). Header-only so there is no second translation unit to keep
-// in step.
+// PRIVATE to src/render, as it includes the SDK (see bmd_runtime.hpp).
 
 #include <seventhslide/render/bmd_runtime.hpp>
 

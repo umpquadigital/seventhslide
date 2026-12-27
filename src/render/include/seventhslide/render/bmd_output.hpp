@@ -1,8 +1,6 @@
 #pragma once
 
-// Blackmagic DeckLink sender sink. Works wherever the operator has installed
-// Desktop Video (see bmd_runtime.hpp). SeventhSlide never ships any part of it.
-// The DeckLink SDK stays behind the pimpl: no SDK type appears in this header.
+// Blackmagic DeckLink sender sink (see bmd_runtime.hpp).
 
 #include "seventhslide/render/bmd_runtime.hpp"
 #include "seventhslide/render/offscreen_sink.hpp"
