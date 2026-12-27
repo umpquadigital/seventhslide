@@ -151,12 +151,9 @@ Rectangle {
                                                                        : Style.textFaint, 2.5)
         }
     }
-    Rectangle {
+    DropLine {
         visible: row.dropAbove || row.dropBelow
-        anchors.left: parent.left
-        anchors.right: parent.right
         y: row.dropAbove ? -2 : parent.height
-        height: 2
         radius: 1
         color: Style.dropIndicator
         z: 2

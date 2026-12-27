@@ -4,14 +4,14 @@ import "../js/Reorder.js" as Reorder
 
 // One drag-to-reorder over a list: the row held, the slot it would drop
 // into, and what its floating ghost shows. A row's press drives it (a
-// ReorderMouseArea, or a list's own); the list draws the insert line at
+// PressDragArea, or a list's own); the list draws the insert line at
 // ``insertBefore`` and fades the row held while ``active``. The drag keeps
 // ``ghost`` under the pointer; the list's owner moves the row on ``moved``.
 QtObject {
     id: drag
 
     /// The list's rows, and their pitch while they are equal.
-    property int count: 0
+    property int count: drag.view ? drag.view.count : 0
     property real rowHeight: Style.listRowH
     property real rowGap: 0
     /// The list, for rows that differ in height: the slot under the pointer

@@ -108,7 +108,6 @@ ListView {
         /// library draws its insert line at the same ``insertBefore``.
         readonly property ReorderDrag reorder: ReorderDrag {
             view: itemList
-            count: itemList.count
             ghost: itemList.ghost
         }
         /// A row is being dragged.

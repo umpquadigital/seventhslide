@@ -221,8 +221,7 @@ Popup {
         }
         menu._above = over
         menu._foot = top - 4
-        if (menu._room !== room)
-            menu._room = room
+        menu._room = room
         menu.x = x
         menu.y = y
     }

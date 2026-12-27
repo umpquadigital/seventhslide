@@ -10,10 +10,9 @@ Item {
     property string name: ""
     property int size: 24
 
-    readonly property string image: !!avatar.picture && !!avatar.picture.image ? avatar.picture.image : ""
-    readonly property string glyph: !!avatar.picture && !!avatar.picture.glyph ? avatar.picture.glyph : ""
-    readonly property color colour: !!avatar.picture && !!avatar.picture.colour ? avatar.picture.colour
-                                                                               : Style.pictureInitialsInk
+    readonly property string image: avatar.picture?.image || ""
+    readonly property string glyph: avatar.picture?.glyph || ""
+    readonly property color colour: avatar.picture?.colour || Style.pictureInitialsInk
 
     /// "JM" for "John's MacBook": the first letters of the first two words.
     function initials(name) {

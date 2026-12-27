@@ -25,12 +25,9 @@ Rectangle {
         atTop: true
         visible: !row.Positioner.isFirstItem
     }
-    Rectangle {
+    DropLine {
         visible: row.dropAbove || row.dropBelow
-        anchors.left: parent.left
-        anchors.right: parent.right
         y: row.dropAbove ? -1 : row.height - 1
-        height: 2
         color: Style.focusEdge
     }
     RowLayout {

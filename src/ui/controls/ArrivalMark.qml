@@ -13,22 +13,21 @@ Row {
     /// Widest the mark may be: the words are cut short to fit.
     property real maxWidth: 1e6
 
-    readonly property string arrivalState: mark.arrival && mark.arrival.state ? String(mark.arrival.state) : ""
-    readonly property bool missing: mark.arrivalState === "missing"
+    readonly property bool missing: mark.arrival.state === "missing"
 
-    visible: mark.arrivalState.length > 0
+    visible: !!mark.arrival.state
     spacing: 4
 
     ProgressRing {
         id: ring
         anchors.verticalCenter: parent.verticalCenter
-        value: mark.arrival && mark.arrival.progress > 0 ? mark.arrival.progress : 0
+        value: mark.arrival.progress ?? 0
         track: mark.missing ? Style.textDanger : Style.controlEdge
     }
     Text {
         anchors.verticalCenter: parent.verticalCenter
         width: Math.min(implicitWidth, Math.max(0, mark.maxWidth - ring.width - mark.spacing))
-        text: mark.arrival && mark.arrival.text ? String(mark.arrival.text) : ""
+        text: mark.arrival.text ?? ""
         // It may hold another computer's name.
         textFormat: Text.PlainText
         color: mark.missing ? Style.textDanger : Style.textMuted

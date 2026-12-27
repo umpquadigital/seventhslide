@@ -44,12 +44,11 @@ ScrollBar {
     // the cursor. Pointer mapping is handled below against the painted size.
     interactive: false
 
-    // The painted thumb as a fraction of the track: the native size, up to a
-    // cap, which prevents a slab handle when content barely overflows.
-    readonly property real visualFrac: Math.min(Math.max(control.size, control.minimumSize), 0.28)
     readonly property real trackLen: Math.max(1, control.vertical ? control.availableHeight
                                                                   : control.availableWidth)
-    readonly property real visualLen: visualFrac * trackLen
+    // The painted thumb's length: as Qt sizes it, up to a cap, which prevents
+    // a slab handle when content barely overflows.
+    readonly property real visualLen: Math.min(Math.max(control.size, control.minimumSize), 0.28) * trackLen
     /// The padding before the track.
     readonly property real _pad: control.vertical ? control.topPadding : control.leftPadding
 
@@ -132,7 +131,6 @@ ScrollBar {
     onOverflowingChanged: syncTimer.restart()
     onFlickChanged: syncTimer.restart()
     on_FlickExtentChanged: syncTimer.restart()
-    onContentGapChanged: syncTimer.restart()
     Component.onCompleted: syncReserved()
 
     // The wheel over a view with more than it shows moves that view alone: what
@@ -189,8 +187,6 @@ ScrollBar {
     // travels from start to end - pointer mapping uses visualLen so the
     // handle stays under the cursor.
     contentItem: Item {
-        implicitWidth: 6
-        implicitHeight: 6
         visible: control.barShown
 
         Rectangle {
@@ -214,7 +210,8 @@ ScrollBar {
         preventStealing: true
 
         property real grabOffset: 0
-        property bool overThumb: false
+        readonly property bool overThumb: barDrag.containsMouse
+                                          && thumbContains(control.vertical ? mouseY : mouseX)
 
         function pointerPos(mouse) {
             return control.vertical ? mouse.y : mouse.x
@@ -232,16 +229,8 @@ ScrollBar {
             control.setPositionFromPointer(v, grabOffset)
         }
         onPositionChanged: function (mouse) {
-            overThumb = thumbContains(pointerPos(mouse))
             if (pressed)
                 control.setPositionFromPointer(pointerPos(mouse), grabOffset)
         }
-        onReleased: function (mouse) {
-            overThumb = thumbContains(pointerPos(mouse))
-        }
-        onCanceled: overThumb = false
-        onExited: if (!pressed)
-            overThumb = false
-        onEntered: overThumb = thumbContains(control.vertical ? mouseY : mouseX)
     }
 }
