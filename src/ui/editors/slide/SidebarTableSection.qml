@@ -92,7 +92,7 @@ SidebarSection {
                         if (cells[cellField.index] === value)
                             return
                         cells[cellField.index] = value
-                        sec.side.setProp("table_cells", cells)
+                        sec.dialog.setProp("table_cells", cells)
                     }
                 }
             }

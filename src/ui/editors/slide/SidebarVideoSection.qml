@@ -68,7 +68,7 @@ SidebarSection {
             size: "compact"
             ghost: true
             label: qsTr("Clear")
-            onClicked: sec.side.setProp("video_poster", "")
+            onClicked: sec.dialog.setProp("video_poster", "")
         }
     }
 }

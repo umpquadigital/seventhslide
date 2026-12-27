@@ -2614,8 +2614,7 @@ TEST_CASE("While text is open, alignment and spacing are the caret's paragraph's
     REQUIRE(w.state->setProperty("editSelEnd", 5));
     w.strip("ribbonAlignStrip", "right");
     w.commit("sideSpaceBefore", 20);
-    CHECK(call(w.state, "paragraphValue", QStringLiteral("align"), QStringLiteral("left")).toString()
-          == QStringLiteral("right"));
+    CHECK(call(w.state, "paragraphValue", QStringLiteral("align")).toString() == QStringLiteral("right"));
     w.end_typing(true);
     CHECK(w.sel("text").toString()
           == QStringLiteral("One\n<p=align:right,before:50>Two"));

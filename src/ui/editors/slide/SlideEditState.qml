@@ -391,8 +391,9 @@ QtObject {
         align: "align", line_height: "lineHeight", space_before: "before",
         space_after: "after", indent: "indent"
     })
-    /// What the caret's paragraph has, while text is open; else ``boxValue``.
-    function paragraphValue(name, boxValue) {
+    /// What the caret's paragraph has, while text is open; else the box's.
+    function paragraphValue(name) {
+        const boxValue = state.sel[name]
         if (!state.textEditing)
             return boxValue
         const own = state.caretStyle[state.paragraphKeys[name]]

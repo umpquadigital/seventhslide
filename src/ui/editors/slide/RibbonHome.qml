@@ -75,7 +75,7 @@ Row {
         row1: [
             RibbonStrip {
                 objectName: "ribbonAlignStrip"
-                readonly property string align: String(tab.dialog.paragraphValue("align", tab.dialog.sel.align))
+                readonly property string align: String(tab.dialog.paragraphValue("align"))
                 items: [
                     { id: "left", icon: "textLeft", hint: qsTr("Align left"), on: align === "left" },
                     { id: "center", icon: "textCenter", hint: qsTr("Center"), on: align === "center" },
@@ -114,7 +114,7 @@ Row {
                 hint: qsTr("Line spacing")
                 icon: "lineSpacing"
                 enabled: tab.runs
-                value: Number(tab.dialog.paragraphValue("line_height", tab.dialog.sel.line_height))
+                value: Number(tab.dialog.paragraphValue("line_height"))
                 options: [
                     { value: 1, label: qsTr("Single") },
                     { value: 1.15, label: "1.15" },

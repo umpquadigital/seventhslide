@@ -13,7 +13,6 @@ Item {
     required property SlideEditState dialog
     readonly property bool tabbed: side.dialog.isFreeform
     readonly property string tab: side.tabbed ? side.dialog.sidebarTab : "properties"
-    readonly property SessionFacade session: side.dialog.session
     readonly property var sel: side.dialog.sel
     readonly property bool has: side.dialog.hasSel
     readonly property string type: side.dialog.selType
@@ -21,18 +20,9 @@ Item {
     readonly property bool textLike: side.has && side.dialog.selSupports("font")
     /// A shape, or a box whose words can have a frame behind them.
     readonly property bool fillable: side.has && side.dialog.selSupports("fill")
-    /// Anything a shadow, glow or soft edge can go round.
-    readonly property bool effectable: side.has && side.dialog.selSupports("effects")
     readonly property bool lyrics: side.dialog.isTextTheme && side.binding === "lyrics"
-    readonly property bool passage: side.dialog.isTextTheme && side.binding === "bible_text"
-    /// A theme's box of the lines still to come.
-    readonly property bool upcoming: side.dialog.isTextTheme && side.binding === "upcoming"
-    /// The box a theme's live sources play in.
-    readonly property bool liveArea: side.dialog.themeContext === "live" && side.binding === "video_area"
     /// A theme's lines follow: the active one in its own type.
     readonly property bool following: Number(side.dialog.setting("follow_lines")) > 0
-    /// A box whose words are styled run by run.
-    readonly property bool runs: side.dialog.selSupports("runs")
     /// A text box of a Freeform slide's or a theme's own words.
     readonly property bool staticText: side.type === "text" && side.binding === "static"
     /// A Freeform text box that shows its cues' lines.
@@ -53,9 +43,6 @@ Item {
         { value: "fill", label: qsTr("Stretch") }
     ]
 
-    function setProp(name, value) { side.dialog.setProp(name, value) }
-
-    readonly property int tabIndex: side.tab === "notes" ? 2 : side.tab === "build" ? 1 : 0
     readonly property var tabIds: ["properties", "build", "notes"]
 
     // The tabs: a switch over the sidebar's wells, its options sharing the
@@ -71,12 +58,13 @@ Item {
         stretch: true
         accessibleName: qsTr("Sidebar")
         options: [qsTr("Properties"), qsTr("Build"), qsTr("Notes")]
-        current: side.tabIndex
+        current: side.tabIds.indexOf(side.tab)
         onChosen: function (index) { side.dialog.sidebarTab = side.tabIds[index] }
     }
 
     // Build and Notes are made the first time they show, then kept.
     Item {
+        id: pages
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: tabs.bottom
@@ -99,11 +87,7 @@ Item {
         id: flick
         objectName: "sideProperties"
         visible: side.tab === "properties"
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: tabs.bottom
-        anchors.bottom: parent.bottom
-        anchors.topMargin: side.tabbed ? 8 : 0
+        anchors.fill: pages
         contentHeight: column.implicitHeight + 8
         clip: true
         boundsBehavior: Flickable.StopAtBounds

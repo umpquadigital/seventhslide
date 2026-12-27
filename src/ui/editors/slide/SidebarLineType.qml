@@ -11,8 +11,6 @@ SidebarSection {
     required property string line
     readonly property var sel: sec.side.sel
     readonly property string tag: sec.line === "active_line" ? "Active" : "Others"
-    /// The span the line's own size is held to (0 hands it back to the box).
-    readonly property var sizeRange: sec.dialog.selRanges[sec.line + "_size"]
 
     /// The line's own value of ``field`` (empty, 0 or null: the box's).
     function own(field) { return sec.sel[sec.line + "_" + field] }
@@ -27,20 +25,18 @@ SidebarSection {
             compact: true
             objectName: "side" + sec.tag + "Font"
             width: sec.width - 20 - 66 - 4
-            session: sec.side.session
+            session: sec.dialog.session
             noneLabel: qsTr("Same as box")
             value: String(sec.own("family") || "")
-            onPicked: function (v) { sec.side.setProp(sec.line + "_family", v) }
+            onPicked: function (v) { sec.dialog.setProp(sec.line + "_family", v) }
         }
-        NumberField {
-            compact: true
+        SidebarNumber {
             objectName: "side" + sec.tag + "Size"
+            dialog: sec.dialog
+            prop: sec.line + "_size"
             fieldWidth: 66
             step: 2
-            minValue: sec.sizeRange ? sec.sizeRange.min : null
-            maxValue: sec.sizeRange ? sec.sizeRange.max : null
             value: Number(sec.own("size")) > 0 ? Number(sec.own("size")) : Number(sec.sel.font_size)
-            onCommit: function (n) { sec.side.setProp(sec.line + "_size", n) }
         }
     }
     SidebarRow {
@@ -60,7 +56,7 @@ SidebarSection {
             letter: "A"
             value: String(sec.own("color") || sec.sel.font_color || "")
             dialogTitle: sec.line === "active_line" ? qsTr("Active line color") : qsTr("Other lines color")
-            onEdited: function (v) { sec.side.setProp(sec.line + "_color", v) }
+            onEdited: function (v) { sec.dialog.setProp(sec.line + "_color", v) }
         }
     }
 }
