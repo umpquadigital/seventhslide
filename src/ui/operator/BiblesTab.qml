@@ -104,8 +104,12 @@ LibraryTab {
         if (!tab.canConvert)
             return
         const run = tab.verseRuns[0]
+        const bible = tab.session.bibles.selectedBibleId
+        const book = tab.session.bibles.selectedBibleBook
+        const chapter = tab.session.bibles.selectedBibleChapter
         tab.panel.saveAsFreeformRequested(tab.dragLabel() + qsTr(" (edit)"), name =>
-                                          tab.session.saveBibleAsFreeform(run.verseStart, run.verseEnd, name))
+                                          tab.session.saveBibleAsFreeform(bible, book, chapter, run.verseStart,
+                                                                          run.verseEnd, name))
     }
 
     /// The selected verses as images: a passage per run of verses, as Add

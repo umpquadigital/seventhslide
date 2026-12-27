@@ -73,6 +73,13 @@ namespace {
         .toString();
 }
 
+/// Save verses ``first`` to ``last`` of the Bible chosen (``choose_john_3``).
+[[nodiscard]] QString save_john_3(SessionFacade& facade, int first, int last, const QString& name)
+{
+    return facade.saveBibleAsFreeform(facade.bibles()->selectedBibleId(), QStringLiteral("John"), 3, first,
+                                      last, name);
+}
+
 }  // namespace
 
 TEST_CASE("SessionFacade says why a Freeform item from another version will not open", "[app][freeform]")
@@ -808,7 +815,7 @@ TEST_CASE("A song or passage saved as Freeform has the organization's name its t
     SECTION("a passage")
     {
         choose_john_3(facade);
-        REQUIRE(facade.saveBibleAsFreeform(16, 16, QStringLiteral("Saved")).isEmpty());
+        REQUIRE(save_john_3(facade, 16, 16, QStringLiteral("Saved")).isEmpty());
     }
     const auto saved = facade.freeform_repo()->get_item(newest_freeform(facade));
     REQUIRE(saved.has_value());
@@ -881,12 +888,12 @@ TEST_CASE("A Bible passage saved as Freeform waits for its theme's font still on
     choose_john_3(facade);
 
     facade.media()->set_arrivals({{path, {FileArrival::State::Queued, 0, 100}}});
-    CHECK(facade.saveBibleAsFreeform(16, 16, QStringLiteral("John 3:16"))
+    CHECK(save_john_3(facade, 16, 16, QStringLiteral("John 3:16"))
               .contains(QStringLiteral("SSFixture Sans")));
     CHECK(newest_freeform(facade) == -1);
 
     facade.media()->set_arrivals({});
-    CHECK(facade.saveBibleAsFreeform(16, 16, QStringLiteral("John 3:16")).isEmpty());
+    CHECK(save_john_3(facade, 16, 16, QStringLiteral("John 3:16")).isEmpty());
     CHECK(newest_freeform(facade) >= 0);
 }
 
@@ -933,7 +940,7 @@ TEST_CASE("SessionFacade saveBibleAsFreeform leaves the live item alone", "[app]
 
     choose_john_3(facade);
 
-    REQUIRE(facade.saveBibleAsFreeform(16, 17, QStringLiteral("John 3:16-17 (edit)")).isEmpty());
+    REQUIRE(save_john_3(facade, 16, 17, QStringLiteral("John 3:16-17 (edit)")).isEmpty());
     const auto id = newest_freeform(facade);
     REQUIRE(id >= 0);
     REQUIRE(facade.library_show().live()->current_title() == live_title);

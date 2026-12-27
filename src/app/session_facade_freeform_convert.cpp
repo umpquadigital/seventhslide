@@ -69,17 +69,13 @@ try {
     return report_entry_error(__func__, ex);
 }
 
-QString SessionFacade::saveBibleAsFreeform(int verse_start, int verse_end, const QString& name)
+QString SessionFacade::saveBibleAsFreeform(qint64 bible_id, const QString& book, int chapter,
+                                           int verse_start, int verse_end, const QString& name)
 try {
-    const qint64 bible_id = bibles_->selectedBibleId();
-    if (bible_id < 0) {
-        return refusal::no_bible_chosen();
-    }
     if (!freeform_library_->repo()) {
         return refusal::no_library();
     }
-    const auto live = bibles_->bible_passage(bible_id, bibles_->selectedBibleBook(),
-                                             bibles_->selectedBibleChapter(), verse_start, verse_end);
+    const auto live = bibles_->bible_passage(bible_id, book, chapter, verse_start, verse_end);
     if (!live) {
         return refusal::passage_not_found();
     }
