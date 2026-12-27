@@ -1141,6 +1141,13 @@ TEST_CASE_METHOD(HostedDestinations,
         CHECK_FALSE(is_open());
         CHECK(stored().passphrase.empty());
     }
+    SECTION("no passphrase, as the destination is switched on in the list")
+    {
+        encrypt();
+        click(w, centre_of(control_on_row(tab.panel, "s1", "ToggleSwitch")));
+        CHECK_FALSE(host.registry().find(QStringLiteral("s1"))->enabled);
+        CHECK(error() == too_short);
+    }
     SECTION("a port out of range, told once")
     {
         type_in("Port", "0");

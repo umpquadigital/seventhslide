@@ -718,6 +718,22 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     seventhslide::test::click(ui.window(), seventhslide::test::centre_of(need(
                                                seventhslide::test::visible_text_under(card_item, QStringLiteral("Updates")))));
     CHECK(card->property("page") == QStringLiteral("destinations"));
+    // On as it was added, the stream goes off in the list, and on again only with a passphrase.
+    const auto stream = [&] { return repo.load_machine_destinations("lobby").back(); };
+    const auto switch_in_list = [&] {
+        seventhslide::test::click(ui.window(), on_row("SRT 1", "ToggleSwitch"));
+    };
+    switch_in_list();
+    CHECK_FALSE(stream().at("enabled").get<bool>());
+    CHECK(seventhslide::test::visible_text_under(card_item, refusal) == nullptr);
+    switch_in_list();
+    CHECK_FALSE(stream().at("enabled").get<bool>());
+    CHECK(seventhslide::test::visible_text_under(card_item, refusal) != nullptr);
+    seventhslide::test::click(ui.window(), on_row("Passphrase", "DialogField"));
+    seventhslide::test::type_text(ui.window(), QStringLiteral("a long passphrase"));
+    switch_in_list();
+    CHECK(stream().at("enabled").get<bool>());
+    CHECK(stream().at("stream").at("passphrase") == "a long passphrase");
     call(dests, "removeDestination", dests->property("selectedDestId"));
     call(card, "close");
     QTest::qWait(20);

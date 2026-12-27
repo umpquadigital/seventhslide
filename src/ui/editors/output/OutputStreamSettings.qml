@@ -15,9 +15,10 @@ Column {
 
     readonly property var settings: (stream.dest && stream.dest.stream) || ({})
     readonly property bool listening: stream.settings.mode !== "caller"
-    /// Encryption switched on but no passphrase given yet.
     property bool encryptPending: false
     readonly property bool encryptOn: !!stream.settings.encrypted || stream.encryptPending
+    /// Encryption switched on but no passphrase given yet.
+    readonly property bool passphraseMissing: stream.encryptPending && !stream.settings.encrypted
 
     function change(changes) {
         if (stream.dest)
@@ -25,7 +26,7 @@ Column {
     }
 
     function checkPassphrase() {
-        if (stream.encryptPending && !stream.settings.encrypted)
+        if (stream.passphraseMissing)
             stream.dialog.reported(qsTr("A passphrase must be 10 to 79 characters long."))
     }
 
