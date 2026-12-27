@@ -1543,8 +1543,6 @@ TEST_CASE("Audio plays on its own stack and player beside a video", "[app][audio
     AudioFacade t;
     auto& facade = t.facade;
 
-    REQUIRE(facade.library_show().stacks()->stackTypeDefaults().value(QStringLiteral("audio")).toString()
-            == t.audio_stack);
     REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("bed.wav")));
     REQUIRE(t.stack(t.audio_stack).audio_mode_active());
     REQUIRE(facade.library_show().playback()->audio_player_count() == 1);

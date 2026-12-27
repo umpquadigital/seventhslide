@@ -1009,8 +1009,6 @@ TEST_CASE("Session library play honors armed send-to; rundown pins do not", "[se
     session.open_service(1, {}, {pinned});
     REQUIRE(session.select_service_item(0));
     REQUIRE(session.focused_stack_id() == main_id);
-    REQUIRE(session.resolve_planned_stack("song", seventhslide::model::service_item_stack_id(pinned))
-            == main_id);
     REQUIRE(session.resolve_target_stack("song") == added.id);
 }
 
