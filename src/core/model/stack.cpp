@@ -19,11 +19,7 @@ using seventhslide::json::str_or;
 
 std::string trim_name(std::string_view raw)
 {
-    std::string name = util::trim(raw);
-    if (name.size() > 40) {
-        name = util::trim(util::utf8_prefix(name, 40));
-    }
-    return name;
+    return util::trim(util::utf8_prefix(util::trim_view(raw), 40));
 }
 
 std::string new_stack_id()
@@ -58,9 +54,7 @@ std::string unique_stack_name(std::string_view name,
     if (candidate.empty()) {
         candidate = "Stack";
     }
-    const std::string base = candidate;
-    return util::unique_name(std::move(candidate), base,
-                             util::taken_names(stacks, &StackDef::name, exclude_index));
+    return util::unique_name(candidate, candidate, stacks, &StackDef::name, exclude_index);
 }
 
 } // namespace

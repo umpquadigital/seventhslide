@@ -33,9 +33,7 @@ inline constexpr std::size_t k_max_list_word_bytes = 40;
         if (lower_case) {
             word = to_lower(word);
         }
-        if (word.size() > k_max_list_word_bytes) {
-            word = trim(utf8_prefix(word, k_max_list_word_bytes));
-        }
+        word = trim(utf8_prefix(word, k_max_list_word_bytes));
         if (word.empty() || !seen.insert(to_lower(word)).second) {
             continue;
         }
