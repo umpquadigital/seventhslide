@@ -277,7 +277,7 @@ Item {
                         readonly property int count: root.edit.active && root.edit.revision >= 0
                                                      ? root.edit.fields.list.rowCount() : 0
                         label: count > 0 ? qsTr("Fields · %1").arg(count) : qsTr("Fields")
-                        on: fieldsWindow.open
+                        toggled: fieldsWindow.open
                         onClicked: fieldsWindow.open ? fieldsWindow.hide() : fieldsWindow.show()
                     }
                 }

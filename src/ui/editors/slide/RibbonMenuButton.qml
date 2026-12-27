@@ -8,7 +8,7 @@ RibbonButton {
     id: button
     default property alias items: buttonMenu.items
 
-    menu: true
+    splitMenu: true
     menuOpen: buttonMenu.visible
 
     function toggleMenu() {

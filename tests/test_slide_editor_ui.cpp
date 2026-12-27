@@ -4197,7 +4197,7 @@ TEST_CASE("The ribbon sets a cue's label, its repeat and its Bible verse", "[ui]
     auto* repeat = w.control("ribbonCueNewSection");
     REQUIRE(QMetaObject::invokeMethod(repeat, "clicked"));
     CHECK(cue("section_start").toBool());
-    CHECK(repeat->property("on").toBool());
+    CHECK(repeat->property("toggled").toBool());
     CHECK(shown() == "Chorus");
     REQUIRE(QMetaObject::invokeMethod(repeat, "clicked"));
     CHECK_FALSE(cue("section_start").toBool());

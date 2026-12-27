@@ -14,7 +14,7 @@ RibbonButton {
     property var defaultValue
     signal picked(var value)
 
-    menu: true
+    splitMenu: true
     menuOpen: choiceMenu.visible
 
     onClicked: {
