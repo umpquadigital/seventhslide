@@ -219,12 +219,10 @@ TEST_CASE("A link at a temp file's name is never written through", "[util][atomi
     // A name that is taken, by a link above all, is refused and left as it is.
     const auto taken = dir.path / "taken.tmp";
     fs::create_symlink(elsewhere, taken);
-    CHECK(detail::write_fresh_file(taken, "x", false, FileAccess::Default)
-          == detail::Fresh::Taken);
+    CHECK(detail::write_fresh_file(taken, "x") == NewFile::There);
     CHECK(fs::is_symlink(taken));
     CHECK(read_file(elsewhere) == "keep");
-    CHECK(detail::write_fresh_file(dir.path / "free.tmp", "x", false, FileAccess::Default)
-          == detail::Fresh::Written);
+    CHECK(detail::write_fresh_file(dir.path / "free.tmp", "x") == NewFile::Written);
     CHECK(read_file(dir.path / "free.tmp") == "x");
 }
 #endif
