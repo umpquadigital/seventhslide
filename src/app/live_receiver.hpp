@@ -1,10 +1,7 @@
 #pragma once
 
-// One live source received: what LiveSources asks of whatever receives it.
-// The app's receivers are in live_receivers.cpp; the tests hand in their own.
-// A receiver keeps the source's latest picture and its sound, and says why
-// there is none (not on the network, no runtime). A source that stops
-// sending keeps its last picture, and is lost until it sends again.
+// One live source received. The app's receivers are in live_receivers.cpp;
+// the tests hand in their own.
 
 #include <seventhslide/model/live_source.hpp>
 

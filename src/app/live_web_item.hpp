@@ -25,20 +25,12 @@ class PointerHold;
 class WebRenderer;
 
 /**
- * The page stretched to the item; its implicit size is the page's, so a
- * parent can fit it by aspect.
- *
- * Until it is clicked, the page hears nothing: a pointer passing over it or a
- * scroll over the column leaves it as it is. The click that takes the page
- * goes no further; from then on mouse, wheel and hover go to the page at the
- * same place on it, and keys go to it too, the app's own shortcuts included.
- * While the page is taken the windowing system holds the pointer on it
- * (pointer_confinement.hpp), wherever the layout moves it. Shift+Escape, the
- * item losing focus, being hidden, or the system letting the pointer go gives
- * it back, and so does a click anywhere else where the pointer is not held;
- * Escape alone is the page's.
- *
- * QML: ``LiveWebItem { show: root.show; view: well.view }``
+ * Until it is clicked, the page hears nothing; the click that takes it goes no
+ * further. From then on mouse, wheel and keys go to the page, the app's own
+ * shortcuts included, and the pointer is held on it (pointer_confinement.hpp).
+ * Shift+Escape gives it back (Escape alone is the page's), and so does losing
+ * focus, being hidden, the system letting the pointer go, and, when the pointer
+ * is not held, a click elsewhere in the window.
  */
 class LiveWebItem : public LiveFrameItem {
     Q_OBJECT

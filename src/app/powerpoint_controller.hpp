@@ -3,9 +3,7 @@
 // A PowerPoint presentation brought in as an image folder: its slides as
 // pictures, made by the PowerPoint installed on this computer
 // (powerpoint_export.hpp), in a new folder of the Images tab named for the
-// presentation, in slide order. Nothing else of the presentation comes in.
-// Only Windows has a PowerPoint it drives: elsewhere ``available`` is false,
-// and the Images tab offers nothing.
+// presentation, in slide order. Windows only.
 //
 // PowerPoint writes the pictures into a staging folder in the Images media
 // folder, as one job on the media tools' jobs (ToolsController); once it is

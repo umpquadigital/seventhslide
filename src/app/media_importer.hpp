@@ -112,14 +112,11 @@ public:
         std::string title;
     };
 
-    /// ``adopt_staged`` for many files, inside the caller's transaction:
-    /// each is moved to a new opaque name and registered (in its folder while
-    /// that folder exists), and added to ``placed``, in the order of
-    /// ``files``. Throws on a database error or a file that cannot be moved;
-    /// every file still moved in is in ``placed`` either way, for the caller
-    /// to remove if its transaction does not commit (one a database error
-    /// refused is gone already). Nothing is announced: ``announce_placed`` does
-    /// that, once the transaction has committed.
+    /// ``adopt_staged`` for many files, inside the caller's transaction, in
+    /// the order of ``files``. Throws on a database error or a file that
+    /// cannot be moved; what was moved in by then is in ``placed``, for the
+    /// caller to remove if its transaction does not commit. After the commit
+    /// the caller calls ``announce_placed``.
     void adopt_staged_batch(const std::vector<StagedMedia>& files, std::vector<Placed>& placed);
     /// Once ``placed`` is in: the size note for them all (unless ``note`` is
     /// false), their thumbnails, and each kind's listing read again. A

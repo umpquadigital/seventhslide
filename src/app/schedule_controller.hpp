@@ -1,33 +1,13 @@
 #pragma once
 
 // A signage program's schedule, as the operator works it beside its rows:
-// how each entry plays, and Run schedule.
+// how each entry plays, and Run schedule, which plays it as a signage machine
+// would at this moment (SchedulePlayer), but with this computer's own live
+// sources.
 //
-// The schedule is the program show's rundown (RundownController over
-// SignageEntryRows): entries are added from the library tabs, reordered,
-// removed and their copies edited there, and clicked through by hand as a
-// service's rows are, whatever their speeds and times say. This holds the
-// rest:
-// - each entry's settings: its stack, its speed and when it starts and ends,
-//   refused as typed when they cannot be (``signage/schedule.hpp``);
-// - what the schedule says of each entry (``entries``): its speed and times
-//   as people read them, an entry that can never play because one before it
-//   holds its stack forever, one whose stack is gone (it plays on its
-//   content's), and, while the schedule runs, what is playing, an entry
-//   passed over because its files are not here, and one that failed;
-// - **Run schedule**: the show plays exactly as a signage machine would at
-//   this moment (SchedulePlayer), until it is switched off. Times are read
-//   in the program's time zone (signage_time.hpp); a zone this computer does
-//   not know refuses it. A live source plays with this computer's own
-//   sources. The plan is carried out when a change is due, when a stack
-//   steps, when a video or sound ends, when a page or a source changes, when
-//   files arrive, and when the schedule is edited (``edited``), which alone
-//   reads the schedule again;
-// - the Freeform editor over an entry's copy (IFreeformDocumentStore): the
-//   files brought into it are the entry's own (freeform/own_media.hpp).
-//
-// A program's ShowConsole makes it, holds it (`show.schedule`) and tells it
-// when its rows or stacks change (``edited``).
+// The entries are the program show's rundown (RundownController over
+// SignageEntryRows). One clicked by hand plays at any time, and its speed does
+// not move it on.
 //
 // Call on the GUI thread.
 

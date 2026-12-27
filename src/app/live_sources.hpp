@@ -1,25 +1,8 @@
 #pragma once
 
-// The live sources (cameras) on any side of any stack, each received by its
-// own receiver, and their latest pictures for the outputs and the operator's
-// previews.
-//
-// A ShowEngine owns one. After content changes (``sync``) a receiver is
-// started for each source newly shown and the receivers of sources no side
-// shows any more are stopped. A source is filed by its device
-// (``model::live_source_key``), which has one reader: the same source on two
-// stacks, or cued and live, shares one receiver, and a take moves nothing.
-// Its pictures go to the output host (as the "live" provider's) while it is
-// on a Program, and stay a moment for the change that takes it off
-// (SourceRouting); cued alone, they are the previews' only. Its one sound plays
-// on the strip of a stack it is live on while it is live anywhere, else on
-// the cue strip of a stack it is cued on (``audio::cue_strip_id``), staying
-// on the strip it has while that still holds. WebSources does the same for
-// web pages, by tab.
-//
-// A source whose signal is lost (``LiveReceiver::lost``) keeps its last
-// picture and is marked lost (``render::SourceFrame::lost``): each output's
-// media theme then says whether it shows that picture or nothing there.
+// Receives the live sources (cameras) on any side of any stack. A device has
+// one reader, so a source on two stacks, or cued and live, shares one receiver
+// (by ``model::live_source_key``).
 
 #include "live_receiver.hpp"
 #include "source_routing.hpp"

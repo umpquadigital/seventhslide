@@ -3,14 +3,6 @@
 // RemoteController - owns the API's server, which serves the web remote too,
 // and exposes its status and its tokens to Settings' Remote & API page.
 //
-// Keeping this out of main.cpp gives QML something to bind to: whether the
-// server is up, which port it took, why a start failed, and the tokens
-// programs use it with.
-//
-// What happens in the library show reaches the programs that listen as the
-// API's events (ShowEventFeed), which the server sends after the state that
-// shows them.
-//
 // Tokens are made and revoked at once, not with Settings' Save: the server
 // asks the store for each token it is shown, so one revoked stops working
 // there and then, and its connections close.

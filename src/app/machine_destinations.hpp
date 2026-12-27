@@ -1,23 +1,13 @@
 #pragma once
 
 // A signage machine's destinations, in the table an output's are in
-// (DestinationEditor): its screens, its sound devices, the NDI® sources and
-// SRT streams it sends and its DeckLink devices, set up once whatever it
-// plays, from any computer of the library, against what the machine last
-// said it has. They are kept in the
-// library (``signage_destinations``), in the record shape the output host
-// reads, and sync. Nothing of them runs here: a row says what it is set to
-// do, and one on a screen or device the machine has not got is Not
-// connected. Which of a program's outputs drives each is picked as the
-// program is sent (SignageMachinesController::send).
+// (DestinationEditor): what the machine sends to, set up once whatever it
+// plays, from any computer of the library, against what the machine last said
+// it has. They are kept in the library (``signage_destinations``), in the
+// record shape the output host reads, and synced; nothing of them runs here.
 //
-// The list keeps render::DestinationRegistry's rules, as an output's does,
-// with the machine as its one output: a title for each, the order they are
-// put in, one destination on a screen or device at a time (a sound device's
-// whatever kind plays on it), an NDI name once. A machine has no windows or
-// virtual cameras, and no Live. Its DeckLink devices send in the mode they
-// pick; what it can encode a stream with is not known here, so every codec is
-// offered.
+// Which of a program's outputs drives each is picked as the program is sent
+// (SignageMachinesController::send).
 
 #include "destination_editor.hpp"
 

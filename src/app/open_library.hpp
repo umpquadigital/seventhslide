@@ -51,11 +51,10 @@ public:
     ~OpenLibrary();
 
     // --- the registry (for the whole run) ---------------------------------
-    /// Load the registry, the destination store, the Audio Mixer's store, the
-    /// console store, the timers' store, the machine store and the API's
-    /// tokens rooted at ``data_dir``, with a default library when there is
-    /// none. ``beside_another`` is why this run leaves the library list and
-    /// this computer's ids to another that has the data folder
+    /// Load the registry and every store that outlives a library (above),
+    /// rooted at ``data_dir``, with a default library when there is none.
+    /// ``beside_another`` is why this run leaves the library list and this
+    /// computer's ids to another that has the data folder
     /// (already_running.hpp); empty when it has the folder itself.
     void load_registry(const std::filesystem::path& data_dir, const std::string& beside_another = {});
     /// Whether another running copy has the data folder: no file is taken for

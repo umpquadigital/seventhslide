@@ -4,13 +4,8 @@
 // does (signage::Runner), on the wall clock: Run schedule on an operator's
 // computer, and a signage machine itself.
 //
-// It is told the schedule (``set_schedule``: the program whose stacks loop or
-// not, the entries, their times in its time zone, and which entries are
-// ready) and, while it plays, carries the plan out: now, when the plan next
-// changes, when its show's stacks step, when what plays there starts or stops
-// showing or ends, and at least once a minute, as the wall clock may be set or
-// the computer wake from sleep. Each is run once, after what asks for it has
-// finished.
+// While it plays, it carries the plan out whenever a change is due or what
+// the show plays may have changed, and at least once a minute.
 //
 // Call on the GUI thread.
 
