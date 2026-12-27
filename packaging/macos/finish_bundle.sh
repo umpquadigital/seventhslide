@@ -20,6 +20,7 @@ set -eu
 
 app=$1
 frameworks="$app/Contents/Frameworks"
+homebrew='^(/opt/homebrew|/usr/local)/'
 
 is_macho() {
     file -b "$1" | grep -q 'Mach-O'
@@ -33,18 +34,11 @@ deps() {
 # folders up from its MacOS folder.
 helper="$frameworks/QtWebEngineCore.framework/Versions/A/Helpers/QtWebEngineProcess.app/Contents/MacOS/QtWebEngineProcess"
 if [ -f "$helper" ]; then
-    for dep in $(deps "$helper"); do
-        case "$dep" in
-        /opt/homebrew/* | /usr/local/*)
-            framework=${dep#*/lib/}
-            if [ -e "$frameworks/$framework" ]; then
-                install_name_tool -change "$dep" "@executable_path/../../../../../../../$framework" "$helper"
-            else
-                echo "finish_bundle: the WebEngine helper needs $dep, which is not in the app" >&2
-                exit 1
-            fi
-            ;;
-        esac
+    for dep in $(deps "$helper" | grep -E "$homebrew" || true); do
+        framework=${dep#*/lib/}
+        if [ -e "$frameworks/$framework" ]; then
+            install_name_tool -change "$dep" "@executable_path/../../../../../../../$framework" "$helper"
+        fi
     done
 fi
 
@@ -65,7 +59,6 @@ done
 
 # Plugins whose frameworks are not in the app.
 find "$app/Contents/PlugIns" -type f -name '*.dylib' | while read -r plugin; do
-    is_macho "$plugin" || continue
     for dep in $(deps "$plugin"); do
         case "$dep" in
         @rpath/*.framework/*)
@@ -99,7 +92,7 @@ fi
 # Nothing else may still point at Homebrew.
 left=$(find "$app/Contents" -type f \( -perm -u+x -o -name '*.dylib' \) | while read -r f; do
     is_macho "$f" || continue
-    deps "$f" | grep -E '^(/opt/homebrew|/usr/local)/' | sed "s|^|$f -> |" || true
+    deps "$f" | grep -E "$homebrew" | sed "s|^|$f -> |" || true
 done)
 if [ -n "$left" ]; then
     echo "finish_bundle: these still point outside the app:" >&2
