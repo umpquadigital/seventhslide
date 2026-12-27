@@ -84,11 +84,9 @@ QtObject {
     property bool exemptFreeze: false
     /// A blank here takes the background themes too.
     property bool blankBackgrounds: false
-    /// How an audio item's sound comes and goes on this output: its fade
-    /// lengths as typed (js/Fades.js). 0 is a cut.
-    property var audioFades: Fades.outputTyped(null)
-    /// Whether the transport's Play and Pause fade too.
-    property bool audioFadesOnPlayPause: false
+    /// How an audio item's sound comes and goes on this output, as typed
+    /// (js/Fades.js). 0 is a cut.
+    property var audioFades: Fades.typed(null)
     /// The output's glyph (one of outputSettings.iconIds()).
     property string editIcon: "display"
     /// General as it was loaded (``generalForm``), to tell whether it changed.
@@ -136,9 +134,7 @@ QtObject {
         state.exemptBlank = !!d.exemptFromGlobalBlank
         state.exemptFreeze = !!d.exemptFromGlobalFreeze
         state.blankBackgrounds = !!d.blankBackgrounds
-        const fades = d.audioFades || {}
-        state.audioFades = Fades.outputTyped(fades)
-        state.audioFadesOnPlayPause = !!fades.on_play_pause
+        state.audioFades = Fades.typed(d.audioFades)
         state.editIcon = d.icon
         state.outputName = d.name
         state.outputId = d.id || ""
@@ -197,9 +193,7 @@ QtObject {
             exemptFromGlobalFreeze: state.exemptFreeze,
             blankBackgrounds: state.blankBackgrounds,
             icon: state.editIcon,
-            // Not a number is a cut; the range is the output's to keep.
-            audioFades: Object.assign(Fades.outputStored(state.audioFades),
-                                      { on_play_pause: state.audioFadesOnPlayPause })
+            audioFades: Fades.stored(state.audioFades)
         }
     }
 

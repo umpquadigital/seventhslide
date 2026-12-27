@@ -21,7 +21,7 @@ AppDialog {
     function openFor(outputId, outputName) {
         root.outputId = outputId
         root.title = qsTr("Audio on %1").arg(outputName)
-        root.typed = Object.assign({}, root.fades.draft[outputId] || Fades.typed(null))
+        root.typed = root.fades.draft[outputId] || Fades.typed(null)
         root.open = true
     }
 

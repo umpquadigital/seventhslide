@@ -3,7 +3,7 @@
 // An audio fade set as a form types it, and back. Stored, a set names only
 // what it sets: {fade_in_ms: 500, on_play_pause: true}. Typed, each length is
 // a string of milliseconds, "" for none of its own, and ``on_play_pause`` is
-// "on", "off" or "" (none of its own). An output sets every length.
+// "on", "off" or "" (none of its own). An output's set has all of them.
 
 /// The lengths, in the order a form shows them.
 var lengths = ["fade_in_ms", "fade_out_ms", "overlap_ms"]
@@ -32,29 +32,7 @@ function stored(form) {
     return out
 }
 
-/// Whether ``form`` (typed) sets anything of its own.
-function setsAny(form) {
-    return Object.keys(stored(form)).length > 0
-}
-
 /// ``form`` with field ``key`` typed as ``text``.
 function withField(form, key, text) {
     return Object.assign({}, form, { [key]: text })
-}
-
-/// An output's lengths, which it always sets, as its form shows them.
-function outputTyped(set) {
-    const out = {}
-    for (const key of lengths)
-        out[key] = String(set && set[key] ? set[key] : 0)
-    return out
-}
-
-/// An output's lengths as typed, as numbers: one that is not a number is a
-/// cut.
-function outputStored(form) {
-    const out = {}
-    for (const key of lengths)
-        out[key] = parseInt(form[key], 10) || 0
-    return out
 }
