@@ -17,27 +17,6 @@ std::string normalize_output_icon(std::string_view icon)
     return std::string(k_default_output_icon);
 }
 
-namespace {
-
-/// The theme entries in ``d[key]``, skipping anything not an object; empty
-/// when it is not there or not a list.
-[[nodiscard]] std::vector<ThemeEntry> themes_in(const nlohmann::json& d, const char* key)
-{
-    std::vector<ThemeEntry> out;
-    const auto* v = json::find(d, key);
-    if (v == nullptr || !v->is_array()) {
-        return out;
-    }
-    for (const auto& el : *v) {
-        if (el.is_object()) {
-            out.push_back(el.get<ThemeEntry>());
-        }
-    }
-    return out;
-}
-
-} // namespace
-
 void to_json(nlohmann::json& j, const ThemeEntry& t)
 {
     j = nlohmann::json::object();
@@ -102,10 +81,10 @@ OutputConfig OutputConfig::from_dict(const nlohmann::json& d)
     if (const auto it = d.find(k_audio_fades_key); it != d.end()) {
         oc.audio_fades = AudioFades::from_json(*it);
     }
-    oc.song_themes = themes_in(d, "song_themes");
-    oc.bible_themes = themes_in(d, "bible_themes");
-    oc.media_themes = themes_in(d, "media_themes");
-    oc.bg_themes = themes_in(d, "bg_themes");
+    oc.song_themes = json::records_or_empty<ThemeEntry>(d, "song_themes");
+    oc.bible_themes = json::records_or_empty<ThemeEntry>(d, "bible_themes");
+    oc.media_themes = json::records_or_empty<ThemeEntry>(d, "media_themes");
+    oc.bg_themes = json::records_or_empty<ThemeEntry>(d, "bg_themes");
     oc.category_defaults = json::object_or_empty(d, "category_defaults");
     oc.enabled_stack_ids = json::strings_or_empty(d, "enabled_stack_ids");
     oc.disabled_content_types = json::strings_or_empty(d, "disabled_content_types");

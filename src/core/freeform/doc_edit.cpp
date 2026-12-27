@@ -10,6 +10,7 @@
 #include "seventhslide/freeform/limits.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/util/find.hpp"
+#include "seventhslide/util/numbers.hpp"
 #include "seventhslide/util/random_id.hpp"
 
 #include <algorithm>
@@ -38,20 +39,9 @@ void bump_next_id(Document& doc, std::string_view id)
     if (id.size() < 2 || (id[0] != 'c' && id[0] != 's' && id[0] != 'o')) {
         return;
     }
-    int n = 0;
-    for (std::size_t i = 1; i < id.size(); ++i) {
-        const unsigned char c = static_cast<unsigned char>(id[i]);
-        if (c < '0' || c > '9') {
-            return;
-        }
-        // A number at or past k_id_top is no id alloc_id counts out, and
-        // next_id stops at k_id_top.
-        if (n > (k_id_top - 1 - (c - '0')) / 10) {
-            return;
-        }
-        n = n * 10 + (c - '0');
+    if (const auto n = util::number_of<int>(id.substr(1)); n && *n < k_id_top) {
+        doc.next_id = std::max(doc.next_id, *n + 1);
     }
-    doc.next_id = std::max(doc.next_id, n + 1);
 }
 
 void scan_ids(Document& doc)
@@ -195,18 +185,14 @@ std::string document_refusal(const nlohmann::json& blob)
     if (blob.is_null() || (blob.is_object() && blob.empty())) {
         return {};
     }
-    const auto schema = blob.is_object() ? blob.find("schema") : blob.end();
-    const auto decks = blob.is_object() ? blob.find("decks") : blob.end();
-    if (schema == blob.end() || !schema->is_string() || schema->get<std::string>() != k_schema
-        || decks == blob.end() || !decks->is_array()) {
+    const auto* decks = json::find(blob, "decks");
+    if (json::str_or(blob, "schema") != k_schema || decks == nullptr || !decks->is_array()) {
         return "It is not a Freeform document.";
     }
-    const auto version = blob.find("schema_version");
-    if (version == blob.end() || !version->is_number_integer()
-        || version->get<std::int64_t>() != k_schema_version) {
-        const std::string found = (version != blob.end() && version->is_number_integer())
-                                      ? std::to_string(version->get<std::int64_t>())
-                                      : std::string("none");
+    const auto* version = json::find(blob, "schema_version");
+    const bool whole = version != nullptr && version->is_number_integer();
+    if (!whole || version->get<std::int64_t>() != k_schema_version) {
+        const std::string found = whole ? std::to_string(version->get<std::int64_t>()) : "none";
         return "It was saved by a different version of SeventhSlide (document version " + found
                + ", this version reads " + std::to_string(k_schema_version) + ").";
     }
