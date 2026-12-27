@@ -173,7 +173,7 @@ TEST_CASE("What is live keeps its level while a library with a message up closes
         ++told;
         CHECK(engine_strip(facade, audio::StripKind::Stack, "main") == quiet);
     });
-    static_cast<seventhslide::app::ILibrarySwitcher&>(facade).close_library();
+    facade.close_library();
     CHECK(told > 0);
     CHECK(AudioMixStore(tmp.path).load("default")->stack("main") == quiet);
 }

@@ -2097,7 +2097,7 @@ TEST_CASE("A viewer started again with the library it views open writes nothing 
 
     // The stage display quits as SeventhSlide does, and starts again.
     stage.sync.reset();
-    static_cast<seventhslide::app::ILibrarySwitcher&>(stage.facade).close_library();
+    stage.facade.close_library();
     SessionFacade again;
     QSignalSpy errors(&again, &SessionFacade::errorOccurred);
     again.load_libraries(stage.dir.path);
@@ -2405,7 +2405,7 @@ TEST_CASE("Sync off, a synced library opens as it may without it: view only for 
     const std::filesystem::path root = laptop.facade.libraries()->active_library_path().toStdString();
     // The laptop quits.
     laptop.sync.reset();
-    static_cast<seventhslide::app::ILibrarySwitcher&>(laptop.facade).close_library();
+    laptop.facade.close_library();
 
     struct Case {
         std::vector<std::string> damaged;
@@ -2557,7 +2557,7 @@ TEST_CASE("A copy opened beside another does not sync, and what is edited in it 
     CHECK(church.text("SELECT name FROM services") == "Sabbath");
 
     // Started again as always, it sends the edit.
-    static_cast<seventhslide::app::ILibrarySwitcher&>(laptop.facade).close_library();
+    laptop.facade.close_library();
     SessionFacade again;
     again.load_libraries(data);
     SyncController sync(again, laptop.options());
@@ -2702,7 +2702,7 @@ TEST_CASE("Sync off, a library still arriving does not open", "[syncapp]")
     const auto plain = laptop.facade.libraries()->activeLibraryId();
 
     laptop.sync.reset();
-    static_cast<seventhslide::app::ILibrarySwitcher&>(laptop.facade).close_library();
+    laptop.facade.close_library();
     write_file_bytes(laptop.dir.path / "sync_settings.json", "{");
     SessionFacade again;
     again.load_libraries(laptop.dir.path);
@@ -3054,7 +3054,7 @@ TEST_CASE("A synced library with no place here takes nothing shipped, and is vie
     settle(church, stage);
     const std::filesystem::path root = stage.facade.libraries()->active_library_path().toStdString();
     stage.sync.reset();
-    static_cast<seventhslide::app::ILibrarySwitcher&>(stage.facade).close_library();
+    stage.facade.close_library();
     const auto file = stage.dir.path / "machine.json";
     auto doc = nlohmann::json::parse(file_bytes(file));
     doc.erase("libraries");

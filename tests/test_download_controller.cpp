@@ -317,7 +317,7 @@ TEST_CASE("A download waiting for yt-dlp's update does not start once its librar
     QSignalSpy spy(&download, &DownloadController::downloadFinished);
     download.downloadUrl(QStringLiteral("https://v.example/abc"), {}, QStringLiteral("Sunday"), -1, -1);
     const fs::path videos = lib.facade.media_root() / seventhslide::db::media_subdir(MediaKind::Video);
-    static_cast<seventhslide::app::ILibrarySwitcher&>(lib.facade).close_library();
+    lib.facade.close_library();
 
     emit lib.facade.tools()->ytdlp()->finished();
     CHECK_FALSE(lib.facade.tools()->jobs().has_jobs(seventhslide::platform::k_tool_ytdlp));

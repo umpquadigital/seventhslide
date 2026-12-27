@@ -178,7 +178,7 @@ TEST_CASE("A library tab lists nothing with no library open, and starts at the r
     const auto folder = lib.createFolder(QStringLiteral("Folder"));
     lib.setFolder(folder);
 
-    static_cast<seventhslide::app::ILibrarySwitcher&>(facade).close_library();
+    facade.close_library();
     CHECK(lib.folderId() == -1);
     CHECK(rows_of(lib.browser()).isEmpty());
     lib.setFolder(folder);
