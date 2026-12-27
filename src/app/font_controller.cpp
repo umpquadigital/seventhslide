@@ -523,7 +523,8 @@ QVariantList FontController::uses(const QString& family, int /*revision*/)
                                   {QStringLiteral("name"), QString::fromStdString(use.name)},
                                   {QStringLiteral("within"), QString::fromStdString(use.within)},
                                   {QStringLiteral("id"), QString::fromStdString(use.id)},
-                                  {QStringLiteral("type"), QString::fromStdString(use.type)}});
+                                  {QStringLiteral("type"), QString::fromStdString(use.type)},
+                                  {QStringLiteral("outputId"), QString::fromStdString(use.output_id)}});
     }
     return out;
 }

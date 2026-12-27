@@ -13,7 +13,7 @@ ThemeGalleryView {
     show: gallery.dialog.show
     themes: gallery.dialog.themes
     defaults: gallery.dialog.defaults
-    outputName: gallery.dialog.outputName
+    outputId: gallery.dialog.outputId
     kind: gallery.dialog.kind
     selectedId: gallery.dialog.selectedId
     editable: true

@@ -35,9 +35,9 @@ OutputSettingsController::OutputSettingsController(session::Session& session,
 {
 }
 
-QVariantMap OutputSettingsController::getOutputSettings(const QString& output_name)
+QVariantMap OutputSettingsController::getOutputSettings(const QString& output_id)
 {
-    const auto* oc = model::find_output_by_name(session_.outputs(), output_name.toStdString());
+    const auto* oc = model::find_output_by_id(session_.outputs(), output_id.toStdString());
     if (oc == nullptr) {
         return {};
     }
@@ -61,12 +61,12 @@ QVariantMap OutputSettingsController::getOutputSettings(const QString& output_na
     return m;
 }
 
-QVariantMap OutputSettingsController::updateOutputSettings(const QString& output_name,
+QVariantMap OutputSettingsController::updateOutputSettings(const QString& output_id,
                                                            const QVariantMap& fields)
 try {
     // The session takes the change once it is saved.
     auto outputs = session_.outputs();
-    const auto found = model::find_output_index(outputs, output_name.toStdString());
+    const auto found = model::find_output_index(outputs, output_id.toStdString());
     if (!found) {
         return {{QStringLiteral("error"), refusal::output_gone()}};
     }
@@ -193,19 +193,20 @@ try {
                  tr("There may be at most %n outputs.", nullptr, static_cast<int>(model::k_max_outputs))}};
     }
     outputs.push_back(theme::new_output(name.toStdString(), outputs, setup_.new_output_id()));
-    const auto created = QString::fromStdString(outputs.back().name);
+    const QVariantMap created{{QStringLiteral("id"), QString::fromStdString(outputs.back().id)},
+                              {QStringLiteral("name"), QString::fromStdString(outputs.back().name)}};
     setup_.save_outputs(outputs);
     session_.outputs() = std::move(outputs);
     emit outputsEdited();
-    return {{QStringLiteral("name"), created}};
+    return created;
 } catch (const std::exception& ex) {
     return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
 }
 
-QString OutputSettingsController::deleteOutput(const QString& output_name)
+QString OutputSettingsController::deleteOutput(const QString& output_id)
 try {
     auto outputs = session_.outputs();
-    const auto found = model::find_output_index(outputs, output_name.toStdString());
+    const auto found = model::find_output_index(outputs, output_id.toStdString());
     if (!found) {
         return refusal::output_gone();
     }
@@ -213,10 +214,10 @@ try {
     // Its background themes' files go only once the outputs without it are
     // saved: a failure before then would leave stored themes naming files
     // that are gone.
-    const std::string output_id = outputs[index].id;
+    const std::string id = outputs[index].id;
     // The only output on going leaves the rest off; the rebuild switches the
     // first of them on.
-    const bool last_on = session_.output_is_on(output_id) && session_.outputs_on().size() == 1;
+    const bool last_on = session_.output_is_on(id) && session_.outputs_on().size() == 1;
     std::vector<std::string> bg_theme_ids;
     bg_theme_ids.reserve(outputs[index].bg_themes.size());
     for (const auto& theme : outputs[index].bg_themes) {
@@ -231,12 +232,12 @@ try {
         theme::delete_theme_owned_files(theme_id, media_dir);
     }
     if (windows_ != nullptr) {
-        windows_->remove_output(QString::fromStdString(output_id));
+        windows_->remove_output(output_id);
     }
     auto* destinations = library_.destination_store();
     const auto library_id = setup_.store_key();
     if (destinations != nullptr && !library_id.empty()
-        && !destinations->remove_output(library_id, output_id)) {
+        && !destinations->remove_output(library_id, id)) {
         if (const auto why = store_write_failure(
                 *destinations,
                 tr("Could not update %1").arg(QString::fromStdString(destinations->file().string())))) {
@@ -271,23 +272,22 @@ try {
     return report_entry_error(__func__, ex);
 }
 
-QString OutputSettingsController::setOutputOn(const QString& output_name, bool on)
+QString OutputSettingsController::setOutputOn(const QString& output_id, bool on)
 try {
-    const auto* oc = model::find_output_by_name(session_.outputs(), output_name.toStdString());
-    if (oc == nullptr) {
+    const std::string id = output_id.toStdString();
+    if (model::find_output_by_id(session_.outputs(), id) == nullptr) {
         return refusal::output_gone();
     }
-    const std::string output_id = oc->id;
-    if (session_.output_is_on(output_id) == on) {
+    if (session_.output_is_on(id) == on) {
         return {};
     }
-    if (!session_.set_output_on(output_id, on)) {
+    if (!session_.set_output_on(id, on)) {
         return tr("One output is always on");
     }
     auto* store = library_.destination_store();
     const auto library_id = setup_.store_key();
     if (store != nullptr && !library_id.empty()
-        && !store->set_output_on(library_id, output_id, on)) {
+        && !store->set_output_on(library_id, id, on)) {
         if (const auto why = store_write_failure(
                 *store, tr("Could not update %1").arg(QString::fromStdString(store->file().string())))) {
             emit errorOccurred(*why);

@@ -83,30 +83,30 @@ public:
     /// The show's session, whose outputs' themes these are.
     [[nodiscard]] const session::Session& session() const noexcept { return session_; }
 
-    /// Themes for ``outputName`` and kind (``song``|``bible``|``media``|``bg``),
+    /// Themes for ``outputId`` and kind (``song``|``bible``|``media``|``bg``),
     /// by name (``db::name_collator``).
     /// Each map: id, name, tags (not the style: ``theme_entry`` has it).
-    Q_INVOKABLE QVariantList list(const QString& output_name, const QString& kind) const;
+    Q_INVOKABLE QVariantList list(const QString& output_id, const QString& kind) const;
     /// The one theme of ``list`` whose id is ``theme_id``, as ``list`` gives
     /// it; {} when there is none.
-    Q_INVOKABLE QVariantMap themeRow(const QString& output_name,
+    Q_INVOKABLE QVariantMap themeRow(const QString& output_id,
                                      const QString& kind,
                                      const QString& theme_id) const;
-    Q_INVOKABLE QVariantMap categoryDefaults(const QString& output_name);
+    Q_INVOKABLE QVariantMap categoryDefaults(const QString& output_id);
     /// Create a theme (``theme::create_theme``; empty ``tags`` are none
     /// given). Returns the theme map or {error}.
-    Q_INVOKABLE QVariantMap create(const QString& output_name,
+    Q_INVOKABLE QVariantMap create(const QString& output_id,
                                    const QString& kind,
                                    const QString& name,
                                    const QVariantMap& style = {},
                                    const QString& tags = {},
                                    const QString& duplicate_from_id = {});
-    Q_INVOKABLE QString remove(const QString& output_name,
+    Q_INVOKABLE QString remove(const QString& output_id,
                                const QString& kind,
                                const QString& theme_id);
     /// Make ``theme_id`` the default ``field`` (``theme``|``bg``) of ``category``
     /// (``song``|``bible``|``media``). "" when done, else why not.
-    Q_INVOKABLE QString setDefault(const QString& output_name,
+    Q_INVOKABLE QString setDefault(const QString& output_id,
                                    const QString& category,
                                    const QString& field,
                                    const QString& theme_id);
@@ -122,20 +122,20 @@ public:
     Q_INVOKABLE QVariantList defaultSlots(const QString& kind) const;
     [[nodiscard]] QVariantList kinds() const;
     /// The picture (``image://themethumb/look/...``) of what each theme change
-    /// of a song plays with on output ``outputName``: one for each theme chip
+    /// of a song plays with on output ``outputId``: one for each theme chip
     /// of ``order`` (the play order's tokens), in play order. ``chips`` holds
     /// the chips' picks (``{TH1: {<output id>: picks}}``); the open service's
     /// picks count too, wherever the song is played from. Nothing for an output
     /// that is not there.
-    Q_INVOKABLE QStringList songChangeLooks(const QString& outputName,
+    Q_INVOKABLE QStringList songChangeLooks(const QString& outputId,
                                             const QVariantMap& chips,
                                             const QStringList& order) const;
-    /// The picture of theme ``themeId`` of ``kind`` on output ``outputName``,
+    /// The picture of theme ``themeId`` of ``kind`` on output ``outputId``,
     /// as a theme slot shows it (``image://themethumb/theme/...``, at the size
     /// the Image asks for); "" when any of them is "".
     /// ``revision`` (``libraryRevision``) is only there for a binding to
     /// follow.
-    Q_INVOKABLE QString themeThumbUrl(const QString& outputName,
+    Q_INVOKABLE QString themeThumbUrl(const QString& outputId,
                                       const QString& kind,
                                       const QString& themeId,
                                       int revision = 0) const;
@@ -144,7 +144,7 @@ public:
     /// ``sourceSize``. In memory already, it is ``image://themeready/...``,
     /// which loads at once, so a card shows it from its first frame;
     /// otherwise ``image://themethumb/...``, which loads in the background.
-    Q_INVOKABLE QString galleryThumbUrl(const QString& outputName,
+    Q_INVOKABLE QString galleryThumbUrl(const QString& outputId,
                                         const QString& kind,
                                         const QString& themeId,
                                         int revision = 0) const;
@@ -160,12 +160,12 @@ public:
 
     /// One theme as it is stored; null when there is none. It holds until the
     /// outputs change.
-    [[nodiscard]] const model::ThemeEntry* theme_entry(const QString& output_name,
+    [[nodiscard]] const model::ThemeEntry* theme_entry(const QString& output_id,
                                                        const QString& kind,
                                                        const QString& theme_id) const;
     /// Persist name / style / tags, ``style`` with the theme's elements in it.
     /// "" when kept, else why not.
-    [[nodiscard]] QString update_theme(const QString& output_name,
+    [[nodiscard]] QString update_theme(const QString& output_id,
                                        const QString& kind,
                                        const QString& theme_id,
                                        const QString& name,
@@ -178,13 +178,13 @@ public:
     /// ``draft``: the file is copied in but the saved theme is left as it
     /// is; the signal gives its URL for an editor's unsaved theme, and
     /// ``prune_assets`` takes it away again if that is not saved.
-    qint64 upload_asset(const QString& output_name,
+    qint64 upload_asset(const QString& output_id,
                         const QString& theme_id,
                         const QString& slot,
                         const QString& local_path,
                         bool draft = false);
     /// Delete the background files the saved theme owns that no theme uses.
-    void prune_assets(const QString& output_name, const QString& theme_id);
+    void prune_assets(const QString& output_id, const QString& theme_id);
     /// No one wants draft upload ``request_id`` any more (its editor closed,
     /// or a later pick replaced it): its copy is thrown away, not put in place.
     void drop_draft_upload(qint64 request_id);
@@ -198,7 +198,7 @@ public:
     /// themepreview image provider. ``kind``: song|bible|media|bg.
     /// ``context``: song|bible|video|image|...|bg. ``suppress_id``: the
     /// element the editor is drawing itself (a text box being typed into).
-    void update_draft_preview(const QString& output_name,
+    void update_draft_preview(const QString& output_id,
                               const QString& kind,
                               const QString& context,
                               nlohmann::json style,
@@ -255,7 +255,7 @@ public:
     }
     /// One theme, as ``list`` gives each and with its style; {} when there is
     /// none.
-    [[nodiscard]] QVariantMap theme_map(const QString& output_name,
+    [[nodiscard]] QVariantMap theme_map(const QString& output_id,
                                         const QString& kind,
                                         const QString& theme_id) const;
     /// The frame the designer stage paints (``prepare_preview`` of ``draft``):
@@ -287,16 +287,16 @@ private:
     void start_warming();
     /// Set ``ThumbJobs`` on the next ones listed, as many as run at once.
     void warm_next();
-    [[nodiscard]] const model::OutputConfig* find_output(const QString& name) const;
-    [[nodiscard]] model::OutputConfig* find_output_mutable(const QString& name);
+    [[nodiscard]] const model::OutputConfig* find_output(const QString& id) const;
+    [[nodiscard]] model::OutputConfig* find_output_mutable(const QString& id);
     /// Keep the session's outputs, as they are after an edit of ``oc``, as the
     /// show's. Every edit saves through it before ``outputsEdited``. Empty
     /// when saved; otherwise why not, with ``oc`` put back as ``before``.
     [[nodiscard]] QString save_or_put_back(model::OutputConfig& oc, model::OutputConfig before);
 
-    /// Theme ``theme_id`` on ``output_name`` shares a background another theme
+    /// Theme ``theme_id`` on ``output_id`` shares a background another theme
     /// owns and the filesystem could not link it: copy it in the background.
-    void copy_shared_assets(const QString& output_name,
+    void copy_shared_assets(const QString& output_id,
                             const std::string& theme_id,
                             const std::vector<theme::PendingAssetCopy>& copies);
     /// Move a copied file into place as ``slot``'s owned file and persist.
@@ -304,7 +304,7 @@ private:
     /// Empty return = ok. Removes the staged file whatever happens. With
     /// ``drafted`` the file is put in place but not on the theme: its URL
     /// goes there.
-    [[nodiscard]] QString commit_asset(const QString& output_name,
+    [[nodiscard]] QString commit_asset(const QString& output_id,
                                        const std::string& theme_id,
                                        const std::string& slot,
                                        const std::string& expected_url,

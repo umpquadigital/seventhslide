@@ -356,20 +356,20 @@ TEST_CASE("Freeform editor offers only the outputs that are on", "[app][freeform
         host.stored = seventhslide::freeform::make_document(
             "Promo", {"out-main", "out-stage", "out-lobby"});
         REQUIRE(edit.openFreeform(7));
-        CHECK(edit.slides()->deckOutputs()
+        CHECK(seventhslide::test::values_of(edit.slides()->deckOutputs(), "label")
               == QStringList{QStringLiteral("Main"), QStringLiteral("Lobby")});
     }
     SECTION("an item with no deck on the primary opens on an output that is on")
     {
         host.stored = seventhslide::freeform::make_document("Promo", {"out-stage", "out-lobby"});
         REQUIRE(edit.openFreeform(7));
-        CHECK(edit.output() == QStringLiteral("Lobby"));
+        CHECK(edit.output() == QStringLiteral("out-lobby"));
     }
     SECTION("an item only an output that is off has still opens")
     {
         host.stored = seventhslide::freeform::make_document("Promo", {"out-stage"});
         REQUIRE(edit.openFreeform(7));
-        CHECK(edit.output() == QStringLiteral("Stage"));
+        CHECK(edit.output() == QStringLiteral("out-stage"));
     }
 }
 
@@ -425,7 +425,7 @@ TEST_CASE("Freeform editor: deck slide and cue changes reload the lists and obje
     edit.slides()->select(0);
     CHECK(signals_since() == std::pair{1, 1});
     CHECK(selected_slide() == 0);
-    edit.setOutput(QStringLiteral("Stage"));
+    edit.setOutput(QStringLiteral("out-stage"));
     CHECK(signals_since() == std::pair{1, 1});
     CHECK(edit.freeform_editor().output_id() == "out-stage");
     edit.cues()->select(0);
@@ -920,7 +920,9 @@ TEST_CASE("An output switched off still gets its deck in a song saved as Freefor
     facade.set_outputs({make_main(), stage});
     const auto shown = saved_deck_slides();
     REQUIRE_FALSE(shown.empty());
-    REQUIRE(facade.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
+    REQUIRE(facade.library_show().outputSettings()
+                ->setOutputOn(output_id(facade, QStringLiteral("Stage")), false)
+                .isEmpty());
     REQUIRE_FALSE(facade.library_show().session().output_is_on("out-stage"));
     REQUIRE(saved_deck_slides() == shown);
 }
@@ -1042,7 +1044,7 @@ TEST_CASE("Slides picked in the slide editor copy and paste onto another output"
     new_freeform(facade, "Slides");
     auto* edit = facade.slideEdit();
     auto* slides = edit->slides();
-    edit->setOutput(QStringLiteral("Main"));
+    edit->setOutput(first_output_id(facade));
     REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
     REQUIRE(slides->insert().isEmpty());
     REQUIRE(slides->count() == 2);
@@ -1056,7 +1058,7 @@ TEST_CASE("Slides picked in the slide editor copy and paste onto another output"
     CHECK(picked() == 2);
     REQUIRE(slides->copy().isEmpty());
 
-    edit->setOutput(QStringLiteral("Stage"));
+    edit->setOutput(output_id(facade, QStringLiteral("Stage")));
     CHECK(slides->selectedCount() == 1);
     REQUIRE(edit->objects()->canPaste());
     REQUIRE(edit->objects()->paste().isEmpty());

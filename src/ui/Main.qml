@@ -271,7 +271,7 @@ Window {
                         armedIndex: root.armedOutput
                         horizontal: dockLayout.horizontal.indexOf("outputs") >= 0
                         onInteracted: root.blurFields()
-                        onOutputSettingsRequested: name => root.outputEditor().openFor(root.show, name)
+                        onOutputSettingsRequested: id => root.outputEditor().openFor(root.show, id)
                         onFailed: message => operationErrorDialog.tell(message)
                     }
                 }
@@ -354,7 +354,7 @@ Window {
             show: root.show
             remote: root.remote
             sync: root.sync
-            onOutputSettingsRequested: (show, name) => root.outputEditor().openFor(show, name)
+            onOutputSettingsRequested: (show, id) => root.outputEditor().openFor(show, id)
             onFailedClosed: message => operationErrorDialog.tell(message)
             onSongEditRequested: function (id, item) {
                 if (item)

@@ -22,6 +22,7 @@
 using seventhslide::app::SessionFacade;
 using seventhslide::test::files_in;
 using seventhslide::test::TempDir;
+using seventhslide::test::output_id;
 using seventhslide::test::output_names;
 
 namespace fs = std::filesystem;
@@ -132,7 +133,7 @@ TEST_CASE("The first library starts with the shipped outputs, and a later one wi
         REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
         REQUIRE(facade.library_show()
                     .outputSettings()
-                    ->deleteOutput(QStringLiteral("Foldback"))
+                    ->deleteOutput(output_id(facade, QStringLiteral("Foldback")))
                     .isEmpty());
     }
     Started again(tmp.path);

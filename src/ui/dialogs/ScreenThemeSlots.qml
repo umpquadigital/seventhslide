@@ -85,7 +85,6 @@ Rectangle {
                                 map: block.map
                                 pick: tile.modelData
                                 outputId: block.outputId
-                                outputName: block.outputName
                             }
                         }
                     }

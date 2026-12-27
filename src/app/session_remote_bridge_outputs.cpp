@@ -12,7 +12,6 @@
 #include "session_facade.hpp"
 #include "show_console.hpp"
 
-#include <seventhslide/model/output_library.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/util/find.hpp>
 
@@ -75,10 +74,7 @@ CommandResult SessionRemoteBridge::invoke_setup_command(remote::Command command,
     auto& show = facade_.library_show();
     const bool on = qb(a, "on");
     if (command == Command::OutputSetOn) {
-        const auto* output =
-            model::find_output_by_id(show.session().outputs(), json::str_or(a, "output"));
-        return from_error(
-            show.outputSettings()->setOutputOn(QString::fromStdString(output->name), on));
+        return from_error(show.outputSettings()->setOutputOn(qs(a, "output"), on));
     }
 
     auto* destinations = show.destinations();

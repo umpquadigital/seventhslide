@@ -30,6 +30,7 @@ using seventhslide::library::ChannelMix;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::new_stack;
+using seventhslide::test::output_id;
 using seventhslide::test::row_with;
 namespace audio = seventhslide::audio;
 
@@ -207,7 +208,7 @@ TEST_CASE("A deleted stack or output loses its Audio Mixer strip", "[app][audio]
     REQUIRE(store.load("default")->outputs.contains(stream));
 
     REQUIRE(facade.library_show().stacks()->removeStack(lobby).isEmpty());
-    REQUIRE(facade.library_show().outputSettings()->deleteOutput(created.value(QStringLiteral("name")).toString()).isEmpty());
+    REQUIRE(facade.library_show().outputSettings()->deleteOutput(QString::fromStdString(stream)).isEmpty());
     REQUIRE_FALSE(mixer.stacks()->contains(lobby.toStdString()));
     REQUIRE_FALSE(mixer.outputs()->contains(stream));
     REQUIRE_FALSE(mixer.library_mix().stacks.contains(lobby.toStdString()));
@@ -233,7 +234,9 @@ TEST_CASE("An output switched off has no Audio Mixer strip, and keeps its level"
                     .isEmpty());
 
         // Off: no strip, and no sound routed to it.
-        REQUIRE(facade.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
+        REQUIRE(facade.library_show().outputSettings()
+                    ->setOutputOn(output_id(facade, QStringLiteral("Stage")), false)
+                    .isEmpty());
         CHECK_FALSE(mixer.outputs()->contains(stage));
         CHECK(mixer.outputs()->contains(first_output(facade)));
         CHECK(mixer.library_mix().outputs.contains(stage));
@@ -244,7 +247,9 @@ TEST_CASE("An output switched off has no Audio Mixer strip, and keeps its level"
     LibrariesFacade restarted(tmp.path);
     auto& mixer = *restarted.library_show().mixer();
     CHECK_FALSE(mixer.outputs()->contains(stage));
-    REQUIRE(restarted.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), true).isEmpty());
+    REQUIRE(restarted.library_show().outputSettings()
+                ->setOutputOn(output_id(restarted, QStringLiteral("Stage")), true)
+                .isEmpty());
     REQUIRE(mixer.outputs()->contains(stage));
     CHECK(model_strip(*mixer.outputs(), stage).gain_db == -12.0);
     CHECK(engine_strip(restarted, audio::StripKind::Output, stage).gain_db == -12.0);

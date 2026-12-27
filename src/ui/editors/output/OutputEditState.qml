@@ -21,7 +21,6 @@ QtObject {
 
     property bool open: false
     property string outputName: ""
-    /// The id of the output ``outputName`` names; set as the editor loads it.
     property string outputId: ""
     /// Why the last edit or Save was refused, shown in the footer until an
     /// edit goes through: General's fields changed, or a command that
@@ -99,14 +98,14 @@ QtObject {
     property var themes: []
     property var defaults: ({})
 
-    function openFor(show, name, startTab = "general") {
-        if (!show || !name)
+    function openFor(show, id, startTab = "general") {
+        if (!show || !id)
             return
         state.show = show
-        state.outputName = name
+        state.outputName = ""
         state.outputId = ""
         state.error.clear()
-        state.loadGeneral()
+        state.loadGeneral(id)
         state.switchTab(startTab)
         state.open = true
     }
@@ -116,8 +115,8 @@ QtObject {
         state.error.clear()
     }
 
-    function loadGeneral() {
-        const d = state.show.outputSettings.getOutputSettings(state.outputName)
+    function loadGeneral(id) {
+        const d = state.show.outputSettings.getOutputSettings(id)
         if (!d || !d.name) {
             state.error.report(qsTr("Output not found"))
             state.loadedGeneral = state.generalKey()
@@ -207,7 +206,7 @@ QtObject {
     readonly property bool dirty: state.open && state.generalKey() !== state.loadedGeneral
 
     function saveGeneral() {
-        const result = state.show.outputSettings.updateOutputSettings(state.outputName,
+        const result = state.show.outputSettings.updateOutputSettings(state.outputId,
                                                                       state.generalForm())
         if (result.error) {
             state.error.report(result.error)
@@ -229,10 +228,10 @@ QtObject {
     }
 
     function reloadThemes() {
-        if (!state.show || !state.outputName)
+        if (!state.show)
             return
-        state.themes = state.show.themes.list(state.outputName, state.kind)
-        state.defaults = state.show.themes.categoryDefaults(state.outputName)
+        state.themes = state.show.themes.list(state.outputId, state.kind)
+        state.defaults = state.show.themes.categoryDefaults(state.outputId)
         if (!state.themes.some(t => t.id === state.selectedId))
             state.selectedId = ""
     }
@@ -243,7 +242,7 @@ QtObject {
     }
 
     function createNew() {
-        const created = state.show.themes.create(state.outputName, state.kind, qsTr("Untitled"))
+        const created = state.show.themes.create(state.outputId, state.kind, qsTr("Untitled"))
         if (created.error) {
             state.error.report(created.error)
             return
@@ -254,7 +253,7 @@ QtObject {
 
     function duplicateSelected() {
         const created = state.show.themes.create(
-                    state.outputName, state.kind, "", {}, "", state.selectedId)
+                    state.outputId, state.kind, "", {}, "", state.selectedId)
         if (created.error) {
             state.error.report(created.error)
             return
@@ -272,7 +271,7 @@ QtObject {
     }
 
     function confirmDeleteTheme() {
-        if (!state.error.report(state.show.themes.remove(state.outputName, state.kind,
+        if (!state.error.report(state.show.themes.remove(state.outputId, state.kind,
                                                          state.selectedId)))
             return
         state.selectedId = ""
@@ -280,10 +279,10 @@ QtObject {
     }
 
     function setDefault(cat, field) {
-        if (!state.error.report(state.show.themes.setDefault(state.outputName, cat, field,
+        if (!state.error.report(state.show.themes.setDefault(state.outputId, cat, field,
                                                              state.selectedId)))
             return
-        state.defaults = state.show.themes.categoryDefaults(state.outputName)
+        state.defaults = state.show.themes.categoryDefaults(state.outputId)
         state.galleryMenusCloseRequested()
     }
 
@@ -294,7 +293,7 @@ QtObject {
         state.selectedId = tid
         state.galleryMenusCloseRequested()
         state.error.clear()
-        if (!state.session.slideEdit.openTheme(state.show.themes, state.outputName, state.kind, tid))
+        if (!state.session.slideEdit.openTheme(state.show.themes, state.outputId, state.kind, tid))
             state.error.report(qsTr("Could not open the theme"))
     }
 

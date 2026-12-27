@@ -98,6 +98,7 @@ using seventhslide::session::Session;
 using seventhslide::test::add_text;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::cell;
+using seventhslide::test::first_output_id;
 using seventhslide::test::insert_song;
 using seventhslide::test::ms_since;
 using seventhslide::test::placed;
@@ -989,12 +990,12 @@ TEST_CASE("bench: theme designer drag", "[.bench]")
     MemoryFacade facade;
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 20)});
 
-    const auto listed = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"))
+    const auto listed = facade.library_show().themes()->list(first_output_id(facade), QStringLiteral("song"))
                             .front().toMap();
     const auto theme = facade.library_show().themes()->theme_map(
-        QStringLiteral("Main"), QStringLiteral("song"), listed.value(QStringLiteral("id")).toString());
+        first_output_id(facade), QStringLiteral("song"), listed.value(QStringLiteral("id")).toString());
     const auto style = seventhslide::app::to_json(theme.value(QStringLiteral("style")));
-    REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"),
+    REQUIRE(facade.slideEdit()->openTheme(nullptr, first_output_id(facade), QStringLiteral("song"),
                                           theme.value(QStringLiteral("id")).toString()));
     auto* edit = facade.slideEdit()->objects();
     const auto baseline = edit->canvasObjects().size();
@@ -1010,7 +1011,7 @@ TEST_CASE("bench: theme designer drag", "[.bench]")
         MemoryFacade cold;
         cold.set_outputs({make_output("Main", 1920, 1080, 0, 20)});
         report("first preview after opening the designer (one-off)", ms_per_call(1, [&] {
-                   cold.library_show().themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"),
+                   cold.library_show().themes()->update_draft_preview(first_output_id(cold), QStringLiteral("song"),
                                                 QStringLiteral("song"), style, QString());
                    REQUIRE(!finish_preview(
                        cold.library_show().themes()->prepare_preview(QStringLiteral("draft"), QSize(960, 540))).isNull());
@@ -1197,20 +1198,20 @@ TEST_CASE("bench: theme edits", "[.bench]")
                        make_output("Stage", 1920, 1080, 3, 60),
                        make_output("Lower Third", 1920, 240, 0, 60)});
 
-    const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
+    const auto themes = facade.library_show().themes()->list(first_output_id(facade), QStringLiteral("song"));
     REQUIRE(!themes.isEmpty());
     const auto id = themes.front().toMap().value(QStringLiteral("id")).toString();
 
     std::printf("\ntheme edits (3 outputs, 60 text themes each)\n");
     int n = 0;
     report("update_theme() (persist + rebuild)", ms_per_call(20, [&] {
-               const auto err = facade.library_show().themes()->update_theme(QStringLiteral("Main"), QStringLiteral("song"),
-                                                   id, QStringLiteral("Renamed %1").arg(++n),
-                                                   nlohmann::json::object(), QString());
+               const auto err = facade.library_show().themes()->update_theme(
+                   first_output_id(facade), QStringLiteral("song"), id,
+                   QStringLiteral("Renamed %1").arg(++n), nlohmann::json::object(), QString());
                REQUIRE(err.isEmpty());
            }));
     report("themes()->list()",
-           ms_per_call(50, [&] { (void)facade.library_show().themes()->list(QStringLiteral("Main"),
+           ms_per_call(50, [&] { (void)facade.library_show().themes()->list(first_output_id(facade),
                                                          QStringLiteral("song")); }));
 }
 
@@ -1222,7 +1223,7 @@ TEST_CASE("bench: previews", "[.bench]")
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 30)});
     facade.library_show().live()->play_song(long_song());
 
-    const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
+    const auto themes = facade.library_show().themes()->list(first_output_id(facade), QStringLiteral("song"));
     REQUIRE(!themes.isEmpty());
     const QSize tile(320, 180);
     std::printf("\npreviews (320x180)\n");
@@ -1231,12 +1232,12 @@ TEST_CASE("bench: previews", "[.bench]")
     report("theme preview, cold (distinct theme)", ms_per_call(themes.size(), [&] {
                const auto id = themes.at(i++).toMap().value(QStringLiteral("id")).toString();
                (void)finish_preview(facade.library_show().themes()->prepare_preview(
-                   QStringLiteral("theme/Main/song/") + id, tile));
+                   QStringLiteral("theme/out-Main/song/") + id, tile));
            }));
     const auto first = themes.front().toMap().value(QStringLiteral("id")).toString();
     report("theme preview, cached", ms_per_call(200, [&] {
                (void)finish_preview(facade.library_show().themes()->prepare_preview(
-                   QStringLiteral("theme/Main/song/") + first, tile));
+                   QStringLiteral("theme/out-Main/song/") + first, tile));
            }));
     REQUIRE_FALSE(finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(QStringLiteral("out-Main"), tile)).isNull());
     report("output preview (live slide)", ms_per_call(200, [&] {

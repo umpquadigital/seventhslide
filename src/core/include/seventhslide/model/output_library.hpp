@@ -29,15 +29,12 @@ bool trim_outputs(std::vector<OutputConfig>& outputs);
 /// every open and never written. Returns true when any id changed.
 bool ensure_output_ids(std::vector<OutputConfig>& outputs);
 
+/// Output ``id``, or null. Not by its name: two computers may each have added
+/// one of the same name.
 [[nodiscard]] const OutputConfig* find_output_by_id(const std::vector<OutputConfig>& outputs,
                                                     std::string_view id) noexcept;
-
-/// Output named ``name`` (exact match), or null. Names are display-only; use
-/// this only to translate a name from the UI or the remote into an output.
-[[nodiscard]] const OutputConfig* find_output_by_name(const std::vector<OutputConfig>& outputs,
-                                                      std::string_view name) noexcept;
-[[nodiscard]] OutputConfig* find_output_by_name(std::vector<OutputConfig>& outputs,
-                                                std::string_view name) noexcept;
+[[nodiscard]] OutputConfig* find_output_by_id(std::vector<OutputConfig>& outputs,
+                                              std::string_view id) noexcept;
 
 /// ``oc``'s canvas, or the reference canvas when it has no valid size.
 [[nodiscard]] geom::CanvasSize output_canvas(const OutputConfig& oc) noexcept;
@@ -48,7 +45,7 @@ bool ensure_output_ids(std::vector<OutputConfig>& outputs);
 
 [[nodiscard]] std::optional<std::size_t> find_output_index(
     const std::vector<OutputConfig>& outputs,
-    std::string_view name) noexcept;
+    std::string_view id) noexcept;
 
 /// Strip path/unsafe filename chars; trim; cap at 64 bytes without cutting a
 /// character; fallback ``Output``.
@@ -63,7 +60,7 @@ bool ensure_output_ids(std::vector<OutputConfig>& outputs);
                                             std::optional<std::size_t> exclude_index = std::nullopt);
 
 /// Put ``edited``, a changed copy of the output at ``index``, in its place.
-/// The name is sanitized and made unique; a canvas out of range is refused and
+/// A new name is sanitized and made unique; a canvas out of range is refused and
 /// changes nothing; an unknown icon becomes the default. Returns why it was
 /// refused, or "".
 [[nodiscard]] std::string update_output_settings(std::vector<OutputConfig>& outputs,

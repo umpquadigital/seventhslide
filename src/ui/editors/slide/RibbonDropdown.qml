@@ -9,6 +9,7 @@ Row {
     property string label: ""
     property alias options: field.options
     property alias value: field.value
+    property alias emptyText: field.emptyText
     property int fieldWidth: Style.fieldMediumW
     /// The caption's width: its own, or a wider one's on the group's other row,
     /// for the two fields to line up.

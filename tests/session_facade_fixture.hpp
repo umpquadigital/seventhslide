@@ -69,6 +69,7 @@ using seventhslide::test::make_theme;
 using seventhslide::test::new_freeform;
 using seventhslide::test::new_stack;
 using seventhslide::test::newest_freeform;
+using seventhslide::test::output_id;
 using seventhslide::test::rundown_row;
 
 inline OutputConfig make_main()
@@ -127,23 +128,25 @@ inline void choose_john_3(SessionFacade& facade)
 inline void set_output(SessionFacade& facade, const QString& output, const QVariantMap& fields,
                        std::source_location at = std::source_location::current())
 {
-    const auto answer = facade.library_show().outputSettings()->updateOutputSettings(output, fields);
+    const auto answer =
+        facade.library_show().outputSettings()->updateOutputSettings(output_id(facade, output), fields);
     const auto error = answer.value(QStringLiteral("error")).toString().toStdString();
     INFO("output " << output.toStdString() << " set to " << app::to_json(QVariant(fields)).dump() << " at "
                    << at.file_name() << ':' << at.line() << ": " << error);
     REQUIRE(error.empty());
 }
 
-/// Save ``changes`` in theme ``id`` of ``output``, the rest of its style as it is.
+/// Save ``changes`` in theme ``id`` of the output called ``output``, the rest of its style as it is.
 inline void change_style(SessionFacade& facade, const QString& output, const QString& kind,
                          const QString& id, const QVariantMap& changes,
                          std::source_location at = std::source_location::current())
 {
     auto* themes = facade.library_show().themes();
-    const auto theme = themes->theme_map(output, kind, id);
+    const auto in = output_id(facade, output);
+    const auto theme = themes->theme_map(in, kind, id);
     auto style = theme.value(QStringLiteral("style")).toMap();
     style.insert(changes);
-    const auto error = themes->update_theme(output, kind, id,
+    const auto error = themes->update_theme(in, kind, id,
                                             theme.value(QStringLiteral("name")).toString(),
                                             app::to_json(QVariant(style)), {})
                            .toStdString();
@@ -197,7 +200,7 @@ inline qint64 new_profile(SessionFacade& facade, const QString& name)
     return profile.value(QStringLiteral("id")).toLongLong();
 }
 
-/// A new background theme of Main's in one flat ``color``; its id.
+/// A new background theme of the first output in one flat ``color``; its id.
 inline QString make_bg(app::ThemeController& themes, const char* name, const char* color)
 {
     return make_theme(themes, QStringLiteral("bg"), QString::fromUtf8(name),

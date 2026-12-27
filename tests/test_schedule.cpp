@@ -159,7 +159,7 @@ TEST_CASE("Of several entries added together, one refused leaves the rest in the
     }
     // Main on its side: the library's Freeform item has no slides of its shape.
     const auto reshaped = t.show().outputSettings()->updateOutputSettings(
-        QStringLiteral("Main"), {{QStringLiteral("canvasWidth"), 1080}, {QStringLiteral("canvasHeight"), 1920}});
+        first_output_id(t.show()), {{QStringLiteral("canvasWidth"), 1080}, {QStringLiteral("canvasHeight"), 1920}});
     REQUIRE_FALSE(reshaped.contains(QStringLiteral("error")));
     QSignalSpy refused(&rundown, &RundownController::errorOccurred);
     QSignalSpy changed(&rundown, &RundownController::liveChanged);
@@ -192,7 +192,7 @@ TEST_CASE("A song's copy keeps its play order and its theme chips, on the progra
     const auto program_dusk = make_bg(program_themes, "Dusk", "#303030").toStdString();
     const auto program_default = make_bg(program_themes, "Lobby", "#123456");
     REQUIRE(program_themes
-                .setDefault(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("bg"), program_default)
+                .setDefault(first_output_id(t.show()), QStringLiteral("song"), QStringLiteral("bg"), program_default)
                 .isEmpty());
 
     const auto library_main = t.facade.library_show().session().outputs().front().id;
@@ -627,8 +627,9 @@ TEST_CASE("The program open, and an entry open in the Freeform editor, are found
     CHECK(t.entries().size() == 2);
     REQUIRE_FALSE(t.show()
                       .outputSettings()
-                      ->updateOutputSettings(QStringLiteral("Main"), {{QStringLiteral("canvasWidth"), 1280},
-                                                                      {QStringLiteral("canvasHeight"), 720}})
+                      ->updateOutputSettings(first_output_id(t.show()),
+                                             {{QStringLiteral("canvasWidth"), 1280},
+                                              {QStringLiteral("canvasHeight"), 720}})
                       .contains(QStringLiteral("error")));
     CHECK(t.repo().load_outputs(t.program_id).front().canvas_width == 1280);
 }

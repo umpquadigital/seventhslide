@@ -8,6 +8,7 @@
 #include "remote_controller.hpp"
 #include "sync_controller.hpp"
 #include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "test_qml.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -131,8 +132,9 @@ public:
     // ``tab``.
     QObject* open_output(const QString& name, const QString& tab) const
     {
+        const auto* show = window()->property("show").value<app::ShowConsole*>();
         QObject* dialog = find_component("OutputEditDialog");
-        call(dialog, "openFor", window()->property("show"), name, tab);
+        call(dialog, "openFor", window()->property("show"), output_id(*show, name), tab);
         return dialog;
     }
 

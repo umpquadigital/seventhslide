@@ -464,13 +464,15 @@ TEST_CASE("A damaged tokens file is told as damaged and left as it is", "[app][l
 TEST_CASE("An output switched off stays off after a restart, in its library only", "[app][library][outputs]")
 {
     const seventhslide::test::TempDir tmp;
-    const auto stage_id = [](SessionFacade& f) {
-        return f.library_show().outputSettings()->getOutputSettings(QStringLiteral("Stage")).value(QStringLiteral("id")).toString().toStdString();
+    const auto stage_id = [](const SessionFacade& f) {
+        return output_id(f, QStringLiteral("Stage")).toStdString();
     };
     {
         LibrariesFacade facade(tmp.path);
         REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
-        REQUIRE(facade.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
+        REQUIRE(facade.library_show().outputSettings()
+                    ->setOutputOn(output_id(facade, QStringLiteral("Stage")), false)
+                    .isEmpty());
         REQUIRE_FALSE(facade.library_show().session().output_is_on(stage_id(facade)));
         // Another library has its own outputs, all on.
         REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
@@ -484,7 +486,9 @@ TEST_CASE("An output switched off stays off after a restart, in its library only
     CHECK(restarted.library_show().outputsOn()->rowCount() == 1);
     CHECK(restarted.library_show().outputs()->rowCount() == 2);
 
-    REQUIRE(restarted.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), true).isEmpty());
+    REQUIRE(restarted.library_show().outputSettings()
+                ->setOutputOn(output_id(restarted, QStringLiteral("Stage")), true)
+                .isEmpty());
     LibrariesFacade again(tmp.path);
     CHECK(again.library_show().session().outputs_off().empty());
 }
@@ -499,7 +503,7 @@ TEST_CASE("Only a library made here starts with an output; one opened keeps what
         REQUIRE(facade.library_show().outputs()->rowCount() == 1);
         CHECK(facade.library_show().session().outputs().front().name == "Main");
         // The last output goes too.
-        REQUIRE(facade.library_show().outputSettings()->deleteOutput(QStringLiteral("Main")).isEmpty());
+        REQUIRE(facade.library_show().outputSettings()->deleteOutput(first_output_id(facade)).isEmpty());
         CHECK(facade.library_show().outputs()->rowCount() == 0);
         // A library made here starts with Main as well...
         REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
@@ -779,7 +783,7 @@ TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libra
     }
 
     // Deleting the output forgets its destinations for good.
-    REQUIRE(facade.library_show().outputSettings()->deleteOutput(QStringLiteral("Front")).isEmpty());
+    REQUIRE(facade.library_show().outputSettings()->deleteOutput(kids_main).isEmpty());
     REQUIRE(seventhslide::app::destination_rows(host).isEmpty());
     CHECK(facade.open_library().destination_store()->load("kids").empty());
     REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
@@ -802,8 +806,8 @@ TEST_CASE("A profile switch leaves a service's items as they are, and what they 
     MemoryFacade facade;
     auto& show = facade.library_show();
     auto* themes = show.themes();
-    const QString main = QStringLiteral("Main");
-    const auto main_id = show.session().outputs().front().id;
+    const auto main = first_output_id(facade);
+    const auto main_id = main.toStdString();
 
     // Backgrounds told apart by their colour, song themes by their verse gap.
     // The service picks the background; the profile picks the default words.
@@ -1129,13 +1133,11 @@ TEST_CASE("A library opened while another is active keeps its own outputs' setti
 
     const auto side = facade.library_show().outputSettings()->createOutput(QStringLiteral("Side"));
     REQUIRE_FALSE(side.contains(QStringLiteral("error")));
-    REQUIRE(facade.library_show().outputSettings()->setOutputOn(QStringLiteral("Side"), false).isEmpty());
-    const auto* side_output =
-        seventhslide::model::find_output_by_name(facade.library_show().session().outputs(), "Side");
-    REQUIRE(side_output != nullptr);
+    const auto side_id = side.value(QStringLiteral("id")).toString();
+    REQUIRE(facade.library_show().outputSettings()->setOutputOn(side_id, false).isEmpty());
     const auto* destinations = facade.open_library().destination_store();
-    CHECK(destinations->outputs_off("kids").contains(side_output->id));
-    CHECK_FALSE(destinations->outputs_off("default").contains(side_output->id));
+    CHECK(destinations->outputs_off("kids").contains(side_id.toStdString()));
+    CHECK_FALSE(destinations->outputs_off("default").contains(side_id.toStdString()));
 
     REQUIRE(facade.library_show().mixer()->setGainDb(QStringLiteral("stack"), main, -12.0).isEmpty());
     CHECK(QTest::qWaitFor([&] {

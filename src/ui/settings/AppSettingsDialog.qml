@@ -24,9 +24,9 @@ ModalWindow {
     property SyncController sync: null
 
     property string errorText: ""
-    /// The settings of ``show``'s output ``name`` were asked for, from the
+    /// The settings of ``show``'s output ``id`` were asked for, from the
     /// Outputs or the Fonts page; the Output window opens over this one.
-    signal outputSettingsRequested(ShowConsole show, string name)
+    signal outputSettingsRequested(ShowConsole show, string id)
     /// A song was asked for from the Fonts page: library song ``id``, or with
     /// ``item`` the song of service row ``id``. The song editor opens over this
     /// one.
@@ -107,7 +107,7 @@ ModalWindow {
         session: root.session
         show: root.show
         onReported: function (error) { root.errorText = error }
-        onOutputSettingsRequested: function (name) { root.outputSettingsRequested(root.show, name) }
+        onOutputSettingsRequested: function (id) { root.outputSettingsRequested(root.show, id) }
         onConfirmWanted: function (title, acceptLabel, danger, question, act) {
             confirm.askThen(title, acceptLabel, danger, question, act)
         }
@@ -158,7 +158,7 @@ ModalWindow {
         }
         onAddAsked: fontFilesDialog.open()
         onResultsShown: function (results, note) { fontResults.show(results, note) }
-        onOutputAsked: function (name) { root.outputSettingsRequested(root.session.libraryShow, name) }
+        onOutputAsked: function (id) { root.outputSettingsRequested(root.session.libraryShow, id) }
         onSongAsked: function (id, item) { root.songEditRequested(id, item) }
         onProfileAsked: function (id) {
             root.tab = "library"

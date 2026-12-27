@@ -604,7 +604,7 @@ TEST_CASE("A host that goes before the session is let go everywhere", "[app][pre
     facade.library_show().live()->play_song(demo_song());
     QCoreApplication::processEvents();
     CHECK(facade.library_show().session().has_build());
-    REQUIRE(facade.library_show().outputSettings()->deleteOutput(QStringLiteral("Stage")).isEmpty());
+    REQUIRE(facade.library_show().outputSettings()->deleteOutput(output_id(facade, QStringLiteral("Stage"))).isEmpty());
 }
 
 // A clock that only a mid-song theme (a theme chip) shows still ticks.
@@ -694,7 +694,7 @@ TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
     REQUIRE(created.value(QStringLiteral("name")).toString() == QStringLiteral("Foldback"));
     REQUIRE(facade.library_show().outputs()->rowCount() == 2);
 
-    auto kept = settings->getOutputSettings(QStringLiteral("Foldback"));
+    auto kept = settings->getOutputSettings(output_id(facade, QStringLiteral("Foldback")));
     REQUIRE(kept.value(QStringLiteral("canvasWidth")).toInt() == 1920);
 
     set_output(facade, QStringLiteral("Foldback"),
@@ -704,7 +704,7 @@ TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
                 {QStringLiteral("exemptFromGlobalBlank"), true},
                 {QStringLiteral("blankBackgrounds"), true},
                 {QStringLiteral("icon"), QStringLiteral("projector")}});
-    kept = settings->getOutputSettings(QStringLiteral("Stage"));
+    kept = settings->getOutputSettings(output_id(facade, QStringLiteral("Stage")));
     REQUIRE(kept.value(QStringLiteral("name")).toString() == QStringLiteral("Stage"));
     REQUIRE(kept.value(QStringLiteral("canvasWidth")).toInt() == 1280);
     REQUIRE(kept.value(QStringLiteral("exemptFromGlobalBlank")).toBool());
@@ -722,12 +722,12 @@ TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
     const QVariantList chosen{all_stacks.back().toMap().value(QStringLiteral("id")),
                               all_stacks.front().toMap().value(QStringLiteral("id"))};
     set_output(facade, QStringLiteral("Stage"), {{QStringLiteral("enabledStackIds"), chosen}});
-    kept = settings->getOutputSettings(QStringLiteral("Stage"));
+    kept = settings->getOutputSettings(output_id(facade, QStringLiteral("Stage")));
     CHECK(kept.value(QStringLiteral("enabledStackIds")).toList() == chosen);
     // So are the content types it leaves out.
     const QVariantList left_out{QStringLiteral("video"), QStringLiteral("image")};
     set_output(facade, QStringLiteral("Stage"), {{QStringLiteral("disabledContentTypes"), left_out}});
-    kept = settings->getOutputSettings(QStringLiteral("Stage"));
+    kept = settings->getOutputSettings(output_id(facade, QStringLiteral("Stage")));
     CHECK(kept.value(QStringLiteral("disabledContentTypes")).toList() == left_out);
     // Fields left out keep their values.
     CHECK(kept.value(QStringLiteral("canvasWidth")).toInt() == 1280);
@@ -743,13 +743,48 @@ TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
     REQUIRE(facade.library_show().session().outputs().front().name == "Stage");
     REQUIRE(facade.library_show().outputs()->rowCount() == 2);
 
-    REQUIRE(settings->deleteOutput(QStringLiteral("Stage")).isEmpty());
+    REQUIRE(settings->deleteOutput(output_id(facade, QStringLiteral("Stage"))).isEmpty());
     REQUIRE(facade.library_show().outputs()->rowCount() == 1);
     // The last one too: a library may have none, and then nothing is shown.
-    REQUIRE(settings->deleteOutput(QStringLiteral("Main")).isEmpty());
+    REQUIRE(settings->deleteOutput(first_output_id(facade)).isEmpty());
     CHECK(facade.library_show().outputs()->rowCount() == 0);
     CHECK(facade.library_show().session().outputs().empty());
     CHECK(facade.library_show().session().primary_output() == nullptr);
+}
+
+TEST_CASE("Of two outputs with one name, a command changes the one it is given", "[app]")
+{
+    MemoryFacade facade;
+    auto& show = facade.library_show();
+    auto* settings = show.outputSettings();
+    auto* themes = show.themes();
+    const auto first = first_output_id(facade);
+    const auto second = settings->createOutput(QStringLiteral("Side")).value(QStringLiteral("id")).toString();
+    // As when two computers each added one.
+    show.session().outputs().back().name = show.session().outputs().front().name;
+    const auto first_before = settings->getOutputSettings(first);
+
+    const auto song = QStringLiteral("song");
+    const auto theme = QStringLiteral("theme");
+    const auto first_themes = themes->list(first, song);
+    const auto first_defaults = themes->categoryDefaults(first);
+    const auto made = themes->create(second, song, QStringLiteral("Evening")).value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(made.isEmpty());
+    REQUIRE(themes->setDefault(second, song, theme, made).isEmpty());
+    CHECK(themes->categoryDefaults(second).value(song).toMap().value(theme).toString() == made);
+    REQUIRE(facade.slideEdit()->openTheme(nullptr, second, song, made));
+    REQUIRE(facade.slideEdit()->save().isEmpty());
+    CHECK(themes->list(first, song) == first_themes);
+    CHECK(themes->categoryDefaults(first) == first_defaults);
+
+    REQUIRE_FALSE(settings->updateOutputSettings(second, {{QStringLiteral("icon"), QStringLiteral("projector")}})
+                      .contains(QStringLiteral("error")));
+    CHECK(settings->getOutputSettings(second).value(QStringLiteral("icon")) == QStringLiteral("projector"));
+    REQUIRE(settings->setOutputOn(second, false).isEmpty());
+    CHECK(show.outputsOn()->ids() == QStringList{first});
+    REQUIRE(settings->deleteOutput(second).isEmpty());
+    CHECK(show.outputs()->ids() == QStringList{first});
+    CHECK(settings->getOutputSettings(first) == first_before);
 }
 
 // Destinations follow their output by id: renaming the output retitles its
@@ -1399,7 +1434,7 @@ void set_theme_transition(SessionFacade& facade,
                           const QString& context,
                           const QVariantMap& change)
 {
-    for (const auto& entry : facade.library_show().themes()->list(output, kind)) {
+    for (const auto& entry : facade.library_show().themes()->list(output_id(facade, output), kind)) {
         change_style(facade, output, kind, entry.toMap().value(QStringLiteral("id")).toString(),
                      {{QStringLiteral("transitions"), QVariantMap{{context, change}}}});
     }

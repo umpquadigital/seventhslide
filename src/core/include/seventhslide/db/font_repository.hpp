@@ -62,6 +62,8 @@ struct FontUse {
     /// ``model::k_output_theme_lists`` names); a service row's item type. Of a
     /// program's: ``theme``, ``output``, or the entry's item type.
     std::string type;
+    /// The id of a theme's output. Empty for anything else.
+    std::string output_id;
 
     bool operator==(const FontUse&) const = default;
 };

@@ -293,7 +293,7 @@ struct SceneFrame {
     /// ``OutputConfig::id``: survives a rename, so state held per output
     /// (a freeze) follows the output rather than its name.
     std::string output_id;
-    /// ``OutputConfig::name``: what windows and the operator UI address.
+    /// ``OutputConfig::name``: what windows and the operator UI show.
     std::string output_name;
     int canvas_width = geom::k_reference_canvas.width;
     int canvas_height = geom::k_reference_canvas.height;

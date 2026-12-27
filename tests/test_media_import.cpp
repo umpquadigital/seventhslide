@@ -43,6 +43,7 @@ using seventhslide::test::cell;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::InOwnFolder;
 using seventhslide::test::LibrariesFacade;
+using seventhslide::test::first_output_id;
 using seventhslide::test::row_with;
 using seventhslide::test::save_picture;
 using seventhslide::test::url_of;
@@ -541,9 +542,9 @@ TEST_CASE("A library folder holds its database, its media and what is rebuilt or
                                                     {qpath(dir.path / "hymn.mp3")}, -1));
     // A theme's background.
     auto& themes = *facade.library_show().themes();
-    const auto bg_themes = themes.list(QStringLiteral("Main"), QStringLiteral("bg"));
+    const auto bg_themes = themes.list(first_output_id(facade), QStringLiteral("bg"));
     REQUIRE_FALSE(bg_themes.isEmpty());
-    const auto upload = themes.upload_asset(QStringLiteral("Main"),
+    const auto upload = themes.upload_asset(first_output_id(facade),
                                             bg_themes.front().toMap().value(QStringLiteral("id")).toString(),
                                             QStringLiteral("bg"),
                                             url_of(dir.path / "dawn.png"));

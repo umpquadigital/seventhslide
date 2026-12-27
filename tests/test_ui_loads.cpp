@@ -51,6 +51,7 @@ using seventhslide::test::MemoryFacade;
 using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
+using seventhslide::test::first_output_id;
 using seventhslide::test::need;
 using seventhslide::test::point_in;
 using seventhslide::test::dialog_titled;
@@ -126,7 +127,7 @@ TEST_CASE("The window works with a library that has no outputs", "[ui][smoke][ou
     facade.refresh_library();
 
     OperatorUi ui(facade);
-    REQUIRE(facade.library_show().outputSettings()->deleteOutput(QStringLiteral("Main")).isEmpty());
+    REQUIRE(facade.library_show().outputSettings()->deleteOutput(first_output_id(facade)).isEmpty());
     REQUIRE(facade.library_show().session().outputs().empty());
     QTest::qWait(50);
 
@@ -588,7 +589,7 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
         QObject* dialog = ui.find_component("OutputEditDialog");
         QObject* state = need_qml_object(dialog, "OutputEditState");
         const auto width = [&facade] {
-            return facade.library_show().outputSettings()->getOutputSettings(QStringLiteral("Main"))
+            return facade.library_show().outputSettings()->getOutputSettings(first_output_id(facade))
                 .value(QStringLiteral("canvasWidth")).toInt();
         };
         const int width_before = width();
@@ -686,7 +687,7 @@ TEST_CASE("Escape closes Service Settings after its theme picker closes", "[ui][
 
     for (const char* way : {"Escape", "Cancel"}) {
         INFO(way);
-        call(picker, "openFor", QStringLiteral("Main"), QStringLiteral("song"), QString());
+        call(picker, "openFor", first_output_id(facade), QStringLiteral("song"), QString());
         QTest::qWait(20);
         REQUIRE(picker->property("open").toBool());
         if (QByteArray(way) == "Escape") {
@@ -742,11 +743,11 @@ TEST_CASE("The output editor's theme bar acts on the selected theme", "[ui][outp
 {
     InOwnFolder<DiskFacade> facade;
     const auto count = [&facade] {
-        return facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song")).size();
+        return facade.library_show().themes()->list(first_output_id(facade), QStringLiteral("song")).size();
     };
     const auto before = count();
     REQUIRE(before > 0);
-    const QString theme = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"))
+    const QString theme = facade.library_show().themes()->list(first_output_id(facade), QStringLiteral("song"))
                               .front().toMap().value(QStringLiteral("id")).toString();
 
     OperatorUi ui(facade);

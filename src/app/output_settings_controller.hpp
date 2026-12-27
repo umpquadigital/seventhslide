@@ -51,14 +51,14 @@ public:
     /// The General page's fields: {id, name, canvasWidth, canvasHeight,
     /// enabledStackIds, disabledContentTypes, exemptFromGlobalBlank, exemptFromGlobalFreeze,
     /// blankBackgrounds, icon, audioFades}.
-    Q_INVOKABLE [[nodiscard]] QVariantMap getOutputSettings(const QString& output_name);
+    Q_INVOKABLE [[nodiscard]] QVariantMap getOutputSettings(const QString& output_id);
     /// Save the General fields given in ``fields`` (named as getOutputSettings
     /// names them; any left out keep their values). Returns {name} or {error};
     /// a new name may be made unique. A changed canvas carries every text
     /// theme of the output and every Freeform deck keyed to it onto the new
     /// canvas, once, saved with the outputs in one transaction; canvasFitted
     /// then says so.
-    Q_INVOKABLE [[nodiscard]] QVariantMap updateOutputSettings(const QString& output_name,
+    Q_INVOKABLE [[nodiscard]] QVariantMap updateOutputSettings(const QString& output_id,
                                                                const QVariantMap& fields);
     /// The icons an output may have, in picker order.
     Q_INVOKABLE [[nodiscard]] QStringList iconIds() const;
@@ -71,16 +71,16 @@ public:
     /// the preset it is, or empty), aspect (its shape: "16:9", "2.37:1"; empty
     /// for no size), problem (why it cannot be saved, or empty)}.
     Q_INVOKABLE [[nodiscard]] QVariantMap describeCanvas(int width, int height) const;
-    /// Create a seeded output; returns {name} or {error}.
+    /// Create a seeded output; returns {id, name} or {error}.
     Q_INVOKABLE [[nodiscard]] QVariantMap createOutput(const QString& name = QString());
     /// Delete an output, the last one too. Empty = ok.
-    Q_INVOKABLE [[nodiscard]] QString deleteOutput(const QString& output_name);
+    Q_INVOKABLE [[nodiscard]] QString deleteOutput(const QString& output_id);
     /// Absolute reorder by ids (must list every output once). Empty = ok.
     Q_INVOKABLE [[nodiscard]] QString reorderOutputs(const QStringList& ordered_ids);
     /// Switch an output on or off on this computer. Off, it keeps its
     /// settings, themes and destinations, and is left out of the show: nothing
     /// is built or painted for it. Not the last one on. Empty = ok.
-    Q_INVOKABLE [[nodiscard]] QString setOutputOn(const QString& output_name, bool on);
+    Q_INVOKABLE [[nodiscard]] QString setOutputOn(const QString& output_id, bool on);
 
 signals:
     void errorOccurred(const QString& message);

@@ -107,7 +107,7 @@ QImage keyed(const seventhslide::render::ScenePresentation& pres,
 void set_signal_loss(SessionFacade& facade, const QString& output, const QString& loss)
 {
     const QString media = QStringLiteral("media");
-    const auto themes = facade.library_show().themes()->list(output, media);
+    const auto themes = facade.library_show().themes()->list(output_id(facade, output), media);
     REQUIRE_FALSE(themes.isEmpty());
     for (const auto& row : themes) {
         const auto id = row.toMap().value(QStringLiteral("id")).toString();

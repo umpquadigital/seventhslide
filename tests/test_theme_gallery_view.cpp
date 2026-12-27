@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "image_providers.hpp"
 #include "row_values.hpp"
 #include "test_qml.hpp"
@@ -373,7 +374,7 @@ TEST_CASE("Theme gallery view asks only for the pictures near the view", "[ui][g
                                    {QStringLiteral("tags"), QStringList{}}});
     }
     seventhslide::app::add_image_providers(g.scene.engine(), g.facade);
-    g.view->setProperty("outputName", QStringLiteral("Main"));
+    g.view->setProperty("outputId", QStringLiteral("out-main"));
     g.view->setProperty("themes", many);
     auto* window = g.window;
     QTest::qWait(50);
@@ -406,7 +407,7 @@ TEST_CASE("Theme gallery view shows pictures in memory from its first frame", "[
     GalleryWindow g;
     REQUIRE(g.facade.open_database(dir.path / "library.db"));
     auto& themes = *g.facade.library_show().themes();
-    const auto main = QStringLiteral("Main");
+    const auto main = seventhslide::test::first_output_id(g.facade);
     const auto listed = themes.list(main, QStringLiteral("song"));
     REQUIRE_FALSE(listed.isEmpty());
     g.facade.warm_galleries();
@@ -414,7 +415,7 @@ TEST_CASE("Theme gallery view shows pictures in memory from its first frame", "[
 
     seventhslide::app::add_image_providers(g.scene.engine(), g.facade);
     g.view->setProperty("themes", QVariantList{});
-    g.view->setProperty("outputName", main);
+    g.view->setProperty("outputId", main);
     g.view->setProperty("themes", listed);
     // Looked at before the event loop runs, so before a frame could be drawn.
     const auto check_shown = [&](const QSize& size) {

@@ -86,7 +86,7 @@ TEST_CASE("A second show plays beside the library show, and nothing done to it r
         QStringLiteral("error")));
     REQUIRE(other->stacks()->addStack(QStringLiteral("Ticker")).isEmpty());
     REQUIRE_FALSE(other->themes()
-                      ->create(QStringLiteral("Lobby"), QStringLiteral("song"),
+                      ->create(first_output_id(*other), QStringLiteral("song"),
                                QStringLiteral("Evening"))
                       .contains(QStringLiteral("error")));
     other->rundown()->open_rundown(1, seventhslide::test::memory_rows({}));
