@@ -11,7 +11,6 @@
 #include <seventhslide/build/song_layout.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/layout/word_wrap.hpp>
-#include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/theme/resolved_theme.hpp>
 
 #include <nlohmann/json.hpp>
@@ -37,26 +36,11 @@ using seventhslide::test::fixtures_dir;
 using seventhslide::test::len_measure;
 using seventhslide::test::load_json;
 using seventhslide::test::run_len;
-
-/// Fragments joined with ``<br/>``, the form the golden files record.
-std::string join_wrap_fragments_html(const std::vector<std::string>& fragments)
-{
-    std::string out;
-    for (std::size_t i = 0; i < fragments.size(); ++i) {
-        if (i > 0) {
-            out += "<br/>";
-        }
-        out += fragments[i];
-    }
-    return out;
-}
+using seventhslide::util::join;
 
 std::string display_line(const LayoutLine& ln)
 {
-    if (!ln.wrap_fragments.empty()) {
-        return join_wrap_fragments_html(ln.wrap_fragments);
-    }
-    return ln.text;
+    return ln.wrap_fragments.empty() ? ln.text : join(ln.wrap_fragments, "<br/>");
 }
 
 LayoutLine meta_line(const json& m)
@@ -72,10 +56,7 @@ TEST_CASE("wrap_word_runs and wrap_marked_text match the golden fixture", "[layo
     const auto doc = load_json(fixtures_dir("layout") / "even_wrap.expected.json");
 
     const auto& gr = doc.at("greedy_runs");
-    std::string text;
-    for (const auto& w : gr.at("words")) {
-        text += (text.empty() ? "" : " ") + w.get<std::string>();
-    }
+    const auto text = join(gr.at("words").get<std::vector<std::string>>(), " ");
     const auto words = seventhslide::layout::PlainWords(text);
     REQUIRE(words.size() == gr.at("words").size());
     const auto runs = seventhslide::layout::wrap_word_runs(words, 0, words.size(), len_measure,
@@ -91,7 +72,7 @@ TEST_CASE("wrap_word_runs and wrap_marked_text match the golden fixture", "[layo
         const auto fr = wrap_marked_text_to_width(
             c.at("text").get<std::string>(), run_len, c.at("w").get<double>());
         REQUIRE(static_cast<int>(fr.size()) == c.at("n").get<int>());
-        REQUIRE(join_wrap_fragments_html(fr) == c.at("html").get<std::string>());
+        REQUIRE(join(fr, "<br/>") == c.at("html").get<std::string>());
     }
 }
 
@@ -158,9 +139,9 @@ TEST_CASE("apply_even_wrap_if_enabled matches the golden fixture", "[layout][eve
     const auto& c = doc.at("even_slides");
     LayoutResult result;
     for (const auto& t : c.at("input")) {
-        LayoutLine ln{.text = t.get<std::string>(),
-                      .line_height_px = c.at("line_meta_lh").get<int>(), .evenable = true};
-        result.lines.push_back(std::move(ln));
+        result.lines.push_back({.text = t.get<std::string>(),
+                                .line_height_px = c.at("line_meta_lh").get<int>(),
+                                .evenable = true});
     }
     for (const auto& g : c.at("groups")) {
         result.groups.push_back({.indices = g.at("indices").get<std::vector<int>>()});
@@ -245,26 +226,11 @@ TEST_CASE("compute_song_layout applies even wrap when enabled", "[layout][even]"
 
 TEST_CASE("Wrapped lines keep every inline style", "[layout][wrap]")
 {
-    seventhslide::layout::ApproxTextMeasurer m;
-    seventhslide::layout::FontStyle style;
-    style.size_px = 10;
-    const auto measure = seventhslide::layout::bind_run_measurer(m, style);
-
-    for (const std::string marked : {"<color=#ff0000>one two three four five six</color>",
-                                     "<font=Open Sans>one two three four five six</font>"}) {
-        INFO(marked);
-        const auto fragments = seventhslide::layout::wrap_marked_text_to_width(marked, measure, 50);
-        REQUIRE(fragments.size() > 1);
-        for (const auto& fragment : fragments) {
-            INFO(fragment);
-            const auto spans = seventhslide::model::parse_inline_markup(fragment);
-            REQUIRE_FALSE(spans.empty());
-            for (const auto& span : spans) {
-                CHECK(span.text.find('<') == std::string::npos);
-                CHECK((span.style.color == "#ff0000" || span.style.font_family == "Open Sans"));
-            }
-        }
-    }
+    CHECK(wrap_marked_text_to_width(
+              "<color=#ff0000>one two three</color> <font=Open Sans>four five</font>", run_len, 10)
+          == std::vector<std::string>{"<color=#ff0000>one two</color>",
+                                      "<color=#ff0000>three</color> <font=Open Sans>four</font>",
+                                      "<font=Open Sans>five</font>"});
 }
 
 TEST_CASE("Styled words are measured in their own font", "[layout][wrap]")
@@ -285,21 +251,10 @@ TEST_CASE("Styled words are measured in their own font", "[layout][wrap]")
 
 TEST_CASE("A line split to fit keeps its markup whole", "[layout][wrap]")
 {
-    seventhslide::layout::ApproxTextMeasurer m;
-    seventhslide::layout::FontStyle style;
-    style.size_px = 10;
-    const auto measure = seventhslide::layout::bind_run_measurer(m, style);
-
-    const auto pieces = seventhslide::test::split_marked_line_to_fit(
-        "<font=Open Sans>one two three four</font>, <b>five six seven eight</b>", measure,
-        12, 60, 12);
-    REQUIRE(pieces.size() > 1);
-    for (const auto& piece : pieces) {
-        INFO(piece);
-        for (const auto& span : seventhslide::model::parse_inline_markup(piece)) {
-            CHECK(span.text.find('<') == std::string::npos);
-            CHECK((span.style.font_family == "Open Sans" || span.style.bold
-                   || span.text == ","));
-        }
-    }
+    CHECK(seventhslide::test::split_marked_line_to_fit(
+              "<font=Open Sans>one two three four</font>, <b>five six seven eight</b>", run_len,
+              12, 12, 12)
+          == std::vector<std::string>{"<font=Open Sans>one two</font>",
+                                      "<font=Open Sans>three four</font>,", "<b>five six</b>",
+                                      "<b>seven eight</b>"});
 }
