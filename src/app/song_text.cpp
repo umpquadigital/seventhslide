@@ -42,6 +42,18 @@ std::string lower_utf8(const QString& s)
     return QString::fromStdString(parse::make_verse_label(type.toStdString(), number));
 }
 
+[[nodiscard]] QVariantMap chip_maps(const QVariantMap& maps)
+{
+    QVariantMap out;
+    for (auto it = maps.cbegin(); it != maps.cend(); ++it) {
+        const auto id = theme::canonical_theme_chip_id(it.key().toStdString());
+        if (!id.empty()) {
+            out.insert(QString::fromStdString(id), it.value().toMap());
+        }
+    }
+    return out;
+}
+
 }  // namespace
 
 QStringList SongText::verseTypes()
@@ -246,15 +258,11 @@ QStringList SongText::withTopic(const QStringList& topics, const QString& topic)
 
 QVariantMap SongText::unpackThemeMap(const QVariantMap& themeMap, const QString& order)
 {
-    const QVariantList stored = themeMap.value(QStringLiteral("arrangements")).toList();
+    auto stored = themeMap.value(QStringLiteral("arrangements")).toList();
+    QString active = themeMap.value(QStringLiteral("active")).toString();
     if (stored.isEmpty()) {
-        const QString first = nextArrangementId({});
-        return {{QStringLiteral("arrangements"),
-                 QVariantList{QVariantMap{{QStringLiteral("id"), first},
-                                          {QStringLiteral("name"), defaultArrangementName()},
-                                          {QStringLiteral("order"), order},
-                                          {QStringLiteral("chips"), QVariantMap{}}}}},
-                {QStringLiteral("active"), first}};
+        active = nextArrangementId({});
+        stored.push_back(QVariantMap{{QStringLiteral("id"), active}, {QStringLiteral("order"), order}});
     }
     QVariantList arrangements;
     for (const auto& value : stored) {
@@ -268,20 +276,7 @@ QVariantMap SongText::unpackThemeMap(const QVariantMap& themeMap, const QString&
                  a.value(QStringLiteral("order")).toString().toStdString()))},
             {QStringLiteral("chips"), chip_maps(a.value(QStringLiteral("chips")).toMap())}});
     }
-    return {{QStringLiteral("arrangements"), arrangements},
-            {QStringLiteral("active"), themeMap.value(QStringLiteral("active")).toString()}};
-}
-
-QVariantMap SongText::chip_maps(const QVariantMap& maps)
-{
-    QVariantMap out;
-    for (auto it = maps.cbegin(); it != maps.cend(); ++it) {
-        const auto id = theme::canonical_theme_chip_id(it.key().toStdString());
-        if (!id.empty()) {
-            out.insert(QString::fromStdString(id), it.value().toMap());
-        }
-    }
-    return out;
+    return {{QStringLiteral("arrangements"), arrangements}, {QStringLiteral("active"), active}};
 }
 
 QString SongText::nextArrangementId(const QVariantList& arrangements)

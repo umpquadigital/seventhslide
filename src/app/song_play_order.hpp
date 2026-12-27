@@ -5,7 +5,7 @@
 // change whose map is open, and each theme change's map. Each edit keeps the
 // picks on the chips they were on. The song editor's state creates one
 // (``SongPlayOrder {}``); its map editor, a view, loads ``themeMap()`` on
-// ``themeLoaded`` and hands its map back to ``keepThemeMap``. Codes follow
+// ``themeChanged`` and hands its map back to ``keepThemeMap``. Codes follow
 // SongText (isThemeCode, isTitleCode, next_theme_code).
 
 #include <QObject>
@@ -38,9 +38,8 @@ class SongPlayOrder : public QObject {
     /// once), while it is still there; else its first place; -1 for none.
     Q_PROPERTY(int themePlace READ themePlace NOTIFY themePlaceChanged)
     /// A theme change was picked in the order (or added) since a verse or the
-    /// title was: the editor shows the theme changes in place of the verses.
-    Q_PROPERTY(bool themeOpen READ themeOpen WRITE setThemeOpen NOTIFY themeOpenChanged)
-    /// ``themeOpen`` while the order has a theme change.
+    /// title was, and the order still has one: the editor shows the theme
+    /// changes in place of the verses.
     Q_PROPERTY(bool showingThemes READ showingThemes NOTIFY showingThemesChanged)
     /// The theme changes in the order: ``[{code, orderIndex}]``, the code
     /// upper-cased.
@@ -56,16 +55,16 @@ public:
     void setMaps(const QVariantMap& maps);
     [[nodiscard]] QString themeCode() const { return theme_code_; }
     [[nodiscard]] int themePlace() const;
-    [[nodiscard]] bool themeOpen() const { return theme_open_; }
-    void setThemeOpen(bool open);
     [[nodiscard]] bool showingThemes() const;
     [[nodiscard]] QVariantList themeChips() const;
 
+    /// Show the theme changes, while the order has one, or the verses.
+    Q_INVOKABLE void setThemeOpen(bool open);
     /// Add ``code`` at the end and pick it there; the verses show.
     Q_INVOKABLE void append(const QString& code);
     /// Add a new theme change at the end, with an empty map, pick it and open
-    /// its map; the theme changes show. Returns its code.
-    Q_INVOKABLE QString appendTheme();
+    /// its map; the theme changes show.
+    Q_INVOKABLE void appendTheme();
     /// Pick chip ``index``. A theme change opens its map and the theme changes
     /// show; anything else shows the verses. Returns the verse code the chip
     /// plays, for the editor to show that verse; "" for a title, a theme
@@ -84,12 +83,12 @@ public:
     /// Move chip ``from`` to slot ``insertBefore`` (0..count, as a drop slot
     /// is). The picks move with their chips.
     Q_INVOKABLE void move(int from, int insertBefore);
-    /// Open the map of the theme change open before, if the order still has
-    /// it, else of its first theme change; none when it has none.
+    /// Open the map of the order's first theme change; none when it has none.
     Q_INVOKABLE void resetTheme();
     /// Show an arrangement: the order ``order`` (as typed) with its first chip
-    /// picked, and the maps ``maps`` (as stored), its first theme change's
-    /// open. The theme changes keep showing while it has one.
+    /// picked, and the maps ``maps`` (as SongText.unpackThemeMap gives them),
+    /// its first theme change's open. The theme changes keep showing while it
+    /// has one.
     Q_INVOKABLE void load(const QString& order, const QVariantMap& maps);
     /// The open theme change's map is ``map`` (its editor's).
     Q_INVOKABLE void keepThemeMap(const QVariantMap& map);
@@ -106,22 +105,17 @@ signals:
     void pickedChanged();
     void pickedVerseChanged();
     void mapsChanged();
-    void themeChanged();
-    void themePlaceChanged();
-    void themeOpenChanged();
-    void showingThemesChanged();
     /// The theme change open changed, or was opened again: its map editor
     /// loads ``themeMap()``.
-    void themeLoaded();
+    void themeChanged();
+    void themePlaceChanged();
+    void showingThemesChanged();
 
 private:
     /// Open the map of theme change ``code``, in any case ("" for none), as
-    /// picked at ``index`` in the order; without ``index``, where it was
-    /// picked stays as it was.
-    void pick_theme(const QString& code);
+    /// picked at ``index`` in the order.
     void pick_theme(const QString& code, int index);
     void set_theme_index(int index);
-    void ensure_theme();
     /// While the theme changes show, the pick is the open change, so the
     /// order and the list agree; with no change left, the verses show again.
     void follow_theme();
