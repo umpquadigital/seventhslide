@@ -291,28 +291,27 @@ SongFile read_song_bytes(std::string_view name, std::string_view bytes)
         return out;
     }
     const auto text = util::decode_text(bytes);
-    const auto title = stem_of(name);
     const auto format = detect_song_format(name, text);
     try {
         switch (format) {
         case SongFormat::OpenLyrics:
         case SongFormat::SeventhSlide:
-            out.songs = read_openlyrics(text, title);
+            out.songs = read_openlyrics(text);
             break;
         case SongFormat::OpenSong:
-            out.songs = read_opensong(text, title);
+            out.songs = read_opensong(text);
             break;
         case SongFormat::ChordPro:
-            out.songs = read_chordpro(text, title);
+            out.songs = read_chordpro(text);
             break;
         case SongFormat::SongSelectText:
-            out.songs = read_lyrics_text(text, title, true);
+            out.songs = read_lyrics_text(text, true);
             break;
         case SongFormat::PlainText:
-            out.songs = read_lyrics_text(text, title, false);
+            out.songs = read_lyrics_text(text, false);
             break;
         case SongFormat::SongSelectUsr:
-            out.songs = read_songselect_usr(text, title);
+            out.songs = read_songselect_usr(text);
             break;
         }
     } catch (const std::exception& e) {
@@ -327,6 +326,15 @@ SongFile read_song_bytes(std::string_view name, std::string_view bytes)
         return out;
     }
     for (auto& imported : out.songs) {
+        if (imported.song.title.empty()) {
+            imported.song.title = stem_of(name);
+        }
+        // An order naming verses the lyrics do not have would play nothing for
+        // them; the song plays in lyric order instead.
+        if (validate_verse_order(imported.song.verse_order, imported.song.lyrics)) {
+            imported.song.verse_order.clear();
+            imported.warnings.emplace_back("Dropped invalid verse order");
+        }
         if (imported.format == SongFormat::OpenLyrics) {
             take_leading_key_marker(imported);
         }

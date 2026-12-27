@@ -510,7 +510,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
     return minor && *minor > 9;
 }
 
-[[nodiscard]] ImportedSong parse_openlyrics_song(pugi::xml_node s, std::string_view fallback_title)
+[[nodiscard]] ImportedSong parse_openlyrics_song(pugi::xml_node s)
 {
     ImportedSong imported;
     const std::string_view created_in = s.attribute("createdIn").value();
@@ -527,9 +527,6 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
     std::vector<std::string> comments;
     std::vector<std::string> also_known_as;
     song.title = pick_title(s, song_lang, also_known_as);
-    if (song.title.empty()) {
-        song.title = util::trim(fallback_title);
-    }
 
     const auto formats = tag_formats(s);
     std::vector<std::string> lyrics_parts;
@@ -573,12 +570,6 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
         order_without(find_text_local(s, "verseOrder"), instruments, removed_instruments);
     if (removed_instruments) {
         warnings.push_back("Dropped instrumentals from order");
-    }
-    // An order naming verses the lyrics do not have would play nothing for
-    // them; the song plays in lyric order instead (read_song_bytes).
-    if (validate_verse_order(song.verse_order, song.lyrics)) {
-        song.verse_order.clear();
-        warnings.push_back("Dropped invalid verse order");
     }
 
     // Authors: .//authors/author (direct children of an authors node), with the
@@ -657,8 +648,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
     return imported;
 }
 
-[[nodiscard]] std::vector<ImportedSong> parse_document(pugi::xml_node root,
-                                                       std::string_view fallback_title)
+[[nodiscard]] std::vector<ImportedSong> parse_document(pugi::xml_node root)
 {
     std::vector<pugi::xml_node> song_nodes;
     if (local_name_is(root, "song")) {
@@ -671,7 +661,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
         std::vector<ImportedSong> out;
         out.reserve(song_nodes.size());
         for (auto s : song_nodes) {
-            out.push_back(parse_openlyrics_song(s, fallback_title));
+            out.push_back(parse_openlyrics_song(s));
         }
         return out;
     }
@@ -680,9 +670,6 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
     ImportedSong imported;
     model::Song& song = imported.song;
     song.title = util::trim(find_text_local(root, "title"));
-    if (song.title.empty()) {
-        song.title = util::trim(fallback_title);
-    }
     std::vector<std::string> parts;
     const TagFormats no_formats;
     const InlineRead read{no_formats};
@@ -695,7 +682,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
 
 }  // namespace
 
-std::vector<ImportedSong> read_openlyrics(std::string_view xml, std::string_view fallback_title)
+std::vector<ImportedSong> read_openlyrics(std::string_view xml)
 {
     return with_xml_errors<SongXmlError>([&] {
         // Whitespace-only text between elements (the spaces around <chord>,
@@ -703,7 +690,7 @@ std::vector<ImportedSong> read_openlyrics(std::string_view xml, std::string_view
         // (read_song_bytes decodes files first), whatever its declaration says.
         const auto doc =
             load_xml(xml, pugi::parse_default | pugi::parse_ws_pcdata, pugi::encoding_utf8);
-        return parse_document(doc.document_element(), fallback_title);
+        return parse_document(doc.document_element());
     });
 }
 

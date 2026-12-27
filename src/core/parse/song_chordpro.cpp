@@ -186,11 +186,7 @@ struct Directive {
 
 class SongReader {
 public:
-    explicit SongReader(std::string_view fallback_title)
-        : fallback_title_(fallback_title)
-    {
-        imported_.format = SongFormat::ChordPro;
-    }
+    SongReader() { imported_.format = SongFormat::ChordPro; }
 
     void directive(const Directive& d)
     {
@@ -301,7 +297,7 @@ public:
         song.lyrics = std::move(built.lyrics);
         song.verse_order = std::move(built.verse_order);
         if (song.title.empty()) {
-            song.title = first_line_.empty() ? fallback_title_ : first_line_;
+            song.title = first_line_;
         }
         song.topics = util::normalize_word_list(topics_);
         notes_.insert(notes_.begin(), info_.begin(), info_.end());
@@ -396,7 +392,6 @@ private:
         // Everything else (chord definitions, fonts, the licence) is not the song's.
     }
 
-    std::string fallback_title_;
     ImportedSong imported_;
     SongBuilder builder_;
     std::vector<std::string> topics_;
@@ -431,11 +426,11 @@ bool has_chordpro_directive(const std::vector<std::string_view>& lines, bool nam
     });
 }
 
-std::vector<ImportedSong> read_chordpro(std::string_view text, std::string_view fallback_title)
+std::vector<ImportedSong> read_chordpro(std::string_view text)
 {
     const auto lines = split_lines(text);
     std::vector<ImportedSong> out;
-    SongReader reader(fallback_title);
+    SongReader reader;
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const auto line = lines[i];
         if (const auto d = directive_of(line)) {
@@ -443,7 +438,7 @@ std::vector<ImportedSong> read_chordpro(std::string_view text, std::string_view 
                 if (!reader.empty()) {
                     out.push_back(reader.finish());
                 }
-                reader = SongReader(fallback_title);
+                reader = SongReader();
                 continue;
             }
             reader.directive(*d);
