@@ -32,14 +32,6 @@ MediaBrowserActions {
     property real dragPointerRootX: 0
     property real dragPointerRootY: 0
 
-    function marqueeStarting() {
-        root.panel.clearFieldFocus()
-        root.selectedParent = false
-        root.libDragging = false
-        root.pendingMove = null
-        root.serviceHost.cancelLibAddDrag()
-    }
-
     // An entry's press (MediaBrowserItem): its drag moves entries here,
     // or carries them out. ``item`` is the entry's press.
     function rowDragMoved(item, mx, my) {
@@ -70,11 +62,12 @@ MediaBrowserActions {
         root.dragGhostLabel = n > 1 ? qsTr("%n item(s)", "", n)
                                     : String(MultiSelect.modelValue(root.browserModel, row,
                                                                     MediaBrowserModel.NameRole) || "")
-        const files = root.selectedFilenames
         root.pendingMove = {
-            files: files,
+            files: root.selectedFilenames,
             folders: root.selectedFolderIds,
-            fileIds: root.isItemLibrary ? root.selectedItemIds : root.fileIdsForFilenames(files)
+            fileIds: root.isItemLibrary ? root.selectedItemIds
+                     : root.selectedEntries().filter(e => e.kind === "file" && e.entryId >= 0)
+                                             .map(e => e.entryId)
         }
     }
 
@@ -171,38 +164,22 @@ MediaBrowserActions {
             root.setDrop(null, "")
     }
 
-    /// The entry ``item`` and where on it a drop at ``p``, a point of the
-    /// view's content, lands: "before", "on" or "after". Null for no item, and
-    /// over the gap after a tile, which its cell holds too.
-    function entryAt(item, p) {
-        if (!item || p.x >= item.x + item.width || p.y >= item.y + item.height)
-            return null
-        const at = (p.y - item.y) / item.height
-        return { kind: item.kind, entryId: item.entryId,
-                 edge: at < 0.35 ? "before" : at > 0.65 ? "after" : "on" }
-    }
-
-    /// The entry of the view showing at (``mx``, ``my``) in the browser, as
-    /// entryAt() gives it; null outside the view, which keeps entries made
-    /// out of its sight.
+    /// The entry of the view showing at (``mx``, ``my``) in the browser, and
+    /// where on it a drop lands (``edge``): "before", "on" or "after". Null
+    /// over the gap after a tile, which its cell holds too, and outside the
+    /// view, which keeps entries made out of its sight.
     function hitTestDropTarget(mx, my) {
         const view = root.shownView
         const at = root.mapToItem(view, mx, my)
         if (at.x < 0 || at.x >= view.width || at.y < 0 || at.y >= view.height)
             return null
         const p = root.mapToItem(view.contentItem, mx, my)
-        return root.entryAt(view.itemAt(p.x, p.y), p)
-    }
-
-    /// ``orderedIds`` with ``movingIds`` moved as a block to the ``edge``
-    /// ("before" or "after") of ``targetId``; null when the target is not
-    /// there or is itself moving, or nothing moves.
-    function reorderIdsMoving(orderedIds, movingIds, targetId, edge) {
-        const target = Number(targetId)
-        const at = orderedIds.map(Number).indexOf(target)
-        if (at < 0 || movingIds.some(id => Number(id) === target))
+        const item = view.itemAt(p.x, p.y)
+        if (!item || p.x >= item.x + item.width || p.y >= item.y + item.height)
             return null
-        return Reorder.movedBlock(orderedIds, movingIds, edge === "after" ? at + 1 : at)
+        const along = (p.y - item.y) / item.height
+        return { kind: item.kind, entryId: item.entryId,
+                 edge: along < 0.35 ? "before" : along > 0.65 ? "after" : "on" }
     }
 
     /// Move what is dragged beside the sibling ``insertKey`` names (see
@@ -210,7 +187,12 @@ MediaBrowserActions {
     function applyReorderDrop(insertKey) {
         const [kind, targetId, edge] = insertKey.split(":")
         const moving = kind === "folder" ? root.pendingMove.folders : root.pendingMove.fileIds
-        const next = root.reorderIdsMoving(root.browserModel.entryIds(kind), moving, targetId, edge)
+        const target = Number(targetId)
+        const ids = root.browserModel.entryIds(kind).map(Number)
+        const at = ids.indexOf(target)
+        if (at < 0 || moving.includes(target))
+            return
+        const next = Reorder.movedBlock(ids, moving, edge === "after" ? at + 1 : at)
         if (!next)
             return
         if (kind === "folder")

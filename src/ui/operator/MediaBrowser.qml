@@ -14,19 +14,6 @@ MediaBrowserMove {
     entryList: listView
     entryGrid: iconGrid
 
-    // What the list or the icon view says with nothing in it.
-    component EmptyNote: EmptyListNote {
-        x: 16
-        // Below the ".." row a folder keeps.
-        y: root.shownCount > 0 ? (root.iconsMode ? root.iconTileH : Style.listRowH) : 0
-        width: Math.max(0, parent.width - 32)
-        topPadding: 24
-        z: 1
-        visible: root.showsNothing
-        title: root.atRoot ? root.kindText.emptyRoot : root.kindText.emptyFolder
-        hint: qsTr("Use + to add some.")
-    }
-
     entrySelection.view: root.iconsMode ? iconGrid : listView
     entrySelection.tileColumns: root.iconsMode ? iconGrid.columns : 0
     entrySelection.tileWidth: iconGrid.tileW
@@ -43,7 +30,7 @@ MediaBrowserMove {
     readonly property int iconCaptionLineH: Math.ceil(captionMetrics.lineSpacing)
     /// An icon tile's height (MediaBrowserTile): its inset, its preview, the
     /// space above its caption, two caption lines and the space below them.
-    readonly property int iconTileH: 3 + (iconGrid ? iconGrid.previewH : 0) + 3
+    readonly property int iconTileH: 3 + iconGrid.previewH + 3
                                      + 2 * root.iconCaptionLineH + 5
 
     FontMetrics {
@@ -64,34 +51,31 @@ MediaBrowserMove {
         anchors.fill: parent
         clip: true
 
-        ListView {
+        EmptyListNote {
+            x: 16
+            // Below the ".." row a folder keeps.
+            y: root.shownCount > 0 ? (root.iconsMode ? root.iconTileH : Style.listRowH) : 0
+            width: Math.max(0, parent.width - 32)
+            topPadding: 24
+            visible: root.showsNothing
+            title: root.atRoot ? root.kindText.emptyRoot : root.kindText.emptyFolder
+            hint: qsTr("Use + to add some.")
+        }
+
+        LibraryList {
             id: listView
+            // Its marquee is the grid's too: it lies on the selection's view.
+            libraryTab: root
             anchors.fill: parent
             visible: !root.iconsMode
-            clip: true
             model: root.browserModel
-            spacing: Style.listGap
-            interactive: !root.dragging && !root.marqueeActive
-            boundsBehavior: Flickable.StopAtBounds
-            // The browser's keys are its own; the current row is only the
-            // one a drag holds (holdRow).
-            keyNavigationEnabled: false
+            // The current row is only the one a drag holds (holdRow).
             highlightFollowsCurrentItem: false
             currentIndex: -1
             // A model given once the view is made makes its first row current.
             onModelChanged: currentIndex = -1
-            ScrollBar.vertical: AppScrollBar {}
             delegate: MediaBrowserRow {
                 browser: root
-            }
-            ListInsertGuard {
-                view: listView
-            }
-            EmptyNote {}
-
-            MarqueeRect {
-                view: listView
-                selection: root.entrySelection
             }
         }
 
@@ -111,9 +95,7 @@ MediaBrowserMove {
             model: root.iconsMode ? root.browserModel : null
             boundsBehavior: Flickable.StopAtBounds
             interactive: !root.dragging && !root.marqueeActive
-            // The browser's keys are its own; the current tile is only the
-            // one a drag holds (holdRow).
-            keyNavigationEnabled: false
+            // The current tile is only the one a drag holds (holdRow).
             highlightFollowsCurrentItem: false
             currentIndex: -1
             // A model given once the view is made makes its first tile current.
@@ -137,22 +119,10 @@ MediaBrowserMove {
             cellHeight: root.iconTileH + root.iconGap
             delegate: MediaBrowserTile {
                 browser: root
-                cellW: iconGrid.tileW
-                cellH: root.iconTileH
+                width: iconGrid.tileW
+                height: root.iconTileH
                 previewH: iconGrid.previewH
                 captionLineH: root.iconCaptionLineH
-            }
-            // As wide as the tiles run, for the note to centre over them. Over
-            // the tiles, as a view's tiles stand at z 1.
-            Item {
-                z: 2
-                width: iconGrid.shownW - Style.scrollGutter(iconGrid)
-                EmptyNote {}
-            }
-
-            MarqueeRect {
-                view: iconGrid
-                selection: root.entrySelection
             }
         }
     }

@@ -175,9 +175,16 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         CHECK(entry.value(QStringLiteral("entryId")).toLongLong()
               == cell(*model, 1, MediaBrowserModel::IdRole).toLongLong());
         CHECK(call(browser, "browserEntry", 4).isNull());
-        CHECK(call(browser, "fileIdsForFilenames", QVariantList{QStringLiteral("b.png")})
-                  .toList()
-                  .isEmpty());
+        /// The ids a drag of the files selected carries.
+        const auto dragged_ids = [&] {
+            call(browser, "beginDragFrom", -1);
+            const auto ids =
+                browser->property("pendingMove").toMap().value(QStringLiteral("fileIds")).toList();
+            call(browser, "clearDrag");
+            return ids;
+        };
+        call(browser, "selectFile", QStringLiteral("b.png"), false);
+        CHECK(dragged_ids().isEmpty());
 
         // Inside a folder the file is a folder item, and its row carries that id.
         using seventhslide::db::MediaKind;
@@ -196,10 +203,9 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         entry = call(browser, "browserEntry", 1).toMap();
         CHECK(entry.value(QStringLiteral("kind")).toString() == QStringLiteral("file"));
         CHECK(entry.value(QStringLiteral("entryId")).toLongLong() == item);
-        const QVariantList ids =
-            call(browser, "fileIdsForFilenames",
-                 QVariantList{QStringLiteral("b.png"), QStringLiteral("c.png")})
-                .toList();
+        call(browser, "selectFile", QStringLiteral("b.png"), false);
+        call(browser, "selectFile", QStringLiteral("c.png"), true);
+        const QVariantList ids = dragged_ids();
         REQUIRE(ids.size() == 1);
         CHECK(ids.front().toLongLong() == item);
     }

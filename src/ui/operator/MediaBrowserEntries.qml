@@ -46,10 +46,7 @@ LibraryTab {
             const e = root.browserEntry(row)
             return e ? root.entryKey(e.kind, e.entryId, e.filename) : null
         }
-        onChanged: {
-            if (keys.length)
-                root.selectedParent = false
-        }
+        onChanged: root.selectedParent = false
     }
     readonly property var selectedFilenames: root.keysOfKind("file")
     readonly property var selectedFolderIds: root.keysOfKind("folder").map(Number)
@@ -71,11 +68,6 @@ LibraryTab {
     readonly property var currentFolderId: root.library.folderId
     readonly property bool atRoot: root.currentFolderId < 0
     readonly property bool iconsMode: root.session.media.mediaViewMode === "icons"
-
-    function clearSelection() {
-        root.selectedParent = false
-        root.entrySelection.clear()
-    }
 
     function browserEntry(row) {
         const model = root.browserModel
@@ -242,23 +234,16 @@ LibraryTab {
         return root.session.media.arrival(root.kind, filename, root.session.media.arrivalsRevision)
     }
 
-    /// The entries (as browserEntry() gives them) of the ``keys`` that the
-    /// browser shows, in its order.
-    function entriesOfKeys(keys) {
-        return keys.map(key => root.entrySelection.rowOfKey(key)).filter(row => row >= 0)
-                   .sort((a, b) => a - b).map(row => root.browserEntry(row))
-    }
-
-    /// The ids of the files named ``list`` that the browser shows, in its
-    /// order.
-    function fileIdsForFilenames(list) {
-        const keys = new Set(list.map(name => root.entryKey("file", -1, name)))
-        return root.entriesOfKeys(Array.from(keys)).map(e => e.entryId).filter(id => id >= 0)
+    /// The entries selected (as browserEntry() gives them) that the browser
+    /// shows, in its order.
+    function selectedEntries() {
+        return root.entrySelection.keys.map(key => root.entrySelection.rowOfKey(key))
+                   .filter(row => row >= 0).sort((a, b) => a - b).map(row => root.browserEntry(row))
     }
 
     /// What each entry selected adds to a service, in the browser's order.
     function orderedServiceItems() {
-        return root.entriesOfKeys(root.entrySelection.keys).map(e => {
+        return root.selectedEntries().map(e => {
             if (e.kind === "folder")
                 return { kind: root.contentType.key + "_folder", folderIds: [e.entryId] }
             if (root.isFreeform)

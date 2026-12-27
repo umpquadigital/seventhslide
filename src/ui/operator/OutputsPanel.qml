@@ -72,7 +72,6 @@ Rectangle {
             // The current card is only the one a press holds: a view keeps
             // its current item made, so a drag that scrolls it far out of
             // view still has its mouse.
-            keyNavigationEnabled: false
             highlightFollowsCurrentItem: false
             currentIndex: -1
             // A model given once the view is made makes its first card current.
