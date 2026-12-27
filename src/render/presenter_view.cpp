@@ -316,7 +316,6 @@ void PresenterView::itemChange(ItemChange change, const ItemChangeData& value)
         // deletes them too. Out of any window, it shows nothing until it is
         // in one.
         disconnect(invalidated_);
-        invalidated_ = {};
         if (value.window != nullptr) {
             invalidated_ = connect(value.window, &QQuickWindow::sceneGraphInvalidated, this,
                                    &PresenterView::show_again, Qt::QueuedConnection);

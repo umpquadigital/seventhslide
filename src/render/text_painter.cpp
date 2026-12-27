@@ -67,7 +67,6 @@ namespace {
         out.font.setLetterSpacing(QFont::AbsoluteSpacing, tracking);
     }
     layout::apply_text_case(out.font, style.text_case);
-    out.resolved = false;
     return out;
 }
 
@@ -143,10 +142,7 @@ void apply_synthetic_embolden(QPainter& painter,
                               const QPainterPath& glyphs,
                               double width_px)
 {
-    // No lower cut-off beyond "does nothing": at preview scale the thickening
-    // is around a tenth of a device pixel, and still what tells bold from
-    // regular there.
-    if (width_px < 0.01 || glyphs.isEmpty()) {
+    if (glyphs.isEmpty()) {
         return;
     }
     QPainterPathStroker stroker;
@@ -492,7 +488,7 @@ void paint_text_content_live(QPainter& painter,
         }
         p.restore();
     };
-    paint_with_text_shadow(painter, box.effects.text_shadow, inner, words);
+    paint_with_effects(painter, {.shadow = box.effects.text_shadow}, inner, words);
 
     painter.restore();
 }
@@ -579,7 +575,7 @@ void paint_overlay_box_live(QPainter& painter,
     // Narrows the clip: a Wipe's, say, holds for the words too (its raster
     // is copied under the same call: see ElementPlacement::replace_clip).
     painter.setClipRect(outer.adjusted(-reach, -reach, reach, reach), Qt::IntersectClip);
-    paint_with_text_shadow(painter, box.effects.text_shadow, rect, words, kept);
+    paint_with_effects(painter, {.shadow = box.effects.text_shadow}, rect, words, kept);
     painter.restore();
 }
 
