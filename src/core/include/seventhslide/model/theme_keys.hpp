@@ -1,8 +1,5 @@
 #pragma once
 
-// Output-config key tables. Every key array must stay sorted (``key_in``
-// binary-searches them).
-
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -73,11 +70,10 @@ inline constexpr std::string_view k_default_theme_priority[] = {
     "global",
 };
 
-/// Whether the sorted table ``keys`` holds ``key``.
 [[nodiscard]] inline bool key_in(std::string_view key,
                                  std::span<const std::string_view> keys) noexcept
 {
-    return std::binary_search(keys.begin(), keys.end(), key);
+    return std::ranges::find(keys, key) != keys.end();
 }
 
 /// ``order`` (each tier name trimmed) when it is a permutation of the theme
@@ -88,13 +84,10 @@ inline constexpr std::string_view k_default_theme_priority[] = {
     for (auto& tier : order) {
         tier = util::trim(tier);
     }
-    const auto* tiers_begin = std::begin(k_default_theme_priority);
-    const auto* tiers_end = std::end(k_default_theme_priority);
-    if (order.size() == std::size(k_default_theme_priority)
-        && std::is_permutation(order.begin(), order.end(), tiers_begin, tiers_end)) {
+    if (std::ranges::is_permutation(order, k_default_theme_priority)) {
         return order;
     }
-    return {tiers_begin, tiers_end};
+    return {std::begin(k_default_theme_priority), std::end(k_default_theme_priority)};
 }
 
 } // namespace seventhslide::model

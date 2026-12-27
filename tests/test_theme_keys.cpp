@@ -1,10 +1,6 @@
-// Structural invariants of the hand-maintained theme key tables. Two properties
-// are load-bearing and silent when broken:
-//
-//   * ``key_in`` binary-searches, so an out-of-order array makes an existing key
-//     stop resolving - themes lose a field with no error anywhere.
-//   * The text and background tables do not share a key. A key claimed by both
-//     would let one theme kind overwrite the other when both are applied.
+// The hand-maintained theme key tables. The text and background tables do not
+// share a key: one claimed by both would let one theme kind overwrite the other
+// when both are applied.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,7 +10,6 @@
 #include <seventhslide/model/theme_keys.hpp>
 
 #include <algorithm>
-#include <functional>
 #include <iterator>
 #include <set>
 #include <span>
@@ -45,10 +40,7 @@ struct Table {
     std::span<const std::string_view> keys;
 };
 
-/// Every table reached through ``key_in``. Sortedness is a correctness
-/// requirement for these and these only - the priority / category tables below
-/// are ordered by meaning instead.
-constexpr Table k_binary_searched[] = {
+constexpr Table k_tables[] = {
     {"k_song_theme_keys", k_song_theme_keys},
     {"k_bible_theme_keys", k_bible_theme_keys},
     {"k_media_theme_keys", k_media_theme_keys},
@@ -81,19 +73,6 @@ std::set<std::string_view> output_keys()
 
 } // namespace
 
-TEST_CASE("theme key tables reached by key_in are sorted", "[model][theme_keys]")
-{
-    for (const Table& t : k_binary_searched) {
-        INFO("table " << t.name);
-        REQUIRE_FALSE(t.keys.empty());
-
-        // Strictly: a key held twice fails too.
-        const auto wrong = std::ranges::adjacent_find(t.keys, std::greater_equal<>{});
-        INFO("out of order or twice: " << (wrong == t.keys.end() ? std::string_view{} : *wrong));
-        REQUIRE(wrong == t.keys.end());
-    }
-}
-
 TEST_CASE("text, background and output keys stay disjoint", "[model][theme_keys]")
 {
     const std::set<std::string_view> text = text_theme_keys();
@@ -108,9 +87,7 @@ TEST_CASE("text, background and output keys stay disjoint", "[model][theme_keys]
 
 TEST_CASE("key_in answers for real members and non-members", "[model][theme_keys]")
 {
-    // Guards the binary search itself: first, last, and middle elements of a
-    // table must all resolve, and a near-miss must not.
-    for (const Table& t : k_binary_searched) {
+    for (const Table& t : k_tables) {
         INFO("table " << t.name);
         REQUIRE(key_in(t.keys.front(), t.keys));
         REQUIRE(key_in(t.keys.back(), t.keys));
