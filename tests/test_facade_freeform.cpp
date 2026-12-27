@@ -12,6 +12,7 @@
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
 #include "freeform_thumb_cache.hpp"
+#include "overlay_text_item.hpp"
 #include "row_signals.hpp"
 #include "rundown_adds.hpp"
 
@@ -23,6 +24,7 @@
 #include <utility>
 
 #include <QImage>
+#include <QPainter>
 #include <QUrl>
 #include <QUrlQuery>
 
@@ -1254,6 +1256,24 @@ TEST_CASE("The Freeform canvas leaves the room a linked box keeps between its li
     REQUIRE(gaps.size() == 2);
     CHECK(gaps[0].toInt() == 0);
     CHECK(gaps[1].toInt() == 30);
+
+    const auto painted = [&](const QVariantMap& object) {
+        seventhslide::app::OverlayTextItem text;
+        text.setSession(&facade);
+        text.setSize({400, 200});
+        text.setProperty("designScale", 0.2);
+        text.setProperty("object", object);
+        QImage image(400, 200, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        text.paint(&painter);
+        painter.end();
+        return image;
+    };
+    auto box = objects.front().toMap();
+    const QImage spaced = painted(box);
+    box.remove(QStringLiteral("gaps_above"));
+    CHECK(painted(box) != spaced);
 }
 
 TEST_CASE("The Freeform canvas shows the organization's name in a linked box", "[app][freeform]")

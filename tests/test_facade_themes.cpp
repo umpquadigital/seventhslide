@@ -907,9 +907,11 @@ TEST_CASE("A drag on a theme's stage shows the draft as it goes and edits nothin
     // Any other drag paints the draft where it is going, which ends a lift;
     // the theme is left as it was until the drag lands.
     const auto before = themes->draft_frame();
+    const int drawn = themes->draftRevision();
     edit->theme()->liftDraft({id});
     edit->theme()->previewGeometries(at(140));
     CHECK_FALSE(themes->draft_frame() == before);
+    CHECK(themes->draftRevision() > drawn);
     CHECK_FALSE(themes->draftLifted());
     edit->theme()->refreshDraft({});
     CHECK(themes->draft_frame() == before);
