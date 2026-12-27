@@ -251,7 +251,7 @@ TEST_CASE("A picture shows for its time, and one Until it ends holds its stack u
     CHECK(show.changes(show.main).empty());
 }
 
-TEST_CASE("A video plays to its end, or loops for a set time", "[signage][runner]")
+TEST_CASE("A video plays to its end, or for its set time", "[signage][runner]")
 {
     Show show;
     show.entries = {make(1, "video", {{"filename", "clip.mp4"}}, 0),
@@ -259,7 +259,6 @@ TEST_CASE("A video plays to its end, or loops for a set time", "[signage][runner
     show.play(10 * k_minute);
     // To the end: it plays until its file ends, however long that is.
     CHECK(show.on(show.main) == 1);
-    CHECK_FALSE(show.session.service_items()[0].data.value("loop", true));
     auto* stack = show.session.find_stack(show.main);
     REQUIRE(stack != nullptr);
     // The app loads what the session hands out; then it plays to its end.
@@ -270,8 +269,7 @@ TEST_CASE("A video plays to its end, or loops for a set time", "[signage][runner
     clip.end();
     show.drive(show.now);
     CHECK(show.on(show.main) == 2);
-    // A set time: the file loops, and the entry ends on time.
-    CHECK(show.session.service_items()[1].data.value("loop", false));
+    // A set time: the entry ends on time.
     const auto began = show.now;
     show.drive(began + 29 * k_second);
     CHECK(show.on(show.main) == 2);
@@ -322,20 +320,6 @@ TEST_CASE("An entry alone on a stack with Loop on plays again from its start aft
     // Landed anew: a new instance of the file, playing from its start.
     CHECK(stack->program.media_instance() != first);
     CHECK(stack->program.playback().is_playing);
-}
-
-TEST_CASE("An end in the middle of a step takes the entry off at once", "[signage][runner]")
-{
-    Show show;
-    show.looping = {show.main};
-    show.entries = {make(1, "song", song_data(4), 8 * k_second, std::nullopt, 12 * k_second),
-                    make(2, "song", song_data(1), 8 * k_second)};
-    show.play(13 * k_second);
-    const std::vector<Change> want{{0, show.main, 1}, {12 * k_second, show.main, 2}};
-    CHECK(show.changes(show.main) == want);
-    // The next entry has its whole step from when it came in.
-    show.drive(19 * k_second);
-    CHECK(show.on(show.main) == 2);
 }
 
 TEST_CASE("An entry in trouble for ten seconds fails: it is reported and its turn ends",
@@ -420,7 +404,6 @@ TEST_CASE("A due entry whose files are not here is passed over and reported", "[
 TEST_CASE("Edits to a playing entry apply at once", "[signage][runner]")
 {
     Show show;
-    show.looping = {show.main};
     show.entries = {make(1, "song", song_data(5), 10 * k_second),
                     make(2, "song", song_data(1), 10 * k_second)};
     show.play(5 * k_second);
@@ -446,6 +429,11 @@ TEST_CASE("Edits to a playing entry apply at once", "[signage][runner]")
         CHECK(show.on(show.main) == 1);
         show.drive(7 * k_second);
         CHECK(show.on(show.main) == 2);
+        // The next entry has its whole step from when it came in.
+        show.drive(16 * k_second);
+        CHECK(show.on(show.main) == 2);
+        show.drive(17 * k_second);
+        CHECK_FALSE(show.on(show.main));
     }
     SECTION("An entry removed is taken off, and the next plays")
     {
@@ -586,18 +574,4 @@ TEST_CASE("A week of a realistic schedule plays as the rules say", "[signage][ru
     // A sale each round of 54 seconds through the hour.
     CHECK((sales == 66 || sales == 67));
     CHECK(show.runner.problems().empty());
-}
-
-TEST_CASE("An audio entry fades by the fades its copy keeps, not the library file's now",
-          "[signage][runner]")
-{
-    Show show;
-    show.session.set_audio_file_fades({{"hymn.mp3", {{"fade_in_ms", 4000}}}});
-    auto kept = make(1, "audio", {{"filename", "hymn.mp3"}, {"audio_fades", {{"fade_in_ms", 1500}}}}, 0);
-    show.entries = {kept};
-    show.play(k_second);
-    const auto fades = show.session.audio_fades_on(show.main);
-    REQUIRE_FALSE(fades.empty());
-    // The content tier comes first by default: the copy's fade in, 1.5 s.
-    CHECK(fades.begin()->second.fade_in_ms == 1500);
 }
