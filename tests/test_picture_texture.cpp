@@ -1,9 +1,5 @@
-// The output windows' and previews' picture texture (PictureTexture), through
-// Qt's Null graphics backend: the texture is kept while pictures fit it, made
-// in the format Qt's own image texture picks, and each picture is let go once
-// it is uploaded. The Null backend keeps no pixels, so what a window shows
-// through it is test_presenter_view.cpp's, which compares it with the
-// presenter's own picture when run on a graphics API
+// The Null backend keeps no pixels: what a window shows is checked by
+// test_presenter_view.cpp, when run on a graphics API
 // (SEVENTHSLIDE_TEST_WEBENGINE=1 QT_QPA_PLATFORM=xcb xvfb-run -a ...).
 
 #include <catch2/catch_test_macros.hpp>

@@ -1,10 +1,6 @@
-// Every reader of text that comes from a file, another computer or the
-// network, given text made to be slow to read or to exhaust the stack: runs of
-// brackets that never close, headers that never end, directives nested in
-// themselves, links inside links. Each reader must finish each one within the
-// budget, without crashing. A reader that searches the same text again for
-// every bracket, or calls itself once per level, takes minutes on these, or
-// overflows the stack; one that reads in a single pass takes milliseconds.
+// Readers of text from a file, another computer or the network, given text made
+// to be slow to read or to exhaust the stack. A reader that searches the same
+// text again for every bracket takes minutes on these.
 
 #include "test_qt_app.hpp"
 

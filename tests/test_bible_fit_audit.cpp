@@ -1,12 +1,5 @@
-// A passage in a Bible box, audited with real fonts across many boxes and looks,
-// verse numbers on and off, run-on verses on and off: a slide fits its box unless
-// it is a single row, no row is wider than the box but for one character or
-// verse number that is, and no word or verse number is lost or repeated. And a passage saved as
-// Freeform paints as it did: the same rows on every slide, in the same place.
-//
-// The everyday looks run with the rest of the tests. The full audit is hidden
-// ([.audit]). Run it after a change to Bible layout, Freeform conversion or text
-// paint.
+// Run the hidden audit ([.audit]) after a change to Bible layout, Freeform
+// conversion or text paint.
 
 #include <catch2/catch_test_macros.hpp>
 

@@ -1,8 +1,3 @@
-// A destination's frame rate: the beats rates tick on, the grid an output's
-// transitions step on, how sinks and views keep to their rates and share
-// composites, and how the host keeps the setting, checks it, and says how
-// often sources should have a new picture.
-
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 

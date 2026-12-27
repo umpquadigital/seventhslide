@@ -1476,10 +1476,8 @@ TEST_CASE("Quitting closes the audience windows and keeps their destinations on"
     CHECK(rows.front().toMap().value(QStringLiteral("enabled")).toBool());
 }
 
-// A window shows the presenter's surface as a texture, and the texture keeps
-// its image until it is replaced. The presenter paints the next frame into a
-// spare buffer rather than copying the held one: across many changed frames
-// only two buffers are ever used.
+// A window's texture keeps its image until it is replaced, so the presenter
+// paints the next frame into a spare buffer rather than copy the held one.
 TEST_CASE("A window's changed frames reuse the presenter's buffers", "[render][window]")
 {
     OutputWindowHost host;

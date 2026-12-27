@@ -1580,11 +1580,9 @@ TEST_CASE("RemoteServer: a request larger than it takes is not read, and is cut 
     REQUIRE(connect_raw(raw, fx.server.port()));
     QByteArray in;
     QObject::connect(&raw, &QTcpSocket::readyRead, [&] { in += raw.readAll(); });
-    // A body announced far past anything the remote takes, given to the
-    // system a piece at a time, each once the last has left: Windows takes
-    // a whole write of any size at once while its send buffer has room, so
-    // what it takes says nothing then. Piece by piece, the system takes what
-    // its buffers at both ends hold, a few MiB, and what the server reads.
+    // Given a piece at a time, as Windows takes a whole write of any size at
+    // once while its send buffer has room. The system then takes only what its
+    // buffers at both ends hold, a few MiB, and what the server reads.
     // Past 32 MiB, Qt 6.11 and later answer 413 themselves.
     constexpr qint64 announced = 30LL * 1024 * 1024;
     constexpr qint64 piece = 1024 * 1024;

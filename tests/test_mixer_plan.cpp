@@ -1,12 +1,3 @@
-// The mixer's plan, made on the changing thread and swapped in between
-// blocks: a fade-out still to play is heard through any change made before
-// its block, a strip leaving the routing goes quiet, a change or fade made
-// while a block plays takes effect from the next block, levels a block moves
-// on are kept through a plan made beside it, what the plan in names (meters,
-// a fade-out, a sink) is played by it until the swap and not after, and
-// changes nonstop beside the audio thread never let it touch a source or
-// sink once removed.
-
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -525,12 +516,6 @@ std::vector<audio::Routing> routings()
 TEST_CASE("Mixer: changes on the window's thread while the audio thread mixes",
           "[audio][mixer]")
 {
-    // Blocks run one after another, a moment apart, while the window's
-    // thread changes everything, fades sources and reads meters and levels.
-    // Once remove_source or remove_sink returns, the audio thread never reads
-    // that source or pushes to that sink again; a level set at once reads
-    // back as set, whatever blocks and plans came between; and blocks go on
-    // being mixed throughout.
     audio::Mixer mixer;
     std::vector<std::unique_ptr<TestSource>> sources;
     for (std::size_t s = 0; s < k_sources; ++s) {

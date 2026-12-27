@@ -1,11 +1,5 @@
-// SeventhSlide's own updates: the check against GitHub's list of releases,
-// the signature a release must carry to be offered, the channels, and the
-// download of this build's file, kept only when it matches the digest its
-// release's signed checksums give it and checked again before it is
-// installed. A saved reply (fixtures/updates/releases.json), a file://
-// folder, a throwaway release key and small HTTP servers on this computer
-// stand in for GitHub and the owner, so nothing here goes online, and
-// nothing is installed.
+// Files, a throwaway release key and small HTTP servers stand in for GitHub and
+// the owner: nothing here goes online, and nothing is installed.
 
 #include <catch2/catch_test_macros.hpp>
 

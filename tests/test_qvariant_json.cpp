@@ -1,9 +1,3 @@
-// QVariant -> JSON, the serialiser under the remote's payloads.
-//
-// to_json never drops a value on the floor: an unhandled type or an invalid
-// QVariant still produces a value, or the client sees a field that silently
-// vanished.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "qml_ids.hpp"
@@ -29,10 +23,7 @@ TEST_CASE("to_json maps only an invalid QVariant to null", "[app][qvariant_json]
     // An unset role (QVariant()) is the one thing that becomes JSON null.
     REQUIRE(to_json(QVariant()).is_null());
 
-    // A QVariant *holding* a null QString is still a valid string variant in
-    // Qt 6, so it serialises as "" rather than null. Worth pinning: the remote
-    // client distinguishes "field absent" from "field empty", and a change here
-    // would flip every blank title from "" to null.
+    // A QVariant holding a null QString is not null itself in Qt 6.
     REQUIRE(to_json(QVariant::fromValue(QString())) == "");
 }
 
