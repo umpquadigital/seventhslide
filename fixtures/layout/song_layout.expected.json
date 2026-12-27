@@ -8,7 +8,6 @@
       "height_px": 200,
       "font_size": 10
     },
-    "suppress_titles": false,
     "result": {
       "all_lines": [
         "Hello",
@@ -43,7 +42,6 @@
     "opts": {
       "fluid_slides": false
     },
-    "suppress_titles": false,
     "result": {
       "all_lines": [
         "A",
@@ -85,7 +83,6 @@
       "fluid_slides": true,
       "height_px": 200
     },
-    "suppress_titles": false,
     "result": {
       "all_lines": [
         "A",
@@ -121,7 +118,6 @@
     "opts": {
       "height_px": 200
     },
-    "suppress_titles": false,
     "result": {
       "all_lines": [
         "Line A",
@@ -162,7 +158,6 @@
       "fluid_slides": true,
       "height_px": 200
     },
-    "suppress_titles": false,
     "result": {
       "all_lines": [
         "Line A",
@@ -199,7 +194,6 @@
       "verse_gap": 20,
       "height_px": 200
     },
-    "suppress_titles": false,
     "result": {
       "all_lines": [
         "A",
@@ -237,7 +231,6 @@
       "verse_gap": 20,
       "height_px": 200
     },
-    "suppress_titles": false,
     "result": {
       "all_lines": [
         "A",
@@ -274,7 +267,6 @@
       "height_px": 200,
       "font_size": 10
     },
-    "suppress_titles": false,
     "result": {
       "all_lines": [
         "One",
@@ -322,7 +314,6 @@
     "lyrics": "---[Verse:1]---\nHi\n",
     "verse_order": "t1 v1",
     "opts": {},
-    "suppress_titles": true,
     "result": {
       "all_lines": [
         "",
@@ -362,7 +353,6 @@
     "lyrics": "---[Verse:1]---\nHi\n\nThere\n",
     "verse_order": "v1",
     "opts": {},
-    "suppress_titles": false,
     "result": {
       "all_lines": [
         "Hi",
@@ -399,7 +389,6 @@
       "height_px": 100,
       "font_size": 10
     },
-    "suppress_titles": false,
     "result": {
       "all_lines": [
         "aaaa bbbb cccc dddd"

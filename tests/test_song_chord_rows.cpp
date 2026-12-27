@@ -159,7 +159,7 @@ TEST_CASE("Chords moved into a key are measured as they are shown", "[song][chor
     const seventhslide::music::Transposition up{1, seventhslide::music::parse_key("C"),
                                                 seventhslide::music::Spelling::Auto};
     const auto moved =
-        seventhslide::build::compute_song_layout(theme, measurer, k_lyrics, "v1", false, {up, up});
+        seventhslide::build::compute_song_layout(theme, measurer, k_lyrics, "v1", {up, up});
     REQUIRE(moved.lines.size() == 1);
     CHECK(moved.lines[0].chord_text == "[Dbmaj7]a [Ebm7]b");
     const auto text = first_slide(moved, theme, measurer);
@@ -543,7 +543,7 @@ TEST_CASE("An output set to capo shapes shows the chords played with the capo",
 
     const auto chords = chords_of("G", 2, 2);
     const auto results =
-        seventhslide::build::compute_song_layouts({&band, &capo}, measurer, k_long_line, "v1", false, chords);
+        seventhslide::build::compute_song_layouts({&band, &capo}, measurer, k_long_line, "v1", chords);
     REQUIRE(results.size() == 2);
     REQUIRE(results[0].row_lines == results[1].row_lines);
     REQUIRE(results[0].lines.size() == 1);
@@ -557,7 +557,7 @@ TEST_CASE("An output set to capo shapes shows the chords played with the capo",
 
     // With no capo, capo shapes are the chords played.
     const auto played = chords_of("G", 2, 0);
-    const auto bare = seventhslide::build::compute_song_layout(capo, measurer, k_long_line, "v1", false, played);
+    const auto bare = seventhslide::build::compute_song_layout(capo, measurer, k_long_line, "v1", played);
     REQUIRE(bare.lines.size() == 1);
     CHECK(bare.lines[0].chord_text == results[0].lines[0].chord_text);
 }
@@ -578,7 +578,7 @@ TEST_CASE("A change of key moves the chords after it and is not shown",
     const auto capo = capo_shapes(band_look);
     const auto chords = chords_of("F", 1, 1, Spelling::Sharps);
     const auto results =
-        seventhslide::build::compute_song_layouts({&band, &capo}, measurer, k_lyrics, "c1 v1 c1", false, chords);
+        seventhslide::build::compute_song_layouts({&band, &capo}, measurer, k_lyrics, "c1 v1 c1", chords);
     REQUIRE(results.size() == 2);
     REQUIRE(results[0].row_lines == results[1].row_lines);
     // The line that only changed key takes no row.
@@ -607,7 +607,7 @@ TEST_CASE("A change of key in lyrics without headers, and on a verse of its own"
     const auto capo = capo_shapes(chord_look(1000, 1000));
     const auto chords = chords_of("F", 1, 1, Spelling::Sharps);
     const auto results =
-        seventhslide::build::compute_song_layouts({&band, &capo}, measurer, k_lyrics, "v1", false, chords);
+        seventhslide::build::compute_song_layouts({&band, &capo}, measurer, k_lyrics, "v1", chords);
     REQUIRE(results.size() == 2);
     REQUIRE(results[0].row_lines == results[1].row_lines);
     REQUIRE(results[0].lines.size() == 3);
@@ -637,7 +637,7 @@ TEST_CASE("The gap before a verse goes on the first line an output shows",
     chords_look["show_chords"] = true;
     const auto with_chords = resolved_from_flat(chords_look);
     const auto results =
-        seventhslide::build::compute_song_layouts({&with_chords, &words}, measurer, k_lyrics, "v1 v2", false);
+        seventhslide::build::compute_song_layouts({&with_chords, &words}, measurer, k_lyrics, "v1 v2");
     REQUIRE(results.size() == 2);
     REQUIRE(results[0].lines.size() == 3);
     REQUIRE(results[1].lines.size() == 2);
@@ -657,7 +657,7 @@ TEST_CASE("Capo shapes split a line as their own widths need", "[song][chords][l
     const auto capo = capo_shapes(chord_look(150, 1000));
     const auto chords = chords_of("C", 1, 1, Spelling::Flats);
     const auto results =
-        seventhslide::build::compute_song_layouts({&band, &capo}, measurer, k_lyrics, "v1", false, chords);
+        seventhslide::build::compute_song_layouts({&band, &capo}, measurer, k_lyrics, "v1", chords);
     REQUIRE(results.size() == 2);
     REQUIRE(results[0].lines.size() == 1);
     REQUIRE(results[1].lines.size() == 1);

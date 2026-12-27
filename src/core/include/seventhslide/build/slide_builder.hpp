@@ -28,7 +28,7 @@ struct SlideBuildInput {
     theme::ThemeSelection selection;
     /// Base output configs (theme libraries + category_defaults). Not mutated.
     std::vector<model::OutputConfig> outputs;
-    /// Lyrics and play order to lay out; the title labels virtual title lines.
+    /// Lyrics and play order to lay out; the title labels title lines.
     /// Its ``theme_map`` is where the theme chips in the play order find their
     /// picks.
     model::Song song;

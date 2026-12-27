@@ -138,7 +138,7 @@ SongSheet song_sheet(const model::Song& song, const SongSheetOptions& options, s
     if (std::ranges::any_of(util::split_ws(order), [&](std::string_view code) {
             return verse_for(code, listed) != nullptr;
         })) {
-        const auto blocks = parse::parse_verses(lyrics, order, true);
+        const auto blocks = parse::parse_verses(lyrics, order);
         for (std::size_t i = 0; i < blocks.size(); ++i) {
             const auto& code = blocks.verse_codes[i];
             if (!parse::is_title_code(code)) {

@@ -815,7 +815,6 @@ std::vector<LayoutResult> compute_song_layouts(
     layout::ITextMeasurer& measurer,
     std::string_view lyrics,
     std::string_view verse_order,
-    bool suppress_titles,
     const SongChords& chords,
     const std::vector<int>& leads)
 {
@@ -838,8 +837,7 @@ std::vector<LayoutResult> compute_song_layouts(
     std::vector<parse::LyricsBlocks> views;
     views.reserve(moves.size());
     for (const auto& move : moves) {
-        views.push_back(
-            parse::parse_verses(layout::transpose_lyrics(lyrics, move), verse_order, suppress_titles));
+        views.push_back(parse::parse_verses(layout::transpose_lyrics(lyrics, move), verse_order));
     }
     // Moving chords never makes or takes a line; were it ever to, every
     // output shows the chords as they sound rather than lines out of step.
@@ -877,11 +875,9 @@ LayoutResult compute_song_layout(
     layout::ITextMeasurer& measurer,
     std::string_view lyrics,
     std::string_view verse_order,
-    bool suppress_titles,
     const SongChords& chords)
 {
-    return std::move(
-        compute_song_layouts({&theme}, measurer, lyrics, verse_order, suppress_titles, chords).front());
+    return std::move(compute_song_layouts({&theme}, measurer, lyrics, verse_order, chords).front());
 }
 
 std::vector<int> row_to_slide(const LayoutResult& layout)

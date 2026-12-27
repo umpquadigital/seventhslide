@@ -66,8 +66,7 @@ struct Section {
 }
 
 [[nodiscard]] LyricsBlocks verses_from_plain(std::string_view lyrics_text,
-                                             std::string_view verse_order,
-                                             bool suppress_titles)
+                                             std::string_view verse_order)
 {
     LyricsBlocks out;
     // Lyrics without headers have no codes to pick: any verse token plays
@@ -79,10 +78,8 @@ struct Section {
             continue;
         }
         if (is_title_code(token)) {
-            if (suppress_titles) {
-                out.verses.emplace_back();
-                out.verse_codes.push_back(base_verse_code(token));
-            }
+            out.verses.emplace_back();
+            out.verse_codes.push_back(base_verse_code(token));
         } else if (!emitted_body) {
             for (auto& verse : labelled_verses(lyrics_text)) {
                 out.verses.push_back(std::move(verse.content));
@@ -160,18 +157,14 @@ void join_section(std::string& body, std::string_view next)
 
 /// ``sections`` as verses: lettered sections of one verse that follow each
 /// other become one block, their bodies split by forced breaks. Titles are
-/// never joined, and with ``skip_titles`` they are dropped first.
-[[nodiscard]] std::vector<Block> verse_blocks(const std::vector<Section>& sections,
-                                              bool skip_titles)
+/// never joined.
+[[nodiscard]] std::vector<Block> verse_blocks(const std::vector<Section>& sections)
 {
     std::vector<Block> blocks;
     for (const auto& section : sections) {
         const auto label = util::trim_view(section.label);
         auto content = util::trim(section.body);
         auto code = label_to_code(label);
-        if (skip_titles && is_title_code(code)) {
-            continue;
-        }
         const bool lettered = label_has_section_letter(label);
         if (!blocks.empty() && blocks.back().code == code && !is_title_code(code)
             && (lettered || blocks.back().lettered)) {
@@ -187,25 +180,22 @@ void join_section(std::string& body, std::string_view next)
 }
 
 [[nodiscard]] LyricsBlocks verses_from_blocks(const std::vector<Section>& sections,
-                                              std::string_view verse_order,
-                                              bool suppress_titles)
+                                              std::string_view verse_order)
 {
-    const std::vector<Block> blocks = verse_blocks(sections, suppress_titles);
+    const std::vector<Block> blocks = verse_blocks(sections);
 
     LyricsBlocks out;
     for (const auto& token : normalize_order_tokens(verse_order)) {
         if (is_theme_code(token)) {
             continue;
         }
-        if (suppress_titles && is_title_code(token)) {
+        if (is_title_code(token)) {
             out.verses.emplace_back();
             out.verse_codes.push_back(token);
             continue;
         }
         // One token is one section, even where its verse's lettered sections
-        // are apart in the lyrics: they play joined, as adjacent ones do. A
-        // title in parts is one title slide too; it shows the song's title,
-        // not its body.
+        // are apart in the lyrics: they play joined, as adjacent ones do.
         const Block* first = nullptr;
         std::string section;
         for (const auto& b : blocks) {
@@ -339,15 +329,13 @@ bool is_verse_header(std::string_view line) noexcept
     return label.find(']') == std::string_view::npos;
 }
 
-LyricsBlocks parse_verses(std::string_view lyrics,
-                          std::string_view verse_order,
-                          bool suppress_titles)
+LyricsBlocks parse_verses(std::string_view lyrics, std::string_view verse_order)
 {
     const auto sections = split_verse_headers(lyrics);
     if (sections.empty()) {
-        return verses_from_plain(lyrics, verse_order, suppress_titles);
+        return verses_from_plain(lyrics, verse_order);
     }
-    return verses_from_blocks(sections, verse_order, suppress_titles);
+    return verses_from_blocks(sections, verse_order);
 }
 
 std::vector<LabelledVerse> labelled_verses(std::string_view lyrics)
@@ -364,7 +352,7 @@ std::vector<LabelledVerse> labelled_verses(std::string_view lyrics)
         }
         return out;
     }
-    for (auto& b : verse_blocks(sections, false)) {
+    for (auto& b : verse_blocks(sections)) {
         out.push_back(LabelledVerse{std::move(b.label), std::move(b.content)});
     }
     return out;

@@ -1,18 +1,8 @@
 #include "seventhslide/build/title_slides.hpp"
 
-#include "seventhslide/parse/lyrics_blocks.hpp"
-#include "seventhslide/util/strings.hpp"
-
 #include <algorithm>
 
 namespace seventhslide::build {
-
-bool title_slide_mode_active(std::string_view verse_order) noexcept
-{
-    return std::ranges::any_of(util::split_ws(verse_order), [](std::string_view token) {
-        return parse::is_title_code(util::to_lower(token));
-    });
-}
 
 bool should_show_title_upcoming(const theme::ResolvedTheme& theme) noexcept
 {

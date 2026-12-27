@@ -153,7 +153,7 @@ TEST_CASE("Chord marks in hostile lyrics are read in time", "[hostile]")
 TEST_CASE("Verses of hostile lyrics are read in time", "[hostile]")
 {
     reads_each_in_time([](std::string_view text) {
-        keep(parse::parse_verses(text, "v1 c1 t1", true).verses.size());
+        keep(parse::parse_verses(text, "v1 c1 t1").verses.size());
         keep(parse::labelled_verses(text).size());
         keep(parse::validate_verse_order("v1", text).has_value() ? 1 : 0);
         keep(parse::validate_no_blank_lines_in_verse(text).has_value() ? 1 : 0);

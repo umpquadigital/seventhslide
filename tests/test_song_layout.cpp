@@ -137,8 +137,7 @@ TEST_CASE("compute_song_layout matches the golden fixture", "[layout][grouper]")
             theme,
             measurer,
             case_j.at("lyrics").get<std::string>(),
-            case_j.at("verse_order").get<std::string>(),
-            case_j.at("suppress_titles").get<bool>());
+            case_j.at("verse_order").get<std::string>());
 
         const auto& exp = case_j.at("result");
         REQUIRE(result.verse_codes == exp.at("verse_codes").get<std::vector<std::string>>());

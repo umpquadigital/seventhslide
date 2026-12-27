@@ -135,7 +135,7 @@ constexpr const char* k_surface_keys[] = {
     sample.lyrics = std::string(k_sample_song_lyrics);
     const build::SongChords chords{layout::song_transposition(sample),
                                    layout::capo_shapes_transposition(sample)};
-    const auto layout = build::compute_song_layout(theme, measurer, k_sample_song_lyrics, "v1", false, chords);
+    const auto layout = build::compute_song_layout(theme, measurer, k_sample_song_lyrics, "v1", chords);
     // One verse and no title, so the first slide is the verse's.
     return build_song_slide_text(layout, theme, 0, &measurer);
 }
