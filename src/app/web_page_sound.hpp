@@ -86,7 +86,7 @@ inline constexpr char k_web_page_sound_script[] = R"JS(
     node.onaudioprocess = function (event) {
       const input = event.inputBuffer;
       const left = input.getChannelData(0);
-      const right = input.numberOfChannels > 1 ? input.getChannelData(1) : left;
+      const right = input.getChannelData(1);
       send(stream, context.sampleRate, encode(left, right));
     };
     connect.call(node, quiet);

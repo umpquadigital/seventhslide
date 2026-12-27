@@ -94,7 +94,7 @@ AppDialog {
             }
             root.info = result
             // Sound alone has no picture to choose.
-            if (!result.hasVideo && !result.playlist)
+            if (!result.heights.length && !result.playlist)
                 root.get = "audio"
         }
     }

@@ -4,6 +4,7 @@
 #include "media_controller.hpp"
 #include "media_importer.hpp"
 #include "open_library.hpp"
+#include "qml_ids.hpp"
 #include "tools_controller.hpp"
 #include "ytdlp_updater.hpp"
 
@@ -58,7 +59,6 @@ QVariantMap info_map(const media::YtdlpInfo& info)
         {QStringLiteral("uploader"), QString::fromStdString(info.uploader)},
         {QStringLiteral("duration"), info.duration_s},
         {QStringLiteral("heights"), heights},
-        {QStringLiteral("hasVideo"), !info.heights.empty()},
     };
 }
 
@@ -227,17 +227,11 @@ qint64 DownloadController::downloadUrl(const QString& url,
     download->choice.audio_only = options.value(QStringLiteral("audioOnly")).toBool();
     download->choice.max_height = std::max(0, options.value(QStringLiteral("maxHeight")).toInt());
     download->choice.playlist = options.value(QStringLiteral("playlist")).toBool();
-    if (const QString c = options.value(QStringLiteral("container")).toString(); !c.isEmpty()) {
-        download->choice.container = c.toStdString();
-    }
-    if (const QString f = options.value(QStringLiteral("audioFormat")).toString(); !f.isEmpty()) {
-        download->choice.audio_format = f.toStdString();
-    }
+    download->choice.container = options.value(QStringLiteral("container")).toString().toStdString();
+    download->choice.audio_format =
+        options.value(QStringLiteral("audioFormat")).toString().toStdString();
     download->kind = download->choice.audio_only ? db::MediaKind::Audio : db::MediaKind::Video;
-    const qint64 folder = download->choice.audio_only ? audioFolderId : videoFolderId;
-    if (folder > 0) {
-        download->folder_id = folder;
-    }
+    download->folder_id = optional_id(download->choice.audio_only ? audioFolderId : videoFolderId);
     download->media_root = library_.media_root();
     download->staging = library::staging_path(download->media_root / db::media_subdir(download->kind));
     const qint64 id = download->id;
@@ -280,10 +274,7 @@ void DownloadController::start(qint64 id)
 
 void DownloadController::on_done(qint64 id, const ToolJob& job)
 {
-    Download* download = downloads_.find(id);
-    if (download == nullptr) {
-        return;
-    }
+    const Download* download = downloads_.find(id);
     if (job.state == ToolJobState::Cancelled) {
         finish(id, {}, {tr("Stopped")});
         return;
@@ -334,10 +325,7 @@ void DownloadController::on_done(qint64 id, const ToolJob& job)
 
 void DownloadController::finish(qint64 id, QStringList filenames, QStringList errors)
 {
-    std::unique_ptr<Download> done = downloads_.take(id);
-    if (!done) {
-        return;
-    }
+    const std::unique_ptr<Download> done = downloads_.take(id);
     // Whatever yt-dlp left: its parts, and a file the library did not take.
     std::error_code ec;
     fs::remove_all(done->staging, ec);

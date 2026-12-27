@@ -125,10 +125,6 @@ void WebThumbs::next()
     current_ = queue_.front();
     queue_.pop_front();
     renderer_ = factory_();
-    if (!renderer_) {
-        asked_.erase(key_of(current_));
-        return;
-    }
     // Only the settled picture is kept: none is read before.
     renderer_->set_pictures_on_demand(true);
     // Settled once loaded; a later load (a redirect) starts the wait again.

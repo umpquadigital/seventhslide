@@ -80,13 +80,8 @@ void ToolJobs::cancel(qint64 id)
 
 void ToolJobs::cancel_all()
 {
-    std::vector<qint64> ids;
-    ids.reserve(entries_.size());
     for (const auto& entry : entries_) {
-        ids.push_back(entry->job.id);
-    }
-    for (const qint64 id : ids) {
-        cancel(id);
+        cancel(entry->job.id);
     }
 }
 
@@ -204,11 +199,9 @@ void ToolJobs::on_finished(Entry& entry, int exit_code, QProcess::ExitStatus sta
     read(entry, QProcess::StandardError);
     if (!entry.stdout_partial.empty()) {
         on_line(entry, QProcess::StandardOutput, entry.stdout_partial);
-        entry.stdout_partial.clear();
     }
     if (!entry.stderr_partial.empty()) {
         on_line(entry, QProcess::StandardError, entry.stderr_partial);
-        entry.stderr_partial.clear();
     }
     if (status != QProcess::NormalExit || exit_code != 0) {
         std::string tail = util::join(entry.stderr_tail, "\n");
@@ -236,9 +229,6 @@ void ToolJobs::on_error(Entry& entry, QProcess::ProcessError error)
 
 void ToolJobs::report(Entry& entry, ToolJobState state, std::string error)
 {
-    if (ended(entry.job.state)) {
-        return;
-    }
     entry.job.state = state;
     entry.job.error = std::move(error);
     const qint64 id = entry.job.id;

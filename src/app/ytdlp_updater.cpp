@@ -362,9 +362,7 @@ void YtdlpUpdater::fetch_build(const QString& asset, const std::string& digest)
 
 void YtdlpUpdater::on_build_done(VerifiedDownload::Outcome outcome, const QString& detail)
 {
-    if (download_) {
-        download_->deleteLater();
-    }
+    download_->deleteLater();
     download_ = nullptr;
     using Outcome = VerifiedDownload::Outcome;
     switch (outcome) {

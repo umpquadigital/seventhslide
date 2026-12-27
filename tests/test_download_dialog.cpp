@@ -82,8 +82,7 @@ Window {
             request, {{QStringLiteral("ok"), true},
                       {QStringLiteral("playlist"), false},
                       {QStringLiteral("title"), QString::fromLatin1(title)},
-                      {QStringLiteral("heights"), heights},
-                      {QStringLiteral("hasVideo"), !heights.isEmpty()}});
+                      {QStringLiteral("heights"), heights}});
     }
 
     [[nodiscard]] QString title() const
