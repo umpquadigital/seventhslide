@@ -5,7 +5,6 @@
 #include "image_providers.hpp"
 #include "interface_setup.hpp"
 #include "library_registry_controller.hpp"
-#include "plurals.hpp"
 #include "pointer_confinement.hpp"
 #include "qml_memory.hpp"
 #include "remote_controller.hpp"
@@ -129,7 +128,6 @@ int main(int argc, char* argv[])
         return seventhslide::machine::run(argc, argv);
     }
     QGuiApplication app(argc, argv);
-    seventhslide::app::install_english_plurals();
     const QFont ui_font = seventhslide::app::set_up_interface();
     std::unique_ptr<seventhslide::app::StartupCheck> check;
     if (checking) {
@@ -145,10 +143,6 @@ int main(int argc, char* argv[])
         }
     }
 
-    QGuiApplication::setApplicationName(QStringLiteral("SeventhSlide"));
-    QGuiApplication::setOrganizationName(QStringLiteral("SeventhSlide"));
-    QGuiApplication::setApplicationVersion(
-        QString::fromUtf8(seventhslide::version_string()));
     // Match packaging/seventhslide.desktop so Wayland/X11 pick up the launcher icon.
     QGuiApplication::setDesktopFileName(QStringLiteral("seventhslide"));
 #ifndef Q_OS_MACOS
@@ -309,13 +303,6 @@ int main(int argc, char* argv[])
         {QStringLiteral("remote"), QVariant::fromValue(&remote_controller)},
         {QStringLiteral("sync"), QVariant::fromValue(sync_controller.get())},
     });
-
-    QObject::connect(
-        &engine,
-        &QQmlApplicationEngine::objectCreationFailed,
-        &app,
-        []() { QCoreApplication::exit(-1); },
-        Qt::QueuedConnection);
 
     // Surface the actual QML errors. Without this a bad property assignment
     // fails the whole load while printing nothing but "Failed to load module",

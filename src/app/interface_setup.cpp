@@ -1,8 +1,12 @@
 #include "interface_setup.hpp"
 
+#include "plurals.hpp"
 #include "ui_font.hpp"
 
+#include <seventhslide/version.hpp>
+
 #include <QGuiApplication>
+#include <QString>
 
 #include <clocale>
 
@@ -10,6 +14,10 @@ namespace seventhslide::app {
 
 QFont set_up_interface()
 {
+    install_english_plurals();
+    QGuiApplication::setApplicationName(QStringLiteral("SeventhSlide"));
+    QGuiApplication::setOrganizationName(QStringLiteral("SeventhSlide"));
+    QGuiApplication::setApplicationVersion(QString::fromUtf8(version_string()));
     // Qt may reset locales during construction - force C numeric again for mpv.
     std::setlocale(LC_NUMERIC, "C");
     // gtk3/GNOME platform theme stamps Cantarell/Adwaita onto the app font

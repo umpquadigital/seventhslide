@@ -4,7 +4,6 @@
 #include "icon_image_provider.hpp"
 #include "interface_setup.hpp"
 #include "machine_controller.hpp"
-#include "plurals.hpp"
 #include "preview_resources.hpp"
 #include "seventhslide/machine/hardware.hpp"
 #include "seventhslide/machine/machine.hpp"
@@ -352,11 +351,7 @@ int run(int argc, char** argv)
     }
 
     QGuiApplication app(argc, argv);
-    app::install_english_plurals();
     app::set_up_interface();
-    QGuiApplication::setApplicationName(QStringLiteral("SeventhSlide"));
-    QGuiApplication::setOrganizationName(QStringLiteral("SeventhSlide"));
-    QGuiApplication::setApplicationVersion(QString::fromUtf8(version_string()));
     if (!link::use_openssl_tls()) {
         std::cerr << "Qt has no OpenSSL TLS backend: this machine cannot reach any other computer.\n";
         return 1;

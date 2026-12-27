@@ -67,8 +67,6 @@ signals:
     void finished(int code);
 
 private:
-    void drew();
-
     /// The deadline, until the first frame.
     QTimer timer_;
     QTimer settling_;
