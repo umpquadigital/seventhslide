@@ -50,12 +50,6 @@ struct LineFormat {
 /// Most a line format's lengths take, percent of the font size.
 inline constexpr int k_max_line_format_pct = 2000;
 
-/// ``format`` as the ``p`` tag's value ("align:center,before:50"); empty for
-/// none.
-[[nodiscard]] std::string format_line_format(const LineFormat& format);
-/// A ``p`` tag's value back; nullopt when any of it is not one.
-[[nodiscard]] std::optional<LineFormat> parse_line_format(std::string_view value);
-
 struct TextStyle {
     bool bold = false;
     bool italic = false;

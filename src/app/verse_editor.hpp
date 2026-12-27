@@ -11,6 +11,8 @@
 #include <QString>
 #include <QVariantList>
 
+#include <utility>
+
 class QTextDocument;
 
 namespace seventhslide::app {
@@ -41,7 +43,8 @@ void sanitize_verse_breaks(QTextDocument* doc, const QString& break_label);
 void delete_verse_break_at(QTextDocument* doc, int pos);
 /// Next insert position after a break block (creates a following block if needed).
 [[nodiscard]] int place_after_verse_break(QTextDocument* doc, int pos);
-void verse_break_selection(const QTextDocument* doc, int pos, int& start, int& end);
+/// The whole slide break ``pos`` is in; ``pos`` .. ``pos`` when it is in none.
+[[nodiscard]] std::pair<int, int> verse_break_selection(const QTextDocument* doc, int pos);
 [[nodiscard]] QString verse_chord_at(const QTextDocument* doc, int pos);
 /// `{chord, label, color, position, length, bare}` - map to pixels with
 /// TextEdit.positionToRectangle. ``label`` shows ♯/♭; ``bare`` is a chord with
