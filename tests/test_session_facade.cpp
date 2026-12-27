@@ -1197,15 +1197,12 @@ TEST_CASE("Profile commands refuse bad input and announce what changed", "[app][
         CHECK(id_of(QStringLiteral("Night")) == evening);
 
         changed.clear();
-        CHECK(profiles->duplicateProfile(-1, QString()) == refusal::profile_gone());
-        CHECK(profiles->duplicateProfile(evening + 1000, QString()) == refusal::profile_gone());
+        CHECK(profiles->duplicateProfile(-1) == refusal::profile_gone());
+        CHECK(profiles->duplicateProfile(evening + 1000) == refusal::profile_gone());
         CHECK(changed.count() == 0);
-        // A blank name copies the source's.
-        REQUIRE(profiles->duplicateProfile(evening, QStringLiteral("  ")).isEmpty());
+        REQUIRE(profiles->duplicateProfile(evening).isEmpty());
         CHECK(id_of(QStringLiteral("Night copy")) >= 0);
-        REQUIRE(profiles->duplicateProfile(evening, QStringLiteral("Late")).isEmpty());
-        CHECK(id_of(QStringLiteral("Late")) >= 0);
-        CHECK(changed.count() == 2);
+        CHECK(changed.count() == 1);
         CHECK(switched.count() == 0);
     }
 

@@ -38,7 +38,7 @@ public:
     Q_INVOKABLE [[nodiscard]] QString activateProfile(qint64 id);
     /// New profile keeping today's output defaults but no per-item overrides.
     Q_INVOKABLE [[nodiscard]] QString createProfile(const QString& name);
-    Q_INVOKABLE [[nodiscard]] QString duplicateProfile(qint64 id, const QString& name = QString());
+    Q_INVOKABLE [[nodiscard]] QString duplicateProfile(qint64 id);
     Q_INVOKABLE [[nodiscard]] QString renameProfile(qint64 id, const QString& name);
     /// Refuses the last profile; deleting the active one switches first.
     Q_INVOKABLE [[nodiscard]] QString deleteProfile(qint64 id);
