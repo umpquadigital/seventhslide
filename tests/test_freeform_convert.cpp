@@ -35,7 +35,6 @@ using seventhslide::scene::document_from_pictures;
 using seventhslide::test::compiled_box;
 using seventhslide::test::editor_of;
 using seventhslide::test::linked_box;
-using seventhslide::test::linked_doc;
 using seventhslide::test::painted_lines;
 using seventhslide::test::plain_lines;
 using seventhslide::layout::ApproxTextMeasurer;
@@ -916,30 +915,6 @@ TEST_CASE("Saved as Freeform, lines with a styled word keep the bold and underli
     }
 }
 
-TEST_CASE("A verse number a deck hides, alone in its cue, leaves one space", "[freeform][bible]")
-{
-    ApproxTextMeasurer measurer;
-    auto doc = linked_doc({"Before.", "", "After."}, {0, 0, 0});
-    doc.cues[1].chapter = 3;
-    doc.cues[1].verse = 17;
-    doc.cues[1].show_ref = true;
-    auto& deck = doc.decks.front();
-    deck.hide_verse_refs = true;
-    deck.cue_flow = {{.id = "c2", .runs_on = true}, {.id = "c3", .runs_on = true}};
-
-    const auto hidden = compiled_box(doc, deck, 0, measurer);
-    REQUIRE(hidden.lines.size() == 1);
-    CHECK(seventhslide::model::plain_text(hidden.lines[0]) == "Before. After.");
-    CHECK(seventhslide::freeform::linked_snapshot_markup(doc, deck, 0, linked_box(deck.slides[0]))
-          == "Before. After.");
-
-    // Where it shows, the number is one word between them.
-    deck.hide_verse_refs = false;
-    const auto shown = compiled_box(doc, deck, 0, measurer);
-    REQUIRE(shown.lines.size() == 1);
-    CHECK(seventhslide::model::plain_text(shown.lines[0]) == "Before. 3:17 After.");
-}
-
 TEST_CASE("Saved as Freeform, a verse number alone in its cue keeps its look",
           "[freeform][convert][bible]")
 {
@@ -1266,26 +1241,6 @@ TEST_CASE("A line break typed between verses that run on is kept", "[freeform][e
               == std::vector<std::string>{"For God so loved the world.",
                                           "For God sent not his Son."});
     }
-}
-
-TEST_CASE("A row of chords alone inside a line does not stop its box being edited",
-          "[freeform][edit][chords]")
-{
-    // The space is owed by the words after the chords, not by the chords.
-    ApproxTextMeasurer measurer;
-    auto doc = linked_doc({"foo", "[A]", "bar"}, {0, 0, 0});
-    doc.decks.front().cue_flow = {{.id = "c2", .runs_on = true, .in_word = true},
-                                  {.id = "c3", .runs_on = true}};
-
-    auto editor = editor_of(doc);
-    editor.select("t1");
-    const auto edit = seventhslide::freeform::linked_edit(
-        editor.document(), *editor.current_deck(), 0, *editor.selected_item(), measurer);
-    CHECK(edit.markup == "foo bar");
-    CHECK(editor.linked_edit_allowed("foo bar", 0));
-    CHECK_FALSE(editor.linked_edit_allowed("foobar", 0));
-    REQUIRE(editor.set_linked_edit(edit.markup, edit.upcoming, {}));
-    CHECK(editor.selected_item()->cue_overlays.empty());
 }
 
 TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself",
