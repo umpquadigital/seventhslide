@@ -149,43 +149,29 @@ void append_inner_xml(pugi::xml_node node, std::string& out, const InlineRead& r
             }
             continue;
         }
+        const auto format =
+            name == "tag" ? read.formats.find(std::string_view(child.attribute("name").value()))
+                          : read.formats.end();
+        // Both stay empty for structure the lyrics cannot show (an image, a
+        // vendor tag), whose text is kept, and for formatting with nothing in it.
+        std::string open;
+        std::string close;
         if (read.chords_as_brackets && util::iequals(name, "chord")) {
             if (const auto chord = chord_name(child); !chord.empty()) {
-                out.push_back('[');
-                out += chord;
-                out.push_back(']');
+                open = "[" + chord + "]";
             }
-            append_inner_xml(child, out, read);
-            continue;
+        } else if (format != read.formats.end()) {
+            open = format->second.open;
+            close = format->second.close;
+        } else if (util::iequals(name, "br")) {
+            open = "\n";
+        } else if (is_markup_element(name) && child.first_child()) {
+            open = "<" + std::string(name) + ">";
+            close = "</" + std::string(name) + ">";
         }
-        if (name == "tag") {
-            const auto format = read.formats.find(std::string_view(child.attribute("name").value()));
-            if (format != read.formats.end()) {
-                out += format->second.open;
-                append_inner_xml(child, out, read);
-                out += format->second.close;
-                continue;
-            }
-        }
-        if (util::iequals(name, "br")) {
-            out.push_back('\n');
-            append_inner_xml(child, out, read);
-            continue;
-        }
-        if (!is_markup_element(name) || !child.first_child()) {
-            // Structure the lyrics cannot show (an image, a vendor tag):
-            // keep whatever text it wraps, drop the element. Formatting with
-            // nothing in it goes too.
-            append_inner_xml(child, out, read);
-            continue;
-        }
-        out.push_back('<');
-        out.append(name);
-        out.push_back('>');
+        out += open;
         append_inner_xml(child, out, read);
-        out += "</";
-        out.append(name);
-        out.push_back('>');
+        out += close;
     }
 }
 
@@ -327,21 +313,6 @@ void append_inner_xml(pugi::xml_node node, std::string& out, const InlineRead& r
         }
     }
     return std::string(vname);
-}
-
-void append_labeled_block(std::vector<std::string>& parts,
-                          const std::string& label,
-                          const std::string& block)
-{
-    const std::string header = "---[" + label + "]---\n";
-    if (!parts.empty() && parts.back().compare(0, header.size(), header) == 0) {
-        parts.back().push_back('\n');
-        parts.back().append(model::k_forced_split);
-        parts.back().push_back('\n');
-        parts.back().append(block);
-        return;
-    }
-    parts.push_back(header + block);
 }
 
 /// A language attribute: ``lang``, or ``xml:lang`` as some files have it.
@@ -514,29 +485,36 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
     song.title = pick_title(s, song_lang, also_known_as);
 
     const auto formats = tag_formats(s);
-    std::vector<std::string> lyrics_parts;
     std::vector<std::string> left_out;
     const auto verse_nodes = verses_in_one_language(find_all_local(s, "verse"), song_lang, left_out);
     std::vector<std::string> lyric_notes;
     if (!verse_nodes.empty()) {
+        std::vector<LabelledVerse> verses;
         for (auto v : verse_nodes) {
             const auto label = verse_label(v.attribute("name").value());
             std::vector<std::string> notes;
             auto block = build_block_text(v, formats, notes);
-            if (!block.empty()) {
-                append_labeled_block(lyrics_parts, label, block);
-            }
             for (auto& note : notes) {
                 lyric_notes.push_back(verse_display_name(label) + ": " + note);
             }
+            if (block.empty()) {
+                continue;
+            }
+            if (!verses.empty() && verses.back().label == label) {
+                verses.back().content += "\n" + std::string(model::k_forced_split) + "\n" + block;
+            } else {
+                verses.push_back({label, std::move(block)});
+            }
         }
+        song.lyrics = util::trim(join_labelled_verses(verses));
     } else {
         const InlineRead read{formats};
+        std::vector<std::string> parts;
         for (auto ln : find_all_local(s, "lines")) {
-            lyrics_parts.push_back(clean_inner_xml(inner_xml_of(ln, read)));
+            parts.push_back(clean_inner_xml(inner_xml_of(ln, read)));
         }
+        song.lyrics = util::join(parts, "\n\n");
     }
-    song.lyrics = util::join(lyrics_parts, "\n\n");
     if (!left_out.empty()) {
         warnings.push_back("Dropped languages: " + util::to_upper(util::join(left_out, ", ")));
     }
