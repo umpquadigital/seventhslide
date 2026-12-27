@@ -56,10 +56,8 @@ constexpr double k_cap = 3840.0 * 2160.0;
            && r.y + r.height <= h;
 }
 
-/// About where on the canvas column ``i`` of a destination drawn by ``f``
-/// shows ``region`` from: the region spread evenly over the target. Within a
-/// pixel or two of where it is, as rounding the composite and the source
-/// leaves it.
+/// The canvas x that column ``i`` of a destination drawn by ``f`` shows, within
+/// a pixel or two: the composite and the source are rounded.
 [[nodiscard]] double canvas_x(const ViewFit& f, const CanvasRegion& region, int i)
 {
     const double from = region.left * f.canvas_width;

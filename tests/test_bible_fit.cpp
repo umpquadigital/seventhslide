@@ -1,11 +1,3 @@
-// Bible verse text must fit the box its theme defines.
-//
-// The fit pass (layout::bible_layout) and the paint pass (scene_builder ->
-// text_painter) measure independently; when they disagree the painter clips the
-// verse mid-glyph, because ``paint_text_content`` clips to the box rect. These
-// tests pin the invariant end to end: every visual row the scene builder emits
-// fits inside ``bible_text_box_*``.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "scene_test_helpers.hpp"
@@ -121,9 +113,6 @@ TEST_CASE("bible chunks fit every output, not just the one with fewest lines", "
 
 TEST_CASE("bible verse fits when the theme's citation font is larger than the body", "[layout][bible][fit]")
 {
-    // Paint draws the leading ``ch:v`` as its own span plus a right margin. When
-    // that is wider than the plain prefix the fit pass measured, the first row
-    // needs the extra width budgeted or it runs past the box edge.
     require_every_slide_fits(build_psalm({output_with(passage_look(700, 300, numbers_at(80)))}));
 }
 

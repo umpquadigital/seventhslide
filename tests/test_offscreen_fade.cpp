@@ -1,9 +1,3 @@
-// Transitions on offscreen destinations (NDI, virtual camera, Blackmagic).
-//
-// These live on the OffscreenSink base class rather than on any one transport,
-// because the fade is shared: fixing it for NDI fixes it for all three, and a
-// test pinned to NdiSink would need a runtime that CI does not have.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "pixel_compare.hpp"

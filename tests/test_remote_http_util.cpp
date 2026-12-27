@@ -1,9 +1,3 @@
-// Shared HTTP helpers behind the web remote.
-//
-// ``is_private_address`` is the only thing standing between the remote and the
-// open internet, so it is pinned here as a table rather than left to the
-// end-to-end server test, which can only ever reach it from loopback.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/link/link.hpp>
@@ -79,8 +73,7 @@ TEST_CASE("http::is_private_address admits exactly the LAN ranges", "[remote][ht
 TEST_CASE("http::is_private_address fails closed on unusable addresses", "[remote][http]")
 {
     // A wildcard or a null address (what one that does not parse becomes) is no
-    // evidence of a LAN client, so the gate must refuse rather than wave it
-    // through.
+    // evidence of a LAN client.
     REQUIRE_FALSE(http::is_private_address(QHostAddress()));
     REQUIRE_FALSE(http::is_private_address(QHostAddress(QHostAddress::Any)));
     REQUIRE_FALSE(http::is_private_address(QHostAddress(QHostAddress::AnyIPv4)));

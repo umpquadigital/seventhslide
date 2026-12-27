@@ -1,8 +1,3 @@
-// What the operator does to an output's picture (blank and freeze, its own or
-// global) belongs to the output, whatever any stack is doing; a stack's blank
-// and freeze belong to the stack. Many of these play content on a second
-// stack after the operator acted, where the two kinds could come apart.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "session_stacks.hpp"

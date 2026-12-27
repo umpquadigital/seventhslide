@@ -1,8 +1,3 @@
-// The one set of tolerant JSON readers, shared by model, theme, scene and the
-// painters: wrong types, non-objects, and whether a float rounds or truncates.
-// And JSON another program or computer wrote, parsed only when it nests no
-// deeper than a bound (parse.hpp).
-
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/json/parse.hpp>

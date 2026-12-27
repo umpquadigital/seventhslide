@@ -849,10 +849,7 @@ struct SinkHeard {
     std::uint64_t underruns_on_waking = 0;  ///< when it pushed again
 };
 
-/// Four seconds on a hand-run clock (in frames at 48 kHz): a sender pushes
-/// ``stop.push_frames`` every as many frames, a sink pulls
-/// ``stop.pull_frames`` every as many, and the sender stops as ``stop`` says
-/// two seconds in.
+/// Four seconds of a sender and a sink, on a hand-run clock in frames (48 kHz).
 SinkHeard run_stopped_sender(audio::DriftBuffer& buffer, const SenderStop& stop)
 {
     constexpr double k_hz = 437.0;
@@ -930,11 +927,6 @@ float largest_step(const std::vector<float>& sound, const std::vector<float>& in
 TEST_CASE("DriftBuffer drops the backlog a late engine leaves, once it plays again",
           "[audio][drift]")
 {
-    // The engine's timer wakes 60 to 100 ms late. The sink pulls on, runs dry
-    // and plays silence; then the timer catches up, pushing what it missed
-    // back to back. Kept, that would play as late from then on, read away at
-    // 0.5% over many seconds. The sink's next pull may fall within the
-    // catch-up, so part of it lands after the sound has started again.
     const double max_sine_step = 0.5 * 2.0 * std::numbers::pi * 437.0 / audio::k_sample_rate;
     int cases = 0;
     int ran_dry = 0;

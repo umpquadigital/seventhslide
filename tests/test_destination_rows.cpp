@@ -1,7 +1,3 @@
-// The output dialog's destination rows (destination_rows.hpp): how the
-// "add destination" menu shows each kind, how a stream's encoder is named,
-// and the channels and layout of a sound on a device of its own.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "destination_rows.hpp"

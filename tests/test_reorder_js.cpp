@@ -1,8 +1,3 @@
-// Drag-to-reorder arithmetic (src/ui/js/Reorder.js): where a pointer drops a
-// row, and where the row lands; and how far a drag scrolls its list
-// (src/ui/js/MultiSelect.js). Run through a real QML engine the way the lists
-// load it.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "js_probe.hpp"
