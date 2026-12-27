@@ -217,11 +217,11 @@ struct SrtStreamer::Impl {
     /// Returns as soon as the stream is stopped, the encoders still being
     /// tried.
     void find_encoders();
-    /// One connection, from opening it to losing it. Returns why it ended
-    /// (empty when stopped, or when it failed for good: see ``failed``).
+    /// One connection, from opening it to losing it. Returns why it ended,
+    /// which nobody reads once stopped or ``failed``.
     std::string session();
     /// The connection, open (a listener's once a receiver has come), or null
-    /// with ``why`` saying why (empty when stopped).
+    /// with ``why`` saying why.
     AVIOContext* open_connection(std::string& why);
     /// The first of ``encoders`` that opens at ``bitrate``, and the sound
     /// encoder. False when either cannot, which no retry mends: ``failed``
@@ -252,9 +252,7 @@ void SrtStreamer::Impl::run()
             s.state = StreamState::Retrying;
             s.error = why;
         });
-        if (sleep_until(Clock::now() + std::chrono::milliseconds(timing.retry_after_ms))) {
-            break;
-        }
+        sleep_until(Clock::now() + std::chrono::milliseconds(timing.retry_after_ms));
     }
     if (!failed) {
         update([](StreamStatus& s) {
@@ -317,10 +315,7 @@ std::string SrtStreamer::Impl::session()
     AVStream* video_stream = mux != nullptr ? avformat_new_stream(mux, nullptr) : nullptr;
     AVStream* sound_stream = mux != nullptr ? avformat_new_stream(mux, nullptr) : nullptr;
     const auto close_all = [&] {
-        if (mux != nullptr) {
-            mux->pb = nullptr;
-            avformat_free_context(mux);
-        }
+        avformat_free_context(mux);
         avio_closep(&io);
     };
     if (video_stream == nullptr || sound_stream == nullptr) {
@@ -402,13 +397,10 @@ AVIOContext* SrtStreamer::Impl::open_connection(std::string& why)
     const int ret = avio_open2(&io, url.c_str(), AVIO_FLAG_WRITE, &interrupt, &options);
     av_dict_free(&options);
     if (ret < 0) {
-        why.clear();
-        if (!stopping) {
-            why = listener_mode ? "Could not wait for a receiver on port "
-                                      + std::to_string(settings.port) + ": " + audio::av_error_text(ret)
-                                : "Could not reach " + address_text(settings) + ": "
-                                      + audio::av_error_text(ret);
-        }
+        why = listener_mode ? "Could not wait for a receiver on port "
+                                  + std::to_string(settings.port) + ": " + audio::av_error_text(ret)
+                            : "Could not reach " + address_text(settings) + ": "
+                                  + audio::av_error_text(ret);
         return nullptr;
     }
     return io;

@@ -19,11 +19,6 @@ namespace {
 /// says its sound starts minutes in is more likely wrong).
 constexpr long k_max_lead_frames = 10L * k_sample_rate;
 
-double seconds(AVRational r)
-{
-    return r.den != 0 ? av_q2d(r) : 0.0;
-}
-
 } // namespace
 
 AudioDecoder::AudioDecoder(const std::atomic<bool>& interrupt)
@@ -78,7 +73,7 @@ bool AudioDecoder::open(const std::string& path)
     if (avcodec_open2(codec.get(), decoder, nullptr) < 0) {
         return false;
     }
-    time_base_ = seconds(st->time_base);
+    time_base_ = av_q2d(st->time_base);
     // Time counts from the start of the file, as mpv counts a video's: a
     // sound track that starts after the picture begins that far in.
     if (format->start_time != AV_NOPTS_VALUE) {
@@ -189,22 +184,16 @@ AudioDecoder::Status AudioDecoder::decode(std::vector<float>& out)
 
 bool AudioDecoder::seek(double position_sec)
 {
-    position_sec = std::max(0.0, position_sec);
-    bool ok = false;
-    if (format_ != nullptr && time_base_ > 0.0) {
-        const auto ts = static_cast<std::int64_t>(std::llround((position_sec + start_sec_) / time_base_));
-        ok = avformat_seek_file(format_.get(), stream_, INT64_MIN, ts, ts, 0) >= 0;
-    }
-    if (!ok) {
-        // A file that cannot seek, or did not open again at the last seek,
-        // starts again and decodes up to the target.
-        if (!open(path_)) {
-            return false;
-        }
-    } else {
+    const auto ts = static_cast<std::int64_t>(std::llround((position_sec + start_sec_) / time_base_));
+    // A file that cannot seek, or did not open again at the last seek, starts
+    // again and decodes up to the target.
+    if (format_ != nullptr
+        && avformat_seek_file(format_.get(), stream_, INT64_MIN, ts, ts, 0) >= 0) {
         avcodec_flush_buffers(codec_.get());
         resampler_ = {};
         draining_ = false;
+    } else if (!open(path_)) {
+        return false;
     }
     placing_ = true;
     place_at_sec_ = position_sec;

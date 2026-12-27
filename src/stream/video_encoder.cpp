@@ -240,32 +240,16 @@ bool VideoEncoder::drain(const PacketSink& out)
             size_checked_ = true;
             check_size(packet_.get());
         }
-        if (crop_ == nullptr) {
-            const bool keep = out(packet_.get());
-            av_packet_unref(packet_.get());
-            if (!keep) {
-                return false;
-            }
-            continue;
-        }
-        // Through the crop: one packet in, one out.
-        if (av_bsf_send_packet(crop_.get(), packet_.get()) < 0) {
-            av_packet_unref(packet_.get());
+        // Through the crop, where there is one: one packet in, one out.
+        if (crop_ != nullptr
+            && (av_bsf_send_packet(crop_.get(), packet_.get()) < 0
+                || av_bsf_receive_packet(crop_.get(), packet_.get()) < 0)) {
             return false;
         }
-        for (;;) {
-            const int got = av_bsf_receive_packet(crop_.get(), cropped_.get());
-            if (got == AVERROR(EAGAIN)) {
-                break;
-            }
-            if (got < 0) {
-                return false;
-            }
-            const bool keep = out(cropped_.get());
-            av_packet_unref(cropped_.get());
-            if (!keep) {
-                return false;
-            }
+        const bool keep = out(packet_.get());
+        av_packet_unref(packet_.get());
+        if (!keep) {
+            return false;
         }
     }
 }
@@ -298,10 +282,7 @@ void VideoEncoder::check_size(const AVPacket* first)
     if (av_bsf_init(crop.get()) < 0) {
         return;
     }
-    cropped_.reset(av_packet_alloc());
-    if (cropped_ != nullptr) {
-        crop_ = std::move(crop);
-    }
+    crop_ = std::move(crop);
 }
 
 }  // namespace seventhslide::stream
