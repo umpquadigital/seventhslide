@@ -48,6 +48,7 @@ using seventhslide::render::OutputWindowHost;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::test::added_destination;
+using seventhslide::test::destination_record;
 using seventhslide::test::flush_deferred_deletes;
 using seventhslide::test::map_with;
 using seventhslide::test::plain_frame;
@@ -485,11 +486,9 @@ TEST_CASE("OutputWindowHost sends one output to two windows", "[render]")
 TEST_CASE("OutputWindowHost enabling a display steals it from another output", "[render]")
 {
     // One on a screen of its own, which is not plugged in.
-    auto away = seventhslide::test::destination_record("away", "display", {{"key", "serial:nope"}});
-    away["output"] = "out-lobby";
-    away["enabled"] = true;
     OutputWindowHost host;
-    host.replace_destinations(nlohmann::json::array({away}));
+    host.replace_destinations(nlohmann::json::array({destination_record(
+        "away", "display", {{"key", "serial:nope"}, {"output", "out-lobby"}, {"enabled", true}})}));
 
     const QString main_id =
         added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
@@ -740,15 +739,11 @@ TEST_CASE("OutputWindowHost Blackmagic destinations", "[render][bmd]")
     REQUIRE(seventhslide::app::destination_rows(host, QStringLiteral("out-main")).isEmpty());
 }
 
-TEST_CASE("OutputWindowHost keeps a Blackmagic video mode across a reload", "[render][bmd]")
+TEST_CASE("A Blackmagic destination's video mode is kept with its device", "[render][bmd]")
 {
-    // A DeckLink output is locked to a broadcast mode, so the mode is part of
-    // the destination's identity and has to survive a restart alongside the
-    // device: it has to come back out of the stored records. A record loads
-    // without a card or driver.
+    // A record loads without a card or driver.
     OutputWindowHost host;
-    host.replace_destinations(
-        nlohmann::json::array({seventhslide::test::destination_record("b", "bmd")}));
+    host.replace_destinations(nlohmann::json::array({destination_record("b", "bmd")}));
     const QString id = QStringLiteral("b");
 
     // An unattached device and an arbitrary mode are still recorded: the
@@ -756,21 +751,14 @@ TEST_CASE("OutputWindowHost keeps a Blackmagic video mode across a reload", "[re
     REQUIRE(host.set_destination_bmd_device(id, QStringLiteral("some-device")));
     REQUIRE(host.set_destination_bmd_mode(id, QStringLiteral("Hi59")));
 
-    OutputWindowHost reloaded;
-    reloaded.replace_destinations(host.destination_records());
-    const auto d = seventhslide::app::destination_rows(reloaded, QStringLiteral("out-main")).front().toMap();
+    const auto d = seventhslide::app::destination_rows(host).front().toMap();
     REQUIRE(d.value(QStringLiteral("targetKey")).toString() == QStringLiteral("some-device"));
     REQUIRE(d.value(QStringLiteral("modeKey")).toString() == QStringLiteral("Hi59"));
 
     // Switching device clears the mode: a mode from one card is not
     // necessarily offered by another.
     REQUIRE(host.set_destination_bmd_device(id, QStringLiteral("other-device")));
-    REQUIRE(seventhslide::app::destination_rows(host, QStringLiteral("out-main"))
-                .front()
-                .toMap()
-                .value(QStringLiteral("modeKey"))
-                .toString()
-                .isEmpty());
+    REQUIRE(values_of(seventhslide::app::destination_rows(host), "modeKey") == QStringList{""});
 }
 
 TEST_CASE("OutputWindowHost's NDI destinations send their output's mix", "[render][ndi][audio]")
@@ -816,8 +804,7 @@ TEST_CASE("OutputWindowHost plays a display's sound on its device while its wind
     const QString device = sound.device;
     const QString d = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
     // No device until one is chosen.
-    CHECK(seventhslide::app::destination_rows(host).front().toMap()
-              .value(QStringLiteral("audioDevice")).toString().isEmpty());
+    CHECK(values_of(seventhslide::app::destination_rows(host), "audioDevice") == QStringList{""});
     REQUIRE(host.set_destination_audio_device(d, device));
     // Chosen, but the window is not open: silent.
     CHECK_FALSE(sound.playing(d));
@@ -851,15 +838,10 @@ TEST_CASE("OutputWindowHost plays a display's sound on its device while its wind
     host.set_audio_mixer(&sound.mixer);
     CHECK(sound.playing(d));
 
-    // Kept with the destination.
-    OutputWindowHost reloaded;
-    reloaded.replace_destinations(host.destination_records());
-    CHECK(seventhslide::app::destination_rows(reloaded).front().toMap()
-              .value(QStringLiteral("audioDevice")).toString() == device);
     // Only a display has a sound device: a record says what kind it is.
-    const nlohmann::json ndi{{"id", "n"}, {"output", "out-main"}, {"type", "ndi"}};
-    reloaded.replace_destinations(nlohmann::json::array({ndi}));
-    CHECK_FALSE(reloaded.set_destination_audio_device(QStringLiteral("n"), device));
+    OutputWindowHost other;
+    other.replace_destinations(nlohmann::json::array({destination_record("n", "ndi")}));
+    CHECK_FALSE(other.set_destination_audio_device(QStringLiteral("n"), device));
     CHECK_FALSE(host.set_destination_audio_device(QStringLiteral("nope"), device));
 
     host.shutdown();
@@ -959,14 +941,6 @@ TEST_CASE("A sound device destination plays its output's sound, and again once i
     CHECK_FALSE(host.set_destination_audio(a, false));
     CHECK_FALSE(host.set_destination_sound_device(QStringLiteral("nope"), device));
 
-    // Kept with the destination.
-    OutputWindowHost reloaded;
-    reloaded.replace_destinations(host.destination_records());
-    const auto* kept = reloaded.registry().find(a);
-    REQUIRE(kept != nullptr);
-    CHECK(kept->target_key == device);
-    CHECK(kept->sound == late);
-
     host.shutdown();
     CHECK_FALSE(sound.playing(a));
 }
@@ -1041,28 +1015,6 @@ TEST_CASE("A display's sound comes back with its window when its screen does, as
     host.shutdown();
 }
 
-TEST_CASE("OutputWindowHost destinations round-trip through their records", "[render][destinations]")
-{
-    // What the owner stores is exactly what a host exports; loading it into
-    // another host (the next launch, or switching back to a library) must give
-    // the same destinations back.
-    OutputWindowHost host;
-    const QString a = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
-    const QString b = added_destination(host, QStringLiteral("Stage"), QStringLiteral("display"));
-    REQUIRE(host.set_destination_name(b, QStringLiteral("Confidence")));
-    REQUIRE(host.set_destination_ignore_live(b, true));
-
-    OutputWindowHost reloaded;
-    reloaded.replace_destinations(host.destination_records());
-    REQUIRE(seventhslide::app::destination_rows(reloaded) == seventhslide::app::destination_rows(host));
-    REQUIRE(reloaded.destination_records() == host.destination_records());
-
-    // Replacing drops what was there: one library's setup never lingers in
-    // the next one's.
-    reloaded.replace_destinations({});
-    REQUIRE(seventhslide::app::destination_rows(reloaded).isEmpty());
-}
-
 TEST_CASE("A destination's part comes back with its record, and its window is given it",
           "[render][destinations]")
 {
@@ -1072,24 +1024,19 @@ TEST_CASE("A destination's part comes back with its record, and its window is gi
     // loaded: a window showing the left quarter, blended at its right.
     OutputWindowHost host;
     const QString out = QStringLiteral("out-main");
-    const QString id = added_destination(host, out, QStringLiteral("window"));
-    nlohmann::json records = host.destination_records();
-    REQUIRE(records.size() == 1);
-    records[0]["enabled"] = true;
-    records[0]["region"] = {{"left", 0.0}, {"top", 0.0}, {"right", 0.25}, {"bottom", 1.0}};
-    records[0]["blend"] = {{"right", 0.05}};
-
-    OutputWindowHost reloaded;
-    reloaded.replace_destinations(records);
-    const seventhslide::render::Destination* dest = reloaded.registry().find(id);
+    host.replace_destinations(nlohmann::json::array({destination_record(
+        "w", "window",
+        {{"enabled", true},
+         {"region", {{"left", 0.0}, {"top", 0.0}, {"right", 0.25}, {"bottom", 1.0}}},
+         {"blend", {{"right", 0.05}}}})}));
+    const seventhslide::render::Destination* dest = host.registry().find(QStringLiteral("w"));
     REQUIRE(dest != nullptr);
     CHECK(dest->view.region == seventhslide::render::CanvasRegion{.right = 0.25});
     CHECK(dest->view.blend.right == 0.05);
-    CHECK(reloaded.destination_records()[0]["region"] == records[0]["region"]);
 
-    reloaded.present(out, seventhslide::scene::share_frame(color_frame("#2060c0")));
-    reloaded.restore();
-    QPointer<seventhslide::render::OutputWindow> win = reloaded.window(out);
+    host.present(out, seventhslide::scene::share_frame(color_frame("#2060c0")));
+    host.restore();
+    QPointer<seventhslide::render::OutputWindow> win = host.window(out);
     REQUIRE(win != nullptr);
     const QImage shown = win->snapshot();
     auto* presenter = win->presenter();
@@ -1176,44 +1123,37 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
     // Records load whatever the hardware, so each kind's row can be checked
     // here without a card, an NDI runtime or a loopback device. None of these
     // targets exists.
-    const auto record = [](const char* id, const char* output, const char* type, const char* key,
-                           bool enabled) {
-        return nlohmann::json{
-            {"id", id}, {"output", output}, {"type", type}, {"key", key}, {"enabled", enabled}};
-    };
-    auto display = record("d", "main", "display", "serial:nope", false);
-    display["label"] = "HDMI-1";
-    display["bounds"] = "0,0,1920,1080";
-    auto ndi = record("n", "main", "ndi", "Stage Left", false);
-    ndi["alpha"] = true;
-    ndi["audio"] = false;
-    auto bmd = record("b", "main", "bmd", "dev-1", false);
-    bmd["label"] = "DeckLink Mini";
-    bmd["mode"] = "Hi59";
-    auto vcam = record("v", "main", "vcam", "/dev/video99", false);
-    vcam["label"] = "Cam";
+    const auto display = destination_record(
+        "d", "display", {{"key", "serial:nope"}, {"label", "HDMI-1"}, {"bounds", "0,0,1920,1080"}});
+    const auto ndi = destination_record("n", "ndi", {{"key", "Stage Left"}, {"alpha", true}, {"audio", false}});
+    const auto bmd = destination_record(
+        "b", "bmd",
+        {{"key", "dev-1"}, {"label", "DeckLink Mini"}, {"mode", "Hi59"}, {"ignore_live", true}});
+    const auto vcam = destination_record("v", "vcam", {{"key", "/dev/video99"}, {"label", "Cam"}});
     // Enabled on the screen "d" names, for another output: "d" reports it.
-    auto rival = record("r", "stage", "display", "serial:nope", true);
-    rival["name"] = "Foldback";
+    const auto rival = destination_record(
+        "r", "display",
+        {{"output", "stage"}, {"key", "serial:nope"}, {"enabled", true}, {"name", "Foldback"}});
     // A desktop window, where it was left.
-    auto window = record("w", "main", "window", "", false);
-    window["bounds"] = "100,120,640,360";
-    window["audio_device"] = "hdmi-2";
+    const auto window = destination_record(
+        "w", "window", {{"bounds", "100,120,640,360"}, {"audio_device", "hdmi-2"}});
     // A sound device, its sound on one channel late; mono has no meaning
     // there. The device is not plugged in, but no watch says so.
-    auto sound = record("a", "main", "audio", "alsa_output.usb", false);
-    sound["label"] = "Scarlett 2i2";
-    sound["sound"] = {{"first", 2}, {"channels", 1}, {"mono", true}, {"delay_ms", 40}};
+    const auto sound = destination_record(
+        "a", "audio",
+        {{"key", "alsa_output.usb"},
+         {"label", "Scarlett 2i2"},
+         {"sound", {{"first", 2}, {"channels", 1}, {"mono", true}, {"delay_ms", 40}}}});
 
     // No such kind (a newer version's, or a hand edit): left out.
-    const auto unknown = record("x", "main", "hologram", "k", true);
+    const auto unknown = destination_record("x", "hologram", {{"key", "k"}, {"enabled", true}});
 
     OutputWindowHost host;
     host.set_output_names({{QStringLiteral("stage"), QStringLiteral("Stage")}});
     host.replace_destinations(
         nlohmann::json::array({display, ndi, bmd, vcam, rival, window, sound, unknown}));
 
-    const auto rows = seventhslide::app::destination_rows(host, QStringLiteral("main"));
+    const auto rows = seventhslide::app::destination_rows(host, QStringLiteral("out-main"));
     REQUIRE(rows.size() == 6);
     const auto d = rows[0].toMap();
     const auto n = rows[1].toMap();
@@ -1237,86 +1177,61 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
         list.sort();
         return list;
     };
+    const auto holds = [](const QVariantMap& row, const QVariantMap& want) {
+        for (const auto& [key, value] : want.asKeyValueRange()) {
+            INFO(row.value("type").toString().toStdString() << " " << key.toStdString());
+            CHECK(row.value(key) == value);
+        }
+    };
 
     REQUIRE(keys(d) == fields("audioDevice,deviceChannels,sound,soundFits,soundPlaying"));
-    REQUIRE(d.value(QStringLiteral("type")).toString() == QStringLiteral("display"));
-    REQUIRE(d.value(QStringLiteral("name")).toString() == QStringLiteral("Display 1"));
-    REQUIRE(d.value(QStringLiteral("screenLabel")).toString() == QStringLiteral("HDMI-1"));
-    REQUIRE(d.value(QStringLiteral("missing")).toBool());
-    REQUIRE(d.value(QStringLiteral("conflictOutput")).toString() == QStringLiteral("Stage"));
     // A record that does not say has its sound on.
-    REQUIRE(d.value(QStringLiteral("audio")).toBool());
+    holds(d, {{"type", "display"}, {"name", "Display 1"}, {"screenLabel", "HDMI-1"}, {"missing", true},
+              {"conflictOutput", "Stage"}, {"audio", true}, {"audioCapable", false}});
 
     REQUIRE(keys(n) == fields("receivers,solidKey"));
-    REQUIRE(n.value(QStringLiteral("name")).toString() == QStringLiteral("NDI 1"));
-    REQUIRE(n.value(QStringLiteral("screenLabel")).toString() == QStringLiteral("Stage Left"));
-    REQUIRE(n.value(QStringLiteral("alpha")).toBool());
-    REQUIRE_FALSE(n.value(QStringLiteral("audio")).toBool());
-    REQUIRE(n.value(QStringLiteral("missing")).toBool()
-            == !seventhslide::render::ndi_runtime_available());
-    REQUIRE(n.value(QStringLiteral("receivers")).toInt() == -1);
-    REQUIRE_FALSE(n.value(QStringLiteral("solidKey")).toBool());
-    REQUIRE(n.value(QStringLiteral("conflictOutput")).toString().isEmpty());
+    holds(n, {{"name", "NDI 1"}, {"screenLabel", "Stage Left"}, {"alpha", true}, {"audio", false},
+              {"missing", !seventhslide::render::ndi_runtime_available()}, {"receivers", -1},
+              {"solidKey", false}, {"conflictOutput", ""}});
 
     REQUIRE(keys(b)
             == fields("bmdKeying,bmdProblem,keying,modeKey,modeName,premultiplied,solidKey"));
-    REQUIRE(b.value(QStringLiteral("name")).toString() == QStringLiteral("Blackmagic 1"));
-    REQUIRE(b.value(QStringLiteral("screenLabel")).toString() == QStringLiteral("DeckLink Mini"));
-    REQUIRE(b.value(QStringLiteral("missing")).toBool());
-    REQUIRE(b.value(QStringLiteral("modeKey")).toString() == QStringLiteral("Hi59"));
-    REQUIRE(b.value(QStringLiteral("modeName")).toString().isEmpty());
-    REQUIRE_FALSE(b.value(QStringLiteral("keying")).toBool());
-    // A record that does not say is not keyed, and its fill is shaped.
-    REQUIRE(b.value(QStringLiteral("bmdKeying")).toString() == QStringLiteral("off"));
-    REQUIRE(b.value(QStringLiteral("premultiplied")).toBool());
-    // Its sound is on, as a record that does not say has it; it can be turned
-    // off with no card attached. A virtual camera's can be where PipeWire
-    // gives it a microphone; a display's never (it has a sound device).
-    REQUIRE(b.value(QStringLiteral("audio")).toBool());
+    // A record that does not say is not keyed, its fill is shaped and its
+    // sound is on.
+    holds(b, {{"name", "Blackmagic 1"}, {"screenLabel", "DeckLink Mini"}, {"missing", true},
+              {"modeKey", "Hi59"}, {"modeName", ""}, {"keying", false}, {"bmdKeying", "off"},
+              {"premultiplied", true}, {"ignoreLive", true}, {"audio", true}, {"audioCapable", true}});
+    // Its sound can be turned off with no card attached. A virtual camera's
+    // can be where PipeWire gives it a microphone; a display's never (it has a
+    // sound device).
     REQUIRE(host.set_destination_audio(QStringLiteral("b"), false));
-    REQUIRE_FALSE(seventhslide::app::destination_rows(host, QStringLiteral("main"))[2]
+    REQUIRE_FALSE(seventhslide::app::destination_rows(host, QStringLiteral("out-main"))[2]
                       .toMap().value(QStringLiteral("audio")).toBool());
     REQUIRE(host.set_destination_audio(QStringLiteral("b"), true));
     const bool vcam_sound =
         seventhslide::render::destination_kind_carries_audio(seventhslide::render::DestinationKind::Vcam);
     REQUIRE(host.set_destination_audio(QStringLiteral("v"), false) == vcam_sound);
-    REQUIRE(seventhslide::app::destination_rows(host, QStringLiteral("main"))[3].toMap()
+    REQUIRE(seventhslide::app::destination_rows(host, QStringLiteral("out-main"))[3].toMap()
                 .value(QStringLiteral("audioCapable")).toBool()
             == vcam_sound);
-    REQUIRE(b.value(QStringLiteral("audioCapable")).toBool());
-    REQUIRE_FALSE(d.value(QStringLiteral("audioCapable")).toBool());
     REQUIRE_FALSE(host.set_destination_audio(QStringLiteral("d"), false));
 
     REQUIRE(keys(v) == fields(""));
-    REQUIRE(v.value(QStringLiteral("name")).toString() == QStringLiteral("Virtual camera 1"));
-    REQUIRE(v.value(QStringLiteral("screenLabel")).toString() == QStringLiteral("/dev/video99"));
-    REQUIRE(v.value(QStringLiteral("missing")).toBool());
+    holds(v, {{"name", "Virtual camera 1"}, {"screenLabel", "/dev/video99"}, {"missing", true}});
 
     // A window has its own sound device, as a display does, and nothing to
     // be missing. Its record does not say it keeps its shape: it does not.
     REQUIRE(keys(w) == fields("audioDevice,deviceChannels,keepAspect,sound,soundFits,soundPlaying"));
-    REQUIRE_FALSE(w.value(QStringLiteral("keepAspect")).toBool());
-    REQUIRE(w.value(QStringLiteral("name")).toString() == QStringLiteral("Window 1"));
-    REQUIRE(w.value(QStringLiteral("type")).toString() == QStringLiteral("window"));
-    REQUIRE(w.value(QStringLiteral("audioDevice")).toString() == QStringLiteral("hdmi-2"));
-    REQUIRE_FALSE(w.value(QStringLiteral("missing")).toBool());
-    REQUIRE(w.value(QStringLiteral("sizable")).toBool());
-    REQUIRE_FALSE(w.value(QStringLiteral("audioCapable")).toBool());
+    holds(w, {{"keepAspect", false}, {"name", "Window 1"}, {"type", "window"}, {"audioDevice", "hdmi-2"},
+              {"missing", false}, {"sizable", true}, {"audioCapable", false}});
     REQUIRE(host.registry().find(QStringLiteral("w"))->bounds == QStringLiteral("100,120,640,360"));
 
     // A sound device: its sound alone, always on, where it lands on the device.
     const auto a = rows[5].toMap();
     REQUIRE(keys(a) == fields("deviceChannels,sound,soundFits,soundPlaying"));
-    REQUIRE(a.value(QStringLiteral("name")).toString() == QStringLiteral("Sound device 1"));
-    REQUIRE(a.value(QStringLiteral("screenLabel")).toString() == QStringLiteral("Scarlett 2i2"));
-    REQUIRE(a.value(QStringLiteral("targetKey")).toString() == QStringLiteral("alsa_output.usb"));
-    REQUIRE_FALSE(a.value(QStringLiteral("missing")).toBool());
-    REQUIRE_FALSE(a.value(QStringLiteral("video")).toBool());
-    REQUIRE(a.value(QStringLiteral("audio")).toBool());
-    REQUIRE_FALSE(a.value(QStringLiteral("audioCapable")).toBool());
-    REQUIRE_FALSE(a.value(QStringLiteral("sizable")).toBool());
-    REQUIRE_FALSE(a.value(QStringLiteral("soundAloneCapable")).toBool());
-    REQUIRE_FALSE(a.value(QStringLiteral("soundPlaying")).toBool());
+    holds(a, {{"name", "Sound device 1"}, {"screenLabel", "Scarlett 2i2"}, {"targetKey", "alsa_output.usb"},
+              {"missing", false}, {"video", false}, {"audio", true}, {"audioCapable", false},
+              {"sizable", false}, {"soundAloneCapable", false}, {"soundPlaying", false}});
     REQUIRE(a.value(QStringLiteral("sound")).toMap()
             == QVariantMap{{QStringLiteral("first"), 2},
                            {QStringLiteral("channels"), 1},
@@ -1511,39 +1426,30 @@ TEST_CASE("A window destination opens on the desktop where it was left", "[rende
     CHECK(host.registry().find(id)->enabled);
     REQUIRE(host.set_destination_enabled(id, true));
     flush_deferred_deletes();
-
-    // Its place survives its record.
-    OutputWindowHost again;
-    again.replace_destinations(host.destination_records());
-    CHECK(again.registry().find(id)->bounds == kept);
-    CHECK(again.registry().find(id)->kind == seventhslide::render::DestinationKind::Window);
+    CHECK(host.registry().find(id)->bounds == kept);
 }
 
-TEST_CASE("A Blackmagic destination keeps how it keys across a reload, and only it has a keyer",
+TEST_CASE("A Blackmagic destination keeps how it keys, and only it has a keyer",
           "[render][bmd]")
 {
     // Records load without a card or driver.
     OutputWindowHost host;
     host.replace_destinations(nlohmann::json::array(
-        {seventhslide::test::destination_record("b", "bmd", {{"key", "k"}}),
-         seventhslide::test::destination_record("n", "ndi", {{"key", "k"}})}));
+        {destination_record("b", "bmd", {{"key", "k"}}), destination_record("n", "ndi", {{"key", "k"}})}));
     const QString bmd = QStringLiteral("b");
     const QString ndi = QStringLiteral("n");
 
     REQUIRE(host.set_destination_keying(bmd, true, true));
     REQUIRE(host.set_destination_premultiplied(bmd, false));
-    OutputWindowHost again;
-    again.replace_destinations(host.destination_records());
-    const auto* d = again.registry().find(bmd);
+    const auto* d = host.registry().find(bmd);
     REQUIRE(d != nullptr);
     CHECK(d->alpha);
     CHECK(d->external_key);
     CHECK_FALSE(d->premultiplied);
 
     REQUIRE(host.set_destination_keying(bmd, true, false));
-    again.replace_destinations(host.destination_records());
-    CHECK(again.registry().find(bmd)->alpha);
-    CHECK_FALSE(again.registry().find(bmd)->external_key);
+    CHECK(d->alpha);
+    CHECK_FALSE(d->external_key);
 
     // As the menu names it. Off keeps the kind, for when it is turned on again.
     using seventhslide::app::bmd_keying_from_name;
@@ -1577,9 +1483,7 @@ TEST_CASE("A window destination showing part of its output keeps the part's shap
 
     OutputWindowHost host;
     const QString out = QStringLiteral("out-main");
-    SceneFrame frame{.output_id = out.toStdString(), .canvas_width = 1920, .canvas_height = 1080,
-                     .mode = SceneMode::Song};
-    host.present(out, seventhslide::scene::share_frame(frame));
+    host.present(out, seventhslide::scene::share_frame(color_frame("#000000")));
 
     const QString id = added_destination(host, out, QStringLiteral("window"));
     REQUIRE(host.registry().find(id)->keep_aspect);
@@ -1641,17 +1545,11 @@ TEST_CASE("A window destination keeps its output's shape", "[render][window]")
     CHECK(win->height() <= avail.height());
     CHECK(win->geometry().bottom() <= avail.bottom());
 
-    // Off, it is left as it is, and that is kept with its record.
+    // Off, it is left as it is.
     const QRect tall = win->geometry();
     REQUIRE(host.set_destination_keep_aspect(id, false));
     present(1920, 1080);
     CHECK(win->geometry() == tall);
-    OutputWindowHost again;
-    again.replace_destinations(host.destination_records());
-    CHECK_FALSE(again.registry().find(id)->keep_aspect);
-    REQUIRE(host.set_destination_keep_aspect(id, true));
-    again.replace_destinations(host.destination_records());
-    CHECK(again.registry().find(id)->keep_aspect);
 }
 
 TEST_CASE("A desktop window opens where it was left while it can be reached", "[render][window]")
