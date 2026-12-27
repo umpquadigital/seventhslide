@@ -164,13 +164,6 @@ FocusScope {
         if (tab.visible && tab.listKeyPressed(event))
             event.accepted = true
     }
-    /// A marquee begins in the tab's empty space (ListMarqueeArea): a press
-    /// there ends a search edit and any drag out.
-    function marqueeStarting() {
-        tab.panel.clearFieldFocus()
-        tab.libDragging = false
-        tab.serviceHost.cancelLibAddDrag()
-    }
 
     // The search field's keys. Each returns whether the tab used the key.
     function searchKeyPressed(key) {
@@ -239,9 +232,11 @@ FocusScope {
     ListMarqueeArea {
         selection: tab.marqueeSelection
         bleed: Style.wellPad
+        // A press there ends any drag out.
         onStarting: {
             tab.forceActiveFocus()
-            tab.marqueeStarting()
+            tab.libDragging = false
+            tab.serviceHost.cancelLibAddDrag()
         }
     }
 
