@@ -52,7 +52,8 @@ public:
         std::string version;
         /// Why the version could not be read, from the tool's stderr.
         std::string error;
-        bool probing = false;
+        /// The job reading its version; 0 when none is.
+        qint64 probe = 0;
     };
 
     explicit ToolsController(platform::ToolSearch search, QObject* parent = nullptr);
@@ -93,8 +94,6 @@ private:
     /// Every tool, found or not, once ``refresh`` has run; empty before.
     std::vector<Tool> tools_;
     ToolJobs jobs_;
-    /// The version probes still out, so a refresh can drop them.
-    std::vector<qint64> probes_;
     /// Last: it reads the search above.
     YtdlpUpdater ytdlp_{*this};
 };
