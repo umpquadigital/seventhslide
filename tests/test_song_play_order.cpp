@@ -36,10 +36,10 @@ TEST_CASE("SongPlayOrder picks a chip by its kind", "[app][play-order]")
     CHECK(play.pick(3) == QStringLiteral("C1"));
     CHECK(play.picked() == 3);
     CHECK(play.pickedVerse() == QStringLiteral("C1"));
-    CHECK_FALSE(play.themeOpen());
+    CHECK_FALSE(play.showingThemes());
 
     // A theme change opens its map and the theme changes show.
-    QSignalSpy loaded(&play, &SongPlayOrder::themeLoaded);
+    QSignalSpy loaded(&play, &SongPlayOrder::themeChanged);
     CHECK(play.pick(2).isEmpty());
     CHECK(play.themeCode() == QStringLiteral("TH1"));
     CHECK(play.themePlace() == 2);
@@ -166,8 +166,9 @@ TEST_CASE("SongPlayOrder keeps a theme change's map until its last place goes", 
     // The last change goes: the verses show again.
     play.remove(1);
     CHECK(play.themeCode().isEmpty());
-    CHECK_FALSE(play.themeOpen());
     CHECK(play.themeChips().isEmpty());
+    play.insert(QStringLiteral("TH1"));
+    CHECK_FALSE(play.showingThemes());
 }
 
 TEST_CASE("SongPlayOrder adds a theme change with a map of its own", "[app][play-order]")
@@ -176,7 +177,7 @@ TEST_CASE("SongPlayOrder adds a theme change with a map of its own", "[app][play
     play.setChips(order("V1 TH1"));
     play.setMaps({{QStringLiteral("TH1"), map_of("out-a")}});
 
-    CHECK(play.appendTheme() == QStringLiteral("TH2"));
+    play.appendTheme();
     CHECK(play.chips() == order("V1 TH1 TH2"));
     CHECK(play.picked() == 2);
     CHECK(play.themeCode() == QStringLiteral("TH2"));
@@ -229,7 +230,7 @@ TEST_CASE("SongPlayOrder shows an arrangement from its first chip", "[app][play-
     REQUIRE(play.showingThemes());
 
     // The theme changes keep showing, the new first change open and picked.
-    play.load(QStringLiteral(" v1 c1 th2 "), {{QStringLiteral("th2"), map_of("out-b")}});
+    play.load(QStringLiteral(" v1 c1 th2 "), {{QStringLiteral("TH2"), map_of("out-b")}});
     CHECK(play.chips() == order("V1 C1 TH2"));
     CHECK(play.maps().contains(QStringLiteral("TH2")));
     CHECK(play.themeCode() == QStringLiteral("TH2"));
@@ -240,7 +241,8 @@ TEST_CASE("SongPlayOrder shows an arrangement from its first chip", "[app][play-
     play.load(QStringLiteral("c1 v1"), {});
     CHECK(play.picked() == 0);
     CHECK(play.themeCode().isEmpty());
-    CHECK_FALSE(play.themeOpen());
+    play.load(QStringLiteral("th1 v1"), {});
+    CHECK_FALSE(play.showingThemes());
     play.load(QString(), {});
     CHECK(play.picked() == -1);
 }

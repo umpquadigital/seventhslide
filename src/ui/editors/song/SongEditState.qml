@@ -27,7 +27,7 @@ QtObject {
     /// the one open is the map editor's.
     readonly property SongPlayOrder playOrder: SongPlayOrder {
         id: playOrder
-        onThemeLoaded: {
+        onThemeChanged: {
             if (state.themeMapEditor)
                 state.themeMapEditor.themeMap = Object.assign({}, playOrder.themeMap())
         }
@@ -247,7 +247,7 @@ QtObject {
     }
 
     function loadThemeMap(data) {
-        state.playOrder.themeOpen = false
+        state.playOrder.setThemeOpen(false)
         const unpacked = SongText.unpackThemeMap(data.themeMap || {}, state.orderChips.join(" "))
         state.arrangements = unpacked.arrangements
         state.activeArrangementId = unpacked.active

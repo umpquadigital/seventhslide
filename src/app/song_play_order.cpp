@@ -84,7 +84,6 @@ void SongPlayOrder::setThemeOpen(bool open)
         return;
     }
     theme_open_ = open;
-    emit themeOpenChanged();
     emit showingThemesChanged();
 }
 
@@ -112,7 +111,7 @@ void SongPlayOrder::append(const QString& code)
     setThemeOpen(false);
 }
 
-QString SongPlayOrder::appendTheme()
+void SongPlayOrder::appendTheme()
 {
     const auto code = SongText::next_theme_code(chips_);
     auto maps = maps_;
@@ -121,7 +120,6 @@ QString SongPlayOrder::appendTheme()
     append(code);
     pick_theme(code, static_cast<int>(chips_.size()) - 1);
     setThemeOpen(true);
-    return code;
 }
 
 QString SongPlayOrder::pick(int index)
@@ -130,14 +128,13 @@ QString SongPlayOrder::pick(int index)
         return {};
     }
     const auto code = chips_.at(index);
+    const bool theme = SongText::isThemeCode(code);
     setPicked(index);
-    if (SongText::isThemeCode(code)) {
+    if (theme) {
         pick_theme(code, index);
-        setThemeOpen(true);
-        return {};
     }
-    setThemeOpen(false);
-    return SongText::isTitleCode(code) ? QString() : code.toUpper();
+    setThemeOpen(theme);
+    return pickedVerse();
 }
 
 void SongPlayOrder::pickVerse(const QString& code)
@@ -177,16 +174,14 @@ void SongPlayOrder::remove(int index)
     if (theme_index_ > index) {
         set_theme_index(theme_index_ - 1);
     }
-    if (SongText::isThemeCode(code)) {
-        // Its map goes with its last place in the order: a change that still
-        // plays elsewhere keeps it.
-        if (!chips_.contains(code, Qt::CaseInsensitive)) {
-            auto maps = maps_;
-            maps.remove(code);
-            setMaps(maps);
-        }
+    // Its map goes with its last place in the order: a change that still
+    // plays elsewhere keeps it.
+    if (SongText::isThemeCode(code) && !chips_.contains(code, Qt::CaseInsensitive)) {
+        auto maps = maps_;
+        maps.remove(code);
+        setMaps(maps);
         if (theme_code_ == code) {
-            ensure_theme();
+            pick_theme(theme_codes().value(0), theme_index_);
         }
     }
     follow_theme();
@@ -213,30 +208,23 @@ void SongPlayOrder::move(int from, int insertBefore)
     }
 }
 
-void SongPlayOrder::pick_theme(const QString& code)
-{
-    theme_code_ = code.toUpper();
-    emit themeChanged();
-    emit themePlaceChanged();
-    emit themeLoaded();
-}
-
 void SongPlayOrder::pick_theme(const QString& code, int index)
 {
     theme_index_ = index;
-    pick_theme(code);
+    theme_code_ = code.toUpper();
+    emit themeChanged();
+    emit themePlaceChanged();
 }
 
 void SongPlayOrder::resetTheme()
 {
-    pick_theme({}, -1);
-    ensure_theme();
+    pick_theme(theme_codes().value(0), -1);
 }
 
 void SongPlayOrder::load(const QString& order, const QVariantMap& maps)
 {
-    setChips(SongText::orderTokens(order.trimmed()));
-    setMaps(SongText::chip_maps(maps));
+    setChips(SongText::orderTokens(order));
+    setMaps(maps);
     setPicked(chips_.isEmpty() ? -1 : 0);
     resetTheme();
     follow_theme();
@@ -271,16 +259,6 @@ void SongPlayOrder::set_theme_index(int index)
     }
     theme_index_ = index;
     emit themePlaceChanged();
-}
-
-void SongPlayOrder::ensure_theme()
-{
-    const auto codes = theme_codes();
-    if (codes.isEmpty()) {
-        pick_theme({}, -1);
-        return;
-    }
-    pick_theme(codes.contains(theme_code_) ? theme_code_ : codes.first());
 }
 
 void SongPlayOrder::follow_theme()
