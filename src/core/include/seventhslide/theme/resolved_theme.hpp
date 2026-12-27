@@ -113,8 +113,7 @@ struct ThemeBehavior {
 
 /// The background theme: what it paints, and how that comes in.
 struct ThemeBackground : layout::BackgroundFill {
-    bool enable_fade = false;
-    int fade_duration = model::k_default_transition_ms;
+    model::Transition transition;
     /// A blank takes it with the rest, on every output.
     bool blanks = false;
 };

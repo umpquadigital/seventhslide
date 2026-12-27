@@ -152,8 +152,13 @@ TEST_CASE("The editor shows each value as it paints", "[app][editor][defaults]")
         CHECK(unset.value(QStringLiteral("background_type")).toString()
               == QStringLiteral("transparent"));
         CHECK(unset.value(QStringLiteral("balance_wrapped_strength")).toInt() == 100);
-        const auto set = themes->style_settings(nlohmann::json{{"show_title_slides", false}});
+        CHECK_FALSE(unset.value(QStringLiteral("bg_enable_fade")).toBool());
+        CHECK(unset.value(QStringLiteral("bg_fade_duration")).toInt() == 500);
+        const auto set = themes->style_settings(
+            {{"show_title_slides", false}, {"bg_enable_fade", true}, {"bg_fade_duration", 0}});
         CHECK_FALSE(set.value(QStringLiteral("show_title_slides")).toBool());
+        CHECK(set.value(QStringLiteral("bg_enable_fade")).toBool());
+        CHECK(set.value(QStringLiteral("bg_fade_duration")).toInt() == 0);
     }
 }
 

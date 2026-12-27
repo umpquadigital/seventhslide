@@ -16,6 +16,7 @@
 
 #include <seventhslide/db/search_text.hpp>
 #include <seventhslide/geom/canvas.hpp>
+#include <seventhslide/json/read.hpp>
 #include <seventhslide/layout/background_fill.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/model/content_kind.hpp>
@@ -946,8 +947,9 @@ QVariantMap ThemeController::style_settings(const nlohmann::json& style) const
         {QStringLiteral("background_video"), QString::fromUtf8(bg.video)},
         {QStringLiteral("background_video_loop_fade"), bg.video_loop_fade_ms},
         {QStringLiteral("background_blanks"), bg.blanks},
-        {QStringLiteral("bg_enable_fade"), bg.enable_fade},
-        {QStringLiteral("bg_fade_duration"), bg.fade_duration},
+        {QStringLiteral("bg_enable_fade"), json::bool_or(style, "bg_enable_fade", false)},
+        {QStringLiteral("bg_fade_duration"),
+         json::style_int(style, "bg_fade_duration", model::k_default_transition_ms)},
     };
 }
 

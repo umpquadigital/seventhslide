@@ -959,8 +959,7 @@ FrameTiming frame_timing(const SceneFrameRequest& req)
     if (const auto ctx = content_context_of(req.mode)) {
         timing.content = theme.behavior.transition(*ctx);
     }
-    timing.background =
-        model::transition_from_fade(theme.background.enable_fade, theme.background.fade_duration);
+    timing.background = theme.background.transition;
     // A Freeform slide carries its own transitions, nothing of a theme's:
     // a background transition it leaves unset is a cut.
     const auto* freeform_slide = util::at(rt.compiled_slides, slide_index);

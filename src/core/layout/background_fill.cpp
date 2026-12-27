@@ -49,12 +49,11 @@ BackgroundFill background_fill_from_style(const nlohmann::json& style)
     return fill;
 }
 
-BackgroundFade background_fade_from_style(const nlohmann::json& style)
+model::Transition background_transition_from_style(const nlohmann::json& style)
 {
-    BackgroundFade fade;
-    fade.enabled = json::bool_or(style, "bg_enable_fade", fade.enabled);
-    fade.duration_ms = json::style_int(style, "bg_fade_duration", fade.duration_ms);
-    return fade;
+    return model::transition_from_fade(
+        json::bool_or(style, "bg_enable_fade", false),
+        json::style_int(style, "bg_fade_duration", model::k_default_transition_ms));
 }
 
 }  // namespace seventhslide::layout
