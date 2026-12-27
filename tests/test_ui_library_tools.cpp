@@ -1059,7 +1059,8 @@ TEST_CASE("A delete or a rename is of what it was asked about, whatever is picke
     QObject* panel = ui.open_library_tab(4);
     QObject* browser = active_tab(panel);
     const auto import_ends = [&] {
-        REQUIRE(browser->setProperty("powerPointRequests", QVariantList{1}));
+        QQmlExpression started(qmlContext(browser), browser, QStringLiteral("powerPointRequests.add(1)"));
+        (void)started.evaluate();
         emit facade.powerPoint()->importFinished(1, {{QStringLiteral("ok"), true},
                                                      {QStringLiteral("error"), QString()},
                                                      {QStringLiteral("folderId"), slides},

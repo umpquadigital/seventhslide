@@ -209,17 +209,14 @@ FocusScope {
     }
 
     /// The exports this tab started, by request id, whose outcome it reports.
-    property var _exportRequests: []
+    readonly property var _exportRequests: new Set()
     /// What starts the export being asked about (see exportImages).
     property var _exportStart: null
 
     /// Run ``_exportStart`` with ``args`` and follow the export it starts.
     function _start(...args) {
         const start = tab._exportStart
-        tab._exportStart = null
-        const requestId = start ? start(...args) : -1
-        if (requestId !== undefined && requestId >= 0)
-            tab._exportRequests = tab._exportRequests.concat([requestId])
+        tab._exportRequests.add(start(...args))
     }
 
     // Empty space draws a marquee over the rows of ``marqueeSelection``,
@@ -239,12 +236,11 @@ FocusScope {
     Connections {
         target: tab.session.exporter
         function onExportFinished(requestId, result) {
-            if (tab._exportRequests.indexOf(requestId) < 0)
+            if (!tab._exportRequests.delete(requestId))
                 return
-            tab._exportRequests = tab._exportRequests.filter(id => id !== requestId)
             if (!result.ok)
                 tab.tell(qsTr("Could not export"), result.errors.join("\n"))
-            else if (result.notes && result.notes.length > 0)
+            else if (result.notes.length > 0)
                 tab.tell(qsTr("Exported"), result.notes.join("\n"))
         }
     }
