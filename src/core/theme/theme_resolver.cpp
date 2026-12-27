@@ -8,7 +8,7 @@ namespace seventhslide::theme {
 ThemeIds resolve_theme_ids(const model::OutputConfig& oc, const ThemeSelection& sel)
 {
     const auto needs = theme_needs(sel.kind);
-    const auto defaults = ThemePicks::from_json(oc.category_defaults, CategorySet::all());
+    const auto defaults = ThemePicks::from_json(oc.category_defaults, k_theme_categories);
     const auto& service = sel.service_themes.picks(oc.id);
     const auto& content = sel.content_themes.picks(oc.id);
 

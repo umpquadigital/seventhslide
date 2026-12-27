@@ -11,7 +11,6 @@
 
 using nlohmann::json;
 using seventhslide::model::ContentKind;
-using seventhslide::theme::CategorySet;
 using seventhslide::theme::OutputThemeMap;
 using seventhslide::theme::PickSlot;
 using seventhslide::theme::ThemeCategory;
@@ -19,6 +18,8 @@ using seventhslide::theme::ThemeField;
 using seventhslide::theme::ThemeNeeds;
 using seventhslide::theme::ThemePick;
 using seventhslide::theme::ThemePicks;
+using seventhslide::theme::categories_for;
+using seventhslide::theme::k_theme_categories;
 
 TEST_CASE("Theme fields and categories are spelled one way", "[theme][picks]")
 {
@@ -31,7 +32,7 @@ TEST_CASE("Theme fields and categories are spelled one way", "[theme][picks]")
     REQUIRE(seventhslide::theme::to_string(ThemeField::Bg) == "bg");
     REQUIRE_FALSE(seventhslide::theme::theme_field_from_string("text"));
 
-    for (const auto category : seventhslide::theme::k_theme_categories) {
+    for (const auto category : k_theme_categories) {
         REQUIRE(seventhslide::theme::theme_category_from_string(
                     seventhslide::theme::to_string(category))
                 == category);
@@ -53,7 +54,7 @@ TEST_CASE("Each kind of content takes its looks from one category", "[theme][pic
     // A divider shows the songs' background between them; Freeform brings its own.
     REQUIRE(theme_needs(ContentKind::Divider) == ThemeNeeds{std::nullopt, ThemeCategory::Song});
     REQUIRE(theme_needs(ContentKind::Freeform) == ThemeNeeds{});
-    REQUIRE(seventhslide::theme::categories_for(ContentKind::Freeform).empty());
+    REQUIRE(categories_for(ContentKind::Freeform).empty());
     REQUIRE_FALSE(seventhslide::theme::takes_background(ThemeCategory::Media));
 }
 
@@ -63,18 +64,18 @@ TEST_CASE("Theme picks read only the categories and ids they may hold", "[theme]
                       {"bible", {{"theme", 9}, {"bg", nullptr}}},
                       {"media", {{"theme", "m1"}, {"bg", "never"}}},
                       {"freeform", {{"theme", "f1"}}}};
-    const auto picks = ThemePicks::from_json(raw, CategorySet::all());
+    const auto picks = ThemePicks::from_json(raw, k_theme_categories);
     REQUIRE(picks.of(ThemeCategory::Song) == ThemePick{.theme = "plain", .bg = ""});
     REQUIRE(picks.of(ThemeCategory::Bible).empty());
     // Media takes no background, whatever is stored.
     REQUIRE(picks.of(ThemeCategory::Media) == ThemePick{.theme = "m1", .bg = ""});
     REQUIRE(picks.to_json()
             == json{{"song", {{"theme", "plain"}}}, {"media", {{"theme", "m1"}}}});
-    REQUIRE(ThemePicks::from_json(picks.to_json(), CategorySet::all()) == picks);
+    REQUIRE(ThemePicks::from_json(picks.to_json(), k_theme_categories) == picks);
 
-    const auto songs_only = ThemePicks::from_json(raw, CategorySet{}.add(ThemeCategory::Song));
+    const auto songs_only = ThemePicks::from_json(raw, categories_for(ContentKind::Song));
     REQUIRE(songs_only.to_json() == json{{"song", {{"theme", "plain"}}}});
-    REQUIRE(ThemePicks::from_json("t1", CategorySet::all()).empty());
+    REQUIRE(ThemePicks::from_json("t1", k_theme_categories).empty());
 }
 
 TEST_CASE("A category's background can be set only where it takes one", "[theme][picks]")
@@ -97,9 +98,9 @@ TEST_CASE("An output theme map keeps only the themes it names", "[theme][picks]"
     REQUIRE(map.to_json()
             == json{{"Main", {{"song", {{"theme", "plain"}}}}},
                     {"Lower", {{"bible", {{"bg", "dark"}}}}}});
-    REQUIRE(OutputThemeMap::from_json(json::array(), CategorySet::all()).empty());
+    REQUIRE(OutputThemeMap::from_json(json::array(), k_theme_categories).empty());
     // An output whose picks are all for categories the map may not hold has none.
-    REQUIRE(OutputThemeMap::from_json(raw, CategorySet{}.add(ThemeCategory::Media)).empty());
+    REQUIRE(OutputThemeMap::from_json(raw, categories_for(ContentKind::Image)).empty());
 
     // What is stored reads back as itself.
     REQUIRE(seventhslide::theme::service_themes_from_json(map.to_json()) == map);
@@ -120,7 +121,7 @@ TEST_CASE("An output theme map picks per output", "[theme][picks]")
 TEST_CASE("A tier's choices are each category's theme and background", "[theme][picks]")
 {
     using seventhslide::theme::pick_slots;
-    REQUIRE(pick_slots(CategorySet::all())
+    REQUIRE(pick_slots(k_theme_categories)
             == std::vector<PickSlot>{{ThemeCategory::Song, ThemeField::Theme},
                                      {ThemeCategory::Song, ThemeField::Bg},
                                      {ThemeCategory::Bible, ThemeField::Theme},

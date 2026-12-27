@@ -409,7 +409,7 @@ ThemeMutationResult delete_theme(model::OutputConfig& oc,
 
     // A default that named it names the first theme left of its kind.
     const auto field = kind == ThemeKind::Bg ? ThemeField::Bg : ThemeField::Theme;
-    auto defaults = ThemePicks::from_json(oc.category_defaults, CategorySet::all());
+    auto defaults = ThemePicks::from_json(oc.category_defaults, k_theme_categories);
     for (const auto category : k_theme_categories) {
         const bool holds_kind = kind == ThemeKind::Bg || text_kind_of(category) == kind;
         if (holds_kind && defaults.of(category).id(field) == theme_id) {
@@ -442,7 +442,7 @@ ThemeMutationResult set_category_default(model::OutputConfig& oc,
     if (find_theme(oc, kind, theme_id) == nullptr) {
         return ThemeMutationResult::fail("Theme not found");
     }
-    auto defaults = ThemePicks::from_json(oc.category_defaults, CategorySet::all());
+    auto defaults = ThemePicks::from_json(oc.category_defaults, k_theme_categories);
     if (!defaults.set(*theme_category, *theme_field, std::string(theme_id))) {
         return ThemeMutationResult::fail("This category has no background");
     }
