@@ -17,9 +17,6 @@ nlohmann::json UpdateSettings::to_json() const
 
 std::optional<UpdateSettings> UpdateSettings::from_json(const nlohmann::json& j)
 {
-    if (!j.is_object()) {
-        return std::nullopt;
-    }
     const auto automatic = j.find("automatic");
     const auto hours = j.find("hours");
     if (automatic == j.end() || !automatic->is_boolean() || hours == j.end()) {

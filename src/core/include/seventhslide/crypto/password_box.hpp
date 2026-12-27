@@ -36,9 +36,8 @@ struct LockedBox {
     std::string sealed;  // the secret encrypted, the 16-byte tag after it
 
     [[nodiscard]] nlohmann::json to_json() const;
-    /// Refuses anything but a box as ``to_json`` writes one, of a cost this
-    /// computer pays (512 MiB of memory at most, as OpenSSL counts it: N * r
-    /// up to 2^21; gone through at most four times).
+    /// Refuses what is no box, and one of a cost this computer does not pay
+    /// (512 MiB of memory at most, gone through at most four times).
     [[nodiscard]] static std::optional<LockedBox> from_json(const nlohmann::json& j);
 
     friend bool operator==(const LockedBox&, const LockedBox&) = default;

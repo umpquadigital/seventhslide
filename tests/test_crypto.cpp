@@ -164,7 +164,7 @@ TEST_CASE("A secret locked under a passphrase opens with it alone", "[crypto]")
     }
     SECTION("a box of a cost this computer would not pay")
     {
-        // The default's cost is paid, and so is the most: twice its memory,
+        // The default's cost is paid, and so is more: twice its memory,
         // four times over. A box of that cost opens.
         auto j = crypto::lock(secret, "pass", k_box_params_quick).to_json();
         j["log2_n"] = crypto::k_box_params.log2_n;

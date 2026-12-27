@@ -26,9 +26,9 @@ constexpr int k_most_passes = 4;
 /// Whether ``params`` names a cost this computer pays, as OpenSSL takes one
 /// (``EVP_PBE_scrypt``: N under 2^(16 * r); memory of 128 * r bytes for each
 /// of N + 2 blocks and each of p passes within ``k_max_memory``), so a box
-/// taken can always be opened, gone through at most ``k_most_passes`` times. So the
-/// slowest box anyone can hand it takes at most eight times the default's
-/// work (twice its memory, four passes), not minutes.
+/// taken can always be opened, gone through at most ``k_most_passes`` times.
+/// So the slowest box anyone can hand it takes at most sixteen times the
+/// default's work (four times its memory, four passes), not minutes.
 bool affordable(const BoxParams& params)
 {
     if (params.log2_n < 1 || params.log2_n > 30 || params.r < 1 || params.r > 64 || params.log2_n >= 16 * params.r
@@ -80,25 +80,15 @@ std::optional<LockedBox> LockedBox::from_json(const nlohmann::json& j)
     if (json::str_or(j, "kdf") != "scrypt" || json::str_or(j, "cipher") != "aes-256-gcm") {
         return std::nullopt;
     }
-    const auto number = [&](const char* name) -> std::optional<int> {
-        const auto it = j.find(name);
-        if (it == j.end() || !it->is_number_integer()) {
-            return std::nullopt;
-        }
-        const auto v = it->get<std::int64_t>();
-        return v >= 1 && v <= 64 ? std::optional<int>(static_cast<int>(v)) : std::nullopt;
-    };
-    const auto log2_n = number("log2_n");
-    const auto r = number("r");
-    const auto p = number("p");
+    const BoxParams params{json::int_or(j, "log2_n", 0), json::int_or(j, "r", 0), json::int_or(j, "p", 0)};
     const auto salt = from_base64(json::str_or(j, "salt"));
     const auto nonce = from_base64(json::str_or(j, "nonce"));
     const auto sealed = from_base64(json::str_or(j, "sealed"));
-    if (!log2_n || !r || !p || !salt || !nonce || !sealed || salt->size() != k_salt_size
-        || nonce->size() != k_nonce_size || sealed->size() < k_tag_size || !affordable({*log2_n, *r, *p})) {
+    if (!salt || !nonce || !sealed || salt->size() != k_salt_size || nonce->size() != k_nonce_size
+        || sealed->size() < k_tag_size || !affordable(params)) {
         return std::nullopt;
     }
-    return LockedBox{{*log2_n, *r, *p}, *salt, *nonce, *sealed};
+    return LockedBox{params, *salt, *nonce, *sealed};
 }
 
 LockedBox lock(std::string_view secret, std::string_view passphrase, BoxParams params)

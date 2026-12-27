@@ -44,9 +44,6 @@ nlohmann::json UpdateHours::to_json() const
 
 std::optional<UpdateHours> UpdateHours::from_json(const nlohmann::json& j)
 {
-    if (!j.is_object()) {
-        return std::nullopt;
-    }
     const auto from = clock_minute(json::str_or(j, "from"));
     const auto to = clock_minute(json::str_or(j, "to"));
     if (!from || !to || *from == *to) {
