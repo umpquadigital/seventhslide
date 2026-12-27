@@ -3,12 +3,8 @@ import SeventhSlide
 import "../js/MultiSelect.js" as MultiSelect
 
 // A library list row under the pointer: a press selects in the tab's
-// ``marqueeSelection`` by its rules, a drag carries the selection away, and
-// a double-click is ``activated``. Where a drag goes is the tab's: by default
-// to the service column or a stack's tab (``dragStarted``: the tab begins it
-// with what it carries; Shift held at a tab's drop sends it live), and a
-// media tab's own moves in its folders (MediaBrowserItem). A press gives the
-// tab the keys.
+// ``marqueeSelection`` and gives the tab the keys. Where a drag goes is the
+// tab's (LibraryTab.rowDragMoved).
 ClickArea {
     id: press
     required property LibraryTab libraryTab

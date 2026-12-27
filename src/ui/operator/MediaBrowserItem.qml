@@ -2,11 +2,7 @@ import QtQuick
 import SeventhSlide
 
 // One entry of a MediaBrowser, which its list row (MediaBrowserRow) and its
-// icon tile (MediaBrowserTile) are built on: what the entry is, how it is lit,
-// its picture, which they place, and the mouse over all of it. A drag moves
-// the entries selected among the browser's folders, or carries them to the
-// service or a stack's tab; a double-click opens or plays the entry. The ".."
-// row selects only itself and is not dragged.
+// icon tile (MediaBrowserTile) are built on.
 Rectangle {
     id: entry
     /// The browser this entry belongs to: its selection, drag and actions.

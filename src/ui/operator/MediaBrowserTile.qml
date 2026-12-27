@@ -30,10 +30,6 @@ MediaBrowserItem {
         maxWidth: tile.thumbWell.width - 8
         arrival: tile.kind === "file" ? tile.browser.arrivalOf(tile.filename) : ({})
     }
-    // Up to two lines, broken at words (or inside a word too long for a
-    // line), the second ending in an ellipsis when the name is cut;
-    // top-aligned, so a row's names start level whether they take one line
-    // or two.
     Text {
         anchors.left: tile.thumbWell.left
         anchors.right: tile.thumbWell.right

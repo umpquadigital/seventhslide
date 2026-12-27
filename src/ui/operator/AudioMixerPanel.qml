@@ -47,10 +47,7 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
                 model: root.outputsTab ? root.mixer.outputs : root.mixer.stacks
-                // No gap above the bar: the strips' hairlines run down to it,
-                // and only a strip's own bottom margin sits between its
-                // buttons and the bar, as above the panel's edge while the
-                // bar is hidden.
+                // No gap above the bar: the strips' hairlines run down to it.
                 ScrollBar.horizontal: AppScrollBar {
                     contentGap: 0
                 }

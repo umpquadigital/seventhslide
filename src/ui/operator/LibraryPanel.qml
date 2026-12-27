@@ -190,10 +190,6 @@ Item {
                         menuOpen: createMenu.visible
                         onClicked: createMenu.choose()
 
-                        // The tab's ways to create (a new song, or one
-                        // from this computer; media from this computer or
-                        // the internet), then a new folder where it has
-                        // folders.
                         ChoiceMenu {
                             id: createMenu
                             objectName: "createMenu"
@@ -224,8 +220,6 @@ Item {
                         menuOpen: exportMenu.visible
                         onClicked: exportMenu.choose()
 
-                        // The tab's ways to export what is selected (songs
-                        // as XML or as images).
                         ChoiceMenu {
                             id: exportMenu
                             objectName: "exportMenu"
@@ -251,8 +245,6 @@ Item {
                         menuOpen: convertMenu.visible
                         onClicked: convertMenu.choose()
 
-                        // The tab's ways to convert what is selected (images
-                        // to another format, or as a Freeform item).
                         ChoiceMenu {
                             id: convertMenu
                             objectName: "convertMenu"
