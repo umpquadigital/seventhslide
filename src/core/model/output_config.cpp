@@ -78,9 +78,7 @@ OutputConfig OutputConfig::from_dict(const nlohmann::json& d)
     oc.exempt_from_global_freeze = json::bool_or(d, "exempt_from_global_freeze", false);
     oc.blank_backgrounds = json::bool_or(d, "blank_backgrounds", false);
     oc.icon = normalize_output_icon(json::str_or(d, "icon", k_default_output_icon));
-    if (const auto it = d.find(k_audio_fades_key); it != d.end()) {
-        oc.audio_fades = AudioFades::from_json(*it);
-    }
+    oc.audio_fades = AudioFades::from_json(json::object_or_empty(d, k_audio_fades_key));
     oc.song_themes = json::records_or_empty<ThemeEntry>(d, "song_themes");
     oc.bible_themes = json::records_or_empty<ThemeEntry>(d, "bible_themes");
     oc.media_themes = json::records_or_empty<ThemeEntry>(d, "media_themes");
