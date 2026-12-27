@@ -358,15 +358,14 @@ struct MeasuredLine {
     return out;
 }
 
-/// ``part`` of ``line`` (its ``index``th) in pieces that fit in ``face``.
+/// ``part`` of ``line`` in pieces that fit in ``face``, ``extra`` above it.
 [[nodiscard]] std::vector<LinePart> split_part(const LineLayoutCtx& lay,
                                                const LineFace& face,
                                                const LyricLine& line,
                                                const MeasuredLine& m,
                                                const LinePart& part,
-                                               std::size_t index)
+                                               int extra)
 {
-    const int extra = index == 0 ? m.extra_px : 0;
     const layout::RunFits fits = [&](layout::WrapRun words) {
         return lay.fits(face, line, part_of(line, part, words), m.shows_chords, extra);
     };
@@ -459,12 +458,8 @@ void plan_parts(SongStep& step,
             std::vector<LinePart> refined;
             refined.reserve(step.parts.size());
             for (std::size_t k = 0; k < step.parts.size(); ++k) {
-                const LinePart& part = step.parts[k];
-                if (lay.fits(face, line, part, m->shows_chords, k == 0 ? m->extra_px : 0)) {
-                    refined.push_back(part);
-                    continue;
-                }
-                const auto pieces = split_part(lay, face, line, *m, part, k);
+                const auto pieces =
+                    split_part(lay, face, line, *m, step.parts[k], k == 0 ? m->extra_px : 0);
                 refined.insert(refined.end(), pieces.begin(), pieces.end());
             }
             step.parts = std::move(refined);
@@ -626,21 +621,12 @@ void plan_parts(SongStep& step,
     return m && !step.parts.empty() && !m->fits(lay);
 }
 
-/// The output whose slides another shows (``compute_song_layouts``' ``leads``):
-/// how it was laid out, and its result.
-struct Lead {
-    std::size_t index = 0;
-    const LineLayoutCtx& lay;
-    const LayoutResult& result;
-};
-
-/// Lay out one planned lyric line on output ``o``: whole when it fits there
-/// (covering every row of the parts), else as the parts it shows something for.
-/// An output showing ``lead``'s slides splits it where ``lead`` does.
+/// Lay out one planned lyric line on output ``o``: whole, covering every row of
+/// the parts, or with ``in_parts`` as the parts it shows something for.
 void emit_lyric(const SongStep& step,
                 std::size_t o,
                 const LineLayoutCtx& lay,
-                const Lead* lead,
+                bool in_parts,
                 std::string_view verse_label,
                 layout::SlideGrouper& grouper,
                 std::vector<LayoutLine>& lines,
@@ -658,21 +644,17 @@ void emit_lyric(const SongStep& step,
     const LyricLine& played = step.lyrics.front();
     auto add = [&](LayoutLine ln) {
         const int idx = static_cast<int>(lines.size());
-        const int base_px = ln.base_height_px;
-        const int active = ln.active_height_px;
-        grouper.add_line(idx, base_px, active, ln.verse_index);
+        ln.verse_index = step.v_idx;
+        grouper.add_line(idx, ln.base_height_px, ln.active_height_px, ln.verse_index);
         lines.push_back(std::move(ln));
         return idx;
     };
 
-    const bool in_parts =
-        lead != nullptr ? shown_in_parts(step, lead->index, lead->lay) : shown_in_parts(step, o, lay);
     if (!in_parts) {
         LayoutLine ln = lay_out_part(lay, line, *m, whole_part(line), m->extra_px);
         ln.text = line.text;
         ln.chord_text = played.chord_text;
         ln.label = std::string(verse_label);
-        ln.verse_index = step.v_idx;
         // Held across rows other outputs split it into, it has no one place
         // to be evened from.
         ln.evenable = ln.evenable && step.parts.empty();
@@ -700,14 +682,11 @@ void emit_lyric(const SongStep& step,
         ln.text = m->shows_chords ? chord_part_text(line, parts[k])
                                   : line.words.text(parts[k].words);
         ln.chord_text = chord_texts[k];
+        ln.label = std::string(verse_label);
         if (shown_parts > 1) {
             const std::string of = std::to_string(number) + "/" + std::to_string(shown_parts);
-            ln.label = verse_label.empty() ? "Part " + of
-                                           : std::string(verse_label) + " (" + of + ")";
-        } else {
-            ln.label = std::string(verse_label);
+            ln.label = ln.label.empty() ? "Part " + of : ln.label + " (" + of + ")";
         }
-        ln.verse_index = step.v_idx;
         row_lines.push_back(add(std::move(ln)));
     }
 }
@@ -744,12 +723,17 @@ void emit_lyric(const SongStep& step,
     return groups;
 }
 
+/// Output ``o`` laid out. ``lead`` is the output whose slides it shows, laid
+/// out already in ``done``; -1 when it breaks its own.
 [[nodiscard]] LayoutResult layout_output(const std::vector<SongStep>& steps,
                                          std::size_t o,
-                                         const LineLayoutCtx& lay,
-                                         const Lead* lead,
+                                         int lead,
+                                         const std::vector<LineLayoutCtx>& lays,
+                                         const std::vector<LayoutResult>& done,
                                          const parse::LyricsBlocks& blocks)
 {
+    const auto& lay = lays[o];
+    const std::size_t split_by = lead >= 0 ? static_cast<std::size_t>(lead) : o;
     const auto& theme = lay.theme;
     layout::SlideGrouper grouper(lay.avail_h, theme.behavior.follow_lines,
                                  theme.behavior.prevent_mixed_active,
@@ -786,15 +770,16 @@ void emit_lyric(const SongStep& step,
         if (split || !step.shown) {
             continue;
         }
-        emit_lyric(step, o, lay, lead, blocks.verse_codes[static_cast<std::size_t>(step.v_idx)],
-                   grouper, lines, row_lines);
+        emit_lyric(step, o, lay, shown_in_parts(step, split_by, lays[split_by]),
+                   blocks.verse_codes[static_cast<std::size_t>(step.v_idx)], grouper, lines,
+                   row_lines);
     }
     grouper.flush_buffer();
 
     LayoutResult result;
     result.verse_codes = blocks.verse_codes;
-    result.groups = lead != nullptr ? lead_groups(row_lines, lines, lead->result)
-                                    : grouper.take_groups();
+    result.groups = lead >= 0 ? lead_groups(row_lines, lines, done[split_by])
+                              : grouper.take_groups();
     result.lines = std::move(lines);
     result.row_lines = std::move(row_lines);
     apply_even_wrap_if_enabled(
@@ -851,15 +836,9 @@ std::vector<LayoutResult> compute_song_layouts(
     std::vector<LayoutResult> out(lays.size());
     for (const bool led : {false, true}) {
         for (std::size_t o = 0; o < lays.size(); ++o) {
-            if ((lead_of[o] >= 0) != led) {
-                continue;
+            if ((lead_of[o] >= 0) == led) {
+                out[o] = layout_output(steps, o, lead_of[o], lays, out, blocks);
             }
-            std::optional<Lead> lead;
-            if (led) {
-                const auto l = static_cast<std::size_t>(lead_of[o]);
-                lead.emplace(Lead{l, lays[l], out[l]});
-            }
-            out[o] = layout_output(steps, o, lays[o], lead ? &*lead : nullptr, blocks);
         }
     }
     return out;
@@ -879,19 +858,12 @@ std::vector<int> row_to_slide(const LayoutResult& layout)
 {
     std::vector<int> out;
     out.reserve(layout.row_lines.size());
-    int held = -1;
+    int held = 0;
     for (const int line : layout.row_lines) {
         if (const int* slide = util::at(layout.line_to_slide, line)) {
             held = *slide;
         }
         out.push_back(held);
-    }
-    // Rows before this output's first line show its first slide.
-    for (int& slide : out) {
-        if (slide >= 0) {
-            break;
-        }
-        slide = 0;
     }
     return out;
 }
