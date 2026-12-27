@@ -924,7 +924,6 @@ void SessionFacade::close_library()
     exporter_->cancel_exports();
     freeform_import_->library_closing();
     programs_->library_closing();
-    library_console_->mixer()->close();
 
     slide_edit_->cancel();
 
@@ -932,6 +931,7 @@ void SessionFacade::close_library()
     close_show();
     // Drop live content first - mpv still holds files under the outgoing media root.
     library_console_->live()->sendMessage({});
+    library_console_->mixer()->close();
     library_engine_->clear();
 
     release_library();

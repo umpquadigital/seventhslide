@@ -158,6 +158,26 @@ TEST_CASE("Each library keeps its own Audio Mixer", "[app][audio][libraries]")
     REQUIRE(store.load("default").has_value());
 }
 
+TEST_CASE("What is live keeps its level while a library with a message up closes", "[app][audio][libraries]")
+{
+    const seventhslide::test::TempDir tmp;
+    LibrariesFacade facade(tmp.path);
+    auto& show = facade.library_show();
+    const ChannelMix quiet{-20.0, true, false};
+    REQUIRE(show.mixer()->setGainDb(QStringLiteral("stack"), QStringLiteral("main"), quiet.gain_db).isEmpty());
+    REQUIRE(show.mixer()->setMuted(QStringLiteral("stack"), QStringLiteral("main"), true).isEmpty());
+    show.live()->sendMessage(QStringLiteral("Please stand"));
+
+    int told = 0;
+    QObject::connect(&show, &seventhslide::app::ShowConsole::sessionChanged, [&] {
+        ++told;
+        CHECK(engine_strip(facade, audio::StripKind::Stack, "main") == quiet);
+    });
+    static_cast<seventhslide::app::ILibrarySwitcher&>(facade).close_library();
+    CHECK(told > 0);
+    CHECK(AudioMixStore(tmp.path).load("default")->stack("main") == quiet);
+}
+
 TEST_CASE("A deleted stack or output loses its Audio Mixer strip", "[app][audio]")
 {
     const seventhslide::test::TempDir tmp;
