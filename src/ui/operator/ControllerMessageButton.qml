@@ -7,7 +7,6 @@ import SeventhSlide
 // or Freeform slide playing has {alert-message}. Lit while one is up.
 AppButton {
     id: root
-    /// The show whose message it is.
     required property ShowConsole show
     readonly property string up: root.show.live.message
 

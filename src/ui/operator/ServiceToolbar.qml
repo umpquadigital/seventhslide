@@ -32,7 +32,6 @@ Rectangle {
         anchors.margins: 8
         spacing: 5
 
-        // The open service, or the program shown.
         DropdownField {
             Layout.fillWidth: true
             accessibleName: svcToolbar.panel.servicesHere ? qsTr("Service") : qsTr("Program")

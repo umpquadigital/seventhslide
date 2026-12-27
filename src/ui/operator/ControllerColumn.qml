@@ -3,19 +3,14 @@ import QtQuick.Layouts
 import SeventhSlide
 import "../js/Stacks.js" as Stacks
 
-// The Controller: the focused stack's tabs and options over its well. A stack
-// with Preview on shows two wells side by side, its Preview (what is cued)
-// and its Program (what is live), with Transition between them (its menu
-// takes by a Cut or a Fade instead). The arrow keys and Space drive the
-// Program's well until the Preview's is worked; a take, or working the
-// Program's, gives them back. In a signage program, Run schedule stands in
-// Auto's place, its refusal said under it.
+// The Controller: the stack tabs and options over the focused stack's well. A
+// stack with a Preview has two, what is cued and what is live, with Transition
+// between them.
 Rectangle {
     id: root
     color: Style.panelBg
 
     required property SessionFacade session
-    /// The show it works.
     required property ShowConsole show
     signal interacted()
 
@@ -92,7 +87,6 @@ Rectangle {
         return err.length === 0
     }
 
-    // Another stack: the keys go back to what is live.
     onFocusedAdvanceIdChanged: root.keyedSide = "program"
 
     // A take trades the sides, from here or the web remote: each well is
@@ -120,7 +114,6 @@ Rectangle {
         programWell.toggleStackFreeze()
     }
 
-    /// Merge ``fields`` into the focused stack's auto-advance settings.
     function patchFocusedAdvance(fields) {
         const id = root.focusedAdvanceId
         if (!id)
@@ -176,10 +169,6 @@ Rectangle {
                 Layout.rightMargin: 6
             }
 
-            // Stack tabs: every tab shows its icon and name. Tabs fill the strip in
-            // stack order and the stacks that don't fit go behind "+N more". The fit
-            // reads width and order only, never focus, so focusing a tab restyles
-            // it without moving anything.
             ControllerStackStrip {
                 id: stackStrip
                 column: root

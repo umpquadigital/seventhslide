@@ -30,12 +30,10 @@ AppDialog {
     acceptEnabled: root.name.trim().length > 0
     cardWidth: Style.modalWideW
 
-    /// Ask for a new divider, as a divider starts.
     function openToAdd() {
         root.load(-1, root.show.rundown.divider(-1))
     }
 
-    /// Edit divider ``which``.
     function openToEdit(which) {
         const kept = root.show.rundown.divider(which)
         if (kept.title !== undefined)

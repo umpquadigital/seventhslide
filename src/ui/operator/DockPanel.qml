@@ -23,7 +23,6 @@ Rectangle {
     readonly property var place: panel.area.geometry.places[panel.dockId] ?? null
     readonly property bool editing: panel.area.layout.editMode
     readonly property bool collapsed: panel.area.layout.collapsed.indexOf(panel.dockId) >= 0
-    /// Collapsed in a row: the bar turned to run down the panel's height.
     readonly property bool strip: !!panel.place && panel.place.strip
 
     visible: panel.place !== null
@@ -63,7 +62,6 @@ Rectangle {
             elide: Text.ElideRight
         }
 
-        // A click collapses or opens the panel; in Edit Mode a drag moves it.
         PressDragArea {
             id: titleArea
             anchors.fill: parent
@@ -90,7 +88,6 @@ Rectangle {
         anchors.topMargin: header.height
     }
 
-    // Edit Mode's outline, over the panel.
     Rectangle {
         anchors.fill: parent
         visible: panel.editing

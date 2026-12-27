@@ -12,9 +12,7 @@ import "../js/ListKeys.js" as ListKeys
 Item {
     id: root
     required property SessionFacade session
-    /// The show its items play on and are added to the rundown of.
     required property ShowConsole show
-    /// The Service panel, which takes what is dragged from here.
     required property ServicePanel serviceHost
 
     /// Ask for a name, ``name`` suggested; then ``save(name)`` saves a new
@@ -35,7 +33,6 @@ Item {
     readonly property list<LibraryTab> tabs: [songsTab, freeformBrowser, biblesTab, videoBrowser,
                                               imageBrowser, audioBrowser, browserTab, liveTab]
     readonly property LibraryTab activeTab: root.tabs[root.tabIndex] ?? songsTab
-    /// The tabs on the strip, in order, as Settings left them on this computer.
     readonly property list<string> shownTabIds:
         LibraryTabs.shown(root.session.operatorLayout.tabOrder, root.session.operatorLayout.hiddenTabs)
 
@@ -396,7 +393,6 @@ Item {
 
         Rule { color: Style.wellEdge }
 
-        // Body: the tab showing, in the panel's dark well.
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true

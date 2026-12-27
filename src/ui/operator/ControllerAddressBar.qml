@@ -147,7 +147,6 @@ ColumnLayout {
         }
     }
 
-    // Why the address typed was not gone to, until it is typed again.
     NoteText {
         objectName: "webAddressProblem"
         Layout.bottomMargin: 3

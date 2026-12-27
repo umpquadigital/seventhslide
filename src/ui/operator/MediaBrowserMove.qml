@@ -12,7 +12,6 @@ MediaBrowserActions {
     /// The views the entries show in, as MediaBrowser makes them.
     property ListView entryList: null
     property GridView entryGrid: null
-    /// The view showing.
     readonly property ItemView shownView: root.iconsMode ? root.entryGrid : root.entryList
 
     /// Where a drop would go: into this entry (a folder's id, or "parent"),
@@ -23,7 +22,6 @@ MediaBrowserActions {
     /// What a press may drag: ``{files, folders, fileIds}``; null with no
     /// press.
     property var pendingMove: null
-    /// An entry is being dragged (the row press's ``libDragging``).
     readonly property bool dragging: root.libDragging
     /// What the ghost says is dragged: the pressed entry's name, or how many
     /// entries are.
@@ -123,7 +121,6 @@ MediaBrowserActions {
             root.refreshDragHover()
     }
 
-    /// Show the ghost under the pointer, and where a drop there would go.
     function refreshDragHover() {
         if (!root.pendingMove || !root.dragging)
             return
@@ -262,8 +259,6 @@ MediaBrowserActions {
         dragGhost.y = p.y - dragGhost.height / 2
     }
 
-    // What follows the pointer while entries move here; the Service panel's
-    // takes over while they are over the service or a stack's tab.
     DragGhost {
         id: dragGhost
         visible: root.dragging
