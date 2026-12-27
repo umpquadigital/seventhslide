@@ -667,7 +667,7 @@ TEST_CASE("A DeckLink input follows its signal and hands on its pictures and sou
         REQUIRE(fake.send_frame(235, 128, 128) == 1);
         CHECK(arrived == 1);
         CHECK(receiver.problem().isEmpty());
-        CHECK(receiver.stats().size == QSize(2, 2));
+        CHECK(receiver.frame().size() == QSize(2, 2));
         const QImage white = receiver.frame();
         REQUIRE_FALSE(white.isNull());
         CHECK(nearly_rgb(white.pixel(0, 0), 255, 255, 255, 2));
@@ -680,7 +680,7 @@ TEST_CASE("A DeckLink input follows its signal and hands on its pictures and sou
         CHECK(log.input_mode == k_1080p5994);
         CHECK(log.input_format == k_bgra);
         CHECK(log.input_streaming);
-        CHECK(receiver.stats().frame_rate == Catch::Approx(59.94).epsilon(0.001));
+        CHECK(receiver.frame_rate() == Catch::Approx(59.94).epsilon(0.001));
 
         // Blue 0x10, green 0x20, red 0x30.
         REQUIRE(fake.send_frame(0x10, 0x20, 0x30) == 1);

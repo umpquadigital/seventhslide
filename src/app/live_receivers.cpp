@@ -29,8 +29,7 @@ constexpr int k_watch_ms = 500;
 template<typename Reader>
 [[nodiscard]] LiveReceiver::Stats stats_of(const Reader& reader)
 {
-    const auto s = reader.stats();
-    return {s.size, s.frame_rate};
+    return {reader.frame().size(), reader.frame_rate()};
 }
 
 /// What the app's receivers share. Pictures arrive on a receiving thread;

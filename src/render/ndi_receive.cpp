@@ -95,10 +95,10 @@ QImage NdiReceiver::frame() const
     return frame_;
 }
 
-NdiReceiver::Stats NdiReceiver::stats() const
+double NdiReceiver::frame_rate() const
 {
     std::lock_guard lock(mu_);
-    return stats_;
+    return frame_rate_;
 }
 
 void NdiReceiver::run()
@@ -141,10 +141,9 @@ void NdiReceiver::take_video(const ndi::video_frame_v2_t& video)
                            : wrapped.copy();
     std::lock_guard lock(mu_);
     frame_ = std::move(picture);
-    stats_.size = QSize(video.xres, video.yres);
-    stats_.frame_rate = video.frame_rate_D > 0
-                            ? static_cast<double>(video.frame_rate_N) / video.frame_rate_D
-                            : 0.0;
+    frame_rate_ = video.frame_rate_D > 0
+                      ? static_cast<double>(video.frame_rate_N) / video.frame_rate_D
+                      : 0.0;
 }
 
 void NdiReceiver::take_audio(const ndi::audio_frame_v3_t& sound)

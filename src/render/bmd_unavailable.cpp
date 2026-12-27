@@ -87,9 +87,9 @@ QImage BmdReceiver::frame() const
     return {};
 }
 
-BmdReceiver::Stats BmdReceiver::stats() const
+double BmdReceiver::frame_rate() const
 {
-    return {};
+    return 0.0;
 }
 
 struct BmdSink::Impl {};
