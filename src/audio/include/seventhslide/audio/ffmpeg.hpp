@@ -30,41 +30,26 @@ void quiet_ffmpeg();
 /// ``media::k_media_containers``.
 [[nodiscard]] int open_media_file(AVFormatContext** context, const std::string& path);
 
-/// Closes an input opened with ``avformat_open_input``; an output (a muxer's
-/// context) is freed with ``avformat_free_context`` instead, so it is not one
-/// of these.
-struct FormatClose {
+struct FfmpegFree {
+    /// For an input only: an output (a muxer's context) is freed with
+    /// ``avformat_free_context``.
     void operator()(AVFormatContext* f) const noexcept;
-};
-struct CodecFree {
     void operator()(AVCodecContext* c) const noexcept;
-};
-struct BsfFree {
     void operator()(AVBSFContext* f) const noexcept;
-};
-struct BufferFree {
     void operator()(AVBufferRef* b) const noexcept;
-};
-struct FrameFree {
     void operator()(AVFrame* f) const noexcept;
-};
-struct PacketFree {
     void operator()(AVPacket* p) const noexcept;
-};
-struct SwsFree {
     void operator()(SwsContext* s) const noexcept;
-};
-struct SwrFree {
     void operator()(SwrContext* s) const noexcept;
 };
 
-using FormatPtr = std::unique_ptr<AVFormatContext, FormatClose>;
-using CodecPtr = std::unique_ptr<AVCodecContext, CodecFree>;
-using BsfPtr = std::unique_ptr<AVBSFContext, BsfFree>;
-using BufferPtr = std::unique_ptr<AVBufferRef, BufferFree>;
-using FramePtr = std::unique_ptr<AVFrame, FrameFree>;
-using PacketPtr = std::unique_ptr<AVPacket, PacketFree>;
-using SwsPtr = std::unique_ptr<SwsContext, SwsFree>;
-using SwrPtr = std::unique_ptr<SwrContext, SwrFree>;
+using FormatPtr = std::unique_ptr<AVFormatContext, FfmpegFree>;
+using CodecPtr = std::unique_ptr<AVCodecContext, FfmpegFree>;
+using BsfPtr = std::unique_ptr<AVBSFContext, FfmpegFree>;
+using BufferPtr = std::unique_ptr<AVBufferRef, FfmpegFree>;
+using FramePtr = std::unique_ptr<AVFrame, FfmpegFree>;
+using PacketPtr = std::unique_ptr<AVPacket, FfmpegFree>;
+using SwsPtr = std::unique_ptr<SwsContext, FfmpegFree>;
+using SwrPtr = std::unique_ptr<SwrContext, FfmpegFree>;
 
 }  // namespace seventhslide::audio

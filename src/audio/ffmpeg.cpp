@@ -45,42 +45,42 @@ int open_media_file(AVFormatContext** context, const std::string& path)
     return opened;
 }
 
-void FormatClose::operator()(AVFormatContext* f) const noexcept
+void FfmpegFree::operator()(AVFormatContext* f) const noexcept
 {
     avformat_close_input(&f);
 }
 
-void CodecFree::operator()(AVCodecContext* c) const noexcept
+void FfmpegFree::operator()(AVCodecContext* c) const noexcept
 {
     avcodec_free_context(&c);
 }
 
-void BsfFree::operator()(AVBSFContext* f) const noexcept
+void FfmpegFree::operator()(AVBSFContext* f) const noexcept
 {
     av_bsf_free(&f);
 }
 
-void BufferFree::operator()(AVBufferRef* b) const noexcept
+void FfmpegFree::operator()(AVBufferRef* b) const noexcept
 {
     av_buffer_unref(&b);
 }
 
-void FrameFree::operator()(AVFrame* f) const noexcept
+void FfmpegFree::operator()(AVFrame* f) const noexcept
 {
     av_frame_free(&f);
 }
 
-void PacketFree::operator()(AVPacket* p) const noexcept
+void FfmpegFree::operator()(AVPacket* p) const noexcept
 {
     av_packet_free(&p);
 }
 
-void SwsFree::operator()(SwsContext* s) const noexcept
+void FfmpegFree::operator()(SwsContext* s) const noexcept
 {
     sws_freeContext(s);
 }
 
-void SwrFree::operator()(SwrContext* s) const noexcept
+void FfmpegFree::operator()(SwrContext* s) const noexcept
 {
     swr_free(&s);
 }

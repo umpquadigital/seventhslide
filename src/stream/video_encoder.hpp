@@ -76,7 +76,6 @@ private:
     /// Writes the right crop into each packet, for an encoder that gets it
     /// wrong; null for the rest.
     audio::BsfPtr crop_;
-    audio::PacketPtr cropped_;
 };
 
 }  // namespace seventhslide::stream
