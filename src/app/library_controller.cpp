@@ -183,14 +183,10 @@ try {
         return {{QStringLiteral("error"), refusal::no_library()}};
     }
 
-    SongWords text;
-    if (const auto err = read_song_words(title, lyrics, verse_order, text)) {
+    auto song = song_with_qml_fields({}, meta);
+    if (const auto err = read_song_words(title, lyrics, verse_order, song)) {
         return {{QStringLiteral("error"), *err}};
     }
-    auto song = song_with_qml_fields({}, meta);
-    song.title = std::move(text.title);
-    song.lyrics = std::move(text.lyrics);
-    song.verse_order = std::move(text.verse_order);
     const auto id = song_repo_->insert(song);
     songs_changed({id});
     return {{QStringLiteral("songId"), static_cast<qint64>(id)}};
@@ -212,14 +208,10 @@ try {
         return refusal::song_gone();
     }
 
-    SongWords text;
-    if (const auto err = read_song_words(title, lyrics, verse_order, text)) {
+    auto edited = song_with_qml_fields(*song, meta);
+    if (const auto err = read_song_words(title, lyrics, verse_order, edited)) {
         return *err;
     }
-    auto edited = song_with_qml_fields(*song, meta);
-    edited.title = std::move(text.title);
-    edited.lyrics = std::move(text.lyrics);
-    edited.verse_order = std::move(text.verse_order);
     if (!meta.contains(QStringLiteral("themeMap")) && edited.verse_order != song->verse_order) {
         edited.theme_map = theme::song_theme_map_with_order(edited.theme_map, edited.verse_order);
     }
