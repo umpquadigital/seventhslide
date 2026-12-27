@@ -1429,6 +1429,19 @@
     {
       "args": [
         {
+          "description": "The folder's id.",
+          "name": "folder",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Delete a web page folder from the library, with all that is in it.",
+      "name": "webPageFolder.delete",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
           "description": "The file's name in the library.",
           "name": "filename",
           "required": true,
@@ -1502,6 +1515,32 @@
       ],
       "description": "Delete an audio folder from the library, with all that is in it.",
       "name": "audioFolder.delete",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The Freeform item's id.",
+          "name": "freeform",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Delete a Freeform item from the library.",
+      "name": "freeform.delete",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The folder's id.",
+          "name": "folder",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Delete a Freeform folder from the library, with all that is in it.",
+      "name": "freeformFolder.delete",
       "scope": "library"
     },
     {

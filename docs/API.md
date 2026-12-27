@@ -80,7 +80,7 @@ Settings, and its scopes can't be changed. `read` comes with every token:
 | `read` | | Reading the state, events, library lists and pictures |
 | `control` | Control the show | Playing things, slides, blanks, takes, sound levels, opening a service |
 | `rundown` | Edit services | Changing services and their items |
-| `library` | Edit library items | Changing songs and web pages, sending and deleting files |
+| `library` | Edit library items | Changing songs and web pages, sending and deleting files, deleting Freeform items |
 | `setup` | Turn outputs on and off | Switching outputs, destinations and Live |
 
 The server accepts only connections from the local network, and speaks plain
@@ -506,7 +506,7 @@ theme) you find in it.
 
 ### Web pages
 
-<!-- commands webPage.get webPage.create webPage.update webPage.delete: made by tools/api_docs.py -->
+<!-- commands webPage.get webPage.create webPage.update webPage.delete webPageFolder.delete: made by tools/api_docs.py -->
 
 | Command | Arguments | What it does | Scope |
 | --- | --- | --- | --- |
@@ -514,6 +514,7 @@ theme) you find in it.
 | `webPage.create` | `url`, `name?`, `width?`, `height?`, `zoom?`, `folder?` | Add a web page to the library. | `library` |
 | `webPage.update` | `page`, `url?`, `name?`, `width?`, `height?`, `zoom?` | Change a web page of the library. What is left out stays as it is. | `library` |
 | `webPage.delete` | `page` | Delete a web page from the library. | `library` |
+| `webPageFolder.delete` | `folder` | Delete a web page folder from the library, with all that is in it. | `library` |
 
 | Argument | Type | Meaning |
 | --- | --- | --- |
@@ -523,7 +524,8 @@ theme) you find in it.
 | `width` | int | How wide it is drawn, in pixels, 160 to 7680. |
 | `height` | int | How high it is drawn, in pixels, 160 to 7680. |
 | `zoom` | number | How large what is on it is drawn, 0.25 to 5; 1 is as it is. |
-| `folder` | string | The folder's id. Without it, the top level. |
+| `folder` of `webPage.create` | string | The folder's id. Without it, the top level. |
+| `folder` of `webPageFolder.delete` | string | The folder's id. |
 
 <!-- end -->
 
@@ -557,6 +559,28 @@ Deleting can't be undone, and reaches every computer the library is synced to.
 A file that a service, a signage program or a Freeform item uses leaves the
 library's lists but still plays there. What is live can be deleted: its stack
 is not cleared, but it may not show or play again.
+
+### Deleting Freeform items
+
+<!-- commands freeform.delete freeformFolder.delete: made by tools/api_docs.py -->
+
+Scope: `library`
+
+| Command | Arguments | What it does |
+| --- | --- | --- |
+| `freeform.delete` | `freeform` | Delete a Freeform item from the library. |
+| `freeformFolder.delete` | `folder` | Delete a Freeform folder from the library, with all that is in it. |
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `freeform` | string | The Freeform item's id. |
+| `folder` | string | The folder's id. |
+
+<!-- end -->
+
+Services, signage programs and stacks hold their own copy of an item, which
+stays. Deleting can't be undone. It is refused while the item, or one in the
+folder, is open in the slide editor on the computer.
 
 ### Services
 

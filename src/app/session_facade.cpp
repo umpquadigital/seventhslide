@@ -117,7 +117,8 @@ SessionFacade::SessionFacade(QObject* parent)
                                                          *media_, this))
     , freeform_library_(std::make_unique<FreeformLibraryController>(
           open_library_, library_engine_->session(), previews_,
-          [this] { return live_freeform_documents(); }, this))
+          [this] { return live_freeform_documents(); },
+          [this] { return slide_edit_->open_item_uid(); }, this))
     , web_library_(std::make_unique<WebLibraryController>(open_library_, this))
     , live_library_(std::make_unique<LiveLibraryController>(
           open_library_, library_engine_->live_sources(), this))
