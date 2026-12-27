@@ -24,10 +24,6 @@ QtObject {
     /// ``SongListModel.SongIdRole``). Required, so a list cannot forget it; a
     /// list that overrides keyOf() sets it to -1.
     required property int keyRole
-    /// The roles a row's key is read from: a change to others leaves the
-    /// keys as they were. Empty when any change may change a key (a list
-    /// whose keyOf() reads what it likes).
-    property var keyRoles: sel.keyRole >= 0 ? [sel.keyRole] : []
     /// Keep keys in row order rather than in the order they were picked.
     property bool rowOrder: false
     /// The view a marquee is drawn in (its content coordinates).
@@ -75,7 +71,6 @@ QtObject {
         sel.rowCache.rows = null
     }
     onModelChanged: sel.rowsChanged()
-    onKeyRolesChanged: sel.rowsChanged()
 
     property Connections rowsWatch: Connections {
         // A list model's changes; a JS array is a new array, a new model.
@@ -85,13 +80,7 @@ QtObject {
         function onRowsRemoved() { sel.rowsChanged() }
         function onRowsMoved() { sel.rowsChanged() }
         function onLayoutChanged() { sel.rowsChanged() }
-        function onDataChanged(topLeft, bottomRight, roles) {
-            const keyed = sel.keyRoles
-            // No roles named: anything may have changed.
-            if (!keyed.length || !roles.length
-                    || Array.from(roles).some(role => keyed.includes(role)))
-                sel.rowsChanged()
-        }
+        function onDataChanged() { sel.rowsChanged() }
     }
 
     /// Each key's row (the first row with that key), read once per change
@@ -134,8 +123,8 @@ QtObject {
     /// grid, the tiles it touches, the gaps between them aside, worked out
     /// from the cells: what is scrolled away has no tile to look at.
     function rowsInBox(x1, y1, x2, y2) {
-        if (sel.tileColumns <= 0 || !sel.view)
-            return MultiSelect.listIndexRangeInContent(sel.view, x1, y1, x2, y2)
+        if (sel.tileColumns <= 0)
+            return MultiSelect.rowsBetween(sel.view, y1, y2)
         const rows = []
         const n = sel.rowCount()
         const cols = sel.tileColumns

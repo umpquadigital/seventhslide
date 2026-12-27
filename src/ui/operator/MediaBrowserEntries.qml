@@ -41,8 +41,6 @@ LibraryTab {
     readonly property ListSelection entrySelection: ListSelection {
         model: root.browserModel
         keyRole: -1  // keyed by keyOf() below, not by one role
-        keyRoles: [MediaBrowserModel.KindRole, MediaBrowserModel.IdRole,
-                   MediaBrowserModel.FilenameRole]
         /// An entry's key names its kind: see entryKey().
         function keyOf(row) {
             const e = root.browserEntry(row)

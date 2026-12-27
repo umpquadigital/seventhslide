@@ -8,10 +8,6 @@ function isRange(modifiers) {
     return !!(modifiers & Qt.ShiftModifier)
 }
 
-function containsId(arr, id) {
-    return arr.some(other => Number(other) === Number(id))
-}
-
 function uniqueSortedInts(arr) {
     return [...new Set((arr || []).map(Number).filter(n => n > 0))].sort((a, b) => a - b)
 }
@@ -49,42 +45,21 @@ function modelValue(model, row, role) {
     return model.data(model.index(row, 0), role)
 }
 
-function firstIndexFromY(view, x, y, yEnd) {
-    const dir = yEnd >= y ? 1 : -1
-    const maxSteps = 500
-    let yy = y
-    for (let n = 0; n < maxSteps; ++n) {
-        const idx = view.indexAt(x, yy)
-        if (idx >= 0)
-            return idx
-        if ((dir > 0 && yy >= yEnd) || (dir < 0 && yy <= yEnd))
-            break
-        yy += dir * 4
-    }
-    return -1
-}
-
-function listIndexRangeInContent(view, x1, y1, x2, y2) {
-    if (!view || view.count <= 0)
-        return []
+/// The rows ``view`` has made that are between the heights ``y1`` and ``y2``
+/// of its content.
+function rowsBetween(view, y1, y2) {
     const top = Math.min(y1, y2)
-    const bot = Math.max(y1, y2)
-    const midX = (x1 + x2) / 2
-    const x = Math.max(view.contentX + 4,
-                       Math.min(view.contentX + Math.max(8, view.width - 8), midX))
-    let start = firstIndexFromY(view, x, top, bot)
-    let end = firstIndexFromY(view, x, bot, top)
-    if (start < 0 && end < 0)
-        return []
-    if (start < 0)
-        start = end
-    if (end < 0)
-        end = start
-    const a = Math.min(start, end)
-    const b = Math.max(start, end)
+    const bottom = Math.max(y1, y2)
     const rows = []
-    for (let i = a; i <= b; ++i)
-        rows.push(i)
+    for (let i = 0; i < view.count; ++i) {
+        const item = view.itemAtIndex(i)
+        if (!item)
+            continue
+        if (item.y > bottom)
+            break
+        if (item.y + item.height > top)
+            rows.push(i)
+    }
     return rows
 }
 
@@ -95,13 +70,11 @@ function rectsIntersect(ax, ay, aw, ah, bx, by, bw, bh) {
 function isOverListRow(view, vx, vy) {
     if (vx < 0 || vy < 0 || vx >= view.width || vy >= view.height)
         return false
-    const item = view.itemAt(vx + view.contentX, vy + view.contentY)
-    if (!item)
-        return false
-    const ix = vx + view.contentX
-    const iy = vy + view.contentY
-    return ix >= item.x && ix < item.x + item.width
-            && iy >= item.y && iy < item.y + item.height
+    const x = vx + view.contentX
+    const y = vy + view.contentY
+    const item = view.itemAt(x, y)
+    // A grid's cell holds a gap as well.
+    return !!item && x < item.x + item.width && y < item.y + item.height
 }
 
 /// Scroll ``view`` a step when the pointer is within ``edge`` of its top or

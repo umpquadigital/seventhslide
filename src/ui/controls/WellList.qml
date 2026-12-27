@@ -76,16 +76,6 @@ ListView {
     function _keysOf(row) {
         return row && row.rowKeys ? row.rowKeys : null
     }
-    /// Where ``item`` is among its parent's children.
-    function _childIndex(item) {
-        let i = 0
-        for (const child of item.parent.children) {
-            if (child === item)
-                return i
-            ++i
-        }
-        return -1
-    }
 
     on_KeyItemChanged: {
         if (!list._keyItem)
@@ -96,7 +86,7 @@ ListView {
         const path = []
         if (list._keyItem !== list._keysOf(row)) {
             for (let at = list._keyItem; at !== row; at = at.parent)
-                path.unshift(list._childIndex(at))
+                path.unshift(at.parent.children.indexOf(at))
         }
         const typed = list._keyItem instanceof TextInput
         list._keyPath = typed || list._keyItem instanceof MouseArea ? null : path

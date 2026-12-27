@@ -455,7 +455,7 @@ Rectangle {
     function trackRowStackDrop(itemId, mapItem, mx, my) {
         const tabId = root.stackTabAt(mapItem, mx, my)
         const sel = root.selectedItemIds
-        const group = sel.length > 1 && MultiSelect.containsId(sel, itemId)
+        const group = sel.length > 1 && root.itemSelection.contains(itemId)
         const sendable = root.rowOfItem(itemId) >= 0 && !group
                          && root.itemTypeForId(itemId) !== "divider"
         root.setStackDrop(sendable ? tabId : "")
@@ -488,7 +488,7 @@ Rectangle {
         if (insertBefore < 0)
             return
         const sel = root.selectedItemIds
-        if (sel.length > 1 && MultiSelect.containsId(sel, itemId)) {
+        if (sel.length > 1 && root.itemSelection.contains(itemId)) {
             const ids = Array.from({ length: itemList.count }, (_, row) => root.serviceItemIdAtRow(row))
             const next = Reorder.movedBlock(ids, sel, insertBefore)
             if (next.some((id, i) => id !== ids[i]))

@@ -12,9 +12,9 @@ MouseArea {
     /// How far past its parent a marquee may start: the padding round the list.
     property real bleed: 0
 
-    /// A marquee is about to begin, from a press in empty space (``toggle``:
-    /// the selection is kept). What a press ends ends here: an edit, a drag.
-    signal starting(bool toggle)
+    /// A marquee is about to begin, from a press in empty space. What a press
+    /// ends ends here: an edit, a drag.
+    signal starting()
 
     anchors.fill: parent
     anchors.margins: -area.bleed
@@ -33,7 +33,7 @@ MouseArea {
             }
         }
         const toggle = MultiSelect.isToggle(mouse.modifiers)
-        area.starting(toggle)
+        area.starting()
         if (!toggle)
             area.selection.clear()
         area.selection.beginMarquee(area, mouse.x, mouse.y, toggle)
