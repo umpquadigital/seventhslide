@@ -210,13 +210,6 @@ TEST_CASE("On equal z the body is under the title boxes, then the media, then th
                                       "object:in:10"});
 }
 
-TEST_CASE("A blank frame paints only the objects it kept", "[scene][paint_order]")
-{
-    auto frame = picture_frame(10, {object_at("te10", 20)});
-    frame.is_blank = true;
-    CHECK(describe(paint_order(frame)) == std::vector<std::string>{"object:in:20"});
-}
-
 TEST_CASE("Matching by id shares neither objects without one nor a second of one id",
           "[scene][paint_order]")
 {

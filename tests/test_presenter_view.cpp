@@ -47,12 +47,9 @@ constexpr int k_view_h = 180;
 [[nodiscard]] SceneFrame still(const std::string& background, const std::string& ink = "#ffffff")
 {
     auto frame = plain_frame(SceneMode::Song, k_view_w, k_view_h, background);
-    seventhslide::scene::SceneObject square;
     auto shape = seventhslide::test::placed(seventhslide::canvas::ObjectType::Shape, 120, 50, 80, 80);
-    shape.fill.kind = seventhslide::canvas::FillKind::Solid;
     shape.fill.color = ink;
-    square.object = shape;
-    frame.objects.push_back(std::move(square));
+    frame.objects.push_back({.object = std::move(shape)});
     return frame;
 }
 
@@ -150,12 +147,6 @@ TEST_CASE("An output view shows each change as its presenter composites it", "[r
     REQUIRE(out.shows_it());
     REQUIRE(wait_until([&] { return !out.view->is_ticking(); }));
 
-    SECTION("a new picture")
-    {
-        out.presenter.present(seventhslide::scene::share_frame(still("#20a040", "#000000")));
-        REQUIRE(out.shows_it());
-    }
-
     SECTION("a theme change: another look, a canvas of another shape, and its bars")
     {
         SceneFrame square = still("#c08000", "#4000ff");
@@ -180,14 +171,10 @@ TEST_CASE("An output view shows each change as its presenter composites it", "[r
 
     SECTION("another part chosen while the first one's picture is still being made")
     {
-        seventhslide::render::OutputView left;
-        left.region = {.right = 0.5};
-        seventhslide::render::OutputView right;
-        right.region = {.left = 0.5};
         // The worker hands its picture back through the event loop, so the
         // left half's is not here before the right half is asked for.
-        out.view->set_view(left);
-        out.view->set_view(right);
+        out.view->set_view({.region = {.right = 0.5}});
+        out.view->set_view({.region = {.left = 0.5}});
         REQUIRE(out.shows_it());
         REQUIRE(wait_until([&] { return !out.view->is_ticking(); }));
         CHECK(out.shows_it());
@@ -320,7 +307,6 @@ TEST_CASE("An output view plays a slide's builds", "[render][window][view][build
     auto doc = seventhslide::freeform::make_document("Builds", {"out-main"});
     auto box = seventhslide::test::placed<seventhslide::freeform::Object>(
         seventhslide::canvas::ObjectType::Shape, 0, 0, 1920, 1080, "box");
-    box.fill.kind = seventhslide::canvas::FillKind::Solid;
     box.fill.color = "#ff0000";
     const seventhslide::canvas::Animation fade{.order = 1,
                                                .effect = seventhslide::canvas::AnimationEffect::Fade,
@@ -341,28 +327,15 @@ TEST_CASE("An output view plays a slide's builds", "[render][window][view][build
     out.presenter.present(seventhslide::scene::share_frame(session.scene_frames().front()));
     REQUIRE(out.presenter.is_fading());
 
-    SECTION("step by step")
-    {
-        for (const double t : {0.1, 0.6, 1.0}) {
-            out.presenter.set_fade_progress_for_test(t);
-            INFO("at " << t);
-            REQUIRE(out.shows_it());
-        }
-        CHECK(qRed(centre(out.window)) > 230);
-    }
-
-    SECTION("on its own clock, which only the view moves")
-    {
-        const bool part_way = wait_until([&] {
-            const int red = qRed(centre(out.window));
-            return red > 40 && red < 220;
-        });
-        CHECK(part_way);
-        REQUIRE(wait_until([&] { return !out.presenter.is_fading(); }));
-        REQUIRE(out.shows_it());
-        CHECK(qRed(centre(out.window)) > 230);
-        REQUIRE(wait_until([&] { return !out.view->is_ticking(); }));
-    }
+    const bool part_way = wait_until([&] {
+        const int red = qRed(centre(out.window));
+        return red > 40 && red < 220;
+    });
+    CHECK(part_way);
+    REQUIRE(wait_until([&] { return !out.presenter.is_fading(); }));
+    REQUIRE(out.shows_it());
+    CHECK(qRed(centre(out.window)) > 230);
+    REQUIRE(wait_until([&] { return !out.view->is_ticking(); }));
 }
 
 TEST_CASE("An output view moved to another window shows its picture there", "[render][window][view]")

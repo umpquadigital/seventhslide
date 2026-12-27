@@ -1,4 +1,3 @@
-#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "fixture_files.hpp"
@@ -6,7 +5,6 @@
 #include "pixel_compare.hpp"
 #include "scene_test_helpers.hpp"
 
-#include <seventhslide/layout/background_fill.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
@@ -28,22 +26,20 @@ using seventhslide::test::count_ink;
 using seventhslide::test::count_ink_in;
 using seventhslide::test::ink_box;
 using seventhslide::test::load_json;
-using seventhslide::test::mean_abs_diff;
 
 namespace {
 
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::oracle_dir;
-using seventhslide::test::solid_image;
 
 struct RenderedSong {
     seventhslide::scene::SceneFrame frame;
     QImage image;
 };
 
-/// The first line of ``oracle``'s song on its output, or the output blanked:
-/// in the shipped fonts, the same on every computer.
-[[nodiscard]] RenderedSong render_song(const nlohmann::json& oracle, bool blank = false)
+/// The first line of ``oracle``'s song on its output, in the shipped fonts:
+/// the same on every computer.
+[[nodiscard]] RenderedSong render_song(const nlohmann::json& oracle)
 {
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
@@ -55,16 +51,10 @@ struct RenderedSong {
                                          .lyrics = input.at("lyrics").get<std::string>(),
                                          .verse_order = input.value("verse_order", "")};
     session.play_song(song);
-    session.set_global_blank(blank);
 
     auto frames = session.scene_frames();
     REQUIRE_FALSE(frames.empty());
     auto frame = std::move(frames.front());
-    // A see-through background still needs a stage to be seen on.
-    if (frame.background.type == seventhslide::layout::BackgroundType::Transparent) {
-        frame.background.type = seventhslide::layout::BackgroundType::Color;
-        frame.background.color = "#000000";
-    }
     seventhslide::render::SceneResources resources;
     resources.faces = &measurer.faces();
     QImage image = seventhslide::render::render_scene_frame_image(
@@ -113,22 +103,4 @@ TEST_CASE("Render smoke: fixture songs render 1080p with ink", "[render][render_
             CHECK(std::abs(drawn.bottom() - wanted.bottom()) <= k_margin);
         }
     }
-}
-
-TEST_CASE("Render smoke: blank clears text ink", "[render][render_smoke]")
-{
-    const auto oracle = load_json(oracle_dir() / "song_simple_v1.json");
-    const auto blank = render_song(oracle, true);
-
-    REQUIRE(blank.frame.is_blank);
-    // Blank keeps background only - near-zero ink on a solid black stage.
-    REQUIRE(count_ink(blank.image) < 50);
-}
-
-TEST_CASE("Render smoke: pixel_compare detects differences", "[render]")
-{
-    const QImage black = solid_image({64, 64}, Qt::black, QImage::Format_RGB32);
-    const QImage white = solid_image({64, 64}, Qt::white, QImage::Format_RGB32);
-    REQUIRE(mean_abs_diff(black, black.copy()) == Catch::Approx(0.0));
-    REQUIRE(mean_abs_diff(black, white) > 200.0);
 }

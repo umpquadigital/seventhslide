@@ -9,6 +9,7 @@
 #include "pixel_compare.hpp"
 #include "recording_sink.hpp"
 #include "scene_frame_helpers.hpp"
+#include "scene_object_helpers.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/canvas/object.hpp>
@@ -28,6 +29,7 @@
 
 #include <chrono>
 #include <memory>
+#include <utility>
 
 using seventhslide::layout::BackgroundType;
 using seventhslide::render::next_tick_due;
@@ -249,14 +251,10 @@ TEST_CASE("an object a blank leaves up holds still while the slide goes and come
             so.id = stays ? "te_kept" : "te_goes";
             so.ignores_blank = stays;
             so.transition = seventhslide::model::transition_from_fade(true, 500);
-            auto& shape = so.object.emplace();
-            shape.type = seventhslide::canvas::ObjectType::Shape;
-            shape.x = stays ? 0 : k_canvas_w - 20;
-            shape.y = 0;
-            shape.w = 20;
-            shape.h = 20;
-            shape.fill.kind = seventhslide::canvas::FillKind::Solid;
+            auto shape = seventhslide::test::placed(seventhslide::canvas::ObjectType::Shape,
+                                                    stays ? 0 : k_canvas_w - 20, 0, 20, 20);
             shape.fill.color = stays ? "#00ff00" : "#ff0000";
+            so.object = std::move(shape);
             shown.objects.push_back(so);
         }
         auto blank = shown;
