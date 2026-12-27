@@ -1,13 +1,10 @@
 #include "media_controller.hpp"
-#include "media_importer.hpp"
-#include "media_library.hpp"
 
 #include "entry_error.hpp"
 #include "refusals.hpp"
 
 #include "qvariant_json.hpp"
 #include "media_thumb_cache.hpp"
-#include "media_thumb_warmer.hpp"
 
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_listing.hpp>
@@ -28,7 +25,6 @@
 #include <set>
 #include <string>
 #include <system_error>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -297,27 +293,19 @@ QString MediaController::delete_media(db::MediaKind kind, const std::vector<std:
     if (!media_repo_) {
         return refusal::no_library();
     }
-    std::vector<std::string> files;
-    files.reserve(filenames.size());
+    std::set<std::string> released;
     for (const auto& raw : filenames) {
         auto fn = util::leaf_filename(raw);
         if (fn.empty()) {
             return refusal::media_file_gone();
         }
-        files.push_back(std::move(fn));
+        released.insert(std::move(fn));
     }
     // The folders and the files' rows go together or not at all: a write
     // that fails part-way leaves every one as it was.
     std::vector<std::string> removed;
     {
         db::Transaction tx(*library_.database());
-        std::vector<std::string> released;
-        std::unordered_set<std::string> chosen;
-        for (const auto& fn : files) {
-            if (chosen.insert(fn).second) {
-                released.push_back(fn);
-            }
-        }
         if (!folder_ids.empty()) {
             std::vector<std::string> in_trees;
             for (const auto folder_id : folder_ids) {
@@ -328,15 +316,15 @@ QString MediaController::delete_media(db::MediaKind kind, const std::vector<std:
             // in a folder outside the deleted trees is left alone.
             const auto still_linked = media_repo_->list_linked_filenames(kind);
             for (auto& fn : in_trees) {
-                if (!still_linked.contains(fn) && chosen.insert(fn).second) {
-                    released.push_back(std::move(fn));
+                if (!still_linked.contains(fn)) {
+                    released.insert(std::move(fn));
                 }
             }
         }
         // One still shown or played by a service, a program or a Freeform is
         // hidden from the library, its file (and the operator's display name) kept.
-        removed = media_repo_->unlist_files(kind, released,
-                                            media_repo_->referenced_files(kind, released));
+        const std::vector<std::string> names(released.begin(), released.end());
+        removed = media_repo_->unlist_files(kind, names, media_repo_->referenced_files(kind, names));
         tx.commit();
     }
     // Off the disk only once the rows are committed.

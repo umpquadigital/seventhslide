@@ -18,7 +18,6 @@
 #include "media_importer.hpp"
 #include "media_kind_qml.hpp"
 #include "media_library.hpp"
-#include "media_thumb_cache.hpp"
 #include "media_thumb_warmer.hpp"
 #include "off_gui.hpp"
 #include "open_library.hpp"
@@ -33,7 +32,6 @@
 #include <array>
 #include <QString>
 #include <QStringList>
-#include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
 
