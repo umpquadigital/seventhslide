@@ -52,6 +52,8 @@ using seventhslide::model::TransitionType;
 
 namespace {
 
+ApproxTextMeasurer measurer;
+
 Object text_object(std::string text)
 {
     Object o;
@@ -98,7 +100,6 @@ built_on(const Document& doc, std::vector<OutputConfig> outputs = {{.id = "out-m
 {
     auto in = input_for(ContentKind::Freeform, std::move(outputs));
     in.freeform = doc;
-    ApproxTextMeasurer measurer;
     auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == in.outputs.size());
     return built;
@@ -109,7 +110,6 @@ built_on(const Document& doc, std::vector<OutputConfig> outputs = {{.id = "out-m
 seventhslide::scene::SceneFrame frame_at(const seventhslide::build::SlideBuildResult& built,
                                          int slide = 0, int line = -1)
 {
-    ApproxTextMeasurer measurer;
     return build_scene_frame({built.outputs.at(0), SceneMode::Freeform, 1920, 1080, slide, {},
                               &measurer, line});
 }
@@ -674,7 +674,6 @@ TEST_CASE("A linked box grows to fit only while it shows its own cues alone", "[
     box.paragraph.grow_to_fit = true;
     box.paragraph.shrink_to_fit = true;
 
-    ApproxTextMeasurer measurer;
     for (const bool upcoming : {false, true}) {
         INFO("upcoming " << upcoming);
         box.show_upcoming = upcoming;

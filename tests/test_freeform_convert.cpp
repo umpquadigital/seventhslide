@@ -52,6 +52,8 @@ namespace th = seventhslide::test;
 
 namespace {
 
+ApproxTextMeasurer measurer;
+
 OutputConfig make_oc(std::string id, std::string name, int w, int h)
 {
     OutputConfig oc{.id = std::move(id), .name = std::move(name), .canvas_width = w,
@@ -71,7 +73,7 @@ SlideBuildInput fortress_input()
 }
 
 /// ``in`` built and saved as Freeform, with an object on its first slide.
-seventhslide::freeform::Document saved_from(const SlideBuildInput& in, ApproxTextMeasurer& measurer,
+seventhslide::freeform::Document saved_from(const SlideBuildInput& in,
                                             const FreeformConvertOptions& opts = {})
 {
     auto doc = document_from_build(build_slides(in, measurer), in.outputs, measurer, opts);
@@ -121,19 +123,17 @@ auto is_a(ObjectType type)
 /// The lyrics of a one-line song in ``look`` at 48 pt, converted.
 seventhslide::freeform::Object converted_lyrics(nlohmann::json look)
 {
-    ApproxTextMeasurer measurer;
     auto oc = make_oc("out-main", "Main", 1920, 1080);
     look["font_size"] = 48;
     th::set_look(oc, look);
     const auto in = song_input("---[Verse:1]---\nHello\n", "v1", {oc});
-    return saved_from(in, measurer).decks[0].slides[0].objects[0];
+    return saved_from(in).decks[0].slides[0].objects[0];
 }
 
 } // namespace
 
 TEST_CASE("document_from_build copies cues and line maps", "[freeform][convert]")
 {
-    ApproxTextMeasurer measurer;
     auto in = fortress_input();
     const auto built = build_slides(in, measurer);
     REQUIRE(built.kind == BuildKind::Song);
@@ -161,7 +161,6 @@ TEST_CASE("document_from_build copies cues and line maps", "[freeform][convert]"
 TEST_CASE("document_from_build gives each slide its own copy of the background theme",
           "[freeform][convert][bg]")
 {
-    ApproxTextMeasurer measurer;
     auto in = fortress_input();
     in.outputs[0].bg_themes = {ThemeEntry{"dusk", "Dusk",
                                           nlohmann::json{{"background_type", "color"},
@@ -177,7 +176,7 @@ TEST_CASE("document_from_build gives each slide its own copy of the background t
                                   {"bg_enable_fade", true},
                                   {"bg_fade_duration", 900}}}};
     in.outputs[1].category_defaults = {{"song", {{"bg", "dawn"}}}};
-    const auto doc = saved_from(in, measurer);
+    const auto doc = saved_from(in);
     REQUIRE(doc.decks.size() == 2);
     for (const auto& slide : doc.decks[0].slides) {
         CHECK(slide.background.kind == SlideBackgroundKind::Color);
@@ -197,7 +196,7 @@ TEST_CASE("document_from_build gives each slide its own copy of the background t
     // With no background theme a slide has no background of its own, nor a
     // transition: it keeps the document's for a background given it later.
     const auto plain = fortress_input();
-    const auto bare = saved_from(plain, measurer);
+    const auto bare = saved_from(plain);
     for (const auto& slide : bare.decks[0].slides) {
         CHECK(slide.background.is_none());
         CHECK_FALSE(slide.background_transition.has_value());
@@ -209,7 +208,6 @@ TEST_CASE("document_from_build gives each slide its own copy of the background t
 TEST_CASE("document_from_build gives each slide the background its theme chip picks",
           "[freeform][convert][bg][theme_chips]")
 {
-    ApproxTextMeasurer measurer;
     auto oc = make_oc("out-main", "Main", 1920, 1080);
     oc.bg_themes = {
         ThemeEntry{"base", "Base",
@@ -259,7 +257,6 @@ TEST_CASE("document_from_build gives each slide the background its theme chip pi
 
 TEST_CASE("document_from_build keeps default chrome Cut while lyrics dissolve", "[freeform][convert][transition]")
 {
-    ApproxTextMeasurer measurer;
     auto in = fortress_input();
     in.song.lyrics = "---[Verse:1]---\nA mighty fortress is our God\nA bulwark never failing\n";
     in.song.verse_order = "v1";
@@ -269,7 +266,7 @@ TEST_CASE("document_from_build keeps default chrome Cut while lyrics dissolve", 
     auto design = th::design_of(in.outputs[0]);
     th::add_element(design.song, th::indicator_element());
     th::use_design(in.outputs[0], design);
-    const auto doc = saved_from(in, measurer, hooper_notice());
+    const auto doc = saved_from(in, hooper_notice());
     const auto& slide = doc.decks[0].slides[0];
     CHECK(the_one(slide, says("fortress")).transition == Transition{TransitionType::Fade, 275});
     REQUIRE_FALSE(the_one(slide, says("Wayne Hooper")).transition.plays());
@@ -279,7 +276,6 @@ TEST_CASE("document_from_build keeps default chrome Cut while lyrics dissolve", 
 
 TEST_CASE("document_from_build stamps bible_ref dissolve separately from body", "[freeform][convert][transition]")
 {
-    ApproxTextMeasurer measurer;
     OutputConfig oc = make_oc("out-main", "Main", 1920, 1080);
     th::set_look(oc, {{"transitions", th::every_transition({TransitionType::Fade, 310})},
                       {"show_bible_text", true},
@@ -292,9 +288,8 @@ TEST_CASE("document_from_build stamps bible_ref dissolve separately from body", 
     in.bible.chapter = 3;
     in.bible.verses = {{16, "For God so loved the world."}};
 
-    const auto doc = saved_from(
-        in, measurer,
-        {.values = seventhslide::scene::bible_ref_token_values({.ref = "John 3:16", .version = "KJV"})});
+    const auto doc = saved_from(in, {.values = seventhslide::scene::bible_ref_token_values(
+                                         {.ref = "John 3:16", .version = "KJV"})});
     const auto& slide = doc.decks[0].slides[0];
     CHECK(the_one(slide, says("John 3:16")).transition == Transition{TransitionType::Fade, 180});
     CHECK(the_one(slide, says("God so loved")).transition == Transition{TransitionType::Fade, 310});
@@ -303,7 +298,6 @@ TEST_CASE("document_from_build stamps bible_ref dissolve separately from body", 
 
 TEST_CASE("document_from_build keeps bible verse superscript in the text box", "[freeform][convert][bible]")
 {
-    ApproxTextMeasurer measurer;
     OutputConfig oc = make_oc("out-main", "Main", 1920, 1080);
     th::set_look(oc, {{"show_bible_text", true},
                       {"show_bible_verse_numbers", true},
@@ -317,7 +311,7 @@ TEST_CASE("document_from_build keeps bible verse superscript in the text box", "
     in.bible.chapter = 3;
     in.bible.verses = {{16, "For God so loved the world."}};
 
-    const auto doc = saved_from(in, measurer);
+    const auto doc = saved_from(in);
     const auto body = the_one(doc.decks[0].slides[0], says("God so loved"));
     REQUIRE(body.text.find("3:16") != std::string::npos);
     REQUIRE(body.text.find("<super>") != std::string::npos);
@@ -330,17 +324,15 @@ TEST_CASE("document_from_build keeps bible verse superscript in the text box", "
 
 TEST_CASE("document_from_build keeps lyric inline markup", "[freeform][convert]")
 {
-    ApproxTextMeasurer measurer;
     auto in = song_input("[V1]\nHello <b>bold</b> world\n", "v1",
                          {make_oc("out-main", "Main", 1920, 1080)});
 
-    const auto doc = saved_from(in, measurer);
+    const auto doc = saved_from(in);
     REQUIRE(doc.decks[0].slides[0].objects[0].text.find("<b>bold</b>") != std::string::npos);
 }
 
 TEST_CASE("document_from_build keeps follow-line size and dim color", "[freeform][convert]")
 {
-    ApproxTextMeasurer measurer;
     auto oc = make_oc("out-main", "Main", 1920, 1080);
     th::set_look(oc, {{"font_size", 48},
                       {"follow_lines", 1},
@@ -352,7 +344,7 @@ TEST_CASE("document_from_build keeps follow-line size and dim color", "[freeform
     th::use_design(oc, design);
     auto in = song_input("---[Verse:1]---\nActive line\nUpcoming line\n", "v1", {oc});
 
-    const auto doc = saved_from(in, measurer);
+    const auto doc = saved_from(in);
     const auto& lyric_obj = doc.decks[0].slides[0].objects[0];
     const auto& lyrics = lyric_obj.text;
     REQUIRE(lyrics.find("Active line") != std::string::npos);
@@ -379,7 +371,6 @@ TEST_CASE("document_from_build keeps follow-line size and dim color", "[freeform
 
 TEST_CASE("document_from_build owns only active lines in the cue map", "[freeform][convert]")
 {
-    ApproxTextMeasurer measurer;
     auto oc = make_oc("out-main", "Main", 1920, 1080);
     th::set_look(oc, {{"font_size", 48},
                       {"follow_lines", 1},
@@ -388,7 +379,7 @@ TEST_CASE("document_from_build owns only active lines in the cue map", "[freefor
                       {"active_line", {{"size", 72}}}});
     auto in = song_input("---[Verse:1]---\nOne\nTwo\nThree\nFour\n", "v1", {oc});
 
-    const auto doc = saved_from(in, measurer);
+    const auto doc = saved_from(in);
     REQUIRE(doc.line_control);
     REQUIRE(doc.cues.size() == 4);
     REQUIRE(doc.decks[0].line_to_slide == std::vector<int>{0, 1, 2, 3});
@@ -411,7 +402,6 @@ TEST_CASE("document_from_build joins a wrapped active line in a cue-linked box",
     // With line control on, the long lyric line becomes cues of its own, and a
     // cue-linked box stores only the cue being sung. That cue still wraps in
     // the narrow box; the stored text is its words on one line.
-    ApproxTextMeasurer measurer;
     auto oc = make_oc("out-main", "Main", 1920, 1080);
     th::set_look(oc, {{"width_px", 200},
                       {"font_size", 48},
@@ -422,7 +412,7 @@ TEST_CASE("document_from_build joins a wrapped active line in a cue-linked box",
         "---[Verse:1]---\nHello wrapping world today and also tomorrow forevermore\nSecond line\n",
         "v1", {oc});
 
-    const auto doc = saved_from(in, measurer);
+    const auto doc = saved_from(in);
     REQUIRE(doc.line_control);
     REQUIRE(doc.cues.size() >= 2);
     const auto& lyrics = doc.decks[0].slides[0].objects[0];
@@ -434,7 +424,6 @@ TEST_CASE("document_from_build joins a wrapped active line in a cue-linked box",
 
 TEST_CASE("document_from_build stamps Clock objects for a theme clock", "[freeform][convert]")
 {
-    ApproxTextMeasurer measurer;
     auto in = fortress_input();
     auto design = th::design_of(in.outputs[0]);
     auto clock = th::clock_element("te_clock", 20);
@@ -451,7 +440,7 @@ TEST_CASE("document_from_build stamps Clock objects for a theme clock", "[freefo
     th::add_element(design.song, clock);
     th::use_design(in.outputs[0], design);
 
-    const auto doc = saved_from(in, measurer);
+    const auto doc = saved_from(in);
     for (const auto& slide : doc.decks[0].slides) {
         const auto& obj = the_one(slide, is_a(ObjectType::Clock));
         REQUIRE(obj.text.empty());
@@ -503,7 +492,6 @@ auto filled(std::string color)
 TEST_CASE("Saved as Freeform, the lyrics and a title keep their place among a theme's shapes",
           "[freeform][convert][paint_order]")
 {
-    ApproxTextMeasurer measurer;
     auto in = fortress_input();
     in.song.verse_order = "t1 v1 v2";
     auto design = th::design_of(in.outputs[0]);
@@ -519,8 +507,7 @@ TEST_CASE("Saved as Freeform, the lyrics and a title keep their place among a th
     th::add_element(design.titles, band("te_title_back", 10, "#00ff00"));
     th::use_design(in.outputs[0], design);
 
-    const auto doc = saved_from(
-        in, measurer, {.values = seventhslide::layout::song_template_vars(in.song)});
+    const auto doc = saved_from(in, {.values = seventhslide::layout::song_template_vars(in.song)});
     const auto& slides = doc.decks[0].slides;
     REQUIRE(slides.size() >= 2);
 
@@ -537,7 +524,6 @@ TEST_CASE("Saved as Freeform, the lyrics and a title keep their place among a th
 TEST_CASE("document_from_build keeps a text element's frame, effects and paragraphs",
           "[freeform][convert][parts]")
 {
-    ApproxTextMeasurer measurer;
     auto in = fortress_input();
     auto design = th::design_of(in.outputs[0]);
     seventhslide::theme::Element note;
@@ -560,7 +546,7 @@ TEST_CASE("document_from_build keeps a text element's frame, effects and paragra
     th::use_design(in.outputs[0], design);
     in.song.verse_order = "t1 v1";
 
-    const auto doc = saved_from(in, measurer);
+    const auto doc = saved_from(in);
     const auto& slides = doc.decks[0].slides;
     REQUIRE(slides.size() >= 2);
     for (const std::size_t slide : {0U, 1U}) {
@@ -575,7 +561,6 @@ TEST_CASE("document_from_build keeps a text element's frame, effects and paragra
 
 TEST_CASE("document_from_build keeps the body box's margins and frame", "[freeform][convert][parts]")
 {
-    ApproxTextMeasurer measurer;
     auto in = fortress_input();
     auto design = th::design_of(in.outputs[0]);
     auto& lyrics = th::element_in(design.song, "te_lyrics").object;
@@ -585,7 +570,7 @@ TEST_CASE("document_from_build keeps the body box's margins and frame", "[freefo
     lyrics.fill.color = "#40000000";
     th::use_design(in.outputs[0], design);
 
-    const auto doc = saved_from(in, measurer);
+    const auto doc = saved_from(in);
     // The element's rectangle, not the words': the margins stay margins.
     const auto& box = linked_box(doc.decks[0].slides[0]);
     CHECK(box.x == x);
@@ -607,7 +592,6 @@ TEST_CASE("document_from_build copies a theme's line height, letter spacing and 
 TEST_CASE("document_from_build keeps a theme's indicator live, with what it shows and its look",
           "[freeform][convert]")
 {
-    ApproxTextMeasurer measurer;
     auto in = fortress_input();
     in.song.lyrics = "---[Verse:1]---\nHello\n\n---[Chorus:1]---\nWorld\n";
     in.song.verse_order = "t1 v1 c1";
@@ -624,7 +608,7 @@ TEST_CASE("document_from_build keeps a theme's indicator live, with what it show
     indicator.object.id = "te_title_indicator";
     design.titles = {title, indicator};
     th::use_design(in.outputs[0], design);
-    const auto doc = saved_from(in, measurer);
+    const auto doc = saved_from(in);
     for (const auto& slide : doc.decks[0].slides) {
         const auto& kept = the_one(slide, is_a(ObjectType::Indicator));
         CHECK(kept.text.empty());
@@ -637,7 +621,6 @@ TEST_CASE("document_from_build keeps a theme's indicator live, with what it show
 
 TEST_CASE("document_from_build numbers each title's cue", "[freeform][convert][title]")
 {
-    ApproxTextMeasurer measurer;
     auto in = fortress_input();
     in.song.lyrics = "---[Verse:1]---\nHello\n";
     in.song.verse_order = "t1 v1 t1";
@@ -650,7 +633,6 @@ TEST_CASE("document_from_build numbers each title's cue", "[freeform][convert][t
 
 TEST_CASE("document_from_build keeps a theme text's verse and message tokens live", "[freeform][convert]")
 {
-    ApproxTextMeasurer measurer;
     auto in = fortress_input();
     in.song.title = "Hymn";
     in.song.lyrics = "---[Verse:1]---\nHello\n\n---[Chorus:1]---\nWorld\n";
@@ -662,7 +644,7 @@ TEST_CASE("document_from_build keeps a theme text's verse and message tokens liv
     text.object.bold = false;
     th::add_element(design.song, text);
     th::use_design(in.outputs[0], design);
-    const auto doc = saved_from(in, measurer, {.values = {{"song-title", "Hymn"}}});
+    const auto doc = saved_from(in, {.values = {{"song-title", "Hymn"}}});
     for (const auto& slide : doc.decks[0].slides) {
         std::vector<std::string> texts;
         for (const auto& obj : slide.objects) {
@@ -677,11 +659,10 @@ TEST_CASE("document_from_build keeps a theme text's verse and message tokens liv
 
 TEST_CASE("document_from_build keeps a verse played twice running two sections", "[freeform][convert][sections]")
 {
-    ApproxTextMeasurer measurer;
     auto in = fortress_input();
     in.song.lyrics = "---[Verse:1]---\nHello\n\n---[Verse:3]---\nOne\nTwo\n";
     in.song.verse_order = "V1 V3 V3";
-    const auto doc = saved_from(in, measurer);
+    const auto doc = saved_from(in);
     const auto sections = seventhslide::freeform::cue_sections(doc.cues);
     CHECK(sections.codes == std::vector<std::string>{"v1", "v3", "v3"});
     REQUIRE(doc.cues.size() == 5);
@@ -697,7 +678,6 @@ TEST_CASE("document_from_build keeps the title cue on the title slide", "[freefo
     // (``active_count == 0``), so the title line owns no active slot. It must
     // still map to its own slide: a cue map that is not non-decreasing gets
     // clamped forward by ``normalize`` and drags every later cue with it.
-    ApproxTextMeasurer measurer;
     OutputConfig oc{.name = "Foldback"};
     th::set_look(oc, {{"width_px", 1800},
                       {"height_px", 600},
@@ -732,7 +712,6 @@ TEST_CASE("document_from_build keeps the title cue on the title slide", "[freefo
 
 TEST_CASE("document_from_build gives a passage's cues their verses", "[freeform][convert][bible]")
 {
-    ApproxTextMeasurer measurer;
     for (const bool numbers : {true, false}) {
         OutputConfig oc = make_oc("out-main", "Main", 1920, 1080);
         th::set_look(oc, {{"show_bible_text", true},
@@ -743,7 +722,7 @@ TEST_CASE("document_from_build gives a passage's cues their verses", "[freeform]
         in.bible.chapter = 3;
         in.bible.verses = {{16, "For God so loved the world."}, {17, "For God sent not his Son."}};
 
-        const auto doc = saved_from(in, measurer);
+        const auto doc = saved_from(in);
         REQUIRE(doc.cues.size() == 2);
         // The verse is the cue's, not its text's; it shows where the theme showed it.
         CHECK(doc.cues[0].text == "For God so loved the world.");
@@ -790,10 +769,9 @@ namespace {
 TEST_CASE("Saved as Freeform, verse numbers stay on the screens that showed them",
           "[freeform][convert][bible]")
 {
-    ApproxTextMeasurer measurer;
     const auto in = passage_on({passage_output("numbered", {{"show_bible_verse_numbers", true}}),
                                 passage_output("plain", {{"show_bible_verse_numbers", false}})});
-    const auto doc = saved_from(in, measurer);
+    const auto doc = saved_from(in);
     CHECK_FALSE(doc.decks[0].hide_verse_refs);
     CHECK(doc.decks[1].hide_verse_refs);
     const std::string first = in.bible.verses[0].text;
@@ -810,7 +788,6 @@ TEST_CASE("Saved as Freeform, verse numbers stay on the screens that showed them
 TEST_CASE("Saved as Freeform, run-on verses stay one paragraph with their numbers' look",
           "[freeform][convert][bible]")
 {
-    ApproxTextMeasurer measurer;
     for (const char* valign : {"super", "baseline", "middle"}) {
         INFO(valign);
         const auto in = passage_on({passage_output("main", {{"show_bible_verse_numbers", true},
@@ -850,10 +827,9 @@ TEST_CASE("Saved as Freeform, run-on verses stay one paragraph with their number
 TEST_CASE("Saved as Freeform, a bold passage with verse numbers stays bold",
           "[freeform][convert][bible]")
 {
-    ApproxTextMeasurer measurer;
     const auto in = passage_on({passage_output("main", {{"show_bible_verse_numbers", true},
                                                         {"bible_main_font_bold", true}})});
-    const auto doc = saved_from(in, measurer);
+    const auto doc = saved_from(in);
     const auto box = compiled_box(doc, doc.decks[0], 0, measurer);
     // Rows that wrap, with no style of their own, are as bold as the first.
     REQUIRE_FALSE(box.lines.empty());
@@ -869,14 +845,12 @@ TEST_CASE("Saved as Freeform, a wrapped line of a bold box is bold from end to e
           "[freeform][convert]")
 {
     // Every row breaks beside a styled word.
-    ApproxTextMeasurer measurer;
     auto oc = make_oc("out-main", "Main", 1920, 1080);
     th::set_look(oc, {{"width_px", 200}, {"height_px", 600}, {"font_size", 48}, {"font_bold", true}});
     const auto doc = saved_from(
         song_input("[V1]\nHello <i>wrapping</i> world <i>today</i> and <i>also</i> tomorrow "
                    "<i>forevermore</i>",
-                   "v1", {oc}),
-        measurer);
+                   "v1", {oc}));
     const auto box = compiled_box(doc, doc.decks[0], 0, measurer);
     REQUIRE(plain_lines(box) == std::vector<std::string>{
                 "Hello wrapping world today and also tomorrow forevermore"});
@@ -890,7 +864,6 @@ TEST_CASE("Saved as Freeform, a wrapped line of a bold box is bold from end to e
 TEST_CASE("Saved as Freeform, lines with a styled word keep the bold and underline of their own type",
           "[freeform][convert]")
 {
-    ApproxTextMeasurer measurer;
     const bool bold = GENERATE(true, false);
     CAPTURE(bold);
     auto oc = make_oc("out-main", "Main", 1920, 1080);
@@ -898,7 +871,7 @@ TEST_CASE("Saved as Freeform, lines with a styled word keep the bold and underli
                       {"follow_lines", 1},
                       {"active_line", {{"bold", bold}, {"underline", bold}}}});
     const auto doc = saved_from(
-        song_input("[V1]\nAn <i>active</i> line\nA <i>second</i> line", "v1", {oc}), measurer);
+        song_input("[V1]\nAn <i>active</i> line\nA <i>second</i> line", "v1", {oc}));
     const auto box = compiled_box(doc, doc.decks[0], 0, measurer);
     REQUIRE(plain_lines(box) == std::vector<std::string>{"An active line", "A second line"});
     for (const auto& run : box.lines[0]) {
@@ -919,7 +892,6 @@ TEST_CASE("Saved as Freeform, a verse number alone in its cue keeps its look",
           "[freeform][convert][bible]")
 {
     // Too big to share a row with a word, in a box of one row.
-    ApproxTextMeasurer measurer;
     OutputConfig oc = make_oc("main", "main", 1920, 1080);
     th::set_look(oc, {{"font_family", "Helvetica"},
                       {"show_bible_text", true},
@@ -952,36 +924,32 @@ namespace {
 
 using seventhslide::freeform::Editor;
 
-[[nodiscard]] seventhslide::layout::OverlayBox box_of(const Editor& editor,
-                                                      ApproxTextMeasurer& measurer)
+[[nodiscard]] seventhslide::layout::OverlayBox box_of(const Editor& editor)
 {
     return compiled_box(editor.document(), *editor.current_deck(), 0, measurer);
 }
 
 /// Every run of the box's first line, as text / bold.
-[[nodiscard]] std::vector<std::pair<std::string, bool>> runs_of(const Editor& editor,
-                                                                ApproxTextMeasurer& measurer)
+[[nodiscard]] std::vector<std::pair<std::string, bool>> runs_of(const Editor& editor)
 {
     std::vector<std::pair<std::string, bool>> out;
-    const auto box = box_of(editor, measurer);
+    const auto box = box_of(editor);
     for (const auto& run : box.lines.at(0)) {
         out.emplace_back(run.text, run.style.bold);
     }
     return out;
 }
 
-[[nodiscard]] seventhslide::freeform::Document short_passage(std::vector<OutputConfig> outputs,
-                                                             ApproxTextMeasurer& measurer)
+[[nodiscard]] seventhslide::freeform::Document short_passage(std::vector<OutputConfig> outputs)
 {
     auto in = passage_on(std::move(outputs));
     in.bible.verses = {{16, "For God so loved the world."}, {17, "For God sent not his Son."}};
-    return saved_from(in, measurer);
+    return saved_from(in);
 }
 
 /// The box selected, with its text as ``from`` replaced by ``to``, as selecting
 /// words and styling them does.
-void style_words(Editor& editor, ApproxTextMeasurer& measurer, const std::string& from,
-                 const std::string& to)
+void style_words(Editor& editor, const std::string& from, const std::string& to)
 {
     const auto& deck = *editor.current_deck();
     const auto& obj = linked_box(deck.slides[0]);
@@ -998,91 +966,82 @@ void style_words(Editor& editor, ApproxTextMeasurer& measurer, const std::string
 TEST_CASE("Changing a cue's words keeps the styling of those that did not change",
           "[freeform][edit]")
 {
-    ApproxTextMeasurer measurer;
     auto editor = editor_of(
         short_passage({passage_output("main", {{"show_bible_verse_numbers", false},
-                                               {"bible_fluid_verses", false}})},
-                      measurer),
+                                               {"bible_fluid_verses", false}})}),
         "main");
-    style_words(editor, measurer, "For God so loved the world.",
-                "For God so <b>loved</b> the world.");
+    style_words(editor, "For God so loved the world.", "For God so <b>loved</b> the world.");
     editor.select_cue(0);
     REQUIRE(editor.rename_cue("For God so loved the whole world."));
     using Runs = std::vector<std::pair<std::string, bool>>;
-    CHECK(runs_of(editor, measurer)
+    CHECK(runs_of(editor)
           == Runs{{"For God so ", false}, {"loved", true}, {" the whole world.", false}});
 
     // A word typed takes the style beside it, and one styled keeps going.
     REQUIRE(editor.rename_cue("For God so loved dearly the whole world."));
-    CHECK(runs_of(editor, measurer)
+    CHECK(runs_of(editor)
           == Runs{{"For God so ", false}, {"loved", true}, {" dearly the whole world.", false}});
 
     // A line break made in the box stays where its words are.
-    style_words(editor, measurer, "<b>loved</b> dearly", "<b>loved</b>\n dearly");
+    style_words(editor, "<b>loved</b> dearly", "<b>loved</b>\n dearly");
     editor.select_cue(0);
     REQUIRE(editor.rename_cue("So God so loved dearly the whole world."));
-    const auto box = box_of(editor, measurer);
+    const auto box = box_of(editor);
     REQUIRE(box.lines.size() == 2);
     CHECK(seventhslide::model::plain_text(box.lines[0]) == "So God so loved");
 }
 
 TEST_CASE("Turning verse numbers on and off keeps what is styled", "[freeform][edit][bible]")
 {
-    ApproxTextMeasurer measurer;
     auto editor = editor_of(
         short_passage({passage_output("main", {{"show_bible_verse_numbers", true},
                                                {"bible_main_font_bold", false},
                                                {"bible_verse_color", "#ffcc00"},
-                                               {"bible_fluid_verses", false}})},
-                      measurer),
+                                               {"bible_fluid_verses", false}})}),
         "main");
-    style_words(editor, measurer, "For God so loved", "For God so <b>loved</b>");
+    style_words(editor, "For God so loved", "For God so <b>loved</b>");
     editor.select_cue(0);
-    const auto with_number = box_of(editor, measurer).lines;
+    const auto with_number = box_of(editor).lines;
 
     REQUIRE(editor.set_cue_ref_shown(false));
-    const auto without = box_of(editor, measurer).lines.at(0);
+    const auto without = box_of(editor).lines.at(0);
     CHECK(seventhslide::model::plain_text(without) == "For God so loved the world.");
     CHECK(std::ranges::any_of(without, [](const auto& run) {
         return run.text == "loved" && run.style.bold;
     }));
 
     REQUIRE(editor.set_cue_ref_shown(true));
-    CHECK(box_of(editor, measurer).lines == with_number);
+    CHECK(box_of(editor).lines == with_number);
 }
 
 TEST_CASE("A number styled by hand comes back as it was", "[freeform][edit][bible]")
 {
-    ApproxTextMeasurer measurer;
     auto editor = editor_of(
         short_passage({passage_output("main", {{"show_bible_verse_numbers", true},
                                                {"bible_verse_color", "#ffcc00"},
-                                               {"bible_fluid_verses", false}})},
-                      measurer),
+                                               {"bible_fluid_verses", false}})}),
         "main");
-    style_words(editor, measurer, "#ffcc00", "#00ff00");
+    style_words(editor, "#ffcc00", "#00ff00");
     editor.select_cue(0);
     REQUIRE(editor.set_cue_ref_shown(false));
     REQUIRE(editor.set_cue_ref_shown(true));
-    CHECK(box_of(editor, measurer).lines.at(0).front().style.color == "#00ff00");
+    CHECK(box_of(editor).lines.at(0).front().style.color == "#00ff00");
 }
 
 TEST_CASE("Showing numbers on a screen without them keeps its look and takes the theme's",
           "[freeform][edit][bible]")
 {
-    ApproxTextMeasurer measurer;
     auto editor = editor_of(
         short_passage({passage_output("numbered", {{"show_bible_verse_numbers", true}}),
                        passage_output("plain", {{"show_bible_verse_numbers", false},
                                                 {"bible_main_font_bold", true},
-                                                {"bible_verse_color", "#ffcc00"}})},
-                      measurer),
+                                                {"bible_verse_color", "#ffcc00"}})}),
         "plain");
     // Words unbolded there by hand, in a box that is bold.
-    style_words(editor, measurer, "For God so loved", "</b>For God so <u>loved</u><b>");
+    style_words(editor, "For God so loved", "</b>For God so <u>loved</u><b>");
     editor.select_cue(0);
     REQUIRE(editor.set_cue_ref_shown(true));
-    const auto line = box_of(editor, measurer).lines.at(0);
+    const auto line = box_of(editor).lines.at(0);
     REQUIRE(line.size() >= 2);
     CHECK(line.front().text == "3:16");
     CHECK(line.front().style.color == "#ffcc00");
@@ -1095,21 +1054,19 @@ TEST_CASE("Showing numbers on a screen without them keeps its look and takes the
 
 TEST_CASE("The box's bold reaches every word of a linked box", "[freeform][edit]")
 {
-    ApproxTextMeasurer measurer;
     auto editor = editor_of(
         short_passage({passage_output("main", {{"show_bible_verse_numbers", true},
-                                               {"bible_main_font_bold", true}})},
-                      measurer),
+                                               {"bible_main_font_bold", true}})}),
         "main");
     // One word picked out, so this box has styling of its own.
-    style_words(editor, measurer, "For God so loved", "For God so <u>loved</u>");
+    style_words(editor, "For God so loved", "For God so <u>loved</u>");
     REQUIRE(editor.set_property("bold", false));
-    for (const auto& [text, bold] : runs_of(editor, measurer)) {
+    for (const auto& [text, bold] : runs_of(editor)) {
         INFO(text);
         CHECK_FALSE(bold);
     }
     REQUIRE(editor.set_property("bold", true));
-    for (const auto& [text, bold] : runs_of(editor, measurer)) {
+    for (const auto& [text, bold] : runs_of(editor)) {
         INFO(text);
         CHECK(bold);
     }
@@ -1117,10 +1074,8 @@ TEST_CASE("The box's bold reaches every word of a linked box", "[freeform][edit]
 
 TEST_CASE("A converted passage with nothing picked out follows its box", "[freeform][convert]")
 {
-    ApproxTextMeasurer measurer;
     const auto doc = short_passage({passage_output("main", {{"show_bible_verse_numbers", true},
-                                                            {"bible_main_font_bold", true}})},
-                                   measurer);
+                                                            {"bible_main_font_bold", true}})});
     for (const auto& slide : doc.decks[0].slides) {
         const auto& box = linked_box(slide);
         CHECK(box.cue_overlays.empty());
@@ -1132,13 +1087,12 @@ TEST_CASE("A converted passage with nothing picked out follows its box", "[freef
 TEST_CASE("Saved as Freeform, an underlined passage with verse numbers stays underlined",
           "[freeform][convert][bible]")
 {
-    ApproxTextMeasurer measurer;
     auto output = passage_output("main", {{"show_bible_verse_numbers", true},
                                           {"bible_fluid_verses", true}});
     auto design = th::design_of(output);
     th::element_in(design.bible, "te_bible_text").object.underline = true;
     th::use_design(output, design);
-    const auto doc = short_passage({output}, measurer);
+    const auto doc = short_passage({output});
     const auto& slide = doc.decks[0].slides[0];
     // The two verses are one line, underlined from end to end.
     const auto box = compiled_box(doc, doc.decks[0], 0, measurer);
@@ -1153,17 +1107,15 @@ TEST_CASE("Saved as Freeform, an underlined passage with verse numbers stays und
 
 TEST_CASE("A run of spaces in a verse's source is one space in its lines", "[freeform][convert][bible]")
 {
-    ApproxTextMeasurer measurer;
     auto in = passage_on({passage_output("main", {{"show_bible_verse_numbers", true}})});
     in.bible.verses = {{16, "For God so loved the world.  He gave his Son."}};
-    CHECK(painted_lines(saved_from(in, measurer), 0, measurer)
+    CHECK(painted_lines(saved_from(in), 0, measurer)
           == std::vector<std::string>{"3:16 For God so loved the world. He gave his Son."});
 }
 
 TEST_CASE("A theme's gap past what text can hold is held to it everywhere",
           "[freeform][convert][bible]")
 {
-    ApproxTextMeasurer measurer;
     for (const int asked : {500, 1000}) {
         auto in = passage_on({passage_output("main", {{"show_bible_verse_numbers", true},
                                                       {"bible_verse_color", "#ffcc00"},
@@ -1173,7 +1125,7 @@ TEST_CASE("A theme's gap past what text can hold is held to it everywhere",
               == seventhslide::model::k_max_gap_pct);
         const auto doc = document_from_build(built, in.outputs, measurer, {});
         auto editor = editor_of(doc, "main");
-        const auto number = box_of(editor, measurer).lines.at(0).front();
+        const auto number = box_of(editor).lines.at(0).front();
         CHECK(number.style.margin_right_pct == seventhslide::model::k_max_gap_pct);
         CHECK(number.style.color == "#ffcc00");
     }
@@ -1187,12 +1139,11 @@ struct RunOnEdit {
     seventhslide::freeform::LinkedEdit edit;
 };
 
-void open_run_on(RunOnEdit& open, ApproxTextMeasurer& measurer, bool numbers)
+void open_run_on(RunOnEdit& open, bool numbers)
 {
     open.editor.load(short_passage({passage_output("main", {{"show_bible_verse_numbers", numbers},
                                                             {"bible_verse_color", "#ffcc00"},
-                                                            {"bible_fluid_verses", true}})},
-                                   measurer),
+                                                            {"bible_fluid_verses", true}})}),
                      "main");
     const auto& deck = *open.editor.current_deck();
     const auto& obj = linked_box(deck.slides[0]);
@@ -1205,9 +1156,8 @@ void open_run_on(RunOnEdit& open, ApproxTextMeasurer& measurer, bool numbers)
 TEST_CASE("Editing verses that run on shows them as the paragraph they paint as",
           "[freeform][edit][bible]")
 {
-    ApproxTextMeasurer measurer;
     RunOnEdit open;
-    open_run_on(open, measurer, true);
+    open_run_on(open, true);
     const std::string whole = "3:16 For God so loved the world. 3:17 For God sent not his Son.";
     CHECK(seventhslide::model::plain_text_lines(seventhslide::model::parse_markup_lines(
               open.edit.markup))
@@ -1226,18 +1176,17 @@ TEST_CASE("Editing verses that run on shows them as the paragraph they paint as"
 
 TEST_CASE("A line break typed between verses that run on is kept", "[freeform][edit][bible]")
 {
-    ApproxTextMeasurer measurer;
     for (const char* typed : {"world.\n ", "world. \n"}) {
         INFO(typed);
         RunOnEdit open;
-        open_run_on(open, measurer, false);
+        open_run_on(open, false);
         const std::string plain = "For God so loved the world. For God sent not his Son.";
         REQUIRE(open.edit.markup == plain);
         std::string markup = plain;
         markup.replace(markup.find("world. "), 7, typed);
         REQUIRE(open.editor.linked_edit_allowed(markup, 0));
         REQUIRE(open.editor.set_linked_edit(markup, open.edit.upcoming, {}));
-        CHECK(plain_lines(box_of(open.editor, measurer))
+        CHECK(plain_lines(box_of(open.editor))
               == std::vector<std::string>{"For God so loved the world.",
                                           "For God sent not his Son."});
     }
@@ -1246,7 +1195,6 @@ TEST_CASE("A line break typed between verses that run on is kept", "[freeform][e
 TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself",
           "[freeform][convert][pictures]")
 {
-    ApproxTextMeasurer measurer;
     SlideBuildInput in;
     in.selection.kind = ContentKind::Image;
     in.outputs = {make_oc("out-main", "Main", 1920, 1080), make_oc("out-side", "Side", 1280, 720)};
@@ -1336,7 +1284,6 @@ TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself"
 
 TEST_CASE("document_from_pictures keeps only a theme text's message token live", "[freeform][convert]")
 {
-    ApproxTextMeasurer measurer;
     SlideBuildInput in;
     in.selection.kind = ContentKind::Image;
     in.outputs = {make_oc("out-main", "Main", 1920, 1080)};

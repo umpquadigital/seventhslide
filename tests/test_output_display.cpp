@@ -33,13 +33,14 @@ using seventhslide::test::add_stack;
 
 namespace {
 
+ApproxTextMeasurer measurer;
+
 const std::string k_main(seventhslide::model::k_default_stack_id);
 constexpr const char* k_projector = "out-projector";
 constexpr const char* k_stage = "out-stage";
 
 /// A session with a Top stack above Main.
 struct TwoStacks {
-    ApproxTextMeasurer measurer;
     Session session{measurer};
     const std::string top = add_stack(session, "Top", "info");
 
@@ -136,7 +137,6 @@ TEST_CASE("A blanked output stays blank when a stack that never played goes live
 
 TEST_CASE("A blanked output with nothing on its stacks is an empty frame, blank", "[session][display]")
 {
-    ApproxTextMeasurer measurer;
     Session session{measurer};
     OutputConfig projector{.id = k_projector, .name = "Projector"};
     session.set_outputs({projector});
@@ -231,7 +231,6 @@ TEST_CASE("Global blank and freeze set the toggle of every output not exempt", "
         for (const bool global : {false, true}) {
             for (const bool exempt : {false, true}) {
                 INFO("own " << own << ", global " << global << ", exempt " << exempt);
-                ApproxTextMeasurer measurer;
                 Session session(measurer);
                 const OutputConfig oc{.id = k_projector, .name = "Projector",
                                       .exempt_from_global_blank = exempt,
@@ -273,7 +272,6 @@ TEST_CASE("Global blank lifts only when every output not exempt has it", "[sessi
 
 TEST_CASE("Global blank and freeze leave exempt outputs and outputs off alone", "[session][display]")
 {
-    ApproxTextMeasurer measurer;
     Session session(measurer);
     OutputConfig projector{.id = k_projector, .name = "Projector"};
     const OutputConfig stage{.id = k_stage, .name = "Stage", .exempt_from_global_blank = true,

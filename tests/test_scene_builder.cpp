@@ -54,6 +54,8 @@ using seventhslide::theme::make_element;
 
 namespace {
 
+ApproxTextMeasurer measurer;
+
 OutputConfig make_song_oc()
 {
     OutputConfig oc{.id = "out-main", .name = "Main"};
@@ -80,7 +82,6 @@ OutputConfig make_song_oc()
 [[nodiscard]] seventhslide::scene::SceneFrame frame_playing(const OutputConfig& oc,
                                                             SceneMode mode)
 {
-    ApproxTextMeasurer measurer;
     SlideBuildInput in;
     in.selection.kind = mode;
     in.kind = BuildKind::Empty;
@@ -146,7 +147,6 @@ TEST_CASE("A theme's clock keeps what it is set to show", "[scene][clock]")
 
 TEST_CASE("A body box's margins keep its words inside the element", "[scene][paragraph][margins]")
 {
-    ApproxTextMeasurer measurer;
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     auto& lyrics = th::element_in(design.song, "te_lyrics").object;
@@ -212,7 +212,6 @@ TEST_CASE("build_scene_frame paints each context's own clock design", "[scene][c
 
 TEST_CASE("A song slide's text box fills its tokens after its markup is read", "[scene][overlay]")
 {
-    ApproxTextMeasurer measurer;
     const Song meta{.title = "<i>Hope</i> &amp; Peace", .copyright = "© 1962\n© 1995",
                     .show_copyright = true, .key = "Bb"};
     const auto lines_of = [&](const std::string& text) {
@@ -269,7 +268,6 @@ TEST_CASE("a title slide's copyright notice follows the song's toggle", "[scene]
 {
     // Title boxes reach the frame through the overlay, not the element object
     // path, so they need the toggle applied on their own road.
-    ApproxTextMeasurer measurer;
     const auto title_overlay_text = [&](bool show_copyright) {
         auto oc = make_song_oc();
         auto design = th::design_of(oc);
@@ -333,7 +331,6 @@ TEST_CASE("A blank leaves up the theme elements that ignore it", "[scene][elemen
     }
     SECTION("a title slide's words, which are title boxes otherwise")
     {
-        ApproxTextMeasurer measurer;
         design = th::design_of(oc);
         design.titles = {element(ObjectType::Text, "te_kept", true),
                          element(ObjectType::Text, "te_goes", false)};
@@ -352,7 +349,6 @@ TEST_CASE("A blank leaves up the theme elements that ignore it", "[scene][elemen
     }
     SECTION("a video's countdown, which still has its video to count")
     {
-        ApproxTextMeasurer measurer;
         const auto stock = th::design_of(oc);
         for (const bool ignores : {true, false}) {
             INFO("ignores " << ignores);
@@ -383,7 +379,6 @@ TEST_CASE("a switched-off title design leaves the cue in the song design", "[sce
     // the cue belongs to the song and every output walks one line cursor, so the
     // slide stays put. What changes is which design paints it - the Titles
     // context, or the ordinary song one with nothing in the lyrics box.
-    ApproxTextMeasurer measurer;
     const auto build_with = [&](bool design_on, int follow_lines) {
         auto oc = make_song_oc();
         seventhslide::test::set_look(oc, {{"follow_lines", follow_lines}});
@@ -458,7 +453,6 @@ TEST_CASE("a switched-off title design leaves the cue in the song design", "[sce
 
 TEST_CASE("A passage's section tokens are its verses", "[scene][bible_ref]")
 {
-    ApproxTextMeasurer measurer;
     std::string words;
     for (int i = 0; i < 80; ++i) {
         words += "word ";
@@ -484,7 +478,6 @@ TEST_CASE("A passage's section tokens are its verses", "[scene][bible_ref]")
 
 TEST_CASE("build_scene_frame bible text and title bg override", "[scene]")
 {
-    ApproxTextMeasurer measurer;
     OutputConfig oc = make_song_oc();
     seventhslide::test::set_look(oc, {{"show_bible_text", true}, {"bible_text_color", "#abcdef"}, {"bible_text_box_x", 50}});
 
@@ -517,7 +510,6 @@ TEST_CASE("build_scene_frame bible text and title bg override", "[scene]")
 
 TEST_CASE("bible verse numbers become themed superscript spans", "[scene][bible][verse]")
 {
-    ApproxTextMeasurer measurer;
     OutputConfig oc = make_song_oc();
     seventhslide::test::set_look(oc, {{"show_bible_text", true}, {"show_bible_verse_numbers", true}, {"bible_main_font_size", 40}, {"bible_verse_font_size", 20}, {"bible_verse_color", "#ffcc00"}, {"bible_verse_valign", "super"}, {"bible_verse_margin_right_pct", 40}, {"bible_verse_font_bold", true}});
 
@@ -543,7 +535,6 @@ TEST_CASE("bible verse numbers become themed superscript spans", "[scene][bible]
 
 TEST_CASE("run-on bible verses style every citation on the slide", "[scene][bible][verse][fluid]")
 {
-    ApproxTextMeasurer measurer;
     OutputConfig oc = make_song_oc();
     seventhslide::test::set_look(oc, {{"show_bible_text", true}, {"show_bible_verse_numbers", true}, {"bible_fluid_verses", true}, {"bible_text_box_width", 1600}, {"bible_text_box_height", 400}, {"bible_main_font_size", 40}, {"bible_verse_font_size", 20}});
 
@@ -584,7 +575,6 @@ TEST_CASE("run-on bible verses style every citation on the slide", "[scene][bibl
 
 TEST_CASE("build_scene_frame image/video force black background", "[scene]")
 {
-    ApproxTextMeasurer measurer;
     OutputConfig oc = make_song_oc();
     seventhslide::test::set_look(oc, {{"background_type", "image"}, {"background_color", "#ff00ff"}, {"background_image", "/static/theme_backgrounds/old.png"}, {"background_video", "/static/theme_backgrounds/loop.mp4"}});
 
@@ -616,7 +606,6 @@ TEST_CASE("build_scene_frame image/video force black background", "[scene]")
 
 TEST_CASE("build_scene_frame fits a web page into the theme's Web area", "[scene][web]")
 {
-    ApproxTextMeasurer measurer;
     OutputConfig oc = make_song_oc();
     // The page in the right half of the canvas, cropped to fill it.
     auto set = seventhslide::theme::default_elements();
@@ -660,7 +649,6 @@ TEST_CASE("build_scene_frame fits a web page into the theme's Web area", "[scene
 
 TEST_CASE("build_scene_frame expands long song lines into visual wraps", "[scene][wrap]")
 {
-    ApproxTextMeasurer measurer;
     OutputConfig oc{.id = "out-main", .name = "Main"};
     // ApproxTextMeasurer: ~0.5*size per char -> wide glyphs.
     seventhslide::test::set_look(oc, {{"box_x", 0}, {"box_y", 0}, {"width_px", 200}, {"height_px", 400},
@@ -689,7 +677,6 @@ TEST_CASE("build_scene_frame expands long song lines into visual wraps", "[scene
 TEST_CASE("An output that shows none of the passage names the verse the cursor is on",
           "[scene][bible_ref]")
 {
-    ApproxTextMeasurer measurer;
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     std::erase_if(design.bible, [](const auto& el) { return el.object.id == "te_bible_text"; });
@@ -714,7 +701,6 @@ TEST_CASE("An output that shows none of the passage names the verse the cursor i
 
 TEST_CASE("A theme indicator numbers every slide its design paints once", "[scene][indicator]")
 {
-    ApproxTextMeasurer measurer;
     auto in = song_input("---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n", "t1 v1 c1");
     in.song.title = "A Mighty Fortress";
     auto oc = make_song_oc();
@@ -774,7 +760,6 @@ namespace {
 
 TEST_CASE("A theme's box shows the stage message, and goes with it", "[scene][message]")
 {
-    ApproxTextMeasurer measurer;
     auto in = song_input("---[Verse:1]---\nOne\n", "v1");
     const auto frame_of = [&](const std::string& message, bool ignores_blank = false) {
         auto oc = make_song_oc();
@@ -818,7 +803,6 @@ TEST_CASE("A theme's box shows the stage message, and goes with it", "[scene][me
 
 TEST_CASE("A stage message on a title slide is not title text", "[scene][message][title]")
 {
-    ApproxTextMeasurer measurer;
     auto in = song_input("---[Verse:1]---\nOne\n", "t1 v1");
     in.song.title = "A Mighty Fortress";
     using Texts = std::vector<std::string>;
@@ -855,7 +839,6 @@ TEST_CASE("A stage message on a title slide is not title text", "[scene][message
 
 TEST_CASE("A title slide's text box keeps its fill, outline and box shadow", "[scene][title]")
 {
-    ApproxTextMeasurer measurer;
     const Transition fade{TransitionType::Fade, 500};
     auto oc = make_song_oc();
     th::set_look(oc, {{"transitions", th::every_transition(fade)}});
@@ -909,7 +892,6 @@ TEST_CASE("A title slide's text box keeps its fill, outline and box shadow", "[s
 
 TEST_CASE("A Freeform cue shows the stage message in the box it is linked to", "[scene][message][freeform]")
 {
-    ApproxTextMeasurer measurer;
     seventhslide::freeform::Document doc;
     doc.line_control = true;
     doc.cues.resize(2);
@@ -932,7 +914,6 @@ TEST_CASE("A Freeform cue shows the stage message in the box it is linked to", "
 
 TEST_CASE("A Freeform slide shows the stage message in its boxes and tables", "[scene][message][freeform]")
 {
-    ApproxTextMeasurer measurer;
     seventhslide::freeform::Document doc;
     doc.decks.push_back({.output_id = "out-main"});
     doc.decks[0].slides.emplace_back();
@@ -978,7 +959,6 @@ TEST_CASE("A Freeform slide shows the stage message in its boxes and tables", "[
 
 TEST_CASE("Each title slide names itself and the section after it", "[scene][indicator][title]")
 {
-    ApproxTextMeasurer measurer;
     auto in = input_for(ContentKind::Song);
     in.song.title = "A Mighty Fortress";
     in.song.lyrics = "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n";
@@ -1014,7 +994,6 @@ TEST_CASE("Each title slide names itself and the section after it", "[scene][ind
 
 TEST_CASE("A theme's text and indicators name the slide's verse and the next", "[scene][indicator]")
 {
-    ApproxTextMeasurer measurer;
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     auto text = th::title_text_element();
@@ -1053,7 +1032,6 @@ TEST_CASE("A theme's text and indicators name the slide's verse and the next", "
 
 TEST_CASE("A theme indicator shows a verse played twice running twice", "[scene][indicator]")
 {
-    ApproxTextMeasurer measurer;
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     auto indicator = th::indicator_element();
@@ -1139,7 +1117,6 @@ TEST_CASE("A Freeform indicator shows a verse played twice running twice", "[sce
     seventhslide::freeform::normalize(doc);
     REQUIRE(doc.cues[4].section_start);
 
-    ApproxTextMeasurer measurer;
     OutputConfig oc{.id = "out-main", .name = "Main"};
     const auto indicator_at = [&](const seventhslide::freeform::Document& d, int line) {
         auto in = input_for(ContentKind::Freeform, {oc});
@@ -1172,7 +1149,6 @@ TEST_CASE("A Freeform indicator shows a verse played twice running twice", "[sce
 
 TEST_CASE("show_lyrics hides the song body and keeps the chrome", "[scene][show_lyrics]")
 {
-    ApproxTextMeasurer measurer;
     auto oc = make_song_oc();
     seventhslide::test::set_look(oc, {{"show_lyrics", false}});
     auto design = th::design_of(oc);
@@ -1197,7 +1173,6 @@ TEST_CASE("show_lyrics hides the song body and keeps the chrome", "[scene][show_
 
 TEST_CASE("Follow-lines sets the active line and the other lines in their own types", "[scene][lines]")
 {
-    ApproxTextMeasurer measurer;
     auto oc = make_song_oc();
     seventhslide::test::set_look(
         oc, {{"font_size", 48},  // a body key: the look's elements are made again
@@ -1243,7 +1218,6 @@ TEST_CASE("Follow-lines sets the active line and the other lines in their own ty
 TEST_CASE("An audio frame cuts what its stack showed, whatever the themes say",
           "[scene][transitions][audio]")
 {
-    ApproxTextMeasurer measurer;
     OutputConfig oc = make_song_oc();
     // Every content type fades, and so does the background.
     seventhslide::test::set_look(
@@ -1264,7 +1238,6 @@ TEST_CASE("An audio frame cuts what its stack showed, whatever the themes say",
 
 TEST_CASE("A frame changes by its own content type's transition", "[scene][transitions][contexts]")
 {
-    ApproxTextMeasurer measurer;
     OutputConfig oc = make_song_oc();
     seventhslide::test::set_look(oc, {{"transitions", seventhslide::test::every_transition({})}});
     auto& style = oc.media_themes.front().style;
@@ -1309,7 +1282,6 @@ TEST_CASE("A frame changes by its own content type's transition", "[scene][trans
 TEST_CASE("A live source's frame takes what it shows once lost from its media theme",
           "[scene][live]")
 {
-    ApproxTextMeasurer measurer;
     OutputConfig oc = make_song_oc();
     auto in = input_for(ContentKind::Live);
     const auto live_frame = [&](const OutputConfig& output) {
@@ -1336,7 +1308,6 @@ TEST_CASE("A live source's frame takes what it shows once lost from its media th
 TEST_CASE("Each slot of a theme carries its element's place in the stack onto the frame",
           "[scene][paint_order]")
 {
-    ApproxTextMeasurer measurer;
     OutputConfig oc = make_song_oc();
     auto set = seventhslide::theme::default_elements();
     const auto set_z = [](std::vector<seventhslide::theme::Element>& list, ElementBinding binding,
@@ -1427,7 +1398,6 @@ TEST_CASE("Each slot of a theme carries its element's place in the stack onto th
 
 TEST_CASE("An upcoming lines box shows the lines after the slide", "[scene][upcoming]")
 {
-    ApproxTextMeasurer measurer;
     const Transition fade{TransitionType::Fade, 500};
 
     // Two verses, a slide each; a song design with a box of the next slide, a
@@ -1515,7 +1485,6 @@ TEST_CASE("An app that does not know a box's binding paints nothing for it", "[s
 TEST_CASE("An upcoming lines box in a Bible design shows the verses after the slide",
           "[scene][bible][upcoming]")
 {
-    ApproxTextMeasurer measurer;
     const Transition fade{TransitionType::Fade, 500};
 
     const auto build_with = [&](bool numbers) {

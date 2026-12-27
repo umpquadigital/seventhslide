@@ -50,6 +50,8 @@ using seventhslide::test::solid_image;
 
 namespace {
 
+seventhslide::layout::ApproxTextMeasurer measurer;
+
 Animation anim(int order, AnimationEffect effect, AnimationTrigger trigger, int duration = 400,
                int delay = 0)
 {
@@ -139,7 +141,6 @@ TEST_CASE("An indicator's animations take no click of their own", "[builds]")
     auto indicator = seventhslide::freeform::make_indicator_object(doc, doc.decks[0].canvas);
     indicator.animations = {anim(4, AnimationEffect::Fade, AnimationTrigger::OnClick, 60000)};
     doc.decks[0].slides[0].objects.push_back(indicator);
-    seventhslide::layout::ApproxTextMeasurer measurer;
     const auto built = seventhslide::freeform::compile(doc, &measurer);
     const auto& slide = built.decks[0].slides[0];
     REQUIRE(slide.objects.size() == 4);
@@ -162,7 +163,6 @@ TEST_CASE("Animations are stored with their object", "[builds][json]")
 
 TEST_CASE("Next walks a slide's steps; previous walks them back", "[builds][session]")
 {
-    seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
     session.set_outputs({{.id = "out-main", .name = "Main"}});
     auto doc = deck();
@@ -249,7 +249,6 @@ TEST_CASE("Next walks a slide's steps; previous walks them back", "[builds][sess
 
 TEST_CASE("A blank goes and comes by the slide's transition, its builds as built", "[builds][session]")
 {
-    seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
     session.set_outputs({{.id = "out-main", .name = "Main"}, {.id = "out-stage", .name = "Stage"}});
     auto doc = seventhslide::freeform::make_document("Builds", {"out-main", "out-stage"});
@@ -309,7 +308,6 @@ TEST_CASE("How a frame comes in is what its frame says, read without building it
           "[builds][session]")
 {
     using seventhslide::scene::SceneMode;
-    seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
     session.set_outputs({{.id = "out-main", .name = "Main"}});
     auto doc = deck();
@@ -455,7 +453,6 @@ TEST_CASE("A slide is in by its own transition while its builds play on", "[buil
 
 TEST_CASE("An object plays each of its builds in a step, and an exit stays gone", "[builds][render]")
 {
-    seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
     session.set_outputs({{.id = "out-main", .name = "Main"}});
     // A red box that fades in on a click and out after it; then a slide
@@ -558,7 +555,6 @@ TEST_CASE("A video that starts on a click takes a click of its own", "[builds][v
     CHECK(steps[2].plays.empty());
     CHECK(steps[2].shown_after.contains("clip"));
 
-    seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
     session.set_outputs({{.id = "out-main", .name = "Main"}});
     auto doc = seventhslide::freeform::make_document("Video", {"out-main"});
@@ -637,7 +633,6 @@ TEST_CASE("A video's click comes before its exit, and a clip has one player", "[
 
     // A deck on two outputs, each with its own object for one clip, the
     // first muted: one player, heard.
-    seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
     session.set_outputs({{.id = "out-main", .name = "Main"}, {.id = "out-stage", .name = "Stage"}});
     auto doc = seventhslide::freeform::make_document("Video", {"out-main", "out-stage"});

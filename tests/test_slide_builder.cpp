@@ -43,6 +43,8 @@ namespace {
 
 using seventhslide::test::oracle_dir;
 
+ApproxTextMeasurer measurer;
+
 /// A text theme's style, whose Titles context holds one ``{song-title}`` box.
 json titled_style()
 {
@@ -100,7 +102,6 @@ TEST_CASE("pad_line_to_slide and set_empty_slides", "[session]")
 TEST_CASE("SlideBuilder song path matches the song fixtures", "[session][oracle]")
 {
     const auto manifest = load_json(oracle_dir() / "manifest.json");
-    ApproxTextMeasurer measurer;
 
     for (const auto& id_j : manifest.at("fixtures")) {
         const auto id = id_j.get<std::string>();
@@ -157,7 +158,6 @@ TEST_CASE("SlideBuilder shows a song's chords in the key it is played in", "[ses
     in.song.key = "G";
     in.song.transpose = 2;
 
-    ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
     CHECK(built.player.all_line_chords
@@ -186,7 +186,6 @@ TEST_CASE("SlideBuilder's line list has the chords as they sound beside a capo o
     in.song.transpose = 2;
     in.song.capo = 2;
 
-    ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 2);
     REQUIRE(built.player.all_line_chords.size() > 1);
@@ -220,7 +219,6 @@ TEST_CASE("switching a title design off is one output's business", "[session][ti
     auto in = song_input("---[Verse:1]---\nLine one\nLine two\n", "t1 v1", {main_oc, stage_oc});
     in.song.title = "A Mighty Fortress";
 
-    ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 2);
     for (const auto& rt : built.outputs) {
@@ -238,7 +236,6 @@ TEST_CASE("switching a title design off is one output's business", "[session][ti
 TEST_CASE("SlideBuilder makes no slides for the kinds that have none", "[session]")
 {
     const OutputConfig oc{.id = "out-main", .name = "Main"};
-    ApproxTextMeasurer measurer;
     for (const auto kind : {ContentKind::Empty, ContentKind::Image, ContentKind::Video,
                             ContentKind::Audio, ContentKind::Web, ContentKind::Live,
                             ContentKind::Divider}) {
@@ -254,7 +251,6 @@ TEST_CASE("SlideBuilder makes no slides for the kinds that have none", "[session
 
 TEST_CASE("A song on no output has no lines to walk", "[session]")
 {
-    ApproxTextMeasurer measurer;
     const auto built = build_slides(song_input("---[Verse:1]---\nOne\n", "v1"), measurer);
     REQUIRE(built.kind == BuildKind::Song);
     REQUIRE(built.player.total_lines() == 0);
@@ -269,7 +265,6 @@ TEST_CASE("A verse either side of a theme chip is two sections", "[session][them
     auto in = song_input("---[Verse:3]---\nThree\n", "v3 TH1 v3", {oc});
     in.song.theme_map = chip_pack("v3 TH1 v3", {{"TH1", {{"theme", "t-a"}}}});
 
-    ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     REQUIRE_FALSE(built.outputs.empty());
     const auto& rt = built.outputs.front();
@@ -300,7 +295,6 @@ TEST_CASE("follow lines display past a theme chip", "[session][theme_chips][foll
     in.song.theme_map =
         chip_pack("TH1 v1 TH2 v2", {{"TH1", {{"theme", "t-a"}}}, {"TH2", {{"theme", "t-b"}}}});
 
-    ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
     const auto& rt = built.outputs.front();
@@ -348,7 +342,6 @@ TEST_CASE("A theme showing its active lines only shows none after them", "[sessi
     in.song.theme_map =
         chip_pack("TH1 t1 v1 TH2 v2", {{"TH1", {{"theme", "t-a"}}}, {"TH2", {{"theme", "t-b"}}}});
 
-    ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     const auto& rt = built.outputs.front();
     // The title slide borrows the first slide's lines, and no more.
@@ -379,7 +372,6 @@ TEST_CASE("A theme showing its active lines only shows none after them", "[sessi
 
 TEST_CASE("A title design's boxes keep their paragraphs and words' effects", "[session][title]")
 {
-    ApproxTextMeasurer measurer;
     auto title = seventhslide::test::title_text_element();
     title.object.paragraph.margins.left = 12;
     title.object.paragraph.grow_to_fit = true;
@@ -455,7 +447,6 @@ void show_slides_of(OutputConfig& oc, const std::string& id)
 // for one box is split into rows for all.
 TEST_CASE("Song outputs walk the same rows when one box splits a long line", "[slides][song]")
 {
-    ApproxTextMeasurer measurer;
     auto in = song_input("---[Verse:1]---\nLine one\nThis is a very long line of lyrics that will "
                          "certainly not fit in the small lower third box at all, it keeps going "
                          "and going and going.\nLine three\nLine four\nLine five",
@@ -484,7 +475,6 @@ TEST_CASE("Song outputs walk the same rows when one box splits a long line", "[s
 
 TEST_CASE("A chord-only line keeps its row on outputs that hide chords", "[slides][song]")
 {
-    ApproxTextMeasurer measurer;
     auto stage = song_box("stage", 1800, 1);
     seventhslide::test::set_look(stage, {{"show_chords", true}});
     auto main = song_box("main", 1800, 1);  // one line a slide, chords hidden
@@ -509,7 +499,6 @@ TEST_CASE("A chord-only line keeps its row on outputs that hide chords", "[slide
 TEST_CASE("A song output shows the slides of the output it takes its breaks from",
           "[slides][song][slide_breaks]")
 {
-    ApproxTextMeasurer measurer;
     const auto main = song_box("main", 1800, 2);
     auto stage = song_box("stage", 600, 1);
     auto in = input_for(ContentKind::Song, {main});
@@ -563,7 +552,6 @@ TEST_CASE("A song output shows the slides of the output it takes its breaks from
 
 TEST_CASE("An output shows the slides at the end of a chain of outputs", "[slides][song][slide_breaks]")
 {
-    ApproxTextMeasurer measurer;
     auto band = song_box("band", 1800, 1);
     auto stage = song_box("stage", 1800, 4);
     auto main = song_box("main", 1800, 2);
@@ -598,7 +586,6 @@ TEST_CASE("An output shows the slides at the end of a chain of outputs", "[slide
 TEST_CASE("A song output stays on another's empty slide until it has a line of its own",
           "[slides][song][slide_breaks][theme_chips][chords]")
 {
-    ApproxTextMeasurer measurer;
     auto main = song_box("main", 1800, 1);
     seventhslide::test::set_look(main, {{"show_chords", true}});
     auto in = song_input("---[Verse:1]---\nFirst line\n[G] [D] [Em]\n"
@@ -614,7 +601,6 @@ TEST_CASE("A song output stays on another's empty slide until it has a line of i
 TEST_CASE("A song output shows another's slides while its theme says so",
           "[slides][song][slide_breaks][theme_chips]")
 {
-    ApproxTextMeasurer measurer;
     auto in = song_input("---[Verse:1]---\nA one\nA two\nA three\nA four\n"
                          "---[Verse:2]---\nB one\nB two\nB three\nB four\n"
                          "---[Verse:3]---\nC one\nC two\nC three\nC four",
@@ -637,7 +623,6 @@ TEST_CASE("A song output shows another's slides while its theme says so",
 TEST_CASE("A song output showing another's slides splits a line where that one does",
           "[slides][song][slide_breaks]")
 {
-    ApproxTextMeasurer measurer;
     auto in = song_input("---[Verse:1]---\nLine one\nThis is a very long line of lyrics that will "
                          "certainly not fit in the small lower third box at all, it keeps going "
                          "and going and going.\nLine three\nLine four\nLine five",
@@ -672,7 +657,6 @@ TEST_CASE("A song output showing another's slides splits a line where that one d
 TEST_CASE("A song output showing another's slides shows its own chords on them",
           "[slides][song][slide_breaks][chords]")
 {
-    ApproxTextMeasurer measurer;
     auto band = song_box("band", 1800, 1);
     seventhslide::test::set_look(band, {{"show_chords", true}});
     show_slides_of(band, "main");
@@ -695,7 +679,6 @@ TEST_CASE("A song output showing another's slides shows its own chords on them",
 TEST_CASE("A Bible output shows the slides of the output it takes its breaks from",
           "[slides][bible][slide_breaks]")
 {
-    ApproxTextMeasurer measurer;
     const auto main = bible_box("main", 1600, 240);
     auto stage = bible_box("stage", 400, 60);
     auto in = input_for(ContentKind::Bible, {main});
@@ -747,7 +730,6 @@ TEST_CASE("A Bible output shows the slides of the output it takes its breaks fro
 TEST_CASE("A slide another output's breaks make too full shrinks to fit the box",
           "[slides][song][slide_breaks][scene]")
 {
-    ApproxTextMeasurer measurer;
     auto stage = song_box("stage", 1800, 2);
     show_slides_of(stage, "main");
     auto in = song_input("---[Verse:1]---\nLine one\nLine two\nLine three\nLine four", "v1",
