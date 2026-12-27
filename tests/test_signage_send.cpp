@@ -197,9 +197,13 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
     put(net, "images/red.png", red_png());
     const auto program = program_of(net, "image", "red.png", display);
     const auto output = QString::fromStdString(program.outputs.front().id);
+    seventhslide::library::LibraryMix mix;
+    mix.stacks[program.stacks.front().id].gain_db = -12.0;
+    mix.outputs[program.outputs.front().id].muted = true;
     {
         auto db = net.host.database(net.uid());
         seventhslide::db::ConfigRepository(db).set_setting("organization_name", "Grace");
+        seventhslide::db::SignageRepository(db).set_mix(program.id, mix);
     }
 
     const auto edition = edition_of(net, net.host->node(), program.uid, net.id());
@@ -227,6 +231,9 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
     REQUIRE(screens.player.engine() != nullptr);
     CHECK(screens.player.engine()->anything_live());
     CHECK(screens.player.engine()->session().organization_name() == "Grace");
+    const auto& mixer = screens.audio.mixer();
+    CHECK(mixer.strip(seventhslide::audio::StripKind::Stack, program.stacks.front().id).gain_db == -12.0);
+    CHECK(mixer.strip(seventhslide::audio::StripKind::Output, program.outputs.front().id).muted);
     REQUIRE(seventhslide::test::wait_until([&] {
         auto* window = screens.host.window(output);
         if (window == nullptr) {
