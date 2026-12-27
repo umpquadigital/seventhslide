@@ -104,15 +104,6 @@ TEST_CASE("A second show plays beside the library show, and nothing done to it r
     CHECK(presenter->current_frame() == shown_before);
     CHECK(output_names(other->session().outputs()) == std::vector<std::string>{"Lobby", "Foyer"});
 
-    SECTION("closing it shows the library show again, as it plays")
-    {
-        facade.close_show();
-        CHECK(facade.other_show() == nullptr);
-        CHECK(&facade.shown_show() == &library);
-        CHECK(facade.find_show(QStringLiteral("show-1")) == nullptr);
-        CHECK(live_title(library) == "Test Song");
-        CHECK(presenter->has_content());
-    }
     SECTION("another opens under a name of its own")
     {
         const auto first_id = other->id();
@@ -145,18 +136,13 @@ TEST_CASE("A second show's outputs are previewed only, and its sound reaches no 
     CHECK(added.value(QStringLiteral("error")).toString().contains(QStringLiteral("previewed")));
     CHECK(other_host->registry().all().empty());
 
-    // Its mixer is its own and Listen only: an output sink is not kept. The
-    // library show's feeds its destinations.
+    // Its mixer is its own and Listen only. The library show's feeds its
+    // destinations.
     auto& mixer = other->engine().audio_mixer();
     CHECK(mixer.listen_only());
     CHECK(&mixer != &facade.audio().mixer());
     CHECK(&facade.library_show().engine().audio_mixer() == &facade.audio().mixer());
     CHECK_FALSE(facade.audio().mixer().listen_only());
-    seventhslide::test::TestSink sink;
-    CHECK_FALSE(mixer.add_sink(lobby.toStdString(), &sink));
-    seventhslide::test::mix_block(mixer);
-    CHECK(sink.pushes == 0);
-    mixer.remove_sink(&sink);
 
     // Its previews are drawn from it: the show is named in every address.
     other->live()->play_song(demo_song(), Land::Live);

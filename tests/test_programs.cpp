@@ -114,11 +114,14 @@ TEST_CASE("A program opens beside the library show as it plays, and closing it s
 
     SECTION("closed, the library show is shown, as it plays")
     {
+        const auto show_id = program->id();
         facade.closeProgram();
         CHECK(facade.openProgramId() == -1);
         CHECK(facade.openProgramName().isEmpty());
         CHECK(facade.other_show() == nullptr);
+        CHECK(facade.find_show(show_id) == nullptr);
         CHECK(&facade.shown_show() == &library);
+        CHECK(library.session().focused_stack().program.occupied());
         CHECK(presenter->current_frame() == shown_before);
         CHECK_FALSE(facade.liveLibrary()->signage());
     }
