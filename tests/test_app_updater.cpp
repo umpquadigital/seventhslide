@@ -464,6 +464,24 @@ TEST_CASE("A download agreed to is installed though a newer release was found si
     CHECK(f.outcome().second.contains(QStringLiteral("changed since it was checked")));
 }
 
+TEST_CASE("A download agreed to is installed though a check began since", "[app-updater]")
+{
+    Fixture f;
+    REQUIRE(f.check().first);
+    REQUIRE(f.download().first);
+    write_file(f.tmp.path / "updates" / k_deb, "something else");
+    // GitHub never answers.
+    seventhslide::test::HttpStub github;
+    SECTION("the list of releases") { f.updater.set_releases_url(github.url()); }
+    SECTION("a release's checksums") { f.updater.set_download_base(github.url()); }
+    f.updater.checkNow();
+    REQUIRE(QTest::qWaitFor([&github] { return !github.request.isEmpty(); }));
+    REQUIRE(f.updater.busy());
+    f.updater.install();
+    CHECK(f.updater.status() == QStringLiteral("Checking the download…"));
+    CHECK(f.outcome().second.contains(QStringLiteral("changed since it was checked")));
+}
+
 TEST_CASE("Starting removes what an earlier run downloaded, and checks nothing with checks switched off",
           "[app-updater]")
 {

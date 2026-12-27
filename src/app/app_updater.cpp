@@ -515,9 +515,13 @@ void AppUpdater::on_download_done(const Target& target, VerifiedDownload::Outcom
 
 void AppUpdater::install()
 {
-    if (busy() || !downloaded_) {
+    if (hashing_ || installer_ != nullptr || !downloaded_) {
         return;
     }
+    // A check that began while the operator was asked gives way.
+    drop_reply(reply_, this);
+    delete verifying_.data();
+    check_.reset();
     // The file sat in a folder this user can write to since it was checked:
     // check it again, so a changed file is said to be one. A deb or an rpm
     // is checked once more by root, on a copy no user can change
