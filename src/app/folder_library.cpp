@@ -19,24 +19,62 @@ FolderLibrary::FolderLibrary(QObject* parent)
 {
 }
 
+void FolderLibrary::attach_folders(db::FolderTree tree)
+{
+    detach_folders();
+    // emplace: a FolderTree holds a reference, so it cannot be assigned.
+    tree_.emplace(std::move(tree));
+}
+
+void FolderLibrary::detach_folders()
+{
+    tree_.reset();
+    show_folder(std::nullopt);
+    search_.clear();
+}
+
+bool FolderLibrary::has_folder(std::int64_t id) const
+{
+    return tree_ && tree_->get(id).has_value();
+}
+
+void FolderLibrary::show_folder(std::optional<std::int64_t> folder)
+{
+    folder_uid_ = tree_ && folder ? tree_->uid_of(*folder).value_or(std::string()) : std::string();
+    folder_ = folder;
+}
+
+std::optional<std::int64_t> FolderLibrary::parent_folder() const
+{
+    const auto shown = tree_ && folder_ ? tree_->get(*folder_) : std::nullopt;
+    return shown ? shown->parent_id : std::nullopt;
+}
+
 void FolderLibrary::rebuild_browser()
 {
-    if (folders_.follow_folder()) {
-        // ``folderId`` moved, and not every caller announces a change.
+    if (folder_ && !has_folder(*folder_)) {
+        // Gone, or a sync gave it another id; not every caller announces it.
+        show_folder(tree_ ? tree_->id_of(folder_uid_) : std::nullopt);
         emit changed();
     }
-    if (!folders_.attached()) {
+    if (!tree_) {
         browser_model_.set_entries({});
         return;
     }
-    const db::SearchQuery query(folders_.query());
-    std::vector<model::Folder> folders = folders_.children();
-    std::erase_if(folders, [&](const model::Folder& f) {
-        return !query.matches(std::string_view(f.name));
-    });
-    auto entries = folders_.folder_entries(folders);
+    const db::SearchQuery query(search_);
+    std::vector<MediaBrowserEntry> entries;
+    // ".." is navigation, not a match.
+    if (folder_ && query.empty()) {
+        entries.push_back({.kind = MediaBrowserEntry::Kind::Parent, .name = ".."});
+    }
+    for (const auto& f : tree_->children(folder_)) {
+        if (query.matches(std::string_view(f.name))) {
+            entries.push_back({.kind = MediaBrowserEntry::Kind::Folder, .id = f.id, .name = f.name});
+        }
+    }
     std::ranges::move(file_rows(query), std::back_inserter(entries));
-    browser_model_.set_entries(std::move(entries), folders_.view());
+    browser_model_.set_entries(std::move(entries),
+                               QString::number(folderId()) + QLatin1Char('/') + query.typed());
 }
 
 QString FolderLibrary::move_items(const QVariantList& items, std::optional<std::int64_t> folder)
@@ -66,17 +104,30 @@ bool FolderLibrary::changed_by(const char* entry, const std::function<bool()>& c
 
 void FolderLibrary::setFolder(qint64 folder_id)
 {
-    changed_by(__func__, [&] { return folders_.enter(folder_id); });
+    changed_by(__func__, [&] {
+        const auto folder = optional_id(folder_id);
+        if (folder && !has_folder(*folder)) {
+            return false;
+        }
+        show_folder(folder);
+        return true;
+    });
 }
 
 void FolderLibrary::folderUp()
 {
-    changed_by(__func__, [&] { return folders_.up(); });
+    changed_by(__func__, [&] {
+        if (!folder_) {
+            return false;
+        }
+        show_folder(parent_folder());
+        return true;
+    });
 }
 
 qint64 FolderLibrary::folderParentId()
 try {
-    return folders_.parent_id();
+    return qml_id(parent_folder());
 } catch (const std::exception& ex) {
     emit errorOccurred(report_entry_error(__func__, ex));
     return -1;
@@ -84,12 +135,14 @@ try {
 
 qint64 FolderLibrary::createFolder(const QString& name)
 try {
-    const auto id = folders_.create(name);
-    if (id >= 0) {
-        rebuild_browser();
-        announce();
+    const auto trimmed = name.trimmed();
+    if (!tree_ || trimmed.isEmpty()) {
+        return -1;
     }
-    return id;
+    const auto id = tree_->create(trimmed.toStdString(), folder_);
+    rebuild_browser();
+    announce();
+    return static_cast<qint64>(id);
 } catch (const std::exception& ex) {
     emit errorOccurred(report_entry_error(__func__, ex));
     return -1;
@@ -97,19 +150,26 @@ try {
 
 QString FolderLibrary::renameFolder(qint64 folder_id, const QString& name)
 try {
-    auto error = folders_.rename(folder_id, name);
-    if (error.isEmpty()) {
-        rebuild_browser();
-        announce();
+    if (!tree_) {
+        return refusal::no_library();
     }
-    return error;
+    const auto trimmed = name.trimmed();
+    if (trimmed.isEmpty()) {
+        return refusal::name_required();
+    }
+    if (!tree_->rename(folder_id, trimmed.toStdString())) {
+        return refusal::folder_gone();
+    }
+    rebuild_browser();
+    announce();
+    return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
 
 QString FolderLibrary::deleteItems(const QVariantList& items, const QVariantList& folders)
 try {
-    if (!folders_.attached()) {
+    if (!tree_) {
         return refusal::no_library();
     }
     const auto folder_ids = parse_id_list(folders);
@@ -126,16 +186,18 @@ try {
 
 bool FolderLibrary::moveFolder(qint64 folder_id, qint64 new_parent_id)
 {
-    return changed_by(__func__, [&] { return folders_.move(folder_id, new_parent_id); });
+    return changed_by(__func__, [&] {
+        return tree_ && tree_->move(folder_id, optional_id(new_parent_id));
+    });
 }
 
 QString FolderLibrary::moveItems(const QVariantList& items, qint64 folder_id)
 try {
-    if (!folders_.attached()) {
+    if (!tree_) {
         return refusal::no_library();
     }
     const auto dest = optional_id(folder_id);
-    if (dest && !folders_.contains(*dest)) {
+    if (dest && !has_folder(*dest)) {
         return refusal::folder_gone();
     }
     auto error = move_items(items, dest);
@@ -151,7 +213,7 @@ try {
 bool FolderLibrary::reorderItems(qint64 folder_id, const QVariantList& ordered_ids)
 {
     return changed_by(__func__, [&] {
-        if (!folders_.attached()) {
+        if (!tree_) {
             return false;
         }
         const auto ids = parse_id_list(ordered_ids);
@@ -161,12 +223,25 @@ bool FolderLibrary::reorderItems(qint64 folder_id, const QVariantList& ordered_i
 
 bool FolderLibrary::reorderFolders(qint64 parent_id, const QVariantList& ordered_folder_ids)
 {
-    return changed_by(__func__, [&] { return folders_.reorder(parent_id, ordered_folder_ids); });
+    return changed_by(__func__, [&] {
+        const auto ids = parse_id_list(ordered_folder_ids);
+        if (!tree_ || !ids) {
+            return false;
+        }
+        tree_->reorder_children(optional_id(parent_id), *ids);
+        return true;
+    });
 }
 
 void FolderLibrary::setSearch(const QString& query)
 {
-    changed_by(__func__, [&] { return folders_.set_search(query); });
+    changed_by(__func__, [&] {
+        if (search_ == query) {
+            return false;
+        }
+        search_ = query;
+        return true;
+    });
 }
 
 } // namespace seventhslide::app

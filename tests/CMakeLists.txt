@@ -322,7 +322,6 @@ seventhslide_add_tests(app APP
         test_facade_themes.cpp
         test_ffmpeg_live_input.cpp
         test_first_library.cpp
-        test_folder_browser.cpp
         test_folder_libraries.cpp
         test_foldered_rows.cpp
         test_font_controller.cpp

@@ -1,4 +1,4 @@
-// Every library tab has the same folder calls (FolderLibrary): one test body
+// Every library tab has the same folder calls (FolderLibrary): the first test
 // runs against all five (images, videos, audio, Freeform, web pages), each
 // with rows of its own kind, keyed its own way.
 
@@ -130,4 +130,66 @@ TEST_CASE("Every library tab files its rows in folders by the same calls", "[app
         CHECK(lib.moveItems({}, spare) == refusal::folder_gone());  // went with it
         CHECK(lib.deleteItems({}, {-1}) == refusal::folder_gone());
     }
+}
+
+TEST_CASE("A library tab goes to a folder there is, and says nothing when nothing changed", "[app][folders]")
+{
+    MemoryFacade facade;
+    auto& lib = *facade.freeformLibrary();
+    const auto outer = lib.createFolder(QStringLiteral(" Outer "));
+    lib.setFolder(outer);
+    const auto inner = lib.createFolder(QStringLiteral("Inner"));
+    lib.setFolder(inner);
+    CHECK(lib.folderParentId() == outer);
+    lib.setFolder(inner + 100);
+    CHECK(lib.folderId() == inner);
+    lib.setFolder(-1);
+    CHECK(lib.folderId() == -1);
+    CHECK(rows_of(lib.browser()) == QStringList{"folder:Outer"});
+
+    const QSignalSpy told(&lib, &FolderLibrary::changed);
+    lib.folderUp();
+    CHECK(told.isEmpty());
+    lib.setSearch(QStringLiteral("inn"));
+    CHECK(told.count() == 1);
+    lib.setSearch(QStringLiteral("inn"));
+    CHECK(told.count() == 1);
+    const QSignalSpy reset(lib.browser(), &MediaBrowserModel::modelReset);
+    lib.setSearch(QStringLiteral("inn "));
+    CHECK(reset.isEmpty());
+
+    // Spaces are no search.
+    lib.setFolder(outer);
+    lib.setSearch(QStringLiteral("  "));
+    CHECK(rows_of(lib.browser()) == QStringList{"parent:..", "folder:Inner"});
+
+    CHECK(lib.createFolder(QStringLiteral("   ")) == -1);
+    CHECK(lib.renameFolder(inner, QStringLiteral(" Hymns ")).isEmpty());
+    CHECK(rows_of(lib.browser()) == QStringList{"parent:..", "folder:Hymns"});
+    CHECK(lib.renameFolder(inner + 100, QStringLiteral("X")) == refusal::folder_gone());
+    CHECK_FALSE(lib.reorderFolders(-1, {QStringLiteral("not an id")}));
+}
+
+TEST_CASE("A library tab lists nothing with no library open, and starts at the root of the next",
+          "[app][folders]")
+{
+    MemoryFacade facade;
+    auto& lib = *facade.freeformLibrary();
+    const auto folder = lib.createFolder(QStringLiteral("Folder"));
+    lib.setFolder(folder);
+
+    static_cast<seventhslide::app::ILibrarySwitcher&>(facade).close_library();
+    CHECK(lib.folderId() == -1);
+    CHECK(rows_of(lib.browser()).isEmpty());
+    lib.setFolder(folder);
+    CHECK(lib.folderId() == -1);
+    CHECK(lib.createFolder(QStringLiteral("Early")) == -1);
+    CHECK(lib.renameFolder(folder, QStringLiteral("Early")) == refusal::no_library());
+    CHECK_FALSE(lib.moveFolder(folder, -1));
+    CHECK_FALSE(lib.reorderFolders(-1, {folder}));
+
+    lib.setSearch(QStringLiteral("early"));
+    REQUIRE(facade.open_memory_database());
+    (void)lib.createFolder(QStringLiteral("Next"));
+    CHECK(rows_of(lib.browser()) == QStringList{"folder:Next"});
 }

@@ -36,7 +36,7 @@ WebLibraryController::WebLibraryController(OpenLibrary& library, QObject* parent
 void WebLibraryController::attach(db::Database& db)
 {
     repo_ = std::make_unique<db::WebPageRepository>(db);
-    folders_.attach(repo_->folders());
+    attach_folders(repo_->folders());
     // Thumbnails of pages since deleted, here or on another computer.
     thumbs_.prune(repo_->all_items());
 }
@@ -45,7 +45,7 @@ void WebLibraryController::detach()
 {
     thumbs_.stop();
     repo_.reset();
-    folders_.detach();
+    detach_folders();
     emit changed();
 }
 
@@ -56,7 +56,7 @@ std::vector<MediaBrowserEntry> WebLibraryController::file_rows(const db::SearchQ
     };
     std::vector<MediaBrowserEntry> entries;
     std::vector<model::WebPage> unthumbed;
-    for (const auto& page : repo_->list_items_in_folder(folders_.folder())) {
+    for (const auto& page : repo_->list_items_in_folder(folder())) {
         // A search finds a page by its address as well as its name.
         if (!matches(page.name) && !matches(page.url)) {
             continue;
@@ -132,8 +132,8 @@ try {
         }
         page = *stored;
     } else {
-        const auto folder = fields.constFind(QStringLiteral("folderId"));
-        page.folder_id = folder != fields.cend() ? optional_id(folder->toLongLong()) : folders_.folder();
+        const auto given = fields.constFind(QStringLiteral("folderId"));
+        page.folder_id = given != fields.cend() ? optional_id(given->toLongLong()) : folder();
     }
     page.name = fields.value(QStringLiteral("name")).toString().toStdString();
     page.url = *url;
