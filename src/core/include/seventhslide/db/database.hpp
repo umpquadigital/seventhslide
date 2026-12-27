@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -60,14 +61,6 @@ struct TableColumn {
  */
 class Database {
 public:
-    Database(const Database&) = delete;
-    Database& operator=(const Database&) = delete;
-
-    Database(Database&& other) noexcept;
-    Database& operator=(Database&& other) noexcept;
-
-    ~Database();
-
     /// Open (or create) a file-backed SQLite database.
     [[nodiscard]] static Database open_file(const std::filesystem::path& path);
 
@@ -120,18 +113,20 @@ public:
     void end_read();
 
 private:
-    explicit Database(QString connection_name);
+    struct Connection {
+        QString name;
+        ~Connection();
+    };
+
+    Database() = default;
 
     static Database open_with_name(const QString& database_name,
                                    std::filesystem::path path);
 
     void apply_connection_pragmas();
-    /// Close and unregister the connection this instance owns, if any.
-    void close() noexcept;
 
-    QString connection_name_;
+    std::unique_ptr<Connection> connection_;
     std::filesystem::path path_;
-    bool active_ = false;
     int tx_depth_ = 0;
     bool reading_ = false;
     std::map<std::string, std::vector<TableColumn>, std::less<>> columns_;

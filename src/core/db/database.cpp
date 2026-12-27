@@ -59,28 +59,22 @@ DatabaseError::DatabaseError(const QSqlError& error, std::string_view context)
 {
 }
 
-Database::Database(QString connection_name)
-    : connection_name_(std::move(connection_name))
-    , active_(true)
+Database::Connection::~Connection()
 {
+    // The handle has to be gone before its connection can be removed.
+    QSqlDatabase::database(name, /*open=*/false).close();
+    QSqlDatabase::removeDatabase(name);
 }
 
 Database Database::open_with_name(const QString& database_name, std::filesystem::path path)
 {
-    Database db(make_connection_name());
+    Database db;
+    db.connection_.reset(new Connection{make_connection_name()});
     db.path_ = std::move(path);
-    QSqlError open_error;
-    {
-        QSqlDatabase handle = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), db.connection_name_);
-        handle.setDatabaseName(database_name);
-        if (!handle.open()) {
-            open_error = handle.lastError();
-        }
-    }  // the handle has to be gone before its connection can be removed
-    if (open_error.isValid()) {
-        db.active_ = false;
-        QSqlDatabase::removeDatabase(db.connection_name_);
-        throw DatabaseError(open_error, "open SQLite database");
+    QSqlDatabase handle = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), db.connection_->name);
+    handle.setDatabaseName(database_name);
+    if (!handle.open()) {
+        throw DatabaseError(handle.lastError(), "open SQLite database");
     }
     db.apply_connection_pragmas();
     return db;
@@ -97,58 +91,9 @@ Database Database::open_memory()
     return open_with_name(QStringLiteral(":memory:"), {});
 }
 
-Database::Database(Database&& other) noexcept
-    : connection_name_(std::move(other.connection_name_))
-    , path_(std::move(other.path_))
-    , active_(other.active_)
-    , tx_depth_(other.tx_depth_)
-    , reading_(other.reading_)
-    , columns_(std::move(other.columns_))
-    , prepared_(other.prepared_)
-{
-    other.active_ = false;
-    other.tx_depth_ = 0;
-    other.reading_ = false;
-}
-
-Database& Database::operator=(Database&& other) noexcept
-{
-    if (this == &other) {
-        return *this;
-    }
-    close();
-    connection_name_ = std::move(other.connection_name_);
-    path_ = std::move(other.path_);
-    active_ = other.active_;
-    tx_depth_ = other.tx_depth_;
-    reading_ = other.reading_;
-    columns_ = std::move(other.columns_);
-    prepared_ = other.prepared_;
-    other.active_ = false;
-    other.tx_depth_ = 0;
-    other.reading_ = false;
-    return *this;
-}
-
-Database::~Database()
-{
-    close();
-}
-
-void Database::close() noexcept
-{
-    if (!active_) {
-        return;
-    }
-    // The handle has to be gone before its connection can be removed.
-    QSqlDatabase::database(connection_name_, /*open=*/false).close();
-    QSqlDatabase::removeDatabase(connection_name_);
-    active_ = false;
-}
-
 QSqlDatabase Database::handle() const
 {
-    QSqlDatabase h = QSqlDatabase::database(connection_name_, /*open=*/false);
+    QSqlDatabase h = QSqlDatabase::database(connection_->name, /*open=*/false);
     if (!h.isValid()) {
         throw std::runtime_error("Database connection is not valid");
     }
