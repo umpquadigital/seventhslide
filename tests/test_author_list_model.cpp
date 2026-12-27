@@ -22,7 +22,7 @@ QVariantMap author(const QString& name, const QVariantList& roles = {})
 QStringList credit_types(const AuthorListModel& model, int row)
 {
     QStringList out;
-    for (const auto& c : model.credits_at(row)) {
+    for (const auto& c : model.data(model.index(row), AuthorListModel::CreditsRole).toList()) {
         const auto m = c.toMap();
         out.push_back(m.value(QStringLiteral("type")).toString() + QLatin1Char(':')
                       + m.value(QStringLiteral("lang")).toString());
@@ -57,7 +57,7 @@ TEST_CASE("AuthorListModel loads a song's authors as the editor shows them", "[a
     CHECK(model.data(model.index(1), AuthorListModel::NameRole).toString() == QStringLiteral("Anon"));
     CHECK(model.data(model.index(0), AuthorListModel::CreditsRole).toList().size() == 2);
     CHECK(model.name_at(5).isEmpty());
-    CHECK(model.credits_at(-1).isEmpty());
+    CHECK_FALSE(model.data(model.index(-1), AuthorListModel::CreditsRole).isValid());
 }
 
 TEST_CASE("AuthorListModel credits toggle as a set", "[app][authors]")

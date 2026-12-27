@@ -26,14 +26,6 @@ inline constexpr std::string_view k_author_role_translation = "translation";
 inline constexpr std::string_view k_author_role_arrangement = "arrangement";
 inline constexpr std::string_view k_author_role_other = "other";
 
-inline constexpr std::string_view k_author_role_types[] = {
-    k_author_role_words,
-    k_author_role_music,
-    k_author_role_translation,
-    k_author_role_arrangement,
-    k_author_role_other,
-};
-
 /// One credit. ``lang`` carries the OpenLyrics ``lang`` attribute for
 /// ``translation``, so a foreign file survives a round trip; it stays empty on
 /// every other type.

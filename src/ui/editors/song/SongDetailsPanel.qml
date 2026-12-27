@@ -450,7 +450,7 @@ ScrollPage {
                 // Text that names no key is kept, with a warning.
                 SettingRow {
                     label: qsTr("Key")
-                    hint: panel.dialog.keyView.readable || !panel.dialog.keyText.trim().length
+                    hint: panel.dialog.keyView.written.length || !panel.dialog.keyText.trim().length
                           ? "" : qsTr("Not a key")
                     hintInk: Style.textWarning
                     DialogField {

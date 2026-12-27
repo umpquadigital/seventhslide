@@ -416,8 +416,8 @@ target_link_libraries(seventhslide
         seventhslide_uiplugin
         seventhslide_applibplugin
         seventhslide_signageplugin
+        seventhslide_warnings
 )
-target_link_libraries(seventhslide PRIVATE seventhslide_warnings)
 
 # Ensure static QML plugin registration for loadFromModule.
 qt_import_qml_plugins(seventhslide)

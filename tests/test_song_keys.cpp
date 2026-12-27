@@ -24,7 +24,6 @@ const QString k_lyrics = QStringLiteral(
 TEST_CASE("SongKeys: a song written in G, played in A with a capo on 2", "[app][songkeys]")
 {
     const auto view = SongKeys::describe(QStringLiteral("G"), QString(), 2, QString());
-    CHECK(view.value(QStringLiteral("readable")).toBool());
     CHECK(view.value(QStringLiteral("written")).toString() == QStringLiteral("G"));
     CHECK(view.value(QStringLiteral("moved")).toBool());
     CHECK(view.value(QStringLiteral("offset")).toInt() == 2);
@@ -100,7 +99,7 @@ TEST_CASE("SongKeys: a blank key is suggested from the chords, one that names no
           "[app][songkeys]")
 {
     auto view = SongKeys::describe(QString(), k_lyrics, 0, QString());
-    CHECK_FALSE(view.value(QStringLiteral("readable")).toBool());
+    CHECK(view.value(QStringLiteral("written")).toString().isEmpty());
     CHECK(view.value(QStringLiteral("suggested")).toString() == QStringLiteral("G"));
     CHECK(view.value(QStringLiteral("suggestedLabel")).toString() == QStringLiteral("G"));
     // It is played from the key suggested.
@@ -112,7 +111,6 @@ TEST_CASE("SongKeys: a blank key is suggested from the chords, one that names no
     // What is typed is never replaced by a suggestion; moved, it plays
     // without a key to show.
     view = SongKeys::describe(QStringLiteral("Key of G"), k_lyrics, 14, QString());
-    CHECK_FALSE(view.value(QStringLiteral("readable")).toBool());
     CHECK(view.value(QStringLiteral("suggested")).toString().isEmpty());
     CHECK(view.value(QStringLiteral("offset")).toInt() == 2);
     CHECK(view.value(QStringLiteral("moved")).toBool());

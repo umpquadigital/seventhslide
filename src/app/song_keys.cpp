@@ -42,7 +42,6 @@ QVariantMap SongKeys::describe(const QString& key,
     auto song = key_song(key, lyrics, transpose, spelling);
     const auto written = music::parse_key(song.key);
     QVariantMap out{
-        {QStringLiteral("readable"), written.has_value()},
         {QStringLiteral("written"), written ? shown(*written) : QString()},
         {QStringLiteral("suggested"), QString()},
         {QStringLiteral("suggestedLabel"), QString()},

@@ -116,24 +116,12 @@ void AuthorListModel::setName(int row, const QString& name)
     emit dataChanged(at, at, {NameRole});
 }
 
-QVariantList AuthorListModel::credits_at(int row) const
-{
-    return has_row(row) ? rows_[static_cast<std::size_t>(row)].credits : QVariantList();
-}
-
-void AuthorListModel::set_credits(int row, QVariantList credits)
-{
-    rows_[static_cast<std::size_t>(row)].credits = std::move(credits);
-    const auto at = index(row);
-    emit dataChanged(at, at, {CreditsRole});
-}
-
 void AuthorListModel::toggleCredit(int row, const QString& type)
 {
     if (!has_row(row)) {
         return;
     }
-    auto credits = credits_at(row);
+    auto& credits = rows_[static_cast<std::size_t>(row)].credits;
     const auto found = std::ranges::find_if(
         credits, [&](const QVariant& c) { return c.toMap().value(k_type) == type; });
     if (found != credits.end()) {
@@ -141,7 +129,8 @@ void AuthorListModel::toggleCredit(int row, const QString& type)
     } else {
         credits.push_back(credit(type));
     }
-    set_credits(row, std::move(credits));
+    const auto at = index(row);
+    emit dataChanged(at, at, {CreditsRole});
 }
 
 QVariantList AuthorListModel::authors() const

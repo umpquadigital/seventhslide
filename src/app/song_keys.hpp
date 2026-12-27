@@ -24,8 +24,8 @@ public:
     /// named by ``spelling`` ("", "sharps" or "flats"), as the editor shows
     /// it:
     ///
-    /// - ``readable``: whether ``key`` names a key.
-    /// - ``written``: that key, as shown (``F♯m``); "" when it names none.
+    /// - ``written``: the key ``key`` names, as shown (``F♯m``); "" when it
+    ///   names none.
     /// - ``suggested``, ``suggestedLabel``: with ``key`` blank, the key the
     ///   chords of ``lyrics`` suggest, as typed (``F#m``) and as shown; ""
     ///   with no chords, or chords that fit no key well.

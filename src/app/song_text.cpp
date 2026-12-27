@@ -9,14 +9,12 @@
 #include <seventhslide/music/chord.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/theme/song_theme_pack.hpp>
-#include <seventhslide/util/strings.hpp>
 #include <seventhslide/util/word_list.hpp>
 
 #include <QSet>
 #include <QVariantMap>
 
 #include <algorithm>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -74,24 +72,15 @@ int SongText::maxVerseNumber()
 
 QVariantList SongText::authorRoles()
 {
-    QVariantList out;
-    for (const auto role : model::k_author_role_types) {
-        QString label;
-        if (role == model::k_author_role_words) {
-            label = tr("Words");
-        } else if (role == model::k_author_role_music) {
-            label = tr("Music");
-        } else if (role == model::k_author_role_translation) {
-            label = tr("Translation");
-        } else if (role == model::k_author_role_arrangement) {
-            label = tr("Arrangement");
-        } else {
-            label = tr("Other");
-        }
-        out.push_back(QVariantMap{{QStringLiteral("key"), QString::fromUtf8(role)},
-                                  {QStringLiteral("label"), label}});
-    }
-    return out;
+    const auto role = [](std::string_view key, const QString& label) {
+        return QVariantMap{{QStringLiteral("key"), QString::fromUtf8(key)},
+                           {QStringLiteral("label"), label}};
+    };
+    return {role(model::k_author_role_words, tr("Words")),
+            role(model::k_author_role_music, tr("Music")),
+            role(model::k_author_role_translation, tr("Translation")),
+            role(model::k_author_role_arrangement, tr("Arrangement")),
+            role(model::k_author_role_other, tr("Other"))};
 }
 
 QVariantList SongText::verses(const QString& lyrics)
@@ -229,17 +218,8 @@ QStringList SongText::orderTokens(const QString& order)
 
 QString SongText::next_theme_code(const QStringList& chips)
 {
-    std::set<int> taken;
-    for (const auto& chip : chips) {
-        const auto code = lower_utf8(chip);
-        if (parse::is_theme_code(code)) {
-            if (const auto n = util::parse_leading_int(std::string_view(code).substr(2))) {
-                taken.insert(*n);
-            }
-        }
-    }
     int n = 1;
-    while (taken.contains(n)) {
+    while (chips.contains(QStringLiteral("TH%1").arg(n), Qt::CaseInsensitive)) {
         ++n;
     }
     return QStringLiteral("TH%1").arg(n);
@@ -247,13 +227,9 @@ QString SongText::next_theme_code(const QStringList& chips)
 
 bool SongText::firstLineHasChord(const QString& lyrics)
 {
-    const auto text = lyrics.toStdString();
-    std::string first = text.substr(0, text.find('\n'));
-    for (auto at = first.find(model::k_forced_split); at != std::string::npos;
-         at = first.find(model::k_forced_split, at)) {
-        first.erase(at, model::k_forced_split.size());
-    }
-    return layout::has_chords(first);
+    QString first = lyrics.section(u'\n', 0, 0);
+    first.remove(QString::fromUtf8(model::k_forced_split));
+    return layout::has_chords(first.toStdString());
 }
 
 QString SongText::chordLabel(const QString& chord)
