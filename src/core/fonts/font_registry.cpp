@@ -69,21 +69,16 @@ FontsDrawn FontRegistry::drawn_with(const std::set<std::string>& families) const
     FontsDrawn out;
     std::string text;
     // Each face by its file's name, which is the same on every computer.
-    const auto add_faces = [&](const std::vector<FontFaceEntry>& faces) {
-        std::vector<const FontFaceEntry*> sorted;
-        sorted.reserve(faces.size());
+    const auto add_faces = [&](std::vector<FontFaceEntry> faces) {
+        std::ranges::sort(faces, {}, [](const FontFaceEntry& face) { return face.path.filename(); });
         for (const auto& face : faces) {
-            sorted.push_back(&face);
-        }
-        std::ranges::sort(sorted, {}, [](const FontFaceEntry* entry) { return entry->path.filename(); });
-        for (const auto* face : sorted) {
-            const bool here = !absent_.contains(face->path) && !failed_.contains(face->path);
+            const bool here = !absent_.contains(face.path) && !failed_.contains(face.path);
             out.files_here = out.files_here && here;
             text += '\t';
-            text += face->path.filename().string();
-            text += face->bold ? "\tbold" : "";
-            text += face->italic ? "\titalic" : "";
-            text += face->variable ? "\tvariable" : "";
+            text += face.path.filename().string();
+            text += face.bold ? "\tbold" : "";
+            text += face.italic ? "\titalic" : "";
+            text += face.variable ? "\tvariable" : "";
             text += here ? "\n" : "\tabsent\n";
         }
     };
