@@ -400,8 +400,7 @@ TEST_CASE("ZipReader opens an archive stored inside another, in place", "[zip]")
     REQUIRE(outer);
     const auto* entry = outer->find("inner.zip");
     REQUIRE(entry != nullptr);
-    const auto nested = ZipReader::open_range(outer->path(), outer->base() + entry->data_offset,
-                                              entry->size, error);
+    const auto nested = ZipReader::open_range(tmp.path / "outer.zip", entry->data_offset, entry->size, error);
     REQUIRE(nested);
     REQUIRE(nested->entries().size() == 2);
     CHECK(nested->read(nested->entries()[0], 100, error) == std::optional<std::string>("first entry"));

@@ -28,7 +28,9 @@ namespace {
     return std::string(s.substr(0, s.find_last_not_of(" .") + 1));
 }
 
-[[nodiscard]] std::string portable_or_empty(std::string_view title)
+}  // namespace
+
+std::string portable_file_name(std::string_view title, std::string_view fallback)
 {
     std::string out;
     out.reserve(title.size());
@@ -67,15 +69,7 @@ namespace {
     if (!out.empty() && is_reserved_device_name(out)) {
         out += '_';
     }
-    return out;
-}
-
-}  // namespace
-
-std::string portable_file_name(std::string_view title, std::string_view fallback)
-{
-    auto name = portable_or_empty(title);
-    return name.empty() ? std::string(fallback) : name;
+    return out.empty() ? std::string(fallback) : out;
 }
 
 std::string unique_file_name(std::string_view stem,

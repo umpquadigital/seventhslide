@@ -90,8 +90,7 @@ bool link_or_copy(const fs::path& from, const fs::path& to)
         }
     }
     const auto staging = staging_path(to.parent_path());
-    if (util::copy_file_chunked(from, staging, [](std::uintmax_t) { return true; }) != util::CopyOutcome::Copied) {
-        fs::remove(staging, ec);
+    if (util::copy_file_chunked(from, staging, {}) != util::CopyOutcome::Copied) {
         return false;
     }
     fs::rename(staging, to, ec);

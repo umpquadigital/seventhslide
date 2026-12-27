@@ -172,37 +172,34 @@ std::string SigningKey::sign(std::string_view message) const
 
 std::string SigningKey::certificate_pem(std::string_view common_name) const
 {
+    const auto made = [](int result) { openssl::check(result, "The certificate could not be made"); };
     const auto key = private_key(seed_);
     Owned<X509> cert(X509_new());
-    openssl::check(X509_set_version(cert.get(), 2), "The certificate could not be made");
+    made(X509_set_version(cert.get(), 2));
 
     // A random serial: two certificates from one key (a reinstall from the
     // same seed) are still told apart.
     const auto serial_bytes = random_bytes(16);
     const Owned<BIGNUM> serial(BN_bin2bn(reinterpret_cast<const unsigned char*>(serial_bytes.data()),
                                          static_cast<int>(serial_bytes.size()), nullptr));
-    openssl::check(serial != nullptr, "The certificate could not be made");
-    openssl::check(BN_to_ASN1_INTEGER(serial.get(), X509_get_serialNumber(cert.get())) != nullptr,
-                   "The certificate could not be made");
+    made(serial != nullptr);
+    made(BN_to_ASN1_INTEGER(serial.get(), X509_get_serialNumber(cert.get())) != nullptr);
 
     // From a day ago (another computer's clock may be behind) for a hundred
     // years: the certificate is never what stops two computers talking.
-    openssl::check(X509_gmtime_adj(X509_getm_notBefore(cert.get()), -24 * 60 * 60) != nullptr
-                       && X509_time_adj_ex(X509_getm_notAfter(cert.get()), 100 * 365, 0, nullptr) != nullptr,
-                   "The certificate could not be made");
+    made(X509_gmtime_adj(X509_getm_notBefore(cert.get()), -24 * 60 * 60) != nullptr
+         && X509_time_adj_ex(X509_getm_notAfter(cert.get()), 100 * 365, 0, nullptr) != nullptr);
 
     // Built apart and set as both names: OpenSSL 4 gives the certificate's own
     // subject name back only as const.
     Owned<X509_NAME> name(X509_NAME_new());
-    openssl::check(name != nullptr, "The certificate could not be made");
-    openssl::check(X509_NAME_add_entry_by_txt(
-                       name.get(), "CN", MBSTRING_UTF8,
-                       reinterpret_cast<const unsigned char*>(common_name.data()),
-                       static_cast<int>(common_name.size()), -1, 0),
-                   "The certificate could not be made");
-    openssl::check(X509_set_subject_name(cert.get(), name.get()), "The certificate could not be made");
-    openssl::check(X509_set_issuer_name(cert.get(), name.get()), "The certificate could not be made");
-    openssl::check(X509_set_pubkey(cert.get(), key.get()), "The certificate could not be made");
+    made(name != nullptr);
+    made(X509_NAME_add_entry_by_txt(name.get(), "CN", MBSTRING_UTF8,
+                                    reinterpret_cast<const unsigned char*>(common_name.data()),
+                                    static_cast<int>(common_name.size()), -1, 0));
+    made(X509_set_subject_name(cert.get(), name.get()));
+    made(X509_set_issuer_name(cert.get(), name.get()));
+    made(X509_set_pubkey(cert.get(), key.get()));
     // Ed25519 signs the whole certificate itself: no digest is named.
     openssl::check(X509_sign(cert.get(), key.get(), nullptr), "The certificate could not be signed");
 

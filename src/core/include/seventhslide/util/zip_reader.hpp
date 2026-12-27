@@ -64,12 +64,6 @@ public:
     [[nodiscard]] CopyOutcome extract(const ZipEntry& entry, const std::filesystem::path& to,
                                       const CopyProgress& progress, std::string& error) const;
 
-    /// The file the archive is in, and where it starts there: an entry's
-    /// bytes are at ``base() + data_offset``, which is how an archive stored
-    /// inside this one is opened (``open_range``).
-    [[nodiscard]] const std::filesystem::path& path() const noexcept { return path_; }
-    [[nodiscard]] std::uint64_t base() const noexcept { return base_; }
-
 private:
     ZipReader() = default;
 
