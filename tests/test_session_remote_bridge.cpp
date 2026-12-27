@@ -1247,13 +1247,14 @@ TEST_CASE("Bridge: a search of the services finds them by name or tag, inside th
 
 // --- thumbnails ----------------------------------------------------------
 
-TEST_CASE("Bridge: an unknown thumb kind is not found", "[app][remote][bridge]")
+TEST_CASE("Bridge: an unknown kind or output has no thumbnail", "[app][remote][bridge]")
 {
     // serve_thumb turns !ok into a 404, so this is the path that keeps a bad
     // request from becoming a broken image.
     LiveFixture fx;
 
-    REQUIRE_FALSE(fx.bridge.thumb({.kind = "no-such-kind"}).encode);
+    CHECK_FALSE(fx.bridge.thumb({.kind = "no-such-kind"}).encode);
+    CHECK_FALSE(fx.bridge.thumb({.kind = "output", .name = "Nonexistent", .width = 160}).encode);
 }
 
 TEST_CASE("Bridge: a preview thumb renders PNG at the output's aspect", "[app][remote][bridge]")
@@ -1296,13 +1297,6 @@ TEST_CASE("Bridge: a slide thumb is of the stack it names", "[app][remote][bridg
     CHECK(bridge.slide_png(main) != console);
     // A stack that does not exist is the console's, as one not named is.
     CHECK(bridge.slide_png("no-such-stack") == console);
-}
-
-TEST_CASE("Bridge: an output that does not exist has no thumb", "[app][remote][bridge]")
-{
-    LiveFixture fx;
-
-    CHECK_FALSE(fx.bridge.thumb({.kind = "output", .name = "Nonexistent", .width = 160}).encode);
 }
 
 TEST_CASE("Bridge: a thumb encodes the same off the GUI thread", "[app][remote][bridge]")
