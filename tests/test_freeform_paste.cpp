@@ -8,8 +8,6 @@
 #include <seventhslide/freeform/editor.hpp>
 #include <seventhslide/model/transition.hpp>
 
-#include <nlohmann/json.hpp>
-
 #include <map>
 #include <string>
 #include <utility>
@@ -20,69 +18,50 @@ using seventhslide::freeform::Document;
 using seventhslide::freeform::Editor;
 using seventhslide::freeform::find_deck;
 using seventhslide::freeform::normalize;
+using seventhslide::freeform::Object;
+using seventhslide::freeform::Slide;
 using seventhslide::test::editor_of;
+using seventhslide::test::linked_doc;
 
 namespace {
 
-const nlohmann::json k_canvas = {{"width", 1920}, {"height", 1080}};
-
 /// A slide with one box of font size ``size`` (how a test tells looks apart).
-nlohmann::json slide(const char* id, int size, nlohmann::json overlays = nlohmann::json::object())
+Slide slide(const std::string& id, int size)
 {
-    return {{"id", id},
-            {"objects",
-             {{{"id", std::string(id) + "-box"},
-               {"type", "text"},
-               {"x", 960},
-               {"y", 100},
-               {"w", 400},
-               {"h", 200},
-               {"font_size", size},
-               {"cue_linked", true},
-               {"cue_overlays", std::move(overlays)}}}}};
+    Object box;
+    box.id = id + "-box";
+    box.x = 960;
+    box.y = 100;
+    box.w = 400;
+    box.h = 200;
+    box.font_size = size;
+    box.cue_linked = true;
+    return {.id = id, .objects = {box}};
 }
 
-nlohmann::json deck(const char* output, std::vector<int> map, nlohmann::json slides,
-                    nlohmann::json canvas = k_canvas)
+/// Lower Thirds, in size 30. ``map`` has the slide of each line: by default two
+/// verse lines a slide, then a chorus line a slide.
+Deck lower_thirds(std::vector<int> map = {0, 0, 1, 1, 2, 3})
 {
-    return {{"output", output},
-            {"canvas", std::move(canvas)},
-            {"line_to_slide", std::move(map)},
-            {"slides", std::move(slides)}};
+    Deck deck{.output_id = "LT"};
+    for (int i = 0; i <= map.back(); ++i) {
+        deck.slides.push_back(slide("l" + std::to_string(i + 1), 30));
+    }
+    deck.line_to_slide = std::move(map);
+    return deck;
 }
 
 /// Four verse lines and two chorus lines. Main shows the verse on one slide
 /// and the chorus on another, in size 60; ``lt`` is the second deck.
-Document song(nlohmann::json lt)
+Document song(Deck lt)
 {
-    auto doc = Document::from_json({
-        {"schema", "seventhslide.freeform"},
-        {"schema_version", 4},
-        {"name", "Song"},
-        {"line_control", true},
-        {"next_id", 100},
-        {"cues",
-         {{{"id", "c1"}, {"text", "verse one"}},
-          {{"id", "c2"}, {"text", "verse two"}},
-          {{"id", "c3"}, {"text", "verse three"}},
-          {{"id", "c4"}, {"text", "verse four"}},
-          {{"id", "c5"}, {"text", "chorus one"}},
-          {{"id", "c6"}, {"text", "chorus two"}}}},
-        {"decks",
-         {deck("out-main", {0, 0, 0, 0, 1, 1},
-               {slide("m1", 60), slide("m2", 60, {{"c5", "<b>chorus one</b>"}})}),
-          std::move(lt)}},
-    });
-    normalize(doc);
+    auto doc = linked_doc({"verse one", "verse two", "verse three", "verse four", "chorus one", "chorus two"},
+                          {0, 0, 0, 0, 1, 1});
+    auto& slides = doc.decks.front().slides;
+    slides = {slide("m1", 60), slide("m2", 60)};
+    slides[1].objects.front().cue_overlays = {{"c5", "<b>chorus one</b>"}};
+    doc.decks.push_back(std::move(lt));
     return doc;
-}
-
-/// Lower Thirds: two lines a slide, in size 30, the chorus a line a slide.
-nlohmann::json lower_thirds(nlohmann::json canvas = k_canvas)
-{
-    return deck("LT", {0, 0, 1, 1, 2, 3},
-                {slide("l1", 30), slide("l2", 30), slide("l3", 30), slide("l4", 30)},
-                std::move(canvas));
 }
 
 const Deck& deck_of(const Editor& ed, const char* output)
@@ -169,9 +148,7 @@ TEST_CASE("A slide pasted onto another output changes only its lines there", "[f
     SECTION("its lines sharing a slide with others")
     {
         // Lower Thirds: one | two three | four chorus-one | chorus-two.
-        auto ed = editor_of(
-            song(deck("LT", {0, 1, 1, 2, 2, 3},
-                      {slide("l1", 30), slide("l2", 30), slide("l3", 30), slide("l4", 30)})));
+        auto ed = editor_of(song(lower_thirds({0, 1, 1, 2, 2, 3})));
         ed.select_slide(1);
         REQUIRE(ed.copy_slides());
         ed.set_output("LT");
@@ -236,9 +213,7 @@ TEST_CASE("Slides pasted where they were copied repeat their lines", "[freeform]
     SECTION("into the middle of another output's slide")
     {
         // Lower Thirds: one two | three four chorus-one | chorus-two.
-        auto ed = editor_of(
-            song(deck("LT", {0, 0, 1, 1, 1, 2},
-                      {slide("l1", 30), slide("l2", 30), slide("l3", 30)})));
+        auto ed = editor_of(song(lower_thirds({0, 0, 1, 1, 1, 2})));
         ed.select_slide(1);
         REQUIRE(ed.copy_slides());
         ed.select_slide(0);
@@ -311,7 +286,9 @@ TEST_CASE("Pasted slides keep their transitions and notes", "[freeform][paste]")
 
 TEST_CASE("Pasted slides are laid out for the output's canvas", "[freeform][paste]")
 {
-    auto ed = editor_of(song(lower_thirds({{"width", 960}, {"height", 540}})));
+    auto lt = lower_thirds();
+    lt.canvas = {960, 540};
+    auto ed = editor_of(song(std::move(lt)));
     ed.select_slide(0);
     REQUIRE(ed.copy_slides());
     ed.set_output("LT");

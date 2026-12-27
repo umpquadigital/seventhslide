@@ -17,6 +17,7 @@
 
 using seventhslide::freeform::Document;
 using seventhslide::freeform::Slide;
+using seventhslide::freeform::SlideBackgroundKind;
 using seventhslide::freeform::duplicate_slide;
 using seventhslide::freeform::find_deck;
 using seventhslide::freeform::normalize;
@@ -62,6 +63,21 @@ Document two_outputs()
     return doc;
 }
 
+/// ``doc`` with a video, transitions and notes on each output's first slide.
+Document dressed(Document doc)
+{
+    for (auto& deck : doc.decks) {
+        auto& first = deck.slides[0];
+        first.background.kind = SlideBackgroundKind::Video;
+        first.background.video = "dusk.mp4";
+        first.background.video_loop_fade_ms = 1200;
+        first.transition = Transition{.type = TransitionType::Fade, .duration_ms = 800};
+        first.background_transition = Transition{.type = TransitionType::Wipe, .duration_ms = 300};
+        first.notes = "Notes on " + deck.output_id;
+    }
+    return doc;
+}
+
 /// ``copy`` with ``like``'s ids, its slide's and its objects': what is left
 /// to tell them apart is everything else.
 Slide with_ids_of(Slide copy, const Slide& like)
@@ -98,7 +114,7 @@ bool ids_unique(const Document& doc)
 TEST_CASE("Every output's slide is duplicated after it, with ids of its own",
           "[freeform][slide_copy]")
 {
-    auto doc = two_outputs();
+    auto doc = dressed(two_outputs());
     const auto before = doc;
     REQUIRE(duplicate_slide(doc, 0));
     for (std::size_t d = 0; d < doc.decks.size(); ++d) {
@@ -108,11 +124,7 @@ TEST_CASE("Every output's slide is duplicated after it, with ids of its own",
         REQUIRE(slides.size() == 3);
         CHECK(slides[0] == was[0]);
         CHECK(slides[2] == was[1]);
-        CHECK(slides[1].id != was[0].id);
-        CHECK(slides[1].background == was[0].background);
-        CHECK(with_ids_of(slides[1], was[0]).objects == was[0].objects);
-        // Grouped objects stay grouped on the copy.
-        CHECK(slides[1].objects[0].group_id == slides[1].objects[1].group_id);
+        CHECK(with_ids_of(slides[1], was[0]) == was[0]);
         CHECK(doc.decks[d].line_to_slide == std::vector<int>({0, 1, 2}));
     }
     CHECK(ids_unique(doc));
@@ -121,13 +133,14 @@ TEST_CASE("Every output's slide is duplicated after it, with ids of its own",
 TEST_CASE("Under line control a slide is duplicated on its own output, with no lines",
           "[freeform][slide_copy]")
 {
-    auto doc = load_doc("line_control_fortress.json");
+    auto doc = dressed(load_doc("line_control_fortress.json"));
     const auto before = doc;
     REQUIRE(duplicate_slide(doc, 0, "out-main"));
     const auto& main = *find_deck(doc, "out-main");
     const auto& was = *find_deck(before, "out-main");
     REQUIRE(main.slide_count() == was.slide_count() + 1);
-    CHECK(with_ids_of(main.slides[1], was.slides[0]).objects == was.slides[0].objects);
+    CHECK(main.slides[0] == was.slides[0]);
+    CHECK(with_ids_of(main.slides[1], was.slides[0]) == was.slides[0]);
     // The lines stay on the slide they were on; the copy holds none.
     CHECK(main.line_to_slide == std::vector<int>({0, 0, 0, 0, 2, 2, 2, 2}));
     CHECK(*find_deck(doc, "out-lt") == *find_deck(before, "out-lt"));
@@ -147,42 +160,6 @@ TEST_CASE("The editor duplicates the slide it is on, as one undo step", "[freefo
     REQUIRE(ed.undo());
     CHECK(ed.document() == before);
     CHECK_FALSE(ed.can_undo());
-}
-
-TEST_CASE("A duplicated slide keeps its transitions and notes", "[freeform][slide_copy]")
-{
-    const Transition fade{.type = TransitionType::Fade, .duration_ms = 800};
-    const Transition wipe{.type = TransitionType::Wipe, .duration_ms = 300};
-    const auto dressed = [&](Document doc) {
-        for (auto& deck : doc.decks) {
-            auto& first = deck.slides[0];
-            first.transition = fade;
-            first.background_transition = wipe;
-            first.notes = "Pause here";
-        }
-        return doc;
-    };
-    SECTION("on every output")
-    {
-        auto doc = dressed(two_outputs());
-        REQUIRE(duplicate_slide(doc, 0));
-        for (const auto& deck : doc.decks) {
-            INFO("deck " << deck.output_id);
-            const auto& copy = deck.slides[1];
-            CHECK(copy.transition == fade);
-            CHECK(copy.background_transition == wipe);
-            CHECK(copy.notes == "Pause here");
-            CHECK(with_ids_of(copy, deck.slides[0]) == deck.slides[0]);
-        }
-    }
-    SECTION("under line control")
-    {
-        auto doc = dressed(load_doc("line_control_fortress.json"));
-        REQUIRE(duplicate_slide(doc, 0, "out-main"));
-        const auto& main = *find_deck(doc, "out-main");
-        CHECK(with_ids_of(main.slides[1], main.slides[0]) == main.slides[0]);
-        CHECK(ids_unique(doc));
-    }
 }
 
 TEST_CASE("A slide either side of the deck is not duplicated", "[freeform][slide_copy]")
@@ -207,19 +184,11 @@ TEST_CASE("A slide either side of the deck is not duplicated", "[freeform][slide
 TEST_CASE("Duplicating a slide copies what copying and pasting it does",
           "[freeform][slide_copy]")
 {
-    auto doc = two_outputs();
-    for (auto& deck : doc.decks) {
-        auto& first = deck.slides[0];
-        first.transition = Transition{};
-        first.transition->type = TransitionType::Push;
-        first.transition->duration_ms = 500;
-        first.notes = "Notes on " + deck.output_id;
-    }
+    const auto doc = dressed(two_outputs());
     auto duplicated = editor_of(doc);
     REQUIRE(duplicated.duplicate_slide());
 
     auto pasted = editor_of(doc);
-    pasted.select_slide(0);
     REQUIRE(pasted.copy_slides());
     REQUIRE(pasted.paste());
 
