@@ -29,7 +29,7 @@ class SoundDeviceSink final : public OffscreenSink {
 public:
     /// Its device opens on ``backend``'s sound system (the null device in
     /// tests).
-    explicit SoundDeviceSink(audio::AudioEngine::Backend backend, QObject* parent = nullptr);
+    explicit SoundDeviceSink(audio::AudioEngine::Backend backend);
     ~SoundDeviceSink() override;
 
     /// Where the mix lands on the device's channels, and how late. Takes

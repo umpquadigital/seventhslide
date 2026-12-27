@@ -41,9 +41,8 @@ int even_dim(int n)
     return n & ~1;
 }
 
-OffscreenSink::OffscreenSink(QObject* parent)
-    : QObject(parent)
-    , own_presenter_(std::make_unique<ScenePresenter>())
+OffscreenSink::OffscreenSink()
+    : own_presenter_(std::make_unique<ScenePresenter>())
     , presenter_(own_presenter_.get())
 {
     timer_ = new BeatTimer(this);

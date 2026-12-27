@@ -61,7 +61,7 @@ class NdiSink final : public OffscreenSink, public audio::OutputAudioSink {
     Q_OBJECT
 
 public:
-    explicit NdiSink(QObject* parent = nullptr);
+    NdiSink();
     ~NdiSink() override;
 
     /// Send BGRA over a transparent background instead of opaque BGRX, so a

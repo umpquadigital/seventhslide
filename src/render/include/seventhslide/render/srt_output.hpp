@@ -33,7 +33,7 @@ class SrtSink final : public OffscreenSink, public audio::OutputAudioSink {
     Q_OBJECT
 
 public:
-    explicit SrtSink(QObject* parent = nullptr);
+    SrtSink();
     ~SrtSink() override;
 
     /// How to stream. Takes effect at the next start.

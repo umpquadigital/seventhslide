@@ -59,7 +59,7 @@ class BmdSink final : public OffscreenSink, public audio::OutputAudioSink {
     Q_OBJECT
 
 public:
-    explicit BmdSink(QObject* parent = nullptr);
+    BmdSink();
     ~BmdSink() override;
 
     /// Video mode key from ``bmd_list_display_modes``. Empty picks the

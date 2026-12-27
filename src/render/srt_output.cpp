@@ -9,8 +9,7 @@
 
 namespace seventhslide::render {
 
-SrtSink::SrtSink(QObject* parent)
-    : OffscreenSink(parent)
+SrtSink::SrtSink()
 {
     // The application's end waits for the encoders streams asked for: a
     // stream stopped while they are tried leaves them to be tried.

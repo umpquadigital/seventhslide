@@ -161,7 +161,7 @@ signals:
     void statusChanged();
 
 protected:
-    explicit OffscreenSink(QObject* parent = nullptr);
+    OffscreenSink();
 
     /// Open the transport. ``target()`` is already set; ``size`` is the
     /// negotiated size. Set ``last_error`` on failure. May call

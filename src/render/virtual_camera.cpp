@@ -126,11 +126,6 @@ std::vector<VirtualCameraDeviceInfo> list_virtual_camera_devices()
     return out;
 }
 
-VirtualCameraSink::VirtualCameraSink(QObject* parent)
-    : OffscreenSink(parent)
-{
-}
-
 VirtualCameraSink::~VirtualCameraSink()
 {
     stop();

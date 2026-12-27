@@ -4,9 +4,8 @@
 
 namespace seventhslide::render {
 
-SoundDeviceSink::SoundDeviceSink(audio::AudioEngine::Backend backend, QObject* parent)
-    : OffscreenSink(parent)
-    , device_(backend)
+SoundDeviceSink::SoundDeviceSink(audio::AudioEngine::Backend backend)
+    : device_(backend)
 {
     // No picture: nothing to draw, and no presenter's cadence to keep.
     set_video_enabled(false);

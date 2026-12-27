@@ -238,9 +238,8 @@ QString ndi_default_source_name(const QString& output_name)
     return QStringLiteral("SeventhSlide %1").arg(clean);
 }
 
-NdiSink::NdiSink(QObject* parent)
-    : OffscreenSink(parent)
-    , status_timer_(new QTimer(this))
+NdiSink::NdiSink()
+    : status_timer_(new QTimer(this))
 {
     status_timer_->setInterval(k_status_poll_ms);
     connect(status_timer_, &QTimer::timeout, this, [this] { poll_status(); });
