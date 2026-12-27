@@ -149,8 +149,6 @@ Item {
                 enabled: root.hasTextSelection
                 onClicked: {
                     const text = String(root.stage.selectedText() || "")
-                    if (!text.length)
-                        return
                     // The token goes in first, while the selection is live:
                     // the field's edits reload the box's words from the
                     // draft, which then carries it. (A fresh name is always

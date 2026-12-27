@@ -75,13 +75,10 @@ ModalWindow {
         onCanceled: root.cancel()
         onAccepted: root.confirm()
 
-        // A click on the page's own surface lets go of the search and menus.
+        // A click on the page's own surface lets go of the search.
         MouseArea {
             anchors.fill: parent
-            onClicked: {
-                gallery.releaseSearch()
-                gallery.closeMenus()
-            }
+            onClicked: gallery.releaseSearch()
         }
 
         ThemeGalleryView {

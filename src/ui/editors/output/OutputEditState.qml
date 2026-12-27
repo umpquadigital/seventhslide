@@ -211,8 +211,6 @@ QtObject {
     readonly property bool dirty: state.open && state.generalKey() !== state.loadedGeneral
 
     function saveGeneral() {
-        if (!state.show)
-            return
         const result = state.show.outputSettings.updateOutputSettings(state.outputName,
                                                                       state.generalForm())
         if (result.error) {
@@ -259,8 +257,6 @@ QtObject {
     }
 
     function duplicateSelected() {
-        if (!state.selectedId)
-            return
         const created = state.show.themes.create(
                     state.outputName, state.kind, "", {}, "", state.selectedId)
         if (created.error) {
@@ -273,8 +269,6 @@ QtObject {
     }
 
     function deleteSelected() {
-        if (!state.selectedId)
-            return
         state.galleryMenusCloseRequested()
         state.confirmWanted(qsTr("Delete theme"), qsTr("Delete"), true,
                             qsTr("Permanently delete the theme “%1”?").arg(state.selectedThemeName()),
@@ -290,8 +284,6 @@ QtObject {
     }
 
     function setDefault(cat, field) {
-        if (!state.selectedId)
-            return
         if (!state.error.report(state.show.themes.setDefault(state.outputName, cat, field,
                                                              state.selectedId)))
             return
