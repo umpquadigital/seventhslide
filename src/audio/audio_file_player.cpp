@@ -385,15 +385,6 @@ void AudioFilePlayer::seek(double position_sec)
     impl_->wake.notify_all();
 }
 
-void AudioFilePlayer::restart()
-{
-    if (!impl_->has) {
-        return;
-    }
-    seek(0.0);
-    impl_->playing = true;
-}
-
 void AudioFilePlayer::unload()
 {
     impl_->stop_thread();

@@ -1039,17 +1039,6 @@ void MpvMediaPlayer::seek(double position_sec)
     impl_->seek_to(position_sec < 0.0 ? 0.0 : position_sec);
 }
 
-void MpvMediaPlayer::restart()
-{
-    if (!impl_->has) {
-        return;
-    }
-    impl_->pump_events();
-    impl_->seek_to(0.0);
-    (void)impl_->set("pause", "no");
-    impl_->state.paused = false;
-}
-
 void MpvMediaPlayer::unload()
 {
     impl_->clear_media();

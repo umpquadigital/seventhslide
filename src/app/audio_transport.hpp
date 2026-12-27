@@ -32,12 +32,6 @@ public:
     void play() override { hook_(true); }
     void pause() override { hook_(false); }
     void seek(double position_sec) override { sound_.seek(position_sec); }
-    /// From the start, playing: the start, then Play as the transport's.
-    void restart() override
-    {
-        sound_.seek(0.0);
-        hook_(true);
-    }
     void unload() override
     {
         pausing_ = false;
