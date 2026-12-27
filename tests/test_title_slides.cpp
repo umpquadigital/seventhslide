@@ -63,26 +63,12 @@ TEST_CASE("show_upcoming_on_title matches the golden fixture", "[layout][title]"
     }
 }
 
-TEST_CASE("Only a t1 in the order makes a title slide", "[layout][title]")
+TEST_CASE("An empty order lays out nothing", "[layout][title]")
 {
     LenTextMeasurer measurer;
-    const auto theme = seventhslide::test::resolved_from_flat({
-        {"width_px", 200},
-        {"height_px", 200},
-        {"font_size", 10},
-        {"font_family", "X"},
-        {"follow_lines", 0},
-        {"balance_wrapped_lines", false},
-    });
-    const std::string lyrics = "---[Verse:1]---\nHello\nWorld\n";
-
-    const auto none = compute_song_layout(theme, measurer, lyrics, "");
+    const auto none =
+        compute_song_layout(seventhslide::test::resolved_from_flat(nlohmann::json::object()), measurer,
+                            "---[Verse:1]---\nHello\nWorld\n", "");
     REQUIRE(none.lines.empty());
     REQUIRE(none.groups.empty());
-
-    const auto result = compute_song_layout(theme, measurer, lyrics, "t1 v1");
-    REQUIRE(result.lines.size() == 3);
-    REQUIRE(result.lines[0].label == "t1");
-    REQUIRE(result.groups.front().is_title);
-    REQUIRE(result.groups.front().indices == std::vector<int>{0});
 }

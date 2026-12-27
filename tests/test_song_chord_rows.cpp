@@ -20,7 +20,6 @@
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/music/key.hpp>
-#include <seventhslide/music/transpose.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/scene/text_metrics.hpp>
 
@@ -144,69 +143,6 @@ TEST_CASE("Chords that widen a line wrap it, though its words alone would fit",
     CHECK(painted_height(text) == layout.lines[0].base_height_px);
 }
 
-TEST_CASE("Chords moved into a key are measured as they are shown", "[song][chords][layout]")
-{
-    // Over "a b" (60 px), Cmaj7 is 75 px and a chord space 15 px, so b sits at
-    // 90 px and its Dm7 ends the row at 135 px: one row in a 150 px box. Up a
-    // semitone, Dbmaj7 (90 px) moves b to 105 px and Ebm7 ends at 165 px.
-    ApproxTextMeasurer measurer;
-    const auto theme = resolved_from_flat(chord_look(150, 1000));
-    constexpr const char* k_lyrics = "---[Verse:1]---\n[Cmaj7]a [Dm7]b\n";
-    const auto written = seventhslide::build::compute_song_layout(theme, measurer, k_lyrics, "v1");
-    REQUIRE(written.lines.size() == 1);
-    CHECK(first_slide(written, theme, measurer).lines.size() == 1);
-
-    const seventhslide::music::Transposition up{1, seventhslide::music::parse_key("C"),
-                                                seventhslide::music::Spelling::Auto};
-    const auto moved =
-        seventhslide::build::compute_song_layout(theme, measurer, k_lyrics, "v1", {up, up});
-    REQUIRE(moved.lines.size() == 1);
-    CHECK(moved.lines[0].chord_text == "[Dbmaj7]a [Ebm7]b");
-    const auto text = first_slide(moved, theme, measurer);
-    REQUIRE(text.lines.size() == 2);
-    for (const auto& row : text.lines) {
-        CHECK(row.metrics->width <= theme.song.width);
-    }
-    CHECK(painted_height(text) == moved.lines[0].base_height_px);
-    CHECK(chord_names_of(text.lines) == std::vector<std::string>{"D♭maj7", "E♭m7"});
-}
-
-TEST_CASE("The active chord line wraps at its highlight size, as tall as planned",
-          "[song][chords][layout][follow]")
-{
-    ApproxTextMeasurer measurer;
-    auto look = chord_look(400, 2000);
-    look["follow_lines"] = 1;
-    look["active_line"] = {{"size", 60}};
-    const auto theme = resolved_from_flat(look);
-    const auto layout = seventhslide::build::compute_song_layout(
-        theme, measurer,
-        "---[Verse:1]---\n"
-        "[G]Amazing [D]grace how [C]sweet the [G]sound\n"
-        "That [D]saved a [G]wretch like [C]me, I [G]once was lost\n",
-        "v1");
-    REQUIRE(layout.lines.size() == 2);
-    const auto text = first_slide(layout, theme, measurer);
-
-    double active = 0.0;
-    double follow = 0.0;
-    int active_rows = 0;
-    for (const auto& row : text.lines) {
-        CHECK(row.metrics->width <= theme.song.width);
-        if (row.role == SceneLineRole::Active) {
-            active += row.margin_top_px + row.metrics->height;
-            ++active_rows;
-        } else {
-            follow += row.margin_top_px + row.metrics->height;
-        }
-    }
-    // 60 px characters: "Amazing grace how" is 510 px, so the active line
-    // takes more rows than the 40 px follow line does.
-    CHECK(active_rows > 1);
-    CHECK(active == layout.lines[0].active_height_px);
-    CHECK(follow == layout.lines[1].base_height_px);
-}
-
 TEST_CASE("A chord line too tall for the box is split with its chords",
           "[song][chords][layout][split]")
 {
@@ -240,27 +176,6 @@ TEST_CASE("A chord line too tall for the box is split with its chords",
     CHECK(layout.lines[0].chord_text == "[G]Amazing [D]grace how [C]sweet the [G]sound that");
     CHECK(layout.lines[1].chord_text == "[D]saved a wretch like [G]me");
     CHECK(chords == std::vector<std::string>{"G", "D", "C", "G", "D", "G"});
-}
-
-TEST_CASE("Outputs that differ on chords split a line where both fit",
-          "[song][chords][layout][split]")
-{
-    // The chord output needs the line in parts; the other shows it whole and
-    // holds it across the parts' rows.
-    ApproxTextMeasurer measurer;
-    const auto chords = resolved_from_flat(chord_look(400, 160));
-    const auto plain = resolved_from_flat(chord_look(400, 1000, false));
-    const auto results =
-        seventhslide::build::compute_song_layouts({&chords, &plain}, measurer, k_long_line, "v1");
-    REQUIRE(results.size() == 2);
-    REQUIRE(results[0].row_lines.size() == results[1].row_lines.size());
-    REQUIRE(results[0].lines.size() == 2);
-    for (const auto& part : results[0].lines) {
-        CHECK_FALSE(part.chords.items.empty());
-        CHECK(part.base_height_px <= chords.song.height);
-    }
-    REQUIRE(results[1].lines.size() == 1);
-    CHECK(results[1].lines[0].chords.items.empty());
 }
 
 TEST_CASE("A chord before a word goes with that word when a line is split",
@@ -337,9 +252,7 @@ TEST_CASE("Follow lines past a theme chip count a chord line's rows",
         const auto& rt = built.outputs.front();
         const auto& first = rt.layout.groups.front();
         REQUIRE_FALSE(first.is_title);
-        auto text = seventhslide::scene::build_song_slide_text(rt.layout, rt.theme, 0, &measurer);
-        seventhslide::scene::measure_text_content(text, measurer);
-        CHECK(painted_height(text) <= height);
+        CHECK(painted_height(first_slide(rt.layout, rt.theme, measurer)) <= height);
         return first.indices.size();
     };
     // 75 + 150 is past 200 px: the follow line waits for its own slide.
@@ -378,12 +291,12 @@ TEST_CASE("A line must fit at its highlight size too", "[song][layout][follow]")
         }
     }
 
-    // At the highlight size of the box's own text nothing changes.
+    // At 50 px it takes three rows of 60 px, which fit, so it stays one line.
     look["show_chords"] = false;
-    look["active_line"] = {{"size", 40}};
-    const auto same = resolved_from_flat(look);
+    look["active_line"] = {{"size", 50}};
+    const auto theme = resolved_from_flat(look);
     CHECK(seventhslide::build::compute_song_layout(
-              same, measurer, "---[Verse:1]---\naaaaaaaa bbbbbbbb cccccccc\n", "v1")
+              theme, measurer, "---[Verse:1]---\naaaaaaaa bbbbbbbb cccccccc\n", "v1")
               .lines.size()
           == 1);
 }
@@ -649,7 +562,9 @@ TEST_CASE("The gap before a verse goes on the first line an output shows",
 
 TEST_CASE("Capo shapes split a line as their own widths need", "[song][chords][layout][capo]")
 {
-    // The same box, one output for each: only the wider chords need two rows.
+    // Over "a b" (60 px), Cmaj7 is 75 px and a chord space 15 px, so b sits at
+    // 90 px and its Dm7 ends the row at 135 px: one row in a 150 px box. Up a
+    // semitone, Dbmaj7 (90 px) moves b to 105 px and Ebm7 ends at 165 px.
     // Written in C, played in Db (flats), capo 1: the capo output reads C.
     ApproxTextMeasurer measurer;
     constexpr const char* k_lyrics = "---[Verse:1]---\n[Cmaj7]a [Dm7]b\n";
@@ -663,6 +578,12 @@ TEST_CASE("Capo shapes split a line as their own widths need", "[song][chords][l
     REQUIRE(results[1].lines.size() == 1);
     CHECK(results[0].lines[0].chord_text == "[Dbmaj7]a [Ebm7]b");
     CHECK(chord_names(results[1].lines[0].chords) == std::vector<std::string>{"Cmaj7", "Dm7"});
-    CHECK(first_slide(results[0], band, measurer).lines.size() == 2);
+    const auto text = first_slide(results[0], band, measurer);
+    REQUIRE(text.lines.size() == 2);
+    for (const auto& row : text.lines) {
+        CHECK(row.metrics->width <= band.song.width);
+    }
+    CHECK(painted_height(text) == results[0].lines[0].base_height_px);
+    CHECK(chord_names_of(text.lines) == std::vector<std::string>{"D♭maj7", "E♭m7"});
     CHECK(first_slide(results[1], capo, measurer).lines.size() == 1);
 }

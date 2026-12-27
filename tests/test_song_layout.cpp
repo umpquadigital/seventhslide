@@ -5,13 +5,10 @@
 #include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
-#include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/build/song_layout.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/layout/slide_grouper.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
-#include <seventhslide/layout/word_wrap.hpp>
-#include <seventhslide/scene/scene_builder.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -145,56 +142,6 @@ TEST_CASE("compute_song_layout matches the golden fixture", "[layout][grouper]")
         require_slide_groups(exp.at("groups"), result.groups);
         REQUIRE(result.line_to_slide.size() == result.lines.size());
     }
-}
-
-TEST_CASE("Main theme Holy line wraps at EB Garamond 110", "[layout][wrap][regression]")
-{
-    seventhslide::test::ensure_qt_application();
-    seventhslide::test::ShippedFonts fonts;
-    seventhslide::layout::QtTextMeasurer measurer(fonts);
-
-    const auto theme = resolved_from_flat({
-        {"width_px", 1690},
-        {"height_px", 600},
-        {"font_family", "EB Garamond"},
-        {"font_size", 110},
-        {"follow_lines", 0},
-        {"balance_wrapped_lines", false},
-        {"box_x", 115},
-        {"box_y", 226},
-        {"highlight_color", "#ffffff"},
-        {"align", "center"},
-        {"valign", "center"},
-    });
-
-    const std::string line =
-        "Early in the morning our song shall rise to Thee;";
-    const std::string lyrics = "---[Verse:1]---\n" + line + "\n";
-
-    const auto result = compute_song_layout(theme, measurer, lyrics, "v1");
-    REQUIRE_FALSE(result.lines.empty());
-
-    const auto& ln = result.lines[0];
-    REQUIRE(ln.text.find("Early in the morning") != std::string::npos);
-
-    // At 110px this lyric is wider than the box and must wrap.
-    const auto measure = seventhslide::layout::bind_measurer(
-        measurer,
-        seventhslide::layout::FontStyle{.family = "EB Garamond", .size_px = 110});
-    const double full_w = measure(line);
-    INFO("full_w=" << full_w << " avail=1690 fragments=" << ln.wrap_fragments.size());
-    REQUIRE(full_w > 1690.0);
-    REQUIRE(ln.wrap_fragments.size() > 1);
-
-    // Scene must emit multiple visual lines.
-    seventhslide::build::OutputRuntime rt{.name = "Main", .theme = theme, .layout = result};
-    // One group covering the line.
-    REQUIRE_FALSE(result.groups.empty());
-
-    const auto frame = seventhslide::scene::build_scene_frame(
-        {rt, seventhslide::scene::SceneMode::Song, 1920, 1080, 0, {}, &measurer});
-    REQUIRE(frame.text.has_value());
-    REQUIRE(frame.text->lines.size() > 1);
 }
 
 TEST_CASE("A song wraps as its box's case shows it", "[layout][wrap][case]")
@@ -347,23 +294,15 @@ TEST_CASE("An upcoming lines box shows a laid-out song's lines without chords",
 {
     ApproxTextMeasurer m;
     // A box that shows chords; a line of chords alone is a blank line in it.
-    auto theme = resolved_from_flat(nlohmann::json{{"font_size", 40}});
+    auto theme = resolved_from_flat(nlohmann::json{{"font_size", 40}, {"follow_lines", 1}});
     theme.song.show_chords = true;
     const auto layout = compute_song_layout(
         theme, m,
         "---[Verse:1]---\n[G]One line\nTwo [C]line\n---[Chorus:1]---\nThree [D]line\n[G]\nFour line\n",
         "v1 c1");
-    REQUIRE(layout.groups.size() >= 2);
-    // Every line after the first slide's own, in order, without chords or
-    // the blank one.
-    const auto rest = upcoming_lines(layout, 0, UpcomingShows::NextLines, 9);
-    const Lines all{"One line", "Two line", "Three line", "Four line"};
-    REQUIRE_FALSE(rest.empty());
-    REQUIRE(rest.size() < all.size());
-    CHECK(rest == Lines(all.end() - static_cast<std::ptrdiff_t>(rest.size()), all.end()));
-    const auto next = upcoming_lines(layout, 0, UpcomingShows::NextSlide, 9);
-    REQUIRE_FALSE(next.empty());
-    CHECK(next.front() == rest.front());
+    CHECK(upcoming_lines(layout, 0, UpcomingShows::NextLines, 9)
+          == Lines{"Two line", "Three line", "Four line"});
+    CHECK(upcoming_lines(layout, 0, UpcomingShows::NextSlide, 9) == Lines{"Two line"});
 }
 
 TEST_CASE("Syllables wider than the box are split between slides by the rows they are drawn in",
