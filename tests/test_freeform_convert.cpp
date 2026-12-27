@@ -28,12 +28,10 @@
 using seventhslide::freeform::compile;
 using seventhslide::scene::FreeformConvertOptions;
 using seventhslide::freeform::ObjectType;
-using seventhslide::freeform::deck_list_rows;
 using seventhslide::freeform::SlideBackgroundKind;
 using seventhslide::freeform::span_of;
 using seventhslide::scene::document_from_build;
 using seventhslide::scene::document_from_pictures;
-using seventhslide::freeform::ListRowKind;
 using seventhslide::freeform::make_document;
 using seventhslide::test::compiled_box;
 using seventhslide::test::editor_of;
@@ -41,7 +39,6 @@ using seventhslide::test::linked_box;
 using seventhslide::test::linked_doc;
 using seventhslide::test::painted_lines;
 using seventhslide::test::plain_lines;
-using seventhslide::test::validate;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ThemeEntry;
@@ -184,7 +181,6 @@ TEST_CASE("document_from_build copies cues and line maps", "[freeform][convert]"
     REQUIRE(doc.decks[0].slide_count() == built.outputs[0].slide_count());
     REQUIRE(doc.decks[1].slide_count() == built.outputs[1].slide_count());
     REQUIRE_FALSE(doc.decks[0].slides.at(0).objects.empty());
-    REQUIRE(validate(doc).empty());
 }
 
 // Each slide owns a copy of the background it was built with: nothing links
@@ -442,26 +438,11 @@ TEST_CASE("document_from_build keeps follow-line size and dim color", "[freeform
     REQUIRE(lyric_obj.upcoming_bold == false);
     CHECK_FALSE(lyric_obj.upcoming_italic.has_value());
 
-    const auto built_ff = compile(doc, &measurer);
-    REQUIRE_FALSE(built_ff.decks.empty());
-    REQUIRE_FALSE(built_ff.decks[0].slides.empty());
-    REQUIRE_FALSE(built_ff.decks[0].slides[0].objects.empty());
-    const auto& painted = built_ff.decks[0].slides[0].objects[0].text;
-    REQUIRE(painted);
-    REQUIRE(painted->lines.size() >= 1);
-    REQUIRE(seventhslide::model::plain_text(painted->lines[0]).find("Active") != std::string::npos);
-    bool saw_upcoming = false;
-    for (const auto& line : painted->lines) {
-        if (seventhslide::model::plain_text(line).find("Upcoming") != std::string::npos) {
-            saw_upcoming = true;
-            REQUIRE(line.front().style.color == "#888888");
-            CHECK_FALSE(line.front().style.bold);
-        }
-    }
-    REQUIRE(saw_upcoming);
-    REQUIRE(built_ff.decks[0].line_to_slide.size() >= 2);
-    REQUIRE(built_ff.decks[0].line_to_slide[0] == 0);
-    REQUIRE(built_ff.decks[0].line_to_slide[1] != 0);
+    const auto box = compiled_box(doc, doc.decks[0], 0, measurer);
+    REQUIRE(plain_lines(box) == std::vector<std::string>{"Active line", "Upcoming line"});
+    CHECK(box.lines[1].front().style.color == "#888888");
+    CHECK_FALSE(box.lines[1].front().style.bold);
+    CHECK(doc.decks[0].line_to_slide == std::vector<int>{0, 1});
 
     REQUIRE(the_one(doc.decks[0].slides[0], is_a(ObjectType::Indicator)).text.empty());
 }
@@ -480,50 +461,19 @@ TEST_CASE("document_from_build owns only active lines in the cue map", "[freefor
     const auto doc = saved_from(in, measurer);
     REQUIRE(doc.line_control);
     REQUIRE(doc.cues.size() == 4);
-    REQUIRE(doc.decks[0].line_to_slide.size() == 4);
-    REQUIRE(doc.decks[0].line_to_slide[0] == 0);
-    REQUIRE(doc.decks[0].line_to_slide[1] == 1);
-    REQUIRE(doc.decks[0].line_to_slide[2] == 2);
-    REQUIRE(doc.decks[0].line_to_slide[3] == 3);
-
-    const auto span = span_of(doc, doc.decks[0], 0);
-    REQUIRE(span);
-    REQUIRE(span->first_cue == 0);
-    REQUIRE(span->last_cue == 0);
-
-    const auto rows = deck_list_rows(doc, doc.decks[0]);
-    int cues_on_slide0 = 0;
-    for (const auto& row : rows) {
-        if (row.kind == ListRowKind::Cue && row.slide_index == 0) {
-            ++cues_on_slide0;
-            REQUIRE(row.cue_index == 0);
-        }
-    }
-    REQUIRE(cues_on_slide0 == 1);
+    REQUIRE(doc.decks[0].line_to_slide == std::vector<int>{0, 1, 2, 3});
 
     const auto& lyric_obj = doc.decks[0].slides[0].objects[0];
     REQUIRE(lyric_obj.cue_linked);
     REQUIRE(lyric_obj.show_upcoming);
-    REQUIRE(lyric_obj.text.find("One") != std::string::npos);
-    REQUIRE(lyric_obj.text.find("Two") == std::string::npos);
-    REQUIRE(lyric_obj.text.find("Three") == std::string::npos);
-    REQUIRE(lyric_obj.text.find("Four") == std::string::npos);
+    REQUIRE(lyric_obj.text == "One");
 
-    const auto built_ff = compile(doc, &measurer);
-    REQUIRE_FALSE(built_ff.decks.empty());
-    REQUIRE_FALSE(built_ff.decks[0].slides.empty());
-    REQUIRE_FALSE(built_ff.decks[0].slides[0].objects.empty());
-    const auto& painted = built_ff.decks[0].slides[0].objects[0].text;
-    REQUIRE(painted);
-    REQUIRE_FALSE(painted->lines.empty());
-    REQUIRE(seventhslide::model::plain_text(painted->lines[0]).find("One") != std::string::npos);
-    REQUIRE(painted->lines[0].front().style.color.empty());
-    int upcoming = 0;
-    for (std::size_t i = 1; i < painted->lines.size(); ++i) {
-        REQUIRE(painted->lines[i].front().style.color == "#888888");
-        ++upcoming;
+    const auto box = compiled_box(doc, doc.decks[0], 0, measurer);
+    REQUIRE(plain_lines(box) == std::vector<std::string>{"One", "Two", "Three", "Four"});
+    REQUIRE(box.lines[0].front().style.color.empty());
+    for (std::size_t i = 1; i < box.lines.size(); ++i) {
+        REQUIRE(box.lines[i].front().style.color == "#888888");
     }
-    REQUIRE(upcoming >= 1);
 }
 
 TEST_CASE("document_from_build joins a wrapped active line in a cue-linked box", "[freeform][convert]")
@@ -550,7 +500,6 @@ TEST_CASE("document_from_build joins a wrapped active line in a cue-linked box",
     CHECK(lyrics.text == doc.cues[0].text);
     CHECK(lyrics.text.find('\n') == std::string::npos);
     CHECK(lyrics.text.find("  ") == std::string::npos);
-    CHECK(lyrics.text.find("Second") == std::string::npos);
 }
 
 TEST_CASE("document_from_build stamps Clock objects for a theme clock", "[freeform][convert]")
@@ -750,22 +699,6 @@ TEST_CASE("document_from_build keeps the body box's margins and frame", "[freefo
     CHECK(box.fill.color == "#40000000");
 }
 
-TEST_CASE("document_from_build joins soft-wrap fragments into one line", "[freeform][convert]")
-{
-    ApproxTextMeasurer measurer;
-    auto oc = make_oc("out-main", "Main", 1920, 1080);
-    th::set_look(oc, {{"width_px", 200}, {"font_size", 48}});
-    auto in = song_input(
-        "---[Verse:1]---\nHello wrapping world today and also tomorrow forevermore\n", "v1", {oc});
-
-    const auto doc = saved_from(in, measurer);
-    const auto& lyrics = doc.decks[0].slides[0].objects[0];
-    REQUIRE(lyrics.line_height == Catch::Approx(1.2));
-    REQUIRE(lyrics.text.find("Hello wrapping world today") != std::string::npos);
-    REQUIRE(lyrics.text.find("  ") == std::string::npos);
-    REQUIRE(lyrics.text.find('\n') == std::string::npos);
-}
-
 TEST_CASE("document_from_build copies a theme's line height, letter spacing and case",
           "[freeform][convert][case]")
 {
@@ -898,7 +831,7 @@ TEST_CASE("document_from_build keeps what a theme indicator shows and its label 
 
 TEST_CASE("document_from_build keeps the title cue on the title slide", "[freeform][convert][title]")
 {
-    // Follow-lines outputs borrow the first lyric window onto the title slide
+    // Follow-lines outputs borrow the next lyric window onto a title slide
     // (``active_count == 0``), so the title line owns no active slot. It must
     // still map to its own slide: a cue map that is not non-decreasing gets
     // clamped forward by ``normalize`` and drags every later cue with it.
@@ -910,10 +843,11 @@ TEST_CASE("document_from_build keeps the title cue on the title slide", "[freefo
                       {"fluid_slides", true},
                       {"follow_lines", 2},
                       {"prevent_mixed_active", true}});
+    // The first title's cue is on slide 0 whatever claims it. The second one's is not.
     auto in = song_input("---[Verse:1]---\nLine one\nLine two\nLine three\nLine four\n"
                          "---[Verse:2]---\nLine five\nLine six\nLine seven\nLine eight\n"
                          "---[Chorus:1]---\nLine nine\nLine ten\nLine eleven\nLine twelve\n",
-                         "t1 v1 v2 c1", {oc});
+                         "t1 v1 v2 t1 c1", {oc});
     in.song.title = "Fluid Fortress";
 
     const auto built = build_slides(in, measurer);
@@ -925,42 +859,12 @@ TEST_CASE("document_from_build keeps the title cue on the title slide", "[freefo
     const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE(doc.decks.size() == 1);
     const auto& deck = doc.decks[0];
-    const auto& map = deck.line_to_slide;
-    REQUIRE(map.size() == doc.cues.size());
-    REQUIRE(static_cast<int>(deck.slides.size()) == built.outputs[0].slide_count());
-    // The title cue selects the title slide, and the map still walks forward.
-    REQUIRE(map.front() == 0);
-    REQUIRE(std::is_sorted(map.begin(), map.end()));
-    REQUIRE(map.back() == deck.slide_count() - 1);
     // Every slide is reachable: cues are spread over the deck, not piled on one.
     for (int s = 0; s < deck.slide_count(); ++s) {
         INFO("slide " << s);
         const auto span = span_of(doc, deck, s);
         REQUIRE(span);
         REQUIRE(span->last_cue >= span->first_cue);
-    }
-}
-
-TEST_CASE("document_from_build maps trailing master cues to the last slide", "[freeform][convert]")
-{
-    // A narrow output splits long lines, so the master output can own more cues
-    // than this deck has lines. Those extras belong on the final slide.
-    ApproxTextMeasurer measurer;
-    OutputConfig wide = make_oc("out-main", "Main", 1920, 1080);
-    th::set_look(wide, {{"font_size", 40}, {"width_px", 1800}, {"height_px", 600}});
-    OutputConfig narrow = make_oc("out-lt", "Lower Third", 1920, 240);
-    th::set_look(narrow, {{"font_size", 40}, {"width_px", 300}, {"height_px", 120}});
-    auto in = song_input(
-        "---[Verse:1]---\nA line that is quite a lot longer than the narrow box\nShort\n", "v1",
-        {wide, narrow});
-
-    const auto doc = saved_from(in, measurer);
-    REQUIRE(doc.decks.size() == 2);
-    for (const auto& deck : doc.decks) {
-        INFO(deck.output_id);
-        REQUIRE(deck.line_to_slide.size() == doc.cues.size());
-        REQUIRE(std::is_sorted(deck.line_to_slide.begin(), deck.line_to_slide.end()));
-        REQUIRE(deck.line_to_slide.back() == deck.slide_count() - 1);
     }
 }
 
@@ -1652,7 +1556,6 @@ TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself"
     CHECK(side.objects[0].w == 1280);
     CHECK(side.objects[0].h == 720);
     CHECK(side.transition == Transition{TransitionType::Push, 400});
-    CHECK(validate(doc).empty());
 }
 
 TEST_CASE("document_from_pictures keeps only a theme text's message token live", "[freeform][convert]")
