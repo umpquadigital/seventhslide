@@ -923,6 +923,7 @@ TEST_CASE("The song editor's verse picker is worked by the mouse and from the ke
     QTest::qWait(30);
     auto* picker = need(qobject_cast<QQuickItem*>(need_qml_object(editor.dialog, "SongVersePicker")));
     REQUIRE(picker->isEnabled());
+    CHECK(need_qml_object(picker, "DialogField")->property("accessibleName").toString() == QStringLiteral("Number"));
     works_its_menu(ui.window(), picker, [&] { return picker->property("open").toBool(); });
     CHECK(editor.dialog->property("open").toBool());
 }

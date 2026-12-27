@@ -23,6 +23,7 @@ Row {
             },
             NumberField {
                 objectName: "ribbonFontSize"
+                accessibleName: qsTr("Size")
                 fieldWidth: 60
                 minValue: tab.dialog.selRanges.font_size.min
                 maxValue: tab.dialog.selRanges.font_size.max

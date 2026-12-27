@@ -986,6 +986,7 @@ TEST_CASE("The controller's options menu opens and its toggles apply", "[ui][con
     // An hour, the longest interval: a longer one is cut to it. Only the digits
     // are taken.
     QQuickItem* field = seventhslide::test::control_on_row(w->contentItem(), "Interval", "DialogField");
+    CHECK(field->property("accessibleName").toString() == QStringLiteral("Interval"));
     const auto interval = [&] {
         return facade.library_show().stacks()->autoAdvanceFor(stack).value(QStringLiteral("intervalSec")).toInt();
     };
@@ -1083,6 +1084,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     open_take_menu();
     // Its + (the top of the field's right edge) adds a tenth of a second.
     auto* length = need(shown(QStringLiteral("takeFadeLength")));
+    CHECK(length->property("accessibleName").toString() == QStringLiteral("Fade length"));
     click(window, point_in(length, [](QSizeF s) { return QPointF(s.width() - 6, s.height() / 4); }));
     QTest::qWait(20);
     CHECK(facade.library_show().stacks()->takeFadeMs() == 600);

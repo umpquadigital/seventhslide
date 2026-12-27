@@ -63,6 +63,7 @@ DropdownField {
                 }
                 DialogField {
                     id: numberField
+                    accessibleName: qsTr("Number")
                     Layout.preferredWidth: 44
                     horizontalAlignment: TextInput.AlignHCenter
                     validator: IntValidator { bottom: 1; top: SongText.maxVerseNumber }

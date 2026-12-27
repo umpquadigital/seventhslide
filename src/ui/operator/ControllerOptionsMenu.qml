@@ -51,6 +51,7 @@ AppMenu {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
                 DialogField {
+                    accessibleName: qsTr("Interval")
                     width: 48
                     horizontalAlignment: TextInput.AlignHCenter
                     inputMethodHints: Qt.ImhDigitsOnly
