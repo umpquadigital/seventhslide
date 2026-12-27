@@ -43,6 +43,11 @@ pugi::xml_document load_xml(std::string_view data, unsigned flags, pugi::xml_enc
     return doc;
 }
 
+pugi::xml_node child_named(pugi::xml_node node, std::string_view name)
+{
+    return node.find_child([&](pugi::xml_node child) { return xml_local_name(child.name()) == name; });
+}
+
 std::string xml_text(pugi::xml_node node,
                      std::initializer_list<std::string_view> dropped,
                      std::initializer_list<std::string_view> spaces,

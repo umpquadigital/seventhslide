@@ -160,18 +160,6 @@ std::string tidy_verse_text(std::string_view raw)
 
 namespace {
 
-// As Bibles are loaded, only elements have a name: processing instructions are
-// not kept.
-[[nodiscard]] pugi::xml_node child_named(pugi::xml_node node, std::string_view tag)
-{
-    for (const auto c : node.children()) {
-        if (xml_local_name(c.name()) == tag) {
-            return c;
-        }
-    }
-    return {};
-}
-
 // The title and rights of the header's ``work`` that the text names
 // (``osisIDWork``), else of its first.
 void read_header(pugi::xml_node osis_text, ParsedBible& out)
