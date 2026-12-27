@@ -138,15 +138,15 @@ TEST_CASE("a rejected output reorder leaves the list untouched", "[model][output
 
     SECTION("an unknown name after a known one")
     {
-        REQUIRE(reorder_outputs(outs, {"Stage", "Typo", "Main"}) == "Unknown output name");
+        REQUIRE(reorder_outputs(outs, {"Stage", "Typo", "Main"}) == "The outputs have changed. Try again.");
     }
     SECTION("a repeated name")
     {
-        REQUIRE(reorder_outputs(outs, {"Stage", "stage", "Main"}) == "Duplicate name in order list");
+        REQUIRE(reorder_outputs(outs, {"Stage", "stage", "Main"}) == "The outputs have changed. Try again.");
     }
     SECTION("too few names")
     {
-        REQUIRE(reorder_outputs(outs, {"Stage", "Main"}) == "Name list must include every output");
+        REQUIRE(reorder_outputs(outs, {"Stage", "Main"}) == "The outputs have changed. Try again.");
     }
 
     REQUIRE(output_names(outs) == before);

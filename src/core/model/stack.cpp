@@ -235,15 +235,8 @@ std::string release_type_default(StackTypeDefaults& defaults,
 
 std::string reorder_stacks(std::vector<StackDef>& stacks, const std::vector<std::string>& ids)
 {
-    switch (util::reorder_by_key(stacks, ids, [](const StackDef& s) { return s.id; })) {
-    case util::ReorderError::None:
-        break;
-    case util::ReorderError::WrongCount:
-        return "Id list must include every stack";
-    case util::ReorderError::DuplicateKey:
-        return "Duplicate stack id";
-    case util::ReorderError::UnknownKey:
-        return "Unknown stack";
+    if (!util::reorder_by_key(stacks, ids, [](const StackDef& s) { return s.id; })) {
+        return "The stacks have changed. Try again.";
     }
     return {};
 }

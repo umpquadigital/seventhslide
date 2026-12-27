@@ -1504,7 +1504,7 @@ TEST_CASE("Stack commands pass the model's refusal through and save only what it
     CHECK(stacks->setStackPreview(nope, true) == refusal::stack_gone());
     CHECK(stacks->transition(nope) == refusal::stack_gone());
     CHECK(stacks->setAutoAdvance(nope, true, 5, false) == refusal::stack_gone());
-    CHECK(stacks->reorderStacks({}) == QStringLiteral("Id list must include every stack"));
+    CHECK(stacks->reorderStacks({}) == QStringLiteral("The stacks have changed. Try again."));
     CHECK(names() == start);
 
     // An empty name is the default one.

@@ -157,16 +157,9 @@ std::string reorder_outputs(std::vector<OutputConfig>& outputs,
     for (const auto& name : names) {
         keys.push_back(util::to_lower(name));
     }
-    switch (util::reorder_by_key(outputs, keys,
-                                 [](const OutputConfig& oc) { return util::to_lower(oc.name); })) {
-    case util::ReorderError::None:
-        break;
-    case util::ReorderError::WrongCount:
-        return "Name list must include every output";
-    case util::ReorderError::DuplicateKey:
-        return "Duplicate name in order list";
-    case util::ReorderError::UnknownKey:
-        return "Unknown output name";
+    if (!util::reorder_by_key(outputs, keys,
+                              [](const OutputConfig& oc) { return util::to_lower(oc.name); })) {
+        return "The outputs have changed. Try again.";
     }
     return {};
 }
