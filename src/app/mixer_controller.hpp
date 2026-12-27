@@ -8,11 +8,6 @@
 // are kept on this computer, a signage program's in the program but for
 // Listen, which is this computer's (IShowSetup::mix).
 //
-// A show opened on this computer for the first time starts with its first
-// output on Listen (LibraryMix::first_use), saved at once so the rule never
-// applies to it again. A stack or output deleted loses its strip, so one made
-// later with the same id starts at the defaults.
-//
 // Each show's ShowEngine owns one, and its ShowConsole exposes it as
 // `show.mixer`.
 
@@ -63,13 +58,13 @@ public:
 
     /// The show has opened (its stacks and outputs are the session's): load
     /// the mixer ``setup`` keeps, or start it as new, and set every strip.
-    /// Listen starts as new where this computer has kept none for the show.
-    /// With no setup, or one that keeps no mixer, the settings are not kept.
-    /// ``setup`` must outlive the show's being open.
-    void open(IShowSetup* setup);
-    /// The show's setup changed elsewhere (by sync): what is pending here is
-    /// kept, then its levels and mutes are read again. Listen is this
-    /// computer's, and stays.
+    /// Listen starts as new, on the show's first output, where this computer
+    /// has kept none for the show. ``setup`` must outlive the show's being
+    /// open.
+    void open(IShowSetup& setup);
+    /// The open show's setup changed elsewhere (by sync): what is pending
+    /// here is kept, then its levels and mutes are read again. Listen is
+    /// this computer's, and stays.
     void reload();
     /// Save what is pending and let the show's settings go.
     void close();
@@ -117,8 +112,6 @@ private:
     /// Change one strip's settings with ``edit``; "" or why not.
     template <typename Edit>
     QString change_strip(const QString& kind, const QString& id, Edit edit);
-    /// The setup, when it keeps the show's mixer.
-    [[nodiscard]] IShowSetup* kept_in() const;
     void schedule_save();
     /// Write the show's mixer; a failure is reported.
     void save_now();
@@ -132,7 +125,7 @@ private:
     int meter_views_ = 0;
     QString shown_tab_;
 
-    /// What keeps ``mix_``; null for nothing.
+    /// What keeps ``mix_``; null while no show is open.
     IShowSetup* setup_ = nullptr;
     library::LibraryMix mix_;
     /// What the mixer was last given; emptied when a show opens, reloads or

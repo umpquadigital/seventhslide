@@ -376,7 +376,7 @@ ShowConsole* SessionFacade::open_show(std::unique_ptr<IShowSetup> setup,
     show.session().set_outputs(opening->setup->load_outputs());
     show.load_outputs_off();
     apply_library_settings(show);
-    show.mixer()->open(opening->setup.get());
+    show.mixer()->open(*opening->setup);
     if (fit_out) {
         fit_out(show);
     }
@@ -826,7 +826,7 @@ bool SessionFacade::finish_open_database(db::Database db, const std::string& lib
     timers_->library_opened(library_setup_.store_key());
     // The stacks and outputs are the library's now. A database opened with no
     // registry (tests) has no key, and its mixer is not kept.
-    show.mixer()->open(&library_setup_);
+    show.mixer()->open(library_setup_);
     show.after_mutation(true);
     show.load_output_destinations();
     show.engine().restore_destinations();

@@ -53,7 +53,6 @@ public:
     [[nodiscard]] bool keeps_loops() const override { return true; }
     [[nodiscard]] std::vector<std::string> theme_priority() const override { return program_.theme_priority; }
     /// Its levels and mutes are the program's.
-    [[nodiscard]] bool keeps_mix() const override { return true; }
     [[nodiscard]] std::optional<library::LibraryMix> mix() override { return program_.mix; }
     /// No one listens on a machine: none is set as new.
     [[nodiscard]] bool listen_kept() const override { return true; }
@@ -184,7 +183,7 @@ std::string Player::play(const signage::EditionContent& content, const fs::path&
     session.set_theme_priority(program.theme_priority);
     session.set_ccli_licence_number(content.ccli_licence);
     session.set_organization_name(content.organization_name);
-    engine.mixer().open(&show_->setup);
+    engine.mixer().open(show_->setup);
     engine.follow_factories();
 
     // Each entry as this machine plays it: a live source as the one set for

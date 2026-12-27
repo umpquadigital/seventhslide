@@ -66,32 +66,18 @@ MixerController::MixerController(const session::Session& session, audio::Mixer& 
 MixerController::~MixerController()
 {
     if (save_timer_->isActive()) {
-        save_timer_->stop();
-        auto* setup = kept_in();
-        if (setup != nullptr) {
-            if (const auto why = setup->save_mix(mix_)) {
-                qWarning("SeventhSlide: %s", qPrintable(*why));
-            }
+        if (const auto why = setup_->save_mix(mix_)) {
+            qWarning("SeventhSlide: %s", qPrintable(*why));
         }
     }
 }
 
-IShowSetup* MixerController::kept_in() const
-{
-    return setup_ != nullptr && setup_->keeps_mix() ? setup_ : nullptr;
-}
-
-void MixerController::open(IShowSetup* setup)
+void MixerController::open(IShowSetup& setup)
 {
     flush();
-    setup_ = setup;
-    auto* kept_by = kept_in();
-    std::optional<library::LibraryMix> kept;
-    if (kept_by != nullptr) {
-        kept = kept_by->mix();
-    }
-    mix_ = kept.value_or(library::LibraryMix{});
-    if (kept_by == nullptr || !kept_by->listen_kept()) {
+    setup_ = &setup;
+    mix_ = setup.mix().value_or(library::LibraryMix{});
+    if (!setup.listen_kept()) {
         // Listening as new, whatever levels the show has.
         std::vector<std::string> ids;
         for (const auto& output : session_.outputs()) {
@@ -102,9 +88,7 @@ void MixerController::open(IShowSetup* setup)
         }
         // Kept at once: closing the library before any change must not
         // bring the first-use rule back next time.
-        if (kept_by != nullptr) {
-            save_now();
-        }
+        save_now();
     }
     routing_ = {};
     sync();
@@ -112,14 +96,10 @@ void MixerController::open(IShowSetup* setup)
 
 void MixerController::reload()
 {
-    auto* kept_by = kept_in();
-    if (kept_by == nullptr) {
-        return;
-    }
     // What changed here goes first, over what changed elsewhere.
     flush();
     // With nothing of it kept (any more), its levels are the defaults.
-    auto kept = kept_by->mix().value_or(library::LibraryMix{});
+    auto kept = setup_->mix().value_or(library::LibraryMix{});
     // Listen is this computer's, and stays as it is.
     for (auto [next, now] : {std::pair{&kept.stacks, &mix_.stacks},
                              std::pair{&kept.outputs, &mix_.outputs}}) {
@@ -224,7 +204,7 @@ void MixerController::sync()
 
 void MixerController::schedule_save()
 {
-    if (kept_in() != nullptr) {
+    if (setup_ != nullptr) {
         save_timer_->start();
     }
 }
@@ -239,11 +219,7 @@ void MixerController::flush()
 
 void MixerController::save_now()
 {
-    auto* setup = kept_in();
-    if (setup == nullptr) {
-        return;
-    }
-    if (const auto why = setup->save_mix(mix_); why && !why->isEmpty()) {
+    if (const auto why = setup_->save_mix(mix_); why && !why->isEmpty()) {
         emit errorOccurred(*why);
     }
 }

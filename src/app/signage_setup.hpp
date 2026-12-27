@@ -46,7 +46,6 @@ public:
     void save_stacks(const ShowStacks& stacks) override;
     [[nodiscard]] bool keeps_loops() const override { return true; }
     [[nodiscard]] std::vector<std::string> theme_priority() const override;
-    [[nodiscard]] bool keeps_mix() const override { return true; }
     /// The program's levels and mutes, and this computer's Listen.
     [[nodiscard]] std::optional<library::LibraryMix> mix() override;
     [[nodiscard]] bool listen_kept() const override;
