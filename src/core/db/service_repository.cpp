@@ -13,7 +13,6 @@
 
 #include <algorithm>
 #include <optional>
-#include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -46,11 +45,6 @@ QSqlQuery items_of(Database& db, std::int64_t service_id)
 
 /// How a service's date is held.
 constexpr QLatin1StringView k_service_at{"yyyy-MM-ddTHH:mm:ss"};
-
-QString now_iso()
-{
-    return QDateTime::currentDateTime().toString(k_service_at);
-}
 
 // The service columns service_from_row reads, in its order.
 constexpr QLatin1StringView k_service_columns{
@@ -113,10 +107,8 @@ std::vector<TagCount> service_tag_counts(const std::vector<model::Service>& serv
 
 std::int64_t ServiceRepository::create_service(std::string_view name)
 {
-    const auto stamp = now_iso();
-    const auto sql = QStringLiteral(
-        "INSERT INTO services (name, theme_map, created_at, service_at) VALUES (?, ?, ?, ?)");
-    exec(db_, sql, {sql_text(name), QStringLiteral("{}"), stamp, stamp}, "create service");
+    exec(db_, QStringLiteral("INSERT INTO services (name, theme_map) VALUES (?, '{}')"),
+         {sql_text(name)}, "create service");
     return db_.last_insert_id();
 }
 
@@ -166,17 +158,10 @@ void ServiceRepository::rename_service(std::int64_t id, std::string_view name)
          {sql_text(name), sql_id(id)}, "rename service");
 }
 
-void ServiceRepository::set_service_at(std::int64_t id, std::string_view iso)
+void ServiceRepository::set_service_at(std::int64_t id, std::string_view at)
 {
-    const auto at = service_at_from_text(iso);
-    if (!at) {
-        throw std::runtime_error("Invalid date/time");
-    }
-    // Empty: the service has no date.
-    const QVariant stamp = at->empty() ? QVariant(QMetaType(QMetaType::QString))
-                                       : QVariant(QString::fromStdString(*at));
     exec(db_, QStringLiteral("UPDATE services SET service_at = ? WHERE id = ?"),
-         {stamp, sql_id(id)}, "set service_at");
+         {at.empty() ? QVariant() : QVariant(sql_text(at)), sql_id(id)}, "set service_at");
 }
 
 void ServiceRepository::set_service_tags(std::int64_t id, const std::vector<std::string>& tags)
@@ -265,12 +250,12 @@ bool ServiceRepository::remove_items(const std::vector<std::int64_t>& item_ids)
             return played_one;
         });
 
-    auto del = prepare(db_, QStringLiteral("DELETE FROM service_items WHERE id = ?"), "remove items");
-    for (const auto id : item_ids) {
-        exec(del, {sql_id(id)}, "remove items");
-        if (del.numRowsAffected() == 0) {
-            return false;
-        }
+    const auto q = exec(db_,
+                        QStringLiteral("DELETE FROM service_items WHERE id IN %1")
+                            .arg(id_in_list(item_ids)),
+                        {}, "remove items");
+    if (q.numRowsAffected() != static_cast<int>(item_ids.size())) {
+        return false;
     }
     tx.commit();
     return true;

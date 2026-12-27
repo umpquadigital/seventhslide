@@ -31,6 +31,7 @@ using seventhslide::db::ConfigRepository;
 using seventhslide::db::Database;
 using seventhslide::db::ServiceRepository;
 using seventhslide::db::SongRepository;
+using seventhslide::db::service_at_from_text;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::PlayAction;
 using seventhslide::model::Song;
@@ -274,18 +275,15 @@ TEST_CASE("services keep tags and a date, and list newest first", "[db][core][se
     services.set_service_at(c, "");
     CHECK(services.get_service(a)->service_at == "2026-08-17T09:30:00");
     CHECK(services.get_service(c)->service_at.empty());
-    REQUIRE_THROWS(services.set_service_at(a, "next Tuesday"));
+    CHECK_FALSE(service_at_from_text("next Tuesday"));
     // A time with a zone is that moment on this computer's clock.
     const auto noon = QDateTime::fromString(QStringLiteral("2026-08-17T12:00:00Z"), Qt::ISODate)
                           .toLocalTime()
                           .toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss"))
                           .toStdString();
-    services.set_service_at(a, "2026-08-17T12:00:00Z");
-    CHECK(services.get_service(a)->service_at == noon);
-    services.set_service_at(a, "2026-08-17T17:45:00+05:45");
-    CHECK(services.get_service(a)->service_at == noon);
-    services.set_service_at(a, "2026-08-17 09:30:00");
-    CHECK(services.get_service(a)->service_at == "2026-08-17T09:30:00");
+    CHECK(service_at_from_text("2026-08-17T12:00:00Z") == noon);
+    CHECK(service_at_from_text("2026-08-17T17:45:00+05:45") == noon);
+    CHECK(service_at_from_text("2026-08-17 09:30:00") == "2026-08-17T09:30:00");
 
     // Newest first; no date last.
     const auto listed = services.list_services();

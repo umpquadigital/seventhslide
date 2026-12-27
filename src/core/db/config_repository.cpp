@@ -5,7 +5,6 @@
 #include "seventhslide/db/json_codec.hpp"
 
 #include <algorithm>
-#include <stdexcept>
 #include <tuple>
 #include <utility>
 
@@ -33,9 +32,6 @@ nlohmann::json ConfigRepository::load_settings()
 
 void ConfigRepository::save_settings(const nlohmann::json& settings_object)
 {
-    if (!settings_object.is_object()) {
-        throw std::invalid_argument("save_settings expects a JSON object");
-    }
     Transaction tx(db_);
     auto set = prepare(db_, k_set_setting, "set setting");
     for (auto it = settings_object.begin(); it != settings_object.end(); ++it) {

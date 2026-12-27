@@ -42,18 +42,10 @@ model::FreeformItem item_from_row(QSqlQuery& q)
 
 void stamp_thumb(model::FreeformItem& item)
 {
-    item.thumb_output_id.clear();
-    item.thumb_key.clear();
     const auto doc = freeform::load_document(item.document, item.name);
-    if (!doc) {
-        return;
-    }
-    const auto ref = freeform::library_thumb_ref(*doc);
-    if (!ref) {
-        return;
-    }
-    item.thumb_output_id = ref->output_id;
-    item.thumb_key = ref->preview_key;
+    const auto thumb = doc ? freeform::library_thumb_ref(*doc) : std::nullopt;
+    item.thumb_output_id = thumb ? thumb->output_id : std::string();
+    item.thumb_key = thumb ? thumb->preview_key : std::string();
 }
 
 }  // namespace

@@ -12,7 +12,6 @@
 #include <nlohmann/json.hpp>
 
 #include <QSqlQuery>
-#include <QVariant>
 
 #include <algorithm>
 #include <functional>
@@ -49,27 +48,6 @@ void note_font_tags(std::string_view text, std::set<std::string>& out)
     }
 }
 
-/// What output ``document`` names: each of its themes apart
-/// (``theme(theme, list)``), then what it names outside them
-/// (``output(families)``).
-template <typename Theme, typename Output>
-void read_output_fonts(nlohmann::json document, const Theme& theme, const Output& output)
-{
-    for (const auto& list : model::k_output_theme_lists) {
-        const auto themes = document.find(list.key);
-        if (themes == document.end() || !themes->is_array()) {
-            continue;
-        }
-        for (const auto& each : *themes) {
-            if (each.is_object()) {
-                theme(each, list);
-            }
-        }
-        document.erase(list.key);
-    }
-    output(font_families_named_in(document));
-}
-
 /// Each thing in the library that can name a family, with the families it
 /// names: the outputs' themes, the outputs, profiles, songs, Freeform items,
 /// service rows, then each signage program's, each in the order the library
@@ -77,9 +55,6 @@ void read_output_fonts(nlohmann::json document, const Theme& theme, const Output
 void for_each_naming(Database& db,
                      const std::function<void(const FontUse&, const std::set<std::string>&)>& take)
 {
-    const auto parsed = [](const QVariant& text) {
-        return parse_json_text(text.toString(), nlohmann::json(nlohmann::json::value_t::discarded));
-    };
     const auto give = [&take](const FontUse& use, const std::set<std::string>& families) {
         if (!families.empty()) {
             take(use, families);
@@ -92,20 +67,16 @@ void for_each_naming(Database& db,
     const auto give_outputs = [&](QSqlQuery& rows, const auto& theme_use, const auto& output_use) {
         std::vector<std::pair<FontUse, std::set<std::string>>> outputs_named;
         while (rows.next()) {
-            auto document = parsed(rows.value(0));
-            if (!document.is_object()) {
-                continue;
-            }
+            auto document = parse_json_object(rows.value(0).toString());
             const auto output = json::str_or(document, "name");
-            const auto id = json::str_or(document, "id");
-            read_output_fonts(
-                std::move(document),
-                [&](const nlohmann::json& theme, const model::OutputThemeList& list) {
+            for (const auto& list : model::k_output_theme_lists) {
+                for (const auto& theme : json::array_or_empty(document, list.key)) {
                     give(theme_use(theme, list, output), font_families_named_in(theme));
-                },
-                [&](std::set<std::string> families) {
-                    outputs_named.emplace_back(output_use(output, id), std::move(families));
-                });
+                }
+                document.erase(list.key);
+            }
+            outputs_named.emplace_back(output_use(output, json::str_or(document, "id")),
+                                       font_families_named_in(document));
         }
         for (const auto& [use, families] : outputs_named) {
             give(use, families);
@@ -115,11 +86,9 @@ void for_each_naming(Database& db,
     const auto give_items = [&](QSqlQuery& rows, const auto& use_of) {
         while (rows.next()) {
             model::ServiceItem item;
-            item.data = parsed(rows.value(0));
+            item.data = parse_json_object(rows.value(0).toString());
             item.item_type = row_text(rows, 1);
-            if (!item.data.is_discarded()) {
-                give(use_of(item), font_families_named_in(item.data));
-            }
+            give(use_of(item), font_families_named_in(item.data));
         }
     };
 
@@ -143,11 +112,8 @@ void for_each_naming(Database& db,
                                         "ORDER BY sort_order, name COLLATE NOCASE, id"),
                          {}, "read which fonts the profiles name");
     while (profiles.next()) {
-        const auto document = parsed(profiles.value(0));
-        if (!document.is_discarded()) {
-            give(FontUse{FontUse::Kind::Profile, row_text(profiles, 1), {}, row_text(profiles, 2), {}},
-                 font_families_named_in(document));
-        }
+        give(FontUse{FontUse::Kind::Profile, row_text(profiles, 1), {}, row_text(profiles, 2), {}},
+             font_families_named_in(parse_json_object(profiles.value(0).toString())));
     }
 
     auto songs = exec(db,
@@ -166,13 +132,10 @@ void for_each_naming(Database& db,
                                         "ORDER BY name COLLATE NOCASE, id"),
                          {}, "read which fonts the Freeform items name");
     while (freeform.next()) {
-        const auto document = parsed(freeform.value(0));
-        if (!document.is_discarded()) {
-            // A Freeform item's name can carry markup, as the rundown's titles do.
-            const auto name = model::strip_markup_tags(row_text(freeform, 1));
-            give(FontUse{FontUse::Kind::Freeform, util::trim(name), {}, row_text(freeform, 2), {}},
-                 font_families_named_in(document));
-        }
+        // A Freeform item's name can carry markup, as the rundown's titles do.
+        const auto name = model::strip_markup_tags(row_text(freeform, 1));
+        give(FontUse{FontUse::Kind::Freeform, util::trim(name), {}, row_text(freeform, 2), {}},
+             font_families_named_in(parse_json_object(freeform.value(0).toString())));
     }
 
     auto items = exec(db,
