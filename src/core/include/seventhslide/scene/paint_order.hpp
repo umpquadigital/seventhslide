@@ -20,7 +20,8 @@
 
 namespace seventhslide::scene {
 
-/// What one step of a frame's content paints.
+/// What one step of a frame's content paints. On equal z they paint in this
+/// order.
 enum class PaintPart : std::uint8_t {
     /// ``SceneFrame::text``: the lyrics or the passage.
     Body,
