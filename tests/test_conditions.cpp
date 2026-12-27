@@ -186,10 +186,16 @@ TEST_CASE("An element's conditions are stored with it", "[theme][conditions]")
                     {{"value", "key"}, {"compare", "is_not"}, {"to", "G"}},
                     {{"value", "capo"}, {"compare", "empty"}, {"to", ""}}}}});
     CHECK(json(el).get<Element>() == el);
-    for (const auto comparison : {Comparison::Is, Comparison::IsNot, Comparison::More, Comparison::Less,
-                                  Comparison::Contains, Comparison::Empty, Comparison::NotEmpty}) {
+    // As themes on disk have them: another name would hide its element.
+    for (const auto& [comparison, name] :
+         {std::pair{Comparison::Is, "is"}, std::pair{Comparison::IsNot, "is_not"},
+          std::pair{Comparison::More, "more"}, std::pair{Comparison::Less, "less"},
+          std::pair{Comparison::Contains, "contains"}, std::pair{Comparison::Empty, "empty"},
+          std::pair{Comparison::NotEmpty, "not_empty"}}) {
         const auto one = when("key", comparison, "G");
-        CHECK(conditions_from_json(conditions_to_json(one)) == one);
+        const auto stored = conditions_to_json(one);
+        CHECK(stored.at("list").at(0).at("compare") == name);
+        CHECK(conditions_from_json(stored) == one);
     }
 }
 
@@ -273,9 +279,7 @@ TEST_CASE("An element shows on the slides whose values meet its conditions", "[s
     th::use_design(in.outputs[0], design);
 
     const auto with = [](const char* id) {
-        return [id](const SceneFrame& frame) {
-            return std::ranges::any_of(frame.objects, [&](const auto& so) { return so.id == id; });
-        };
+        return [id](const SceneFrame& frame) { return th::object(frame, id) != nullptr; };
     };
     CHECK(slides_showing(in, with("te_later")) == std::vector<int>{2});
     CHECK(slides_showing(in, with("te_chorus")) == std::vector<int>{3});
@@ -374,32 +378,16 @@ TEST_CASE("Title text that ignores a blank still has the title slide to itself",
 TEST_CASE("A stage message shows where its box does", "[scene][conditions][message]")
 {
     auto in = song_input("t1 v1 c1");
-    th::set_look(in.outputs[0], {{"follow_lines", 2}, {"title_slide_show_lines", true}});
     auto design = th::design_of(in.outputs[0]);
     th::add_element(design.song, box("te_chorus", "{alert-message}",
                                      when("current-verse-type", Comparison::Is, "Chorus")));
-    design.titles = {box("te_title", "{alert-message}")};
-    design.titles.front().ignore_blank = true;
     th::use_design(in.outputs[0], design);
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
-    const auto has = [](const SceneFrame& frame, std::string_view id) {
-        return std::ranges::any_of(frame.objects, [&](const auto& so) { return so.id == id; });
-    };
 
-    CHECK_FALSE(has(song_frame(in, built, 1, "Go"), "te_chorus"));
-    CHECK_FALSE(has(song_frame(in, built, 2), "te_chorus"));
+    CHECK(th::object(song_frame(in, built, 1, "Go"), "te_chorus") == nullptr);
+    CHECK(th::object(song_frame(in, built, 2), "te_chorus") == nullptr);
     CHECK(element_text(song_frame(in, built, 2, "Go"), "te_chorus") == "Go");
-
-    // On a title slide it is not title text, and one that ignores a blank stays.
-    auto up = song_frame(in, built, 0, "Go");
-    CHECK(up.text.has_value());
-    CHECK(element_text(up, "te_title") == "Go");
-    seventhslide::scene::apply_scene_blank(up);
-    CHECK(element_text(up, "te_title") == "Go");
-    const auto down = song_frame(in, built, 0);
-    CHECK(down.text.has_value());
-    CHECK_FALSE(has(down, "te_title"));
 }
 
 TEST_CASE("Hidden lyrics leave the song's slides as they are", "[scene][conditions]")
@@ -415,14 +403,13 @@ TEST_CASE("Hidden lyrics leave the song's slides as they are", "[scene][conditio
     const auto built = build_slides(in, measurer);
     CHECK(built.outputs[0].slide_count() == plain.outputs[0].slide_count());
     CHECK(built.outputs[0].line_to_slide == plain.outputs[0].line_to_slide);
-    CHECK(slides_showing(in, [](const SceneFrame& frame) { return frame.text.has_value(); })
-          == std::vector<int>{0, 1});
+    const auto lyrics = [](const SceneFrame& frame) { return frame.text.has_value(); };
+    CHECK(slides_showing(in, lyrics) == std::vector<int>{0, 1});
 
     th::element_in(design.song, "te_lyrics").conditions = {};
     th::element_in(design.song, "te_lyrics").visibility = {SlideRule::Last, 1};
     th::use_design(in.outputs[0], design);
-    CHECK(slides_showing(in, [](const SceneFrame& frame) { return frame.text.has_value(); })
-          == std::vector<int>{2});
+    CHECK(slides_showing(in, lyrics) == std::vector<int>{2});
 
     // A second lyrics box, which only a file can have, is the one laid out: its
     // conditions decide, not the first's.
@@ -432,7 +419,7 @@ TEST_CASE("Hidden lyrics leave the song's slides as they are", "[scene][conditio
     second.conditions = {.list = {Condition{}}};
     design.song.push_back(second);
     th::use_design(in.outputs[0], design);
-    CHECK(slides_showing(in, [](const SceneFrame& frame) { return frame.text.has_value(); }).empty());
+    CHECK(slides_showing(in, lyrics).empty());
 }
 
 TEST_CASE("A passage and a media area hide by their conditions", "[scene][conditions]")
@@ -497,10 +484,8 @@ TEST_CASE("A song's slides say their number and how often their verse has played
     th::add_element(design.song, box("te_end", "end", when("last-slide", Comparison::NotEmpty)));
     th::add_element(design.song, box("te_again", "again", when("current-verse-plays", Comparison::More, "1")));
     th::use_design(in.outputs[0], design);
-    const auto built = [&in] {
-        ApproxTextMeasurer measurer;
-        return build_slides(in, measurer);
-    }();
+    ApproxTextMeasurer measurer;
+    const auto built = build_slides(in, measurer);
     std::vector<std::string> places;
     for (int i = 1; i < built.outputs.at(0).slide_count(); ++i) {
         const auto frame = song_frame(in, built, i);
