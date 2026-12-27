@@ -926,7 +926,7 @@ TEST_CASE("A destination's sound device is set as its kind has one", "[app][dest
     CHECK(host.registry().find(sound)->target_key == device);
 }
 
-TEST_CASE("An unknown kind of destination is refused, and an NDI one takes a name and transparency",
+TEST_CASE("An unknown kind of destination is refused; NDI takes a name and transparency, a display a screen",
           "[app][destinations]")
 {
     MainFacade facade;
@@ -943,6 +943,14 @@ TEST_CASE("An unknown kind of destination is refused, and an NDI one takes a nam
     CHECK_FALSE(destinations.setNdiName(ndi, QStringLiteral("  ")).isEmpty());
     CHECK(destinations.setAlpha(ndi, true).isEmpty());
     CHECK(host.registry().find(ndi)->alpha);
+
+    // From a screen that is not there, as a new one has the only screen already.
+    host.replace_destinations(nlohmann::json::array(
+        {seventhslide::test::destination_record("d", "display", {{"key", "serial:nope"}})}));
+    const auto display = QStringLiteral("d");
+    const auto screen = seventhslide::test::first_display_key(host);
+    CHECK(destinations.setScreen(display, screen).isEmpty());
+    CHECK(host.registry().find(display)->target_key == screen);
 }
 
 TEST_CASE("SessionFacade stacks persist and stay hidden until occupied", "[app][stacks]")
