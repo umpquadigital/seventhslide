@@ -258,8 +258,8 @@ private:
     std::uint64_t generation_ = 0;
     /// The last request id given out (importSongs, readSongFiles).
     qint64 last_request_ = 0;
-    /// Song files read: only the latest read is told.
-    OffGuiLatest song_reads_;
+    /// The ``readSongFiles`` request to tell and hold; 0 for none.
+    qint64 reading_ = 0;
     /// Reads the song files imported, one job at a time.
     QThreadPool imports_;
 };
