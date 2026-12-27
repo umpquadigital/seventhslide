@@ -58,13 +58,6 @@ using ChipMaps = std::map<std::string, OutputThemeMap, std::less<>>;
 /// ``chips``: its chip's picks laid over those of the chip before it in the order.
 [[nodiscard]] std::vector<ThemeRun> theme_runs(const ChipMaps& chips, std::string_view verse_order);
 
-/// What the theme change at token ``place`` of ``verse_order`` takes for
-/// Previous under ``chips``: what the change before it played with. Empty
-/// when no change comes before it.
-[[nodiscard]] OutputThemeMap previous_chip_picks(const ChipMaps& chips,
-                                                 std::string_view verse_order,
-                                                 std::size_t place);
-
 /// One of a song's arrangements: a named play order and the themes its chips pick.
 struct SongArrangement {
     /// Never empty.
