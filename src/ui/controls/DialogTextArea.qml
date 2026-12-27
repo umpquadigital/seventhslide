@@ -1,5 +1,6 @@
 import QtQuick
 import SeventhSlide
+import "../js/InSight.js" as InSight
 
 // Several lines typed: DialogField's face, focus edge and placeholder, the
 // words wrapped, and the view scrolled to keep the caret in sight. As with
@@ -89,13 +90,7 @@ FocusScope {
                 if (!activeFocus && text !== area.text)
                     text = area.text
             }
-            onCursorRectangleChanged: {
-                const r = input.cursorRectangle
-                if (r.y < flick.contentY)
-                    flick.contentY = r.y
-                else if (r.y + r.height > flick.contentY + flick.height)
-                    flick.contentY = r.y + r.height - flick.height + input.bottomPadding
-            }
+            onCursorRectangleChanged: InSight.caret(input, flick)
             Keys.onEscapePressed: function (event) {
                 if (!area.escapeClearsFocus) {
                     event.accepted = false
