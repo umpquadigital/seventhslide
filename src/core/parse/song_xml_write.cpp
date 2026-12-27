@@ -11,9 +11,9 @@
 
 #include <pugixml.hpp>
 
+#include <QDateTime>
+
 #include <algorithm>
-#include <chrono>
-#include <ctime>
 #include <map>
 #include <sstream>
 #include <string>
@@ -346,21 +346,6 @@ void write_properties(pugi::xml_node song_node, const model::Song& song)
     }
 }
 
-/// Now, as OpenLyrics' ``modifiedDate`` takes it (ISO 8601, UTC).
-[[nodiscard]] std::string now_iso8601()
-{
-    const auto t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
-    std::tm tm{};
-#if defined(_WIN32)
-    gmtime_s(&tm, &t);
-#else
-    gmtime_r(&t, &tm);
-#endif
-    char text[32];
-    std::strftime(text, sizeof text, "%Y-%m-%dT%H:%M:%SZ", &tm);
-    return text;
-}
-
 }  // namespace
 
 std::string write_song_xml(const model::Song& song, std::string_view created_in)
@@ -378,7 +363,8 @@ std::string write_song_xml(const model::Song& song, std::string_view created_in)
                                                    : std::string(created_in);
     song_node.append_attribute("createdIn") = program.c_str();
     song_node.append_attribute("modifiedIn") = program.c_str();
-    song_node.append_attribute("modifiedDate") = now_iso8601().c_str();
+    song_node.append_attribute("modifiedDate") =
+        QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toUtf8().constData();
     write_properties(song_node, song);
 
     FormatTags formats;
