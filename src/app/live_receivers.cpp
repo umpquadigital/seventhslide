@@ -53,6 +53,7 @@ public:
     [[nodiscard]] QImage frame() const final { return held_; }
     [[nodiscard]] QString problem() const final { return held_.isNull() ? why() : QString(); }
     [[nodiscard]] bool lost() const final { return lost_; }
+    [[nodiscard]] audio::AudioSource* sound() final { return &sound_; }
 
 protected:
     /// The receiving side's latest picture; null when it has none.
@@ -83,6 +84,8 @@ protected:
             emit problemChanged();
         }
     }
+
+    audio::StreamSource sound_;
 
 private:
     void take()
@@ -126,7 +129,7 @@ public:
         : name_(QString::fromStdString(source.name))
     {
         receiver_ = std::make_unique<render::NdiReceiver>(
-            source.name, [this] { post(); },
+            source.name, [this] { post(); }, sound_,
             quality == LiveQuality::Preview ? render::NdiReceiver::Bandwidth::Preview
                                             : render::NdiReceiver::Bandwidth::Full);
         recheck();
@@ -138,7 +141,6 @@ public:
         receiver_.reset();
     }
 
-    [[nodiscard]] audio::AudioSource* sound() override { return &receiver_->sound(); }
     [[nodiscard]] Stats stats() const override { return stats_of(*receiver_); }
 
 private:
@@ -158,47 +160,36 @@ private:
     std::unique_ptr<render::NdiReceiver> receiver_;
 };
 
-/// A capture device on this computer, found by its name and read through
-/// FFmpeg. Its input looks for it on its own thread, and again every two
-/// seconds while it is not plugged in or failing (unplugged, perhaps plugged
-/// in again where another device was): read where it is now, and nothing
-/// shown while it is nowhere, so a device now in its old place does not show
-/// under its name.
-class DeviceLiveReceiver final : public HeldReceiver {
+/// A capture device or a stream, read through FFmpeg.
+class FfmpegLiveReceiver final : public HeldReceiver {
 public:
-    DeviceLiveReceiver(const model::LiveSource& source, CaptureDeviceLister devices)
-        : name_(source.name)
+    /// ``waiting``: what ``problem()`` says while the input gives no reason.
+    FfmpegLiveReceiver(QString name, FfmpegLiveInput::Spec spec, QString waiting)
+        : name_(std::move(name))
+        , waiting_(std::move(waiting))
     {
-        FfmpegLiveInput::Spec spec;
-        spec.format = capture_input_format();
-        spec.device = source.name;
-        spec.lister = std::move(devices);
-        spec.real_time = true;
         input_ = std::make_unique<FfmpegLiveInput>(std::move(spec), [this] { post(); }, sound_);
         recheck();
     }
 
-    ~DeviceLiveReceiver() override { input_.reset(); }
+    ~FfmpegLiveReceiver() override { input_.reset(); }
 
-    /// The same for the receiver's whole life: a stack's strip holds it.
-    [[nodiscard]] audio::AudioSource* sound() override { return &sound_; }
     [[nodiscard]] Stats stats() const override { return stats_of(*input_); }
 
 private:
     [[nodiscard]] QImage latest() const override { return input_->frame(); }
     [[nodiscard]] QString why() const override
     {
-        const QString name = QString::fromStdString(name_);
         if (input_->device_missing()) {
-            return tr("Waiting for \u201c%1\u201d to be plugged in.").arg(name);
+            return tr("Waiting for \u201c%1\u201d to be plugged in.").arg(name_);
         }
         const auto problem = QString::fromStdString(input_->problem());
-        return problem.isEmpty() ? tr("Waiting for \u201c%1\u201d.").arg(name)
-                                 : QStringLiteral("\u201c%1\u201d: %2").arg(name, problem);
+        return problem.isEmpty() ? waiting_
+                                 : QStringLiteral("\u201c%1\u201d: %2").arg(name_, problem);
     }
 
-    std::string name_;
-    audio::StreamSource sound_;
+    QString name_;
+    QString waiting_;
     std::unique_ptr<FfmpegLiveInput> input_;
 };
 
@@ -224,9 +215,6 @@ public:
 
     ~DeckLinkLiveReceiver() override { receiver_.reset(); }
 
-    /// The same for the receiver's whole life, whichever card receiver
-    /// feeds it: a stack's strip holds it.
-    [[nodiscard]] audio::AudioSource* sound() override { return &sound_; }
     [[nodiscard]] Stats stats() const override { return stats_of(*receiver_); }
 
 private:
@@ -241,48 +229,7 @@ private:
 
     QString name_;
     QTimer look_;
-    audio::StreamSource sound_;
     std::unique_ptr<render::BmdReceiver> receiver_;
-};
-
-/// A stream (SRT, RTMP, RTSP, HLS, ...), read through FFmpeg from its
-/// address; connected again whenever it drops.
-class StreamLiveReceiver final : public HeldReceiver {
-public:
-    explicit StreamLiveReceiver(const model::LiveSource& source)
-        : name_(QString::fromStdString(source.name))
-    {
-        // A stalled stream is noticed within five seconds, and an RTSP
-        // camera's pictures come over TCP, which loses none to the network.
-        std::map<std::string, std::string> options{{"rw_timeout", "5000000"}};
-        if (source.url.starts_with("rtsp")) {
-            options.emplace("rtsp_transport", "tcp");
-        }
-        input_ = std::make_unique<FfmpegLiveInput>(
-            FfmpegLiveInput::Spec{.url = source.url,
-                                  .options = std::move(options),
-                                  .real_time = arrives_in_real_time(source.url)},
-            [this] { post(); }, sound_);
-        recheck();
-    }
-
-    ~StreamLiveReceiver() override { input_.reset(); }
-
-    [[nodiscard]] audio::AudioSource* sound() override { return &sound_; }
-    [[nodiscard]] Stats stats() const override { return stats_of(*input_); }
-
-private:
-    [[nodiscard]] QImage latest() const override { return input_->frame(); }
-    [[nodiscard]] QString why() const override
-    {
-        const auto problem = QString::fromStdString(input_->problem());
-        return problem.isEmpty() ? tr("Connecting to \u201c%1\u201d.").arg(name_)
-                                 : QStringLiteral("\u201c%1\u201d: %2").arg(name_, problem);
-    }
-
-    QString name_;
-    audio::StreamSource sound_;
-    std::unique_ptr<FfmpegLiveInput> input_;
 };
 
 } // namespace
@@ -294,15 +241,33 @@ LiveReceiverFactory live_receiver_factory(CaptureDeviceLister devices)
         if (source.kind == model::k_live_kind_ndi) {
             return std::make_unique<NdiLiveReceiver>(source, quality);
         }
+        const QString name = QString::fromStdString(source.name);
         if (source.kind == model::k_live_kind_device) {
             // A device has no smaller stream: its thumbnail is the picture.
-            return std::make_unique<DeviceLiveReceiver>(source, devices);
+            return std::make_unique<FfmpegLiveReceiver>(
+                name,
+                FfmpegLiveInput::Spec{.format = capture_input_format(),
+                                      .device = source.name,
+                                      .lister = devices,
+                                      .real_time = true},
+                LiveReceiver::tr("Waiting for \u201c%1\u201d.").arg(name));
         }
         if (source.kind == model::k_live_kind_decklink) {
             return std::make_unique<DeckLinkLiveReceiver>(source);
         }
         if (source.kind == model::k_live_kind_stream && !source.url.empty()) {
-            return std::make_unique<StreamLiveReceiver>(source);
+            // A stalled stream is noticed within five seconds, and an RTSP
+            // camera's pictures come over TCP, which loses none to the network.
+            std::map<std::string, std::string> options{{"rw_timeout", "5000000"}};
+            if (source.url.starts_with("rtsp")) {
+                options.emplace("rtsp_transport", "tcp");
+            }
+            return std::make_unique<FfmpegLiveReceiver>(
+                name,
+                FfmpegLiveInput::Spec{.url = source.url,
+                                      .options = std::move(options),
+                                      .real_time = arrives_in_real_time(source.url)},
+                LiveReceiver::tr("Connecting to \u201c%1\u201d.").arg(name));
         }
         return nullptr;
     };

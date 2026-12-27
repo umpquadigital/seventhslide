@@ -57,9 +57,11 @@ std::vector<std::string> NdiFinder::sources() const
     return out;
 }
 
-NdiReceiver::NdiReceiver(std::string source_name, FrameReady on_frame, Bandwidth bandwidth)
+NdiReceiver::NdiReceiver(std::string source_name, FrameReady on_frame, audio::StreamSource& sound,
+                         Bandwidth bandwidth)
     : name_(std::move(source_name))
     , on_frame_(std::move(on_frame))
+    , sound_(sound)
 {
     const auto* api = receiving_api();
     if (api == nullptr || name_.empty()) {

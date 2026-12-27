@@ -9,6 +9,7 @@
 #include "test_wait.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
+#include <seventhslide/audio/stream_source.hpp>
 #include <seventhslide/render/ndi_output.hpp>
 #include <seventhslide/render/ndi_receive.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
@@ -61,7 +62,8 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
 
     // Received: its picture, at its size, and told when each arrives.
     std::atomic<int> told{0};
-    NdiReceiver receiver(name, [&] { ++told; });
+    audio::StreamSource sound;
+    NdiReceiver receiver(name, [&] { ++told; }, sound);
     REQUIRE(receiver.available());
     // NDI compresses (4:2:2): red arrives as nearly red.
     const auto reddish = [](const QColor& c) { return c.red() > 230 && c.green() < 30 && c.blue() < 30; };
@@ -74,7 +76,8 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
 
     // NDI's preview stream: smaller, at the source's frame rate.
     {
-        NdiReceiver preview(name, {}, NdiReceiver::Bandwidth::Preview);
+        audio::StreamSource preview_sound;
+        NdiReceiver preview(name, {}, preview_sound, NdiReceiver::Bandwidth::Preview);
         REQUIRE(wait_until([&] { return !preview.frame().isNull(); }, 10000));
         CHECK(preview.frame_rate() == receiver.frame_rate());
     }
@@ -83,7 +86,7 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
     std::vector<float> block(audio::k_block_frames * audio::k_channels);
     REQUIRE(wait_until(
         [&] {
-            receiver.sound().read(block.data(), audio::k_block_frames);
+            sound.read(block.data(), audio::k_block_frames);
             return peak(block, 0) > 0.45f;
         },
         10000));
@@ -100,7 +103,8 @@ TEST_CASE("NDI receiving without a runtime that receives finds nothing", "[rende
     NdiFinder finder;
     CHECK_FALSE(finder.available());
     CHECK(finder.sources().empty());
-    NdiReceiver receiver("HOST (Camera)", {});
+    seventhslide::audio::StreamSource sound;
+    NdiReceiver receiver("HOST (Camera)", {}, sound);
     CHECK_FALSE(receiver.available());
     CHECK(receiver.frame().isNull());
 }
