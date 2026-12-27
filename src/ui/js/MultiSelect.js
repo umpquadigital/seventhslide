@@ -8,28 +8,6 @@ function isRange(modifiers) {
     return !!(modifiers & Qt.ShiftModifier)
 }
 
-function uniqueSortedInts(arr) {
-    return [...new Set((arr || []).map(Number).filter(n => n > 0))].sort((a, b) => a - b)
-}
-
-/// Merge adjacent integers into inclusive {start, end} runs (1,2,3,7,9 -> 1-3, 7, 9).
-function consecutiveRuns(arr) {
-    const nums = uniqueSortedInts(arr)
-    const runs = []
-    for (let i = 0; i < nums.length; ) {
-        const start = nums[i]
-        let end = start
-        let j = i + 1
-        while (j < nums.length && nums[j] === end + 1) {
-            end = nums[j]
-            ++j
-        }
-        runs.push({ start: start, end: end })
-        i = j
-    }
-    return runs
-}
-
 /// Start a drag only after a deliberate move. Brief clicks and the two
 /// presses of a double-click often jitter a few pixels; those must not arm
 /// a service ghost. In the first 120 ms a larger distance is required so a
