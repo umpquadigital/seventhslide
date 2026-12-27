@@ -78,7 +78,7 @@ GroupList {
                     delegate: MenuItemRow {
                         required property var modelData
                         checkable: true
-                        checked: String(modelData.id) === group.dialog.activeArrangementId
+                        checked: modelData.id === group.dialog.activeArrangementId
                         label: group.dialog.arrangementLabel(modelData.name)
                         onTriggered: {
                             arrMenu.close()
