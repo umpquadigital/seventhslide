@@ -100,9 +100,8 @@ void name_picture(SessionFacade& facade, const std::string& url)
 [[nodiscard]] std::pair<qint64, ff::OwnMedia> saved_with_picture(SessionFacade& facade, const fs::path& dir,
                                                                  const std::string& name, Qt::GlobalColor colour)
 {
-    const auto id = facade.freeformLibrary()->createFreeform(QString::fromStdString(name));
+    const auto id = new_freeform(facade, name.c_str());
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(id));
     const auto url = import_into_open_item(facade, picture_on_disk(dir, name + ".png", colour));
     name_picture(facade, url);
     REQUIRE(edit->save().isEmpty());
@@ -119,11 +118,9 @@ TEST_CASE("A picture brought into a Freeform item is its own, not the library's"
     const seventhslide::test::TempDir tmp;
     const auto picked = picture_on_disk(tmp.path / "Pictures", "Sunrise over the lake.png", Qt::red);
 
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
-    REQUIRE(id >= 0);
+    const auto id = new_freeform(facade, "Welcome");
     const auto owner = record_uid(facade, "freeform_items", id);
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(id));
     const auto url = import_into_open_item(facade, picked);
     const auto own = ff::own_media_of(url);
     REQUIRE(own);
@@ -176,9 +173,8 @@ TEST_CASE("A picture brought in and not kept goes when the editor closes", "[app
     const seventhslide::test::TempDir tmp;
     const auto picked = picture_on_disk(tmp.path / "Pictures", "Unused.png", Qt::blue);
 
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Draft"));
+    new_freeform(facade, "Draft");
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(id));
     const auto own = ff::own_media_of(import_into_open_item(facade, picked));
     REQUIRE(own);
     const auto path = ff::own_media_path(facade.media_root(), *own);

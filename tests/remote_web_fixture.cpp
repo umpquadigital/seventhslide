@@ -41,7 +41,9 @@
 using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::test::LibrariesFacade;
+using seventhslide::test::add_text;
 using seventhslide::test::insert_song;
+using seventhslide::test::new_freeform;
 using seventhslide::test::new_stack;
 
 namespace {
@@ -74,18 +76,13 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, "Tone.wav", "Tone.wav");
 
     // A Freeform deck with more than one slide, to move through.
-    const auto deck = facade.freeformLibrary()->createFreeform(QStringLiteral("Three slides"));
+    const auto deck = new_freeform(facade, "Three slides");
     auto* editor = facade.slideEdit();
-    REQUIRE(editor->openFreeform(deck));
     for (const char* text : {"One", "Two", "Three"}) {
         if (std::string_view(text) != "One") {
             REQUIRE(editor->slides()->insert().isEmpty());
         }
-        auto* objects = editor->objects();
-        REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
-        REQUIRE(objects->setText(objects->selection().value(QStringLiteral("id")).toString(),
-                                 QString::fromUtf8(text), false, false, false)
-                    .isEmpty());
+        add_text(*editor->objects(), QString::fromUtf8(text));
     }
     REQUIRE(editor->save().isEmpty());
     editor->cancel();

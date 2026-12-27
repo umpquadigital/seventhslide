@@ -810,10 +810,8 @@ TEST_CASE("A profile switch leaves a service's items as they are, and what they 
     // Backgrounds told apart by their colour, song themes by their verse gap.
     // The service picks the background; the profile picks the default words.
     const auto make_text = [&](const char* name, int verse_gap) {
-        const auto made = themes->create(main, QStringLiteral("song"), QString::fromUtf8(name),
-                                         {{QStringLiteral("verse_gap"), verse_gap}});
-        REQUIRE_FALSE(made.contains(QStringLiteral("error")));
-        return made.value(QStringLiteral("id")).toString();
+        return make_theme(*themes, QStringLiteral("song"), QString::fromUtf8(name),
+                          {{QStringLiteral("verse_gap"), verse_gap}});
     };
     const auto set_default = [&](const QString& text) {
         REQUIRE(themes->setDefault(main, QStringLiteral("song"), QStringLiteral("theme"), text).isEmpty());

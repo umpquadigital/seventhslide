@@ -23,7 +23,9 @@
 #include <vector>
 
 using seventhslide::app::SlideEditSession;
+using seventhslide::test::make_theme;
 using seventhslide::test::map_with;
+using seventhslide::test::new_freeform;
 using seventhslide::test::save_picture;
 using seventhslide::test::values_of;
 
@@ -62,9 +64,7 @@ QColor build_preview_centre(SlideEditSession* edit)
 QString open_new_theme(SessionFacade& facade, const QString& kind,
                        const QString& name = QStringLiteral("Base"))
 {
-    const auto created = facade.library_show().themes()->create(QStringLiteral("Main"), kind, name);
-    const QString id = created.value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(id.isEmpty());
+    const auto id = make_theme(*facade.library_show().themes(), kind, name);
     REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), kind, id));
     return id;
 }
@@ -250,7 +250,7 @@ TEST_CASE("Nothing of the item last open is read once a theme is, or nothing", "
 {
     MemoryFacade facade;
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(facade.freeformLibrary()->createFreeform(QStringLiteral("Card"))));
+    new_freeform(facade, "Card");
     REQUIRE(edit->slides()->insert().isEmpty());
     REQUIRE(edit->slides()->setNotes(QStringLiteral("Pause here.")).isEmpty());
     REQUIRE(edit->slides()->setBackground(QStringLiteral("color"), QStringLiteral("#102030")).isEmpty());
@@ -500,8 +500,7 @@ TEST_CASE("Typing and a transition reach the open canvas and leave the selection
 
     SECTION("a Freeform item")
     {
-        const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Card"));
-        REQUIRE(edit->openFreeform(id));
+        new_freeform(facade, "Card");
     }
     SECTION("a text theme")
     {
@@ -544,7 +543,7 @@ TEST_CASE("A Freeform box gone, or styled whole, keeps the editor's own words", 
 {
     MemoryFacade facade;
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(facade.freeformLibrary()->createFreeform(QStringLiteral("Card"))));
+    new_freeform(facade, "Card");
 
     CHECK(edit->objects()->setText(QStringLiteral("gone"), QStringLiteral("Hi"), false, false, false)
           == QStringLiteral("That object is no longer on the slide."));
@@ -744,7 +743,7 @@ TEST_CASE("A clock is offered every timer by name, and follows one in one step",
     facade.timers()->refresh();
 
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(facade.freeformLibrary()->createFreeform(QStringLiteral("Card"))));
+    new_freeform(facade, "Card");
     auto* objects = edit->objects();
     REQUIRE(objects->insert(QStringLiteral("clock")).isEmpty());
     REQUIRE(objects->setSelectedProperty(QStringLiteral("clock_mode"), QStringLiteral("timer")).isEmpty());
@@ -809,9 +808,8 @@ TEST_CASE("The slide editor's ribbon takes its effects and limits from the sessi
     // An animation says whether it comes from a side; the font size field
     // reads the selection's range.
     MemoryFacade facade;
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
+    new_freeform(facade, "Welcome");
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(id));
     REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
     CHECK(range(edit->objects()->ranges(), "font_size") == std::pair{8, 4320});
     REQUIRE(edit->animations()->add(QStringLiteral("wipe")).isEmpty());
@@ -837,20 +835,17 @@ TEST_CASE("A background theme copy that fails at once is reported to the caller 
           "[app][slide-edit][freeform]")
 {
     InOwnFolder<DiskFacade> facade;
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
+    new_freeform(facade, "Welcome");
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(id));
     QSignalSpy errors(edit, &SlideEditSession::errorOccurred);
 
     CHECK_FALSE(edit->slides()->copyBackgroundTheme(QStringLiteral("no-such-theme")).isEmpty());
     // A theme whose picture is not on this computer.
-    const auto gone = facade.library_show().themes()->create(
-        QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Gone"),
-        {{QStringLiteral("background_type"), QStringLiteral("image")},
-         {QStringLiteral("background_image"),
-          QStringLiteral("/static/theme_backgrounds/gone.png")}});
-    const auto why =
-        edit->slides()->copyBackgroundTheme(gone.value(QStringLiteral("id")).toString());
-    CHECK(why == QStringLiteral("The background theme's file could not be found"));
+    const auto gone = make_theme(*facade.library_show().themes(), QStringLiteral("bg"), QStringLiteral("Gone"),
+                                 {{QStringLiteral("background_type"), QStringLiteral("image")},
+                                  {QStringLiteral("background_image"),
+                                   QStringLiteral("/static/theme_backgrounds/gone.png")}});
+    CHECK(edit->slides()->copyBackgroundTheme(gone)
+          == QStringLiteral("The background theme's file could not be found"));
     CHECK(errors.count() == 0);
 }

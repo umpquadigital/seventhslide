@@ -49,11 +49,8 @@ namespace {
 /// its song context.
 QString open_text_theme(SessionFacade& facade, const nlohmann::json& style = {})
 {
-    const auto created = facade.library_show().themes()->create(
-        QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Test"),
-        style.is_null() ? QVariantMap{} : seventhslide::app::to_qvariant(style).toMap());
-    const QString id = created.value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(id.isEmpty());
+    const auto id = make_theme(*facade.library_show().themes(), QStringLiteral("song"), QStringLiteral("Test"),
+                               style.is_null() ? QVariantMap{} : seventhslide::app::to_qvariant(style).toMap());
     REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"), id));
     facade.slideEdit()->setContext(QStringLiteral("song"));
     return id;
@@ -137,8 +134,7 @@ TEST_CASE("The editor shows each value as it paints", "[app][editor][defaults]")
     SECTION("a slide turned to a colour keeps its colour, or starts on black")
     {
         auto* edit = facade.slideEdit();
-        const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Colour"));
-        REQUIRE(edit->openFreeform(id));
+        new_freeform(facade, "Color");
         auto* slides = edit->slides();
         const auto colour = [slides] { return slides->background().value(QStringLiteral("color")).toString(); };
         CHECK(colour().isEmpty());
@@ -371,10 +367,7 @@ TEST_CASE("ThemeController writes the URL of each theme picture it paints", "[ap
 {
     MemoryFacade facade;
     auto* themes = facade.library_show().themes();
-    const auto created =
-        themes->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Named"));
-    const QString tid = created.value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(tid.isEmpty());
+    const auto tid = make_theme(*themes, QStringLiteral("bg"), QStringLiteral("Named"));
     const QString prefix = QStringLiteral("image://themethumb/");
     const QString show = QStringLiteral("&show=library");
     const QString rev = QString::number(themes->libraryRevision());
@@ -407,15 +400,10 @@ TEST_CASE("ThemeController shows each theme change of a song as it plays", "[app
     const QString main = QStringLiteral("Main");
     const QString main_id = QString::fromStdString(facade.library_show().session().outputs().front().id);
 
-    const auto make_text = [&](const char* name) {
-        const auto made = themes->create(main, QStringLiteral("song"), QString::fromUtf8(name));
-        REQUIRE_FALSE(made.contains(QStringLiteral("error")));
-        return made.value(QStringLiteral("id")).toString();
-    };
     const QString red = make_bg(facade, "Red", "#ff0000");
     const QString blue = make_bg(facade, "Blue", "#0000ff");
-    const QString hymn = make_text("Hymn");
-    const QString large = make_text("Large");
+    const QString hymn = make_theme(*themes, QStringLiteral("song"), QStringLiteral("Hymn"));
+    const QString large = make_theme(*themes, QStringLiteral("song"), QStringLiteral("Large"));
     REQUIRE(themes->setDefault(main, QStringLiteral("song"), QStringLiteral("bg"), red).isEmpty());
 
     const auto chip = [&](const QVariantMap& picks) {
@@ -488,10 +476,7 @@ TEST_CASE("SessionFacade text theme preview ignores partner background", "[app]"
     REQUIRE(themes->setDefault(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("bg"), bg_id)
                 .isEmpty());
 
-    const auto text_created =
-        themes->create(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Lyrics"));
-    REQUIRE_FALSE(text_created.contains(QStringLiteral("error")));
-    const auto text_id = text_created.value(QStringLiteral("id")).toString();
+    const auto text_id = make_theme(*themes, QStringLiteral("song"), QStringLiteral("Lyrics"));
 
     const QSize size(160, 90);
     const QImage thumb = finish_preview(themes->prepare_preview(
@@ -850,7 +835,7 @@ TEST_CASE("A text theme's elements copy and paste through the same canvas comman
     CHECK_FALSE(edit->dirty());
 
     // The theme's clipboard is not the Freeform editor's.
-    REQUIRE(edit->openFreeform(facade.freeformLibrary()->createFreeform(QStringLiteral("Card"))));
+    new_freeform(facade, "Card");
     CHECK_FALSE(objects->canPaste());
     CHECK(objects->paste() == QStringLiteral("nothing to paste"));
 }
@@ -953,11 +938,8 @@ TEST_CASE("A theme thumb kept on disk is drawn again once a font it names comes,
                                            {"y", 90},
                                            {"w", 1800},
                                            {"h", 900}}})}}}};
-    const auto created = themes->create(QStringLiteral("Main"), QStringLiteral("song"),
-                                        QStringLiteral("Wide"),
-                                        seventhslide::app::to_qvariant(style).toMap());
-    const QString id = created.value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(id.isEmpty());
+    const auto id = make_theme(*themes, QStringLiteral("song"), QStringLiteral("Wide"),
+                               seventhslide::app::to_qvariant(style).toMap());
     const QString url = QStringLiteral("theme/Main/song/") + id;
     const auto thumb = [&] {
         QImage drawn = seventhslide::app::finish_preview(themes->prepare_preview(url, QSize(320, 180)));

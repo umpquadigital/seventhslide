@@ -1306,11 +1306,9 @@ TEST_CASE("Renaming an output keeps its Freeform slides and theme overrides", "[
     REQUIRE_FALSE(output_id.empty());
 
     // A per-song text theme for this output, stored before the rename.
-    const auto theme = facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("song"),
-                                          QStringLiteral("Wide gaps"),
-                                          QVariantMap{{QStringLiteral("verse_gap"), 37}});
-    const auto theme_id = theme.value(QStringLiteral("id")).toString().toStdString();
-    REQUIRE_FALSE(theme_id.empty());
+    const auto theme_id = make_theme(*facade.library_show().themes(), QStringLiteral("song"),
+                                     QStringLiteral("Wide gaps"), {{QStringLiteral("verse_gap"), 37}})
+                              .toStdString();
     seventhslide::model::Song song{
         .title = "Hymn", .lyrics = "---[Verse:1]---\nPraise\n",
         .verse_order = "TH1 V1",

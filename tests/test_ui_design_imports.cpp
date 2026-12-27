@@ -42,9 +42,11 @@ using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::drag;
 using seventhslide::test::is_qml_type;
+using seventhslide::test::make_theme;
 using seventhslide::test::need;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
+using seventhslide::test::new_freeform;
 using seventhslide::test::newest_freeform;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
@@ -71,10 +73,8 @@ QString dawn_theme(seventhslide::app::ThemeController& themes, const std::filesy
     const auto bg = QStringLiteral("bg");
     const auto png = dir / "dawn.png";
     seventhslide::test::save_picture(png, {32, 18}, QColor(QStringLiteral("#336699")));
-    const auto id = themes.create(main, bg, QStringLiteral("Dawn"),
-                                  {{QStringLiteral("background_type"), QStringLiteral("image")}})
-                        .value(QStringLiteral("id"))
-                        .toString();
+    const auto id = make_theme(themes, bg, QStringLiteral("Dawn"),
+                               {{QStringLiteral("background_type"), QStringLiteral("image")}});
     QSignalSpy uploaded(&themes, &seventhslide::app::ThemeController::assetUploadFinished);
     themes.upload_asset(main, id, bg, QString::fromStdString(png.string()));
     REQUIRE(uploaded.wait(10000));
@@ -86,15 +86,6 @@ QString png_url(const std::filesystem::path& path)
 {
     seventhslide::test::save_picture(path, {16, 16}, Qt::darkCyan);
     return seventhslide::test::url_of(path);
-}
-
-/// Make a Freeform called ``name`` and open it in the slide editor: its id.
-qint64 new_freeform(SessionFacade& facade, const char* name)
-{
-    const auto id = facade.freeformLibrary()->createFreeform(QString::fromLatin1(name));
-    REQUIRE(id > 0);
-    REQUIRE(facade.slideEdit()->openFreeform(id));
-    return id;
 }
 
 /// The slide editor's window and view-model.
@@ -222,13 +213,11 @@ TEST_CASE("A background theme is copied into the slide, not linked", "[ui][freef
     };
 
     auto* themes = facade.library_show().themes();
-    const auto dusk = themes->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Dusk"),
-                                     {{QStringLiteral("background_type"), QStringLiteral("color")},
-                                      {QStringLiteral("background_color"), QStringLiteral("#123456")},
-                                      {QStringLiteral("bg_enable_fade"), true},
-                                      {QStringLiteral("bg_fade_duration"), 700}});
-    const auto dusk_id = dusk.value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(dusk_id.isEmpty());
+    const auto dusk_id = make_theme(*themes, QStringLiteral("bg"), QStringLiteral("Dusk"),
+                                    {{QStringLiteral("background_type"), QStringLiteral("color")},
+                                     {QStringLiteral("background_color"), QStringLiteral("#123456")},
+                                     {QStringLiteral("bg_enable_fade"), true},
+                                     {QStringLiteral("bg_fade_duration"), 700}});
     REQUIRE(slides->copyBackgroundTheme(dusk_id).isEmpty());
     CHECK(bg("kind") == QStringLiteral("color"));
     CHECK(bg("color") == QStringLiteral("#123456"));
@@ -959,13 +948,11 @@ TEST_CASE("The Freeform sorter scrolls a long deck", "[ui][freeform][drag]")
 TEST_CASE("A flipped shape stays on its box on the Freeform stage", "[ui][freeform]")
 {
     InOwnFolder<DiskFacade> facade;
-    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Flip"));
-    REQUIRE(freeform > 0);
     auto* edit = facade.slideEdit();
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("SlideEditorWindow");
-    REQUIRE(edit->openFreeform(freeform));
+    new_freeform(facade, "Flip");
     REQUIRE(edit->objects()
                 ->insert(QStringLiteral("shape"), {{QStringLiteral("shapeKind"), QStringLiteral("triangle")}})
                 .isEmpty());
@@ -1011,14 +998,11 @@ TEST_CASE("A song saved as Freeform owns its background theme", "[ui][freeform][
     };
 
     // A colour: in at once.
-    const auto dusk = themes->create(main, bg, QStringLiteral("Dusk"),
-                                     {{QStringLiteral("background_type"), QStringLiteral("color")},
-                                      {QStringLiteral("background_color"), QStringLiteral("#654321")},
-                                      {QStringLiteral("bg_enable_fade"), true},
-                                      {QStringLiteral("bg_fade_duration"), 700}})
-                          .value(QStringLiteral("id"))
-                          .toString();
-    REQUIRE_FALSE(dusk.isEmpty());
+    const auto dusk = make_theme(*themes, bg, QStringLiteral("Dusk"),
+                                 {{QStringLiteral("background_type"), QStringLiteral("color")},
+                                  {QStringLiteral("background_color"), QStringLiteral("#654321")},
+                                  {QStringLiteral("bg_enable_fade"), true},
+                                  {QStringLiteral("bg_fade_duration"), 700}});
     use(dusk);
     REQUIRE(facade.saveSongAsFreeform(song_id, QStringLiteral("Dusk hymn")).isEmpty());
     const auto dusk_hymn = newest_freeform(facade);
@@ -1060,12 +1044,10 @@ TEST_CASE("A song saved as Freeform owns its background theme", "[ui][freeform][
 
     // A theme whose picture is gone: saved at once with no background, and
     // said so.
-    const auto lost = themes->create(main, bg, QStringLiteral("Lost"),
-                                     {{QStringLiteral("background_type"), QStringLiteral("image")},
-                                      {QStringLiteral("background_image"),
-                                       QStringLiteral("/static/theme_backgrounds/lost.png")}})
-                          .value(QStringLiteral("id"))
-                          .toString();
+    const auto lost = make_theme(*themes, bg, QStringLiteral("Lost"),
+                                 {{QStringLiteral("background_type"), QStringLiteral("image")},
+                                  {QStringLiteral("background_image"),
+                                   QStringLiteral("/static/theme_backgrounds/lost.png")}});
     use(lost);
     QSignalSpy errors(&facade, &SessionFacade::errorOccurred);
     CHECK(facade.saveSongAsFreeform(song_id, QStringLiteral("Lost hymn")).isEmpty());

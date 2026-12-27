@@ -107,14 +107,9 @@ SampleLibrary fill_sample_library(app::SessionFacade& facade)
                     {{QStringLiteral("name"), QStringLiteral("Welcome slides")}});
 
     auto* freeform = facade.freeformLibrary();
-    lib.freeform = freeform->createFreeform(QStringLiteral("Welcome"));
+    lib.freeform = new_freeform(facade, "Welcome");
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(lib.freeform));
-    REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
-    REQUIRE(edit->objects()
-                ->setText(edit->objects()->selection().value(QStringLiteral("id")).toString(),
-                          QStringLiteral("Welcome to worship"), false, false, false)
-                .isEmpty());
+    add_text(*edit->objects(), QStringLiteral("Welcome to worship"));
     REQUIRE(edit->objects()
                 ->insert(QStringLiteral("shape"), {{QStringLiteral("shapeKind"), QStringLiteral("ellipse")}})
                 .isEmpty());

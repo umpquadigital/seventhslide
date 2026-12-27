@@ -29,6 +29,7 @@ using seventhslide::test::insert_song;
 using seventhslide::test::k_returned_by;
 using seventhslide::test::need;
 using seventhslide::test::need_qml_object;
+using seventhslide::test::new_freeform;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::take_records;
 
@@ -135,10 +136,8 @@ TEST_CASE_METHOD(LibraryOpen, "The folder shown is found again when it comes bac
 
 TEST_CASE_METHOD(LibraryOpen, "The Freeform editor saves to its item when it comes back", "[app][freeform][sync]")
 {
-    const auto item = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
-    REQUIRE(item > 0);
+    const auto item = new_freeform(facade, "Welcome");
     auto& edit = *facade.slideEdit();
-    REQUIRE(edit.openFreeform(item));
     REQUIRE(edit.setName(QStringLiteral("Welcome home")).isEmpty());
 
     const auto taken = take_records(db(), {{"freeform_items", item}});

@@ -184,10 +184,7 @@ struct EditorWindow {
     /// Add a text box of ``words`` to the slide, and select it: its id.
     QString add_text(const QString& words)
     {
-        REQUIRE(objects()->insert(QStringLiteral("text")).isEmpty());
-        const auto id = sel("id").toString();
-        REQUIRE(objects()->setText(id, words, false, false, false).isEmpty());
-        return id;
+        return seventhslide::test::add_text(*objects(), words);
     }
     /// Open the selected box to type into, as a double-click on it does: its text field.
     QQuickItem* begin_typing()
