@@ -16,15 +16,16 @@ Rectangle {
 
     /// The open tab's width, all its groups.
     property real tabWidth: 0
-    onTabWidthChanged: bar.keepInView()
-    onWidthChanged: bar.keepInView()
+    // After a resize, no gap at the end of a scrolled tab.
+    onTabWidthChanged: bar.scrollTo(strip.contentX)
+    onWidthChanged: bar.scrollTo(strip.contentX)
     Connections {
         target: bar.dialog
         function onRibbonTabChanged() { strip.contentX = 0 }
     }
-    /// After a resize, no gap at the end of a scrolled tab.
-    function keepInView() {
-        strip.contentX = Math.max(0, Math.min(strip.contentX, strip.contentWidth - strip.width))
+    /// Scroll to ``x``, or as near as the tab goes.
+    function scrollTo(x) {
+        strip.contentX = Math.max(0, Math.min(x, strip.contentWidth - strip.width))
     }
 
     component RibbonTab: LazyPage {
@@ -62,8 +63,7 @@ Rectangle {
             enabled: strip.contentWidth > strip.width
             onWheel: function (event) {
                 const delta = event.angleDelta.x !== 0 ? event.angleDelta.x : event.angleDelta.y
-                strip.contentX = Math.max(0, Math.min(strip.contentWidth - strip.width,
-                                                      strip.contentX - delta / 2))
+                bar.scrollTo(strip.contentX - delta / 2)
             }
         }
         Item {

@@ -11,11 +11,11 @@ Row {
     readonly property bool lineControl: tab.cues.lineControl
     readonly property var cue: tab.cues.current
 
-    /// Make ``change`` to the cue's label. A box may show it as a verse number,
-    /// so typing in one ends first.
-    function relabel(change) {
+    /// Make ``edit``, a change to the cues, once typing has ended; whether it
+    /// went through.
+    function change(edit) {
         tab.dialog.endTextEdit(true)
-        tab.dialog.report(change())
+        return tab.dialog.report(edit())
     }
 
     RibbonGroup {
@@ -37,8 +37,7 @@ Row {
                 icon: "plus"
                 label: qsTr("Insert cue")
                 onClicked: {
-                    tab.dialog.endTextEdit(true)
-                    if (tab.dialog.report(tab.cues.insert("")))
+                    if (tab.change(() => tab.cues.insert("")))
                         tab.dialog.beginCueInlineRename(tab.cues.index)
                 }
             },
@@ -47,10 +46,7 @@ Row {
                 icon: "trash"
                 hint: qsTr("Delete cue")
                 enabled: tab.cues.canDelete
-                onClicked: {
-                    tab.dialog.endTextEdit(true)
-                    tab.dialog.report(tab.cues.remove())
-                }
+                onClicked: tab.change(() => tab.cues.remove())
             }
         ]
         row2: [
@@ -70,12 +66,12 @@ Row {
                 label: qsTr("Label")
                 fieldWidth: 160
                 cues: tab.cues
-                onAsked: function (change) { tab.relabel(change) }
+                onAsked: edit => tab.change(edit)
             },
             CueLabelNumber {
                 named: "ribbonCue"
                 cues: tab.cues
-                onAsked: function (change) { tab.relabel(change) }
+                onAsked: edit => tab.change(edit)
             }
         ]
         row2: [
