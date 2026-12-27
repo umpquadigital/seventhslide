@@ -152,13 +152,8 @@ struct LineFace {
     /// A row of ``runs``: as paint sizes it for its largest text.
     [[nodiscard]] int row_px(const model::RichLine& runs) const
     {
-        const int pct = layout::row_size_pct(runs);
-        if (pct == 100) {
-            return line_height;
-        }
-        return static_cast<int>(
-            layout::line_box_height_px(style.size_px * (pct / 100.0),
-                                       layout::clamp_css_line_height(style.line_height)));
+        return layout::css_line_height_px(style.size_px * (layout::row_size_pct(runs) / 100.0),
+                                          style.line_height);
     }
 };
 
