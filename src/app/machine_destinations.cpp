@@ -414,7 +414,6 @@ QString MachineDestinations::setNdiName(const QString& dest_id, const QString& s
             return tr("Another of the machine's NDI destinations is already called “%1”.").arg(clean);
         }
         d.target_key = clean;
-        d.label = clean;
         return QString();
     });
 }
@@ -518,7 +517,6 @@ QString MachineDestinations::setStream(const QString& dest_id, const QVariantMap
         }
         d.stream = *settings;
         d.target_key = q(stream::address_text(d.stream));
-        d.label = d.target_key;
         // A port waits for one receiver, and a receiver takes one stream.
         take_target(d);
         return QString();

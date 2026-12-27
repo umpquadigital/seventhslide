@@ -104,8 +104,8 @@ struct Destination {
     QString name;  // operator title (inspector Name)
     /// The target's own name when last seen, not the operator title: a
     /// screen's QScreen::name() (to find it again after an unplug), or a
-    /// camera's, DeckLink device's or sound device's label. NDI keeps the
-    /// source name.
+    /// camera's, DeckLink device's or sound device's label. Not set for NDI
+    /// and SRT.
     QString label;
     /// "x,y,w,h" logical: a display's screen when last seen, a desktop
     /// window's own place and size, as the operator left it.

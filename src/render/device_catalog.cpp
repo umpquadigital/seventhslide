@@ -503,6 +503,7 @@ QString DeviceCatalog::target_label(const Destination& d) const
                    : friendly_label(screen, QGuiApplication::screens().indexOf(screen) + 1);
     }
     case DestinationKind::Ndi:
+    case DestinationKind::Srt:
         return d.target_key;
     case DestinationKind::Bmd:
         return bmd_label_for(d);
@@ -515,8 +516,6 @@ QString DeviceCatalog::target_label(const Destination& d) const
             return camera->label;
         }
         return d.target_key;
-    case DestinationKind::Srt:
-        return QString::fromStdString(stream::address_text(d.stream));
     case DestinationKind::Window:
         // Nothing to pick: it opens where the operator last left it.
         return QStringLiteral("Window");

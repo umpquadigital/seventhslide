@@ -342,7 +342,7 @@ namespace {
 [[nodiscard]] QString target_name(const render::OutputWindowHost& host, const render::Destination& d)
 {
     using Kind = render::DestinationKind;
-    if (d.kind == Kind::Window || (d.kind != Kind::Srt && d.target_key.isEmpty())) {
+    if (d.kind == Kind::Window || d.target_key.isEmpty()) {
         return {};
     }
     if (d.kind == Kind::Bmd || d.kind == Kind::Vcam) {
