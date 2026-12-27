@@ -4,6 +4,7 @@
 #include "freeform_library_controller.hpp"
 #include "bible_library_controller.hpp"
 #include "library_controller.hpp"
+#include "list_model_replace.hpp"
 #include "live_library_controller.hpp"
 #include "media_controller.hpp"
 #include "qml_ids.hpp"
@@ -34,17 +35,12 @@ namespace seventhslide::app {
 
 namespace {
 
-/// ``ids`` in the order their rows sit in the rundown.
-std::vector<std::int64_t> in_rundown_order(const session::Session& session,
-                                           const std::vector<std::int64_t>& ids)
+/// ``raw`` as ids, each a row of the rundown; none when one is not.
+std::optional<std::vector<std::int64_t>> rundown_ids(const session::Session& session, const QVariantList& raw)
 {
-    std::vector<std::int64_t> out;
-    for (const auto& item : session.service_items()) {
-        if (item.item_id && std::find(ids.begin(), ids.end(), *item.item_id) != ids.end()) {
-            out.push_back(*item.item_id);
-        }
-    }
-    return out;
+    auto ids = parse_id_list(raw);
+    const auto gone = [&session](std::int64_t id) { return session.service_row_of(id) < 0; };
+    return ids && std::ranges::none_of(*ids, gone) ? ids : std::nullopt;
 }
 
 /// A divider's label as kept: trimmed, and "Section" for none.
@@ -140,7 +136,8 @@ try {
     if (!service_id()) {
         return refusal::no_service_open();
     }
-    open_rundown(std::nullopt, nullptr);
+    clear();
+    emit liveChanged(true);
     return {};
 } catch (const std::exception& ex) {
     return app::report_entry_error(__func__, ex);
@@ -180,14 +177,10 @@ void RundownController::follow_header()
         return;
     }
     set_name(QString::fromStdString(header->name));
-    if (header->audio_fades != applied_audio_fades_) {
-        applied_audio_fades_ = header->audio_fades;
-        session_.set_service_audio_fades(header->audio_fades);
-    }
-    if (header->theme_map != applied_theme_map_) {
-        applied_theme_map_ = header->theme_map;
+    session_.set_service_audio_fades(header->audio_fades);
+    if (auto themes = theme::service_themes_from_json(header->theme_map); themes != session_.service_themes()) {
         // Live slides pick up the new picks in place.
-        session_.set_service_themes(theme::service_themes_from_json(header->theme_map));
+        session_.set_service_themes(std::move(themes));
         emit liveChanged(true);
     }
 }
@@ -195,7 +188,8 @@ void RundownController::follow_header()
 void RundownController::service_deleted(std::int64_t service_id)
 {
     if (this->service_id() == service_id) {
-        open_rundown(std::nullopt, nullptr);
+        clear();
+        emit liveChanged(true);
     }
 }
 
@@ -203,33 +197,21 @@ void RundownController::clear()
 {
     rows_.reset();
     schedule_ = false;
-    applied_theme_map_ = nlohmann::json::object();
-    applied_audio_fades_ = nlohmann::json::object();
     session_.open_service(std::nullopt, {}, {});
-    session_.set_service_audio_fades(applied_audio_fades_);
+    session_.set_service_audio_fades(nlohmann::json::object());
     set_name({});
     emit serviceOpened();
 }
 
-void RundownController::open_rundown(std::optional<std::int64_t> id,
-                                     std::unique_ptr<IRundownRows> rows)
+void RundownController::open_rundown(std::int64_t id, std::unique_ptr<IRundownRows> rows)
 {
-    auto items = rows ? rows->list() : std::vector<model::ServiceItem>{};
-    const auto header = rows ? rows->header() : std::nullopt;
+    auto items = rows->list();
+    const auto header = rows->header().value_or(RundownHeader{});
     rows_ = std::move(rows);
-    schedule_ = header && header->schedule;
-    applied_theme_map_ = header ? header->theme_map : nlohmann::json::object();
-    applied_audio_fades_ = header ? header->audio_fades : nlohmann::json::object();
-    session_.open_service(id, theme::service_themes_from_json(applied_theme_map_),
-                          std::move(items));
-    session_.set_service_audio_fades(applied_audio_fades_);
-    if (!id) {
-        set_name({});
-    } else if (header && !header->name.empty()) {
-        set_name(QString::fromStdString(header->name));
-    } else {
-        set_name(tr("Service %1").arg(static_cast<qint64>(*id)));
-    }
+    schedule_ = header.schedule;
+    session_.open_service(id, theme::service_themes_from_json(header.theme_map), std::move(items));
+    session_.set_service_audio_fades(header.audio_fades);
+    set_name(QString::fromStdString(header.name));
     emit serviceOpened();
     emit liveChanged(true);
 }
@@ -476,11 +458,8 @@ try {
     if (!rows_) {
         return refusal::no_service_open();
     }
-    const auto ids = parse_id_list(item_ids);
-    if (!ids || in_rundown_order(session_, *ids).size() != ids->size()) {
-        return refusal::items_gone();
-    }
-    if (!rows_->remove(*ids)) {
+    const auto ids = rundown_ids(session_, item_ids);
+    if (!ids || !rows_->remove(*ids)) {
         return refusal::items_gone();
     }
     (void)reload();
@@ -508,9 +487,7 @@ try {
         }
         ids.push_back(*it.item_id);
     }
-    const auto moved = ids[static_cast<std::size_t>(from_index)];
-    ids.erase(ids.begin() + from_index);
-    ids.insert(ids.begin() + to_index, moved);
+    move_element(ids, static_cast<std::size_t>(from_index), static_cast<std::size_t>(to_index));
     rows_->reorder(ids);
     return reload();
 } catch (const std::exception& ex) {
@@ -674,8 +651,8 @@ try {
     if (!rows_) {
         return refusal::no_service_open();
     }
-    const auto ids = parse_id_list(item_ids);
-    if (!ids || in_rundown_order(session_, *ids).size() != ids->size()) {
+    const auto ids = rundown_ids(session_, item_ids);
+    if (!ids) {
         return refusal::items_gone();
     }
     const auto stack = stack_id.trimmed().toStdString();
@@ -785,7 +762,6 @@ try {
             return tr("An item cannot play itself or another item on its stack, or clear that stack.");
         }
     }
-    item->data = json::as_object(item->data);
     model::set_actions(*item, actions);
     return persist_item_data({{item_id, std::move(item->data)}});
 } catch (const std::exception& ex) {
