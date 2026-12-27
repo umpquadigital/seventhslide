@@ -1,12 +1,9 @@
 #pragma once
 
-// Settings that belong to this computer rather than to the library open on it.
-//
-// library::MachineStore keeps them in the app data dir, never in a library,
-// so they stay with the computer when a library is copied or synced to
-// another. The API's and the web remote's are here because the API is this
-// computer's server: its port is one this computer's network allows, and it
-// serves whichever library is open.
+// Settings that belong to this computer rather than to the library open on it
+// (library::MachineStore). The API's and the web remote's are here because the
+// API is this computer's server: its port is one this computer's network
+// allows, and it serves whichever library is open.
 
 #include <nlohmann/json.hpp>
 

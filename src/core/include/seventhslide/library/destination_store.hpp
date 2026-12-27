@@ -3,13 +3,9 @@
 // Where each library's outputs are shown: screens, NDI names, capture cards,
 // virtual cameras; and which of its outputs are switched off here.
 //
-// These are this machine's own: what they name is its hardware, and an output
-// switched off at home stays on at church. So they live beside the library registry
-// in the app data dir rather than in the library: a library folder copied to
-// another machine does not bring this one's screens along, and opening one
-// library never touches another's setup. Records are keyed by output id, which
-// survives a rename. What a record holds is the output host's business; this
-// only files them.
+// Screens and devices are this machine's, and an output switched off at home
+// stays on at church, so both live in the app data dir and not in the library.
+// What a record holds is the output host's business.
 //
 // The file is ``destinations.json`` (``PerLibraryStore``), with two maps:
 // ``libraries`` (library id -> output id -> records) and ``outputs_off``

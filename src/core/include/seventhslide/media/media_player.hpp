@@ -10,11 +10,8 @@
 namespace seventhslide::media {
 
 /**
- * Decode / transport interface for one video or audio file.
- *
- * ``load`` takes a filesystem path (resolved from ``/static/videos/...`` or
- * ``/static/audio/...``). Position and duration are seconds; unknown
- * duration -> 0.
+ * Decode / transport interface for one video or audio file, by its filesystem
+ * path. Position and duration are seconds; unknown duration -> 0.
  */
 class IMediaPlayer {
 public:

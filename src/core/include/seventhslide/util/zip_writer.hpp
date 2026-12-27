@@ -2,16 +2,13 @@
 
 // Writing a ZIP archive, one entry after another, to a stream.
 //
-// What the app packs is compressed already (PNG images, pictures, videos,
-// fonts), so entries are stored, not deflated: deflating them again gains
-// nothing and costs time, and a stored entry can be read in place.
+// What the app packs is compressed already, so entries are stored, not
+// deflated, and a stored entry can be read in place.
 //
-// An archive is classic ZIP until something in it passes what 32 bits hold
-// (an entry or the archive past 4 GiB): only then are ZIP64's fields written,
-// for that entry and for the end of the archive, so a small archive is the
-// same bytes it always was. At most ``k_zip_max_entries`` entries. Names are
-// UTF-8, flagged as such and, when not plain ASCII, repeated in Info-ZIP's
-// Unicode Path field, so every unzip reads them alike.
+// ZIP64's fields are written only for what passes 32 bits (an entry or the
+// archive past 4 GiB), so a small archive stays classic ZIP. Names are UTF-8,
+// flagged as such and, when not plain ASCII, repeated in Info-ZIP's Unicode
+// Path field, so every unzip reads them alike.
 
 #include "seventhslide/util/file_copy.hpp"
 

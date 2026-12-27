@@ -1,17 +1,13 @@
 #pragma once
 
 // The songbooks a song is printed in - one entry per hymnal, with the song's
-// number there and the tune that hymnal sets it to. The same text is often
+// number there and the tune that hymnal sets it to: the same text is often
 // "Hymn 108" in one book and "378" in another, under different tunes.
 //
 // Stored in ``songs.songbooks`` and in service-item snapshots, and passed to
-// QML, in one shape (``songbooks_to_json`` / ``songbooks_from_json``):
+// QML, in one shape:
 //
 //   [{"name": "Seventh-day Adventist Hymnal", "entry": "108", "tune": "New Britain"}]
-//
-// Entries keep the order they were added in. A theme names the book whose
-// number or tune it shows (``{songbook-number:Seventh-day Adventist
-// Hymnal}``), and ``{songbooks}`` lists them all (layout/overlays.hpp).
 
 #include <nlohmann/json.hpp>
 

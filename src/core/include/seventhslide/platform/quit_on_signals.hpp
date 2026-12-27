@@ -1,10 +1,5 @@
 #pragma once
 
-// A program that runs until it is told to stop (the server, a signage
-// machine) ends the way the system asks a program to: its event loop
-// returns, and everything it holds is put away, rather than the process
-// simply being cut off.
-
 namespace seventhslide::platform {
 
 /// From now on, QCoreApplication::quit on:

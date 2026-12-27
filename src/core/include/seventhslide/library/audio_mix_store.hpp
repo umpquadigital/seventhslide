@@ -3,11 +3,8 @@
 // Where each library's Audio Mixer is left: every stack's and output's level,
 // mute and Listen.
 //
-// Levels suit this room's sound system, as destinations suit its screens, so
-// they live beside the destinations in the app data dir rather than in the
-// library: a library folder copied to another machine does not bring this
-// one's levels along. Each library's strips are keyed by stack and output id,
-// which survive a rename.
+// Levels suit this room's sound system, so they live in the app data dir and
+// not in the library, keyed by stack and output id, which survive a rename.
 //
 // The file is ``audio_mixer.json`` (``PerLibraryStore``).
 

@@ -1,9 +1,7 @@
 #pragma once
 
-// Converting media with ffmpeg: what ffprobe says about a file, the choices
-// Convert offers for each kind, the ffmpeg command for a choice, and how the
-// result is named. Nothing here runs a program: the app's ToolJobs does, with
-// these arguments, and reads its progress through ``ffmpeg_progress``.
+// Converting media with ffmpeg. Nothing here runs a program: the app's
+// ToolJobs does, with these arguments.
 
 #include <nlohmann/json.hpp>
 
