@@ -31,8 +31,6 @@ class QrCode : public QObject {
     QML_SINGLETON
 
 public:
-    using QObject::QObject;
-
     /// ``text`` as a QR code image URL; empty when there is nothing to encode.
     Q_INVOKABLE [[nodiscard]] QString url(const QString& text) const;
     /// Its width in modules, quiet zone included; 0 for no code. A view draws

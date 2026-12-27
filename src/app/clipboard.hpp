@@ -17,8 +17,6 @@ class Clipboard : public QObject {
     QML_SINGLETON
 
 public:
-    using QObject::QObject;
-
     /// Put ``text`` on the clipboard.
     Q_INVOKABLE void setText(const QString& text) const;
     /// The clipboard's text; when it holds only HTML, that HTML's text.

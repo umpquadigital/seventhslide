@@ -76,7 +76,6 @@ public:
     /// How many stderr lines a failure keeps.
     static constexpr std::size_t k_error_lines = 30;
 
-    using QObject::QObject;
     /// Kills what is running and waits for it, briefly. Nothing reports
     /// after this.
     ~ToolJobs() override;

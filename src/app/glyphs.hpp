@@ -63,8 +63,6 @@ class Icons : public QObject {
     QML_SINGLETON
 
 public:
-    using QObject::QObject;
-
     /// Glyph ``kind`` in ``ink`` (a Style colour, or a colour string; none
     /// for the default grey) as an image URL. ``strokeWidth`` applies to
     /// stroke glyphs.

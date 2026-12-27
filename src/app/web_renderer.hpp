@@ -29,8 +29,6 @@ class WebRenderer : public QObject {
     Q_OBJECT
 
 public:
-    using QObject::QObject;
-
     /// Lay the page at ``url`` out at ``size`` pixels and ``zoom``, and draw
     /// it from then on.
     virtual void load(const QUrl& url, QSize size, double zoom) = 0;

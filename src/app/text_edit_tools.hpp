@@ -25,8 +25,6 @@ class TextEditTools : public QObject {
     QML_SINGLETON
 
 public:
-    using QObject::QObject;
-
     /// Apply CSS line-height (``ceil(font_px * factor)`` as FixedHeight) to a
     /// TextEdit, with no document margin, as QML Text. ``cssFactor`` is
     /// unitless (1.15).
@@ -43,8 +41,6 @@ class VerseEditor : public QObject {
     QML_SINGLETON
 
 public:
-    using QObject::QObject;
-
     /// Lyrics with tags / chords / slide-break markers removed (verse list preview).
     Q_INVOKABLE QString plainPreview(const QString& markup) const;
     /// Load inline verse markup into the TextEdit as WYSIWYG rich text.

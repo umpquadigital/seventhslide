@@ -18,8 +18,6 @@ class CssColor : public QObject {
     QML_SINGLETON
 
 public:
-    using QObject::QObject;
-
     /// ``render::css_color_hex``.
     Q_INVOKABLE QString canonical(const QString& css) const;
 };

@@ -27,8 +27,6 @@ class LiveReceiver : public QObject {
     Q_OBJECT
 
 public:
-    using QObject::QObject;
-
     struct Stats {
         /// The pictures' size; empty before the first.
         QSize size;
