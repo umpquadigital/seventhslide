@@ -14,20 +14,16 @@ SidebarSection {
         props: ["table_rows", "table_columns"]
         labels: [qsTr("Rows"), qsTr("Cols")]
     }
-    SidebarRow {
+    SidebarToggleRow {
         label: qsTr("Header row")
-        SidebarToggle {
-            dialog: sec.dialog
-            prop: "table_header"
-        }
+        dialog: sec.dialog
+        prop: "table_header"
     }
-    SidebarRow {
+    SidebarToggleRow {
         label: qsTr("Banded rows")
-        SidebarToggle {
-            objectName: "sideTableBanding"
-            dialog: sec.dialog
-            prop: "table_banding"
-        }
+        controlName: "sideTableBanding"
+        dialog: sec.dialog
+        prop: "table_banding"
     }
     SidebarRow {
         label: qsTr("Borders")

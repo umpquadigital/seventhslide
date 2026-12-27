@@ -21,21 +21,17 @@ SidebarSection {
         labels: ["W", "H"]
         fieldWidth: 64
     }
-    SidebarRow {
+    SidebarNumberRow {
         label: qsTr("Rotation")
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "rotation"
-            unit: "°"
-        }
+        dialog: sec.dialog
+        prop: "rotation"
+        unit: "°"
     }
-    SidebarRow {
+    SidebarNumberRow {
         label: qsTr("Opacity")
-        SidebarNumber {
-            objectName: "sideOpacity"
-            dialog: sec.dialog
-            prop: "opacity"
-            percent: true
-        }
+        controlName: "sideOpacity"
+        dialog: sec.dialog
+        prop: "opacity"
+        percent: true
     }
 }

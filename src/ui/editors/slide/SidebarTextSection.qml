@@ -10,102 +10,84 @@ SidebarSection {
     visible: sec.side.textLike && sec.side.type !== "table"
     sectionId: "text"
     title: qsTr("Text options")
-    SidebarRow {
+    SidebarNumberRow {
         visible: sec.dialog.selSupports("runs")
         label: qsTr("Line spacing")
-        SidebarNumber {
-            dialog: sec.dialog
-            from: "paragraph"
-            prop: "line_height"
-            isFloat: true
-            step: 0.05
-        }
+        dialog: sec.dialog
+        from: "paragraph"
+        prop: "line_height"
+        isFloat: true
+        step: 0.05
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: sec.dialog.selSupports("runs")
         label: qsTr("Tracking")
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "letter_spacing"
-            isFloat: true
-            step: 0.5
-        }
+        dialog: sec.dialog
+        prop: "letter_spacing"
+        isFloat: true
+        step: 0.5
     }
     // Shown in capitals or small letters, kept as typed. Chords keep theirs.
-    SidebarRow {
+    SidebarChoiceRow {
         label: qsTr("Case")
-        SidebarChoice {
-            objectName: "sideTextCase"
-            dialog: sec.dialog
-            prop: "text_case"
-            options: [
-                { value: "none", label: qsTr("As typed") },
-                { value: "upper", label: qsTr("UPPERCASE") },
-                { value: "lower", label: qsTr("lowercase") }
-            ]
-        }
+        controlName: "sideTextCase"
+        dialog: sec.dialog
+        prop: "text_case"
+        options: [
+            { value: "none", label: qsTr("As typed") },
+            { value: "upper", label: qsTr("UPPERCASE") },
+            { value: "lower", label: qsTr("lowercase") }
+        ]
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: sec.dialog.selSupports("runs")
         label: qsTr("Line gap")
-        SidebarNumber {
-            objectName: "sideLineGap"
-            dialog: sec.dialog
-            prop: "line_gap"
-            unit: "px"
-        }
+        controlName: "sideLineGap"
+        dialog: sec.dialog
+        prop: "line_gap"
+        unit: "px"
     }
     // Paragraphs: a text box's own; a theme's body box takes the margins.
-    SidebarRow {
+    SidebarNumberRow {
         visible: sec.side.staticText
         label: qsTr("Space before")
-        SidebarNumber {
-            objectName: "sideSpaceBefore"
-            dialog: sec.dialog
-            from: "paragraph"
-            prop: "space_before"
-            unit: "px"
-        }
+        controlName: "sideSpaceBefore"
+        dialog: sec.dialog
+        from: "paragraph"
+        prop: "space_before"
+        unit: "px"
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: sec.side.staticText
         label: qsTr("Space after")
-        SidebarNumber {
-            objectName: "sideSpaceAfter"
-            dialog: sec.dialog
-            from: "paragraph"
-            prop: "space_after"
-            unit: "px"
-        }
+        controlName: "sideSpaceAfter"
+        dialog: sec.dialog
+        from: "paragraph"
+        prop: "space_after"
+        unit: "px"
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: sec.side.staticText
         label: qsTr("First-line indent")
-        SidebarNumber {
-            objectName: "sideIndent"
-            dialog: sec.dialog
-            from: "paragraph"
-            prop: "indent"
-            unit: "px"
-        }
+        controlName: "sideIndent"
+        dialog: sec.dialog
+        from: "paragraph"
+        prop: "indent"
+        unit: "px"
     }
-    SidebarRow {
+    SidebarToggleRow {
         visible: sec.dialog.selSupports("shrink")
         label: qsTr("Shrink text to fit")
-        SidebarToggle {
-            objectName: "sideShrinkToFit"
-            dialog: sec.dialog
-            prop: "shrink_to_fit"
-        }
+        controlName: "sideShrinkToFit"
+        dialog: sec.dialog
+        prop: "shrink_to_fit"
     }
-    SidebarRow {
+    SidebarToggleRow {
         visible: sec.dialog.selSupports("grow")
         label: qsTr("Grow text to fit")
-        SidebarToggle {
-            objectName: "sideGrowToFit"
-            dialog: sec.dialog
-            prop: "grow_to_fit"
-        }
+        controlName: "sideGrowToFit"
+        dialog: sec.dialog
+        prop: "grow_to_fit"
     }
     // The words set in columns, side by side, each filled in turn.
     SidebarRow {
@@ -141,67 +123,59 @@ SidebarSection {
         props: ["margin_top", "margin_bottom"]
         labels: ["T", "B"]
     }
-    SidebarRow {
+    SidebarChoiceRow {
         visible: sec.side.type === "indicator"
         label: qsTr("Shows")
-        SidebarChoice {
-            objectName: "sideIndicatorShows"
-            dialog: sec.dialog
-            prop: "indicator_shows"
-            fieldWidth: 130
-            options: [
-                { value: "all", label: qsTr("All verses") },
-                { value: "current", label: qsTr("Current verse") },
-                { value: "next", label: qsTr("Next verse") },
-                { value: "current_next", label: qsTr("Current and next") },
-                { value: "remaining", label: qsTr("Current to last") },
-                { value: "slide_number", label: qsTr("Slide number") }
-            ]
-        }
+        controlName: "sideIndicatorShows"
+        dialog: sec.dialog
+        prop: "indicator_shows"
+        fieldWidth: 130
+        options: [
+            { value: "all", label: qsTr("All verses") },
+            { value: "current", label: qsTr("Current verse") },
+            { value: "next", label: qsTr("Next verse") },
+            { value: "current_next", label: qsTr("Current and next") },
+            { value: "remaining", label: qsTr("Current to last") },
+            { value: "slide_number", label: qsTr("Slide number") }
+        ]
     }
-    SidebarRow {
+    SidebarChoiceRow {
         visible: sec.showsVerses
         label: qsTr("Written as")
-        SidebarChoice {
-            objectName: "sideIndicatorLabel"
-            dialog: sec.dialog
-            prop: "indicator_label"
-            fieldWidth: 130
-            options: [
-                { value: "code", label: qsTr("V1") },
-                { value: "name", label: qsTr("Verse 1") },
-                { value: "type", label: qsTr("Verse") },
-                { value: "letter", label: qsTr("V") },
-                { value: "number", label: qsTr("1") }
-            ]
-        }
+        controlName: "sideIndicatorLabel"
+        dialog: sec.dialog
+        prop: "indicator_label"
+        fieldWidth: 130
+        options: [
+            { value: "code", label: qsTr("V1") },
+            { value: "name", label: qsTr("Verse 1") },
+            { value: "type", label: qsTr("Verse") },
+            { value: "letter", label: qsTr("V") },
+            { value: "number", label: qsTr("1") }
+        ]
     }
-    SidebarRow {
+    SidebarChoiceRow {
         // Unused by a theme set to All verses, which shows the whole order on
         // every slide.
         visible: sec.showsVerses
                  && !(sec.dialog.isTheme && sec.side.sel.indicator_shows === "all")
         label: qsTr("With no verse")
-        SidebarChoice {
-            objectName: "sideIndicatorFallback"
-            dialog: sec.dialog
-            prop: "indicator_fallback"
-            options: [
-                { value: "slide", label: qsTr("Slide number") },
-                { value: "blank", label: qsTr("Nothing") }
-            ]
-        }
+        controlName: "sideIndicatorFallback"
+        dialog: sec.dialog
+        prop: "indicator_fallback"
+        options: [
+            { value: "slide", label: qsTr("Slide number") },
+            { value: "blank", label: qsTr("Nothing") }
+        ]
     }
-    SidebarRow {
+    SidebarNumberRow {
         visible: sec.showsVerses && sec.side.sel.indicator_shows !== "current"
                  && sec.side.sel.indicator_shows !== "next"
         label: qsTr("Gap")
-        SidebarNumber {
-            objectName: "sideIndicatorGap"
-            dialog: sec.dialog
-            prop: "indicator_gap"
-            isFloat: true
-            step: 0.1
-        }
+        controlName: "sideIndicatorGap"
+        dialog: sec.dialog
+        prop: "indicator_gap"
+        isFloat: true
+        step: 0.1
     }
 }

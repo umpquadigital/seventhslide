@@ -5324,14 +5324,14 @@ void check_sidebar_fields(EditorWindow& w)
             continue;
         }
         const bool number = is_qml_type(field, "SidebarNumber");
-        if (!number && !is_qml_type(field, "SidebarToggle") && !is_qml_type(field, "SidebarColor")
-            && !is_qml_type(field, "SidebarChoice")) {
+        if (!number && !is_qml_type(field, "SidebarToggleRow") && !is_qml_type(field, "SidebarColor")
+            && !is_qml_type(field, "SidebarChoiceRow")) {
             continue;
         }
         ++fields;
         const QString prop = field->property("prop").toString();
         const bool setting = field->property("from").toString() == QStringLiteral("setting");
-        INFO("field " << field->objectName().toStdString() << " reads " << prop.toStdString());
+        INFO("a field that reads " << prop.toStdString());
         CHECK((setting ? settings : selection).contains(prop));
         if (number && !unbounded.contains(prop)) {
             CHECK((setting ? setting_ranges : ranges).contains(prop));
