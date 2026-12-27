@@ -665,7 +665,7 @@ qint64 ThemeController::upload_asset(const QString& output_name,
     // Reported like an upload that ran, once the caller holds the id.
     const auto refuse = [this, id](const QString& error) {
         QMetaObject::invokeMethod(
-            this, [this, id, error] { emit assetUploadFinished(id, error); },
+            this, [this, id, error] { emit assetUploadFinished(id, error, {}); },
             Qt::QueuedConnection);
         return id;
     };
@@ -695,7 +695,7 @@ qint64 ThemeController::upload_asset(const QString& output_name,
                 if (dropped_drafts_.erase(done.id) > 0) {
                     util::remove_quietly(done.files.front().staged);
                     emit assetUploadFinished(
-                        done.id, asset_not_imported(done.files.front(), import_stopped()));
+                        done.id, asset_not_imported(done.files.front(), import_stopped()), {});
                     return;
                 }
                 QString error;
@@ -706,10 +706,7 @@ qint64 ThemeController::upload_asset(const QString& output_name,
                 } catch (const std::exception& ex) {
                     error = report_entry_error("uploadAsset", ex);
                 }
-                if (error.isEmpty() && draft) {
-                    emit assetDrafted(done.id, QString::fromStdString(drafted));
-                }
-                emit assetUploadFinished(done.id, error);
+                emit assetUploadFinished(done.id, error, QString::fromStdString(drafted));
             });
         return id;
     } catch (const std::exception& ex) {

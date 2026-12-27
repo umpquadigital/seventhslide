@@ -636,7 +636,7 @@ private:
     /// Hear uploads from ``owner_.themes_``, the show's whose theme is edited
     /// now.
     void follow();
-    void on_asset_upload_finished(qint64 request_id, const QString& error);
+    void on_asset_upload_finished(qint64 request_id, const QString& error, const QString& url);
     /// ``url`` (empty: none) into the draft's ``slot``; why it was refused.
     QString put_asset_slot(const QString& slot, const QString& url);
     /// Paint the draft again, still leaving out the box being typed into.
@@ -647,8 +647,6 @@ private:
     QString suppress_id_;
     qint64 pending_upload_ = -1;
     QString pending_slot_;
-    /// Where the pending upload's file landed, once it has.
-    QString pending_url_;
 };
 
 class SlideEditSession : public QObject {
