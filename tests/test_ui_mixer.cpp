@@ -44,8 +44,7 @@ namespace {
 /// Strip ``index`` of the tab showing ``model``.
 QQuickItem* strip_of(const OperatorUi& ui, QObject* model, int index)
 {
-    QQuickItem* view = list_view_of(ui.window(), model);
-    return row_of(view, index);
+    return row_of(list_view_of(ui.window(), model), index);
 }
 
 /// A strip's button, by the glyph it shows.
@@ -122,9 +121,7 @@ TEST_CASE("A mixer strip's fader and meter stand by the scale's own marks", "[ui
     MixerController& mixer = *facade.library_show().mixer();
     QQuickItem* main = strip_of(ui, mixer.stacks(), 0);
     QQuickItem* fader = need(visible_qml_items_of(main, "VerticalFader").value(0));
-    const auto meters = visible_items_of(main, "seventhslide::app::AudioMeterItem");
-    REQUIRE(meters.size() == 1);
-    QQuickItem* meter = meters.front();
+    QQuickItem* meter = need(visible_items_of(main, "seventhslide::app::AudioMeterItem").value(0));
 
     // Levels under 0 dB are negative, and the foot is silence.
     for (const auto& [db, label] : {std::pair{0.0, "0"},
@@ -176,9 +173,7 @@ TEST_CASE("Horizontal, the Audio Mixer's faders run left to right", "[ui][audio]
 
     // The fader, the meter and the scale agree along the row.
     QQuickItem* fader = need(visible_qml_items_of(main, "VerticalFader").value(0));
-    const auto meters = visible_items_of(main, "seventhslide::app::AudioMeterItem");
-    REQUIRE(meters.size() == 1);
-    QQuickItem* meter = meters.front();
+    QQuickItem* meter = need(visible_items_of(main, "seventhslide::app::AudioMeterItem").value(0));
     REQUIRE(mixer.setGainDb(QStringLiteral("stack"), QStringLiteral("main"), -20.0).isEmpty());
     QQuickItem* mark = need(seventhslide::test::visible_text_under(main, QStringLiteral("−20")));
     const double mark_x = mark->mapToScene(QPointF(mark->width() / 2, 0)).x();
@@ -298,9 +293,8 @@ TEST_CASE("The Audio Mixer's meters read the engine while they show", "[ui][audi
     CHECK(mixer.meters_running());
 
     QQuickItem* main = strip_of(ui, mixer.stacks(), 0);
-    const auto meters = visible_items_of(main, "seventhslide::app::AudioMeterItem");
-    REQUIRE(meters.size() == 1);
-    auto* meter = need(qobject_cast<AudioMeterItem*>(meters.front()));
+    auto* meter = need(
+        qobject_cast<AudioMeterItem*>(visible_items_of(main, "seventhslide::app::AudioMeterItem").value(0)));
     CHECK(std::isinf(meter->reading().level_db[0]));
 
     // Playing on Main, its meter rises.

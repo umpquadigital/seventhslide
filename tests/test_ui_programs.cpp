@@ -187,8 +187,7 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     // library's have.
     QObject* output = ui.find_component("OutputEditDialog");
     const auto output_pages = [&] {
-        ui.open_output(QString::fromStdString(facade.shown_show().session().outputs().front().name),
-                       QStringLiteral("general"));
+        ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));
         QTest::qWait(20);
         QObject* box = need_qml_object(output, "WindowShell");
         QStringList ids;
@@ -289,8 +288,7 @@ TEST_CASE("With a program open, each window edits the show it was opened on, and
     // number pressed is no output of the library's.
     REQUIRE(facade.openProgram(program).isEmpty());
     QTest::qWait(20);
-    ui.open_output(QString::fromStdString(facade.shown_show().session().outputs().front().name),
-                   QStringLiteral("general"));
+    ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));
     CHECK(shown_by(output) == &facade.shown_show());
     ui.window()->setProperty("armedOutput", 0);
 
@@ -302,8 +300,7 @@ TEST_CASE("With a program open, each window edits the show it was opened on, and
     CHECK(seventhslide::test::visible_text_under(content, QStringLiteral("Follow live line")) != nullptr);
     CHECK(seventhslide::test::visible_text_under(content, QStringLiteral("Auto-advance")) == nullptr);
     REQUIRE(QMetaObject::invokeMethod(menu, "close"));
-    ui.open_output(QString::fromStdString(facade.shown_show().session().outputs().front().name),
-                   QStringLiteral("general"));
+    ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));
     facade.closeProgram();
     QTest::qWait(20);
     CHECK_FALSE(output->property("open").toBool());

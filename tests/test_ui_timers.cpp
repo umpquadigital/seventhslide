@@ -28,6 +28,7 @@ using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::dialog_titled;
+using seventhslide::test::need;
 using seventhslide::test::type_over;
 using seventhslide::test::type_text;
 using seventhslide::test::values_of;
@@ -40,10 +41,8 @@ using seventhslide::test::wait_until;
 
 void press(const OperatorUi& ui, const char* name)
 {
-    QQuickItem* item = visible_named(ui.window()->contentItem(), name);
     INFO("button " << name);
-    REQUIRE(item != nullptr);
-    click(ui.window(), centre_of(item));
+    click(ui.window(), centre_of(need(visible_named(ui.window()->contentItem(), name))));
 }
 
 /// Type ``text`` over what the field ``name`` holds, and stay in it.
@@ -63,19 +62,15 @@ void type(const OperatorUi& ui, const char* name, const char* text)
 /// Click the button on screen labeled ``label``.
 void press_label(const OperatorUi& ui, const char* label)
 {
-    QQuickItem* words = visible_text_under(ui.window()->contentItem(), QString::fromUtf8(label));
     INFO("button " << label);
-    REQUIRE(words != nullptr);
-    click(ui.window(), centre_of(words));
+    click(ui.window(), centre_of(need(visible_text_under(ui.window()->contentItem(), QString::fromUtf8(label)))));
 }
 
 /// Open the name of the timer in row ``row``, and type ``text`` over it.
 void start_renaming(const OperatorUi& ui, int row, const char* text)
 {
     const auto rows = seventhslide::test::visible_qml_items_of(ui.window()->contentItem(), "TableRow");
-    REQUIRE(row < static_cast<int>(rows.size()));
-    QQuickItem* name = visible_named(rows[static_cast<std::size_t>(row)], "timerName");
-    REQUIRE(name != nullptr);
+    QQuickItem* name = need(visible_named(need(rows.value(row)), "timerName"));
     QTest::mouseDClick(ui.window(), Qt::LeftButton, {}, centre_of(name));
     REQUIRE(name->property("open").toBool());
     type_text(ui.window(), text);
@@ -121,9 +116,8 @@ TEST_CASE("The Timers panel is hidden until asked for, and works the timer picke
     // It opens on the service's, and none is open.
     CHECK(shows(ui, "No service open"));
     CHECK_FALSE(visible_named(ui.window()->contentItem(), "timerSettings")->isEnabled());
-    QQuickItem* tab = visible_text_under(visible_named(ui.window()->contentItem(), "timerTabs"), QStringLiteral("Global"));
-    REQUIRE(tab != nullptr);
-    click(ui.window(), centre_of(tab));
+    QQuickItem* tabs = need(visible_named(ui.window()->contentItem(), "timerTabs"));
+    click(ui.window(), centre_of(need(visible_text_under(tabs, QStringLiteral("Global")))));
     CHECK(timers.shownTab() == QStringLiteral("global"));
     CHECK(shows(ui, "No timers yet"));
     CHECK_FALSE(visible_named(ui.window()->contentItem(), "timerStart")->isEnabled());
@@ -159,7 +153,6 @@ TEST_CASE("The Timers panel is hidden until asked for, and works the timer picke
     // Folded away, its times need not run.
     ui.dock_layout()->setCollapsed(QStringLiteral("timers"), true);
     CHECK(wait_until([&] { return !timers.listed(); }));
-    ui.dock_layout()->reset();
     timers.setShownTab(QStringLiteral("service"));
 }
 
@@ -206,8 +199,7 @@ TEST_CASE("Settings' Timers page keeps each change to a global timer as it is ma
     // Deleting one here has no Cancel after it, so it asks.
     press(ui, "timerDelete");
     CHECK(timers.globalFields().size() == 2);
-    QObject* ask = dialog_titled(settings, QStringLiteral("Delete timer"));
-    REQUIRE(ask != nullptr);
+    QObject* ask = need(dialog_titled(settings, QStringLiteral("Delete timer")));
     REQUIRE(ask->property("open").toBool());
     call(ask, "submit");
     REQUIRE(timers.globalFields().size() == 1);
