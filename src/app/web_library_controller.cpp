@@ -53,8 +53,6 @@ void WebLibraryController::attach(db::Database& db)
     folders_.attach(repo_->folders());
     // Thumbnails of pages since deleted, here or on another computer.
     thumbs_.prune(repo_->all_items());
-    rebuild_browser();
-    emit changed();
 }
 
 void WebLibraryController::detach()
@@ -63,7 +61,6 @@ void WebLibraryController::detach()
     repo_.reset();
     db_ = nullptr;
     folders_.detach();
-    browser_model_.set_entries({});
     emit changed();
 }
 

@@ -317,7 +317,6 @@ void FreeformLibraryController::detach()
 {
     repo_.reset();
     folders_.detach();
-    browser_model_.set_entries({});
     emit changed();
 }
 
