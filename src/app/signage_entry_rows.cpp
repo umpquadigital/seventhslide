@@ -92,7 +92,7 @@ AddedRows SignageEntryRows::add(const std::vector<RundownRow>& rows, std::option
         entry.item_type = row.item_type;
         entry.data = std::move(*copy.data);
         entry.data["stack_id"] = model::resolve_stack_id(program->stacks, program->stack_type_defaults,
-                                                         {}, {}, row.item_type);
+                                                         {}, row.item_type);
         entry.speed_ms = signage::default_speed_ms(row.item_type);
         added.ids.push_back(repo_.add_entry(id, std::move(entry), insert_at).id);
         if (insert_at) {

@@ -10,7 +10,6 @@
 
 #include <nlohmann/json.hpp>
 
-
 namespace seventhslide::model {
 
 /// How long each slide of a section played as a whole shows, and its limits.

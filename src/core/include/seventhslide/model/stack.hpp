@@ -73,9 +73,6 @@ public:
     [[nodiscard]] std::string& for_type(std::string_view item_type);
     [[nodiscard]] const std::string& for_type(std::string_view item_type) const;
 
-    /// Every stack id, one per ``k_stack_type_keys``.
-    [[nodiscard]] std::array<std::string, k_stack_type_keys.size()>& ids() noexcept { return ids_; }
-
 private:
     std::array<std::string, k_stack_type_keys.size()> ids_;
 };
@@ -91,7 +88,6 @@ private:
 /// Every type whose stack is gone goes to ``fallback_stack_id``.
 [[nodiscard]] StackTypeDefaults normalize_type_defaults(StackTypeDefaults defaults,
                                                         const std::vector<StackDef>& stacks);
-
 
 [[nodiscard]] const StackDef* find_stack(const std::vector<StackDef>& stacks,
                                          std::string_view id) noexcept;
@@ -135,12 +131,11 @@ void set_stack_icon(StackDef& stack, std::string_view icon);
                                                std::string_view item_type,
                                                std::string_view id);
 
-/// Caller supplies ``armed_send_to`` (library / ad-hoc) or leaves it empty
-/// (service rundown plan: item override, then type default).
+/// The stack ``item_type`` goes to: ``asked`` (the armed one, or the row's
+/// own), then the type's default, then the last; one that is gone is passed over.
 [[nodiscard]] std::string resolve_stack_id(const std::vector<StackDef>& stacks,
                                            const StackTypeDefaults& defaults,
-                                           std::string_view armed_send_to,
-                                           std::string_view item_override,
+                                           std::string_view asked,
                                            std::string_view item_type);
 
 /// Empty ``enabled_stack_ids`` means every stack is on (the default).

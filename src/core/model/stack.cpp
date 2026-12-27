@@ -16,7 +16,6 @@ namespace seventhslide::model {
 namespace {
 using seventhslide::json::str_or;
 
-
 std::string trim_name(std::string_view raw)
 {
     return util::trim(util::utf8_prefix(util::trim_view(raw), 40));
@@ -32,14 +31,6 @@ std::string normalize_stack_icon(std::string_view icon)
 {
     const bool known = std::ranges::find(k_stack_icons, icon) != std::end(k_stack_icons);
     return std::string(known ? icon : k_default_stack_icon);
-}
-
-StackDef make_default_stack()
-{
-    StackDef s;
-    s.id = std::string(k_default_stack_id);
-    s.name = std::string(k_default_stack_name);
-    return s;
 }
 
 /// ``name`` trimmed and capped at 40 bytes, never half a character ("Stack"
@@ -149,7 +140,8 @@ std::vector<StackDef> normalize_stacks(std::vector<StackDef> stacks)
         out.push_back(std::move(s));
     }
     if (out.empty()) {
-        out.push_back(make_default_stack());
+        out.push_back({.id = std::string(k_default_stack_id),
+                       .name = std::string(k_default_stack_name)});
     }
     return out;
 }
@@ -166,7 +158,8 @@ StackTypeDefaults normalize_type_defaults(StackTypeDefaults defaults,
                                           const std::vector<StackDef>& stacks)
 {
     const std::string fallback = fallback_stack_id(stacks);
-    for (auto& id : defaults.ids()) {
+    for (const auto type : k_stack_type_keys) {
+        std::string& id = defaults.for_type(type);
         if (!find_stack(stacks, id)) {
             id = fallback;
         }
@@ -247,12 +240,10 @@ void set_stack_icon(StackDef& stack, std::string_view icon)
 
 std::string resolve_stack_id(const std::vector<StackDef>& stacks,
                              const StackTypeDefaults& defaults,
-                             std::string_view armed_send_to,
-                             std::string_view item_override,
+                             std::string_view asked,
                              std::string_view item_type)
 {
-    for (const std::string_view id :
-         {armed_send_to, item_override, std::string_view(defaults.for_type(item_type))}) {
+    for (const std::string_view id : {asked, std::string_view(defaults.for_type(item_type))}) {
         if (!id.empty() && find_stack(stacks, id)) {
             return std::string(id);
         }
