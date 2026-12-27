@@ -690,9 +690,7 @@ TEST_CASE("The seek bar follows audio, and a drag seeks to where it lets go",
           "[ui][controller][audio]")
 {
     InOwnFolder<DiskFacade> facade;
-    const auto audio = facade.media_root() / "audio";
-    std::filesystem::create_directories(audio);
-    seventhslide::test::write_tone_wav(audio / "bed.wav", 4.0);
+    seventhslide::test::write_tone_wav(facade.media_root() / "audio" / "bed.wav", 4.0);
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Audio, "bed.wav", "bed.wav");
     facade.refresh_library();
     OperatorUi ui(facade);

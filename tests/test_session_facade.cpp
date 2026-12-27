@@ -3,6 +3,7 @@
 #include "advance_timer.hpp"
 #include "already_running.hpp"
 #include "destination_rows.hpp"
+#include "file_test_helpers.hpp"
 #include "fixture_files.hpp"
 #include "pixel_compare.hpp"
 #include "refusals.hpp"
@@ -38,7 +39,6 @@
 #include <atomic>
 #include <chrono>
 #include <filesystem>
-#include <fstream>
 #include <initializer_list>
 #include <optional>
 #include <set>
@@ -310,7 +310,7 @@ TEST_CASE("A library's folder is deleted only for its typed name, and only when 
     REQUIRE(libraries->createLibrary(QStringLiteral("Kids")).isEmpty());
     const auto kids = tmp.path / "libraries" / "kids";
     REQUIRE(std::filesystem::is_directory(kids));
-    std::ofstream(kids / "media" / "song.png") << "picture";
+    seventhslide::test::write_file(kids / "media" / "song.png", "picture");
 
     const auto listed = [&](const QString& id) {
         return values_of(libraries->libraries(), "id").contains(id);
@@ -331,8 +331,7 @@ TEST_CASE("A library's folder is deleted only for its typed name, and only when 
 
     // Not a folder added from elsewhere: it stays listed and on the disk.
     const auto elsewhere = tmp.path / "Downloads" / "Songs";
-    std::filesystem::create_directories(elsewhere);
-    std::ofstream(elsewhere / "mine.txt") << "not the app's";
+    seventhslide::test::write_file(elsewhere / "mine.txt", "not the app's");
     REQUIRE(libraries->attachLibrary(QString::fromStdString(elsewhere.string()), QStringLiteral("Songs")).isEmpty());
     CHECK_FALSE(libraries->deleteLibrary(QStringLiteral("songs"), QStringLiteral("Songs")).isEmpty());
     CHECK(std::filesystem::exists(elsewhere / "mine.txt"));
@@ -1644,8 +1643,7 @@ TEST_CASE("A copy opened beside another leaves alone what may be the other's", "
         library / "media" / "freeform_media" / std::string(32, 'a') / "Sunrise_0123abcd.png",
     };
     for (const auto& file : others) {
-        fs::create_directories(file.parent_path());
-        seventhslide::test::write_file_bytes(file, "x");
+        seventhslide::test::write_file(file, "x");
         // Old enough for the sweep of temp files, which must not run.
         fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours(2));
     }

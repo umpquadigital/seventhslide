@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "file_test_helpers.hpp"
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
 #include "test_temp_dir.hpp"
@@ -19,7 +20,6 @@
 #include <atomic>
 #include <chrono>
 #include <filesystem>
-#include <fstream>
 #include <future>
 #include <initializer_list>
 #include <latch>
@@ -34,6 +34,7 @@ using seventhslide::render::BackgroundImageCache;
 using seventhslide::test::plain_frame;
 using seventhslide::test::solid_image;
 using seventhslide::test::wait_until;
+using seventhslide::test::write_file;
 using namespace std::chrono_literals;
 
 namespace {
@@ -73,9 +74,8 @@ struct CacheFixture {
 
     CacheFixture()
     {
-        std::filesystem::create_directories(root.path / "images");
         for (const char* name : {"slow.png", "fast.png", "other.png"}) {
-            std::ofstream(root.path / "images" / name) << "x";
+            write_file(root.path / "images" / name, "x");
         }
         cache.set_static_root(root.path);
     }
@@ -154,7 +154,7 @@ TEST_CASE("Background image cache looks again for a missing file once one has ar
     CHECK(f.cache.misses() == 1);
 
     // Remembered missing until told: not looked for on every paint.
-    std::ofstream(f.root.path / "images" / "late.png") << "x";
+    write_file(f.root.path / "images" / "late.png", "x");
     CHECK(f.cache.get(late).isNull());
     CHECK(f.cache.misses() == 2);
 
@@ -195,7 +195,7 @@ TEST_CASE("Background image cache never reads an unsafe URL", "[render][image-ca
     // asked for.
     CacheFixture f;
     // Both files are there: only the check keeps them from being read.
-    std::ofstream(f.root.path / "images" / "fa#st.png") << "x";
+    write_file(f.root.path / "images" / "fa#st.png", "x");
     for (int i = 0; i < 2; ++i) {
         CHECK(f.cache.get("/static/images/../images/fast.png").isNull());
         CHECK(f.cache.get("/static/images/fa#st.png").isNull());
@@ -215,10 +215,9 @@ TEST_CASE("Background image cache drops what was asked for longest ago, never wh
           "[render][image-cache]")
 {
     const seventhslide::test::TempDir root;
-    std::filesystem::create_directories(root.path / "images");
     const auto url = [](char name) { return "/static/images/" + std::string(1, name) + ".png"; };
     for (char name = 'a'; name <= 'h'; ++name) {
-        std::ofstream(root.path / "images" / (std::string(1, name) + ".png")) << "x";
+        write_file(root.path / "images" / (std::string(1, name) + ".png"), "x");
     }
     // Room for four of the decoder's pictures, 64 KiB each.
     std::string decoded;
