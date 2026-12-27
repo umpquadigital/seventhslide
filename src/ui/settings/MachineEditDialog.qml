@@ -3,17 +3,19 @@ import QtQuick.Layouts
 import SeventhSlide
 
 // Configure Signage, the Signage page's Edit window for a signage machine
-// (``SettingsSignageState.editAsked``): Destinations (DestinationsTable, over
-// ``signageMachines.destinationEditor``) and Updates (MachineUpdatesPage). Each
-// change is kept as it is made.
+// (``SettingsSignageState.editAsked``): General (MachineGeneralPage) and
+// Destinations (DestinationsTable, over ``signageMachines.destinationEditor``).
+// Each change is kept as it is made.
 ModalWindow {
     id: card
 
     required property SessionFacade session
     readonly property SignageMachinesController machines: card.session.signageMachines
     property string machineId: ""
-    /// The page showing: "destinations" or "updates".
-    property string page: "destinations"
+    /// The page showing: "general" or "destinations".
+    property string page: "general"
+    // The table follows what changes only while it shows.
+    onPageChanged: if (card.page === "destinations") table.loadDestinations()
 
     /// The machine as ``SignageMachinesController.all`` lists it now; null
     /// once it is gone.
@@ -25,12 +27,11 @@ ModalWindow {
     function edit(machineId) {
         card.machineId = machineId
         card.machines.destinationEditor.machine = machineId
-        card.page = "destinations"
+        card.page = "general"
         shell.errorText = ""
-        updates.resetHours()
+        general.reset()
         card.open = true
         table.refreshRuntimes()
-        table.loadDestinations()
     }
 
     function close() {
@@ -59,11 +60,11 @@ ModalWindow {
         onReported: function (error) { shell.errorText = error }
     }
 
-    MachineUpdatesState {
-        id: updates
+    MachineGeneralState {
+        id: general
         session: card.session
         machine: card.machine
-        shown: card.open && card.page === "updates"
+        shown: card.open && card.page === "general"
         onReported: function (error) { shell.errorText = error }
     }
 
@@ -73,8 +74,8 @@ ModalWindow {
         height: Math.min(Style.machineWindowH, parent.height - 40)
         title: qsTr("Configure Signage")
         pages: [
-            { id: "destinations", label: qsTr("Destinations"), icon: "display" },
-            { id: "updates", label: qsTr("Updates"), icon: "download" }
+            { id: "general", label: qsTr("General"), icon: "settings" },
+            { id: "destinations", label: qsTr("Destinations"), icon: "display" }
         ]
         page: card.page
         onPageActivated: function (id) {
@@ -83,6 +84,12 @@ ModalWindow {
         }
         closeOnly: true
         onCanceled: card.cancel()
+
+        MachineGeneralPage {
+            objectName: "machineGeneralPage"
+            visible: card.page === "general"
+            dialog: general
+        }
 
         ColumnLayout {
             anchors.fill: parent
@@ -107,12 +114,6 @@ ModalWindow {
                 emptyTitle: qsTr("Nowhere to show programs yet")
                 emptyHint: qsTr("Use New to add the machine’s screens, an NDI source or a DeckLink device.")
             }
-        }
-
-        MachineUpdatesPage {
-            objectName: "machineUpdatesPage"
-            visible: card.page === "updates"
-            dialog: updates
         }
     }
 }

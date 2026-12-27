@@ -105,6 +105,8 @@ public:
         std::function<std::string(const std::string& uid, const std::string& machine,
                                   const update::UpdateSettings& settings)>
             set_update_settings;
+        /// Tell ``machine`` of ``uid`` to be called ``name``; as above.
+        std::function<std::string(const std::string& uid, const std::string& machine, const std::string& name)> rename;
     };
 
     explicit SignageMachinesController(OpenLibrary& library, QObject* parent = nullptr);
@@ -151,6 +153,10 @@ public:
     /// Program ``uid``, whose changes were sent by themselves, was deleted
     /// here: the machines sent it last are sent a Stop.
     void stop_deleted(const QString& uid);
+    /// Have ``machine`` be called ``name``: it is told only while it is
+    /// connected here, and listed so once it says it is. Empty when it is
+    /// told; else why not.
+    Q_INVOKABLE QString rename(const QString& machine, const QString& name);
     /// Tell ``machine`` to update now: to the version it says it may, or,
     /// saying none, to this computer's. It is told on this computer's own
     /// network, and even when it is too old to sync with this computer.
@@ -220,7 +226,7 @@ private:
     [[nodiscard]] std::function<void(std::string)> sent();
     /// Why ``send`` and ``stop`` cannot, now; empty when they can.
     [[nodiscard]] QString why_not_send() const;
-    /// Why a machine cannot be told of its updates, now; empty when it can.
+    /// Why a machine cannot be told its name or of its updates, now; empty when it can.
     [[nodiscard]] QString why_not_tell() const;
     /// Tell ``machine`` how its updates are set: as it last said, ``change``d.
     QString set_updates(const QString& machine, const std::function<void(update::UpdateSettings&)>& change);

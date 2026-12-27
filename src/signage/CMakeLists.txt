@@ -38,7 +38,6 @@ qt_add_qml_module(seventhslide_signage
     QML_FILES
         qml/SignageWindow.qml
         qml/MachineScreen.qml
-        qml/StatusScreen.qml
     RESOURCES
         "${_ss_signage_logo}"
 )

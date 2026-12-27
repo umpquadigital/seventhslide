@@ -1538,8 +1538,9 @@ std::vector<Scene> service_scenes()
                      QObject* state = state_of(ui, "AppSettingsDialog", "SettingsSignageState");
                      call(state, "pick", QStringLiteral("lobby"));
                      call(state, "edit");
+                     set(component(ui, "MachineEditDialog"), "page", QStringLiteral("destinations"));
                  }});
-    s.push_back({"settings_signage_updates", [lobby_machine](F& facade, OperatorUi& ui, const L&) {
+    s.push_back({"settings_signage_general", [lobby_machine](F& facade, OperatorUi& ui, const L&) {
                      lobby_machine(facade);
                      // Connected, an update downloaded and waiting for its hours.
                      show_saved_notes(*facade.releaseNotes());
@@ -1572,7 +1573,6 @@ std::vector<Scene> service_scenes()
                      QObject* state = state_of(ui, "AppSettingsDialog", "SettingsSignageState");
                      call(state, "pick", QStringLiteral("lobby"));
                      call(state, "edit");
-                     set(component(ui, "MachineEditDialog"), "page", QStringLiteral("updates"));
                      REQUIRE(QTest::qWaitFor([&facade] { return !facade.releaseNotes()->notes().isEmpty(); }, 5000));
                  }});
     s.push_back({"send_program", [lobby_machine](F& facade, OperatorUi& ui, const L&) {

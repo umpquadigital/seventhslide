@@ -414,7 +414,7 @@ TEST_CASE("A program's service panel is its schedule: each entry says how it pla
     REQUIRE(show.schedule()->setRunning(false).isEmpty());
 }
 
-TEST_CASE("Configure Signage checks a machine's updates, says how they are set, and installs the one found",
+TEST_CASE("Configure Signage names a machine, checks its updates, says how they are set, and installs the one found",
           "[ui][signage]")
 {
     const seventhslide::test::TempDir dir;
@@ -429,18 +429,23 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
         "html_url": "https://github.com/umpquadigital/seventhslide/releases/tag/v0.0.2"})";
     facade.releaseNotes()->set_base(QUrl::fromLocalFile(QString::fromStdString((dir.path / "releases").string() + "/")));
     lobby.connected = true;
+    std::string called = "Lobby screen";
     std::vector<std::string> told;
     seventhslide::app::SignageMachinesController::Network network;
-    network.members = [](const std::string& uid) {
+    network.members = [&called](const std::string& uid) {
         seventhslide::sync::Members list;
         list.library = uid;
         seventhslide::sync::Member m;
         m.machine = "lobby";
         m.key = seventhslide::crypto::SigningKey::generate().public_key();
-        m.name = "Lobby screen";
+        m.name = called;
         m.role = seventhslide::sync::Role::Signage;
         list.members.emplace(m.machine, std::move(m));
         return std::optional(std::move(list));
+    };
+    network.rename = [&told](const std::string&, const std::string&, const std::string& name) {
+        told.push_back("name " + name);
+        return std::string();
     };
     network.found = [&lobby](const std::string&) {
         return std::map<std::string, seventhslide::app::SignageMachinesController::Heard>{{"lobby", lobby}};
@@ -471,12 +476,9 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     QTest::qWait(50);
     QObject* window = ui.find_component("MachineEditDialog");
     auto* card = qobject_cast<QQuickItem*>(window);
-    CHECK(window->property("page") == QStringLiteral("destinations"));
-    CHECK(visible_named(card, "machineUpdatesPage") == nullptr);
-    window->setProperty("page", QStringLiteral("updates"));
-    QTest::qWait(20);
+    CHECK(window->property("page") == QStringLiteral("general"));
     CHECK(visible_named(card, "machineDestinationsTable") == nullptr);
-    QObject* updates = need_qml_object(window, "MachineUpdatesState");
+    QObject* updates = need_qml_object(window, "MachineGeneralState");
     const auto version = [&] { return visible_named(card, "machineVersion")->property("text").toString().toStdString(); };
     const auto hint = [&](const char* row) {
         return visible_named(card, row)->property("hint").toString().toStdString();
@@ -494,6 +496,49 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
         lobby.status["update"] = std::move(update);
         hear_again();
     };
+    // Its name: typed, told to it as the field is left, and shown so before
+    // and after it says it goes by it. Left as it is, it is not told again.
+    auto* name = visible_named(card, "machineNameField");
+    REQUIRE(name != nullptr);
+    CHECK(name->property("text") == QStringLiteral("Lobby screen"));
+    press("machineNameField");
+    QTest::keyClick(ui.window(), Qt::Key_A, Qt::ControlModifier);
+    for (const char key : std::string("Foyer")) {
+        QTest::keyClick(ui.window(), key);
+    }
+    QTest::keyClick(ui.window(), Qt::Key_Return);
+    CHECK(told == std::vector<std::string>{"name Foyer"});
+    CHECK(name->property("text") == QStringLiteral("Foyer"));
+    called = "Foyer";
+    hear_again();
+    CHECK(updates->property("nameTold").toString().isEmpty());
+    CHECK(name->property("text") == QStringLiteral("Foyer"));
+    call(updates, "setName", QStringLiteral("Foyer "));
+    CHECK(told.size() == 1);
+    // One it may not go by is refused, and what it goes by stands.
+    call(updates, "setName", QString());
+    CHECK(told.size() == 1);
+    CHECK(name->property("text") == QStringLiteral("Foyer"));
+    // One being typed is told to it as the window turns its page, and as it
+    // closes, which a refused one puts off.
+    seventhslide::test::activate(ui.window());
+    seventhslide::test::type_over(name, QStringLiteral("Porch"));
+    seventhslide::test::click(ui.window(), seventhslide::test::centre_of(need(
+                                               seventhslide::test::visible_text_under(card, QStringLiteral("Destinations")))));
+    CHECK(window->property("page") == QStringLiteral("destinations"));
+    CHECK(told.back() == "name Porch");
+    call(window, "edit", QStringLiteral("lobby"));
+    seventhslide::test::type_over(name, QString());
+    QTest::keyClick(ui.window(), Qt::Key_Escape);
+    CHECK(window->property("open").toBool());
+    CHECK(told.size() == 2);
+    seventhslide::test::type_over(name, QStringLiteral("Hall"));
+    QTest::keyClick(ui.window(), Qt::Key_Escape);
+    CHECK_FALSE(window->property("open").toBool());
+    CHECK(told.back() == "name Hall");
+    call(window, "edit", QStringLiteral("lobby"));
+    told.clear();
+
     CHECK(version() == "0.0.1");
     CHECK_THAT(hint("machineCheckRow"), ContainsSubstring("Up to date. Last checked"));
     CHECK(visible_named(card, "machineRelease") == nullptr);
@@ -531,8 +576,11 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     // At any time, until given hours; they start in the night.
     CHECK_FALSE(updates->property("hoursSet").toBool());
     CHECK(visible_named(card, "updateHoursFrom") == nullptr);
-    call(updates, "chooseHours", true);
+    auto* when = need(visible_named(card, "updateHoursChoice"));
+    CHECK(when->property("text") == QStringLiteral("At any time"));
+    REQUIRE(QMetaObject::invokeMethod(when, "picked", Q_ARG(QVariant, true)));
     hear_again();
+    CHECK(when->property("text") == QStringLiteral("Between"));
     CHECK(told.back() == R"({"automatic":true,"hours":{"from":"02:00","to":"05:00"}})");
     REQUIRE(visible_named(card, "updateHoursFrom") != nullptr);
     // What is typed holds while the machine is heard again, and what is no
@@ -559,7 +607,7 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     CHECK(updates->property("toText") == QStringLiteral("6"));
     CHECK(updates->property("hoursKept") == QStringLiteral("23:15-05:00"));
     call(updates, "resetHours");
-    call(updates, "chooseHours", false);
+    REQUIRE(QMetaObject::invokeMethod(when, "picked", Q_ARG(QVariant, false)));
     hear_again();
     CHECK(told.back() == R"({"automatic":true,"hours":null})");
     CHECK_FALSE(updates->property("hoursSet").toBool());
@@ -575,16 +623,13 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     CHECK_FALSE(enabled("machineChannelChoice"));
     heard({{"state", "current"}, {"channel", "beta"}, {"checked", "2026-11-30T09:00:00Z"}});
     auto* channel = visible_named(card, "machineChannelChoice");
-    CHECK(channel->property("current").toInt() == 1);
-    CHECK(hint("machineChannelRow") == "Betas as well as final releases.");
+    CHECK(channel->property("text") == QStringLiteral("Beta"));
+    CHECK(hint("machineChannelRow").empty());
     REQUIRE(enabled("machineChannelChoice"));
-    // Stable, on the left.
-    seventhslide::test::click(ui.window(),
-                              channel->mapToScene(QPointF(channel->width() / 4, channel->height() / 2)).toPoint());
+    REQUIRE(QMetaObject::invokeMethod(channel, "picked", Q_ARG(QVariant, QStringLiteral("stable"))));
     CHECK(told.back() == R"({"automatic":false,"channel":"stable","hours":null})");
     heard({{"state", "current"}, {"channel", "stable"}, {"checked", "2026-11-30T09:00:00Z"}});
-    CHECK(channel->property("current").toInt() == 0);
-    CHECK(hint("machineChannelRow") == "Final releases only.");
+    CHECK(channel->property("text") == QStringLiteral("Stable"));
     heard({{"state", "downloading"}, {"version", "0.0.2"}, {"channel", "stable"}});
     CHECK_FALSE(enabled("machineChannelChoice"));
     // A build that cannot update itself says so where checks would.
@@ -602,6 +647,7 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     CHECK(version() == "0.0.1");
     CHECK(hint("machineCheckRow") == "Too old to sync with this computer until it has updated.");
     CHECK_FALSE(enabled("machineCheckButton"));
+    CHECK_FALSE(enabled("machineNameField"));
     CHECK_FALSE(enabled("machineAutoUpdateSwitch"));
     CHECK_FALSE(enabled("machineChannelChoice"));
     CHECK(hint("machineChannelRow") == "Set from a computer connected to the machine.");
@@ -676,6 +722,8 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     QObject* card = ui.find_component("MachineEditDialog");
     REQUIRE(card->property("open").toBool());
     auto* card_item = qobject_cast<QQuickItem*>(card);
+    card->setProperty("page", QStringLiteral("destinations"));
+    QTest::qWait(20);
     REQUIRE(visible_named(card_item, "machineDestinationsTable") != nullptr);
     QObject* dests = need_qml_object(card, "OutputDestinationsState");
     CHECK(dests->property("destinations").toList().isEmpty());
@@ -716,7 +764,7 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     const QString refusal = QStringLiteral("A passphrase must be 10 to 79 characters long.");
     CHECK(seventhslide::test::visible_text_under(card_item, refusal) != nullptr);
     seventhslide::test::click(ui.window(), seventhslide::test::centre_of(need(
-                                               seventhslide::test::visible_text_under(card_item, QStringLiteral("Updates")))));
+                                               seventhslide::test::visible_text_under(card_item, QStringLiteral("General")))));
     CHECK(card->property("page") == QStringLiteral("destinations"));
     // On as it was added, the stream goes off in the list, and on again only with a passphrase.
     const auto stream = [&] { return repo.load_machine_destinations("lobby").back(); };
@@ -748,6 +796,15 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     REQUIRE(repo.record_machine(porch));
     facade.signageMachines()->refresh();
     call(card, "edit", QStringLiteral("porch"));
+    // One made elsewhere while the General page shows is on the table once it
+    // is turned to.
+    CHECK(card->property("page") == QStringLiteral("general"));
+    REQUIRE(facade.signageMachines()
+                ->destinationEditor()
+                ->add(QStringLiteral("porch"), QStringLiteral("display"))
+                .contains(QStringLiteral("id")));
+    card->setProperty("page", QStringLiteral("destinations"));
+    CHECK(dests->property("destinations").toList().size() == 1);
     call(dests, "addDestination", QStringLiteral("display"));
     QTest::qWait(20);
     const QStringList sounds = values_of(dests->property("soundDevices").toList(), "key");

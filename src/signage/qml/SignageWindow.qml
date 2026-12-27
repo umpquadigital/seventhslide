@@ -2,45 +2,21 @@ import QtQuick
 import SeventhSlide
 
 // A signage machine's own window, over its whole screen, under what it plays.
-// Ctrl+Alt+S opens and closes its status screen.
-//
-// The status screen is a window of its own, shown anew each time: one just
-// shown comes over the outputs and takes the keys on every system, while
-// Wayland may refuse to raise one already shown.
+// Nothing on it can be worked: the machine is set up from the library's editors
+// and by its commands (``seventhslide --signage``).
 Window {
     id: root
 
     required property MachineController machine
-    /// The status screen's window, for what the program does to keep it over
-    /// the outputs (run.cpp).
-    readonly property Window statusScreenWindow: statusWindow
 
     visible: true
     visibility: Window.FullScreen
     color: "black"
     title: qsTr("SeventhSlide Signage")
 
-    function openStatus() {
-        statusWindow.showFullScreen()
-        statusWindow.raise()
-        statusWindow.requestActivate()
-        statusScreen.reset()
-    }
-
-    Shortcut {
-        sequences: ["Ctrl+Alt+S"]
-        context: Qt.ApplicationShortcut
-        onActivated: {
-            if (statusWindow.visible)
-                statusWindow.hide()
-            else
-                root.openStatus()
-        }
-    }
-
     MachineScreen {
         anchors.fill: parent
-        visible: !root.machine.joined || !root.machine.playing.name || root.machine.installing.length > 0
+        visible: !root.machine.joined || !root.machine.playing || root.machine.installing.length > 0
         machine: root.machine
     }
 
@@ -50,32 +26,6 @@ Window {
 
         HoverHandler {
             cursorShape: Qt.BlankCursor
-        }
-    }
-
-    Window {
-        id: statusWindow
-
-        // A window of its own, not one kept over this one: on the same screen.
-        transientParent: null
-        screen: root.screen
-        flags: Qt.Window | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
-        visible: false
-        color: "black"
-        title: qsTr("SeventhSlide Signage Status")
-
-        // However it closes, its controls lock.
-        onVisibleChanged: {
-            if (!visible)
-                root.machine.lock()
-        }
-
-        StatusScreen {
-            id: statusScreen
-
-            anchors.fill: parent
-            machine: root.machine
-            onCloseAsked: statusWindow.hide()
         }
     }
 }

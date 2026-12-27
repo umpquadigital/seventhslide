@@ -3,9 +3,9 @@
 // A signage machine, ``seventhslide --signage``: a member of the one library
 // it is linked to, holding nothing of it but its member list, there to be
 // sent programs and play them on its screens. This is what it is without its
-// screens: its data folder, its sync, its library, its name, its PIN and its
-// status. Linked to a library, it takes no invite for another until it has
-// left that one.
+// screens: its data folder, its sync, its library, its name and its status.
+// Linked to a library, it takes no invite for another until it has left that
+// one, which it does by itself once the library's list has it removed.
 //
 // It plays one program at a time, the newest sent to it (``Player``), again
 // after a restart, and updates itself (``MachineUpdater``).
@@ -18,7 +18,6 @@
 //   signage.lock         one machine per data folder
 //   control              where the commands find it (``link::LocalControl``)
 //   held.json            the library it is linked to
-//   pin.json             its PIN, locked under itself, once one is set
 //   sync_heard.json      when each computer was last heard from
 //   sync_addresses.json  where it last reached each computer
 //   libraries/<uid>/     its library's member list (its ``sync/`` folder)
@@ -30,12 +29,12 @@
 //   signage_status.json  how far its statuses are numbered
 //   updates.json         how its updates are set
 //
-// machine.json, sync_settings.json, computer_key.pem, held.json, pin.json and
+// machine.json, sync_settings.json, computer_key.pem, held.json and
 // updates.json are never written over unread (``library::StoreFile``). It does
-// not start with one of the first four that cannot be read, or is damaged. A
-// PIN that cannot be read opens for none, and update settings that cannot
-// install nothing by themselves. The rest is what it was sent and said, which
-// its library has: written over whatever it holds.
+// not start with one of the first four that cannot be read, or is damaged.
+// Update settings that cannot be read install nothing by themselves. The rest
+// is what it was sent and said, which its library has: written over whatever
+// it holds.
 
 #include "seventhslide/library/store_file.hpp"
 #include "seventhslide/link/discovery.hpp"
@@ -78,7 +77,6 @@ inline constexpr int k_hardware_look_ms = 60 * 1000;
 inline constexpr int k_progress_ms = 1000;
 /// How long after a program could not play it is tried again.
 inline constexpr int k_play_again_ms = 5 * 60 * 1000;
-inline constexpr std::size_t k_shortest_pin = 4;
 
 /// The program a machine plays, as it was sent.
 struct Playing {
@@ -107,8 +105,8 @@ struct MachineOptions {
     QHostAddress listen = QHostAddress::Any;
     /// None: as its settings say, or ``link::k_usual_port``; 0 for any free one.
     std::optional<std::uint16_t> port;
-    /// What it is called the first time it runs; then as its settings say
-    /// (``rename``). None: this computer's name.
+    /// What it is called the first time it runs; then as its settings say,
+    /// which its editors name it in. None: this computer's name.
     std::string name;
     /// Whether to listen for the commands.
     bool control = true;
@@ -177,37 +175,22 @@ public:
     /// library still lists it until an editor removes it; the reply says so
     /// (``still_listed``).
     [[nodiscard]] nlohmann::json leave();
-    /// Be called ``name`` (trimmed; refused unless it is one a computer may
-    /// go by, ``sync::is_computer_name``), on its library's list and to every
-    /// computer. Empty when kept; else why not.
-    [[nodiscard]] std::string rename(const std::string& name);
-
-    /// Whether a PIN is set: the controls ask for it.
-    [[nodiscard]] bool has_pin() const;
-    /// Whether ``pin`` is the one set; any is, while none is.
-    [[nodiscard]] bool check_pin(const std::string& pin) const;
-    /// Make ``next`` the PIN: who asks has given the one set, if any
-    /// (``MachineController``). Empty when kept; else why not.
-    [[nodiscard]] std::string set_pin(const std::string& next);
 
     /// Look at the hardware again: its status goes to the editors when it
     /// changed.
     void refresh_hardware();
-    /// Whether its library's list has it removed: it takes nothing more sent
-    /// there, until it leaves and joins again.
-    [[nodiscard]] bool removed() const;
     /// What it says of itself to library ``uid``'s members
     /// (``Peer::share_signage_status``); none for a library it does
     /// not belong to.
     [[nodiscard]] std::optional<nlohmann::json> signage_status(const std::string& uid) const;
-    /// What ``seventhslide --signage status`` and its status screen show of
-    /// the machine itself: what it is, the library it belongs to and who of
-    /// it is connected, and how its updates stand.
+    /// What ``seventhslide --signage status`` says of the machine: what it is,
+    /// the library it belongs to and who of it is connected, and how its
+    /// updates stand.
     [[nodiscard]] nlohmann::json status() const;
 
 signals:
-    /// Something its screens show changed: a library joined or left, a
-    /// connection, its name, its hardware.
+    /// Something of it changed: a library joined or left, a connection, its
+    /// name, its hardware, what it plays.
     void changed();
     /// The program is to end: its command asked (``seventhslide --signage
     /// quit``) and was answered, or an update was installed, and the service
@@ -218,6 +201,14 @@ private:
     /// Have the node hold its library, unless it does, or could not for what
     /// only a person can put right. Whether it holds it now and did not.
     bool hold_library();
+    /// Whether its library's list has it removed, or never let it on: it
+    /// takes nothing more sent there.
+    [[nodiscard]] bool removed() const;
+    /// Leave its library once that has it removed, to be linked again.
+    void leave_if_removed();
+    /// Be called ``name``, as an editor said, on its library's list and to
+    /// every computer.
+    void rename(const std::string& name);
     /// Update itself, as its editors say.
     void start_updates();
     /// Whether ``peer`` is an editor of its library on its own network.
@@ -262,7 +253,6 @@ private:
     /// Its folder's (``signage.lock``): one machine runs with it.
     util::FileLock lock_;
     library::JsonStoreFile held_file_;
-    library::JsonStoreFile pin_file_;
     /// Its machine ids (``SyncNode::Options::machines``): outlives the node.
     std::unique_ptr<library::MachineStore> machines_;
     /// Outlives the node, whose status says how it stands.

@@ -661,6 +661,19 @@ std::string SyncNode::update_machine(const std::string& uid, const std::string& 
     return {};
 }
 
+std::string SyncNode::rename_machine(const std::string& uid, const std::string& machine, const std::string& name)
+{
+    if (auto why = why_not_machine(uid, machine); !why.empty()) {
+        return why;
+    }
+    auto* peer = machine_peer(uid, machine);
+    if (peer == nullptr) {
+        return "That machine is not connected to this computer.";
+    }
+    peer->send_machine_name(uid, name);
+    return {};
+}
+
 std::string SyncNode::set_update_settings(const std::string& uid, const std::string& machine,
                                           const update::UpdateSettings& settings)
 {

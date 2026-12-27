@@ -394,10 +394,6 @@ bool OutputWindow::nativeEvent(const QByteArray& event_type, void* message, qint
 }
 #endif
 
-#if !defined(Q_OS_MACOS)
-void keep_above_outputs(QWindow& /*window*/) {}
-#endif
-
 #if !defined(Q_OS_MACOS) && !defined(SEVENTHSLIDE_RENDER_X11)
 void hold_window_aspect(QWindow& /*window*/, QSize /*aspect*/) {}
 #endif

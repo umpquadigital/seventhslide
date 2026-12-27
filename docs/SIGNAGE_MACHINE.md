@@ -58,16 +58,12 @@ sudo -u signage -H seventhslide --signage join CODE
 The `status`, `leave` and `quit` commands work the same way. The log is
 `journalctl -u seventhslide-signage`.
 
-A machine that has been removed from its library keeps playing and shows this
-on its status screen. Choose **Leave…** there, or run `leave`, before adding it
-to a library again.
+To rename a machine, open **Settings › Signage** on an editor connected to it,
+pick the machine, then **Edit › General**.
 
-To reset a forgotten status screen PIN:
-
-```bash
-sudo rm ~signage/.local/share/SeventhSlide/signage-machine/pin.json
-sudo systemctl restart seventhslide-signage
-```
+To take a machine out of its library, open **Settings › Sync** on an editor, pick
+the machine and choose **Remove**. Once the machine hears of it, it stops playing
+and its screen shows how to add it to a library again.
 
 If one of the machine's own files in
 `~signage/.local/share/SeventhSlide/signage-machine` is damaged, it won't start,
@@ -81,7 +77,7 @@ by itself, so it needs internet access. It only installs releases signed with
 SeventhSlide's release key, and never goes back to an older version.
 
 To change how it updates, open **Settings › Signage** on an editor, pick the
-machine, then **Edit › Updates**. There you can choose the release channel
+machine, then **Edit › General**. There you can choose the release channel
 (Stable or Beta), the hours it may install in, or turn off automatic updates
 and use **Install** instead.
 

@@ -2,21 +2,38 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// The Updates page of a signage machine's Edit window (MachineEditDialog): the
-// machine's own SeventhSlide, set out as this computer's is in Settings' Updates &
-// Tools. See MachineUpdatesState.
+// The General page of a signage machine's Edit window (MachineEditDialog): its
+// name, and the machine's own SeventhSlide, set out as this computer's is in
+// Settings' Updates & Tools. See MachineGeneralState.
 ScrollPage {
     id: page
 
-    required property MachineUpdatesState dialog
+    required property MachineGeneralState dialog
 
     PageHeader {
-        title: qsTr("Updates")
-        text: qsTr("The machine checks GitHub for a newer SeventhSlide on its release channel, and updates itself.")
+        title: qsTr("General")
+        text: qsTr("This page holds the machine’s name and how it updates.")
     }
 
     GroupHeading {
-        text: qsTr("SeventhSlide")
+        text: qsTr("Machine")
+    }
+    GroupList {
+        SettingRow {
+            label: qsTr("Name")
+            hint: page.dialog.found ? "" : qsTr("Set from a computer connected to the machine.")
+            DialogField {
+                objectName: "machineNameField"
+                implicitWidth: Style.fieldLongW
+                enabled: page.dialog.found && page.dialog.editable
+                text: page.dialog.nameText
+                onCommitted: function (v) { page.dialog.setName(v) }
+            }
+        }
+    }
+
+    GroupHeading {
+        text: qsTr("Updates")
     }
     GroupList {
         SettingRow {
@@ -54,25 +71,30 @@ ScrollPage {
         SettingRow {
             objectName: "machineChannelRow"
             label: qsTr("Release channel")
-            hint: !page.dialog.found ? qsTr("Set from a computer connected to the machine.")
-                : page.dialog.channel === "beta" ? qsTr("Betas as well as final releases.")
-                : qsTr("Final releases only.")
-            SegmentedControl {
+            hint: page.dialog.found ? "" : qsTr("Set from a computer connected to the machine.")
+            OptionField {
                 objectName: "machineChannelChoice"
                 enabled: page.dialog.canSetChannel
-                options: [qsTr("Stable"), qsTr("Beta")]
-                current: page.dialog.channel === "beta" ? 1 : 0
-                onChosen: function (index) { page.dialog.setChannel(index === 1) }
+                options: [
+                    { value: "stable", label: qsTr("Stable") },
+                    { value: "beta", label: qsTr("Beta") }
+                ]
+                value: page.dialog.channel
+                emptyText: qsTr("Not known")
+                onPicked: function (v) { page.dialog.setChannel(v === "beta") }
             }
         }
         SettingRow {
             visible: page.dialog.found && page.dialog.automatic
             label: qsTr("Install updates")
-            SegmentedControl {
+            OptionField {
                 objectName: "updateHoursChoice"
-                options: [qsTr("At any time"), qsTr("Between")]
-                current: page.dialog.hoursSet ? 1 : 0
-                onChosen: function (index) { page.dialog.chooseHours(index === 1) }
+                options: [
+                    { value: false, label: qsTr("At any time") },
+                    { value: true, label: qsTr("Between") }
+                ]
+                value: page.dialog.hoursSet
+                onPicked: function (v) { page.dialog.chooseHours(v) }
             }
         }
         SettingRow {

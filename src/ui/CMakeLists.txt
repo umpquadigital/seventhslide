@@ -300,8 +300,8 @@ qt_add_qml_module(seventhslide_ui
         settings/SettingsSignagePanel.qml
         settings/SettingsSignageState.qml
         settings/MachineEditDialog.qml
-        settings/MachineUpdatesPage.qml
-        settings/MachineUpdatesState.qml
+        settings/MachineGeneralPage.qml
+        settings/MachineGeneralState.qml
         settings/SettingsBiblesPanel.qml
         settings/SettingsBiblesState.qml
         settings/SettingsFontsPanel.qml
