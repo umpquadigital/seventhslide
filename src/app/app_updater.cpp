@@ -90,16 +90,6 @@ void AppUpdater::start(std::chrono::milliseconds first)
     });
 }
 
-void AppUpdater::set_releases_url(const QUrl& url)
-{
-    releases_url_ = url;
-}
-
-void AppUpdater::set_download_base(const QUrl& base)
-{
-    download_base_ = base;
-}
-
 void AppUpdater::set_build(update::Version running, std::string package_file, bool checks)
 {
     running_ = std::move(running);
@@ -108,22 +98,6 @@ void AppUpdater::set_build(update::Version running, std::string package_file, bo
     reconsider();
     emit changed();
     emit stateChanged();
-}
-
-void AppUpdater::set_download_dir(std::filesystem::path dir)
-{
-    download_dir_ = std::move(dir);
-}
-
-void AppUpdater::set_release_key(std::optional<crypto::MinisignKey> key)
-{
-    key_ = std::move(key);
-}
-
-void AppUpdater::set_transfer_timeout(std::chrono::milliseconds timeout)
-{
-    list_timeout_ = timeout;
-    download_timeout_ = timeout;
 }
 
 std::filesystem::path AppUpdater::download_dir() const
@@ -251,12 +225,6 @@ bool AppUpdater::canDownload() const
     return own_file() != nullptr && update::installer_for(package_file_) != update::Installer::none;
 }
 
-bool AppUpdater::installCloses() const noexcept
-{
-    const update::Installer kind = update::installer_for(package_file_);
-    return kind == update::Installer::windows_setup || kind == update::Installer::disk_image;
-}
-
 QString AppUpdater::installNote() const
 {
     switch (update::installer_for(package_file_)) {
@@ -295,7 +263,7 @@ void AppUpdater::report(bool ok, const QString& message)
 
 void AppUpdater::clearStatus()
 {
-    if (busy() || (status_.isEmpty() && !failed_)) {
+    if (busy() || status_.isEmpty()) {
         return;
     }
     status_.clear();
@@ -471,7 +439,6 @@ void AppUpdater::download()
     // whole or not, goes.
     clear_download_dir();
     downloaded_.reset();
-    progress_ = 0.0;
     percent_ = -1;
     // GitHub's link sends the download on to where its files are kept: a
     // redirect to another host, over HTTPS still (Qt's default policy).
@@ -497,7 +464,6 @@ void AppUpdater::download()
                     return;
                 }
                 percent_ = percent;
-                progress_ = static_cast<double>(got) / static_cast<double>(total);
                 report(true, tr("Downloading SeventhSlide %1… %2%").arg(version).arg(percent));
             });
     connect(download_, &VerifiedDownload::finished, this,
@@ -518,9 +484,7 @@ void AppUpdater::cancelDownload()
 void AppUpdater::on_download_done(const Target& target, VerifiedDownload::Outcome outcome,
                                   const QString& detail)
 {
-    if (download_) {
-        download_->deleteLater();
-    }
+    download_->deleteLater();
     download_ = nullptr;
     using Outcome = VerifiedDownload::Outcome;
     if (outcome != Outcome::saved) {
@@ -545,11 +509,10 @@ void AppUpdater::on_download_done(const Target& target, VerifiedDownload::Outcom
                          "not kept.");
             break;
         }
-        progress_ = 0.0;
         report(false, message);
         return;
     }
-    progress_ = 1.0;
+    percent_ = 100;
     downloaded_ = target;
     report(true, tr("SeventhSlide %1 is downloaded and ready to install.")
                      .arg(q(target.version.text())));
@@ -666,7 +629,7 @@ void AppUpdater::on_installer_done(int exit_code, QProcess::ExitStatus how)
 void AppUpdater::on_installer_error(QProcess::ProcessError error)
 {
     // Any other error is followed by ``finished``.
-    if (error != QProcess::FailedToStart || installer_ == nullptr) {
+    if (error != QProcess::FailedToStart) {
         return;
     }
     QProcess* process = installer_;

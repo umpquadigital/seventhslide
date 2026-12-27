@@ -56,6 +56,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 class QNetworkAccessManager;
@@ -95,9 +96,6 @@ class AppUpdater : public QObject {
     /// The newer release has this build's own file, with a digest to check
     /// it against, so the app can download and install it.
     Q_PROPERTY(bool canDownload READ canDownload NOTIFY changed)
-    /// Installing opens an installer and closes SeventhSlide (Windows,
-    /// macOS), rather than installing beside it (a deb or an rpm).
-    Q_PROPERTY(bool installCloses READ installCloses CONSTANT)
     /// What happens once installing closes SeventhSlide, for the operator
     /// to agree to first: the disk image to drag into Applications, or the
     /// installer to finish. Empty where installing does not close it.
@@ -164,7 +162,6 @@ public:
     [[nodiscard]] QString releaseUrl() const;
     [[nodiscard]] QVariantList notes() const { return notes_; }
     [[nodiscard]] bool canDownload() const;
-    [[nodiscard]] bool installCloses() const noexcept;
     [[nodiscard]] QString installNote() const;
     [[nodiscard]] bool busy() const noexcept
     {
@@ -174,26 +171,30 @@ public:
     [[nodiscard]] QString status() const { return status_; }
     [[nodiscard]] bool failed() const noexcept { return failed_; }
     [[nodiscard]] bool downloading() const noexcept { return download_ != nullptr; }
-    [[nodiscard]] double progress() const noexcept { return progress_; }
+    [[nodiscard]] double progress() const noexcept { return percent_ < 0 ? 0.0 : percent_ / 100.0; }
     [[nodiscard]] bool downloaded() const;
     [[nodiscard]] bool installed() const;
 
     // ---- For tests ----------------------------------------------------
     /// Read the releases from ``url`` instead of GitHub.
-    void set_releases_url(const QUrl& url);
+    void set_releases_url(const QUrl& url) { releases_url_ = url; }
     /// Download a release's files from ``base`` (a folder URL, ending in /)
     /// instead of their links: ``<base>/<tag>/<name>``, as GitHub keeps them.
-    void set_download_base(const QUrl& base);
+    void set_download_base(const QUrl& base) { download_base_ = base; }
     /// Play another build: its version, its package's file, and whether it
     /// checks.
     void set_build(update::Version running, std::string package_file, bool checks = true);
     /// Check releases' signatures with ``key`` instead of the release key.
-    void set_release_key(std::optional<crypto::MinisignKey> key);
+    void set_release_key(std::optional<crypto::MinisignKey> key) { key_ = std::move(key); }
     /// Give up on a request after ``timeout`` with nothing arriving, instead
     /// of 30 seconds for a list and a minute for a package.
-    void set_transfer_timeout(std::chrono::milliseconds timeout);
+    void set_transfer_timeout(std::chrono::milliseconds timeout)
+    {
+        list_timeout_ = timeout;
+        download_timeout_ = timeout;
+    }
     /// Keep downloads in ``dir`` instead of the cache's ``updates/``.
-    void set_download_dir(std::filesystem::path dir);
+    void set_download_dir(std::filesystem::path dir) { download_dir_ = std::move(dir); }
 
 signals:
     void changed();
@@ -295,8 +296,7 @@ private:
     std::optional<Target> downloaded_;
     /// The version a deb or an rpm installed.
     std::optional<update::Version> installed_version_;
-    double progress_ = 0.0;
-    /// The whole percent ``status`` last said.
+    /// The whole percent downloaded; -1 while the size is not known.
     int percent_ = -1;
     QString status_;
     bool failed_ = false;
