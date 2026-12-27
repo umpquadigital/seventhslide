@@ -318,6 +318,7 @@ TEST_CASE("Editor HTML reads back as its lines, an empty first line included", "
     CHECK(read_back("\nabc") == QStringLiteral("\nabc"));
     CHECK(read_back("abc\n\ndef") == QStringLiteral("abc\n\ndef"));
     CHECK(read_back("abc") == QStringLiteral("abc"));
+    CHECK(read_back("abc\n") == QStringLiteral("abc\n"));
     CHECK(read_back("<b>A Mighty Fortress</b>\nHymn #506") == QStringLiteral("A Mighty Fortress\nHymn #506"));
     CHECK(read_back("  Hello  world  ") == QStringLiteral("  Hello  world  "));
     // A pasted no-break space is a space.

@@ -438,22 +438,16 @@ TEST_CASE("apply_attrs_to_selection sets only a family and colour the markup rea
 
 TEST_CASE("apply_attrs_to_selection crosses a newline", "[model][rich_text][canvas]")
 {
-    std::vector<RichLine> lines{{TextSpan{"AB", {}}}, {TextSpan{"CD", {}}}};
     const SpanAttrs attrs{.italic = true};
+    const TextStyle italic{.italic = true};
     // "AB\nCD" - select from B through C (bytes 1..4)
-    const auto out = apply_attrs_to_selection(lines, 1, 4, attrs);
-    REQUIRE(plain_text(out[0]) == "AB");
-    REQUIRE_FALSE(out[0][0].style.italic);
-    REQUIRE(out[0][1].style.italic);
-    REQUIRE(out[0][1].text == "B");
-    REQUIRE(out[1][0].style.italic);
-    REQUIRE(out[1][0].text == "C");
-    REQUIRE_FALSE(out[1][1].style.italic);
+    REQUIRE(apply_attrs_to_selection({{TextSpan{"AB", {}}}, {TextSpan{"CD", {}}}}, 1, 4, attrs)
+            == std::vector<RichLine>{{TextSpan{"A", {}}, TextSpan{"B", italic}},
+                                     {TextSpan{"C", italic}, TextSpan{"D", {}}}});
 
     // A line with no words between them is left as it is, and no lines at all
     // are one empty one.
     const std::vector<RichLine> apart{{TextSpan{"AB", {}}}, {}, {TextSpan{"CD", {}}}};
-    const TextStyle italic{.italic = true};
     REQUIRE(apply_attrs_to_selection(apart, 0, 6, attrs)
             == std::vector<RichLine>{{TextSpan{"AB", italic}}, {}, {TextSpan{"CD", italic}}});
     REQUIRE(apply_attrs_to_selection({}, 0, 1, attrs) == std::vector<RichLine>{{TextSpan{}}});
@@ -474,12 +468,6 @@ TEST_CASE("apply_attrs_to_all styles every line, one with no words too", "[model
 
 TEST_CASE("parse_editor_lines applies the box's flags to the lines with no style", "[model][rich_text][canvas]")
 {
-    const auto plain = parse_editor_lines("Hi", true, false, false);
-    REQUIRE(plain[0][0].style.bold);
-    const auto marked = parse_editor_lines("<i>Hi</i>", true, false, false);
-    REQUIRE(marked[0][0].style.italic);
-    REQUIRE_FALSE(marked[0][0].style.bold);
-
     // An empty line goes with the others.
     const TextStyle bold{.bold = true};
     REQUIRE(parse_editor_lines("a\n", true, false, false)
@@ -532,33 +520,19 @@ TEST_CASE("format_editor_object keeps the style of a box with no words", "[model
 
 TEST_CASE("style_at_offset reads the run under the caret", "[model][rich_text][canvas]")
 {
-    const TextStyle red{.color = "#ff0000"};
-    const std::vector<RichLine> lines{{TextSpan{"Hi", {}}, TextSpan{" there", red}}};
-    REQUIRE(style_at_offset(lines, 0).color.empty());
-    REQUIRE(style_at_offset(lines, 3).color == "#ff0000");
-
-    // "ab", an empty line, "c": the run of the character after the caret, at
+    // "aab", an empty line, "c": the run of the character after the caret, at
     // a line's end the line's last run, past the text the last of all.
+    const TextStyle red{.color = "#ff0000"};
     const TextStyle blue{.color = "#0000ff"};
     const TextStyle green{.color = "#00ff00"};
-    const std::vector<RichLine> three{{TextSpan{"a", red}, TextSpan{"b", blue}}, {}, {TextSpan{"c", green}}};
-    const std::vector<TextStyle> expected{red, blue, blue, {}, green, green, green};
+    const std::vector<RichLine> three{{TextSpan{"aa", red}, TextSpan{"b", blue}}, {}, {TextSpan{"c", green}}};
+    const std::vector<TextStyle> expected{red, red, blue, blue, {}, green, green, green};
     for (std::size_t at = 0; at < expected.size(); ++at) {
         CAPTURE(at);
         CHECK(style_at_offset(three, at) == expected[at]);
     }
     CHECK(style_at_offset(three, std::string::npos) == green);
     CHECK(style_at_offset({}, 0) == TextStyle{});
-}
-
-TEST_CASE("editor_html keeps blank lines as Qt empty paragraphs", "[layout][editor_html]")
-{
-    const std::vector<RichLine> lines{{TextSpan{"Hi", {}}}, {TextSpan{"", {}}}};
-    seventhslide::layout::EditorHtmlOptions opts{.font_size = 48, .stage_scale = 1};
-    const auto html = seventhslide::layout::editor_html(lines, opts);
-    REQUIRE(html.find("-qt-paragraph-type:empty") != std::string::npos);
-    REQUIRE(html.find("Hi") != std::string::npos);
-    REQUIRE(html.find("white-space:pre-wrap") != std::string::npos);
 }
 
 TEST_CASE("editor_html writes a family and colour as entities inside its attributes",

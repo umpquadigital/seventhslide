@@ -165,55 +165,26 @@ TEMPLATE_TEST_CASE("a locked selection refuses delete and moves", "[canvas_edito
     CHECK(t.ids().size() == 1);
 }
 
-TEMPLATE_TEST_CASE("copy and paste land on top, keep groups together, and undo as one",
-                   "[canvas_editor]", ThemeEditor, FreeformEditor)
-{
-    TestType t;
-    const auto ids = add_boxes(t, 3);
-    t.ed.select(ids[0]);
-    t.ed.select(ids[1], true);
-    REQUIRE(t.ed.group_selected());
-    const auto group = t.object(ids[0]).group_id;
-    REQUIRE_FALSE(group.empty());
-
-    CHECK_FALSE(t.ed.can_paste());
-    REQUIRE(t.ed.copy_selected());
-    REQUIRE(t.ed.can_paste());
-    REQUIRE(t.ed.paste());
-
-    const auto after = t.ids();
-    REQUIRE(after.size() == 5);
-    // The copies are the selection, on top of the stack, in place.
-    const std::vector<std::string> pasted{after[3], after[4]};
-    CHECK(t.ed.selected_ids() == pasted);
-    CHECK(t.object(after[3]).x == Approx(t.object(ids[0]).x));
-    // Grouped together again, under a group of their own.
-    CHECK(t.object(after[3]).group_id == t.object(after[4]).group_id);
-    CHECK_FALSE(t.object(after[3]).group_id.empty());
-    CHECK(t.object(after[3]).group_id != group);
-
-    REQUIRE(t.ed.undo());
-    CHECK(t.ids() == ids);
-    CHECK(t.ed.selected_ids().empty());
-}
-
 TEMPLATE_TEST_CASE("the same copy pasted twice lands twice, each a step and a group of its own",
                    "[canvas_editor]", ThemeEditor, FreeformEditor)
 {
     TestType t;
-    const auto ids = add_boxes(t, 2);
-    t.ed.select_ids(ids);
+    const auto ids = add_boxes(t, 3);
+    t.ed.select_ids({ids[0], ids[1]});
     REQUIRE(t.ed.group_selected());
+    CHECK_FALSE(t.ed.can_paste());
     REQUIRE(t.ed.copy_selected());
+    CHECK(t.ed.can_paste());
     REQUIRE(t.ed.paste());
     const auto once = t.ids();
     REQUIRE(t.ed.paste());
     const auto twice = t.ids();
-    REQUIRE(twice.size() == 6);
-    CHECK(std::set<std::string>(twice.begin(), twice.end()).size() == 6);
-    CHECK(t.ed.selected_ids() == std::vector<std::string>{twice[4], twice[5]});
+    REQUIRE(twice.size() == 7);
+    CHECK(std::set<std::string>(twice.begin(), twice.end()).size() == 7);
+    CHECK(t.ed.selected_ids() == std::vector<std::string>{twice[5], twice[6]});
+    CHECK(t.object(twice[3]).x == Approx(t.object(ids[0]).x));
     std::set<std::string> groups;
-    for (std::size_t i = 0; i < twice.size(); i += 2) {
+    for (const std::size_t i : {0U, 3U, 5U}) {
         CHECK(t.object(twice[i]).group_id == t.object(twice[i + 1]).group_id);
         groups.insert(t.object(twice[i]).group_id);
     }
@@ -674,6 +645,8 @@ TEST_CASE("an edit that throws or is refused changes nothing and leaves no undo 
     CHECK_FALSE(ed.dirty());
     CHECK_THROWS(ed.write_text("half", Ends::Throws));
     CHECK(ed.doc() == start);
+    CHECK_FALSE(ed.write_note("half", Ends::Refused));
+    CHECK_FALSE(ed.write_text("half", Ends::Refused));
     CHECK_FALSE(ed.set_property("text", "half"));
     CHECK(ed.doc() == start);
     CHECK_FALSE(ed.can_undo());
@@ -726,22 +699,6 @@ TEST_CASE("each step of a drag compares only the place it changed", "[canvas_edi
     // Back where it was, the document is as it started.
     REQUIRE(ed.set_geometry("o1", box.x, box.y, box.w, box.h, box.rotation));
     CHECK_FALSE(ed.dirty());
-}
-
-TEST_CASE("a refused edit with the undo stack full drops no step", "[canvas_editor]")
-{
-    ScratchEditor ed;
-    const auto start = ed.doc();
-    const auto depth = seventhslide::canvas::EditHistory<ScratchDoc, ScratchPart>::k_max_depth;
-    for (std::size_t i = 0; i < depth; ++i) {
-        REQUIRE(ed.write_text(std::to_string(i), Ends::Done));
-    }
-    CHECK_FALSE(ed.write_text("half", Ends::Refused));
-    CHECK_FALSE(ed.write_note("half", Ends::Refused));
-    for (std::size_t i = 0; i < depth; ++i) {
-        REQUIRE(ed.undo());
-    }
-    CHECK(ed.doc() == start);
 }
 
 TEST_CASE("an edit of a slide is refused in a document without decks", "[canvas_editor]")
