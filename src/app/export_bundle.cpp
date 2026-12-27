@@ -13,8 +13,10 @@
 #include <seventhslide/freeform/limits.hpp>
 #include <seventhslide/freeform/media_refs.hpp>
 #include <seventhslide/freeform/own_media.hpp>
+#include <seventhslide/json/read.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/model/action.hpp>
+#include <seventhslide/model/content_kind.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/section.hpp>
 #include <seventhslide/model/static_media.hpp>
@@ -167,8 +169,7 @@ namespace {
         const auto canvas = model::output_canvas(*oc);
         const auto still = previews.still(std::move(*frame), QSize(canvas.width, canvas.height));
         const auto image = render::paint_still(still).scaledToWidth(k_preview_width, Qt::SmoothTransformation);
-        const auto png = png_bytes(image);
-        return std::string(png.constData(), static_cast<std::size_t>(png.size()));
+        return png_bytes(image);
     }
     return {};
 }
@@ -270,10 +271,6 @@ private:
                                std::size_t place, LooseFiles& loose, exchange::RundownRow& row)
 {
     const auto& data = item.data;
-    const auto text = [&data](const char* key) {
-        const auto it = data.find(key);
-        return it != data.end() && it->is_string() ? it->get<std::string>() : std::string();
-    };
     const auto row_title = [&row] { return QString::fromStdString(row.title); };
     switch (row.kind) {
     case model::ContentKind::Song:
@@ -302,7 +299,7 @@ private:
     case model::ContentKind::Image:
     case model::ContentKind::Video:
     case model::ContentKind::Audio: {
-        const auto filename = text("filename");
+        const auto filename = json::str_or(data, "filename");
         if (const auto path = loose.here(kind_of(row.kind).value_or(db::MediaKind::Image), filename)) {
             row.file = loose.add(*path, place, title_stem(row.title, fs::path(filename).extension().string()));
         } else {
@@ -421,7 +418,6 @@ void package_rows(PackageJob& job, const session::StackBuildContext& ctx, LooseF
     note_left_out(written, job.source.fonts_not_included, out);
     if (!util::move_file_durably(bundle, job.file)) {
         out.errors.push_back(ExportController::tr("Could not save %1.").arg(path_text(job.file)));
-        return out;
     }
     return out;
 }
@@ -474,7 +470,6 @@ void package_rows(PackageJob& job, const session::StackBuildContext& ctx, LooseF
     note_left_out(packed, {}, out);
     if (!util::move_file_durably(zip, job.file)) {
         out.errors.push_back(ExportController::tr("Could not save %1.").arg(path_text(job.file)));
-        return out;
     }
     return out;
 }

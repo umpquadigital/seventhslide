@@ -1,31 +1,17 @@
 #pragma once
 
-// Export: what leaves the library as files to keep or take elsewhere.
+// Export: what leaves the library as files to keep or take elsewhere
+// (``session.exporter``).
 //
-//   - Slides as PNG images in one ZIP file, painted as an output paints them:
-//     a service's rows under its themes, library content as it plays from the
-//     library.
-//   - Songs as OpenLyrics XML, or as sheets to print (song_sheet_pdf.hpp).
-//   - Media files.
-//   - Freeform items as a Freeform file (exchange/bundle.hpp).
-//   - A service as a package: a ZIP holding a Freeform file of its songs,
-//     Bible passages and Freeform items (songs and Bible converted as they
-//     play from the service) and its rundown, with its pictures, videos and
-//     audio as files of their own.
+// What an export reads from the library's database is read on the GUI thread
+// when it is asked for (gui_thread.hpp). The work runs on one worker thread, an
+// export at a time in the order asked for, so a long one holds up neither the
+// operator nor the outputs. Each reports once, from the event loop, on
+// ``exportFinished``.
 //
-// What an export reads from the library (songs, passages, Freeform
-// documents, service rows, the outputs and their themes, folder trees) is
-// read on the GUI thread when it is asked for (see gui_thread.hpp). The work -
-// laying out and painting slides, writing and copying files - runs on one
-// worker thread, an export at a time in the order they were asked for, so a
-// long one holds up neither the operator nor the outputs. Each export reports
-// exactly once, from the event loop, on ``exportFinished``. Nothing is ever
-// left half written under a name: every file is written beside its place
-// under a temporary name and moved there once whole, and an existing file in
-// an export folder is never replaced: the new one is numbered instead, in the
-// step that puts it there (``util::place_at_free_name``).
-//
-// SessionFacade owns one and exposes it as `session.exporter`.
+// Every file is written under a temporary name and moved to its place whole. One
+// already in an export folder is never replaced: the new one is numbered
+// (``util::place_at_free_name``).
 
 #include "media_kind_qml.hpp"
 
@@ -82,7 +68,7 @@ private:
 
 /// What an export did.
 struct ExportOutcome {
-    /// Things with no picture to draw, which images count (a video in a service).
+    /// Exports of images only: things with nothing to draw (a video in a service).
     int skipped = 0;
     /// One for each thing that failed.
     QStringList errors;
@@ -93,8 +79,7 @@ struct ExportOutcome {
 
 class ExportController : public QObject {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("The session owns Export: session.exporter")
+    QML_ANONYMOUS
 
     /// An export has been asked for and has not reported.
     Q_PROPERTY(bool exporting READ exporting NOTIFY progressChanged)
@@ -177,7 +162,10 @@ public:
                                           const QVariantList& folderIds,
                                           const QString& file);
     /// Service ``serviceId`` as a package at ``file``, under ``themeMap`` as
-    /// ``exportServiceImages`` takes it.
+    /// ``exportServiceImages`` takes it: a ZIP of a Freeform file, which holds
+    /// its rundown, songs, Bible passages and Freeform items (songs and Bible
+    /// converted as they play from the service), and of its pictures, videos
+    /// and audio as files of their own.
     Q_INVOKABLE qint64 exportServicePackage(qint64 serviceId,
                                             const QVariant& themeMap,
                                             const QString& file);

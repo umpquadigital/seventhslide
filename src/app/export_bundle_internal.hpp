@@ -9,17 +9,13 @@
 #include "local_file_path.hpp"
 
 #include <seventhslide/db/font_repository.hpp>
-#include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/model/content.hpp>
-#include <seventhslide/model/content_kind.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 
-#include <QByteArray>
 #include <QImage>
-#include <QString>
 #include <QStringList>
 
 #include <cstddef>
@@ -40,7 +36,7 @@ class PreviewResources;
 /// the names sort in order.
 [[nodiscard]] std::string padded(std::size_t n, std::size_t count);
 
-[[nodiscard]] QByteArray png_bytes(const QImage& image);
+[[nodiscard]] std::string png_bytes(const QImage& image);
 
 /// ``title`` as a file's name, without ``extension`` when it ends in it
 /// ("Bake sale.png" and ".png" give "Bake sale").
