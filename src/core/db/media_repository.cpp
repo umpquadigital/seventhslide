@@ -363,27 +363,20 @@ void MediaRepository::move_filenames_to_folder(MediaKind kind,
                         in_files(kind, "UPDATE %1 SET library_visible = 1 "
                                        "WHERE filename = ? AND library_visible = 0"),
                         "set media file visible");
-    // Into a folder: each at its end in turn.
-    struct Adding {
-        NextOrder next;
-        QSqlQuery add;
-    };
-    std::optional<Adding> adding;
-    if (folder_id) {
-        adding.emplace(Adding{
-            NextOrder(db_, {media_tables(kind).items, "sort_order", "folder_id", folder_id}),
-            prepare(db_,
-                    in_items(kind, "INSERT INTO %1 (folder_id, filename, sort_order) "
-                                   "VALUES (?, ?, ?)"),
-                    "add folder item")});
-    }
+    auto add = prepare(db_,
+                       in_items(kind, "INSERT INTO %1 (folder_id, filename, sort_order) "
+                                      "VALUES (?, ?, ?)"),
+                       "add folder item");
+    auto order = folder_id
+                     ? next_order(db_, {media_tables(kind).items, "sort_order", "folder_id", folder_id})
+                     : 0;
     for (const auto& filename : filenames) {
         exec(unlink_links, {sql_text(filename)}, "unlink filename");
         exec(show, {sql_text(filename)}, "set media file visible");
-        if (adding) {
-            exec(adding->add,
-                 {sql_id(folder_id), sql_text(filename), static_cast<qint64>(adding->next())},
+        if (folder_id) {
+            exec(add, {sql_id(folder_id), sql_text(filename), static_cast<qint64>(order)},
                  "add folder item");
+            order += k_order_gap;
         }
     }
     tx.commit();

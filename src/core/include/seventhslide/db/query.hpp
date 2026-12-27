@@ -100,6 +100,14 @@ inline QSqlQuery exec(Database& db,
     return q;
 }
 
+/// Delete the row ``id`` of ``table``, a name from the code. Whether there was
+/// one.
+inline bool delete_row(Database& db, std::string_view table, std::int64_t id, std::string_view context)
+{
+    const auto q = exec(db, in_table(table, "DELETE FROM %1 WHERE id = ?"), {sql_id(id)}, context);
+    return q.numRowsAffected() > 0;
+}
+
 /// Each row ``q`` has left, as ``read(q)`` reads it.
 template <class Read>
 [[nodiscard]] auto rows_of(QSqlQuery& q, Read read)

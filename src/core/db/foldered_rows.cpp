@@ -28,14 +28,15 @@ void FolderedRepository::move_items(const std::vector<std::int64_t>& ids,
                                     std::optional<std::int64_t> folder_id)
 {
     Transaction tx(db_);
-    NextOrder next(db_, {table_, "sort_order", "folder_id", folder_id});
+    auto order = next_order(db_, {table_, "sort_order", "folder_id", folder_id});
     auto update = prepare(db_,
                           in_table(table_,
                                    "UPDATE %1 SET folder_id = ?, sort_order = ? WHERE id = ?"),
                           "move " + noun_);
     for (const auto id : ids) {
-        exec(update, {sql_id(folder_id), static_cast<qint64>(next()), static_cast<qint64>(id)},
+        exec(update, {sql_id(folder_id), static_cast<qint64>(order), static_cast<qint64>(id)},
              "move " + noun_);
+        order += k_order_gap;
     }
     tx.commit();
 }
@@ -48,9 +49,7 @@ void FolderedRepository::reorder_items(std::optional<std::int64_t> folder_id,
 
 bool FolderedRepository::remove_item(std::int64_t id)
 {
-    auto q = exec(db_, in_table(table_, "DELETE FROM %1 WHERE id = ?"),
-                  {sql_id(id)}, "remove " + noun_);
-    return q.numRowsAffected() > 0;
+    return delete_row(db_, table_, id, "remove " + noun_);
 }
 
 std::vector<std::int64_t> FolderedRepository::delete_folder_tree(std::int64_t id)

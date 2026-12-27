@@ -173,9 +173,7 @@ std::vector<std::int64_t> SongRepository::list_ids()
 
 bool SongRepository::remove(std::int64_t id)
 {
-    auto q = exec(db_, QStringLiteral("DELETE FROM songs WHERE id = ?"),
-                  {sql_id(id)}, "delete song");
-    return q.numRowsAffected() > 0;
+    return delete_row(db_, "songs", id, "delete song");
 }
 
 void SongRepository::set_theme_maps(

@@ -5,7 +5,6 @@
 #include <QSqlQuery>
 
 #include <algorithm>
-#include <stdexcept>
 #include <unordered_map>
 
 namespace seventhslide::db {
@@ -46,21 +45,14 @@ std::optional<std::vector<std::int64_t>> orders_between(std::optional<std::int64
                                                         std::optional<std::int64_t> high,
                                                         int count)
 {
+    const auto step = low && high ? (*high - *low) / (count + 1) : k_order_gap;
+    if (step < 1) {
+        return std::nullopt;
+    }
+    const auto first = low ? *low + step : high ? *high - count * step : 0;
     std::vector<std::int64_t> out;
     for (int i = 0; i < count; ++i) {
-        if (!low && !high) {
-            out.push_back(i * k_order_gap);
-        } else if (!high) {
-            out.push_back(*low + (i + 1) * k_order_gap);
-        } else if (!low) {
-            out.push_back(*high - (count - i) * k_order_gap);
-        } else {
-            const auto step = (*high - *low) / (count + 1);
-            if (step < 1) {
-                return std::nullopt;
-            }
-            out.push_back(*low + (i + 1) * step);
-        }
+        out.push_back(first + i * step);
     }
     return out;
 }
@@ -115,27 +107,11 @@ std::vector<std::int64_t> reordered(const std::vector<std::optional<std::int64_t
 
 std::int64_t next_order(Database& db, const OrderedList& list)
 {
-    return NextOrder(db, list)();
-}
-
-NextOrder::NextOrder(Database& db, const OrderedList& list)
-    : query_(prepare(db,
-                     QStringLiteral("SELECT MAX(%1) FROM %2 WHERE %3")
-                         .arg(sql_text(list.order_column), sql_text(list.table), in_list(list)),
-                     "next order"))
-    , parent_(list.parent)
-{
-}
-
-std::int64_t NextOrder::operator()()
-{
-    exec(query_, {sql_id(parent_)}, "next order");
-    const bool found = query_.next() && !query_.value(0).isNull();
-    const auto next = found ? query_.value(0).toLongLong() + k_order_gap : 0;
-    // Done with: no statement stays open over the list while the caller
-    // writes to it.
-    query_.finish();
-    return next;
+    auto q = exec(db,
+                  QStringLiteral("SELECT MAX(%1) FROM %2 WHERE %3")
+                      .arg(sql_text(list.order_column), sql_text(list.table), in_list(list)),
+                  {sql_id(list.parent)}, "next order");
+    return q.next() && !q.value(0).isNull() ? q.value(0).toLongLong() + k_order_gap : 0;
 }
 
 void reorder_rows(Database& db, const OrderedList& list, const std::vector<std::int64_t>& ids)
@@ -175,61 +151,38 @@ void reorder_rows(Database& db, const OrderedList& list, const std::vector<std::
     tx.commit();
 }
 
-namespace {
-
-/// Number ``list``'s rows a gap apart, in their order.
-void space_out(Database& db, const OrderedList& list)
+std::int64_t insert_order(Database& db, const OrderedList& list, std::optional<int> at_index)
 {
     std::vector<std::int64_t> ids;
+    std::vector<std::int64_t> orders;
     {
         auto q = exec(db,
-                      QStringLiteral("SELECT id FROM %1 WHERE %2 ORDER BY %3 ASC, uid ASC")
-                          .arg(sql_text(list.table), in_list(list), sql_text(list.order_column)),
-                      {sql_id(list.parent)}, "space out a list");
-        ids = rows_of(q, row_id);
+                      QStringLiteral("SELECT id, %1 FROM %2 WHERE %3 ORDER BY %1 ASC, uid ASC")
+                          .arg(sql_text(list.order_column), sql_text(list.table), in_list(list)),
+                      {sql_id(list.parent)}, "list orders");
+        while (q.next()) {
+            ids.push_back(row_id(q));
+            orders.push_back(q.value(1).toLongLong());
+        }
+    }
+    const auto end = static_cast<int>(orders.size());
+    const auto at = static_cast<std::size_t>(std::clamp(at_index.value_or(end), 0, end));
+    const auto low = at > 0 ? std::optional(orders[at - 1]) : std::nullopt;
+    const auto high = at < orders.size() ? std::optional(orders[at]) : std::nullopt;
+    if (const auto between = orders_between(low, high, 1)) {
+        return between->front();
     }
     auto set = prepare(db,
                        QStringLiteral("UPDATE %1 SET %2 = ? WHERE id = ?")
                            .arg(sql_text(list.table), sql_text(list.order_column)),
                        "space out a list");
-    for (std::size_t i = 0; i < ids.size(); ++i) {
-        exec(set, {static_cast<qint64>(static_cast<std::int64_t>(i) * k_order_gap), sql_id(ids[i])},
-             "space out a list");
+    std::int64_t order = 0;
+    for (const auto id : ids) {
+        exec(set, {static_cast<qint64>(order), sql_id(id)}, "space out a list");
+        order += k_order_gap;
     }
-}
-
-}  // namespace
-
-std::int64_t insert_order(Database& db, const OrderedList& list, std::optional<int> at_index)
-{
-    for (int attempt = 0;; ++attempt) {
-        auto rows = exec(db,
-                         QStringLiteral("SELECT %1 FROM %2 WHERE %3 ORDER BY %1 ASC, uid ASC")
-                             .arg(sql_text(list.order_column), sql_text(list.table), in_list(list)),
-                         {sql_id(list.parent)}, "list orders");
-        const auto orders = rows_of(
-            rows, [](const QSqlQuery& row) -> std::int64_t { return row.value(0).toLongLong(); });
-        std::optional<std::int64_t> low;
-        std::optional<std::int64_t> high;
-        if (!at_index || *at_index >= static_cast<int>(orders.size())) {
-            if (!orders.empty()) {
-                low = orders.back();
-            }
-        } else {
-            const auto index = static_cast<std::size_t>(std::max(*at_index, 0));
-            if (index > 0) {
-                low = orders[index - 1];
-            }
-            high = orders[index];
-        }
-        if (const auto between = orders_between(low, high, 1)) {
-            return between->front();
-        }
-        if (attempt > 0) {
-            throw std::runtime_error("No room in the list's order");
-        }
-        space_out(db, list);
-    }
+    // Only between two rows can there be no room: halfway between them.
+    return static_cast<std::int64_t>(at) * k_order_gap - k_order_gap / 2;
 }
 
 }  // namespace seventhslide::db

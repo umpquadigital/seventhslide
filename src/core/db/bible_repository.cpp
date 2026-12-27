@@ -103,10 +103,8 @@ std::vector<model::Bible> BibleRepository::list_all()
 
 bool BibleRepository::remove(std::int64_t id)
 {
-    auto q = exec(db_, QStringLiteral("DELETE FROM bibles WHERE id = ?"),
-                  {sql_id(id)}, "delete bible");
     books_.erase(id);
-    return q.numRowsAffected() > 0;
+    return delete_row(db_, "bibles", id, "delete bible");
 }
 
 bool BibleRepository::rename(std::int64_t id, std::string_view name)

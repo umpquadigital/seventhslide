@@ -68,9 +68,7 @@ std::vector<model::StyleProfile> StyleProfileRepository::list_summaries()
 
 bool StyleProfileRepository::remove(std::int64_t id)
 {
-    auto q = exec(db_, QStringLiteral("DELETE FROM style_profiles WHERE id = ?"),
-                  {sql_id(id)}, "remove style profile");
-    return q.numRowsAffected() > 0;
+    return delete_row(db_, "style_profiles", id, "remove style profile");
 }
 
 }  // namespace seventhslide::db
