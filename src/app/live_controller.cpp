@@ -6,7 +6,6 @@
 #include "library_controller.hpp"
 #include "live_library_controller.hpp"
 #include "media_controller.hpp"
-#include "send_target.hpp"
 #include "web_library_controller.hpp"
 
 #include <seventhslide/json/read.hpp>
@@ -41,6 +40,17 @@ namespace {
 [[nodiscard]] session::Land land_of(bool live) noexcept
 {
     return live ? session::Land::Live : session::Land::Cue;
+}
+
+/// ``stack_id`` trimmed; none when it names a stack the session does not have.
+[[nodiscard]] std::optional<std::string> send_target(const session::Session& session,
+                                                     const QString& stack_id)
+{
+    auto id = stack_id.trimmed().toStdString();
+    if (!id.empty() && session.find_stack(id) == nullptr) {
+        return std::nullopt;
+    }
+    return id;
 }
 
 }  // namespace
