@@ -11,7 +11,6 @@ import SeventhSlide
 Row {
     id: size
     required property SessionFacade session
-    /// The gallery it sizes.
     required property ControllerGallery gallery
     /// Only the - and +, where there is no room for the slider.
     property bool compact: false

@@ -41,7 +41,6 @@ Rectangle {
                          progress: state.progress, measured: state.progress !== undefined }))
         .sort((a, b) => a.title.localeCompare(b.title))
     readonly property bool joining: bar.joins.length > 0
-    /// How many kinds of work are going on, for the button's words.
     readonly property int workKinds: [bar.importing, bar.exporting, bar.converting, bar.downloading,
                                       bar.presenting, bar.bringing, bar.joining].filter(on => on).length
     readonly property bool working: bar.workKinds > 0
@@ -67,7 +66,6 @@ Rectangle {
     /// stand-in.
     readonly property int missingFonts: bar.session.fonts.missing.length
 
-    /// The open library's and profile's names, for the left button.
     readonly property string libraryName: bar.session.libraries.activeName
     readonly property string profileName: bar.session.profiles.activeName
     /// The open library's sync state (``SyncController.libraryStates``);
@@ -530,7 +528,6 @@ Rectangle {
         property bool on: false
         property bool caret: false
         property bool dot: false
-        /// Its menu is showing: it stays lit.
         property bool menuOpen: false
         readonly property bool lit: buttonArea.containsMouse || button.menuOpen
         default property alias content: contentRow.data

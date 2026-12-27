@@ -44,7 +44,6 @@ Item {
         return 1 - (y - fader.handleHeight / 2) / fader.travel
     }
 
-    // The groove, and what is lit of it.
     Rectangle {
         id: groove
         anchors.horizontalCenter: parent.horizontalCenter

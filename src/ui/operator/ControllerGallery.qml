@@ -20,7 +20,6 @@ GridView {
     readonly property real followAnchor: 0.37
     // Width the thumbs span, without the two outer half-gaps.
     readonly property int layoutW: width - gap
-    /// How many stand side by side: those asked for, or as many as fit.
     readonly property int columnCount:
         Math.min(galleryView.well.session.operatorLayout.galleryColumns, galleryView.mostColumns)
         || galleryView.fittingColumns
@@ -32,7 +31,6 @@ GridView {
                  Math.min(8, Math.floor((layoutW + gap) / (shortestThumb * slideAspect + gap))))
     /// Three number strips: shorter, a thumb is mostly its number.
     readonly property int shortestThumb: 54
-    /// As many as fit at their usual size.
     readonly property int fittingColumns: {
         const minCell = Math.min(220, Math.max(1, layoutW))
         return Math.max(1, Math.floor((layoutW + gap) / (minCell + gap)))
@@ -96,7 +94,6 @@ GridView {
         return (galleryFollowAnim.running ? galleryFollowAnim.to : contentY) - originY
     }
 
-    /// Put it at ``y`` at once.
     function placeAt(y) {
         galleryFollowAnim.stop()
         contentY = originY + Math.max(0, Math.min(y, maxContentY()))

@@ -29,7 +29,6 @@ RowLayout {
 
     readonly property bool playing: bar.well.view.mediaPlaying
 
-    /// A Preview clears its cue where a Program freezes.
     readonly property string third: bar.well.cued ? "clear" : "freeze"
 
     /// What each button says and does, whether it is lit, and whether it

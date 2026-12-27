@@ -39,7 +39,6 @@ ListView {
     }
     /// Untyped: see tools/panel_refs.py.
     required property var panel // ServicePanel
-    /// What follows the pointer while a row is dragged.
     required property Item ghost
         anchors.fill: parent
         anchors.margins: Style.wellPad
@@ -88,7 +87,6 @@ ListView {
             keepsPressedRow: true
         }
 
-        // Empty-list / container cue while dragging from the library.
         Rectangle {
             anchors.fill: parent
             z: -1
@@ -107,7 +105,6 @@ ListView {
             view: itemList
             ghost: itemList.ghost
         }
-        /// A row is being dragged.
         readonly property bool dragActive: itemList.reorder.active
         // The rest of the ghost's face, and how many rows go with it.
         property bool dragIsDivider: false
@@ -128,7 +125,6 @@ ListView {
                                    n > 1 ? 0 : rowItem.displayNumber, grabX, grabY)
         }
 
-        /// The row drag is over: nothing held, no slot, no ghost.
         function endRowDrag() {
             itemList.reorder.cancel()
             itemList.dragMoveCount = 1
@@ -148,9 +144,7 @@ ListView {
             required property string stackIcon
             required property bool hasActions
             required property var sectionId
-            /// Its section is collapsed: the row is hidden.
             readonly property bool folded: !row.isDivider && itemList.isCollapsed(row.sectionId)
-            /// A divider whose section is collapsed.
             readonly property bool sectionShut: row.isDivider && itemList.isCollapsed(row.itemId)
             /// A divider whose section can be played: not in a program's
             /// show, whose stacks go by its schedule.
@@ -207,7 +201,6 @@ ListView {
             }
             clip: true
 
-            // Where a drag would drop: before this row, or after the last.
             DropLine {
                 atFoot: row.itemIndex === itemList.count - 1
                         && itemList.reorder.insertBefore === itemList.count

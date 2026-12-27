@@ -85,7 +85,6 @@ Rectangle {
             entry.browser.activateEntry(entry.kind, entry.entryId, entry.filename, live)
         }
 
-        // Where entries dragged beside this one would land: above it or below it.
         DropLine {
             objectName: "mediaDropLine"
             atFoot: entry.browser.insertMarkerFor(entry.kind, entry.entryId, "after")

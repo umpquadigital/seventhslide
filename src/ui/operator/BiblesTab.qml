@@ -196,7 +196,6 @@ LibraryTab {
         tab.liveSearch()
     }
 
-    /// Resolve the reference in the search field.
     function liveSearch() {
         tab.resolved = null
         if (tab.session.bibles.selectedBibleId < 0) {
@@ -330,7 +329,6 @@ LibraryTab {
         }
     }
 
-    // The translation picker, at the start of the toolbar.
     Component {
         id: translationPicker
 

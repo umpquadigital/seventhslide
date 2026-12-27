@@ -223,7 +223,6 @@ LibraryTab {
         }
     }
 
-    /// The song editor, made the first time it is asked for.
     function songEditor(): SongEditDialog {
         return songEditLoader.load() as SongEditDialog
     }

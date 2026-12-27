@@ -5,18 +5,12 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
 
-// One well of the Controller: what one side of the focused stack shows (its
-// lines, its slide or image thumbnails, a video, a web page, a live source),
-// kept on its current line as that moves, and what works it (the seek strip,
-// the address bar, the transport). A Preview's well marks its current line
-// as a Program's does; its Blank blanks what is cued, to go live blanked, and
-// it clears its cue where a Program's freezes.
+// One well of the Controller: one side of the focused stack, and what works it.
 ColumnLayout {
     id: well
     spacing: 10
 
     required property SessionFacade session
-    /// The show it works.
     required property ShowConsole show
     /// The side it shows (``show.program`` or ``show.preview``).
     required property SideView view
@@ -122,11 +116,8 @@ ColumnLayout {
         return null
     }
 
-    /// Take where the other well's list stood (``scrollState()``), for what a
-    /// take brought here from it.
     function receiveScroll(state) {
         well.pendingScroll = state
-        // Dropped once this change is over; until then every placing uses it.
         if (state)
             Qt.callLater(() => well.pendingScroll = null)
     }
@@ -195,11 +186,8 @@ ColumnLayout {
         addressBar.leave()
     }
 
-    // Keep the live line in view when the cursor moves from auto-advance or the
-    // web remote. A local line click sets skipFollowOnce so the list stays put.
-    // Other content is put in place rather than scrolled to. The show's
-    // signal reaches the side's own first (it is forwarded to it), so the
-    // side's properties, and the bindings on them, read what it now shows.
+    // The show's signal, not the side's own, which goes first: what is bound to
+    // that is set by now. videoMode is not: it follows mediaStateChanged.
     Connections {
         target: well.show
 
@@ -362,7 +350,6 @@ ColumnLayout {
                 return followAnim.running ? followAnim.to : contentY
             }
 
-            /// Put it at ``y`` at once.
             function placeAt(y) {
                 followAnim.stop()
                 contentY = Math.max(0, Math.min(y, maxContentY()))
@@ -534,9 +521,6 @@ ColumnLayout {
             source: visible ? Icons.url("logo", Style.wellMark) : ""
         }
     }
-
-    // Transport: slides get Previous/Blank/Freeze/Next; video adds the seek
-    // strip and swaps in Play-Pause/Restart.
 
     ControllerSeekBar {
         well: well

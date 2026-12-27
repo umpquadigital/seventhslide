@@ -8,7 +8,6 @@ Item {
     id: levels
 
     required property MixerChannel channel
-    /// Between the fader and the meter.
     property int gap: 6
     /// The wheel steps the fader (VerticalFader.wheelSteps).
     property alias wheelSteps: fader.wheelSteps

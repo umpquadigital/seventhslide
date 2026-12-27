@@ -46,7 +46,6 @@ Item {
         return 35 + stripWrap.nameWidth(stack)
     }
 
-    /// How many stacks, in order, get a tab of their own.
     readonly property int shownCount: {
         // Each with the gap before it.
         const widths = stripWrap.stacks.map((stack, i) => stripWrap.tabWidth(stack)
@@ -58,7 +57,6 @@ Item {
         return widths.findIndex(w => (used += w) > avail)
     }
 
-    /// Stacks behind "+N more", in stack order.
     readonly property var overflow: stripWrap.stacks.slice(stripWrap.shownCount)
     readonly property bool overflowAdvancing:
         stripWrap.overflow.some(stack => stripWrap.column.show.stacks.advancingIds.indexOf(stack.id) >= 0)
@@ -114,7 +112,6 @@ Item {
                 required property int index
                 readonly property bool active: stripWrap.column.show.stacks.focusedId === modelData.id
                 readonly property bool hovered: tabPress.containsMouse
-                /// A dragged row would drop here.
                 readonly property bool dropTarget: stripWrap.dropHoverId === modelData.id
                 readonly property bool advancing:
                     stripWrap.column.show.stacks.advancingIds.indexOf(modelData.id) >= 0
@@ -260,7 +257,6 @@ Item {
                 color: Style.accent
             }
 
-            // Auto-advance dot when a stack behind the menu is advancing.
             StatusDot {
                 visible: stripWrap.overflowAdvancing
                 x: 0.5
@@ -277,7 +273,6 @@ Item {
                 }
             }
 
-            // The stacks the strip has no room for.
             AppMenu {
                 id: moreMenu
                 anchorItem: moreBtn

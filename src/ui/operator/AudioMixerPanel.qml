@@ -16,7 +16,6 @@ Item {
     required property ShowConsole show
     /// The faders run left to right (Layout ▾).
     property bool horizontal: false
-    /// A change the mixer refused.
     signal failed(string message)
 
     readonly property MixerController mixer: root.show.mixer

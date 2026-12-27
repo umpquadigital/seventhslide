@@ -59,7 +59,6 @@ AppDialog {
         root.pick(root.draft.length - 1)
     }
 
-    /// Pick row ``index``, scrolled into sight.
     function pick(index) {
         root.picked = index
         actionList.positionViewAtIndex(index, ListView.Contain)

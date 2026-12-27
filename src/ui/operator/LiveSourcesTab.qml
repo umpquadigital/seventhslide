@@ -3,15 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// The library's Live tab: the live sources found now (NDI on the network,
-// webcams and capture cards on this computer), grouped by kind, each with a
-// thumbnail, its quality and frame rate. Found sources are not saved; a
-// service remembers one by its name, and shows it whenever it is on. Double-click
-// shows a source live; Service adds the selected sources to the open service,
-// as dragging them onto the service does. While a signage program is open the
-// list is a signage machine's: no capture devices or DeckLink inputs of this
-// computer, and the program's device specific live sources, named here and
-// shown by each machine with a device of its own.
+// The library's Live tab: the sources LiveLibraryController lists.
 LibraryTab {
     id: root
 
@@ -100,7 +92,6 @@ LibraryTab {
                  sources: sources.map(source => ({ kind: source.kind, name: root.callName(source) })) }
     }
 
-    /// The current source alone, played as its double-click plays it.
     function activateSelected(live) {
         root.play(root.selection.current, live)
     }
@@ -139,7 +130,6 @@ LibraryTab {
             root.selection.selectOnly(result.key)
     }
 
-    /// The stream dialog, made the first time it is asked for.
     function streamDialog(): StreamDialog {
         return streamLoader.load() as StreamDialog
     }

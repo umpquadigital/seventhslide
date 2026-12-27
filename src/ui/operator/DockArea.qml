@@ -183,7 +183,6 @@ Item {
         }
     }
 
-    // Where a moved panel would land.
     Rectangle {
         visible: !!area.dropTarget
         z: 40

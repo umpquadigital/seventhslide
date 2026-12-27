@@ -16,7 +16,6 @@ Rectangle {
     color: Style.panelBg
 
     required property SessionFacade session
-    /// The show it works.
     required property ShowConsole show
     /// Whose stack tabs a dragged row can be dropped on.
     required property ControllerColumn controllerColumn
@@ -35,7 +34,6 @@ Rectangle {
         model: root.show.rundown.items
         keyRole: ServiceItemModel.ItemIdRole
         view: itemList
-        // What is folded away in a collapsed section.
         function rowHidden(row) { return itemList.folded(row) }
     }
     /// The open service; another one opens with nothing selected.
@@ -117,7 +115,6 @@ Rectangle {
         root.report(rundown.setAudioItem(rundown.itemIdFor(root.editedAudioUid), stem, fades))
     }
 
-    /// The selected entry's settings.
     function toolEntrySettings() {
         (entrySettingsLoader.load() as EntrySettingsDialog).openFor(root.selectedItemId)
     }
@@ -332,7 +329,6 @@ Rectangle {
         return null
     }
 
-    /// Whether ``payload`` is one item a stack can take.
     function stackSendable(payload) {
         return root.stackSend(payload) !== null
     }
@@ -415,8 +411,6 @@ Rectangle {
 
         Rule { color: Style.wellEdge }
 
-        // Service items, in the panel's dark well: list rhythm + drag
-        // reorder.
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true

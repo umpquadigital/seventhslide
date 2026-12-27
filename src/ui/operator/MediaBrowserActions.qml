@@ -348,7 +348,6 @@ MediaBrowserEntries {
         return freeformImportLoader.load() as FreeformImportDialog
     }
 
-    // Import a Freeform file or a service's package.
     LazyLoader {
         id: freeformImportLoader
         objectName: "FreeformImportDialog"
@@ -360,7 +359,6 @@ MediaBrowserEntries {
         }
     }
 
-    // An audio file's Edit: its name and its own fades.
     LazyLoader {
         id: audioFileLoader
         objectName: "AudioFileDialog"
@@ -379,7 +377,6 @@ MediaBrowserEntries {
         }
     }
 
-    // A web page's name, address, size and zoom (the Browser tab).
     LazyLoader {
         id: webPageLoader
         objectName: "WebPageDialog"
@@ -392,8 +389,6 @@ MediaBrowserEntries {
         }
     }
 
-    // Convert's choices; the conversions run in session.convert, and show in
-    // the bottom bar.
     LazyLoader {
         id: convertLoader
         objectName: "ConvertDialog"

@@ -6,7 +6,6 @@ import "../js/Stacks.js" as Stacks
 // Service rundown pins still win. Hidden while only one stack exists.
 AppButton {
     id: root
-    /// The show whose stacks it offers.
     required property ShowConsole show
 
     readonly property bool active: show.stacks.all.length >= 2

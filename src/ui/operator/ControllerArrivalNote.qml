@@ -12,7 +12,6 @@ Rectangle {
     id: note
 
     required property SessionFacade session
-    /// The show whose live content it speaks of.
     required property ShowConsole show
 
     readonly property var arrivals: note.show.liveArrivals

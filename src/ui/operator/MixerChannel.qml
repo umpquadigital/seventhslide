@@ -17,7 +17,6 @@ Item {
     required property real faderPosition
     required property bool muted
     required property bool listen
-    /// A change the mixer refused, for the panel to show.
     signal failed(string message)
 
     /// The scale's marks, in decibels.

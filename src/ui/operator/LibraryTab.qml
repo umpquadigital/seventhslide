@@ -19,7 +19,6 @@ FocusScope {
     readonly property ShowConsole show: tab.panel.show
     /// The Service panel, which takes what is dragged from here.
     readonly property ServicePanel serviceHost: tab.panel.serviceHost
-    /// The tab showing.
     readonly property bool current: tab.panel.activeTab === tab
     /// What is selected in the tab: its rows' presses select in it, and a
     /// press in the tab's empty space draws a marquee over it.
@@ -35,7 +34,6 @@ FocusScope {
     /// The tab strip's label.
     readonly property string title: tab.contentType.label
     property string searchPlaceholder
-    /// What the search field holds on this tab.
     property string search: ""
 
     // The toolbar buttons this tab shows. Those for creating, exporting and
@@ -100,7 +98,6 @@ FocusScope {
     function convertChosen(id) {}
     function duplicateSelected() {}
     function toggleView() {}
-    /// What the delete confirm asks.
     function deleteText() {
         return ""
     }
@@ -113,7 +110,6 @@ FocusScope {
     function dragPayload() {
         return null
     }
-    /// Add what is selected at the end of the open service.
     function addToService() {
         // Null where a search hides all that is selected.
         const payload = tab.dragPayload()

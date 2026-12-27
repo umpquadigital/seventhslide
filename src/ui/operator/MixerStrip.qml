@@ -88,7 +88,6 @@ MixerChannel {
             horizontalAlignment: Text.AlignHCenter
         }
 
-        // Fader, meter and scale, side by side.
         Item {
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: scale.x + scale.width
