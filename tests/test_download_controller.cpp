@@ -211,7 +211,7 @@ TEST_CASE("Only the look-up asked for last runs", "[app][download]")
     auto& download = *lib.facade.download();
     const auto& jobs = lib.facade.tools()->jobs();
     const std::string ytdlp(seventhslide::platform::k_tool_ytdlp);
-    const auto running = [&jobs, &ytdlp] { return jobs.running(ytdlp).has_value(); };
+    const auto running = [&jobs, &ytdlp] { return jobs.running(ytdlp); };
     // Each answer's request, and why it found nothing.
     std::vector<std::pair<qint64, QString>> answers;
     QObject::connect(&download, &DownloadController::lookupFinished, &download,

@@ -92,9 +92,9 @@ public:
     /// ``cancel`` for every job that has not reported.
     void cancel_all();
 
-    /// Every job that has not reported, queued and running, oldest first.
-    [[nodiscard]] std::vector<ToolJob> jobs() const;
-    [[nodiscard]] std::optional<ToolJob> running(std::string_view tool) const;
+    /// Job ``id``, queued or running; null once it has ended.
+    [[nodiscard]] const ToolJob* job(qint64 id) const;
+    [[nodiscard]] bool running(std::string_view tool) const;
     /// A job of ``tool`` has not reported yet: queued, running, or cancelled
     /// and still stopping.
     [[nodiscard]] bool has_jobs(std::string_view tool) const;
@@ -131,7 +131,7 @@ private:
     void on_error(Entry& entry, QProcess::ProcessError error);
     /// Mark ``entry`` ``state`` and hand it over from the event loop.
     void report(Entry& entry, ToolJobState state, std::string error = {});
-    [[nodiscard]] Entry* find(qint64 id);
+    [[nodiscard]] Entry* find(qint64 id) const;
 
     std::vector<std::unique_ptr<Entry>> entries_;
     qint64 next_id_ = 1;

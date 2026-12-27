@@ -126,7 +126,7 @@ TEST_CASE("A look-up is stopped once its link is edited or its dialog closed", "
     const std::string ytdlp(seventhslide::platform::k_tool_ytdlp);
     d.type_link("https://v.example/first");
     (void)d.look_up();
-    REQUIRE(QTest::qWaitFor([&] { return jobs.running(ytdlp).has_value(); },
+    REQUIRE(QTest::qWaitFor([&] { return jobs.running(ytdlp); },
                             seventhslide::test::k_tool_wait_ms));
 
     SECTION("edited")
