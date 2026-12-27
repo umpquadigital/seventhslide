@@ -153,7 +153,6 @@ void RemoteController::wire_facade_signals()
     const auto mark_destinations = mark(Section::Destinations);
     connect(show.destinations(), &DestinationsController::changed, this, mark_destinations);
     connect(show.destinations(), &DestinationsController::statusChanged, this, mark_destinations);
-    connect(show.destinations(), &DestinationsController::liveOnChanged, this, mark_destinations);
 }
 
 void RemoteController::apply_settings()

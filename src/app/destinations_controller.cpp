@@ -52,16 +52,9 @@ const model::OutputConfig* DestinationsController::find_output(const QString& ou
 
 void DestinationsController::set_output_host(render::OutputWindowHost* host)
 {
-    // By its handle: the host may be one going (its destroyed handler calls
-    // here).
-    disconnect(live_connection_);
     host_ = host;
-    if (host_ != nullptr) {
-        live_connection_ = connect(host_, &render::OutputWindowHost::liveChanged, this,
-                                   &DestinationsController::liveOnChanged);
-    }
     refreshDisplays();
-    emit liveOnChanged();
+    emit changed();
 }
 
 bool DestinationsController::liveOn() const

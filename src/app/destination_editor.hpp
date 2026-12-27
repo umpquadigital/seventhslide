@@ -161,7 +161,8 @@ public:
 signals:
     /// ``displays`` may list others, or say other outputs use them.
     void displaysChanged();
-    /// A destination was added, removed or changed: the table reloads.
+    /// A destination was added, removed or changed, or Live was switched: the
+    /// table reloads.
     void changed();
     /// What a running destination reports changed (receivers, a stream's
     /// connection): its row says it; the list is otherwise as it was.

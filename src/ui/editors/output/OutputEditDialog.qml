@@ -76,11 +76,13 @@ ModalWindow {
         readonly property var kindIcons: ({ song: ContentTypes.of("song").icon,
                                             bible: ContentTypes.of("bible").icon,
                                             media: "video", bg: "image" })
+        // Read here and not in ``pages``, which every change of a destination would make anew.
+        readonly property bool previewOnly: !!root.show && root.show.destinations.previewOnly
         pages: [{ id: "general", label: qsTr("General"), icon: "settings" }]
                .concat(outputEditState.themeKinds.map(function (k) {
                    return { id: k.kind, label: k.label, icon: modalBox.kindIcons[k.kind] }
                }))
-               .concat(root.show && root.show.destinations.previewOnly
+               .concat(modalBox.previewOnly
                        ? [] : [{ id: "destinations", label: qsTr("Destinations"), icon: "display" }])
         page: outputEditState.tab
         onPageActivated: function (id) {

@@ -933,7 +933,7 @@ TEST_CASE("Live off stops every destination but those that ignore it, and keeps 
     REQUIRE(host.live());
     CHECK(host.live_off_stops_any());
 
-    QSignalSpy switched(&host, &OutputWindowHost::liveChanged);
+    QSignalSpy switched(&host, &OutputWindowHost::changed);
     host.set_live(false);
     CHECK(switched.count() == 1);
     host.set_live(false);

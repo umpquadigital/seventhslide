@@ -273,7 +273,6 @@ void OutputWindowHost::set_live(bool on)
             destroy_destination(d.id);
         }
     }
-    emit liveChanged();
     emit changed();
 }
 
