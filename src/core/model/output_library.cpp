@@ -133,7 +133,6 @@ std::string update_output_settings(std::vector<OutputConfig>& outputs,
     }
     edited.name = unique_output_name(edited.name, outputs, index);
     edited.icon = normalize_output_icon(edited.icon);
-    edited.audio_fades = AudioFades::from_json(edited.audio_fades.to_json());
     outputs[index] = std::move(edited);
     return {};
 }
