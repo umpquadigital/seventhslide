@@ -133,7 +133,7 @@ QtObject {
     /// selection), poster (the selected video's poster), background_image |
     /// background_video (the slide's background).
     signal mediaFileAsked(string forWhat)
-    signal assetAsked(string slot, bool video)
+    signal assetAsked(string slot)
     signal fieldsAsked()
     signal cuesAsked()
     signal cueShown(int cueIndex)

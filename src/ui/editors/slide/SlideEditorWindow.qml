@@ -34,9 +34,8 @@ Item {
             mediaFileDialog.open()
         }
         onSlideThemeAsked: slideThemePicker.openFor(root.edit.output, "bg", "")
-        onAssetAsked: function (slot, video) {
+        onAssetAsked: function (slot) {
             assetDialog.slot = slot
-            assetDialog.video = video
             assetDialog.open()
         }
         onKeyFocusRequested: root.forceActiveFocus()
@@ -541,9 +540,7 @@ Item {
         id: assetDialog
         objectName: "slideAssetDialog"
         property string slot: "bg"
-        /// A video for the slot, else a picture.
-        property bool video: false
-        nameFilters: root.mediaFilters(assetDialog.video)
+        nameFilters: root.mediaFilters(assetDialog.slot === "bg_video")
         onAccepted: root.edit.theme.uploadAsset(assetDialog.slot, selectedFile.toString())
     }
     AppDialog {

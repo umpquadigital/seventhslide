@@ -5169,9 +5169,9 @@ TEST_CASE("The slide editor's file choosers offer what the library takes", "[ui]
         CHECK(filters("mediaFileDialog") == images);
     }
     QObject* asset = w.control("slideAssetDialog");
-    REQUIRE(asset->setProperty("video", false));
+    REQUIRE(asset->setProperty("slot", QStringLiteral("bg")));
     CHECK(filters("slideAssetDialog") == images);
-    REQUIRE(asset->setProperty("video", true));
+    REQUIRE(asset->setProperty("slot", QStringLiteral("bg_video")));
     CHECK(filters("slideAssetDialog") == videos);
 }
 
