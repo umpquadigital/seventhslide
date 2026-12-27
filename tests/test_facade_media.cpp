@@ -683,13 +683,20 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
     later.background.kind = seventhslide::freeform::SlideBackgroundKind::Image;
     later.background.image = "late.png";
     doc->decks.front().slides.push_back(later);
+    later.id = "last";
+    later.background.kind = seventhslide::freeform::SlideBackgroundKind::Video;
+    later.background.video = "backdrop.mp4";
+    doc->decks.front().slides.push_back(later);
     REQUIRE(facade.freeformLibrary()->commit_freeform_document(id, *doc).isEmpty());
     media->set_arrivals({{"images/late.png", {FileArrival::State::Waiting, 0, 0}},
+                         {"videos/backdrop.mp4", {FileArrival::State::Waiting, 0, 0}},
                          {"videos/clip.mp4", {FileArrival::State::Nowhere, 0, 0}}});
     REQUIRE(facade.library_show().live()->playFreeform(id));
-    REQUIRE(QTest::qWaitFor([&] { return facade.library_show().liveArrivals().size() == 1; }, 2000));
+    REQUIRE(QTest::qWaitFor([&] { return facade.library_show().liveArrivals().size() == 2; }, 2000));
     CHECK(facade.library_show().liveArrivals().front().toMap().value(QStringLiteral("file")).toString()
           == QStringLiteral("late.png"));
+    CHECK(facade.library_show().liveArrivals().back().toMap().value(QStringLiteral("file")).toString()
+          == QStringLiteral("backdrop.mp4"));
     REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("clip.mp4")));
     REQUIRE(QTest::qWaitFor([&] {
         const auto list = facade.library_show().liveArrivals();

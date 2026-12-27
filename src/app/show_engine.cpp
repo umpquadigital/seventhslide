@@ -9,8 +9,7 @@
 
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/audio/mixer.hpp>
-#include <seventhslide/canvas/object.hpp>
-#include <seventhslide/freeform/document.hpp>
+#include <seventhslide/freeform/media_refs.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/render/background_painter.hpp>
@@ -335,27 +334,14 @@ std::set<std::string> ShowEngine::live_media() const
             note(st.audio_mode_active() ? model::k_audio_subdir : model::k_videos_subdir,
                  st.playback().filename);
         }
-        if (!st.freeform_mode_active()) {
-            continue;
-        }
-        // The slides to come, not only the one showing.
-        for (const auto& deck : st.freeform().document.decks) {
-            for (const auto& slide : deck.slides) {
-                if (slide.background.kind == freeform::SlideBackgroundKind::Image) {
-                    note(model::k_images_subdir, slide.background.image);
-                }
-                for (const auto& object : slide.objects) {
-                    if (auto url = canvas::object_media_url(object)) {
-                        urls.insert(std::move(*url));
-                    }
-                    if (auto url = canvas::video_poster_url(object)) {
-                        urls.insert(std::move(*url));
-                    }
-                    if (auto url = canvas::fill_picture_url(object.fill)) {
-                        urls.insert(std::move(*url));
-                    }
-                }
-            }
+        if (st.freeform_mode_active()) {
+            // The slides to come, not only the one showing.
+            freeform::visit_document_media(
+                st.freeform().document, [&](const std::string& path, freeform::MediaRefKind kind) {
+                    note(kind == freeform::MediaRefKind::Picture ? model::k_images_subdir
+                                                                 : model::k_videos_subdir,
+                         path);
+                });
         }
     }
     std::set<std::string> out;
