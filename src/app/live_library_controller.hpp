@@ -177,10 +177,9 @@ private:
     /// Take a still of each source found without one this showing: from its
     /// picture when it is live, else from a preview stream (up to the
     /// limit). Close the preview streams with a still, of sources gone or
-    /// live, or of the tab hidden.
+    /// live, or of the tab hidden. Queued from a stream's own signal, as it
+    /// may close that stream.
     void take_stills();
-    /// ``take_stills`` soon, once: a preview stream has a picture.
-    void take_stills_soon();
     [[nodiscard]] QString detail_of(const model::LiveSource& source) const;
     /// NDI's preview stream is smaller than the source: once its still is
     /// taken, each is looked at in full until its first picture, one at a
@@ -241,7 +240,6 @@ private:
     std::map<std::string, bool> signal_;
     /// Each source's frame rate, as its preview stream said.
     std::map<std::string, double> rates_;
-    bool stills_due_ = false;
     LiveSourceListModel rows_;
     QString search_;
     /// Each source's detail as last told, to tell when it changes.
