@@ -240,15 +240,9 @@ ColumnLayout {
         clip: true
 
         readonly property bool imageGallery: well.view.imageMode
-        readonly property bool freeformGallery: well.view.freeformGallery
-        readonly property bool slideGallery: imageGallery || freeformGallery
-        readonly property bool videoPreview: well.view.videoMode
+        readonly property bool slideGallery: imageGallery || well.view.freeformGallery
         readonly property bool webPreview: well.view.webMode
-        readonly property bool sourcePreview: well.view.liveSourceMode
-        readonly property bool movingPreview: videoPreview || sourcePreview
-        /// Audio has no picture and no lines, and the area stays empty rather
-        /// than saying nothing is live.
-        readonly property bool audioOnly: well.mediaControls && !videoPreview
+        readonly property bool movingPreview: well.view.videoMode || well.view.liveSourceMode
         readonly property bool singleImagePreview: imageGallery && well.view.totalLines === 1
 
         // Each picture is given the show only while it is shown: hidden, it
@@ -268,21 +262,7 @@ ColumnLayout {
                 view: wellFace.movingPreview ? well.view : null
             }
         }
-        Text {
-            objectName: "liveSourceProblem"
-            anchors.centerIn: parent
-            width: parent.width - 32
-            visible: parent.sourcePreview && text.length > 0
-            text: well.view.liveSourceProblem
-            textFormat: Text.PlainText
-            color: Style.textCaption
-            font.pixelSize: Style.fontBody
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            z: 3
-        }
 
-        // Live web page, or why it is not showing.
         MediaPreviewFrame {
             objectName: "liveWebPreview"
             anchors.fill: parent
@@ -294,22 +274,18 @@ ColumnLayout {
                 view: wellFace.webPreview ? well.view : null
             }
         }
+
+        // Why a live source or a web page is not showing.
         Text {
-            objectName: "liveWebProblem"
             anchors.centerIn: parent
             width: parent.width - 32
-            visible: parent.webPreview && text.length > 0
-            text: {
-                const view = well.view
-                return view.webProblem.length ? view.webProblem
-                                              : (view.webLoading ? qsTr("Loading…") : "")
-            }
+            text: well.view.liveSourceProblem || well.view.webProblem
+                  || (well.view.webLoading ? qsTr("Loading…") : "")
             textFormat: Text.PlainText
             color: Style.textCaption
             font.pixelSize: Style.fontBody
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            z: 3
         }
 
         // Lone image. Binding currentImageFilename reloads it when the image is swapped.
@@ -444,9 +420,6 @@ ColumnLayout {
                         return lineHover.containsMouse ? Style.lineInkLitHover : Style.lineInkLit
                     return lineHover.containsMouse ? Style.lineInkHover : Style.lineInk
                 }
-                // The live lyric is DemiBold; the label is already bold.
-                readonly property int lineWeight: row.isCurrent ? Font.DemiBold
-                                                                : Font.Normal
                 color: {
                     // Live blue kept a touch darker than Style.accent so the
                     // row sits quieter against the panel chrome.
@@ -466,10 +439,9 @@ ColumnLayout {
                     spacing: 0
 
                     // Verse / section label.
-                    Rectangle {
+                    Item {
                         Layout.preferredWidth: 42
                         Layout.fillHeight: true
-                        color: "transparent"
 
                         BadgeText {
                             anchors.centerIn: parent
@@ -509,7 +481,7 @@ ColumnLayout {
                         textFormat: Text.StyledText
                         color: row.text.length ? row.lineInk : Style.textMuted
                         font.pixelSize: Style.fontTitle
-                        font.weight: row.lineWeight
+                        font.weight: row.isCurrent ? Font.DemiBold : Font.Normal
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.leftMargin: 10
@@ -554,9 +526,7 @@ ColumnLayout {
         // app's mark, faint.
         Image {
             anchors.centerIn: parent
-            visible: parent.audioOnly
-                     || (!parent.movingPreview && !parent.webPreview
-                         && !parent.slideGallery && lineList.count === 0)
+            visible: lineList.visible && lineList.count === 0
             // The mark's own proportions, 902 by 626.
             width: Math.round(Math.min(parent.width * 0.2, 124))
             height: Math.round(width * 626 / 902)
