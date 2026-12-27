@@ -83,6 +83,7 @@ public:
 
     /// What the schedule borrows of the library.
     struct Sources {
+        /// Open as long as the schedule lives.
         OpenLibrary& library;
         /// Makes an entry's Freeform document name only its own files.
         FreeformLibraryController& freeform;
@@ -158,9 +159,6 @@ signals:
     void errorOccurred(const QString& message);
 
 private:
-    /// The program as the library has it, and its entries.
-    [[nodiscard]] std::optional<model::SignageProgram> program() const;
-    [[nodiscard]] std::vector<model::SignageEntry> list_entries() const;
     /// Entry ``id`` of this program; none for no such entry here.
     [[nodiscard]] std::optional<model::SignageEntry> find_entry(std::int64_t id) const;
     /// Read the schedule again: the Runner's timings, which entries are

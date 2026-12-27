@@ -734,6 +734,14 @@ TEST_CASE_METHOD(SignagePage,
     CHECK_FALSE(stopped());
     CHECK(machines.stop(QStringLiteral("lobby")).isEmpty());
     REQUIRE(seventhslide::test::wait_until(stopped, 10000));
+    CHECK_FALSE(lobby().value(QStringLiteral("delivered")).toBool());
+    found["lobby"].status.erase("playing");
+    machines.refresh();
+    CHECK(lobby().value(QStringLiteral("delivered")).toBool());
+    // Not heard, whether it stopped is not known.
+    found.clear();
+    machines.refresh();
+    CHECK_FALSE(lobby().value(QStringLiteral("delivered")).toBool());
 
     // One whose changes are sent by themselves: its machines are sent the
     // Stop as it is deleted.

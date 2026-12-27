@@ -34,10 +34,9 @@ SchedulePlayer::SchedulePlayer(ShowEngine& engine)
     wake_->setTimerType(Qt::PreciseTimer);
     connect(wake_, &QTimer::timeout, this, &SchedulePlayer::run);
     connect(&engine.advance(), &AdvanceTimer::stepped, this, &SchedulePlayer::stepped);
-    const auto changed = &SchedulePlayer::playing_changed;
-    connect(&engine.playback(), &PlaybackController::programMediaEnded, this, changed);
-    connect(&engine.web_sources(), &WebSources::stateChanged, this, changed);
-    connect(&engine.live_sources(), &LiveSources::stateChanged, this, changed);
+    connect(&engine.playback(), &PlaybackController::programMediaEnded, this, &SchedulePlayer::run_soon);
+    connect(&engine.web_sources(), &WebSources::stateChanged, this, &SchedulePlayer::run_soon);
+    connect(&engine.live_sources(), &LiveSources::stateChanged, this, &SchedulePlayer::run_soon);
 }
 
 void SchedulePlayer::set_schedule(const model::SignageProgram& program,
@@ -58,9 +57,7 @@ void SchedulePlayer::set_schedule(const model::SignageProgram& program,
     }
     runner_.set_schedule(std::move(timings), std::move(looping));
     ready_ = std::move(ready);
-    if (playing_) {
-        run();
-    }
+    run();
 }
 
 void SchedulePlayer::set_ready(std::set<std::int64_t> ready)
@@ -69,16 +66,11 @@ void SchedulePlayer::set_ready(std::set<std::int64_t> ready)
         return;
     }
     ready_ = std::move(ready);
-    if (playing_) {
-        run_soon();
-    }
+    run_soon();
 }
 
 void SchedulePlayer::start()
 {
-    if (playing_) {
-        return;
-    }
     playing_ = true;
     run();
 }
@@ -100,13 +92,6 @@ void SchedulePlayer::stepped(const std::vector<session::StackAdvance>& steps)
     // A step is noted at once, and the plan carried out once it is done.
     if (playing_) {
         runner_.stepped(steps);
-        run_soon();
-    }
-}
-
-void SchedulePlayer::playing_changed()
-{
-    if (playing_) {
         run_soon();
     }
 }

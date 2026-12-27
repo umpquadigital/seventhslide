@@ -74,10 +74,7 @@ signals:
 private:
     /// The show's stacks took ``steps``: a turn may have ended.
     void stepped(const std::vector<session::StackAdvance>& steps);
-    /// A video or sound ended, or a page or a source began or stopped
-    /// showing: a turn may have ended, or be in trouble.
-    void playing_changed();
-    /// Carry the plan out now, and wake when it next changes.
+    /// Playing, carry the plan out now, and wake when it next changes.
     void run();
     /// ``run``, once, after what asks for it has finished.
     void run_soon();

@@ -376,8 +376,13 @@ TEST_CASE("A schedule's times are read in its program's time zone, across daylig
     // 01:30 on 29 March 2026 never happens there: the first instant after
     // the gap, 02:00 BST.
     CHECK(instant_in(london, "2026-03-29T01:30:00") == utc("2026-03-29T01:00:00Z"));
+    CHECK(instant_in(london, "2026-03-29T01:00:00") == utc("2026-03-29T01:00:00Z"));
     // 01:30 on 25 October 2026 happens twice: the first, in BST.
     CHECK(instant_in(london, "2026-10-25T01:30:00") == utc("2026-10-25T00:30:00Z"));
+    // West of UTC: a gap, and an hour that happens twice.
+    const QTimeZone new_york(QByteArrayLiteral("America/New_York"));
+    CHECK(instant_in(new_york, "2026-03-08T02:30:00") == utc("2026-03-08T07:00:00Z"));
+    CHECK(instant_in(new_york, "2026-11-01T01:30:00") == utc("2026-11-01T05:30:00Z"));
     // Now and Forever, and what is no time, are none.
     CHECK_FALSE(instant_in(london, ""));
     CHECK_FALSE(instant_in(london, "soon"));
