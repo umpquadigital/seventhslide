@@ -38,9 +38,8 @@ BackgroundCopy background_copy_of(const layout::BackgroundFill& fill, model::Tra
 
 BackgroundCopy background_copy_of(const nlohmann::json& bg_style)
 {
-    const auto fade = layout::background_fade_from_style(bg_style);
     return background_copy_of(layout::background_fill_from_style(bg_style),
-                              model::transition_from_fade(fade.enabled, fade.duration_ms));
+                              layout::background_transition_from_style(bg_style));
 }
 
 void place_copied_file(BackgroundCopy& copy, std::string filename)

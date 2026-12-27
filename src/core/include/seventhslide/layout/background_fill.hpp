@@ -56,17 +56,8 @@ struct BackgroundFill {
  */
 [[nodiscard]] BackgroundFill background_fill_from_style(const nlohmann::json& style);
 
-/// How a background theme's fill comes in: ``bg_enable_fade`` and
-/// ``bg_fade_duration``.
-struct BackgroundFade {
-    bool enabled = false;
-    int duration_ms = model::k_default_transition_ms;
-
-    [[nodiscard]] bool operator==(const BackgroundFade&) const noexcept = default;
-};
-
-/// The fade a background theme's ``style`` names, its defaults for anything
-/// it does not. The duration is truncated, as the painters read it.
-[[nodiscard]] BackgroundFade background_fade_from_style(const nlohmann::json& style);
+/// How a background theme's fill comes in: the fade its ``bg_enable_fade`` and
+/// ``bg_fade_duration`` name, or a cut.
+[[nodiscard]] model::Transition background_transition_from_style(const nlohmann::json& style);
 
 }  // namespace seventhslide::layout

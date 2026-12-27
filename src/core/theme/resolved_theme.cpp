@@ -238,11 +238,8 @@ void set_slide_breaks(nlohmann::json& style, SlideBreaks breaks, std::string_vie
 
 ThemeBackground read_theme_background(const nlohmann::json& style)
 {
-    // One reading of the fill keys and one of the fade's, the ones a Freeform
-    // slide copying a theme uses. A style that is not an object keeps the
-    // defaults.
-    const auto fade = layout::background_fade_from_style(style);
-    return {layout::background_fill_from_style(style), fade.enabled, fade.duration_ms,
+    return {layout::background_fill_from_style(style),
+            layout::background_transition_from_style(style),
             json::bool_or(style, "background_blanks", false)};
 }
 

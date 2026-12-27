@@ -91,24 +91,23 @@ TEST_CASE("background_fill_from_style defaults a blank or mistyped fill", "[layo
 // saved as Freeform) and the theme playing live read its fade the same way.
 TEST_CASE("a background theme's fade has one reading", "[layout][bg]")
 {
-    using seventhslide::layout::background_fade_from_style;
-    using seventhslide::layout::BackgroundFade;
+    using seventhslide::layout::background_transition_from_style;
+    using seventhslide::model::Transition;
+    using seventhslide::model::TransitionType;
 
-    REQUIRE(background_fade_from_style(nlohmann::json::object()) == BackgroundFade{});
-    REQUIRE(background_fade_from_style(nlohmann::json::array()) == BackgroundFade{});
+    REQUIRE(background_transition_from_style(nlohmann::json::object()) == Transition{});
+    REQUIRE(background_transition_from_style(nlohmann::json::array()) == Transition{});
 
     for (const nlohmann::json& style :
          {nlohmann::json{{"bg_enable_fade", true}, {"bg_fade_duration", 700}},
           nlohmann::json{{"bg_enable_fade", true}, {"bg_fade_duration", 699.6}},
           nlohmann::json{{"bg_enable_fade", false}, {"bg_fade_duration", "slow"}}}) {
         INFO(style.dump());
-        const auto fade = background_fade_from_style(style);
-        const auto live = seventhslide::theme::read_theme_background(style);
-        REQUIRE(live.enable_fade == fade.enabled);
-        REQUIRE(live.fade_duration == fade.duration_ms);
-        REQUIRE(seventhslide::freeform::background_copy_of(style).transition
-                == seventhslide::model::transition_from_fade(fade.enabled, fade.duration_ms));
+        const auto fade = background_transition_from_style(style);
+        REQUIRE(seventhslide::theme::read_theme_background(style).transition == fade);
+        REQUIRE(seventhslide::freeform::background_copy_of(style).transition == fade);
     }
     // Truncated, as the painters have always read a theme's numbers.
-    REQUIRE(background_fade_from_style({{"bg_fade_duration", 699.6}}).duration_ms == 699);
+    REQUIRE(background_transition_from_style({{"bg_fade_duration", 699.6}})
+            == Transition{TransitionType::Cut, 699});
 }
