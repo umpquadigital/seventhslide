@@ -27,7 +27,6 @@ public:
     MediaLibrary(MediaController& media, db::MediaKind kind, QObject* parent);
 
 protected:
-    [[nodiscard]] bool attached() const override;
     /// The folder's files, as ``MediaController::media_file_rows`` lists
     /// them.
     [[nodiscard]] FileRows file_rows(const db::SearchQuery& query) override;

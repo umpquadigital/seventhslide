@@ -99,7 +99,6 @@ public:
     /// reported as stopped.
     void attach(db::Database& db);
     void detach();
-    [[nodiscard]] bool attached() const noexcept { return media_repo_ != nullptr; }
     /// Remove the files deleted from the library while something still used
     /// them (``delete_media``) that nothing uses any more, and no folder holds.
     /// For a library just opened, when nothing is live; nothing is removed from
