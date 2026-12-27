@@ -341,46 +341,25 @@ TEST_CASE("A file moved to a new name never replaces one there", "[util][atomic_
     CHECK(move_new_file_durably(dir.path / "missing", dir.path / "x") == NewFile::Failed);
 }
 
-TEST_CASE("remove_stale_cache_temps clears what a crashed writer left", "[util][atomic_file]")
-{
-    TempDir dir;
-    const auto tier = dir.path / "160";
-    const auto own = std::to_string(QCoreApplication::applicationPid());
-    touch(tier / "a.jpg");
-    touch(tier / "a.jpg.999999999-3.tmp");      // another process's leftover
-    touch(dir.path / "1.stamp.999999999-0.tmp"); // at the top as well
-    touch(tier / ("b.jpg." + own + "-7.tmp"));  // this process, mid-write
-    touch(tier / "notes.tmp");                   // not a write_cache_file name
-    touch(tier / "c.jpg.x-1.tmp");
-
-    seventhslide::util::remove_stale_cache_temps(dir.path);
-
-    CHECK(fs::exists(tier / "a.jpg"));
-    CHECK_FALSE(fs::exists(tier / "a.jpg.999999999-3.tmp"));
-    CHECK_FALSE(fs::exists(dir.path / "1.stamp.999999999-0.tmp"));
-    CHECK(fs::exists(tier / ("b.jpg." + own + "-7.tmp")));
-    CHECK(fs::exists(tier / "notes.tmp"));
-    CHECK(fs::exists(tier / "c.jpg.x-1.tmp"));
-}
-
 TEST_CASE("remove_old_temps clears any writer's temps once they are old", "[util][atomic_file]")
 {
     TempDir dir;
     const auto place = dir.path / "log" / "church";
-    const auto own = std::to_string(QCoreApplication::applicationPid());
-    touch(place / "3.json.999999999-3.tmp", std::chrono::minutes(90));   // a crash's
-    touch(place / ("4.json." + own + "-1.tmp"), std::chrono::minutes(90)); // this pid, before
-    touch(place / "5.json.999999999-4.tmp", std::chrono::minutes(1));     // still being written
+    touch(place / "3.json.999999999-3.tmp", std::chrono::minutes(90));     // a crash's
+    touch(dir.path / "4.json.999999999-1.tmp", std::chrono::minutes(90));  // at the top as well
+    touch(place / "5.json.999999999-4.tmp", std::chrono::minutes(1));      // still being written
     touch(place / "2.json", std::chrono::minutes(90));
     touch(place / "notes.tmp", std::chrono::minutes(90));
+    touch(place / "6.json.x-1.tmp", std::chrono::minutes(90));
 
     seventhslide::util::remove_old_temps(dir.path, std::chrono::hours(1));
 
     CHECK_FALSE(fs::exists(place / "3.json.999999999-3.tmp"));
-    CHECK_FALSE(fs::exists(place / ("4.json." + own + "-1.tmp")));
+    CHECK_FALSE(fs::exists(dir.path / "4.json.999999999-1.tmp"));
     CHECK(fs::exists(place / "5.json.999999999-4.tmp"));
     CHECK(fs::exists(place / "2.json"));
     CHECK(fs::exists(place / "notes.tmp"));
+    CHECK(fs::exists(place / "6.json.x-1.tmp"));
 }
 
 TEST_CASE("remove_old_temps can sweep one folder and none under it", "[util][atomic_file]")

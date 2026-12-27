@@ -3,7 +3,6 @@
 #include "seventhslide/util/strings.hpp"
 
 #include <chrono>
-#include <cstdint>
 #include <exception>
 #include <optional>
 #include <random>
@@ -107,11 +106,6 @@ using detail::patiently;
         return DeleteFileW(path.c_str()) != 0 || GetLastError() == ERROR_FILE_NOT_FOUND
                || GetLastError() == ERROR_PATH_NOT_FOUND;
     });
-}
-
-[[nodiscard]] unsigned long process_id()
-{
-    return GetCurrentProcessId();
 }
 
 #else
@@ -274,11 +268,6 @@ using detail::patiently;
     return ec ? NewFile::Failed : NewFile::Written;
 }
 
-[[nodiscard]] unsigned long process_id()
-{
-    return static_cast<unsigned long>(::getpid());
-}
-
 [[nodiscard]] bool remove_regular_file(const std::filesystem::path& path)
 {
     // An open file goes as any other: what has it open keeps reading it.
@@ -289,21 +278,18 @@ using detail::patiently;
 
 #endif
 
-/// A temp name beside ``path``: ``<path>.<pid>-<random number>.tmp``. The
-/// process id is what the sweeps read; the number is drawn from the system's
-/// random source, so nothing can know a name before it is made. Nullopt when
-/// the system has no random source to draw from.
+/// A temp name beside ``path``: ``<path>.<number>-<number>.tmp``, the numbers
+/// drawn from the system's random source, so nothing can know a name before it
+/// is made. Nullopt when the system has no random source to draw from.
 [[nodiscard]] std::optional<std::filesystem::path> temp_name_beside(const std::filesystem::path& path)
 {
-    std::uint64_t number = 0;
+    auto temp_path = path;
     try {
         static thread_local std::random_device random;
-        number = (std::uint64_t{random()} << 32) | std::uint64_t{random()};
+        temp_path += "." + std::to_string(random()) + "-" + std::to_string(random()) + ".tmp";
     } catch (const std::exception&) {
         return std::nullopt;
     }
-    auto temp_path = path;
-    temp_path += "." + std::to_string(process_id()) + "-" + std::to_string(number) + ".tmp";
     return temp_path;
 }
 
@@ -367,60 +353,22 @@ using detail::patiently;
     return placed;
 }
 
-/// The process id in a ``temp_name_beside`` name (``<name>.<pid>-<n>.tmp``),
-/// or nullopt for any other name.
-[[nodiscard]] std::optional<std::string> temp_writer(std::string_view name)
+/// Whether ``name`` is one ``temp_name_beside`` gives.
+[[nodiscard]] bool is_temp_name(std::string_view name)
 {
     constexpr std::string_view suffix = ".tmp";
     if (!name.ends_with(suffix)) {
-        return std::nullopt;
+        return false;
     }
     name.remove_suffix(suffix.size());
     const auto dot = name.rfind('.');
     if (dot == std::string_view::npos || dot == 0) {
-        return std::nullopt;
+        return false;
     }
     const auto tag = name.substr(dot + 1);
     const auto dash = tag.find('-');
-    if (dash == std::string_view::npos || !all_digits(tag.substr(0, dash))
-        || !all_digits(tag.substr(dash + 1))) {
-        return std::nullopt;
-    }
-    return std::string(tag.substr(0, dash));
-}
-
-/// Remove the temp files ``temp_name_beside`` names in ``dir`` (and in the
-/// folders under it, for ``Sweep::Tree``) that ``stale`` (given the writer's
-/// process id and the file) says no write still owns.
-template <typename Stale>
-void remove_temps(const std::filesystem::path& dir, Sweep where, Stale stale)
-{
-    namespace fs = std::filesystem;
-    std::error_code ec;
-    if (dir.empty() || !fs::is_directory(dir, ec)) {
-        return;
-    }
-    std::vector<fs::path> found;
-    const auto look = [&](const fs::directory_entry& entry) {
-        const auto writer = temp_writer(entry.path().filename().string());
-        std::error_code type_ec;
-        if (writer && entry.is_regular_file(type_ec) && stale(*writer, entry)) {
-            found.push_back(entry.path());
-        }
-    };
-    if (where == Sweep::Tree) {
-        for (auto it = fs::recursive_directory_iterator(dir, ec); !ec && it != fs::end(it);
-             it.increment(ec)) {
-            look(*it);
-        }
-    } else {
-        for (auto it = fs::directory_iterator(dir, ec); !ec && it != fs::end(it); it.increment(ec)) {
-            look(*it);
-        }
-    }
-    for (const auto& path : found) {
-        fs::remove(path, ec);
-    }
+    return dash != std::string_view::npos && all_digits(tag.substr(0, dash))
+           && all_digits(tag.substr(dash + 1));
 }
 
 }  // namespace
@@ -491,23 +439,38 @@ NewFile detail::place_new_file(const std::filesystem::path& from,
     return placed;
 }
 
-void remove_stale_cache_temps(const std::filesystem::path& dir)
-{
-    const auto own = std::to_string(process_id());
-    remove_temps(dir, Sweep::Tree,
-                 [&](const std::string& writer, const std::filesystem::directory_entry&) {
-                     return writer != own;
-                 });
-}
-
 void remove_old_temps(const std::filesystem::path& dir, std::chrono::seconds age, Sweep where)
 {
-    const auto before = std::filesystem::file_time_type::clock::now() - age;
-    remove_temps(dir, where, [&](const std::string&, const std::filesystem::directory_entry& entry) {
-        std::error_code ec;
-        const auto written = entry.last_write_time(ec);
-        return !ec && written < before;
-    });
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (dir.empty() || !fs::is_directory(dir, ec)) {
+        return;
+    }
+    const auto before = fs::file_time_type::clock::now() - age;
+    std::vector<fs::path> found;
+    const auto look = [&](const fs::directory_entry& entry) {
+        std::error_code entry_ec;
+        if (!is_temp_name(entry.path().filename().string()) || !entry.is_regular_file(entry_ec)) {
+            return;
+        }
+        const auto written = entry.last_write_time(entry_ec);
+        if (!entry_ec && written < before) {
+            found.push_back(entry.path());
+        }
+    };
+    if (where == Sweep::Tree) {
+        for (auto it = fs::recursive_directory_iterator(dir, ec); !ec && it != fs::end(it);
+             it.increment(ec)) {
+            look(*it);
+        }
+    } else {
+        for (auto it = fs::directory_iterator(dir, ec); !ec && it != fs::end(it); it.increment(ec)) {
+            look(*it);
+        }
+    }
+    for (const auto& path : found) {
+        fs::remove(path, ec);
+    }
 }
 
 NewFile move_new_file_durably(const std::filesystem::path& from, const std::filesystem::path& to)

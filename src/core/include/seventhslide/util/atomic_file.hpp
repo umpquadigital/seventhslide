@@ -15,8 +15,8 @@ namespace seventhslide::util {
 enum class FileAccess { Default, OwnerOnly };
 
 /// Write ``contents`` to a temp file of this call's own beside ``path``
-/// (``<path>.<pid>-<random number>.tmp``, made new: a file or a link already
-/// at that name is never opened), flush it to the disk, and rename it over
+/// (``<path>.<number>-<number>.tmp``, made new: a file or a link already at
+/// that name is never opened), flush it to the disk, and rename it over
 /// ``path``. Several writers of one ``path`` at once, in this process or
 /// others, each write their own temp file; the last rename wins. False when a
 /// step fails (making the file ``access`` included); ``path`` then keeps its
@@ -103,11 +103,6 @@ void remove_quietly(const std::filesystem::path& path);
 /// writer's replace too; it is tried again for about a second.)
 [[nodiscard]] bool write_cache_file(const std::filesystem::path& path,
                                     std::string_view contents);
-
-/// Remove the temp files ``write_cache_file`` left anywhere under ``dir``
-/// when a crash stopped it between the write and the rename. Those this
-/// process is still writing are left alone.
-void remove_stale_cache_temps(const std::filesystem::path& dir);
 
 /// Where a sweep for temp files looks: ``dir`` and every folder under it, or
 /// ``dir`` alone.
