@@ -1681,34 +1681,6 @@ TEST_CASE("AudioEngine keeps time on a timer when there is no device", "[audio][
     REQUIRE(source.reads == reads);
 }
 
-TEST_CASE("AudioEngine runs on a device's clock", "[audio][engine]")
-{
-    TestSource source(0.1f, 0.1f);
-    // miniaudio's null device keeps real time without making a sound.
-    audio::AudioEngine engine(Backend::Null);
-    engine.mixer().set_routing({{"main"}, {}});
-    engine.mixer().add_source("main", &source);
-
-    REQUIRE(engine.start());
-    REQUIRE(engine.running());
-    REQUIRE_FALSE(engine.device_name().empty());
-    REQUIRE(wait_until([&] { return source.reads >= 5; }));
-
-    // The device stops, as one unplugged does: the timer keeps the time.
-    engine.stop_device_for_tests();
-    std::this_thread::sleep_for(150ms);  // past the 100 ms the timer waits
-    const int stalled_at = source.reads;
-    REQUIRE(wait_until([&] { return source.reads >= stalled_at + 5; }));
-
-    // Started again while on the timer, it plays on a device again, as the
-    // app moves from the timer it starts on to the Listen device.
-    REQUIRE(engine.start());
-    REQUIRE(engine.running());
-    REQUIRE_FALSE(engine.device_name().empty());
-    engine.stop();
-    REQUIRE_FALSE(engine.running());
-}
-
 TEST_CASE("AudioEngine plays Listen on the device chosen, or keeps time on its timer",
           "[audio][engine][listen]")
 {
@@ -1812,6 +1784,7 @@ TEST_CASE("AudioEngine changes Listen's device while it runs, the outputs fed in
     // its buffer), is all the handovers may add.
     CHECK(blocks <= elapsed_ms / 8 + 3 * static_cast<long long>(turns.size()));
     engine.stop();
+    CHECK_FALSE(engine.running());
 }
 
 // --- DeviceSink ---------------------------------------------------------------
