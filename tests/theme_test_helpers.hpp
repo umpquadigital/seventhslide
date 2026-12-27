@@ -112,11 +112,10 @@ inline freeform::Object chrome_box(freeform::ObjectType type,
 inline theme::Element clock_element(std::string id,
                                     double x = 10,
                                     double y = 10,
-                                    int z = 30,
-                                    int font_size = 48)
+                                    int z = 30)
 {
     theme::Element el;
-    el.object = chrome_box(freeform::ObjectType::Clock, x, y, font_size, 3.2);
+    el.object = chrome_box(freeform::ObjectType::Clock, x, y, 48, 3.2);
     el.object.id = std::move(id);
     el.object.z = z;
     el.object.font_family = "Helvetica";
