@@ -20,7 +20,7 @@ LIMIT = 800
 
 # path -> lines: the files longer than LIMIT.
 ALLOWED = {
-    "src/ui/editors/song/SongEditState.qml": 841,
+    "src/ui/editors/song/SongEditState.qml": 822,
 }
 
 

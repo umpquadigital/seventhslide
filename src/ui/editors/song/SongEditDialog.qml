@@ -181,7 +181,7 @@ ModalWindow {
         inheritChoices: songEditState.themeInheritChoices
         previousMap: songEditState.previousThemeMap
         editable: songEditState.selectedThemeCode.length > 0
-        onEdited: songEditState.flushSelectedChipMap()
+        onEdited: songEditState.playOrder.keepThemeMap(mapEditor.themeMap)
     }
 
     // Asked before the chords are written out as they are played.

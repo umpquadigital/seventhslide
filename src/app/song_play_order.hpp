@@ -90,13 +90,8 @@ public:
     /// its first theme change's open. The theme changes keep showing while it
     /// has one.
     Q_INVOKABLE void load(const QString& order, const QVariantMap& maps);
-    /// The open theme change's map is ``map`` (its editor's).
+    /// The open theme change's map is ``map`` (its editor's). One must be open.
     Q_INVOKABLE void keepThemeMap(const QVariantMap& map);
-    /// ``maps`` with theme change ``code``'s as ``map``; ``maps`` as they are
-    /// when ``code`` is no theme change.
-    Q_INVOKABLE [[nodiscard]] static QVariantMap mapsWith(const QVariantMap& maps,
-                                                          const QString& code,
-                                                          const QVariantMap& map);
     /// The open theme change's map; {} for none.
     Q_INVOKABLE [[nodiscard]] QVariantMap themeMap() const;
 
