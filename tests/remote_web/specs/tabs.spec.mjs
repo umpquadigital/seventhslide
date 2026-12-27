@@ -33,7 +33,7 @@ test('Audio lists its folders and files, and a double-click plays one', async ({
   ]);
   // No picture and no words: the app's mark, and the transport.
   await expect(remote.liveMark).toBeVisible();
-  await expect(remote.videoControls).toBeVisible();
+  await expect(remote.videoPlay).toBeVisible();
 
   await remote.apart();
   await remote.libraryRow('Preludes').dblclick();
@@ -49,8 +49,7 @@ test('Browser lists the pages, and one plays with Previous and Reload', async ({
   await remote.libraryRow('Countdown').dblclick();
   await observer.waitFor((s) => s.program.content === 'web', 'the page live');
   expect(remote.commands('webPage.play')).toHaveLength(1);
-  await expect(remote.webControls).toBeVisible();
-  await expect(remote.slideControls).toBeHidden();
+  await expect(remote.transportButtons).toHaveText(['Previous', 'Blank', 'Freeze', 'Reload']);
   await expect(remote.webAddress).toHaveText('https://example.com/countdown');
   // No page before this one yet.
   await expect(remote.webBack).toBeDisabled();

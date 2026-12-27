@@ -17,21 +17,6 @@ let seekHeld = false;
 /* What is live: the Program's well. */
 const program = makeWell($('u_lines'), 'program');
 
-/* Shift+B / Shift+F: this device's stack, on every output. Whether anything
-   is live on it is the server's to say (it refuses, and says why, when
-   nothing is): the page hears of a take a moment after its words, even on a
-   stack that held nothing before, and a key pressed just after one is meant
-   for what was taken. */
-function toggleStackBlank() {
-  const stack = focusedStackId();
-  if (stack) send('stack.blank', { stack });
-}
-
-function toggleStackFreeze() {
-  const stack = focusedStackId();
-  if (stack) send('stack.freeze', { stack });
-}
-
 /* A snapshot redraws everything: place the views again, without animating. */
 export function resetFollow() {
   program.resetFollow();
@@ -43,29 +28,23 @@ export function renderLive() {
   $('mobileNavTitle').textContent = title || 'Controller';
 
   const { blank, frozen } = state.show;
-  for (const id of BLANK_BUTTONS) $(id).classList.toggle('is-blank', blank);
-  for (const id of FREEZE_BUTTONS) $(id).classList.toggle('is-freeze', frozen);
+  $('btnBlank').classList.toggle('is-blank', blank);
+  $('btnFreeze').classList.toggle('is-freeze', frozen);
 
   renderStackTabs();
   renderVideoBar();
 
-  // Video and audio share the transport; only video has a picture. A web
-  // page has its own: the page before, and Reload.
-  const transport = !!playback;
-  const web = !transport && !!page;
-  $('slideControls').hidden = transport || web;
-  $('videoControls').hidden = !transport;
-  $('webControls').hidden = !web;
+  const media = !!playback;
+  const web = !media && !!page;
+  $('btnPrev').hidden = $('btnNext').hidden = media || web;
+  $('btnVideoPlay').hidden = $('btnVideoRestart').hidden = !media;
+  $('btnWebBack').hidden = $('btnWebReload').hidden = !web;
   $('btnWebBack').disabled = !page?.canGoBack;
   setPlayButton($('btnVideoPlay'), !!playback?.playing);
 
   program.render();
   renderPreview();
 }
-
-// Each transport row's Blank and Freeze.
-const BLANK_BUTTONS = ['btnBlank', 'btnBlankVideo', 'btnBlankWeb'];
-const FREEZE_BUTTONS = ['btnFreeze', 'btnFreezeVideo', 'btnFreezeWeb'];
 
 function renderVideoBar() {
   const { playback } = state.program;
@@ -112,27 +91,30 @@ function step(dir) {
 
 /* The controller's keys: next and previous (what is live), Blank and Freeze
    as on the console (B / F every output, Shift with them this device's
-   stack, Shift+Esc lifts them all), and T, the take. */
+   stack, Shift+Esc lifts them all), and T, the take. Whether anything is
+   live on the stack is the server's to say: the page hears of a take a moment
+   later, and a key pressed just after one is meant for what was taken. */
 export function controllerKeydown(e) {
   // A browser's own shortcut.
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (previewKeydown(e)) return;
   const key = e.key.toLowerCase();
+  const stack = focusedStackId();
   if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') {
     e.preventDefault();
     // A web page has no next.
-    if ($('webControls').hidden) $('btnNext').click();
+    if ($('btnWebBack').hidden) $('btnNext').click();
   } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') {
     e.preventDefault();
     // A web page's Previous is the page before it.
-    if (!$('webControls').hidden) $('btnWebBack').click();
+    if (!$('btnWebBack').hidden) $('btnWebBack').click();
     else $('btnPrev').click();
   } else if (key === 'b') {
-    if (e.shiftKey) toggleStackBlank();
-    else send('show.blank');
+    if (!e.shiftKey) send('show.blank');
+    else if (stack) send('stack.blank', { stack });
   } else if (key === 'f') {
-    if (e.shiftKey) toggleStackFreeze();
-    else send('show.freeze');
+    if (!e.shiftKey) send('show.freeze');
+    else if (stack) send('stack.freeze', { stack });
   } else if (e.key === 'Escape' && e.shiftKey) {
     send('show.clearBlankFreeze');
   }
@@ -141,8 +123,8 @@ export function controllerKeydown(e) {
 export function wireController() {
   $('btnNext').onclick = () => step(+1);
   $('btnPrev').onclick = () => step(-1);
-  for (const id of BLANK_BUTTONS) $(id).onclick = () => send('show.blank');
-  for (const id of FREEZE_BUTTONS) $(id).onclick = () => send('show.freeze');
+  $('btnBlank').onclick = () => send('show.blank');
+  $('btnFreeze').onclick = () => send('show.freeze');
   $('btnWebBack').onclick = () => send('webPage.back');
   $('btnWebReload').onclick = () => send('webPage.reload');
   $('btnVideoPlay').onclick = () =>

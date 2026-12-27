@@ -83,16 +83,13 @@ export class RemotePage {
     this.prev = page.locator('#btnPrev');
     this.blank = page.locator('#btnBlank');
     this.freeze = page.locator('#btnFreeze');
-    this.slideControls = page.locator('#slideControls');
-    this.videoControls = page.locator('#videoControls');
+    this.transportButtons = page.locator('[aria-label="Program"] .transport .btn:visible');
     this.videoBar = page.locator('#videoBar');
     this.videoPlay = page.locator('#btnVideoPlay');
     this.videoRestart = page.locator('#btnVideoRestart');
-    this.videoBlank = page.locator('#btnBlankVideo');
     this.videoSeek = page.locator('#videoSeek');
     this.videoPosition = page.locator('#videoPos');
     this.videoDuration = page.locator('#videoDur');
-    this.webControls = page.locator('#webControls');
     this.webBack = page.locator('#btnWebBack');
     this.webReload = page.locator('#btnWebReload');
     this.webAddress = this.live.locator('.web-address');

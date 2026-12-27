@@ -48,9 +48,6 @@
 
     <div class="main-container">
       <div class="col-left" id="colLeft">
-        <!-- The rundown of the service the console has open, under its title
-             bar and no toolbar: the remote plays it; choosing and editing a
-             service stay on the console. -->
         <div class="left-panel-top">
           <div class="dock-title" id="svcHeader">Service</div>
           <div class="panel-body">
@@ -212,8 +209,14 @@
               <input id="videoSeek" class="seek" type="range" min="0" max="1000" value="0" aria-label="Seek">
               <span id="videoDur" class="clock">0:00</span>
             </div>
-            <div class="transport" id="slideControls">
+            <!-- What is live decides the first and the last button: the slides',
+                 a video's or audio's, or a web page's. -->
+            <div class="transport">
               <button type="button" class="btn btn-command btn-primary" id="btnPrev">
+                <svg class="ic"><use href="#ic-chevronLeft"></use></svg><span>Previous</span>
+              </button>
+              <button type="button" class="btn btn-command btn-primary" id="btnVideoPlay" hidden></button>
+              <button type="button" class="btn btn-command btn-primary" id="btnWebBack" hidden>
                 <svg class="ic"><use href="#ic-chevronLeft"></use></svg><span>Previous</span>
               </button>
               <button type="button" class="btn btn-command" id="btnBlank"><span>Blank</span></button>
@@ -221,24 +224,10 @@
               <button type="button" class="btn btn-command btn-primary" id="btnNext">
                 <span>Next</span><svg class="ic"><use href="#ic-chevronRight"></use></svg>
               </button>
-            </div>
-            <div class="transport" id="videoControls" hidden>
-              <button type="button" class="btn btn-command btn-primary" id="btnVideoPlay"></button>
-              <button type="button" class="btn btn-command" id="btnBlankVideo"><span>Blank</span></button>
-              <button type="button" class="btn btn-command" id="btnFreezeVideo"><span>Freeze</span></button>
-              <button type="button" class="btn btn-command btn-primary" id="btnVideoRestart">
+              <button type="button" class="btn btn-command btn-primary" id="btnVideoRestart" hidden>
                 <svg class="ic"><use href="#ic-reset"></use></svg><span>Restart</span>
               </button>
-            </div>
-            <!-- A web page live: the page before (after a link) and Reload where
-                 the slides' Previous and Next are. -->
-            <div class="transport" id="webControls" hidden>
-              <button type="button" class="btn btn-command btn-primary" id="btnWebBack">
-                <svg class="ic"><use href="#ic-chevronLeft"></use></svg><span>Previous</span>
-              </button>
-              <button type="button" class="btn btn-command" id="btnBlankWeb"><span>Blank</span></button>
-              <button type="button" class="btn btn-command" id="btnFreezeWeb"><span>Freeze</span></button>
-              <button type="button" class="btn btn-command btn-primary" id="btnWebReload">
+              <button type="button" class="btn btn-command btn-primary" id="btnWebReload" hidden>
                 <svg class="ic"><use href="#ic-reload"></use></svg><span>Reload</span>
               </button>
             </div>
