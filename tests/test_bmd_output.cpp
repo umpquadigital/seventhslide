@@ -33,7 +33,7 @@ TEST_CASE("a Blackmagic sink with no device fails cleanly", "[render][bmd]")
 
     // A device id that is not attached. Whichever of the two failures applies,
     // the operator gets the message that names their actual problem.
-    REQUIRE_FALSE(sink.start(QStringLiteral("no-such-device"), QSize(1919, 1079)));
+    REQUIRE_FALSE(sink.start(QStringLiteral("no-such-device"), QSize(3841, 2161)));
     REQUIRE_FALSE(sink.is_live());
     if (bmd_runtime_available()) {
         REQUIRE(sink.last_error() == bmd_no_device_message());
@@ -44,7 +44,7 @@ TEST_CASE("a Blackmagic sink with no device fails cleanly", "[render][bmd]")
     // No card, so no mode and no keyer, and the canvas size made even.
     CHECK(sink.active_mode().key.isEmpty());
     CHECK_FALSE(sink.keying_active());
-    CHECK(sink.output_size() == QSize(1918, 1078));
+    CHECK(sink.output_size() == QSize(3840, 2160));
 }
 
 TEST_CASE("A Blackmagic card keeps two frames of sound, at least 40 ms", "[render][bmd][audio]")

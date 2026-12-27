@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "ndi_test_receiver.hpp"
+#include "scene_frame_helpers.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
@@ -12,16 +13,15 @@
 #include <seventhslide/render/ndi_receive.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
-#include <algorithm>
 #include <atomic>
 #include <cmath>
-#include <cstddef>
 #include <string>
 #include <vector>
 
 using seventhslide::render::NdiFinder;
 using seventhslide::render::NdiReceiver;
 using seventhslide::render::NdiSink;
+using seventhslide::test::peak;
 using seventhslide::test::wait_until;
 
 TEST_CASE("NDI from this machine is found and received, picture and sound",
@@ -38,12 +38,8 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
     NdiSink sink;
     sink.set_audio(&engine.mixer(), "out", true);
     REQUIRE(sink.start(QStringLiteral("SeventhSlide ReceiveTest"), QSize(320, 180)));
-    seventhslide::scene::SceneFrame red;
-    red.canvas_width = 320;
-    red.canvas_height = 180;
-    red.background.type = seventhslide::layout::BackgroundType::Color;
-    red.background.color = "#ff0000";
-    sink.present(seventhslide::scene::share_frame(red));
+    sink.present(seventhslide::scene::share_frame(seventhslide::test::plain_frame(
+        seventhslide::scene::SceneMode::Song, 320, 180, "#ff0000")));
 
     // Found by name.
     NdiFinder finder;
@@ -85,21 +81,15 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
 
     // And its sound, each side at its level.
     std::vector<float> block(audio::k_block_frames * audio::k_channels);
-    float left = 0.0f;
-    float right = 0.0f;
     REQUIRE(wait_until(
         [&] {
             receiver.sound().read(block.data(), audio::k_block_frames);
-            left = right = 0.0f;
-            for (std::size_t i = 0; i < block.size(); i += 2) {
-                left = std::max(left, std::abs(block[i]));
-                right = std::max(right, std::abs(block[i + 1]));
-            }
-            return left > 0.45f;
+            return peak(block, 0) > 0.45f;
         },
         10000));
+    const float left = peak(block, 0);
     CHECK(left < 0.55f);
-    CHECK(std::abs(right - left / 2.0f) < 0.02f);
+    CHECK(std::abs(peak(block, 1) - left / 2.0f) < 0.02f);
 }
 
 TEST_CASE("NDI receiving without a runtime that receives finds nothing", "[render][ndi]")
