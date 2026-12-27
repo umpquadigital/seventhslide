@@ -218,17 +218,14 @@ MediaBrowserEntries {
     /// Open the selected Freeform item in its editor, or a web page in its
     /// dialog; rename anything else.
     function editSelected() {
-        if (root.isItemLibrary && root.selectedFolderId < 0 && root.selectedItemId >= 0)
-            root.editItem(root.selectedItemId)
-        else
-            root.promptRename()
-    }
-
-    function editItem(id) {
-        if (root.isFreeform)
-            root.session.slideEdit.openFreeform(id)
+        if (root.selectedFolderId >= 0)
+            root.promptRenameFolder()
+        else if (root.isFreeform)
+            root.session.slideEdit.openFreeform(root.selectedItemId)
         else if (root.isWeb)
-            root.webPageDialog().openFor(root.session.webLibrary.page(id))
+            root.webPageDialog().openFor(root.session.webLibrary.page(root.selectedItemId))
+        else
+            root.promptRenameFile()
     }
 
     /// Duplicate the selected items of the item library (Freeform, web
@@ -304,15 +301,6 @@ MediaBrowserEntries {
             return
         root.reportActionError(qsTr("Could not save the fades"),
                                root.session.media.setAudioFileFades(filename, fades))
-    }
-
-    /// Ask for a new name for the one entry selected: a folder, or a media
-    /// file.
-    function promptRename() {
-        if (root.selectedFolderId >= 0)
-            root.promptRenameFolder()
-        else
-            root.promptRenameFile()
     }
 
     /// Show ``err`` (an entry point's returned message) under ``title``; true

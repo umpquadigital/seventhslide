@@ -92,10 +92,6 @@ LibraryTab {
         root.selectedParent = true
     }
 
-    function selectFile(fn, multi) {
-        root.pick(root.entryKey("file", -1, fn), multi)
-    }
-
     function selectItem(id, multi) {
         root.pick(root.entryKey("file", id, ""), multi)
     }

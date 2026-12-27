@@ -428,8 +428,8 @@ TEST_CASE("A media row dragged to another place in its scrolled list moves there
     SECTION("the row dragged and one out of sight above") {
         above = in_view - 3;
         QObject* browser = browser_of(panel, "isImage");
-        call(browser, "selectFile", row_text(*model, above, "filename"), false);
-        call(browser, "selectFile", moved, true);
+        call(browser, "pick", QStringLiteral("file:") + row_text(*model, above, "filename"), false);
+        call(browser, "pick", QStringLiteral("file:") + moved, true);
     }
     const QString lifted = above >= 0 ? row_text(*model, above, "filename") : QString();
 

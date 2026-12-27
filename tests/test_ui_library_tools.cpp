@@ -1017,7 +1017,7 @@ TEST_CASE("Edit on an image renames its title, and Import asks for the tab's own
     QObject* browser = active_tab(panel);
 
     // The prompt holds the title without its extension, which it keeps.
-    call(browser, "selectFile", QStringLiteral("b.png"), false);
+    call(browser, "pick", QStringLiteral("file:b.png"), false);
     REQUIRE(panel->property("canEdit").toBool());
     call(browser, "editSelected");
     QObject* prompt = opened(browser, "AppPromptDialog");
@@ -1081,7 +1081,7 @@ TEST_CASE("A delete or a rename is of what it was asked about, whatever is picke
     if (folder) {
         call(browser, "selectFolder", old, false);
     } else {
-        call(browser, "selectFile", QStringLiteral("b.png"), false);
+        call(browser, "pick", QStringLiteral("file:b.png"), false);
     }
     SECTION("deleted")
     {

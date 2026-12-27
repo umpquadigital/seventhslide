@@ -181,7 +181,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
             call(browser, "clearDrag");
             return ids;
         };
-        call(browser, "selectFile", QStringLiteral("b.png"), false);
+        call(browser, "pick", QStringLiteral("file:b.png"), false);
         CHECK(dragged_ids().isEmpty());
 
         // Inside a folder the file is a folder item, and its row carries that id.
@@ -201,8 +201,8 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         entry = call(browser, "browserEntry", 1).toMap();
         CHECK(entry.value(QStringLiteral("kind")).toString() == QStringLiteral("file"));
         CHECK(entry.value(QStringLiteral("entryId")).toLongLong() == item);
-        call(browser, "selectFile", QStringLiteral("b.png"), false);
-        call(browser, "selectFile", QStringLiteral("c.png"), true);
+        call(browser, "pick", QStringLiteral("file:b.png"), false);
+        call(browser, "pick", QStringLiteral("file:c.png"), true);
         const QVariantList ids = dragged_ids();
         REQUIRE(ids.size() == 1);
         CHECK(ids.front().toLongLong() == item);
@@ -1510,8 +1510,8 @@ TEST_CASE("The Library's Edit on an audio file sets its name and its own fades",
     ui.open_library_tab(5);
     QObject* browser = browser_of(ui.window(), "isAudio");
     REQUIRE(wait_until([&] { return browser->property("visible").toBool(); }, 5000));
-    call(browser, "selectFile", QString::fromStdString(filename), false);
-    call(browser, "promptRename");
+    call(browser, "pick", QString::fromStdString("file:" + filename), false);
+    call(browser, "editSelected");
     // Made the first time it is asked for, by the audio browser alone.
     QObject* dialog = need_qml_object(ui.window(), "AudioFileDialog");
     REQUIRE(wait_until(
