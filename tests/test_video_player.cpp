@@ -266,6 +266,7 @@ Run time_player_calls()
 // The window's thread asks the player on every tick and paints every output:
 // a call that waits for mpv freezes them all. mpv's core is busy
 // as a file opens, after a seek, and as a looping clip goes round.
+// The linux-asan test preset leaves this test out by its name (CMakePresets.json).
 TEST_CASE("No player call waits on mpv while a video starts, seeks or loops", "[media][mpv]")
 {
     // A call can be slow with no wait of the player's: off Linux one set
