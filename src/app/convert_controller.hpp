@@ -167,7 +167,7 @@ private:
     void on_written(qint64 conversion_id, const ToolJob& job);
     /// ``conversion_id`` is over: take it out, report the ``filename`` it
     /// made, or else ``error``, into its request, and report the request
-    /// when it was the last.
+    /// when it was the last. Nothing else takes a conversion off the list.
     void finish(qint64 conversion_id, const QString& error,
                 const std::optional<std::string>& filename = std::nullopt);
     [[nodiscard]] std::filesystem::path source_path(db::MediaKind kind,

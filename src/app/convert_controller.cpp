@@ -289,9 +289,7 @@ qint64 ConvertController::convertMedia(MediaKindQml::Kind kind,
         conversion->filename = util::leaf_filename(source.toStdString());
         conversion->source_title = media_.title_of(*mk, conversion->filename);
         conversion->choice = *parsed;
-        if (folderId > 0) {
-            conversion->folder_id = folderId;
-        }
+        conversion->folder_id = optional_id(folderId);
         conversion->replace = replaceOriginal;
         conversion->media_root = library_.media_root();
         conversion->title = conversion->source_title;
@@ -316,9 +314,6 @@ void ConvertController::start_probe(Conversion& conversion, const std::filesyste
 void ConvertController::on_probed(qint64 conversion_id, const ToolJob& job)
 {
     Conversion* conversion = conversions_.find(conversion_id);
-    if (conversion == nullptr) {
-        return;
-    }
     if (job.state == ToolJobState::Cancelled) {
         finish(conversion_id, tr("Stopped"));
         return;
@@ -398,9 +393,6 @@ QString ConvertController::take_encoders(const std::filesystem::path& ffmpeg, co
 void ConvertController::write(qint64 conversion_id)
 {
     Conversion* conversion = conversions_.find(conversion_id);
-    if (conversion == nullptr) {
-        return;
-    }
     if (library_.media_root() != conversion->media_root) {
         finish(conversion_id, tr("Another library was opened before it finished"));
         return;
@@ -481,9 +473,6 @@ void ConvertController::write(qint64 conversion_id)
 void ConvertController::on_written(qint64 conversion_id, const ToolJob& job)
 {
     Conversion* conversion = conversions_.find(conversion_id);
-    if (conversion == nullptr) {
-        return;
-    }
     if (job.state == ToolJobState::Cancelled) {
         finish(conversion_id, tr("Stopped"));
         return;
@@ -512,10 +501,7 @@ void ConvertController::finish(qint64 conversion_id,
                                const QString& error,
                                const std::optional<std::string>& filename)
 {
-    std::unique_ptr<Conversion> done = conversions_.take(conversion_id);
-    if (!done) {
-        return;
-    }
+    const std::unique_ptr<Conversion> done = conversions_.take(conversion_id);
     util::remove_quietly(done->staged);
     const auto request = std::ranges::find(requests_, done->request_id, &Request::id);
     if (request != requests_.end()) {

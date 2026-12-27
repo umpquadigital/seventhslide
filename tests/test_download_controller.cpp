@@ -125,7 +125,6 @@ TEST_CASE("A link is looked up for its title and the heights it comes in", "[app
     CHECK(info.value(QStringLiteral("uploader")).toString() == QStringLiteral("Grace Church"));
     CHECK(info.value(QStringLiteral("duration")).toDouble() == 245.0);
     CHECK(info.value(QStringLiteral("heights")).toList() == QVariantList{1080, 720});
-    CHECK(info.value(QStringLiteral("hasVideo")).toBool());
     CHECK_FALSE(info.value(QStringLiteral("playlist")).toBool());
 }
 
@@ -136,7 +135,7 @@ TEST_CASE("A playlist is looked up for how many items it has", "[app][download]"
     CHECK(info.value(QStringLiteral("ok")).toBool());
     CHECK(info.value(QStringLiteral("playlist")).toBool());
     CHECK(info.value(QStringLiteral("items")).toInt() == 2);
-    CHECK_FALSE(info.value(QStringLiteral("hasVideo")).toBool());
+    CHECK(info.value(QStringLiteral("heights")).toList().isEmpty());
 }
 
 TEST_CASE("A video lands in Videos, in the folder showing, titled as the site titles it",

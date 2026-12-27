@@ -2123,8 +2123,7 @@ std::vector<Scene> convert_download_scenes()
         {QStringLiteral("title"), QStringLiteral("Sunday Highlights")},
         {QStringLiteral("uploader"), QStringLiteral("Grace Church")},
         {QStringLiteral("duration"), 245.0},
-        {QStringLiteral("heights"), QVariantList{1080, 720, 480, 360}},
-        {QStringLiteral("hasVideo"), true}};
+        {QStringLiteral("heights"), QVariantList{1080, 720, 480, 360}}};
     s.push_back({"download_video",
                  download_scene({{QStringLiteral("url"),
                                   QStringLiteral("https://www.youtube.com/watch?v=abc123")},

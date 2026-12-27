@@ -6,6 +6,7 @@
 #include "media_importer.hpp"
 #include "open_library.hpp"
 #include "powerpoint_export.hpp"
+#include "qml_ids.hpp"
 #include "refusals.hpp"
 #include "tools_controller.hpp"
 
@@ -119,9 +120,7 @@ qint64 PowerPointController::importSlides(const QString& file, qint64 folderId)
     import->id = ++last_id_;
     import->title = source.filename().string();
     import->source = source;
-    if (folderId > 0) {
-        import->parent_folder = folderId;
-    }
+    import->parent_folder = optional_id(folderId);
     import->media_root = library_.media_root();
     import->staging = library::staging_path(import->media_root / db::media_subdir(db::MediaKind::Image));
     fs::create_directories(import->staging, ec);
@@ -145,10 +144,6 @@ qint64 PowerPointController::importSlides(const QString& file, qint64 folderId)
 
 void PowerPointController::on_exported(qint64 id, const ToolJob& job)
 {
-    Import* import = imports_.find(id);
-    if (import == nullptr) {
-        return;
-    }
     if (job.state == ToolJobState::Cancelled) {
         finish(id, tr("Stopped"));
         return;
@@ -158,7 +153,7 @@ void PowerPointController::on_exported(qint64 id, const ToolJob& job)
         finish(id, powerpoint::failure_text(job.error));
         return;
     }
-    take_in(*import);
+    take_in(*imports_.find(id));
 }
 
 void PowerPointController::take_in(Import& import)
@@ -186,8 +181,7 @@ void PowerPointController::take_in(Import& import)
         if (parent && !tree.get(*parent)) {
             parent.reset();
         }
-        const std::string stem = import.source.stem().string();
-        const std::string name = stem.empty() ? tr("Presentation").toStdString() : stem;
+        const std::string name = import.source.stem().string();
         const auto taken = util::taken_names(tree.children(parent), &model::Folder::name);
         folder_id = tree.create(util::unique_name(name, name, taken), parent);
         for (const auto& picture : pictures) {
@@ -220,10 +214,7 @@ void PowerPointController::take_in(Import& import)
 
 void PowerPointController::finish(qint64 id, const QString& error, std::int64_t folder_id)
 {
-    std::unique_ptr<Import> done = imports_.take(id);
-    if (!done) {
-        return;
-    }
+    const std::unique_ptr<Import> done = imports_.take(id);
     // Whatever PowerPoint left that the library did not take.
     remove_folder_quietly(done->staging);
     emit jobsChanged();

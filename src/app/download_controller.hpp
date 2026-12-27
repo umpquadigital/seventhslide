@@ -60,7 +60,7 @@ public:
 
     /// What ``url`` holds. Returns a request id; ``lookupFinished`` reports
     /// it once, from the event loop: ``{ok, playlist, items (how many it
-    /// has), title, uploader, duration, heights (highest first), hasVideo}``,
+    /// has), title, uploader, duration, heights (highest first)}``,
     /// or ``{ok, error}`` when it could not be read.
     /// The look-up before it is stopped, as ``stopLookup`` does.
     Q_INVOKABLE qint64 lookupUrl(const QString& url);
