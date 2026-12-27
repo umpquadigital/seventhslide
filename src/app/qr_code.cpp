@@ -36,23 +36,15 @@ QString svg(const QString& text)
         return {};
     }
 
-    // One path of unit squares, row by row; a run of dark modules is one
-    // rectangle, which keeps the document small.
+    // One path: squares drawn one by one would show seams at a fractional scale.
     const int size = code->getSize();
     std::string path;
     for (int y = 0; y < size; ++y) {
-        for (int x = 0; x < size;) {
-            if (!code->getModule(x, y)) {
-                ++x;
-                continue;
+        for (int x = 0; x < size; ++x) {
+            if (code->getModule(x, y)) {
+                path += "M" + std::to_string(x + k_quiet_zone) + " " + std::to_string(y + k_quiet_zone)
+                        + "h1v1h-1z";
             }
-            const int start = x;
-            while (x < size && code->getModule(x, y)) {
-                ++x;
-            }
-            path += "M" + std::to_string(start + k_quiet_zone) + " "
-                    + std::to_string(y + k_quiet_zone) + "h" + std::to_string(x - start)
-                    + "v1h-" + std::to_string(x - start) + "z";
         }
     }
     const int extent = size + 2 * k_quiet_zone;
