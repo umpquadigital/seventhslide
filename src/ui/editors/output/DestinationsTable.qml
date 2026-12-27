@@ -255,26 +255,14 @@ Item {
                                     }
                                 }
                                 SettingRow {
-                                    visible: panel.destType === "display"
-                                    label: qsTr("Monitor")
+                                    visible: panel.destType === "display" || panel.destType === "vcam"
+                                    label: panel.destType === "vcam" ? qsTr("Device") : qsTr("Monitor")
                                     DestinationPicker {
                                         width: panel.controlW
                                         dialog: panel.dialog
                                         dest: panel.dest
-                                        menuKind: "display"
-                                        valueText: panel.dialog.destScreenLabel(panel.dest)
-                                        currentKey: (panel.dest && panel.dest.targetKey) || ""
-                                    }
-                                }
-                                SettingRow {
-                                    visible: panel.destType === "vcam"
-                                    label: qsTr("Device")
-                                    DestinationPicker {
-                                        width: panel.controlW
-                                        dialog: panel.dialog
-                                        dest: panel.dest
-                                        menuKind: "vcam"
-                                        valueText: panel.dialog.destScreenLabel(panel.dest)
+                                        menuKind: panel.destType
+                                        text: panel.dialog.destScreenLabel(panel.dest)
                                         currentKey: (panel.dest && panel.dest.targetKey) || ""
                                     }
                                 }
@@ -290,7 +278,7 @@ Item {
                                         dialog: panel.dialog
                                         dest: panel.dest
                                         menuKind: "bmd"
-                                        valueText: panel.dialog.destBmdDeviceLabel(panel.dest)
+                                        text: panel.dialog.destBmdDeviceLabel(panel.dest)
                                         currentKey: (panel.dest && panel.dest.targetKey) || ""
                                     }
                                 }
@@ -302,7 +290,7 @@ Item {
                                         dialog: panel.dialog
                                         dest: panel.dest
                                         menuKind: "bmdmode"
-                                        valueText: panel.dialog.destBmdModeLabel(panel.dest)
+                                        text: panel.dialog.destBmdModeLabel(panel.dest)
                                         currentKey: (panel.dest && panel.dest.modeKey) || ""
                                     }
                                 }
@@ -545,7 +533,6 @@ Item {
                                 visible: panel.destType === "display" && !!panel.dest.missing
                                          && !!panel.dest.enabled
                                 text: qsTr("The monitor picked is not connected.")
-                                color: Style.textWarning
                             }
                             Note {
                                 visible: panel.destType === "audio" && !!panel.dest.missing
@@ -553,25 +540,18 @@ Item {
                                 text: panel.dest && panel.dest.targetKey
                                       ? qsTr("The sound device picked is not connected. It plays once it is back.")
                                       : qsTr("Choose the sound device it plays on.")
-                                color: Style.textWarning
                             }
                             Note {
-                                visible: panel.destType === "bmd" && !!panel.dialog.bmdRuntime.message
-                                text: panel.dialog.bmdRuntime.message
-                                color: Style.textWarning
+                                text: panel.destType === "bmd" ? panel.dialog.bmdRuntime.message : ""
                             }
                             Note {
-                                visible: panel.destType === "bmd" && !!panel.dest.live
-                                         && !!panel.dest.bmdProblem
-                                text: panel.dest ? (panel.dest.bmdProblem || "") : ""
-                                color: Style.textWarning
+                                text: panel.dest?.live ? (panel.dest.bmdProblem ?? "") : ""
                             }
                             Note {
                                 visible: panel.dialog.destBmdKeying(panel.dest) === "internal"
                                 text: qsTr("The program passes through this card: turning it off, "
                                            + "Live off or a new device or video mode cuts the "
                                            + "program. With Ignore Live on, Live off does not.")
-                                color: Style.textWarning
                             }
                             Note {
                                 visible: panel.dialog.destBmdKeysInternallyOnly(panel.dest)
@@ -595,10 +575,8 @@ Item {
                                          && !!panel.dest.live && !!panel.dest.solidKey
                                 text: qsTr("Nothing in the picture is see-through: keyed, it "
                                            + "covers the whole program.")
-                                color: Style.textWarning
                             }
                             Note {
-                                visible: text.length > 0
                                 text: panel.dialog.streamStatusText(panel.dest)
                                 color: panel.dest?.streamState === "sending" ? Style.textOk
                                      : panel.dest && (panel.dest.streamState === "retrying"
@@ -606,8 +584,6 @@ Item {
                                        ? Style.textWarning : Style.textCaption
                             }
                             Note {
-                                visible: panel.destType === "ndi"
-                                         && panel.dialog.destReceiversText(panel.dest).length > 0
                                 text: panel.dialog.destReceiversText(panel.dest)
                                 color: Style.textOk
                             }
@@ -615,12 +591,10 @@ Item {
                                 visible: panel.destType === "ndi" && panel.dialog.local && !!panel.dialog.session
                                          && panel.dialog.session.ndiTransportPending
                                 text: qsTr("Restart SeventhSlide to change the transport.")
-                                color: Style.textWarning
                             }
                             Note {
                                 visible: panel.destType === "ndi" && !panel.dialog.ndiRuntime.available
                                 text: panel.dialog.ndiRuntime.message
-                                color: Style.textWarning
                             }
                             Note {
                                 visible: panel.destType === "vcam" && !!panel.dest.missing
@@ -629,19 +603,14 @@ Item {
                                 text: panel.dialog.cameras.length === 0
                                       ? String((panel.dialog.destTypeInfo("vcam") || {}).message || "")
                                       : qsTr("The device picked is not connected.")
-                                color: Style.textWarning
                             }
                             Note {
                                 visible: panel.destType === "srt" && panel.dialog.streamCodecs.length > 0
                                          && panel.dialog.streamCodecOptions().length === 0
                                 text: qsTr("No H.264 or H.265 encoder works on this computer, so it cannot stream.")
-                                color: Style.textWarning
                             }
                             Note {
-                                visible: !!panel.dest && !panel.dest.enabled
-                                         && panel.dialog.destConflictText(panel.dest).length > 0
                                 text: panel.dialog.destConflictText(panel.dest)
-                                color: Style.textWarning
                             }
                             // NDI is installed separately by the operator;
                             // SeventhSlide ships none of it. Attribution is
@@ -662,11 +631,8 @@ Item {
     }
 
     /// A line of status under a destination's settings.
-    component Note: Text {
+    component Note: NoteText {
         width: parent ? parent.width : 0
         topPadding: 8
-        textFormat: Text.PlainText
-        wrapMode: Text.WordWrap
-        font.pixelSize: Style.fontSmall
     }
 }

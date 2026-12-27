@@ -61,7 +61,7 @@ Column {
             dialog: rows.dialog
             dest: rows.dest
             menuKind: "sound"
-            valueText: rows.deviceLabel
+            text: rows.deviceLabel
             currentKey: rows.deviceKey
         }
     }
