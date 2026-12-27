@@ -15,16 +15,6 @@
 #include <utility>
 
 namespace seventhslide::app {
-namespace {
-
-/// ``source``'s picture in ``frames``; null while it has none.
-[[nodiscard]] QImage picture_of(const render::SourceFrames& frames, const QString& source)
-{
-    const QImage* picture = render::source_image(&frames, source.toStdString());
-    return picture != nullptr ? *picture : QImage();
-}
-
-}  // namespace
 
 OutputPreviewController::OutputPreviewController(const session::Session& session,
                                                  const PlaybackController& playback,
@@ -145,16 +135,6 @@ QImage OutputPreviewController::video_frame(const SideView* view) const
         return {};
     }
     return playback_.video_picture(scene::content_video_key(st->media_instance()));
-}
-
-QImage OutputPreviewController::live_web_frame(const QString& source) const
-{
-    return picture_of(web_sources_.routing().frames(), source);
-}
-
-QImage OutputPreviewController::live_source_frame(const QString& source) const
-{
-    return picture_of(live_sources_.routing().frames(), source);
 }
 
 }  // namespace seventhslide::app

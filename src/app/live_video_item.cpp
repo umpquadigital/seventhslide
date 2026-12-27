@@ -22,9 +22,9 @@ void LiveVideoItem::take_frame()
         show_frame({});
         return;
     }
-    const auto* previews = console->outputPreviews();
-    show_frame(view()->liveSourceMode() ? previews->live_source_frame(view()->live_source_key())
-                                        : previews->video_frame(view()));
+    show_frame(view()->liveSourceMode()
+                   ? console->live_sources()->routing().picture(view()->live_source_key().toStdString())
+                   : console->outputPreviews()->video_frame(view()));
 }
 
 } // namespace seventhslide::app

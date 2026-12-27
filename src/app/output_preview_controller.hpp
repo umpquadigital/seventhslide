@@ -72,12 +72,6 @@ public:
     /// The current picture of the video ``view``'s side shows, for
     /// LiveVideoItem (no themed scene plate); null while it shows none.
     [[nodiscard]] QImage video_frame(const SideView* view) const;
-    /// The latest picture of the web page ``source``, for LiveWebItem; null
-    /// while it has none.
-    [[nodiscard]] QImage live_web_frame(const QString& source) const;
-    /// The latest picture of the live source ``source``, for LiveVideoItem;
-    /// null while it has none.
-    [[nodiscard]] QImage live_source_frame(const QString& source) const;
 
 signals:
     void slideAspectChanged();

@@ -1,6 +1,5 @@
 #include "live_web_item.hpp"
 
-#include "output_preview_controller.hpp"
 #include "pointer_confinement.hpp"
 #include "show_console.hpp"
 #include "web_renderer.hpp"
@@ -63,7 +62,9 @@ void LiveWebItem::take_frame()
 {
     ShowConsole* console = show();
     const QString source = console != nullptr && view() != nullptr ? view()->webSource() : QString();
-    QImage next = console != nullptr ? console->outputPreviews()->live_web_frame(source) : QImage();
+    QImage next = console != nullptr
+                      ? console->web_sources()->routing().picture(source.toStdString())
+                      : QImage();
     // Another page, or none: the one that was being worked is given back.
     if (source != source_ || next.isNull()) {
         release();
