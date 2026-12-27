@@ -840,9 +840,9 @@ TEST_CASE("With a program open, the Live tab adds device specific live sources, 
     // Forgotten.
     REQUIRE(facade.openProgram(made.value(QStringLiteral("id")).toLongLong()).isEmpty());
     QTest::qWait(20);
-    CHECK(live.deleteDeviceSpecific(QStringLiteral("Stage camera")).isEmpty());
+    CHECK(live.deleteSaved(QStringLiteral("device_specific"), QStringLiteral("Stage camera")).isEmpty());
     CHECK(kinds() == QStringList{QStringLiteral("ndi")});
-    CHECK_FALSE(live.deleteDeviceSpecific(QStringLiteral("Stage camera")).isEmpty());
+    CHECK_FALSE(live.deleteSaved(QStringLiteral("device_specific"), QStringLiteral("Stage camera")).isEmpty());
     facade.closeProgram();
 }
 
