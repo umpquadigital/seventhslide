@@ -191,6 +191,7 @@ qt_add_qml_module(seventhslide_ui
         editors/slide/SidebarRow.qml
         editors/slide/SidebarLineType.qml
         editors/slide/SidebarNumber.qml
+        editors/slide/SidebarPairRow.qml
         editors/slide/SidebarToggle.qml
         editors/slide/SidebarColor.qml
         editors/slide/SidebarChoice.qml

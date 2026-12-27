@@ -63,23 +63,13 @@ SidebarSection {
             step: 15
         }
     }
-    SidebarRow {
+    SidebarPairRow {
         visible: sec.side.fillKind === "gradient" && String(sec.side.sel.gradient_kind) === "radial"
         label: qsTr("Center")
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "gradient_center_x"
-            percent: true
-            label: "X"
-            fieldWidth: 56
-        }
-        SidebarNumber {
-            dialog: sec.dialog
-            prop: "gradient_center_y"
-            percent: true
-            label: "Y"
-            fieldWidth: 56
-        }
+        dialog: sec.dialog
+        props: ["gradient_center_x", "gradient_center_y"]
+        labels: ["X", "Y"]
+        percent: true
     }
     SidebarRow {
         visible: sec.side.fillKind === "gradient"
