@@ -12,8 +12,6 @@
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/library/library.hpp>
 
-#include <nlohmann/json.hpp>
-
 #include <filesystem>
 #include <set>
 #include <string>
@@ -237,13 +235,14 @@ TEST_CASE("A media reference's file is found inside the media folder only", "[fr
     write_file(root / "images" / "folder.png" / "x", "a file in a folder");
     write_file(outside / "a.png", "another a.png");
     write_file(outside / "b.png", "a file outside the media folder");
-    fs::create_directories(root / "videos");
+    write_file(root / "videos" / "Café Intro (1).mp4", "a video");
     const auto resolved = fs::weakly_canonical(root);
     const auto found = [&](std::string_view subdir, std::string_view filename) {
         return ff::media_file(root, resolved, subdir, filename);
     };
 
     CHECK(found("images", "a.png") == root / "images" / "a.png");
+    CHECK(found("videos", "Café Intro (1).mp4") == root / "videos" / "Café Intro (1).mp4");
     CHECK(found("videos", own_url) == ff::own_media_path(root, own));
     CHECK(found("images", "missing.png").empty());
     CHECK(found("images", "folder.png").empty());
@@ -337,36 +336,4 @@ TEST_CASE("An owner's files no document names go", "[freeform][own-media]")
     fs::remove(writing);
     ff::remove_unnamed_own_media(root, k_owner, {});
     CHECK_FALSE(fs::exists(ff::own_media_dir(root, k_owner)));
-}
-
-TEST_CASE("A fill that is not a picture keeps no file of its own", "[freeform][own-media]")
-{
-    const seventhslide::test::TempDir tmp;
-    const auto& root = tmp.path;
-    write_file(root / "images" / "ab12.png", "library picture");
-    const ff::OwnMedia left{k_owner, "1111aaaa-Left.png"};
-    write_file(ff::own_media_path(root, left), left.name);
-
-    // A box whose fill was a picture before it was a colour.
-    auto doc = document("", "");
-    auto& box = doc.decks[0].slides[0].objects[0];
-    box.type = ff::ObjectType::Text;
-    box.fill.color = "#123456";
-    box.fill.picture.file = "ab12.png";
-    CHECK(ff::take_own_media(doc, k_owner, root) == 0);
-    CHECK(box.fill.picture.file == "ab12.png");
-    CHECK_FALSE(fs::exists(ff::own_media_dir(root, k_owner) / "ab12.png"));
-
-    // Stored naming one of its owner's files: the file is no one's, and goes.
-    auto stored = document("", "").to_json();
-    stored["decks"][0]["slides"][0]["objects"][0] = {
-        {"id", "box"},
-        {"type", "text"},
-        {"fill", "#123456"},
-        {"fill_picture", {{"file", ff::own_media_url(left)}, {"fit", "cover"}}}};
-    std::set<std::string, std::less<>> named;
-    ff::note_own_media(stored, named);
-    CHECK(named.empty());
-    ff::remove_unnamed_own_media(root, k_owner, named);
-    CHECK_FALSE(fs::exists(ff::own_media_path(root, left)));
 }

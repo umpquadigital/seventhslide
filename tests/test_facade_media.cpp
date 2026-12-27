@@ -581,28 +581,11 @@ TEST_CASE("Media files resolve from any thread, once the folder exists", "[app][
     });
     reader.join();
     REQUIRE(found == root / "images" / "a.png");
+    REQUIRE(library.resolve_media_path("images", "../../outside.png").empty());
     if (linked) {
         // A link inside the folder that points out of it does not count.
         REQUIRE(escaped.empty());
     }
-}
-
-TEST_CASE("Media files resolve by name inside the media folder only", "[app][media]")
-{
-    const seventhslide::test::TempDir dir;
-    const auto root = dir.path / "media";
-    const auto video = root / "videos" / "Café Intro (1).mp4";
-    write_file(video, "x");
-    write_file(dir.path / "outside.mp4", "x");
-
-    SessionFacade facade;
-    facade.set_media_root(root);
-    // Any name the file system accepts, accents and brackets included.
-    REQUIRE(facade.open_library().resolve_media_path("videos", "Café Intro (1).mp4") == video);
-    // Only the leaf counts: a stored name cannot reach outside the folder.
-    REQUIRE(facade.open_library().resolve_media_path("videos", "../../outside.mp4").empty());
-    REQUIRE(facade.open_library().resolve_media_path("videos", "missing.mp4").empty());
-    REQUIRE(facade.open_library().resolve_media_path("videos", "..").empty());
 }
 
 TEST_CASE("Media added to the service keeps only its file name", "[app][media]")

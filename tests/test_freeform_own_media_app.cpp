@@ -79,6 +79,16 @@ template <typename Tidy>
     return goes(path, [&] { facade.freeformLibrary()->prune_own_media(); });
 }
 
+/// Whether ``path`` went as its item was deleted; on Windows, after a tidying (see ``goes``).
+[[nodiscard]] bool gone([[maybe_unused]] SessionFacade& facade, const fs::path& path)
+{
+#if defined(_WIN32)
+    return pruned(facade, path);
+#else
+    return !fs::exists(path);
+#endif
+}
+
 void name_picture(SessionFacade& facade, const std::string& url)
 {
     auto* edit = facade.slideEdit();
@@ -212,7 +222,7 @@ TEST_CASE("An item's own files go with it, but for those a service's copy shows"
     // The copy keeps its own.
     CHECK(fs::exists(ff::own_media_path(facade.media_root(), *copy_own)));
     REQUIRE(facade.freeformLibrary()->deleteItems({copy}, {}).isEmpty());
-    CHECK(pruned(facade, ff::own_media_dir(facade.media_root(), copy_own->owner)));
+    CHECK(gone(facade, ff::own_media_dir(facade.media_root(), copy_own->owner)));
 }
 
 TEST_CASE("An item's own files a signage program's copy shows stay, opening after opening",
@@ -316,38 +326,12 @@ TEST_CASE("Items deleted with a folder take their own files with them", "[app][f
 
     REQUIRE(library->deleteItems({QVariant::fromValue(loose)}, {QVariant::fromValue(folder)})
                 .isEmpty());
-    CHECK(pruned(facade, ff::own_media_dir(facade.media_root(), loose_own.owner)));
-    CHECK(pruned(facade, ff::own_media_dir(facade.media_root(), filed_own.owner)));
+    CHECK(gone(facade, ff::own_media_dir(facade.media_root(), loose_own.owner)));
+    CHECK(gone(facade, ff::own_media_dir(facade.media_root(), filed_own.owner)));
 }
 
-TEST_CASE("A library picture an item names is copied in as its own when it is saved", "[app][freeform][own-media]")
-{
-    MediaFacade facade;
-    const auto media_dir = facade.media_root();
-    (void)picture_on_disk(media_dir / "images", "ab12.png", Qt::yellow);
-    facade.media_repo()->upsert_file(MediaKind::Image, "ab12.png", "Lilies.png");
-
-    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Easter"));
-    auto doc = facade.freeformLibrary()->load_freeform_document(id);
-    REQUIRE(doc);
-    auto& background = doc->decks[0].slides[0].background;
-    background.kind = ff::SlideBackgroundKind::Image;
-    background.image = "ab12.png";
-    REQUIRE(facade.freeformLibrary()->commit_freeform_document(id, *doc).isEmpty());
-
-    const auto saved = facade.freeformLibrary()->load_freeform_document(id);
-    REQUIRE(saved);
-    const auto own = ff::own_media_of(saved->decks[0].slides[0].background.image);
-    REQUIRE(own);
-    CHECK(own->owner == record_uid(facade, "freeform_items", id));
-    CHECK(ff::own_media_title(own->name) == "Lilies.png");
-    CHECK(fs::exists(ff::own_media_path(media_dir, *own)));
-    // The library's picture is the library's still, and only it lists it.
-    CHECK(fs::exists(media_dir / "images" / "ab12.png"));
-    CHECK(facade.media_repo()->list_files(MediaKind::Image).size() == 1);
-}
-
-TEST_CASE("A live item shows its own files, and keeps them while it is live", "[app][freeform][own-media]")
+TEST_CASE("A live item shows its own copy of a library picture, and keeps it while it is live",
+          "[app][freeform][own-media]")
 {
     MediaFacade facade;
     const auto media_dir = facade.media_root();
@@ -369,6 +353,13 @@ TEST_CASE("A live item shows its own files, and keeps them while it is live", "[
     const auto own = ff::own_media_of(live.document.decks[0].slides[0].background.image);
     REQUIRE(own);
     CHECK(own->owner == record_uid(facade, "freeform_items", id));
+    CHECK(ff::own_media_title(own->name) == "Banner.png");
+    const auto saved = facade.freeformLibrary()->load_freeform_document(id);
+    REQUIRE(saved);
+    CHECK(saved->decks[0].slides[0].background.image == ff::own_media_url(*own));
+    // The library's picture is the library's still, and only it lists it.
+    CHECK(fs::exists(media_dir / "images" / "cd34.png"));
+    CHECK(facade.media_repo()->list_files(MediaKind::Image).size() == 1);
 
     // Deleted while it is live, its files stay until it leaves the screen.
     REQUIRE(facade.freeformLibrary()->deleteItems({id}, {}).isEmpty());
