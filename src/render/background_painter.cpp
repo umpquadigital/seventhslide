@@ -1,9 +1,9 @@
 #include <seventhslide/render/background_painter.hpp>
 
-#include <seventhslide/render/cover_fit.hpp>
 #include <seventhslide/render/css_color.hpp>
 #include <seventhslide/render/element_raster_cache.hpp>
 #include <seventhslide/render/media_painter.hpp>
+#include <seventhslide/render/object_fit.hpp>
 
 #include <QColor>
 #include <QImageReader>
@@ -219,9 +219,8 @@ void paint_background(QPainter& painter,
     }
 
     auto paint_cover = [&](QPainter& p, const QImage& img) {
-        const auto c = cover_source(img.width(), img.height(), dest.width(), dest.height());
-        paint_video_picture(p, dest, img, QRectF(c.src_x, c.src_y, c.src_w, c.src_h),
-                            ctx.video_layer);
+        const QRectF crop = object_fit("cover", img.width(), img.height(), dest).source;
+        paint_video_picture(p, dest, img, crop, ctx.video_layer);
     };
 
     switch (bg.type) {
@@ -238,10 +237,7 @@ void paint_background(QPainter& painter,
         }
         return;
     case layout::BackgroundType::Image: {
-        QImage img;
-        if (ctx.cache) {
-            img = ctx.cache->get(bg.image);
-        }
+        const QImage img = ctx.cache != nullptr ? ctx.cache->get(bg.image) : QImage();
         if (img.isNull()) {
             return;
         }
@@ -256,13 +252,6 @@ void paint_background(QPainter& painter,
 }
 
 namespace {
-
-/// ``fit_canvas`` puts a canvas of the viewport's size at its origin, unscaled.
-[[nodiscard]] bool canvas_fills_viewport(const CanvasFit& fit) noexcept
-{
-    return fit.canvas_width == fit.viewport_width && fit.canvas_height == fit.viewport_height
-        && fit.canvas_width > 0 && fit.canvas_height > 0;
-}
 
 /// ``paint_background`` fills the destination edge to edge with opaque pixels.
 /// Images may carry alpha, so they never qualify. A video with no decoded
@@ -289,7 +278,9 @@ bool background_hides_stacks(const scene::SceneBackground& bg,
                              const CanvasFit& fit,
                              const QImage* video_frame)
 {
-    return canvas_fills_viewport(fit) && background_paints_opaque(bg, video_frame);
+    // Unscaled at the origin: the canvas has the viewport's size (fit_canvas).
+    return fit.scale == 1.0 && fit.offset_x == 0.0 && fit.offset_y == 0.0
+        && background_paints_opaque(bg, video_frame);
 }
 
 int transparency_checkerboard_cell_px(int width, int height) noexcept

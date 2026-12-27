@@ -11,10 +11,6 @@ struct CanvasFit {
     /// Top-left of the *scaled* canvas inside the viewport (logical px).
     double offset_x = 0.0;
     double offset_y = 0.0;
-    int canvas_width = 0;
-    int canvas_height = 0;
-    int viewport_width = 0;
-    int viewport_height = 0;
 };
 
 /**

@@ -1,7 +1,5 @@
 #include <seventhslide/render/object_fit.hpp>
 
-#include <seventhslide/render/cover_fit.hpp>
-
 #include <algorithm>
 
 namespace seventhslide::render {
@@ -17,8 +15,11 @@ ObjectFitPlacement object_fit(std::string_view fit, int img_w, int img_h,
         return {.source = whole, .target = dest};
     }
     if (fit == "cover") {
-        const CoverSource crop = cover_source(img_w, img_h, dest.width(), dest.height());
-        return {.source = QRectF(crop.src_x, crop.src_y, crop.src_w, crop.src_h), .target = dest};
+        // A box need not land on whole pixels: the crop takes its exact aspect.
+        const double scale = std::max(dest.width() / img_w, dest.height() / img_h);
+        const double w = dest.width() / scale;
+        const double h = dest.height() / scale;
+        return {.source = QRectF((img_w - w) * 0.5, (img_h - h) * 0.5, w, h), .target = dest};
     }
 
     // contain (default): uniform scale = min(dw/iw, dh/ih), centered in dest
