@@ -44,51 +44,54 @@ Row {
     /// The fade of a loop just set to one. A short video's is held to a share
     /// of it.
     readonly property int loopFadeMs: 1000
-    /// Set the slide's transition to what it is with ``changes`` ({type, ms, direction}).
-    function setSlide(changes) {
-        const t = Object.assign({ type: String(tab.bg.slide_transition_type),
-                                  ms: Number(tab.bg.slide_transition_ms),
-                                  direction: String(tab.bg.slide_transition_direction) }, changes)
-        tab.dialog.report(tab.dialog.edit.slides.setSlideTransition(t.type, t.ms, t.direction))
-    }
-    /// Set the context's transition to what it is with ``changes`` ({type, ms, direction}).
-    function setContext(changes) {
-        const t = Object.assign({}, tab.dialog.contextTransition, changes)
-        tab.dialog.setContextTransition(String(t.type), Number(t.ms), String(t.direction))
+    /// The slide's transition ({type, ms, direction}), or the theme context's.
+    readonly property var slideChange: tab.dialog.isFreeform
+        ? { type: tab.bg.slide_transition_type, ms: tab.bg.slide_transition_ms,
+            direction: tab.bg.slide_transition_direction }
+        : tab.dialog.contextTransition
+    /// Set it to what it is with ``changes``.
+    function setSlideChange(changes) {
+        const t = Object.assign({}, tab.slideChange, changes)
+        const edit = tab.dialog.edit
+        tab.dialog.report(tab.dialog.isFreeform ? edit.slides.setSlideTransition(t.type, t.ms, t.direction)
+                                                : edit.theme.setContextTransition(t.type, t.ms, t.direction))
     }
 
-    // ---- a Freeform slide: how it comes in (the first slide's is the
-    // item's entrance), for this slide or every slide
+    // ---- how a slide comes in: a Freeform item's (the first slide's is the
+    // item's entrance), or a theme context's
     RibbonGroup {
-        visible: tab.dialog.isFreeform
+        visible: !tab.dialog.isBgTheme
+        // A title slide is a song slide: it changes as the Song's.
+        enabled: tab.dialog.themeContext !== "titles"
         tall: [
             RibbonGallery {
-                objectName: "ribbonSlideTransition"
+                objectName: "ribbonSlideChange"
                 options: tab.gallery
-                value: String(tab.bg.slide_transition_type)
-                onPicked: v => tab.setSlide({ type: v })
+                value: String(tab.slideChange.type)
+                onPicked: v => tab.setSlideChange({ type: v })
             }
         ]
     }
     RibbonGroup {
-        visible: tab.dialog.isFreeform
+        visible: !tab.dialog.isBgTheme
+        enabled: tab.dialog.themeContext !== "titles"
         row1: [
             DurationField {
-                objectName: "ribbonSlideTransitionMs"
-                enabled: String(tab.bg.slide_transition_type) !== "cut"
-                value: Number(tab.bg.slide_transition_ms)
-                onCommit: n => tab.setSlide({ ms: n })
+                objectName: "ribbonSlideChangeMs"
+                enabled: tab.slideChange.type !== "cut"
+                value: Number(tab.slideChange.ms)
+                onCommit: n => tab.setSlideChange({ ms: n })
             }
         ]
         row2: [
             RibbonDropdown {
-                objectName: "ribbonSlideDirection"
+                objectName: "ribbonSlideChangeDirection"
                 label: qsTr("Direction")
-                enabled: tab.moves(tab.bg.slide_transition_type)
-                fieldWidth: 114
+                enabled: tab.moves(tab.slideChange.type)
+                fieldWidth: tab.dialog.isFreeform ? 114 : 120
                 options: tab.directions
-                value: String(tab.bg.slide_transition_direction)
-                onPicked: v => tab.setSlide({ direction: v })
+                value: String(tab.slideChange.direction)
+                onPicked: v => tab.setSlideChange({ direction: v })
             }
         ]
     }
@@ -131,42 +134,6 @@ Row {
                 visible: tab.bg.kind === "video" && Number(tab.bg.video_loop_fade_ms) > 0
                 value: Number(tab.bg.video_loop_fade_ms)
                 onCommit: n => tab.dialog.report(tab.dialog.edit.slides.setBackgroundLoopFade(n))
-            }
-        ]
-    }
-    RibbonGroup {
-        visible: tab.dialog.isTextTheme
-        // A title slide is a song slide: it changes as the Song's.
-        enabled: tab.dialog.themeContext !== "titles"
-        tall: [
-            RibbonGallery {
-                objectName: "ribbonSlideChange"
-                options: tab.gallery
-                value: String(tab.dialog.contextTransition.type)
-                onPicked: v => tab.setContext({ type: v })
-            }
-        ]
-    }
-    RibbonGroup {
-        visible: tab.dialog.isTextTheme
-        enabled: tab.dialog.themeContext !== "titles"
-        row1: [
-            DurationField {
-                objectName: "ribbonSlideChangeMs"
-                enabled: tab.dialog.contextTransition.type !== "cut"
-                value: Number(tab.dialog.contextTransition.ms)
-                onCommit: n => tab.setContext({ ms: n })
-            }
-        ]
-        row2: [
-            RibbonDropdown {
-                objectName: "ribbonSlideChangeDirection"
-                label: qsTr("Direction")
-                enabled: tab.moves(tab.dialog.contextTransition.type)
-                fieldWidth: 120
-                options: tab.directions
-                value: String(tab.dialog.contextTransition.direction)
-                onPicked: v => tab.setContext({ direction: v })
             }
         ]
     }

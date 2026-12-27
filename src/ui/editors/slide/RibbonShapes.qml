@@ -8,9 +8,9 @@ import SeventhSlide
 Rectangle {
     id: palette
     property var cells: []
-    property int columns: 7
     signal clicked(string id)
 
+    readonly property int columns: Math.ceil(palette.cells.length / 2)
     readonly property int cellSize: Style.ribbonH + 2
     readonly property int glyph: Style.ribbonIcon + 2
 
