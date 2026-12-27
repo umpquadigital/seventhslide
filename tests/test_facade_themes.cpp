@@ -601,7 +601,7 @@ TEST_CASE("apply_text_edit_line_height uses CSS pixel line boxes", "[app][text]"
 
 // A theme and a Freeform deck are kept on their output's canvas; the designer
 // edits what is stored. When the output changes canvas, both are carried over
-// once, with the outputs, and the result says so.
+// once, with the outputs, and canvasFitted says so.
 TEST_CASE("Changing an output's canvas carries its themes and Freeform decks over once",
           "[app][theme][freeform][canvas]")
 {
@@ -661,7 +661,8 @@ TEST_CASE("Changing an output's canvas carries its themes and Freeform decks ove
                    {QStringLiteral("canvasWidth"), w},
                    {QStringLiteral("canvasHeight"), h}});
         REQUIRE(result.value(QStringLiteral("error")).toString().isEmpty());
-        return result.value(QStringLiteral("fitted")).toString();
+        REQUIRE_FALSE(fitted.isEmpty());
+        return fitted.last().at(0).toString();
     };
 
     // On its side: the theme and the deck are carried over, and said so.
@@ -715,7 +716,6 @@ TEST_CASE("Changing an output's canvas carries its themes and Freeform decks ove
     const auto renamed = facade.library_show().outputSettings()->updateOutputSettings(
         main, {{QStringLiteral("name"), QStringLiteral("Hall")}});
     CHECK(renamed.value(QStringLiteral("name")).toString() == QStringLiteral("Hall"));
-    CHECK_FALSE(renamed.contains(QStringLiteral("fitted")));
     CHECK(fitted.count() == 3);
 }
 

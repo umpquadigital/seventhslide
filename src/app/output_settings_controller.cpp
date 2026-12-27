@@ -109,7 +109,6 @@ try {
     session_.outputs() = std::move(outputs);
     emit outputsEdited();
     if (!fitted.isEmpty()) {
-        out.insert(QStringLiteral("fitted"), fitted);
         emit canvasFitted(fitted);
     }
     return out;
