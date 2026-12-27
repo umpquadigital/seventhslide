@@ -1,27 +1,7 @@
 #pragma once
 
-// Canvas sizes and the mapping between them.
-//
-// Everything a designer places - theme elements, Freeform objects - is authored
-// in the pixels of one canvas, and every output paints at its own resolution. A
-// layout therefore records the canvas it was authored on, and the one mapping
-// below carries it onto whichever canvas paints it:
-//
-//   - positions and box extents follow each axis, so an element keeps its place
-//     relative to the canvas edges (a full-canvas area still fills the canvas);
-//   - type and line quantities (font sizes, strokes, gaps, tracking) follow the
-//     smaller axis factor, so text never outgrows its box when the aspect ratio
-//     differs. Between canvases of the same aspect both are the same uniform
-//     scale, so a 1080p design is exact at 720p, 1440p and 4K.
-//
-// That is ``stretch``, the mapping a layout gets when it paints on a canvas it
-// was not laid out for. A layout is kept in its output's own canvas, though,
-// and when the output changes shape the layout is carried over once, by
-// ``resize``: positions and extents per axis as above, type and lengths by the
-// geometric mean of the two factors, so a resize and its reverse multiply type
-// by exactly 1 and a 90 degree turn leaves it as it was. Stock layouts are
-// authored once on a reference canvas and carried onto the output's by
-// ``resize`` too.
+// Canvas sizes and the mapping between them. A layout is in the pixels of one
+// canvas, which it records; CanvasMapping carries it onto another.
 
 #include <algorithm>
 #include <cmath>
@@ -73,8 +53,9 @@ inline constexpr CanvasSize k_max_canvas{7680, 4320};
 /// How a layout authored on one canvas lands on another.
 class CanvasMapping {
 public:
-    /// Positions and extents per axis; type by the smaller axis factor. The
-    /// mapping a layout gets when it paints on another output.
+    /// Positions and extents per axis; type by the smaller axis factor, so
+    /// text never outgrows its box. The mapping a layout gets when it paints on
+    /// another output.
     [[nodiscard]] static CanvasMapping stretch(CanvasSize from, CanvasSize to) noexcept
     {
         const auto [sx, sy] = factors(from, to);

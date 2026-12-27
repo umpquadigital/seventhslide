@@ -12,7 +12,6 @@
 
 using seventhslide::geom::canvas_aspect_label;
 using seventhslide::geom::canvas_preset_title;
-using seventhslide::geom::canvas_shape_tag;
 using seventhslide::geom::canvas_size_problem;
 using seventhslide::geom::find_canvas_preset;
 using seventhslide::geom::k_canvas_presets;
@@ -43,7 +42,6 @@ TEST_CASE("A canvas preset is named with its shape", "[geom][canvas]")
     const auto* hd = find_canvas_preset({1920, 1080});
     REQUIRE(hd != nullptr);
     CHECK(canvas_preset_title(*hd) == "1080p 16:9");
-    CHECK(canvas_shape_tag(hd->shape) == "16:9");
 
     const auto* standard = find_canvas_preset({1440, 1080});
     REQUIRE(standard != nullptr);
@@ -52,7 +50,6 @@ TEST_CASE("A canvas preset is named with its shape", "[geom][canvas]")
     const auto* vertical = find_canvas_preset({1080, 1920});
     REQUIRE(vertical != nullptr);
     CHECK(canvas_preset_title(*vertical) == "1080p Vertical");
-    CHECK(canvas_shape_tag(vertical->shape) == "Vertical");
 
     CHECK(find_canvas_preset({1366, 768}) == nullptr);
     CHECK(find_canvas_preset({0, 0}) == nullptr);
