@@ -7,6 +7,7 @@
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
 #include "operator_ui.hpp"
+#include "pixel_compare.hpp"
 #include "test_wait.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
@@ -27,7 +28,6 @@
 #include <QTest>
 
 #include <algorithm>
-#include <filesystem>
 #include <optional>
 #include <set>
 #include <string>
@@ -401,13 +401,10 @@ TEST_CASE("A gallery's pictures keep the thumbs' rounded corners", "[ui][gallery
     InOwnFolder<DiskFacade> facade;
     // White pictures, so a corner of one is plain on the dark well.
     const auto images = facade.media_root() / "images";
-    std::filesystem::create_directories(images);
     std::vector<std::string> files;
     for (int i = 0; i < 6; ++i) {
         const auto& file = files.emplace_back("white-" + std::to_string(i) + ".png");
-        QImage picture(160, 90, QImage::Format_RGB32);
-        picture.fill(Qt::white);
-        REQUIRE(picture.save(QString::fromStdString((images / file).string())));
+        seventhslide::test::save_picture(images / file, {160, 90}, Qt::white);
     }
     const auto folder = image_folder(facade, "White", files);
     OperatorUi ui(facade);

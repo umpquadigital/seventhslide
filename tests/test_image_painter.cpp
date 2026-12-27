@@ -22,7 +22,6 @@
 #include <QRectF>
 
 #include <cstdlib>
-#include <filesystem>
 
 using seventhslide::canvas::ObjectType;
 using seventhslide::model::static_media_url;
@@ -67,9 +66,7 @@ struct OnePicture {
 
     OnePicture(const char* name, const QImage& picture)
     {
-        const auto images = root.path / "images";
-        std::filesystem::create_directories(images);
-        REQUIRE(picture.save(QString::fromStdString((images / name).string())));
+        seventhslide::test::save_picture(root.path / "images" / name, picture);
         cache.set_static_root(root.path);
     }
 };

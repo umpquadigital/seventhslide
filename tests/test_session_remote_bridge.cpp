@@ -1311,10 +1311,7 @@ TEST_CASE("Bridge: a media thumb is decoded on the worker", "[app][remote][bridg
     LiveFixture fx;
     const seventhslide::test::TempDir dir;
     const auto& root = dir.path;
-    std::filesystem::create_directories(root / "images");
-    QImage red(640, 480, QImage::Format_RGB32);
-    red.fill(Qt::red);
-    REQUIRE(red.save(QString::fromStdString((root / "images" / "red.png").string())));
+    seventhslide::test::save_picture(root / "images" / "red.png", {640, 480}, Qt::red);
     fx.facade.set_media_root(root);
 
     const auto pending = fx.bridge.thumb(

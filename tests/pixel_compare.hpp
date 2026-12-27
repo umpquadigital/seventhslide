@@ -41,12 +41,17 @@ namespace seventhslide::test {
     return picture;
 }
 
-/// Saves a picture all of ``color`` at ``path``, whose folder is made too.
-inline void save_picture(const std::filesystem::path& path, QSize size, const QColor& color)
+/// Saves ``picture`` at ``path``, whose folder is made too.
+inline void save_picture(const std::filesystem::path& path, const QImage& picture)
 {
     std::filesystem::create_directories(path.parent_path());
-    REQUIRE(solid_image(size, color, QImage::Format_RGB32)
-                .save(QString::fromStdString(path.string())));
+    REQUIRE(picture.save(QString::fromStdString(path.string())));
+}
+
+/// The same for a picture all of ``color``.
+inline void save_picture(const std::filesystem::path& path, QSize size, const QColor& color)
+{
+    save_picture(path, solid_image(size, color, QImage::Format_RGB32));
 }
 
 /// Eight pictures of ``size``, each filled with a color of its own.

@@ -26,7 +26,6 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <filesystem>
 #include <optional>
 
 using seventhslide::canvas::Effects;
@@ -38,6 +37,7 @@ using seventhslide::render::shrunk_to_show;
 using seventhslide::render::tinted_coverage;
 using seventhslide::test::placed;
 using seventhslide::test::plain_frame;
+using seventhslide::test::save_picture;
 using seventhslide::test::solid_image;
 using seventhslide::test::test_pattern;
 
@@ -580,9 +580,7 @@ TEST_CASE("An object's effects are made once for its fade, pixel for pixel as ea
           "[render][effects][transition]")
 {
     const seventhslide::test::TempDir root;
-    std::filesystem::create_directories(root.path / "images");
-    REQUIRE(test_pattern(320, 180, 3).save(
-        QString::fromStdString((root.path / "images" / "photo.png").string())));
+    save_picture(root.path / "images" / "photo.png", test_pattern(320, 180, 3));
     seventhslide::render::BackgroundImageCache images;
     images.set_static_root(root.path);
     const auto from = fading_slide(0);

@@ -38,7 +38,6 @@
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
-#include <filesystem>
 #include <set>
 #include <string>
 #include <utility>
@@ -227,8 +226,6 @@ TEST_CASE("A deleted output's last frame goes with it, destinations or none", "[
 TEST_CASE("An output draws a picture that arrives after it was drawn without it", "[render][preview]")
 {
     const seventhslide::test::TempDir root;
-    std::filesystem::create_directories(root.path / "images");
-
     OutputWindowHost host;
     host.set_static_root(root.path);
     auto frame = plain_frame(SceneMode::Song, 160, 90);
