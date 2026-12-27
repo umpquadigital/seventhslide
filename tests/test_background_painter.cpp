@@ -339,8 +339,7 @@ TEST_CASE("Letterbox bars show a colour background and nothing else of it", "[re
         }
         return true;
     };
-    seventhslide::render::SceneResources res;
-    res.cache = &cache;
+    seventhslide::render::SceneResources res{{.cache = &cache}};
 
     SECTION("a picture stays on the canvas")
     {

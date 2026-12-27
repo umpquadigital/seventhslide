@@ -45,14 +45,6 @@ using seventhslide::test::solid_image;
 
 namespace {
 
-/// What a still paints with: ``cache`` and nothing else.
-seventhslide::render::SceneResources with_cache(BackgroundImageCache& cache)
-{
-    seventhslide::render::SceneResources res;
-    res.cache = &cache;
-    return res;
-}
-
 seventhslide::canvas::Object shape_box(double x, double y, double w, double h, const char* fill)
 {
     auto sh = placed(ObjectType::Shape, x, y, w, h);
@@ -223,9 +215,7 @@ TEST_CASE("A text box's fill and line paint behind its words, where the words ar
 
     const auto render = [&frame] {
         seventhslide::render::ElementRasterCache rasters;
-        seventhslide::render::SceneResources res;
-        res.rasters = &rasters;
-        return render_scene_frame_image(frame, 200, 100, Qt::black, res);
+        return render_scene_frame_image(frame, 200, 100, Qt::black, {{.rasters = &rasters}});
     };
 
     const QImage painted = render();
@@ -257,7 +247,7 @@ TEST_CASE("A picture is cropped, recoloured and made see-through as it is placed
     const SceneObject picture{.id = "p", .object = image_box(20, 20, 80, 40, "halves.png")};
     frame.objects = {picture};
     const auto render = [&] {
-        return render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(file.cache));
+        return render_scene_frame_image(frame, 200, 100, Qt::black, {{.cache = &file.cache}});
     };
 
     const QImage whole = render();
@@ -315,7 +305,7 @@ TEST_CASE("A picture fill is fitted and clipped to the shape", "[render][freefor
     ellipse.object->fill.picture.fit = "cover";
     frame.objects = {ellipse};
 
-    const QImage painted = render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(file.cache));
+    const QImage painted = render_scene_frame_image(frame, 200, 100, Qt::black, {{.cache = &file.cache}});
     // The centre is the picture, not the colour; the box's corner, outside
     // the ellipse, is untouched.
     REQUIRE(nearly_rgb(painted.pixel(100, 50), 0, 0, 255));
@@ -328,7 +318,7 @@ TEST_CASE("A picture fill is fitted and clipped to the shape", "[render][freefor
     text.object = *ellipse.object;
     text.object->type = seventhslide::canvas::ObjectType::Text;
     frame.objects = {text};
-    const QImage framed = render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(file.cache));
+    const QImage framed = render_scene_frame_image(frame, 200, 100, Qt::black, {{.cache = &file.cache}});
     REQUIRE(nearly_rgb(framed.pixel(24, 14), 0, 0, 255));
 }
 
@@ -384,9 +374,8 @@ TEST_CASE("A rotated or flipped object paints about its own centre, live or cach
     seventhslide::render::ElementRasterCache rasters;
     for (auto* r : {static_cast<seventhslide::render::ElementRasterCache*>(nullptr), &rasters, &rasters}) {
         INFO((r ? "cached" : "live"));
-        auto res = with_cache(file.cache);
-        res.rasters = r;
-        const QImage out = render_scene_frame_image(frame, 200, 100, Qt::black, res);
+        const QImage out = render_scene_frame_image(frame, 200, 100, Qt::black,
+                                                    {{.cache = &file.cache, .rasters = r}});
         CHECK(nearly_rgb(out.pixel(100, 15), 255, 0, 0));   // the turned bar's top
         CHECK(nearly_rgb(out.pixel(100, 85), 255, 0, 0));   // and bottom
         CHECK(nearly_rgb(out.pixel(65, 50), 0, 0, 0));      // where the bar lay before turning

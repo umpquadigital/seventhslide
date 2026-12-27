@@ -76,10 +76,7 @@ struct Media {
 
     [[nodiscard]] SceneResources resources()
     {
-        SceneResources res;
-        res.cache = &cache;
-        res.source_frames = &sources;
-        return res;
+        return {{.cache = &cache, .source_frames = &sources}};
     }
 };
 

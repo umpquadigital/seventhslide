@@ -443,16 +443,15 @@ TEST_CASE("A picture copied at an opacity matches it drawn at that opacity",
                 INFO("opacity " << k << "/256");
                 QImage got[2] = {under, under};
                 for (int retained = 0; retained < 2; ++retained) {
-                    seventhslide::render::PaintContext ctx;
-                    ctx.cache = &f.images;
-                    ctx.rasters = retained == 1 ? &rasters : nullptr;
                     QPainter painter(&got[retained]);
                     painter.setRenderHint(QPainter::Antialiasing, true);
                     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
                     painter.translate(place.offset);
                     painter.scale(place.scale, place.scale);
                     painter.setOpacity(k / 256.0);
-                    seventhslide::render::paint_background(painter, bg, place.dest, ctx);
+                    seventhslide::render::paint_background(
+                        painter, bg, place.dest,
+                        {.cache = &f.images, .rasters = retained == 1 ? &rasters : nullptr});
                     painter.end();
                 }
                 REQUIRE(got[1] == got[0]);
