@@ -38,6 +38,14 @@ ModalWindow {
         card.machines.destinationEditor.machine = ""
     }
 
+    /// A field being typed in commits what it holds: refused, it keeps the
+    /// window on its page to say why.
+    function dismissInner() {
+        shell.errorText = ""
+        destinationsTable.finishTyping()
+        return shell.errorText.length > 0
+    }
+
     // Over Settings, which opens it from its Signage page.
     z: Style.sheetZ + 1
 
@@ -70,10 +78,8 @@ ModalWindow {
         ]
         page: card.page
         onPageActivated: function (id) {
-            // A field being typed in commits what it holds as it is left.
-            card.forceActiveFocus()
-            shell.errorText = ""
-            card.page = id
+            if (!card.dismissInner())
+                card.page = id
         }
         closeOnly: true
         onCanceled: card.cancel()
@@ -93,6 +99,7 @@ ModalWindow {
             }
 
             DestinationsTable {
+                id: destinationsTable
                 objectName: "machineDestinationsTable"
                 Layout.fillWidth: true
                 Layout.fillHeight: true

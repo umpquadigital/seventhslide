@@ -35,9 +35,11 @@ Item {
     readonly property real controlW: Math.max(Style.fieldShortW, settings.width - 22 - 12 - 100)
 
     /// Leave the field being typed in, so that what it holds goes to the
-    /// destination it was typed for before another is selected.
+    /// destination it was typed for before another is selected or the page is
+    /// left.
     function finishTyping() {
         panel.forceActiveFocus()
+        streamSettings.checkPassphrase()
     }
 
     /// Why type ``type`` cannot be added here, or "" when it can: the
@@ -385,6 +387,7 @@ Item {
                             }
 
                             OutputStreamSettings {
+                                id: streamSettings
                                 visible: panel.destType === "srt"
                                 width: parent.width
                                 dialog: panel.dialog

@@ -541,7 +541,11 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     REQUIRE(updates->setProperty("typedFrom", QStringLiteral("soon")));
     hear_again();
     CHECK(updates->property("fromText") == QStringLiteral("soon"));
-    call(updates, "keepHours");
+    // Refused as its field is left, which keeps the window open.
+    seventhslide::test::activate(ui.window());
+    press("updateHoursFrom");
+    QTest::keyClick(ui.window(), Qt::Key_Escape);
+    CHECK(window->property("open").toBool());
     CHECK(told.size() == sent);
     REQUIRE(updates->setProperty("typedFrom", QStringLiteral("23:15")));
     call(updates, "keepHours");
@@ -697,6 +701,24 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     call(dests, "setDestinationSize", screen.value(QStringLiteral("id")), 720);
     CHECK(repo.load_machine_destinations("lobby").front().value("max_height", 0) == 720);
     CHECK(call(dests, "destSizeChoice", call(dests, "selectedDestination")).toInt() == 720);
+    // A passphrase its stream cannot have keeps the window open, on its page.
+    seventhslide::test::activate(ui.window());
+    call(dests, "addDestination", QStringLiteral("srt"));
+    const auto on_row = [&](const char* label, const char* type) {
+        return seventhslide::test::centre_of(
+            seventhslide::test::scrolled_to(seventhslide::test::control_on_row(card_item, label, type), 12));
+    };
+    seventhslide::test::click(ui.window(), on_row("Encryption", "ToggleSwitch"));
+    seventhslide::test::click(ui.window(), on_row("Passphrase", "DialogField"));
+    seventhslide::test::type_text(ui.window(), QStringLiteral("short"));
+    QTest::keyClick(ui.window(), Qt::Key_Escape);
+    CHECK(card->property("open").toBool());
+    const QString refusal = QStringLiteral("A passphrase must be 10 to 79 characters long.");
+    CHECK(seventhslide::test::visible_text_under(card_item, refusal) != nullptr);
+    seventhslide::test::click(ui.window(), seventhslide::test::centre_of(need(
+                                               seventhslide::test::visible_text_under(card_item, QStringLiteral("Updates")))));
+    CHECK(card->property("page") == QStringLiteral("destinations"));
+    call(dests, "removeDestination", dests->property("selectedDestId"));
     call(card, "close");
     QTest::qWait(20);
     CHECK_FALSE(card->property("open").toBool());
