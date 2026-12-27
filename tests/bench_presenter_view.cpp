@@ -23,7 +23,6 @@
 #include <QSGRendererInterface>
 #include <QTimer>
 
-#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -159,7 +158,7 @@ TEST_CASE("bench: presenter view new pictures", "[.bench]")
     std::printf("  %d frames for %d pictures, a frame's render thread: %8.3f ms to rendered, "
                 "%8.3f ms to swapped\n",
                 rendered, k_pictures,
-                static_cast<double>(render_ns.load()) / 1e6 / std::max(1, rendered),
-                static_cast<double>(swap_ns.load()) / 1e6 / std::max(1, rendered));
+                static_cast<double>(render_ns.load()) / 1e6 / rendered,
+                static_cast<double>(swap_ns.load()) / 1e6 / rendered);
     view->set_presenter(nullptr);
 }

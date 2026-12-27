@@ -52,37 +52,21 @@ struct Filled {
     qsizetype asked = 0;
 };
 
-/// The cards' pictures shown under ``root``, by the visual tree: a card is no
-/// QObject child of the page.
-void thumbs_under(QQuickItem* root, QList<QQuickItem*>& out)
-{
-    for (QQuickItem* item : root->childItems()) {
-        if (!item->isVisible()) {
-            continue;
-        }
-        if (item->objectName() == QLatin1String("themeThumb")) {
-            out.push_back(item);
-        }
-        thumbs_under(item, out);
-    }
-}
-
 /// Open Main's ``kind`` page and wait for every picture it asks for.
 Filled fill_gallery(seventhslide::test::OperatorUi& ui, const QString& kind)
 {
     Filled out;
     QElapsedTimer timer;
     timer.start();
-    QObject* dialog = ui.open_output(QStringLiteral("Main"), kind);
+    auto* page = qobject_cast<QQuickItem*>(ui.open_output(QStringLiteral("Main"), kind));
     const auto ready = [&] {
         qsizetype asked = 0;
         qsizetype loaded = 0;
-        QList<QQuickItem*> thumbs;
-        thumbs_under(qobject_cast<QQuickItem*>(dialog), thumbs);
-        for (const auto* image : thumbs) {
+        for (const auto* image : seventhslide::test::visible_items_of(page, "QQuickImage")) {
             const auto source = image->property("source").toString();
             // The page shown before's cards may not be gone yet.
-            if (!source.contains(QLatin1Char('/') + kind + QLatin1Char('/'))) {
+            if (image->objectName() != QLatin1String("themeThumb")
+                || !source.contains(QLatin1Char('/') + kind + QLatin1Char('/'))) {
                 continue;
             }
             ++asked;
