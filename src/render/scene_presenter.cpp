@@ -297,8 +297,7 @@ void apply_blend(QImage& into, const BlendWeights& blend, const PixelRect& targe
 
 /// The worker: a thread of its own, the destination shapes' buffers, their
 /// scratch, and the retained rasters. Everything here past construction is
-/// touched only on its thread. Needs an application: a picture is handed back
-/// through it.
+/// touched only on its thread.
 class ScenePresenter::Compositor {
 public:
     Compositor()

@@ -265,16 +265,9 @@ void draw_text(QPainter& painter,
     return QFontMetricsF(face.font).horizontalAdvance(text) + face.synthetic_embolden_px;
 }
 
-/**
- * Measures exactly as paint draws: the face ``faces`` resolves, or a plain
- * QFont when there is no face cache.
- *
- * Frames are measured when they are built (scene::lay_out_frame_text), so
- * paint normally measures nothing. This lays out what reaches paint without
- * that: a clock, whose words only exist now, and frames assembled by hand.
- * It goes through the same layout functions, so there is one way to wrap and
- * place text whichever side does it.
- */
+/// Measures exactly as paint draws: the face ``faces`` resolves, or a plain
+/// QFont when there is no face cache. For what reaches paint unmeasured: a
+/// clock, whose words only exist now, and frames assembled by hand.
 class PaintTextMeasurer final : public layout::ITextMeasurer {
 public:
     explicit PaintTextMeasurer(const layout::QtFontFaces* faces)
@@ -424,8 +417,6 @@ void paint_text_content_live(QPainter& painter,
     const auto& box = text.box;
     const QRectF inner(box.x, box.y, box.width, box.height);
 
-    // A built frame carries every line's metrics; anything else is measured
-    // here, the same way.
     PaintTextMeasurer measurer(faces);
     std::vector<scene::SceneLineMetrics> measured;
     std::vector<const scene::SceneLineMetrics*> metrics;
@@ -512,8 +503,6 @@ void paint_overlay_box_live(QPainter& painter,
                             const layout::QtFontFaces* faces,
                             EffectsCache* kept)
 {
-    // A built frame carries the layout; a clock or a hand-built box is
-    // laid out here, the same way.
     PaintTextMeasurer measurer(faces);
     std::optional<layout::OverlayLayout> measured;
     if (!box.layout) {

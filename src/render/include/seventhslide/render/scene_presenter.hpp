@@ -11,21 +11,13 @@
 // composite of the whole canvas, shared like any other: the parts of a wall
 // whose tiles are drawn at one scale composite it once.
 //
-// The compositing runs on a thread of the presenter's own: the window's thread keeps what is shown
-// and how far each transition has got, and hands the worker an immutable snapshot of it with each
-// request; the worker owns the destination-sized buffers, the cross-fade scratch and the retained
-// element rasters. A live destination asks with
-// ``request`` and is told when its picture is ready; ``surface`` waits for it,
-// for a snapshot and for tests.
+// The compositing runs on a thread of the presenter's own, which owns the
+// destination-sized buffers, the cross-fade scratch and the retained element
+// rasters; the window's thread hands it an immutable snapshot with each
+// request. Transitions step on a beat the destinations share (``grid``), so
+// that those of one size can share each picture.
 //
-// Fade progress moves on a grid (``grid``): the beat of the fastest destination
-// seated here, so that destinations ticking a few milliseconds apart still
-// compute the same progress and can share the same surface, and the output is
-// composited no more often than its fastest destination needs. Without that
-// they would each land on a slightly different progress and share nothing.
-//
-// Needs an application: pictures are handed back through it. Call on the GUI
-// thread.
+// Needs an application: pictures are handed back through it. GUI thread only.
 
 #include "seventhslide/layout/qt_font_faces.hpp"
 #include "seventhslide/render/background_painter.hpp"
