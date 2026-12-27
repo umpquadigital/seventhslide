@@ -304,12 +304,10 @@ private:
                 name_of_.emplace(need.entry, got.reuse);
                 continue;
             }
-            MediaImporter::StagedMedia file;
-            file.kind = need.kind;
-            file.staged = got.staged.front();
-            file.extension = extension_of(need.entry);
-            file.title = need.title;
-            staged.push_back(std::move(file));
+            staged.push_back({.kind = need.kind,
+                              .staged = got.staged.front(),
+                              .extension = extension_of(need.entry),
+                              .title = need.title});
             staged_need.push_back(n);
         }
         media_controller_.importer().adopt_staged_batch(staged, adopted_);

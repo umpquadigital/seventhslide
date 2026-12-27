@@ -247,8 +247,12 @@ CommandResult MediaUploads::on_written(const std::string& id, std::size_t size, 
     if (upload.received == upload.bytes) {
         QString error;
         const auto filename = facade_.media()->importer().adopt_staged(
-            upload.kind, upload.staged, upload.title.substr(upload.title.rfind('.')), upload.title,
-            upload.folder, std::nullopt, error);
+            {.kind = upload.kind,
+             .staged = upload.staged,
+             .extension = upload.title.substr(upload.title.rfind('.')),
+             .title = upload.title,
+             .folder_id = upload.folder},
+            std::nullopt, error);
         // adopt_staged has the staged file either way.
         upload.staged.clear();
         if (!filename) {

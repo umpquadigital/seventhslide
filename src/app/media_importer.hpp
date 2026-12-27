@@ -22,7 +22,6 @@
 #include <functional>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -74,25 +73,29 @@ public:
     /// Asked after each import that placed files; an empty one asks nothing.
     void set_note(ImportNote note) { note_ = std::move(note); }
 
-    /// Take a file made outside the importer - a conversion's output, left
-    /// at ``staged`` (a staging name in ``kind``'s media folder) - into the
-    /// library under a new opaque name ending in ``extension``, titled
-    /// ``title``.
+    /// A file staged in ``kind``'s media folder, and what it gets in the
+    /// library: the extension of its new name, its title, and the folder it is
+    /// filed in while that folder exists.
+    struct StagedMedia {
+        db::MediaKind kind = db::MediaKind::Image;
+        std::filesystem::path staged;
+        std::string extension;
+        std::string title;
+        std::optional<std::int64_t> folder_id;
+    };
+
+    /// Take ``file`` into the library under a new opaque name.
     ///
-    /// Without ``replacing`` it is filed in ``folder_id`` (when that folder
-    /// still exists). With ``replacing`` (a library file of ``kind``) it takes
-    /// that file's place instead: its folder links and every use
-    /// (MediaRepository::retarget_file) move to it in the same transaction
-    /// that registers it and drops the original's row; the original's bytes
-    /// go only once that has committed, and ``filesReplaced`` says so.
+    /// With ``replacing`` (a library file of the same kind) it takes that
+    /// file's place instead of being filed in ``folder_id``: the original's
+    /// folder links and every use (MediaRepository::retarget_file) move to it
+    /// in the same transaction that registers it and drops the original's
+    /// row; the original's bytes go only once that has committed, and
+    /// ``filesReplaced`` says so.
     ///
     /// Returns the new filename, or nullopt with ``error`` set. Either way
-    /// ``staged`` is gone afterwards.
-    std::optional<std::string> adopt_staged(db::MediaKind kind,
-                                            const std::filesystem::path& staged,
-                                            std::string_view extension,
-                                            std::string_view title,
-                                            std::optional<std::int64_t> folder_id,
+    /// the staged file is gone afterwards.
+    std::optional<std::string> adopt_staged(StagedMedia file,
                                             const std::optional<std::string>& replacing,
                                             QString& error);
 
@@ -104,14 +107,6 @@ public:
         std::string title;
     };
 
-    /// A file staged in ``kind``'s media folder, for ``adopt_staged_batch``.
-    struct StagedMedia {
-        db::MediaKind kind = db::MediaKind::Image;
-        std::filesystem::path staged;
-        std::string extension;
-        std::string title;
-        std::optional<std::int64_t> folder_id;
-    };
     /// ``adopt_staged`` for many files, inside the caller's transaction:
     /// each is moved to a new opaque name and registered (in its folder while
     /// that folder exists), and added to ``placed``, in the order of
@@ -129,17 +124,11 @@ public:
                          bool note = true);
 
 private:
-    /// ``staged`` (in ``kind``'s media folder) moved to a new opaque name
-    /// ending in ``extension`` and registered titled ``title``, filed in
-    /// ``folder_id`` while that folder exists (one deleted meanwhile: loose).
-    /// Inside the caller's transaction. Nullopt when the move fails, with
-    /// ``staged`` left where it was; a database error throws, the moved file
-    /// taken off the disk first.
-    [[nodiscard]] std::optional<Placed> place_file(db::MediaKind kind,
-                                                   const std::filesystem::path& staged,
-                                                   std::string_view extension,
-                                                   std::string_view title,
-                                                   std::optional<std::int64_t> folder_id);
+    /// ``file`` moved to a new opaque name, registered and filed, inside the
+    /// caller's transaction. Nullopt when the move fails, with the staged file
+    /// left where it was; a database error throws, the moved file taken off
+    /// the disk first.
+    [[nodiscard]] std::optional<Placed> place_file(const StagedMedia& file);
 
     /// Move a copied batch into the library and report it. Runs from the
     /// event loop, so it never lets an exception out.

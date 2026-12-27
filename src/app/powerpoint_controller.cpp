@@ -185,13 +185,11 @@ void PowerPointController::take_in(Import& import)
         const auto taken = util::taken_names(tree.children(parent), &model::Folder::name);
         folder_id = tree.create(util::unique_name(name, name, taken), parent);
         for (const auto& picture : pictures) {
-            MediaImporter::StagedMedia file;
-            file.kind = db::MediaKind::Image;
-            file.staged = picture.path;
-            file.extension = ".png";
-            file.title = tr("Slide %1").arg(picture.number).toStdString() + ".png";
-            file.folder_id = folder_id;
-            staged.push_back(std::move(file));
+            staged.push_back({.kind = db::MediaKind::Image,
+                              .staged = picture.path,
+                              .extension = ".png",
+                              .title = tr("Slide %1").arg(picture.number).toStdString() + ".png",
+                              .folder_id = folder_id});
         }
         media_.importer().adopt_staged_batch(staged, placed);
         tx.commit();
