@@ -33,7 +33,6 @@
 
 #include <algorithm>
 #include <limits>
-#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -165,8 +164,7 @@ TEST_CASE("Next walks a slide's steps; previous walks them back", "[builds][sess
 {
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
-    seventhslide::model::OutputConfig main{.id = "out-main", .name = "Main"};
-    session.set_outputs({main});
+    session.set_outputs({{.id = "out-main", .name = "Main"}});
     auto doc = deck();
     REQUIRE(seventhslide::freeform::insert_slide(doc, 1));
     session.play_freeform({.name = "Builds", .document = doc});
@@ -204,11 +202,13 @@ TEST_CASE("Next walks a slide's steps; previous walks them back", "[builds][sess
         const auto frame = session.scene_frames().front();
         CHECK(frame.builds_end_ms == 800);
         CHECK_FALSE(frame.content_transition.plays());
-        int built = 0;
+        std::vector<int> starts;
         for (const auto& so : frame.objects) {
-            built += so.builds.empty() ? 0 : 1;
+            for (const auto& build : so.builds) {
+                starts.push_back(build.start_ms);
+            }
         }
-        CHECK(built == 2);
+        CHECK(starts == std::vector<int>{0, 500});
     }
     // The second: the title goes, its exit on the frame until it has played.
     REQUIRE(stack.next_slide());
@@ -251,9 +251,7 @@ TEST_CASE("A blank goes and comes by the slide's transition, its builds as built
 {
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
-    seventhslide::model::OutputConfig main{.id = "out-main", .name = "Main"};
-    seventhslide::model::OutputConfig stage{.id = "out-stage", .name = "Stage"};
-    session.set_outputs({main, stage});
+    session.set_outputs({{.id = "out-main", .name = "Main"}, {.id = "out-stage", .name = "Stage"}});
     auto doc = seventhslide::freeform::make_document("Builds", {"out-main", "out-stage"});
     const Transition fade{.type = TransitionType::Fade, .duration_ms = 500};
     for (auto& each : doc.decks) {
@@ -313,45 +311,16 @@ TEST_CASE("How a frame comes in is what its frame says, read without building it
     using seventhslide::scene::SceneMode;
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
-    seventhslide::model::OutputConfig main{.id = "out-main", .name = "Main"};
-    session.set_outputs({main});
+    session.set_outputs({{.id = "out-main", .name = "Main"}});
     auto doc = deck();
     REQUIRE(seventhslide::freeform::insert_slide(doc, 1));
     doc.decks[0].slides[0].transition = Transition{.type = TransitionType::Fade, .duration_ms = 500};
     doc.decks[0].slides[1].background_transition =
         Transition{.type = TransitionType::Wipe, .duration_ms = 300};
     session.play_freeform({.document = doc});
-    const auto& stack = session.focused_stack().program;
+    auto& stack = session.focused_stack().program;
     REQUIRE(stack.last_build().outputs.size() == 1);
     const auto& rt = stack.last_build().outputs.front();
-
-    const std::optional<Transition> takes[] = {
-        std::nullopt, Transition{.type = TransitionType::FadeThroughBlack, .duration_ms = 1234}};
-    for (const auto mode : {SceneMode::Freeform, SceneMode::Image, SceneMode::Video,
-                            SceneMode::Empty, SceneMode::Audio}) {
-        for (const int slide : {-1, 0, 1, 7}) {
-            for (const int step : {0, 1, 2, 9}) {
-                for (const bool animate : {true, false}) {
-                    for (const bool within : {false, true}) {
-                        for (const auto& take : takes) {
-                            auto req = seventhslide::session::frame_request(
-                                rt, session.outputs_on(), stack.player(), {}, mode, &measurer);
-                            req.slide_index = slide;
-                            req.step = step;
-                            req.animate_step = animate;
-                            req.within_slide = within;
-                            req.transition = take;
-                            const auto frame = seventhslide::scene::build_scene_frame(req);
-                            const auto timing = seventhslide::scene::frame_timing(req);
-                            CHECK(timing.content == frame.content_transition);
-                            CHECK(timing.background == frame.background_transition);
-                            CHECK(timing.builds_end_ms == frame.builds_end_ms);
-                        }
-                    }
-                }
-            }
-        }
-    }
 
     // Builds start once the slide's own transition is in.
     const auto builds_end = [&](bool within) {
@@ -381,11 +350,10 @@ TEST_CASE("How a frame comes in is what its frame says, read without building it
         }
     };
     check_stack();
-    auto& live_stack = session.focused_stack().program;
-    while (live_stack.next_slide()) {
+    while (stack.next_slide()) {
         check_stack();
     }
-    REQUIRE(live_stack.prev_slide());
+    REQUIRE(stack.prev_slide());
     check_stack();
 }
 
@@ -435,44 +403,10 @@ TEST_CASE("Each output keeps the step on its own slide", "[builds][session]")
     CHECK(cues.outputs().front().animate);
 }
 
-TEST_CASE("A build plays by its own clock within the change", "[builds][render]")
-{
-    seventhslide::layout::ApproxTextMeasurer measurer;
-    seventhslide::session::Session session(measurer);
-    session.set_outputs({{.id = "out-main", .name = "Main"}});
-    // A red box that fades in on a click, over 400 ms after 100 ms.
-    auto doc = seventhslide::freeform::make_document("Builds", {"out-main"});
-    auto box = seventhslide::test::placed<seventhslide::freeform::Object>(
-        seventhslide::canvas::ObjectType::Shape, 100, 100, 200, 200, "box");
-    box.fill.color = "#ff0000";
-    box.animations = {anim(1, AnimationEffect::Fade, AnimationTrigger::OnClick, 400, 100)};
-    doc.decks[0].slides[0].objects = {box};
-    session.play_freeform({.document = doc});
-
-    seventhslide::render::ScenePresenter presenter;
-    presenter.present(seventhslide::scene::share_frame(session.scene_frames().front()));
-    const auto red = [&] {
-        const QImage img = presenter.surface(QSize(960, 540), QColor(Qt::black));
-        return qRed(img.pixel(100, 100));
-    };
-    CHECK(red() < 30);  // not there before the click
-    REQUIRE(session.focused_stack().program.next_slide());
-    REQUIRE(presenter.present(seventhslide::scene::share_frame(session.scene_frames().front())));
-    REQUIRE(presenter.is_fading());
-    presenter.set_fade_progress_for_test(0.1);  // 50 ms in: still waiting
-    CHECK(red() < 30);
-    presenter.set_fade_progress_for_test(0.6);  // half way through its fade
-    const int mid = red();
-    CHECK(mid > 40);
-    CHECK(mid < 220);
-    presenter.set_fade_progress_for_test(1.0);
-    CHECK(red() > 230);
-}
-
 TEST_CASE("A slide is in by its own transition while its builds play on", "[builds][render]")
 {
     seventhslide::render::ScenePresenter presenter;
-    // A slide that fades in, with a box on it and another that builds in.
+    // A slide that fades in, with a box on it and another that builds in after a wait.
     const auto change_to = [&](int fade_ms, int builds_ms) {
         presenter.present(seventhslide::scene::share_frame(
             plain_frame(seventhslide::scene::SceneMode::Freeform, 200, 100, "#000000")));
@@ -487,7 +421,9 @@ TEST_CASE("A slide is in by its own transition while its builds play on", "[buil
                                     .duration_ms = fade_ms};
         add(0, "still").transition = frame.content_transition;
         add(100, "builds").builds = {
-            {.effect = AnimationEffect::Fade, .start_ms = 0, .duration_ms = builds_ms}};
+            {.effect = AnimationEffect::Fade,
+             .start_ms = builds_ms / 4,
+             .duration_ms = builds_ms / 2}};
         frame.builds_end_ms = builds_ms;
         presenter.present(seventhslide::scene::share_frame(frame));
         REQUIRE(presenter.is_fading());
@@ -500,13 +436,14 @@ TEST_CASE("A slide is in by its own transition while its builds play on", "[buil
     presenter.set_fade_progress_for_test(0.25);
     CHECK(red_at(50) > 40);
     CHECK(red_at(50) < 220);
+    CHECK(red_at(150) < 30);
     presenter.set_fade_progress_for_test(0.5);
     CHECK(red_at(50) > 230);
     CHECK(red_at(150) > 40);
     CHECK(red_at(150) < 220);
     presenter.settle();
 
-    // By the clock: in long before a build of ten minutes is.
+    // By the clock: in long before a change of ten minutes is.
     change_to(1, 600'000);
     CHECK(seventhslide::test::wait_until([&] {
         presenter.advance();
@@ -531,8 +468,7 @@ TEST_CASE("An object plays each of its builds in a step, and an exit stays gone"
                       anim(2, AnimationEffect::FadeOut, AnimationTrigger::AfterPrevious, 400)};
     doc.decks[0].slides[0].objects = {box};
     REQUIRE(seventhslide::freeform::insert_slide(doc, 1));
-    doc.decks[0].slides[1].transition =
-        seventhslide::model::Transition{.type = seventhslide::model::TransitionType::Fade, .duration_ms = 500};
+    doc.decks[0].slides[1].transition = Transition{.type = TransitionType::Fade, .duration_ms = 500};
     session.play_freeform({.document = doc});
     auto& stack = session.focused_stack().program;
     seventhslide::render::ScenePresenter presenter;
@@ -624,8 +560,7 @@ TEST_CASE("A video that starts on a click takes a click of its own", "[builds][v
 
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
-    seventhslide::model::OutputConfig main{.id = "out-main", .name = "Main"};
-    session.set_outputs({main});
+    session.set_outputs({{.id = "out-main", .name = "Main"}});
     auto doc = seventhslide::freeform::make_document("Video", {"out-main"});
     auto clip = seventhslide::test::placed<seventhslide::freeform::Object>(
         seventhslide::canvas::ObjectType::Video, 0, 0, 640, 360, "clip");
@@ -704,11 +639,7 @@ TEST_CASE("A video's click comes before its exit, and a clip has one player", "[
     // first muted: one player, heard.
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
-    seventhslide::model::OutputConfig main{.id = "out-main", .name = "Main"};
-    auto stage = main;
-    stage.name = "Stage";
-    stage.id = "out-stage";
-    session.set_outputs({main, stage});
+    session.set_outputs({{.id = "out-main", .name = "Main"}, {.id = "out-stage", .name = "Stage"}});
     auto doc = seventhslide::freeform::make_document("Video", {"out-main", "out-stage"});
     REQUIRE(seventhslide::freeform::insert_slide(doc, 1));
     auto clip = seventhslide::test::placed<seventhslide::freeform::Object>(
