@@ -357,12 +357,9 @@ QtObject {
     function destReceiversText(dest) {
         if (!dest || dest.type !== "ndi" || !dest.live)
             return ""
-        const n = dest.receivers
-        if (n === undefined || n === null || n < 0)
-            return ""
-        if (n === 0)
+        if (dest.receivers === 0)
             return qsTr("On the network, no receivers connected yet")
-        return qsTr("%n receiver(s) connected", "", n)
+        return qsTr("%n receiver(s) connected", "", dest.receivers)
     }
 
     function destBmdDeviceLabel(dest) {
