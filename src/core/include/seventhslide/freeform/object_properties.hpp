@@ -7,7 +7,7 @@
 //
 // Geometry (x, y, width, height, rotation) is not in the property table: the
 // editors place objects through their geometry commands, which know about
-// locks and units. The geometry names are here (is_geometry_property).
+// locks and units. The geometry names are here (geometry_member).
 
 #include "seventhslide/canvas/property_value.hpp"
 #include "seventhslide/freeform/document.hpp"
@@ -67,7 +67,7 @@ inline constexpr canvas::Range k_chord_gap_range{0, layout::k_max_chord_gap_pct}
 [[nodiscard]] nlohmann::json object_property_ranges(const Object& obj);
 
 // The geometry names are the object's (canvas/object.hpp).
-using canvas::is_geometry_property;
+using canvas::geometry_member;
 using canvas::normalized_rotation;
 
 }  // namespace seventhslide::freeform

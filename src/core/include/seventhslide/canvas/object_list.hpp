@@ -88,16 +88,6 @@ template <class List>
     });
 }
 
-/// Any of ``ids`` belongs to a group.
-template <class List>
-[[nodiscard]] bool list_selection_grouped(const List& list, const std::vector<std::string>& ids)
-{
-    return std::any_of(list.begin(), list.end(), [&](const auto& item) {
-        const auto& obj = object_of(item);
-        return !obj.group_id.empty() && detail::holds_id(ids, obj.id);
-    });
-}
-
 /// True when ``list_reorder(list, ids, op)`` would change the stack: not when
 /// ``ids`` are none of it, all of it, or already at the end they move toward.
 template <class List>
@@ -300,21 +290,6 @@ template <class List>
     r.flip_h = obj.flip_h;
     r.flip_v = obj.flip_v;
     return r;
-}
-
-/// Rects of ``ids``, in selection order; ids not in the list are skipped.
-template <class List>
-[[nodiscard]] std::vector<canvas::Rect> list_rects(const List& list,
-                                                   const std::vector<std::string>& ids)
-{
-    std::vector<canvas::Rect> out;
-    out.reserve(ids.size());
-    for (const auto& id : ids) {
-        if (const auto* item = list_find(list, id)) {
-            out.push_back(rect_of(object_of(*item)));
-        }
-    }
-    return out;
 }
 
 /// A flipped text box mirrors its alignment too, so the words follow the box.

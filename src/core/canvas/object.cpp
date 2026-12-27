@@ -43,11 +43,6 @@ constexpr std::array k_geometry_fields = {
     GeometryField{"rotation", &canvas::BoxFrame::rotation},
 };
 
-[[nodiscard]] const GeometryField* geometry_field(std::string_view name) noexcept
-{
-    return util::find_by(k_geometry_fields, name, &GeometryField::name);
-}
-
 }  // namespace
 
 bool paints_frame(const Object& obj) noexcept
@@ -393,22 +388,10 @@ void from_json(const nlohmann::json& j, Object& v)
     v.transition = model::optional_transition(j, "transition").value_or(model::Transition{});
 }
 
-bool is_geometry_property(std::string_view name) noexcept
+double BoxFrame::*geometry_member(std::string_view name) noexcept
 {
-    return geometry_field(name) != nullptr;
-}
-
-std::optional<canvas::BoxFrame> with_geometry_property(canvas::BoxFrame frame,
-                                                       std::string_view name,
-                                                       double value) noexcept
-{
-    const auto* field = geometry_field(name);
-    if (field == nullptr) {
-        return std::nullopt;
-    }
-    frame.*(field->member) =
-        field->member == &canvas::BoxFrame::rotation ? normalized_rotation(value) : value;
-    return frame;
+    const auto* field = util::find_by(k_geometry_fields, name, &GeometryField::name);
+    return field != nullptr ? field->member : nullptr;
 }
 
 double normalized_rotation(double degrees) noexcept

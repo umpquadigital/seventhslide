@@ -203,12 +203,6 @@ public:
     /// Click / marquee: ``id`` expanded to its group. Additive toggles.
     void select(std::string_view id, bool additive = false) override
     {
-        if (id.empty()) {
-            if (!additive) {
-                selected_ids_.clear();
-            }
-            return;
-        }
         select_ids({std::string(id)}, additive);
     }
 
@@ -387,9 +381,6 @@ public:
 
     [[nodiscard]] EditResult align_selected(canvas::Align align) override
     {
-        if (selected_ids_.empty()) {
-            return EditResult::fail("nothing selected");
-        }
         const auto size = self().canvas();
         const canvas::Rect frame{"", 0, 0, static_cast<double>(size.width),
                                  static_cast<double>(size.height)};
@@ -406,9 +397,6 @@ public:
 
     [[nodiscard]] EditResult nudge_selected(double dx, double dy) override
     {
-        if (selected_ids_.empty()) {
-            return EditResult::fail("nothing selected");
-        }
         return set_geometries(canvas::nudge_rects(selected_rects(), dx, dy, self().canvas()));
     }
 
@@ -416,9 +404,6 @@ public:
     /// words follow the box. One undo step.
     [[nodiscard]] EditResult flip_selected(canvas::FlipAxis axis) override
     {
-        if (selected_ids_.empty()) {
-            return EditResult::fail("nothing selected");
-        }
         const auto geometries = canvas::flip_rects(selected_rects(), axis);
         return commit_stack([&](List& list) {
             const auto r = list_set_geometries(list, geometries, Derived::k_units);
@@ -467,7 +452,7 @@ public:
     [[nodiscard]] bool can_ungroup_selected() const override
     {
         const auto* list = self().stack();
-        return list != nullptr && list_selection_grouped(*list, selected_ids_);
+        return list != nullptr && !detail::groups_of(*list, selected_ids_).empty();
     }
 
     // --- properties -------------------------------------------------------------
@@ -483,7 +468,8 @@ public:
         if (item == nullptr) {
             return EditResult::fail("nothing selected");
         }
-        if (!is_geometry_property(name)) {
+        const auto member = geometry_member(name);
+        if (member == nullptr) {
             return mutate_selected(
                 [&](Item& target) { return self().apply_property(target, name, value); });
         }
@@ -492,9 +478,9 @@ public:
             return EditResult::fail("expected a number");
         }
         const Object& o = object_of(*item);
-        const auto g = with_geometry_property(o, name, *n);
-        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): is_geometry_property(name) held above.
-        return set_geometry(o.id, g->x, g->y, g->w, g->h, g->rotation);
+        BoxFrame g = o;
+        g.*member = *n;
+        return set_geometry(o.id, g.x, g.y, g.w, g.h, g.rotation);
     }
 
     // --- text and transitions ----------------------------------------------------
@@ -759,8 +745,13 @@ private:
 
     [[nodiscard]] std::vector<canvas::Rect> selected_rects() const
     {
-        const auto* list = self().stack();
-        return list != nullptr ? list_rects(*list, selected_ids_) : std::vector<canvas::Rect>{};
+        std::vector<canvas::Rect> out;
+        for (const auto& id : selected_ids_) {
+            if (const Object* obj = find_object(id)) {
+                out.push_back(rect_of(*obj));
+            }
+        }
+        return out;
     }
 
     static void renumber_z(List& list)
