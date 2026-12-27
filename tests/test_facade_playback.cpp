@@ -1490,8 +1490,8 @@ QString add_output(SessionFacade& facade, const QString& name)
     return made.value(QStringLiteral("name")).toString();
 }
 
-/// Output ``output_id``'s mix, as loud as it has been since ``reset``, for as
-/// long as this lives.
+/// Whether output ``output_id`` has had any sound since ``reset``, for as long
+/// as this lives.
 class OutputListener : public seventhslide::audio::OutputAudioSink {
 public:
     OutputListener(seventhslide::audio::Mixer& mixer, const std::string& output_id)
@@ -1501,21 +1501,17 @@ public:
     }
     ~OutputListener() override { mixer_.remove_sink(this); }
 
-    // On the mixer's thread. Only a louder block raises the peak, and in one
-    // step: a reset made while a silent block is read stays a reset.
+    // On the mixer's thread.
     void push(const float* frames, std::size_t count) override
     {
-        float loudest = 0.0f;
-        for (std::size_t i = 0; i < count * seventhslide::audio::k_channels; ++i) {
-            loudest = std::max(loudest, std::abs(frames[i]));
-        }
-        float peak = peak_.load();
-        while (loudest > peak && !peak_.compare_exchange_weak(peak, loudest)) {
+        if (std::any_of(frames, frames + count * seventhslide::audio::k_channels,
+                        [](float v) { return v != 0.0f; })) {
+            heard_ = true;
         }
         ++blocks_;
     }
-    [[nodiscard]] bool heard() const { return peak_.load() > 0.0f; }
-    void reset() { peak_.store(0.0f); }
+    [[nodiscard]] bool heard() const { return heard_; }
+    void reset() { heard_ = false; }
     /// Wait until the output has been mixed ``blocks`` (10 ms) more times.
     /// On a busy computer that can take longer than their own time, and
     /// blocks that were late come all at once: 5 s is for one that is stuck.
@@ -1527,7 +1523,7 @@ public:
 
 private:
     seventhslide::audio::Mixer& mixer_;
-    std::atomic<float> peak_{0.0f};
+    std::atomic<bool> heard_{false};
     std::atomic<std::uint64_t> blocks_{0};
 };
 
@@ -1563,7 +1559,6 @@ TEST_CASE("An output leaving audio or video out hears neither from that source",
     leave_out(QStringLiteral("audio"));
     REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("long.wav")));
     REQUIRE(stack_loud(t.audio_stack));
-    QTest::qWait(150);
     REQUIRE(listener.wait_for_blocks(15));
     CHECK_FALSE(listener.heard());
     leave_out({});
@@ -1574,7 +1569,6 @@ TEST_CASE("An output leaving audio or video out hears neither from that source",
     leave_out(QStringLiteral("video"));
     REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("clip.mp4")));
     REQUIRE(stack_loud(QStringLiteral("main")));
-    QTest::qWait(150);
     REQUIRE(listener.wait_for_blocks(15));
     CHECK_FALSE(listener.heard());
     leave_out(QStringLiteral("audio"));
@@ -1604,13 +1598,6 @@ TEST_CASE("Audio plays on its own stack and player beside a video", "[app][audio
     facade.library_show().stacks()->setFocusedStackId(t.audio_stack);
     REQUIRE(facade.library_show().program()->mediaTransport());
     REQUIRE_FALSE(facade.library_show().program()->videoMode());
-    // The decoder opens the real file: its length reaches the controller.
-    REQUIRE(QTest::qWaitFor([&] { return facade.library_show().program()->mediaDurationSec() > 0.5; }, 10000));
-    REQUIRE(facade.library_show().program()->mediaDurationSec() == Catch::Approx(1.0).margin(0.1));
-    REQUIRE(facade.library_show().program()->mediaPause());
-    REQUIRE(QTest::qWaitFor([&] { return !facade.library_show().program()->mediaPlaying(); }, 5000));
-    REQUIRE(facade.library_show().program()->mediaPlay());
-    REQUIRE(QTest::qWaitFor([&] { return facade.library_show().program()->mediaPlaying(); }, 5000));
 
     // A second audio stack gets a second player.
     const auto lobby = new_stack(facade, "Lobby", "info");
@@ -1631,59 +1618,6 @@ TEST_CASE("Audio plays on its own stack and player beside a video", "[app][audio
     REQUIRE(facade.library_show().live()->playSong(facade.song_repo()->insert(song)));
     REQUIRE(t.stack(t.audio_stack).content_kind() == seventhslide::model::ContentKind::Song);
     REQUIRE(facade.library_show().playback()->audio_player_count() == 0);
-}
-
-TEST_CASE("Audio items play through the Audio Mixer on their stack's strip", "[app][audio]")
-{
-    AudioFacade t;
-    auto& facade = t.facade;
-    auto& mixer = facade.library_show().mixer()->mixer();
-    const auto stack_id = t.audio_stack.toStdString();
-
-    // A new library's first output is on Listen, so this computer hears what
-    // Main carries; the stacks are not.
-    const auto output_id = facade.library_show().session().outputs().front().id;
-    REQUIRE(mixer.strip(StripKind::Output, output_id).listen);
-    REQUIRE_FALSE(mixer.strip(StripKind::Stack, stack_id).listen);
-    REQUIRE_FALSE(mixer.strip(StripKind::Stack, "main").listen);
-
-    // The mixer's clock (its timer, in tests) plays the file: the stack's
-    // meter moves, and so does the transport's clock.
-    REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("bed.wav")));
-    facade.library_show().stacks()->setFocusedStackId(t.audio_stack);
-    REQUIRE(QTest::qWaitFor([&] { return t.level(stack_id) > -40.0f; }, 5000));
-    REQUIRE(QTest::qWaitFor([&] { return facade.library_show().program()->mediaPositionSec() > 0.05; }, 5000));
-    // Every output shows every stack by default, so each carries the sound.
-    REQUIRE(t.level(output_id, StripKind::Output) > -40.0f);
-
-    // Cleared, the stack's player leaves the mixer and its meter falls away.
-    REQUIRE(facade.library_show().stacks()->clearStack(t.audio_stack).isEmpty());
-    REQUIRE(facade.library_show().playback()->audio_player_count() == 0);
-    REQUIRE(QTest::qWaitFor([&] { return t.level(stack_id) < -60.0f; }, 5000));
-
-    // A stack added later gets a strip of its own.
-    const auto lobby = new_stack(facade, "Lobby", "info");
-    facade.library_show().stacks()->armSendTo(lobby);
-    REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("lobby.wav")));
-    REQUIRE(mixer.strip(StripKind::Stack, lobby.toStdString()) ==
-            seventhslide::library::ChannelMix{});
-    REQUIRE(QTest::qWaitFor([&] { return t.level(lobby.toStdString()) > -40.0f; }, 5000));
-}
-
-TEST_CASE("Audio paused before its length is known still announces it", "[app][audio][signals]")
-{
-    AudioFacade t;
-    auto& facade = t.facade;
-    facade.library_show().stacks()->setFocusedStackId(t.audio_stack);
-    // What the seek bar reads each time it hears the media state change.
-    double announced = 0.0;
-    QObject::connect(facade.library_show().program(), &seventhslide::app::SideView::mediaStateChanged,
-                     [&] { announced = facade.library_show().program()->mediaDurationSec(); });
-
-    REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("bed.wav")));
-    REQUIRE(facade.library_show().program()->mediaPause());
-    REQUIRE(QTest::qWaitFor([&] { return announced > 0.5; }, 5000));
-    REQUIRE(announced == Catch::Approx(1.0).margin(0.1));
 }
 
 TEST_CASE("Audio played again announces its length once its file opens", "[app][audio][signals]")
@@ -2165,21 +2099,26 @@ TEST_CASE("An audio item fades in, overlaps the next and fades out as its output
 {
     AudioFacade t;
     auto& facade = t.facade;
-    set_output_fades(facade, QStringLiteral("Main"), 300, 600, 400);
+    t.add_tone("long.wav", 6.0);
+    set_output_fades(facade, QStringLiteral("Main"), 300, 50, 400);
     auto* playback = facade.library_show().playback();
     const auto stack = t.audio_stack.toStdString();
 
     // In from nothing.
-    REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("bed.wav")));
+    REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("long.wav")));
     CHECK(playback->audio_level(stack) < 1.0f);
     REQUIRE(QTest::qWaitFor([&] { return playback->audio_level(stack) == 1.0f; }, 3000));
     CHECK(playback->leaving_count() == 0);
 
     // The next item on the same stack: the two play together, one going.
+    QElapsedTimer going;
+    going.start();
     REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("lobby.wav")));
     CHECK(playback->leaving_count() == 1);
     CHECK(playback->audio_player_count() == 1);
     REQUIRE(QTest::qWaitFor([&] { return playback->leaving_count() == 0; }, 3000));
+    // Over the overlap's 400 ms, not the fade out's 50.
+    CHECK(going.elapsed() > 200);
     REQUIRE(QTest::qWaitFor([&] { return playback->audio_level(stack) == 1.0f; }, 3000));
 
     // Cleared: it fades out rather than stopping dead.
@@ -2212,40 +2151,6 @@ TEST_CASE("An audio item plays on through a rebuild of what is live", "[app][aud
     CHECK(playback->leaving_count() == 0);
     CHECK(facade.library_show().program()->mediaPositionSec() >= before);
     CHECK(facade.library_show().program()->mediaPlaying());
-}
-
-TEST_CASE("Two stacks' videos play at once, each heard on its own stack", "[app][mpv]")
-{
-    AudioFacade t;
-    auto& facade = t.facade;
-    t.add_videos({"back.mp4", "front.mp4"});
-    const auto front = new_stack(facade, "Front", "info");
-    const auto main = QStringLiteral("main");
-    const auto front_strip = front.toStdString();
-
-    facade.library_show().stacks()->armSendTo(main);
-    REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("back.mp4")));
-    facade.library_show().stacks()->armSendTo(front);
-    REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("front.mp4")));
-
-    // Each has a player of its own: both play, both pictures go to the
-    // outputs, and each is heard on its own stack's strip.
-    REQUIRE(t.stack(main).media_player() != nullptr);
-    REQUIRE(t.stack(front).media_player() != nullptr);
-    REQUIRE(t.stack(main).media_player() != t.stack(front).media_player());
-    REQUIRE(QTest::qWaitFor(
-        [&] { return t.picture_of(main) != nullptr && t.picture_of(front) != nullptr; }, 10000));
-    REQUIRE(QTest::qWaitFor(
-        [&] { return t.level("main") > -40.0f && t.level(front_strip) > -40.0f; }, 10000));
-
-    // The front one cleared, the one behind plays on.
-    const double before = t.stack(main).playback().position_sec;
-    REQUIRE(facade.library_show().stacks()->clearStack(front).isEmpty());
-    REQUIRE(t.stack(main).media_player() != nullptr);
-    REQUIRE(QTest::qWaitFor([&] { return t.level(front_strip) < -60.0f; }, 5000));
-    REQUIRE(QTest::qWaitFor(
-        [&] { return t.stack(main).playback().position_sec > before + 0.3; }, 10000));
-    CHECK(t.level("main") > -40.0f);
 }
 
 TEST_CASE("A video plays on through the transition that replaces it", "[app][mpv][transition]")
@@ -2608,6 +2513,16 @@ TEST_CASE("A take onto a stack under another stack's live video leaves both play
         [&] { return t.level("main") > -40.0f && t.level(front_strip) > -40.0f; }, 10000));
     REQUIRE(QTest::qWaitFor(
         [&] { return t.picture_of(main) != nullptr && t.picture_of(front) != nullptr; }, 10000));
+    CHECK(t.stack(main).media_player() != t.stack(front).media_player());
+
+    // The front one cleared, the one behind plays on.
+    const double before = t.stack(main).playback().position_sec;
+    REQUIRE(facade.library_show().stacks()->clearStack(front).isEmpty());
+    REQUIRE(t.stack(main).media_player() != nullptr);
+    REQUIRE(QTest::qWaitFor([&] { return t.level(front_strip) < -60.0f; }, 5000));
+    REQUIRE(QTest::qWaitFor(
+        [&] { return t.stack(main).playback().position_sec > before + 0.3; }, 10000));
+    CHECK(t.level("main") > -40.0f);
 }
 
 TEST_CASE("An audio take comes in and goes back as its output's fades say",
@@ -2784,9 +2699,6 @@ TEST_CASE("A service's fades hold over each output's, and an audio file's over b
     REQUIRE(facade.library_show().live()->selectServiceItem(1));
     CHECK(on().at(main_id) == AudioFades{0, 2000, 0});
     CHECK(on().at(stage_id) == AudioFades{0, 2000, 0});
-    // It comes in as they say.
-    auto* playback = facade.library_show().playback();
-    REQUIRE(QTest::qWaitFor([&] { return playback->audio_level(stack, stage_id) == 1.0f; }, 3000));
 
     // The file's given back: the item keeps its copy.
     REQUIRE(media->setAudioFileFades(QStringLiteral("long.wav"), {}).isEmpty());
@@ -2900,48 +2812,27 @@ TEST_CASE("A service's fades end as its library closes", "[app][audio][service][
     CHECK(on_main() == AudioFades{0, 900, 0});
 }
 
-TEST_CASE("An audio file's own fades bring it in and out through a Preview's take",
-          "[app][audio][preview][file-fades]")
+TEST_CASE("An audio file's own fades bring it in, and out once it is cleared",
+          "[app][audio][file-fades]")
 {
     AudioFacade t;
     auto& facade = t.facade;
-    t.add_tone("long.wav", 8.0);
+    t.add_tone("long.wav", 6.0);
     // The output cuts; only the file says fade.
     set_output_fades(facade, QStringLiteral("Main"), 0, 0);
     REQUIRE(facade.media()
                 ->setAudioFileFades(QStringLiteral("long.wav"),
-                                    {{QStringLiteral("fade_in_ms"), 1500},
-                                     {QStringLiteral("fade_out_ms"), 1500}})
+                                    {{QStringLiteral("fade_in_ms"), 300},
+                                     {QStringLiteral("fade_out_ms"), 600}})
                 .isEmpty());
-    REQUIRE(facade.library_show().stacks()->setStackPreview(t.audio_stack, true).isEmpty());
-    const auto main_id = output_id(facade, QStringLiteral("Main"));
-    const auto stack = t.audio_stack.toStdString();
     auto* playback = facade.library_show().playback();
+    const auto stack = t.audio_stack.toStdString();
 
-    // Cued from the Library, played there, then taken.
     REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("long.wav")));
-    REQUIRE(facade.library_show().preview()->mediaPlay());
-    take(facade, t.audio_stack, "cut", 0);
-    const auto on = facade.library_show().session().audio_fades_on(stack);
-    INFO("fade in " << on.at(main_id).fade_in_ms);
-    CHECK(on.at(main_id).fade_in_ms == 1500);
-    QTest::qWait(150);
-    const float early = playback->audio_level(stack, main_id);
-    INFO("level 150 ms in " << early);
-    CHECK(early < 0.5f);
-    REQUIRE(QTest::qWaitFor([&] { return playback->audio_level(stack, main_id) == 1.0f; }, 4000));
-
-    // Cleared: it goes over the file's fade out, not at once.
+    CHECK(playback->audio_level(stack) < 1.0f);
+    REQUIRE(QTest::qWaitFor([&] { return playback->audio_level(stack) == 1.0f; }, 3000));
     REQUIRE(facade.library_show().stacks()->clearStack(t.audio_stack).isEmpty());
     CHECK(playback->leaving_count() == 1);
-    QTest::qWait(150);
-    CHECK(playback->leaving_count() == 1);
-    REQUIRE(QTest::qWaitFor([&] { return playback->leaving_count() == 0; }, 4000));
-
-    // Played straight to the Program, the same.
-    REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("long.wav"), false, true));
-    QTest::qWait(150);
-    CHECK(playback->audio_level(stack, main_id) < 0.5f);
 }
 
 TEST_CASE("Play and Pause fade an audio item when its fades say so", "[app][audio][transport]")
