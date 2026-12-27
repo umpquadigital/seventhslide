@@ -11,12 +11,12 @@
 //   2. ``importRead`` takes what the window chose. Each item's decks go to
 //      the outputs chosen and are fitted to them (exchange::adapt_document).
 //      On the worker, the files the items still name and the service's own
-//      files are copied out of the file under staging names, and each that
-//      the library already holds, byte for byte, is used as it is. Then, on
-//      the GUI thread and in one transaction, the folders, the files, the
-//      items and the service are made; a failure leaves none of them. Fonts
-//      go to the font controller afterwards, only for slots the library has
-//      no face in; text is drawn in them once nothing is live.
+//      files are copied out of the file under staging names, and each of the
+//      service's that the library already holds, byte for byte, is used as it
+//      is. Then, on the GUI thread and in one transaction, the folders, the
+//      files, the items and the service are made; a failure leaves none of
+//      them. Fonts go to the font controller afterwards, only for slots the
+//      library has no face in; text is drawn in them once nothing is live.
 //
 // Nothing the library already has is changed. Each request reports once,
 // on ``fileRead`` or ``importFinished``; a library closed or switched while
@@ -96,10 +96,6 @@ public:
     /// stopped and its result dropped.
     void library_closing();
 
-    /// Tests: copy each further item's file where it would be linked, as on a
-    /// file system with no hard links.
-    void copy_instead_of_linking_for_test() { link_copies_ = false; }
-
     // What an import is made of, on its way between the GUI thread and the
     // worker (freeform_import_internal.hpp): public only so the helpers of
     // the two .cpp files can name them.
@@ -142,7 +138,6 @@ private:
     QStringList read_previews_;
     qint64 last_request_id_ = 0;
     bool busy_ = false;
-    bool link_copies_ = true;
     double progress_ = 0.0;
     CancelFlag cancelled_ = std::make_shared<std::atomic<bool>>(false);
     QThreadPool pool_;

@@ -65,7 +65,9 @@ namespace seventhslide::app {
 /// names) or the package (a row's own).
 struct FreeformImportController::Need {
     std::string entry;
-    bool loose = false;
+    /// The items that name it, by place in ``Extracted::items``; none for a
+    /// row's own.
+    std::vector<std::size_t> items;
     db::MediaKind kind = db::MediaKind::Image;
     std::string title;
     std::uint64_t size = 0;
@@ -73,15 +75,13 @@ struct FreeformImportController::Need {
 
 /// What one needed file came to on the worker.
 struct FreeformImportController::Got {
-    std::filesystem::path staged;
-    /// An item's own file that more items than one name: a staged file of its
-    /// own for each item after the first, linked to ``staged`` or, where the
-    /// file system has no links, copied. The commit only moves them.
-    std::vector<std::filesystem::path> copies;
-    /// A library file with the same bytes, used in place of ``staged`` if it
-    /// is still the library's when the import commits.
+    /// One file for each item that names it, or one for a row's own; none for
+    /// a row's with ``same_as``.
+    std::vector<std::filesystem::path> staged;
+    /// For a row's own: a library file with the same bytes, used in place of
+    /// ``staged`` if it is still the library's when the import commits.
     std::string reuse;
-    /// An earlier need with the same bytes, whose file this one is.
+    /// For a row's own: an earlier one with the same bytes, whose file this is.
     std::optional<std::size_t> same_as;
 };
 
@@ -101,9 +101,6 @@ struct FreeformImportController::Extracted {
     bool add_items = true;
     bool add_service = false;
     std::string folder_name;
-    /// Off only in tests: each further item's file is copied, as on a file
-    /// system with no hard links.
-    bool link_copies = true;
     /// The service's audio fades, each output's under the library output its
     /// output goes to (``model::rekey_service_audio_fades``).
     nlohmann::json audio_fades = nlohmann::json::object();
@@ -123,22 +120,22 @@ struct FreeformImportController::Extracted {
     /// Why the import failed; empty while it has not, or when it was stopped.
     QString error;
 
+    ~Extracted() { discard_staged(); }
+
     void discard_staged()
     {
         for (auto& g : got) {
-            util::remove_quietly(g.staged);
-            g.staged.clear();
-            for (const auto& copy : g.copies) {
-                util::remove_quietly(copy);
+            for (const auto& path : g.staged) {
+                util::remove_quietly(path);
             }
-            g.copies.clear();
+            g.staged.clear();
         }
     }
 };
 
 /// Worker thread: each needed file out of the file, under a staging name in
-/// its kind's media folder, matched to one the library or this import
-/// already has with the same bytes; and the fonts into their folder.
+/// the folder it goes to, a row's own matched to one the library or this
+/// import already has with the same bytes; and the fonts into their folder.
 void extract_files(FreeformImportController::Extracted& plan, const std::atomic<bool>& cancelled, const std::function<void(double)>& report);
 
 }  // namespace seventhslide::app

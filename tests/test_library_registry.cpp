@@ -464,6 +464,7 @@ TEST_CASE("A library's copy holds the media its links lead to, and leaves it as 
     write_file(disk / "images" / "c.png.1-0.tmp", "half of one");
     write_file(disk / "images" / "thumbs" / "d.png", "no thumbnail");
     write_file(disk / "thumbs" / "160" / "a.jpg", "a thumbnail");
+    write_file(disk / "images" / "e.png", "a new image");
     write_file(tmp.path / "videos" / "a.png", "of the same name");
     write_file(tmp.path / "pictures" / "c.png", "a linked file");
     fs::create_directories(disk / "fonts");
@@ -478,6 +479,8 @@ TEST_CASE("A library's copy holds the media its links lead to, and leaves it as 
     fs::create_symlink("nowhere.ttf", disk / "fonts" / "gone.ttf");
     // The original's other name tells it from a file written over it.
     fs::create_hard_link(disk / "images" / "a.png", tmp.path / "original");
+    // No link can be made where a file stands: that one is copied.
+    write_file(media_root(copy) / "images" / "e.png", "an old image");
 
     REQUIRE(link_media(library, copy));
     const auto media = media_root(copy);
@@ -485,6 +488,7 @@ TEST_CASE("A library's copy holds the media its links lead to, and leaves it as 
     CHECK(read_file(media / "videos" / "a.png") == "of the same name");
     CHECK(read_file(media / "images" / "c.png") == "a linked file");
     CHECK_FALSE(fs::is_symlink(media / "images" / "c.png"));
+    CHECK(read_file(media / "images" / "e.png") == "a new image");
     CHECK_FALSE(fs::exists(media / "images" / "b.png.part"));
     CHECK_FALSE(fs::exists(media / "images" / "c.png.1-0.tmp"));
     CHECK(read_file(media / "images" / "thumbs" / "d.png") == "no thumbnail");

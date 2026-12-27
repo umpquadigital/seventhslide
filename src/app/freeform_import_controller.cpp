@@ -382,7 +382,6 @@ try {
     plan->library = read_library_;
     plan->media_root = open_library_.media_root();
     plan->add_items = choices.value(QStringLiteral("addItemsToLibrary"), true).toBool();
-    plan->link_copies = link_copies_;
     plan->add_service = read_->rundown && choices.value(QStringLiteral("addService"), true).toBool();
     plan->folder_name = util::trim(choices.value(QStringLiteral("folderName")).toString().toStdString());
     if (!plan->add_items && !plan->add_service) {
@@ -429,7 +428,7 @@ try {
         entries.emplace(f.entry, f.entry);
     }
     std::set<std::string> families;
-    std::set<std::string> named;
+    std::map<std::string, std::vector<std::size_t>> named;  // entry -> places in plan->items
     std::set<std::string> said;  // items already named in a note
     for (const auto i : chosen) {
         // Only items that read are chosen (above).
@@ -447,7 +446,7 @@ try {
             adapted.document->name = m.items[i].name;
         }
         for (const auto& e : exchange::entries_named(*adapted.document)) {
-            named.insert(e);
+            named[e].push_back(plan->items.size());
         }
         for (const auto& f : db::font_families_named_in(adapted.document->to_json())) {
             families.insert(f);
@@ -479,14 +478,15 @@ try {
     };
     // The files the items still name, and the service's own.
     for (const auto& f : m.media) {
-        if (!named.contains(f.entry)) {
+        const auto items = named.find(f.entry);
+        if (items == named.end()) {
             continue;
         }
         const auto kind = kind_of(f.kind);
         const std::string title = !f.title.empty() ? f.title
                                   : kind == db::MediaKind::Video ? std::string("Imported video")
                                                                  : std::string("Imported picture");
-        take({f.entry, false, kind, title, f.size}, title);
+        take({f.entry, items->second, kind, title, f.size}, title);
     }
     if (plan->add_service && read_->rundown && read_->package) {
         std::set<std::string> loose;
@@ -499,7 +499,7 @@ try {
             if (e == nullptr || !loose.insert(row.file).second) {
                 continue;
             }
-            take({row.file, true, *kind, loose_title(row.file), e->size}, fs::path(row.file).filename().string());
+            take({row.file, {}, *kind, loose_title(row.file), e->size}, fs::path(row.file).filename().string());
         }
     }
 
