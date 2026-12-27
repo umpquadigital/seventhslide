@@ -1,7 +1,6 @@
 #include "flat_style.hpp"
 
 #include <seventhslide/canvas/object_list.hpp>
-#include <seventhslide/freeform/document.hpp>
 #include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/layout/overlays.hpp>
@@ -63,7 +62,6 @@ theme::ElementSet elements_from_flat_style(const nlohmann::json& style)
         // it in ``highlight_color``, which doubles as the follow-lines active tint.
         o.font_color = str_or(style, "highlight_color", "#ffffff");
         o.text_align = str_or(style, "align", "center");
-        o.vertical_align = freeform::read_vertical_align(str_or(style, "valign", "middle"));
         o.line_height = layout::clamp_overlay_line_height(num_or(style, "line_height", 1.2));
         o.letter_spacing =
             layout::clamp_overlay_letter_spacing(num_or(style, "letter_spacing", 0));
@@ -94,8 +92,6 @@ theme::ElementSet elements_from_flat_style(const nlohmann::json& style)
         o.font_size = size_or(style, "bible_main_font_size", base_size);
         o.bold = bool_or(style, "bible_main_font_bold", false);
         o.font_color = str_or(style, "bible_text_color", "#ffffff");
-        o.vertical_align =
-            freeform::read_vertical_align(str_or(style, "bible_text_valign", "middle"));
         o.line_height =
             layout::clamp_overlay_line_height(num_or(style, "bible_text_line_height", 1.2));
         auto& b = el->body;

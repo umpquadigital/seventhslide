@@ -15,8 +15,7 @@
 namespace seventhslide::test {
 
 /// The app's interface font and controls' style, and its QML engine's way of
-/// collecting garbage, in a program with the app (qt_app_look.cpp); nothing
-/// in one without it (qt_plain_look.cpp).
+/// collecting garbage; only in a program with the app (qt_app_look.cpp).
 void use_app_look();
 /// A program with the app: work marked never to run on the window's thread
 /// (off_gui.hpp) fails the test that runs it there. ``use_app_look`` does it.
@@ -48,7 +47,9 @@ inline void ensure_qt_application()
     static char arg0[] = "seventhslide_tests";
     static char* argv[] = {arg0, nullptr};
     new QGuiApplication(argc, argv);
+#ifdef SEVENTHSLIDE_TESTS_HAVE_APP
     use_app_look();
+#endif
 }
 
 /// In a program without test_qt_listener.cpp, the first base or member of a

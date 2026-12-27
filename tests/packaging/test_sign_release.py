@@ -248,13 +248,9 @@ def main() -> int:
         if not openssl_works(folder):
             print("this openssl cannot sign with an Ed25519 key (OpenSSL 3 can): skipped")
             return SKIP
-        try:
-            test_minisign(folder)
-            test_passphrase(folder)
-            test_gpg_and_release(folder)
-        except AssertionError as failure:
-            print(f"FAIL: {failure}", file=sys.stderr)
-            return 1
+        test_minisign(folder)
+        test_passphrase(folder)
+        test_gpg_and_release(folder)
     print("sign_release: all passed")
     return 0
 
