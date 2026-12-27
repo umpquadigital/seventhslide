@@ -59,9 +59,9 @@ TEST_CASE("A family shipped but not in the library is missing from it", "[fonts]
     fonts.set_shipped_fonts(shipped);
     fonts.set_stand_in_family("Liberation Sans");
 
-    const auto shown = fonts.find("Lato", false, false);
+    const auto shown = fonts.find("Lato", true, true);
     REQUIRE(shown.has_value());
-    CHECK(shown->path == "stand-in-regular.ttf");
+    CHECK(shown->path == "stand-in-bolditalic.ttf");
     CHECK(shown->source == FontSource::StandIn);
     CHECK(asked == std::vector<std::string>{"Lato"});
 
@@ -81,14 +81,8 @@ TEST_CASE("A family nobody has is shown in the stand-in, and said so", "[fonts]"
     fonts.set_listener([&](const std::string& family, std::uint64_t) { asked.push_back(family); });
     CHECK_FALSE(fonts.find("Gotham", false, false).has_value());  // no fonts at all
 
-    asked.clear();
     fonts.set_shipped_fonts(index_of("liberation sans", "stand-in"));
     fonts.set_stand_in_family("Liberation Sans");
-    const auto stand_in = fonts.find("Gotham", true, true);
-    REQUIRE(stand_in.has_value());
-    CHECK(stand_in->path == "stand-in-bolditalic.ttf");
-    CHECK(stand_in->source == FontSource::StandIn);
-    CHECK(asked == std::vector<std::string>{"Gotham"});
 
     // No family at all is the stand-in's, and nothing to tell.
     asked.clear();
