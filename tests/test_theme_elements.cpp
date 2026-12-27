@@ -433,9 +433,8 @@ TEST_CASE("Every theme enumerator reads back from its name", "[theme][elements]"
     check_names<th::ThemeKind>({"song", "bible", "media", "bg"}, th::parse_theme_kind);
     check_names<th::LiveSignalLoss>({"hold", "clear"}, th::live_signal_loss_from_string);
     check_names<th::SlideBreaks>({"fit", "fixed", "output"}, th::slide_breaks_from_string);
-    // An unknown name reads as the default: the designer's Behavior page and
-    // audio are no contexts.
-    for (const char* name : {"nope", "behavior", "audio"}) {
+    // An unknown name reads as the default: audio is no context.
+    for (const char* name : {"nope", "audio"}) {
         INFO(name);
         CHECK(th::element_context_from_string(name) == ElementContext::Song);
     }

@@ -18,43 +18,15 @@
 
 namespace seventhslide::scene {
 
-/// What the designer stage previews. A text theme's ``Song``, ``Bible``,
-/// ``Image``, ``Video``, ``Web``, ``Live`` and ``Titles`` designs;
-/// ``Behavior``, the song design behind the wrap and follow-lines controls; a
-/// background theme's fill (``Background``).
-enum class DraftContext {
-    Song,
-    Bible,
-    Image,
-    Video,
-    Web,
-    Live,
-    Behavior,
-    Titles,
-    Background,
-};
-
-/// The context QML names: a text theme context's name (``song``, ``bible``,
-/// ``image``, ``video``, ``web``, ``live``, ``titles``),
-/// ``behavior`` or ``bg``.
-[[nodiscard]] std::optional<DraftContext> draft_context_from_string(
-    std::string_view context) noexcept;
-
-/// The design context ``context`` shows (``Behavior`` the Song's); none for
-/// a background's fill.
-[[nodiscard]] std::optional<theme::ElementContext> element_context_of(
-    DraftContext context) noexcept;
-
 /**
  * Build a paint frame for the theme designer stage.
  *
  * Text-theme callers should pass ``isolate_text_preview_style`` (transparent
- * surface). The ``Background`` context is the fill alone: no sample body, no chrome -
- * the clock included, since it is a text-theme element.
+ * surface). Without a ``context`` the frame is a background theme's fill alone: no
+ * sample body, no chrome - the clock included, since it is a text-theme element.
  *
  * Sample content is fixed fixtures (We Have This Hope / Revelation 14:6 NKJV),
- * not live service items. ``Behavior`` uses a follow-lines song sample so
- * highlight/dim show up.
+ * not live service items.
  *
  * The samples are laid out as a live slide is, with ``measurer``: song layout
  * or Bible chunk packing, so wrap and vertical fit match the output.
@@ -73,7 +45,7 @@ enum class DraftContext {
  */
 [[nodiscard]] SceneFrame build_theme_draft_frame(
     const nlohmann::json& style,
-    DraftContext context,
+    std::optional<theme::ElementContext> context,
     layout::ITextMeasurer& measurer,
     int canvas_width = geom::k_reference_canvas.width,
     int canvas_height = geom::k_reference_canvas.height,

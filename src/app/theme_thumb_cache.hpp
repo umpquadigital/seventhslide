@@ -30,7 +30,7 @@ namespace seventhslide::app {
 
 /// What a thumb shows besides the theme's style.
 struct ThemeThumbView {
-    /// The design context painted (``scene::DraftContext``).
+    /// The design context painted (``theme::ElementContext``), -1 for a background.
     int context = 0;
     int canvas_width = 0;
     int canvas_height = 0;

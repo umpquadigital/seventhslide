@@ -90,26 +90,25 @@ QVariantMap theme_entry_to_map(const model::ThemeEntry& t, WithStyle with_style 
     return out;
 }
 
-/// The context a theme of ``kind`` is drawn in: a background theme's fill, or
-/// the text-theme context the slide editor names. A theme shows only its own
+/// The context a theme of ``kind`` is drawn in: none for a background theme's
+/// fill, or the one the slide editor names. A theme shows only its own
 /// kind's contexts, so with none named (a preview by its address), or another
 /// kind's, it is the kind's first.
-[[nodiscard]] scene::DraftContext draft_context_for(const QString& kind,
-                                                    const QString& context = {})
+[[nodiscard]] std::optional<theme::ElementContext> draft_context_for(const QString& kind,
+                                                                     const QString& context = {})
 {
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
     if (!parsed || *parsed == theme::ThemeKind::Bg) {
-        return scene::DraftContext::Background;
+        return std::nullopt;
     }
-    if (const auto named = scene::draft_context_from_string(context.toStdString())) {
-        const auto design = scene::element_context_of(*named);
-        if (design && theme::kind_of(*design) == *parsed) {
-            return *named;
-        }
-    }
-    return scene::draft_context_from_string(
-               theme::to_string(theme::primary_context(*parsed)))
-        .value_or(scene::DraftContext::Song);
+    const auto named = theme::element_context_from_string(context.toStdString());
+    return theme::kind_of(named) == *parsed ? named : theme::primary_context(*parsed);
+}
+
+/// ``context`` as a draft's inputs and a stored thumbnail's name hold it.
+[[nodiscard]] int context_number(std::optional<theme::ElementContext> context)
+{
+    return context ? static_cast<int>(*context) : -1;
 }
 
 /// A still of ``frame`` at ``size`` over a transparent letterbox, with the
@@ -973,7 +972,7 @@ try {
         style = nlohmann::json::object();
     }
 
-    const scene::DraftContext ctx = draft_context_for(kind, context);
+    const auto ctx = draft_context_for(kind, context);
 
     // A text draft previews on transparency, without a background surface. A
     // bg draft previews its own fill only: the body and every chrome element
@@ -986,7 +985,7 @@ try {
     theme::set_elements_canvas(style, canvas);
 
     const std::string output = oc != nullptr ? oc->name : std::string("preview");
-    nlohmann::json inputs = {{"draft", style},       {"context", static_cast<int>(ctx)},
+    nlohmann::json inputs = {{"draft", style},       {"context", context_number(ctx)},
                              {"w", canvas.width},    {"h", canvas.height},
                              {"output", output},     {"suppress", suppress_id.toStdString()},
                              {"revision", previews_.theme_revision()}};
@@ -1075,7 +1074,7 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
 
     const QString output_name = QUrl::fromPercentEncoding(parts.at(1).toUtf8());
     const QString kind = parts.at(2);
-    const scene::DraftContext context = draft_context_for(kind);
+    const auto context = draft_context_for(kind);
 
     const auto* oc = find_output(output_name);
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
@@ -1183,7 +1182,7 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
             const auto thumb_path = theme_thumb_path(
                 root,
                 theme_thumb_identity(*draft,
-                                     ThemeThumbView{.context = static_cast<int>(context),
+                                     ThemeThumbView{.context = context_number(context),
                                                     .canvas_width = width,
                                                     .canvas_height = height,
                                                     .output_name = name,
