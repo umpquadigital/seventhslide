@@ -25,10 +25,21 @@ Item {
     readonly property var previewRects: intern.previewRects
     /// ``previewRects`` by object id.
     readonly property var previewById: intern.previewById
+    /// The rects of the objects selected, a drag's while there is one.
+    readonly property var selectedRects: {
+        const ids = root.selectedIds
+        const out = []
+        for (let i = 0; i < ids.length; ++i) {
+            const r = root.rectOf(ids[i])
+            if (r)
+                out.push(Object.assign({}, r))
+        }
+        return out
+    }
     /// Where the eight handles of a selection of two or more go, in stage
     /// pixels (``{x, y, w, h}``); null while there are none to show.
     readonly property var handleBox: {
-        const rects = root.selectedRects()
+        const rects = root.selectedRects
         if (intern.handle === "marquee" || root.editingId.length || rects.length < 2)
             return null
         const u = tools.unionBounds(rects)
@@ -74,25 +85,14 @@ Item {
         return intern.previewById[objectId] || root.objects.find(o => o.id === objectId) || null
     }
 
-    function selectedRects() {
-        const ids = root.selectedIds
-        const out = []
-        for (let i = 0; i < ids.length; ++i) {
-            const r = root.rectOf(ids[i])
-            if (r)
-                out.push(Object.assign({}, r))
-        }
-        return out
-    }
-
     function selectionLocked() {
-        return root.selectedRects().some(r => r.locked)
+        return root.selectedRects.some(r => r.locked)
     }
 
     /// The rect the selection's handles are on: the one object's, or the box
     /// round several; null with none selected.
     function handleRect() {
-        const rects = root.selectedRects()
+        const rects = root.selectedRects
         return rects.length > 1 ? tools.unionBounds(rects) : rects[0] || null
     }
 
@@ -187,7 +187,7 @@ Item {
             const h = r ? tools.hitHandle(mouse.x, mouse.y, r, sc) : ""
             if (h.length) {
                 intern.handle = h
-                intern.startRects = root.selectedRects()
+                intern.startRects = root.selectedRects
                 return
             }
 
@@ -200,7 +200,7 @@ Item {
                 if (!root.selectedIds.includes(hitId))
                     root.selected(hitId, false)
                 intern.handle = "pending"
-                intern.startRects = root.selectedRects()
+                intern.startRects = root.selectedRects
                 if (!intern.startRects.length) {
                     const hit = root.rectOf(hitId)
                     intern.startRects = hit ? [Object.assign({ id: hitId }, hit)] : []
