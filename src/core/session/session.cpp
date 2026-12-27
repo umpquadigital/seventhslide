@@ -116,12 +116,7 @@ std::string Session::resolve_planned_stack(std::string_view item_type,
 
 const model::ServiceItem* Session::find_service_item(std::int64_t item_id) const noexcept
 {
-    for (const auto& item : service_items_) {
-        if (item.item_id && *item.item_id == item_id) {
-            return &item;
-        }
-    }
-    return nullptr;
+    return util::find_by(service_items_, item_id, &model::ServiceItem::item_id);
 }
 
 int Session::service_row_of(std::int64_t item_id) const noexcept
@@ -649,16 +644,11 @@ bool Session::clear_stack(std::string_view id)
 
 void Session::refocus_if_emptied(const Stack& stack)
 {
-    // The focus stays while the stack still has something on either side,
-    // and otherwise goes to the frontmost stack that has.
     if (focused_stack_id_ != stack.id() || stack.holds_content()) {
         return;
     }
-    if (const auto* front = frontmost_holding()) {
-        focused_stack_id_ = front->id();
-    } else {
-        focused_stack_id_ = stacks_.back().id();
-    }
+    const auto* front = frontmost_holding();
+    focused_stack_id_ = front != nullptr ? front->id() : stacks_.back().id();
 }
 
 void Session::clear_all_stacks()
@@ -699,15 +689,9 @@ void Session::attach_players()
     // outputs, a Preview's only to its well (the app routes each by the side
     // its item is on).
     for_every_side([this](StackRuntime& st, StackSide side) {
-        media::IMediaPlayer* player = nullptr;
-        if (player_for_ && st.media_instance() != 0) {
-            if (st.video_mode_active()) {
-                player = player_for_(st.media_instance(), model::ContentKind::Video, side);
-            } else if (st.audio_mode_active()) {
-                player = player_for_(st.media_instance(), model::ContentKind::Audio, side);
-            }
-        }
-        st.set_media_player(player);
+        const auto instance = st.media_instance();
+        st.set_media_player(player_for_ && instance != 0 ? player_for_(instance, st.content_kind(), side)
+                                                         : nullptr);
     });
 }
 
@@ -733,9 +717,7 @@ std::vector<Session::ObjectVideo> Session::object_videos() const
 void Session::sync_playback()
 {
     for (auto& stack : stacks_) {
-        if (stack.program.has_transport()) {
-            stack.program.sync_playback();
-        }
+        stack.program.sync_playback();
     }
 }
 

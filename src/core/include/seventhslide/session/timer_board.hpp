@@ -104,8 +104,8 @@ public:
     // a time (which nobody works), or one already so.
 
     /// Start timer ``uid``, or go on from where it was paused.
-    bool start(std::string_view uid, const QDateTime& now);
-    bool pause(std::string_view uid, const QDateTime& now);
+    bool start(std::string_view uid, const QDateTime& now) { return set_running(uid, now, true); }
+    bool pause(std::string_view uid, const QDateTime& now) { return set_running(uid, now, false); }
     /// Back to not started.
     bool reset(std::string_view uid);
 
@@ -126,6 +126,7 @@ private:
     [[nodiscard]] const model::Timer* worked(std::string_view uid) const;
     /// ``timer``'s run; one not started when it has none, or one too old.
     [[nodiscard]] library::TimerRun run_of(const model::Timer& timer, const QDateTime& now) const;
+    bool set_running(std::string_view uid, const QDateTime& now, bool running);
     /// Keep ``run`` for ``timer``, as it is now; none for one not started.
     void keep(const model::Timer& timer, library::TimerRun run);
     /// ``runs`` as the timers here take them up at ``now``.
