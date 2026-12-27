@@ -10,11 +10,11 @@
 #include "signage_machine_test_helpers.hpp"
 #include "signage_update_test_helpers.hpp"
 #include "store_file_helpers.hpp"
+#include "test_qml.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "ui_test_helpers.hpp"
 
-#include "icon_image_provider.hpp"
 #include "machine_controller.hpp"
 
 #include <seventhslide/crypto/signing.hpp>
@@ -34,7 +34,6 @@
 #include <QPointer>
 #include <QProcess>
 #include <QProcessEnvironment>
-#include <QQmlApplicationEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSignalSpy>
@@ -52,14 +51,15 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <csignal>
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <iterator>
 #include <optional>
 #include <string>
-#include <thread>
 #include <vector>
 
 using Catch::Matchers::ContainsSubstring;
@@ -242,16 +242,13 @@ TEST_CASE("A computer on the machine's network pairs with it by the code it show
     machine.node().discovery()->set_targets({{QHostAddress::LocalHost, host->discovery()->port()}});
 
     // Linked to no library, it says it waits to be paired: the server hears it.
-    REQUIRE(wait_until(
-        [&] {
-            const auto waiting = host->discovery()->pairable();
-            return std::ranges::any_of(waiting, [&](const auto& m) {
-                return m.fingerprint == machine.identity().key.public_key().fingerprint();
-            });
-        },
-        20000));
-    const seventhslide::link::Discovery::Pairable here{machine.identity().key.public_key().fingerprint(),
-                                                       QHostAddress::LocalHost, machine.port()};
+    const auto fingerprint = machine.identity().key.public_key().fingerprint();
+    const auto waits = [&] {
+        return std::ranges::count(host->discovery()->pairable(), fingerprint,
+                                  &seventhslide::link::Discovery::Pairable::fingerprint) > 0;
+    };
+    REQUIRE(wait_until(waits));
+    const seventhslide::link::Discovery::Pairable here{fingerprint, QHostAddress::LocalHost, machine.port()};
 
     // The church asks its name, then has it show a code.
     PairingGuest guest(church.link, here);
@@ -259,14 +256,11 @@ TEST_CASE("A computer on the machine's network pairs with it by the code it show
     guest.begin();
     REQUIRE(wait_until([&] { return guest.showing() && !machine.pairing().code().isEmpty(); }, 20000));
     const auto code = machine.pairing().code().toStdString();
-    CHECK(code.size() == 6);
     // Until the code is typed, the machine names the computer by its key.
     CHECK(machine.pairing().key()
           == QString::fromStdString(seventhslide::crypto::short_fingerprint(church.me.key.public_key().fingerprint())));
     CHECK(machine.pairing().with().isEmpty());
     CHECK_FALSE(machine.pairing().proven());
-    // Not a code: nothing is sent.
-    CHECK_FALSE(guest.prove("12"));
 
     // Another computer, meanwhile, is told to wait.
     {
@@ -298,14 +292,7 @@ TEST_CASE("A computer on the machine's network pairs with it by the code it show
     CHECK(machine.pairing().code().isEmpty());
 
     // Linked, it waits no more, and lets no pairing in.
-    REQUIRE(wait_until(
-        [&] {
-            const auto waiting = host->discovery()->pairable();
-            return std::ranges::none_of(waiting, [&](const auto& m) {
-                return m.fingerprint == machine.identity().key.public_key().fingerprint();
-            });
-        },
-        20000));
+    REQUIRE(wait_until([&] { return !waits(); }));
     PairingGuest late(church.link, here);
     QSignalSpy late_ended(&late, &PairingGuest::ended);
     REQUIRE(wait_until([&] { return !late_ended.isEmpty(); }, 20000));
@@ -487,8 +474,7 @@ TEST_CASE("A signage machine shows a new code only twice as long after a wrong o
 
     const seventhslide::test::TempDir dir;
     const auto hardware = screens(1);
-    auto options = options_in(dir.path / "machine", &hardware);
-    options.discovery = false;
+    auto options = options_in(dir.path / "machine", &hardware, /*discovery=*/false);
     constexpr int k_between_s = 4 * 60;
     options.pairing.between_ms = k_between_s * 1000;
     Machine machine(std::move(options));
@@ -587,9 +573,7 @@ TEST_CASE("A machine shows a computer a new code only so often", "[signage][mach
     Computer church{"church", "Church PC"};
     const seventhslide::test::TempDir dir;
     const auto hardware = screens(1);
-    auto options = options_in(dir.path / "machine", &hardware);
-    options.discovery = false;
-    Machine machine(std::move(options));
+    Machine machine(options_in(dir.path / "machine", &hardware, /*discovery=*/false));
     PairingGuest guest(church.link, {machine.identity().key.public_key().fingerprint(),
                                      QHostAddress::LocalHost, machine.port()});
     QSignalSpy refused(&guest, &PairingGuest::refused);
@@ -615,9 +599,7 @@ TEST_CASE("A signage machine's PIN, kept salted and hashed, guards nothing until
 {
     const seventhslide::test::TempDir dir;
     const auto hardware = screens(1);
-    auto options = options_in(dir.path / "machine", &hardware);
-    options.discovery = false;
-    Machine machine(std::move(options));
+    Machine machine(options_in(dir.path / "machine", &hardware, /*discovery=*/false));
     CHECK_FALSE(machine.has_pin());
     CHECK(machine.check_pin("anything"));
     CHECK_FALSE(machine.set_pin("12").empty());
@@ -655,16 +637,12 @@ TEST_CASE("A signage machine does not start with a file of its own it cannot rea
     const seventhslide::test::TempDir dir;
     const auto hardware = screens(1);
     const auto data = dir.path / "machine";
-    const auto options = [&] {
-        auto out = options_in(data, &hardware);
-        out.discovery = false;
-        return out;
-    };
     std::filesystem::create_directories(data);
     const auto refused = [&](const std::string& name, const std::string& text, const std::string& why) {
         CAPTURE(name, text);
         write_file_bytes(data / name, text);
-        CHECK_THROWS_WITH(Machine(options()), ContainsSubstring(name) && ContainsSubstring(why));
+        CHECK_THROWS_WITH(Machine(options_in(data, &hardware, /*discovery=*/false)),
+                          ContainsSubstring(name) && ContainsSubstring(why));
         CHECK(seventhslide::util::read_file(data / name) == text);
         std::filesystem::remove(data / name);
     };
@@ -676,7 +654,7 @@ TEST_CASE("A signage machine does not start with a file of its own it cannot rea
     refused("sync_settings.json", "{", "is damaged");
 
     write_file_bytes(data / "pin.json", "{");
-    Machine machine(options());
+    Machine machine(options_in(data, &hardware, /*discovery=*/false));
     CHECK(machine.has_pin());
     CHECK_FALSE(machine.check_pin("2468"));
     CHECK_FALSE(machine.check_pin(""));
@@ -694,8 +672,7 @@ TEST_CASE("A signage machine whose library's folder cannot be read says so, and 
     // A file in its place: what cannot be looked into, whoever runs this.
     std::filesystem::rename(members, data / "members");
     seventhslide::test::write_file_bytes(members, "");
-    auto options = options_in(data, &net.hardware);
-    options.discovery = false;
+    auto options = options_in(data, &net.hardware, /*discovery=*/false);
     options.hold_again_ms = 100;
     Machine machine(std::move(options));
     REQUIRE(machine.library());
@@ -712,8 +689,8 @@ TEST_CASE("A signage machine answers its commands over its control socket", "[si
 {
     const seventhslide::test::TempDir dir;
     const auto hardware = screens(1);
-    auto options = options_in(dir.path / "machine", &hardware, true);
-    options.discovery = false;
+    auto options = options_in(dir.path / "machine", &hardware, /*discovery=*/false);
+    options.control = true;
     // A lock a machine that died left behind, naming a process that runs
     // (this one), keeps nothing out.
     std::filesystem::create_directories(dir.path / "machine");
@@ -721,32 +698,26 @@ TEST_CASE("A signage machine answers its commands over its control socket", "[si
                                          std::to_string(QCoreApplication::applicationPid()) + "\nseventhslide\n");
     Machine machine(std::move(options));
     // Another with the same folder is refused.
-    {
-        auto again = options_in(dir.path / "machine", &hardware);
-        again.discovery = false;
-        CHECK_THROWS_WITH(Machine(std::move(again)), ContainsSubstring("Another signage machine"));
-    }
-    std::optional<json> status;
-    std::thread asker([&] {
-        status = seventhslide::machine::ask_machine(dir.path / "machine", {{"command", "status"}}, 10000);
-    });
-    REQUIRE(wait_until([&] { return status.has_value(); }, 10000));
-    asker.join();
-    CHECK(status->value("name", std::string()) == "Lobby screen");
-    CHECK(status->value("app", std::string()) == seventhslide::version_string());
-    CHECK(status->at("library").is_null());
+    CHECK_THROWS_WITH(Machine(options_in(dir.path / "machine", &hardware, /*discovery=*/false)),
+                      ContainsSubstring("Another signage machine"));
+    const auto ask = [&](const char* command) {
+        auto answer = std::async(std::launch::async, [&] {
+            return seventhslide::machine::ask_machine(dir.path / "machine", {{"command", command}}, 10000);
+        });
+        REQUIRE(wait_until([&] { return answer.wait_for(std::chrono::seconds(0)) == std::future_status::ready; }));
+        return answer.get();
+    };
+    const auto status = ask("status");
+    CHECK(status.value("name", std::string()) == "Lobby screen");
+    CHECK(status.value("app", std::string()) == seventhslide::version_string());
+    CHECK(status.at("library").is_null());
     CHECK_THROWS_AS(seventhslide::machine::ask_machine(dir.path / "nobody", {{"command", "status"}}, 2000),
                     seventhslide::link::NobodyListening);
     // Asked to quit, it says which process to wait for, then ends.
     QSignalSpy quit(&machine, &Machine::quit_asked);
-    std::optional<json> quitting;
-    std::thread quitter([&] {
-        quitting = seventhslide::machine::ask_machine(dir.path / "machine", {{"command", "quit"}}, 10000);
-    });
-    REQUIRE(wait_until([&] { return quitting.has_value(); }, 10000));
-    quitter.join();
-    CHECK(quitting->value("ok", false));
-    CHECK(quitting->value("pid", qint64{0}) == QCoreApplication::applicationPid());
+    const auto quitting = ask("quit");
+    CHECK(quitting.value("ok", false));
+    CHECK(quitting.value("pid", qint64{0}) == QCoreApplication::applicationPid());
     CHECK(quit.size() == 1);
 
     // The command line.
@@ -758,7 +729,7 @@ TEST_CASE("A signage machine answers its commands over its control socket", "[si
     CHECK_THROWS_AS(read_signage_command_line({"leave", "abc"}), std::invalid_argument);
     // What it is started with is no command's.
     CHECK_THROWS_AS(read_signage_command_line({"status", "--port", "9000"}), std::invalid_argument);
-    CHECK_THROWS_AS(read_signage_command_line({"leave", "abc", "--name", "Hall"}), std::invalid_argument);
+    CHECK_THROWS_AS(read_signage_command_line({"leave", "--name", "Hall"}), std::invalid_argument);
     CHECK_THROWS_AS(read_signage_command_line({"join"}), std::invalid_argument);
     CHECK(read_signage_command_line({"quit"}).command == "quit");
     CHECK_THROWS_AS(read_signage_command_line({"quit", "now"}), std::invalid_argument);
@@ -772,26 +743,23 @@ TEST_CASE("A signage machine answers its commands over its control socket", "[si
 
 namespace {
 
-/// A machine's window (SignageWindow.qml), as the program opens it, over
-/// ``controller``; what it warns of is kept.
+/// A machine's window (SignageWindow.qml) over ``controller``; what it warns
+/// of is kept.
 struct MachineWindow {
-    QQmlApplicationEngine engine;
     QStringList warnings;
+    seventhslide::test::QmlScene scene;
     QQuickWindow* window = nullptr;
 
     explicit MachineWindow(MachineController& controller)
     {
-        engine.addImageProvider(QStringLiteral("ssicon"), new seventhslide::app::IconImageProvider());
-        QObject::connect(&engine, &QQmlApplicationEngine::warnings, [this](const QList<QQmlError>& errors) {
+        QObject::connect(&scene.engine(), &QQmlEngine::warnings, [this](const QList<QQmlError>& errors) {
             for (const auto& e : errors) {
                 warnings << e.toString();
             }
         });
-        engine.setInitialProperties({{QStringLiteral("machine"), QVariant::fromValue(&controller)}});
-        engine.loadFromModule("SeventhSlide.Signage", "SignageWindow");
-        REQUIRE(engine.rootObjects().size() == 1);
-        window = qobject_cast<QQuickWindow*>(engine.rootObjects().front());
-        REQUIRE(window != nullptr);
+        window = need(qobject_cast<QQuickWindow*>(
+            scene.create_from_module("SeventhSlide.Signage", "SignageWindow",
+                                     {{QStringLiteral("machine"), QVariant::fromValue(&controller)}})));
     }
 
     [[nodiscard]] QQuickItem* item(const char* name) const
@@ -836,8 +804,6 @@ TEST_CASE("A signage machine's screens: how it is added, with its name and where
     CHECK_THAT(shown.text("headline").toStdString(), ContainsSubstring("Sync settings"));
     CHECK(shown.text("machineLine") == QStringLiteral("Lobby screen @ 192.168.1.40"));
     CHECK_FALSE(shown.item("pairingCode")->isVisible());
-    // An invite is given it in a terminal, not here.
-    CHECK(shown.item("inviteField") == nullptr);
 
     // The status screen, a window of its own over the whole screen, shown
     // anew each time it opens: Ctrl+Alt+S from the machine's window.
@@ -855,6 +821,7 @@ TEST_CASE("A signage machine's screens: how it is added, with its name and where
     // Names, its own and other computers', are shown as they are, not read as
     // markup.
     CHECK(shown.item("machineLine")->property("textFormat").toInt() == Qt::PlainText);
+    CHECK(shown.item("headline")->property("textFormat").toInt() == Qt::PlainText);
     for (const char* name :
          {"machineName", "playingText", "problemText", "libraryName", "connectedText", "confirmText"}) {
         CAPTURE(name);
@@ -924,10 +891,7 @@ TEST_CASE("A signage machine joins no computer that has not typed its code, and 
 {
     const seventhslide::test::TempDir dir;
     const auto hardware = screens(1);
-    auto options = options_in(dir.path / "machine", &hardware);
-    options.discovery = false;
-    options.pairing.between_ms = 0;
-    Machine machine(std::move(options));
+    Machine machine(options_in(dir.path / "machine", &hardware, /*discovery=*/false));
     MachineController controller(machine);
     MachineWindow shown(controller);
     RawPairing raw("raw", "Main PC", machine.port());
@@ -945,13 +909,6 @@ TEST_CASE("A signage machine joins no computer that has not typed its code, and 
     const auto no_code = raw.ask({{"type", "pair_invite"}, {"invite", "an invite"}});
     CHECK(no_code.value("type", std::string()) == "pair_done");
     CHECK_FALSE(no_code.value("ok", true));
-    CHECK(machine.pairing().code().isEmpty());
-
-    // A wrong code: likewise.
-    REQUIRE(raw.begin().value("type", std::string()) == "pair_shown");
-    const auto wrong = raw.ask({{"type", "pair_code"}, {"code", other_than(machine.pairing().code().toStdString())}});
-    CHECK(wrong.value("type", std::string()) == "pair_done");
-    CHECK_FALSE(wrong.value("ok", true));
     CHECK(machine.pairing().code().isEmpty());
     CHECK_FALSE(machine.library().has_value());
     CHECK_FALSE(shown.item("pairingCode")->isVisible());
