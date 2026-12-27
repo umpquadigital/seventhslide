@@ -250,8 +250,6 @@
   font-size: var(--font-caption);
   line-height: 15px;
 }
-.menu-tag.is-blank { background: var(--badge-danger-bg); color: var(--badge-danger-ink); }
-.menu-tag.is-frozen { background: var(--btn-freeze-on-bot); color: var(--text-on-accent); }
 .menu-item:disabled { opacity: 0.4; pointer-events: none; }
 
 @media (hover: hover) {

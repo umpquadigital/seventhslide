@@ -97,8 +97,6 @@ function fillStackMoreMenu() {
       el('span', 'menu-label', stack.name || stack.id));
     if (isAdvancing(stack.id)) item.appendChild(el('span', 'menu-tag', 'Auto'));
     if (stack.cued) item.appendChild(el('span', 'menu-tag', 'Cued'));
-    if (stack.blank) item.appendChild(el('span', 'menu-tag is-blank', 'Blank'));
-    if (stack.frozen) item.appendChild(el('span', 'menu-tag is-frozen', 'Frozen'));
     item.onclick = () => send('tab.select', { stack: stack.id });
     menu.appendChild(item);
   }
