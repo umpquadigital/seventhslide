@@ -209,11 +209,6 @@ private:
         /// What the session drives of an audio item's: its transport's Play
         /// and Pause come through ``transport``.
         std::unique_ptr<AudioTransport> transport;        ///< audio's only
-        /// A Pause fading out: when it pauses (``leaving_clock_``); 0 for none.
-        qint64 pause_at_ms = 0;
-        /// A Pause faded it out: its levels are down until Play brings them
-        /// up again.
-        bool transport_down = false;
         State state = State::Made;
         std::string loaded_path;
         /// The stack it plays on, or played on last.

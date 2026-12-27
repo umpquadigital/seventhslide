@@ -11,6 +11,8 @@
 #include <seventhslide/audio/audio_file_player.hpp>
 #include <seventhslide/media/media_player.hpp>
 
+#include <QtGlobal>
+
 #include <functional>
 #include <string_view>
 #include <utility>
@@ -40,32 +42,31 @@ public:
     }
     void unload() override
     {
-        pausing_ = false;
+        pause_at_ms = 0;
         sound_.unload();
     }
 
     [[nodiscard]] bool has_media() const override { return sound_.has_media(); }
     /// Playing, and not fading out to a Pause.
-    [[nodiscard]] bool is_playing() const override { return sound_.is_playing() && !pausing_; }
+    [[nodiscard]] bool is_playing() const override { return sound_.is_playing() && pause_at_ms == 0; }
     [[nodiscard]] bool ended() const override { return sound_.ended(); }
     [[nodiscard]] double position_sec() const override { return sound_.position_sec(); }
     [[nodiscard]] double duration_sec() const override { return sound_.duration_sec(); }
     [[nodiscard]] bool loop() const override { return sound_.loop(); }
 
-    /// A Pause is fading out: the sound still plays, but not as far as the
-    /// session is concerned.
-    void set_pausing(bool pausing) noexcept { pausing_ = pausing; }
+    /// A Pause is fading out: when it pauses, by the controller's clock; 0 for
+    /// none.
+    qint64 pause_at_ms = 0;
 
 private:
     bool do_load(std::string_view path, bool loop, double start_sec) override
     {
-        pausing_ = false;
+        pause_at_ms = 0;
         return sound_.load(path, loop, start_sec);
     }
 
     audio::AudioFilePlayer& sound_;
     Hook hook_;
-    bool pausing_ = false;
 };
 
 } // namespace seventhslide::app

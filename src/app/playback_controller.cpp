@@ -289,14 +289,10 @@ void PlaybackController::transport(std::uint64_t media_instance, bool play)
     if (play) {
         // Still sounding: a Pause was fading it out; up again from there.
         const bool sounding = sound.is_playing();
-        deck.transport->set_pausing(false);
-        deck.pause_at_ms = 0;
+        deck.transport->pause_at_ms = 0;
         if (live) {
             fade_sound(deck, 1.0f, ms, !sounding);
-        } else if (deck.transport_down) {
-            mixer_.set_source_level(deck.sound.get(), 1.0f);
         }
-        deck.transport_down = false;
         if (!sounding) {
             sound.play();
         }
@@ -309,9 +305,7 @@ void PlaybackController::transport(std::uint64_t media_instance, bool play)
     }
     // Down on each output over its fade out (at once on one without), then
     // paused.
-    deck.pause_at_ms = leaving_clock_.elapsed() + fade_sound(deck, 0.0f, ms);
-    deck.transport->set_pausing(true);
-    deck.transport_down = true;
+    deck.transport->pause_at_ms = leaving_clock_.elapsed() + fade_sound(deck, 0.0f, ms);
     start_tick();
 }
 
@@ -319,12 +313,11 @@ void PlaybackController::finish_pauses()
 {
     const qint64 now = leaving_clock_.elapsed();
     for (auto& [instance, deck] : decks_) {
-        if (deck.video || deck.pause_at_ms == 0 || now < deck.pause_at_ms) {
+        if (deck.video || deck.transport->pause_at_ms == 0 || now < deck.transport->pause_at_ms) {
             continue;
         }
         deck.sound->pause();
-        deck.transport->set_pausing(false);
-        deck.pause_at_ms = 0;
+        deck.transport->pause_at_ms = 0;
     }
 }
 
@@ -502,9 +495,7 @@ void PlaybackController::cue(MediaDeck& deck, const session::StackRuntime& st)
     deck.state = MediaDeck::State::Cued;
     if (deck.transport) {
         // A Pause fading out on the outputs is over: it is cued as it is.
-        deck.transport->set_pausing(false);
-        deck.pause_at_ms = 0;
-        deck.transport_down = false;
+        deck.transport->pause_at_ms = 0;
     }
     // Off the stack's strip as any sound that stops goes, its next block
     // fading out there (what that reads ahead, the seek below takes back), and
@@ -604,7 +595,7 @@ void PlaybackController::sync_deck(MediaDeck& deck, const session::StackRuntime&
     }
     if (playback.is_playing) {
         player.play();
-    } else if (deck.pause_at_ms == 0) {
+    } else if (deck.video || deck.transport->pause_at_ms == 0) {
         // One fading out to a Pause pauses when its fade is over
         // (finish_pauses).
         player.pause();
