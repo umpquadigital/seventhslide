@@ -1,9 +1,3 @@
-// The operator window's dock and bottom bar, driven as the operator drives
-// them: Layout ▾ shows and hides panels and turns Edit Mode on; the lines
-// resize and a title bar collapses its panel at any time; in Edit Mode a
-// panel moves by its title bar to any side of another panel or the
-// Controller; the bar's buttons open Settings.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "dock_layout.hpp"

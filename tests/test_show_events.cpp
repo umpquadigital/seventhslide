@@ -1,9 +1,3 @@
-// The API's events: what is compared of the show (events_between, over keys
-// made by hand), and the feed that raises them over a live SessionFacade,
-// with no server. The server's side, which sends them after the patch that
-// shows them, is test_remote_server.cpp's; both together,
-// test_remote_controller.cpp's.
-
 #include "facade_helpers.hpp"
 #include "sample_library.hpp"
 #include "session_remote_bridge.hpp"

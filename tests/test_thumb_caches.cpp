@@ -1,12 +1,3 @@
-// On-disk thumbnail caches for library images and Freeform decks.
-//
-// Both are persistent caches, so the interesting behaviour is not "does it make
-// a JPEG" but "does it know when the one on disk is stale". They answer that
-// question two different ways - media compares mtimes against the source, while
-// freeform writes a stamp of the preview key, theme revision and fonts - and a cache
-// that wrongly reports fresh serves the operator a picture of the old slide
-// until someone clears the folder by hand.
-
 #include "file_test_helpers.hpp"
 #include "file_time_string.hpp"
 #include "fixture_files.hpp"
@@ -194,9 +185,6 @@ TEST_CASE("ensure_media_thumb writes, reuses, and regenerates", "[app][thumbs]")
     REQUIRE(ensure_media_thumb(root, source, "pic.png", k_media_thumb_tier_md));
     REQUIRE(fs::last_write_time(dest) == stamp);
 
-    // Re-importing an image under the same name makes the source newer than the
-    // thumb. This is the case that decides whether the operator sees the new
-    // picture or the old one.
     fs::last_write_time(dest, fs::last_write_time(dest) - std::chrono::seconds(120));
     const auto aged = fs::last_write_time(dest);
     REQUIRE(aged < fs::last_write_time(source));
@@ -476,10 +464,6 @@ TEST_CASE("freeform_thumb_path is keyed by id and tier", "[app][thumbs]")
 
 TEST_CASE("freeform thumbs are stamped by preview key and theme revision", "[app][thumbs]")
 {
-    // Freeform slides are rendered, not read from disk, so there is no source
-    // mtime to compare. The stamp is the whole freshness mechanism: edit the
-    // deck (new preview key) or restyle the theme (new revision) and every tier
-    // must be considered stale.
     TempDir tmp;
     const fs::path root = tmp.path / "media";
     const FontRegistry fonts;
