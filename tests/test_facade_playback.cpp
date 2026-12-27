@@ -181,7 +181,7 @@ TEST_CASE("SessionFacade Blank and Freeze keep their target as stacks go live",
     facade.library_show().live()->toggleGlobalBlank();
     facade.library_show().live()->toggleGlobalFreeze();
     REQUIRE(facade.library_show().live()->selectServiceItem(1));
-    REQUIRE(facade.library_show().stacks()->showStackTabs());
+    REQUIRE(facade.library_show().stacks()->occupiedStacks().size() > 1);
     CHECK(facade.library_show().session().output_is_blank(out));
     CHECK(facade.library_show().session().output_is_frozen(out));
     facade.library_show().live()->toggleGlobalBlank();
@@ -956,12 +956,11 @@ TEST_CASE("SessionFacade stacks persist and stay hidden until occupied", "[app][
     REQUIRE(facade.library_show().stacks()->stacks().size() == 1);
     REQUIRE(facade.library_show().stacks()->stacks().front().toMap().value(QStringLiteral("id")).toString()
             == QStringLiteral("main"));
-    REQUIRE_FALSE(facade.library_show().stacks()->showStackTabs());
     REQUIRE(facade.library_show().stacks()->occupiedStacks().isEmpty());
 
     const auto lobby = new_stack(facade, "Lobby", "info");
     REQUIRE(facade.library_show().stacks()->stacks().size() == 2);
-    REQUIRE_FALSE(facade.library_show().stacks()->showStackTabs());
+    REQUIRE(facade.library_show().stacks()->occupiedStacks().isEmpty());
 
     REQUIRE(facade.library_show().stacks()->stackTypeDefaults().value(QStringLiteral("song")).toString()
             == QStringLiteral("main"));

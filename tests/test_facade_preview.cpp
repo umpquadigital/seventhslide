@@ -28,7 +28,7 @@ TEST_CASE("The Controller cues on a stack with Preview on and takes it live",
     QSignalSpy live(stacks, &StackController::liveChanged);
 
     // Cued: the Preview's side has it, the Program's not; the stack is listed
-    // as cued, and one stack is no reason for tabs.
+    // as cued.
     facade.library_show().live()->play_song(demo_song());
     CHECK(facade.library_show().preview()->preview());
     CHECK(facade.library_show().preview()->occupied());
@@ -38,7 +38,7 @@ TEST_CASE("The Controller cues on a stack with Preview on and takes it live",
     CHECK(entry.value(QStringLiteral("cued")).toBool());
     CHECK_FALSE(entry.value(QStringLiteral("live")).toBool());
     CHECK(entry.value(QStringLiteral("preview")).toBool());
-    CHECK_FALSE(stacks->showStackTabs());
+    CHECK(stacks->occupiedStacks().size() == 1);
 
     // Taken by the theme's transition.
     REQUIRE(stacks->transition(main).isEmpty());

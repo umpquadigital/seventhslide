@@ -85,7 +85,7 @@ AppMenu {
     // focused one.
     Column {
         width: parent.width
-        visible: ctrlMenu.column.show.stacks.showTabs
+        visible: ctrlMenu.column.show.stacks.occupied.length > 1
 
         MenuRule {}
 
