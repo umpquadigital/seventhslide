@@ -157,12 +157,8 @@ bool PlayerController::prev_slide()
     if (line_cursor_ <= 0) {
         return false;
     }
-    auto target = find_next_change_line(line_cursor_, -1);
-    if (!target) {
-        target = 0;
-    }
     // The slide before, as it was left: fully built.
-    move_to(*target, Arrive::Built);
+    move_to(find_next_change_line(line_cursor_, -1).value_or(0), Arrive::Built);
     return true;
 }
 
@@ -229,14 +225,10 @@ void PlayerController::restore(int line, const std::vector<std::pair<std::string
     }
     set_line_cursor(std::clamp(line, 0, total_lines_ - 1));
     for (auto& oc : outputs_) {
-        const auto it = std::find_if(steps.begin(), steps.end(), [&oc](const auto& s) {
-            return s.first == oc.output_id;
-        });
-        oc.step = it != steps.end() ? std::clamp(it->second, 0, steps_of(oc, oc.index) - 1) : 0;
-        oc.animate = false;
-        oc.within = false;
-        oc.transition.reset();
+        const auto* kept = util::find_by(steps, oc.output_id, &std::pair<std::string, int>::first);
+        oc.step = kept != nullptr ? std::clamp(kept->second, 0, steps_of(oc, oc.index) - 1) : 0;
     }
+    settle();
 }
 
 } // namespace seventhslide::session

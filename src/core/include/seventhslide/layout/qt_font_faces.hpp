@@ -9,7 +9,6 @@
 #include "seventhslide/layout/text_measurer.hpp"
 
 #include <QFont>
-#include <QString>
 
 #include <mutex>
 #include <string>

@@ -3,7 +3,6 @@
 #include "seventhslide/db/timer_names.hpp"
 #include "seventhslide/scene/chrome_text.hpp"
 
-#include <QString>
 #include <QTime>
 
 #include <algorithm>
@@ -213,40 +212,24 @@ std::optional<scene::ClockReading> TimerBoard::read_clock(const canvas::ClockTim
     return reading ? shown_by(clock.at_end, *timer, *reading) : std::nullopt;
 }
 
-bool TimerBoard::start(std::string_view uid, const QDateTime& now)
+bool TimerBoard::set_running(std::string_view uid, const QDateTime& now, bool running)
 {
     const auto* timer = worked(uid);
-    const auto reading = read(uid, now);
-    if (timer == nullptr || !reading || reading->state == TimerState::Running) {
+    if (timer == nullptr) {
         return false;
     }
     auto run = at(run_of(*timer, now), now);
-    run.running = true;
-    keep(*timer, run);
-    return true;
-}
-
-bool TimerBoard::pause(std::string_view uid, const QDateTime& now)
-{
-    const auto* timer = worked(uid);
-    const auto reading = read(uid, now);
-    if (timer == nullptr || !reading || reading->state != TimerState::Running) {
+    if (run.running == running) {
         return false;
     }
-    auto run = at(run_of(*timer, now), now);
-    run.running = false;
+    run.running = running;
     keep(*timer, run);
     return true;
 }
 
 bool TimerBoard::reset(std::string_view uid)
 {
-    const auto it = runs_.find(uid);
-    if (it == runs_.end()) {
-        return false;
-    }
-    runs_.erase(it);
-    return true;
+    return runs_.erase(std::string(uid)) > 0;
 }
 
 void TimerBoard::restore(const library::TimerRuns& runs, const QDateTime& now)
