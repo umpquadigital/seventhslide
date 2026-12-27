@@ -1,10 +1,9 @@
 #include "freeform_picture_item.hpp"
 
 #include "preview_resources.hpp"
-#include "qvariant_json.hpp"
 #include "session_facade.hpp"
 
-#include <seventhslide/canvas/parts.hpp>
+#include <seventhslide/canvas/object.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/render/background_painter.hpp>
 #include <seventhslide/render/effects_painter.hpp>
@@ -21,6 +20,17 @@ FreeformPictureItem::FreeformPictureItem(QQuickItem* parent)
 {
     setAntialiasing(true);
     connect(this, &FreeformPictureItem::pictureChanged, this, [this] { update(); });
+}
+
+void FreeformPictureItem::setObject(const QVariant& object)
+{
+    const auto was = object_.value<canvas::Object>();
+    const auto now = object.value<canvas::Object>();
+    object_ = object;
+    // A move does not paint it again: a large file is slow to scale.
+    if (now.picture != was.picture || now.effects != was.effects) {
+        emit pictureChanged();
+    }
 }
 
 void FreeformPictureItem::paint(QPainter* painter)
@@ -42,14 +52,7 @@ void FreeformPictureItem::paint(QPainter* painter)
     }
     const qreal dpr = painter->device()->devicePixelRatioF();
     const QImage picture = render::shrunk_to_show(full, box_w * dpr, box_h * dpr);
-    canvas::Picture adjust;
-    if (!picture_.isEmpty()) {
-        adjust = to_json(QVariant(picture_)).get<canvas::Picture>();
-    }
-    canvas::Effects effects;
-    if (!effects_.isEmpty()) {
-        effects = to_json(QVariant(effects_)).get<canvas::Effects>();
-    }
+    const auto object = object_.value<canvas::Object>();
     const double scale = scale_factor_ > 0 ? scale_factor_ : 1.0;
     const std::string fit = fit_.toStdString();
     // The effects' sizes are design px: the painter is scaled so they come
@@ -58,8 +61,8 @@ void FreeformPictureItem::paint(QPainter* painter)
     painter->translate(pad, pad);
     painter->scale(scale, scale);
     const QRectF box(0, 0, box_w / scale, box_h / scale);
-    render::paint_with_effects(*painter, effects, box, [&](QPainter& p) {
-        render::paint_picture(p, picture, box, fit, adjust.crop, adjust);
+    render::paint_with_effects(*painter, object.effects, box, [&](QPainter& p) {
+        render::paint_picture(p, picture, box, fit, object.picture.crop, object.picture);
     });
     painter->restore();
 }

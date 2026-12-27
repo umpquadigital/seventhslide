@@ -4,11 +4,9 @@
 #include "pixel_compare.hpp"
 
 #include "../src/app/freeform_shape_item.hpp"
-#include "../src/app/qvariant_json.hpp"
 
 #include <seventhslide/canvas/object.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
-#include <seventhslide/freeform/object_properties.hpp>
 #include <seventhslide/geom/shape_path.hpp>
 #include <seventhslide/render/css_color.hpp>
 #include <seventhslide/render/shape_painter.hpp>
@@ -20,7 +18,7 @@
 #include <QPainter>
 #include <QPen>
 #include <QRect>
-#include <QVariantMap>
+#include <QVariant>
 
 #include <cmath>
 #include <utility>
@@ -109,14 +107,9 @@ constexpr ShapeKind k_box_kinds[] = {
     return obj;
 }
 
-/// Give ``item`` the object ``obj`` as the editor's object list has it.
-void show(seventhslide::app::FreeformShapeItem& item, const seventhslide::freeform::Object& obj)
+void show(seventhslide::app::FreeformShapeItem& item, const seventhslide::canvas::Object& obj)
 {
-    QVariantMap listed =
-        seventhslide::app::to_qvariant(seventhslide::freeform::object_property_values(obj)).toMap();
-    listed.insert(QStringLiteral("type"), QString::fromUtf8(seventhslide::canvas::to_string(obj.type)));
-    listed.insert(QStringLiteral("effects"), seventhslide::app::to_qvariant(nlohmann::json(obj.effects)));
-    REQUIRE(item.setProperty("object", listed));
+    REQUIRE(item.setProperty("object", QVariant::fromValue(obj)));
 }
 
 } // namespace

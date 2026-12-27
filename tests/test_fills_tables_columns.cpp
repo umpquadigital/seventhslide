@@ -75,6 +75,9 @@ TEST_CASE("A gradient is chosen and set by its properties", "[freeform][properti
     const auto read = seventhslide::freeform::object_property_values(obj);
     CHECK(read.at("fill_kind") == "gradient");
     CHECK(read.at("gradient_from") == "#336699");
+    CHECK(read.at("gradient_to") == "#ffcc00");
+    CHECK(read.at("gradient_kind") == "radial");
+    CHECK(read.at("gradient_angle") == 45);
 }
 
 TEST_CASE("A table's size keeps its cells where they were", "[freeform][properties][table]")

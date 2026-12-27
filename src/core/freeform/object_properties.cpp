@@ -175,8 +175,8 @@ void clear_line_formats(Object& o, Clear clear)
     return EditResult::success();
 }
 
-/// A drawn shape's points as the sidebar and the stage read them: each
-/// [x, y, smooth], shares of the box.
+/// A drawn shape's points as the sidebar reads them: each [x, y, smooth],
+/// shares of the box.
 [[nodiscard]] json drawn_points(const geom::ShapeAdjust& adjust)
 {
     auto out = json::array();

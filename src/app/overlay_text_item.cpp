@@ -1,9 +1,9 @@
 #include "overlay_text_item.hpp"
 
 #include "preview_resources.hpp"
-#include "qvariant_json.hpp"
 #include "session_facade.hpp"
 
+#include <seventhslide/canvas/object.hpp>
 #include <seventhslide/layout/overlay_layout.hpp>
 #include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/model/rich_text.hpp>
@@ -68,12 +68,10 @@ void OverlayTextItem::paint(QPainter* painter)
     for (const auto& gap : value("gaps_above").toList()) {
         box.gaps_above.push_back(gap.toInt());
     }
-    if (const auto effects = value("effects"); !effects.toMap().isEmpty()) {
-        box.effects = to_json(effects).get<canvas::Effects>();
-    }
-    if (const auto paragraph = value("paragraph"); !paragraph.toMap().isEmpty()) {
-        box.paragraph = to_json(paragraph).get<canvas::Paragraph>();
-    }
+    const auto whole = value("canvas_object");
+    const auto object = whole.value<canvas::Object>();
+    box.effects = object.effects;
+    box.paragraph = object.paragraph;
     box.layout = layout::lay_out_overlay(box, measurer);
 
     painter->save();
