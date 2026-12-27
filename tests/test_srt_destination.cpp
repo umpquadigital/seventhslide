@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 
 #include "destination_rows.hpp"
+#include "lan_addresses.hpp"
 #include "output_host_test_helpers.hpp"
 #include "row_values.hpp"
 #include "srt_test_receiver.hpp"
@@ -17,6 +18,7 @@
 #include <seventhslide/stream/stream_settings.hpp>
 
 #include <QSignalSpy>
+#include <QStringList>
 #include <QVariantMap>
 
 #include <chrono>
@@ -169,12 +171,13 @@ TEST_CASE("A live SRT destination's row follows its stream", "[render][srt][live
     // Said as it happens, not found on the next reload.
     REQUIRE(wait_until([&] { return told.count() > 0 && state() == QStringLiteral("waiting"); },
                        5000));
-    // Where a receiver finds it, on each of this computer's addresses (none
-    // on a computer with no network).
-    const auto waiting = row_of(host, id).value(QStringLiteral("stream")).toMap();
-    for (const QString& url : waiting.value(QStringLiteral("reachAt")).toStringList()) {
-        CHECK(url.endsWith(QStringLiteral(":%1").arg(s.port)));
+    // Where a receiver finds it, on each of this computer's addresses.
+    QStringList reach;
+    for (const QString& address : seventhslide::app::lan_addresses()) {
+        reach << QStringLiteral("srt://%1:%2").arg(address).arg(s.port);
     }
+    const auto waiting = row_of(host, id).value(QStringLiteral("stream")).toMap();
+    CHECK(waiting.value(QStringLiteral("reachAt")).toStringList() == reach);
 
     seventhslide::test::SrtTestReceiver receiver;
     REQUIRE(receiver.open("srt://127.0.0.1:" + std::to_string(s.port), {{"mode", "caller"}}, 15s));

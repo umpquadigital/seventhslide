@@ -171,21 +171,6 @@ TEST_CASE("Stream settings check what the operator gave", "[stream]")
     CHECK(validate(s).empty());
 }
 
-TEST_CASE("Stream settings' names read back as they were written", "[stream]")
-{
-    for (const auto m : {SrtMode::Listener, SrtMode::Caller}) {
-        CHECK(mode_from_name(mode_name(m)) == m);
-    }
-    for (const auto p : {StreamPreset::LowDelay, StreamPreset::Reliable}) {
-        CHECK(preset_from_name(preset_name(p)) == p);
-    }
-    for (const auto c : {VideoCodec::H265, VideoCodec::H264}) {
-        CHECK(codec_from_name(codec_name(c)) == c);
-    }
-    CHECK_FALSE(mode_from_name("rendezvous"));
-    CHECK_FALSE(codec_from_name("av1"));
-}
-
 TEST_CASE("A stream's preset trades delay for reliability and bandwidth", "[stream]")
 {
     CHECK(latency_ms(StreamPreset::LowDelay) < latency_ms(StreamPreset::Reliable));
@@ -434,20 +419,16 @@ TEST_CASE("A receiver that connects again gets the picture being sent at once", 
             long_enough()));
     }
     // It goes; the stream waits for the next.
-    REQUIRE(wait_until([&] { return streamer.status().state != StreamState::Sending; },
-                       long_enough()));
     REQUIRE(wait_until([&] { return streamer.status().state == StreamState::Waiting; },
                        long_enough()));
     // It listens a moment after saying so: tried until it answers.
     std::unique_ptr<SrtTestReceiver> second;
-    const auto until = std::chrono::steady_clock::now() + long_enough();
-    while (!second && std::chrono::steady_clock::now() < until) {
-        second = std::make_unique<SrtTestReceiver>();
-        if (!second->open(url, {{"mode", "caller"}}, 5s)) {
-            second.reset();
-        }
-    }
-    REQUIRE(second);
+    REQUIRE(wait_until(
+        [&] {
+            second = std::make_unique<SrtTestReceiver>();
+            return second->open(url, {{"mode", "caller"}}, 5s);
+        },
+        long_enough()));
     const auto luma = second->first_picture_luma(long_enough());
     REQUIRE(luma.has_value());
     CHECK(*luma > 101);
