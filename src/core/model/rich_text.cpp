@@ -430,7 +430,7 @@ std::string plain_text(const RichLine& line)
 
 std::string strip_markup_tags(std::string_view text)
 {
-    return plain_text(parse_inline_markup(text));
+    return plain_text_lines(parse_markup_lines(text));
 }
 
 bool is_forced_break_line(const RichLine& line)

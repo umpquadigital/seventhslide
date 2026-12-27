@@ -61,7 +61,7 @@ RULES = [
          # A label kept clear of the one before it on its line.
          re.compile(r"\b(?:freeAt|labelsFreeAt|free)\s*=\s*\w+\s*\+\s*\w+\.advanceWidth\(")),
     Rule("a cue's words without their markup",
-         "the row's own words from C++ (model::plain_text_lines)",
+         "the row's own words from C++ (model::strip_markup_tags)",
          VIEWS,
          # Tags stripped, or entities decoded, by a regular expression.
          re.compile(r"\.replace\(/<|/&(?:lt|gt|amp|quot|#\w+);/")),

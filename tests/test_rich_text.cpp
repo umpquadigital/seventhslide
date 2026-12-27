@@ -293,6 +293,7 @@ TEST_CASE("strip_markup_tags removes tags and decodes entities", "[model][rich_t
     REQUIRE(strip_markup_tags("<b>Welcome</b>") == "Welcome");
     REQUIRE(strip_markup_tags("<size=80>a</size>\n<i>b</i>") == "a\nb");
     REQUIRE(strip_markup_tags("<img src=x>") == "<img src=x>");
+    REQUIRE(strip_markup_tags("<font=A\nB>\n") == "<font=A\nB>\n");
     REQUIRE(strip_markup_tags("say &lt;b> &amp; more") == "say <b> & more");
     REQUIRE(strip_markup_tags("plain") == "plain");
 }
