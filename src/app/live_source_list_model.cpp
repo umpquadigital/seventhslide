@@ -27,8 +27,6 @@ QVariant LiveSourceListModel::data(const QModelIndex& index, int role) const
         return row.kind_label;
     case NameRole:
         return row.name;
-    case UrlRole:
-        return row.url;
     case DetailRole:
         return row.detail;
     case SignalRole:
@@ -47,7 +45,6 @@ QHash<int, QByteArray> LiveSourceListModel::roleNames() const
         {KindRole, "kind"},
         {KindLabelRole, "kindLabel"},
         {NameRole, "name"},
-        {UrlRole, "url"},
         {DetailRole, "detail"},
         {SignalRole, "signal"},
         {ThumbRole, "thumb"},

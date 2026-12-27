@@ -48,8 +48,8 @@ FocusScope {
     // runs the only one at once, and opens a menu of several. The one picked
     // is run by ``createChosen(id)``, ``exportChosen(id)`` or
     // ``convertChosen(id)``.
-    property bool offersCreate: false
     property var createChoices: []
+    readonly property bool offersCreate: tab.createChoices.length > 0
     /// The create menu ends with New folder, which runs ``newFolder``.
     property bool offersNewFolder: false
     property var exportChoices: []
