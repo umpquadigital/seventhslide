@@ -145,6 +145,12 @@ TEST_CASE("read_file reads a file, and nothing of a folder or of what is not the
     const auto pipe = dir.path / "0000000002.json";
     REQUIRE(::mkfifo(pipe.c_str(), 0600) == 0);
     CHECK_FALSE(seventhslide::util::read_file(pipe).has_value());
+    using seventhslide::util::Links;
+    const auto link = dir.path / "link.json";
+    fs::create_symlink(file, link);
+    CHECK(seventhslide::util::read_file(link) == std::optional<std::string>("{}"));
+    CHECK_FALSE(seventhslide::util::read_file(link, 2, Links::Refuse).has_value());
+    CHECK(seventhslide::util::read_file(file, 2, Links::Refuse) == std::optional<std::string>("{}"));
 #endif
 }
 

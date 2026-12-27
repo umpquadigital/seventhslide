@@ -54,11 +54,6 @@ struct StagedPackage {
     std::string sha256;
 };
 
-/// The file ``path`` whole, when it is a plain file (not a link to one, nor
-/// a pipe) of at most ``max_bytes``; none otherwise.
-[[nodiscard]] std::optional<std::string> read_plain_file(const std::filesystem::path& path,
-                                                         std::size_t max_bytes);
-
 /// What ``folder`` asks for; none for nothing that can be read.
 [[nodiscard]] std::optional<UpdateRequest> staged_request(const std::filesystem::path& folder);
 
