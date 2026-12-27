@@ -6,9 +6,7 @@
 // A step is what one auto-advance tick moves through: a cue of a song or a
 // Bible passage, a build step of a Freeform slide, a picture of an image
 // folder. Content with steps shows each for its speed and ends after its
-// last. An image, a web page or a live source shows for its speed, or Until
-// it ends (0), which keeps it up until its end time. A video or audio file
-// plays To the end (0), or for its speed, looping if the file is shorter.
+// last.
 //
 // Starts and Ends are wall-clock times in the program's time zone, local
 // ``yyyy-MM-ddTHH:mm:ss``; empty is Now and Forever. The caller turns them

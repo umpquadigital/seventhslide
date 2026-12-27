@@ -32,11 +32,6 @@
 // divider leaves the service, or when its item moves to another section. A
 // section that stops leaves what it showed, and switches off the pacing it
 // set, so whatever is put there next is not paced by it.
-//
-// Steps are timed by the show's advance clock (IStepTimer). ``stepped``
-// only notes which stacks ran out; ``check`` acts on them, and on media
-// that ended, so the caller runs it after each change, once the change is
-// done.
 
 #include "seventhslide/session/advance_clock.hpp"
 #include "seventhslide/session/session.hpp"
@@ -71,7 +66,7 @@ public:
     [[nodiscard]] bool idle() const;
     /// Go on from each item that is done, stop each section that no longer
     /// holds its stack, and play those that actions asked for. True when
-    /// anything changed.
+    /// anything changed. Run it after each change, once the change is done.
     bool check();
 
 private:
