@@ -98,17 +98,14 @@ jobs:
       - name: Configure
         run: cmake --preset ubuntu-24.04-deb -DSEVENTHSLIDE_VERSION_LABEL="$LABEL"
 
-      - name: Build
+      - name: Build and package
         run: cmake --build --preset ubuntu-24.04-deb --parallel
 
-      - name: Package
-        run: cpack --config build-package/CPackConfig.cmake
-
-      # Every library the program and its Qt name is found, with no Qt but its
-      # own (LD_LIBRARY_PATH names the one it was built with). Then installed
-      # as a person would (apt installs what it depends on, the AppArmor
-      # profile is loaded, and the server's unit is in place with the script
-      # that restarts it), the program is hardened, and it starts (as a server,
+      # Installed as a person would (apt installs what it depends on, the
+      # AppArmor profile is loaded, and the server's unit is in place with the
+      # script that restarts it), every library the program and its Qt name is
+      # found, with no Qt but its own (LD_LIBRARY_PATH names the one it was
+      # built with), the program is hardened, and it starts (as a server,
       # which needs no display) and stops. Then the window opens and draws on a
       # virtual display (Xvfb, which linux-deps installs for Qt WebEngine),
       # with data and settings in a folder of its own (seventhslide
@@ -119,12 +116,10 @@ jobs:
         run: |
           unset QT_ROOT_DIR Qt6_DIR QT_PLUGIN_PATH QML2_IMPORT_PATH LD_LIBRARY_PATH
           dpkg-deb --info "$DEB"
-          root=$(mktemp -d)
-          dpkg-deb -x "$DEB" "$root"
-          missing=$(find "$root/opt/seventhslide" -type f \( -name '*.so*' -o -perm -u+x \) \
+          sudo apt-get install -y "./$DEB"
+          missing=$(find /opt/seventhslide -type f \( -name '*.so*' -o -perm -u+x \) \
             -exec sh -c 'file -b "$1" | grep -q ELF && ldd "$1" | grep "not found" | sed "s|^|$1:|"' _ {} \; || true)
           if [ -n "$missing" ]; then echo "$missing"; exit 1; fi
-          sudo apt-get install -y "./$DEB"
           sh packaging/linux/check_hardening.sh /usr/bin/seventhslide
           ls /usr/lib/systemd/system/seventhslide-server.service /usr/lib/systemd/system/seventhslide.slice
           ls /opt/seventhslide/qml/QtWebChannel/qmldir /opt/seventhslide/qml/QtWebEngine/qmldir
@@ -180,11 +175,8 @@ jobs:
       - name: Configure
         run: cmake --preset ubuntu-26.04-deb -DSEVENTHSLIDE_VERSION_LABEL="$LABEL"
 
-      - name: Build
+      - name: Build and package
         run: cmake --build --preset ubuntu-26.04-deb --parallel
-
-      - name: Package
-        run: cpack --config build-package/CPackConfig.cmake
 
       # Installed as a person would, with apt installing what it depends on,
       # the server's unit in place with the script that restarts it, the
@@ -255,11 +247,8 @@ jobs:
       - name: Configure
         run: cmake --preset fedora-rpm -DSEVENTHSLIDE_VERSION_LABEL="$LABEL"
 
-      - name: Build
+      - name: Build and package
         run: cmake --build --preset fedora-rpm --parallel
-
-      - name: Package
-        run: cpack --config build-package/CPackConfig.cmake
 
       # It was built for this Fedora (.fc44 for Fedora 44), what it needs is
       # installable here, the server's unit is in place with the script that
@@ -440,8 +429,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          prerelease=()
-          if [ "$PRERELEASE" = true ]; then prerelease=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --draft "${prerelease[@]}" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease="$PRERELEASE" \
             --title "SeventhSlide $VERSION" --generate-notes
