@@ -63,9 +63,8 @@ struct DeviceWatch::Impl {
 
     /// Keep what a listing found: whether the devices' ids, or which is the
     /// default, changed.
-    bool take(std::optional<std::vector<DeviceInfo>> found)
+    bool take(std::vector<DeviceInfo> list)
     {
-        auto list = std::move(found).value_or(std::vector<DeviceInfo>{});
         const auto key = [](const DeviceInfo& device) {
             return std::pair(std::string_view(device.id), device.is_default);
         };

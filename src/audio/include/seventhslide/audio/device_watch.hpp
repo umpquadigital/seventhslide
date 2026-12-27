@@ -24,8 +24,8 @@ namespace seventhslide::audio {
 
 class DeviceWatch {
 public:
-    /// Every playback device, or nothing when the listing failed.
-    using Lister = std::function<std::optional<std::vector<DeviceInfo>>()>;
+    /// Every playback device; none when the listing failed.
+    using Lister = std::function<std::vector<DeviceInfo>()>;
 
     /// Starts watching at once; the first listing comes soon after, on the
     /// watch's thread.

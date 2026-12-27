@@ -39,7 +39,6 @@
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
-#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -766,11 +765,8 @@ TEST_CASE("A sound device destination plays its output's sound, and again once i
     // The devices plugged in, as the watch lists them.
     std::atomic<bool> plugged{true};
     const seventhslide::audio::DeviceWatch watch(
-        [&plugged, devices]() -> std::optional<std::vector<seventhslide::audio::DeviceInfo>> {
-            if (plugged) {
-                return devices;
-            }
-            return std::vector<seventhslide::audio::DeviceInfo>{};
+        [&plugged, devices] {
+            return plugged ? devices : std::vector<seventhslide::audio::DeviceInfo>{};
         },
         std::chrono::milliseconds(10));
     REQUIRE(wait_until([&watch] { return watch.generation() > 0; }));
