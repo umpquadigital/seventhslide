@@ -202,30 +202,10 @@ void TimersController::tell(const OffGui<std::optional<QString>>& saved)
     }
 }
 
-bool TimersController::worked(bool worked)
+void TimersController::run_changed()
 {
-    if (worked) {
-        save();
-        emit runChanged();
-    }
-    return worked;
-}
-
-bool TimersController::start(std::string_view uid)
-{
-    const auto at = now();
-    return worked(board_.start(uid, at));
-}
-
-bool TimersController::pause(std::string_view uid)
-{
-    const auto at = now();
-    return worked(board_.pause(uid, at));
-}
-
-bool TimersController::reset(std::string_view uid)
-{
-    return worked(board_.reset(uid));
+    save();
+    emit runChanged();
 }
 
 namespace {
@@ -324,14 +304,17 @@ void TimersController::setListed(bool listed)
 void TimersController::startOrPause(const QString& uid)
 {
     const auto id = uid.toStdString();
-    if (!pause(id)) {
-        (void)start(id);
+    const auto at = now();
+    if (board_.pause(id, at) || board_.start(id, at)) {
+        run_changed();
     }
 }
 
 void TimersController::resetTimer(const QString& uid)
 {
-    (void)reset(uid.toStdString());
+    if (board_.reset(uid.toStdString())) {
+        run_changed();
+    }
 }
 
 QVariantMap TimersController::newFields() const

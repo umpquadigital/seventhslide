@@ -104,9 +104,9 @@ TEST_CASE("A running timer runs on after the application is closed and opened", 
         uid = add_timer(facade, {.name = "Sermon", .length_s = 1800}).uid;
         QSignalSpy changed(facade.timers(), &TimersController::timersChanged);
         QSignalSpy ran(facade.timers(), &TimersController::runChanged);
-        REQUIRE(facade.timers()->start(uid));
-        REQUIRE(ran.count() == 1);
-        CHECK_FALSE(facade.timers()->start(uid));
+        facade.timers()->resetTimer(QString::fromStdString(uid));
+        CHECK(ran.count() == 0);  // nothing to reset
+        facade.timers()->startOrPause(QString::fromStdString(uid));
         CHECK(ran.count() == 1);
         CHECK(changed.count() == 0);
     }
@@ -131,7 +131,8 @@ TEST_CASE("A running timer runs on after the application is closed and opened", 
     CHECK_FALSE(read(again, uid));
     CHECK(store.load("default").contains(uid));
     const auto game = add_timer(again, {.name = "Game"}).uid;
-    REQUIRE(again.timers()->start(game));
+    again.timers()->startOrPause(QString::fromStdString(game));
+    CHECK(read(again, game)->state == TimerState::Running);
     REQUIRE(again.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
     REQUIRE(read(again, uid));
     CHECK(read(again, uid)->state == TimerState::Running);
@@ -139,7 +140,7 @@ TEST_CASE("A running timer runs on after the application is closed and opened", 
     again.timers()->finish_saving();
     CHECK(store.load("kids").empty());
 
-    REQUIRE(again.timers()->reset(uid));
+    again.timers()->resetTimer(QString::fromStdString(uid));
     again.timers()->finish_saving();
     CHECK(store.load("default").empty());
 }
@@ -149,7 +150,7 @@ TEST_CASE("A service's timers run on while another is open, and go when it is de
     MemoryFacade facade;
     const auto first = facade.library()->createService(QStringLiteral("First"));
     const auto uid = add_timer(facade, {.service_id = first, .name = "Sermon"}).uid;
-    REQUIRE(facade.timers()->start(uid));
+    facade.timers()->startOrPause(QString::fromStdString(uid));
     REQUIRE(facade.library()->createService(QStringLiteral("Second")) > 0);
     CHECK(read(facade, uid)->state == TimerState::Running);
     REQUIRE(facade.library()->deleteService(first).isEmpty());
@@ -179,8 +180,9 @@ TEST_CASE("Timers another computer edited go on as they are set now", "[app][tim
     const auto service = facade.library()->createService(QStringLiteral("Sabbath"));
     const auto kept = add_timer(facade, {.name = "Doors"}).uid;
     const auto gone = add_timer(facade, {.service_id = service, .name = "Sermon"}).uid;
-    REQUIRE(facade.timers()->start(kept));
-    REQUIRE(facade.timers()->start(gone));
+    facade.timers()->startOrPause(QString::fromStdString(kept));
+    facade.timers()->startOrPause(QString::fromStdString(gone));
+    CHECK(read(facade, gone)->state == TimerState::Running);
 
     QSignalSpy changed(facade.timers(), &TimersController::timersChanged);
     auto& db = *facade.open_library().database();
@@ -210,7 +212,8 @@ TEST_CASE("A timer made to count another way has no run left after a restart", "
         LibrariesFacade facade(tmp.path);
         auto timer = add_timer(facade, {.name = "Sermon"});
         uid = timer.uid;
-        REQUIRE(facade.timers()->start(uid));
+        facade.timers()->startOrPause(QString::fromStdString(uid));
+        CHECK(read(facade, uid)->state == TimerState::Running);
         seventhslide::db::TimerRepository repo(*facade.open_library().database());
         for (const auto kind : {TimerKind::Elapsed, TimerKind::Countdown}) {
             timer.kind = kind;
@@ -229,7 +232,7 @@ TEST_CASE("Timers that could not be read lose nothing kept, and are read again",
     const seventhslide::test::TempDir tmp;
     LibrariesFacade facade(tmp.path);
     const auto uid = add_timer(facade, {.name = "Sermon"}).uid;
-    REQUIRE(facade.timers()->start(uid));
+    facade.timers()->startOrPause(QString::fromStdString(uid));
     facade.timers()->finish_saving();
 
     auto& db = *facade.open_library().database();
@@ -253,7 +256,7 @@ TEST_CASE("A second copy on the data folder leaves the first's timers as they ru
     const seventhslide::test::TempDir tmp;
     LibrariesFacade first(tmp.path);
     const auto uid = add_timer(first, {.name = "Sermon"}).uid;
-    REQUIRE(first.timers()->start(uid));
+    first.timers()->startOrPause(QString::fromStdString(uid));
     first.timers()->finish_saving();
     const seventhslide::library::TimerRunStore store(tmp.path);
     const auto kept = store.load("default");
@@ -263,7 +266,8 @@ TEST_CASE("A second copy on the data folder leaves the first's timers as they ru
     REQUIRE(second.open_active_library());
     REQUIRE(read(second, uid));
     CHECK(read(second, uid)->state == TimerState::Running);
-    REQUIRE(second.timers()->reset(uid));
+    second.timers()->resetTimer(QString::fromStdString(uid));
+    CHECK(read(second, uid)->state == TimerState::Idle);
     second.timers()->finish_saving();
     CHECK(store.load("default") == kept);
 }
@@ -274,7 +278,7 @@ TEST_CASE("A running timer does not jump when the computer's clock is set", "[ap
     auto& timers = *facade.timers();
     TestClocks clocks(timers);
     const auto shown = [&] { return timers.globalList()->rows().front().time.toStdString(); };
-    REQUIRE(timers.start(add_timer(facade, {.name = "Sermon", .length_s = 1800}).uid));
+    timers.startOrPause(QString::fromStdString(add_timer(facade, {.name = "Sermon", .length_s = 1800}).uid));
     clocks.pass(10 * k_minute);
     CHECK(shown() == "20:00");
 
@@ -378,7 +382,8 @@ TEST_CASE("A clock on an output follows the open service's timer of its name", "
     CHECK(output.clock() == "30:00");
 
     // What the operator does to it is on the output at once.
-    REQUIRE(facade.timers()->start(one));
+    facade.timers()->startOrPause(QString::fromStdString(one));
+    CHECK(read(facade, one)->state == TimerState::Running);
     auto lengthened = facade.timers()->fieldsOfService(first).front().toMap();
     lengthened[QStringLiteral("lengthS")] = 2100;
     REQUIRE(facade.library()
@@ -429,7 +434,8 @@ TEST_CASE("A clock that changes while its frames are handed out is presented aga
     const Output output(facade);
     REQUIRE(facade.library_show().rundown()->openService(service));
     play_clock(facade, {.follows = seventhslide::canvas::ClockFollows::Service, .name = "Sermon"});
-    REQUIRE(facade.timers()->start(uid));
+    facade.timers()->startOrPause(QString::fromStdString(uid));
+    REQUIRE(read(facade, uid)->state == TimerState::Running);
 
     // The output takes its frame, and handing it on lasts into the clock's next
     // second.
@@ -561,7 +567,7 @@ TEST_CASE("The library's own timers are added, edited, moved and deleted at once
     edited[QStringLiteral("limitS")] = 480;
     REQUIRE(timers.keepTimer(edited).isEmpty());
     TestClocks clocks(timers);
-    REQUIRE(timers.start(first.toStdString()));
+    timers.startOrPause(first);
     clocks.pass(4 * k_minute);
     CHECK(timers.globalList()->rows().back().progress == 0.5);
     CHECK(timers.globalList()->rows().back().time == QStringLiteral("4:00"));
@@ -578,7 +584,7 @@ TEST_CASE("The panel's times run while they are on screen", "[app][timers][panel
     MemoryFacade facade;
     auto& timers = *facade.timers();
     const auto uid = add_timer(facade, {.name = "Up", .kind = TimerKind::Elapsed}).uid;
-    REQUIRE(timers.start(uid));
+    timers.startOrPause(QString::fromStdString(uid));
     auto* list = timers.globalList();
     timers.setListed(true);
     // Not which time: a busy machine may miss a second.
@@ -592,7 +598,7 @@ TEST_CASE("Service Settings keeps the service's timers with its other changes, o
     const auto service = facade.library()->createService(QStringLiteral("Sabbath"));
     const auto welcome = QString::fromStdString(add_timer(facade, {.service_id = service, .name = "Welcome"}).uid);
     const auto sermon = QString::fromStdString(add_timer(facade, {.service_id = service, .name = "Sermon"}).uid);
-    REQUIRE(timers.start(sermon.toStdString()));
+    timers.startOrPause(sermon);
 
     auto changed = timers.fieldsOfService(service).back().toMap();
     changed[QStringLiteral("lengthS")] = 2400;
