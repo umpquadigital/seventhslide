@@ -46,11 +46,9 @@ AppMenu {
     function pick(key) {
         const taken = menu.dialog.change(() => {
             switch (menu.kind) {
-            case "vcam": return menu.dialog.editor.setCamera(menu.destId, key)
-            case "bmd": return menu.dialog.editor.setBmdDevice(menu.destId, key)
             case "bmdmode": return menu.dialog.editor.setBmdMode(menu.destId, key)
             case "sound": return menu.dialog.editor.setSoundDevice(menu.destId, key)
-            default: return menu.dialog.editor.setScreen(menu.destId, key)
+            default: return menu.dialog.editor.setTarget(menu.destId, key)
             }
         })
         if (taken)

@@ -65,8 +65,7 @@ public:
     QString move(const QString& dest_id, int step) override;
     QString setEnabled(const QString& dest_id, bool enabled) override;
     QString setIgnoreLive(const QString& dest_id, bool ignore) override;
-    QString setScreen(const QString& dest_id, const QString& screen_key) override;
-    QString setCamera(const QString& dest_id, const QString& device_path) override;
+    QString setTarget(const QString& dest_id, const QString& key) override;
     QString setName(const QString& dest_id, const QString& name) override;
     [[nodiscard]] QVariantList types() const override;
     [[nodiscard]] QVariantList virtualCameras() const override;
@@ -92,7 +91,6 @@ public:
     QString setSoundLayout(const QString& dest_id, const QVariantMap& changes) override;
     [[nodiscard]] QVariantList soundDevices(const QString& dest_id) const override;
     QVariantMap refreshNdiRuntime() override;
-    QString setBmdDevice(const QString& dest_id, const QString& device_id) override;
     QString setBmdMode(const QString& dest_id, const QString& mode_key) override;
     [[nodiscard]] QVariantList blackmagicDevices() const override;
     [[nodiscard]] QVariantList blackmagicModes(const QString& device_id) const override;

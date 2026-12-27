@@ -745,7 +745,7 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     CHECK(seventhslide::test::visible_text_under(card_item, QStringLiteral("Ignore Live")) == nullptr);
     auto* editor = need(dests->property("editor").value<seventhslide::app::DestinationEditor*>());
     const QString screen_id = screen.value(QStringLiteral("id")).toString();
-    CHECK_FALSE(editor->setScreen(screen_id, QStringLiteral("serial:X")).isEmpty());
+    CHECK_FALSE(editor->setTarget(screen_id, QStringLiteral("serial:X")).isEmpty());
     CHECK(editor->setSoundDevice(screen_id, QStringLiteral("hdmi-0")).isEmpty());
     CHECK(repo.load_machine_destinations("lobby").front().value("audio_device", std::string()) == "hdmi-0");
     // Its size is a height alone: whichever output drives it gives the shape.

@@ -81,9 +81,7 @@ public:
     QString setEnabled(const QString& dest_id, bool enabled) override;
     /// Refused: a machine has no Live.
     QString setIgnoreLive(const QString& dest_id, bool ignore) override;
-    QString setScreen(const QString& dest_id, const QString& screen_key) override;
-    /// Refused: a machine has no virtual camera.
-    QString setCamera(const QString& dest_id, const QString& device_path) override;
+    QString setTarget(const QString& dest_id, const QString& key) override;
     QString setName(const QString& dest_id, const QString& name) override;
     /// Display, NDI and SRT; a sound device while it has a sound output,
     /// and Blackmagic while it has a DeckLink device.
@@ -116,7 +114,6 @@ public:
     [[nodiscard]] QVariantList soundDevices(const QString& dest_id) const override;
     /// The machine's own: not known here, so taken to be there.
     QVariantMap refreshNdiRuntime() override;
-    QString setBmdDevice(const QString& dest_id, const QString& device_id) override;
     /// Only "": the device picks.
     QString setBmdMode(const QString& dest_id, const QString& mode_key) override;
     /// The machine's DeckLink devices.

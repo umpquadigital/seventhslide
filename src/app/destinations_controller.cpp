@@ -165,16 +165,10 @@ QString DestinationsController::setEnabled(const QString& dest_id, bool enabled)
                   &render::OutputWindowHost::set_destination_enabled, enabled);
 }
 
-QString DestinationsController::setScreen(const QString& dest_id, const QString& screen_key)
+QString DestinationsController::setTarget(const QString& dest_id, const QString& key)
 {
     return change(dest_id, tr("The destination could not be put on that display."),
-                  &render::OutputWindowHost::set_destination_screen, screen_key);
-}
-
-QString DestinationsController::setCamera(const QString& dest_id, const QString& device_path)
-{
-    return change(dest_id, tr("The destination could not be sent to that camera."),
-                  &render::OutputWindowHost::set_destination_camera, device_path);
+                  &render::OutputWindowHost::set_destination_target, key);
 }
 
 QString DestinationsController::setName(const QString& dest_id, const QString& name)
@@ -337,7 +331,7 @@ QString DestinationsController::setSoundDevice(const QString& dest_id, const QSt
     const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
     const bool sound_device = d != nullptr && d->kind == render::DestinationKind::Audio;
     return change(dest_id, tr("The sound device could not be set."),
-                  sound_device ? &render::OutputWindowHost::set_destination_sound_device
+                  sound_device ? &render::OutputWindowHost::set_destination_target
                                : &render::OutputWindowHost::set_destination_audio_device,
                   device_id);
 }
@@ -376,13 +370,6 @@ QVariantMap DestinationsController::refreshNdiRuntime()
         seventhslide::render::ndi_runtime_refresh();
     }
     return ndi_runtime_row();
-}
-
-QString DestinationsController::setBmdDevice(const QString& dest_id,
-                                             const QString& device_id)
-{
-    return change(dest_id, tr("The Blackmagic device could not be set."),
-                  &render::OutputWindowHost::set_destination_bmd_device, device_id);
 }
 
 QString DestinationsController::setBmdMode(const QString& dest_id,

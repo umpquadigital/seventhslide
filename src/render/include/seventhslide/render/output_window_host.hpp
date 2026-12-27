@@ -133,9 +133,9 @@ public:
     /// Send while enabled whether Live is on or off. With Live off, an
     /// enabled destination starts or stops at once.
     bool set_destination_ignore_live(const QString& dest_id, bool ignore);
-    bool set_destination_screen(const QString& dest_id, const QString& screen_key);
-    /// Bind a virtual-camera destination to a v4l2loopback device path.
-    bool set_destination_camera(const QString& dest_id, const QString& device_path);
+    /// Put a display, virtual camera, Blackmagic or sound device destination
+    /// on the screen or device ``key`` of its kind (``Destination::target_key``).
+    bool set_destination_target(const QString& dest_id, const QString& key);
     /// Set the NDI source name receivers will see. Must be unique among this
     /// app's NDI destinations.
     bool set_destination_ndi_name(const QString& dest_id, const QString& source_name);
@@ -183,10 +183,6 @@ public:
     /// open, taking the device from whatever plays on it. A device that is
     /// not there stays silent.
     bool set_destination_audio_device(const QString& dest_id, const QString& device_id);
-    /// A sound device destination: play on sound device ``device_id`` (an
-    /// ``audio::playback_devices`` id). Switched on, it takes the device from
-    /// whatever plays on it, and starts again there.
-    bool set_destination_sound_device(const QString& dest_id, const QString& device_id);
     /// A sound device, display or window (``destination_kind_has_sound_device``):
     /// where its mix lands on its device's channels, and how late
     /// (normalized here). Its sound starts again with it.
@@ -210,8 +206,6 @@ public:
     /// plugged in again, a sound server restarted): sound device
     /// destinations' and displays' and windows'.
     void retry_sounds();
-    /// Bind a Blackmagic destination to a DeckLink device.
-    bool set_destination_bmd_device(const QString& dest_id, const QString& device_id);
     /// Set the broadcast video mode a Blackmagic destination outputs.
     bool set_destination_bmd_mode(const QString& dest_id, const QString& mode_key);
     /// Operator-facing title (independent of QScreen identity ``label``).

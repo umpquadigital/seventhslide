@@ -40,7 +40,7 @@ inline QString open_on_first_display(render::OutputWindowHost& host, const QStri
 {
     const QString id =
         added_destination(host, output, render::destination_kind_name(render::DestinationKind::Display));
-    REQUIRE(host.set_destination_screen(id, first_display_key(host)));
+    REQUIRE(host.set_destination_target(id, first_display_key(host)));
     REQUIRE(host.set_destination_enabled(id, true));
     REQUIRE(host.is_open(output));
     return id;
