@@ -7,7 +7,7 @@ import "../js/TagPick.js" as TagPick
 // A service's title, date, time and tags are Service Settings'.
 //
 // The window shows what this asks for: ``reported`` errors, a confirm for
-// ``deleteAsked``, and a new service's settings on ``created``.
+// ``confirmWanted``, and a new service's settings on ``created``.
 QtObject {
     id: state
 
@@ -56,9 +56,7 @@ QtObject {
 
     /// A result to show: an error, or "" to clear the last one.
     signal reported(string error)
-    /// Deleting service ``id`` needs the operator's word. On yes, call
-    /// performDelete(id).
-    signal deleteAsked(var id, string message)
+    signal confirmWanted(string title, string acceptLabel, bool danger, string question, var act)
     /// Service ``id`` was just made and picked, to be named.
     signal created(var id)
     /// The selected service was loaded; the window closes.
@@ -131,7 +129,9 @@ QtObject {
         if (id < 0)
             return
         state.reported("")
-        state.deleteAsked(id, qsTr("Permanently delete the service “%1”?").arg(name))
+        state.confirmWanted(qsTr("Delete service"), qsTr("Delete"), true,
+                            qsTr("Permanently delete the service “%1”?").arg(name),
+                            () => state.performDelete(id))
     }
 
     function performDelete(id) {

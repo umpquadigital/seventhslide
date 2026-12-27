@@ -5,7 +5,7 @@ import SeventhSlide
 // none for, and adding and removing them. Every change persists at once.
 //
 // The dialog shows what this asks for: ``reported`` errors, a confirm for
-// ``removeAsked``, a file chooser for ``addAsked``, what files added came to
+// ``confirmWanted``, a file chooser for ``addAsked``, what files added came to
 // for ``resultsShown``, and the editors a use of a missing font is opened in
 // (``outputAsked``, ``songAsked``, ``profileAsked``). The slide editor it opens
 // itself, as the Output window does.
@@ -19,9 +19,6 @@ QtObject {
     /// The family picked in the list, or "". What shows is ``shownFamily``: this
     /// one while the search leaves it, else the first.
     property string selectedFamily: ""
-    /// What a yes to ``removeAsked`` takes out: these faces, or else a family.
-    property var pendingFilenames: []
-    property string pendingFamily: ""
 
     readonly property FontController fonts: state.session.fonts
     /// Fonts can be added and removed now.
@@ -31,8 +28,7 @@ QtObject {
                                       && state.shownFamily.faces > 0
 
     signal reported(string error)
-    /// Removing needs the operator's word. On yes, call performRemove().
-    signal removeAsked(string message)
+    signal confirmWanted(string title, string acceptLabel, bool danger, string question, var act)
     /// The operator wants to pick files to add; pass them to addFiles.
     signal addAsked()
     signal resultsShown(var results, string note)
@@ -206,15 +202,11 @@ QtObject {
         state.reported("")
         const faces = state.selectedFaces
         if (faces.length === 0 || faces.length >= row.faces) {
-            state.pendingFilenames = []
-            state.pendingFamily = row.name
-            const text = qsTr("Remove %1 from this library, and from every computer that "
-                              + "shares it? %2").arg(row.name).arg(state._afterFamily(row))
-            state.removeAsked(state._withArriving(text, row.name, []))
+            state._askRemove(qsTr("Remove %1 from this library, and from every computer that "
+                                  + "shares it? %2").arg(row.name).arg(state._afterFamily(row)),
+                             row.name, [])
             return
         }
-        state.pendingFilenames = faces.map(function (face) { return String(face.filename) })
-        state.pendingFamily = ""
         const styles = faces.map(function (face) { return String(face.style) }).join(", ")
         const text = (faces.length === 1
                       ? qsTr("Remove %1 %2 from this library, and from every computer that "
@@ -223,19 +215,18 @@ QtObject {
                       : qsTr("Remove %1 %2 from this library, and from every computer that "
                              + "shares it? Text in those styles will be drawn from the "
                              + "family’s other styles.")).arg(row.name).arg(styles)
-        state.removeAsked(state._withArriving(text, row.name, state.pendingFilenames))
+        state._askRemove(text, row.name, faces.map(face => String(face.filename)))
     }
 
-    /// ``text``, and what removing ``family`` (or its faces ``filenames``)
-    /// does to files still on their way here.
-    function _withArriving(text, family, filenames) {
+    /// Ask ``text``, with what it means for files still on their way here, and on
+    /// yes remove the faces ``filenames`` of ``family``; with none, the family.
+    function _askRemove(text, family, filenames) {
         const note = state.fonts.arrivingRemoveNote(family, filenames)
-        return note.length ? text + " " + note : text
-    }
-
-    function performRemove() {
-        state.reported(state.pendingFilenames.length ? state.fonts.removeFaces(state.pendingFilenames)
-                                                     : state.fonts.removeFamily(state.pendingFamily))
-        state.faceSelection.clear()
+        state.confirmWanted(qsTr("Remove font"), qsTr("Remove"), true,
+                            note.length ? text + " " + note : text, () => {
+            state.reported(filenames.length ? state.fonts.removeFaces(filenames)
+                                            : state.fonts.removeFamily(family))
+            state.faceSelection.clear()
+        })
     }
 }

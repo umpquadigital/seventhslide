@@ -46,9 +46,8 @@ ModalWindow {
         id: services
         session: root.session
         onReported: function (error) { root.errorText = error }
-        onDeleteAsked: function (id, message) {
-            confirm.askThen(qsTr("Delete service"), qsTr("Delete"), true, message,
-                            () => services.performDelete(id))
+        onConfirmWanted: function (title, acceptLabel, danger, question, act) {
+            confirm.askThen(title, acceptLabel, danger, question, act)
         }
         onOpened: root.close()
         onCreated: function (id) {
@@ -131,9 +130,8 @@ ModalWindow {
                 onSendAsked: function (id, name, machine) {
                     (sendLoader.load() as SendProgramDialog).openFor(id, name, machine)
                 }
-                onDeleteAsked: function (id, message) {
-                    confirm.askThen(qsTr("Delete program"), qsTr("Delete"), true, message,
-                                    () => root.signagePage.performDelete(id))
+                onConfirmWanted: function (title, acceptLabel, danger, question, act) {
+                    confirm.askThen(title, acceptLabel, danger, question, act)
                 }
             }
         }

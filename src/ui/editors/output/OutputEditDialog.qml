@@ -22,7 +22,9 @@ ModalWindow {
     OutputEditState {
         id: outputEditState
         session: root.session
-        onThemeDeleteAsked: function (message) { themeDeleteConfirm.ask(message) }
+        onConfirmWanted: function (title, acceptLabel, danger, question, act) {
+            confirm.askThen(title, acceptLabel, danger, question, act)
+        }
     }
 
     /// Close at once, unsaved.
@@ -52,12 +54,8 @@ ModalWindow {
         modalClickAway.forceActiveFocus()
     }
 
-    AppDialog {
-        id: themeDeleteConfirm
-        title: qsTr("Delete theme")
-        acceptLabel: qsTr("Delete")
-        danger: true
-        onAccepted: outputEditState.confirmDeleteTheme()
+    ConfirmDialog {
+        id: confirm
     }
 
     WindowShell {

@@ -6,7 +6,7 @@ import SeventhSlide
 // change persists at once.
 //
 // The dialog shows what this asks for: ``reported`` errors, a confirm for
-// ``deleteAsked``, and a file chooser for ``importAsked``.
+// ``confirmWanted``, and a file chooser for ``importAsked``.
 QtObject {
     id: state
 
@@ -26,9 +26,7 @@ QtObject {
 
     /// A result to show: an error, or "" to clear the last one.
     signal reported(string error)
-    /// Deleting the open translation needs the operator's word. On yes, call
-    /// performDeleteBible with the id picked when this was sent.
-    signal deleteAsked(string message)
+    signal confirmWanted(string title, string acceptLabel, bool danger, string question, var act)
     /// The operator wants to pick a file to import; pass it to importBible.
     signal importAsked()
 
@@ -114,8 +112,9 @@ QtObject {
             return
         state.selectedBibleId = id
         state.reported("")
-        state.deleteAsked(qsTr("Permanently delete the translation “%1”?")
-                          .arg(state._row(id).name))
+        state.confirmWanted(qsTr("Delete translation"), qsTr("Delete"), true,
+                            qsTr("Permanently delete the translation “%1”?").arg(state._row(id).name),
+                            () => state.performDeleteBible(id))
     }
 
     function performDeleteBible(id) {

@@ -63,7 +63,7 @@ ColumnLayout {
     /// A program was opened: the window's work is done.
     signal opened()
     signal reported(string error)
-    signal deleteAsked(var programId, string message)
+    signal confirmWanted(string title, string acceptLabel, bool danger, string question, var act)
     /// Send of the program picked is asked for, to ``machine`` (as
     /// ``SignageMachinesController.all`` lists it, its id).
     signal sendAsked(var programId, string programName, string machine)
@@ -120,13 +120,14 @@ ColumnLayout {
     function beginDelete() {
         if (!page.selected)
             return
-        const open = page.session.openProgramId === page.selectedId
-        page.deleteAsked(page.selectedId,
-                         open ? qsTr("“%1” is open. It closes, and it and its schedule are "
-                                     + "deleted from this library on every computer.")
-                                    .arg(page.selected.name)
-                              : qsTr("“%1” and its schedule are deleted from this library on "
-                                     + "every computer.").arg(page.selected.name))
+        const id = page.selectedId
+        const text = page.session.openProgramId === id
+                   ? qsTr("“%1” is open. It closes, and it and its schedule are "
+                          + "deleted from this library on every computer.")
+                   : qsTr("“%1” and its schedule are deleted from this library on "
+                          + "every computer.")
+        page.confirmWanted(qsTr("Delete program"), qsTr("Delete"), true, text.arg(page.selected.name),
+                           () => page.performDelete(id))
     }
     function performDelete(id) {
         page.reported(page.programs.deleteProgram(id))

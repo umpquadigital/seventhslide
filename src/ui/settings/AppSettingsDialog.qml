@@ -58,13 +58,8 @@ ModalWindow {
             removeLibraryConfirm.asked = message
             removeLibraryConfirm.open = true
         }
-        onCloudFolderAsked: function (message) {
-            confirm.askThen(qsTr("Folder synced to the cloud"), qsTr("Add anyway"), false, message,
-                            () => libraryState.performAttachLibrary(libraryState.pendingFolder))
-        }
-        onDeleteProfileAsked: function (message) {
-            confirm.askThen(qsTr("Delete profile"), qsTr("Delete"), true, message,
-                            () => libraryState.performDeleteProfile(libraryState.selectedProfileId))
+        onConfirmWanted: function (title, acceptLabel, danger, question, act) {
+            confirm.askThen(title, acceptLabel, danger, question, act)
         }
         onAttachAsked: libraryFolderDialog.open()
         onJoinAsked: joinDialog.open = true
@@ -113,9 +108,8 @@ ModalWindow {
         show: root.show
         onReported: function (error) { root.errorText = error }
         onOutputSettingsRequested: function (name) { root.outputSettingsRequested(root.show, name) }
-        onDeleteAsked: function (name, message) {
-            confirm.askThen(qsTr("Delete output"), qsTr("Delete"), true, message,
-                            () => outputsState.performDeleteOutput(name))
+        onConfirmWanted: function (title, acceptLabel, danger, question, act) {
+            confirm.askThen(title, acceptLabel, danger, question, act)
         }
     }
 
@@ -123,13 +117,8 @@ ModalWindow {
         id: stackState
         show: root.show
         onReported: function (error) { root.errorText = error }
-        onDeleteAsked: function (message) {
-            confirm.askThen(qsTr("Delete stack"), qsTr("Delete"), true, message,
-                            () => stackState.performDeleteStack(stackState.selectedStackId))
-        }
-        onPreviewOffAsked: function (message) {
-            confirm.askThen(qsTr("Turn Preview off"), qsTr("Turn off"), true, message,
-                            () => stackState.performPreviewOff(stackState.selectedStackId))
+        onConfirmWanted: function (title, acceptLabel, danger, question, act) {
+            confirm.askThen(title, acceptLabel, danger, question, act)
         }
     }
 
@@ -139,9 +128,8 @@ ModalWindow {
         remote: root.remote
         onReported: function (error) { root.errorText = error }
         onNewTokenAsked: (apiTokenLoader.load() as ApiTokenDialog).ask()
-        onRevokeAsked: function (message) {
-            confirm.askThen(qsTr("Revoke token"), qsTr("Revoke"), true, message,
-                            () => remoteState.performRevoke())
+        onConfirmWanted: function (title, acceptLabel, danger, question, act) {
+            confirm.askThen(title, acceptLabel, danger, question, act)
         }
     }
 
@@ -154,10 +142,8 @@ ModalWindow {
             else if (error.length > 0)
                 root.failedClosed(error)
         }
-        onDeleteAsked: function (message) {
-            const id = bibleState.selectedBibleId
-            confirm.askThen(qsTr("Delete translation"), qsTr("Delete"), true, message,
-                            () => bibleState.performDeleteBible(id))
+        onConfirmWanted: function (title, acceptLabel, danger, question, act) {
+            confirm.askThen(title, acceptLabel, danger, question, act)
         }
         onImportAsked: bibleDialog.open()
     }
@@ -167,9 +153,8 @@ ModalWindow {
         session: root.session
         active: root.open && root.tab === "fonts"
         onReported: function (error) { root.errorText = error }
-        onRemoveAsked: function (message) {
-            confirm.askThen(qsTr("Remove font"), qsTr("Remove"), true, message,
-                            () => fontState.performRemove())
+        onConfirmWanted: function (title, acceptLabel, danger, question, act) {
+            confirm.askThen(title, acceptLabel, danger, question, act)
         }
         onAddAsked: fontFilesDialog.open()
         onResultsShown: function (results, note) { fontResults.show(results, note) }

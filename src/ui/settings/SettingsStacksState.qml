@@ -7,7 +7,7 @@ import "../js/Reorder.js" as Reorder
 // adding, reordering and deleting them. Every change persists at once.
 //
 // The dialog shows what this asks for: ``reported`` errors in its footer and
-// a confirm for ``deleteAsked`` and ``previewOffAsked``.
+// a confirm for ``confirmWanted``.
 QtObject {
     id: state
 
@@ -20,13 +20,7 @@ QtObject {
 
     /// A result to show: an error, or "" to clear the last one.
     signal reported(string error)
-    /// Deleting the open stack needs the operator's word; ``message`` says
-    /// what goes. On yes, call performDeleteStack(selectedStackId).
-    signal deleteAsked(string message)
-    /// Taking away a Preview with something cued drops it, so it needs the
-    /// operator's word; ``message`` says what goes. On yes, call
-    /// performPreviewOff(selectedStackId).
-    signal previewOffAsked(string message)
+    signal confirmWanted(string title, string acceptLabel, bool danger, string question, var act)
 
     // Core stores stacks back-to-front; the list reads front-to-back (top draws
     // on top), so every display index is the mirror of a core index.
@@ -162,8 +156,10 @@ QtObject {
         state.selectedStackId = id
         if (!on && state.show.stacks.previewCued(id)) {
             state.reported("")
-            state.previewOffAsked(qsTr("Turn Preview off for “%1”? What is cued in it clears; "
-                                       + "what is live stays.").arg(state.stackName(id)))
+            state.confirmWanted(qsTr("Turn Preview off"), qsTr("Turn off"), true,
+                                qsTr("Turn Preview off for “%1”? What is cued in it clears; "
+                                     + "what is live stays.").arg(state.stackName(id)),
+                                () => state.reported(state.show.stacks.setStackPreview(id, false)))
             return
         }
         state.reported(state.show.stacks.setStackPreview(id, on))
@@ -178,24 +174,15 @@ QtObject {
         state.reported(state.show.stacks.setStackLoop(id, on))
     }
 
-    function performPreviewOff(id) {
-        if (id.length)
-            state.reported(state.show.stacks.setStackPreview(id, false))
-    }
-
     function beginDeleteStack(id) {
         if (state.stackDisplayIndex(id) < 0 || state.stackRows.length < 2)
             return
         state.selectedStackId = id
         state.reported("")
-        state.deleteAsked(qsTr("Delete the stack “%1”? Anything live on it clears.")
-                          .arg(state.stackName(id)))
-    }
-
-    function performDeleteStack(id) {
-        if (!id.length)
-            return
-        state.reported(state.show.stacks.removeStack(id))
+        state.confirmWanted(qsTr("Delete stack"), qsTr("Delete"), true,
+                            qsTr("Delete the stack “%1”? Anything live on it clears.")
+                                .arg(state.stackName(id)),
+                            () => state.reported(state.show.stacks.removeStack(id)))
     }
 
     /// Whether stack ``id`` can move ``step`` rows (-1 up, toward the front;

@@ -26,9 +26,7 @@ QtObject {
     signal outputSettingsRequested(string name)
     /// A result to show: an error, or "" to clear the last one.
     signal reported(string error)
-    /// Deleting output ``name`` needs the operator's word; on yes, call
-    /// performDeleteOutput(name).
-    signal deleteAsked(string name, string message)
+    signal confirmWanted(string title, string acceptLabel, bool danger, string question, var act)
 
     /// No output picked: the rows are another show's.
     function reset() {
@@ -54,21 +52,19 @@ QtObject {
     }
 
     function beginDeleteOutput() {
-        if (!state.shownName.length)
+        const name = state.shownName
+        if (!name.length)
             return
         state.reported("")
-        state.deleteAsked(state.shownName,
-                          (state.ids.length === 1
-                           ? qsTr("Permanently delete the output “%1”? It is the last one: "
-                                  + "nothing is shown anywhere until there is an output again. "
-                                  + "Its themes and destinations go with it.")
-                           : qsTr("Permanently delete the output “%1”? Its themes and "
-                                  + "destinations go with it. Switching it off instead "
-                                  + "keeps them.")).arg(state.shownName))
-    }
-
-    function performDeleteOutput(name) {
-        state.reported(state.show.outputSettings.deleteOutput(name))
+        state.confirmWanted(qsTr("Delete output"), qsTr("Delete"), true,
+                            (state.ids.length === 1
+                             ? qsTr("Permanently delete the output “%1”? It is the last one: "
+                                    + "nothing is shown anywhere until there is an output again. "
+                                    + "Its themes and destinations go with it.")
+                             : qsTr("Permanently delete the output “%1”? Its themes and "
+                                    + "destinations go with it. Switching it off instead "
+                                    + "keeps them.")).arg(name),
+                            () => state.reported(state.show.outputSettings.deleteOutput(name)))
     }
 
     /// Whether the output picked can move ``step`` rows (-1 up, 1 down).

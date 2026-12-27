@@ -464,12 +464,12 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     const auto carlito = [&] { return seventhslide::db::FontRepository(*db).list_family("Carlito").size(); };
     CHECK(carlito() == 4);
     CHECK(state->property("canRemove").toBool());
-    QSignalSpy remove(state, SIGNAL(removeAsked(QString)));
+    QSignalSpy remove(state, SIGNAL(confirmWanted(QString,QString,bool,QString,QVariant)));
     auto* trash_button = need(sheet->findChild<QQuickItem*>(QStringLiteral("removeFonts")));
     const auto trash = [&] {
         click(ui.window(), centre_of(trash_button));
         REQUIRE(wait_until([&] { return !remove.isEmpty(); }, 5000));
-        return remove.takeFirst().front().toString();
+        return remove.takeFirst().at(3).toString();
     };
     const auto say_yes = [&] {
         auto* yes = need(visible_text_under(ui.window()->contentItem(), QStringLiteral("Remove")));
@@ -566,7 +566,7 @@ TEST_CASE("Settings confirms name the library or profile they remove", "[ui][set
           == QStringLiteral("Remove “Kids” from the list? Its files stay on disk."));
 
     // Nor is a library's last profile offered for deleting.
-    QSignalSpy del(state, SIGNAL(deleteProfileAsked(QString)));
+    QSignalSpy del(state, SIGNAL(confirmWanted(QString,QString,bool,QString,QVariant)));
     call(state, "chooseProfile", facade.profiles()->activeProfileId());
     call(state, "beginDeleteProfile");
     REQUIRE(del.isEmpty());
@@ -577,7 +577,7 @@ TEST_CASE("Settings confirms name the library or profile they remove", "[ui][set
     call(state, "chooseProfile", profile.value(QStringLiteral("id")));
     call(state, "beginDeleteProfile");
     REQUIRE(del.count() == 1);
-    CHECK(del.front().front().toString()
+    CHECK(del.front().at(3).toString()
           == QStringLiteral("Permanently delete the profile “Youth Vespers”?"));
 }
 
@@ -637,28 +637,28 @@ TEST_CASE("Settings asks before adding a library from a cloud folder", "[ui][set
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
     QObject* state = need_qml_object(dialog, "SettingsLibraryState");
-    QSignalSpy asked(state, SIGNAL(cloudFolderAsked(QString)));
 
     // A folder nothing syncs is added straight away.
     const auto local = dir.path / "Local Library";
     std::filesystem::create_directories(local);
     call(state, "attachLibrary", url_of(local));
-    CHECK(asked.isEmpty());
+    const auto question = [&] {
+        return seventhslide::test::dialog_titled(dialog, QStringLiteral("Folder synced to the cloud"));
+    };
+    CHECK(question() == nullptr);
     REQUIRE(facade.libraries()->libraries().size() == 2);
 
     // One in Dropbox waits for the operator's word, naming the service.
     const auto synced = dir.path / "Dropbox" / "Church";
     std::filesystem::create_directories(synced);
-    const QString url = url_of(synced);
-    call(state, "attachLibrary", url);
-    REQUIRE(asked.count() == 1);
-    CHECK(asked.front().front().toString().startsWith(
+    call(state, "attachLibrary", url_of(synced));
+    QObject* confirm = need(question());
+    CHECK(confirm->property("open").toBool());
+    CHECK(confirm->property("blurb").toString().startsWith(
         QStringLiteral("This folder is synced by Dropbox. Dropbox can damage")));
     CHECK(facade.libraries()->libraries().size() == 2);
-    CHECK(state->property("pendingFolder").toString() == url);
 
-    call(state, "performAttachLibrary", url);
-    CHECK(state->property("pendingFolder").toString().isEmpty());
+    call(confirm, "submit");
     const auto rows = facade.libraries()->libraries();
     REQUIRE(rows.size() == 3);
     CHECK(rows.at(1).toMap().value(QStringLiteral("cloudService")).toString().isEmpty());
@@ -1600,7 +1600,7 @@ TEST_CASE("Services: Settings opens Service Settings on the service picked; Dele
     CHECK(qobject_cast<QQuickItem*>(dialog)->hasActiveFocus());
 
     // Delete asks first; the one left is picked in its place.
-    QSignalSpy asked(state, SIGNAL(deleteAsked(QVariant,QString)));
+    QSignalSpy asked(state, SIGNAL(confirmWanted(QString,QString,bool,QString,QVariant)));
     call(state, "beginDelete", id, QStringLiteral("Good Friday"));
     CHECK(asked.count() == 1);
     call(state, "performDelete", id);

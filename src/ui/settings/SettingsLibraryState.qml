@@ -6,11 +6,10 @@ import SeventhSlide
 // whichever column was used last. Every change persists at once.
 //
 // The dialog shows what this asks for: ``reported`` errors, confirms for
-// ``removeLibraryAsked``, ``cloudFolderAsked`` and ``deleteProfileAsked``, a
-// folder chooser for ``attachAsked``, a name prompt for ``nameAsked`` and an
-// invite card for ``joinAsked``. On
-// ``settingsReplaced`` it reloads its stored fields: they came from a library
-// or profile that is no longer the one in use.
+// ``removeLibraryAsked`` and ``confirmWanted``, a folder chooser for
+// ``attachAsked``, a name prompt for ``nameAsked`` and an invite card for
+// ``joinAsked``. On ``settingsReplaced`` it reloads its stored fields: they
+// came from a library or profile that is no longer the one in use.
 QtObject {
     id: state
 
@@ -23,8 +22,6 @@ QtObject {
     property string activeColumn: "library"
     property string selectedLibraryId: ""
     property var selectedProfileId: -1
-    /// The folder the last ``cloudFolderAsked`` was about.
-    property string pendingFolder: ""
     /// Joining a synced library takes this computer's sync.
     readonly property bool canJoin: state.sync !== null
     /// The invite code pasted to join a library (the card forgets it as it
@@ -65,14 +62,9 @@ QtObject {
     /// deleting its folder too (``deleteFolder``) its typed name
     /// (``canConfirmRemove``). On yes, call performRemoveLibrary(selectedLibraryId).
     signal removeLibraryAsked(string message)
-    /// Deleting profile ``selectedProfileId`` needs the operator's word. On
-    /// yes, call performDeleteProfile(selectedProfileId).
-    signal deleteProfileAsked(string message)
+    signal confirmWanted(string title, string acceptLabel, bool danger, string question, var act)
     /// The operator wants to pick a library folder; pass it to attachLibrary.
     signal attachAsked()
-    /// Folder ``pendingFolder`` is synced by a cloud service, which can damage
-    /// a library. On yes, call performAttachLibrary(pendingFolder).
-    signal cloudFolderAsked(string message)
     /// A name is needed (``title`` says for what, starting from ``initial``):
     /// ``act`` is to run with the one given, trimmed.
     signal nameAsked(string title, string acceptLabel, string initial, var act)
@@ -161,23 +153,19 @@ QtObject {
     /// Add the library in folder ``url`` to the list and pick it, asking
     /// first when a cloud service syncs the folder.
     function attachLibrary(url) {
+        const add = () => state._addLibrary(() => state.session.libraries.attachLibrary(url, ""))
         const service = String(state.session.libraries.cloudServiceFor(url))
-        if (service.length) {
-            state.pendingFolder = url
-            state.reported("")
-            state.cloudFolderAsked(qsTr("This folder is synced by %1. %1 can damage a library "
-                                        + "that is open while it syncs, and can lose changes "
-                                        + "when two computers use it. Keep libraries in a "
-                                        + "folder that is not synced.\n\nAdd it anyway?")
-                                   .arg(service))
+        if (!service.length) {
+            add()
             return
         }
-        state.performAttachLibrary(url)
-    }
-
-    function performAttachLibrary(url) {
-        state.pendingFolder = ""
-        state._addLibrary(() => state.session.libraries.attachLibrary(url, ""))
+        state.reported("")
+        state.confirmWanted(qsTr("Folder synced to the cloud"), qsTr("Add anyway"), false,
+                            qsTr("This folder is synced by %1. %1 can damage a library "
+                                 + "that is open while it syncs, and can lose changes "
+                                 + "when two computers use it. Keep libraries in a "
+                                 + "folder that is not synced.\n\nAdd it anyway?").arg(service),
+                            add)
     }
 
     function askRenameLibrary() {
@@ -264,11 +252,14 @@ QtObject {
     }
 
     function beginDeleteProfile() {
-        if (state.selectedProfileId < 0 || state.profileRows.length < 2)
+        const id = state.selectedProfileId
+        if (id < 0 || state.profileRows.length < 2)
             return
         state.reported("")
-        state.deleteProfileAsked(qsTr("Permanently delete the profile “%1”?")
-                                 .arg(state.rowName(state.profileRows, state.selectedProfileId)))
+        state.confirmWanted(qsTr("Delete profile"), qsTr("Delete"), true,
+                            qsTr("Permanently delete the profile “%1”?")
+                                .arg(state.rowName(state.profileRows, id)),
+                            () => state.performDeleteProfile(id))
     }
 
     function performDeleteProfile(id) {
