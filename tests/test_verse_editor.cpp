@@ -340,6 +340,10 @@ TEST_CASE("The chord field shows the chord that typing in it changes", "[app][ve
              Case{"[E][G]word", 1, 1, "E", "[D][G]word"},        // and the other way round
              Case{"[G]Ama[E]zing", 3, 7, "E", "[G]Ama[D]zing"},  // the end of a word selected
              Case{"[G]This [E]is", 4, 7, "E", "[G]This [D]is"},  // a word and the space before it
+             Case{"[G]Ama[E]zing", 5, 5, "E", "[G]Ama[D]zing"},  // in a word with two chords
+             Case{"[G]Ama[E]zing", 3, 3, "G", "[D]Ama[E]zing"},
+             Case{"Ama[E]zing", 1, 1, "", "[D]Ama[E]zing"},      // before the word's chord
+             Case{"Ama[E]zing", 3, 3, "E", "Ama[D]zing"},
          }) {
         INFO(c.verse);
         VerseDoc doc;

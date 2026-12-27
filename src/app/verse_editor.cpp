@@ -383,23 +383,6 @@ void take_break_out(QTextCursor& cursor, const QTextBlock& block)
     return on;
 }
 
-void expand_to_word(const QTextDocument* doc, int pos, int& start, int& end)
-{
-    const QString t = doc->toPlainText();
-    const int n = t.size();
-    start = pos;
-    end = pos;
-    auto is_word = [](QChar c) {
-        return !c.isSpace() && c != QChar::ParagraphSeparator && c != k_empty_chord_holder;
-    };
-    while (start > 0 && is_word(t[start - 1])) {
-        --start;
-    }
-    while (end < n && is_word(t[end])) {
-        ++end;
-    }
-}
-
 void trim_range(const QTextDocument* doc, int& start, int& end)
 {
     const QString t = doc->toPlainText();
@@ -424,6 +407,23 @@ void trim_range(const QTextDocument* doc, int& start, int& end)
         }
     }
     return {};
+}
+
+/// The letters round ``pos`` that have ``chord``, in one word.
+void expand_to_chord(const QTextDocument* doc, int pos, const QString& chord, int& start, int& end)
+{
+    const QString t = doc->toPlainText();
+    const auto has_it = [&](int at) {
+        return !t[at].isSpace() && t[at] != k_empty_chord_holder && chord_on(doc, at) == chord;
+    };
+    start = pos;
+    end = pos;
+    while (start > 0 && has_it(start - 1)) {
+        --start;
+    }
+    while (end < t.size() && has_it(end)) {
+        ++end;
+    }
 }
 
 /// Where a chord on the words round ``start`` to ``end`` stops: past ``end``
@@ -688,7 +688,7 @@ void set_verse_chord(QTextDocument* doc, int start, int end, const QString& chor
             }
             return;
         }
-        expand_to_word(doc, start, start, end);
+        expand_to_chord(doc, start, verse_chord_at(doc, start, start), start, end);
     }
     trim_range(doc, start, end);
     if (start == end) {
