@@ -175,30 +175,23 @@ void extend_follow_across_theme_segments(
                                                            : ln.base_height_px;
         }
 
-        int prev_idx = g.indices.back();
-        int next = prev_idx + 1;
-        while (next < static_cast<int>(layout.lines.size())) {
+        for (int next = g.indices.back() + 1; next < static_cast<int>(layout.lines.size()); ++next) {
             const auto& ln = layout.lines[static_cast<std::size_t>(next)];
             if (ln.is_title) {
                 break;
             }
             const int h = build::painted_line_height_px(ln, theme, measurer)
-                          + build::verse_gap_px(layout, theme.behavior, next, prev_idx);
+                          + build::verse_gap_px(layout, theme.behavior, next, next - 1);
             if (used > 0 && used + h > avail) {
                 break;
             }
             g.indices.push_back(next);
             used += h;
-            prev_idx = next;
-            ++next;
         }
     }
 
     for (std::size_t gi = 0; gi < layout.groups.size(); ++gi) {
-        if (!layout.groups[gi].is_title) {
-            continue;
-        }
-        if (build::should_show_title_upcoming(*slide_themes[gi])) {
+        if (layout.groups[gi].is_title && build::should_show_title_upcoming(*slide_themes[gi])) {
             build::show_upcoming_on_title(layout, gi,
                                           slide_themes[gi]->behavior.active_lines_only);
         }
