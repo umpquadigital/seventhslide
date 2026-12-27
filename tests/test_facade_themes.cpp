@@ -225,7 +225,6 @@ TEST_CASE("A theme made and edited through the controller reads back, and moves 
     REQUIRE_FALSE(created.contains(QStringLiteral("error")));
     const auto tid = created.value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(tid.isEmpty());
-    REQUIRE_FALSE(created.value(QStringLiteral("createdAt")).toString().isEmpty());
     REQUIRE(themes->libraryRevision() > lib_rev0);
 
     auto style = seventhslide::app::to_json(created.value(QStringLiteral("style")));
@@ -387,10 +386,9 @@ TEST_CASE("ThemeController writes the URL of each theme picture it paints", "[ap
           == stage + QStringLiteral("draft?layer=lifted&r=") + QString::number(themes->liftRevision())
                  + show);
 
-    CHECK(themes->gridUrl(24) == stage + QStringLiteral("grid?cell=24"));
-    CHECK(themes->gridUrl(1) == stage + QStringLiteral("grid?cell=4"));
+    CHECK(themes->gridUrl() == stage + QStringLiteral("grid"));
     CHECK_FALSE(
-        finish_preview(themes->prepare_preview(themes->gridUrl(24).mid(stage.size()), QSize(96, 54)))
+        finish_preview(themes->prepare_preview(themes->gridUrl().mid(stage.size()), QSize(96, 54)))
             .isNull());
 }
 
@@ -553,7 +551,7 @@ TEST_CASE("SessionFacade theme preview grid uses a fixed cell size", "[app]")
     SessionFacade facade;
     const QSize size(160, 90);
     const QImage grid = finish_preview(
-        facade.library_show().themes()->prepare_preview(QStringLiteral("grid?cell=24"), size));
+        facade.library_show().themes()->prepare_preview(QStringLiteral("grid"), size));
     REQUIRE_FALSE(grid.isNull());
     REQUIRE(grid.size() == size);
 

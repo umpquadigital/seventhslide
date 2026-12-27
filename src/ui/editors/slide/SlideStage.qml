@@ -164,7 +164,7 @@ Rectangle {
                 smooth: false
                 sourceSize: Qt.size(Math.max(2, Math.round(width)), Math.max(2, Math.round(height)))
                 source: visible && width > 2 && height > 2
-                        ? stage.dialog.show.themes.gridUrl(24) : ""
+                        ? stage.dialog.show.themes.gridUrl() : ""
             }
             // A theme's design, raster and all. While a drag lifts elements
             // out of it, three layers stand in for it: what is under them,
