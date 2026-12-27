@@ -11,7 +11,7 @@ namespace seventhslide::app {
 WebSources::WebSources(const session::Session& session, audio::Mixer* mixer, QObject* parent)
     : QObject(parent)
     , session_(session)
-    , routing_(session, mixer, "web", std::string(model::k_item_type_web))
+    , routing_(session, mixer, model::k_item_type_web)
     , previews_(std::chrono::milliseconds(0), [this] { emit framesChanged(); })
 {
     connect(&routing_, &SourceRouting::framesChanged, this, [this] { previews_.poke(); });

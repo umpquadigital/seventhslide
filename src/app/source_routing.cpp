@@ -26,12 +26,10 @@ namespace {
 
 SourceRouting::SourceRouting(const session::Session& session,
                              audio::Mixer* mixer,
-                             std::string provider,
-                             std::string sound_type)
+                             std::string_view kind)
     : session_(session)
     , mixer_(mixer)
-    , provider_(std::move(provider))
-    , sound_type_(std::move(sound_type))
+    , kind_(kind)
 {
     clock_.start();
     timer_ = new QTimer(this);
@@ -54,7 +52,7 @@ void SourceRouting::set_output_host(render::OutputWindowHost* host)
     host_ = host;
     publish(false);
     if (host_) {
-        host_->set_source_frames(provider_, output_frames_);
+        host_->set_source_frames(kind_, output_frames_);
     }
 }
 
@@ -111,7 +109,7 @@ void SourceRouting::route_sound(const std::string& source,
     }
     const auto it = placed_.find(source);
     if (it == placed_.end()) {
-        mixer_->add_source(strip, sound, sound_type_);
+        mixer_->add_source(strip, sound, kind_);
         placed_.emplace(source, Placed{sound, strip});
     } else if (it->second.strip != strip) {
         mixer_->move_source(sound, strip);
@@ -164,7 +162,7 @@ void SourceRouting::publish(bool moved)
     const bool on_outputs = !same_pictures(out, output_frames_);
     output_frames_ = std::move(out);
     if (on_outputs && host_) {
-        host_->set_source_frames(provider_, output_frames_);
+        host_->set_source_frames(kind_, output_frames_);
     }
     if (moved || on_outputs) {
         emit framesChanged();

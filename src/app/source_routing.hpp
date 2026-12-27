@@ -48,14 +48,13 @@ class SourceRouting : public QObject {
     Q_OBJECT
 
 public:
-    /// ``provider`` names the pictures given to the output host ("web",
-    /// "live"); ``sound_type`` is the type of sound the mixer files each
-    /// source under. Sound plays on ``mixer``'s strips; null leaves it silent
+    /// ``kind``, the content kind ("web", "live"), names the pictures given to
+    /// the output host and the type of sound the mixer files each source
+    /// under. Sound plays on ``mixer``'s strips; null leaves it silent
     /// (tests). ``mixer`` must outlive this.
     SourceRouting(const session::Session& session,
                   audio::Mixer* mixer,
-                  std::string provider,
-                  std::string sound_type);
+                  std::string_view kind);
     /// Takes every sound off the mixer: the sources must outlive this.
     ~SourceRouting() override;
 
@@ -143,8 +142,7 @@ private:
 
     const session::Session& session_;
     audio::Mixer* mixer_ = nullptr;
-    const std::string provider_;
-    const std::string sound_type_;
+    const std::string kind_;
     QPointer<render::OutputWindowHost> host_;
     render::SourceFrames frames_;
     render::SourceFrames output_frames_;

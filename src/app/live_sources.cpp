@@ -13,7 +13,7 @@ namespace seventhslide::app {
 LiveSources::LiveSources(const session::Session& session, audio::Mixer* mixer, QObject* parent)
     : QObject(parent)
     , session_(session)
-    , routing_(session, mixer, "live", std::string(model::k_item_type_live))
+    , routing_(session, mixer, model::k_item_type_live)
 {
     connect(&routing_, &SourceRouting::framesChanged, this, &LiveSources::framesChanged);
 }
