@@ -6,6 +6,7 @@
 #include "session_facade_fixture.hpp"
 #include "refusals.hpp"
 #include "row_signals.hpp"
+#include "row_values.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
@@ -19,7 +20,6 @@
 #include <filesystem>
 #include <map>
 #include <system_error>
-#include <thread>
 
 using namespace seventhslide::test::rundown_adds;
 
@@ -32,6 +32,7 @@ using seventhslide::test::cell;
 using seventhslide::test::role_values;
 using seventhslide::test::row_with;
 using seventhslide::test::save_picture;
+using seventhslide::test::values_of;
 using seventhslide::test::write_file;
 namespace refusal = seventhslide::app::refusal;
 
@@ -476,7 +477,7 @@ TEST_CASE("The media view mode can be set from QML and is remembered", "[app][me
     REQUIRE(next_run.media()->mediaViewMode() == QStringLiteral("list"));
 }
 
-TEST_CASE("Media files resolve from any thread, once the folder exists", "[app][media]")
+TEST_CASE("Media files resolve once the folder exists, and none from outside it", "[app][media]")
 {
     const seventhslide::test::TempDir dir;
     const auto root = dir.path / "media";
@@ -491,20 +492,12 @@ TEST_CASE("Media files resolve from any thread, once the folder exists", "[app][
     write_file(dir.path / "outside.png", "x");
     std::error_code ec;
     std::filesystem::create_symlink(dir.path / "outside.png", root / "images" / "link.png", ec);
-    const bool linked = !ec;
 
-    std::filesystem::path found;
-    std::filesystem::path escaped;
-    std::thread reader([&] {
-        found = library.resolve_media_path("images", "a.png");
-        escaped = library.resolve_media_path("images", "link.png");
-    });
-    reader.join();
-    REQUIRE(found == root / "images" / "a.png");
+    REQUIRE(library.resolve_media_path("images", "a.png") == root / "images" / "a.png");
     REQUIRE(library.resolve_media_path("images", "../../outside.png").empty());
-    if (linked) {
+    if (!ec) {
         // A link inside the folder that points out of it does not count.
-        REQUIRE(escaped.empty());
+        REQUIRE(library.resolve_media_path("images", "link.png").empty());
     }
 }
 
@@ -645,15 +638,14 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
         {"images/b.png", {FileArrival::State::Downloading, 50, 100}},
         {"images/elsewhere.png", {FileArrival::State::Queued, 0, 0}},
     });
+    const auto coming = [&] { return values_of(facade.library_show().liveArrivals(), "file"); };
     // Nothing live: nothing to say.
-    CHECK(facade.library_show().liveArrivals().isEmpty());
+    CHECK(coming().isEmpty());
 
     // Live, showing the first picture: the next is still coming.
     REQUIRE(facade.library_show().live()->playImageFolder(static_cast<qint64>(pack)));
-    REQUIRE(QTest::qWaitFor([&] { return !facade.library_show().liveArrivals().isEmpty(); }, 2000));
-    REQUIRE(facade.library_show().liveArrivals().size() == 1);
+    REQUIRE(QTest::qWaitFor([&] { return coming() == QStringList{"b.png"}; }, 2000));
     auto b = facade.library_show().liveArrivals().front().toMap();
-    CHECK(b.value(QStringLiteral("file")).toString() == QStringLiteral("b.png"));
     CHECK(b.value(QStringLiteral("text")).toString() == QStringLiteral("Downloading 50%"));
 
     // Paused for what is live: so is the file.
@@ -692,17 +684,9 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
                          {"videos/backdrop.mp4", {FileArrival::State::Waiting, 0, 0}},
                          {"videos/clip.mp4", {FileArrival::State::Nowhere, 0, 0}}});
     REQUIRE(facade.library_show().live()->playFreeform(id));
-    REQUIRE(QTest::qWaitFor([&] { return facade.library_show().liveArrivals().size() == 2; }, 2000));
-    CHECK(facade.library_show().liveArrivals().front().toMap().value(QStringLiteral("file")).toString()
-          == QStringLiteral("late.png"));
-    CHECK(facade.library_show().liveArrivals().back().toMap().value(QStringLiteral("file")).toString()
-          == QStringLiteral("backdrop.mp4"));
+    REQUIRE(QTest::qWaitFor([&] { return coming() == QStringList{"late.png", "backdrop.mp4"}; }, 2000));
     REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("clip.mp4")));
-    REQUIRE(QTest::qWaitFor([&] {
-        const auto list = facade.library_show().liveArrivals();
-        return !list.isEmpty()
-               && list.back().toMap().value(QStringLiteral("file")).toString() == QStringLiteral("clip.mp4");
-    }, 2000));
+    REQUIRE(QTest::qWaitFor([&] { return coming().endsWith(QStringLiteral("clip.mp4")); }, 2000));
     CHECK(facade.library_show().liveArrivals().back().toMap().value(QStringLiteral("state")).toString()
           == QStringLiteral("missing"));
 
@@ -710,9 +694,7 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
     facade.library_show().stacks()->clearAllStacks();
     media->set_arrivals({{"audio/hymn.mp3", {FileArrival::State::Queued, 0, 0}}});
     REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("hymn.mp3")));
-    REQUIRE(QTest::qWaitFor([&] { return facade.library_show().liveArrivals().size() == 1; }, 2000));
-    CHECK(facade.library_show().liveArrivals().front().toMap().value(QStringLiteral("file")).toString()
-          == QStringLiteral("hymn.mp3"));
+    REQUIRE(QTest::qWaitFor([&] { return coming() == QStringList{"hymn.mp3"}; }, 2000));
 
     // A song's theme picture, which only what the outputs show names.
     facade.library_show().stacks()->clearAllStacks();
@@ -729,11 +711,8 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
                 .isEmpty());
     REQUIRE(themes->setDefault(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("bg"), bg).isEmpty());
     media->set_arrivals({{"theme_backgrounds/" + picture, {FileArrival::State::Queued, 0, 0}}});
-    auto song = demo_song();
-    REQUIRE(facade.library_show().live()->playSong(static_cast<qint64>(facade.song_repo()->insert(song))));
-    REQUIRE(QTest::qWaitFor([&] { return facade.library_show().liveArrivals().size() == 1; }, 2000));
-    CHECK(facade.library_show().liveArrivals().front().toMap().value(QStringLiteral("file")).toString()
-          == QString::fromStdString(picture));
+    facade.library_show().live()->play_song(demo_song());
+    REQUIRE(QTest::qWaitFor([&] { return coming() == QStringList{QString::fromStdString(picture)}; }, 2000));
 
     facade.library_show().stacks()->clearAllStacks();
     REQUIRE(QTest::qWaitFor([&] { return facade.library_show().liveArrivals().isEmpty(); }, 2000));

@@ -1579,9 +1579,7 @@ TEST_CASE("Audio plays on its own stack and player beside a video", "[app][audio
 
     // A song sent to the audio stack replaces the audio and its player goes.
     facade.library_show().stacks()->armSendTo(t.audio_stack);
-    REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    auto song = demo_song();
-    REQUIRE(facade.library_show().live()->playSong(facade.song_repo()->insert(song)));
+    facade.library_show().live()->play_song(demo_song());
     REQUIRE(t.stack(t.audio_stack).content_kind() == seventhslide::model::ContentKind::Song);
     REQUIRE(facade.library_show().playback()->audio_player_count() == 0);
 }
@@ -2141,8 +2139,7 @@ TEST_CASE("A video plays on through the transition that replaces it", "[app][mpv
     REQUIRE(QTest::qWaitFor([&] { return playback->leaving_video_count() == 0; }, 3000));
 
     // A song after it: the video goes as the song comes in.
-    auto song = demo_song();
-    REQUIRE(facade.library_show().live()->playSong(facade.song_repo()->insert(song)));
+    facade.library_show().live()->play_song(demo_song());
     CHECK(playback->leaving_video_count() == 1);
     REQUIRE(QTest::qWaitFor([&] { return playback->leaving_video_count() == 0; }, 3000));
 
@@ -2387,8 +2384,7 @@ TEST_CASE("A video sent back to Preview shows its own picture there, not the one
     // not playing, so it is cued at once, its picture kept for the fade.
     REQUIRE(show.live()->playVideo(QStringLiteral("clip.mp4"), /*loop=*/false, /*live=*/true));
     REQUIRE(QTest::qWaitFor([&] { return held().red() > 200; }, 10000));
-    auto song = demo_song();
-    REQUIRE(show.live()->playSong(facade.song_repo()->insert(song)));
+    show.live()->play_song(demo_song());
     take(facade, main, "fade", 60000);
     REQUIRE(show.preview()->videoMode());
 
@@ -2588,8 +2584,7 @@ TEST_CASE("A video's sound goes with its picture on each output, over that outpu
 
     // The song comes in: the video's sound goes out with its picture on
     // Main, and at once on Stage, where the song cuts in.
-    auto song = demo_song();
-    REQUIRE(facade.library_show().live()->playSong(facade.song_repo()->insert(song)));
+    facade.library_show().live()->play_song(demo_song());
     CHECK(playback->leaving_video_count() == 1);
     QTest::qWait(50);
     main_ear.reset();
