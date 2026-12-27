@@ -94,9 +94,9 @@ public:
     /// Imports stop the same way (see FileImporter).
     ~MediaController() override;
 
-    /// Point the library at a newly opened database, or let go of one closing.
-    /// Either one stops every import still running: each finishes with its
-    /// files reported as stopped.
+    /// Point the library at a newly opened database, or let go of one closing,
+    /// which stops every import still running: each finishes with its files
+    /// reported as stopped.
     void attach(db::Database& db);
     void detach();
     [[nodiscard]] bool attached() const noexcept { return media_repo_ != nullptr; }
@@ -271,12 +271,6 @@ public:
     /// them, and their thumbnails are made.
     void files_arrived(db::MediaKind kind, const std::vector<std::string>& names);
 
-    /// A different library is about to become active. Bumps the media URL
-    /// token. Does not rebuild
-    /// browsers; the caller does that with ``refresh`` after the new root is set.
-    void on_library_switched();
-    /// ``MediaThumbWarmer::cancel``.
-    void cancel_thumb_warmers();
     /// Whether thumbnails are still being made in a library that has closed.
     [[nodiscard]] bool thumbs_ending() const { return warmer_.ending(); }
 
@@ -372,8 +366,7 @@ private:
     /// Look at files ``names`` of ``kind`` off the window's thread; once
     /// they are known, the listing is rebuilt if a row's picture changes.
     void probe_files(db::MediaKind kind, std::vector<std::string> names);
-    /// Nothing known of any file, and no look under way told: a library
-    /// opened, switched or closed.
+    /// Nothing known of any file, and no look under way told.
     void forget_file_status();
     /// The warmer made listed videos ``filenames``' thumbnails: their rows
     /// show them.

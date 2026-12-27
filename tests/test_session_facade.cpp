@@ -1241,6 +1241,12 @@ TEST_CASE("A library that will not open rolls back to the previous one", "[app][
 
     (void)insert_song(facade, "Still Here", "[V1]\nline", "");
     facade.library()->refresh_songs();
+    seventhslide::test::save_picture(facade.media_root() / "images" / "a.png", {1, 1}, Qt::red);
+    const auto thumb = [&facade] {
+        return facade.media()->mediaThumbUrl(MediaKindQml::Image, QStringLiteral("a.png"));
+    };
+    const auto before = thumb();
+    REQUIRE_FALSE(before.isEmpty());
 
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Broken")).isEmpty());
     // A folder stands where its database file goes: it cannot be opened.
@@ -1251,6 +1257,9 @@ TEST_CASE("A library that will not open rolls back to the previous one", "[app][
     REQUIRE(facade.libraries()->activeLibraryId() == QStringLiteral("default"));
     REQUIRE(facade.ready());
     REQUIRE(facade.library()->songs()->rowCount() == 1);
+    // Another library may have a picture of the same name, so a switch gives each a new URL.
+    CHECK_FALSE(thumb().isEmpty());
+    CHECK(thumb() != before);
 
     // And the registry on disk agrees, so the next launch is fine too.
     LibrariesFacade restarted(data_dir);
@@ -1463,17 +1472,6 @@ TEST_CASE("The facade follows what every controller announces", "[app][wiring]")
         emit facade.profiles()->profileSwitched();
         CHECK(profiles.count() >= 1);
         CHECK(session_changed.count() >= 1);
-    }
-    SECTION("a library switch drops the media caches")
-    {
-        const auto images = facade.media_root() / "images";
-        seventhslide::test::save_picture(images / "a.png", {1, 1}, Qt::red);
-        const auto before = facade.media()->mediaThumbUrl(MediaKindQml::Image,
-                                                          QStringLiteral("a.png"));
-        REQUIRE_FALSE(before.isEmpty());
-        emit facade.libraries()->librarySwitching();
-        CHECK(facade.media()->mediaThumbUrl(MediaKindQml::Image, QStringLiteral("a.png"))
-              != before);
     }
 }
 

@@ -56,8 +56,6 @@ public:
     /// ``filename`` is queued afresh when it is next asked for: it arrived,
     /// and a warm that found it missing made nothing.
     void forget(const std::string& filename) { queued_.erase(filename); }
-    /// Nothing is queued: another library is open. Jobs already queued run.
-    void forget_all() { queued_.clear(); }
     /// Drop queued jobs, and forget what was queued. Those running finish
     /// their file, and tell nothing. Call before the media folder they write
     /// into goes away.

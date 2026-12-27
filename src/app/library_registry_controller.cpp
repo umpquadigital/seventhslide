@@ -96,7 +96,6 @@ try {
 
     const auto previous_id = registry->active_id();
     switcher_.close_library();
-    emit librarySwitching();
 
     const auto result = registry->set_active(key);
     if (!result.ok()) {
