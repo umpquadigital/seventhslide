@@ -897,7 +897,7 @@ TEST_CASE("SessionFacade service-level themeMap round-trip", "[app][service_sett
 
     const auto service_id = facade.library()->createService(QStringLiteral("Sunday"));
     REQUIRE(service_id > 0);
-    REQUIRE(facade.library()->getServiceThemeMap(service_id).isEmpty());
+    REQUIRE(facade.library()->serviceDetails(service_id).value(QStringLiteral("themeMap")).toMap().isEmpty());
 
     const QVariantMap theme_map{
         {QStringLiteral("Main"), song_picks(QStringLiteral("svc-text"), QStringLiteral(""))},
@@ -906,12 +906,12 @@ TEST_CASE("SessionFacade service-level themeMap round-trip", "[app][service_sett
     };
     REQUIRE(facade.library()->updateService(service_id, {{QStringLiteral("themeMap"), theme_map}}).isEmpty());
 
-    const auto loaded = facade.library()->getServiceThemeMap(service_id);
+    const auto loaded = facade.library()->serviceDetails(service_id).value(QStringLiteral("themeMap")).toMap();
     REQUIRE(song_pick(loaded, "Main", "theme") == QStringLiteral("svc-text"));
     REQUIRE(song_pick(loaded, "Lower", "bg") == QStringLiteral("svc-bg"));
 
     REQUIRE(facade.library()->updateService(service_id, {{QStringLiteral("themeMap"), QVariantMap{}}}).isEmpty());
-    REQUIRE(facade.library()->getServiceThemeMap(service_id).isEmpty());
+    REQUIRE(facade.library()->serviceDetails(service_id).value(QStringLiteral("themeMap")).toMap().isEmpty());
 
     REQUIRE(facade.library()->updateService(99999, {{QStringLiteral("themeMap"), theme_map}}) == refusal::service_gone());
 }
