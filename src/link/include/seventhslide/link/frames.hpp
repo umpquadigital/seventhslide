@@ -39,6 +39,8 @@ struct Frame {
     QByteArray payload;
 };
 
+/// ``message`` as a frame. Text in it that is not UTF-8, as a damaged file's may
+/// not be, goes with U+FFFD for what is not: whoever takes it refuses the file.
 [[nodiscard]] QByteArray encode_message(const nlohmann::json& message);
 [[nodiscard]] QByteArray encode_bytes(const QByteArray& bytes);
 

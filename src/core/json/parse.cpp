@@ -60,6 +60,9 @@ private:
 
 std::optional<nlohmann::json> parse_limited(std::string_view text, int max_depth)
 {
+    if (text.find('\0') != std::string_view::npos) {
+        return std::nullopt;  // the parser would stop there, and leave the rest unread
+    }
     int depth = 0;
     bool in_string = false;
     bool escaped = false;

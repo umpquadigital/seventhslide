@@ -344,6 +344,19 @@ void Outbox::pump()
     if (closed_ || !socket_.isEncrypted()) {
         return;
     }
+    try {
+        write_on();
+        tell_room();
+    } catch (const std::exception& ex) {
+        closed_ = true;
+        if (failed_) {
+            failed_(QString::fromUtf8(ex.what()));
+        }
+    }
+}
+
+void Outbox::write_on()
+{
     while (unsent() < k_write_ahead) {
         if (!messages_.empty()) {
             socket_.write(messages_.front());
@@ -380,7 +393,6 @@ void Outbox::pump()
             break;
         }
     }
-    tell_room();
 }
 
 bool Outbox::write_media_job()

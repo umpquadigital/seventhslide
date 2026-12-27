@@ -162,7 +162,12 @@ public:
     /// again, after it was not.
     void set_room(std::function<void()> room) { room_ = std::move(room); }
 
-    /// Write what is next, while the write-ahead has room.
+    /// ``failed`` is told why when something threw as this wrote: nothing more
+    /// is written, and the connection is to close.
+    void set_failed(std::function<void(const QString& why)> failed) { failed_ = std::move(failed); }
+
+    /// Write what is next, while the write-ahead has room. Throws nothing: Qt
+    /// calls it too, as what went drains (``set_failed``).
     void pump();
     /// Bytes written to the connection and not yet out on the network.
     [[nodiscard]] qint64 unsent() const;
@@ -218,6 +223,8 @@ private:
     };
 
     [[nodiscard]] const SyncedLibrary* library(const std::string& uid) const;
+    /// What ``pump`` does, and may throw.
+    void write_on();
     /// ``bytes``, a frame, go next among the messages.
     void queue_message(QByteArray bytes);
     /// Read the entry jobs at the front, of one library, from the store,
@@ -265,6 +272,7 @@ private:
     /// What waits was over ``k_most_queued`` when last looked at.
     bool full_ = false;
     std::function<void()> room_;
+    std::function<void(const QString& why)> failed_;
     std::deque<EntryJob> entry_jobs_;
     std::deque<FileJob> file_jobs_;
     std::deque<FileJob> part_jobs_;

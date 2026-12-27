@@ -570,12 +570,14 @@ private:
 
     /// ``work()``; an exception it throws closes this connection, in a
     /// moment (the link may be going through its connections), and no
-    /// other; until then nothing more is read, nor done when the link calls
-    /// (``failing_``). What the other end sent is checked as it is read
+    /// other (``fail``). What the other end sent is checked as it is read
     /// (``read_frames``), so this is for what is worked out from it later:
     /// off this thread, on a timer, or when the link calls.
     template <class Work>
     void contained(Work&& work);
+    /// Something threw (``why``): this connection closes in a moment, and until
+    /// then nothing more is read, nor done when the link calls.
+    void fail(const QString& why);
     /// ``contained(work)``, for what the link calls: not once the connection
     /// is closed, or about to be for something that threw.
     template <class Work>
@@ -1035,7 +1037,7 @@ private:
     [[nodiscard]] EditionIn* edition_in(const std::string& uid);
     bool ready_ = false;
     bool closed_ = false;
-    /// Something threw (``contained``): closed in a moment, and until then
+    /// Something threw (``fail``): closed in a moment, and until then
     /// nothing more is read, nor done when the link calls.
     bool failing_ = false;
     /// Reading stopped for a file waiting to be checked: read again once it
