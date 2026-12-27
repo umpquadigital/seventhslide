@@ -226,8 +226,8 @@ QString ScheduleController::today() const
     return (zone_.isValid() ? now.toTimeZone(zone_) : now.toLocalTime()).date().toString(Qt::ISODate);
 }
 
-QVariantMap ScheduleController::entry(qint64 entry_id) const
-{
+QVariantMap ScheduleController::entry(qint64 entry_id)
+try {
     const auto e = find_entry(entry_id);
     if (!e) {
         return {};
@@ -245,6 +245,9 @@ QVariantMap ScheduleController::entry(qint64 entry_id) const
         {QStringLiteral("endsAt"), QString::fromStdString(e->ends_at)},
         {QStringLiteral("title"), QString::fromStdString(row.title())},
     };
+} catch (const std::exception& ex) {
+    emit errorOccurred(report_entry_error(__func__, ex));
+    return {};
 }
 
 QString ScheduleController::setEntry(qint64 entry_id,
