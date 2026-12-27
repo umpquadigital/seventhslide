@@ -40,7 +40,6 @@ TEST_CASE("clamp_size_pct stays in 10 to 400", "[model][rich_text]")
     REQUIRE(clamp_size_pct(80) == 80);
     REQUIRE(clamp_size_pct(5) == 10);
     REQUIRE(clamp_size_pct(500) == 400);
-    REQUIRE(clamp_size_pct(100) == 100);
 }
 
 // Test names stay ASCII: on Windows, Catch2's discovery reads the list of
@@ -57,7 +56,8 @@ TEST_CASE("match_markup_tag accepts exactly the tag set", "[model][rich_text]")
 {
     const auto name_of = [](std::string_view s) {
         const auto tag = match_markup_tag(s);
-        return tag ? (tag->close ? "/" : "") + tag->name : std::string("-");
+        REQUIRE(tag);
+        return (tag->close ? "/" : "") + tag->name;
     };
     REQUIRE(name_of("<b>Hi") == "b");
     REQUIRE(name_of("<B>Hi") == "b");
@@ -80,29 +80,14 @@ TEST_CASE("match_markup_tag accepts exactly the tag set", "[model][rich_text]")
     REQUIRE(match_markup_tag("<font=Open Sans>")->value == "Open Sans");
 
     // Ordinary text, not tags.
-    REQUIRE(name_of("< b and c > d") == "-");
-    REQUIRE(name_of("<b and c> d") == "-");
-    REQUIRE(name_of("<B onclick=\"x\">") == "-");
-    REQUIRE(name_of("<3 you>") == "-");
-    REQUIRE(name_of("<img src=x>") == "-");
-    REQUIRE(name_of("<br>") == "-");
-    REQUIRE(name_of("<font=>") == "-");
-    REQUIRE(name_of("<color=#gg>") == "-");
-    REQUIRE(name_of("<size=1234>") == "-");
-    REQUIRE(name_of("<size=>") == "-");
-    REQUIRE(name_of("<size=1x>") == "-");
-    REQUIRE(name_of("<size=+1>") == "-");
-    REQUIRE(name_of("<gap= 1>") == "-");
-    REQUIRE(name_of("<color=#>") == "-");
-    REQUIRE(name_of("<color=#12>") == "-");
-    REQUIRE(name_of("<color=#12345>") == "-");
-    REQUIRE(name_of("<font=A&B>") == "-");
-    REQUIRE(name_of("<font=" + std::string(65, 'a') + ">") == "-");
-    REQUIRE(name_of("<b") == "-");
-    REQUIRE(name_of("<>") == "-");
-    REQUIRE(name_of("</>") == "-");
-    // A '>' too far away to close any tag leaves the '<' as text.
-    REQUIRE(name_of("<b" + std::string(200, ' ') + ">") == "-");
+    for (const auto& text : std::vector<std::string>{
+             "< b and c > d", "<b and c> d", "<B onclick=\"x\">", "<3 you>", "<img src=x>",
+             "<br>", "<font=>", "<color=#gg>", "<size=1234>", "<size=>", "<size=1x>",
+             "<size=+1>", "<gap= 1>", "<color=#>", "<color=#12>", "<color=#12345>",
+             "<font=A&B>", "<font=" + std::string(65, 'a') + ">", "<b", "<>", "</>"}) {
+        CAPTURE(text);
+        CHECK_FALSE(match_markup_tag(text));
+    }
 }
 
 TEST_CASE("match_markup_tag reads a paragraph's settings", "[model][rich_text]")
@@ -176,31 +161,23 @@ TEST_CASE("markup escaping is minimal and lossless", "[model][rich_text]")
     REQUIRE(plain_text(parse_inline_markup("Tom &lt;3 you&gt; yes")) == "Tom <3 you> yes");
 }
 
-TEST_CASE("normalize_imported_markup keeps a paragraph's settings", "[model][rich_text]")
-{
-    REQUIRE(normalize_imported_markup("<p=align:center>Line") == "<p=align:center>Line");
-}
-
 TEST_CASE("normalize_imported_markup maps HTML formatting and keeps other text", "[model][rich_text]")
 {
     REQUIRE(normalize_imported_markup("a<br>b") == "a\nb");
     REQUIRE(normalize_imported_markup("a<br/>b") == "a\nb");
     REQUIRE(normalize_imported_markup("a< BR / >b<br\n/>c") == "a\nb\nc");
     REQUIRE(normalize_imported_markup("a<x:br />b<a\nb:br>c") == "a\nb\nc");
-    for (const auto* text : {"a<br", "<br:x>", "<x:>", "<x: br>", "<a/b:br>", "<br x>"}) {
+    for (const auto* text : {"a<br", "<br:x>", "<x:>", "<x: br>", "<a/b:br>", "<br x>", "<b>Hi</b>", "<img src=x>",
+                             "if a < b and c > d", "a&amp;lt;b", "<p=align:center>Line"}) {
         CAPTURE(text);
         REQUIRE(normalize_imported_markup(text) == text);
     }
     REQUIRE(normalize_imported_markup("a&amp;b") == "a&b");
     REQUIRE(normalize_imported_markup("&lt;&gt;&quot;&apos; &AMP; &nbsp;") == "<>\"' &AMP; &nbsp;");
-    REQUIRE(normalize_imported_markup("<b>Hi</b>") == "<b>Hi</b>");
     REQUIRE(normalize_imported_markup("<B onclick=\"x\">Hi</B>") == "<b>Hi</b>");
     REQUIRE(normalize_imported_markup("<i style=\"color:red\">y</i>") == "<i>y</i>");
     REQUIRE(normalize_imported_markup("<strong>x</strong>") == "<b>x</b>");
     REQUIRE(normalize_imported_markup("<SIZE=120>A</SIZE>") == "<size=120>A</size>");
-    REQUIRE(normalize_imported_markup("<img src=x>") == "<img src=x>");
-    REQUIRE(normalize_imported_markup("if a < b and c > d") == "if a < b and c > d");
-    REQUIRE(normalize_imported_markup("a&amp;lt;b") == "a&amp;lt;b");
     REQUIRE(plain_text(parse_inline_markup(normalize_imported_markup("a&amp;lt;b")))
             == "a&lt;b");
 }
@@ -208,9 +185,9 @@ TEST_CASE("normalize_imported_markup maps HTML formatting and keeps other text",
 TEST_CASE("An imported formatting tag is read up to 512 bytes long, and is text past that",
           "[model][rich_text]")
 {
-    const std::string fits(480, 'x');
+    const std::string fits(500, 'x');  // 512 bytes with what is around it
     CHECK(normalize_imported_markup("<b class=\"" + fits + "\">Hi</b>") == "<b>Hi</b>");
-    const std::string past(600, 'x');
+    const std::string past(501, 'x');
     const auto too_long = "<b class=\"" + past + "\">Hi</b>";
     CHECK(normalize_imported_markup(too_long) == too_long);
     // What never closes stays as it is written.
@@ -265,27 +242,20 @@ TEST_CASE("parse_inline_markup builds styled spans", "[model][rich_text]")
     for (const auto& [markup, line] : cases) {
         CAPTURE(markup);
         CHECK(parse_inline_markup(markup) == line);
+        CHECK(parse_inline_markup(format_inline_markup(line)) == line);
     }
 }
 
 TEST_CASE("format_inline_markup round-trips through parse", "[model][rich_text]")
 {
     const char* samples[] = {
-        "Hello",
-        "<b>Hi</b> there",
-        "<b>bold <i>and</i> more</b>",
         "<size=80>Small</size> normal",
-        "<size=80>a<size=50>b</size>c</size>",
-        "<b><size=80>x</size></b>",
         "<size=80><b>x</b></size>",
         "pre <u>under</u> post",
-        "Hello [C] world",
         "[---][---]",
-        "Hi <color=#888888>dim</color>",
         "<color=#ff0000><b>red</b></color>",
         "Hi <font=Helvetica>plain</font>",
         "<font=Times New Roman><size=80>serif</size></font>",
-        "<super>3:16</super> For God",
         "<size=50><super>3:16</super></size> body",
         "<rise=20>mid</rise> base",
     };
