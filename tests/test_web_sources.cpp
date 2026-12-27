@@ -393,8 +393,7 @@ TEST_CASE("A page replaced on the air keeps its last picture for the change", "[
     // A song cued and taken with a fade over it, and the page cleared from
     // the Preview it went back to: its renderer stops at once, and its last
     // picture is on the outputs until the fade is over.
-    auto song = demo_song();
-    REQUIRE(facade.library_show().live()->playSong(facade.song_repo()->insert(song)));
+    facade.library_show().live()->play_song(demo_song());
     take(facade, main, "fade", 400);
     REQUIRE(facade.library_show().stacks()->clearPreview(main).isEmpty());
     CHECK(renderers.running() == 0);
