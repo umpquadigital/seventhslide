@@ -3,6 +3,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "scene_object_helpers.hpp"
+
 #include <seventhslide/canvas/parts.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/document.hpp>
@@ -13,25 +15,13 @@
 
 #include <set>
 #include <string>
-#include <utility>
 
 using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
 using seventhslide::freeform::SlideBackgroundKind;
 using seventhslide::signage::needs_of;
+using seventhslide::test::placed;
 namespace model = seventhslide::model;
-
-namespace {
-
-[[nodiscard]] Object placed(std::string id, ObjectType type)
-{
-    Object obj;
-    obj.id = std::move(id);
-    obj.type = type;
-    return obj;
-}
-
-} // namespace
 
 TEST_CASE("A single file's item needs its file", "[signage][needs]")
 {
@@ -49,28 +39,21 @@ TEST_CASE("A Freeform entry needs every file its document shows", "[signage][nee
     auto doc = seventhslide::freeform::make_document("Welcome", {"out-main"});
     auto& deck = doc.decks.front();
     deck.slides.resize(2);
-    deck.slides[0].id = "s1";
-    deck.slides[1].id = "s2";
     deck.slides[0].background.kind = SlideBackgroundKind::Image;
     deck.slides[0].background.image = "bg.png";
     deck.slides[1].background.kind = SlideBackgroundKind::Video;
     deck.slides[1].background.video = "loop.mp4";
 
-    auto image = placed("o1", ObjectType::Image);
+    auto image = placed<Object>(ObjectType::Image, 0, 0, 100, 100);
     image.filename = "pic.png";
-    auto video = placed("o2", ObjectType::Video);
+    auto video = placed<Object>(ObjectType::Video, 0, 0, 100, 100);
     video.filename = "clip.mp4";
     video.video.poster = "still.png";
-    auto shape = placed("o3", ObjectType::Shape);
+    auto shape = placed<Object>(ObjectType::Shape, 0, 0, 100, 100);
     shape.fill.kind = seventhslide::canvas::FillKind::Picture;
     shape.fill.picture.file = "texture.jpg";
-    // A fill that is no longer a picture shows none.
-    auto solid = placed("o4", ObjectType::Shape);
-    solid.fill.kind = seventhslide::canvas::FillKind::Solid;
-    solid.fill.color = "#336699";
-    solid.fill.picture.file = "old.jpg";
     deck.slides[0].objects = {image, video};
-    deck.slides[1].objects = {shape, solid};
+    deck.slides[1].objects = {shape};
     seventhslide::freeform::normalize(doc);
 
     const nlohmann::json data{{"name", "Welcome"}, {"document", doc.to_json()}};

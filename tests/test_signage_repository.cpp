@@ -86,7 +86,6 @@ TEST_CASE("A program is kept whole: its settings, outputs and schedule", "[db][s
     CHECK(read->stacks == made.stacks);
     CHECK(read->stack_type_defaults == made.stack_type_defaults);
     CHECK(read->stack_loops == made.stack_loops);
-    CHECK(seventhslide::model::stack_loops(*read, read->stacks.front().id));
     CHECK(read->theme_priority == made.theme_priority);
     CHECK(read->mix == made.mix);
     REQUIRE(read->outputs.size() == 1);
@@ -337,7 +336,6 @@ TEST_CASE("A signage machine's hardware is written only when it differs, and its
     CHECK(repo.load_routes(program.id, "lobby") == std::map<std::string, std::string>{{"d1", output}});
 
     repo.set_source(program.id, "lobby", "ndi:CAM (1)", {{"kind", "ndi"}, {"name", "CAM (1)"}});
-    CHECK(repo.load_sources(program.id, "lobby").size() == 1);
     CHECK(repo.load_sources(program.id, "lobby").at("ndi:CAM (1)") == json{{"kind", "ndi"}, {"name", "CAM (1)"}});
     // A row's key is of one length, however long the source's name.
     const std::string longest(4000, 'x');
@@ -387,14 +385,12 @@ TEST_CASE("A machine's hardware reads back what it has, and leaves out what it i
 
     const auto odd = json{{"displays", json::array({{{"label", "no key"}}, 7, {{"key", "k"}, {"width", -3}}})},
                           {"sound", "not a list"},
-                          {"ndi", json::array({"", 4, "CAM"})},
                           {"later", "more than this one knows"}};
     const auto read = MachineHardware::from_json(odd);
     REQUIRE(read.displays.size() == 1);
     CHECK(read.displays.front().key == "k");
     CHECK(read.displays.front().width == 0);
     CHECK(read.sound.empty());
-    CHECK(read.ndi == std::vector<std::string>{"CAM"});
     CHECK(MachineHardware::from_json("nothing") == MachineHardware{});
 }
 

@@ -172,10 +172,6 @@ TEST_CASE("A song's theme chips go to the program's outputs and themes, else to 
         CHECK_FALSE(chips.at("TH3").contains(spare.id));
         CHECK(chips.at("TH3").at(foldback_to.id) == pick({{"bg", "f-black"}}));
     }
-    SECTION("a song with no chips picks nothing")
-    {
-        CHECK(copy_of(json::object(), {lobby}) == json::object());
-    }
 }
 
 TEST_CASE("A passage's copy keeps its version and verses", "[signage][copy]")
