@@ -22,6 +22,12 @@ namespace ss = seventhslide::render::ndi;
 /// Our entry point ``f`` is called as the SDK's is (see "Function signatures").
 #define SAME_CALL(f) \
     static_assert(std::is_same_v<decltype(ss::Api::f), normalized_fn_t<decltype(&NDIlib_##f)>>)
+/// The SDK's ``theirs`` counts as our ``ours`` in a signature.
+#define SPELLED_AS(theirs, ours) \
+    template <>                  \
+    struct normalize<theirs> {   \
+        using type = ours;       \
+    }
 
 // ---------------------------------------------------------------------------
 // NDIlib_send_create_t
@@ -98,58 +104,19 @@ template <typename T>
 struct normalize {
     using type = T;
 };
-template <>
-struct normalize<NDIlib_send_instance_t> {
-    using type = ss::send_instance_t;
-};
-template <>
-struct normalize<const NDIlib_send_create_t*> {
-    using type = const ss::send_create_t*;
-};
-template <>
-struct normalize<const NDIlib_video_frame_v2_t*> {
-    using type = const ss::video_frame_v2_t*;
-};
-template <>
-struct normalize<const NDIlib_audio_frame_v3_t*> {
-    using type = const ss::audio_frame_v3_t*;
-};
-template <>
-struct normalize<NDIlib_find_instance_t> {
-    using type = ss::find_instance_t;
-};
-template <>
-struct normalize<const NDIlib_find_create_t*> {
-    using type = const ss::find_create_t*;
-};
-template <>
-struct normalize<const NDIlib_source_t*> {
-    using type = const ss::source_t*;
-};
-template <>
-struct normalize<NDIlib_recv_instance_t> {
-    using type = ss::recv_instance_t;
-};
-template <>
-struct normalize<const NDIlib_recv_create_v3_t*> {
-    using type = const ss::recv_create_v3_t*;
-};
-template <>
-struct normalize<NDIlib_video_frame_v2_t*> {
-    using type = ss::video_frame_v2_t*;
-};
-template <>
-struct normalize<NDIlib_audio_frame_v3_t*> {
-    using type = ss::audio_frame_v3_t*;
-};
-template <>
-struct normalize<NDIlib_metadata_frame_t*> {
-    using type = ss::metadata_frame_t*;
-};
-template <>
-struct normalize<NDIlib_frame_type_e> {
-    using type = std::int32_t;
-};
+SPELLED_AS(NDIlib_send_instance_t, ss::send_instance_t);
+SPELLED_AS(const NDIlib_send_create_t*, const ss::send_create_t*);
+SPELLED_AS(const NDIlib_video_frame_v2_t*, const ss::video_frame_v2_t*);
+SPELLED_AS(const NDIlib_audio_frame_v3_t*, const ss::audio_frame_v3_t*);
+SPELLED_AS(NDIlib_find_instance_t, ss::find_instance_t);
+SPELLED_AS(const NDIlib_find_create_t*, const ss::find_create_t*);
+SPELLED_AS(const NDIlib_source_t*, const ss::source_t*);
+SPELLED_AS(NDIlib_recv_instance_t, ss::recv_instance_t);
+SPELLED_AS(const NDIlib_recv_create_v3_t*, const ss::recv_create_v3_t*);
+SPELLED_AS(NDIlib_video_frame_v2_t*, ss::video_frame_v2_t*);
+SPELLED_AS(NDIlib_audio_frame_v3_t*, ss::audio_frame_v3_t*);
+SPELLED_AS(NDIlib_metadata_frame_t*, ss::metadata_frame_t*);
+SPELLED_AS(NDIlib_frame_type_e, std::int32_t);
 
 template <typename T>
 struct normalized_fn;
@@ -165,7 +132,6 @@ using normalized_fn_t = typename normalized_fn<T>::type;
 // The handle substitutions above are only sound if each handle really is a
 // plain pointer.
 static_assert(std::is_pointer_v<NDIlib_send_instance_t>);
-static_assert(sizeof(NDIlib_send_instance_t) == sizeof(ss::send_instance_t));
 static_assert(std::is_pointer_v<NDIlib_find_instance_t>);
 static_assert(std::is_pointer_v<NDIlib_recv_instance_t>);
 

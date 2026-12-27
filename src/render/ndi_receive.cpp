@@ -1,7 +1,6 @@
 #include <seventhslide/render/ndi_receive.hpp>
 
 #include <seventhslide/audio/audio_format.hpp>
-#include <seventhslide/render/ndi_abi.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 
 #include <cstdint>
@@ -13,7 +12,7 @@ namespace {
 const ndi::Api* receiving_api()
 {
     const ndi::Api* api = ndi_api();
-    return api != nullptr && api->receives() ? api : nullptr;
+    return api != nullptr && api->receives ? api : nullptr;
 }
 
 /// How long one wait for a frame lasts; also how soon the thread notices it
@@ -45,12 +44,11 @@ NdiFinder::~NdiFinder()
 std::vector<std::string> NdiFinder::sources() const
 {
     std::vector<std::string> out;
-    const auto* api = receiving_api();
-    if (finder_ == nullptr || api == nullptr) {
+    if (finder_ == nullptr) {
         return out;
     }
     std::uint32_t count = 0;
-    const ndi::source_t* found = api->find_get_current_sources(finder_, &count);
+    const ndi::source_t* found = receiving_api()->find_get_current_sources(finder_, &count);
     for (std::uint32_t i = 0; found != nullptr && i < count; ++i) {
         if (found[i].p_ndi_name != nullptr && found[i].p_ndi_name[0] != '\0') {
             out.emplace_back(found[i].p_ndi_name);
@@ -112,13 +110,13 @@ void NdiReceiver::run()
         const std::int32_t type =
             api->recv_capture_v3(receiver_, &video, &audio, nullptr, k_capture_wait_ms);
         if (type == ndi::k_frame_video) {
-            take_video(&video);
+            take_video(video);
             api->recv_free_video_v2(receiver_, &video);
             if (on_frame_) {
                 on_frame_();
             }
         } else if (type == ndi::k_frame_audio) {
-            take_audio(&audio);
+            take_audio(audio);
             api->recv_free_audio_v3(receiver_, &audio);
         }
         // Metadata is never asked for; a status change or nothing needs no
@@ -126,9 +124,8 @@ void NdiReceiver::run()
     }
 }
 
-void NdiReceiver::take_video(const void* data)
+void NdiReceiver::take_video(const ndi::video_frame_v2_t& video)
 {
-    const auto& video = *static_cast<const ndi::video_frame_v2_t*>(data);
     if (video.p_data == nullptr || video.xres <= 0 || video.yres <= 0) {
         return;
     }
@@ -150,9 +147,8 @@ void NdiReceiver::take_video(const void* data)
                             : 0.0;
 }
 
-void NdiReceiver::take_audio(const void* data)
+void NdiReceiver::take_audio(const ndi::audio_frame_v3_t& sound)
 {
-    const auto& sound = *static_cast<const ndi::audio_frame_v3_t*>(data);
     if (sound.p_data == nullptr || sound.no_samples <= 0 || sound.no_channels <= 0
         || sound.FourCC != ndi::k_fourcc_fltp) {
         return;

@@ -6,7 +6,6 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
-#include <QProcessEnvironment>
 #include <QSaveFile>
 #include <QStringList>
 
@@ -100,11 +99,10 @@ const char* const k_runtime_env_vars[] = {
 {
     QStringList out;
     const auto names = library_names();
-    const QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
 
     // 1. Wherever the installer said it put things.
     for (const char* var : k_runtime_env_vars) {
-        const QString dir = env.value(QString::fromUtf8(var)).trimmed();
+        const QString dir = qEnvironmentVariable(var).trimmed();
         if (!is_whole_path(dir)) {
             continue;
         }
@@ -187,10 +185,6 @@ struct Runtime {
 struct TransportWanted {
     NdiTransport transport = NdiTransport::Automatic;
     QString config_dir;
-    /// ``NDI_CONFIG_DIR`` as the app found it, once looked at: the operator's
-    /// own, put back whenever the app's is not wanted.
-    bool looked = false;
-    std::optional<QByteArray> own_dir;
 };
 
 /// The variable the runtime reads its configuration's directory from.
@@ -236,23 +230,22 @@ void set_config_dir_var(const std::optional<QByteArray>& value)
 /// for, and say what it will send over. Caller holds g_mutex.
 [[nodiscard]] NdiTransport set_up_transport_locked()
 {
-    if (!g_wanted.looked) {
-        g_wanted.looked = true;
-        if (qEnvironmentVariableIsSet(k_config_dir_var)) {
-            g_wanted.own_dir = qgetenv(k_config_dir_var);
-        }
-    }
+    // As the app found it, before it wrote its own: the operator's, put back
+    // whenever the app's is not wanted.
+    static const std::optional<QByteArray> own_dir =
+        qEnvironmentVariableIsSet(k_config_dir_var) ? std::optional(qgetenv(k_config_dir_var))
+                                                    : std::nullopt;
     if (g_wanted.transport == NdiTransport::Automatic || g_wanted.config_dir.isEmpty()) {
-        set_config_dir_var(g_wanted.own_dir);
+        set_config_dir_var(own_dir);
         return NdiTransport::Automatic;
     }
-    QFile own(own_config_file(g_wanted.own_dir));
+    QFile own(own_config_file(own_dir));
     const QByteArray own_json = own.open(QIODevice::ReadOnly) ? own.readAll() : QByteArray{};
     QSaveFile out(QDir(g_wanted.config_dir).filePath(QLatin1String(k_config_file)));
     if (!QDir().mkpath(g_wanted.config_dir) || !out.open(QIODevice::WriteOnly)
         || out.write(ndi_config_sending_over(g_wanted.transport, own_json)) < 0
         || !out.commit()) {
-        set_config_dir_var(g_wanted.own_dir);
+        set_config_dir_var(own_dir);
         return NdiTransport::Automatic;
     }
     set_config_dir_var(QDir::toNativeSeparators(g_wanted.config_dir).toLocal8Bit());
@@ -265,13 +258,16 @@ void set_config_dir_var(const std::optional<QByteArray>& value)
 {
     const auto load = [handle](auto& entry, const char* name) {
         entry = resolve<std::remove_reference_t<decltype(entry)>>(handle, name);
+        return entry != nullptr;
     };
-    load(api->initialize, "NDIlib_initialize");
-    load(api->version, "NDIlib_version");
-    load(api->is_supported_CPU, "NDIlib_is_supported_CPU");
-    load(api->send_create, "NDIlib_send_create");
-    load(api->send_destroy, "NDIlib_send_destroy");
-    load(api->send_send_video_async_v2, "NDIlib_send_send_video_async_v2");
+    if (!load(api->initialize, "NDIlib_initialize")
+        || !load(api->version, "NDIlib_version")
+        || !load(api->is_supported_CPU, "NDIlib_is_supported_CPU")
+        || !load(api->send_create, "NDIlib_send_create")
+        || !load(api->send_destroy, "NDIlib_send_destroy")
+        || !load(api->send_send_video_async_v2, "NDIlib_send_send_video_async_v2")) {
+        return false;
+    }
 
     // Optional: present since NDI 3, but looked for before it is called, so a
     // stripped build still streams video.
@@ -282,18 +278,15 @@ void set_config_dir_var(const std::optional<QByteArray>& value)
 
     // Optional, all together: finding and receiving sources (live sources).
     // A runtime without them still sends.
-    load(api->find_create_v2, "NDIlib_find_create_v2");
-    load(api->find_destroy, "NDIlib_find_destroy");
-    load(api->find_get_current_sources, "NDIlib_find_get_current_sources");
-    load(api->recv_create_v3, "NDIlib_recv_create_v3");
-    load(api->recv_destroy, "NDIlib_recv_destroy");
-    load(api->recv_capture_v3, "NDIlib_recv_capture_v3");
-    load(api->recv_free_video_v2, "NDIlib_recv_free_video_v2");
-    load(api->recv_free_audio_v3, "NDIlib_recv_free_audio_v3");
-
-    return api->initialize != nullptr && api->version != nullptr
-           && api->is_supported_CPU != nullptr && api->send_create != nullptr
-           && api->send_destroy != nullptr && api->send_send_video_async_v2 != nullptr;
+    api->receives = load(api->find_create_v2, "NDIlib_find_create_v2")
+                    && load(api->find_destroy, "NDIlib_find_destroy")
+                    && load(api->find_get_current_sources, "NDIlib_find_get_current_sources")
+                    && load(api->recv_create_v3, "NDIlib_recv_create_v3")
+                    && load(api->recv_destroy, "NDIlib_recv_destroy")
+                    && load(api->recv_capture_v3, "NDIlib_recv_capture_v3")
+                    && load(api->recv_free_video_v2, "NDIlib_recv_free_video_v2")
+                    && load(api->recv_free_audio_v3, "NDIlib_recv_free_audio_v3");
+    return true;
 }
 
 /// Caller holds g_mutex.
@@ -310,13 +303,9 @@ void probe_locked()
             continue;
         }
         ndi::Api api;
-        if (!bind_api(handle, &api)) {
-            close_library(handle);
-            continue;
-        }
         // is_supported_CPU guards against the runtime aborting on older CPUs
         // (NDI requires SSE4.2). initialize() also returns false there.
-        if (!api.is_supported_CPU() || !api.initialize()) {
+        if (!bind_api(handle, &api) || !api.is_supported_CPU() || !api.initialize()) {
             close_library(handle);
             continue;
         }

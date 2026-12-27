@@ -17,8 +17,8 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
-#include <cstdlib>
 #include <mutex>
+#include <ratio>
 #include <thread>
 #include <utility>
 
@@ -28,8 +28,10 @@ namespace {
 /// Receivers are asked for about twice a second.
 constexpr int k_status_poll_ms = 500;
 
-/// NDI timecodes count 100 ns.
-constexpr std::int64_t k_timecode_per_sec = 10'000'000;
+/// Counted as the timecodes NDI synthesizes are, 100 ns since the Unix epoch,
+/// so the sound's timecodes and the pictures' agree.
+using Timecode = std::chrono::duration<std::int64_t, std::ratio<1, 10'000'000>>;
+using Samples = std::chrono::duration<std::int64_t, std::ratio<1, audio::k_sample_rate>>;
 
 /// One block's time, by which the sound is sent.
 constexpr auto k_audio_period = std::chrono::microseconds(
@@ -38,16 +40,6 @@ constexpr auto k_audio_period = std::chrono::microseconds(
 /// A sender this far behind (a suspended laptop) carries on from now rather
 /// than racing to catch up; timecodes this far from the time are set again.
 constexpr auto k_audio_resync = std::chrono::milliseconds(100);
-
-/// Now, as the timecodes NDI synthesizes count it: 100 ns since the Unix
-/// epoch, so the sound's timecodes and the pictures' agree.
-std::int64_t timecode_now()
-{
-    return std::chrono::duration_cast<std::chrono::nanoseconds>(
-               std::chrono::system_clock::now().time_since_epoch())
-               .count()
-           / 100;
-}
 
 }  // namespace
 
@@ -82,11 +74,8 @@ struct NdiSink::AudioPath {
         constexpr std::size_t n = audio::k_block_frames;
         std::array<float, n * audio::k_channels> interleaved{};
         std::array<float, n * audio::k_channels> planar{};
-        constexpr auto resync =
-            std::chrono::duration_cast<std::chrono::nanoseconds>(k_audio_resync).count() / 100;
-        std::int64_t anchor = 0;
-        std::uint64_t since_anchor = 0;
-        bool anchored = false;
+        Timecode anchor{};
+        Samples since_anchor{};
         auto next = Clock::now();
         std::unique_lock lock(mu);
         for (;;) {
@@ -105,29 +94,26 @@ struct NdiSink::AudioPath {
                     planar[c * n + i] = interleaved[i * audio::k_channels + c];
                 }
             }
-            const std::int64_t now = timecode_now();
-            std::int64_t timecode = anchor
-                                    + static_cast<std::int64_t>(since_anchor) * k_timecode_per_sec
-                                          / audio::k_sample_rate;
-            if (!anchored || std::llabs(timecode - now) > resync) {
+            const auto now = std::chrono::duration_cast<Timecode>(
+                std::chrono::system_clock::now().time_since_epoch());
+            auto timecode = anchor + std::chrono::duration_cast<Timecode>(since_anchor);
+            if (std::chrono::abs(timecode - now) > k_audio_resync) {
                 // The first frame, or the clock has jumped (or this thread
                 // stalled): start counting again from now.
-                anchor = now;
-                since_anchor = 0;
-                anchored = true;
-                timecode = now;
+                anchor = timecode = now;
+                since_anchor = {};
             }
             ndi::audio_frame_v3_t frame;
             frame.sample_rate = audio::k_sample_rate;
             frame.no_channels = audio::k_channels;
             frame.no_samples = static_cast<std::int32_t>(n);
-            frame.timecode = timecode;
+            frame.timecode = timecode.count();
             frame.FourCC = ndi::k_fourcc_fltp;
             frame.p_data = reinterpret_cast<std::uint8_t*>(planar.data());
             frame.channel_stride_in_bytes = static_cast<std::int32_t>(n * sizeof(float));
             // Sent at once: the runtime is done with the buffer on return.
             api.send_send_audio_v3(sender, &frame);
-            since_anchor += n;
+            since_anchor += Samples(n);
 
             lock.lock();
         }
@@ -320,17 +306,16 @@ OffscreenSink::Status NdiSink::status() const
     return {.receivers = connections_};
 }
 
-bool NdiSink::on_start(QSize size)
+bool NdiSink::on_start(QSize /*size*/)
 {
-    Q_UNUSED(size);
-    api_ = ndi_api();
-    if (api_ == nullptr) {
-        set_last_error(ndi_missing_message());
-        return false;
-    }
     const QString name = ndi_sanitize_source_name(target());
     if (name.isEmpty()) {
         set_last_error(QStringLiteral("This NDI destination needs a source name."));
+        return false;
+    }
+    api_ = ndi_api();
+    if (api_ == nullptr) {
+        set_last_error(ndi_missing_message());
         return false;
     }
     const QByteArray name_utf8 = name.toUtf8();
