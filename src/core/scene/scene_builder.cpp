@@ -1086,10 +1086,6 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
         frame.background =
             SceneBackground{.type = layout::BackgroundType::Color, .color = "#000000"};
     }
-    // Audio paints nothing, background included, so the stacks behind it show.
-    if (req.mode == SceneMode::Audio) {
-        frame.background = SceneBackground{};
-    }
 
     // A title slide is designed in its own element context; the flag below picks
     // it, and the elements themselves carry placement, font and format.
