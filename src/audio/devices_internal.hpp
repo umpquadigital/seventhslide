@@ -1,9 +1,7 @@
 #pragma once
 
-// The sound device code's own steps that the tests reach, without
-// miniaudio: what a device sink's callback does between its DriftBuffer and
-// the device (device_sink.cpp), and a WASAPI endpoint id read as text
-// (ma_devices.cpp). Private to src/audio.
+// The parts of the sound device code that the tests call, without miniaudio.
+// Private to src/audio.
 
 #include "seventhslide/audio/sound_layout.hpp"
 #include "seventhslide/util/text_encoding.hpp"

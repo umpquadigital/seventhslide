@@ -1,13 +1,9 @@
 #pragma once
 
-// ``seventhslide --signage ...``: where ``main`` goes when asked for a signage
-// machine (``--signage`` as the first argument), after the steps every
-// renderer needs and before the operator window exists. Without a command it
-// makes a ``QGuiApplication`` and runs the machine with its screens; ``join``,
-// ``status``, ``leave`` and ``quit`` ask the one running with the same data
-// folder (``--data``, which they take too), over its control socket, under a
-// ``QCoreApplication``. ``quit`` waits until that process has ended: what a
-// service stopping it runs.
+// ``seventhslide --signage ...``. Without a command it runs the machine with its
+// screens; ``join``, ``status``, ``leave`` and ``quit`` ask the one running with
+// the same data folder (``--data``) over its control socket. ``quit`` waits
+// until that process has ended: a service runs it to stop the machine.
 
 #include <cstdint>
 #include <filesystem>
