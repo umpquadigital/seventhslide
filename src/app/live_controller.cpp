@@ -186,57 +186,24 @@ bool LiveController::playImageFolder(qint64 folder_id,
                                      int start_index,
                                      bool live,
                                      const QString& stack_id)
-try {
-    const auto stack = send_target(session_, stack_id);
-    auto data = stack ? media_.image_folder_data(folder_id) : std::nullopt;
-    if (!data) {
-        return false;
-    }
-    const auto landed = session_.play_media(
-        {.kind = model::ContentKind::Image, .data = std::move(*data)}, *stack, land_of(live));
-    if (start_index > 0) {
-        (void)session_.runtime(landed)->set_image_index(start_index);
-    }
-    changed(true);
-    return true;
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
-    return false;
+{
+    return play_item(__func__, model::ContentKind::Image, live, stack_id,
+                     [&] { return media_.image_folder_data(folder_id); }, start_index);
 }
 
 bool LiveController::playWebPage(qint64 page_id, bool live, const QString& stack_id)
-try {
-    const auto stack = send_target(session_, stack_id);
-    auto data = stack ? web_library_.item_data(page_id) : std::nullopt;
-    if (!data) {
-        return false;
-    }
-    session_.play_media(
-        {.kind = model::ContentKind::Web, .data = std::move(*data)}, *stack, land_of(live));
-    changed(true);
-    return true;
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
-    return false;
+{
+    return play_item(__func__, model::ContentKind::Web, live, stack_id,
+                     [&] { return web_library_.item_data(page_id); });
 }
 
 bool LiveController::playLiveSource(const QString& kind,
                                     const QString& name,
                                     bool live,
                                     const QString& stack_id)
-try {
-    const auto stack = send_target(session_, stack_id);
-    auto data = stack ? live_library_.item_data(kind, name) : std::nullopt;
-    if (!data) {
-        return false;
-    }
-    session_.play_media(
-        {.kind = model::ContentKind::Live, .data = std::move(*data)}, *stack, land_of(live));
-    changed(true);
-    return true;
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
-    return false;
+{
+    return play_item(__func__, model::ContentKind::Live, live, stack_id,
+                     [&] { return live_library_.item_data(kind, name); });
 }
 
 bool LiveController::playVideo(const QString& filename,
@@ -261,31 +228,37 @@ bool LiveController::play_media_file(const char* entry,
                                      bool loop,
                                      bool live,
                                      const QString& stack_id)
-try {
-    const auto stack = send_target(session_, stack_id);
+{
     const auto fn = filename.trimmed().toStdString();
-    if (!stack || fn.empty()) {
+    if (fn.empty()) {
         return false;
     }
-    session::LiveMediaContent media;
-    switch (kind) {
-    case db::MediaKind::Image:
-        media.kind = model::ContentKind::Image;
-        break;
-    case db::MediaKind::Video:
-        media.kind = model::ContentKind::Video;
-        break;
-    case db::MediaKind::Audio:
-        media.kind = model::ContentKind::Audio;
-        break;
-    }
-    media.data = media_.item_data(kind, fn, loop);
-    session_.play_media(std::move(media), *stack, land_of(live));
-    changed(true);
-    return true;
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(entry, ex));
-    return false;
+    return play_item(entry, model::content_kind_from_string(db::media_item_type(kind)), live, stack_id,
+                     [&]() -> std::optional<nlohmann::json> { return media_.item_data(kind, fn, loop); });
+}
+
+bool LiveController::play_item(const char* entry,
+                               model::ContentKind kind,
+                               bool live,
+                               const QString& stack_id,
+                               const std::function<std::optional<nlohmann::json>()>& data,
+                               int start_index)
+{
+    return guarded_change(*this, entry,
+                          [&] {
+                              const auto stack = send_target(session_, stack_id);
+                              auto item = stack ? data() : std::nullopt;
+                              if (!item) {
+                                  return false;
+                              }
+                              const auto landed = session_.play_media(
+                                  {.kind = kind, .data = std::move(*item)}, *stack, land_of(live));
+                              if (start_index > 0) {
+                                  (void)session_.runtime(landed)->set_image_index(start_index);
+                              }
+                              return true;
+                          },
+                          [this] { changed(true); });
 }
 
 bool LiveController::playBible(int verse_start,

@@ -25,8 +25,9 @@
 #include <QObject>
 #include <QString>
 
+#include <functional>
+#include <optional>
 #include <string>
-
 
 namespace seventhslide::app {
 
@@ -156,14 +157,21 @@ signals:
     void errorOccurred(const QString& message);
 
 private:
-    /// ``playImage`` / ``playVideo`` / ``playAudio``, which pass their own name
-    /// as ``entry`` for the error report. ``loop`` is for video and audio.
+    /// ``playImage`` / ``playVideo`` / ``playAudio``. ``loop`` is for video and audio.
     bool play_media_file(const char* entry,
                          db::MediaKind kind,
                          const QString& filename,
                          bool loop,
                          bool live,
                          const QString& stack_id);
+    /// Play what ``data`` gives, called once there is a stack for it. ``entry``
+    /// is the caller's name, for the error report.
+    bool play_item(const char* entry,
+                   model::ContentKind kind,
+                   bool live,
+                   const QString& stack_id,
+                   const std::function<std::optional<nlohmann::json>()>& data,
+                   int start_index = 0);
     /// Announce a change of what is live.
     void changed(bool rebuild_models) { emit liveChanged(rebuild_models); }
 
