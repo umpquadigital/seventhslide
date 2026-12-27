@@ -50,7 +50,7 @@ using seventhslide::test::wait_for_import;
 using seventhslide::test::wait_for_reply;
 using seventhslide::test::write_filler_file;
 namespace fs = std::filesystem;
-namespace refusal = seventhslide::app::refusal;
+using seventhslide::app::refusal;
 
 namespace {
 

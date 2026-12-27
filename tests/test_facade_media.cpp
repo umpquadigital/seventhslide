@@ -34,7 +34,7 @@ using seventhslide::test::row_with;
 using seventhslide::test::save_picture;
 using seventhslide::test::values_of;
 using seventhslide::test::write_file;
-namespace refusal = seventhslide::app::refusal;
+using seventhslide::app::refusal;
 
 TEST_CASE("An image folder goes into a service as its images, one by one", "[app]")
 {

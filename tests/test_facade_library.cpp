@@ -138,7 +138,7 @@ QString song_pick(const QVariantMap& theme_map, const char* output, const char* 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using seventhslide::db::MediaKind;
-namespace refusal = seventhslide::app::refusal;
+using seventhslide::app::refusal;
 
 TEST_CASE("SessionFacade service dividers add / rename", "[app][divider]")
 {
