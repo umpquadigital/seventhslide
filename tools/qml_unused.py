@@ -29,7 +29,7 @@ import pathlib
 import re
 import sys
 
-from _check import blank, report, source_files
+from _check import blank, closing, report, source_files
 
 UI = "src/ui/"
 APP = "src/app/"
@@ -55,12 +55,7 @@ def scope_at(text: str, at: int) -> str | None:
     inner = None
     for s in SCOPE.finditer(text, 0, at):
         brace = text.find("{", s.end(1))
-        if brace == -1 or brace > at:
-            continue
-        depth = 0
-        for ch in text[brace:at]:
-            depth += {"{": 1, "}": -1}.get(ch, 0)
-        if depth > 0:
+        if 0 <= brace < at < closing(text, brace):
             inner = s.group(1)
     return inner
 

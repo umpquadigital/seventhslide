@@ -29,40 +29,16 @@ used wherever any ``x.count`` is.
 import re
 import sys
 
-from _check import CPP, blank, closing, line_of, report, source_files
+from _check import CPP, blank, problem_at, report, source_files
 
 INVOKABLE = re.compile(r"\bQ_INVOKABLE\b[^;{(]*?\b(\w+)\s*\(")
-PROPERTY = re.compile(r"\bQ_PROPERTY\s*\(([^)]*)\)")
-PROPERTY_WORDS = {"READ", "WRITE", "MEMBER", "RESET", "NOTIFY", "BINDABLE"}
-# A class or struct with a body (not ``enum class``, not ``class X;``).
-CLASS = re.compile(r"(?<!enum\s)\b(?:class|struct)\s+(?:\w+\s+)*?(\w+)\s*(?:final\s*)?(?::[^;{()]*)?\{")
+PROPERTY = re.compile(r"\bQ_PROPERTY\s*\([^)]*?(\w+)\s+(?:READ|WRITE|MEMBER|RESET|NOTIFY|BINDABLE)\b")
 
 # In QML and JS, comments and strings blanked.
 CALL = re.compile(r"\.\s*(\w+)\s*\(")
 MEMBER = re.compile(r"\.\s*(\w+)\b(?!\s*\()")
 BINDING = re.compile(r"(?:^|[{;,])\s*(\w+)\s*:(?!:)", re.MULTILINE)
 TARGETED = re.compile(r'^\s*property: "(\w+)"', re.MULTILINE)
-
-
-def declarations() -> list[tuple[str, int, str, str, str]]:
-    """(file, line, class, name, what) for each Q_INVOKABLE and Q_PROPERTY."""
-    out = []
-    for rel, text in source_files(["src"], CPP):
-        code = blank(text)
-        classes = [(m.end() - 1, closing(code, m.end() - 1), m.group(1)) for m in CLASS.finditer(code)]
-
-        def owner(at: int) -> str:
-            inside = [(start, name) for start, end, name in classes if start < at < end]
-            return max(inside)[1] if inside else "?"
-
-        for m in INVOKABLE.finditer(code):
-            out.append((rel, line_of(text, m.start()), owner(m.start()), m.group(1), "Q_INVOKABLE"))
-        for m in PROPERTY.finditer(code):
-            words = m.group(1).split()
-            head = next((i for i, w in enumerate(words) if w in PROPERTY_WORDS), len(words))
-            name = re.findall(r"\w+", " ".join(words[:head]))[-1]
-            out.append((rel, line_of(text, m.start()), owner(m.start()), name, "Q_PROPERTY"))
-    return out
 
 
 def main() -> int:
@@ -75,11 +51,14 @@ def main() -> int:
         props.update(BINDING.findall(code))
         props.update(TARGETED.findall(text))
 
-    # An invokable passed uncalled, as x.name, is among props.
-    used = {"Q_INVOKABLE": calls | props, "Q_PROPERTY": props}
-    problems = [f"{rel}:{n}: {cls}::{name} (a {what} no QML uses: make it plain C++, "
-                f"snake_case, or delete it)"
-                for rel, n, cls, name, what in declarations() if name not in used[what]]
+    problems = []
+    for rel, text in source_files(["src"], CPP):
+        code = blank(text)
+        # An invokable passed uncalled, as x.name, is among props.
+        for pattern, used in ((INVOKABLE, calls | props), (PROPERTY, props)):
+            problems += [f"{problem_at(rel, text, m.start())} (no QML uses {m[1]}: "
+                         "make it plain C++, snake_case, or delete it)"
+                         for m in pattern.finditer(code) if m[1] not in used]
     return report("qml api unused", problems)
 
 

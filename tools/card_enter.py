@@ -39,13 +39,9 @@ def main() -> int:
 
     problems = []
     for rel, code in files.items():
-        m = ROOT_OBJECT.search(code)
-        if m and m.group(1) in cards:
-            spans = [m.end() - 1]
-        else:
-            spans = [c.end() - 1 for c in card.finditer(code)]
         seen = set()
-        for brace in spans:
+        for c in card.finditer(code):
+            brace = c.end() - 1
             no_accept = bool(NO_ACCEPT.search(own_text(code, brace)))
             for f in field.finditer(code, brace, closing(code, brace)):
                 if f.start() in seen:
