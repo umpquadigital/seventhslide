@@ -190,13 +190,10 @@ def png(image):
 
 def main():
     big = master()
-    sized = {}
-    entries = []
-    for ostype, size in ICNS_IMAGES:
-        if size not in sized:
-            sized[size] = png(big if size == CANVAS else big.resize((size, size), Image.LANCZOS))
-        entries.append(struct.pack(">4sI", ostype, 8 + len(sized[size])) + sized[size])
-    body = b"".join(entries)
+    images = {size: png(big.resize((size, size), Image.LANCZOS))
+              for size in {size for _, size in ICNS_IMAGES}}
+    body = b"".join(struct.pack(">4sI", ostype, 8 + len(images[size])) + images[size]
+                    for ostype, size in ICNS_IMAGES)
     OUT.write_bytes(struct.pack(">4sI", b"icns", 8 + len(body)) + body)
     print(f"wrote {OUT.relative_to(ICONS.parent.parent)}")
 

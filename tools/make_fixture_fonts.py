@@ -37,12 +37,8 @@ FACES = [
     ("SSFixtureSansSemibold-Regular.ttf", "Bold", "SSFixture Sans Semibold", "Regular",
      ("SSFixture Sans", "Semibold"), 600),
     ("SSFixturePlain-Regular.ttf", "Regular", "SSFixture Plain", "Regular", None, 400),
-]
-
-# (output file, source face, style, OS/2 weight): SSFixture Wide.
-WIDE_FACES = [
-    ("SSFixtureWide-Regular.ttf", "Regular", "Regular", 400),
-    ("SSFixtureWide-Bold.ttf", "Bold", "Bold", 700),
+    ("SSFixtureWide-Regular.ttf", "Regular", "SSFixture Wide", "Regular", None, 400),
+    ("SSFixtureWide-Bold.ttf", "Bold", "SSFixture Wide", "Bold", None, 700),
 ]
 WIDE_FACTOR = 1.4
 
@@ -79,13 +75,6 @@ def rename(font, family, style, typographic, weight):
     font["head"].macStyle = 1 if bold else 0
 
 
-def subset_options():
-    options = subset.Options()
-    options.layout_features = ["*"]
-    options.notdef_outline = True
-    return options
-
-
 def widen(font, factor):
     """Stretch every glyph and its advance by ``factor`` across."""
     glyf = font["glyf"]
@@ -106,54 +95,41 @@ def widen(font, factor):
     font["OS/2"].recalcAvgCharWidth(font)
 
 
-def make_wide(src):
-    """SSFixture Wide: without hinting, whose instructions were for the
-    unstretched outlines, nor kerning, whose distances were too."""
-    options = subset_options()
-    options.hinting = False
-    options.layout_features = []
-    options.drop_tables += ["kern", "GPOS"]
-    for out_name, face, style, weight in WIDE_FACES:
-        font = TTFont(src / f"LiberationSans-{face}.ttf")
-        subsetter = subset.Subsetter(options)
-        subsetter.populate(unicodes=range(0x20, 0x7F))
-        subsetter.subset(font)
+def made(src, face, family, style, typographic, weight):
+    """Liberation Sans's ``face`` cut down and renamed. SSFixture Wide is also
+    stretched, and has no hinting, whose instructions were for the unstretched
+    outlines, nor kerning, whose distances were too."""
+    wide = family == "SSFixture Wide"
+    options = subset.Options()
+    options.notdef_outline = True
+    options.layout_features = [] if wide else ["*"]
+    if wide:
+        options.hinting = False
+        options.drop_tables += ["kern", "GPOS"]
+    font = TTFont(src / f"LiberationSans-{face}.ttf")
+    subsetter = subset.Subsetter(options)
+    subsetter.populate(unicodes=range(0x20, 0x7F))
+    subsetter.subset(font)
+    if wide:
         widen(font, WIDE_FACTOR)
-        rename(font, "SSFixture Wide", style, None, weight)
-        font.save(OUT / out_name)
-        print(f"{out_name}: {(OUT / out_name).stat().st_size} bytes")
-
-
-def make_collection(src):
-    """A collection as a Mac ships one: one family, its weights named as styles."""
-    collection = TTCollection()
-    for face, style, weight in (("Regular", "Regular", 400), ("Regular", "Light", 300),
-                                ("Bold", "Bold", 700)):
-        font = TTFont(src / f"LiberationSans-{face}.ttf")
-        subsetter = subset.Subsetter(subset_options())
-        subsetter.populate(unicodes=range(0x20, 0x7F))
-        subsetter.subset(font)
-        rename(font, "SSFixture Collection", style, None, weight)
-        collection.fonts.append(font)
-    out = OUT / "SSFixtureCollection.ttc"
-    collection.save(out)
-    print(f"{out.name}: {out.stat().st_size} bytes")
+    rename(font, family, style, typographic, weight)
+    return font
 
 
 def main():
     src = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("/usr/share/fonts/truetype/liberation")
     OUT.mkdir(parents=True, exist_ok=True)
-    options = subset_options()
-    for out_name, face, family, style, typographic, weight in FACES:
-        font = TTFont(src / f"LiberationSans-{face}.ttf")
-        subsetter = subset.Subsetter(options)
-        subsetter.populate(unicodes=range(0x20, 0x7F))
-        subsetter.subset(font)
-        rename(font, family, style, typographic, weight)
+    fonts = {out_name: made(src, *row) for out_name, *row in FACES}
+    # A collection as a Mac ships one: one family, its weights named as styles.
+    collection = TTCollection()
+    collection.fonts = [made(src, face, "SSFixture Collection", style, None, weight)
+                        for face, style, weight in (("Regular", "Regular", 400),
+                                                    ("Regular", "Light", 300),
+                                                    ("Bold", "Bold", 700))]
+    fonts["SSFixtureCollection.ttc"] = collection
+    for out_name, font in fonts.items():
         font.save(OUT / out_name)
         print(f"{out_name}: {(OUT / out_name).stat().st_size} bytes")
-    make_wide(src)
-    make_collection(src)
 
 
 if __name__ == "__main__":
