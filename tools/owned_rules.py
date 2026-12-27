@@ -11,8 +11,6 @@ every match, unless ALLOWED names the file for that rule, and on an ALLOWED
 entry that matches nothing. Comments are not read, nor what is inside a string
 of the C++; the views' strings and regular expressions are.
 """
-from __future__ import annotations
-
 import functools
 import re
 import sys
@@ -85,6 +83,12 @@ RULES = [
          # A format or codec named in a string.
          re.compile(r'"(?:aac|alac|av1|flac|h26[45]|jpg|m4a|mkv|mov|mp[34]|ogg|opus|pcm|png'
                     r'|prores|vorbis|vp9|wav|webm|webp)"')),
+    Rule("a media kind's file formats",
+         "session.media.mediaFilePatterns(kind) (media_extensions, src/core/db/media_kind.cpp)",
+         ("src/ui",),
+         # Any *.ext but those of no media kind: a song's, a font's, a Bible's, a ZIP and a PDF.
+         re.compile(r"\*\.(?!(?:xml|txt|cho|crd|chopro|chordpro|chord|pro|usr|bin|[ot]t[fc]|zip|pdf)\b)\w+",
+                    re.I)),
     Rule("a field's token and a new field's name",
          "the fields session's tokenFor and freshName (freeform/tokens.hpp)",
          ("src/ui/editors",),
@@ -166,6 +170,14 @@ RULES = [
          # A file written by hand, which may write over one found damaged or not readable.
          re.compile(r"\b(?:write_file_atomically|write_new_file_atomically|write_cache_file"
                     r"|move_file_durably|ofstream|fopen|QFile)\b"),
+         CPP),
+    Rule("a number from outside made an integer",
+         "json::int_or, json::int_value, json::style_int or util::int_from",
+         ("src",),
+         # A double read from outside, cast to anything but a double or a float: undefined
+         # where it does not fit.
+         re.compile(r"static_cast<(?!\s*(?:double|float|qreal)\b)[^<>]*>\s*\([^;{}]*?"
+                    r"(?:get<double>\(\)|\b(?:num_or|number_or|number_of)\()"),
          CPP),
     Rule("a string view made a QString",
          "QString::fromUtf8(view)",

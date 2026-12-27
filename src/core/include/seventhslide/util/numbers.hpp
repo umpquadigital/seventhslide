@@ -4,7 +4,7 @@
 // program's output) made a whole number. A cast of a double to an integer type
 // that cannot hold it is undefined behaviour, so every such conversion goes
 // through ``int_from``, which says when the value does not fit
-// (``tools/json_int_casts.py`` checks for casts that skip it). Text that has to
+// (``tools/owned_rules.py`` checks for casts that skip it). Text that has to
 // be a number and nothing else is read by ``number_of``.
 
 #include <charconv>

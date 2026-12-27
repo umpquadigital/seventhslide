@@ -89,7 +89,7 @@ computer can be malformed on purpose.
   `json::parse_limited`.
 - Integers read from JSON or another program's output go through
   `json::int_or` or `util::int_from`, never a bare `static_cast`
-  (`tools/json_int_casts.py`).
+  (`tools/owned_rules.py`).
 - Add any new reader to `tests/test_hostile_text.cpp`.
 
 ### Files and media
