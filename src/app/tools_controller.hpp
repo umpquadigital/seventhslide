@@ -21,6 +21,7 @@
 #include <QString>
 #include <QVariantList>
 
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -47,7 +48,7 @@ class ToolsController : public QObject {
 public:
     struct Tool {
         std::string name;
-        std::optional<platform::ToolLocation> location;
+        std::optional<std::filesystem::path> location;
         std::string version;
         /// Why the version could not be read, from the tool's stderr.
         std::string error;
@@ -63,7 +64,7 @@ public:
     /// ``refresh`` once, if it has not run yet.
     void ensure_refreshed();
 
-    [[nodiscard]] std::optional<platform::ToolLocation> location(std::string_view name) const;
+    [[nodiscard]] std::optional<std::filesystem::path> location(std::string_view name) const;
 
     [[nodiscard]] QVariantList tools() const;
     [[nodiscard]] bool probing() const;

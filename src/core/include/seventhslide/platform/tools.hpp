@@ -29,21 +29,6 @@ inline constexpr std::string_view k_tool_ytdlp = "yt-dlp";
 inline constexpr std::array<std::string_view, 3> k_tool_names = {
     k_tool_ffmpeg, k_tool_ffprobe, k_tool_ytdlp};
 
-/// Where a tool was found, in the order looked.
-enum class ToolSource {
-    /// The app's own tools folder: a copy the app put there.
-    Managed,
-    /// Beside the app's executable: shipped with it.
-    Bundled,
-    /// On PATH, or in one of the usual places beside it.
-    System,
-};
-
-struct ToolLocation {
-    std::filesystem::path path;
-    ToolSource source = ToolSource::System;
-};
-
 /// Where to look. Any directory may be empty, and is then skipped.
 struct ToolSearch {
     /// The app's own tools folder (``Paths::tools_dir``).
@@ -63,8 +48,9 @@ struct ToolSearch {
     [[nodiscard]] static ToolSearch from(const Paths& paths, std::filesystem::path app_dir);
 };
 
-/// The first executable ``name`` in the search's order, with where it was.
-[[nodiscard]] std::optional<ToolLocation> find_tool(std::string_view name, const ToolSearch& search);
+/// The first executable ``name`` in the search's order.
+[[nodiscard]] std::optional<std::filesystem::path> find_tool(std::string_view name,
+                                                             const ToolSearch& search);
 
 /// ``name`` as a file: ``name.exe`` on Windows, ``name`` elsewhere.
 [[nodiscard]] std::string tool_file_name(std::string_view name, std::string_view platform_id);

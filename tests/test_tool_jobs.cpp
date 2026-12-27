@@ -27,7 +27,6 @@ using seventhslide::app::ToolJobSpec;
 using seventhslide::app::ToolJobState;
 using seventhslide::app::ToolsController;
 using seventhslide::platform::ToolSearch;
-using seventhslide::platform::ToolSource;
 using seventhslide::test::need_fake_tool;
 using seventhslide::test::write_file;
 
@@ -290,9 +289,7 @@ TEST_CASE("The tools controller finds the tools and reads their versions", "[too
     CHECK(tools.found()[0].name == "ffmpeg");
     CHECK(tools.found()[1].name == "ffprobe");
     CHECK(tools.found()[2].name == "yt-dlp");
-    REQUIRE(tools.location("ffmpeg").has_value());
-    CHECK(tools.location("ffmpeg")->path == ffmpeg_path);
-    CHECK(tools.location("ffmpeg")->source == ToolSource::System);
+    CHECK(tools.location("ffmpeg") == ffmpeg_path);
     CHECK_FALSE(tools.location("ffprobe").has_value());
     CHECK(tools.probing());
 

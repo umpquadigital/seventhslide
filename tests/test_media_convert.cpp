@@ -877,13 +877,13 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     if (!ffmpeg || !ffprobe) {
         SKIP("no ffmpeg and ffprobe here");
     }
-    if (!seventhslide::test::ffmpeg_has_encoder(ffmpeg->path, "libx264")) {
+    if (!seventhslide::test::ffmpeg_has_encoder(*ffmpeg, "libx264")) {
         SKIP("the ffmpeg here has no libx264, which the source, MKV and MP4 are made with");
     }
     const auto probed = [&](const fs::path& file) {
         INFO(file.string());
         std::string printed;
-        REQUIRE(run_tool(ffprobe->path, ffprobe_args(file), &printed));
+        REQUIRE(run_tool(*ffprobe, ffprobe_args(file), &printed));
         const auto found = parse_probe(printed);
         REQUIRE(found.has_value());
         return *found;
@@ -891,7 +891,7 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     const seventhslide::test::TempDir tmp;
     // A second of test pattern with a tone.
     const fs::path source = tmp.path / "src.mp4";
-    REQUIRE(run_tool(ffmpeg->path,
+    REQUIRE(run_tool(*ffmpeg,
                      {"-hide_banner", "-v", "error", "-y", "-f", "lavfi", "-i",
                       "testsrc=duration=1:size=128x96:rate=10", "-f", "lavfi", "-i",
                       "sine=duration=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
@@ -901,16 +901,16 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     const fs::path list = tmp.path / "list.mp4";
     seventhslide::test::write_file(list, "ffconcat version 1.0\nfile src.mp4\n");
     const fs::path taken = tmp.path / "taken.part";
-    CHECK_FALSE(run_tool(ffprobe->path, ffprobe_args(list)));
-    CHECK_FALSE(run_tool(ffmpeg->path, frame_args(list, 0.0, 90, taken)));
-    CHECK_FALSE(run_tool(ffmpeg->path, ffmpeg_args(VideoConvert{}, probed(source), list, taken)));
+    CHECK_FALSE(run_tool(*ffprobe, ffprobe_args(list)));
+    CHECK_FALSE(run_tool(*ffmpeg, frame_args(list, 0.0, 90, taken)));
+    CHECK_FALSE(run_tool(*ffmpeg, ffmpeg_args(VideoConvert{}, probed(source), list, taken)));
 
     // Converts ``from``, whose probe is ``of``, into ``name``, and probes the new file.
     const auto convert = [&](const ConvertChoice& choice, const MediaProbe& of, const fs::path& from,
                              const char* name) {
         INFO(name);
         const fs::path to = tmp.path / name;
-        REQUIRE(run_tool(ffmpeg->path, ffmpeg_args(choice, of, from, to)));
+        REQUIRE(run_tool(*ffmpeg, ffmpeg_args(choice, of, from, to)));
         return probed(to);
     };
 
@@ -931,7 +931,7 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     // Stored sideways with a note to turn it: read upright, and scaled as it
     // plays (ffmpeg turns it before the scale).
     const fs::path sideways = tmp.path / "sideways.mp4";
-    REQUIRE(run_tool(ffmpeg->path,
+    REQUIRE(run_tool(*ffmpeg,
                      {"-hide_banner", "-v", "error", "-y", "-display_rotation", "90", "-i",
                       source.string(), "-c", "copy", sideways.string()}));
     const auto upright = probed(sideways);
@@ -944,14 +944,14 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
 
     // Odd sides, which H.264 holds in this source's 4:4:4 but not in 4:2:0.
     const fs::path odd = tmp.path / "odd.mp4";
-    REQUIRE(run_tool(ffmpeg->path,
+    REQUIRE(run_tool(*ffmpeg,
                      {"-hide_banner", "-v", "error", "-y", "-f", "lavfi", "-i",
                       "testsrc=duration=1:size=127x95:rate=10", "-c:v", "libx264", "-pix_fmt",
                       "yuv444p", odd.string()}));
     const auto odd_probe = probed(odd);
     CHECK(odd_probe.width == 127);
     const fs::path evened = tmp.path / ".import-evened.part";
-    REQUIRE(run_tool(ffmpeg->path, ffmpeg_args(VideoConvert{}, odd_probe, odd, evened)));
+    REQUIRE(run_tool(*ffmpeg, ffmpeg_args(VideoConvert{}, odd_probe, odd, evened)));
     const auto even = probed(evened);
     CHECK(even.width == 126);
     CHECK(even.height == 94);

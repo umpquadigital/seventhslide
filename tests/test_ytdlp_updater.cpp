@@ -35,7 +35,6 @@ namespace fs = std::filesystem;
 using seventhslide::app::ToolsController;
 using seventhslide::app::YtdlpUpdater;
 using seventhslide::crypto::sha256_hex;
-using seventhslide::platform::ToolSource;
 using seventhslide::test::read_file;
 using seventhslide::test::tool_platform;
 using seventhslide::test::write_file;
@@ -124,9 +123,7 @@ TEST_CASE("yt-dlp is installed from its release, then found as the app's own", "
     CHECK(read_file(f.updater.managed_path()) == k_build_a);
     CHECK_FALSE(fs::exists(f.tmp.path / "tools" / ".yt-dlp.download"));
     // Found first, ahead of any other copy.
-    const auto found = f.tools.location("yt-dlp");
-    REQUIRE(found.has_value());
-    CHECK(found->source == ToolSource::Managed);
+    CHECK(f.tools.location("yt-dlp") == f.updater.managed_path());
     CHECK_FALSE(f.updater.busy());
 }
 
@@ -445,8 +442,7 @@ TEST_CASE("The app's own copy can be uninstalled, and installed again", "[ytdlp]
     CHECK_FALSE(QSettings().contains(QStringLiteral("tools/ytdlpChecked")));
     CHECK_FALSE(f.updater.available());
     // No longer found as the app's own.
-    const auto found = f.tools.location("yt-dlp");
-    CHECK((!found || found->source != ToolSource::Managed));
+    CHECK(f.tools.location("yt-dlp") != f.updater.managed_path());
 
     const auto [ok, message] = f.update();
     CHECK(ok);

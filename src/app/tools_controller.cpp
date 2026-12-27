@@ -64,7 +64,7 @@ void ToolsController::ensure_refreshed()
     }
 }
 
-std::optional<platform::ToolLocation> ToolsController::location(std::string_view name) const
+std::optional<std::filesystem::path> ToolsController::location(std::string_view name) const
 {
     for (const Tool& tool : tools_) {
         if (tool.name == name) {
@@ -82,7 +82,7 @@ QVariantList ToolsController::tools() const
             {QStringLiteral("name"), QString::fromStdString(tool.name)},
             {QStringLiteral("found"), tool.location.has_value()},
             {QStringLiteral("path"),
-             tool.location ? QString::fromStdString(tool.location->path.string()) : QString{}},
+             tool.location ? QString::fromStdString(tool.location->string()) : QString{}},
             {QStringLiteral("version"), QString::fromStdString(tool.version)},
             {QStringLiteral("probing"), tool.probing},
             {QStringLiteral("error"), QString::fromStdString(tool.error)},
@@ -114,7 +114,7 @@ void ToolsController::probe(Tool& tool)
     }
     ToolJobSpec spec;
     spec.tool = version_lane(tool.name);
-    spec.program = tool.location->path;
+    spec.program = *tool.location;
     spec.args = {version_flag(tool.name)};
     spec.capture_stdout = true;
     tool.probing = true;

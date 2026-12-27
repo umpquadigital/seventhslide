@@ -178,7 +178,7 @@ qint64 ConvertController::probeMedia(MediaKindQml::Kind kind, const QString& fil
     const auto source = source_path(*mk, filename.toStdString());
     ToolJobSpec spec;
     spec.tool = std::string(platform::k_tool_ffprobe);
-    spec.program = ffprobe->path;
+    spec.program = *ffprobe;
     spec.args = media::ffprobe_args(source);
     spec.capture_stdout = true;
     const bool video = *mk == db::MediaKind::Video;
@@ -221,7 +221,7 @@ void ConvertController::grab_frame(qint64 id,
     ToolJobSpec spec;
     // Its own lane: never behind a conversion.
     spec.tool = "frame";
-    spec.program = ffmpeg->path;
+    spec.program = *ffmpeg;
     // A third of the way in, past a fade from black, but not far into a
     // long one.
     const double at = probe.duration_s > 0.0 ? std::min(probe.duration_s / 3.0, 10.0) : 0.0;
@@ -296,7 +296,7 @@ qint64 ConvertController::convertMedia(MediaKindQml::Kind kind,
         conversion->replace = replaceOriginal;
         conversion->media_root = library_.media_root();
         conversion->title = conversion->source_title;
-        start_probe(conversions_.add(std::move(conversion)), ffprobe->path);
+        start_probe(conversions_.add(std::move(conversion)), *ffprobe);
     }
     emit jobsChanged();
     return request.id;
@@ -341,17 +341,17 @@ void ConvertController::on_probed(qint64 conversion_id, const ToolJob& job)
 void ConvertController::read_encoders()
 {
     const auto ffmpeg = tools_.location(platform::k_tool_ffmpeg);
-    if (ffmpeg && encoders_job_ != 0 && asking_ == ffmpeg->path) {
+    if (ffmpeg && encoders_job_ != 0 && asking_ == *ffmpeg) {
         return;
     }
-    if (!ffmpeg || encoders_of_ != ffmpeg->path) {
+    if (!ffmpeg || encoders_of_ != *ffmpeg) {
         encoders_of_.clear();
         missing_.clear();
     }
     encoders_error_ = ffmpeg ? QString{} : no_tools();
     encoders_job_ = 0;
     if (ffmpeg) {
-        const std::filesystem::path path = ffmpeg->path;
+        const std::filesystem::path path = *ffmpeg;
         asking_ = path;
         encoders_job_ = start_encoders_job(path, [this, path](const ToolJob& job) {
             if (job.id != encoders_job_) {
@@ -412,8 +412,8 @@ void ConvertController::write(qint64 conversion_id)
         finish(conversion_id, no_tools());
         return;
     }
-    if (encoders_of_ != ffmpeg->path) {
-        const std::filesystem::path path = ffmpeg->path;
+    if (encoders_of_ != *ffmpeg) {
+        const std::filesystem::path path = *ffmpeg;
         conversion->job_id =
             start_encoders_job(path, [this, conversion_id, path](const ToolJob& job) {
                 Conversion* asking = conversions_.find(conversion_id);
@@ -469,7 +469,7 @@ void ConvertController::write(qint64 conversion_id)
 
     ToolJobSpec spec;
     spec.tool = std::string(platform::k_tool_ffmpeg);
-    spec.program = ffmpeg->path;
+    spec.program = *ffmpeg;
     spec.args = media::ffmpeg_args(conversion->choice, probe,
                                    source_path(conversion->kind, conversion->filename),
                                    conversion->staged);

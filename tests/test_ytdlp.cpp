@@ -228,7 +228,7 @@ TEST_CASE("The real yt-dlp accepts the commands", "[ytdlp]")
     }
     const seventhslide::test::TempDir tmp;
     const fs::path clip = tmp.path / "clip.mp4";
-    REQUIRE(run_tool(ffmpeg->path,
+    REQUIRE(run_tool(*ffmpeg,
                      {"-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=1:size=160x120:rate=10",
                       "-pix_fmt", "yuv420p", clip.string()}));
     const std::string url = "file://" + clip.string();
@@ -237,17 +237,17 @@ TEST_CASE("The real yt-dlp accepts the commands", "[ytdlp]")
     auto lookup = ytdlp_lookup_args(url);
     lookup.insert(lookup.begin(), "--enable-file-urls");
     std::string json;
-    REQUIRE(run_tool(ytdlp->path, lookup, &json));
+    REQUIRE(run_tool(*ytdlp, lookup, &json));
     const auto info = parse_ytdlp_info(json);
     REQUIRE(info.has_value());
     CHECK_FALSE(info->playlist);
     CHECK(info->title == "clip");
 
     const fs::path out = tmp.path / ".import-dl.part";
-    auto download = ytdlp_download_args(url, DownloadChoice{}, out, ffmpeg->path);
+    auto download = ytdlp_download_args(url, DownloadChoice{}, out, *ffmpeg);
     download.insert(download.begin(), "--enable-file-urls");
     std::string printed;
-    REQUIRE(run_tool(ytdlp->path, download, &printed));
+    REQUIRE(run_tool(*ytdlp, download, &printed));
     std::optional<std::pair<std::string, fs::path>> file;
     YtdlpProgress progress;
     std::optional<double> last;
