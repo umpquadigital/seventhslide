@@ -1,6 +1,5 @@
 #include "seventhslide/library/machine_store.hpp"
 
-#include "seventhslide/crypto/encoding.hpp"
 #include "seventhslide/crypto/random.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/util/strings.hpp"
@@ -24,7 +23,7 @@ constexpr std::string_view k_what = "The file that keeps this computer's setting
 
 std::string new_machine_id()
 {
-    return crypto::to_hex(crypto::random_bytes(16));
+    return crypto::random_hex(16);
 }
 
 MachineStore::MachineStore(const std::filesystem::path& data_dir)

@@ -7,11 +7,11 @@
 #include "seventhslide/freeform/doc_edit.hpp"
 
 #include "doc_internal.hpp"
+#include "seventhslide/crypto/random.hpp"
 #include "seventhslide/freeform/limits.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/util/find.hpp"
 #include "seventhslide/util/numbers.hpp"
-#include "seventhslide/util/random_id.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -101,7 +101,7 @@ std::string alloc_id(Document& doc, char prefix)
         // count. An "x" and random digits are no number, so they neither
         // match a counted id nor move the count.
         id.push_back('x');
-        id += util::random_hex_id(2);
+        id += crypto::random_hex(16);
         return id;
     }
     id += std::to_string(doc.next_id);

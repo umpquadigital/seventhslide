@@ -160,7 +160,7 @@ std::optional<MadeToken> ApiTokenStore::make(std::string_view name,
     }
     MadeToken made;
     made.secret = std::string(k_secret_prefix) + crypto::to_base64url(crypto::random_bytes(32));
-    made.token.id = crypto::to_hex(crypto::random_bytes(k_id_bytes));
+    made.token.id = crypto::random_hex(k_id_bytes);
     made.token.name = std::string(util::trim_view(name));
     made.token.scopes = *given;
     made.token.made = std::move(now);

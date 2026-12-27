@@ -1,6 +1,5 @@
 #include "seventhslide/signage/send.hpp"
 
-#include "seventhslide/crypto/encoding.hpp"
 #include "seventhslide/crypto/random.hpp"
 #include "seventhslide/sync/envelope.hpp"
 #include "seventhslide/sync/sync_store.hpp"
@@ -133,7 +132,7 @@ std::string seal_send(const Send& send, const crypto::SigningKey& key)
 
 std::string new_send_uid()
 {
-    return crypto::to_hex(crypto::random_bytes(16));
+    return crypto::random_hex(16);
 }
 
 db::SignageSendRow send_row(const Send& send, const crypto::SigningKey& key, const Edition* edition)

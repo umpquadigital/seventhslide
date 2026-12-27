@@ -1,8 +1,8 @@
 #include <seventhslide/model/stack.hpp>
 
+#include "seventhslide/crypto/random.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/util/find.hpp"
-#include "seventhslide/util/random_id.hpp"
 #include "seventhslide/util/reorder.hpp"
 #include "seventhslide/util/strings.hpp"
 #include "seventhslide/util/unique_name.hpp"
@@ -28,7 +28,7 @@ std::string trim_name(std::string_view raw)
 
 std::string new_stack_id()
 {
-    return util::random_hex_id(1);
+    return crypto::random_hex(8);
 }
 
 /// ``icon`` when it is one of ``k_stack_icons``, otherwise the default.

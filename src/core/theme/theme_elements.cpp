@@ -1,5 +1,6 @@
 #include "seventhslide/theme/theme_elements.hpp"
 
+#include "seventhslide/crypto/random.hpp"
 #include "seventhslide/theme/body_fields.hpp"
 
 #include "seventhslide/json/read.hpp"
@@ -10,7 +11,6 @@
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/util/enum_names.hpp"
-#include "seventhslide/util/random_id.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -290,7 +290,7 @@ std::string ElementSet::mint_id()
     if (next_id == std::numeric_limits<int>::max()) {
         // Every number is spent: an "x" and random digits are no number, so
         // they neither match a counted id nor move the count.
-        return "tex" + util::random_hex_id(2);
+        return "tex" + crypto::random_hex(16);
     }
     return "te" + std::to_string(next_id++);
 }

@@ -1,6 +1,5 @@
 #include "seventhslide/signage/pairing.hpp"
 
-#include "seventhslide/crypto/encoding.hpp"
 #include "seventhslide/crypto/random.hpp"
 #include "seventhslide/crypto/sha256.hpp"
 #include "seventhslide/util/strings.hpp"
@@ -17,7 +16,7 @@ constexpr std::string_view k_code_prefix = "seventhslide-pair-code\n";
 
 std::string new_pairing_nonce()
 {
-    return crypto::to_hex(crypto::random_bytes(32));
+    return crypto::random_hex(32);
 }
 
 bool is_pairing_nonce(std::string_view nonce)

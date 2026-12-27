@@ -1,6 +1,5 @@
 #include <seventhslide/remote/remote_auth.hpp>
 
-#include <seventhslide/crypto/encoding.hpp>
 #include <seventhslide/crypto/random.hpp>
 #include <seventhslide/remote/remote_http_util.hpp>
 
@@ -61,7 +60,7 @@ bool Auth::check_pin(const QString& candidate) const
 
 QString Auth::mint_token(std::chrono::seconds ttl)
 {
-    const QString token = QString::fromStdString(crypto::to_hex(crypto::random_bytes(32)));
+    const QString token = QString::fromStdString(crypto::random_hex(32));
     if (tokens_.size() >= k_max_tokens) {
         tokens_.erase(std::min_element(tokens_.begin(), tokens_.end()));
     }

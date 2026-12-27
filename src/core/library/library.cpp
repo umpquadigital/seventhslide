@@ -1,10 +1,10 @@
 #include "seventhslide/library/library.hpp"
 
+#include "seventhslide/crypto/random.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/util/atomic_file.hpp"
 #include "seventhslide/util/file_copy.hpp"
 #include "seventhslide/util/find.hpp"
-#include "seventhslide/util/random_id.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -66,7 +66,7 @@ fs::path sync_root(const fs::path& root)
 
 fs::path staging_path(const fs::path& dir)
 {
-    return dir / (std::string(k_staging_prefix) + util::random_hex_id(2) + std::string(k_staging_suffix));
+    return dir / (std::string(k_staging_prefix) + crypto::random_hex(16) + std::string(k_staging_suffix));
 }
 
 bool is_staging_name(std::string_view name) noexcept

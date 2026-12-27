@@ -1,6 +1,6 @@
 #include "seventhslide/model/signage_program.hpp"
 
-#include "seventhslide/util/random_id.hpp"
+#include "seventhslide/crypto/random.hpp"
 #include "seventhslide/util/strings.hpp"
 
 namespace seventhslide::model {
@@ -32,7 +32,7 @@ bool is_program_output_id(std::string_view id) noexcept
 
 std::string new_program_output_id()
 {
-    return util::random_hex_id(2);
+    return crypto::random_hex(16);
 }
 
 } // namespace seventhslide::model

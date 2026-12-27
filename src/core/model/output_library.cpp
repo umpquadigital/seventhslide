@@ -1,10 +1,10 @@
 #include <seventhslide/model/output_library.hpp>
 
+#include <seventhslide/crypto/random.hpp>
 #include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/geom/canvas_presets.hpp>
 #include <seventhslide/util/find.hpp>
 #include <seventhslide/util/hash.hpp>
-#include <seventhslide/util/random_id.hpp>
 #include <seventhslide/util/reorder.hpp>
 #include <seventhslide/util/strings.hpp>
 #include <seventhslide/util/unique_name.hpp>
@@ -71,7 +71,7 @@ bool trim_outputs(std::vector<OutputConfig>& outputs)
 
 std::string new_output_id()
 {
-    return util::random_hex_id(1);
+    return crypto::random_hex(8);
 }
 
 bool ensure_output_ids(std::vector<OutputConfig>& outputs)
