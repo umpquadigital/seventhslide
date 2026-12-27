@@ -1852,6 +1852,7 @@ TEST_CASE("Audio service items keep playing their files through renames", "[app]
                                                QStringLiteral("Gathering"));
     REQUIRE(renamed.value(QStringLiteral("filename")).toString() == QStringLiteral("bed.wav"));
     REQUIRE(facade.library_show().session().service_items()[0].data.value("filename", "") == "bed.wav");
+    REQUIRE(facade.library_show().session().service_items()[0].title() == "bed.wav");
     // An item added now is titled by the new title.
     REQUIRE(add_audio(*facade.library_show().rundown(), QStringLiteral("bed.wav")));
     REQUIRE(facade.library_show().session().service_items().back().title() == "Gathering.wav");
