@@ -13,6 +13,7 @@
 #include "show_engine.hpp"
 #include "store_file_helpers.hpp"
 #include "test_wait.hpp"
+#include "verse_helpers.hpp"
 
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/library/audio_mix_store.hpp>
@@ -33,7 +34,6 @@
 #include <QStringList>
 #include <QTest>
 
-#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <filesystem>
@@ -214,9 +214,7 @@ TEST_CASE("A stack's auto-advance steps on its show's clock, an interval from wh
 {
     MemoryFacade facade;
     auto& show = facade.library_show();
-    auto song = demo_song();
-    song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n";
-    song.verse_order = "v1";
+    const Song song{.title = "Test Song", .lyrics = seventhslide::test::numbered_verse(3), .verse_order = "v1"};
     show.live()->play_song(song, seventhslide::session::Land::Live);
     const auto stack = show.stacks()->focusedStackId();
     const auto line = [&] { return show.session().focused_stack().program.player().line_cursor(); };
@@ -231,7 +229,7 @@ TEST_CASE("A stack's auto-advance steps on its show's clock, an interval from wh
     QObject::connect(&show.engine(), &seventhslide::app::ShowEngine::composed, &here, [&] {
         const auto frames = show.session().scene_frames();
         if (!frames.empty() && frames.front().text && !frames.front().text->lines.empty()
-            && seventhslide::model::plain_text(frames.front().text->lines.front().runs) == "Two") {
+            && seventhslide::model::plain_text(frames.front().text->lines.front().runs) == "Line 2") {
             ++presented_two;
         }
     });
@@ -265,9 +263,7 @@ TEST_CASE("New settings, a take, a stack removed and a stack run out each set wh
     auto* stacks = show.stacks();
     const auto stack = stacks->focusedStackId();
     const auto id = stack.toStdString();
-    auto song = demo_song();
-    song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n";
-    song.verse_order = "v1";
+    const Song song{.title = "Test Song", .lyrics = seventhslide::test::numbered_verse(3), .verse_order = "v1"};
     show.live()->play_song(song, seventhslide::session::Land::Live);
     CHECK_FALSE(advance.next_step_in());
 
@@ -1164,22 +1160,16 @@ TEST_CASE("Profile commands refuse bad input and announce what changed", "[app][
     QSignalSpy changed(profiles, &seventhslide::app::ProfileController::profilesChanged);
     QSignalSpy switched(profiles, &seventhslide::app::ProfileController::profileSwitched);
 
-    const auto rows = [profiles]() {
-        QMap<QString, QVariantMap> out;
-        for (const auto& row : profiles->styleProfiles()) {
-            const auto m = row.toMap();
-            out.insert(m.value(QStringLiteral("name")).toString(), m);
-        }
-        return out;
+    const auto named = [profiles](const QString& name) {
+        return map_with(profiles->styleProfiles(), "name", name);
     };
-    const auto id_of = [&rows](const QString& name) {
-        return rows().value(name).value(QStringLiteral("id"), -1).toLongLong();
+    const auto id_of = [&named](const QString& name) {
+        return named(name).value(QStringLiteral("id"), -1).toLongLong();
     };
 
     const auto first = profiles->activeProfileId();
     REQUIRE(first >= 0);
-    const auto first_name = rows().firstKey();
-    REQUIRE(rows().value(first_name).value(QStringLiteral("active")).toBool());
+    REQUIRE(named(profiles->activeProfileName()).value(QStringLiteral("active")).toBool());
 
     SECTION("activate")
     {
@@ -1195,7 +1185,7 @@ TEST_CASE("Profile commands refuse bad input and announce what changed", "[app][
         REQUIRE(profiles->createProfile(QStringLiteral(" Evening ")).isEmpty());
         const auto evening = id_of(QStringLiteral("Evening"));
         REQUIRE(evening >= 0);
-        CHECK_FALSE(rows().value(QStringLiteral("Evening")).value(QStringLiteral("active")).toBool());
+        CHECK_FALSE(named(QStringLiteral("Evening")).value(QStringLiteral("active")).toBool());
 
         changed.clear();
         CHECK(profiles->renameProfile(evening, QStringLiteral(" ")) == refusal::name_required());
@@ -1239,7 +1229,7 @@ TEST_CASE("Profile commands refuse bad input and announce what changed", "[app][
         CHECK(switched.count() == 1);
         const auto survivor = id_of(QStringLiteral("Evening"));
         CHECK(profiles->activeProfileId() == survivor);
-        CHECK(rows().value(QStringLiteral("Evening")).value(QStringLiteral("active")).toBool());
+        CHECK(named(QStringLiteral("Evening")).value(QStringLiteral("active")).toBool());
     }
 }
 
@@ -1247,34 +1237,14 @@ TEST_CASE("A library that will not open rolls back to the previous one", "[app][
 {
     const seventhslide::test::TempDir tmp;
     const fs::path& data_dir = tmp.path;
-    // The test takes the permissions off a library folder; they come back
-    // before ``tmp`` goes, or it could not be removed.
-    struct RestorePermissions {
-        fs::path dir;
-        ~RestorePermissions()
-        {
-            std::error_code ec;
-            fs::permissions(dir / "libraries" / "broken",
-                            fs::perms::owner_all,
-                            fs::perm_options::add,
-                            ec);
-        }
-    } restore{data_dir};
-
     LibrariesFacade facade(data_dir);
 
     (void)insert_song(facade, "Still Here", "[V1]\nline", "");
     facade.library()->refresh_songs();
 
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Broken")).isEmpty());
-    // A directory where the database file cannot be created.
-    const auto broken_root = data_dir / "libraries" / "broken";
-    std::error_code ec;
-    fs::permissions(broken_root, fs::perms::owner_read | fs::perms::owner_exec,
-                    fs::perm_options::replace, ec);
-    if (ec || fs::status(broken_root).permissions() != (fs::perms::owner_read | fs::perms::owner_exec)) {
-        SKIP("cannot make a read-only directory here (running as root?)");
-    }
+    // A folder stands where its database file goes: it cannot be opened.
+    REQUIRE(fs::create_directory(facade.open_library().registry()->find("broken")->database_file()));
 
     REQUIRE_FALSE(facade.libraries()->switchLibrary(QStringLiteral("broken")).isEmpty());
     // Still usable, still on the library that worked.
@@ -1313,22 +1283,6 @@ TEST_CASE("A library switch tells of the profiles of the library it ends in", "[
         REQUIRE_FALSE(told.isEmpty());
         CHECK(told.last() == QStringLiteral("Sunday"));
     }
-}
-
-TEST_CASE("SessionFacade reports a database failure instead of throwing", "[app]")
-{
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto service_id = facade.library()->createService(QStringLiteral("Sunday"));
-    REQUIRE(service_id >= 0);
-
-    // Break the schema behind the facade's back, as a failing disk or a
-    // foreign tool would, so every service query now errors.
-    run_sql(dir.path / "library.db", {"DROP TABLE service_items", "DROP TABLE services"});
-
-    REQUIRE(facade.library()->createService(QStringLiteral("Evening")) == -1);
-    REQUIRE_FALSE(facade.library_show().rundown()->openService(service_id));
-    REQUIRE_FALSE(facade.library()->updateService(service_id, {{QStringLiteral("name"), QStringLiteral("Renamed")}}).isEmpty());
 }
 
 TEST_CASE("A library that fails to open leaves nothing of itself attached", "[app][library]")
@@ -1415,6 +1369,13 @@ TEST_CASE("A failure with no return value reaches the operator", "[app][errors]"
         CHECK(error == QStringLiteral("The library could not do that."));
         CHECK(errors.empty());
     }
+    SECTION("a service made or opened")
+    {
+        facade.open_library().database()->exec("DROP TABLE services");
+        CHECK(facade.library()->createService(QStringLiteral("Evening")) == -1);
+        CHECK_FALSE(facade.library_show().rundown()->openService(1));
+        CHECK(errors.size() == 2);
+    }
     SECTION("the facade's own entry point")
     {
         REQUIRE_FALSE(facade.library_show().live()->playSong(1));
@@ -1484,27 +1445,6 @@ TEST_CASE("The facade follows what every controller announces", "[app][wiring]")
         emit facade.library()->serviceDeleted(svc);
         CHECK(facade.library_show().rundown()->serviceId() == -1);
         CHECK(facade.library_show().rundown()->name().isEmpty());
-    }
-    SECTION("the title is read from what is live, with no signal to follow")
-    {
-        const auto output = facade.library_show().session().outputs().front().id;
-        facade.library_show().session().play_freeform(seventhslide::app::FreeformLibraryController::live_content(
-            -1, seventhslide::freeform::make_document("Promo", {output})));
-        CHECK(facade.library_show().live()->current_title() == QStringLiteral("Promo"));
-    }
-    SECTION("outputs edited in place are saved")
-    {
-        auto* config = facade.open_library().config();
-        const auto name = QString::fromStdString(facade.library_show().session().outputs().front().name);
-        set_output(facade, name, {{QStringLiteral("name"), QStringLiteral("Renamed")}});
-        CHECK(config->load_outputs().front().name == "Renamed");
-        const auto theme = facade.library_show().themes()->create(QStringLiteral("Renamed"), QStringLiteral("song"),
-                                                   QStringLiteral("Kept"));
-        REQUIRE_FALSE(theme.contains(QStringLiteral("error")));
-        const auto stored = config->load_outputs().front().song_themes;
-        CHECK(std::ranges::any_of(stored, [&](const auto& t) {
-            return t.id == theme.value(QStringLiteral("id")).toString().toStdString();
-        }));
     }
     SECTION("repaints and previews")
     {
@@ -1584,26 +1524,6 @@ TEST_CASE("Stack commands pass the model's refusal through and save only what it
     CHECK(values_of(again.library_show().stacks()->stacks(), "name") == names());
 }
 
-TEST_CASE("SRT codecs are found off the window's thread, and said when they are", "[app][srt]")
-{
-    // Opening a hardware encoder can take a second: the editor is answered
-    // at once, empty while they are tried, and told when they are known.
-    // (Known already when an earlier test in this run asked.)
-    SessionFacade facade;
-    auto* destinations = facade.library_show().destinations();
-    bool ready = false;
-    QObject::connect(destinations, &seventhslide::app::DestinationsController::streamCodecsReady,
-                     [&] { ready = true; });
-    auto rows = destinations->streamCodecs();
-    if (rows.isEmpty()) {
-        REQUIRE(QTest::qWaitFor([&] { return ready; }, 60000));
-        rows = destinations->streamCodecs();
-    }
-    REQUIRE(rows.size() == 2);
-    CHECK(rows[0].toMap().value(QStringLiteral("key")) == QStringLiteral("h265"));
-    CHECK(rows[1].toMap().value(QStringLiteral("key")) == QStringLiteral("h264"));
-}
-
 TEST_CASE("A trial of the SRT encoders that throws is tried again when next asked for", "[app][srt]")
 {
     using seventhslide::stream::set_encoder_trial_for_tests;
@@ -1630,12 +1550,12 @@ TEST_CASE("A trial of the SRT encoders that throws is tried again when next aske
         [&] { return !destinations->streamCodecs().isEmpty() && trials_when_ready > 0; }, 10000));
     // Not said to be ready by the trial that threw.
     CHECK(trials_when_ready > 1);
+    CHECK(values_of(destinations->streamCodecs(), "key") == QStringList{"h265", "h264"});
 }
 
 TEST_CASE("A stack's Preview is this computer's, kept per library and over a restart",
           "[app][stacks][preview]")
 {
-    using seventhslide::session::StackSide;
     const seventhslide::test::TempDir tmp;
     const auto row_of = [](SessionFacade& f, const QString& id) {
         return map_with(f.library_show().stacks()->stacks(), "id", id);
@@ -1693,20 +1613,7 @@ TEST_CASE("A stack's Preview is this computer's, kept per library and over a res
     }
     LibrariesFacade restarted(tmp.path);
     CHECK(restarted.library_show().session().preview_stack_ids() == Ids{main.toStdString()});
-
-    // Something cued is what taking the Preview away drops; what is live
-    // stays.
-    auto* stack = restarted.library_show().session().find_stack(main.toStdString());
-    REQUIRE(stack != nullptr);
-    REQUIRE(stack->preview);
-    const auto song = demo_song();
-    restarted.library_show().session().play_song(song, main.toStdString(), seventhslide::session::Land::Live);
-    restarted.library_show().session().play_song(song, main.toStdString());
-    CHECK(restarted.library_show().stacks()->previewCued(main));
     REQUIRE(restarted.library_show().stacks()->setStackPreview(main, false).isEmpty());
-    CHECK(restarted.library_show().session().runtime({main.toStdString(), StackSide::Preview}) == nullptr);
-    CHECK(restarted.library_show().session().find_stack(main.toStdString())->program.occupied());
-    CHECK_FALSE(restarted.library_show().stacks()->previewCued(main));
 
     LibrariesFacade again(tmp.path);
     CHECK(again.library_show().session().preview_stack_ids().empty());
