@@ -108,22 +108,20 @@ bool pack_yuv422(const QImage& image, Yuv422Order order, YuvMatrix matrix, std::
     return true;
 }
 
-bool encode_yuyv_into(const QImage& image, QByteArray& out)
+void encode_yuyv_into(const QImage& image, QByteArray& out)
 {
     const qsizetype stride = qsizetype(even_dim(image.width())) * 2;
     out.resize(stride * qsizetype(image.height()));
     if (!pack_yuv422(image, Yuv422Order::Yuyv, YuvMatrix::Bt601,
                      reinterpret_cast<std::uint8_t*>(out.data()), stride)) {
         out.clear();
-        return false;
     }
-    return true;
 }
 
 QByteArray encode_yuyv(const QImage& image)
 {
     QByteArray out;
-    (void)encode_yuyv_into(image, out);
+    encode_yuyv_into(image, out);
     return out;
 }
 

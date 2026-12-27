@@ -216,9 +216,9 @@ TEST_CASE("The rundown's revision moves when another service opens, or its items
     session.replace_service_items({hymn, notice});
     CHECK(moved());
     // A row's data patched to what it holds, then to something else.
-    REQUIRE(session.patch_service_item_data(2, notice.data));
+    session.patch_service_item_data(2, notice.data);
     CHECK_FALSE(moved());
-    REQUIRE(session.patch_service_item_data(2, json{{"title", "Notices"}}));
+    session.patch_service_item_data(2, json{{"title", "Notices"}});
     CHECK(moved());
 
     // Another service with the same items, then none.

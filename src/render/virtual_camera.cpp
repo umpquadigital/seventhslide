@@ -305,7 +305,7 @@ void VirtualCameraSink::writer_loop()
             return;
         }
         if (!next.image.isNull()) {
-            (void)encode_yuyv_into(next.image, yuyv_);
+            encode_yuyv_into(next.image, yuyv_);
             next.image = QImage();  // the presenter's buffer, given back at once
         }
 #if defined(__linux__)

@@ -198,7 +198,7 @@ public:
     /// SectionPlay plays them.
     [[nodiscard]] std::vector<std::int64_t> take_sections_asked();
     /// Patch a rundown row's snapshot blob without clearing live stacks.
-    bool patch_service_item_data(std::int64_t item_id, nlohmann::json data);
+    void patch_service_item_data(std::int64_t item_id, nlohmann::json data);
     /// The open service has another id now: a sync took it out and brought it
     /// back. Its rows, theirs changed too, come by ``replace_service_items``.
     void set_service_id(std::int64_t service_id) noexcept { service_id_ = service_id; }

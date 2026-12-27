@@ -2061,7 +2061,7 @@ TEST_CASE("bench: sink picture conversion", "[.bench]")
         }
         QByteArray out;
         report(("YUYV, encode_yuyv_into, opaque" + at).c_str(), ms_per_call(20, [&] {
-                   REQUIRE(render::encode_yuyv_into(opaque, out));
+                   render::encode_yuyv_into(opaque, out);
                }));
     }
 }
