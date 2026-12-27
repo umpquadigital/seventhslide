@@ -1851,6 +1851,16 @@ TEST_CASE("The service toolbar edits, deletes and adds a divider, then Live", "[
     INFO(icons.join(QLatin1Char(',')).toStdString());
     // clock and exit are hidden outside a schedule.
     CHECK(icons == QStringList{"pen", "trash", "clock", "exit", "divider", "broadcast"});
+
+    QQuickItem* remove = need(visible_named(toolbar, "serviceDeleteButton"));
+    CHECK_FALSE(remove->isEnabled());
+    const QStringList before = rundown_titles(facade);
+    QQuickItem* rows = list_view_of(ui.find_component("ServicePanel"),
+                                    facade.library_show().rundown()->items());
+    click(ui.window(), centre_of(row_of(rows, 1)));
+    CHECK(remove->isEnabled());
+    click(ui.window(), centre_of(remove));
+    CHECK(rundown_titles(facade) == before.mid(0, 1) + before.mid(2));
 }
 
 TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab closes",
