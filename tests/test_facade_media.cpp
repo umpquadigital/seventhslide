@@ -199,7 +199,6 @@ TEST_CASE("SessionFacade audio library: browse rename move delete", "[app][media
 
     // The file dialog's filter comes from the same extension list.
     REQUIRE(media.mediaFilePatterns(kind).split(QLatin1Char(' ')).contains(QStringLiteral("*.mp3")));
-    REQUIRE(media.mediaFilePatterns(static_cast<MediaKindQml::Kind>(7)).isEmpty());
 }
 
 // Files and folders deleted together go in one step.

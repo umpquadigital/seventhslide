@@ -152,22 +152,19 @@ qint64 ConvertController::probeMedia(MediaKindQml::Kind kind, const QString& fil
     tools_.ensure_refreshed();
     read_encoders();
     const auto ffprobe = tools_.location(platform::k_tool_ffprobe);
-    if (!mk) {
-        return refuse_probe(refusal::unknown_media_kind());
-    }
     if (library_.media_root().empty()) {
         return refuse_probe(refusal::no_library());
     }
     if (!ffprobe) {
         return refuse_probe(no_tools());
     }
-    const auto source = source_path(*mk, filename.toStdString());
+    const auto source = source_path(mk, filename.toStdString());
     ToolJobSpec spec;
     spec.tool = std::string(platform::k_tool_ffprobe);
     spec.program = *ffprobe;
     spec.args = media::ffprobe_args(source);
     spec.capture_stdout = true;
-    const bool video = *mk == db::MediaKind::Video;
+    const bool video = mk == db::MediaKind::Video;
     tools_.jobs().start(std::move(spec), this, [this, id, source, video](const ToolJob& job) {
         if (job.state != ToolJobState::Done) {
             emit probeFinished(id, probe_error(job.state == ToolJobState::Cancelled
@@ -230,10 +227,7 @@ qint64 ConvertController::convertMedia(MediaKindQml::Kind kind,
                                        const QString& name)
 {
     const auto mk = MediaKindQml::to_db(kind);
-    if (!mk) {
-        return refuse(refusal::unknown_media_kind());
-    }
-    const auto parsed = media::convert_choice_from_json(db::media_item_type(*mk), to_json(choice));
+    const auto parsed = media::convert_choice_from_json(db::media_item_type(mk), to_json(choice));
     if (!parsed) {
         return refuse(tr("That conversion is not one SeventhSlide offers."));
     }
@@ -250,8 +244,8 @@ qint64 ConvertController::convertMedia(MediaKindQml::Kind kind,
     }
     // Only a sound format makes a file of another kind than its source.
     const db::MediaKind out_kind =
-        std::holds_alternative<media::AudioConvert>(*parsed) ? db::MediaKind::Audio : *mk;
-    if (replaceOriginal && out_kind != *mk) {
+        std::holds_alternative<media::AudioConvert>(*parsed) ? db::MediaKind::Audio : mk;
+    if (replaceOriginal && out_kind != mk) {
         return refuse(tr("Only a file of the same kind can replace the original."));
     }
     // A name is for one file; several are each titled by what changed.
@@ -270,11 +264,11 @@ qint64 ConvertController::convertMedia(MediaKindQml::Kind kind,
         auto conversion = std::make_unique<Conversion>();
         conversion->id = ++last_conversion_id_;
         conversion->request_id = request.id;
-        conversion->kind = *mk;
+        conversion->kind = mk;
         conversion->out_kind = out_kind;
         conversion->name = title;
         conversion->filename = util::leaf_filename(source.toStdString());
-        conversion->source_title = media_.title_of(*mk, conversion->filename);
+        conversion->source_title = media_.title_of(mk, conversion->filename);
         conversion->choice = *parsed;
         conversion->folder_id = optional_id(folderId);
         conversion->replace = replaceOriginal;

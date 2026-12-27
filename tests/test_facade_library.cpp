@@ -135,8 +135,6 @@ QString song_pick(const QVariantMap& theme_map, const char* output, const char* 
 
 }  // namespace
 
-namespace MediaKindQml = seventhslide::app::MediaKindQml;
-
 using seventhslide::db::MediaKind;
 using seventhslide::app::refusal;
 
@@ -1291,14 +1289,6 @@ TEST_CASE("An entry point says what is missing, not that the database is", "[app
     CHECK(facade.bibles()->renameBible(-1, QStringLiteral("KJV")) == refusal::bible_gone());
     CHECK(library->updateService(-1, {{QStringLiteral("name"), QStringLiteral("Easter")}}) == refusal::service_gone());
     CHECK(facade.library_show().rundown()->updateSongItem(-1, {}, {}, {}, {}) == refusal::service_item_gone());
-
-    // A kind outside the enum (a bare number from QML) has no library, and
-    // is named as such where a call takes one.
-    const auto bogus = static_cast<MediaKindQml::Kind>(99);
-    CHECK(facade.media()->library(bogus) == nullptr);
-    CHECK(facade.media()->renameMediaFile(bogus, QStringLiteral("a.png"), QStringLiteral("b"))
-              .value(QStringLiteral("error"))
-          == refusal::unknown_media_kind());
 }
 
 namespace {

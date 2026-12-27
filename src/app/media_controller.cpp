@@ -186,8 +186,7 @@ MediaController::MediaController(OpenLibrary& library, QObject* parent)
 
 MediaLibrary* MediaController::library(MediaKindQml::Kind kind)
 {
-    const auto mk = MediaKindQml::to_db(kind);
-    return mk ? &library_for(*mk) : nullptr;
+    return &library_for(MediaKindQml::to_db(kind));
 }
 
 MediaBrowserModel* MediaController::browser(db::MediaKind kind) noexcept
@@ -572,9 +571,6 @@ QVariantMap MediaController::renameMediaFile(MediaKindQml::Kind kind,
                                              const QString& new_stem)
 try {
     const auto mk = MediaKindQml::to_db(kind);
-    if (!mk) {
-        return {{QStringLiteral("error"), refusal::unknown_media_kind()}};
-    }
     if (!media_repo_) {
         return {{QStringLiteral("error"), refusal::no_library()}};
     }
@@ -583,7 +579,7 @@ try {
         return {{QStringLiteral("error"), refusal::media_file_gone()}};
     }
 
-    const auto file = media_repo_->get_file(*mk, old_fn);
+    const auto file = media_repo_->get_file(mk, old_fn);
     if (!file) {
         return {{QStringLiteral("error"), refusal::media_file_gone()}};
     }
@@ -592,8 +588,8 @@ try {
     if (!title) {
         return {{QStringLiteral("error"), refusal::name_required()}};
     }
-    media_repo_->set_display_name(*mk, old_fn, *title);
-    refresh_listing(*mk, Reread::Files);
+    media_repo_->set_display_name(mk, old_fn, *title);
+    refresh_listing(mk, Reread::Files);
     return {{QStringLiteral("filename"), QString::fromStdString(old_fn)}};
 } catch (const std::exception& ex) {
     return {{QStringLiteral("error"), app::report_entry_error(__func__, ex)}};
@@ -631,11 +627,10 @@ try {
 QString MediaController::mediaFileUrl(MediaKindQml::Kind kind, const QString& filename,
                                       int /*revision*/) const
 {
-    const auto mk = MediaKindQml::to_db(kind);
-    if (!mk || library_.media_root().empty()) {
+    if (library_.media_root().empty()) {
         return {};
     }
-    const auto place = place_of(*mk, filename.toStdString());
+    const auto place = place_of(MediaKindQml::to_db(kind), filename.toStdString());
     std::error_code ec;
     if (!place || !std::filesystem::is_regular_file(place->path, ec)) {
         return {};
@@ -647,11 +642,11 @@ QString MediaController::mediaThumbUrl(MediaKindQml::Kind kind, const QString& f
                                        int /*revision*/)
 {
     const auto mk = MediaKindQml::to_db(kind);
-    if (!mk || !has_thumbs(*mk) || library_.media_root().empty()) {
+    if (!has_thumbs(mk) || library_.media_root().empty()) {
         return {};
     }
     const auto ref = filename.toStdString();
-    const auto place = place_of(*mk, ref);
+    const auto place = place_of(mk, ref);
     // A missing file gets no URL, so its row shows the glyph. One stat per
     // row: whether the file stays inside the media folder is the provider's
     // check, made when a thumbnail is actually loaded.
@@ -661,23 +656,23 @@ QString MediaController::mediaThumbUrl(MediaKindQml::Kind kind, const QString& f
     }
     // An image is read on demand; a video's frame only once the warming pool
     // has made it (and the listing is rebuilt then).
-    if (*mk == db::MediaKind::Video && !video_thumbs_made(library_.media_root(), place->leaf)) {
+    if (mk == db::MediaKind::Video && !video_thumbs_made(library_.media_root(), place->leaf)) {
         // A Freeform's own video has its frame made the first time it is shown:
         // no listing warms it. The URL follows once it is there.
         if (place->own && warmer_.queue_first(place->leaf)) {
-            warmer_.warm(*mk, {place->leaf}, place->own->owner);
+            warmer_.warm(mk, {place->leaf}, place->own->owner);
         }
         return {};
     }
     // A Freeform's own file goes by its URL, which says whose it is.
-    return thumb_url(*mk, place->own ? ref : place->leaf);
+    return thumb_url(mk, place->own ? ref : place->leaf);
 }
 
 QString MediaController::arrivingDeleteNote(MediaKindQml::Kind kind, const QStringList& filenames,
                                             const QVariantList& folder_ids) const
 try {
     const auto mk = MediaKindQml::to_db(kind);
-    if (!mk || library_.arrivals().empty()) {
+    if (library_.arrivals().empty()) {
         return {};
     }
     std::set<std::string> names;
@@ -686,12 +681,12 @@ try {
     }
     if (media_repo_) {
         for (const auto& id : folder_ids) {
-            for (auto& fn : media_repo_->list_folder_tree_filenames(*mk, id.toLongLong())) {
+            for (auto& fn : media_repo_->list_folder_tree_filenames(mk, id.toLongLong())) {
                 names.insert(std::move(fn));
             }
         }
     }
-    const auto subdir = std::string(db::media_subdir(*mk)) + "/";
+    const auto subdir = std::string(db::media_subdir(mk)) + "/";
     const auto coming = std::ranges::count_if(names, [&](const std::string& fn) {
         return !fn.empty() && library_.arrivals().on_its_way(subdir + fn);
     });
@@ -717,22 +712,17 @@ try {
 QVariantMap MediaController::arrival(MediaKindQml::Kind kind, const QString& filename,
                                      int /*revision*/) const
 {
-    const auto mk = MediaKindQml::to_db(kind);
-    if (!mk || library_.arrivals().empty()) {
+    if (library_.arrivals().empty()) {
         return {};
     }
-    const auto place = place_of(*mk, filename.toStdString());
+    const auto place = place_of(MediaKindQml::to_db(kind), filename.toStdString());
     return place ? library_.arrivals().at(place->sync_path) : QVariantMap{};
 }
 
 QString MediaController::mediaFilePatterns(MediaKindQml::Kind kind) const
 {
-    const auto mk = MediaKindQml::to_db(kind);
-    if (!mk) {
-        return {};
-    }
     QStringList patterns;
-    for (const auto ext : db::media_extensions(*mk)) {
+    for (const auto ext : db::media_extensions(MediaKindQml::to_db(kind))) {
         patterns.push_back(QStringLiteral("*") + QString::fromUtf8(ext));
     }
     return patterns.join(QLatin1Char(' '));
@@ -740,10 +730,6 @@ QString MediaController::mediaFilePatterns(MediaKindQml::Kind kind) const
 
 QString MediaController::mediaFileDisplayName(MediaKindQml::Kind kind, const QString& filename)
 try {
-    const auto mk = MediaKindQml::to_db(kind);
-    if (!mk) {
-        return {};
-    }
     if (const auto own = freeform::own_media_of(filename.toStdString())) {
         // Not the library's: called what it was brought in as.
         return QString::fromStdString(freeform::own_media_title(own->name));
@@ -752,7 +738,7 @@ try {
     if (fn.empty()) {
         return {};
     }
-    return QString::fromStdString(title_of(*mk, fn));
+    return QString::fromStdString(title_of(MediaKindQml::to_db(kind), fn));
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return filename;
@@ -768,11 +754,7 @@ qint64 MediaController::importMedia(MediaKindQml::Kind kind,
                                     const QStringList& local_paths,
                                     qint64 folder_id)
 {
-    const auto mk = MediaKindQml::to_db(kind);
-    if (!mk) {
-        return importer_.refuse(refusal::unknown_media_kind());
-    }
-    return import_files(*mk, local_paths, folder_id);
+    return import_files(MediaKindQml::to_db(kind), local_paths, folder_id);
 }
 
 qint64 MediaController::import_files(db::MediaKind kind, const QStringList& local_paths,
