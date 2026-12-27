@@ -259,22 +259,17 @@ Rectangle {
     /// Some stack has a tab a row could be dropped on.
     readonly property bool stackTabsShown: root.show.stacks.occupied.length > 0
 
-    /// Whether a Library drag of ``payload`` can land somewhere: the open
-    /// rundown, or a stack's tab when it is one item a stack can take.
-    function libAddDroppable(payload) {
+    /// Begin a Library drag of ``payload``, unless it can land nowhere: not
+    /// in an open rundown, nor on a stack's tab. ``toService``: it is headed
+    /// for the service, so a collapsed panel opens for it; false for one that
+    /// begins over a stack's tab.
+    function beginLibAddDrag(payload, label, grabX, grabY, toService = true) {
         if (!payload)
             return false
-        return root.serviceOpen || (root.stackTabsShown && root.stackSendable(payload))
-    }
-
-    /// Begin a Library drag of ``payload``. ``toService`` (the default): it
-    /// is headed for the service, so a collapsed panel opens for it; false
-    /// for one that begins over a stack's tab (requestServiceDrop later).
-    function beginLibAddDrag(payload, label, grabX, grabY, toService) {
-        if (!root.libAddDroppable(payload))
+        if (!root.serviceOpen && !(root.stackTabsShown && root.stackSendable(payload)))
             return false
         root.libAddServiceAsked = false
-        if (toService === undefined || toService)
+        if (toService)
             root.requestServiceDrop()
         root.stackDropId = ""
         root.libAddDragActive = true
@@ -295,7 +290,7 @@ Rectangle {
     /// drag. Used so media tabs can arm the drop only when the pointer is
     /// actually over the service list (never while the panel is hidden).
     function serviceDropIndexAt(mapItem, mx, my) {
-        if (!mapItem || !itemList.visible)
+        if (!root.serviceOpen || !itemList.visible)
             return -1
         const p = mapItem.mapToItem(itemList, mx, my)
         if (p.x < -4 || p.y < -4 || p.x > itemList.width + 4 || p.y > itemList.height + 4)
@@ -313,12 +308,6 @@ Rectangle {
             return
         root.libAddServiceAsked = true
         root.dropIncoming()
-    }
-
-    function libAddInsertAt(mapItem, mx, my) {
-        if (!root.libAddDragActive || !root.serviceOpen)
-            return -1
-        return root.serviceDropIndexAt(mapItem, mx, my)
     }
 
     /// The stack whose tab is under ``mx``, ``my`` of ``mapItem``; "" for none.
@@ -345,7 +334,7 @@ Rectangle {
     }
 
     function updateLibAddDragFrom(mapItem, mx, my) {
-        if (!root.libAddDragActive || !mapItem)
+        if (!root.libAddDragActive)
             return
         const gp = mapItem.mapToItem(dragGhost.parent, mx, my)
         dragGhost.x = gp.x - root.libAddGrabX
@@ -356,7 +345,7 @@ Rectangle {
             itemList.reorder.insertBefore = -1
             return
         }
-        const at = root.libAddInsertAt(mapItem, mx, my)
+        const at = root.serviceDropIndexAt(mapItem, mx, my)
         itemList.reorder.insertBefore = at
         if (at >= 0) {
             const viewY = mapItem.mapToItem(itemList, mx, my).y
@@ -420,14 +409,6 @@ Rectangle {
         return root.stackSend(payload) !== null
     }
 
-    /// Add what ``payload`` names to the open service as one change, in order
-    /// from ``atIndex`` (-1: the end). False when nothing was added.
-    function applyLibAddPayload(payload, atIndex) {
-        if (!root.serviceOpen || !payload)
-            return false
-        return root.show.rundown.addPayload(payload, atIndex)
-    }
-
     /// Returns true when the drop landed on a stack's tab or the service list
     /// and was applied. ``live``: Shift was held at the drop.
     function finishLibAddDragFrom(mapItem, mx, my, live) {
@@ -437,15 +418,13 @@ Rectangle {
         const stackId = root.stackDropFor(payload, mapItem, mx, my)
         // Where the line shows, whatever row is under the pointer by now;
         // under the pointer while there is no line.
-        const under = stackId.length ? -1 : root.libAddInsertAt(mapItem, mx, my)
+        const under = stackId.length ? -1 : root.serviceDropIndexAt(mapItem, mx, my)
         const line = itemList.reorder.insertBefore
         const at = under >= 0 && line >= 0 ? line : under
         root.cancelLibAddDrag()
         if (stackId.length)
             return root.stackSend(payload)(!!live, stackId)
-        if (at < 0)
-            return false
-        return root.applyLibAddPayload(payload, at)
+        return at >= 0 && root.show.rundown.addPayload(payload, at)
     }
 
     /// The stack whose tab the dragged row of item ``itemId`` is over at

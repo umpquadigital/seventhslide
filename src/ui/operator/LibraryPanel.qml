@@ -14,7 +14,7 @@ Item {
     required property SessionFacade session
     /// The show its items play on and are added to the rundown of.
     required property ShowConsole show
-    /// The Service panel, which takes what is dragged or added from here.
+    /// The Service panel, which takes what is dragged from here.
     required property ServicePanel serviceHost
 
     signal requestSaveAsFreeform(int songId, string name)
