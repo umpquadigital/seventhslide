@@ -58,12 +58,8 @@ void ToolsController::ensure_refreshed()
 
 std::optional<std::filesystem::path> ToolsController::location(std::string_view name) const
 {
-    for (const Tool& tool : tools_) {
-        if (tool.name == name) {
-            return tool.location;
-        }
-    }
-    return std::nullopt;
+    const Tool* tool = util::find_by(tools_, name, &Tool::name);
+    return tool != nullptr ? tool->location : std::nullopt;
 }
 
 QVariantList ToolsController::tools() const
