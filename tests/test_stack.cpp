@@ -274,15 +274,15 @@ TEST_CASE("a rejected stack reorder leaves the list untouched", "[model][stacks]
 
     SECTION("an unknown id after a known one")
     {
-        REQUIRE(reorder_stacks(stacks, {lobby.id, "nope", main_id}) == "Unknown stack");
+        REQUIRE(reorder_stacks(stacks, {lobby.id, "nope", main_id}) == "The stacks have changed. Try again.");
     }
     SECTION("a repeated id")
     {
-        REQUIRE(reorder_stacks(stacks, {lobby.id, lobby.id, main_id}) == "Duplicate stack id");
+        REQUIRE(reorder_stacks(stacks, {lobby.id, lobby.id, main_id}) == "The stacks have changed. Try again.");
     }
     SECTION("too few ids")
     {
-        REQUIRE(reorder_stacks(stacks, {lower.id, main_id}) == "Id list must include every stack");
+        REQUIRE(reorder_stacks(stacks, {lower.id, main_id}) == "The stacks have changed. Try again.");
     }
 
     REQUIRE(stacks == before);
