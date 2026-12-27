@@ -103,7 +103,7 @@ LibraryTab {
     }
 
     function deleteText() {
-        const n = Math.max(1, tab.selectedSongIds.length)
+        const n = tab.selectedSongIds.length
         if (n > 1)
             return qsTr("Permanently delete %n songs from the library?", "", n)
         return qsTr("Permanently delete this song from the library?")
@@ -267,7 +267,7 @@ LibraryTab {
             tab.songImportRequests.add(tab.session.library.importSongs(paths))
     }
 
-    readonly property Connections _songImports: Connections {
+    Connections {
         target: tab.session.library
         function onSongsImported(requestId, result) {
             if (!tab.songImportRequests.delete(requestId))

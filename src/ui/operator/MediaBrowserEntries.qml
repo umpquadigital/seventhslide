@@ -52,12 +52,9 @@ LibraryTab {
     readonly property var selectedFolderIds: root.keysOfKind("folder").map(Number)
     readonly property var selectedItemIds: root.keysOfKind("item").map(Number)
     // The last picked of each kind.
-    readonly property string selectedFilename:
-        root.selectedFilenames.length ? root.selectedFilenames[root.selectedFilenames.length - 1] : ""
-    readonly property var selectedFolderId:
-        root.selectedFolderIds.length ? root.selectedFolderIds[root.selectedFolderIds.length - 1] : -1
-    readonly property var selectedItemId:
-        root.selectedItemIds.length ? root.selectedItemIds[root.selectedItemIds.length - 1] : -1
+    readonly property string selectedFilename: root.selectedFilenames[root.selectedFilenames.length - 1] ?? ""
+    readonly property var selectedFolderId: root.selectedFolderIds[root.selectedFolderIds.length - 1] ?? -1
+    readonly property var selectedItemId: root.selectedItemIds[root.selectedItemIds.length - 1] ?? -1
     /// Visual-only selection for the ".." parent row (double-click still goes up).
     /// Exclusive with entries.
     property bool selectedParent: false
@@ -104,12 +101,12 @@ LibraryTab {
     /// (the parent row, a missing id or filename).
     function entryKey(kind, entryId, filename) {
         if (kind === "folder")
-            return (entryId !== undefined && entryId >= 0) ? "folder:" + Number(entryId) : null
+            return entryId >= 0 ? "folder:" + entryId : null
         if (kind !== "file")
             return null
         if (root.isItemLibrary)
-            return (entryId !== undefined && entryId >= 0) ? "item:" + Number(entryId) : null
-        return (filename && filename.length) ? "file:" + filename : null
+            return entryId >= 0 ? "item:" + entryId : null
+        return filename ? "file:" + filename : null
     }
 
     /// The selected keys of ``kind`` ("folder", "file", "item"), without the prefix.
@@ -225,7 +222,7 @@ LibraryTab {
     /// (``MediaController::arrival``); empty for what is, and for the item
     /// libraries.
     function arrivalOf(filename) {
-        if (root.isItemLibrary || !filename || !filename.length)
+        if (root.isItemLibrary || !filename)
             return ({})
         return root.session.media.arrival(root.kind, filename, root.session.media.arrivalsRevision)
     }
