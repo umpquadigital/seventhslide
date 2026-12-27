@@ -499,7 +499,7 @@ void MediaController::forget_file_status()
     }
 }
 
-FolderLibrary::FileRows MediaController::media_file_rows(db::MediaKind kind)
+std::vector<MediaBrowserEntry> MediaController::media_file_rows(db::MediaKind kind)
 {
     const auto& browser = library_for(kind).folder_browser();
     // Sound has no thumbnails; its tiles show a glyph.
@@ -535,12 +535,9 @@ FolderLibrary::FileRows MediaController::media_file_rows(db::MediaKind kind)
         }
         entries.push_back(std::move(e));
     }
-    return {.rows = std::move(entries),
-            .then = [this, kind, unknown = std::move(probe),
-                     warm = std::move(warm_filenames)]() mutable {
-                probe_files(kind, std::move(unknown));
-                warmer_.warm(kind, std::move(warm));
-            }};
+    probe_files(kind, std::move(probe));
+    warmer_.warm(kind, std::move(warm_filenames));
+    return entries;
 }
 
 void MediaController::video_thumbs_made_for(const std::vector<std::string>& filenames)

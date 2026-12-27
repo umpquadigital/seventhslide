@@ -17,7 +17,7 @@ MediaLibrary::MediaLibrary(MediaController& media, db::MediaKind kind, QObject* 
 {
 }
 
-FolderLibrary::FileRows MediaLibrary::file_rows(const db::SearchQuery& /*query*/)
+std::vector<MediaBrowserEntry> MediaLibrary::file_rows(const db::SearchQuery& /*query*/)
 {
     return media_.media_file_rows(kind_);
 }

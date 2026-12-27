@@ -356,7 +356,7 @@ try {
     return -1;
 }
 
-FolderLibrary::FileRows FreeformLibraryController::file_rows(const db::SearchQuery& query)
+std::vector<MediaBrowserEntry> FreeformLibraryController::file_rows(const db::SearchQuery& query)
 {
     ++browser_builds_;
     std::vector<MediaBrowserEntry> entries;
@@ -376,7 +376,7 @@ FolderLibrary::FileRows FreeformLibraryController::file_rows(const db::SearchQue
                           .toStdString();
         entries.push_back(std::move(e));
     }
-    return {.rows = std::move(entries), .then = {}};
+    return entries;
 }
 
 std::string FreeformLibraryController::thumbs_revision() const

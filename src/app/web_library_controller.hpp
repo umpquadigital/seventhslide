@@ -80,9 +80,8 @@ public:
 
 protected:
     // --- FolderLibrary: pages keyed by id ---
-    /// The folder's pages, found by name or address; then the thumbnails of
-    /// those without one are asked for.
-    [[nodiscard]] FileRows file_rows(const db::SearchQuery& query) override;
+    /// The folder's pages, found by name or address.
+    [[nodiscard]] std::vector<MediaBrowserEntry> file_rows(const db::SearchQuery& query) override;
     QString delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders) override;
     QString move_items(const QVariantList& items, std::optional<std::int64_t> folder) override;
     bool reorder_items(std::optional<std::int64_t> folder,

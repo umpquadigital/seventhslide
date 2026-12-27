@@ -129,7 +129,7 @@ signals:
 protected:
     // --- FolderLibrary: items keyed by id ---
     /// The folder's items found by name, each with its thumbnail's URL.
-    [[nodiscard]] FileRows file_rows(const db::SearchQuery& query) override;
+    [[nodiscard]] std::vector<MediaBrowserEntry> file_rows(const db::SearchQuery& query) override;
     /// Items and folders with the items in them, their thumbnails and their
     /// own files.
     QString delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders) override;
