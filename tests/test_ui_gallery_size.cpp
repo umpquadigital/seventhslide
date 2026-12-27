@@ -167,6 +167,9 @@ TEST_CASE("The operator window's layout is kept under names that stay", "[app][l
     CHECK(settings.value(hidden).toStringList() == QStringList{"browser"});
     CHECK(settings.value(shown).toInt() == 5);
     CHECK(settings.value(columns_kept).toInt() == 2);
+    // 0 is not a number of tabs to show: the default is used.
+    settings.setValue(shown, 0);
+    CHECK(OperatorLayout().tabsShown() == 6);
     for (const auto& name : {tab, order, hidden, shown, columns_kept}) {
         settings.remove(name);
     }
