@@ -86,9 +86,6 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
 
-      # The linux-ci test preset: the build folder, the offscreen platform,
-      # the output of a test that fails, how many run at once and for how
-      # long.
       - name: Test
         run: ctest --preset linux-ci
 
@@ -185,12 +182,6 @@ jobs:
           run-clang-tidy-20 -p build -quiet
           -header-filter="^$PWD/(src|tests)/" "^$PWD/(src|tests)/"
 
-  # Qt WebEngine's renderer, which the jobs above build without: its Qt
-  # modules are large, so only this job installs them. It builds the app and
-  # the app's tests with it, warnings as errors as in build-and-test, runs
-  # clang-tidy over what only this build compiles, and runs the hidden
-  # [webengine] tests (docs/BUILDING.md), which draw real pages. Configure fails if
-  # Qt WebEngine is not found, so the job cannot pass having tested nothing.
   webengine:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -213,10 +204,8 @@ jobs:
       - name: Build
         run: cmake --build build --parallel --target seventhslide_tests_app
 
-      # The clang-tidy job's checks, over the files whose Qt WebEngine code
-      # only this build compiles: the renderer, and the branches for it in
-      # main.cpp and the tests. The build made their compile commands and
-      # moc files.
+      # The clang-tidy job's checks, over Qt WebEngine code, which only this
+      # build compiles.
       - name: Install clang-tidy
         run: sudo apt-get install -y clang-tidy-20
 
