@@ -124,10 +124,4 @@ private:
 void paint_with_effects(QPainter& painter, const canvas::Effects& effects, const QRectF& bounds,
                         const std::function<void(QPainter&)>& body, EffectsCache* kept = nullptr);
 
-/// ``body`` (words) over its text shadow, when ``shadow`` is on. ``kept`` as
-/// for ``paint_with_effects``.
-void paint_with_text_shadow(QPainter& painter, const canvas::Shadow& shadow, const QRectF& bounds,
-                            const std::function<void(QPainter&)>& body,
-                            EffectsCache* kept = nullptr);
-
 }  // namespace seventhslide::render

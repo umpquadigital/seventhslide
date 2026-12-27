@@ -382,10 +382,4 @@ void paint_with_effects(QPainter& painter, const canvas::Effects& effects, const
     blit(painter, *layer, layer->image);
 }
 
-void paint_with_text_shadow(QPainter& painter, const canvas::Shadow& shadow, const QRectF& bounds,
-                            const std::function<void(QPainter&)>& body, EffectsCache* kept)
-{
-    paint_with_effects(painter, {.shadow = shadow}, bounds, body, kept);
-}
-
 }  // namespace seventhslide::render

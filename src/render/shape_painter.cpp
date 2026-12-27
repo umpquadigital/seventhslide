@@ -45,7 +45,7 @@ namespace {
 
 QPen line_pen(const canvas::Line& line, double scale)
 {
-    QPen pen(css_color(line.color));
+    QPen pen(css_color_or(line.color, Qt::transparent));
     pen.setWidthF(line.width * scale);
     pen.setJoinStyle(Qt::MiterJoin);
     // A mitre on a star's inner vertex spikes far outside the box; cap it.
@@ -113,35 +113,25 @@ void paint_fill_and_line(QPainter& painter, const QPainterPath& path, const canv
     if (path.isEmpty()) {
         return;
     }
-    const bool picture_fill = fill.kind == canvas::FillKind::Picture;
-    const bool gradient_fill = fill.kind == canvas::FillKind::Gradient && canvas::fill_paints(fill);
-    const QColor fill_color = canvas::fill_paints(fill) && !picture_fill && !gradient_fill
-                                  ? css_color(fill.color)
-                                  : QColor();
-    const bool has_fill = gradient_fill || (fill_color.isValid() && fill_color.alpha() > 0);
-    const QPen pen = canvas::line_paints(line) ? line_pen(line, line_scale) : QPen(Qt::NoPen);
-    const bool has_line = pen.style() != Qt::NoPen && pen.color().isValid()
-        && pen.color().alpha() > 0 && pen.widthF() > 0.0;
-    const bool has_picture = picture_fill && picture != nullptr && !picture->isNull();
-    if (!has_fill && !has_line && !has_picture) {
-        return;
-    }
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
-    if (has_picture) {
-        painter.save();
-        painter.setClipPath(path, Qt::IntersectClip);
-        paint_picture(painter, *picture, path.boundingRect(), fill.picture.fit, fill.picture.crop);
-        painter.restore();
-    }
-    if (has_fill) {
+    if (fill.kind == canvas::FillKind::Picture) {
+        if (picture != nullptr && !picture->isNull()) {
+            painter.save();
+            painter.setClipPath(path, Qt::IntersectClip);
+            paint_picture(painter, *picture, path.boundingRect(), fill.picture.fit,
+                          fill.picture.crop);
+            painter.restore();
+        }
+    } else if (canvas::fill_paints(fill)) {
         painter.setPen(Qt::NoPen);
-        painter.setBrush(gradient_fill ? gradient_brush(fill.gradient, path.boundingRect())
-                                       : QBrush(fill_color));
+        painter.setBrush(fill.kind == canvas::FillKind::Gradient
+                             ? gradient_brush(fill.gradient, path.boundingRect())
+                             : QBrush(css_color_or(fill.color, Qt::transparent)));
         painter.drawPath(path);
     }
-    if (has_line) {
-        painter.setPen(pen);
+    if (canvas::line_paints(line)) {
+        painter.setPen(line_pen(line, line_scale));
         painter.setBrush(Qt::NoBrush);
         painter.drawPath(path);
     }
@@ -152,7 +142,7 @@ void paint_fill_and_line(QPainter& painter, const QPainterPath& path, const canv
 
 double line_reach(const canvas::Line& line) noexcept
 {
-    return canvas::line_paints(line) ? std::max(0.0, line.width) * 2.0 : 0.0;
+    return canvas::line_paints(line) ? line.width * 2.0 : 0.0;
 }
 
 double shape_reach(geom::ShapeKind kind, const geom::ShapeAdjust& adjust,
