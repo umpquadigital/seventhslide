@@ -29,19 +29,6 @@ namespace {
     return letters == 2 && (interval == k_minor_third || interval == k_major_third);
 }
 
-[[nodiscard]] int direction_of(Spelling spelling) noexcept
-{
-    switch (spelling) {
-    case Spelling::Sharps:
-        return 1;
-    case Spelling::Flats:
-        return -1;
-    case Spelling::Auto:
-        break;
-    }
-    return 0;
-}
-
 }  // namespace
 
 std::optional<Key> playing_key(const Transposition& t) noexcept
@@ -62,7 +49,7 @@ Chord transpose_chord(const Chord& chord, const Transposition& t)
     if (!t.written) {
         // A sharp, flat or plain direction spells as a key of one sharp,
         // one flat or none would.
-        const int direction = direction_of(t.spelling);
+        const int direction = t.spelling == Spelling::Sharps ? 1 : t.spelling == Spelling::Flats ? -1 : 0;
         out.root = plain_spelling(root_pitch, direction);
         if (chord.bass) {
             out.bass = spell_from(pitch_class(*chord.bass) + t.semitones, out.root, direction);

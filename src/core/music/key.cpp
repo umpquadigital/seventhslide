@@ -41,18 +41,6 @@ constexpr util::Named<Spelling> k_spelling_names[] = {
     return f >= signature - 1 && f <= signature + 5;
 }
 
-[[nodiscard]] int sign_of(int n) noexcept
-{
-    return (n > 0) - (n < 0);
-}
-
-/// ``spelled`` when it reads well in a key with ``signature``, otherwise
-/// ``pitch`` the plain way, with the signature's sharps or flats.
-[[nodiscard]] Note readable(Note spelled, int pitch, int signature) noexcept
-{
-    return reads_well(spelled, signature) ? spelled : plain_spelling(pitch, sign_of(signature));
-}
-
 /// The text after a key's note: what is left once ``word`` is taken off
 /// its front, or nullopt when it does not start with it (in any case).
 [[nodiscard]] std::optional<std::string_view> after_word(std::string_view s, std::string_view word)
@@ -208,7 +196,8 @@ Note spell_in_key(int pitch, const Key& key) noexcept
 
 Note spell_from(int pitch, Note from, int signature) noexcept
 {
-    return readable(spell_as_step(pitch, from), pitch, signature);
+    const Note spelled = spell_as_step(pitch, from);
+    return reads_well(spelled, signature) ? spelled : plain_spelling(pitch, signature);
 }
 
 Key conventional_key(int tonic, bool minor, Spelling ties) noexcept
