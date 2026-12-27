@@ -18,12 +18,12 @@
 //   std::vector<Item>* stack();              the list being edited, or null
 //   const std::vector<Item>* stack() const;
 //   std::optional<Place> here() const;       where the stack is (its slide,
-//                                            its context), or none
+//                                            its context); none without a stack
 //   geom::CanvasSize canvas() const;         what align / nudge fit within
 //   EditResult within_limits() const;        why the document may not be kept
 //                                            as an edit left it (too large)
-//   void after_edit();                       after a committed edit
-//   void after_restore();                    after undo / redo
+//   void clamp_view();                       keeps what is shown within the
+//                                            document, after an edit or an undo
 //   std::string mint_id(char kind);          a new object ('o') or group ('g') id
 //   void prepare_copy(Item&);                a pasted item, before it lands
 //   EditResult apply_property(Item&, name, value);
@@ -351,11 +351,7 @@ public:
         if (selected_ids_.empty()) {
             return EditResult::fail("nothing selected");
         }
-        const auto* current = self().stack();
-        if (current == nullptr) {
-            return EditResult::fail("no slide selected");
-        }
-        if (!list_can_reorder(*current, selected_ids_, op)) {
+        if (!can_reorder_selected(op)) {
             return EditResult::success();
         }
         return commit_stack([&](List& list) {
@@ -585,7 +581,7 @@ protected:
     void stop()
     {
         doc_ = {};
-        history_.clear();
+        history_.reset(doc_);
         selected_ids_.clear();
         clipboard_.clear();
         active_ = false;
@@ -600,30 +596,59 @@ protected:
     template <class Fn>
     [[nodiscard]] EditResult commit(Fn&& fn)
     {
-        return commit_whole(std::forward<Fn>(fn), [] { return true; });
+        if (!active_) {
+            return EditResult::fail("editor inactive");
+        }
+        const bool pushed = history_.push(doc_);
+        // Inside a gesture the history's snapshot is from before the gesture:
+        // this edit keeps its own.
+        std::optional<Doc> before;
+        if (!pushed) {
+            before = doc_;
+        }
+        const auto put_back = [&] {
+            if (pushed) {
+                history_.rollback(doc_);
+            } else {
+                doc_ = std::move(*before);
+            }
+        };
+        return run_step(std::forward<Fn>(fn), put_back, [&] { history_.refresh_dirty(doc_); });
     }
 
     /// ``commit`` of an edit that changes the stack's place alone (its
     /// slide, its context) and the id counter, and elsewhere only reads.
     /// The history keeps that place, not the whole document, and a failed
-    /// edit inside a gesture puts back only it. With no place, ``commit``.
+    /// edit inside a gesture puts back only it. Refused with no place.
     template <class Fn>
     [[nodiscard]] EditResult commit_here(Fn&& fn)
     {
-        return commit_part(std::forward<Fn>(fn), [] { return true; });
+        if (!active_) {
+            return EditResult::fail("editor inactive");
+        }
+        const auto place = self().here();
+        if (!place) {
+            return EditResult::fail("no slide selected");
+        }
+        Part part = Part::of(doc_, *place);
+        const Part spot = part.hollow();
+        const bool pushed = history_.push(part, doc_);
+        const auto put_back = [&] {
+            if (pushed) {
+                history_.rollback(doc_);
+            } else {
+                (void)part.swap_with(doc_);
+            }
+        };
+        return run_step(std::forward<Fn>(fn), put_back,
+                        [&] { history_.refresh_dirty(doc_, spot); });
     }
 
     /// ``commit_here`` on the stack being edited.
     template <class Fn>
     [[nodiscard]] EditResult commit_stack(Fn&& fn)
     {
-        return commit_here([&](Doc&) {
-            auto* list = self().stack();
-            if (list == nullptr) {
-                return EditResult::fail("no slide selected");
-            }
-            return fn(*list);
-        });
+        return commit_here([&](Doc&) { return fn(*self().stack()); });
     }
 
     /// ``mutate`` on the selected item.
@@ -644,16 +669,12 @@ protected:
     [[nodiscard]] EditResult add_item(Make&& make)
     {
         std::string new_id;
-        const auto r = commit_here([&](Doc& doc) {
-            Item item = make(doc);
-            auto* list = self().stack();
-            if (list == nullptr) {
-                return EditResult::fail("no slide selected");
-            }
+        const auto r = commit_stack([&](List& list) {
+            Item item = make(doc_);
             Object& obj = object_of(item);
-            obj.z = next_z(*list);
+            obj.z = next_z(list);
             new_id = obj.id;
-            list->push_back(std::move(item));
+            list.push_back(std::move(item));
             return EditResult::success();
         });
         if (r) {
@@ -687,11 +708,10 @@ private:
     }
 
     /// ``fn(doc)``, after its caller's ``push``. An edit that throws, is
-    /// refused, is not ``kept()`` or breaks the editor's limits is undone by
-    /// ``put_back()``; any other is kept, and ``refresh()`` brings the dirty
-    /// flag up to date.
-    template <class Fn, class Kept, class PutBack, class Refresh>
-    [[nodiscard]] EditResult run_step(Fn&& fn, Kept&& kept, PutBack&& put_back, Refresh&& refresh)
+    /// refused or breaks the editor's limits is undone by ``put_back()``; any
+    /// other is kept, and ``refresh()`` brings the dirty flag up to date.
+    template <class Fn, class PutBack, class Refresh>
+    [[nodiscard]] EditResult run_step(Fn&& fn, PutBack&& put_back, Refresh&& refresh)
     {
         EditResult result;
         try {
@@ -700,7 +720,7 @@ private:
             put_back();
             throw;
         }
-        if (!result || !kept()) {
+        if (!result) {
             put_back();
             return result;
         }
@@ -709,80 +729,31 @@ private:
             return fits;
         }
         history_.keep();
-        self().after_edit();
+        self().clamp_view();
         refresh();
         return result;
     }
 
-    /// ``commit_here`` on ``item`` of the stack being edited. Refused, or no
-    /// change: no undo step.
+    /// ``fn`` on a copy of ``item``, an item of the stack being edited, which
+    /// one step then puts in its place. Refused, or no change: no undo step.
     template <class Fn>
     [[nodiscard]] EditResult mutate(Item& item, Fn&& fn)
     {
-        const Item before = item;
-        return commit_part([&](Doc&) { return fn(item); }, [&] { return !(item == before); });
-    }
-
-    /// ``commit``, keeping the step only while ``kept()`` says so.
-    template <class Fn, class Kept>
-    [[nodiscard]] EditResult commit_whole(Fn&& fn, Kept&& kept)
-    {
-        if (!active_) {
-            return EditResult::fail("editor inactive");
+        Item after = item;
+        if (auto r = fn(after); !r || after == item) {
+            return r;
         }
-        const bool pushed = history_.push(doc_);
-        // Inside a gesture the history's snapshot is from before the gesture:
-        // this edit keeps its own.
-        std::optional<Doc> before;
-        if (!pushed) {
-            before = doc_;
-        }
-        const auto put_back = [&] {
-            if (pushed) {
-                history_.rollback(doc_);
-            } else {
-                doc_ = std::move(*before);
-            }
-        };
-        return run_step(std::forward<Fn>(fn), std::forward<Kept>(kept), put_back,
-                        [&] { history_.refresh_dirty(doc_); });
-    }
-
-    /// ``commit_here``, keeping the step only while ``kept()`` says so.
-    template <class Fn, class Kept>
-    [[nodiscard]] EditResult commit_part(Fn&& fn, Kept&& kept)
-    {
-        if (!active_) {
-            return EditResult::fail("editor inactive");
-        }
-        const auto place = self().here();
-        if (!place) {
-            return commit_whole(std::forward<Fn>(fn), std::forward<Kept>(kept));
-        }
-        Part part = Part::of(doc_, *place);
-        const Part spot = part.hollow();
-        const bool pushed = history_.push(part, doc_);
-        const auto put_back = [&] {
-            if (pushed) {
-                history_.rollback(doc_);
-            } else {
-                (void)part.swap_with(doc_);
-            }
-        };
-        return run_step(std::forward<Fn>(fn), std::forward<Kept>(kept), put_back,
-                        [&] { history_.refresh_dirty(doc_, spot); });
+        return commit_stack([&](List&) {
+            item = std::move(after);
+            return EditResult::success();
+        });
     }
 
     /// After undo / redo: the editor settles its view, then the selection
     /// keeps whatever still exists.
     void restored()
     {
-        self().after_restore();
-        const auto* list = self().stack();
-        if (list == nullptr) {
-            selected_ids_.clear();
-            return;
-        }
+        self().clamp_view();
         std::erase_if(selected_ids_, [&](const std::string& id) { return find(id) == nullptr; });
     }
 

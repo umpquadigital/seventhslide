@@ -100,8 +100,7 @@ private:
     /// A context holds at most as many elements as a stored theme keeps
     /// (``k_max_elements``); a theme without elements is always within it.
     [[nodiscard]] freeform::EditResult within_limits() const;
-    static void after_edit() noexcept {}
-    static void after_restore() noexcept {}
+    static void clamp_view() noexcept {}
     /// Theme ids are one sequence: groups and elements alike.
     [[nodiscard]] std::string mint_id(char kind);
     void prepare_copy(Element& el) const;

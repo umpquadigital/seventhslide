@@ -271,12 +271,12 @@ TEST_CASE("EditHistory: a step taken back leaves redo and the oldest step", "[ca
     CHECK(doc.text == "0");
 }
 
-TEST_CASE("EditHistory clear forgets the baseline", "[canvas]")
+TEST_CASE("EditHistory reset to an empty document forgets the old baseline", "[canvas]")
 {
     Doc doc{"a"};
     History h = history_of(doc);
     REQUIRE(h.push(doc));
-    h.clear();
+    h.reset(Doc{});
     REQUIRE_FALSE(h.can_undo());
     REQUIRE_FALSE(h.can_redo());
     REQUIRE_FALSE(h.dirty());

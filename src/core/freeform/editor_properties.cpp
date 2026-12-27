@@ -19,10 +19,8 @@ EditResult Editor::set_text(std::string_view id, std::string text, bool bold, bo
 template <class Fn>
 EditResult Editor::edit_slide(Fn&& fn)
 {
-    return commit_here([&](Document& doc) {
-        auto* slide = find_slide(doc, output_id_, slide_index_);
-        return slide != nullptr ? fn(*slide) : EditResult::fail("unknown slide");
-    });
+    return commit_here(
+        [&](Document& doc) { return fn(*find_slide(doc, output_id_, slide_index_)); });
 }
 
 EditResult Editor::set_slide_notes(std::string notes)
