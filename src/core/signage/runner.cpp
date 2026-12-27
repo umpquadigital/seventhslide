@@ -14,13 +14,9 @@ Runner::Runner(session::Session& session, session::IStepTimer& timer)
 {
 }
 
-void Runner::set_schedule(std::vector<EntryTiming> timings,
+void Runner::set_schedule(std::map<std::int64_t, EntryTiming> timings,
                           std::set<std::string, std::less<>> looping)
 {
-    std::map<std::int64_t, EntryTiming> next;
-    for (auto& t : timings) {
-        next.insert_or_assign(t.id, std::move(t));
-    }
     looping_ = std::move(looping);
     // An entry playing keeps the step it is on: a new speed counts from its
     // next. One that starts or stops stepping steps from now.
@@ -29,8 +25,8 @@ void Runner::set_schedule(std::vector<EntryTiming> timings,
             continue;
         }
         const auto was = timings_.find(*state.playing);
-        const auto now = next.find(*state.playing);
-        if (was == timings_.end() || now == next.end()
+        const auto now = timings.find(*state.playing);
+        if (was == timings_.end() || now == timings.end()
             || session_.service_row_of(*state.playing) < 0
             || was->second.speed_ms == now->second.speed_ms) {
             continue;
@@ -42,16 +38,12 @@ void Runner::set_schedule(std::vector<EntryTiming> timings,
             timer_.settings_set(stack_id);
         }
     }
-    timings_ = std::move(next);
+    timings_ = std::move(timings);
 }
 
 void Runner::stepped(const std::vector<session::StackAdvance>& steps)
 {
     for (const auto& step : steps) {
-        const auto it = states_.find(step.stack_id);
-        if (it == states_.end() || !it->second.playing) {
-            continue;
-        }
         if (step.tick.exhausted) {
             ran_out_.insert(step.stack_id);
         }
@@ -68,12 +60,15 @@ std::vector<PlanEntry> Runner::plan_entries() const
 {
     std::vector<PlanEntry> out;
     for (const auto& row : session_.service_items()) {
-        const auto* t = row.item_id ? timing(*row.item_id) : nullptr;
-        if (t == nullptr || !pace_of(row.item_type)) {
+        if (!row.item_id || !pace_of(row.item_type)) {
+            continue;
+        }
+        const auto* t = timing(*row.item_id);
+        if (t == nullptr) {
             continue;
         }
         PlanEntry e;
-        e.id = t->id;
+        e.id = *row.item_id;
         e.stack_id = session_.resolve_planned_stack(row.item_type, model::service_item_stack_id(row));
         e.starts = t->starts;
         e.ends = t->ends;
@@ -129,9 +124,7 @@ void Runner::land(const std::string& stack_id, std::int64_t id)
     session_.set_auto_advance(stack_id, pacing(timings_.at(id).speed_ms));
     timer_.came_in(stack_id);
     trouble_since_.erase(stack_id);
-    if (const auto it = problems_.find(id); it != problems_.end() && it->second == EntryProblem::Failed) {
-        problems_.erase(it);
-    }
+    problems_.erase(id);
 }
 
 void Runner::clear(const std::string& stack_id)
@@ -169,13 +162,8 @@ Runner::Outcome Runner::run(Instant now, const Probe& probe)
     for (const auto& e : entries) {
         order_.push_back(e.id);
     }
-    PlanInput input;
-    input.entries = entries;
-    input.now = now;
-    input.ready = probe.ready;
-    input.looping = looping_;
-    input.stacks = states_;
-    auto planned = plan(input);
+    auto planned = plan(
+        {.entries = entries, .now = now, .ready = probe.ready, .looping = looping_, .stacks = states_});
 
     // What each stack showed and what it plays now: what differs, or what
     // plays again after its turn ended, lands; a stack left with nothing

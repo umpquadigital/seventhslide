@@ -20,6 +20,7 @@
 #include <seventhslide/signage/schedule.hpp>
 
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -126,11 +127,11 @@ struct Show final : IStepTimer {
     void publish()
     {
         std::vector<ServiceItem> rows;
-        std::vector<EntryTiming> timings;
+        std::map<std::int64_t, EntryTiming> timings;
         for (const auto& p : entries) {
             rows.push_back({.item_id = p.entry.id, .item_type = p.entry.item_type,
                             .data = seventhslide::signage::play_data(p.entry)});
-            timings.push_back({p.entry.id, p.starts, p.ends, p.entry.speed_ms});
+            timings[p.entry.id] = {p.starts, p.ends, p.entry.speed_ms};
         }
         if (opened) {
             session.replace_service_items(std::move(rows));
