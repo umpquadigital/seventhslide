@@ -56,6 +56,11 @@ void settle()
     QCoreApplication::processEvents(QEventLoop::AllEvents);
 }
 
+QString fixture_path(const char* file)
+{
+    return QString::fromStdString(seventhslide::test::fixture_font(file).string());
+}
+
 /// A session over a library of its own on disk, with its copy of the shipped
 /// fonts.
 struct Library {
@@ -77,6 +82,15 @@ struct Library {
     {
         REQUIRE(seventhslide::test::took_shipped_fonts(*facade.open_library().database()));
         settle();
+    }
+    /// Until a copy of the shipped fonts, if one was begun, is in the library:
+    /// the one worker makes it before it adds this font.
+    void wait_for_worker()
+    {
+        settle();
+        fonts().addFiles({fixture_path("SSFixtureSans-Regular.ttf")});
+        REQUIRE(fonts().adding());
+        REQUIRE(wait_until([&] { return !fonts().adding(); }));
     }
     /// The library as one from before the shipped fonts were copied in, with
     /// only what it had used: no Bitter.
@@ -125,11 +139,6 @@ struct LiveNow {
     }
 };
 
-QString fixture_path(const char* file)
-{
-    return QString::fromStdString(seventhslide::test::fixture_font(file).string());
-}
-
 /// The row of ``rows`` for ``family``.
 QVariantMap row_of(const FontController& fonts, const QString& family)
 {
@@ -169,14 +178,19 @@ TEST_CASE("A shipped family taken out of a library stays out", "[fonts][app]")
     CHECK_FALSE(fonts.families().contains(QStringLiteral("Merriweather")));
 
     // It is drawn in the stand-in and said to be missing, as any other would be.
+    QSignalSpy missing(&fonts, &FontController::missingChanged);
     const auto face = library.resolved("Merriweather");
+    CHECK(face.resolved);
     CHECK(face.font.family() == QStringLiteral("Liberation Sans"));
+    // Views draw it the same, and asking again names it once.
+    CHECK(fonts.painted(QStringLiteral("Merriweather")) == QStringLiteral("Liberation Sans"));
     settle();
     CHECK(fonts.missing() == QStringList{QStringLiteral("Merriweather")});
+    CHECK_FALSE(missing.isEmpty());
 
     // Opening the library again does not bring it back.
     fonts.library_opened();
-    settle();
+    library.wait_for_worker();
     CHECK(library.rows().list_family("Merriweather").empty());
 }
 
@@ -197,39 +211,6 @@ TEST_CASE("A library that had no copy of the shipped fonts takes one when it ope
     CHECK(fonts.families().contains(QStringLiteral("Bitter")));
     CHECK(reloaded.count() == 1);
     CHECK(library.resolved("Bitter").font.family() == QStringLiteral("Bitter"));
-}
-
-TEST_CASE("A family nobody has shows the stand-in and is named", "[fonts][app]")
-{
-    Library library;
-    QSignalSpy missing(&library.fonts(), &FontController::missingChanged);
-    const auto face = library.resolved("Definitely Not A Font");
-    CHECK(face.resolved);
-    CHECK(face.font.family() == QStringLiteral("Liberation Sans"));
-    settle();
-    CHECK(library.fonts().missing() == QStringList{QStringLiteral("Definitely Not A Font")});
-    CHECK(missing.count() >= 1);
-    // Views draw it the same, and asking again names it once.
-    CHECK(library.fonts().painted(QStringLiteral("Definitely Not A Font"))
-          == QStringLiteral("Liberation Sans"));
-    settle();
-    CHECK(library.fonts().missing().size() == 1);
-}
-
-TEST_CASE("A library's damaged font shows the stand-in rather than reach the font engine",
-          "[fonts][app]")
-{
-    Library library;
-    const auto added = library.add("SSFixturePlain-Regular.ttf");
-    // As a sync that went wrong, or a disk, might leave it.
-    const auto file = library.facade.media_root() / "fonts" / added.filename;
-    fs::resize_file(file, 40);
-    library.facade.previews().measurer().clear_cache();
-    const auto face = library.resolved("SSFixture Plain");
-    CHECK(face.resolved);
-    CHECK(face.font.family() == QStringLiteral("Liberation Sans"));
-    settle();
-    CHECK(library.fonts().missing() == QStringList{QStringLiteral("SSFixture Plain")});
 }
 
 TEST_CASE("Fonts changing wait until nothing is live", "[fonts][app]")
@@ -262,6 +243,7 @@ TEST_CASE("A viewer's library is drawn from but not written to", "[fonts][app]")
     library.fonts().library_opened();
     settle();
     library.facade.set_read_only(false);
+    library.wait_for_worker();
     CHECK(library.rows().list_family("Bitter").empty());
     CHECK_FALSE(library.rows().bundled_taken());
     CHECK(library.resolved("Bitter").font.family() == QStringLiteral("Liberation Sans"));
@@ -921,7 +903,8 @@ TEST_CASE("A font's file coming after its row is drawn once it is here", "[fonts
     }
     SECTION("damaged: tried once, and put right by adding it again")
     {
-        std::ofstream(file, std::ios::binary) << "not a font";
+        fs::copy_file(source, file);
+        fs::resize_file(file, 40);
         fonts.files_may_have_arrived();
         CHECK(reloaded.count() == 1);
         CHECK(library.resolved("SSFixture Sans").font.family() == QStringLiteral("Liberation Sans"));
