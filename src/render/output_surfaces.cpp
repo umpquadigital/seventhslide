@@ -156,11 +156,11 @@ void OutputSurfaces::close_window(const QString& dest_id)
     update_presenting();
 }
 
-bool OutputSurfaces::close_sink(const QString& dest_id)
+void OutputSurfaces::close_sink(const QString& dest_id)
 {
     const Sink entry = sinks_.take(dest_id);
     if (!entry.sink) {
-        return false;
+        return;
     }
     // stop() ends the transport: for a DeckLink card it joins the writer thread
     // and releases the device, so another destination (or application) can use it.
@@ -168,7 +168,6 @@ bool OutputSurfaces::close_sink(const QString& dest_id)
     delete entry.sink;
     release_presenter_if_unused(entry.output_id);
     update_presenting();
-    return true;
 }
 
 void OutputSurfaces::close_all()

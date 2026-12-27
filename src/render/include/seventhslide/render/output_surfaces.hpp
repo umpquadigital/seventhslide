@@ -76,8 +76,8 @@ public:
     void apply_format(const Destination& dest);
     /// Close ``dest_id``'s window, if it has one.
     void close_window(const QString& dest_id);
-    /// Stop and delete ``dest_id``'s sink. False when it had none.
-    bool close_sink(const QString& dest_id);
+    /// Stop and delete ``dest_id``'s sink, if it has one.
+    void close_sink(const QString& dest_id);
     /// Close every window and sink.
     void close_all();
 

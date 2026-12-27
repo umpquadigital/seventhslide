@@ -237,13 +237,14 @@ TEST_CASE("encode_yuyv_into packs into the buffer it is given", "[render][pixelp
     const QImage first = mixed(QImage::Format_ARGB32_Premultiplied, 37, 9);
     const QImage second = mixed(QImage::Format_RGB32, 37, 9);
     QByteArray out;
-    REQUIRE(encode_yuyv_into(first, out));
+    encode_yuyv_into(first, out);
+    REQUIRE_FALSE(out.isEmpty());
     const char* memory = out.constData();
-    REQUIRE(encode_yuyv_into(second, out));
+    encode_yuyv_into(second, out);
     CHECK(out == encode_yuyv(second));
     CHECK(out.constData() == memory);
     // An unusable picture leaves it empty.
-    CHECK_FALSE(encode_yuyv_into(QImage(), out));
+    encode_yuyv_into(QImage(), out);
     CHECK(out.isEmpty());
 }
 

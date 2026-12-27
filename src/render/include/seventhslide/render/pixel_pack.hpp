@@ -70,8 +70,8 @@ enum class YuvMatrix {
 /// Tightly packed YUYV 4:2:2 (BT.601 limited). Width is forced even.
 [[nodiscard]] QByteArray encode_yuyv(const QImage& image);
 /// The same into ``out``, whose memory is kept when it is the right size and
-/// no other holds it. False (``out`` empty) for an unusable image.
-bool encode_yuyv_into(const QImage& image, QByteArray& out);
+/// no other holds it. Empty for an unusable image.
+void encode_yuyv_into(const QImage& image, QByteArray& out);
 
 /**
  * ``image``'s BGRA bytes with ``alpha`` carried as it says, straight into

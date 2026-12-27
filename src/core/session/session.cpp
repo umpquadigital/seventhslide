@@ -458,7 +458,7 @@ std::optional<Slot> Session::land_service_item(const model::ServiceItem& item, S
     return Slot{stack.id(), side};
 }
 
-bool Session::patch_service_item_data(std::int64_t item_id, nlohmann::json data)
+void Session::patch_service_item_data(std::int64_t item_id, nlohmann::json data)
 {
     for (auto& item : service_items_) {
         if (item.item_id && *item.item_id == item_id) {
@@ -467,10 +467,9 @@ bool Session::patch_service_item_data(std::int64_t item_id, nlohmann::json data)
                 item.data = std::move(patched);
                 ++service_items_revision_;
             }
-            return true;
+            return;
         }
     }
-    return false;
 }
 
 void Session::replace_service_items(std::vector<model::ServiceItem> items)

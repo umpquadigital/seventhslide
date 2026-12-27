@@ -449,6 +449,6 @@ TEST_CASE("Sources follow a sink only while it sends pictures", "[render][destin
     dest.video = true;
     surfaces.apply_format(dest);
     CHECK(surfaces.source_period() == frame_period(60));
-    CHECK(surfaces.close_sink(dest.id));
+    surfaces.close_sink(dest.id);
     CHECK(surfaces.source_period() == frame_period(30));
 }
