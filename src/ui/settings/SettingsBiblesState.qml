@@ -1,9 +1,7 @@
 import QtQuick
 import SeventhSlide
 
-// The Settings dialog's Bibles page: the translations, searching them, and
-// renaming, abbreviating, switching off, deleting and importing one. Every
-// change persists at once.
+// The Settings dialog's Bibles page. Every change persists at once.
 QtObject {
     id: state
 
@@ -29,7 +27,6 @@ QtObject {
     /// Every translation: {id, name, abbreviation, enabled}.
     readonly property var bibles: state.session.bibles.bibles
 
-    /// The translations the search leaves, sorted by ``bibleSortKey``.
     readonly property var bibleRows: {
         const q = state.bibleSearchText
         const key = state.bibleSortKey
@@ -67,7 +64,6 @@ QtObject {
         state.selectedBibleId = -1
     }
 
-    /// Show translation ``id``'s settings.
     function selectBible(id) {
         if (state.selectedBibleId === id)
             return
@@ -75,7 +71,6 @@ QtObject {
         state.reported("")
     }
 
-    /// Give translation ``id`` the name ``text``, when it is a change.
     function renameBible(id, text) {
         const name = text.trim()
         if (!name.length || name === state._row(id).name)
@@ -92,7 +87,6 @@ QtObject {
         state.reported(state.session.bibles.setBibleAbbreviation(id, abbreviation))
     }
 
-    /// Offer translation ``id`` for lookup, or not.
     function setEnabled(id, on) {
         state.reported(state.session.bibles.setBibleEnabled(id, on))
     }
@@ -112,7 +106,6 @@ QtObject {
         state.reported(err)
     }
 
-    /// Import the bible file at ``url``, and show it once it is in.
     function importBible(url) {
         if (state.importing)
             return

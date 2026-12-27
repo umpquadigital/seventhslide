@@ -1,10 +1,7 @@
 import QtQuick
 import SeventhSlide
 
-// The Updates page of a signage machine's Edit window (MachineEditDialog): the
-// SeventhSlide the machine runs, its checks for a newer one, whether it
-// installs one by itself, when and from which release channel, which the
-// machine keeps, at once, and the newer release it found, installed from here.
+// The Updates page of a signage machine's Edit window (MachineEditDialog).
 QtObject {
     id: state
 
@@ -13,7 +10,6 @@ QtObject {
     /// The machine as ``SignageMachinesController.all`` lists it now; null for
     /// none.
     required property var machine
-    /// The page is on screen.
     property bool shown: false
 
     signal reported(string error)
@@ -30,7 +26,6 @@ QtObject {
     /// its ``state`` is undefined while it has said nothing of them.
     readonly property var update: state.machine ? state.machine.update : ({})
     readonly property bool checking: !!state.update.checking
-    /// It is fetching or installing a release.
     readonly property bool busy: ["downloading", "installing"].includes(state.update.state)
 
     /// Under Check for updates: what a check is doing or came to, else when
@@ -68,7 +63,6 @@ QtObject {
     /// One too old to say may have this computer's.
     readonly property string available: state.tooOld ? state.session.updates.version
                                                     : String(state.update.version || "")
-    /// How that stands, in a line.
     readonly property string releaseState: {
         if (state.tooOld)
             return ""
@@ -99,7 +93,6 @@ QtObject {
         value: state.shown ? state.available : ""
     }
 
-    /// It installs updates by itself.
     readonly property bool automatic: !!state.machine && state.machine.updateAutomatic
     /// The release channel it takes updates from, ``stable`` or ``beta``;
     /// empty while it has not said.

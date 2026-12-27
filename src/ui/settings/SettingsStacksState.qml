@@ -2,13 +2,10 @@ import QtQuick
 import SeventhSlide
 import "../js/Reorder.js" as Reorder
 
-// The Settings dialog's Stacks page: the stacks front to back, what each one
-// receives, its name and icon, whether it has a Preview on this computer,
-// adding, reordering and deleting them. Every change persists at once.
+// The Settings dialog's Stacks page. Every change persists at once.
 QtObject {
     id: state
 
-    /// The show whose stacks these pages edit.
     required property ShowConsole show
 
     /// The stack picked in the list, or "". What Delete and the arrows act

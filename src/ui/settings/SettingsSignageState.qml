@@ -1,12 +1,7 @@
 import QtQuick
 import SeventhSlide
 
-// The Settings dialog's Signage page: the open library's signage machines,
-// what each was sent and how that stands, those the search leaves; for the
-// machine picked, Stop, and Edit: its destinations, set up once for
-// whatever it plays (Send in Configure Programs picks which of a program's
-// outputs drives each), and its updates. Machines are added from the Sync page
-// (Add a Signage Machine…).
+// The Settings dialog's Signage page: the open library's signage machines.
 QtObject {
     id: state
 
@@ -32,7 +27,6 @@ QtObject {
     /// The picked machine was sent a program last, and not a Stop.
     readonly property bool canStop: state.editable && !!state.machine?.sent && !state.machine.sent.stop
 
-    /// What ``m``, a machine listed, was sent last.
     function playsText(m) {
         if (!m.sent)
             return qsTr("Nothing sent")
@@ -73,7 +67,6 @@ QtObject {
     function pick(machine) {
         state.selectedMachine = machine
     }
-    /// The picked machine, in its window.
     function edit() {
         state.editAsked(state.machine.machine)
     }

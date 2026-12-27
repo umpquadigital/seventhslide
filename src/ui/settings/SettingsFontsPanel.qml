@@ -48,7 +48,6 @@ Item {
             text: panel.held
         }
 
-        // The search, the trash and Add fonts, over the well.
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
@@ -211,9 +210,6 @@ Item {
                         }
                     }
 
-                    // Under the faces, and in their place for a family with none:
-                    // what shows for a missing family, how to fix it, and what
-                    // uses it.
                     footer: Column {
                         width: faceList.width - faceList.leftMargin - faceList.rightMargin
 

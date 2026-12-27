@@ -84,7 +84,6 @@ Flickable {
     /// The pointer's height in the view, for scrolling at its ends.
     property real _pointerY: 0
     readonly property int _dragFrom: stage.dragId.length ? stage.placeOf(stage.dragId) : -1
-    /// The place it would drop into.
     readonly property int _dragTo: stage._dragFrom < 0 ? -1
         : Math.max(0, Math.min(stage.rows.length - 1,
                                Math.round(stage._dragFrom + stage.dragBy / stage.step)))
@@ -141,7 +140,6 @@ Flickable {
         }
     }
 
-    /// Pick the stack at ``place``, and bring it into sight.
     function pickAt(place) {
         if (place < 0 || place >= stage.rows.length)
             return

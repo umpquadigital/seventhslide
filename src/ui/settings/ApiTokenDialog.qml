@@ -10,7 +10,6 @@ AppDialog {
     id: card
 
     required property SettingsRemoteState dialog
-    /// Why the last Make was refused.
     property string problem: ""
     /// What a token may be given besides reading, which every token may do.
     /// ``name`` is the store's.
@@ -31,7 +30,6 @@ AppDialog {
                                                    : card.granted.concat(name)
     }
 
-    /// Open on a new token, nothing typed or picked.
     function ask() {
         nameField.text = ""
         card.granted = []

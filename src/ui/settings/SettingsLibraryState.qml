@@ -35,9 +35,7 @@ QtObject {
     /// readable until it is opened.
     readonly property bool showsProfiles: state.selectedLibraryId === state.activeLibraryId
 
-    /// The folder of the library being removed goes too, for good.
     property bool deleteFolder: false
-    /// What was typed to confirm that.
     property string deleteTyped: ""
     /// Only a folder that is the library's alone is deleted with it.
     readonly property bool canDeleteFolder: !!state.selectedLibrary && !state.selectedLibrary.missing
@@ -45,7 +43,6 @@ QtObject {
     readonly property bool canConfirmRemove: !state.deleteFolder
                                              || (!!state.selectedLibrary
                                                  && state.deleteTyped.trim() === String(state.selectedLibrary.name))
-    /// What deleting the folder does, for the confirm.
     readonly property string deleteFolderMessage: !state.selectedLibrary ? ""
         : qsTr("This permanently deletes %1 and everything in it: the songs, services, media and "
                + "themes. It cannot be undone.").arg(String(state.selectedLibrary.path))

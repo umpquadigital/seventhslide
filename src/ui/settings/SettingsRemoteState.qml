@@ -42,11 +42,9 @@ QtObject {
 
     /// A result to show: an error, or "" to clear the last one.
     signal reported(string error)
-    /// New token was pressed.
     signal newTokenAsked()
     signal confirmWanted(string title, string acceptLabel, bool danger, string question, var act)
 
-    /// Take the stored values from app settings ``d``.
     function load(d) {
         state.remoteOn = !!d.remoteEnabled
         state.webRemoteOn = !!d.webRemoteEnabled

@@ -294,7 +294,6 @@ ModalWindow {
         // Not while what was being typed will not do, or is asked about.
         onAccepted: if (!root.errorText.length && !confirm.open) root.save()
 
-        // Each page is made the first time it shows, and kept.
         LazyPage {
             shown: root.open && root.tab === "general"
             objectName: "SettingsGeneralPanel"
