@@ -138,8 +138,8 @@ public:
     Q_INVOKABLE void download();
     /// Stop the download in progress, and keep nothing of it.
     Q_INVOKABLE void cancelDownload();
-    /// Check the downloaded file again, then install it; nothing while
-    /// ``busy``. ``status`` says how it goes.
+    /// Check the downloaded file again, then install it, in place of a check
+    /// for updates under way. ``status`` says how it goes.
     Q_INVOKABLE void install();
     /// After a deb or an rpm is installed: close, and open the new version
     /// once this one has gone.
