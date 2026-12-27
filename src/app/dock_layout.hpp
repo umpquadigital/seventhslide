@@ -132,8 +132,9 @@ struct DockState {
 
     /// ``j`` as a layout: what it says that makes sense, defaults for the
     /// rest (an unknown or repeated panel is dropped, a missing one goes
-    /// along the right edge, a weight that is not a positive number is 1, a
-    /// layout without the Controller or without "root" is the default).
+    /// along the right edge, the Timers hidden, a weight that is not a
+    /// positive number is 1, a layout without the Controller or without
+    /// "root" is the default).
     static DockState from_json(const nlohmann::json& j);
     [[nodiscard]] nlohmann::json to_json() const;
 
