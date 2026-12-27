@@ -620,6 +620,10 @@ TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
     call(active_tab(panel), "convertChosen", QStringLiteral("freeform"));
     QObject* prompt = opened(w, "SaveAsFreeformDialog");
     CHECK(prompt->property("value").toString().endsWith(QStringLiteral(" (edit)")));
+    // Its Bible switched off meanwhile, as from another computer: the passage
+    // asked about is saved all the same.
+    REQUIRE(facade.bibles()->setBibleEnabled(facade.bibles()->selectedBibleId(), false).isEmpty());
+    REQUIRE(facade.bibles()->bibleVerses()->rowCount() == 0);
     const QString saved = saved_as_freeform(facade, prompt);
     CHECK(saved.contains(QStringLiteral("Verse 16")));
     CHECK(saved.contains(QStringLiteral("Verse 17")));

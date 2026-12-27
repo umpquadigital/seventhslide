@@ -355,8 +355,9 @@ public:
     /// it was, or will be once its files are copied in (``save_converted``).
     /// So for the two below.
     Q_INVOKABLE QString saveSongAsFreeform(qint64 song_id, const QString& name);
-    /// Snapshot the current browse-selection passage as a Freeform item.
-    Q_INVOKABLE QString saveBibleAsFreeform(int verse_start, int verse_end, const QString& name);
+    /// Snapshot a passage as a Freeform item.
+    Q_INVOKABLE QString saveBibleAsFreeform(qint64 bible_id, const QString& book, int chapter,
+                                            int verse_start, int verse_end, const QString& name);
     /// The images directly in ``folder_ids``, then ``filenames``, as one
     /// Freeform item: a slide for each, as it plays.
     Q_INVOKABLE QString saveImagesAsFreeform(const QStringList& filenames,
