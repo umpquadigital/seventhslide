@@ -352,11 +352,13 @@ TEST_CASE("Output toggles address an output by id", "[session][display]")
     CHECK_FALSE(show.session.toggle_output_blank("out-missing"));
 
     REQUIRE(show.session.toggle_output_blank(k_projector));
+    REQUIRE(show.session.toggle_output_freeze(k_projector));
     show.session.outputs()[0].name = "Renamed";
     show.session.rebuild();
     CHECK(show.session.output_is_blank(k_projector));
     CHECK(show.frame(k_projector).output_name == "Renamed");
     CHECK(fully_blank(show.frame(k_projector)));
+    CHECK(show.frame(k_projector).is_frozen);
 }
 
 TEST_CASE("An output switched off is painted nothing until it is on", "[session][display]")
