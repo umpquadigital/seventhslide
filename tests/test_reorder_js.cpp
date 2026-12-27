@@ -7,141 +7,101 @@
 
 #include "js_probe.hpp"
 
-#include <QString>
-#include <QVariant>
-#include <QVariantMap>
-
-using seventhslide::test::run_js;
+using seventhslide::test::check_js;
 
 TEST_CASE("Reorder.js: where a dropped row lands", "[ui][reorder]")
 {
-    const QVariantMap r = run_js(R"(
+    check_js(R"(
 QtObject {
     function run() {
-        return {
+        return [
             // 3 rows 20 tall, 4 apart: tops 0, 24, 48.
-            pitchTop: Reorder.slotByPitch(3, 20, 4, 0),
-            pitchUpperHalf: Reorder.slotByPitch(3, 20, 4, 9),
-            pitchLowerHalf: Reorder.slotByPitch(3, 20, 4, 11),
-            pitchPastEnd: Reorder.slotByPitch(3, 20, 4, 500),
-            downOne: Reorder.landing(0, 2, 3),
-            upOne: Reorder.landing(2, 1, 3),
-            toEnd: Reorder.landing(0, 3, 3),
-            ownSlot: Reorder.landing(1, 1, 3),
-            slotBelowSelf: Reorder.landing(1, 2, 3),
-            pastEnd: Reorder.landing(0, 4, 3),
-            moved: Reorder.moved(["a", "b", "c"], 0, 2).join(","),
+            ["pitchTop", Reorder.slotByPitch(3, 20, 4, 0), 0],
+            ["pitchUpperHalf", Reorder.slotByPitch(3, 20, 4, 9), 0],
+            ["pitchLowerHalf", Reorder.slotByPitch(3, 20, 4, 11), 1],
+            ["pitchPastEnd", Reorder.slotByPitch(3, 20, 4, 500), 3],
+            ["downOne", Reorder.landing(0, 2, 3), 1],
+            ["upOne", Reorder.landing(2, 1, 3), 1],
+            ["toEnd", Reorder.landing(0, 3, 3), 2],
+            // Dropped where it is, or just below itself: it does not move.
+            ["ownSlot", Reorder.landing(1, 1, 3), -1],
+            ["slotBelowSelf", Reorder.landing(1, 2, 3), -1],
+            ["pastEnd", Reorder.landing(0, 4, 3), -1],
+            ["moved", Reorder.moved(["a", "b", "c"], 0, 2).join(","), "b,c,a"],
             // a b c d, b moved to 3: a c d b.
-            followsRight: Reorder.indexAfterMove(1, 1, 3),
-            betweenRight: Reorder.indexAfterMove(2, 1, 3),
-            lastRight: Reorder.indexAfterMove(3, 1, 3),
-            beforeRight: Reorder.indexAfterMove(0, 1, 3),
+            ["followsRight", Reorder.indexAfterMove(1, 1, 3), 3],
+            ["betweenRight", Reorder.indexAfterMove(2, 1, 3), 1],
+            ["lastRight", Reorder.indexAfterMove(3, 1, 3), 2],
+            ["beforeRight", Reorder.indexAfterMove(0, 1, 3), 0],
             // a b c d, d moved to 1: a d b c.
-            followsLeft: Reorder.indexAfterMove(3, 3, 1),
-            betweenLeft: Reorder.indexAfterMove(1, 3, 1),
-            beforeLeft: Reorder.indexAfterMove(0, 3, 1),
-            shownPicked: Reorder.shownIndex(["a", "b", "c"], "b"),
-            shownNonePicked: Reorder.shownIndex(["a", "b", "c"], ""),
-            shownGone: Reorder.shownIndex(["a", "b", "c"], "x"),
-            shownEmpty: Reorder.shownIndex([], ""),
-            stepUpFirst: Reorder.canStep(0, 3, -1),
-            stepDownFirst: Reorder.canStep(0, 3, 1),
-            stepDownLast: Reorder.canStep(2, 3, 1),
-            stepNone: Reorder.canStep(-1, 0, 1)
-        }
+            ["followsLeft", Reorder.indexAfterMove(3, 3, 1), 1],
+            ["betweenLeft", Reorder.indexAfterMove(1, 3, 1), 2],
+            ["beforeLeft", Reorder.indexAfterMove(0, 3, 1), 0],
+            // The row the arrows act on: the picked one, else the first.
+            ["shownPicked", Reorder.shownIndex(["a", "b", "c"], "b"), 1],
+            ["shownNonePicked", Reorder.shownIndex(["a", "b", "c"], ""), 0],
+            ["shownGone", Reorder.shownIndex(["a", "b", "c"], "x"), 0],
+            ["shownEmpty", Reorder.shownIndex([], ""), -1],
+            ["stepUpFirst", Reorder.canStep(0, 3, -1), false],
+            ["stepDownFirst", Reorder.canStep(0, 3, 1), true],
+            ["stepDownLast", Reorder.canStep(2, 3, 1), false],
+            ["stepNone", Reorder.canStep(-1, 0, 1), false]
+        ]
     }
 }
 )");
-    const auto num = [&r](const char* key) { return r.value(QLatin1String(key)).toInt(); };
-
-    CHECK(num("pitchTop") == 0);
-    CHECK(num("pitchUpperHalf") == 0);
-    CHECK(num("pitchLowerHalf") == 1);
-    CHECK(num("pitchPastEnd") == 3);
-    CHECK(num("downOne") == 1);
-    CHECK(num("upOne") == 1);
-    CHECK(num("toEnd") == 2);
-    CHECK(num("ownSlot") == -1);       // dropped where it is
-    CHECK(num("slotBelowSelf") == -1); // just below itself is still where it is
-    CHECK(num("pastEnd") == -1);
-    CHECK(r.value(QStringLiteral("moved")).toString() == QStringLiteral("b,c,a"));
-    CHECK(num("followsRight") == 3);
-    CHECK(num("betweenRight") == 1);
-    CHECK(num("lastRight") == 2);
-    CHECK(num("beforeRight") == 0);
-    CHECK(num("followsLeft") == 1);
-    CHECK(num("betweenLeft") == 2);
-    CHECK(num("beforeLeft") == 0);
-    // The row the arrows act on: the picked one, else the first.
-    CHECK(num("shownPicked") == 1);
-    CHECK(num("shownNonePicked") == 0);
-    CHECK(num("shownGone") == 0);
-    CHECK(num("shownEmpty") == -1);
-    CHECK_FALSE(r.value(QStringLiteral("stepUpFirst")).toBool());
-    CHECK(r.value(QStringLiteral("stepDownFirst")).toBool());
-    CHECK_FALSE(r.value(QStringLiteral("stepDownLast")).toBool());
-    CHECK_FALSE(r.value(QStringLiteral("stepNone")).toBool());
 }
 
 TEST_CASE("Reorder.js: where a row is once a run of rows moved", "[ui][reorder]")
 {
-    const QVariantMap r = run_js(R"(
+    check_js(R"(
 QtObject {
     function run() {
-        // a b c d e f; b c to slot 5 (before f): a d e b c f.
-        const down = [0, 1, 2, 3, 4, 5].map(i => Reorder.indexAfterRowsMoved(i, 1, 2, 5))
-        // a b c d e f; d e to slot 1 (before b): a d e b c f.
-        const up = [0, 1, 2, 3, 4, 5].map(i => Reorder.indexAfterRowsMoved(i, 3, 4, 1))
-        return {
-            down: down.join(","),
-            up: up.join(","),
-            none: Reorder.indexAfterRowsMoved(-1, 1, 2, 5)
-        }
+        const places = (first, last, slot) => [0, 1, 2, 3, 4, 5].map(
+            i => Reorder.indexAfterRowsMoved(i, first, last, slot)).join(",")
+        return [
+            // a b c d e f; b c to slot 5 (before f): a d e b c f.
+            ["down", places(1, 2, 5), "0,3,4,1,2,5"],
+            // a b c d e f; d e to slot 1 (before b): a d e b c f.
+            ["up", places(3, 4, 1), "0,3,4,1,2,5"],
+            ["none", Reorder.indexAfterRowsMoved(-1, 1, 2, 5), -1]
+        ]
     }
 }
 )");
-    CHECK(r.value(QStringLiteral("down")).toString() == QStringLiteral("0,3,4,1,2,5"));
-    CHECK(r.value(QStringLiteral("up")).toString() == QStringLiteral("0,3,4,1,2,5"));
-    CHECK(r.value(QStringLiteral("none")).toInt() == -1);
 }
 
 TEST_CASE("Reorder.js: rows moved together land as one block", "[ui][reorder]")
 {
-    const QVariantMap r = run_js(R"(
+    check_js(R"(
 QtObject {
     function run() {
-        const ids = [1, 2, 3, 4, 5, 6]
-        const show = list => list === null ? "null" : list.join(",")
-        return {
-            // 2 and 4 to slot 5 (before 6): they keep their order.
-            down: show(Reorder.movedBlock(ids, [4, 2], 5)),
-            // 3 and 5 to slot 1 (before 2).
-            up: show(Reorder.movedBlock(ids, [3, 5], 1)),
-            // A slot inside the block leaves it where it was.
-            insideBlock: show(Reorder.movedBlock(ids, [2, 3, 4], 3)),
-            // Slots past either end are held to the list.
-            pastEnd: show(Reorder.movedBlock(ids, [1], 99)),
-            beforeStart: show(Reorder.movedBlock(ids, [6], -3)),
-            // Ids compare as numbers.
-            asText: show(Reorder.movedBlock(ids, ["5"], 0)),
-            noneThere: show(Reorder.movedBlock(ids, [7, 8], 2))
+        const moved = (moving, slot) => {
+            const list = Reorder.movedBlock([1, 2, 3, 4, 5, 6], moving, slot)
+            return list === null ? "null" : list.join(",")
         }
+        return [
+            // 2 and 4 to slot 5 (before 6): they keep their order.
+            ["down", moved([4, 2], 5), "1,3,5,2,4,6"],
+            // 3 and 5 to slot 1 (before 2).
+            ["up", moved([3, 5], 1), "1,3,5,2,4,6"],
+            // A slot inside the block leaves it where it was.
+            ["insideBlock", moved([2, 3, 4], 3), "1,2,3,4,5,6"],
+            // Slots past either end are held to the list.
+            ["pastEnd", moved([1], 99), "2,3,4,5,6,1"],
+            ["beforeStart", moved([6], -3), "6,1,2,3,4,5"],
+            // Ids compare as numbers.
+            ["asText", moved(["5"], 0), "5,1,2,3,4,6"],
+            ["noneThere", moved([7, 8], 2), "null"]
+        ]
     }
 }
 )");
-    const auto text = [&](const char* key) { return r.value(QString::fromLatin1(key)).toString(); };
-    CHECK(text("down") == QStringLiteral("1,3,5,2,4,6"));
-    CHECK(text("up") == QStringLiteral("1,3,5,2,4,6"));
-    CHECK(text("insideBlock") == QStringLiteral("1,2,3,4,5,6"));
-    CHECK(text("pastEnd") == QStringLiteral("2,3,4,5,6,1"));
-    CHECK(text("beforeStart") == QStringLiteral("6,1,2,3,4,5"));
-    CHECK(text("asText") == QStringLiteral("5,1,2,3,4,6"));
-    CHECK(text("noneThere") == QStringLiteral("null"));
 }
 
 TEST_CASE("Reorder.js: the slot under the pointer in a spaced list", "[ui][reorder]")
 {
-    const QVariantMap r = run_js(R"(
+    check_js(R"(
 ListView {
     id: view
     width: 100
@@ -156,35 +116,25 @@ ListView {
     }
     function run() {
         view.forceLayout()
-        return {
-            count: view.count,
-            upperHalf: Reorder.slotInView(view, 5),
-            lowerHalf: Reorder.slotInView(view, 15),
-            firstGap: Reorder.slotInView(view, 22),
-            secondGap: Reorder.slotInView(view, 46),
-            lastRow: Reorder.slotInView(view, 85),
-            justBelowLast: Reorder.slotInView(view, 94),
-            farBelow: Reorder.slotInView(view, 300)
-        }
+        return [
+            ["count", view.count, 4],
+            ["upperHalf", Reorder.slotInView(view, 5), 0],
+            ["lowerHalf", Reorder.slotInView(view, 15), 1],
+            // The spacing between two rows drops between them, not after the last row.
+            ["firstGap", Reorder.slotInView(view, 22), 1],
+            ["secondGap", Reorder.slotInView(view, 46), 2],
+            ["lastRow", Reorder.slotInView(view, 85), 4],
+            ["justBelowLast", Reorder.slotInView(view, 94), 4],
+            ["farBelow", Reorder.slotInView(view, 300), 4]
+        ]
     }
 }
 )");
-    const auto num = [&r](const char* key) { return r.value(QLatin1String(key)).toInt(); };
-
-    REQUIRE(num("count") == 4);
-    CHECK(num("upperHalf") == 0);
-    CHECK(num("lowerHalf") == 1);
-    // The spacing between two rows drops between them, not after the last row.
-    CHECK(num("firstGap") == 1);
-    CHECK(num("secondGap") == 2);
-    CHECK(num("lastRow") == 4);
-    CHECK(num("justBelowLast") == 4);
-    CHECK(num("farBelow") == 4);
 }
 
 TEST_CASE("Reorder.js: the slot under the pointer in a horizontal list", "[ui][reorder]")
 {
-    const QVariantMap r = run_js(R"(
+    check_js(R"(
 ListView {
     id: view
     width: 400
@@ -202,36 +152,25 @@ ListView {
     }
     function run() {
         view.forceLayout()
-        return {
-            count: view.count,
-            before: Reorder.slotInView(view, -5),
-            firstHalf: Reorder.slotInView(view, 5),
-            secondHalf: Reorder.slotInView(view, 15),
-            firstGap: Reorder.slotInView(view, 22),
-            shortFirstHalf: Reorder.slotInView(view, 50),
-            shortSecondHalf: Reorder.slotInView(view, 60),
-            lastCard: Reorder.slotInView(view, 105),
-            farAfter: Reorder.slotInView(view, 300)
-        }
+        return [
+            ["count", view.count, 3],
+            ["before", Reorder.slotInView(view, -5), 0],
+            ["firstHalf", Reorder.slotInView(view, 5), 0],
+            ["secondHalf", Reorder.slotInView(view, 15), 1],
+            ["firstGap", Reorder.slotInView(view, 22), 1],
+            ["shortFirstHalf", Reorder.slotInView(view, 50), 1],
+            ["shortSecondHalf", Reorder.slotInView(view, 60), 2],
+            ["lastCard", Reorder.slotInView(view, 105), 3],
+            ["farAfter", Reorder.slotInView(view, 300), 3]
+        ]
     }
 }
 )");
-    const auto num = [&r](const char* key) { return r.value(QLatin1String(key)).toInt(); };
-
-    REQUIRE(num("count") == 3);
-    CHECK(num("before") == 0);
-    CHECK(num("firstHalf") == 0);
-    CHECK(num("secondHalf") == 1);
-    CHECK(num("firstGap") == 1);
-    CHECK(num("shortFirstHalf") == 1);
-    CHECK(num("shortSecondHalf") == 2);
-    CHECK(num("lastCard") == 3);
-    CHECK(num("farAfter") == 3);
 }
 
 TEST_CASE("Reorder.js: the slot of a pointer past the end of a list is at a row it shows", "[ui][reorder]")
 {
-    const QVariantMap r = run_js(R"(
+    check_js(R"(
 ListView {
     id: view
     width: 100
@@ -250,27 +189,23 @@ ListView {
         view.forceLayout()
         view.contentY = 96
         view.forceLayout()
-        const middle = { above: Reorder.slotInView(view, 45), top: Reorder.slotInView(view, 97),
-                         foot: Reorder.slotInView(view, 155), below: Reorder.slotInView(view, 215) }
+        // Row 4 to the greater part of row 6 show.
+        const checks = [
+            ["top", Reorder.slotInView(view, 97), 4],
+            ["above", Reorder.slotInView(view, 45), 4],
+            ["foot", Reorder.slotInView(view, 155), 7],
+            ["below", Reorder.slotInView(view, 215), 7]
+        ]
         view.positionViewAtBeginning()
-        middle.beforeAll = Reorder.slotInView(view, -40)
+        checks.push(["beforeAll", Reorder.slotInView(view, -40), 0])
         view.last = 3
         view.positionViewAtEnd()
         view.forceLayout()
-        middle.pastAll = Reorder.slotInView(view, view.contentY + view.height + 50)
-        return middle
+        checks.push(["pastAll", Reorder.slotInView(view, view.contentY + view.height + 50), 30])
+        return checks
     }
 }
 )");
-    const auto num = [&r](const char* key) { return r.value(QLatin1String(key)).toInt(); };
-
-    // Row 4 to the greater part of row 6 show.
-    CHECK(num("top") == 4);
-    CHECK(num("above") == 4);
-    CHECK(num("foot") == 7);
-    CHECK(num("below") == 7);
-    CHECK(num("beforeAll") == 0);
-    CHECK(num("pastAll") == 30);
 }
 
 // A list scrolled far places its rows by their sizes as it learns them, so
@@ -280,7 +215,7 @@ ListView {
 // Qt's estimates do not on every platform.
 TEST_CASE("Reorder.js: the slot above a first row that starts past 0", "[ui][reorder]")
 {
-    const QVariantMap r = run_js(R"(
+    check_js(R"(
 QtObject {
     // 3 rows 20 tall, 4 apart, the first at 13: tops 13, 37, 61. Without
     // ``firstMade``, the first row is not made (only the origin says where
@@ -304,32 +239,25 @@ QtObject {
     function run() {
         const made = list(true, 13)
         const unmade = list(false, 13)
-        return {
-            above: Reorder.slotInView(made, 12),
-            lowerHalf: Reorder.slotInView(made, 28),
-            aboveUnmade: Reorder.slotInView(unmade, 12),
-            secondUnmade: Reorder.slotInView(unmade, 40),
+        return [
+            ["above", Reorder.slotInView(made, 12), 0],
+            ["lowerHalf", Reorder.slotInView(made, 28), 1],
+            ["aboveUnmade", Reorder.slotInView(unmade, 12), 0],
+            ["secondUnmade", Reorder.slotInView(unmade, 40), 1],
             // A header 30 tall above the rows: its foot still drops before
             // the first row.
-            aboveHeader: Reorder.slotInView(list(true, -17), 12)
-        }
+            ["aboveHeader", Reorder.slotInView(list(true, -17), 12), 0]
+        ]
     }
 }
 )");
-    const auto num = [&r](const char* key) { return r.value(QLatin1String(key)).toInt(); };
-
-    CHECK(num("above") == 0);
-    CHECK(num("lowerHalf") == 1);
-    CHECK(num("aboveUnmade") == 0);
-    CHECK(num("secondUnmade") == 1);
-    CHECK(num("aboveHeader") == 0);
 }
 
 // A drag's scroll stops at the ends of the list's content, which need not
 // start at 0 (its origin): here a header above the rows starts it at -100.
 TEST_CASE("MultiSelect.js: a drag's scroll stops at the ends of the content", "[ui][reorder]")
 {
-    const QVariantMap r = run_js(R"(
+    check_js(R"(
 ListView {
     id: view
     width: 100
@@ -355,16 +283,14 @@ ListView {
         view.contentY = end - 40
         for (let i = 0; i < 10; ++i)
             MultiSelect.autoScrollView(view, view.height, 28, 12)
-        return { start: start, end: end, top: top, bottom: view.contentY }
+        // A header 100 tall and 30 rows 20 tall, seen 200 at a time.
+        return [
+            ["start", start, -100],
+            ["end", end, 400],
+            ["top", top, start],
+            ["bottom", view.contentY, end]
+        ]
     }
 }
 )");
-    const auto real = [&r](const char* key) { return r.value(QLatin1String(key)).toReal(); };
-
-    INFO("content from " << real("start") << " to " << real("end"));
-    // A header 100 tall and 30 rows 20 tall, seen 200 at a time.
-    REQUIRE(real("start") == -100);
-    REQUIRE(real("end") == 400);
-    CHECK(real("top") == real("start"));
-    CHECK(real("bottom") == real("end"));
 }
