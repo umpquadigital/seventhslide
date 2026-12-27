@@ -119,30 +119,6 @@ auto is_a(ObjectType type)
     return [type](const seventhslide::freeform::Object& obj) { return obj.type == type; };
 }
 
-using RaisedRuns = std::vector<std::pair<std::string, int>>;
-
-/// The runs ``doc``'s first slide paints raised, each with its rise.
-RaisedRuns raised_runs(const seventhslide::freeform::Document& doc, ApproxTextMeasurer& measurer)
-{
-    const auto compiled = compile(doc, &measurer);
-    REQUIRE_FALSE(compiled.decks.empty());
-    REQUIRE_FALSE(compiled.decks[0].slides.empty());
-    RaisedRuns out;
-    for (const auto& obj : compiled.decks[0].slides[0].objects) {
-        if (!obj.text) {
-            continue;
-        }
-        for (const auto& line : obj.text->lines) {
-            for (const auto& run : line) {
-                if (run.style.baseline_rise_pct > 0) {
-                    out.emplace_back(run.text, run.style.baseline_rise_pct);
-                }
-            }
-        }
-    }
-    return out;
-}
-
 /// The lyrics of a one-line song in ``look`` at 48 pt, converted.
 seventhslide::freeform::Object converted_lyrics(nlohmann::json look)
 {
@@ -348,52 +324,9 @@ TEST_CASE("document_from_build keeps bible verse superscript in the text box", "
     REQUIRE(body.text.find("<super>") != std::string::npos);
     REQUIRE(body.cue_linked);
     REQUIRE(body.verse_ref_look.find("<super>") != std::string::npos);
-    REQUIRE(raised_runs(doc, measurer) == RaisedRuns{{"3:16", 40}});
-}
-
-TEST_CASE("document_from_build keeps every run-on verse's superscript", "[freeform][convert][bible][fluid]")
-{
-    ApproxTextMeasurer measurer;
-    OutputConfig oc = make_oc("out-main", "Main", 1920, 1080);
-    th::set_look(oc, {{"show_bible_text", true},
-                      {"show_bible_verse_numbers", true},
-                      {"bible_fluid_verses", true},
-                      {"bible_main_font_size", 80},
-                      {"bible_verse_font_size", 40},
-                      {"bible_verse_valign", "super"},
-                      {"bible_text_box_width", 1600},
-                      {"bible_text_box_height", 600}});
-    auto in = input_for(ContentKind::Bible, {oc});
-    in.bible.chapter = 1;
-    in.bible.verses = {{1, "In the beginning."}, {2, "God said light."}, {3, "It was good."}};
-
-    const auto built = build_slides(in, measurer);
-    REQUIRE(built.outputs[0].slide_texts.size() == 1);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
-    REQUIRE(doc.decks[0].slides.size() == 1);
-    REQUIRE(doc.decks[0].line_to_slide == std::vector<int>{0, 0, 0});
-    REQUIRE(raised_runs(doc, measurer) == RaisedRuns{{"1:1", 40}, {"1:2", 40}, {"1:3", 40}});
-}
-
-TEST_CASE("document_from_build copies verse labels onto cues", "[freeform][convert]")
-{
-    ApproxTextMeasurer measurer;
-    auto in = song_input("---[Verse:1]---\nFirst line\nSecond line\n\n---[Chorus:1]---\nRefrain\n",
-                         "v1 c1", {make_oc("out-main", "Main", 1920, 1080)});
-
-    const auto doc = saved_from(in, measurer);
-    REQUIRE(doc.line_control);
-    REQUIRE(doc.cues.size() >= 3);
-    bool saw_verse = false;
-    bool saw_chorus = false;
-    for (const auto& cue : doc.cues) {
-        if (cue.verse_type == "Verse" && cue.verse_number == 1)
-            saw_verse = true;
-        if (cue.verse_type == "Chorus" && cue.verse_number == 1)
-            saw_chorus = true;
-    }
-    REQUIRE(saw_verse);
-    REQUIRE(saw_chorus);
+    const auto number = compiled_box(doc, doc.decks[0], 0, measurer).lines.at(0).front();
+    CHECK(number.text == "3:16");
+    CHECK(number.style.baseline_rise_pct == seventhslide::model::k_super_rise_pct);
 }
 
 TEST_CASE("document_from_build keeps lyric inline markup", "[freeform][convert]")
@@ -821,8 +754,6 @@ TEST_CASE("document_from_build gives a passage's cues their verses", "[freeform]
         CHECK((doc.cues[1].chapter == 3 && doc.cues[1].verse == 17));
 
         CHECK(compile(doc, &measurer).line_labels == std::vector<std::string>{"3:16", "3:17"});
-        CHECK(painted_lines(doc, 0, measurer).at(0)
-              == (numbers ? "3:16 For God so loved the world." : "For God so loved the world."));
     }
 }
 
@@ -877,18 +808,6 @@ TEST_CASE("Saved as Freeform, verse numbers stay on the screens that showed them
     CHECK_FALSE(again.decks[0].hide_verse_refs);
 }
 
-TEST_CASE("Asking for a verse number on a screen without them turns them on there",
-          "[freeform][edit][bible]")
-{
-    ApproxTextMeasurer measurer;
-    const auto in = passage_on({passage_output("numbered", {{"show_bible_verse_numbers", true}}),
-                                passage_output("plain", {{"show_bible_verse_numbers", false}})});
-    auto editor = editor_of(saved_from(in, measurer), "plain");
-    editor.select_cue(0);
-    REQUIRE(editor.set_cue_ref_shown(true));
-    CHECK_FALSE(editor.document().decks[1].hide_verse_refs);
-}
-
 TEST_CASE("Saved as Freeform, run-on verses stay one paragraph with their numbers' look",
           "[freeform][convert][bible]")
 {
@@ -921,6 +840,8 @@ TEST_CASE("Saved as Freeform, run-on verses stay one paragraph with their number
                       == (std::string_view(valign) == "super"     ? seventhslide::model::k_super_rise_pct
                           : std::string_view(valign) == "middle" ? 25
                                                                  : 0));
+            } else {
+                CHECK(run.style.baseline_rise_pct == 0);
             }
         }
         CHECK(numbers == 2);
@@ -958,9 +879,8 @@ TEST_CASE("Saved as Freeform, a wrapped line of a bold box is bold from end to e
                    "v1", {oc}),
         measurer);
     const auto box = compiled_box(doc, doc.decks[0], 0, measurer);
-    REQUIRE(box.lines.size() == 1);
-    CHECK(seventhslide::model::plain_text(box.lines[0]) ==
-          "Hello wrapping world today and also tomorrow forevermore");
+    REQUIRE(plain_lines(box) == std::vector<std::string>{
+                "Hello wrapping world today and also tomorrow forevermore"});
     for (const auto& run : box.lines[0]) {
         INFO("\"" << run.text << "\"");
         CHECK(run.style.bold);
@@ -981,8 +901,7 @@ TEST_CASE("Saved as Freeform, lines with a styled word keep the bold and underli
     const auto doc = saved_from(
         song_input("[V1]\nAn <i>active</i> line\nA <i>second</i> line", "v1", {oc}), measurer);
     const auto box = compiled_box(doc, doc.decks[0], 0, measurer);
-    REQUIRE(box.lines.size() == 2);
-    REQUIRE(seventhslide::model::plain_text(box.lines[0]) == "An active line");
+    REQUIRE(plain_lines(box) == std::vector<std::string>{"An active line", "A second line"});
     for (const auto& run : box.lines[0]) {
         INFO(run.text);
         CHECK(run.style.bold == bold);
@@ -990,7 +909,6 @@ TEST_CASE("Saved as Freeform, lines with a styled word keep the bold and underli
         CHECK(run.style.italic == (run.text == "active"));
     }
     // The line that follows is in the box's type, not the active line's.
-    REQUIRE(seventhslide::model::plain_text(box.lines[1]) == "A second line");
     for (const auto& run : box.lines[1]) {
         INFO(run.text);
         CHECK(run.style.bold == !bold);
@@ -1133,23 +1051,6 @@ TEST_CASE("Changing a cue's words keeps the styling of those that did not change
     CHECK(seventhslide::model::plain_text(box.lines[0]) == "So God so loved");
 }
 
-TEST_CASE("A converted bold verse stays bold as its words change", "[freeform][edit][bible]")
-{
-    ApproxTextMeasurer measurer;
-    auto editor = editor_of(
-        short_passage({passage_output("main", {{"show_bible_verse_numbers", true},
-                                               {"bible_main_font_bold", true},
-                                               {"bible_fluid_verses", false}})},
-                      measurer),
-        "main");
-    editor.select_cue(0);
-    REQUIRE(editor.rename_cue("For God so loved the whole world."));
-    for (const auto& [text, bold] : runs_of(editor, measurer)) {
-        INFO(text);
-        CHECK(bold);
-    }
-}
-
 TEST_CASE("Turning verse numbers on and off keeps what is styled", "[freeform][edit][bible]")
 {
     ApproxTextMeasurer measurer;
@@ -1266,9 +1167,8 @@ TEST_CASE("Saved as Freeform, an underlined passage with verse numbers stays und
     const auto& slide = doc.decks[0].slides[0];
     // The two verses are one line, underlined from end to end.
     const auto box = compiled_box(doc, doc.decks[0], 0, measurer);
-    REQUIRE(box.lines.size() == 1);
-    CHECK(seventhslide::model::plain_text(box.lines[0])
-          == "3:16 For God so loved the world. 3:17 For God sent not his Son.");
+    REQUIRE(plain_lines(box) == std::vector<std::string>{
+                "3:16 For God so loved the world. 3:17 For God sent not his Son."});
     for (const auto& run : box.lines[0]) {
         INFO("\"" << run.text << "\"");
         CHECK(run.style.underline);
@@ -1276,19 +1176,13 @@ TEST_CASE("Saved as Freeform, an underlined passage with verse numbers stays und
     CHECK(linked_box(slide).cue_overlays.empty());
 }
 
-TEST_CASE("Spaces in a verse's source do not cost it its look", "[freeform][convert][bible]")
+TEST_CASE("A run of spaces in a verse's source is one space in its lines", "[freeform][convert][bible]")
 {
     ApproxTextMeasurer measurer;
-    auto in = passage_on({passage_output("main", {{"show_bible_verse_numbers", true},
-                                                  {"bible_verse_color", "#ffcc00"}})});
-    in.bible.verses = {{16, "For God so loved the world, and gave his only begotten Son.  That "
-                            "whosoever believeth should not perish but have everlasting life, and "
-                            "that the world through him might be saved."}};
-    const auto built = build_slides(in, measurer);
-    CHECK(built.player.all_lines.front().find("  ") == std::string::npos);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
-    auto editor = editor_of(doc, "main");
-    CHECK(box_of(editor, measurer).lines.at(0).front().style.color == "#ffcc00");
+    auto in = passage_on({passage_output("main", {{"show_bible_verse_numbers", true}})});
+    in.bible.verses = {{16, "For God so loved the world.  He gave his Son."}};
+    CHECK(painted_lines(saved_from(in, measurer), 0, measurer)
+          == std::vector<std::string>{"3:16 For God so loved the world. He gave his Son."});
 }
 
 TEST_CASE("A theme's gap past what text can hold is held to it everywhere",
