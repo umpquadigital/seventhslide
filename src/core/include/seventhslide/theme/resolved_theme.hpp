@@ -23,22 +23,10 @@
 
 namespace seventhslide::theme {
 
-/// Where a body box sits when the theme has none: still laid out, never shown.
-/// (A function, not a constant: a constexpr object holding a std::string only
-/// compiles where short strings stay inline during constant evaluation.)
-[[nodiscard]] inline canvas::TextBox default_body_box()
-{
-    canvas::TextBox box;
-    box.x = 320;
-    box.y = 340;
-    box.width = 1280;
-    box.height = 400;
-    return box;
-}
-
 /// A body box: its element's (Lyrics or BibleText), with its body options.
 struct BodyBox : canvas::TextBox, BodyOptions {
-    BodyBox() : canvas::TextBox(default_body_box()) {}
+    /// Where it sits when the theme has no such element: a song is still laid out, never shown.
+    BodyBox() : canvas::TextBox{.x = 320, .y = 340, .width = 1280, .height = 400} {}
 
     /// False when the theme has no such element.
     bool shown = false;

@@ -32,19 +32,12 @@ struct SignageCommandLine {
 /// in words for the person typing, for what is not a command line.
 [[nodiscard]] SignageCommandLine read_signage_command_line(const std::vector<std::string>& args);
 
-/// The folder a machine keeps its data in: ``--data``, else
-/// ``signage-machine`` in this user's SeventhSlide folder, never the
-/// operator's own, whose libraries are another computer's say.
-[[nodiscard]] std::filesystem::path signage_data_folder(const SignageCommandLine& cl);
-
 /// The exit status: 0 for done, 1 for not done (why is printed), 2 for a
 /// command line that is not one.
 [[nodiscard]] int run(int argc, char** argv);
 
-/// Set by the service that runs the machine: it starts the program again
-/// when it ends (packaging/linux/signage).
-inline constexpr const char* k_kept_running_variable = "SEVENTHSLIDE_SIGNAGE_SERVICE";
-/// Whether such a service runs this program.
+/// Whether a service runs this program and starts it again when it ends
+/// (packaging/linux/signage).
 [[nodiscard]] bool kept_running();
 
 }  // namespace seventhslide::machine
