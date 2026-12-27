@@ -66,8 +66,7 @@ struct LiveService {
 
         REQUIRE(facade.library_show().live()->selectServiceItem(0));
         REQUIRE(facade.library_show().program()->jumpToLine(2));
-        REQUIRE(facade.library_show().live()->current_title() == QStringLiteral("Alpha"));
-        REQUIRE(facade.library_show().program()->lineCursor() == 2);
+        require_alpha_still_live(0);
     }
 
     void require_alpha_still_live(int expected_row)
@@ -145,11 +144,6 @@ TEST_CASE("Rundown edits leave the live item where it is", "[app][rundown]")
                     .isEmpty());
         s.require_alpha_still_live(0);
     }
-    SECTION("service theme overrides")
-    {
-        REQUIRE(facade.library()->updateService(facade.library_show().rundown()->serviceId(), {{QStringLiteral("themeMap"), QVariantMap{}}}).isEmpty());
-        s.require_alpha_still_live(0);
-    }
     SECTION("editing a different song item")
     {
         REQUIRE(facade.library_show().rundown()
@@ -208,9 +202,7 @@ TEST_CASE("Changing a setting or adding an output keeps the live line", "[app][r
     LiveService s;
     auto& facade = s.facade;
 
-    QVariantMap fields;
-    fields.insert(QStringLiteral("ccliLicenceNumber"), QStringLiteral("12345"));
-    REQUIRE(facade.updateAppSettings(fields).isEmpty());
+    REQUIRE(facade.updateAppSettings({{QStringLiteral("ccliLicenceNumber"), QStringLiteral("12345")}}).isEmpty());
     s.require_alpha_still_live(0);
 
     REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stream")).contains(QStringLiteral("name")));

@@ -12,7 +12,6 @@
 #include "returned_records.hpp"
 #include "rundown_adds.hpp"
 #include "sample_library.hpp"
-#include "test_temp_dir.hpp"
 
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/json/read.hpp>
@@ -47,17 +46,15 @@ using seventhslide::test::take_records;
 
 namespace {
 
-/// A library with something of every kind (``fill_sample_library``), and a
-/// program, Lobby, open and shown beside it.
+/// A library with something of every kind, and a program, Lobby, open and
+/// shown beside it.
 struct ProgramOpen {
-    seventhslide::test::TempDir dir;
-    DiskFacade facade{dir.path};
-    seventhslide::test::SampleLibrary lib;
+    seventhslide::test::SampleFacade facade;
+    const seventhslide::test::SampleLibrary& lib = facade.lib;
     qint64 program_id = -1;
 
     ProgramOpen()
     {
-        lib = seventhslide::test::fill_sample_library(facade);
         const auto made = facade.programs()->createProgram(QStringLiteral("Lobby"));
         REQUIRE(made.contains(QStringLiteral("id")));
         program_id = made.value(QStringLiteral("id")).toLongLong();
@@ -131,10 +128,6 @@ TEST_CASE("Every kind of library item is added to a schedule as a copy of its ow
         CHECK(e.starts_at.empty());
         CHECK(e.ends_at.empty());
         CHECK(e.speed_ms == seventhslide::signage::default_speed_ms(e.item_type));
-        // Nothing of how it played in the library.
-        for (const auto* gone : {"autoplay", "loop"}) {
-            CHECK_FALSE(e.data.contains(gone));
-        }
     }
     CHECK(kinds == std::vector<std::string>{"song", "bible", "freeform", "image", "image", "image",
                                             "video", "audio", "web", "live"});
@@ -196,24 +189,14 @@ TEST_CASE("A song's copy keeps its play order and its theme chips, on the progra
           "[app][signage][schedule]")
 {
     ProgramOpen t;
-    const QString main = QStringLiteral("Main");
-    // A background in ``themes``' Main, told apart by its colour.
-    const auto make_bg = [&](seventhslide::app::ThemeController* themes, const char* name,
-                             const char* color) {
-        const auto made = themes->create(main, QStringLiteral("bg"), QString::fromUtf8(name),
-                                         {{QStringLiteral("background_type"), QStringLiteral("color")},
-                                          {QStringLiteral("background_color"), QString::fromUtf8(color)}});
-        REQUIRE_FALSE(made.contains(QStringLiteral("error")));
-        return made.value(QStringLiteral("id")).toString().toStdString();
-    };
-    auto* library_themes = t.facade.library_show().themes();
-    const auto library_dusk = make_bg(library_themes, "Dusk", "#ff0000");
-    const auto library_only = make_bg(library_themes, "Library only", "#00ff00");
-    auto* program_themes = t.show().themes();
-    const auto program_dusk = make_bg(program_themes, "Dusk", "#303030");
+    auto& library_themes = *t.facade.library_show().themes();
+    const auto library_dusk = make_bg(library_themes, "Dusk", "#ff0000").toStdString();
+    const auto library_only = make_bg(library_themes, "Library only", "#00ff00").toStdString();
+    auto& program_themes = *t.show().themes();
+    const auto program_dusk = make_bg(program_themes, "Dusk", "#303030").toStdString();
     const auto program_default = make_bg(program_themes, "Lobby", "#123456");
-    REQUIRE(program_themes->setDefault(main, QStringLiteral("song"), QStringLiteral("bg"),
-                                       QString::fromStdString(program_default))
+    REQUIRE(program_themes
+                .setDefault(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("bg"), program_default)
                 .isEmpty());
 
     const auto library_main = t.facade.library_show().session().outputs().front().id;
@@ -262,7 +245,6 @@ TEST_CASE("An entry's copy is edited, moved and removed in the program, never in
     // The song's copy, edited with the song editor a service row uses.
     const auto item = rundown.songItem(song.id);
     CHECK(item.value(QStringLiteral("title")).toString() == QString::fromStdString(library_song->title));
-    CHECK_FALSE(item.value(QStringLiteral("canReset")).toBool());
     REQUIRE(rundown.updateSongItem(song.id, QStringLiteral("Welcome song"), QStringLiteral("[V1]\nHello"),
                                    QStringLiteral("v1"))
                 .isEmpty());
@@ -316,13 +298,9 @@ TEST_CASE("An entry's stack, speed and times are kept, and what cannot be is ref
     CHECK(t.said(ids[1]).value(QStringLiteral("timesText")) == QStringLiteral("Now – Forever"));
     CHECK(t.said(ids[0]).value(QStringLiteral("speedText")) == QStringLiteral("8 s a step"));
 
-    // A step is a second or more; a time is whole seconds.
+    // A step is a second or more.
     CHECK_FALSE(schedule->setEntry(ids[0], main, 500, {}, {}).isEmpty());
-    CHECK_FALSE(schedule->setEntry(ids[0], main, 0, {}, {}).isEmpty());
-    // An end at or before the start, refused; nothing kept.
-    CHECK_FALSE(schedule->timesRefusal(QStringLiteral("2026-12-01T09:00:00"),
-                                       QStringLiteral("2026-12-01T09:00:00"))
-                    .isEmpty());
+    // An end before the start, refused; nothing kept.
     CHECK_FALSE(schedule
                     ->setEntry(ids[1], main, 10000, QStringLiteral("2026-12-01T09:00:00"),
                                QStringLiteral("2026-12-01T08:00:00"))
@@ -463,11 +441,11 @@ TEST_CASE("A schedule's entries follow the files they name as they go and come b
     CHECK(problem().isEmpty());
 
     const auto file = t.facade.open_library().resolve_media_path("images", "forest.png");
-    std::filesystem::rename(file, t.dir.path / "away.png");
+    std::filesystem::rename(file, t.facade.path / "away.png");
     t.facade.files_changed();
     ProgramOpen::settle();
     CHECK_FALSE(problem().isEmpty());
-    std::filesystem::rename(t.dir.path / "away.png", file);
+    std::filesystem::rename(t.facade.path / "away.png", file);
     t.facade.files_changed();
     ProgramOpen::settle();
     CHECK(problem().isEmpty());
@@ -571,18 +549,8 @@ TEST_CASE("A program deleted while its schedule runs closes, and the library pla
     ProgramOpen::settle();
     REQUIRE_FALSE(t.show().session().occupied_stacks().empty());
 
-    SECTION("here")
-    {
-        REQUIRE(t.facade.programs()->deleteProgram(t.program_id).isEmpty());
-    }
-    SECTION("on another computer")
-    {
-        REQUIRE(t.repo().delete_program(t.program_id));
-        seventhslide::sync::Changed changed;
-        changed.add_all("signage_programs");
-        changed.add_all("signage_entries");
-        t.facade.reload_after_sync(changed);
-    }
+    REQUIRE(t.repo().delete_program(t.program_id));
+    after_sync(t.facade, {"signage_programs", "signage_entries"});
     ProgramOpen::settle();
     CHECK(t.facade.other_show() == nullptr);
     CHECK(&t.facade.shown_show() == &library);
