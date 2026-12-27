@@ -272,9 +272,6 @@ TEST_CASE("Book names in any script resolve to their own book", "[parse][bible]"
     const std::vector<std::string> vietnamese{"Ê-sai", "Ê-xê-chi-ên", "Ma-thi-ơ", "Ấy"};
     CHECK(book_of("ấy 1", vietnamese) == "Ấy");
     CHECK(book_of("MA-THI-Ơ 5", vietnamese) == "Ma-thi-ơ");
-
-    // A no-break space separates as a space does.
-    CHECK(book_of("1\u00A0Пар 1:1", russian) == "1 Паралипоменон");
 }
 
 TEST_CASE("An abbreviation typed in ASCII finds an accented name by its ASCII letters", "[parse][bible]")

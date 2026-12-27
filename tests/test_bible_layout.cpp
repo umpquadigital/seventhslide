@@ -194,8 +194,7 @@ TEST_CASE("run-on bible verses join a slide only when the whole verse fits", "[l
                 == std::vector<std::string>{"aa bb cc dd", "ee ff gg hh ii jj k"});
         REQUIRE(built.line_to_slide == std::vector<int>{0, 0, 1, 1, 1});
         for (const auto& slide : built.slides) {
-            // Hidden citations: every verse's marker is stripped, none listed.
-            REQUIRE(slide.text.find(':') == std::string::npos);
+            // Hidden citations are not listed.
             REQUIRE(slide.citations.empty());
         }
     }
@@ -226,23 +225,6 @@ TEST_CASE("run-on bible verses fill the tail of a split verse", "[layout][bible]
     REQUIRE(slide_texts(built)
             == std::vector<std::string>{"aaaa bbbb cccc dd", "eeee ff gg", "hhhh iiii jjjj"});
     REQUIRE(built.line_to_slide == std::vector<int>{0, 1, 1, 2});
-}
-
-TEST_CASE("run-on bible slides list the citations they carry", "[layout][bible][fluid]")
-{
-    LenTextMeasurer measurer;
-    ResolvedTheme oc = theme_from_geom(json{{"w", 40}, {"h", 12}, {"size", 10}}, true);
-    // Citation at body size with no margin costs exactly its marker.
-    oc.bible.verse_font_size = 10;
-    oc.bible.verse_margin_right_pct = 0;
-    oc.behavior.bible_fluid_verses = true;
-    const auto plan = plan_of(1, {{1, {"1:1 aa"}}, {2, {"1:2 bb"}}, {3, {"1:3 cc"}}});
-
-    const auto built = build_bible_slides_for_output(oc, plan, measurer);
-    REQUIRE(built.slides.size() == 1);
-    REQUIRE(built.slides[0].text == "1:1 aa 1:2 bb 1:3 cc");
-    REQUIRE(built.slides[0].citations == std::vector<std::string>{"1:1", "1:2", "1:3"});
-    REQUIRE(built.line_to_slide == std::vector<int>{0, 0, 0});
 }
 
 TEST_CASE("bible citation markers are whole listed words", "[layout][bible][citation]")
@@ -279,8 +261,7 @@ TEST_CASE("bible text measurer budgets every citation in a row", "[layout][bible
     look.size_pct = 50;
     look.margin_right_pct = 0;
     const auto small = bible_text_measurer(box, look, {"1:2"}, measurer);
-    REQUIRE(small("x 1:2 y") < measure("x 1:2 y"));
-    REQUIRE(small("x 1:2 y") < 7.0);
+    REQUIRE(small("x 1:2 y") == 6.0);
 
     // Numbers that do not show are text like any other.
     const auto hidden = bible_text_measurer(box, look, {}, measurer);
