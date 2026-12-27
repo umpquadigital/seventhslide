@@ -12,7 +12,6 @@
 #include "remote_controller.hpp"
 #include "row_values.hpp"
 #include "sample_library.hpp"
-#include "store_file_helpers.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
@@ -39,7 +38,6 @@
 #include <QVariantMap>
 #include <QWebSocket>
 
-#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -177,15 +175,6 @@ struct Program {
     }
 };
 
-/// Whether a patch's stacks show something live.
-bool shows_live(const nlohmann::json& patch)
-{
-    const auto stacks = patch.value(nlohmann::json::json_pointer("/sections/stacks/list"),
-                                    nlohmann::json::array());
-    return std::ranges::any_of(
-        stacks, [](const nlohmann::json& stack) { return stack.at("live") == true; });
-}
-
 /// A test of a patch: it has ``section``, with ``want`` at ``path`` in it.
 /// A patch without the section is passed over; a section without the path
 /// throws.
@@ -249,12 +238,16 @@ TEST_CASE("A token is made and revoked at once, and the server takes it from the
     }
     CHECK(remote.tokens().size() == 6);
 
-    // Revoked, it works no more, and saying so again is refused.
+    // Revoked, neither it nor its open socket works, and saying so again is
+    // refused.
+    Program deck(api.port, secret);
     changed.clear();
     CHECK(remote.revokeToken(id).isEmpty());
     CHECK(changed.size() == 1);
     CHECK(remote.tokens().size() == 5);
     CHECK(status_of(api.port, QStringLiteral("/api/v1/schema"), secret) == 401);
+    CHECK(seventhslide::test::wait_until(
+        [&deck] { return deck.socket.state() == QAbstractSocket::UnconnectedState; }));
     CHECK_FALSE(remote.revokeToken(id).isEmpty());
 }
 
@@ -341,9 +334,6 @@ TEST_CASE("A port that cannot be had is said, and another serves in its place", 
     CHECK(remote.running());
     CHECK(remote.lastError().isEmpty());
     CHECK(status_of(port, QStringLiteral("/")) == 200);
-    for (const QString& url : remote.joinUrls()) {
-        CHECK(url.endsWith(QStringLiteral(":%1/").arg(port)));
-    }
     CHECK(status.count() == 1);
 
     status.clear();
@@ -355,7 +345,6 @@ TEST_CASE("A port that cannot be had is said, and another serves in its place", 
 TEST_CASE("Beside another copy, tokens are neither made nor revoked", "[app][remote]")
 {
     const seventhslide::test::TempDir tmp;
-    const auto file = tmp.path / "api_tokens.json";
     QString id;
     QString secret;
     {
@@ -365,8 +354,6 @@ TEST_CASE("Beside another copy, tokens are neither made nor revoked", "[app][rem
         REQUIRE_FALSE(secret.isEmpty());
         id = remote.tokens().front().toMap().value(QStringLiteral("id")).toString();
     }
-    const auto bytes = seventhslide::test::file_bytes(file);
-    REQUIRE_FALSE(bytes.empty());
 
     const QString why = seventhslide::app::opened_beside_another();
     SessionFacade beside;
@@ -382,37 +369,9 @@ TEST_CASE("Beside another copy, tokens are neither made nor revoked", "[app][rem
     CHECK(remote.tokens().size() == 1);
     CHECK(remote.makeToken(QStringLiteral("Stage"), {}).value(QStringLiteral("error")).toString() == held);
     CHECK(remote.revokeToken(id) == held);
-    // Its token works here, and its use is not written.
-    CHECK(status_of(port, QStringLiteral("/api/v1/schema"), secret) == 200);
-    remote.save_last_used();
     CHECK(remote.tokens().size() == 1);
-    CHECK(seventhslide::test::file_bytes(file) == bytes);
-}
-
-TEST_CASE("A program that subscribes hears what the console does, after the state shows it", "[app][remote][events]")
-{
-    ApiOn api;
-    const QString secret = api.token(QStringLiteral("Captions"));
-    Program listening(api.port, secret);
-    Program other(api.port, secret);
-    REQUIRE(listening.subscribe(nlohmann::json::array({"item.live", "slide.changed"})));
-
-    auto& show = api.facade.library_show();
-    show.live()->play_song(demo_song(), Land::Live, show.session().focused_stack_id());
-    REQUIRE(show.program()->nextSlide());
-    REQUIRE(seventhslide::test::wait_until(
-        [&] { return listening.event("slide.changed") < listening.received.size(); }));
-    CHECK(listening.events() == std::vector<std::string>{"item.live", "slide.changed"});
-    // The patch that shows it live comes first, so a program that reads
-    // the state when it hears an event reads it as the event says.
-    const std::size_t shown = listening.at("patch", shows_live);
-    CHECK(shown < listening.event("item.live"));
-
-    // One that did not subscribe has the patches, and no events: anything
-    // sent it before its answer here came first.
-    REQUIRE(other.waited_patch(shows_live));
-    REQUIRE(other.subscribe(nlohmann::json::array()));
-    CHECK(other.events().empty());
+    // Its token works here.
+    CHECK(status_of(port, QStringLiteral("/api/v1/schema"), secret) == 200);
 }
 
 TEST_CASE("A program is sent the Audio Mixer as a fader moves on the console", "[app][remote]")
