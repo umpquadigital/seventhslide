@@ -88,12 +88,6 @@ public:
     void set_may_reload(std::function<bool()> may_reload) { may_reload_ = std::move(may_reload); }
     /// Files added may go over a synced library's size limit.
     void set_import_note(ImportNote note) { import_note_ = std::move(note); }
-    /// Whether library file ``path`` ("fonts/<name>") is not here but on its
-    /// way from another computer (``MediaController::on_its_way``).
-    void set_on_its_way(std::function<bool(const std::string& path)> on_its_way)
-    {
-        on_its_way_ = std::move(on_its_way);
-    }
 
     /// A library opened, with its database and media folder set.
     void library_opened();
@@ -220,7 +214,6 @@ private:
     std::function<bool()> may_take_shipped_;
     std::function<bool()> may_reload_;
     ImportNote import_note_;
-    std::function<bool(const std::string& path)> on_its_way_;
     std::set<std::string> missing_;
     /// What the library names (FontRepository::families_named).
     std::set<std::string> named_;

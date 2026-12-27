@@ -48,11 +48,6 @@ ProgramsController::ProgramsController(OpenLibrary& library, QObject* parent)
 {
 }
 
-void ProgramsController::set_still_coming(signage::StillComing still_coming)
-{
-    still_coming_ = std::move(still_coming);
-}
-
 bool ProgramsController::editable() const
 {
     return why_not_change().isEmpty();
@@ -134,7 +129,7 @@ try {
     const auto media_dir = library_.media_root();
     auto copy = signage::duplicate_program(
         *from, tr("%1 copy").arg(QString::fromStdString(from->name)).toStdString(), media_dir,
-        still_coming_);
+        [this](const std::string& path) { return library_.arrivals().on_its_way(path); });
     if (!copy.program) {
         return {{QStringLiteral("error"), QString::fromStdString(copy.refusal)}};
     }

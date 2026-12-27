@@ -4,15 +4,18 @@
 //
 // Holds what lives exactly as long as one library: the database and the
 // repositories the application keeps beside the controllers' own (settings,
-// style profiles), the media folder, and the settings read from it. The
-// registry of libraries, the destination store, the Audio Mixer's store, the
-// console store, the store of how the timers run, this computer's own settings
-// (the machine store) and the API's tokens outlive any one library.
+// style profiles), the media folder, what sync knows of the files not in it
+// yet, and the settings read from the database. The registry of libraries, the
+// destination store, the Audio Mixer's store, the console store, the store of
+// how the timers run, this computer's own settings (the machine store) and the
+// API's tokens outlive any one library.
 //
 // SessionFacade owns it and opens and closes it; controllers borrow it for
 // the facts they read (where media lives, the settings, the profile service).
 //
 // Call on the GUI thread.
+
+#include "media_arrivals.hpp"
 
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/database.hpp>
@@ -133,6 +136,8 @@ public:
     /// included). Safe to call from any thread.
     [[nodiscard]] std::filesystem::path resolve_media_path(std::string_view subdir,
                                                            std::string_view filename) const;
+    [[nodiscard]] MediaArrivals& arrivals() noexcept { return arrivals_; }
+    [[nodiscard]] const MediaArrivals& arrivals() const noexcept { return arrivals_; }
 
     // --- settings ----------------------------------------------------------
     /// The open library's application settings (defaults while none is open).
@@ -181,6 +186,7 @@ private:
     bool beside_another_ = false;
 
     std::filesystem::path media_root_;
+    MediaArrivals arrivals_;
     /// The media root as other threads read it, and its ``weakly_canonical``
     /// form, worked out once the folder exists rather than on every lookup.
     mutable std::mutex shared_root_mutex_;

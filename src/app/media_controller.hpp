@@ -178,11 +178,11 @@ public:
     /// binding to follow.
     Q_INVOKABLE QVariantMap arrival(seventhslide::app::MediaKindQml::Kind kind, const QString& filename,
                                     int revision = 0) const;
-    [[nodiscard]] int arrivalsRevision() const noexcept { return arrivals_.revision(); }
+    [[nodiscard]] int arrivalsRevision() const noexcept { return library_.arrivals().revision(); }
     /// What a delete confirm adds when some of files ``filenames`` and folders
     /// ``folder_ids`` (the files in them, however deep) of ``kind`` are on
-    /// their way (``on_its_way``): that deleting them deletes them everywhere,
-    /// those that have them too. Empty when none are.
+    /// their way (``MediaArrivals::on_its_way``): that deleting them deletes
+    /// them everywhere, those that have them too. Empty when none are.
     Q_INVOKABLE QString arrivingDeleteNote(seventhslide::app::MediaKindQml::Kind kind,
                                            const QStringList& filenames,
                                            const QVariantList& folder_ids) const;
@@ -190,23 +190,11 @@ public:
     /// media folder ("images/<name>"). From SyncController; empty without it.
     void set_arrivals(std::map<std::string, FileArrival> arrivals)
     {
-        arrivals_.set(std::move(arrivals));
+        library_.arrivals().set(std::move(arrivals));
     }
-    /// ``arrival`` for the file at ``path`` ("<folder>/<name>").
-    [[nodiscard]] QVariantMap arrival_at(const std::string& path) const
-    {
-        return arrivals_.at(path);
-    }
-    [[nodiscard]] bool syncPaused() const noexcept { return arrivals_.paused(); }
-    /// Whether sync knows of any file of the open library not here.
-    [[nodiscard]] bool has_arrivals() const noexcept { return !arrivals_.empty(); }
+    [[nodiscard]] bool syncPaused() const noexcept { return library_.arrivals().paused(); }
     /// From SyncController: what is on its way is held while something is live.
-    void set_sync_paused(bool paused) { arrivals_.set_paused(paused); }
-    /// ``MediaArrivals::on_its_way``.
-    [[nodiscard]] bool on_its_way(const std::string& path) const
-    {
-        return arrivals_.on_its_way(path);
-    }
+    void set_sync_paused(bool paused) { library_.arrivals().set_paused(paused); }
 
     /// The file name patterns ``kind`` imports, for a file dialog filter:
     /// ``"*.mp3 *.wav ..."``.
@@ -378,8 +366,6 @@ private:
     /// library cannot be served from the previous one's caches.
     int library_revision_ = 0;
     int files_revision_ = 0;
-    /// What sync knows of the files not here (``arrivalsChanged`` follows it).
-    MediaArrivals arrivals_;
     /// Makes the thumbnails a listing shows and an import brings. A browser
     /// rebuild queues only the files it has not queued; an import queues its
     /// files again, as they may replace older ones.

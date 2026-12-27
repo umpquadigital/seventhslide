@@ -35,7 +35,6 @@
 #include <QVariantMap>
 
 #include <deque>
-#include <functional>
 #include <memory>
 #include <set>
 #include <string>
@@ -227,13 +226,6 @@ public:
     /// in memory, ``draft`` and ``grid`` never.
     [[nodiscard]] PreviewJob prepare_preview(const QString& id, const QSize& want) const;
 
-    /// Whether library file ``path`` ("<folder>/<name>") is not here but on its
-    /// way from another computer (``MediaController::on_its_way``).
-    void set_on_its_way(std::function<bool(const std::string& path)> on_its_way)
-    {
-        on_its_way_ = std::move(on_its_way);
-    }
-
     /// A theme library changed underneath - here, or by a profile switch.
     /// Drops the cached thumbs, bumps ``libraryRevision`` and makes the thumbs
     /// again (``warm_thumbs``).
@@ -331,7 +323,6 @@ private:
     OpenLibrary& library_;
     PreviewResources& previews_;
     const QString show_id_;
-    std::function<bool(const std::string& path)> on_its_way_;
     int draft_revision_ = 0;
     scene::SceneFrame draft_frame_{};
     /// What the draft frame was last built from: the same again (an edit's

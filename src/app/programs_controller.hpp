@@ -45,10 +45,6 @@ class ProgramsController : public QObject {
 public:
     explicit ProgramsController(OpenLibrary& library, QObject* parent = nullptr);
 
-    /// Whether a file under the media folder is on its way from another
-    /// computer: a duplicate waits for its themes' backgrounds.
-    void set_still_coming(signage::StillComing still_coming);
-
     [[nodiscard]] QVariantList programs() const { return programs_; }
     [[nodiscard]] bool editable() const;
     [[nodiscard]] QStringList timeZones() const;
@@ -101,7 +97,6 @@ private:
                         const ImportBatch& batch);
 
     OpenLibrary& library_;
-    signage::StillComing still_coming_;
     FileImporter copier_;
     QVariantList programs_;
 };

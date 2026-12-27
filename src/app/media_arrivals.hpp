@@ -2,8 +2,8 @@
 
 // What sync knows of the open library's files that are not here yet, by path
 // under the media folder ("images/<name>"), and whether sync is paused while
-// something is live. MediaController holds it, tells QML of it and passes on
-// what SyncController says; a file that comes is let go.
+// something is live. OpenLibrary holds it; MediaController tells QML of it and
+// passes on what SyncController says. A file that comes is let go.
 
 #include <QObject>
 #include <QVariantMap>

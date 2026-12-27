@@ -13,7 +13,6 @@
 #include "refusals.hpp"
 #include "freeform_library_controller.hpp"
 #include "font_controller.hpp"
-#include "media_controller.hpp"
 #include "qml_ids.hpp"
 
 #include <seventhslide/db/font_repository.hpp>
@@ -40,7 +39,7 @@ QString SessionFacade::why_fonts_still_coming(const freeform::Document& doc) con
     // it would keep the stand-in's breaks once the font came.
     for (const auto& family : db::font_families_named_in(doc.to_json())) {
         for (const auto& path : fonts_->files_not_here(family)) {
-            if (media_->on_its_way(path)) {
+            if (open_library_.arrivals().on_its_way(path)) {
                 return tr("The font “%1” is still on its way from another computer. Save as "
                           "Freeform once it has come, so the words are laid out in it.")
                     .arg(QString::fromStdString(family));
