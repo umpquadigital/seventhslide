@@ -75,7 +75,7 @@ when Preview is on, a Preview side. Each side is a `StackRuntime`.
 - Every new table, and every new reference from one row to another, is added
   to `db/sync_tables.hpp`. Tests fail if one is missing.
 - Readers don't keep fallbacks for names that nothing writes any more
-  (`tools/retired_keys.py`, `tools/legacy_markers.py`).
+  (`tools/retired_names.py`).
 
 ### Untrusted input
 
