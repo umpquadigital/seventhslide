@@ -2542,6 +2542,12 @@
           "name": "takeFadeMs",
           "nullable": false,
           "type": "int"
+        },
+        {
+          "description": "Moves when another library opens.",
+          "name": "libraryRevision",
+          "nullable": false,
+          "type": "int"
         }
       ],
       "name": "show"

@@ -722,6 +722,7 @@ What is true of the whole show.
 | `blank` | bool | Every output that is not exempt is blank. |
 | `frozen` | bool | Every output that is not exempt is frozen. |
 | `takeFadeMs` | int | How long this computer's Fade takes. |
+| `libraryRevision` | int | Moves when another library opens. |
 
 ### `stacks`
 
@@ -1093,6 +1094,7 @@ when the picture may have changed**:
 | An output playing a video or a live source | `pictureRevision` of `program` |
 | Any output, now and then | The time |
 | A Freeform item, web page or live source | `revision` of its row in the library list |
+| An image or a video | `libraryRevision` of `show` |
 
 These numbers start again when the app restarts. If you keep pictures longer
 than that, put the `boot` of the WebSocket's `hello` in front:

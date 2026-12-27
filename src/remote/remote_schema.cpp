@@ -120,6 +120,7 @@ std::vector<SectionSpec> build_sections()
              {"blank", F::Bool, false, "Every output that is not exempt is blank."},
              {"frozen", F::Bool, false, "Every output that is not exempt is frozen."},
              {"takeFadeMs", F::Int, false, "How long this computer's Fade takes."},
+             {"libraryRevision", F::Int, false, "Moves when another library opens."},
          }},
         {S::Stacks, "Every stack, and what it holds.",
          {

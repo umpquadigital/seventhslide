@@ -243,15 +243,18 @@ export function makeWell(box, side) {
       if (setMode('empty')) box.replaceChildren(emptyNote('No images'));
       return;
     }
+    const revision = `${state.boot}-${state.show.libraryRevision}`;
     if (files.length === 1) {
-      const src = `/api/v1/thumbs/media/images/${encodeURIComponent(files[0])}?width=640`;
+      const src = `/api/v1/thumbs/media/images/${encodeURIComponent(files[0])}?width=640`
+        + `&revision=${revision}`;
       const img = ensureMediaStage('image-single', files[0]);
       if (img.getAttribute('src') !== src) img.src = src;
       return;
     }
     showThumbs('images', files.map((filename, i) => ({
       key: filename,
-      src: `/api/v1/thumbs/media/images/${encodeURIComponent(filename)}?width=320`,
+      src: `/api/v1/thumbs/media/images/${encodeURIComponent(filename)}?width=320`
+        + `&revision=${revision}`,
       label: String(i + 1),
       active: i === index,
       onClick: () => command('slide.goTo', { line: i }),

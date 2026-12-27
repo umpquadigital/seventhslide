@@ -156,6 +156,8 @@ public:
     Q_INVOKABLE QString mediaThumbUrl(seventhslide::app::MediaKindQml::Kind kind, const QString& filename,
                                       int revision = 0);
     [[nodiscard]] int filesRevision() const noexcept { return files_revision_; }
+    /// Moves when another library opens.
+    [[nodiscard]] int library_revision() const noexcept { return library_revision_; }
 
     /// What sync knows of library file ``filename`` while it is not here:
     /// ``{state, progress, text}``, ``state`` one of "downloading" (with

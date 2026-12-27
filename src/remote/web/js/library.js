@@ -415,7 +415,8 @@ const MEDIA_GLYPHS = { videos: 'video', images: 'image', audio: 'audio' };
 function mediaRow(row, kind, activate) {
   return makeRow({
     thumb: thumbBox(MEDIA_GLYPHS[kind], kind === 'audio' ? ''
-      : `/api/v1/thumbs/media/${kind}/${encodeURIComponent(row.filename)}?width=160`),
+      : `/api/v1/thumbs/media/${kind}/${encodeURIComponent(row.filename)}?width=160`
+        + `&revision=${state.boot}-${state.show.libraryRevision}`),
     title: row.title || row.filename,
     key: `${kind}:${row.filename}`,
     activate,
