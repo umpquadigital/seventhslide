@@ -129,11 +129,11 @@ theme::ElementSet elements_from_flat_style(const nlohmann::json& style)
     return set;
 }
 
-void install_flat_style(model::OutputConfig& oc, const nlohmann::json& style)
+bool install_flat_style(model::OutputConfig& oc, const nlohmann::json& style)
 {
     for (const auto kind : theme::k_theme_kinds) {
         if (!theme::theme_list(oc, kind).empty()) {
-            return;
+            return false;
         }
     }
     // One look for every kind of content: each kind's theme is the same flat
@@ -154,6 +154,7 @@ void install_flat_style(model::OutputConfig& oc, const nlohmann::json& style)
     if (!oc.category_defaults.is_object() || oc.category_defaults.empty()) {
         oc.category_defaults = theme::first_category_defaults(oc);
     }
+    return true;
 }
 
 }  // namespace seventhslide::test

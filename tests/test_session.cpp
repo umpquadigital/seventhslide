@@ -576,7 +576,7 @@ TEST_CASE("A stage message shows from the next frame on, and builds nothing", "[
 {
     Session session(g_measurer);
     auto oc = main_output();
-    auto design = seventhslide::test::design_of();
+    auto design = seventhslide::theme::default_elements();
     auto box = seventhslide::test::title_text_element("{alert-message}");
     box.object.id = "te_message";
     seventhslide::test::add_element(design.song, box);
@@ -1572,7 +1572,7 @@ TEST_CASE("An image folder's place reaches the frames at once, and a video's clo
 {
     Session session(g_measurer);
     auto oc = main_output();
-    auto design = seventhslide::test::design_of();
+    auto design = seventhslide::theme::default_elements();
     auto place = seventhslide::test::title_text_element("{media-title} {slide-num}/{slide-count}");
     place.object.id = "te_place";
     seventhslide::test::add_element(design.image, place);
