@@ -36,6 +36,7 @@ public:
     BackgroundVideo(const IShowResources& resources, std::function<void()> on_frame)
         : resources_(resources)
         , on_frame_(std::move(on_frame))
+        , player_(std::make_unique<render::MpvMediaPlayer>(on_frame_))
     {
     }
 
@@ -47,8 +48,7 @@ public:
     /// Take its latest picture; true when it is another.
     [[nodiscard]] bool take_picture();
 
-    /// The one playing, and as a loop fades the one going out. Null until the
-    /// first ``sync``.
+    /// The one playing, and as a loop fades the one going out.
     [[nodiscard]] render::MpvMediaPlayer* player() const noexcept { return player_.get(); }
     [[nodiscard]] const QImage& frame() const noexcept { return frame_; }
 

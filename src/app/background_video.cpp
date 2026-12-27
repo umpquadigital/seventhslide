@@ -21,12 +21,9 @@ constexpr double k_start_lead_sec = 0.05;
 
 void BackgroundVideo::stop()
 {
-    if (player_->has_media()) {
-        player_->unload();
-    }
+    player_->unload();
     next_.reset();
     fading_ = false;
-    loaded_path_.clear();
     frame_ = {};
 }
 
@@ -36,7 +33,6 @@ bool BackgroundVideo::load(const std::string& path, double start_sec)
     fading_ = false;
     if (!player_->load(path, !fades, start_sec)) {
         next_.reset();
-        loaded_path_.clear();
         return false;
     }
     loaded_path_ = path;
@@ -54,9 +50,6 @@ bool BackgroundVideo::load(const std::string& path, double start_sec)
 
 bool BackgroundVideo::sync(const std::vector<scene::SharedSceneFrame>& frames)
 {
-    if (!player_) {
-        player_ = std::make_unique<render::MpvMediaPlayer>(on_frame_);
-    }
     const auto shown = std::ranges::find_if(frames, [](const auto& frame) {
         return frame && !frame->background.video.empty();
     });
@@ -145,14 +138,14 @@ QImage BackgroundVideo::latest_picture()
 PlayerTick BackgroundVideo::tick()
 {
     PlayerTick done;
-    done.active = player_ && player_->has_media();
+    done.active = player_->has_media();
     done.moved = take_picture();
     return done;
 }
 
 bool BackgroundVideo::take_picture()
 {
-    if (!player_ || !player_->has_media()) {
+    if (!player_->has_media()) {
         return false;
     }
     come_round();
