@@ -4,7 +4,6 @@
 #include "seventhslide/media/audio_levels.hpp"
 
 #include <algorithm>
-#include <cassert>
 #include <cmath>
 #include <iterator>
 #include <unordered_set>
@@ -55,7 +54,6 @@ void add_scaled(float* dst, const float* src, std::size_t count, float from, flo
 
 Mixer::Mixer(Feeds feeds)
     : plan_(std::make_unique<Plan>())
-    , scratch_(k_block_samples)
     , output_block_(k_block_samples)
     , feeds_(feeds)
 {
@@ -89,13 +87,6 @@ Mixer::Level* Mixer::Placed::on(std::string_view output_id) noexcept
     const auto it =
         std::ranges::find(outputs, output_id, &std::pair<std::string, Level>::first);
     return it != outputs.end() ? &it->second : nullptr;
-}
-
-const float* Mixer::Tail::on(std::string_view output_id) const noexcept
-{
-    const auto it =
-        std::ranges::find(outputs, output_id, &std::pair<std::string, float>::first);
-    return it != outputs.end() ? &it->second : &rest;
 }
 
 float Mixer::heard_at(const SoundPlan& sound, float Level::*part)
@@ -220,23 +211,15 @@ void Mixer::remove_source(AudioSource* source)
     if (it == sources_.end()) {
         return;
     }
-    // Kept until the plan that names it is swapped out, after which no block
-    // reads it.
-    const std::unique_ptr<Placed> removed = std::move(*it);
+    // A source no stack plays is kept here until the plan that names its
+    // levels is swapped out.
+    std::unique_ptr<Placed> removed = std::move(*it);
     sources_.erase(it);
     Swap swap;
-    swap.sound = sound_of_locked(removed.get());
-    if (swap.sound != nullptr) {
-        // Its fade-out, made here so the swap only fills it in.
-        auto tail = std::make_unique<Tail>();
-        tail->stack_id = removed->stack_id;
-        tail->type = removed->type;
-        tail->outputs.reserve(removed->outputs.size());
-        for (const auto& [output_id, level] : removed->outputs) {
-            tail->outputs.emplace_back(output_id, 0.0f);
-        }
-        swap.tail = tail.get();
-        tails_.push_back(std::move(tail));
+    if (sound_of_locked(removed.get()) != nullptr) {
+        removed->pending = true;
+        swap.leaving = removed.get();
+        tails_.push_back(std::move(removed));
     }
     replan_locked(std::move(swap));
 }
@@ -353,22 +336,19 @@ std::string cue_strip_id(std::string_view stack_id)
 std::size_t Mixer::plan_strip(Plan& plan, const std::string& id, std::size_t blocks)
 {
     StackPlan stack{&stacks_.try_emplace(id).first->second, {}, blocks++};
-    for (const auto& placed : sources_) {
-        if (placed->stack_id == id) {
-            stack.sounds.push_back({placed.get(), nullptr, blocks++});
-        }
-    }
     // A source removed is planned until its last block has played.
-    for (const auto& tail : tails_) {
-        if (tail->stack_id == id) {
-            stack.sounds.push_back({nullptr, tail.get(), blocks++});
+    for (const auto* list : {&sources_, &tails_}) {
+        for (const auto& placed : *list) {
+            if (placed->stack_id == id) {
+                stack.sounds.push_back({placed.get(), blocks++});
+            }
         }
     }
     plan.stacks.push_back(std::move(stack));
     return blocks;
 }
 
-std::unique_ptr<Mixer::Plan> Mixer::make_plan_locked(std::vector<std::unique_ptr<Tail>>& dropped)
+std::unique_ptr<Mixer::Plan> Mixer::make_plan_locked(std::vector<std::unique_ptr<Placed>>& dropped)
 {
     auto plan = std::make_unique<Plan>();
 
@@ -416,20 +396,16 @@ std::unique_ptr<Mixer::Plan> Mixer::make_plan_locked(std::vector<std::unique_ptr
             }
             auto& stack = plan->stacks[static_cast<std::size_t>(at - routing_.stacks.begin())];
             for (auto& sound : stack.sounds) {
-                const auto& type = sound.placed != nullptr ? sound.placed->type : sound.tail->type;
-                if (std::ranges::find(output.left_out, type) != output.left_out.end()) {
+                auto& placed = *sound.placed;
+                if (std::ranges::find(output.left_out, placed.type) != output.left_out.end()) {
                     continue;
                 }
-                if (sound.placed != nullptr) {
-                    const Level* level = sound.placed->on(output.id);
-                    // replan_locked gives every source a level on every
-                    // output routed.
-                    assert(level != nullptr);
-                    out.carried.push_back({sound.block, level, nullptr});
-                    sound.carried.push_back(level);
-                } else {
-                    out.carried.push_back({sound.block, nullptr, sound.tail->on(output.id)});
-                }
+                // Only a source removed before the output was routed has no
+                // level on it.
+                const Level* own = placed.on(output.id);
+                const Level* level = own != nullptr ? own : &placed.rest;
+                out.carried.push_back({sound.block, level});
+                sound.carried.push_back(level);
             }
         }
         for (const auto& [output_id, sink] : sinks_) {
@@ -470,28 +446,24 @@ void Mixer::replan_locked(Swap swap) noexcept
     }
     // Freed at the end, after the lock is let go: the plan swapped out, and
     // the tails it alone named.
-    std::vector<std::unique_ptr<Tail>> dropped;
+    std::vector<std::unique_ptr<Placed>> dropped;
     std::unique_ptr<Plan> next = make_plan_locked(dropped);
     if (planned_hook_) {
         planned_hook_();
     }
     {
         std::lock_guard block(block_mu_);
-        if (swap.tail != nullptr) {
+        if (swap.leaving != nullptr) {
             // What the source plays next, fading out across the next block,
             // at the level each output carries it at now. Taking the lock
-            // waited out a block in progress; after the swap no plan names
-            // the source.
-            auto& tail = *swap.tail;
-            const auto& removed = *swap.sound->placed;
-            removed.source->read(scratch_.data(), k_block_frames);
-            add_scaled(tail.frames.data(), scratch_.data(), k_block_frames, 1.0f, 0.0f);
-            tail.rest = removed.rest.current;
-            tail.stack_level = heard_at(*swap.sound, &Level::current);
-            // remove_source made one gain for each of its levels, in order.
-            assert(tail.outputs.size() == removed.outputs.size());
-            for (std::size_t i = 0; i < tail.outputs.size(); ++i) {
-                tail.outputs[i].second = removed.outputs[i].second.current;
+            // waited out a block in progress; no block reads it from here on.
+            auto& leaving = *swap.leaving;
+            leaving.source->read(leaving.last.data(), k_block_frames);
+            scale(leaving.last.data(), k_block_frames, 1.0f, 0.0f);
+            leaving.source = nullptr;
+            leaving.rest.from = leaving.rest.current;
+            for (auto& [output_id, level] : leaving.outputs) {
+                level.from = level.current;
             }
         }
         for (const auto& [level, rest] : swap.seeds) {
@@ -533,23 +505,20 @@ void Mixer::process_adding(float* listen, std::size_t frames)
         float* sum = block_at(stack.block);
         std::fill_n(sum, samples, 0.0f);
         for (auto& sound : stack.sounds) {
+            auto& placed = *sound.placed;
             float* block = block_at(sound.block);
-            float from = 1.0f;
-            float to = 1.0f;
-            if (sound.placed != nullptr) {
-                sound.placed->source->read(block, frames);
-                from = heard_at(sound, &Level::from);
-                to = heard_at(sound, &Level::current);
-            } else if (sound.tail->pending.load(std::memory_order_relaxed)) {
+            if (placed.source != nullptr) {
+                placed.source->read(block, frames);
+            } else if (placed.pending.load(std::memory_order_relaxed)) {
                 // Its one block, once; silence after, until a plan drops it.
-                std::copy_n(sound.tail->frames.data(), samples, block);
-                sound.tail->pending.store(false, std::memory_order_relaxed);
-                from = to = sound.tail->stack_level;
+                std::copy_n(placed.last.data(), samples, block);
+                placed.pending.store(false, std::memory_order_relaxed);
             } else {
                 std::fill_n(block, samples, 0.0f);
             }
             scale(block, frames, strip.fader.current, strip.fader.target);
-            add_scaled(sum, block, frames, from, to);
+            add_scaled(sum, block, frames, heard_at(sound, &Level::from),
+                       heard_at(sound, &Level::current));
         }
         strip.fader.current = strip.fader.target;
         meter_block(strip, sum, frames);
@@ -567,9 +536,8 @@ void Mixer::process_adding(float* listen, std::size_t frames)
         float* block = output_block_.data();
         std::fill_n(block, samples, 0.0f);
         for (const auto& carried : output.carried) {
-            const float from = carried.level != nullptr ? carried.level->from : *carried.gain;
-            const float to = carried.level != nullptr ? carried.level->current : *carried.gain;
-            add_scaled(block, block_at(carried.block), frames, from, to);
+            add_scaled(block, block_at(carried.block), frames, carried.level->from,
+                       carried.level->current);
         }
         scale(block, frames, strip.fader.current, strip.fader.target);
         strip.fader.current = strip.fader.target;
