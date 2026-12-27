@@ -220,9 +220,8 @@ private:
         std::string stack_id;
         /// Leaving: when it stops.
         qint64 until_ms = 0;
-        /// Leaving since this sync: how long it goes on is settled once the
-        /// stack's new content is known (an audio item's overlap, the change
-        /// a video goes out with).
+        /// Audio, Leaving since this sync: how long it goes on is settled by
+        /// the sync's end, once it is known whether the next item overlaps it.
         bool fresh = false;
         /// Leaving: a take sent its item back to its stack's Preview, where it
         /// is Cued once it has played out.
@@ -252,11 +251,10 @@ private:
     media::IMediaPlayer* player_for(std::uint64_t media_instance,
                                     model::ContentKind kind,
                                     session::StackSide side);
-    /// ``it``'s item is no longer live. Gone from every Program while playing,
-    /// it plays out over the change when it fades (``Leaving``); otherwise,
-    /// or still on a Program but given no player, it stops now. Returns the
-    /// next deck.
-    Decks::iterator end_deck(Decks::iterator it, bool gone);
+    /// ``it``'s item is no longer live. Playing, it plays out over the change
+    /// when it fades (``Leaving``); otherwise it stops now. Returns the next
+    /// deck.
+    Decks::iterator end_deck(Decks::iterator it);
     /// Stop ``it`` and take it off the mixer. A video's last picture stays
     /// ``keep_picture_ms`` for the change it went out with. Returns the next
     /// deck.
@@ -265,9 +263,6 @@ private:
     /// side of the change it went out with, which may run a little past the
     /// deck.
     static constexpr qint64 k_keep_last_picture_ms = 1000;
-    /// Give each video that has just started Leaving its length: the change
-    /// its stack makes to what it shows now. A cut stops it.
-    void settle_leaving_videos();
     /// How long ``deck``, sent or taken onto stack ``stack_id``'s Program,
     /// comes up over on each output: the stack's change there for a video, the
     /// output's fade in for audio.
