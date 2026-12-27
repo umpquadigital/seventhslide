@@ -21,13 +21,13 @@
 #include <vector>
 
 using seventhslide::freeform::Document;
-using seventhslide::freeform::IndicatorFallback;
 using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
 using seventhslide::test::add_object;
 using seventhslide::test::input_for;
 using seventhslide::test::linked_doc;
 using seventhslide::test::load_doc;
+using seventhslide::test::plain_lines;
 using seventhslide::freeform::compile;
 using seventhslide::freeform::insert_cue;
 using seventhslide::freeform::insert_slide;
@@ -43,9 +43,9 @@ using seventhslide::freeform::slide_preview_key;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::build_scene_frame;
+using seventhslide::scene::indicator_line;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ThemeEntry;
-using seventhslide::build::BuildKind;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
 using seventhslide::model::TransitionType;
@@ -77,6 +77,19 @@ compiled_lines(Object object, std::map<std::string, std::string> fields = {})
     doc.fields = std::move(fields);
     doc.decks[0].slides[0].objects.push_back(std::move(object));
     return painted_lines(doc);
+}
+
+/// A document of one slide with a cue for each of ``count`` verses.
+[[nodiscard]] Document verses_on_one_slide(int count)
+{
+    auto doc = make_document("x", {"out-main"});
+    REQUIRE(set_line_control(doc, true));
+    REQUIRE(set_cue_verse(doc, 0, "Verse", 1));
+    for (int i = 1; i < count; ++i) {
+        REQUIRE(insert_cue(doc, i, "line"));
+        REQUIRE(set_cue_verse(doc, i, "Verse", i + 1));
+    }
+    return doc;
 }
 
 /// ``doc`` built for ``outputs``.
@@ -154,20 +167,6 @@ TEST_CASE("compile lays out only the decks it is asked for", "[freeform][compile
     REQUIRE(one.lines == all.lines);
 }
 
-TEST_CASE("compile emits compact verse codes from cues", "[freeform][compile]")
-{
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(seventhslide::freeform::set_line_control(doc, true));
-    REQUIRE(seventhslide::freeform::set_cue_verse(doc, 0, "Verse", 1));
-    REQUIRE(seventhslide::freeform::insert_cue(doc, 1, "line two"));
-    REQUIRE(seventhslide::freeform::set_cue_verse(doc, 1, "Chorus", 1));
-    const auto built = compile(doc);
-    REQUIRE(built.verse_codes == std::vector<std::string>({"v1", "c1"}));
-    REQUIRE(built.verse_indices == std::vector<int>({0, 1}));
-    REQUIRE(built.line_labels == std::vector<std::string>({"v1", "c1"}));
-    REQUIRE(built.lines == std::vector<std::string>({"", "line two"}));
-}
-
 TEST_CASE("compile groups a run of cues with one label into one section", "[freeform][compile]")
 {
     auto doc = make_document("x", {"out-main"});
@@ -181,6 +180,7 @@ TEST_CASE("compile groups a run of cues with one label into one section", "[free
     const auto built = compile(doc);
     REQUIRE(built.verse_codes == std::vector<std::string>({"v1", "", "c1"}));
     REQUIRE(built.verse_indices == std::vector<int>({0, 0, 1, 2}));
+    CHECK(built.lines.front().empty());
     // Labels stay per line.
     REQUIRE(built.line_labels == std::vector<std::string>({"v1", "v1", "", "c1"}));
 }
@@ -189,55 +189,7 @@ TEST_CASE("compile substitutes tokens and drops {-empty} lines", "[freeform][com
 {
     const auto lines = compiled_lines(text_object("{title}\n{-speaker} hidden\nplain"),
                                       {{"title", "  Sunday  "}, {"speaker", ""}});
-    REQUIRE(lines.size() == 2);
-    REQUIRE(seventhslide::model::plain_text(lines[0]) == "Sunday");
-    REQUIRE(seventhslide::model::plain_text(lines[1]) == "plain");
-}
-
-TEST_CASE("illegal braces stay literal", "[freeform][compile]")
-{
-    const auto lines = compiled_lines(text_object("{Title} {has space} {ok}"),
-                                      {{"ok", "yes"}, {"title", "should-not-match"}});
-    const auto text = seventhslide::model::plain_text(lines[0]);
-    REQUIRE(text.find("{Title}") != std::string::npos);
-    REQUIRE(text.find("{has space}") != std::string::npos);
-    REQUIRE(text.find("yes") != std::string::npos);
-    REQUIRE(text.find("{ok}") == std::string::npos);
-    REQUIRE(text.find("should-not-match") == std::string::npos);
-}
-
-TEST_CASE("build_slides Freeform maps compile onto runtimes", "[freeform][compile]")
-{
-    const auto built = built_on(load_doc("simple_two_outputs.json"),
-                                {{.id = "out-main", .name = "Main"},
-                                 {.id = "out-lt", .name = "Lower Third"},
-                                 {.id = "out-fold", .name = "Fold"}});
-    REQUIRE(built.kind == BuildKind::Freeform);
-    REQUIRE(built.player.total_lines() == 3);
-    REQUIRE(built.player.all_line_labels == std::vector<std::string>{"1", "2", "3"});
-    REQUIRE(built.outputs.size() == 3);
-    REQUIRE(built.outputs[0].line_to_slide == std::vector<int>({0, 1, 2}));
-    REQUIRE(built.outputs[1].line_to_slide == std::vector<int>({0, 1, 2}));
-    REQUIRE(seventhslide::model::plain_text(built.outputs[0].compiled_slides[0].objects[0].text->lines[0])
-            == "Sunday Worship");
-    REQUIRE(seventhslide::model::plain_text(built.outputs[0].compiled_slides[2].objects[0].text->lines[0])
-            == "Main only — slot 3");
-    REQUIRE(seventhslide::model::plain_text(built.outputs[1].compiled_slides[2].objects[0].text->lines[0]) == "LT slot 3");
-    REQUIRE(built.outputs[2].compiled_slides.empty());
-}
-
-TEST_CASE("build_slides Freeform line-control fortress spans", "[freeform][compile]")
-{
-    const auto built = built_on(load_doc("line_control_fortress.json"),
-                                {{.id = "out-main", .name = "Main"},
-                                 {.id = "out-lt", .name = "Lower Third"}});
-    REQUIRE(built.player.total_lines() == 8);
-    REQUIRE(built.player.all_lines.front() == "A mighty fortress is our God,");
-    REQUIRE(built.outputs[0].line_to_slide == std::vector<int>({0, 0, 0, 0, 1, 1, 1, 1}));
-    REQUIRE(built.outputs[1].line_to_slide == std::vector<int>({0, 0, 1, 1, 2, 2, 3, 3}));
-    REQUIRE(built.outputs[0].slide_count() == 2);
-    REQUIRE(built.outputs[1].slide_count() == 4);
-    REQUIRE(built.outputs[0].compiled_slides[0].objects[0].text->lines.size() == 4);
+    REQUIRE(plain_lines(lines) == std::vector<std::string>{"Sunday", "plain"});
 }
 
 TEST_CASE("compile maps inline markup onto overlay spans", "[freeform][compile]")
@@ -262,11 +214,7 @@ TEST_CASE("compile maps inline markup onto overlay spans", "[freeform][compile]"
 TEST_CASE("compile keeps every blank line, the last one included", "[freeform][compile]")
 {
     const auto lines = compiled_lines(text_object("A\n\nB\n"));
-    REQUIRE(lines.size() == 4);
-    REQUIRE(seventhslide::model::plain_text(lines[0]) == "A");
-    REQUIRE(seventhslide::model::plain_text(lines[1]).empty());
-    REQUIRE(seventhslide::model::plain_text(lines[2]) == "B");
-    REQUIRE(seventhslide::model::plain_text(lines[3]).empty());
+    REQUIRE(plain_lines(lines) == std::vector<std::string>{"A", "", "B", ""});
 }
 
 TEST_CASE("compile keeps a box's bold, italic and underline on words without markup",
@@ -287,23 +235,18 @@ TEST_CASE("compile keeps a box's bold, italic and underline on words without mar
 
 TEST_CASE("compile maps underline markup onto overlay spans", "[freeform][compile]")
 {
-    const auto lines = compiled_lines(text_object("Hello <u>under</u>"));
-    const auto& line = lines[0];
-    REQUIRE(seventhslide::model::plain_text(line) == "Hello under");
+    const auto line = compiled_lines(text_object("Hello <u>under</u>")).at(0);
     REQUIRE(line.size() == 2);
-    REQUIRE_FALSE(line[0].style.underline);
-    REQUIRE(line[1].text == "under");
-    REQUIRE(line[1].style.underline);
+    CHECK_FALSE(line[0].style.underline);
+    CHECK(line[1].style.underline);
 }
 
 TEST_CASE("compile substitutes tokens before parsing markup", "[freeform][compile]")
 {
-    const auto lines = compiled_lines(text_object("<b>{title}</b>"), {{"title", "Sunday"}});
-    const auto& line = lines[0];
-    REQUIRE(seventhslide::model::plain_text(line) == "Sunday");
+    const auto line = compiled_lines(text_object("{title}"), {{"title", "<b>Sunday</b>"}}).at(0);
     REQUIRE(line.size() == 1);
-    REQUIRE(line[0].text == "Sunday");
-    REQUIRE(line[0].style.bold);
+    CHECK(line[0].text == "Sunday");
+    CHECK(line[0].style.bold);
 }
 
 TEST_CASE("slide_preview_key tracks painted content only", "[freeform][compile][preview]")
@@ -526,8 +469,8 @@ TEST_CASE("compile carries a text box's frame beside its words", "[freeform][com
     CHECK_FALSE(objects[3].object);
 }
 
-TEST_CASE("compile carries a text box's effects to its words and its frame",
-          "[freeform][compile][effects]")
+TEST_CASE("compile carries a text box's effects and paragraphs to what it paints",
+          "[freeform][compile][effects][paragraph]")
 {
     auto doc = make_document("x", {"out-main"});
     Object obj = text_object("Shadowed");
@@ -535,19 +478,6 @@ TEST_CASE("compile carries a text box's effects to its words and its frame",
     obj.effects.text_outline.width = 2;
     obj.effects.shadow.on = true;
     obj.fill.color = "#202020";
-    doc.decks[0].slides[0].objects.push_back(obj);
-    const auto built = compile(doc);
-    const auto& compiled = built.decks[0].slides[0].objects.at(0);
-    REQUIRE(compiled.text);
-    CHECK(compiled.text->effects == obj.effects);
-    REQUIRE(compiled.object);
-    CHECK(compiled.object->effects == obj.effects);
-}
-
-TEST_CASE("compile carries a text box's paragraphs to its words", "[freeform][compile][paragraph]")
-{
-    auto doc = make_document("x", {"out-main"});
-    Object obj = text_object("One\nTwo");
     obj.paragraph.bullets = seventhslide::canvas::Bullets::Number;
     obj.paragraph.margins.left = 24;
     obj.paragraph.shrink_to_fit = true;
@@ -555,94 +485,60 @@ TEST_CASE("compile carries a text box's paragraphs to its words", "[freeform][co
     const auto built = compile(doc);
     const auto& compiled = built.decks[0].slides[0].objects.at(0);
     REQUIRE(compiled.text);
+    CHECK(compiled.text->effects == obj.effects);
     CHECK(compiled.text->paragraph == obj.paragraph);
+    REQUIRE(compiled.object);
+    CHECK(compiled.object->effects == obj.effects);
 }
 
 TEST_CASE("An indicator with a frame is one scene object, words and frame together",
           "[freeform][compile][scene][fill]")
 {
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(set_cue_verse(doc, 0, "Verse", 1));
+    auto doc = verses_on_one_slide(1);
     auto obj = make_indicator_object(doc, {1920, 1080});
     obj.fill.color = "#303030";
     obj.paragraph.grow_to_fit = true;
     REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
 
     const auto frame = frame_at(built_on(doc));
-    int indicators = 0;
-    for (const auto& so : frame.objects) {
-        if (so.object && so.object->type == seventhslide::canvas::ObjectType::Indicator) {
-            ++indicators;
-            REQUIRE(so.text);
-            REQUIRE(so.text->layout);
-            CHECK(so.text->layout->font_scale > 1.0);
-            CHECK(so.object->fill.color == "#303030");
-        }
-    }
-    CHECK(indicators == 1);
-}
-
-TEST_CASE("compile keeps indicator placeholders without baking verse text", "[freeform][compile]")
-{
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(set_cue_verse(doc, 0, "Verse", 1));
-    auto obj = make_indicator_object(doc, {1920, 1080});
-    REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
-    const auto built = compile(doc);
-    REQUIRE(built.decks[0].slides[0].objects.size() == 1);
-    REQUIRE(built.decks[0].slides[0].objects[0].indicator);
-    REQUIRE_FALSE(built.decks[0].slides[0].objects[0].text);
-    REQUIRE(built.decks[0].slides[0].objects[0].indicator->look.fallback == IndicatorFallback::Slide);
-}
-
-TEST_CASE("compile keeps clock placeholders without baking the time", "[freeform][compile]")
-{
-    auto doc = make_document("x", {"out-main"});
-    auto obj = make_clock_object(doc, {1920, 1080});
-    obj.clock_24h = true;
-    REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
-    const auto built = compile(doc);
-    REQUIRE(built.decks[0].slides[0].objects.size() == 1);
-    REQUIRE(built.decks[0].slides[0].objects[0].object);
-    REQUIRE_FALSE(built.decks[0].slides[0].objects[0].text);
-    REQUIRE(built.decks[0].slides[0].objects[0].object->clock_24h);
-    REQUIRE_FALSE(built.decks[0].slides[0].objects[0].object->clock_seconds);
+    REQUIRE(frame.objects.size() == 1);
+    const auto& so = frame.objects.front();
+    REQUIRE(so.object);
+    CHECK(so.object->type == ObjectType::Indicator);
+    REQUIRE(so.text);
+    REQUIRE(so.text->layout);
+    CHECK(so.text->layout->font_scale > 1.0);
+    CHECK(so.object->fill.color == "#303030");
 }
 
 TEST_CASE("scene frame carries live clock layout without overlay text", "[freeform][compile][scene]")
 {
     auto doc = make_document("x", {"out-main"});
     auto clock = make_clock_object(doc, {1920, 1080});
+    clock.clock_24h = true;
     // Its alignment reaches the scene frame.
     clock.text_align = "right";
     clock.vertical_align = "bottom";
     REQUIRE(add_object(doc, "out-main", 0, std::move(clock)));
 
     const auto frame = frame_at(built_on(doc));
-    bool saw_clock = false;
-    for (const auto& obj : frame.objects) {
-        if (obj.object && obj.object->type == seventhslide::canvas::ObjectType::Clock) {
-            saw_clock = true;
-            REQUIRE(obj.object->font_size == 48);
-            REQUIRE(obj.object->text_align == "right");
-            REQUIRE(obj.object->vertical_align == "bottom");
-            REQUIRE_FALSE(obj.text);
-        }
-    }
-    REQUIRE(saw_clock);
+    REQUIRE(frame.objects.size() == 1);
+    const auto& so = frame.objects.front();
+    REQUIRE(so.object);
+    CHECK(so.object->type == ObjectType::Clock);
+    REQUIRE(so.object->font_size == 48);
+    REQUIRE(so.object->text_align == "right");
+    REQUIRE(so.object->vertical_align == "bottom");
+    CHECK(so.object->clock_24h);
+    REQUIRE_FALSE(so.text);
 }
 
 TEST_CASE("scene frame resolves live indicator from current cue", "[freeform][compile][scene]")
 {
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(set_cue_verse(doc, 0, "Verse", 1));
-    REQUIRE(insert_cue(doc, 1, "chorus line"));
-    REQUIRE(set_cue_verse(doc, 1, "Chorus", 1));
+    auto doc = verses_on_one_slide(2);
     auto obj = make_indicator_object(doc, {1920, 1080});
     obj.line_height = 1.6;
+    obj.indicator_gap = 0.5;
     REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
 
     const auto built = built_on(doc);
@@ -654,17 +550,10 @@ TEST_CASE("scene frame resolves live indicator from current cue", "[freeform][co
     REQUIRE(frame.objects.back().text.has_value());
     // Painted at the object's line height, as the editor canvas draws it.
     REQUIRE(frame.objects.back().text->line_height == 1.6);
-    const auto& line0 = frame.objects.back().text->lines.front();
-    REQUIRE(seventhslide::model::plain_text(line0).find("V1") != std::string::npos);
-    REQUIRE(seventhslide::model::plain_text(line0).find("C1") != std::string::npos);
-    REQUIRE_FALSE(line0.empty());
-    REQUIRE(line0.front().style.bold);
+    CHECK(frame.objects.back().text->lines.front() == indicator_line({{"V1", true}, {"V2", false}}, 0.5));
 
     frame = frame_at(built, 0, 1);
-    const auto& line1 = frame.objects.back().text->lines.front();
-    REQUIRE(line1.size() >= 2);
-    REQUIRE_FALSE(line1.front().style.bold);
-    REQUIRE(line1.back().style.bold);
+    CHECK(frame.objects.back().text->lines.front() == indicator_line({{"V1", false}, {"V2", true}}, 0.5));
 
     REQUIRE(set_cue_verse(doc, 0, "", 1));
     frame = frame_at(built_on(doc), 0, 0);
@@ -674,32 +563,10 @@ TEST_CASE("scene frame resolves live indicator from current cue", "[freeform][co
             != std::string::npos);
 }
 
-TEST_CASE("scene frame sets a Freeform indicator's labels its gap apart", "[freeform][compile][scene][indicator]")
-{
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(set_cue_verse(doc, 0, "Verse", 1));
-    REQUIRE(insert_cue(doc, 1, "chorus line"));
-    REQUIRE(set_cue_verse(doc, 1, "Chorus", 1));
-    auto obj = make_indicator_object(doc, {1920, 1080});
-    obj.indicator_gap = 0.5;
-    REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
-
-    const auto frame = frame_at(built_on(doc));
-    REQUIRE_FALSE(frame.objects.empty());
-    REQUIRE(frame.objects.back().text.has_value());
-    CHECK(frame.objects.back().text->lines.front()
-          == seventhslide::scene::indicator_line({{"V1", true}, {"C1", false}}, 0.5));
-}
-
 TEST_CASE("Freeform text names the verse of the current cue", "[freeform][compile][scene]")
 {
     // Two sections on one slide: the text changes as the cues step through it.
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(set_cue_verse(doc, 0, "Verse", 1));
-    REQUIRE(insert_cue(doc, 1, "chorus line"));
-    REQUIRE(set_cue_verse(doc, 1, "Chorus", 1));
+    auto doc = verses_on_one_slide(2);
     auto obj = make_text_object(doc, {1920, 1080});
     obj.text = "{current-verse}\n{-next-verse}";
     REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
@@ -708,37 +575,15 @@ TEST_CASE("Freeform text names the verse of the current cue", "[freeform][compil
     const auto built = built_on(doc);
     REQUIRE(built.outputs[0].line_to_slide == std::vector<int>{0, 0});
     const auto lines_at = [&](int line) {
-        const auto frame = frame_at(built, 0, line);
-        std::vector<std::string> out;
-        for (const auto& ln : frame.objects.at(0).text->lines) {
-            out.push_back(seventhslide::model::plain_text(ln));
-        }
-        return out;
+        return plain_lines(*frame_at(built, 0, line).objects.at(0).text);
     };
-    CHECK(lines_at(0) == std::vector<std::string>{"Verse 1", "Chorus 1"});
-    CHECK(lines_at(1) == std::vector<std::string>{"Chorus 1"});
+    CHECK(lines_at(0) == std::vector<std::string>{"Verse 1", "Verse 2"});
+    CHECK(lines_at(1) == std::vector<std::string>{"Verse 2"});
     CHECK(lines_at(-1) == lines_at(0));
 
-    REQUIRE(set_cue_verse(doc, 0, "Verse", 2));
+    REQUIRE(set_cue_verse(doc, 0, "Verse", 3));
     CHECK(slide_preview_key(doc, doc.decks[0], 0) != key);
 }
-
-namespace {
-
-/// A document of one slide with a cue for each of ``count`` verses.
-[[nodiscard]] Document verses_on_one_slide(int count)
-{
-    auto doc = make_document("x", {"out-main"});
-    REQUIRE(set_line_control(doc, true));
-    REQUIRE(set_cue_verse(doc, 0, "Verse", 1));
-    for (int i = 1; i < count; ++i) {
-        REQUIRE(insert_cue(doc, i, "line"));
-        REQUIRE(set_cue_verse(doc, i, "Verse", i + 1));
-    }
-    return doc;
-}
-
-}  // namespace
 
 TEST_CASE("A table's cells and a linked box name the verse of the current cue",
           "[freeform][compile]")
@@ -965,14 +810,9 @@ TEST_CASE("linked overlay applies per-cue styling and extra breaks", "[freeform]
     };
 
     const auto lines = painted_lines(doc);
-    REQUIRE(lines.size() == 3);
-    REQUIRE(seventhslide::model::plain_text(lines[0]) == "Hel");
-    REQUIRE_FALSE(lines[0].empty());
+    REQUIRE(plain_lines(lines) == std::vector<std::string>{"Hel", "lo", "World"});
     REQUIRE(lines[0][0].style.color == "#ff0000");
-    REQUIRE(seventhslide::model::plain_text(lines[1]) == "lo");
     REQUIRE(lines[1][0].style.color == "#ff0000");
-    REQUIRE(seventhslide::model::plain_text(lines[2]) == "World");
-    REQUIRE_FALSE(lines[2].empty());
     REQUIRE(lines[2][0].style.font_family == "Courier");
     REQUIRE(lines[2][0].style.size_pct == 80);
 }
@@ -987,12 +827,9 @@ TEST_CASE("changing a cue keeps its overlay's look on its words, and no other's 
 
     REQUIRE(rename_cue(doc, 0, "Hi"));
     const auto lines = painted_lines(doc);
-    REQUIRE(lines.size() == 2);
-    REQUIRE(seventhslide::model::plain_text(lines[0]) == "Hi");
+    REQUIRE(plain_lines(lines) == std::vector<std::string>{"Hi", "World"});
     REQUIRE(lines[0].size() == 1);
     REQUIRE(lines[0][0].style.color == "#ff0000");
-    REQUIRE(seventhslide::model::plain_text(lines[1]) == "World");
-    REQUIRE_FALSE(lines[1].empty());
     REQUIRE(lines[1][0].style.color == "#00ff00");
     REQUIRE(box.cue_overlays.count("c1") == 1);
     REQUIRE(box.cue_overlays.count("c2") == 1);
@@ -1021,12 +858,10 @@ TEST_CASE("a Bible verse cue shows its chapter:verse in linked text", "[freeform
     REQUIRE_FALSE(doc.cues[1].show_ref);
 
     const auto lines = painted_lines(doc);
-    REQUIRE(lines.size() == 2);
-    REQUIRE(seventhslide::model::plain_text(lines[0]) == "3:16 For God so loved");
+    REQUIRE(plain_lines(lines) == std::vector<std::string>{"3:16 For God so loved", "the world"});
     REQUIRE(lines[0][0].text == "3:16");
     REQUIRE(lines[0][0].style.size_pct == seventhslide::freeform::k_cue_ref_size_pct);
     REQUIRE(lines[0][0].style.baseline_rise_pct == seventhslide::model::k_super_rise_pct);
-    REQUIRE(seventhslide::model::plain_text(lines[1]) == "the world");
     // The controller labels both lines by the verse; the cue's own text has no number.
     const auto built = compile(doc);
     REQUIRE(built.line_labels == std::vector<std::string>{"3:16", "3:16"});

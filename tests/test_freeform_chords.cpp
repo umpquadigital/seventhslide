@@ -147,9 +147,7 @@ TEST_CASE("Editing a linked box shows the follow cues and their chords", "[freef
     CHECK(edit.chords
           == std::vector<std::vector<ChordMark>>{{{8, "G"}}, {{4, "D"}, {14, "G"}}});
     const auto lines = seventhslide::model::parse_markup_lines(edit.markup);
-    REQUIRE(lines.size() == 2);
-    CHECK(seventhslide::model::plain_text(lines[0]) == "Amazing grace");
-    CHECK(seventhslide::model::plain_text(lines[1]) == "How sweet the sound");
+    REQUIRE(plain_lines(lines) == std::vector<std::string>{"Amazing grace", "How sweet the sound"});
     // The follow cue is in the upcoming style.
     CHECK(lines[1].front().style.color == seventhslide::freeform::k_default_upcoming_color);
 }
@@ -361,9 +359,7 @@ TEST_CASE("A line one screen splits and another shows whole wraps as one on the 
 
     const auto& deck = doc.decks[1];
     const auto box = last_box(doc, 1, measurer);
-    REQUIRE(box.lines.size() == 1);
-    CHECK(seventhslide::model::plain_text(box.lines[0])
-          == "aaaaaaaa bbbbbbbb cccccccc dddddddd eeeeeeee");
+    CHECK(plain_lines(box) == std::vector<std::string>{"aaaaaaaa bbbbbbbb cccccccc dddddddd eeeeeeee"});
 
     // It lasts: a saved document reads back the same.
     CHECK(Document::from_json(doc.to_json()).decks[1].cue_flow == deck.cue_flow);
