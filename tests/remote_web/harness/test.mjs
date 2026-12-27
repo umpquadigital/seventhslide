@@ -37,7 +37,6 @@ export const test = base.extend({
     observer.close();
   },
 
-  /** The remote page, loaded but not signed in. */
   remotePage: async ({ page, app }, use, testInfo) => {
     const errors = [];
     page.on('pageerror', (err) => errors.push(err.stack || String(err)));
@@ -64,7 +63,6 @@ export const test = base.extend({
     expect(errors, 'errors thrown in the page').toEqual([]);
   },
 
-  /** The remote page, signed in and showing the server's state. */
   remote: async ({ remotePage }, use) => {
     await remotePage.signIn();
     await use(remotePage);

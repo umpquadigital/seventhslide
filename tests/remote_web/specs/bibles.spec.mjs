@@ -1,5 +1,3 @@
-// The Bibles tab: looking up a reference and playing verses.
-
 import { expect, test } from '../harness/test.mjs';
 
 const JOHN_3 = [
@@ -8,7 +6,6 @@ const JOHN_3 = [
   'Whoever believes in him is not condemned.',
 ];
 
-/** The passages the page asked to play, in order. */
 function played(remote) {
   return remote.commands('bible.play').map(({ args }) => `${args.book} ${args.chapter}`);
 }
@@ -17,7 +14,6 @@ function played(remote) {
 // the library's list.
 const LOW = { width: 1280, height: 320 };
 
-/** How far down the library's list is scrolled. */
 function scrolled(remote) {
   return remote.libraryList.evaluate((list) => list.scrollTop);
 }

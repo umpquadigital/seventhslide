@@ -1,8 +1,6 @@
-// The centre column: what is live on this device's stack (its well: lines, a
-// gallery, a picture, a web page's address), following it as it moves, the
-// media clock and transport under it, and the controls above it (next and
-// previous, Blank and Freeze of every output, auto-advance, the settings
-// menu). A stack with a Preview shows its Preview beside it (preview.js).
+// The center column: what is live on this device's stack, the media clock and
+// transport under it, and the controls above it. A stack with a Preview shows
+// its Preview beside it (preview.js).
 
 import { $, clock, setPlayButton } from './dom.js';
 import { advanceFor, focusedEntry, focusedStackId, stackTabsShown, state } from './state.js';
@@ -14,7 +12,6 @@ import { preview, previewKeydown, renderPreview } from './preview.js';
 
 let seekHeld = false;
 
-/* What is live: the Program's well. */
 const program = makeWell($('u_lines'), 'program');
 
 /* A snapshot redraws everything: place the views again, without animating. */

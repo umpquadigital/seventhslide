@@ -31,7 +31,6 @@ const NOT_CONNECTED = { ok: false, error: 'Not connected' };
 // main.js's handlers, from startConnection.
 let views = null;
 
-// How long signing in waits for the computer to answer.
 const SIGN_IN_TIMEOUT_MS = 10000;
 
 /* Read ``path``: the answer's body. Throws when there is none to show. */
@@ -97,7 +96,6 @@ function dropped() {
   backoff = Math.min(backoff * 2, 15000);
 }
 
-// The socket is alive: it has until silentAfter to be heard from again.
 function heard() {
   lastHeard = Date.now();
   clearTimeout(silenceTimer);
@@ -108,7 +106,6 @@ function silent() {
   return silentAfter > 0 && Date.now() - lastHeard > silentAfter;
 }
 
-// Open this device's one socket, closing any it had.
 function connect() {
   closeSocket();
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';

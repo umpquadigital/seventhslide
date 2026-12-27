@@ -26,7 +26,6 @@ function setDrawer(open) {
 
 export function wirePanels() {
   wireSplitter();
-  // A panel's title bar folds it away, and the other takes the room.
   $('svcHeader').onclick = () => $('colLeft').classList.toggle('collapsed-top');
   $('libHeader').onclick = () => $('colLeft').classList.toggle('collapsed-bottom');
   $('btnDrawer').onclick = () => setDrawer(!document.body.classList.contains('drawer-left-open'));

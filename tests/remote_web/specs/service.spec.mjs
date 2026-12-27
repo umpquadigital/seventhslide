@@ -1,5 +1,3 @@
-// The service: the one the console has open, and playing its rundown.
-
 import { expect, test } from '../harness/test.mjs';
 
 const SUNDAY = [

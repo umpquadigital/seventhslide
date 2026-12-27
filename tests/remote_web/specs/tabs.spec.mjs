@@ -1,6 +1,4 @@
-// The library tabs the console has beyond the first five: Audio, and behind
-// the strip's arrow Browser and Live; each plays, and the Controller shows
-// what it is playing.
+// The library tabs behind the strip's arrow: Audio, Browser and Live.
 
 import { expect, test } from '../harness/test.mjs';
 

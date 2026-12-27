@@ -1,6 +1,4 @@
-// What every view uses: elements by id, toasts, empty-list notes, elements
-// and their order, glyphs and pictures, a media transport's Play / Pause and
-// clock, the row chosen in a list, and what the browser tab keeps.
+// What the views share.
 
 export const $ = (id) => document.getElementById(id);
 

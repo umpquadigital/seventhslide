@@ -1,12 +1,8 @@
-/* SeventhSlide web remote.
+/* SeventhSlide web remote: a remote for playback. Choosing and editing
+ * services, and changing the library, the outputs or the settings, stay on
+ * the console.
  *
- * Left rail (Service + Library), centre controller (and a stack's Preview beside what is
- * live), click-to-select / double-click-to-go-live. A remote for playback: choosing and editing services, the library, outputs and
- * settings stay on the console.
- *
- * This module starts the page and redraws it from what the server sends. Each part of the
- * page is a module beside it; connection.js talks to the server, and state.js holds what
- * the page knows.
+ * This module starts the page and redraws it from what the server sends.
  */
 
 import { startConnection } from './connection.js';

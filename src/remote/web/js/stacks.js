@@ -106,13 +106,10 @@ function fillStackMoreMenu() {
 
 /// The tab of stack ``id``, its icon and name still to be set.
 ///
-/// A 26px tab is too small to hold two targets, so it does one thing and the
-/// whole tab is that target. Shift or middle clears it (what is live, or with
-/// nothing live what is cued), everything else focuses; the strip looks
-/// identical either way, so an incidental modifier press changes nothing on
-/// screen while the room is watching. Touch has no modifier, so there the
-/// menu's Clear stack and the Preview's Clear are the only routes - which is
-/// the safer default for a phone held mid-service anyway.
+/// A tab is too small for two targets: a click focuses its stack, and
+/// Shift+click or a middle click clears what is live on it, or with nothing
+/// live what is cued. On touch, the menu's Clear stack and the Preview's Clear
+/// do that.
 function makeStackTab(id) {
   const btn = el('button');
   btn.dataset.stackId = id;

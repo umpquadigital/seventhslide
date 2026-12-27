@@ -1,5 +1,3 @@
-// Signing in with the PIN, staying signed in, and being asked again.
-
 import { expect, test } from '../harness/test.mjs';
 
 test('a wrong PIN is refused and the right one lets the device in', async ({ remotePage: remote }) => {

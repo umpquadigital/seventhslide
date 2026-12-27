@@ -5,18 +5,13 @@
 //     SEVENTHSLIDE_REMOTE_FIXTURE_DIR=out SEVENTHSLIDE_REMOTE_FIXTURE_PORT=18731
 //     ./seventhslide_tests_remote_app "[.remote_web]"
 //
-// SEVENTHSLIDE_REMOTE_FIXTURE_SONGS=N adds N songs ("Hymn 001" ...), for a
-// test of a list longer than a page.
+// SEVENTHSLIDE_REMOTE_FIXTURE_SONGS=N adds N songs ("Hymn 001" ...).
 //
-// out/data is a data directory for the app (SEVENTHSLIDE_DATA_DIR): its
-// default library holds the sample library (sample_library.hpp) plus what
-// only the remote needs, and serves the remote on the port with PIN 246810.
-// The tests' observer (remote_web/harness/observer.mjs) is a program with a
-// token of its own, which may run the show and change services.
-// The app opens no service when it starts, so a test opens the one it wants.
-// out/fixture.json says what the library holds, for the test to read. The
-// library registry names libraries by absolute path, so out/data cannot be
-// copied or moved: build another.
+// out/data is a data directory for the app (SEVENTHSLIDE_DATA_DIR): the sample
+// library (sample_library.hpp) plus what only the remote needs.
+// out/fixture.json has its ids, the PIN and the observer's token. The library
+// registry names the library by its path, so out/data cannot be copied or
+// moved: build another.
 
 #include "rundown_adds.hpp"
 #include "fixture_files.hpp"
@@ -55,8 +50,6 @@ namespace fs = std::filesystem;
 
 constexpr const char* k_pin = "246810";
 
-/// Build the library in ``data_dir`` and answer what the tests need to know
-/// of it.
 nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
 {
     LibrariesFacade facade(data_dir);

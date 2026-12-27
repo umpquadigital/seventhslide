@@ -116,7 +116,6 @@
   .dock-title:hover { background: var(--dock-header-hover); }
 }
 
-/* The line between the two panels, dragged to resize them. */
 .panel-divider {
   position: relative;
   z-index: 3;

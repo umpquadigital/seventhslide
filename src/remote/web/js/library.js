@@ -12,11 +12,8 @@ import { api, send } from './connection.js';
 import { selectOrActivate } from './gestures.js';
 import { ensureBibles, liveBibleSearch, renderBibleVerses, syncBibleToolbar } from './bible.js';
 
-/* Each tab, as the console's LibraryTab: its ``kind`` (the server's list, and
-   what this browser tab keeps of it), what it is called, what its
-   search field and its empty list say, and how one of its rows is drawn and
-   played (``row`` answers the row's element). Bibles is bible.js's. The first
-   STRIP_TABS are on the strip; the rest are behind its arrow. */
+/* Each tab, as the console's LibraryTab: ``kind`` is the server's list, and
+   ``row`` makes a row's element. */
 const TABS = [
   { kind: 'songs', label: 'Songs', search: 'Search songs…', empty: 'No songs', row: songRow },
   {
@@ -413,7 +410,6 @@ function freeformRow(row) {
   });
 }
 
-// Each media kind's glyph while its row has no picture.
 const MEDIA_GLYPHS = { videos: 'video', images: 'image', audio: 'audio' };
 
 function mediaRow(row, kind, activate) {
@@ -436,11 +432,8 @@ function webRow(row) {
   });
 }
 
-// Each kind of live source's glyph while it has no still.
 const LIVE_GLYPHS = { ndi: 'ndi', device: 'video', decklink: 'bmd', stream: 'cast' };
 
-/* A live source: its still (its glyph while its picture is lost), its
-   kind and its detail. */
 function liveRow(row) {
   return makeRow({
     cls: 'lib-media lib-live',
