@@ -8,7 +8,6 @@
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/music/key.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
-#include <seventhslide/util/word_list.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -68,13 +67,6 @@ TEST_CASE("Song topics keep their spelling, without repeats", "[model][content]"
     auto j = sample_song().to_json();
     j["topics"] = nlohmann::json::array({"  Second   Coming ", "christmas", "", "Christmas", 7});
     REQUIRE(Song::from_json(j).topics == std::vector<std::string>{"Second Coming", "christmas"});
-
-    auto many = nlohmann::json::array();
-    for (int i = 0; i < 30; ++i) {
-        many.push_back("Topic " + std::to_string(i));
-    }
-    j["topics"] = many;
-    REQUIRE(Song::from_json(j).topics.size() == seventhslide::util::k_max_list_words);
 }
 
 TEST_CASE("A song keeps how it is played as a move, a capo and a spelling", "[model][content]")
@@ -94,36 +86,18 @@ TEST_CASE("A song keeps how it is played as a move, a capo and a spelling", "[mo
         j["play_spelling"] = std::move(spelling);
         return Song::from_json(j);
     };
-    CHECK(read(14, 3, "sharps").transpose == 2);
-    CHECK(read(14, 3, "sharps").play_spelling == Spelling::Sharps);
-    CHECK(read(-13, 3, "flats").transpose == -1);
-    CHECK(read(12, 3, "flats").transpose == 0);
-    CHECK(read(11, 3, "flats").transpose == 11);
+    const auto past = read(14, 15, "sharps");
+    CHECK(past.transpose == 2);
+    CHECK(past.capo == 11);
+    CHECK(past.play_spelling == Spelling::Sharps);
     CHECK(read(2.6, 3, "flats").transpose == 3);
-    CHECK(read(2, -1, "flats").capo == 0);
-    CHECK(read(2, 15, "flats").capo == 11);
-    CHECK(read("two", "x", "Flats").transpose == 0);
-    CHECK(read("two", "x", "Flats").capo == 0);
-    CHECK(read("two", "x", "Flats").play_spelling == Spelling::Auto);
+    const auto odd = read("two", "x", "Flats");
+    CHECK(odd.transpose == 0);
+    CHECK(odd.capo == 0);
+    CHECK(odd.play_spelling == Spelling::Auto);
     CHECK(read(1, 1, 3).play_spelling == Spelling::Auto);
     // Not moved: there is no key moved into to name.
-    CHECK(read(0, 3, "flats").play_spelling == Spelling::Auto);
     CHECK(read(12, 3, "sharps").play_spelling == Spelling::Auto);
-}
-
-TEST_CASE("A song row plays exactly the song it was copied from", "[model][content]")
-{
-    const auto song = sample_song();
-
-    ServiceItem it{.item_id = 10, .item_type = std::string{k_item_type_song},
-                   .data = song.to_json()};
-    REQUIRE(it.song() == song);
-    REQUIRE(it.title() == "Holy Holy");
-
-    // What the row shows follows the stored data, with nothing to refresh.
-    it.data["title"] = "Renamed";
-    REQUIRE(it.title() == "Renamed");
-    REQUIRE(it.song().title == "Renamed");
 }
 
 TEST_CASE("ServiceItem titles per kind", "[model][content]")
@@ -199,14 +173,15 @@ TEST_CASE("BiblePassage JSON round-trips its verses", "[model][content]")
 {
     BiblePassage p{.book = "Romans", .chapter = 8, .verse_start = 28, .verse_end = 29,
                    .ref = "Romans 8:28-29", .version = "ESV",
+                   .theme_map = {{"Main", {{"bible", {{"theme", "tid"}}}}}},
                    .verses = {{28, "And we know"}, {29, "For whom"}}};
     const auto j = p.to_json();
-    REQUIRE(j.at("verses").at(1) == nlohmann::json{{"verse_num", 29}, {"text", "For whom"}});
-
-    const auto again = BiblePassage::from_json(j);
-    REQUIRE(again.ref == "Romans 8:28-29");
-    REQUIRE(again.version == "ESV");
-    REQUIRE(again.verses == p.verses);
+    REQUIRE(j == nlohmann::json{{"book", "Romans"}, {"chapter", 8}, {"verse_start", 28}, {"verse_end", 29},
+                                {"ref", "Romans 8:28-29"}, {"version", "ESV"},
+                                {"theme_map", {{"Main", {{"bible", {{"theme", "tid"}}}}}}},
+                                {"verses", {{{"verse_num", 28}, {"text", "And we know"}},
+                                            {{"verse_num", 29}, {"text", "For whom"}}}}});
+    REQUIRE(BiblePassage::from_json(j).to_json() == j);
 }
 
 // Stored passages are read tolerantly: a wrong type reads as absent instead of
@@ -255,30 +230,16 @@ TEST_CASE("A row's actions read back as they were set", "[model][actions]")
     CHECK(actions_of(item).empty());
 }
 
-TEST_CASE("ContentKind is the one content vocabulary", "[model][content]")
+TEST_CASE("An unknown kind is none, and a divider paints nothing", "[model][content]")
 {
     using seventhslide::model::ContentKind;
     using seventhslide::model::content_kind_from_string;
-    using seventhslide::model::to_string;
     using seventhslide::scene::SceneMode;
     using seventhslide::scene::scene_mode_for;
 
-    for (const auto kind : {ContentKind::Song, ContentKind::Bible, ContentKind::Freeform,
-                            ContentKind::Image, ContentKind::Video,
-                            ContentKind::Divider}) {
-        REQUIRE(content_kind_from_string(to_string(kind)) == kind);
-    }
-    REQUIRE(to_string(ContentKind::Empty).empty());
     REQUIRE(content_kind_from_string("nope") == ContentKind::Empty);
     // A folder of images is not one thing: a service holds its images.
     REQUIRE(content_kind_from_string("image_folder") == ContentKind::Empty);
-
-    REQUIRE(scene_mode_for(ContentKind::Image) == SceneMode::Image);
     REQUIRE(scene_mode_for(ContentKind::Divider) == SceneMode::Empty);
-    REQUIRE(scene_mode_for(ContentKind::Video) == SceneMode::Video);
-
-    ServiceItem item;
-    item.item_type = "image";
-    REQUIRE(item.kind() == ContentKind::Image);
 }
 

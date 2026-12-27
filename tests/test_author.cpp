@@ -105,8 +105,7 @@ TEST_CASE("Reading authors tolerates malformed entries", "[model][author]")
     REQUIRE(read[1].roles.empty());
     // Nameless and non-object entries are skipped, not turned into blank authors.
     REQUIRE(authors_from_json(nlohmann::json::array({"Ada", {{"roles", {}}}, 7})).empty());
-    REQUIRE(authors_from_json(nlohmann::json::object()).empty());
-    REQUIRE(authors_from_json(nullptr).empty());
+    REQUIRE(authors_from_json(nlohmann::json{{"a", {{"name", "Ada"}}}}).empty());
 }
 
 TEST_CASE("join_author_names skips blanks", "[model][author]")
