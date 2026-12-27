@@ -29,24 +29,6 @@ namespace {
     return model::plain_text_lines(model::parse_markup_lines(markup));
 }
 
-void append_plain_slice(model::RichLine& dest, const model::RichLine& src, std::size_t from,
-                        std::size_t to)
-{
-    std::size_t seen = 0;
-    for (const auto& sp : src) {
-        const std::size_t a = seen;
-        const std::size_t b = seen + sp.text.size();
-        const std::size_t lo = std::max(from, a);
-        const std::size_t hi = std::min(to, b);
-        if (lo < hi) {
-            model::TextSpan cut = sp;
-            cut.text = sp.text.substr(lo - a, hi - lo);
-            dest.push_back(std::move(cut));
-        }
-        seen = b;
-    }
-}
-
 [[nodiscard]] std::string slice_markup_plain_range(std::string_view markup, std::size_t start,
                                                    std::size_t end)
 {
@@ -61,7 +43,7 @@ void append_plain_slice(model::RichLine& dest, const model::RichLine& src, std::
         if (line_end > start && line_start < end) {
             const std::size_t a = start > line_start ? start - line_start : 0;
             const std::size_t b = end < line_end ? end - line_start : p.size();
-            append_plain_slice(current, lines[i], a, b);
+            model::append_run_slice(current, lines[i], a, b);
         }
         pos = line_end;
         if (i + 1 < lines.size()) {
@@ -226,6 +208,13 @@ void append_plain_slice(model::RichLine& dest, const model::RichLine& src, std::
     return ref ? parse::format_verse_ref(*ref).size() + 1 : 0;
 }
 
+[[nodiscard]] bool linked_overlay_matches(std::string_view cue_text,
+                                          std::string_view overlay_markup)
+{
+    return strip_newlines(markup_plain_joined(cue_text))
+        == strip_newlines(markup_plain_joined(overlay_markup));
+}
+
 } // namespace
 
 bool continues_line(const Deck& deck, const Cue& cue, bool& owed)
@@ -283,12 +272,6 @@ std::string cue_text_with_chords(const Deck& deck, const Cue& cue,
     return layout::put_chord_marks(body, display_chords);
 }
 
-bool linked_overlay_matches(std::string_view cue_text, std::string_view overlay_markup)
-{
-    return strip_newlines(markup_plain_joined(cue_text))
-        == strip_newlines(markup_plain_joined(overlay_markup));
-}
-
 std::string box_cue_markup(const Deck& deck, const Object& obj, const Cue& cue, bool upcoming)
 {
     const auto ref = shown_ref(deck, cue);
@@ -309,36 +292,32 @@ std::string effective_cue_markup(const Deck& deck, const Object& obj, const Cue&
 std::string linked_snapshot_markup(const Document& doc, const Deck& deck, int slide_index,
                                    const Object& obj)
 {
-    if (!doc.line_control || slide_index < 0 || slide_index >= deck.slide_count()) {
+    if (!doc.line_control) {
         return {};
     }
-    if (const auto found = span_of(doc, deck, slide_index);
-        found && found->last_cue >= found->first_cue) {
-        const auto& span = *found;
-        std::string out;
-        bool spaced = false;  // a space before a cue the text has no line for is still owed
-        for (int c = span.first_cue; c <= span.last_cue; ++c) {
-            const auto& cue = doc.cues[static_cast<std::size_t>(c)];
-            const std::string markup = effective_cue_markup(deck, obj, cue);
-            const bool runs_on = continues_line(deck, cue, spaced);
-            // Chords with no words: the text has no line for them. Nor does it
-            // for nothing, on a line that goes on.
-            if (markup.empty() && (runs_on || !cue_display_chords(deck, cue).empty())) {
-                continue;
-            }
-            if (!out.empty()) {
-                if (!runs_on) {
-                    out.push_back('\n');
-                } else if (spaced) {
-                    out.push_back(' ');
-                }
-            }
-            spaced = false;
-            out += markup;
+    const auto span = span_of(doc, deck, slide_index);
+    std::string out;
+    bool spaced = false;  // a space before a cue the text has no line for is still owed
+    for (int c = span.first_cue; c <= span.last_cue; ++c) {
+        const auto& cue = doc.cues[static_cast<std::size_t>(c)];
+        const std::string markup = effective_cue_markup(deck, obj, cue);
+        const bool runs_on = continues_line(deck, cue, spaced);
+        // Chords with no words: the text has no line for them. Nor does it
+        // for nothing, on a line that goes on.
+        if (markup.empty() && (runs_on || !cue_display_chords(deck, cue).empty())) {
+            continue;
         }
-        return out;
+        if (!out.empty()) {
+            if (!runs_on) {
+                out.push_back('\n');
+            } else if (spaced) {
+                out.push_back(' ');
+            }
+        }
+        spaced = false;
+        out += markup;
     }
-    return {};
+    return out;
 }
 
 namespace {
@@ -370,11 +349,10 @@ EditResult split_linked_overlays(const Document& doc, const Deck& deck, int slid
     if (!doc.line_control) {
         return EditResult::fail("line control is off");
     }
-    const auto found = span_of(doc, deck, slide_index);
-    if (!found || found->last_cue < found->first_cue) {
+    const auto span = span_of(doc, deck, slide_index);
+    if (span.empty()) {
         return EditResult::fail("empty cue span");
     }
-    const CueSpan span = *found;
     const std::string plain = markup_plain_joined(display_markup);
     const auto painted = [flags = line_flags(obj, false)](std::string_view markup) {
         return model::parse_editor_lines(markup, flags.bold, flags.italic, flags.underline);
@@ -463,7 +441,7 @@ EditResult owned_linked_markup(const Document& doc, const Deck& deck, int slide_
     }
     const auto span = span_of(doc, deck, slide_index);
     const int n = static_cast<int>(doc.cues.size());
-    if (!span || span->last_cue < span->first_cue) {
+    if (span.empty()) {
         return EditResult::fail("empty cue span");
     }
     // The characters the slide's own cues take, then the follow cues', with the
@@ -472,10 +450,10 @@ EditResult owned_linked_markup(const Document& doc, const Deck& deck, int slide_
     std::string follow;
     bool spaced = false;
     bool on_line = false;
-    for (int c = span->first_cue; c < n && c <= span->last_cue + upcoming; ++c) {
+    for (int c = span.first_cue; c < n && c <= span.last_cue + upcoming; ++c) {
         const auto& cue = doc.cues[static_cast<std::size_t>(c)];
         std::string plain = strip_newlines(markup_plain_joined(cue_display_markup(deck, cue)));
-        if (c == span->first_cue || c == span->last_cue + 1
+        if (c == span.first_cue || c == span.last_cue + 1
             || !continues_line(deck, cue, spaced)) {
             spaced = false;
             on_line = false;
@@ -487,7 +465,7 @@ EditResult owned_linked_markup(const Document& doc, const Deck& deck, int slide_
             spaced = false;
             on_line = true;
         }
-        if (c <= span->last_cue) {
+        if (c <= span.last_cue) {
             own_chars += plain.size();
         } else {
             follow += plain;

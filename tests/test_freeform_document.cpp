@@ -1566,9 +1566,8 @@ TEST_CASE("Each slide's cues are found, whatever the cue map holds", "[freeform]
                 // Without line control each slide is a cue, and has no rows for it.
                 const auto own = line_control ? cues[static_cast<std::size_t>(s)] : std::vector<int>{s};
                 const auto span = seventhslide::freeform::span_of(doc, deck, s);
-                REQUIRE(span);
-                CHECK(span->first_cue == (own.empty() ? 6 : own.front()));
-                CHECK(span->last_cue == (own.empty() ? -1 : own.back()));
+                CHECK(span.first_cue == (own.empty() ? 6 : own.front()));
+                CHECK(span.last_cue == (own.empty() ? -1 : own.back()));
                 for (const int cue : own) {
                     if (line_control) {
                         rows.push_back({ListRowKind::Cue, cue, s});
@@ -1577,8 +1576,8 @@ TEST_CASE("Each slide's cues are found, whatever the cue map holds", "[freeform]
                 rows.push_back({ListRowKind::Slide, -1, s});
             }
             CHECK(same_rows(deck_list_rows(doc, deck), rows));
-            CHECK_FALSE(seventhslide::freeform::span_of(doc, deck, -1));
-            CHECK_FALSE(seventhslide::freeform::span_of(doc, deck, 4));
+            CHECK(seventhslide::freeform::span_of(doc, deck, -1).empty());
+            CHECK(seventhslide::freeform::span_of(doc, deck, 4).empty());
         }
     }
 }

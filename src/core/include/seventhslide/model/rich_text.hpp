@@ -229,6 +229,9 @@ inline void append_styled(RichLine& line, const RichLine& runs)
     }
 }
 
+/// Append the byte range ``[from, to)`` of ``line``'s runs, styling preserved.
+void append_run_slice(RichLine& out, const RichLine& line, std::size_t from, std::size_t to);
+
 [[nodiscard]] std::vector<RichLine> apply_attrs_to_all(std::vector<RichLine> lines,
                                                        const SpanAttrs& attrs);
 
