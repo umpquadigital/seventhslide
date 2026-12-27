@@ -245,7 +245,7 @@ seventhslide_add_tests(core LIBS seventhslide_flat_style SOURCES
 # tests' receiver reads through FFmpeg, as OBS would.
 seventhslide_add_tests(media
     LIBS SeventhSlide::render SeventhSlide::audio SeventhSlide::stream seventhslide_flat_style
-         SeventhSlide::ffmpeg
+         SeventhSlide::ffmpeg Qt6::GuiPrivate
     SOURCES
         test_audio_engine.cpp
         test_background_image_cache.cpp
@@ -283,11 +283,6 @@ seventhslide_add_tests(media
         test_virtual_camera.cpp
         test_web_painter.cpp
 )
-# test_picture_texture.cpp drives the window's texture through QRhi, in Qt's
-# GuiPrivate.
-if(TARGET Qt6::GuiPrivate)
-    target_link_libraries(seventhslide_tests_media PRIVATE Qt6::GuiPrivate)
-endif()
 
 # The app's controllers, models and SessionFacade, without QML, and its
 # outputs' destinations and inputs. test_qr_code.cpp reads the vendored

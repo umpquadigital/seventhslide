@@ -6,8 +6,6 @@
 
 #include "pixel_compare.hpp"
 
-#if SEVENTHSLIDE_RENDER_RHI
-
 #include <seventhslide/render/picture_texture.hpp>
 
 #include <rhi/qrhi.h>
@@ -129,5 +127,3 @@ TEST_CASE("A window's picture texture is kept while pictures fit it",
         CHECK(other.rhiTexture()->format() == QRhiTexture::BGRA8);
     }
 }
-
-#endif

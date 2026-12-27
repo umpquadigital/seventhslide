@@ -11,8 +11,6 @@
 // same format for the same picture, converted the same way, so the screen
 // shows the same pixels.
 //
-// Built where Qt's GuiPrivate is (QRhi): SEVENTHSLIDE_RENDER_RHI.
-//
 // Render thread only: made and handed pictures in their item's
 // updatePaintNode, uploaded when the renderer commits it.
 

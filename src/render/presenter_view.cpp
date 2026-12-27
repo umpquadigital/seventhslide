@@ -1,9 +1,7 @@
 #include <seventhslide/render/presenter_view.hpp>
 
 #include <seventhslide/render/destination.hpp>
-#if SEVENTHSLIDE_RENDER_RHI
 #include <seventhslide/render/picture_texture.hpp>
-#endif
 #include <seventhslide/render/scene_presenter.hpp>
 
 #include <QImage>
@@ -37,7 +35,6 @@ public:
             return;
         }
         shown_ = picture.cacheKey();
-#if SEVENTHSLIDE_RENDER_RHI
         if (window.rhi() != nullptr) {
             if (auto* kept = dynamic_cast<PictureTexture*>(texture());
                 kept != nullptr && kept->fits(picture)) {
@@ -48,7 +45,6 @@ public:
             setTexture(new PictureTexture(std::move(picture)));
             return;
         }
-#endif
         setTexture(window.createTextureFromImage(picture));
     }
 

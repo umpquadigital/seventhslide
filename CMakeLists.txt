@@ -130,11 +130,13 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Quick
                                           HttpServer WebSockets Svg)
 # Qt's GuiPrivate holds QRhi, through which an output window keeps its
 # picture's texture and web pages render off-screen, and the platform window
-# the pointer is confined through. Qt's own installer defines it with Gui; a
-# distribution's Qt (Fedora's qt6-qtbase-private-devel) only when it is asked
-# for. Without it, the windows make a texture per picture, pages are not drawn
-# and the pointer is not confined.
+# the pointer is confined through. Qt 6.8 defines it with Gui and has no
+# package of that name; a later Qt defines it only when it is asked for.
 find_package(Qt6 6.8 QUIET COMPONENTS GuiPrivate)
+if(NOT TARGET Qt6::GuiPrivate)
+    message(FATAL_ERROR "SeventhSlide needs Qt's private Gui headers "
+        "(qt6-qtbase-private-devel / qt6-base-private-dev)")
+endif()
 # Qt WebEngine draws the Browser tab's pages on the outputs. It is large and
 # optional: without it, pages are kept and go into services but show nothing.
 option(SEVENTHSLIDE_WEBENGINE "Draw web pages with Qt WebEngine where it is installed" ON)
@@ -150,15 +152,14 @@ if(SEVENTHSLIDE_WEBENGINE)
     endif()
     # Qt WebChannel carries a page's sound to the mixer.
     find_package(Qt6 6.8 ${_ss_if_missing} COMPONENTS WebEngineQuick WebChannel)
-    if(Qt6WebEngineQuick_FOUND AND Qt6WebChannel_FOUND AND TARGET Qt6::GuiPrivate)
+    if(Qt6WebEngineQuick_FOUND AND Qt6WebChannel_FOUND)
         set(SEVENTHSLIDE_HAS_WEBENGINE ON)
     else()
         message(STATUS "Qt WebEngine not found: web pages will not be drawn")
     endif()
 endif()
 if(SEVENTHSLIDE_REQUIRE_WEBENGINE AND NOT SEVENTHSLIDE_HAS_WEBENGINE)
-    message(FATAL_ERROR "SEVENTHSLIDE_REQUIRE_WEBENGINE is on, and Qt WebEngine is not built in: "
-        "SEVENTHSLIDE_WEBENGINE is off, or Qt's GuiPrivate was not found")
+    message(FATAL_ERROR "SEVENTHSLIDE_REQUIRE_WEBENGINE is on, but SEVENTHSLIDE_WEBENGINE is off")
 endif()
 # A package that carries Qt carries the QML modules that the files in these
 # folders import (packaging/linux/deploy_qt.cmake, and macos_app in
