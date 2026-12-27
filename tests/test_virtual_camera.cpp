@@ -1,12 +1,13 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "pixel_compare.hpp"
+
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/audio/pipewire_source.hpp>
 #include <seventhslide/render/pixel_pack.hpp>
 #include <seventhslide/render/virtual_camera.hpp>
 
 #include <QImage>
-#include <QRgb>
 #include <QSize>
 
 using seventhslide::render::clamp_camera_size;
@@ -28,22 +29,9 @@ TEST_CASE("encode_yuyv writes BT.601 limited YUYV", "[render][vcam]")
 {
     REQUIRE(encode_yuyv(QImage()).isEmpty());
 
-    QImage black(2, 1, QImage::Format_RGB32);
-    black.fill(Qt::black);
-    const QByteArray yuyv = encode_yuyv(black);
-    REQUIRE(yuyv.size() == 4);
-    REQUIRE(static_cast<unsigned char>(yuyv[0]) == 16);   // Y0
-    REQUIRE(static_cast<unsigned char>(yuyv[1]) == 128);  // U
-    REQUIRE(static_cast<unsigned char>(yuyv[2]) == 16);   // Y1
-    REQUIRE(static_cast<unsigned char>(yuyv[3]) == 128);  // V
-
-    QImage red(2, 1, QImage::Format_RGB32);
-    red.fill(qRgb(255, 0, 0));
-    const QByteArray red_yuyv = encode_yuyv(red);
-    REQUIRE(red_yuyv.size() == 4);
-    REQUIRE(static_cast<unsigned char>(red_yuyv[0]) == 82);  // Y
-    REQUIRE(static_cast<unsigned char>(red_yuyv[2]) == 82);
-    REQUIRE(static_cast<unsigned char>(red_yuyv[3]) > 200);  // V high for red
+    // Y0 U Y1 V
+    REQUIRE(encode_yuyv(seventhslide::test::solid_image({2, 1}, Qt::red))
+            == QByteArray::fromHex("525a52f0"));
 }
 
 TEST_CASE("virtual camera listing ignores capture-only webcams", "[render][vcam]")

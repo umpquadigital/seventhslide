@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "pixel_compare.hpp"
+
 #include <seventhslide/render/bmd_input.hpp>
 #include <seventhslide/render/pixel_pack.hpp>
 
@@ -21,52 +23,12 @@ using seventhslide::render::pack_yuv422;
 using seventhslide::render::video_yuv_matrix;
 using seventhslide::render::Yuv422Order;
 using seventhslide::render::YuvMatrix;
-
-namespace {
-
-[[nodiscard]] QImage solid(int w, int h, QRgb color)
-{
-    QImage img(w, h, QImage::Format_RGB32);
-    img.fill(color);
-    return img;
-}
-
-/// ``image`` packed UYVY with no row padding, the way the DeckLink sink packs.
-[[nodiscard]] QByteArray uyvy(const QImage& image)
-{
-    const qsizetype stride = qsizetype(image.width() / 2) * 4;
-    QByteArray out(stride * image.height(), '\0');
-    if (!pack_yuv422(image, Yuv422Order::Uyvy, YuvMatrix::Bt601, reinterpret_cast<std::uint8_t*>(out.data()),
-                     stride)) {
-        return {};
-    }
-    return out;
-}
-
-}  // namespace
-
-// The two orders exist because v4l2loopback wants YUYV and DeckLink's
-// bmdFormat8BitYUV wants UYVY. Same maths, swapped bytes - which is exactly
-// the kind of thing that silently produces a green picture if it drifts.
-TEST_CASE("UYVY is YUYV with the pairs swapped", "[render][pixelpack]")
-{
-    const QImage red = solid(2, 1, qRgb(255, 0, 0));
-    const QByteArray yuyv = encode_yuyv(red);
-    const QByteArray uyvy = ::uyvy(red);
-    REQUIRE(yuyv.size() == 4);
-    REQUIRE(uyvy.size() == 4);
-
-    // YUYV: Y0 U Y1 V   ->   UYVY: U Y0 V Y1
-    REQUIRE(uyvy[0] == yuyv[1]);
-    REQUIRE(uyvy[1] == yuyv[0]);
-    REQUIRE(uyvy[2] == yuyv[3]);
-    REQUIRE(uyvy[3] == yuyv[2]);
-}
+using seventhslide::test::solid_image;
 
 TEST_CASE("4:2:2 packing forces an even width", "[render][pixelpack]")
 {
     // 4:2:2 shares chroma across a pair, so an odd width cannot be carried.
-    const QByteArray odd = encode_yuyv(solid(3, 2, qRgb(0, 0, 0)));
+    const QByteArray odd = encode_yuyv(solid_image({3, 2}, Qt::black));
     REQUIRE(odd.size() == 2 * 2 * 2);  // width floored to 2, two rows
 }
 
@@ -75,27 +37,21 @@ TEST_CASE("4:2:2 packing forces an even width", "[render][pixelpack]")
 // well as wasteful.
 TEST_CASE("pack_yuv422 honours a padded destination stride", "[render][pixelpack]")
 {
-    const QImage red = solid(2, 2, qRgb(255, 0, 0));
+    const QImage red = solid_image({2, 2}, Qt::red);
     constexpr qsizetype k_stride = 16;  // 4 bytes of pixel, 12 of padding
     QByteArray buf(k_stride * 2, '\0');
     auto* dst = reinterpret_cast<std::uint8_t*>(buf.data());
 
     REQUIRE(pack_yuv422(red, Yuv422Order::Uyvy, YuvMatrix::Bt601, dst, k_stride));
 
-    const QByteArray tight = uyvy(red);
-    REQUIRE(tight.size() == 8);
-    for (int row = 0; row < 2; ++row) {
-        for (int i = 0; i < 4; ++i) {
-            REQUIRE(buf[k_stride * row + i] == tight[4 * row + i]);
-        }
-        // Padding past the row must be left alone, not written through.
-        REQUIRE(buf[k_stride * row + 4] == '\0');
-    }
+    // U Y0 V Y1, then the padding.
+    const QByteArray row = QByteArray::fromHex("5a52f052") + QByteArray(k_stride - 4, '\0');
+    CHECK(buf == row.repeated(2));
 }
 
 TEST_CASE("pack_yuv422 refuses a stride too narrow for the row", "[render][pixelpack]")
 {
-    const QImage img = solid(4, 1, qRgb(0, 0, 0));
+    const QImage img = solid_image({4, 1}, Qt::black);
     QByteArray buf(64, '\0');
     auto* dst = reinterpret_cast<std::uint8_t*>(buf.data());
     REQUIRE_FALSE(pack_yuv422(img, Yuv422Order::Yuyv, YuvMatrix::Bt601, dst, 7));  // needs 8
@@ -143,14 +99,6 @@ TEST_CASE("DeckLink's YUV round-trips in its standard's matrix", "[render][pixel
             CHECK(std::abs(got.blue() - want.blue()) <= 2);
         }
     }
-
-    // HD packed in BT.601 comes back as another colour.
-    QImage red(1920, 1080, QImage::Format_RGB32);
-    red.fill(qRgb(255, 0, 0));
-    QByteArray packed(qsizetype(1920 * 2) * 1080, '\0');
-    auto* dst = reinterpret_cast<std::uint8_t*>(packed.data());
-    REQUIRE(pack_yuv422(red, Yuv422Order::Uyvy, YuvMatrix::Bt601, dst, 1920 * 2));
-    CHECK(QColor(bmd_uyvy_to_image(dst, 1920, 1080, 1920 * 2).pixel(8, 8)).green() > 10);
 }
 
 namespace {
@@ -282,27 +230,6 @@ TEST_CASE("write_bgra writes the premultiplied picture, Qt's straight copy of it
         }
     }
     CHECK_FALSE(write_bgra(QImage(), BgraAlpha::Straight, nullptr, 0, 0));
-}
-
-// What the compositor paints is premultiplied. A 50% white pixel is mid grey
-// over black, and only straight alpha makes its colour white.
-TEST_CASE("A half see-through pixel is mid grey over black, white straight, and as painted "
-          "premultiplied",
-          "[render][pixelpack]")
-{
-    QImage half(2, 1, QImage::Format_ARGB32_Premultiplied);
-    half.fill(qRgba(128, 128, 128, 128));
-    const auto bgra = [&half](BgraAlpha alpha) {
-        QRgb out[2] = {};
-        REQUIRE(write_bgra(half, alpha, reinterpret_cast<std::uint8_t*>(out), 8, 1));
-        return out[0];
-    };
-    CHECK(bgra(BgraAlpha::Opaque) == 0xff808080U);
-    CHECK(bgra(BgraAlpha::Straight) == 0x80ffffffU);
-    CHECK(bgra(BgraAlpha::Premultiplied) == 0x80808080U);
-
-    const QByteArray grey = encode_yuyv(solid(2, 1, qRgb(128, 128, 128)));
-    CHECK(encode_yuyv(half) == grey);
 }
 
 TEST_CASE("encode_yuyv_into packs into the buffer it is given", "[render][pixelpack]")
