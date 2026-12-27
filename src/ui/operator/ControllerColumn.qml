@@ -130,10 +130,10 @@ Rectangle {
     }
 
     /// Scroll the wells to their current lines (the options' Follow live line).
-    function followLiveAfterNav(animated) {
-        programWell.followLiveAfterNav(animated)
+    function followLiveAfterNav() {
+        programWell.followLiveAfterNav()
         if (root.previewOn)
-            previewWell.followLiveAfterNav(animated)
+            previewWell.followLiveAfterNav()
     }
 
     /// The arrows and Page keys: a step through the keyed well.

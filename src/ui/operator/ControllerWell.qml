@@ -102,13 +102,13 @@ ColumnLayout {
     /// Scroll the line list / image gallery to the live item.
     /// Desktop next/prev, auto-advance, and web-remote line changes all go
     /// through here. Local line/thumb clicks set skipFollowOnce instead.
-    function followLiveAfterNav(animated) {
+    function followLiveAfterNav() {
         if (!well.autoScroll)
             return
         if (lineList.visible)
-            lineList.followLiveLine(animated)
+            lineList.followLiveLine(true)
         if (galleryView.visible)
-            galleryView.followActiveThumb(animated)
+            galleryView.followActiveThumb(true)
     }
 
     /// Which of the list and the gallery shows, and where it stands (where a
@@ -167,7 +167,7 @@ ColumnLayout {
         well.interacted()
         if (!step())
             return false
-        well.followLiveAfterNav(true)
+        well.followLiveAfterNav()
         return true
     }
 
@@ -216,7 +216,7 @@ ColumnLayout {
             if (replaced || well.pendingScroll)
                 well.placeList()
             else if (moved && !skip)
-                well.followLiveAfterNav(true)
+                well.followLiveAfterNav()
         }
     }
 

@@ -19,7 +19,7 @@ AppMenu {
         onToggled: function (on) {
             ctrlMenu.column.autoScroll = on
             if (on)
-                ctrlMenu.column.followLiveAfterNav(true)
+                ctrlMenu.column.followLiveAfterNav()
         }
     }
 
