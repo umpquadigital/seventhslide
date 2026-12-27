@@ -55,10 +55,10 @@ struct AudioFilePlayer::Impl {
     double seek_target = 0.0;
     /// The clock: the file position, in frames, of the next frame read.
     std::int64_t position_frames = 0;
-    /// Ring write counts at which the file starts over (looping).
-    std::array<std::uint64_t, k_max_loop_marks> loop_marks{};
-    std::size_t marks_head = 0;
-    std::size_t marks_count = 0;
+    /// Ring write counts at which the file starts over (looping), oldest
+    /// first. Never more than reserved, so no push allocates under the lock
+    /// ``read`` takes.
+    std::vector<std::uint64_t> loop_marks;
     /// The decoder has written the file's last frame and does not loop.
     bool decoder_ended = false;
     /// See ``wake``.
@@ -95,20 +95,12 @@ struct AudioFilePlayer::Impl {
 
     std::thread thread;
 
-    void push_mark(std::uint64_t at)
-    {
-        loop_marks[(marks_head + marks_count) % k_max_loop_marks] = at;
-        ++marks_count;
-    }
-    void pop_mark()
-    {
-        marks_head = (marks_head + 1) % k_max_loop_marks;
-        --marks_count;
-    }
+    Impl() { loop_marks.reserve(k_max_loop_marks); }
+
     /// The file starts over at the next frame read.
     [[nodiscard]] bool at_mark() const
     {
-        return marks_count > 0 && loop_marks[marks_head] == ring.read_count();
+        return !loop_marks.empty() && loop_marks.front() == ring.read_count();
     }
 
     /// What the ring was about to play, fading out from where the sound is
@@ -155,11 +147,11 @@ struct AudioFilePlayer::Impl {
             // right there shows 0 now, not a block late.
             if (at_mark()) {
                 position_frames = 0;
-                pop_mark();
+                loop_marks.erase(loop_marks.begin());
             }
             std::size_t n = std::min(frames - done, ring.size());
-            if (marks_count > 0) {
-                n = std::min<std::size_t>(n, loop_marks[marks_head] - ring.read_count());
+            if (!loop_marks.empty()) {
+                n = std::min<std::size_t>(n, loop_marks.front() - ring.read_count());
             }
             if (n == 0) {
                 return done;
@@ -282,11 +274,11 @@ void AudioFilePlayer::Impl::run(const std::string& file)
             // An empty pass from the start is a file with no sound: it ends.
             // One from further on was only sent to the end.
             if (loop && (pass_frames > 0 || !pass_from_start)) {
-                if (marks_count == k_max_loop_marks) {
+                if (loop_marks.size() == k_max_loop_marks) {
                     wait_for_room();
                     continue;
                 }
-                push_mark(ring.written());
+                loop_marks.push_back(ring.written());
                 begin_pass(0.0);
                 continue;
             }
@@ -379,8 +371,7 @@ void AudioFilePlayer::seek(double position_sec)
         // What was playing fades out under the new place fading in.
         impl_->keep_tail_locked();
         impl_->ring.clear();
-        impl_->marks_head = 0;
-        impl_->marks_count = 0;
+        impl_->loop_marks.clear();
         impl_->position_frames = std::llround(position_sec * k_sample_rate);
         impl_->seek_target = position_sec;
         impl_->decoder_ended = false;
@@ -410,8 +401,7 @@ void AudioFilePlayer::unload()
     // A file replaced while it plays fades out under the next.
     impl_->keep_tail_locked();
     impl_->ring.clear();
-    impl_->marks_head = 0;
-    impl_->marks_count = 0;
+    impl_->loop_marks.clear();
     impl_->position_frames = 0;
     impl_->seek_target = 0.0;
     impl_->decoder_ended = false;

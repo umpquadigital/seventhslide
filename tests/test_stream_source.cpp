@@ -54,7 +54,7 @@ std::vector<float> read_block(StreamSource& source)
 
 TEST_CASE("Pushed sound plays once enough is in hand, silence before", "[audio][web]")
 {
-    StreamSource source(k_sample_rate / 8);
+    StreamSource source;
     // Nothing yet: silence, written over whatever was in the block.
     CHECK(rms(read_block(source)) == 0.0);
 
@@ -76,7 +76,7 @@ TEST_CASE("Pushed sound plays once enough is in hand, silence before", "[audio][
 
 TEST_CASE("Sound at another rate is resampled to the mixer's", "[audio][web]")
 {
-    StreamSource source(k_sample_rate / 8);
+    StreamSource source;
     constexpr int rate = 44100;
     // A quarter second at 44.1 kHz (11025 frames), in uneven chunks.
     std::size_t pushed = 0;
@@ -100,7 +100,7 @@ TEST_CASE("Sound at another rate is resampled to the mixer's", "[audio][web]")
 
 TEST_CASE("Sound at a rate no page makes is dropped", "[audio][web]")
 {
-    StreamSource source(k_block_frames);
+    StreamSource source;
     const auto chunk = tone(0, 4096, 1000);
     source.push(chunk.data(), 4096, 1000);
     source.push(chunk.data(), 4096, 500000);

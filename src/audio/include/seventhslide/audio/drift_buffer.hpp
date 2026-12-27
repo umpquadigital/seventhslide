@@ -64,11 +64,13 @@ public:
     void reset();
 
 private:
-    void pull_chunk(float* out, std::size_t count);
+    /// ``beyond``: what arrived since the last pull beyond all this one takes;
+    /// 0 for its later pieces.
+    void pull_chunk(float* out, std::size_t count, std::size_t beyond);
     /// Soon after running dry, drop what came all at once beyond ``keep``
-    /// and the usual bunching, up to what the sink missed. ``restarted``: this pull starts the sound
-    /// again, after silence.
-    void drop_backlog(std::size_t count, std::size_t keep, bool restarted);
+    /// and the usual bunching, up to what the sink missed. ``restarted``: this
+    /// pull starts the sound again, after silence.
+    void drop_backlog(std::size_t count, std::size_t keep, std::size_t beyond, bool restarted);
     /// The most that arrived between two pulls beyond the pull itself, while
     /// the sound played on, in the last 2 to 4 s: at least a block, at most
     /// the target.
@@ -89,11 +91,8 @@ private:
     /// Frames the sink pulls, playing again after running dry, before
     /// ``owed_`` lapses.
     std::size_t recovering_ = 0;
-    /// Frames pushed since the last pull; those before the pull now (its
-    /// first piece judges them), and what it pulls in all.
+    /// Frames pushed since the last pull.
     std::size_t pushed_ = 0;
-    std::size_t arrived_ = 0;
-    std::size_t pulling_ = 0;
     /// The most that arrived beyond a pull while playing on, this period and
     /// the last (``bunching``).
     std::size_t bunch_now_ = 0;
