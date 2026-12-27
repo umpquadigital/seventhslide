@@ -125,18 +125,21 @@ void ShowEngine::set_output_host(render::OutputWindowHost* host)
         host_->set_audio_mixer(nullptr);
     }
     hand_out_output_host(host);
-    if (host_ == nullptr) {
-        return;
+    if (host_ != nullptr) {
+        // A host may go first (tests make it after the session): nothing here
+        // reaches for it after.
+        connect(host_, &QObject::destroyed, this, [this] {
+            hand_out_output_host(nullptr);
+            emit outputHostChanged();
+        });
+        // Its destinations send their output's mix.
+        host_->set_audio_mixer(&audio_mixer());
+        host_->set_font_faces(&resources_.previews().measurer().faces());
+        if (const auto root = resources_.media_root(); !root.empty()) {
+            host_->set_static_root(root);
+        }
     }
-    // A host may go first (tests make it after the session): nothing here
-    // reaches for it after.
-    connect(host_, &QObject::destroyed, this, [this] { hand_out_output_host(nullptr); });
-    // Its destinations send their output's mix.
-    host_->set_audio_mixer(&audio_mixer());
-    host_->set_font_faces(&resources_.previews().measurer().faces());
-    if (const auto root = resources_.media_root(); !root.empty()) {
-        host_->set_static_root(root);
-    }
+    emit outputHostChanged();
 }
 
 void ShowEngine::hand_out_output_host(render::OutputWindowHost* host)

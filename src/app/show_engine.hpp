@@ -160,6 +160,7 @@ signals:
     void framesChanged();
     /// A pass composed every output again, after ``framesChanged``.
     void composed();
+    void outputHostChanged();
 
 private:
     /// Hand ``frames``, those a pass composed, to the destinations (the

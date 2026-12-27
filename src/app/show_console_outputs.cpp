@@ -7,7 +7,6 @@
 #include "destinations_controller.hpp"
 #include "open_library.hpp"
 #include "output_list_model.hpp"
-#include "output_preview_controller.hpp"
 #include "output_settings_controller.hpp"
 #include "store_problems.hpp"
 #include "theme_controller.hpp"
@@ -21,38 +20,34 @@ namespace seventhslide::app {
 
 void ShowConsole::set_output_host(render::OutputWindowHost* host)
 {
-    if (host_ == host) {
+    auto* before = engine_.output_host();
+    if (before == host) {
         return;
     }
-    if (host_ != nullptr) {
-        QObject::disconnect(host_, nullptr, this, nullptr);
+    if (before != nullptr) {
+        QObject::disconnect(before, nullptr, this, nullptr);
     }
     engine_.set_output_host(host);
-    hand_out_output_host(host);
-    if (host_ == nullptr) {
+    if (host == nullptr) {
         return;
     }
-    // A host may go first (tests make it after the session): nothing here,
-    // in the engine or in the controllers reaches for it after.
-    QObject::connect(host_, &QObject::destroyed, this, [this]() { hand_out_output_host(nullptr); });
-    QObject::connect(host_, &render::OutputWindowHost::changed, this, [this]() {
+    QObject::connect(host, &render::OutputWindowHost::changed, this, [this]() {
         emit destinations_->changed();
         sync_output_host_state();
     });
-    QObject::connect(host_, &render::OutputWindowHost::destinationsEdited, this,
+    QObject::connect(host, &render::OutputWindowHost::destinationsEdited, this,
                      &ShowConsole::save_output_destinations);
-    QObject::connect(host_, &render::OutputWindowHost::sinkStatusChanged, this,
+    QObject::connect(host, &render::OutputWindowHost::sinkStatusChanged, this,
                      [this]() { emit destinations_->statusChanged(); });
 }
 
-void ShowConsole::hand_out_output_host(render::OutputWindowHost* host)
+void ShowConsole::hand_out_output_host()
 {
-    host_ = host;
+    auto* host = engine_.output_host();
     outputs_model_->set_output_host(host);
     outputs_on_model_->set_output_host(host);
     destinations_->set_output_host(host);
     output_settings_->set_output_host(host);
-    output_previews_->set_output_host(host);
 }
 
 void ShowConsole::enable_audience_outputs()
@@ -110,9 +105,10 @@ void ShowConsole::sync_output_host_state()
 
 void ShowConsole::load_output_destinations()
 {
+    auto* host = engine_.output_host();
     auto* store = library_.destination_store();
     const auto key = engine_.setup().store_key();
-    if (host_ == nullptr || store == nullptr || key.empty()) {
+    if (host == nullptr || store == nullptr || key.empty()) {
         return;
     }
     const auto stored = store->load(key);
@@ -130,16 +126,17 @@ void ShowConsole::load_output_destinations()
     }
     // Names first, so windows the destinations open are titled from the start.
     engine_.push_output_names();
-    host_->replace_destinations(records);
+    host->replace_destinations(records);
     engine_.push_outputs_off();
 }
 
 void ShowConsole::save_output_destinations()
 {
+    const auto* host = engine_.output_host();
     auto* store = library_.destination_store();
     const auto key = engine_.setup().store_key();
     // A preview-only host has none to keep, and none kept may be lost to it.
-    if (host_ == nullptr || host_->preview_only() || store == nullptr || key.empty()) {
+    if (host == nullptr || host->preview_only() || store == nullptr || key.empty()) {
         return;
     }
     // Every current output gets an entry, so one whose last destination was
@@ -148,7 +145,7 @@ void ShowConsole::save_output_destinations()
     for (const auto& oc : engine_.session().outputs()) {
         by_output[oc.id] = nlohmann::json::array();
     }
-    for (auto record : host_->destination_records()) {
+    for (auto record : host->destination_records()) {
         const auto it = by_output.find(record.value("output", std::string{}));
         if (it == by_output.end()) {
             continue;

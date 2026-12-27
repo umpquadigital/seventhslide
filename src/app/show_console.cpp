@@ -73,8 +73,8 @@ ShowConsole::ShowConsole(QString id,
 
 ShowConsole::~ShowConsole()
 {
-    if (host_ != nullptr) {
-        QObject::disconnect(host_, nullptr, this, nullptr);
+    if (auto* host = engine_.output_host(); host != nullptr) {
+        QObject::disconnect(host, nullptr, this, nullptr);
     }
 }
 
@@ -119,6 +119,7 @@ void ShowConsole::wire_controllers()
     // stack's, once the console has its focus (see focusedSidesSwapping).
     connect(stack_ctl_.get(), &StackController::sidesSwapped, this,
             [this](const QString& stack_id) { swapped_stacks_.push_back(stack_id.toStdString()); });
+    connect(&engine_, &ShowEngine::outputHostChanged, this, &ShowConsole::hand_out_output_host);
     auto& playback = engine_.playback();
     connect(&playback, &PlaybackController::previewChanged, this,
             &ShowConsole::bump_preview_revision);

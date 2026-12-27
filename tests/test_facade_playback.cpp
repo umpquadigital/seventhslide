@@ -300,7 +300,7 @@ TEST_CASE("An output card's preview draws what the output's destinations are sho
     facade.set_outputs({make_main(), stage});
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
-    REQUIRE(facade.library_show().outputPreviews()->output_host() == &host);
+    REQUIRE(facade.library_show().engine().output_host() == &host);
 
     const QString main = QStringLiteral("out-main");
     const QString stage_id = QStringLiteral("out-stage");
@@ -606,11 +606,9 @@ TEST_CASE("A host that goes before the session is let go everywhere", "[app][pre
     {
         seventhslide::render::OutputWindowHost host;
         facade.set_output_host(&host);
-        REQUIRE(facade.library_show().outputPreviews()->output_host() == &host);
         REQUIRE_FALSE(facade.library_show().destinations()->displays().isEmpty());
         displays_changed.clear();
     }
-    CHECK(facade.library_show().outputPreviews()->output_host() == nullptr);
     CHECK(facade.library_show().destinations()->displays().isEmpty());
     CHECK_FALSE(displays_changed.isEmpty());
 
