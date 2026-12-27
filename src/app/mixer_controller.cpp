@@ -90,6 +90,13 @@ void MixerController::open(IShowSetup& setup)
     sync();
 }
 
+void MixerController::open(library::LibraryMix mix)
+{
+    close();
+    mix_ = std::move(mix);
+    sync();
+}
+
 void MixerController::reload()
 {
     // What changed here goes first, over what changed elsewhere.
