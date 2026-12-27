@@ -19,10 +19,11 @@ using seventhslide::model::Song;
 using seventhslide::model::BiblePassage;
 using seventhslide::scene::bible_ref_token_values;
 using seventhslide::scene::format_wall_clock_hms;
+using seventhslide::scene::indicator_items;
 using seventhslide::scene::indicator_line;
 using seventhslide::scene::IndicatorItem;
-using seventhslide::scene::resolve_indicator_items;
 using seventhslide::scene::SceneExtras;
+using seventhslide::scene::section_at_line;
 using seventhslide::test::song_extras;
 using seventhslide::theme::ElementContext;
 
@@ -138,7 +139,7 @@ namespace {
 
 }  // namespace
 
-TEST_CASE("resolve_indicator_items follows the current line to its section", "[scene][indicator]")
+TEST_CASE("indicator_items follows the current line to its section", "[scene][indicator]")
 {
     // Freeform cues V3 V3 | V3 V3 (two sections), one cue a slide.
     const std::vector<std::string> codes{"v3", "v3"};
@@ -146,33 +147,33 @@ TEST_CASE("resolve_indicator_items follows the current line to its section", "[s
     const std::vector<int> map{0, 1, 2, 3};
     const seventhslide::scene::IndicatorSections play{
         .codes = codes, .line_section = sections, .line_to_slide = map};
-    const auto second = resolve_indicator_items(play, 2, 2, 4);
+    const auto second = indicator_items(codes, section_at_line(play, 2, 2), {}, 2, 4);
     REQUIRE(labels_of(second) == std::vector<std::string>{"V3", "V3"});
     REQUIRE(active_of(second) == std::vector<int>{1});
     // No current line: the first line on the slide.
-    const auto first = resolve_indicator_items(play, -1, 1, 4);
+    const auto first = indicator_items(codes, section_at_line(play, -1, 1), {}, 1, 4);
     REQUIRE(active_of(first) == std::vector<int>{0});
 }
 
-TEST_CASE("resolve_indicator_items uses slide numbers when unlabeled", "[scene]")
+TEST_CASE("indicator_items uses slide numbers when unlabeled", "[scene]")
 {
     const std::vector<std::string> codes{"v1", "", "c1"};
     const std::vector<int> sections{0, 1, 2};
     const std::vector<int> map{0, 0, 1};
     const seventhslide::scene::IndicatorSections play{
         .codes = codes, .line_section = sections, .line_to_slide = map};
-    const auto verse = resolve_indicator_items(play, 0, 0, 2);
+    const auto verse = indicator_items(codes, section_at_line(play, 0, 0), {}, 0, 2);
     REQUIRE(labels_of(verse) == std::vector<std::string>{"V1", "C1"});
     REQUIRE(active_of(verse) == std::vector<int>{0});
 
-    const auto unlabeled = resolve_indicator_items(play, 1, 0, 2);
+    const auto unlabeled = indicator_items(codes, section_at_line(play, 1, 0), {}, 0, 2);
     REQUIRE(labels_of(unlabeled) == std::vector<std::string>{"1/2"});
 
-    const auto blank = resolve_indicator_items(play, 1, 0, 2,
-        {.fallback = seventhslide::canvas::IndicatorFallback::Blank});
+    const auto blank = indicator_items(codes, section_at_line(play, 1, 0),
+        {.fallback = seventhslide::canvas::IndicatorFallback::Blank}, 0, 2);
     REQUIRE(blank.empty());
 
-    const auto simple = resolve_indicator_items({}, -1, 2, 8);
+    const auto simple = indicator_items({}, section_at_line({}, -1, 2), {}, 2, 8);
     REQUIRE(labels_of(simple) == std::vector<std::string>{"3/8"});
     REQUIRE(active_of(simple) == std::vector<int>{0});
 }
@@ -189,7 +190,7 @@ TEST_CASE("An indicator shows the sections it is set to", "[scene][indicator]")
     const seventhslide::scene::IndicatorSections play{
         .codes = codes, .line_section = sections, .line_to_slide = map};
     const auto at = [&](int line, const IndicatorLook& look) {
-        return resolve_indicator_items(play, line, line, 4, look);
+        return indicator_items(codes, section_at_line(play, line, line), look, line, 4);
     };
     using Labels = std::vector<std::string>;
 
@@ -289,17 +290,17 @@ TEST_CASE("indicator_line sets labels apart by the gap in spaces", "[scene][indi
     CHECK(indicator_line({}, 0.5).empty());
 }
 
-TEST_CASE("format_indicator_markup carries the gap through markup", "[scene][indicator]")
+TEST_CASE("indicator_line carries the gap through markup", "[scene][indicator]")
 {
     using seventhslide::model::parse_inline_markup;
-    using seventhslide::scene::format_indicator_markup;
+    using seventhslide::model::format_inline_markup;
     const std::vector<IndicatorItem> items{{"V1", true}, {"C1", false}, {"B1", false}};
     // The Freeform canvas reads the markup back; it has to arrive as built.
     for (const double gap : {0.4, 2.5}) {
-        CHECK(parse_inline_markup(format_indicator_markup(items, gap))
+        CHECK(parse_inline_markup(format_inline_markup(indicator_line(items, gap)))
               == indicator_line(items, gap));
     }
-    CHECK(format_indicator_markup(items, 1.0)
+    CHECK(format_inline_markup(indicator_line(items, 1.0))
           == "<b>V1 </b><color=#808080>C1 </color><color=#808080>B1</color>");
 }
 
