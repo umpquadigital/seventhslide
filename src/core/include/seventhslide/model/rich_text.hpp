@@ -15,12 +15,6 @@ namespace seventhslide::model {
 /// Forced slide-break marker (entire logical line). Layout consumes this later.
 inline constexpr std::string_view k_forced_split = "[---][---]";
 
-/// True when ``trimmed`` is the forced-break marker.
-[[nodiscard]] inline bool is_forced_split_marker(std::string_view trimmed) noexcept
-{
-    return trimmed == k_forced_split;
-}
-
 /// Relative size clamp used at display / measure edges.
 [[nodiscard]] int clamp_size_pct(int raw) noexcept;
 /// Superscript rise clamp (0-100 percent of the box font size).

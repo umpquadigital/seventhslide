@@ -436,7 +436,7 @@ std::string strip_markup_tags(std::string_view text)
 bool is_forced_break_line(const RichLine& line)
 {
     const std::string plain = plain_text(line);
-    return is_forced_split_marker(util::trim_view(plain));
+    return util::trim_view(plain) == k_forced_split;
 }
 
 std::string plain_text_lines(const std::vector<RichLine>& lines)
