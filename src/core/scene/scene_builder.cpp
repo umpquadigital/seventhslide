@@ -204,7 +204,6 @@ void append_chord_rows(SceneTextContent& content,
         line.margin_top_px = r == 0 ? margin_top_px : 0;
         line.wrap_continue = r > 0;
         line.wrap_in_word = wrapped.continues_lyric_word(r);
-        line.has_chords = true;
         content.lines.push_back(std::move(line));
     }
 }

@@ -77,10 +77,8 @@ struct SceneLineMetrics {
 };
 
 /**
- * One visual line inside the primary text box.
- *
- * Prefer ``runs`` for plain / rich lyrics and bible. When ``has_chords``, painters
- * use ``chords`` (structured cells) instead of re-parsing markup.
+ * One visual line inside the primary text box. One with ``chords`` is painted
+ * from them, not from ``runs``, which hold its words.
  */
 struct SceneTextLine {
     model::RichLine runs;
@@ -100,7 +98,6 @@ struct SceneTextLine {
     /// read back has to keep: the box's width alone would not make it.
     bool wrap_kept = false;
     layout::ChordLine chords;
-    bool has_chords = false;
     /// Filled when the frame is built; paint measures a line that has none.
     std::optional<SceneLineMetrics> metrics;
 

@@ -112,7 +112,7 @@ TEST_CASE("A chord line wider than the box wraps, as tall as layout planned it",
     for (std::size_t i = 0; i < text.lines.size(); ++i) {
         const auto& row = text.lines[i];
         INFO("row " << i);
-        CHECK(row.has_chords);
+        CHECK_FALSE(row.chords.items.empty());
         CHECK(row.wrap_continue == (i > 0));
         CHECK(row.metrics->width <= theme.song.width);
     }

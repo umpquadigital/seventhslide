@@ -267,7 +267,7 @@ void audit_song_fit(const std::vector<Look>& audited,
                         return item.cell.chord
                             && measurer.measure_width(*item.cell.chord, chord_font) > theme.song.width;
                     };
-                    const bool uncuttable = row.has_chords
+                    const bool uncuttable = !items.empty()
                         ? (items.size() == 1
                            && seventhslide::util::utf8_length(items[0].cell.syllable) <= 1)
                             || std::ranges::any_of(items, wide_chord)
@@ -316,9 +316,7 @@ void check_converted_output(const seventhslide::build::SlideBuildResult& built,
         std::vector<std::string> song_rows;
         for (const auto& row : text.lines) {
             song_height += row.margin_top_px + row.metrics->height;
-            song_rows.push_back(painted_row(words_only(row_text(row)),
-                                            row.has_chords ? chord_names(row.chords)
-                                                           : std::vector<std::string>{}));
+            song_rows.push_back(painted_row(words_only(row_text(row)), chord_names(row.chords)));
         }
         for (const auto& obj : deck.slides[g].objects) {
             if (!obj.cue_linked) {
