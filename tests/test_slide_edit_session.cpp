@@ -216,6 +216,7 @@ TEST_CASE("The slide editor opens a Freeform item and its parts read the documen
     // Nothing selected: a new object's values, by the property tables' names.
     const auto idle = edit->objects()->selection();
     CHECK(idle.value(QStringLiteral("font_size")).toInt() == 48);
+    CHECK(idle.value(QStringLiteral("font_family")).toString() == QStringLiteral("Liberation Sans"));
     CHECK(idle.value(QStringLiteral("fill")).toString() == QStringLiteral("#ffffff"));
     CHECK(idle.value(QStringLiteral("id")).toString().isEmpty());
 
@@ -460,7 +461,6 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
     CHECK(edit->property("context").toString() == QStringLiteral("song"));
     edit->setContext(QStringLiteral("titles"));
     CHECK(edit->property("context").toString() == QStringLiteral("titles"));
-    const auto titles = edit->objects()->canvasObjects();
 
     SECTION("a theme-wide setting and the tags mark it dirty and save with it")
     {
@@ -470,6 +470,8 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
         edit->theme()->setTags({QStringLiteral("Christmas"), QStringLiteral(" advent ")});
         CHECK(edit->theme()->tags().size() == 2);
         REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
+        const QString box = edit->objects()->selectedIds().front();
+        REQUIRE(edit->objects()->setSelectedProperty(QStringLiteral("x"), 123).isEmpty());
         REQUIRE(edit->save().isEmpty());
         CHECK_FALSE(edit->property("active").toBool());
         const auto saved = facade.library_show().themes()->theme_map(QStringLiteral("Main"), QStringLiteral("song"), theme_id);
@@ -478,7 +480,7 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
         // The element went in with the rest of the design.
         REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"), theme_id));
         edit->setContext(QStringLiteral("titles"));
-        CHECK(edit->objects()->canvasObjects().size() == titles.size() + 1);
+        CHECK(element_x(edit, box) == 123);
     }
     SECTION("a Bible theme opens on its passage and keeps only Bible settings")
     {
@@ -668,6 +670,7 @@ TEST_CASE("A text theme's settings, transitions, name and tags undo in turn with
     REQUIRE(edit->redo().isEmpty());
     CHECK(setting(edit, "background_color") == QStringLiteral("#123456"));
     CHECK_FALSE(edit->canRedo());
+    CHECK_FALSE(edit->redo().isEmpty());
 
     SECTION("the context's transition")
     {

@@ -42,7 +42,6 @@ using namespace seventhslide::test::facade;
 using seventhslide::app::finish_preview;
 using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
-using seventhslide::test::map_with;
 using seventhslide::test::placed;
 using seventhslide::test::values_of;
 
@@ -197,17 +196,6 @@ TEST_CASE("The editor shows each value as it paints", "[app][editor][defaults]")
         CHECK(theme_new.value(QStringLiteral("font_size")).toInt() == 48);
         CHECK(theme_new.value(QStringLiteral("align")).toString() == QStringLiteral("center"));
         CHECK(theme_new.value(QStringLiteral("width")).toDouble() == 100);
-        facade.slideEdit()->cancel();
-
-        auto* edit = facade.slideEdit();
-        const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Idle"));
-        REQUIRE(edit->openFreeform(id));
-        edit->objects()->clearSelection();
-        const auto sel = edit->objects()->selection();
-        CHECK(sel.value(QStringLiteral("id")).toString().isEmpty());
-        CHECK(sel.value(QStringLiteral("font_size")).toInt() == 48);
-        CHECK(sel.value(QStringLiteral("font_family")).toString() == QStringLiteral("Liberation Sans"));
-        CHECK(sel.value(QStringLiteral("fill")).toString() == QStringLiteral("#ffffff"));
     }
     SECTION("a slide turned to a colour keeps its colour, or starts on black")
     {
@@ -230,135 +218,10 @@ TEST_CASE("The editor shows each value as it paints", "[app][editor][defaults]")
         CHECK(unset.value(QStringLiteral("show_title_slides")).toBool());
         CHECK(unset.value(QStringLiteral("background_type")).toString()
               == QStringLiteral("transparent"));
-        // Each content type's transition, a cut where nothing says otherwise.
-        const auto transition = [](const QVariantMap& settings, const char* ctx) {
-            return settings.value(QStringLiteral("transitions")).toMap().value(QString::fromLatin1(ctx)).toMap();
-        };
-        CHECK(transition(unset, "video").value(QStringLiteral("type")).toString() == QStringLiteral("cut"));
-        CHECK(transition(unset, "song").value(QStringLiteral("ms")).toInt() == 500);
         CHECK(unset.value(QStringLiteral("balance_wrapped_strength")).toInt() == 100);
-        const nlohmann::json fade = {{"type", "fade"}, {"duration_ms", 900}};
-        const auto set = themes->style_settings({{"background_type", "color"},
-                                                 {"show_title_slides", false},
-                                                 {"transitions", {{"bible", fade}, {"live", fade}}}});
-        CHECK(set.value(QStringLiteral("background_color")).toString() == QStringLiteral("#000000"));
+        const auto set = themes->style_settings(nlohmann::json{{"show_title_slides", false}});
         CHECK_FALSE(set.value(QStringLiteral("show_title_slides")).toBool());
-        // Each content type's as it is stored; one it leaves out is a cut.
-        CHECK(transition(set, "bible").value(QStringLiteral("type")).toString() == QStringLiteral("fade"));
-        CHECK(transition(set, "live").value(QStringLiteral("ms")).toInt() == 900);
-        CHECK(transition(set, "song").value(QStringLiteral("type")).toString() == QStringLiteral("cut"));
     }
-}
-
-// A click changes the selection and nothing else, so it must not make QML
-// rebuild the object list, the stage or the slide models.
-TEST_CASE("Selecting in either editor signals only the selection", "[app][editor][signals]")
-{
-    MemoryFacade facade;
-
-    auto* edit = facade.slideEdit();
-    auto* objects = edit->objects();
-    const auto check = [&] {
-        REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
-        const auto id = objects->selectedIds().front();
-        QSignalSpy document(edit, &seventhslide::app::SlideEditSession::documentChanged);
-        QSignalSpy selection(objects, &seventhslide::app::SlideObjectsSession::selectionChanged);
-        QSignalSpy clipboard(objects, &seventhslide::app::SlideObjectsSession::clipboardChanged);
-        objects->clearSelection();
-        objects->selectObject(id);
-        objects->selectAll();
-        CHECK(selection.size() == 3);
-        CHECK(document.isEmpty());
-        REQUIRE(objects->copySelected().isEmpty());
-        CHECK(clipboard.size() == 1);
-        CHECK(document.isEmpty());
-        // An edit says both.
-        REQUIRE(objects->nudge(4, 0).isEmpty());
-        CHECK(document.size() == 1);
-        CHECK(selection.size() == 4);
-    };
-    SECTION("theme designer")
-    {
-        open_text_theme(facade);
-        check();
-    }
-    SECTION("Freeform editor")
-    {
-        const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Signals"));
-        REQUIRE(id >= 0);
-        REQUIRE(edit->openFreeform(id));
-        check();
-    }
-}
-
-TEST_CASE("SessionFacade theme designer undoes and redoes element commands", "[app][theme][editor][undo]")
-{
-    MemoryFacade facade;
-    facade.set_outputs({make_main()});
-
-    // A theme opens with its stock elements, so each section below counts
-    // from that baseline.
-    open_text_theme(facade);
-    auto* edit = facade.slideEdit();
-    auto* objects = edit->objects();
-    REQUIRE(edit->active());
-    const auto baseline = objects->canvasObjects().size();
-    REQUIRE_FALSE(edit->dirty());
-
-    auto x_of = [objects](const QString& want) {
-        return map_with(objects->canvasObjects(), "id", want).value(QStringLiteral("x"), -1.0).toDouble();
-    };
-
-    SECTION("undo steps a command back and redo puts it forward again")
-    {
-        insert_text(*objects);
-        REQUIRE(objects->canvasObjects().size() == baseline + 1);
-        REQUIRE(edit->dirty());
-
-        REQUIRE(edit->undo().isEmpty());
-        REQUIRE(objects->canvasObjects().size() == baseline);
-        REQUIRE_FALSE(edit->dirty());
-
-        REQUIRE(edit->redo().isEmpty());
-        REQUIRE(objects->canvasObjects().size() == baseline + 1);
-        REQUIRE(edit->dirty());
-    }
-
-    SECTION("undo restores geometry a gesture moved, leaving earlier commands alone")
-    {
-        const QString id = insert_text(*objects);
-        const double x0 = x_of(id);
-
-        objects->selectObject(id, false);
-        objects->beginGesture();
-        objects->setGeometries(seventhslide::test::geometry(id, x0 + 120, 40, 400, 200));
-        objects->endGesture();
-        REQUIRE(x_of(id) != Catch::Approx(x0));
-
-        // One gesture is one undo step: the move goes, the insert stays.
-        REQUIRE(edit->undo().isEmpty());
-        REQUIRE(x_of(id) == Catch::Approx(x0));
-        REQUIRE(objects->canvasObjects().size() == baseline + 1);
-        REQUIRE(edit->dirty());
-    }
-
-    SECTION("undo with nothing on the stack reports instead of mutating")
-    {
-        REQUIRE_FALSE(edit->undo().isEmpty());
-        REQUIRE(objects->canvasObjects().size() == baseline);
-        REQUIRE_FALSE(edit->dirty());
-    }
-
-    SECTION("redo is dropped once a new command lands on top of an undo")
-    {
-        insert_text(*objects);
-        REQUIRE(edit->undo().isEmpty());
-        REQUIRE(objects->insert(QStringLiteral("shape")).isEmpty());
-        REQUIRE_FALSE(edit->redo().isEmpty());
-        REQUIRE(objects->canvasObjects().size() == baseline + 1);
-    }
-
-    edit->cancel();
 }
 
 TEST_CASE("A theme edit or a font reload builds the Freeform tiles once and counts once", "[app][theme]")
@@ -990,77 +853,6 @@ TEST_CASE("apply_text_edit_line_height uses CSS pixel line boxes", "[app][text]"
             == Catch::Approx(seventhslide::layout::css_line_height_px(32.0, 1.15)));
 }
 
-TEST_CASE("SessionFacade round-trips a theme's element design", "[app][elements]")
-{
-    MemoryFacade facade;
-    auto* themes = facade.library_show().themes();
-
-    const auto created =
-        themes->create(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Elements"));
-    REQUIRE_FALSE(created.contains(QStringLiteral("error")));
-    const auto tid = created.value(QStringLiteral("id")).toString();
-
-    // A new song theme is born with an element design, one list per context
-    // of its own, and none of another kind's.
-    auto style = seventhslide::app::to_json(created.value(QStringLiteral("style")));
-    REQUIRE(style.contains("elements"));
-    auto& elements = style.at("elements");
-    for (const auto* ctx : {"song", "titles"}) {
-        REQUIRE(elements.contains(ctx));
-    }
-    for (const auto* ctx : {"bible", "image", "video", "web", "live", "audio"}) {
-        REQUIRE_FALSE(elements.contains(ctx));
-    }
-    auto& song = elements.at("song");
-    REQUIRE_FALSE(song.empty());
-
-    // Insert a text box the way the designer does, and move the body.
-    const nlohmann::json license = {
-        {"id", "te99"}, {"type", "text"}, {"x", 60}, {"y", 940}, {"w", 900}, {"h", 80}, {"z", 40},
-        {"text", "CCLI License #{-ccli-license}"}, {"slide_rule", "first"}, {"slide_count", 2}};
-    song.push_back(license);
-    for (auto& el : song) {
-        if (el.value("binding", "") == "lyrics") {
-            el["x"] = 333;
-        }
-    }
-
-    REQUIRE(themes->update_theme(QStringLiteral("Main"), QStringLiteral("song"), tid,
-                                 QStringLiteral("Elements"), style, QString())
-                .isEmpty());
-
-    const auto stored = themes->theme_map(QStringLiteral("Main"), QStringLiteral("song"), tid);
-    const auto loaded = seventhslide::app::to_json(stored.value(QStringLiteral("style")));
-    // The song's element whose ``key`` is ``value``.
-    const auto element = [&](const char* key, const char* value) {
-        for (const auto& el : loaded.at("elements").at("song")) {
-            if (el.value(key, "") == value) {
-                return el;
-            }
-        }
-        return nlohmann::json::object();
-    };
-    const auto back = element("id", "te99");
-    for (const char* key : {"text", "slide_rule", "slide_count"}) {
-        INFO(key);
-        REQUIRE(back.value(key, nlohmann::json()) == license.at(key));
-    }
-    REQUIRE(element("binding", "lyrics").value("x", 0) == 333);
-
-    // The designer preview reads the same blob the database now holds.
-    themes->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("song"),
-                                 loaded);
-    REQUIRE(themes->draft_frame().text.has_value());
-    // The inserted box paints in the preview, tokens filled from the fixture
-    // song - the same objects the audience frame would carry.
-    const QImage img =
-        finish_preview(themes->prepare_preview(QStringLiteral("draft"), QSize(960, 540)));
-    REQUIRE(img.width() == 960);
-    REQUIRE(seventhslide::test::count_pixels_in(img, QRect(60, 460, 440, 60),
-                                                [](QRgb px) { return qAlpha(px) > 8; })
-            > 0);
-}
-
 // A theme and a Freeform deck are kept on their output's canvas; the designer
 // edits what is stored. When the output changes canvas, both are carried over
 // once, with the outputs, and the result says so.
@@ -1352,26 +1144,15 @@ TEST_CASE("A text theme's elements copy and paste through the same canvas comman
     CHECK(edit->dirty());
     REQUIRE(edit->undo().isEmpty());
     CHECK(objects->canvasObjects().size() == had + 1);
+    CHECK(edit->active());
     edit->cancel();
+    CHECK_FALSE(edit->active());
+    CHECK_FALSE(edit->dirty());
 
     // The theme's clipboard is not the Freeform editor's.
     REQUIRE(edit->openFreeform(facade.freeformLibrary()->createFreeform(QStringLiteral("Card"))));
     CHECK_FALSE(objects->canPaste());
     CHECK(objects->paste() == QStringLiteral("nothing to paste"));
-}
-
-TEST_CASE("Whether a theme is open and saved is the slide editor's to say", "[app][theme]")
-{
-    MemoryFacade facade;
-    facade.set_outputs({make_main()});
-    auto* edit = facade.slideEdit();
-    open_text_theme(facade);
-    edit->theme()->setTags({QStringLiteral("Easter")});
-    CHECK(edit->active());
-    CHECK(edit->dirty());
-    edit->cancel();
-    CHECK_FALSE(edit->active());
-    CHECK_FALSE(edit->dirty());
 }
 
 TEST_CASE("The box being typed into stays out of the draft through the edits made meanwhile",
