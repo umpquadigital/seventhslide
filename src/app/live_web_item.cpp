@@ -120,11 +120,6 @@ bool LiveWebItem::forward_mouse(QEvent::Type type, QSinglePointEvent* event)
     return true;
 }
 
-QRectF LiveWebItem::area_in_window() const
-{
-    return mapRectToScene(QRectF(0, 0, width(), height()));
-}
-
 void LiveWebItem::take(WebRenderer* page)
 {
     interacting_ = true;
@@ -148,18 +143,17 @@ void LiveWebItem::hold_pointer(QQuickWindow& win)
     if (confinement == nullptr) {
         return;
     }
-    held_area_ = area_in_window();
+    held_area_ = mapRectToScene(boundingRect());
     hold_ = confinement->hold(win, held_area_);
     if (!hold_) {
         return;
     }
     // Let go by the system (the person broke the hold): the page is given
     // back. Queued: the hold says so from inside itself, and releasing drops
-    // it.
-    const quint64 serial = ++hold_serial_;
+    // it. It may come after the next hold.
     connect(hold_.get(), &PointerHold::lost, this,
-            [this, serial] {
-                if (hold_ != nullptr && serial == hold_serial_) {
+            [this, hold = QPointer<PointerHold>(hold_.get())] {
+                if (hold) {
                     release();
                 }
             },
@@ -171,7 +165,7 @@ void LiveWebItem::hold_pointer(QQuickWindow& win)
 
 void LiveWebItem::follow_area()
 {
-    const QRectF area = area_in_window();
+    const QRectF area = mapRectToScene(boundingRect());
     if (hold_ != nullptr && area != held_area_) {
         held_area_ = area;
         hold_->move(area);
@@ -291,15 +285,10 @@ void LiveWebItem::mouseDoubleClickEvent(QMouseEvent* event)
 
 void LiveWebItem::hoverMoveEvent(QHoverEvent* event)
 {
-    if (!interacting_) {
-        return;
+    if (interacting_) {
+        // The page sees the pointer pass over it (links, hover styles).
+        forward_mouse(QEvent::MouseMove, event);
     }
-    // The page sees the pointer pass over it (links, hover styles).
-    const QPointF at = to_page(event->position());
-    QMouseEvent out(QEvent::MouseMove, at, at, at, Qt::NoButton, Qt::NoButton, event->modifiers(),
-                    page_pointer());
-    out.setTimestamp(event->timestamp());
-    forward(&out);
 }
 
 void LiveWebItem::hoverLeaveEvent(QHoverEvent* /*event*/)
@@ -324,11 +313,7 @@ void LiveWebItem::wheelEvent(QWheelEvent* event)
                     event->modifiers(), event->phase(), event->inverted(), event->source(),
                     page_pointer());
     out.setTimestamp(event->timestamp());
-    if (forward(&out)) {
-        event->accept();
-    } else {
-        event->ignore();
-    }
+    event->setAccepted(forward(&out));
 }
 
 void LiveWebItem::keyPressEvent(QKeyEvent* event)
