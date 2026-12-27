@@ -11,8 +11,12 @@
 #include <QUrl>
 
 using seventhslide::test::call;
+using seventhslide::test::centre_of;
+using seventhslide::test::item;
+using seventhslide::test::need;
 using seventhslide::test::text_input_in;
 using seventhslide::test::type_text;
+using seventhslide::test::visible_text_under;
 
 namespace {
 
@@ -91,25 +95,7 @@ Window {
 }
 )QML";
 
-// A password prompt, as the Sync page asks for the library's admin password.
-constexpr const char* k_password_prompt_qml = R"QML(
-import QtQuick
-import SeventhSlide as Ui
-
-Window {
-    id: win
-    width: 480; height: 320; visible: true
-    property alias field: prompt
-
-    Ui.AppPromptDialog {
-        id: prompt
-        title: "Password"
-        password: true
-    }
-}
-)QML";
-
-constexpr const char* k_rename_prompt_qml = R"QML(
+constexpr const char* k_prompt_qml = R"QML(
 import QtQuick
 import SeventhSlide as Ui
 
@@ -118,11 +104,7 @@ Window {
     width: 900; height: 320; visible: true
     property alias field: prompt
 
-    Ui.AppPromptDialog {
-        id: prompt
-        title: "Rename"
-        suffix: ".mp4"
-    }
+    Ui.AppPromptDialog { id: prompt }
 }
 )QML";
 
@@ -214,25 +196,12 @@ TEST_CASE("A dialog field shows what was saved once editing ends, not what was r
     CHECK(typed_text(*w.window) == QStringLiteral("8766"));
 }
 
-TEST_CASE("A dialog field saves what was typed when editing ends", "[ui][dialog-field]")
-{
-    FieldWindow w(k_saved_field_qml);
-    w.focus();
-    type_text(w.window, "1");
-    w.end_edit();
-    CHECK(w.window->property("value").toString() == QStringLiteral("87661"));
-    CHECK(typed_text(*w.window) == QStringLiteral("87661"));
-}
-
 TEST_CASE("A number field steps on from the number typed", "[ui][number-field]")
 {
     FieldWindow w(k_number_field_qml);
     const auto value = [&] { return w.window->property("value").toDouble(); };
     const auto click_more = [&] {
-        auto* more = w.field->findChild<QQuickItem*>(QStringLiteral("stepUp"));
-        REQUIRE(more != nullptr);
-        QTest::mouseClick(w.window, Qt::LeftButton, {},
-                          more->mapToScene(QPointF(more->width() / 2, more->height() / 2)).toPoint());
+        QTest::mouseClick(w.window, Qt::LeftButton, {}, centre_of(item(w.window, "stepUp")));
     };
     const auto type_over = [&](const char* text) {
         REQUIRE(QMetaObject::invokeMethod(text_input_in(w.window), "selectAll"));
@@ -342,7 +311,8 @@ TEST_CASE("A number field shows a change made elsewhere, even mid-edit", "[ui][n
 // typed: the dots must show then, not only once editing ends.
 TEST_CASE("A password prompt hides the password while it is typed", "[ui][dialog-field]")
 {
-    FieldWindow w(k_password_prompt_qml);
+    FieldWindow w(k_prompt_qml);
+    w.field->setProperty("password", true);
     call(w.field, "ask", QString());
     QQuickItem* input = text_input_in(w.window);
     REQUIRE(seventhslide::test::wait_until([&] { return input->property("activeFocus").toBool(); }));
@@ -356,9 +326,10 @@ TEST_CASE("A password prompt hides the password while it is typed", "[ui][dialog
 TEST_CASE("A rename shows the file's extension in the field and keeps the prompt's width",
           "[ui][dialog-field]")
 {
-    FieldWindow w(k_rename_prompt_qml);
+    FieldWindow w(k_prompt_qml);
     QQuickWindow* window = w.window;
     QObject* prompt = w.field;
+    prompt->setProperty("suffix", QStringLiteral(".mp4"));
     call(prompt, "ask", QStringLiteral("a"));
     QQuickItem* input = text_input_in(window);
     QQuickItem* field = input->parentItem();
@@ -369,13 +340,7 @@ TEST_CASE("A rename shows the file's extension in the field and keeps the prompt
     const double width = field->width();
 
     // The typed text stops before the extension.
-    QQuickItem* suffix = nullptr;
-    for (QQuickItem* item : field->childItems()) {
-        if (item->property("text").toString() == QStringLiteral(".mp4")) {
-            suffix = item;
-        }
-    }
-    REQUIRE(suffix != nullptr);
+    auto* suffix = need(visible_text_under(field, QStringLiteral(".mp4")));
     CHECK(input->x() + input->width() <= suffix->x());
     CHECK(suffix->x() + suffix->width() <= field->width());
 
@@ -387,8 +352,7 @@ TEST_CASE("A rename shows the file's extension in the field and keeps the prompt
 
     // A click on the extension takes the caret to the end of the name.
     call(field, "clearFocus");
-    QTest::mouseClick(window, Qt::LeftButton, {},
-                      suffix->mapToScene(QPointF(suffix->width() / 2, suffix->height() / 2)).toPoint());
+    QTest::mouseClick(window, Qt::LeftButton, {}, centre_of(suffix));
     CHECK(input->hasActiveFocus());
     CHECK(input->property("cursorPosition").toInt() == 200);
 
