@@ -8,7 +8,7 @@ import SeventhSlide
 Rectangle {
     id: group
     default property alias rows: column.data
-    /// Spacing is fixed: rows draw their own dividers.
+    /// The rows' parent, which a drag among them is measured in.
     readonly property alias column: column
 
     width: parent ? parent.width : implicitWidth

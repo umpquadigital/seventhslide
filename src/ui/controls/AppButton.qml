@@ -4,9 +4,8 @@ import SeventhSlide
 // Shared operator button. Variants: Neutral (default), Ghost, Primary, Danger.
 // Sizes: compact (24, bars), control (26, the default: beside a field or over
 // a table), standard (28, window footers), command (36, the transport).
-// Toggled-on reuses Primary chrome unless toggledKind is blank / freeze, or
-// "on": the redesign's one tint for anything switched on (B / I / U, a
-// filter, Edit Mode).
+// Toggled on, it looks primary, unless ``toggledKind`` says blank, freeze or
+// "on" (the tint of anything switched on).
 //
 // Tab reaches it (Modals.tabReaches), and Space, Return or Enter presses it;
 // Down opens a split one's menu. A click does not give it the focus.
@@ -61,23 +60,23 @@ Rectangle {
         switch (root.size) {
         case "command":
             // A command button's caret is a target of its own size beside a big face.
-            return { h: Style.btnCommandH, font: Style.btnCommandFont, icon: Style.btnCommandIcon,
+            return { h: Style.btnCommandH, font: Style.fontUi, icon: Style.btnCommandIcon,
                      split: 28, pad: 16 }
         case "compact":
-            return { h: Style.btnCompactH, font: Style.btnCompactFont, icon: Style.btnCompactIcon,
+            return { h: Style.btnCompactH, font: Style.fontSmall, icon: Style.btnCompactIcon,
                      split: 15, pad: 10 }
         case "control":
-            return { h: Style.controlH, font: Style.btnStandardFont, icon: Style.btnStandardIcon,
+            return { h: Style.controlH, font: Style.fontBody, icon: Style.btnStandardIcon,
                      split: 17, pad: 10 }
         case "ribbon":
             return { h: Style.ribbonH, font: Style.ribbonFont, icon: Style.ribbonIcon,
                      split: Style.ribbonSplitW, pad: Style.ribbonPad }
         default:
-            return { h: Style.btnStandardH, font: Style.btnStandardFont, icon: Style.btnStandardIcon,
+            return { h: Style.btnStandardH, font: Style.fontBody, icon: Style.btnStandardIcon,
                      split: 17, pad: 12 }
         }
     }
-    readonly property int _splitW: root._metrics.split
+    readonly property int _splitW: root.splitMenu ? root._metrics.split : 0
 
     readonly property string _role: {
         if (root.toggled && root.toggledKind.length)
@@ -96,55 +95,45 @@ Rectangle {
     readonly property bool _emphasis: _role === "primary" || _role === "blank"
                                       || _role === "freeze"
 
-    readonly property color ink: {
-        if (_role === "danger")
-            return root.hovered ? Style.btnDangerInkHover : Style.btnDangerInk
-        if (_role === "ghost")
-            return root.hovered ? Style.text : Style.textMuted
-        if (_role === "on")
-            return Style.onInk
-        if (_role === "bare")
-            return root.hovered && !root.down ? Style.textStrong : Style.btnBareInk
-        if (_emphasis)
-            return Style.textOnAccent
-        return root.hovered ? Style.btnInkHover : Style.text
-    }
+    readonly property color ink: root._face.ink
 
     readonly property var _face: {
         const hov = root.hovered
         const press = root.down
         const pick = (idle, over, pressed) => press ? pressed : hov ? over : idle
         const edge = (idle, over) => hov && !press ? over : idle
-        const flat = (fill, edgeInk) => ({ top: fill, bot: fill, edge: edgeInk, sheen: 0 })
+        const flat = (fill, edgeInk, ink) => ({ top: fill, bot: fill, edge: edgeInk, sheen: 0, ink: ink })
         switch (root._role) {
         case "ghost":
             return flat(pick(Style.btnGhost, Style.btnGhostHover, Style.btnGhostPress),
-                        edge(Style.btnEdge, Style.btnEdgeHover))
+                        edge(Style.btnEdge, Style.btnEdgeHover), hov ? Style.text : Style.textMuted)
         case "bare":
-            return flat("transparent", "transparent")
+            return flat("transparent", "transparent", edge(Style.btnBareInk, Style.textStrong))
         case "on":
-            return flat(Style.onTint, Style.onEdge)
+            return flat(Style.onTint, Style.onEdge, Style.onInk)
         case "danger":
             return flat(pick(Style.btnDangerFill, Style.btnDangerHover, Style.btnDangerPress),
-                        edge(Style.btnDangerEdge, Style.btnDangerEdgeHover))
+                        edge(Style.btnDangerEdge, Style.btnDangerEdgeHover),
+                        hov ? Style.btnDangerInkHover : Style.btnDangerInk)
         case "primary":
             return { top: pick(Style.btnPrimaryTop, Style.btnPrimaryHoverTop, Style.btnPrimaryPressTop),
                      bot: pick(Style.btnPrimaryBot, Style.btnPrimaryHoverBot, Style.btnPrimaryPressBot),
                      edge: hov ? Style.btnPrimaryEdgeHover : Style.btnPrimaryEdge,
-                     sheen: pick(0.06, 0.08, 0.03) }
+                     sheen: pick(0.06, 0.08, 0.03), ink: Style.textOnAccent }
         case "blank":
             return { top: hov ? Style.btnBlankOnHoverTop : Style.btnBlankOnTop,
                      bot: hov ? Style.btnBlankOnHoverBot : Style.btnBlankOnBot,
-                     edge: Style.btnBlankOnEdge, sheen: 0.06 }
+                     edge: Style.btnBlankOnEdge, sheen: 0.06, ink: Style.textOnAccent }
         case "freeze":
             return { top: hov ? Style.btnFreezeOnHoverTop : Style.btnFreezeOnTop,
                      bot: hov ? Style.btnFreezeOnHoverBot : Style.btnFreezeOnBot,
-                     edge: Style.btnFreezeOnEdge, sheen: 0.06 }
+                     edge: Style.btnFreezeOnEdge, sheen: 0.06, ink: Style.textOnAccent }
         default:
             return { top: pick(Style.btnNeutralTop, Style.btnNeutralHoverTop, Style.btnNeutralPressTop),
                      bot: pick(Style.btnNeutralBot, Style.btnNeutralHoverBot, Style.btnNeutralPressBot),
                      edge: edge(Style.btnEdge, Style.btnEdgeHover),
-                     sheen: pick(0.03, 0.05, 0.02) }
+                     sheen: pick(0.03, 0.05, 0.02),
+                     ink: hov ? Style.btnInkHover : Style.text }
         }
     }
 
@@ -162,20 +151,14 @@ Rectangle {
     /// Laid out narrower than that (a transport beside a Preview): it closes
     /// its icon up to its label, rather than keep the gap while the label
     /// runs to the edges.
-    readonly property bool squeezed: root.width > 0
-                                     && root.width - (root.splitMenu ? root._splitW : 0)
-                                        < root.contentWidth
+    readonly property bool squeezed: root.width > 0 && root.width - root._splitW < root.contentWidth
     /// Close the icon up to the label whether or not this one is squeezed:
     /// a row of buttons sets it on all of them when one is, so their icons
     /// keep one gap.
     property bool closeUp: false
 
-    implicitWidth: {
-        const split = root.splitMenu ? root._splitW : 0
-        if (root.iconOnly)
-            return Math.max(root._metrics.h, root.minWidth) + split
-        return Math.max(root._metrics.h, root.minWidth, root.contentWidth) + split
-    }
+    implicitWidth: Math.max(root._metrics.h, root.minWidth, root.iconOnly ? 0 : root.contentWidth)
+                   + root._splitW
 
     Accessible.role: Accessible.Button
     Accessible.name: root.label.length ? root.label : root.hint
@@ -237,7 +220,7 @@ Rectangle {
             anchors.centerIn: parent
             // A glyph leaves room inside its square: closed up, that is gap
             // enough.
-            spacing: root.closeUp || (root.squeezed && root.hasIcon && !root.iconOnly) ? 0 : 6
+            spacing: root.closeUp || root.squeezed ? 0 : 6
             layoutDirection: root.iconAfter ? Qt.RightToLeft : Qt.LeftToRight
             Glyph {
                 visible: root.hasIcon
@@ -256,12 +239,9 @@ Rectangle {
             }
         }
 
-        MouseArea {
+        ClickArea {
             id: pressArea
-            anchors.fill: parent
             enabled: root.enabled
-            hoverEnabled: true
-            cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
             onPressed: {
                 if (root.takesFocus)
                     pressArea.forceActiveFocus()
@@ -274,7 +254,7 @@ Rectangle {
     Item {
         id: splitZone
         visible: root.splitMenu
-        width: root.splitMenu ? root._splitW : 0
+        width: root._splitW
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
@@ -295,12 +275,9 @@ Rectangle {
             source: Icons.url("caret", root.ink)
         }
 
-        MouseArea {
+        ClickArea {
             id: splitArea
-            anchors.fill: parent
-            enabled: root.enabled && root.splitMenu
-            hoverEnabled: true
-            cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            enabled: root.enabled
             onClicked: root.menuClicked()
         }
     }

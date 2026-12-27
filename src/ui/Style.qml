@@ -48,9 +48,6 @@ QtObject {
     readonly property int btnCompactH: 24
     readonly property int btnStandardH: 28
     readonly property int btnCommandH: 36
-    readonly property int btnCompactFont: style.fontSmall
-    readonly property int btnStandardFont: style.fontBody
-    readonly property int btnCommandFont: style.fontUi
     readonly property int btnCompactIcon: 12
     readonly property int btnStandardIcon: 14
     readonly property int btnCommandIcon: 16
@@ -352,8 +349,6 @@ QtObject {
     readonly property color menuChosenHover: "#444444"
     /// The current option in a suggestion list.
     readonly property color menuCurrent: "#252525"
-    /// Small chips and icon tiles in dialogs.
-    readonly property color chipBg: "#222222"
     /// Bars: window title bars and the operator window's bottom bar.
     readonly property color headerBg: "#1b1b1b"
     /// Behind a thumbnail in the Controller's slide gallery.
@@ -659,7 +654,7 @@ QtObject {
     readonly property color tileHoverBg: "#2a2a2a"
     readonly property color tileHoverEdge: style.controlEdgeHover
     /// A tag someone typed (service tags, topics, theme tags).
-    readonly property color tagBg: style.chipBg
+    readonly property color tagBg: "#222222"
     readonly property color tagEdge: style.controlEdge
     readonly property color tagInk: style.textSoft
     /// A badge the app shows (TODAY, IN USE, HIGHEST, OFF): grey, or blue.
@@ -739,19 +734,13 @@ QtObject {
     function scrollGutter(flickable) {
         if (!flickable)
             return 0
-        const bar = flickable.ScrollBar.vertical
-        if (!bar)
-            return 0
-        return bar.reservedWidth || 0
+        return flickable.ScrollBar.vertical?.reservedWidth ?? 0
     }
 
     /// Reserved height above an attached horizontal AppScrollBar.
     function scrollGutterH(flickable) {
         if (!flickable)
             return 0
-        const bar = flickable.ScrollBar.horizontal
-        if (!bar)
-            return 0
-        return bar.reservedHeight || 0
+        return flickable.ScrollBar.horizontal?.reservedHeight ?? 0
     }
 }
