@@ -80,17 +80,15 @@ private:
     mutable std::chrono::steady_clock::time_point last_{};
 };
 
-/// What an export did: ``count`` files or images written, ``skipped``
-/// things with nothing to write (a video in a service exported as images),
-/// and one entry in ``errors`` for each that failed.
+/// What an export did.
 struct ExportOutcome {
-    int count = 0;
+    /// Things with no picture to draw, which images count (a video in a service).
     int skipped = 0;
+    /// One for each thing that failed.
     QStringList errors;
     /// What went otherwise than asked without failing it: a picture that was
     /// not on this computer, a row a package could not carry.
     QStringList notes;
-    bool stopped = false;
 };
 
 class ExportController : public QObject {
@@ -119,8 +117,8 @@ public:
     ~ExportController() override;
 
     // Every export returns a request id at once; ``exportFinished`` reports
-    // it once: ``{ok, count, skipped, errors, notes}`` (ExportOutcome), ``ok``
-    // when nothing failed. ``outputId`` names the output whose slides are
+    // it once: ``{ok, skipped, errors, notes}`` (ExportOutcome), ``ok`` when
+    // nothing failed. ``outputId`` names the output whose slides are
     // exported; empty for every output, each in a folder of the ZIP when there
     // are several. ``file`` and ``folder`` are paths or file:// URLs.
 

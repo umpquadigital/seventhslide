@@ -204,10 +204,8 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
     const auto notices_id = repo->create_item(notices);
 
     auto& exporter = *from.exporter();
-    const auto exported = export_ok(
-        exporter, exporter.exportFreeformFile({qint64{notices_id}}, {qint64{easter}},
-                                              url_of(out.path / "Sunday things")));
-    CHECK(exported.value(QStringLiteral("count")).toInt() == 2);
+    export_ok(exporter, exporter.exportFreeformFile({qint64{notices_id}}, {qint64{easter}},
+                                                    url_of(out.path / "Sunday things")));
     const auto file = out.path / "Sunday things.ssfb";
     for (const auto& entry : fs::directory_iterator(out.path)) {
         CHECK(entry.path().filename().string().front() != '.');  // no staging left
@@ -481,8 +479,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
 
     auto& exporter = *from.exporter();
     const auto file = out.path / "Sunday.zip";
-    const auto exported = export_ok(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)));
-    CHECK(exported.value(QStringLiteral("count")).toInt() == 7);
+    export_ok(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)));
     // Nothing was written to the library it left.
     CHECK(from.freeformLibrary()->repo()->list_items().empty());
     CHECK(services->list_items(service_id).size() == 7);
@@ -702,7 +699,7 @@ TEST_CASE("A package carries each kind of row, each file once, and a row whose f
     auto& exporter = *from.exporter();
     const auto file = out.path / "Evening.zip";
     const auto exported = export_ok(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)));
-    CHECK(exported.value(QStringLiteral("count")).toInt() == 6);
+    CHECK(std::distance(fs::directory_iterator(out.path), fs::directory_iterator{}) == 1);  // no staging left
     // The missing video is said.
     CHECK(exported.value(QStringLiteral("notes")).toStringList().join(QStringLiteral(" ")).contains(QStringLiteral("Gone")));
 

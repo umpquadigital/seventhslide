@@ -189,7 +189,6 @@ struct LaidOut {
     std::size_t most_slides = 0;
     for (std::size_t i = 0; i < job.entries.size(); ++i) {
         if (progress.stopped()) {
-            out.stopped = true;
             return out;
         }
         auto stills = session::still_frames(job.entries[i].source, ctx);
@@ -224,7 +223,6 @@ struct LaidOut {
     const auto discard = [&] {
         stream.close();
         util::remove_quietly(staged);
-        out.count = 0;
     };
     const auto fail = [&](QString why) {
         discard();
@@ -258,7 +256,6 @@ struct LaidOut {
             for (std::size_t s = 0; s < frames.size(); ++s) {
                 if (progress.stopped()) {
                     discard();
-                    out.stopped = true;
                     return out;
                 }
                 const auto still = previews.still(std::move(frames[s]), QSize(canvas.width, canvas.height));
@@ -272,7 +269,6 @@ struct LaidOut {
                 if (!zip.add(name, std::string_view(png.constData(), static_cast<std::size_t>(png.size())))) {
                     return fail(QString::fromStdString(zip.error()));
                 }
-                ++out.count;
                 progress.report(k_layout_share
                                 + (1.0 - k_layout_share) * static_cast<double>(++done)
                                       / static_cast<double>(total));
@@ -404,7 +400,6 @@ struct LaidOut {
     auto taken = names_in(dir);
     for (std::size_t i = 0; i < songs.size(); ++i) {
         if (progress.stopped()) {
-            out.stopped = true;
             break;
         }
         const auto& song = songs[i];
@@ -412,9 +407,7 @@ struct LaidOut {
         const auto name = util::place_at_free_name(
             taken, util::portable_file_name(song.title, "Song"), ".xml",
             [&](const std::string& n) { return util::write_one_of_many_files(dir / n, xml); });
-        if (name) {
-            ++out.count;
-        } else {
+        if (!name) {
             out.errors.push_back(ExportController::tr("%1: could not be written")
                                      .arg(QString::fromStdString(song.title)));
         }
@@ -485,11 +478,7 @@ struct SheetsJob {
         };
         // The file chosen to save as: saved whole, over the one there.
         const auto pdf = paint_sheets(sheets, previews, job.paper, title, song_done);
-        if (pdf && util::write_file_atomically(job.target, bytes_of(*pdf))) {
-            out.count = static_cast<int>(sheets.size());
-        } else if (progress.stopped()) {
-            out.stopped = true;
-        } else {
+        if (!pdf || !util::write_file_atomically(job.target, bytes_of(*pdf))) {
             out.errors.push_back(ExportController::tr("Could not save %1.").arg(path_text(job.target)));
         }
         return out;
@@ -498,7 +487,6 @@ struct SheetsJob {
     auto taken = names_in(job.target);
     for (std::size_t i = 0; i < sheets.size(); ++i) {
         if (progress.stopped()) {
-            out.stopped = true;
             return out;
         }
         const auto& sheet = sheets[i];
@@ -511,9 +499,7 @@ struct SheetsJob {
                                                                                       bytes_of(*pdf));
                                            })
                 : std::nullopt;
-        if (name) {
-            ++out.count;
-        } else {
+        if (!name) {
             out.errors.push_back(ExportController::tr("%1: could not be written")
                                      .arg(QString::fromStdString(sheet.title)));
         }
@@ -632,9 +618,7 @@ private:
         if (!name) {
             fs::remove(staged, ec);
             out_.errors.push_back(ExportController::tr("%1: could not be saved").arg(title));
-            return true;
         }
-        ++out_.count;
         return true;
     }
 
@@ -651,9 +635,7 @@ private:
 {
     ExportOutcome out;
     MediaCopier copier(progress, bytes_in(root), out);
-    if (!copier.copy_into(dir, root)) {
-        out.stopped = true;
-    }
+    copier.copy_into(dir, root);
     return out;
 }
 
@@ -661,7 +643,6 @@ private:
 {
     return {
         {QStringLiteral("ok"), outcome.errors.isEmpty()},
-        {QStringLiteral("count"), outcome.count},
         {QStringLiteral("skipped"), outcome.skipped},
         {QStringLiteral("errors"), outcome.errors},
         {QStringLiteral("notes"), outcome.notes},
@@ -753,8 +734,10 @@ qint64 ExportController::start(const fs::path& folder, Work work)
         } catch (const std::exception& ex) {
             outcome.errors.push_back(report_entry_error("export", ex));
         }
-        // Cancelled while the last of it was written: it still stopped.
-        outcome.stopped = outcome.stopped || cancelled->load();
+        // Canceled while the last of it was written counts too.
+        if (cancelled->load()) {
+            outcome.errors = {tr("The export was stopped.")};
+        }
         QMetaObject::invokeMethod(
             this, [this, id, outcome = std::move(outcome)] { report(id, outcome); },
             Qt::QueuedConnection);
@@ -788,13 +771,7 @@ void ExportController::report(qint64 id, const ExportOutcome& outcome)
         reported_ = 0;
     }
     emit progressChanged();
-    if (!outcome.stopped) {
-        emit exportFinished(id, result_map(outcome));
-        return;
-    }
-    ExportOutcome stopped = outcome;
-    stopped.errors = {tr("The export was stopped.")};
-    emit exportFinished(id, result_map(stopped));
+    emit exportFinished(id, result_map(outcome));
 }
 
 qint64 ExportController::exportServiceImages(qint64 serviceId,
@@ -1198,7 +1175,6 @@ try {
         const auto name = QString::fromStdString(item->name);
         auto doc = freeform::load_document(item->document, item->name);
         if (!doc) {
-            ++job->skipped;
             const auto refused = freeform::document_refusal(item->document);
             job->notes.push_back(refused.empty()
                                      ? tr("“%1” cannot be read: it is damaged.").arg(name)
@@ -1206,12 +1182,10 @@ try {
             return;
         }
         if (!exchange::keep_decks_of(*doc, ids)) {
-            ++job->skipped;
             job->notes.push_back(tr("“%1” has no slides for this library's outputs.").arg(name));
             return;
         }
         if (too_large(*doc)) {
-            ++job->skipped;
             job->notes.push_back(tr("“%1” is larger than a library item may be.").arg(name));
             return;
         }

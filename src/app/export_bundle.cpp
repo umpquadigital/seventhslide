@@ -217,12 +217,11 @@ void note_left_out(const exchange::WriteOutcome& written, ExportOutcome& out)
     }
 }
 
-/// Whether ``written`` was written whole; if not, ``out`` says that it was
-/// stopped, or why it failed.
+/// Whether ``written`` was written whole and the export goes on; if it failed,
+/// ``out`` says why.
 [[nodiscard]] bool wrote(const exchange::WriteOutcome& written, const ExportProgress& progress, ExportOutcome& out)
 {
-    if (written.stopped || progress.stopped()) {
-        out.stopped = true;
+    if (progress.stopped()) {
         return false;
     }
     if (!written.ok) {
@@ -298,18 +297,15 @@ private:
     case model::ContentKind::Freeform: {
         auto doc = session::freeform_from_service_item(item, ctx);
         if (!doc || !exchange::keep_decks_of(*doc, output_ids(job.outputs))) {
-            ++job.skipped;
             job.notes.push_back(ExportController::tr("“%1” has no slides to carry, so it is not in the file.").arg(row_title()));
             return false;
         }
         if (too_large(*doc)) {
-            ++job.skipped;
             job.notes.push_back(
                 ExportController::tr("“%1” is larger than a library item may be, so it is not in the file.").arg(row_title()));
             return false;
         }
         if (const auto why = freeform::limits_refusal(*doc); !why.empty()) {
-            ++job.skipped;
             job.notes.push_back(ExportController::tr("“%1” is not in the file. %2")
                                     .arg(row_title(), QString::fromStdString(why)));
             return false;
@@ -448,13 +444,11 @@ private:
                                                 const ExportProgress& progress)
 {
     ExportOutcome out;
-    out.skipped = job.skipped;
     out.notes = job.notes;
     const session::StackBuildContext ctx{previews.measurer(), job.outputs, job.theme_priority,
                                          job.ccli_licence_number, job.organization_name,
                                          job.service_themes};
     if (!draw_previews(job, ctx, previews, progress, 0.0, 0.15)) {
-        out.stopped = true;
         return out;
     }
     StagedFiles staged;
@@ -468,7 +462,6 @@ private:
         out.errors.push_back(ExportController::tr("Could not save %1.").arg(path_text(job.file)));
         return out;
     }
-    out.count = static_cast<int>(job.source.items.size());
     return out;
 }
 
@@ -482,7 +475,6 @@ private:
     LooseFiles loose(job.media, job.rows.size());
     package_rows(job, ctx, loose, progress, 0.15);
     if (progress.stopped()) {
-        out.stopped = true;
         return out;
     }
     // The items' files are found here: what a conversion names (a theme's
@@ -491,14 +483,12 @@ private:
         find_files(job.media, item.document, job.source.media, nullptr);
     }
     find_fonts(job.fonts, job.media.media_root, job.source);
-    out.skipped = job.skipped;
     out.notes = job.notes;
     if (!job.source.rundown || job.source.rundown->rows.empty()) {
         out.errors.push_back(ExportController::tr("This service has nothing in it to export."));
         return out;
     }
     if (!draw_previews(job, ctx, previews, progress, 0.15, 0.25)) {
-        out.stopped = true;
         return out;
     }
 
@@ -525,7 +515,6 @@ private:
         out.errors.push_back(ExportController::tr("Could not save %1.").arg(path_text(job.file)));
         return out;
     }
-    out.count = static_cast<int>(job.source.rundown ? job.source.rundown->rows.size() : 0);
     return out;
 }
 
