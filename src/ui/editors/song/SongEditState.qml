@@ -684,18 +684,25 @@ QtObject {
         state.loadArrangement(next[0])
     }
 
-    function addVerse() {
-        state.commitDraft()
-        const label = SongText.nextFreeVerseLabel(state.verses, "Verse")
+    /// Put a new verse at place ``at`` and pick it.
+    function insertVerse(type, content, at) {
+        const label = SongText.nextFreeVerseLabel(state.verses, type)
         if (!label.length) {
-            state.error.report(SongText.verseNumbersTaken("Verse"))
+            state.error.report(SongText.verseNumbersTaken(type))
             return
         }
-        state.verses = state.verses.concat([{ label: label, content: "" }])
-        state.selectedVerse = state.verses.length - 1
-        state.draftContent = ""
-        state.pickVerseInOrder(state.selectedVerse)
-        state.verseShown(state.selectedVerse)
+        const next = state.verses.slice()
+        next.splice(at, 0, { label: label, content: content })
+        state.verses = next
+        state.selectedVerse = at
+        state.draftContent = content
+        state.pickVerseInOrder(at)
+        state.verseShown(at)
+    }
+
+    function addVerse() {
+        state.commitDraft()
+        state.insertVerse("Verse", "", state.verses.length)
     }
 
     /// Take the selected verse out. The one that comes to its place is picked,
@@ -714,24 +721,10 @@ QtObject {
     /// A copy of the selected verse after it, as the next free number of its
     /// type, and select the copy.
     function duplicateSelectedVerse() {
-        if (!state.hasVerseSelection)
-            return
         state.commitDraft()
-        const from = state.selectedVerse
-        const type = SongText.verseTypeName(state.verses[from].label)
-        const label = SongText.nextFreeVerseLabel(state.verses, type)
-        if (!label.length) {
-            state.error.report(SongText.verseNumbersTaken(type))
-            return
-        }
-        const copy = { label: label, content: state.verses[from].content }
-        const next = state.verses.slice()
-        next.splice(from + 1, 0, copy)
-        state.verses = next
-        state.selectedVerse = from + 1
-        state.draftContent = copy.content || ""
-        state.pickVerseInOrder(state.selectedVerse)
-        state.verseShown(state.selectedVerse)
+        const verse = state.verses[state.selectedVerse]
+        state.insertVerse(SongText.verseTypeName(verse.label), verse.content || "",
+                          state.selectedVerse + 1)
     }
 
     /// The numbers other verses of type ``typeName`` use, in order, for the
