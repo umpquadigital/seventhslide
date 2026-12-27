@@ -577,6 +577,11 @@ ElementSet default_elements(geom::CanvasSize canvas)
     return set;
 }
 
+namespace {
+
+/// Carry one element's geometry and every pixel size it holds (object type
+/// sizes, strokes, gaps, tracking; body highlight and verse sizes) through
+/// ``mapping``.
 void map_element(Element& el, const geom::CanvasMapping& mapping)
 {
     freeform::map_object(el.object, mapping);
@@ -586,6 +591,8 @@ void map_element(Element& el, const geom::CanvasMapping& mapping)
         }
     }
 }
+
+}  // namespace
 
 void resize_element(Element& el, geom::CanvasSize from, geom::CanvasSize to)
 {

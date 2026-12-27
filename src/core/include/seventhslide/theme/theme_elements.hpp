@@ -351,11 +351,6 @@ void from_json(const nlohmann::json& j, Element& v);
 /// True when the style carries a non-empty element model.
 [[nodiscard]] bool has_elements(const nlohmann::json& style) noexcept;
 
-/// Carry one element's geometry and every pixel size it holds (object type
-/// sizes, strokes, gaps, tracking; body highlight and verse sizes) through
-/// ``mapping``.
-void map_element(Element& el, const geom::CanvasMapping& mapping);
-
 /**
  * Lay ``set`` out on ``canvas`` as paint does.
  *

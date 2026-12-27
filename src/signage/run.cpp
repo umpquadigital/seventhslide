@@ -105,6 +105,14 @@ bool wait_gone(qint64 pid, int timeout_ms)
 #endif
 }
 
+/// The folder a machine keeps its data in: ``--data``, else
+/// ``signage-machine`` in this user's SeventhSlide folder, never the
+/// operator's own, whose libraries are another computer's say.
+std::filesystem::path signage_data_folder(const SignageCommandLine& cl)
+{
+    return cl.data ? *cl.data : platform::Paths().data_dir() / "signage-machine";
+}
+
 /// Ask the machine running, and say what it answered; the exit status.
 int ask(const SignageCommandLine& cl, const json& request)
 {
@@ -263,7 +271,7 @@ int play(QGuiApplication& app, const SignageCommandLine& cl, bool& restart)
 
 bool kept_running()
 {
-    return qEnvironmentVariableIsSet(k_kept_running_variable);
+    return qEnvironmentVariableIsSet("SEVENTHSLIDE_SIGNAGE_SERVICE");
 }
 
 SignageCommandLine read_signage_command_line(const std::vector<std::string>& args)
@@ -315,11 +323,6 @@ SignageCommandLine read_signage_command_line(const std::vector<std::string>& arg
         throw std::invalid_argument("There is no signage command \"" + out.command + "\".");
     }
     return out;
-}
-
-std::filesystem::path signage_data_folder(const SignageCommandLine& cl)
-{
-    return cl.data ? *cl.data : platform::Paths().data_dir() / "signage-machine";
 }
 
 int run(int argc, char** argv)
