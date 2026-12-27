@@ -29,7 +29,6 @@ using seventhslide::platform::Paths;
 using seventhslide::platform::split_path_env;
 using seventhslide::platform::tool_file_name;
 using seventhslide::platform::ToolSearch;
-using seventhslide::platform::ToolSource;
 
 namespace {
 
@@ -59,18 +58,6 @@ ToolSearch local_search(const fs::path& tmp)
             .platform_id = seventhslide::test::tool_platform()};
 }
 
-/// Check that ``search`` finds ``tool`` at ``path``, and says it is from
-/// ``source``.
-void check_found(std::string_view tool, const ToolSearch& search, const fs::path& path,
-                 ToolSource source)
-{
-    INFO(path.string());
-    const auto found = find_tool(tool, search);
-    REQUIRE(found.has_value());
-    CHECK(found->path == path);
-    CHECK(found->source == source);
-}
-
 } // namespace
 
 TEST_CASE("A tool nowhere is not found", "[tools]")
@@ -85,16 +72,16 @@ TEST_CASE("PATH is searched in order, after the app's own places", "[tools]")
     const auto search = local_search(tmp.path);
 
     const auto second = write_tool(tool_in(tmp.path / "bin2", "ffmpeg"));
-    check_found(k_tool_ffmpeg, search, second, ToolSource::System);
+    CHECK(find_tool(k_tool_ffmpeg, search) == second);
 
     const auto first = write_tool(tool_in(tmp.path / "bin1", "ffmpeg"));
-    check_found(k_tool_ffmpeg, search, first, ToolSource::System);
+    CHECK(find_tool(k_tool_ffmpeg, search) == first);
 
     const auto bundled = write_tool(tool_in(tmp.path / "app", "ffmpeg"));
-    check_found(k_tool_ffmpeg, search, bundled, ToolSource::Bundled);
+    CHECK(find_tool(k_tool_ffmpeg, search) == bundled);
 
     const auto managed = write_tool(tool_in(tmp.path / "tools", "ffmpeg"));
-    check_found(k_tool_ffmpeg, search, managed, ToolSource::Managed);
+    CHECK(find_tool(k_tool_ffmpeg, search) == managed);
 }
 
 TEST_CASE("A file that cannot run, or a folder, is not a tool", "[tools]")
@@ -124,10 +111,10 @@ TEST_CASE("The places a GUI app's PATH misses are looked last", "[tools]")
     CHECK(search.extra_dirs[1] == fs::path{"/usr/local/bin"});
 
     const auto local = write_tool(tool_in(tmp.path / "home" / ".local" / "bin", "yt-dlp"));
-    check_found(k_tool_ytdlp, search, local, ToolSource::System);
+    CHECK(find_tool(k_tool_ytdlp, search) == local);
 
     const auto on_path = write_tool(tool_in(tmp.path / "bin2", "yt-dlp"));
-    check_found(k_tool_ytdlp, search, on_path, ToolSource::System);
+    CHECK(find_tool(k_tool_ytdlp, search) == on_path);
 
     const auto mac = default_extra_dirs("macos", tmp.path / "home");
     REQUIRE(mac.size() == 2);
@@ -169,7 +156,7 @@ TEST_CASE("On Windows a tool is an .exe, and PATH splits on semicolons", "[tools
     // Not executable by its bits, which Windows does not have.
     const auto exe = write_tool(tmp.path / "b" / "ffmpeg.exe", false);
     write_tool(tmp.path / "a" / "ffmpeg");
-    check_found(k_tool_ffmpeg, search, exe, ToolSource::System);
+    CHECK(find_tool(k_tool_ffmpeg, search) == exe);
 }
 
 TEST_CASE("ToolSearch::from takes PATH, the platform and the tools dir from the app's paths",

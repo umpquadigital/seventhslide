@@ -628,16 +628,16 @@ TEST_CASE("The real ffmpeg converts a library video", "[app][convert]")
     if (!ffmpeg || !seventhslide::platform::find_tool("ffprobe", search)) {
         SKIP("no ffmpeg and ffprobe here");
     }
-    if (!seventhslide::test::ffmpeg_has_encoder(ffmpeg->path, "libx264")) {
+    if (!seventhslide::test::ffmpeg_has_encoder(*ffmpeg, "libx264")) {
         SKIP("the ffmpeg here has no libx264, which the clip and MKV are made with");
     }
     Library lib;
     lib.facade.tools()->set_search(search);
     // Put a real second of video where the fake bytes were.
     REQUIRE(seventhslide::test::run_tool(
-        ffmpeg->path, {"-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=1:size=320x240:rate=10",
-                       "-c:v", "libx264", "-pix_fmt", "yuv420p", "-f", "mp4",
-                       (lib.videos() / lib.clip).string()}));
+        *ffmpeg, {"-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=1:size=320x240:rate=10",
+                  "-c:v", "libx264", "-pix_fmt", "yuv420p", "-f", "mp4",
+                  (lib.videos() / lib.clip).string()}));
 
     // Read for the dialog: its codec, and a real frame of it.
     QSignalSpy probed(lib.facade.convert(), &ConvertController::probeFinished);

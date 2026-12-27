@@ -2,6 +2,7 @@
 
 #include "seventhslide/util/strings.hpp"
 
+#include <algorithm>
 #include <system_error>
 #include <utility>
 
@@ -11,21 +12,6 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr std::string_view k_windows = "windows";
-
-/// ``dir / file`` when the file there is executable.
-std::optional<fs::path> executable_in(const fs::path& dir,
-                                      const std::string& file,
-                                      std::string_view platform_id)
-{
-    if (dir.empty()) {
-        return std::nullopt;
-    }
-    fs::path candidate = dir / file;
-    if (!is_executable_file(candidate, platform_id)) {
-        return std::nullopt;
-    }
-    return candidate;
-}
 
 /// ``entry`` names a folder by its whole path on ``platform_id``: from ``/``,
 /// or on Windows from a drive's root (``C:\``, ``C:/``) or a share
@@ -45,13 +31,6 @@ bool is_absolute_dir(std::string_view entry, std::string_view platform_id)
     return drive || share;
 }
 
-std::string_view first_word(std::string_view s)
-{
-    s = util::trim_view(s);
-    const auto end = s.find_first_of(" \t");
-    return end == std::string_view::npos ? s : s.substr(0, end);
-}
-
 } // namespace
 
 ToolSearch ToolSearch::from(const Paths& paths, fs::path app_dir)
@@ -65,20 +44,15 @@ ToolSearch ToolSearch::from(const Paths& paths, fs::path app_dir)
     return search;
 }
 
-std::optional<ToolLocation> find_tool(std::string_view name, const ToolSearch& search)
+std::optional<fs::path> find_tool(std::string_view name, const ToolSearch& search)
 {
     const std::string file = tool_file_name(name, search.platform_id);
-    if (auto found = executable_in(search.tools_dir, file, search.platform_id)) {
-        return ToolLocation{std::move(*found), ToolSource::Managed};
-    }
-    if (auto found = executable_in(search.app_dir, file, search.platform_id)) {
-        return ToolLocation{std::move(*found), ToolSource::Bundled};
-    }
     auto dirs = split_path_env(search.path_env, search.platform_id);
+    dirs.insert(dirs.begin(), {search.tools_dir, search.app_dir});
     dirs.insert(dirs.end(), search.extra_dirs.begin(), search.extra_dirs.end());
     for (const auto& dir : dirs) {
-        if (auto found = executable_in(dir, file, search.platform_id)) {
-            return ToolLocation{std::move(*found), ToolSource::System};
+        if (!dir.empty() && is_executable_file(dir / file, search.platform_id)) {
+            return dir / file;
         }
     }
     return std::nullopt;
@@ -137,17 +111,10 @@ bool is_executable_file(const fs::path& path, std::string_view platform_id)
 
 std::string parse_tool_version(std::string_view first_line)
 {
-    constexpr std::string_view k_marker = " version";
-    const std::string_view line = util::trim_view(first_line);
-    const auto at = line.find(k_marker);
-    if (at != std::string_view::npos) {
-        const std::string_view rest = line.substr(at + k_marker.size());
-        // "version" the word, not the start of a longer one.
-        if (rest.empty() || rest.front() == ' ' || rest.front() == '\t') {
-            return std::string{first_word(rest)};
-        }
-    }
-    return std::string{first_word(line)};
+    const auto words = util::split_ws(first_line);
+    const auto marker = std::ranges::find(words, std::string_view{"version"});
+    const auto word = marker == words.end() ? words.begin() : marker + 1;
+    return word == words.end() ? std::string{} : std::string{*word};
 }
 
 } // namespace seventhslide::platform
