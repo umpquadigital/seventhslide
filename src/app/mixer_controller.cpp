@@ -2,6 +2,8 @@
 
 #include <seventhslide/media/audio_levels.hpp>
 #include <seventhslide/model/output_config.hpp>
+#include <seventhslide/model/output_library.hpp>
+#include <seventhslide/util/find.hpp>
 
 #include <QSettings>
 #include <QTimer>
@@ -39,16 +41,6 @@ QString normalized_tab(const QString& tab)
 bool contains(const std::vector<std::string>& ids, const std::string& id)
 {
     return std::ranges::find(ids, id) != ids.end();
-}
-
-std::vector<std::string> output_ids(const audio::Routing& routing)
-{
-    std::vector<std::string> ids;
-    ids.reserve(routing.outputs.size());
-    for (const auto& output : routing.outputs) {
-        ids.push_back(output.id);
-    }
-    return ids;
 }
 
 } // namespace
@@ -114,7 +106,7 @@ void MixerController::open(IShowSetup* setup)
             save_now();
         }
     }
-    set_every_strip_ = true;
+    routing_ = {};
     sync();
 }
 
@@ -141,7 +133,7 @@ void MixerController::reload()
         }
     }
     mix_ = std::move(kept);
-    set_every_strip_ = true;
+    routing_ = {};
     sync();
 }
 
@@ -150,7 +142,7 @@ void MixerController::close()
     flush();
     setup_ = nullptr;
     mix_ = {};
-    set_every_strip_ = true;
+    routing_ = {};
 }
 
 void MixerController::sync()
@@ -173,9 +165,7 @@ void MixerController::sync()
     std::vector<MixerChannelModel::Row> output_rows;
     // An output switched off on this computer has no strip and carries no
     // sound; its mix is kept for when it is on again.
-    std::vector<std::string> outputs_kept;
     for (const auto& output : session_.outputs()) {
-        outputs_kept.push_back(output.id);
         if (session_.outputs_off().contains(output.id)) {
             continue;
         }
@@ -190,23 +180,19 @@ void MixerController::sync()
                                QString::fromStdString(output.icon), {}});
     }
 
-    const bool every = std::exchange(set_every_strip_, false);
-    const auto before_outputs = output_ids(routing_);
+    // Gone since the last sync, in the same library: deleted (one switched
+    // off is not gone), with its cue strip's settings, Preview on or not
+    // (Preview off keeps them).
     bool pruned = false;
-    if (!every) {
-        // Gone since the last sync, in the same library: deleted (one
-        // switched off is not gone), with its cue strip's settings, Preview
-        // on or not (Preview off keeps them).
-        for (const auto& id : routing_.stacks) {
-            if (!contains(routing.stacks, id)) {
-                pruned = mix_.stacks.erase(id) > 0 || pruned;
-                pruned = mix_.stacks.erase(audio::cue_strip_id(id)) > 0 || pruned;
-            }
+    for (const auto& id : routing_.stacks) {
+        if (!contains(routing.stacks, id)) {
+            pruned = mix_.stacks.erase(id) > 0 || pruned;
+            pruned = mix_.stacks.erase(audio::cue_strip_id(id)) > 0 || pruned;
         }
-        for (const auto& id : before_outputs) {
-            if (!contains(outputs_kept, id)) {
-                pruned = mix_.outputs.erase(id) > 0 || pruned;
-            }
+    }
+    for (const auto& output : routing_.outputs) {
+        if (model::find_output_by_id(session_.outputs(), output.id) == nullptr) {
+            pruned = mix_.outputs.erase(output.id) > 0 || pruned;
         }
     }
 
@@ -215,13 +201,13 @@ void MixerController::sync()
     // defaults included, and a new one when it first appears.
     for (auto& row : stack_rows) {
         row.mix = mix_.stack(row.id);
-        if (every || !contains(row.cue ? routing_.cues : routing_.stacks, row.id)) {
+        if (!contains(row.cue ? routing_.cues : routing_.stacks, row.id)) {
             mixer_.set_strip(audio::StripKind::Stack, row.id, row.mix);
         }
     }
     for (auto& row : output_rows) {
         row.mix = mix_.output(row.id);
-        if (every || !contains(before_outputs, row.id)) {
+        if (util::find_by(routing_.outputs, row.id, &audio::Routing::Output::id) == nullptr) {
             mixer_.set_strip(audio::StripKind::Output, row.id, row.mix);
         }
     }
