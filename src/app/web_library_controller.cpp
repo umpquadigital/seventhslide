@@ -31,12 +31,6 @@ QVariantMap page_map(const model::WebPage& p)
             {QStringLiteral("zoom"), p.zoom}};
 }
 
-/// What savePage answers when it refuses: why, as its "error".
-QVariantMap refused(const QString& why)
-{
-    return {{QStringLiteral("error"), why}};
-}
-
 } // namespace
 
 WebLibraryController::WebLibraryController(const OpenLibrary& library, QObject* parent)
@@ -138,17 +132,17 @@ QString WebLibraryController::urlFromText(const QString& text) const
 QVariantMap WebLibraryController::savePage(qint64 page_id, const QVariantMap& fields)
 try {
     if (!repo_) {
-        return refused(refusal::no_library());
+        return refusal_map(refusal::no_library());
     }
     const auto url = model::web_url_from_text(fields.value(QStringLiteral("url")).toString().toStdString());
     if (!url) {
-        return refused(tr("That is not a web address a page can show."));
+        return refusal_map(tr("That is not a web address a page can show."));
     }
     model::WebPage page;
     if (page_id >= 0) {
         const auto stored = repo_->get_item(page_id);
         if (!stored) {
-            return refused(refusal::web_page_gone());
+            return refusal_map(refusal::web_page_gone());
         }
         page = *stored;
     } else {
@@ -168,7 +162,7 @@ try {
     rebuild_browser();
     return {{QStringLiteral("id"), qml_id(page.id)}};
 } catch (const std::exception& ex) {
-    return refused(app::report_entry_error(__func__, ex));
+    return refusal_map(app::report_entry_error(__func__, ex));
 }
 
 std::optional<nlohmann::json> WebLibraryController::item_data(qint64 page_id) const

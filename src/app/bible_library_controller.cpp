@@ -336,11 +336,6 @@ struct BibleImported {
     bool empty = false;
 };
 
-[[nodiscard]] QVariantMap import_failed(const QString& why)
-{
-    return {{QStringLiteral("error"), why}};
-}
-
 }  // namespace
 
 qint64 BibleLibraryController::importBible(const QString& local_path)
@@ -369,7 +364,7 @@ qint64 BibleLibraryController::importBible(const QString& local_path)
         },
         [this, id, generation = generation_](const OffGui<BibleImported>& imported) {
             const auto fail = [this, id](const QString& why) {
-                emit bibleImported(id, import_failed(why));
+                emit bibleImported(id, refusal_map(why));
             };
             if (imported.error) {
                 fail(imported.error_text("importBible"));
@@ -404,7 +399,7 @@ qint64 BibleLibraryController::refuse_bible(qint64 id, const QString& why)
 {
     // After the caller has its id.
     QMetaObject::invokeMethod(
-        this, [this, id, why] { emit bibleImported(id, import_failed(why)); },
+        this, [this, id, why] { emit bibleImported(id, refusal_map(why)); },
         Qt::QueuedConnection);
     return id;
 }

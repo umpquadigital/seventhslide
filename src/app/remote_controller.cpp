@@ -52,11 +52,6 @@ QString access_text(const std::vector<std::string>& scopes)
     return granted.isEmpty() ? RemoteController::tr("Read") : QLocale().createSeparatedList(granted);
 }
 
-QVariantMap failed(const QString& error)
-{
-    return {{QStringLiteral("error"), error}};
-}
-
 }  // namespace
 
 RemoteController::RemoteController(SessionFacade& facade)
@@ -231,18 +226,18 @@ QVariantMap RemoteController::makeToken(const QString& name, const QStringList& 
 try {
     auto* store = token_store();
     if (store == nullptr || store->held()) {
-        return failed(tokensHeld());
+        return refusal_map(tokensHeld());
     }
     const std::string wanted = name.toStdString();
     if (const auto problem = store->name_problem(wanted); !problem.empty()) {
-        return failed(QString::fromStdString(problem));
+        return refusal_map(QString::fromStdString(problem));
     }
     const auto made = store->make(wanted, ids_from_list(scopes), sync::now_utc());
     if (!made) {
         // Asked for just now, so answered each time, not only the first.
         const QString could_not =
             tr("Could not save the token to %1").arg(QString::fromStdString(store->file().string()));
-        return failed(store_write_failure(*store, could_not).value_or(could_not));
+        return refusal_map(store_write_failure(*store, could_not).value_or(could_not));
     }
     qCInfo(lc_api_tokens).noquote()
         << QStringLiteral("Made token \"%1\" (%2)")
@@ -251,7 +246,7 @@ try {
     Q_EMIT tokensChanged();
     return {{QStringLiteral("secret"), QString::fromStdString(made->secret)}};
 } catch (const std::exception& ex) {
-    return failed(report_entry_error(__func__, ex));
+    return refusal_map(report_entry_error(__func__, ex));
 }
 
 QString RemoteController::revokeToken(const QString& id)
