@@ -254,9 +254,9 @@ private:
     {
         return {program_.get(), preview_.get()};
     }
-    /// Keep ``host`` (null for none) here and in every controller that works
-    /// it, so none is left holding one that has gone.
-    void hand_out_output_host(render::OutputWindowHost* host);
+    /// Give the engine's output host (null for none) to every controller that
+    /// works it, so none is left holding one that has gone.
+    void hand_out_output_host();
     /// An output was switched on or off: close or open what it paints to,
     /// and refresh what lists the outputs on.
     void apply_outputs_on();
@@ -288,7 +288,6 @@ private:
     /// After everything it plays through.
     std::unique_ptr<ScheduleController> schedule_;
 
-    render::OutputWindowHost* host_ = nullptr;
     PointerConfinement* pointer_confinement_ = nullptr;
     int preview_revision_ = 0;
     QVariantList live_arrivals_;

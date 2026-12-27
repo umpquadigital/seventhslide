@@ -158,13 +158,4 @@ QImage OutputPreviewController::live_source_frame(const QString& source) const
     return picture_of(live_sources_.routing().frames(), source);
 }
 
-void OutputPreviewController::set_output_host(render::OutputWindowHost* host)
-{
-    if (host_ == host) {
-        return;
-    }
-    host_ = host;
-    emit outputHostChanged();
-}
-
 }  // namespace seventhslide::app

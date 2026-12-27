@@ -5,8 +5,7 @@
 // QML: ``show.outputPreviews``.
 //
 // An output card's preview (OutputPreviewItem) draws from the presenter the
-// output's destinations share, held from the output host this hands out; it
-// composes nothing of its own.
+// output's destinations share; it composes nothing of its own.
 
 #include "preview_job.hpp"
 #include "preview_resources.hpp"
@@ -19,10 +18,6 @@
 #include <QObject>
 #include <QSize>
 #include <QString>
-
-namespace seventhslide::render {
-class OutputWindowHost;
-}
 
 namespace seventhslide::app {
 
@@ -84,14 +79,7 @@ public:
     /// null while it has none.
     [[nodiscard]] QImage live_source_frame(const QString& source) const;
 
-    /// The host whose presenters the output cards' previews draw; null where
-    /// there is none (a test without one), and they show nothing.
-    [[nodiscard]] render::OutputWindowHost* output_host() const noexcept { return host_; }
-    void set_output_host(render::OutputWindowHost* host);
-
 signals:
-    /// The previews draw from another host's presenters now.
-    void outputHostChanged();
     void slideAspectChanged();
 
 private:
@@ -101,7 +89,6 @@ private:
     const LiveSources& live_sources_;
     PreviewResources& previews_;
     const QString show_id_;
-    render::OutputWindowHost* host_ = nullptr;
     qreal slide_aspect_ = 16.0 / 9.0;
 };
 
