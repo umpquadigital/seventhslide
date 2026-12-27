@@ -340,6 +340,7 @@ TEST_CASE("A slide holding no lines pastes alone", "[freeform][paste]")
     ed.select_slide(1);
     REQUIRE(ed.insert_slide());
     REQUIRE(ed.slide_index() == 2);
+    REQUIRE(ed.current_slide()->objects.empty());
     REQUIRE(ed.copy_slides());
     ed.set_output("LT");
     ed.select_slide(0);

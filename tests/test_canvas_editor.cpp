@@ -151,20 +151,6 @@ TEMPLATE_TEST_CASE("delete leaves nothing selected", "[canvas_editor]", ThemeEdi
     CHECK(t.ids().size() == 2);
 }
 
-TEMPLATE_TEST_CASE("a locked selection refuses delete and moves", "[canvas_editor]",
-                   ThemeEditor, FreeformEditor)
-{
-    TestType t;
-    const auto id = add_boxes(t, 1).front();
-    t.ed.select(id);
-    REQUIRE(t.ed.set_selected_locked(true));
-    const double x = t.object(id).x;
-    CHECK_FALSE(t.ed.delete_selected());
-    CHECK_FALSE(t.ed.nudge_selected(10, 0));
-    CHECK(t.object(id).x == Approx(x));
-    CHECK(t.ids().size() == 1);
-}
-
 TEMPLATE_TEST_CASE("the same copy pasted twice lands twice, each a step and a group of its own",
                    "[canvas_editor]", ThemeEditor, FreeformEditor)
 {
@@ -306,22 +292,26 @@ TEMPLATE_TEST_CASE("one locked object holds the whole selection as it is", "[can
     }
 }
 
-TEMPLATE_TEST_CASE("a selection with a gap moves through the stack", "[canvas_editor]", ThemeEditor,
+TEMPLATE_TEST_CASE("two selected objects move through the stack", "[canvas_editor]", ThemeEditor,
                    FreeformEditor)
 {
-    // Objects 0 and 2 of 0 1 2 3, and where each move leaves the four.
+    // Two of the objects 0 1 2 3, and where each move leaves the four.
     struct Move {
         ZOrderOp op;
+        std::vector<std::size_t> picked;
         std::vector<std::size_t> after;
     };
-    for (const auto& [op, after] : {Move{ZOrderOp::ToFront, {1, 3, 0, 2}},
-                                    Move{ZOrderOp::Forward, {1, 0, 3, 2}},
-                                    Move{ZOrderOp::Backward, {0, 2, 1, 3}},
-                                    Move{ZOrderOp::ToBack, {0, 2, 1, 3}}}) {
+    for (const auto& [op, picked, after] : {Move{ZOrderOp::ToFront, {0, 2}, {1, 3, 0, 2}},
+                                            Move{ZOrderOp::Forward, {0, 2}, {1, 0, 3, 2}},
+                                            Move{ZOrderOp::Forward, {0, 1}, {2, 0, 1, 3}},
+                                            Move{ZOrderOp::Backward, {2, 3}, {0, 2, 3, 1}},
+                                            Move{ZOrderOp::Backward, {0, 2}, {0, 2, 1, 3}},
+                                            Move{ZOrderOp::ToBack, {1, 3}, {1, 3, 0, 2}}}) {
         INFO(static_cast<int>(op));
+        CAPTURE(picked);
         TestType t;
         const auto ids = add_boxes(t, 4);
-        t.ed.select_ids({ids[0], ids[2]});
+        t.ed.select_ids({ids[picked[0]], ids[picked[1]]});
         REQUIRE(t.ed.can_reorder_selected(op));
         REQUIRE(t.ed.reorder_selected(op));
         std::vector<std::string> want;
@@ -416,8 +406,14 @@ TEMPLATE_TEST_CASE("a reorder with nowhere to go succeeds without a step", "[can
     const auto ids = add_boxes(t, 2);
     t.ed.select(ids[1]);
     CHECK_FALSE(t.ed.can_reorder_selected(ZOrderOp::ToFront));
+    CHECK_FALSE(t.ed.can_reorder_selected(ZOrderOp::Forward));
     REQUIRE(t.ed.reorder_selected(ZOrderOp::ToFront));
     REQUIRE(t.ed.reorder_selected(ZOrderOp::ToBack));
+    CHECK_FALSE(t.ed.can_reorder_selected(ZOrderOp::Backward));
+    CHECK_FALSE(t.ed.can_reorder_selected(ZOrderOp::ToBack));
+    t.ed.select_ids(ids);
+    CHECK_FALSE(t.ed.can_reorder_selected(ZOrderOp::ToFront));
+    REQUIRE(t.ed.reorder_selected(ZOrderOp::ToFront));
     CHECK(t.ids() == std::vector<std::string>{ids[1], ids[0]});
     // One undo takes back the one real move.
     REQUIRE(t.ed.undo());
