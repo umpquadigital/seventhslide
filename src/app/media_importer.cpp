@@ -307,24 +307,6 @@ void MediaImporter::finish_import(db::MediaKind kind, std::optional<std::int64_t
                                   ImportBatch batch) noexcept
 {
     QStringList errors;
-    QStringList filenames;
-    try {
-        filenames = commit_import(kind, folder_id, batch, errors);
-    } catch (const std::exception& ex) {
-        // The files are in place and registered. Only what follows them (the
-        // size note, the listing) failed.
-        const auto message = app::report_entry_error(__func__, ex);
-        errors.push_back(message);
-        emit media_.errorOccurred(message);
-    }
-    emit media_.importFinished(batch.id, import_result(errors, filenames));
-}
-
-QStringList MediaImporter::commit_import(db::MediaKind kind,
-                                        std::optional<std::int64_t> folder_id,
-                                        ImportBatch& batch,
-                                        QStringList& errors)
-{
     std::vector<Placed> placed;
     // Until the rows are committed, a failure takes every file of the batch
     // back off the disk: a file the library does not know about is litter.
@@ -363,11 +345,19 @@ QStringList MediaImporter::commit_import(db::MediaKind kind,
         util::remove_quietly(file.staged);
     }
     QStringList filenames;
-    for (const auto& p : placed) {
-        filenames.push_back(QString::fromStdString(p.filename));
+    try {
+        announce_placed(placed);
+        for (const auto& p : placed) {
+            filenames.push_back(QString::fromStdString(p.filename));
+        }
+    } catch (const std::exception& ex) {
+        // The files are in place and registered. Only what follows them (the
+        // size note, the listing) failed.
+        const auto message = app::report_entry_error(__func__, ex);
+        errors.push_back(message);
+        emit media_.errorOccurred(message);
     }
-    announce_placed(placed);
-    return filenames;
+    emit media_.importFinished(batch.id, import_result(errors, filenames));
 }
 
 }  // namespace seventhslide::app
