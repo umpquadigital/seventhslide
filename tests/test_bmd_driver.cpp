@@ -179,6 +179,7 @@ void check_unusable(const FakeDeckLinkControls& fake, BmdDriverState state, cons
     StreamSource sound;
     const BmdReceiver receiver(k_name, {}, sound);
     CHECK_FALSE(receiver.available());
+    CHECK(receiver.frame().isNull());
     CHECK(receiver.problem() == reason);
 
     // Looking again finds the same driver: it is updated only by a restart.
@@ -236,6 +237,8 @@ TEST_CASE("A Desktop Video 16.6 with a card lists it, its modes and its keyer", 
     CHECK_FALSE(modes[2].can_key);
     CHECK(modes[3].key == QStringLiteral("Hp29"));
     CHECK(modes[3].can_key);
+    CHECK(bmd_list_display_modes(QString()).empty());
+    CHECK(bmd_list_display_modes(QStringLiteral("no-such-device")).empty());
 
     // Every object the driver handed out was released.
     CHECK(fake.log().live_objects == 0);
@@ -258,7 +261,7 @@ TEST_CASE("A Blackmagic output sends BGRA keyed over the card's input, with its 
         CHECK(sink.sending_audio());
         CHECK(sink.status().mode_name == QStringLiteral("1080p59.94"));
 
-        auto log = fake.log();
+        const auto log = fake.log();
         CHECK(log.output_mode == k_1080p5994);
         CHECK(log.output_format == k_bgra);
         CHECK(log.keyer == 1);
@@ -280,15 +283,7 @@ TEST_CASE("A Blackmagic output sends BGRA keyed over the card's input, with its 
         // Red, opaque, in the card's B, G, R, A order. The first frames shown
         // may be the empty picture from before this one.
         sink.present(solid("#ff0000"));
-        REQUIRE(wait_until(
-            [&] {
-                const auto shown = fake.log();
-                return shown.first_bytes[2] == 0xff && shown.first_bytes[3] == 0xff;
-            },
-            10000));
-        log = fake.log();
-        CHECK(log.first_bytes[0] == 0x00);
-        CHECK(log.first_bytes[1] == 0x00);
+        REQUIRE(wait_until([&] { return shows(fake.log(), 0, 0, 0xff, 0xff); }, 10000));
         REQUIRE(wait_until([&] { return fake.log().audio_frames_written > 0; }, 10000));
         CHECK(sink.status().error.isEmpty());
         sink.stop();
@@ -376,7 +371,7 @@ TEST_CASE("A Blackmagic card unplugged while live goes from the list, and the ou
         sink.present(solid("#00ff00"));
         REQUIRE(wait_until([&] { return fake.log().frames_shown > 0; }, 10000));
 
-        fake.plug(0);
+        fake.set_card({.plugged = false});
         CHECK(bmd_list_devices().empty());
         // What was opened on it keeps running and refuses frames, until it is
         // stopped.
@@ -387,9 +382,9 @@ TEST_CASE("A Blackmagic card unplugged while live goes from the list, and the ou
         REQUIRE(wait_until([&] { return !sink.status().error.isEmpty(); }, 10000));
         CHECK(sink.status().error.contains(QStringLiteral("stopped taking pictures")));
         CHECK(fake.log().frames_shown == shown);
-        fake.plug(1);
+        fake.set_card({});
         REQUIRE(wait_until([&] { return sink.status().error.isEmpty(); }, 10000));
-        fake.plug(0);
+        fake.set_card({.plugged = false});
         sink.stop();
 
         // Started again while it is gone: the operator is told there is no card.
@@ -397,7 +392,7 @@ TEST_CASE("A Blackmagic card unplugged while live goes from the list, and the ou
         CHECK(sink.last_error() == bmd_no_device_message());
 
         // Plugged back in, it is found again.
-        fake.plug(1);
+        fake.set_card({});
         REQUIRE(bmd_list_devices().size() == 1);
         REQUIRE(sink.start(k_device, QSize(1920, 1080)));
         CHECK(sink.status().error.isEmpty());
@@ -482,7 +477,7 @@ TEST_CASE("A Blackmagic output sends fill and key, shaped or not, and turns to k
                && near(log.first_bytes[2], r) && near(log.first_bytes[3], a);
     };
 
-    fake.set_keyers(1, 1);
+    fake.set_card({.external_keyer = true});
     {
         BmdSink sink;
         sink.set_mode_key(QStringLiteral("Hp59"));
@@ -532,7 +527,7 @@ TEST_CASE("A Blackmagic output sends fill and key, shaped or not, and turns to k
     }
     {
         // A keyer that will not send fill and key still keys over the input.
-        fake.refuse_keyer(2);
+        fake.set_card({.external_keyer = true, .refuse_keyer = 2});
         BmdSink sink;
         sink.set_mode_key(QStringLiteral("Hp59"));
         sink.set_alpha_enabled(true);
@@ -546,12 +541,11 @@ TEST_CASE("A Blackmagic output sends fill and key, shaped or not, and turns to k
             [&] { return fake.log().keyer == 1 && sink.keying_active(); }, 10000));
         CHECK(sink.status().error.isEmpty());
         sink.stop();
-        fake.refuse_keyer(0);
     }
     // Let go with the card: the driver's own setting again.
     CHECK(fake.log().ancillary_source == 0);
     // Fill and key from a card that keys over its input alone.
-    fake.set_keyers(1, 0);
+    fake.set_card({});
     check_unkeyed(fake, QStringLiteral("This Blackmagic device cannot send fill and key."), true);
     CHECK(fake.log().access_faults == 0);
     CHECK(fake.log().live_objects == 0);
@@ -569,14 +563,17 @@ TEST_CASE("A Blackmagic output keying over its input says when there is nothing 
             .arg(QLatin1String(mode));
     };
 
-    fake.set_keyers(1, 1);
+    const auto input = [&fake](int locked, std::uint32_t mode) {
+        fake.set_card({.external_keyer = true, .input_locked = locked, .input_detected = mode});
+    };
+
     {
         BmdSink sink;
         int changes = 0;
         QObject::connect(&sink, &BmdSink::statusChanged, [&changes] { ++changes; });
         sink.set_mode_key(QStringLiteral("Hp59"));
         sink.set_alpha_enabled(true);
-        fake.set_input(1, k_1080p5994);
+        input(1, k_1080p5994);
         REQUIRE(sink.start(k_device, QSize(1920, 1080)));
         sink.present(empty());
         REQUIRE(wait_until([&] { return fake.log().keyer == 1 && sink.keying_active(); }, 10000));
@@ -585,20 +582,20 @@ TEST_CASE("A Blackmagic output keying over its input says when there is nothing 
         // The signal goes: said, and the list told; gone once it is back.
         REQUIRE(wait_until([&] { return changes > 0; }, 10000));  // the keyer turning on
         changes = 0;
-        fake.set_input(0, k_mode_unknown);
+        input(0, k_mode_unknown);
         REQUIRE(wait_until([&] { return sink.status().error == no_signal && changes > 0; },
                            10000));
-        fake.set_input(1, k_1080p5994);
+        input(1, k_1080p5994);
         REQUIRE(wait_until([&] { return sink.status().error.isEmpty(); }, 10000));
         // A signal in another mode.
-        fake.set_input(1, k_1080i5994);
+        input(1, k_1080i5994);
         REQUIRE(wait_until([&] { return sink.status().error == not_in("1080p59.94"); }, 10000));
         // A mode the card cannot tell says nothing: never a warning on a guess.
-        fake.set_input(1, k_mode_unknown);
+        input(1, k_mode_unknown);
         REQUIRE(wait_until([&] { return sink.status().error.isEmpty(); }, 10000));
 
         // Fill and key does not take the input.
-        fake.set_input(0, k_mode_unknown);
+        input(0, k_mode_unknown);
         sink.set_external_key(true);
         REQUIRE(wait_until([&] { return fake.log().keyer == 2 && sink.keying_active(); }, 10000));
         CHECK(sink.status().error.isEmpty());
@@ -609,16 +606,15 @@ TEST_CASE("A Blackmagic output keying over its input says when there is nothing 
         BmdSink sink;
         sink.set_mode_key(QStringLiteral("Hp29"));
         sink.set_alpha_enabled(true);
-        fake.set_input(1, k_1080p5994);
+        input(1, k_1080p5994);
         REQUIRE(sink.start(k_device, QSize(1920, 1080)));
         sink.present(empty());
         REQUIRE(wait_until([&] { return sink.status().error == not_in("1080p29.97"); }, 10000));
-        fake.set_input(1, k_1080i5994);
+        input(1, k_1080i5994);
         REQUIRE(wait_until([&] { return sink.status().error.isEmpty(); }, 10000));
         CHECK(sink.keying_active());
         sink.stop();
     }
-    fake.set_input(-1, k_mode_unknown);
 }
 
 TEST_CASE("A Blackmagic card or mode that cannot key sends the picture over black and says why",
@@ -628,26 +624,23 @@ TEST_CASE("A Blackmagic card or mode that cannot key sends the picture over blac
 
     // Each in turn, not as sections: a case loads its driver once.
     // A mode the card does not key in.
-    fake.set_keyable(0);
+    fake.set_card({.keyable = false});
     const auto modes = bmd_list_display_modes(k_device);
     REQUIRE(modes.size() == 4);
     CHECK_FALSE(modes[1].can_key);
     check_unkeyed(fake, QStringLiteral("This Blackmagic device cannot key in 1080p59.94."));
-    fake.set_keyable(1);
 
     // A card with no keyer over its input.
-    fake.set_keyers(0, 1);
+    fake.set_card({.internal_keyer = false, .external_keyer = true});
     const auto devices = bmd_list_devices();
     REQUIRE(devices.size() == 1);
     CHECK_FALSE(devices.front().supports_internal_key);
     CHECK(devices.front().supports_external_key);
     check_unkeyed(fake, QStringLiteral("This Blackmagic device cannot key over its input."));
-    fake.set_keyers(1, 0);
 
     // A keyer that will not turn on.
-    fake.refuse_keyer(1);
+    fake.set_card({.refuse_keyer = 1});
     check_unkeyed(fake, QStringLiteral("The Blackmagic device's keyer would not turn on."));
-    fake.refuse_keyer(0);
 
     CHECK(fake.log().access_faults == 0);
     CHECK(fake.log().live_objects == 0);

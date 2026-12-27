@@ -24,6 +24,7 @@ TEST_CASE("a Blackmagic sink with no device fails cleanly", "[render][bmd]")
 {
     BmdSink sink;
     REQUIRE_FALSE(sink.is_live());
+    sink.set_alpha_enabled(true);
 
     // Empty target: no device chosen at all.
     REQUIRE_FALSE(sink.start(QString(), QSize(1920, 1080)));
@@ -32,13 +33,18 @@ TEST_CASE("a Blackmagic sink with no device fails cleanly", "[render][bmd]")
 
     // A device id that is not attached. Whichever of the two failures applies,
     // the operator gets the message that names their actual problem.
-    REQUIRE_FALSE(sink.start(QStringLiteral("no-such-device"), QSize(1920, 1080)));
+    REQUIRE_FALSE(sink.start(QStringLiteral("no-such-device"), QSize(1919, 1079)));
     REQUIRE_FALSE(sink.is_live());
     if (bmd_runtime_available()) {
         REQUIRE(sink.last_error() == bmd_no_device_message());
     } else {
         REQUIRE(sink.last_error() == bmd_missing_message());
     }
+
+    // No card, so no mode and no keyer, and the canvas size made even.
+    CHECK(sink.active_mode().key.isEmpty());
+    CHECK_FALSE(sink.keying_active());
+    CHECK(sink.output_size() == QSize(1918, 1078));
 }
 
 TEST_CASE("A Blackmagic card keeps two frames of sound, at least 40 ms", "[render][bmd][audio]")
@@ -93,34 +99,4 @@ TEST_CASE("A Blackmagic sink joins the mixer only once a card takes its sound",
     sink.set_audio(nullptr, "out", true);
     CHECK_FALSE(sink.sending_audio());
     sink.stop();
-}
-
-TEST_CASE("A Blackmagic sink with no card is not keying, whatever it is set to", "[render][bmd]")
-{
-    BmdSink sink;
-    REQUIRE_FALSE(sink.keying_active());  // nothing negotiated yet
-    REQUIRE(sink.active_mode().key.isEmpty());
-
-    sink.set_mode_key(QStringLiteral("Hi59"));
-    sink.set_alpha_enabled(true);
-    // Asking for alpha is not the same as getting a keyer: that is only known
-    // once a card has actually been opened.
-    REQUIRE_FALSE(sink.keying_active());
-
-    sink.set_external_key(true);
-    sink.set_premultiplied_fill(false);
-    sink.set_mode_key(QString());
-    REQUIRE_FALSE(sink.keying_active());
-}
-
-// OffscreenSink::start() resolves the size through negotiate_size() *before*
-// handing it to on_start(), and keeps it even when on_start fails - so a failed
-// start is how the negotiated size can be observed without a card.
-TEST_CASE("a Blackmagic sink with no card falls back to an even canvas size", "[render][bmd]")
-{
-    BmdSink sink;
-    REQUIRE_FALSE(sink.start(QStringLiteral("no-such-device"), QSize(1919, 1079)));
-    // No device means no mode raster to lock to, so the base class rule applies
-    // and the odd dimensions are floored to even.
-    REQUIRE(sink.output_size() == QSize(1918, 1078));
 }

@@ -45,13 +45,33 @@ struct FakeDeckLinkLog {
     bool input_streaming;
 };
 
+/// What the stand-in card has and answers.
+struct FakeDeckLinkCard {
+    /// Unplugged, it is not listed, and what was opened on it refuses to show
+    /// frames.
+    bool plugged = true;
+    /// Keys over its input. Its keyer refuses to turn on as one it lacks.
+    bool internal_keyer = true;
+    /// Sends fill and key out.
+    bool external_keyer = false;
+    /// Can key in its progressive modes. 1080i59.94, played only in YUV,
+    /// never keys.
+    bool keyable = true;
+    /// The keyer it says it has but will not turn on: 1 internal, 2 external,
+    /// 0 neither.
+    int refuse_keyer = 0;
+    /// Its input has a signal (1), in mode ``input_detected``, or none (0);
+    /// -1 says nothing of it.
+    int input_locked = -1;
+    std::uint32_t input_detected = 0;
+};
+
 /// What a test does with the stand-in card.
 struct FakeDeckLinkControls {
     /// What the card has done so far.
     FakeDeckLinkLog (*log)();
-    /// The card is plugged in (1) or not (0): an unplugged card is not listed,
-    /// and what was opened on it refuses to show frames.
-    void (*plug)(int plugged);
+    /// Every field is set anew.
+    void (*set_card)(const FakeDeckLinkCard& card);
     /// Hands the input callback one 2x2 frame of a single color, as 8-bit YUV
     /// (``y``, ``u``, ``v``) or, once the signal is RGB, as BGRA (blue ``y``,
     /// green ``u``, red ``v``), with two sample frames of sound at half of full
@@ -60,20 +80,6 @@ struct FakeDeckLinkControls {
     /// Tells the input callback the signal changed to ``mode``, in RGB.
     /// 0 when no input is streaming.
     int (*signal)(std::uint32_t mode);
-    /// Which keyers the card has (internal keys over its input, external sends
-    /// fill and key out). It starts with the internal one only. Its keyer
-    /// refuses to turn on as one it lacks.
-    void (*set_keyers)(int internal, int external);
-    /// Whether the card can key in its progressive modes (it can at first).
-    /// 1080i59.94, played only in YUV, never keys.
-    void (*set_keyable)(int keyable);
-    /// The keyer refuses to turn on though the card says it has one: as
-    /// internal (1), as external (2) or never (0).
-    void (*refuse_keyer)(int refuse);
-    /// What the card says of its input: a signal (1) or none (0), and the mode
-    /// it detects there (bmdModeUnknown when it cannot tell); -1 says nothing,
-    /// as at first.
-    void (*set_input)(int locked, std::uint32_t detected);
 };
 
 class IDeckLinkAPIInformation;

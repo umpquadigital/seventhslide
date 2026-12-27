@@ -39,15 +39,7 @@ namespace {
 
 struct State {
     std::mutex mu;
-    bool plugged = true;
-    bool internal_keyer = true;
-    bool external_keyer = false;
-    bool keyable = true;
-    int refuse_keyer = 0;  // 1 internal, 2 external
-    // What the card says of its input: locked (1) or not (0), or nothing
-    // (-1); and the mode it detects there.
-    int input_locked = -1;
-    std::uint32_t input_detected = bmdModeUnknown;
+    FakeDeckLinkCard card;
     FakeDeckLinkLog log{};
     IDeckLinkInputCallback* callback = nullptr;
 };
@@ -318,12 +310,12 @@ public:
     {
         if (id == BMDDeckLinkSupportsInternalKeying) {
             std::lock_guard lock(state().mu);
-            *value = state().internal_keyer;
+            *value = state().card.internal_keyer;
             return S_OK;
         }
         if (id == BMDDeckLinkSupportsExternalKeying) {
             std::lock_guard lock(state().mu);
-            *value = state().external_keyer;
+            *value = state().card.external_keyer;
             return S_OK;
         }
         return E_NOTIMPL;
@@ -353,8 +345,8 @@ public:
     HRESULT Enable(bool external) override
     {
         std::lock_guard lock(state().mu);
-        if (state().refuse_keyer == (external ? 2 : 1)
-            || !(external ? state().external_keyer : state().internal_keyer)) {
+        if (state().card.refuse_keyer == (external ? 2 : 1)
+            || !(external ? state().card.external_keyer : state().card.internal_keyer)) {
             return E_FAIL;
         }
         state().log.keyer = external ? 2 : 1;
@@ -422,19 +414,19 @@ public:
     HRESULT GetFlag(BMDDeckLinkStatusID id, bool* value) override
     {
         std::lock_guard lock(state().mu);
-        if (id != bmdDeckLinkStatusVideoInputSignalLocked || state().input_locked < 0) {
+        if (id != bmdDeckLinkStatusVideoInputSignalLocked || state().card.input_locked < 0) {
             return E_NOTIMPL;
         }
-        *value = state().input_locked != 0;
+        *value = state().card.input_locked != 0;
         return S_OK;
     }
     HRESULT GetInt(BMDDeckLinkStatusID id, int64_t* value) override
     {
         std::lock_guard lock(state().mu);
-        if (id != bmdDeckLinkStatusDetectedVideoInputMode || state().input_locked < 0) {
+        if (id != bmdDeckLinkStatusDetectedVideoInputMode || state().card.input_locked < 0) {
             return E_NOTIMPL;
         }
-        *value = state().input_detected;
+        *value = state().card.input_detected;
         return S_OK;
     }
     NOT_USED(GetFloat(BMDDeckLinkStatusID, double*))
@@ -464,8 +456,8 @@ bool supports(BMDDisplayMode mode, BMDPixelFormat format)
 bool keys(BMDDisplayMode mode, BMDPixelFormat format)
 {
     std::lock_guard lock(state().mu);
-    return supports(mode, format) && format == bmdFormat8BitBGRA && state().keyable
-           && (state().internal_keyer || state().external_keyer);
+    return supports(mode, format) && format == bmdFormat8BitBGRA && state().card.keyable
+           && (state().card.internal_keyer || state().card.external_keyer);
 }
 
 class FakeOutput final : public Counted<IDeckLinkOutput, IID_IDeckLinkOutput> {
@@ -488,7 +480,7 @@ public:
     HRESULT EnableVideoOutput(BMDDisplayMode mode, BMDVideoOutputFlags) override
     {
         std::lock_guard lock(state().mu);
-        if (!state().plugged || state().log.output_mode != 0 || find_mode(mode) == nullptr) {
+        if (!state().card.plugged || state().log.output_mode != 0 || find_mode(mode) == nullptr) {
             return E_FAIL;
         }
         state().log.output_mode = mode;
@@ -533,7 +525,7 @@ public:
             return E_FAIL;
         }
         std::lock_guard lock(state().mu);
-        if (!state().plugged || state().log.output_mode == 0) {
+        if (!state().card.plugged || state().log.output_mode == 0) {
             return E_FAIL;
         }
         ++state().log.frames_shown;
@@ -608,7 +600,7 @@ public:
                              BMDVideoInputFlags) override
     {
         std::lock_guard lock(state().mu);
-        if (!state().plugged || find_mode(mode) == nullptr) {
+        if (!state().card.plugged || find_mode(mode) == nullptr) {
             return E_FAIL;
         }
         state().log.input_mode = mode;
@@ -721,7 +713,7 @@ public:
         bool plugged = false;
         {
             std::lock_guard lock(state().mu);
-            plugged = state().plugged;
+            plugged = state().card.plugged;
         }
         if (listed_ || !plugged) {
             *device = nullptr;
@@ -771,10 +763,10 @@ FakeDeckLinkLog card_log()
     return out;
 }
 
-void plug_card(int plugged)
+void set_card(const FakeDeckLinkCard& card)
 {
     std::lock_guard lock(state().mu);
-    state().plugged = plugged != 0;
+    state().card = card;
 }
 
 int send_frame(std::uint8_t y, std::uint8_t u, std::uint8_t v)
@@ -825,41 +817,11 @@ int change_signal(std::uint32_t mode)
     return 1;
 }
 
-void set_keyers(int internal, int external)
-{
-    std::lock_guard lock(state().mu);
-    state().internal_keyer = internal != 0;
-    state().external_keyer = external != 0;
-}
-
-void set_keyable(int keyable)
-{
-    std::lock_guard lock(state().mu);
-    state().keyable = keyable != 0;
-}
-
-void refuse_keyer(int refuse)
-{
-    std::lock_guard lock(state().mu);
-    state().refuse_keyer = refuse;
-}
-
-void set_input(int locked, std::uint32_t detected)
-{
-    std::lock_guard lock(state().mu);
-    state().input_locked = locked;
-    state().input_detected = detected;
-}
-
 constexpr FakeDeckLinkControls k_controls{
     .log = card_log,
-    .plug = plug_card,
+    .set_card = set_card,
     .send_frame = send_frame,
     .signal = change_signal,
-    .set_keyers = set_keyers,
-    .set_keyable = set_keyable,
-    .refuse_keyer = refuse_keyer,
-    .set_input = set_input,
 };
 
 }  // namespace
