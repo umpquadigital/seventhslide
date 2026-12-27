@@ -196,10 +196,7 @@ void Peer::contained(Work&& work)
     try {
         std::forward<Work>(work)();
     } catch (const std::exception& ex) {
-        // Nothing more is read or done for the link meanwhile.
-        failing_ = true;
-        QMetaObject::invokeMethod(
-            this, [this, why = QString::fromUtf8(ex.what())] { close(why); }, Qt::QueuedConnection);
+        fail(QString::fromUtf8(ex.what()));
     }
 }
 

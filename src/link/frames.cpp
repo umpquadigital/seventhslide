@@ -25,7 +25,8 @@ QByteArray framed(char kind, const QByteArray& payload)
 
 QByteArray encode_message(const nlohmann::json& message)
 {
-    return framed(0, QByteArray::fromStdString(message.dump()));
+    return framed(0, QByteArray::fromStdString(
+                         message.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)));
 }
 
 QByteArray encode_bytes(const QByteArray& bytes)

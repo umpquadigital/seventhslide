@@ -96,6 +96,7 @@ Peer::Peer(QSslSocket* socket, const sync::Identity& me, const std::vector<Synce
     outbox_.set_media_gone([this](const std::string& uid) { emit media_gone(uid); });
     // Not at once: it drains as messages go, which may be while one is read.
     outbox_.set_room([this] { read_soon(); });
+    outbox_.set_failed([this](const QString& why) { fail(why); });
     socket_->setParent(this);
     socket_->setReadBufferSize(k_read_ahead);
     opened_.start();
@@ -302,6 +303,12 @@ void Peer::upload_cap_changed()
     if (!closed_ && !failing_) {
         outbox_.pump();
     }
+}
+
+void Peer::fail(const QString& why)
+{
+    failing_ = true;
+    QMetaObject::invokeMethod(this, [this, why] { close(why); }, Qt::QueuedConnection);
 }
 
 void Peer::close(const QString& why, bool said_first)

@@ -1546,6 +1546,43 @@ TEST_CASE("What throws as a connection's work comes back closes that connection 
     CHECK(laptop.closed.size() == 1);
 }
 
+TEST_CASE("A damaged file in the store is sent all the same when asked for, and the connection goes on",
+          "[link][hardening]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    seventhslide::sync::LogBook(church.store, church.me, church.uid).post_message("Service at ten");
+    const auto logged = church.store.sequences(Numbered::Log, "church").back();
+    // A byte no text has, in a change file and in a log entry.
+    for (const auto* kind : {"changes", "log"}) {
+        for (const auto& file : std::filesystem::recursive_directory_iterator(church.root.path / "sync" / kind)) {
+            if (file.is_regular_file()) {
+                auto text = seventhslide::test::file_bytes(file.path());
+                text[text.size() / 2] = '\xff';
+                seventhslide::test::write_file_bytes(file.path(), text);
+            }
+        }
+    }
+    RawPeer raw("raw");
+    admit(raw, church, founded);
+    raw.got.clear();
+    raw.send({{"type", "want"},
+              {"library", church.uid},
+              {"changes", nlohmann::json::array({nlohmann::json::array({"church", 1})})},
+              {"log", nlohmann::json::array({nlohmann::json::array({"church", logged})})}});
+    REQUIRE(raw.run_until("log"));
+    REQUIRE(raw.run_until("change"));
+    for (const auto* type : {"log", "change"}) {
+        CHECK_THAT(raw.first(type)->at("text").get<std::string>(), ContainsSubstring("\xEF\xBF\xBD"));
+    }
+    raw.send({{"type", "want"},
+              {"library", church.uid},
+              {"members", nlohmann::json::array({nlohmann::json::array({"church", 1})})}});
+    REQUIRE(raw.run_until("member"));
+    CHECK(raw.connected());
+    CHECK(church.closed.empty());
+}
+
 TEST_CASE("A computer that keeps sending what is refused is closed", "[link][hardening]")
 {
     Computer church{"church", "Church PC"};
@@ -5488,6 +5525,27 @@ TEST_CASE("The outbox reads no store file while one it read waits to go", "[link
     }
     REQUIRE(drained());
     CHECK(came == std::vector<std::string>{"part", "change"});
+}
+
+TEST_CASE("What throws as the outbox writes is said to its connection, and nothing more is written",
+          "[link][hardening]")
+{
+    // Qt calls it as what went drains, with nothing to catch what it throws.
+    OutboxPair pair;
+    int asked = 0;
+    pair.shared.upload.set_rate(1'000'000'000);
+    pair.out.set_capped([&]() -> bool {
+        ++asked;
+        throw std::runtime_error("the network could not say");
+    });
+    std::vector<QString> failed;
+    pair.out.set_failed([&](const QString& why) { failed.push_back(why); });
+    CHECK_NOTHROW(pair.out.message({{"type", "ping"}}));
+    CHECK(failed == std::vector{QStringLiteral("the network could not say")});
+    CHECK(asked == 1);
+    CHECK_NOTHROW(pair.out.pump());
+    CHECK(failed.size() == 1);
+    CHECK(asked == 1);
 }
 
 TEST_CASE("The outbox says when a media file is no longer going", "[link]")

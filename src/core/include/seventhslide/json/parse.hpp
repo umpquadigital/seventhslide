@@ -22,7 +22,8 @@ namespace seventhslide::json {
 inline constexpr int k_max_depth = 200;
 
 /// ``text`` parsed as JSON nested at most ``max_depth`` deep (a top-level
-/// object or array is 1 deep); nullopt for anything else.
+/// object or array is 1 deep); nullopt for anything else, JSON with more after
+/// its end too.
 [[nodiscard]] std::optional<nlohmann::json> parse_limited(std::string_view text, int max_depth);
 
 /// Whether some object in ``text``, which parses, names one member twice. A

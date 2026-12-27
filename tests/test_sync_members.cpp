@@ -1805,6 +1805,9 @@ TEST_CASE("A signed envelope is read back as it was, or refused", "[sync][member
     auto newer = json::parse(head);
     newer["format"] = 99;
     CHECK_THROWS_WITH(unseal(newer.dump() + "\n" + body.dump(), "A test"), ContainsSubstring("newer version"));
+    // Each line is its JSON and no more.
+    CHECK_THROWS_WITH(unseal(head + '\0' + "more\n" + body.dump(), "A test"),
+                      ContainsSubstring("not a signed document"));
     // A head with no body after it, or of a format below this one's, is none.
     CHECK_THROWS_WITH(unseal(head, "A test"), ContainsSubstring("not a signed document"));
     auto lower = json::parse(head);

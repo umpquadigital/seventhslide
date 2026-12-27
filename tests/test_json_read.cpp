@@ -174,6 +174,9 @@ TEST_CASE("JSON nested past a bound is refused before it is parsed", "[json][par
     CHECK_FALSE(parse_limited(R"({"a": {"b": [1]}})", 2));
     CHECK_FALSE(parse_limited("{not json", k_max_depth));
     CHECK_FALSE(parse_limited("", k_max_depth));
+    // Nor is one with more after its end, where a parser stops at a NUL.
+    CHECK_FALSE(parse_limited(std::string("{}\0{}", 5), k_max_depth));
+    CHECK_FALSE(parse_limited(std::string("{}\0", 3), k_max_depth));
     CHECK(parse_limited("7", 0) == nlohmann::json(7));
 }
 
