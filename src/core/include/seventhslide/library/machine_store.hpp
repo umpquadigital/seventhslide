@@ -1,15 +1,11 @@
 #pragma once
 
 // What belongs to this computer rather than to any library: its ids, and its
-// settings (model::MachineSettings).
+// settings (model::MachineSettings), kept in the app data dir.
 //
-// Lives beside the library registry in the app data dir, like the output
-// destinations, so a library copied (or synced) to another computer never
-// brings this one's setup along. The machine id names this computer to the
-// others it syncs with. In each synced library it founds or joins, it writes
-// under a machine id made for that library as it does (``machine_id_in``),
-// which this keeps. What the settings object holds is the app's business;
-// this only files it.
+// The machine id names this computer to the others it syncs with. In each
+// synced library the computer writes under an id made for that library
+// (``machine_id_in``).
 
 #include "seventhslide/library/store_file.hpp"
 

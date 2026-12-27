@@ -1,15 +1,11 @@
 #pragma once
 
-// What makes a release one SeventhSlide may install: its SHA2-256SUMS,
-// signed with the release key.
+// What makes a release one SeventhSlide may install: its SHA2-256SUMS, signed
+// offline with the release key (tools/sign_release.py).
 //
-// The release workflow puts every package and their checksums in a draft
-// release; the owner signs the checksums offline (tools/sign_release.py)
-// and only then publishes it. The signature is minisign's
-// (crypto/minisign.hpp), so anyone can check it with the minisign tool, and
-// its trusted comment names the version, so the checksums of one release
-// cannot be passed off as another's (every release's files have the same
-// names). A package is downloaded only to the digest these checksums give
+// The signature's trusted comment names the version, so the checksums of one
+// release cannot be passed off as another's (every release's files have the
+// same names). A package is downloaded only to the digest these checksums give
 // it: never to one GitHub reports, which whoever can publish a release on
 // GitHub could change.
 

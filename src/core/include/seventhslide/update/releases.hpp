@@ -1,24 +1,14 @@
 #pragma once
 
 // SeventhSlide's own updates: the releases published on GitHub, and which of
-// them to offer this copy of the app.
+// them to offer this copy of the app. A release's tag is its version with a
+// ``v`` in front.
 //
-// The app asks GitHub for the repository's releases (``GET
-// /repos/<owner>/<repo>/releases``) and hands the reply to
-// ``parse_releases``. A version is ``MAJOR.MINOR.PATCH``, with a label after
-// a dash for a beta (``1.3.0-beta.2``), and its tag is the version with a
-// ``v`` in front. Versions are ordered as Semantic Versioning 2.0 orders
-// them, so ``1.3.0-beta.2`` comes after ``1.3.0-beta.1`` and before
-// ``1.3.0``.
-//
-// Nothing from the reply reaches the user unchecked. Every link kept points
-// under the repository's own releases on github.com (``is_release_url``),
-// and the release notes are shown as plain text in blocks (``notes_blocks``),
-// never as Markdown or HTML. The reply proves nothing about the files: a
-// file's digest is taken only from its release's checksums, signed with the
-// release key (signed_release.hpp).
-//
-// Nothing here opens a connection: the app does, with these.
+// Nothing from GitHub's reply reaches the user unchecked. Every link kept
+// points under the repository's own releases on github.com, and the release
+// notes are shown as plain text in blocks, never as Markdown or HTML. The
+// reply proves nothing about the files: a file's digest is taken only from its
+// release's signed checksums (signed_release.hpp).
 
 #include <compare>
 #include <cstdint>

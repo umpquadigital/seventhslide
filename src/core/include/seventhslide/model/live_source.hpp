@@ -43,12 +43,10 @@ struct LiveSource {
 /// (HLS). nullopt for anything else, or for text with spaces in it.
 [[nodiscard]] std::optional<std::string> stream_url_from_text(std::string_view text);
 
-/// A stream's address as it may be shown (a stream's name when the operator
-/// gave none, in the list, the service, the Controller, the remote): without
-/// what lets someone else send or watch it. A password before the host,
-/// secret-looking query values (``passphrase``, ``key``, ``token``, ...) and
-/// an RTMP stream key (the path after the application) become "•••"; a
-/// fragment goes. The address itself keeps them, to be read with.
+/// A stream's address as it may be shown, without what lets someone else send
+/// or watch it: a password before the host, secret-looking query values
+/// (``passphrase``, ``key``, ``token``, ...) and an RTMP stream key (the path
+/// after the application) become "•••"; a fragment goes.
 [[nodiscard]] std::string stream_display_name(std::string_view url);
 
 /// What a live source's service item or live item carries.

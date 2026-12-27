@@ -1,11 +1,8 @@
 #pragma once
 
-// Library registry - named content collections (songs, freeform items, media,
-// bibles, output themes), each rooted in its own directory.
-//
-// A *library* root holds the SQLite database plus the media/theme asset tree.
-// The registry itself lives in the app data dir, outside every library, so it
-// survives switching and can describe libraries that live anywhere on disk.
+// Library registry - named content collections, each rooted in its own
+// directory, which holds the SQLite database plus the media/theme asset tree.
+// The registry itself lives in the app data dir, outside every library.
 
 #include "seventhslide/library/store_file.hpp"
 

@@ -1,12 +1,9 @@
 #pragma once
 
-// Copy a file in chunks the caller can watch and stop.
-//
-// std::filesystem::copy_file is one blocking call: it reports nothing until it
-// is done and a multi-gigabyte copy cannot be stopped part way. This copies in
-// chunks and asks the caller after each one. On Linux the bytes move inside the
-// kernel (copy_file_range), so it is as fast as copy_file. On macOS a copy
-// within one APFS volume is a clone (clonefile), done at once.
+// Copy a file in chunks, so the caller can watch and stop it:
+// std::filesystem::copy_file is one blocking call. On Linux the bytes move
+// inside the kernel (copy_file_range), so it is as fast as copy_file. On macOS
+// a copy within one APFS volume is a clone (clonefile), done at once.
 
 #include <cstdint>
 #include <filesystem>

@@ -1,11 +1,9 @@
 #pragma once
 
-// A file only one running program holds at a time: the app's data folder's
-// (src/app/main.cpp), a server's (server/data_folder.hpp) and a signage
-// machine's (machine/machine.hpp). The system
-// holds the lock, not what is in the file or its being there: it ends with
-// the program however that ends, and the file stays. What the program starts
-// does not hold it.
+// A file only one running program holds at a time: the app, a server and a
+// signage machine each hold one in their data folder. The system holds the
+// lock: it ends with the program however that ends, and the file stays. What
+// the program starts does not hold it.
 //
 // Not thread-safe.
 

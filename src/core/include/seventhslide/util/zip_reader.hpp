@@ -1,17 +1,13 @@
 #pragma once
 
-// Reading a ZIP archive of stored entries, as ZipWriter writes them.
+// Reading ZIP archives as ZipWriter writes them. One with a deflated or
+// encrypted entry is refused: inflating would need zlib.
 //
-// The directory at the archive's end is read once, ZIP64 included, and each
-// entry is checked against its local header before anything is read from
-// it. An entry's bytes are then read whole (up to a limit the caller sets)
-// or copied to a file in pieces, and its CRC is checked at the end. Only
-// stored, unencrypted entries are read: what the app writes never has any
-// other, and a deflated entry would need zlib.
+// The directory at the archive's end is read once, ZIP64 included. Each entry
+// is checked against its local header then, and against its CRC as it is read.
 //
-// An archive may be a byte range of a larger file: a stored entry is the
-// archive's bytes as they are, so an archive packed inside another is read
-// in place.
+// An archive may be a byte range of a larger file, so an archive packed inside
+// another is read in place.
 //
 // Files read are untrusted. Nothing here makes a path from an entry's name;
 // the caller says where an entry goes.

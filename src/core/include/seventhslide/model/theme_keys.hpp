@@ -24,13 +24,9 @@ inline constexpr std::string_view k_bg_theme_keys[] = {
 };
 
 /**
- * Text theme field sets, one per kind of text theme.
- *
- * A text theme's design is ``elements`` (only its own design contexts). What
- * is left here is the handful of settings that are not attached to any one
- * object: packing policy, what a lost live source shows, and the content fade
- * (``transitions``, only its own contexts'). Geometry and typography live on the elements and are read from
- * ``theme::ResolvedTheme`` after resolve.
+ * Text theme field sets, one per kind of text theme. ``elements`` is the
+ * design, geometry and typography included; the rest are the few settings not
+ * attached to any one object.
  */
 inline constexpr std::string_view k_song_theme_keys[] = {
     "active_lines_only",

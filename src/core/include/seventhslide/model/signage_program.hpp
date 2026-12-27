@@ -1,10 +1,7 @@
 #pragma once
 
 // A signage program: a show of its own that a library keeps beside its
-// services, made to play unattended on a signage machine. It has its own
-// outputs, their themes, its stacks and its schedule, the list of entries it
-// plays. Everything a program is is in this one value, which
-// db::SignageRepository reads and writes.
+// services, made to play unattended on a signage machine.
 
 #include "seventhslide/library/audio_mix_store.hpp"
 #include "seventhslide/model/output_config.hpp"

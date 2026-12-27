@@ -1,11 +1,8 @@
 #pragma once
 
-// The open library's settings, persisted in its ``app_settings`` table.
-//
-// They travel with the library: every computer that opens it reads the same
-// ones. A setting that describes one computer instead (its network, its
-// hardware) does not belong here but in MachineSettings, which stays on the
-// computer. A new setting picks one of the two.
+// The open library's settings, persisted in its ``app_settings`` table, so
+// every computer that opens it reads the same ones. A setting that describes
+// one computer instead (its network, its hardware) belongs in MachineSettings.
 
 #include "seventhslide/model/stack.hpp"
 #include "seventhslide/model/theme_keys.hpp"

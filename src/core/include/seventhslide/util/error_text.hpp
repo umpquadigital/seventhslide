@@ -1,12 +1,8 @@
 #pragma once
 
-// The words a person sees for a failure.
-//
-// Most of SeventhSlide's own errors are written for people ("This invite has
-// expired. Ask for a new one.") and are shown as they are. Some are not: a
-// database driver's text ("UNIQUE constraint failed: songs.id"), a JSON
-// library's, the file system's. Those keep their words for the log and say
-// something plainer to the person.
+// The words a person sees for a failure. Most of SeventhSlide's own errors are
+// written for people and are shown as they are; a database driver's or a
+// JSON parser's are not (``InternalError``).
 
 #include <exception>
 #include <stdexcept>

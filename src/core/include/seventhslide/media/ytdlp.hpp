@@ -1,14 +1,11 @@
 #pragma once
 
-// Downloading media with yt-dlp: what a link holds (``ytdlp_lookup_args``,
-// ``parse_ytdlp_info``), the command that downloads it for a choice, how far
-// it is (``YtdlpProgress``), the files it made, and which release file the
-// app keeps up to date on each platform. Nothing here runs a program or
-// opens a connection: the app does, with these.
+// Downloading media with yt-dlp. Nothing here runs a program or opens a
+// connection: the app does.
 //
-// A link always follows ``--`` on yt-dlp's command line, so what was pasted
-// is never read as one of its options; and yt-dlp reads no config file, so
-// one of the user's cannot move or rename what it writes.
+// A link always follows ``--`` on yt-dlp's command line, so what was pasted is
+// never read as one of its options; and yt-dlp reads no config file, so one of
+// the user's cannot move or rename what it writes.
 
 #include <array>
 #include <filesystem>

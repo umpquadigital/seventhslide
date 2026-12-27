@@ -1,10 +1,8 @@
 #pragma once
 
 // Audio levels as the mixer shows and applies them: decibels and linear gain,
-// and the fader's taper. A fader runs from silence at the bottom to 0 dB at
-// the top, with no boost; the taper is OBS Studio's logarithmic one, so a
-// strip handles as an OBS fader does. A strip's meter is drawn on the same
-// taper, so one scale of marks reads both.
+// and the fader's taper. A fader runs from silence to 0 dB, with no boost; the
+// taper, which a meter is drawn on too, is OBS Studio's logarithmic one.
 
 #include <string>
 
