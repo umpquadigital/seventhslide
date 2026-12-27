@@ -64,12 +64,9 @@
     {
       "name": "macos",
       "displayName": "macOS (AppleClang, Homebrew)",
-      "description": "Homebrew's packages, as docs/BUILDING.md lists them. HOMEBREW_PREFIX comes from `brew shellenv`. Homebrew's openssl is keg-only, so it is named here: the one Qt's TLS backend loads, not a versioned openssl@N.",
+      "description": "Homebrew's packages, as docs/BUILDING.md lists them.",
       "inherits": "base",
-      "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin"},
-      "cacheVariables": {
-        "OPENSSL_ROOT_DIR": "$env{HOMEBREW_PREFIX}/opt/openssl"
-      }
+      "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin"}
     },
     {
       "name": "macos-ci",

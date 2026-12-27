@@ -274,8 +274,6 @@ jobs:
           path: ${{ env.RPM }}
           if-no-files-found: error
 
-  # SeventhSlide.app with Qt and the Homebrew libraries inside it, signed ad
-  # hoc (no Developer ID, so not notarized): the macos_app target.
   dmg:
     needs: version
     runs-on: macos-26
@@ -285,13 +283,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install the dependencies
-        run: |
-          brew install cmake ninja pkgconf qt mpv ffmpeg openssl
-          echo "HOMEBREW_PREFIX=$(brew --prefix)" >> "$GITHUB_ENV"
+        run: brew install cmake ninja pkgconf qt mpv ffmpeg openssl
 
       - name: Configure
         run: |
-          cmake --preset macos-dmg -DCMAKE_PREFIX_PATH="$HOMEBREW_PREFIX/opt/qt" \
+          cmake --preset macos-dmg -DCMAKE_PREFIX_PATH="$(brew --prefix)/opt/qt" \
             -DSEVENTHSLIDE_VERSION_LABEL="$LABEL"
 
       - name: Build and package
