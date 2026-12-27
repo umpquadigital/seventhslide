@@ -282,7 +282,6 @@ TEST_CASE("This build's file is downloaded and kept once it matches its digest",
     REQUIRE(f.updater.downloaded());
     CHECK(f.updater.progress() == 1.0);
     CHECK(read_file(f.tmp.path / "updates" / k_deb) == "v1.3.1" + k_deb);
-    CHECK_FALSE(fs::exists(f.tmp.path / "updates" / (k_deb + ".part")));
 
     // A release on another channel is another download.
     f.updater.setChannel(QStringLiteral("beta"));

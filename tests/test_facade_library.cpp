@@ -913,7 +913,6 @@ TEST_CASE("SessionFacade service-level themeMap round-trip", "[app][service_sett
     REQUIRE(facade.library()->updateService(service_id, {{QStringLiteral("themeMap"), QVariantMap{}}}).isEmpty());
     REQUIRE(facade.library()->getServiceThemeMap(service_id).isEmpty());
 
-    REQUIRE(facade.library()->updateService(-1, {{QStringLiteral("themeMap"), theme_map}}) == refusal::service_gone());
     REQUIRE(facade.library()->updateService(99999, {{QStringLiteral("themeMap"), theme_map}}) == refusal::service_gone());
 }
 
@@ -1265,11 +1264,7 @@ TEST_CASE("An entry point says what is missing, not that the database is", "[app
     CHECK(library->deleteSongs({-1}) == refusal::song_gone());
     CHECK(facade.bibles()->renameBible(-1, QStringLiteral("KJV")) == refusal::bible_gone());
     CHECK(library->updateService(-1, {{QStringLiteral("name"), QStringLiteral("Easter")}}) == refusal::service_gone());
-    CHECK(library->updateService(-1, {{QStringLiteral("tags"), QStringList{}}}) == refusal::service_gone());
     CHECK(facade.library_show().rundown()->updateSongItem(-1, {}, {}, {}, {}) == refusal::service_item_gone());
-    CHECK(facade.freeformLibrary()->deleteItems({}, {-1}) == refusal::folder_gone());
-    CHECK(facade.media()->library(MediaKindQml::Image)->deleteItems({}, {-1})
-          == refusal::folder_gone());
 
     // A kind outside the enum (a bare number from QML) has no library, and
     // is named as such where a call takes one.

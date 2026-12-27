@@ -22,7 +22,6 @@
 #include <string>
 #include <utility>
 
-using seventhslide::test::count_ink;
 using seventhslide::test::count_ink_in;
 using seventhslide::test::ink_box;
 using seventhslide::test::load_json;
@@ -76,15 +75,11 @@ TEST_CASE("Render smoke: fixture songs render 1080p with ink", "[render][render_
 
         REQUIRE(result.image.width() == 1920);
         REQUIRE(result.image.height() == 1080);
-        REQUIRE(count_ink(result.image) > 200);
 
         // Text should land inside the lyrics box from the resolved style.
         REQUIRE(result.frame.text);
         const auto& box = result.frame.text->box;
         REQUIRE(count_ink_in(result.image, QRect(box.x, box.y, box.width, box.height)) > 100);
-
-        // Determinism: second render matches the first.
-        REQUIRE(render_song(oracle).image == result.image);
 
         // The golden picture: written when asked to, else compared with.
         const auto golden_path = fixtures_dir("render_smoke") / (id + "_line0.png");

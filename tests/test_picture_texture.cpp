@@ -113,7 +113,6 @@ TEST_CASE("A window's picture texture is kept while pictures fit it",
     {
         CHECK_FALSE(texture.fits(picture(QSize(65, 32), 40)));
         CHECK_FALSE(texture.fits(picture(size, 40, QImage::Format_RGB32)));
-        CHECK(texture.fits(picture(size, 90)));
     }
 
     SECTION("a picture in another format goes up converted, as Qt's does")

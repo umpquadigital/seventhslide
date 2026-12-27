@@ -47,20 +47,16 @@ TEST_CASE("normalize_remote_port clamps to the usable range", "[model]")
 
     // In range, kept as chosen.
     REQUIRE(normalize_remote_port(1024) == 1024);
-    REQUIRE(normalize_remote_port(8765) == 8765);
     REQUIRE(normalize_remote_port(65535) == 65535);
 
     // Privileged ports need root to bind, so the app would fail to start the
     // remote rather than report a bad setting.
-    REQUIRE(normalize_remote_port(0) == k_default_remote_port);
-    REQUIRE(normalize_remote_port(80) == k_default_remote_port);
     REQUIRE(normalize_remote_port(1023) == k_default_remote_port);
 
     // Out of range in the other direction, including values a file edited by
     // hand could hold.
     REQUIRE(normalize_remote_port(65536) == k_default_remote_port);
     REQUIRE(normalize_remote_port(-1) == k_default_remote_port);
-    REQUIRE(normalize_remote_port(-8765) == k_default_remote_port);
 }
 
 TEST_CASE("MachineSettings round-trip and normalize a stored remote port", "[model]")

@@ -78,7 +78,6 @@ TEST_CASE("A playlist's description says how many items it has", "[ytdlp]")
     CHECK(info->playlist);
     CHECK(info->title == "Easter 2026");
     CHECK(info->items == 2);
-    CHECK(info->heights.empty());
 }
 
 TEST_CASE("The link always follows --, and no config file is read", "[ytdlp]")

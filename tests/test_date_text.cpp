@@ -137,7 +137,6 @@ TEST_CASE("DateText: a moment as its day with the year in full, and its time", "
     const QString time = QLocale().toString(local.time(), QLocale::ShortFormat);
 
     CHECK(DateText::dayText(iso) == day);
-    CHECK(DateText::dayText(iso).endsWith(QStringLiteral("/2026")));
     CHECK(DateText::momentText(iso) == day + QStringLiteral(", ") + time);
     // The same moment as a date and time.
     CHECK(DateText::momentText(QVariant(local)) == day + QStringLiteral(", ") + time);

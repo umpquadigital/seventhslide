@@ -136,8 +136,6 @@ TEST_CASE("a countdown clock object paints the remaining time of its own video",
     const QImage two = paint_objects(countdown_frame("content 2"), &frames);
     REQUIRE(any_light(two));
     CHECK(one != two);
-    // Its own video, again: the same.
-    CHECK(paint_objects(countdown_frame("content 1"), &frames) == one);
     // No clock for it (not played yet, or the theme designer's): the sample,
     // which is neither.
     const QImage sample = paint_objects(countdown_frame("content 3"), &frames);

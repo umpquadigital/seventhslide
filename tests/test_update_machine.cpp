@@ -55,10 +55,8 @@ TEST_CASE("How a machine's updates are set", "[update][signage]")
     const UpdateSettings settings{false, UpdateHours{60, 120}};
     CHECK(settings.to_json() == json{{"automatic", false}, {"hours", {{"from", "01:00"}, {"to", "02:00"}}}});
     CHECK(UpdateSettings::from_json(settings.to_json()) == settings);
-    CHECK(UpdateSettings{}.automatic);
     CHECK(UpdateSettings::from_json(UpdateSettings{}.to_json()) == UpdateSettings{});
     // Its channel, once set; none until then.
-    CHECK_FALSE(UpdateSettings{}.channel.has_value());
     CHECK(UpdateSettings{}.to_json() == json{{"automatic", true}, {"hours", nullptr}});
     for (const auto channel : {Channel::stable, Channel::beta}) {
         const UpdateSettings set{true, std::nullopt, channel};

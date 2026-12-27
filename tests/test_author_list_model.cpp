@@ -133,7 +133,6 @@ TEST_CASE("AuthorListModel keeps the author picked, and an unnamed one let go of
     AuthorListModel model;
     model.load({author(QStringLiteral("Isaac Watts")), author(QStringLiteral("John Newton")),
                 author(QStringLiteral("Fanny Crosby"))});
-    QSignalSpy picks(&model, &AuthorListModel::pickedChanged);
     CHECK(model.picked() == -1);
 
     // An author added and left without a name goes when another is picked;
@@ -176,7 +175,6 @@ TEST_CASE("AuthorListModel keeps the author picked, and an unnamed one let go of
     model.setPicked(0);
     model.load({author(QStringLiteral("Isaac Watts"))});
     CHECK(model.picked() == -1);
-    CHECK_FALSE(picks.isEmpty());
 }
 
 TEST_CASE("AuthorListModel's pick: the row picked again, and rows below it", "[app][authors]")

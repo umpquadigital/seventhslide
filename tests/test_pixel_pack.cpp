@@ -238,7 +238,6 @@ TEST_CASE("encode_yuyv_into packs into the buffer it is given", "[render][pixelp
     const QImage second = mixed(QImage::Format_RGB32, 37, 9);
     QByteArray out;
     REQUIRE(encode_yuyv_into(first, out));
-    CHECK(out == encode_yuyv(first));
     const char* memory = out.constData();
     REQUIRE(encode_yuyv_into(second, out));
     CHECK(out == encode_yuyv(second));

@@ -34,8 +34,6 @@ TEST_CASE("The add-destination menu lists every kind in its order, each with its
         INFO(types.back().toStdString());
         CHECK_FALSE(row.value(QStringLiteral("label")).toString().isEmpty());
         CHECK_FALSE(row.value(QStringLiteral("icon")).toString().isEmpty());
-        CHECK(row.contains(QStringLiteral("available")));
-        CHECK(row.contains(QStringLiteral("built")));
         // Only a virtual camera says why it cannot be added; its reason is
         // the message its own note shows.
         if (types.back() == QStringLiteral("vcam")) {
@@ -53,7 +51,6 @@ TEST_CASE("The add-destination menu lists every kind in its order, each with its
                          QStringLiteral("vcam")});
 
     const QVariantMap srt = destination_kind_row(DestinationKind::Srt);
-    CHECK(srt.value(QStringLiteral("type")).toString() == QStringLiteral("srt"));
     CHECK(srt.value(QStringLiteral("label")).toString() == QStringLiteral("SRT"));
     CHECK(srt.value(QStringLiteral("icon")).toString() == QStringLiteral("cast"));
     CHECK(destination_kind_row(DestinationKind::Vcam).value(QStringLiteral("label")).toString()

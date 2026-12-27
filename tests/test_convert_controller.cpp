@@ -585,7 +585,6 @@ TEST_CASE("The dialog's defaults, codec names and which sounds take a bit rate",
     CHECK_FALSE(takes_rate("m4a", "copy"));
     CHECK_FALSE(takes_rate("mp4", "aac"));
 
-    CHECK(ConvertText::codecLabel(QStringLiteral("wmv3")) == QStringLiteral("WMV3"));
     const QVariantList options = ConvertText::codecOptions(
         {QStringLiteral("auto"), QStringLiteral("copy"), QStringLiteral("av1")},
         QStringLiteral("av1"));

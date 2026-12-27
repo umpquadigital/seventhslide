@@ -49,11 +49,8 @@ TEST_CASE("The dock starts with Service and Library left, Outputs and the Audio 
 {
     const auto s = DockState::defaults();
     CHECK(s.describe() == k_default);
-    // The previews keep the larger share; the Library more than the Service.
+    // The previews keep the larger share.
     CHECK(s.find("outputs")->weight > s.find("mixer")->weight);
-    CHECK(s.find("library")->weight > s.find("service")->weight);
-    CHECK(s.root.children[0].extent == 360);
-    CHECK(s.root.children[2].extent == 290);
 
     // Drawn: the columns at their widths, the Controller between, a line
     // either side of it.

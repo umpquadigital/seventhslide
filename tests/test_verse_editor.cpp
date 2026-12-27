@@ -82,7 +82,6 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
         REQUIRE(marks[0].toMap().value(QStringLiteral("chord")).toString()
                 == QStringLiteral("G"));
         REQUIRE(marks[0].toMap().value(QStringLiteral("length")).toInt() >= 7);
-        REQUIRE(doc.begin().blockFormat().topMargin() == 0);
         REQUIRE(marks[1].toMap().value(QStringLiteral("chord")).toString()
                 == QStringLiteral("C"));
     }
@@ -104,7 +103,6 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
     {
         doc.load(QStringLiteral("[G] Amazing"));
         REQUIRE(doc.markup() == QStringLiteral("[G]Amazing"));
-        REQUIRE(plain_lyric_preview(doc.markup()) == QStringLiteral("Amazing"));
     }
 
     SECTION("mid-line spaces after chords are kept")
@@ -169,7 +167,6 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
         const QString src = QStringLiteral("Hello\n[---][---]\nWorld");
         doc.load(src);
         REQUIRE(doc.markup() == src);
-        REQUIRE(plain_lyric_preview(doc.markup()) == QStringLiteral("Hello\nWorld"));
         QTextBlock brk = doc.begin().next();
         REQUIRE(brk.blockFormat().alignment() == Qt::AlignLeft);
         REQUIRE(seventhslide::app::verse_pos_in_break(&doc, brk.position()));

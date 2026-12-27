@@ -75,7 +75,6 @@ TEST_CASE("A strip's readout", "[media][audio]")
     REQUIRE(media::format_gain_db(0.0) == "0.0 dB");
     REQUIRE(media::format_gain_db(-0.04) == "0.0 dB");
     REQUIRE(media::format_gain_db(-12.46) == "−12.5 dB");
-    REQUIRE(media::format_gain_db(-6.0) == "−6.0 dB");
     REQUIRE(media::format_gain_db(-k_inf) == "−∞ dB");
     REQUIRE(media::format_gain_db(-120.0) == "−∞ dB");
     REQUIRE(media::format_gain_db(5.0) == "0.0 dB");

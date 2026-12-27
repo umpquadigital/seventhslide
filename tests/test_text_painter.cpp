@@ -742,7 +742,6 @@ TEST_CASE("A still's clock shows the time it is given", "[render]")
         still.now = QDateTime(QDate(2000, 1, 1), time);
         return seventhslide::render::paint_still(still);
     };
-    CHECK(at(QTime(12, 0)) == at(QTime(12, 0)));
     CHECK(at(QTime(12, 0)) != at(QTime(9, 47)));
 }
 

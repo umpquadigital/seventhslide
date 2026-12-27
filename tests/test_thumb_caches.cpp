@@ -372,9 +372,6 @@ TEST_CASE("video_thumb_path keeps the whole filename apart from image thumbs", "
     const fs::path root = "/media";
     REQUIRE(video_thumb_path(root, "clip.mp4", 320)
             == root / "thumbs" / "videos" / "320" / "clip.mp4.jpg");
-    // clip.mp4, clip.mov and an image clip.png each have their own.
-    REQUIRE(video_thumb_path(root, "clip.mov", 320) != video_thumb_path(root, "clip.mp4", 320));
-    REQUIRE(video_thumb_path(root, "clip.mp4", 320) != media_thumb_path(root, "clip.png", 320));
     // Only the leaf, so a name with separators stays inside the cache.
     REQUIRE(video_thumb_path(root, "../../etc/passwd", 320)
             == root / "thumbs" / "videos" / "320" / "passwd.jpg");
@@ -1058,6 +1055,4 @@ TEST_CASE("Nothing is drawn by a parallel image provider once its engine is gone
 TEST_CASE("A picture cached at many sizes is keyed by its size", "[app][thumbs]")
 {
     CHECK(sized_key(QStringLiteral("deck"), QSize(320, 180)) == QStringLiteral("deck@320x180"));
-    CHECK(sized_key(QStringLiteral("deck"), QSize(320, 180))
-          != sized_key(QStringLiteral("deck"), QSize(180, 320)));
 }

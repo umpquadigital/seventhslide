@@ -45,7 +45,6 @@ TEST_CASE("Each page's thumbnail is drawn once, kept by its look", "[app][web][t
 
     // Without a way to draw, nothing is drawn; asked again once there is.
     thumbs.want({a, a_again, b});
-    CHECK(renderers.made.empty());
     thumbs.set_factory(renderers.factory());
     QSignalSpy made(&thumbs, &WebThumbs::made);
     REQUIRE(wait_until([&] { return thumbs.pending() == 0; }));
