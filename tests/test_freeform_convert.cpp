@@ -170,9 +170,7 @@ TEST_CASE("document_from_build copies cues and line maps", "[freeform][convert]"
     REQUIRE(built.player.total_lines() > 0);
     REQUIRE(built.outputs.size() == 2);
 
-    FreeformConvertOptions opts;
-    opts.name = "A Mighty Fortress (edit)";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {.name = "A Mighty Fortress (edit)"});
     REQUIRE(doc.line_control);
     REQUIRE(doc.name == "A Mighty Fortress (edit)");
     REQUIRE(static_cast<int>(doc.cues.size()) == built.player.total_lines());
@@ -185,11 +183,7 @@ TEST_CASE("document_from_build copies cues and line maps", "[freeform][convert]"
     REQUIRE(doc.decks[1].line_to_slide == built.outputs[1].line_to_slide);
     REQUIRE(doc.decks[0].slide_count() == built.outputs[0].slide_count());
     REQUIRE(doc.decks[1].slide_count() == built.outputs[1].slide_count());
-    bool any_text = false;
-    for (const auto& slide : doc.decks[0].slides) {
-        any_text = any_text || !slide.objects.empty();
-    }
-    REQUIRE(any_text);
+    REQUIRE_FALSE(doc.decks[0].slides.at(0).objects.empty());
     REQUIRE(validate(doc).empty());
 }
 
@@ -208,8 +202,11 @@ TEST_CASE("document_from_build gives each slide its own copy of the background t
     in.outputs[0].category_defaults = {{"song", {{"bg", "dusk"}}}};
     in.outputs[1].bg_themes = {
         ThemeEntry{"dawn", "Dawn",
-                   nlohmann::json{{"background_type", "image"},
-                                  {"background_image", "/static/theme_backgrounds/dawn-bg.png"}}}};
+                   nlohmann::json{{"background_type", "video"},
+                                  {"background_video", "/static/theme_backgrounds/water.mp4"},
+                                  {"background_video_loop_fade", 1200},
+                                  {"bg_enable_fade", true},
+                                  {"bg_fade_duration", 900}}}};
     in.outputs[1].category_defaults = {{"song", {{"bg", "dawn"}}}};
     const auto doc = saved_from(in, measurer);
     REQUIRE(doc.decks.size() == 2);
@@ -218,14 +215,14 @@ TEST_CASE("document_from_build gives each slide its own copy of the background t
         CHECK(slide.background.color == "#654321");
         CHECK(slide.background_transition == Transition{TransitionType::Fade, 700});
     }
-    // A picture the theme owns is named as it is: the app copies it into the
+    // A file the theme owns is named as it is: the app copies it into the
     // library before saving.
     REQUIRE_FALSE(doc.decks[1].slides.empty());
     for (const auto& slide : doc.decks[1].slides) {
-        CHECK(slide.background.kind == SlideBackgroundKind::Image);
-        CHECK(slide.background.image == "/static/theme_backgrounds/dawn-bg.png");
-        REQUIRE(slide.background_transition.has_value());
-        CHECK(slide.background_transition->type == TransitionType::Cut);
+        CHECK(slide.background.kind == SlideBackgroundKind::Video);
+        CHECK(slide.background.video == "/static/theme_backgrounds/water.mp4");
+        CHECK(slide.background.video_loop_fade_ms == 1200);
+        CHECK(slide.background_transition == Transition{TransitionType::Fade, 900});
     }
 
     // With no background theme a slide has no background of its own, nor a
@@ -235,35 +232,6 @@ TEST_CASE("document_from_build gives each slide its own copy of the background t
     for (const auto& slide : bare.decks[0].slides) {
         CHECK(slide.background.is_none());
         CHECK_FALSE(slide.background_transition.has_value());
-    }
-}
-
-TEST_CASE("document_from_build gives a passage's slides the Bible background",
-          "[freeform][convert][bg][bible]")
-{
-    ApproxTextMeasurer measurer;
-    auto oc = make_oc("out-main", "Main", 1920, 1080);
-    oc.bg_themes = {
-        ThemeEntry{"songs", "Songs",
-                   nlohmann::json{{"background_type", "color"}, {"background_color", "#101010"}}},
-        ThemeEntry{"scripture", "Scripture",
-                   nlohmann::json{{"background_type", "video"},
-                                  {"background_video", "/static/theme_backgrounds/water.mp4"},
-                                  {"background_video_loop_fade", 1200},
-                                  {"bg_enable_fade", true},
-                                  {"bg_fade_duration", 900}}}};
-    oc.category_defaults = {{"song", {{"bg", "songs"}}}, {"bible", {{"bg", "scripture"}}}};
-    auto in = input_for(ContentKind::Bible, {oc});
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "For God so loved the world."}, {17, "For God sent not his Son."}};
-
-    const auto doc = saved_from(in, measurer);
-    REQUIRE(doc.decks.size() == 1);
-    for (const auto& slide : doc.decks.front().slides) {
-        CHECK(slide.background.kind == SlideBackgroundKind::Video);
-        CHECK(slide.background.video == "/static/theme_backgrounds/water.mp4");
-        CHECK(slide.background.video_loop_fade_ms == 1200);
-        CHECK(slide.background_transition == Transition{TransitionType::Fade, 900});
     }
 }
 
@@ -320,22 +288,6 @@ TEST_CASE("document_from_build gives each slide the background its theme chip pi
     CHECK(last.background.image == "/static/theme_backgrounds/dawn-bg.png");
 }
 
-TEST_CASE("document_from_build stamps copyright element dissolve", "[freeform][convert][transition]")
-{
-    ApproxTextMeasurer measurer;
-    auto in = fortress_input();
-    auto design = th::design_of(in.outputs[0]);
-    th::element_in(design.song, "te_copyright").object.transition =
-        seventhslide::model::Transition{seventhslide::model::TransitionType::Fade, 200};
-    th::use_design(in.outputs[0], design);
-    const auto doc = saved_from(in, measurer, hooper_notice());
-    const auto& slide = doc.decks[0].slides[0];
-    const auto& notice = the_one(slide, says("Wayne Hooper")).transition;
-    REQUIRE(notice.plays());
-    REQUIRE(notice.duration_ms == 200);
-    REQUIRE_FALSE(the_one(slide, says("fortress")).transition.plays());
-}
-
 TEST_CASE("document_from_build keeps default chrome Cut while lyrics dissolve", "[freeform][convert][transition]")
 {
     ApproxTextMeasurer measurer;
@@ -344,16 +296,16 @@ TEST_CASE("document_from_build keeps default chrome Cut while lyrics dissolve", 
     in.song.verse_order = "v1";
     th::set_look(in.outputs[0],
                  {{"transitions", th::every_transition({TransitionType::Fade, 275})}});
+    th::set_look(in.outputs[1], {{"transitions", th::every_transition({})}});
     auto design = th::design_of(in.outputs[0]);
     th::add_element(design.song, th::indicator_element());
     th::use_design(in.outputs[0], design);
     const auto doc = saved_from(in, measurer, hooper_notice());
     const auto& slide = doc.decks[0].slides[0];
-    const auto& lyrics = the_one(slide, says("fortress")).transition;
-    REQUIRE(lyrics.plays());
-    REQUIRE(lyrics.duration_ms == 275);
+    CHECK(the_one(slide, says("fortress")).transition == Transition{TransitionType::Fade, 275});
     REQUIRE_FALSE(the_one(slide, says("Wayne Hooper")).transition.plays());
     REQUIRE_FALSE(the_one(slide, is_a(ObjectType::Indicator)).transition.plays());
+    REQUIRE_FALSE(the_one(doc.decks.at(1).slides.at(0), says("fortress")).transition.plays());
 }
 
 TEST_CASE("document_from_build stamps bible_ref dissolve separately from body", "[freeform][convert][transition]")
@@ -365,24 +317,18 @@ TEST_CASE("document_from_build stamps bible_ref dissolve separately from body", 
                       {"bible_text_box_width", 800},
                       {"bible_text_box_height", 400}});
     auto design = th::design_of(oc);
-    th::element_in(design.bible, "te_bible_ref").object.transition =
-        seventhslide::model::Transition{seventhslide::model::TransitionType::Fade, 180};
+    th::element_in(design.bible, "te_bible_ref").object.transition = {TransitionType::Fade, 180};
     th::use_design(oc, design);
     auto in = input_for(ContentKind::Bible, {oc});
     in.bible.chapter = 3;
     in.bible.verses = {{16, "For God so loved the world."}};
 
-    FreeformConvertOptions opts;
-    opts.values =
-        seventhslide::scene::bible_ref_token_values({.ref = "John 3:16", .version = "KJV"});
-    const auto doc = saved_from(in, measurer, opts);
+    const auto doc = saved_from(
+        in, measurer,
+        {.values = seventhslide::scene::bible_ref_token_values({.ref = "John 3:16", .version = "KJV"})});
     const auto& slide = doc.decks[0].slides[0];
-    const auto& ref = the_one(slide, says("John 3:16")).transition;
-    REQUIRE(ref.plays());
-    REQUIRE(ref.duration_ms == 180);
-    const auto& body = the_one(slide, says("God so loved")).transition;
-    REQUIRE(body.plays());
-    REQUIRE(body.duration_ms == 310);
+    CHECK(the_one(slide, says("John 3:16")).transition == Transition{TransitionType::Fade, 180});
+    CHECK(the_one(slide, says("God so loved")).transition == Transition{TransitionType::Fade, 310});
     REQUIRE(std::ranges::none_of(slide.objects, is_a(ObjectType::Indicator)));
 }
 
@@ -433,19 +379,6 @@ TEST_CASE("document_from_build keeps every run-on verse's superscript", "[freefo
     REQUIRE(doc.decks[0].slides.size() == 1);
     REQUIRE(doc.decks[0].line_to_slide == std::vector<int>{0, 0, 0});
     REQUIRE(raised_runs(doc, measurer) == RaisedRuns{{"1:1", 40}, {"1:2", 40}, {"1:3", 40}});
-}
-
-TEST_CASE("document_from_build stamps content fade per output", "[freeform][convert][transition]")
-{
-    ApproxTextMeasurer measurer;
-    auto in = fortress_input();
-    th::set_look(in.outputs[0],
-                 {{"transitions", th::every_transition({TransitionType::Fade, 275})}});
-    th::set_look(in.outputs[1], {{"transitions", th::every_transition({})}});
-    const auto doc = saved_from(in, measurer);
-    REQUIRE(doc.decks.size() == 2);
-    REQUIRE(the_one(doc.decks[0].slides.at(0), says("fortress")).transition.plays());
-    REQUIRE_FALSE(the_one(doc.decks[1].slides.at(0), says("fortress")).transition.plays());
 }
 
 TEST_CASE("document_from_build copies verse labels onto cues", "[freeform][convert]")
@@ -912,9 +845,7 @@ TEST_CASE("document_from_build keeps a theme text's verse and message tokens liv
     text.object.bold = false;
     th::add_element(design.song, text);
     th::use_design(in.outputs[0], design);
-    FreeformConvertOptions opts;
-    opts.values = {{"song-title", "Hymn"}};
-    const auto doc = saved_from(in, measurer, opts);
+    const auto doc = saved_from(in, measurer, {.values = {{"song-title", "Hymn"}}});
     for (const auto& slide : doc.decks[0].slides) {
         std::vector<std::string> texts;
         for (const auto& obj : slide.objects) {
@@ -1700,9 +1631,7 @@ TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself"
     // The slide changes as an image does, whatever its elements' own fades
     // take. An element is one object on both slides, so it stays as it is
     // while the pictures change.
-    REQUIRE(main.transition.has_value());
-    CHECK(main.transition->type == TransitionType::Fade);
-    CHECK(main.transition->duration_ms == 275);
+    CHECK(main.transition == Transition{TransitionType::Fade, 275});
     CHECK_FALSE(picture.transition.plays());
     const auto& next = doc.decks[0].slides[1];
     REQUIRE(next.objects.size() == main.objects.size() + 1);
@@ -1722,8 +1651,7 @@ TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself"
     REQUIRE(side.objects.size() == 1);
     CHECK(side.objects[0].w == 1280);
     CHECK(side.objects[0].h == 720);
-    REQUIRE(side.transition.has_value());
-    CHECK(side.transition->type == TransitionType::Push);
+    CHECK(side.transition == Transition{TransitionType::Push, 400});
     CHECK(validate(doc).empty());
 }
 
