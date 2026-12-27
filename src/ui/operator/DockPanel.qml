@@ -10,7 +10,7 @@ import SeventhSlide
 // In Edit Mode the panel is outlined and moves by its title bar: drag the bar
 // to any side of another panel or the Controller, or to an edge of the
 // window.
-Item {
+Rectangle {
     id: panel
 
     required property DockArea area
@@ -33,11 +33,7 @@ Item {
     height: panel.place ? panel.place.height : 0
     opacity: panel.area.dragId === panel.dockId ? 0.35 : 1
     clip: true
-
-    Rectangle {
-        anchors.fill: parent
-        color: Style.panelBg
-    }
+    color: Style.panelBg
 
     Rectangle {
         id: header
@@ -90,11 +86,8 @@ Item {
     Item {
         id: body
         visible: !panel.collapsed
-        anchors.top: parent.top
+        anchors.fill: parent
         anchors.topMargin: header.height
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
     }
 
     // Edit Mode's outline, over the panel.
