@@ -221,8 +221,9 @@ enum class FileIn : std::uint8_t {
 /// removed with it.
 ///
 /// Tests hold the library folder to this list: every file in it, but the
-/// database and what ``library::is_local_only`` names, is owned by a record
-/// here. So a new kind of file has to say which record owns it.
+/// database, the sync folder, thumbnails and files still being written, is
+/// owned by a record here. So a new kind of file has to say which record
+/// owns it.
 struct SyncFile {
     std::string_view table;
     FileIn in;

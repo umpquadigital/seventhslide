@@ -44,14 +44,6 @@ constexpr std::size_t k_title_bytes = 80;
     return "." + util::to_lower(extension);
 }
 
-/// A file still being written: an import's staging copy, a write's temp
-/// file, or a file sync is still fetching (``<name>.part``). No document
-/// names one yet, and none is the cleanup's to take.
-[[nodiscard]] bool is_in_progress(std::string_view name) noexcept
-{
-    return library::is_staging_name(name) || name.ends_with(".part") || name.ends_with(".tmp");
-}
-
 [[nodiscard]] std::string fallback_title(canvas::MediaRefKind kind)
 {
     return kind == canvas::MediaRefKind::Video ? "Video" : "Picture";
@@ -312,7 +304,7 @@ void remove_unnamed_own_media(const fs::path& media_root, std::string_view owner
     for (auto it = fs::directory_iterator(dir, ec); !ec && it != fs::directory_iterator();
          it.increment(ec)) {
         const auto name = it->path().filename().string();
-        if (is_in_progress(name) || named.contains(place_prefix + name)) {
+        if (library::is_unfinished(name) || named.contains(place_prefix + name)) {
             continue;
         }
         std::error_code remove_ec;

@@ -127,11 +127,6 @@ TEST_CASE("Importing a video returns before the file reaches the library", "[app
 
     // A browser rebuilt while the copy is staged does not list the partial file.
     REQUIRE(wait_for_staging_file(root));
-    // And sync would leave it alone: it is this computer's, half copied.
-    for (const auto& staged : staging_files(root)) {
-        CHECK(seventhslide::library::is_local_only(
-            fs::relative(staged, root.parent_path())));
-    }
     media.library(MediaKindQml::Video)->setFolder(-1);
     REQUIRE(media.browser(MediaKind::Video)->rowCount() == 0);
 
@@ -554,12 +549,13 @@ TEST_CASE("Import progress is published while files copy", "[app][media][import]
     REQUIRE(std::find(seen.begin(), seen.end(), 1.0) != seen.end());
 }
 
-TEST_CASE("A library folder holds its database, its media and what is local-only",
+TEST_CASE("A library folder holds its database, its media and what is rebuilt or temporary",
           "[app][media][import][sync]")
 {
     // What sync finds in a library folder: the database, each file a record
-    // owns (db::k_sync_files), and what library::is_local_only names. Anything
-    // else would be a file the app writes without saying how it syncs.
+    // owns (db::k_sync_files), and SQLite's working files, thumbnails and files
+    // still being written. Anything else would be a file the app writes without
+    // saying how it syncs.
     // The shipped fonts' files are among those the app writes.
     const seventhslide::test::TakingShippedFonts taking;
     const seventhslide::test::TempDir dir;
@@ -602,13 +598,15 @@ TEST_CASE("A library folder holds its database, its media and what is local-only
             continue;
         }
         const auto relative = fs::relative(entry.path(), library_root);
-        INFO(relative.generic_string());
-        if (relative == fs::path(seventhslide::library::k_database_filename)
-            || seventhslide::library::is_local_only(relative)) {
+        const auto path = relative.generic_string();
+        const auto name = relative.filename().string();
+        INFO(path);
+        if (path == seventhslide::library::k_database_filename
+            || path.starts_with("seventhslide.db-") || path.starts_with("media/thumbs/")
+            || seventhslide::library::is_unfinished(name)) {
             continue;
         }
         // Otherwise a file a record owns, in the folder its kind keeps.
-        const auto name = relative.filename().string();
         bool owned = false;
         for (const auto& f : seventhslide::db::k_sync_files) {
             if (relative.parent_path()

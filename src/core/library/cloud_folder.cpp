@@ -96,25 +96,22 @@ std::string cloud_sync_service(const fs::path& folder)
     absolute = absolute.lexically_normal();
 
     fs::path at = absolute.root_path();
-    std::string previous;
-    std::string before_previous;
     for (const auto& part : absolute.relative_path()) {
         const std::string name = part.string();
         if (name.empty()) {
             continue;  // the trailing separator of "dir/"
         }
-        at /= part;
-        if (util::iequals(previous, "CloudStorage") && util::iequals(before_previous, "Library")) {
+        if (util::iequals(at.filename().string(), "CloudStorage")
+            && util::iequals(at.parent_path().filename().string(), "Library")) {
             return file_provider_service(name);
         }
+        at /= part;
         if (const auto named = service_named(name); !named.empty()) {
             return std::string(named);
         }
         if (const auto marked = service_marked(at); !marked.empty()) {
             return std::string(marked);
         }
-        before_previous = std::move(previous);
-        previous = name;
     }
     return {};
 }

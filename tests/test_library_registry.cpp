@@ -12,7 +12,6 @@
 
 namespace fs = std::filesystem;
 
-using seventhslide::library::is_local_only;
 using seventhslide::library::LibraryRegistry;
 using seventhslide::library::database_file;
 using seventhslide::library::k_default_library_id;
@@ -44,9 +43,10 @@ TEST_CASE("Library layout has one spelling", "[library]")
     REQUIRE(media_root(root) == root / "media");
 }
 
-TEST_CASE("A staging name is one the sweep and sync both know", "[library]")
+TEST_CASE("A staging name is one the sweep knows, of a file still being written", "[library]")
 {
     using seventhslide::library::is_staging_name;
+    using seventhslide::library::is_unfinished;
     using seventhslide::library::staging_path;
     const fs::path dir{"/srv/worship/media/images"};
     const auto first = staging_path(dir);
@@ -54,7 +54,7 @@ TEST_CASE("A staging name is one the sweep and sync both know", "[library]")
     CHECK(first.parent_path() == dir);
     CHECK(first != second);
     CHECK(is_staging_name(first.filename().string()));
-    CHECK(is_local_only(fs::path("media/images") / first.filename()));
+    CHECK(is_unfinished(first.filename().string()));
     // Its parts alone, or a name with only one of them, are not one.
     CHECK_FALSE(is_staging_name(".import-.part"));
     CHECK_FALSE(is_staging_name(".import-abc"));
@@ -90,7 +90,7 @@ TEST_CASE("ensure_default creates the first library in its own folder", "[librar
     // Never the data folder itself: what else is in it must not show up as
     // this library's media.
     REQUIRE(registry.active()->root == tmp.path / "libraries" / "default");
-    REQUIRE(fs::exists(registry.registry_file()));
+    REQUIRE(fs::exists(tmp.path / "libraries.json"));
 
     LibraryRegistry reloaded(tmp.path);
     reloaded.load();
@@ -387,7 +387,7 @@ TEST_CASE("A failed registry write leaves libraries as they were", "[library]")
 
     // Every save fails: the registry's file is a folder with a file in it,
     // which no rename can replace.
-    const auto file = registry.registry_file();
+    const auto file = tmp.path / "libraries.json";
     fs::remove(file);
     write_file(file / "blocked", "x");
 
@@ -416,7 +416,7 @@ TEST_CASE("A library list held by another running copy is read and never written
 {
     TempDir tmp;
     REQUIRE(filled_registry(tmp.path).create("Second").ok());
-    const auto file = LibraryRegistry(tmp.path).registry_file();
+    const auto file = tmp.path / "libraries.json";
     auto bytes = read_file(file);
     const bool active_gone = GENERATE(false, true);
     if (active_gone) {
@@ -451,40 +451,6 @@ TEST_CASE("A library list held by another running copy is read and never written
     CHECK(read_file(file) == bytes);
 }
 
-TEST_CASE("is_local_only names what stays on this computer", "[library][sync]")
-{
-    // SQLite's working files.
-    CHECK(is_local_only("seventhslide.db-wal"));
-    CHECK(is_local_only("seventhslide.db-shm"));
-    CHECK(is_local_only("seventhslide.db-journal"));
-    // Thumbnails, at any depth under media/thumbs.
-    CHECK(is_local_only("media/thumbs/160/3f2a.jpg"));
-    CHECK(is_local_only("media/thumbs/freeform/3.stamp"));
-    // A file an import is still copying, and a write's temp file, anywhere.
-    CHECK(is_local_only("media/videos/.import-0123abcd.part"));
-    CHECK(is_local_only("media/theme_backgrounds/.import-89abcdef.part"));
-    CHECK(is_local_only("media/thumbs/160/a.jpg.4242-0.tmp"));
-    CHECK(is_local_only("seventhslide.db.tmp"));
-    // The sync folder, whose files the link trades on their own.
-    CHECK(is_local_only("sync"));
-    CHECK(is_local_only("sync/changes/0123456789abcdef/0000000001.json"));
-    CHECK(is_local_only("sync/snapshots/0123456789abcdef/0000000040.json"));
-
-    // The library itself.
-    CHECK_FALSE(is_local_only("seventhslide.db"));
-    CHECK_FALSE(is_local_only("media/images/3f2a.png"));
-    CHECK_FALSE(is_local_only("media/videos/Welcome Loop.mp4"));
-    CHECK_FALSE(is_local_only("media/theme_backgrounds/1a2b_bg_c3d4e5f6.png"));
-    // Near misses: the names only count where the app puts them.
-    CHECK_FALSE(is_local_only("media/images/thumbs"));
-    CHECK_FALSE(is_local_only("thumbs/160/a.jpg"));
-    CHECK_FALSE(is_local_only("media/sync/a.png"));
-    CHECK_FALSE(is_local_only("media/videos/.import-notes.txt"));
-    CHECK_FALSE(is_local_only("media/videos/.import-.part"));
-    CHECK_FALSE(is_local_only("other.db-wal"));
-    CHECK_FALSE(is_local_only(""));
-}
-
 TEST_CASE("A library's copy holds the media its links lead to, and leaves it as it was", "[library]")
 {
     TempDir tmp;
@@ -495,6 +461,8 @@ TEST_CASE("A library's copy holds the media its links lead to, and leaves it as 
     fs::create_directories(copy);
     write_file(disk / "images" / "a.png", "an image");
     write_file(disk / "images" / "b.png.part", "half of one");
+    write_file(disk / "images" / "c.png.1-0.tmp", "half of one");
+    write_file(disk / "images" / "thumbs" / "d.png", "no thumbnail");
     write_file(disk / "thumbs" / "160" / "a.jpg", "a thumbnail");
     write_file(tmp.path / "videos" / "a.png", "of the same name");
     write_file(tmp.path / "pictures" / "c.png", "a linked file");
@@ -518,6 +486,8 @@ TEST_CASE("A library's copy holds the media its links lead to, and leaves it as 
     CHECK(read_file(media / "images" / "c.png") == "a linked file");
     CHECK_FALSE(fs::is_symlink(media / "images" / "c.png"));
     CHECK_FALSE(fs::exists(media / "images" / "b.png.part"));
+    CHECK_FALSE(fs::exists(media / "images" / "c.png.1-0.tmp"));
+    CHECK(read_file(media / "images" / "thumbs" / "d.png") == "no thumbnail");
     CHECK_FALSE(fs::exists(media / "thumbs"));
     CHECK(fs::equivalent(disk / "images" / "a.png", tmp.path / "original"));
 

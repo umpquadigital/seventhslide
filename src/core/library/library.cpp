@@ -75,28 +75,9 @@ bool is_staging_name(std::string_view name) noexcept
            && name.ends_with(k_staging_suffix);
 }
 
-bool is_local_only(const fs::path& relative)
+bool is_unfinished(std::string_view name) noexcept
 {
-    const auto path = relative.lexically_normal();
-    const auto leaf = path.filename().string();
-    // Anywhere: a write's temp file, a file an import is still copying.
-    if (leaf.ends_with(".tmp") || is_staging_name(leaf)) {
-        return true;
-    }
-    auto part = path.begin();
-    if (part == path.end()) {
-        return false;
-    }
-    const auto first = part->string();
-    if (first == k_sync_dirname) {
-        return true;
-    }
-    if (++part == path.end()) {
-        // At the root, beside the database.
-        const std::string db(k_database_filename);
-        return first == db + "-wal" || first == db + "-shm" || first == db + "-journal";
-    }
-    return first == k_media_dirname && part->string() == k_thumbs_dirname;
+    return name.ends_with(".part") || name.ends_with(".tmp");
 }
 
 bool link_or_copy(const fs::path& from, const fs::path& to)
@@ -130,8 +111,9 @@ bool link_media(const fs::path& from, const fs::path& to)
          !ec && it != fs::end(it); it.increment(ec)) {
         // As it is named, not where a link leads: that is outside the library.
         const auto relative = it->path().lexically_relative(from);
-        // Thumbnails are made again; a file sync is still fetching is not whole.
-        if (is_local_only(relative) || it->path().extension() == ".part") {
+        const auto name = relative.filename().string();
+        // Thumbnails are made again.
+        if (is_unfinished(name) || (it.depth() == 0 && name == k_thumbs_dirname)) {
             if (it->is_directory(ec)) {
                 it.disable_recursion_pending();
             }
@@ -222,43 +204,30 @@ LibraryRegistry::LibraryRegistry(fs::path data_dir)
 {
 }
 
-fs::path LibraryRegistry::registry_file() const
-{
-    return file_.path();
-}
-
 void LibraryRegistry::load()
 {
     entries_.clear();
     active_id_.clear();
     load_error_.clear();
 
-    const auto file = registry_file();
     const auto refuse = [&](const std::string& why,
                             std::string_view advice = "put it right, or move it aside to start a "
                                                       "new list, then open SeventhSlide again") {
-        entries_.clear();
-        active_id_.clear();
-        load_error_ = "The library list " + file.string() + " " + why + ". It is left as it is: "
-                      + std::string(advice) + ".";
+        load_error_ = "The library list " + file_.path().string() + " " + why
+                      + ". It is left as it is: " + std::string(advice) + ".";
     };
 
     const auto got = file_.read();
-    // Not there is a first run; there but not readable is refused.
-    switch (got.state) {
-    case StoreFileRead::State::Missing:
+    if (got.state == StoreFileRead::State::Missing) {
         return;
-    case StoreFileRead::State::Unreadable:
+    }
+    if (got.state == StoreFileRead::State::Unreadable) {
         refuse("cannot be read");
         return;
-    case StoreFileRead::State::Damaged:
-        refuse("is damaged");
-        return;
-    case StoreFileRead::State::Read:
-        break;
     }
     const auto& doc = got.doc;
-    if (!doc.contains("version") || !doc.contains("libraries") || !doc.at("libraries").is_array()) {
+    if (got.state == StoreFileRead::State::Damaged || !doc.contains("version")
+        || !doc.contains("libraries") || !doc.at("libraries").is_array()) {
         refuse("is damaged");
         return;
     }
@@ -268,18 +237,20 @@ void LibraryRegistry::load()
         return;
     }
     // Every entry or none: one dropped would be lost at the next save.
+    std::vector<LibraryEntry> entries;
     for (const auto& raw : doc.at("libraries")) {
         auto entry = LibraryEntry::from_json(raw);
         if (!entry) {
             refuse("lists a library without its id or folder");
             return;
         }
-        if (find(entry->id) != nullptr) {
+        if (util::find_by(entries, entry->id, &LibraryEntry::id) != nullptr) {
             refuse("lists the library \"" + entry->id + "\" twice");
             return;
         }
-        entries_.push_back(std::move(*entry));
+        entries.push_back(std::move(*entry));
     }
+    entries_ = std::move(entries);
     active_id_ = json::str_or(doc, "active");
 }
 
@@ -448,7 +419,7 @@ LibraryResult LibraryRegistry::add_entry(LibraryEntry entry, std::string_view co
         }
         return not_saved();
     }
-    return LibraryResult::success(id);
+    return {.id = id};
 }
 
 LibraryResult LibraryRegistry::not_saved() const
@@ -495,12 +466,10 @@ LibraryResult LibraryRegistry::remove(std::string_view id)
     }
 
     // Files are deliberately left on disk - removing here only forgets the entry.
-    const auto position = it - entries_.begin();
-    auto backup = std::move(*it);
+    auto before = entries_;
     entries_.erase(it);
     if (!save()) {
-        // Back where it was: the list order is what the operator sees.
-        entries_.insert(entries_.begin() + position, std::move(backup));
+        entries_ = std::move(before);
         return not_saved();
     }
     return {};
