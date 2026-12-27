@@ -16,14 +16,10 @@ Rectangle {
     required property DockLayout layout
     /// This computer's sync; null when it is off.
     property SyncController sync: null
-    /// Libraries & Profiles, the Collaboration window, Settings, or its Sync
-    /// page, asked for.
-    signal librariesRequested()
+    /// Settings asked for, on its page ``page``.
+    signal settingsRequested(string page)
+    /// The Collaboration window asked for.
     signal collaborationRequested()
-    signal settingsRequested()
-    signal syncRequested()
-    signal fontsRequested()
-    signal updatesRequested()
     /// A press on the bar: the window ends a search being typed elsewhere.
     signal interacted()
 
@@ -41,20 +37,11 @@ Rectangle {
     /// (``SyncController.libraryStates``, ``arriving``), by name: each its
     /// ``title`` (name), ``note`` (its state in words), ``trouble``, and
     /// ``progress`` once how far it has come is known (``measured``).
-    readonly property var joins: {
-        if (!bar.sync)
-            return []
-        const states = bar.sync.libraryStates
-        const out = []
-        for (const id in states) {
-            const state = states[id]
-            if (state.arriving)
-                out.push({ id: id, title: state.name, running: true, note: state.text,
-                           trouble: !!state.trouble, progress: state.progress,
-                           measured: state.progress !== undefined })
-        }
-        return out.sort((a, b) => a.title.localeCompare(b.title))
-    }
+    readonly property var joins: Object.values(bar.sync?.libraryStates ?? {})
+        .filter(state => state.arriving)
+        .map(state => ({ title: state.name, running: true, note: state.text, trouble: !!state.trouble,
+                         progress: state.progress, measured: state.progress !== undefined }))
+        .sort((a, b) => a.title.localeCompare(b.title))
     readonly property bool joining: bar.joins.length > 0
     /// How many kinds of work are going on, for the button's words.
     readonly property int workKinds: [bar.importing, bar.exporting, bar.converting, bar.downloading,
@@ -65,26 +52,17 @@ Rectangle {
     /// between them. A library being joined counts not at all until how far
     /// it has come is known: as 0, the ring would fall back when one starts.
     readonly property real workProgress: {
-        if (!bar.working)
-            return 0
-        const i = bar.importing ? 1 : 0
-        const e = bar.exporting ? 1 : 0
-        const c = bar.converting ? bar.session.convert.jobs.length : 0
-        const d = bar.downloading ? bar.session.download.jobs.length : 0
-        const p = bar.presenting ? bar.session.powerPoint.jobs.length : 0
-        const b = bar.bringing ? 1 : 0
-        const joins = bar.joins.filter(join => join.measured)
-        const j = joins.reduce((sum, join) => sum + join.progress, 0)
-        const others = i + e + c + d + p + b
-        if (others + joins.length === 0)
-            return 0
-        if (others === 0)
-            return j / joins.length
-        return (bar.session.media.importProgress * i + bar.session.exporter.progress * e
-                + bar.session.convert.progress * c + bar.session.download.progress * d
-                + bar.session.powerPoint.progress * p
-                + bar.session.freeformImport.progress * b + j)
-               / (others + joins.length)
+        const parts = [
+            [bar.importing ? 1 : 0, bar.session.media.importProgress],
+            [bar.exporting ? 1 : 0, bar.session.exporter.progress],
+            [bar.session.convert.jobs.length, bar.session.convert.progress],
+            [bar.session.download.jobs.length, bar.session.download.progress],
+            [bar.session.powerPoint.jobs.length, bar.session.powerPoint.progress],
+            [bar.bringing ? 1 : 0, bar.session.freeformImport.progress],
+            ...bar.joins.filter(join => join.measured).map(join => [1, join.progress])
+        ]
+        const all = parts.reduce((sum, [count]) => sum + count, 0)
+        return all > 0 ? parts.reduce((sum, [count, progress]) => sum + count * progress, 0) / all : 0
     }
 
     /// Families text asks for that the library has no font for, shown in a
@@ -96,14 +74,12 @@ Rectangle {
     readonly property string profileName: bar.session.profiles.activeName
     /// The open library's sync state (``SyncController.libraryStates``);
     /// empty when it is not synced.
-    readonly property var syncState: bar.sync
-                                     ? (bar.sync.libraryStates[bar.session.libraries.activeId] || ({}))
-                                     : ({})
+    readonly property var syncState: bar.sync?.libraryStates[bar.session.libraries.activeId] ?? ({})
     /// Its sync is under way: sending, downloading, or any file going either
     /// way. The icon turns; it keeps on for a moment after (``syncHold``), so
     /// a short sync does not flicker.
     readonly property bool syncUnderWay: ["starting", "joining", "downloading", "sending", "refreshing"]
-                                         .indexOf(bar.syncState.state || "") >= 0
+                                         .includes(bar.syncState.state)
                                          || (bar.syncState.state === "uptodate" && !!bar.syncState.active)
     readonly property bool syncing: bar.syncUnderWay
                                     || (syncHold.running && bar.syncState.state === "uptodate")
@@ -172,7 +148,7 @@ Rectangle {
         BarButton {
             icon: "database"
             enabled: bar.session.ready
-            onClicked: bar.librariesRequested()
+            onClicked: bar.settingsRequested("library")
 
             Text {
                 visible: bar.libraryName.length > 0
@@ -208,7 +184,7 @@ Rectangle {
             objectName: "syncButton"
             visible: !!bar.syncState.state
             enabled: bar.session.ready
-            onClicked: bar.syncRequested()
+            onClicked: bar.settingsRequested("sync")
 
             Glyph {
                 objectName: "syncIcon"
@@ -278,7 +254,7 @@ Rectangle {
             ink: Style.textWarning
             visible: bar.missingFonts > 0
             enabled: bar.session.ready
-            onClicked: bar.fontsRequested()
+            onClicked: bar.settingsRequested("fonts")
         }
 
         // Imports, exports, conversions, downloads and libraries being joined: a
@@ -314,7 +290,7 @@ Rectangle {
                         const n = bar.joins.length
                         return n > 1 ? qsTr("Joining %n libraries", "", n) : qsTr("Joining a library")
                     }
-                    const n = bar.downloading ? bar.session.download.jobs.length : 0
+                    const n = bar.session.download.jobs.length
                     return n > 1 ? qsTr("Downloading %n link(s)", "", n) : qsTr("Downloading")
                 }
                 color: jobsButton.on ? Style.onInk : Style.textCaption
@@ -347,13 +323,13 @@ Rectangle {
         JobRow {
             visible: bar.importing
             modelData: ({ title: qsTr("Importing media"), running: true,
-                          progress: bar.importing ? bar.session.media.importProgress : 0 })
+                          progress: bar.session.media.importProgress })
             stoppable: false
         }
         JobRow {
             visible: bar.exporting
             modelData: ({ title: qsTr("Exporting"), running: true,
-                          progress: bar.exporting ? bar.session.exporter.progress : 0 })
+                          progress: bar.session.exporter.progress })
             stoppable: false
         }
         // A Freeform import can be stopped: it leaves nothing behind.
@@ -361,7 +337,7 @@ Rectangle {
             objectName: "freeformImportJob"
             visible: bar.bringing
             modelData: ({ id: 0, title: qsTr("Importing a Freeform file"), running: true,
-                          progress: bar.bringing ? bar.session.freeformImport.progress : 0 })
+                          progress: bar.session.freeformImport.progress })
             onStopRequested: bar.session.freeformImport.cancel()
         }
         MenuRule {
@@ -372,7 +348,7 @@ Rectangle {
             text: qsTr("Converting")
         }
         Repeater {
-            model: bar.converting ? bar.session.convert.jobs : []
+            model: bar.session.convert.jobs
             delegate: JobRow {
                 onStopRequested: id => bar.session.convert.cancelConversion(id)
             }
@@ -385,7 +361,7 @@ Rectangle {
             text: qsTr("Downloading")
         }
         Repeater {
-            model: bar.downloading ? bar.session.download.jobs : []
+            model: bar.session.download.jobs
             delegate: JobRow {
                 onStopRequested: id => bar.session.download.cancelDownload(id)
             }
@@ -398,7 +374,7 @@ Rectangle {
             text: qsTr("Importing from PowerPoint")
         }
         Repeater {
-            model: bar.presenting ? bar.session.powerPoint.jobs : []
+            model: bar.session.powerPoint.jobs
             delegate: JobRow {
                 onStopRequested: id => bar.session.powerPoint.cancelImport(id)
             }
@@ -415,10 +391,6 @@ Rectangle {
         Repeater {
             model: bar.joins
             delegate: JobRow {
-                id: joinRow
-                note: joinRow.modelData.note
-                noteWarning: joinRow.modelData.trouble
-                measured: joinRow.modelData.measured
                 stoppable: false
             }
         }
@@ -461,7 +433,7 @@ Rectangle {
             visible: bar.session.updates.available
                      && !bar.session.updates.installed
             enabled: bar.session.ready
-            onClicked: bar.updatesRequested()
+            onClicked: bar.settingsRequested("tools")
         }
         // A newer build of the app's own yt-dlp, found by a check. Like the
         // app's, it only waits here, for Settings' Update button.
@@ -472,13 +444,13 @@ Rectangle {
             dot: true
             visible: bar.session.tools.ytdlp.available
             enabled: bar.session.ready
-            onClicked: bar.updatesRequested()
+            onClicked: bar.settingsRequested("tools")
         }
         BarButton {
             icon: "settings"
             label: qsTr("Settings")
             enabled: bar.session.ready
-            onClicked: bar.settingsRequested()
+            onClicked: bar.settingsRequested("general")
         }
     }
 
@@ -634,11 +606,10 @@ Rectangle {
         required property var modelData
         property bool stoppable: true
         /// A line or more under the name: what is going on, or what is wrong
-        /// (``noteWarning``).
-        property string note: ""
-        property bool noteWarning: false
+        /// (the job's ``trouble``).
+        readonly property string note: job.modelData.note ?? ""
         /// How far it is is known: when not, no percentage and no bar.
-        property bool measured: true
+        readonly property bool measured: job.modelData.measured ?? true
         signal stopRequested(var id)
         readonly property bool running: !!job.modelData.running
         readonly property real value: job.modelData.progress || 0
@@ -684,7 +655,7 @@ Rectangle {
             anchors.topMargin: 2
             text: job.note
             textFormat: Text.PlainText
-            color: job.noteWarning ? Style.textWarning : Style.textCaption
+            color: job.modelData.trouble ? Style.textWarning : Style.textCaption
             font.pixelSize: Style.fontSmall
             wrapMode: Text.Wrap
             maximumLineCount: 3
