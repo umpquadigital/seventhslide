@@ -131,10 +131,8 @@ struct AudioEngine::Impl {
             && ma::now_ns() - last_device_pull_ns.load() <= stall_ns.load();
     }
 
-    /// The timer runs whenever the engine does. With no device it is the
-    /// clock; beside a device it is a watchdog that keeps time only while
-    /// the device's callback has stalled, so the outputs' sound never stops
-    /// with the headphones.
+    /// The timer runs whenever the engine does; beside a device it mixes only
+    /// while the device's callback has stalled.
     void start_timer()
     {
         timer_stop = false;

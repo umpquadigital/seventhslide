@@ -429,9 +429,6 @@ std::unique_ptr<Mixer::Plan> Mixer::make_plan_locked(std::vector<std::unique_ptr
 
 void Mixer::replan_locked(Swap swap) noexcept
 {
-    // Every source has a level for every output routed, so the plan can point
-    // at it. One an output comes to carry starts where its source's rest
-    // level is when the plan goes in.
     for (auto& placed : sources_) {
         for (const auto& output : routing_.outputs) {
             if (placed->on(output.id) == nullptr) {

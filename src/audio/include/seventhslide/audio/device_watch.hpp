@@ -6,8 +6,6 @@
 // window's thread may. When the devices change (one plugged in or out, the
 // sound server restarted) ``generation`` moves on and the watch says so, and
 // its owner tries again what was not playing.
-//
-// miniaudio lists the devices; its own header stays out of this one.
 
 #include "seventhslide/audio/audio_engine.hpp"
 #include "seventhslide/audio/device_sink.hpp"

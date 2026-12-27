@@ -2,8 +2,8 @@
 
 // What every user of FFmpeg shares: how much FFmpeg says, its words for an
 // error, and an owner for each of its objects. The audio module, the stream
-// module and the app use it. FFmpeg's own headers stay out of it, so it
-// declares the objects by name only.
+// module and the app use it. FFmpeg's own headers stay out of the public
+// headers, so this one declares the objects by name only.
 
 #include <memory>
 #include <string>

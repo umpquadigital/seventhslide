@@ -1,7 +1,7 @@
 #pragma once
 
 // Decoded sound in the engine's format (audio_format.hpp), for a file and for
-// a live stream alike. FFmpeg's own headers stay out of it.
+// a live stream alike.
 
 #include "seventhslide/audio/ffmpeg.hpp"
 
