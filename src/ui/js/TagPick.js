@@ -25,3 +25,14 @@ function toggled(picked, name, inUse) {
 function kept(picked, inUse) {
     return picked.filter(name => inUse.some(tag => same(tag.name, name)))
 }
+
+/// Every tag the themes carry, once, in the order they are met, with how many carry it:
+/// [{name, count}], as TagFilterMenu takes them.
+function tagCatalog(themes) {
+    const counts = new Map()
+    for (const theme of themes) {
+        for (const tag of theme.tags)
+            counts.set(tag, (counts.get(tag) || 0) + 1)
+    }
+    return Array.from(counts, ([name, count]) => ({ name: name, count: count }))
+}

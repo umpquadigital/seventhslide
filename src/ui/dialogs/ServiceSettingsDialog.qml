@@ -270,8 +270,7 @@ ModalWindow {
         picker: themePicker
         scope: "service"
         inheritChoices: [{ id: "", slotName: qsTr("Output Default"),
-                           caption: qsTr("Output Default"), label: "", previous: false,
-                           outputDefault: true }]
+                           caption: qsTr("Output Default"), outputDefault: true }]
     }
 
     ConfirmDialog {

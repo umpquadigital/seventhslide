@@ -38,8 +38,7 @@ Window {
         show: win.facade.libraryShow
         picker: picker
         scope: "service"
-        inheritChoices: [{ id: "", slotName: "Output Default", caption: "Output Default",
-                           label: "", previous: false }]
+        inheritChoices: [{ id: "", slotName: "Output Default", caption: "Output Default" }]
         onEdited: win.edits++
     }
     ThemeSlot {
@@ -195,7 +194,6 @@ TEST_CASE("Theme map editor offers a song's Previous and Above", "[ui][theme-map
         return QVariantMap{{QStringLiteral("id"), QString::fromLatin1(id)},
                            {QStringLiteral("slotName"), QString::fromLatin1(slot_name)},
                            {QStringLiteral("caption"), QString::fromLatin1(slot_name)},
-                           {QStringLiteral("label"), QString()},
                            {QStringLiteral("icon"), QString::fromLatin1(icon)},
                            {QStringLiteral("previous"), previous}};
     };
