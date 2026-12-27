@@ -11,25 +11,10 @@
 // said, so its destinations and sources are set against it from any
 // computer, whether or not it is reachable now.
 //
-// A machine's destinations are its own, set up once whatever it plays
-// (``destinationEditor``, MachineDestinations), in ``signage_destinations``;
-// which of a program's outputs drives each, in ``signage_routes``, and what
-// the machine shows for each live source a program names, in
-// ``signage_sources``, both picked as the program is sent there
-// (``sendPlan``, ``send``). None of it is ever in this
-// computer's own destinations (``DestinationsController``), which are the
-// operator's. On a library this computer only views, nothing changes.
-//
 // A machine removed from the list takes its row, its destinations and its
 // Sends with it: the first computer that edits the library to see the removal
 // deletes them, and the deletion syncs. Its routes and sources are the
 // programs', and stay.
-//
-// A program is sent as the edition this computer makes of it as it stands
-// here (EditionMaker), kept in the library as a Send
-// (``link::SyncNode::send``), which every computer of the library hands on.
-// A machine's newest Send is compared with what this computer would send it
-// (EditionComparer).
 
 #include "edition_comparer.hpp"
 #include "edition_maker.hpp"
