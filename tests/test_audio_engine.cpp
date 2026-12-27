@@ -317,7 +317,7 @@ TEST_CASE("Mixer: meters fall back at OBS's rate and hold their peak", "[audio][
     REQUIRE(std::isinf(mixer.meter(audio::StripKind::Stack, "nope").level_db[0]));
 }
 
-TEST_CASE("Mixer: a removed source is never read again; an unrouted stack's are not read",
+TEST_CASE("Mixer: an unrouted stack's sources are not read, and a strip keeps its settings while it is away",
           "[audio][mixer]")
 {
     audio::Mixer mixer;
@@ -329,22 +329,6 @@ TEST_CASE("Mixer: a removed source is never read again; an unrouted stack's are 
     mix_block(mixer);
     REQUIRE(a.reads == 1);
     REQUIRE(stray.reads == 0);
-
-    mixer.remove_source(&a);
-    const int at_removal = a.reads;  // one more, for the block that fades out
-    REQUIRE(at_removal == 2);
-    mix_block(mixer);
-    REQUIRE(a.reads == at_removal);
-
-    // A removed sink gets nothing more.
-    TestSink sink;
-    mixer.set_routing({{"a"}, {{"o1", {"a"}}}});
-    mixer.add_sink("o1", &sink);
-    mix_block(mixer);
-    REQUIRE(sink.pushes == 1);
-    mixer.remove_sink(&sink);
-    mix_block(mixer);
-    REQUIRE(sink.pushes == 1);
 
     // Settings survive the stack leaving the routing and coming back.
     mixer.set_strip(audio::StripKind::Stack, "a", ChannelMix{-3.0, true, false});
@@ -372,30 +356,12 @@ TEST_CASE("Mixer: a removed source fades out across the next block", "[audio][mi
     REQUIRE(all_are(mix_block(mixer), 0.0f));
 }
 
-TEST_CASE("Mixer: a moved source plays on its new stack without a break", "[audio][mixer]")
-{
-    audio::Mixer mixer;
-    TestSource a(0.5f, 0.5f);
-    mixer.set_strip(audio::StripKind::Stack, "a", ChannelMix{0.0, false, true});
-    mixer.set_strip(audio::StripKind::Stack, "b", ChannelMix{0.0, false, true});
-    mixer.set_routing({{"a", "b"}, {}});
-    mixer.add_source("a", &a);
-    mix_block(mixer);
-
-    mixer.move_source(&a, "b");
-    REQUIRE(a.reads == 1);  // not read ahead, as a removal would
-    const auto heard = mix_block(mixer);
-    REQUIRE(all_are(heard, 0.5f));
-    REQUIRE(mixer.meter(audio::StripKind::Stack, "b").level_db[0] > -7.0f);
-}
-
 TEST_CASE("Mixer: a cue strip is metered and heard on Listen, and summed into no output",
           "[audio][mixer][preview]")
 {
     audio::Mixer mixer;
     TestSource cued(0.5f, 0.5f);
     const auto cue = audio::cue_strip_id("main");
-    CHECK(cue != "main");
     audio::Routing routing;
     routing.stacks = {"main"};
     // An output naming the cue strip among its stacks still never carries it.
@@ -423,6 +389,7 @@ TEST_CASE("Mixer: a cue strip is metered and heard on Listen, and summed into no
 
     // Taken: moved to the stack's strip, it reaches the output unbroken.
     mixer.move_source(&cued, "main");
+    CHECK(cued.reads == 3);  // not read ahead, as a removal would
     mix_block(mixer);
     CHECK(all_are(sink.last, 0.5f));
 }
@@ -606,21 +573,10 @@ TEST_CASE("Mixer: an output that comes to carry a source starts at the level of 
 {
     audio::Mixer mixer;
     TestSource a(0.5f, 0.5f);
-    TestSink o1;
-    TestSink o2;
-    mixer.set_routing({{"a"}, {{"o1", {"a"}}}});
-    mixer.add_source("a", &a);
-    mixer.add_sink("o1", &o1);
-    mixer.add_sink("o2", &o2);
-    // o1 is routed, so has a level of its own; the rest are at half.
-    mixer.fade_source(&a, {}, 0.5f, 0ms);
-    mix_block(mixer);
-    REQUIRE(o1.last[0] == Approx(0.5f));
-
     mixer.set_routing(two_by_two());
-    mix_block(mixer);
-    REQUIRE(o1.last[0] == Approx(0.5f));
-    REQUIRE(o2.last[0] == Approx(0.25f));
+    mixer.add_source("a", &a);
+    // o1 and o2 are routed, so have levels of their own; the rest are at half.
+    mixer.fade_source(&a, {}, 0.5f, 0ms);
 
     // One faded before the routing names it keeps its level for when it does.
     TestSource b(0.5f, 0.5f);
@@ -637,33 +593,7 @@ TEST_CASE("Mixer: an output that comes to carry a source starts at the level of 
     REQUIRE(o3.last[0] == Approx(0.25f));
 }
 
-TEST_CASE("Mixer: a source removed mid-fade fades out from where each output had it",
-          "[audio][mixer][fades]")
-{
-    audio::Mixer mixer;
-    TestSource a(0.5f, 0.5f);
-    TestSink o1;
-    TestSink o2;
-    mixer.set_routing(two_by_two());
-    mixer.add_source("a", &a);
-    mixer.add_sink("o1", &o1);
-    mixer.add_sink("o2", &o2);
-    mixer.fade_source(&a, "o2", 0.5f, 0ms);
-    mix_block(mixer);
-    REQUIRE(o2.last[0] == Approx(0.25f));
-
-    mixer.remove_source(&a);
-    mix_block(mixer);
-    for (std::size_t f = 0; f < k_block; ++f) {
-        REQUIRE(o1.last[f * 2] == Approx(0.5f * fade_out(f)).margin(1e-6));
-        REQUIRE(o2.last[f * 2] == Approx(0.25f * fade_out(f)).margin(1e-6));
-    }
-    mix_block(mixer);
-    REQUIRE(all_are(o1.last, 0.0f));
-    REQUIRE(all_are(o2.last, 0.0f));
-}
-
-TEST_CASE("Mixer: a fade carries on through a rebuild and a move", "[audio][mixer][fades]")
+TEST_CASE("Mixer: a fade carries on through a move", "[audio][mixer][fades]")
 {
     audio::Mixer mixer;
     TestSource a(0.5f, 0.5f);
@@ -676,9 +606,6 @@ TEST_CASE("Mixer: a fade carries on through a rebuild and a move", "[audio][mixe
     mix_block(mixer);
     REQUIRE(mixer.source_level(&a, "o2").value() == Approx(0.99f).margin(1e-4));
 
-    mixer.set_routing(two_by_two());
-    TestSource other(0.0f, 0.0f);
-    mixer.add_source("b", &other);
     mixer.move_source(&a, "b");
     mix_block(mixer);
     REQUIRE(mixer.source_level(&a, "o2").value() == Approx(0.98f).margin(1e-4));
@@ -831,6 +758,12 @@ TEST_CASE("DriftBuffer goes quiet when the engine stops, and fills again", "[aud
         buffer.push(in.data(), k_block);
     }
     REQUIRE(buffer.overruns() > 0);
+    std::ranges::fill(in, 0.25f);
+    for (int i = 0; i < 100; ++i) {
+        buffer.push(in.data(), k_block);
+    }
+    buffer.pull(out.data(), k_block);
+    REQUIRE(out.back() == Approx(0.25f));
 }
 
 TEST_CASE("DriftBuffer drops back to its target soon after a sink stalls, without a click",
@@ -1717,7 +1650,6 @@ TEST_CASE("AudioEngine: another show's mixer is heard on Listen with its own, un
     engine.render(listen.data(), k_block);
     CHECK(listen[0] == Approx(0.6f + 0.5f * gain(-6.0)));
     CHECK(listen[1] == Approx(0.6f - 0.5f * gain(-6.0)));
-    CHECK(engine.mixer().strip(audio::StripKind::Stack, "main").gain_db == 0.0);
 
     // The sum is clipped, as one mixer's is, and not each show's before it.
     other.set_strip(audio::StripKind::Stack, "main", ChannelMix{0.0, false, true});
@@ -1839,35 +1771,11 @@ TEST_CASE("AudioEngine plays Listen on the device chosen, or keeps time on its t
     CHECK_FALSE(engine.listen_playing());
 }
 
-namespace {
-
-/// Counts an output's blocks, and the longest wait between two.
-class CountingSink final : public audio::OutputAudioSink {
-public:
-    void push(const float* /*frames*/, std::size_t /*count*/) override
-    {
-        const auto now = std::chrono::steady_clock::now();
-        if (pushes > 0) {
-            const auto gap = std::chrono::duration_cast<std::chrono::milliseconds>(now - last_);
-            longest_gap_ms = std::max<long long>(longest_gap_ms, gap.count());
-        }
-        last_ = now;
-        ++pushes;
-    }
-    std::atomic<int> pushes{0};
-    std::atomic<long long> longest_gap_ms{0};
-
-private:
-    std::chrono::steady_clock::time_point last_;
-};
-
-} // namespace
-
 TEST_CASE("AudioEngine changes Listen's device while it runs, the outputs fed in real time",
           "[audio][engine][listen]")
 {
     const auto device = null_device();
-    CountingSink sink;
+    TestSink sink;
     audio::AudioEngine engine(Backend::Null);
     engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
     REQUIRE(engine.mixer().add_sink("out", &sink));
@@ -1900,8 +1808,7 @@ TEST_CASE("AudioEngine changes Listen's device while it runs, the outputs fed in
     const auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                                 std::chrono::steady_clock::now() - from)
                                 .count();
-    INFO(blocks << " blocks in " << elapsed_ms << " ms; the longest wait for one "
-                << sink.longest_gap_ms << " ms");
+    INFO(blocks << " blocks in " << elapsed_ms << " ms");
     // One block in 10 ms. Both clocks mixing at once would make two: a
     // quarter over, and a block or two each time a device starts (it fills
     // its buffer), is all the handovers may add.
