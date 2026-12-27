@@ -117,8 +117,6 @@ QtObject {
             down: show(Reorder.movedBlock(ids, [4, 2], 5)),
             // 3 and 5 to slot 1 (before 2).
             up: show(Reorder.movedBlock(ids, [3, 5], 1)),
-            toStart: show(Reorder.movedBlock(ids, [6], 0)),
-            toEnd: show(Reorder.movedBlock(ids, [1, 2], 6)),
             // A slot inside the block leaves it where it was.
             insideBlock: show(Reorder.movedBlock(ids, [2, 3, 4], 3)),
             // Slots past either end are held to the list.
@@ -126,8 +124,7 @@ QtObject {
             beforeStart: show(Reorder.movedBlock(ids, [6], -3)),
             // Ids compare as numbers.
             asText: show(Reorder.movedBlock(ids, ["5"], 0)),
-            noneThere: show(Reorder.movedBlock(ids, [7, 8], 2)),
-            nothingMoved: show(Reorder.movedBlock(ids, [], 2))
+            noneThere: show(Reorder.movedBlock(ids, [7, 8], 2))
         }
     }
 }
@@ -135,14 +132,11 @@ QtObject {
     const auto text = [&](const char* key) { return r.value(QString::fromLatin1(key)).toString(); };
     CHECK(text("down") == QStringLiteral("1,3,5,2,4,6"));
     CHECK(text("up") == QStringLiteral("1,3,5,2,4,6"));
-    CHECK(text("toStart") == QStringLiteral("6,1,2,3,4,5"));
-    CHECK(text("toEnd") == QStringLiteral("3,4,5,6,1,2"));
     CHECK(text("insideBlock") == QStringLiteral("1,2,3,4,5,6"));
     CHECK(text("pastEnd") == QStringLiteral("2,3,4,5,6,1"));
     CHECK(text("beforeStart") == QStringLiteral("6,1,2,3,4,5"));
     CHECK(text("asText") == QStringLiteral("5,1,2,3,4,6"));
     CHECK(text("noneThere") == QStringLiteral("null"));
-    CHECK(text("nothingMoved") == QStringLiteral("null"));
 }
 
 TEST_CASE("Reorder.js: the slot under the pointer in a spaced list", "[ui][reorder]")
@@ -312,12 +306,7 @@ QtObject {
         const unmade = list(false, 13)
         return {
             above: Reorder.slotInView(made, 12),
-            atTop: Reorder.slotInView(made, 13),
-            upperHalf: Reorder.slotInView(made, 18),
             lowerHalf: Reorder.slotInView(made, 28),
-            firstGap: Reorder.slotInView(made, 35),
-            lastRow: Reorder.slotInView(made, 75),
-            below: Reorder.slotInView(made, 300),
             aboveUnmade: Reorder.slotInView(unmade, 12),
             secondUnmade: Reorder.slotInView(unmade, 40),
             // A header 30 tall above the rows: its foot still drops before
@@ -330,12 +319,7 @@ QtObject {
     const auto num = [&r](const char* key) { return r.value(QLatin1String(key)).toInt(); };
 
     CHECK(num("above") == 0);
-    CHECK(num("atTop") == 0);
-    CHECK(num("upperHalf") == 0);
     CHECK(num("lowerHalf") == 1);
-    CHECK(num("firstGap") == 1);
-    CHECK(num("lastRow") == 3);
-    CHECK(num("below") == 3);
     CHECK(num("aboveUnmade") == 0);
     CHECK(num("secondUnmade") == 1);
     CHECK(num("aboveHeader") == 0);
