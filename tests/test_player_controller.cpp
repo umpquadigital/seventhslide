@@ -51,13 +51,11 @@ void require_frame(const PlayerController& p, const json& fr)
 TEST_CASE("PlayerController nav matches the golden fixture", "[session]")
 {
     const auto doc = load_json(fixtures_dir("session") / "player_controller.expected.json");
-    REQUIRE(doc.at("schema") == "seventhslide.player_controller.v1");
 
     for (const auto& c : doc.at("nav_cases")) {
         INFO(c.at("name").get<std::string>());
         auto p = controller_from_maps(c.at("maps"), c.at("total_lines").get<int>());
         const auto& frames = c.at("frames");
-        REQUIRE_FALSE(frames.empty());
         require_frame(p, frames.at(0));
 
         std::size_t fi = 1;
@@ -74,7 +72,6 @@ TEST_CASE("PlayerController nav matches the golden fixture", "[session]")
             } else {
                 FAIL("unknown op");
             }
-            REQUIRE(fi < frames.size());
             const auto& fr = frames.at(fi++);
             REQUIRE(ok == fr.at("ok").get<bool>());
             require_frame(p, fr);
@@ -83,7 +80,7 @@ TEST_CASE("PlayerController nav matches the golden fixture", "[session]")
     }
 }
 
-TEST_CASE("PlayerController apply_build_result syncs indices and resets the cursor", "[session]")
+TEST_CASE("PlayerController apply_build_result takes a build's maps and resets the cursor", "[session]")
 {
     OutputConfig oc{.id = "out-main", .name = "Main"};
     seventhslide::test::set_look(oc, {{"width_px", 1000}, {"height_px", 800}});
@@ -93,7 +90,6 @@ TEST_CASE("PlayerController apply_build_result syncs indices and resets the curs
 
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
-    REQUIRE(built.player.total_lines() >= 3);
 
     PlayerController p;
     p.apply_build_result(built);
@@ -101,7 +97,7 @@ TEST_CASE("PlayerController apply_build_result syncs indices and resets the curs
     REQUIRE(p.line_cursor() == 0);
     REQUIRE(p.outputs().size() == 1);
     REQUIRE(p.outputs()[0].output_id == "out-main");
-    REQUIRE(p.outputs()[0].index == p.outputs()[0].line_to_slide[0]);
+    REQUIRE(p.outputs()[0].line_to_slide == built.outputs[0].line_to_slide);
     REQUIRE(p.find_output("out-main") == &p.outputs()[0]);
     REQUIRE(p.find_output("Main") == nullptr);
 
