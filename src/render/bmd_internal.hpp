@@ -10,6 +10,7 @@
 #include "DeckLinkAPI.h"
 
 #include <QString>
+#include <QtEndian>
 
 #include <algorithm>
 #include <cstdint>
@@ -158,12 +159,8 @@ using SdkString = const char*;
 /// A display mode's four-character code as a stable, persistable key ("Hi59").
 [[nodiscard]] inline QString fourcc_key(std::uint32_t code)
 {
-    const char chars[4] = {
-        static_cast<char>((code >> 24) & 0xff),
-        static_cast<char>((code >> 16) & 0xff),
-        static_cast<char>((code >> 8) & 0xff),
-        static_cast<char>(code & 0xff),
-    };
+    char chars[4];
+    qToBigEndian(code, chars);
     return QString::fromLatin1(chars, 4);
 }
 
@@ -171,13 +168,7 @@ using SdkString = const char*;
 [[nodiscard]] inline std::uint32_t fourcc_from_key(const QString& key)
 {
     const QByteArray raw = key.toLatin1();
-    if (raw.size() != 4) {
-        return 0;
-    }
-    return (std::uint32_t(std::uint8_t(raw[0])) << 24)
-           | (std::uint32_t(std::uint8_t(raw[1])) << 16)
-           | (std::uint32_t(std::uint8_t(raw[2])) << 8)
-           | std::uint32_t(std::uint8_t(raw[3]));
+    return raw.size() == 4 ? qFromBigEndian<std::uint32_t>(raw.constData()) : 0;
 }
 
 /// An input in ``input`` can be keyed over by an output in ``output``: the
