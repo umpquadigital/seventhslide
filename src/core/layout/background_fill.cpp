@@ -25,11 +25,8 @@ std::string_view to_string(BackgroundType type) noexcept
     return util::name_of(k_background_types, type);
 }
 
-std::optional<BackgroundFill> background_fill_from_style(const nlohmann::json& style)
+BackgroundFill background_fill_from_style(const nlohmann::json& style)
 {
-    if (!style.is_object()) {
-        return std::nullopt;
-    }
     using seventhslide::json::str_or;
     BackgroundFill fill;
     // A style that does not name a type lets the stack underneath show through.
