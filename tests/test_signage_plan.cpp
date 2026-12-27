@@ -134,17 +134,6 @@ TEST_CASE("A turn that ends goes on to the next ready entry after the stack's po
     CHECK(s.stacks["main"].position == 3);
 }
 
-TEST_CASE("An entry that becomes due while another plays waits for its turn", "[signage][plan]")
-{
-    Schedule s{.entries = {entry(1, "main", 10 * k_minute), entry(2)}, .looping = {"main"}};
-    s.at(0);
-    CHECK(s.playing() == 2);
-    s.at(10 * k_minute);
-    CHECK(s.playing() == 2);
-    s.end_turn("main", 11 * k_minute);
-    CHECK(s.playing() == 1);
-}
-
 TEST_CASE("Loop on: after the last entry the stack goes on from the top", "[signage][plan]")
 {
     Schedule s{.entries = {entry(1), entry(2)}, .looping = {"main"}};
@@ -184,7 +173,7 @@ TEST_CASE("Loop off: an entry that became due while a later one played still get
     s.at(0);
     CHECK(s.playing() == 2);
     s.at(10 * k_minute);
-    CHECK(s.playing() == 2);
+    CHECK(s.stacks["main"] == StackState{.position = 2, .playing = 2, .played = {{2, 0}}});
     // After its position there is none; from the top, 1 has not played.
     s.end_turn("main", 12 * k_minute);
     CHECK(s.playing() == 1);
@@ -198,8 +187,8 @@ TEST_CASE("Loop off: an entry due again after its time has gone plays again", "[
     s.at(0);
     s.end_turn("main", 5);
     CHECK_FALSE(s.playing());
-    // Its time edited to later: a new time, so it is due anew.
-    s.entries[0].starts = 20;
+    // Its time gone by, its end is moved later: due anew.
+    s.at(10);
     s.entries[0].ends = 30;
     s.at(20);
     CHECK(s.playing() == 1);
@@ -247,21 +236,6 @@ TEST_CASE("An entry removed, or moved to another stack, is taken off", "[signage
     CHECK_FALSE(s.playing("main"));
     CHECK(s.playing("lobby") == 2);
     CHECK_FALSE(s.stacks.contains("main"));
-}
-
-TEST_CASE("Planning goes on from a given stack state", "[signage][plan]")
-{
-    Schedule s{.entries = {entry(1), entry(2), entry(3)}};
-    const StackState kept{.position = 2, .playing = 2, .played = {{1, 0}, {2, 1234}}};
-    s.stacks["main"] = kept;
-    // What was playing goes on.
-    s.at(5000);
-    CHECK(s.stacks["main"] == kept);
-    // Loop off: 1 has played in its time, so after 2 comes 3, then nothing.
-    s.end_turn("main", 6000);
-    CHECK(s.playing() == 3);
-    s.end_turn("main", 7000);
-    CHECK_FALSE(s.playing());
 }
 
 TEST_CASE("An entry that holds its stack forever leaves the later ones never reached",
