@@ -446,7 +446,6 @@ TEST_CASE("A theme's stage draws only chrome over its draft", "[ui][design][pain
                     continue;
                 }
                 ++boxes;
-                CHECK_FALSE(item->property("showContent").toBool());
                 CHECK(item->property("contentHtml").toString().isEmpty());
             }
             CHECK(boxes > 0);

@@ -18,13 +18,12 @@ Item {
     property bool selected: false
     property bool editing: false
     property bool resizable: false
-    property bool showContent: false
     property string contentHtml: ""
     /// Over a selected stand-in (a theme's media area, a picture not chosen
     /// yet): what kind of box it is, as chrome.
     property color selectedTint: "transparent"
 
-    visible: selected || showContent || editing
+    visible: selected || editing || contentHtml.length > 0
 
     Rectangle {
         anchors.fill: parent
@@ -49,7 +48,7 @@ Item {
         anchors.fill: parent
         z: 1
         clip: true
-        visible: root.showContent && !root.editing && root.contentHtml.length > 0
+        visible: !root.editing && root.contentHtml.length > 0
         // Only what stands in for the object's pixels fades. The selection and
         // its handles stay opaque: a faint object is as easy to grab.
         opacity: root.obj.opacity
