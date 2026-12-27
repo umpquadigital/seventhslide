@@ -59,11 +59,6 @@ inline bool add_video(app::RundownController& rundown, const QString& filename, 
     return add_one(rundown, "video", "filenames", filename, at);
 }
 
-inline bool add_video_folder(app::RundownController& rundown, qint64 folder_id, int at = -1)
-{
-    return add_one(rundown, "video_folder", "folderIds", folder_id, at);
-}
-
 inline bool add_audio(app::RundownController& rundown, const QString& filename, int at = -1)
 {
     return add_one(rundown, "audio", "filenames", filename, at);
@@ -79,11 +74,6 @@ inline bool add_freeform(app::RundownController& rundown, qint64 freeform_id, in
     return rundown.addPayload({{QStringLiteral("kind"), QStringLiteral("freeform")},
                                {QStringLiteral("freeformId"), freeform_id}},
                               at);
-}
-
-inline bool add_freeform_folder(app::RundownController& rundown, qint64 folder_id, int at = -1)
-{
-    return add_one(rundown, "freeform_folder", "folderIds", folder_id, at);
 }
 
 inline bool add_web_page(app::RundownController& rundown, qint64 page_id, int at = -1)

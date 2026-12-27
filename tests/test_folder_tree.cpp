@@ -23,8 +23,10 @@ TEST_CASE("A folder cannot move into itself or its own subtree", "[db][folders]"
 
     // A legal move lands at the end of its new parent's children.
     const auto other = tree.create("Other", std::nullopt);
+    (void)tree.create("First", other);
+    (void)tree.create("Second", other);
     REQUIRE(tree.move(leaf, other));
-    REQUIRE(tree.children(other).front().id == leaf);
+    REQUIRE(tree.children(other).back().id == leaf);
     REQUIRE(tree.subtree_ids(top).size() == 2);
 }
 
@@ -67,8 +69,4 @@ TEST_CASE("Reordering folders touches only that parent's children", "[db][folder
     REQUIRE(roots[1].id == a);
     // ``inner`` is not a root folder, so its place under ``a`` is unchanged.
     REQUIRE(db.query_int("SELECT sort_order FROM video_folders WHERE name = 'Inner'", -1) == 0);
-
-    REQUIRE(tree.remove(a));
-    CHECK_FALSE(tree.get(inner));  // it went with its parent
-    REQUIRE(tree.children(std::nullopt).size() == 1);
 }

@@ -4,16 +4,16 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "facade_helpers.hpp"
+#include "session_facade_fixture.hpp"
 #include "refusals.hpp"
 #include "folder_library.hpp"
 #include "media_library.hpp"
-#include "row_signals.hpp"
 
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/model/library.hpp>
 #include <seventhslide/model/web_page.hpp>
 
+#include <QSignalSpy>
 #include <QString>
 #include <QStringList>
 #include <QVariant>
@@ -23,12 +23,9 @@
 #include <vector>
 
 using seventhslide::app::FolderLibrary;
-using seventhslide::app::MediaBrowserModel;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
-using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
-using seventhslide::test::MemoryFacade;
-using seventhslide::test::cell;
+using seventhslide::test::facade::rows_of;
 namespace refusal = seventhslide::app::refusal;
 
 namespace {
@@ -71,20 +68,6 @@ std::vector<Tab> tabs(SessionFacade& facade)
     };
 }
 
-/// What the browser lists, as ``folder:Name`` or ``file:Name``, in order.
-QStringList listed(FolderLibrary& library)
-{
-    QStringList out;
-    const MediaBrowserModel& model = *library.browser();
-    for (int row = 0; row < model.rowCount(); ++row) {
-        const auto kind = cell(model, row, MediaBrowserModel::KindRole).toString();
-        if (kind != QStringLiteral("parent")) {
-            out << kind + QLatin1Char(':') + cell(model, row, MediaBrowserModel::NameRole).toString();
-        }
-    }
-    return out;
-}
-
 }  // namespace
 
 TEST_CASE("Every library tab files its rows in folders by the same calls", "[app][folders]")
@@ -112,32 +95,37 @@ TEST_CASE("Every library tab files its rows in folders by the same calls", "[app
         lib.setFolder(hymns);
         CHECK(lib.folderId() == hymns);
         CHECK(lib.folderParentId() == -1);
-        CHECK(listed(lib) == QStringList{"file:Bravo", "file:Alpha"});
+        CHECK(rows_of(lib.browser()) == QStringList{"parent:..", "file:Bravo", "file:Alpha"});
 
         // In the order asked, by the browser's own ids.
         auto ids = lib.browser()->entryIds(QStringLiteral("file"));
         REQUIRE(ids.size() == 2);
         CHECK(lib.reorderItems(hymns, {ids[1], ids[0]}));
-        CHECK(listed(lib) == QStringList{"file:Alpha", "file:Bravo"});
+        CHECK(rows_of(lib.browser()) == QStringList{"parent:..", "file:Alpha", "file:Bravo"});
 
         // A search filters what the folder shows, and clears.
         lib.setSearch(QStringLiteral("brav"));
-        CHECK(listed(lib) == QStringList{"file:Bravo"});
+        CHECK(rows_of(lib.browser()) == QStringList{"file:Bravo"});
+        lib.folderUp();
+        CHECK(lib.folderId() == -1);
+        CHECK(rows_of(lib.browser()).isEmpty());
+        lib.setSearch(QStringLiteral("seas"));
+        CHECK(rows_of(lib.browser()) == QStringList{"folder:Seasonal"});
         lib.setSearch({});
 
         // Folders move and reorder; the one shown going takes the browser up.
-        lib.folderUp();
-        CHECK(lib.folderId() == -1);
         CHECK(lib.reorderFolders(-1, {spare, hymns}));
-        CHECK(listed(lib).mid(0, 2) == QStringList{"folder:Seasonal", "folder:Hymns"});
+        CHECK(rows_of(lib.browser()).mid(0, 2) == QStringList{"folder:Seasonal", "folder:Hymns"});
         CHECK(lib.moveFolder(spare, hymns));
         CHECK_FALSE(lib.moveFolder(hymns, spare));  // not into itself
         CHECK(lib.moveFolder(spare, -1));
         CHECK(lib.browser()->entryIds(QStringLiteral("folder")).size() == 2);
         CHECK(lib.moveFolder(spare, hymns));
         lib.setFolder(spare);
+        const QSignalSpy told(&lib, &FolderLibrary::changed);
         CHECK(lib.deleteItems({}, {hymns}).isEmpty());
         CHECK(lib.folderId() == -1);
+        CHECK_FALSE(told.isEmpty());
         CHECK(lib.browser()->entryIds(QStringLiteral("folder")).isEmpty());
         CHECK(lib.moveItems({}, spare) == refusal::folder_gone());  // went with it
         CHECK(lib.deleteItems({}, {-1}) == refusal::folder_gone());

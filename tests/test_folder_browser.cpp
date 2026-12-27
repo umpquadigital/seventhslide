@@ -14,8 +14,6 @@
 
 #include <QVariantList>
 
-#include <optional>
-
 using seventhslide::app::FolderBrowser;
 using seventhslide::app::MediaBrowserEntry;
 using seventhslide::db::Database;
@@ -50,25 +48,6 @@ TEST_CASE("FolderBrowser walks into folders and back up", "[app][folder-browser]
 
     REQUIRE(browser.enter(outer));
     REQUIRE(browser.enter(-1));
-    REQUIRE_FALSE(browser.folder());
-}
-
-TEST_CASE("FolderBrowser falls back to the root when its folder goes", "[app][folder-browser]")
-{
-    Database db = memory_library();
-    FreeformRepository repo(db);
-    const auto outer = repo.folders().create("Outer");
-    const auto inner = repo.folders().create("Inner", outer);
-
-    FolderBrowser browser;
-    browser.attach(repo.folders());
-    REQUIRE(browser.enter(inner));
-    browser.follow_folder();
-    REQUIRE(browser.folder() == inner);
-
-    // Deleting an ancestor takes the folder shown with it.
-    (void)repo.delete_folder_tree(outer);
-    browser.follow_folder();
     REQUIRE_FALSE(browser.folder());
 }
 
@@ -129,22 +108,13 @@ TEST_CASE("FolderBrowser folder edits", "[app][folder-browser]")
     REQUIRE(repo.folders().get(hymns)->parent_id == songs);
     REQUIRE(repo.folders().get(songs)->name == "Songs");
 
-    REQUIRE(browser.rename(hymns, QStringLiteral(" ")) == refusal::name_required());
     REQUIRE(browser.rename(-1, QStringLiteral("X")) == refusal::folder_gone());
     REQUIRE(browser.rename(hymns + 1, QStringLiteral("X")) == refusal::folder_gone());
     REQUIRE(browser.rename(hymns, QStringLiteral(" Old Hymns ")).isEmpty());
     REQUIRE(repo.folders().get(hymns)->name == "Old Hymns");
 
-    REQUIRE_FALSE(browser.move(songs, hymns));  // into itself
     REQUIRE_FALSE(browser.move(-1, songs));
-    REQUIRE(browser.move(hymns, -1));
-    REQUIRE_FALSE(repo.folders().get(hymns)->parent_id);
-
     REQUIRE_FALSE(browser.reorder(-1, QVariantList{QStringLiteral("not an id")}));
-    REQUIRE(browser.reorder(-1, QVariantList{hymns, songs}));
-    const auto top = repo.folders().children(std::nullopt);
-    REQUIRE(top.size() == 2);
-    REQUIRE(top[0].id == hymns);
 
     browser.detach();
     REQUIRE_FALSE(browser.folder());

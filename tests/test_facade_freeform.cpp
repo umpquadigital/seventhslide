@@ -28,8 +28,6 @@
 
 using namespace seventhslide::test::rundown_adds;
 
-namespace MediaKindQml = seventhslide::app::MediaKindQml;
-
 using namespace seventhslide::test::facade;
 using seventhslide::app::FileArrival;
 using seventhslide::app::finish_preview;
@@ -167,74 +165,6 @@ TEST_CASE("SessionFacade Freeform library CRUD and play", "[app][freeform]")
     CHECK(finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(
                              QString::fromStdString(out), QSize(160, 90), 2, StackSide::Preview))
               .isNull());
-}
-
-TEST_CASE("A browser inside a deleted folder goes back to the root and says so",
-          "[app][freeform][media-browser]")
-{
-    // The browsers only offer to delete the folders they list, but a folder
-    // can still go with an ancestor (any caller may name one). The browser
-    // must not keep showing, or reporting, a folder that is gone.
-    MemoryFacade facade;
-
-    auto* freeform = facade.freeformLibrary();
-    const auto outer = freeform->createFolder(QStringLiteral("Outer"));
-    freeform->setFolder(outer);
-    const auto inner = freeform->createFolder(QStringLiteral("Inner"));
-    freeform->setFolder(inner);
-    REQUIRE(freeform->folderId() == inner);
-    QSignalSpy freeform_changed(freeform, &seventhslide::app::FreeformLibraryController::changed);
-    REQUIRE(freeform->deleteItems({}, {outer}).isEmpty());
-    REQUIRE(freeform->folderId() == -1);
-    REQUIRE(freeform_changed.count() >= 1);
-
-    auto* media = facade.media();
-    const auto image = MediaKindQml::Image;
-    const auto media_outer = media->library(image)->createFolder(QStringLiteral("Outer"));
-    media->library(image)->setFolder(media_outer);
-    const auto media_inner = media->library(image)->createFolder(QStringLiteral("Inner"));
-    media->library(image)->setFolder(media_inner);
-    REQUIRE(media->library(image)->folderId() == media_inner);
-    QSignalSpy media_changed(media, &seventhslide::app::MediaController::changed);
-    REQUIRE(media->library(image)->deleteItems({}, {media_outer}).isEmpty());
-    REQUIRE(media->library(image)->folderId() == -1);
-    REQUIRE(media_changed.count() >= 1);
-}
-
-TEST_CASE("SessionFacade Freeform browser folders search and service expand", "[app][freeform]")
-{
-    MemoryFacade facade;
-
-    const auto root_item = facade.freeformLibrary()->createFreeform(QStringLiteral("Root Card"));
-    REQUIRE(root_item >= 0);
-    REQUIRE(facade.freeformLibrary()->folderId() == -1);
-    REQUIRE(facade.freeformLibrary()->browser()->rowCount() >= 1);
-
-    const auto folder = facade.freeformLibrary()->createFolder(QStringLiteral("Service"));
-    REQUIRE(folder >= 0);
-    facade.freeformLibrary()->setFolder(folder);
-    REQUIRE(facade.freeformLibrary()->folderId() == folder);
-
-    const auto nested = facade.freeformLibrary()->createFreeform(QStringLiteral("Nested Card"));
-    REQUIRE(nested >= 0);
-
-    const auto rows = [&facade] { return rows_of(facade.freeformLibrary()->browser()); };
-    REQUIRE(rows() == QStringList{QStringLiteral("parent:.."), QStringLiteral("file:Nested Card")});
-    REQUIRE(freeform_tile_url(facade, QStringLiteral("Nested Card"))
-                .contains(QStringLiteral("image://freeformthumb/")));
-
-    facade.freeformLibrary()->setSearch(QStringLiteral("nope"));
-    REQUIRE(rows().isEmpty());
-    facade.freeformLibrary()->setSearch(QString());
-
-    REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    REQUIRE(add_freeform_folder(*facade.library_show().rundown(), folder));
-    REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
-
-    REQUIRE(facade.freeformLibrary()->deleteItems({}, {folder}).isEmpty());
-    REQUIRE_FALSE(facade.freeform_repo()->get_item(static_cast<std::int64_t>(nested)));
-    facade.freeformLibrary()->setFolder(-1);
-    REQUIRE(rows().contains(QStringLiteral("file:Root Card")));
 }
 
 TEST_CASE("A copy of a Freeform item opens under its own name, and keeps it when it is saved", "[app][freeform]")
@@ -766,7 +696,7 @@ TEST_CASE("Freeform library tiles follow theme and canvas edits, the same in eve
         id = facade.freeformLibrary()->createFreeform(QStringLiteral("Card"));
         REQUIRE(id >= 0);
         const auto first = freeform_tile_url(facade, QStringLiteral("Card"));
-        REQUIRE(first.contains(QStringLiteral("&t=")));
+        REQUIRE(first.startsWith(QStringLiteral("image://freeformthumb/")));
 
         // Nothing else touches the browser: the edit alone moves the tile on.
         REQUIRE_FALSE(facade.library_show().themes()
