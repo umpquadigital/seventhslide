@@ -76,11 +76,10 @@ def check(rel: str, text: str, used: set) -> list[str]:
     code = blank(text, strings=False)  # comments blanked, lines kept
     hits = set()
     for n, line in enumerate(code.split("\n"), 1):
-        if HEX.search(line) or (SETS_COLOUR.search(line) and NAMED.search(COMPARED.sub("", line))):
+        if (HEX.search(line) or SVG.search(line)
+                or (SETS_COLOUR.search(line) and NAMED.search(COMPARED.sub("", line)))):
             hits.add(n)
     for m in ICON_INK.finditer(code):
-        hits.add(line_of(code, m.start()))
-    for m in SVG.finditer(code):
         hits.add(line_of(code, m.start()))
     problems = []
     for n in sorted(hits):

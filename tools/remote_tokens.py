@@ -57,31 +57,19 @@ def colour(text: str, alpha_first: bool = False):
     return (*(round(p * scale) for p in parts[:3]), parts[3] if len(parts) == 4 else 1.0)
 
 
-def style_tokens() -> dict:
-    """Style.qml's colours and numbers, aliases resolved."""
-    style = blank(STYLE.read_text(encoding="utf-8"), strings=False)
-    raw = {name: (kind, value) for kind, name, value in PROPERTY_RE.findall(style)}
-    out: dict = {}
-
-    def resolve(name, depth=0):
-        if name in out:
-            return out[name]
-        kind, value = raw[name]
-        alias = re.fullmatch(r'(?:style\.)?(\w+)', value)
-        if alias and alias.group(1) in raw and depth < 10:
-            out[name] = resolve(alias.group(1), depth + 1)
-        elif kind == "color":
-            out[name] = ("color", colour(value, alpha_first=True))
-        else:
-            try:
-                out[name] = ("number", number(value))
-            except ValueError:
-                out[name] = (kind, None)  # computed; not a token the remote can copy
-        return out[name]
-
-    for name in raw:
-        resolve(name)
-    return out
+def style_token(raw: dict, name: str):
+    """The kind and value of Style.qml's ``name``, an alias followed; the value
+    is None when it is computed. ``raw`` is each property's kind and text."""
+    kind, value = raw[name]
+    alias = value.removeprefix("style.")
+    if alias in raw:
+        return style_token(raw, alias)
+    if kind == "color":
+        return "color", colour(value, alpha_first=True)
+    try:
+        return "number", number(value)
+    except ValueError:
+        return kind, None
 
 
 def camel(kebab: str) -> str:
@@ -95,7 +83,8 @@ def same_colour(a, b) -> bool:
 
 def check() -> list[str]:
     problems: list[str] = []
-    style = style_tokens()
+    style = {name: (kind, value) for kind, name, value
+             in PROPERTY_RE.findall(blank(STYLE.read_text(encoding="utf-8"), strings=False))}
     sheets = dict(source_files([WEB], {".css"}))
     if TOKENS not in sheets:
         return [f"{TOKENS} is missing"]
@@ -111,7 +100,7 @@ def check() -> list[str]:
         if key not in style:
             problems.append(f"{where}: Style.qml has no {key}")
             continue
-        kind, want = style[key]
+        kind, want = style_token(style, key)
         if kind == "color":
             got = colour(value)
             if got is None:
@@ -130,7 +119,7 @@ def check() -> list[str]:
             if COLOUR_LITERAL_RE.search(line):
                 problems.append(f"{sheet}:{n}: a colour written out; use a token from tokens.css")
 
-    page_bg = style["pageBg"][1]
+    page_bg = style_token(style, "pageBg")[1]
     theme = re.search(r'<meta name="theme-color" content="([^"]+)"',
                       (ROOT / WEB / "index.html").read_text(encoding="utf-8"))
     if not theme or not same_colour(colour(theme.group(1)), page_bg):

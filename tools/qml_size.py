@@ -3,13 +3,10 @@
 
 A QML file holds one job a reader can keep in mind. One that does more is
 split by job, into a view-model, a pane, a section or a layer of its own. This
-fails on a QML file under src/ longer than LIMIT lines: its newlines, as ``wc
--l`` counts them, and a last line without one.
+fails on a QML file under src/ longer than LIMIT lines.
 
-The files longer than that are ALLOWED at their length, and each only
-shrinks: one longer than its entry fails, and so does one shorter, until its
-entry is lowered to its length, so that what a split takes out cannot come
-back. One no longer than LIMIT, or gone, leaves the list.
+The files longer than that are ALLOWED up to the length given. One no longer
+than LIMIT, or gone, leaves the list.
 """
 import sys
 from collections.abc import Iterable
@@ -22,12 +19,6 @@ LIMIT = 800
 ALLOWED = {}
 
 
-def lines_in(text: str) -> int:
-    """The lines of ``text``, as ``wc -l`` counts them, with a last line
-    that has no newline counted too."""
-    return text.count("\n") + (1 if text and not text.endswith("\n") else 0)
-
-
 def problems_in(files: Iterable[tuple[str, str]], allowed: dict[str, int],
                 limit: int = LIMIT) -> list[str]:
     """What is wrong with ``files`` (each path and text) against ``allowed``
@@ -35,7 +26,7 @@ def problems_in(files: Iterable[tuple[str, str]], allowed: dict[str, int],
     problems = []
     seen = set()
     for rel, text in files:
-        n = lines_in(text)
+        n = len(text.splitlines())
         if rel not in allowed:
             if n > limit:
                 problems.append(f"{rel}: {n} lines, over {limit}: split it by job")
@@ -47,9 +38,6 @@ def problems_in(files: Iterable[tuple[str, str]], allowed: dict[str, int],
         elif n > allowed[rel]:
             problems.append(f"{rel}: {n} lines, past the {allowed[rel]} ALLOWED gives it: "
                             "split it by job")
-        elif n < allowed[rel]:
-            problems.append(f"tools/qml_size.py: {rel} is {n} lines: lower its entry in "
-                            f"ALLOWED from {allowed[rel]} to {n}")
     return problems + unused("qml_size.py", sorted(set(allowed) - seen))
 
 

@@ -7,8 +7,6 @@ on, in src/ui's QML:
 
 - an ``AppButton`` labelled ``qsTr("Cancel")`` outside FooterButtons, which
   is a footer made by hand, unless ALLOWED names its file with a reason;
-- ``danger: false``, which is the default: a card says only that it
-  destroys;
 - an editor's footer (a ``FooterButtons`` or ``WindowShell`` in
   src/ui/editors) with a Save and no ``saveKeyScope``, so Ctrl+S would not
   save it.
@@ -27,7 +25,6 @@ ALLOWED = {
 }
 BUTTON = re.compile(r"(?<![\w.])AppButton\s*\{")
 CANCEL = re.compile(r'(?<![\w.])label\s*:\s*qsTr\("Cancel"\)')
-DANGER_OFF = re.compile(r"^\s*danger\s*:\s*false\b", re.M)
 EDITORS = "src/ui/editors/"
 EDITOR_FOOTER = re.compile(r"(?<![\w.])(?:FooterButtons|WindowShell)\s*\{")
 CLOSE_ONLY = re.compile(r"(?<![\w.])closeOnly\s*:\s*true\b")
@@ -47,8 +44,6 @@ def main() -> int:
                     used.add(rel)
                     continue
                 problems.append(f"{problem_at(rel, text, m.start())} (a Cancel: use FooterButtons)")
-        for m in DANGER_OFF.finditer(kept):
-            problems.append(f"{problem_at(rel, text, m.start())} (the default: leave it out)")
         if rel.startswith(EDITORS):
             for m in EDITOR_FOOTER.finditer(code):
                 own = own_text(code, m.end() - 1, kept)

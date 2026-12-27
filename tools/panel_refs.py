@@ -28,18 +28,8 @@ from _check import ROOT_OBJECT, blank, problem_at, report, source_files
 DIALOG_RE = re.compile(r'^\s{4}(?:required|readonly) property (\w+) dialog\b', re.M)
 # Read from the text as written: the type is in a comment.
 UNTYPED_RE = re.compile(r'^\s{4}required property var (\w+)\s*//\s*(\w+)\s*$', re.M)
-
-
-def members(code: str) -> set[str]:
-    out: set[str] = set()
-    for line in code.split("\n"):
-        m = re.match(r'\s{4}(?:(?:required|readonly)\s+)*property\s+(?:alias\s+)?[\w.<>]+\s+(\w+)', line)
-        if m:
-            out.add(m.group(1))
-        m = re.match(r'\s{4}(?:function|signal)\s+(\w+)', line)
-        if m:
-            out.add(m.group(1))
-    return out
+MEMBER_RE = re.compile(
+    r'^ {4}(?:(?:(?:required|readonly) +)*property +[\w.<>]+|function|signal) +(\w+)', re.M)
 
 
 def with_bases(name: str, types: dict[str, str]) -> str:
@@ -69,7 +59,7 @@ def main() -> int:
         panels += [(rel, text, m.group(2), m.group(1)) for m in UNTYPED_RE.finditer(declared)]
     problems = []
     for rel, text, state, name in panels:
-        has = members(code_of(with_bases(state, types)))
+        has = set(MEMBER_RE.findall(code_of(with_bases(state, types))))
         problems += [f"{problem_at(rel, text, m.start())} ({state} declares no {m.group(1)})"
                      for m in re.finditer(rf'\b{name}\.(\w+)', code_of(text))
                      if m.group(1) not in has]
