@@ -53,9 +53,8 @@ Window {
     // (arrows nudge the selected object) and must not move the live output.
     // Left/Right (and aliases) go through the controller so "Follow live line"
     // only runs for intentional next/prev - not for clicking a line.
-    readonly property bool operatorKeysEnabled: !Modals.open
     component OperatorKey: Shortcut {
-        enabled: root.operatorKeysEnabled
+        enabled: !Modals.open
     }
 
     Component.onCompleted: Modals.overLive = true
@@ -164,7 +163,7 @@ Window {
     // people expect it; none on Windows, where there is no such key.
     Shortcut {
         sequences: [StandardKey.Preferences]
-        enabled: root.operatorKeysEnabled && root.session.ready
+        enabled: !Modals.open && root.session.ready
         onActivated: root.settings().openDialog()
     }
     OperatorKey {
@@ -324,12 +323,8 @@ Window {
                 sync: root.sync
                 layout: dockLayout
                 onInteracted: root.blurFields()
-                onLibrariesRequested: root.settings().openPage("library")
+                onSettingsRequested: page => root.settings().openPage(page)
                 onCollaborationRequested: root.collaboration().show()
-                onSettingsRequested: root.settings().openDialog()
-                onSyncRequested: root.settings().openPage("sync")
-                onFontsRequested: root.settings().openPage("fonts")
-                onUpdatesRequested: root.settings().openPage("tools")
             }
         }
     }
@@ -432,16 +427,19 @@ Window {
         }
     }
 
-    // Another show is shown: an output's number pressed was the other's, and
-    // the Output window on a program's output closes, unsaved, as the program
-    // has. (Settings' own pages of the show follow it.)
     Connections {
         target: root.session
+        // Another show is shown: an output's number pressed was the other's, and
+        // the Output window on a program's output closes, unsaved, as the program
+        // has. (Settings' own pages of the show follow it.)
         function onShownShowChanged() {
             root.disarmOutput()
             const editor = outputEditorLoader.item as OutputEditDialog
             if (editor && editor.open && editor.show !== root.libraryShow)
                 editor.close()
+        }
+        function onErrorOccurred(message) {
+            operationErrorDialog.tell(message)
         }
     }
 
@@ -495,23 +493,14 @@ Window {
         }
     }
 
-    Connections {
-        target: root.session
-        function onErrorOccurred(message) {
-            operationErrorDialog.tell(message)
-        }
-    }
-
     // The open library and the other computers were apart too long to
     // combine their changes: what is here that they never had stays only in a
     // copy, if one is kept. It asks by itself only while nothing is live;
     // Settings › Sync asks too.
     AppDialog {
         id: apartDialog
-        readonly property var syncState: root.sync
-                                         ? (root.sync.libraryStates[root.session.libraries.activeId] || ({}))
-                                         : ({})
-        readonly property bool asking: !!apartDialog.syncState.askNow
+        readonly property bool asking:
+            !!root.sync?.libraryStates[root.session.libraries.activeId]?.askNow
         onAskingChanged: apartDialog.open = apartDialog.asking
         title: qsTr("Apart too long")
         blurb: qsTr("This computer and the others were apart too long to combine their changes. The library "

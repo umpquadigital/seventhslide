@@ -1564,7 +1564,7 @@ TEST_CASE("The operator window builds no window until it is opened", "[ui]")
 
     // The bar's Settings makes Settings, with the page it opens on.
     QObject* bar = ui.find_component("AppBar");
-    REQUIRE(QMetaObject::invokeMethod(bar, "settingsRequested"));
+    REQUIRE(QMetaObject::invokeMethod(bar, "settingsRequested", Q_ARG(QString, QStringLiteral("general"))));
     QObject* settings = need(ui.built_component("AppSettingsDialog"));
     CHECK(settings->property("open").toBool());
     CHECK(ui.built_component("SettingsGeneralPanel") != nullptr);
