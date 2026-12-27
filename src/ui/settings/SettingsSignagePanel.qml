@@ -80,10 +80,9 @@ Item {
                     id: machineList
                     objectName: "machineList"
                     model: panel.dialog.machineRows
-                    emptyTitle: panel.dialog.searching ? qsTr("No matches") : qsTr("No signage machines yet")
-                    emptyHint: panel.dialog.searching
-                               ? qsTr("Nothing found for “%1”.").arg(panel.dialog.search.trim())
-                               : qsTr("Add one on this network from Sync, with Add a Signage Machine….")
+                    searchedFor: panel.dialog.search
+                    emptyTitle: qsTr("No signage machines yet")
+                    emptyHint: qsTr("Add one on this network from Sync, with Add a Signage Machine….")
 
                     delegate: TableRow {
                         id: machineRow

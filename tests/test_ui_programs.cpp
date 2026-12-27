@@ -213,8 +213,6 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
 
     // Settings' Stacks page has each stack's Loop, for the program's.
     QQuickItem* app_settings = ui.open_settings("stacks");
-    QObject* stacks = need_qml_object(app_settings, "SettingsStacksPanel");
-    CHECK(stacks->property("loopsKept").toBool());
     const auto loop_toggle = [app_settings] { return visible_named(app_settings, "stackLoop"); };
     // A new program's stack loops; switched off in its row, it does not.
     REQUIRE(loop_toggle() != nullptr);
@@ -238,7 +236,7 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     facade.closeProgram();
     QTest::qWait(20);
     CHECK(app_settings->property("open").toBool());
-    CHECK_FALSE(stacks->property("loopsKept").toBool());
+    CHECK(loop_toggle() == nullptr);
     call(app_settings, "close");
 
     // A service opened from Configure Services closes it too.

@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import SeventhSlide
 
@@ -24,7 +23,6 @@ AppDialog {
     title: qsTr("Add fonts")
     acknowledge: true
     cardWidth: Style.modalWideW
-    onClosed: root.results = []
 
     ListWell {
         id: resultWell

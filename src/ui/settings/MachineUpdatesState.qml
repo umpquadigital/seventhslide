@@ -8,14 +8,11 @@ import SeventhSlide
 QtObject {
     id: state
 
-    required property SignageMachinesController machines
+    required property SessionFacade session
+    readonly property SignageMachinesController machines: state.session.signageMachines
     /// The machine as ``SignageMachinesController.all`` lists it now; null for
     /// none.
     required property var machine
-    /// The notes of the release it found, read while ``shown``.
-    required property ReleaseNotes notes
-    /// The SeventhSlide this computer runs.
-    required property string thisVersion
     /// The page is on screen.
     property bool shown: false
 
@@ -69,7 +66,8 @@ QtObject {
 
     /// The newer release it may install, or is installing; empty for none.
     /// One too old to say may have this computer's.
-    readonly property string available: state.tooOld ? state.thisVersion : String(state.update.version || "")
+    readonly property string available: state.tooOld ? state.session.updates.version
+                                                    : String(state.update.version || "")
     /// How that stands, in a line.
     readonly property string releaseState: {
         if (state.tooOld)
@@ -94,11 +92,9 @@ QtObject {
     /// It is here to be told: connected, or too old to be.
     readonly property bool canInstall: state.editable
         && (state.tooOld || (state.found && !state.busy && state.update.state !== "cannot"))
-    readonly property var releaseNotes: state.notes.notes
-    readonly property string releaseUrl: state.notes.pageUrl
 
     readonly property Binding _notes: Binding {
-        target: state.notes
+        target: state.session.releaseNotes
         property: "version"
         value: state.shown ? state.available : ""
     }

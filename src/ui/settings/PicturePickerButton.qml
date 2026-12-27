@@ -17,10 +17,9 @@ AppButton {
     /// An image from a file is wanted: the caller asks which.
     signal fileAsked()
 
-    readonly property bool hasImage: !!button.picture && !!button.picture.image
-    readonly property string glyph: !!button.picture && !!button.picture.glyph ? button.picture.glyph : ""
-    readonly property string colour: !!button.picture && !!button.picture.colour ? button.picture.colour
-                                                                                : Style.pictureColours[0]
+    readonly property bool hasImage: !!button.picture?.image
+    readonly property string glyph: button.picture?.glyph ?? ""
+    readonly property string colour: button.picture?.colour || Style.pictureColours[0]
     /// A choice's picture in the menu, and a colour's swatch.
     readonly property int choiceSize: 20
     readonly property int swatchSize: 14

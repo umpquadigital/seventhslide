@@ -261,7 +261,7 @@ ModalWindow {
                     Column {
                         id: addressList
                         Layout.fillWidth: true
-                        padding: 6
+                        Layout.margins: 6
                         spacing: 3
 
                         Repeater {
@@ -269,35 +269,25 @@ ModalWindow {
                             delegate: TableRow {
                                 id: addressRow
                                 required property var modelData
-                                width: addressList.width - addressList.leftPadding - addressList.rightPadding
                                 selected: card.selectedAddress === addressRow.modelData.address
                                 onClicked: card.selectedAddress = addressRow.modelData.address
 
-                                Item {
+                                Glyph {
+                                    Layout.leftMargin: 10
+                                    side: 14
+                                    source: Icons.url("globe", addressRow.modelData.learned ? Style.textCaption
+                                                                                            : Style.textSoft, 2)
+                                }
+                                Text {
                                     Layout.fillWidth: true
-                                    Layout.fillHeight: true
-                                    Glyph {
-                                        id: addressIcon
-                                        anchors.left: parent.left
-                                        anchors.leftMargin: 10
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        side: 14
-                                        source: Icons.url("globe", addressRow.modelData.learned ? Style.textCaption
-                                                                                                : Style.textSoft, 2)
-                                    }
-                                    Text {
-                                        anchors.left: addressIcon.right
-                                        anchors.right: parent.right
-                                        anchors.leftMargin: 8
-                                        anchors.rightMargin: 10
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: addressRow.modelData.address
-                                        textFormat: Text.PlainText
-                                        color: addressRow.modelData.learned ? Style.textSoft : Style.textBright
-                                        font.family: Platform.monoFamily
-                                        font.pixelSize: Style.fontBody
-                                        elide: Text.ElideMiddle
-                                    }
+                                    Layout.leftMargin: 8
+                                    Layout.rightMargin: 10
+                                    text: addressRow.modelData.address
+                                    textFormat: Text.PlainText
+                                    color: addressRow.modelData.learned ? Style.textSoft : Style.textBright
+                                    font.family: Platform.monoFamily
+                                    font.pixelSize: Style.fontBody
+                                    elide: Text.ElideMiddle
                                 }
                                 TableGroove {}
                                 Item {
@@ -319,7 +309,7 @@ ModalWindow {
                         }
                         Text {
                             visible: card.addressRows.length === 0
-                            width: addressList.width - addressList.leftPadding - addressList.rightPadding
+                            width: addressList.width
                             topPadding: 10
                             bottomPadding: 10
                             horizontalAlignment: Text.AlignHCenter
@@ -351,7 +341,7 @@ ModalWindow {
         onAccepted: card.addAddress(addressPrompt.read)
 
         NoteText {
-            text: addressPrompt.read && addressPrompt.read.error ? addressPrompt.read.error : ""
+            text: addressPrompt.read?.error ?? ""
         }
     }
 }

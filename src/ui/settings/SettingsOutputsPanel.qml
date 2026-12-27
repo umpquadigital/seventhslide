@@ -11,8 +11,7 @@ Item {
     id: panel
 
     required property SettingsOutputsState dialog
-    /// The columns but Order and Name, header and rows alike, padding and all.
-    readonly property int iconW: Style.iconColumnW
+    /// The Size and On columns, header and rows alike, padding and all.
     readonly property int sizeW: 116
     readonly property int onW: 56
 
@@ -81,7 +80,7 @@ Item {
                     }
                     TableGroove {}
                     TableColumnHead {
-                        Layout.preferredWidth: panel.iconW
+                        Layout.preferredWidth: Style.iconColumnW
                         label: qsTr("Icon")
                     }
                     TableGroove {}
@@ -120,10 +119,7 @@ Item {
                         implicitHeight: Style.groupRowH
                         selected: output.outputId === panel.dialog.shownId
                         onClicked: panel.dialog.selectedId = output.outputId
-                        onDoubleClicked: {
-                            panel.dialog.selectedId = output.outputId
-                            panel.dialog.outputSettingsRequested(output.name)
-                        }
+                        onDoubleClicked: panel.dialog.outputSettingsRequested(output.name)
 
                         // Its place, 1 the first.
                         TableTextCell {
@@ -136,7 +132,7 @@ Item {
                         TableGroove {}
                         // Its glyph, a column of its own.
                         Item {
-                            Layout.preferredWidth: panel.iconW
+                            Layout.preferredWidth: Style.iconColumnW
                             Layout.fillHeight: true
                             opacity: output.isOn ? 1 : Style.offOpacity
                             Glyph {

@@ -226,7 +226,6 @@ ModalWindow {
             objectName: "serviceTimersPage"
             shown: root.tab === "timers"
             sourceComponent: TimerTable {
-                anchors.fill: parent
                 timers: ownTimers.timers
                 rows: ownTimers.draft
                 ofService: true

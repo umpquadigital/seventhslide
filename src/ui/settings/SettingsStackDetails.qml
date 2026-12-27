@@ -1,5 +1,3 @@
-pragma ComponentBehavior: Bound
-
 import QtQuick
 import SeventhSlide
 
@@ -12,8 +10,6 @@ GroupList {
     required property SettingsStacksState dialog
     readonly property string stackId: details.dialog.shownStackId
     readonly property var stack: details.dialog.stackRow(details.stackId)
-    /// The show's stacks each have a Loop (a signage program's).
-    property bool loopsKept: false
 
     /// The name being typed, and whose it is; "" for none. It is that stack's
     /// even when another is picked before the field is left.
@@ -81,7 +77,7 @@ GroupList {
         }
     }
     SettingRow {
-        visible: details.loopsKept
+        visible: details.dialog.show.stacks.loopsKept
         label: qsTr("Loop")
         ToggleSwitch {
             objectName: "stackLoop"

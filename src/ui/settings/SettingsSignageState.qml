@@ -20,7 +20,6 @@ QtObject {
     property string selectedMachine: ""
     /// The search: the machines listed are those whose names have its words.
     property string search: ""
-    readonly property bool searching: state.search.trim().length > 0
 
     signal reported(string error)
     signal editAsked(string machine)

@@ -10,7 +10,6 @@ Item {
     id: panel
 
     required property SettingsBiblesState dialog
-    readonly property bool searching: panel.dialog.bibleSearchText.trim().length > 0
     /// The translation picked, or null.
     readonly property var bible: panel.dialog.shownBible
     /// The cell open for editing: its translation (-1 for none) and column.
@@ -117,10 +116,9 @@ Item {
                 WellList {
                     id: bibleList
                     model: panel.dialog.bibleRows
-                    emptyTitle: panel.searching ? qsTr("No matches") : qsTr("No Bibles imported")
-                    emptyHint: panel.searching
-                               ? qsTr("Nothing found for “%1”.").arg(panel.dialog.bibleSearchText.trim())
-                               : qsTr("Use Import to add a Zefania, OSIS or OpenSong XML file.")
+                    searchedFor: panel.dialog.bibleSearchText
+                    emptyTitle: qsTr("No Bibles imported")
+                    emptyHint: qsTr("Use Import to add a Zefania, OSIS or OpenSong XML file.")
 
                     delegate: TableRow {
                         id: bibleRow

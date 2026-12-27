@@ -9,8 +9,6 @@ ScrollPage {
     id: panel
 
     required property SettingsStacksState dialog
-    /// The show's stacks each have a Loop (a signage program's).
-    readonly property bool loopsKept: panel.dialog.show.stacks.loopsKept
 
     interactive: !stage.dragId.length
     stickyGutter: false
@@ -93,6 +91,5 @@ ScrollPage {
         id: details
         width: panel.columnWidth
         dialog: panel.dialog
-        loopsKept: panel.loopsKept
     }
 }
