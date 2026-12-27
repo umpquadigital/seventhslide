@@ -27,10 +27,7 @@ QtObject {
     /// the one open is the map editor's.
     readonly property SongPlayOrder playOrder: SongPlayOrder {
         id: playOrder
-        onThemeChanged: {
-            if (state.themeMapEditor)
-                state.themeMapEditor.themeMap = Object.assign({}, playOrder.themeMap())
-        }
+        onThemeChanged: state.themeMapEditor.themeMap = playOrder.themeMap()
     }
 
     /// The verse editor should reload from ``draftContent``: asked whenever
@@ -165,7 +162,7 @@ QtObject {
     /// What the selected theme change's Previous takes, by output: what the
     /// change before it in the play order played with.
     readonly property var previousThemeMap: SongText.previousThemeMap(
-        state.chipMapsAsEdited(), state.orderChips, state.selectedThemePlace)
+        state.chipMaps, state.orderChips, state.selectedThemePlace)
     /// The song's key as the editor shows it (SongKeys.describe): whether
     /// the Key field names one, and the key it is played in. The lyrics are
     /// read only while a library song's Key field is blank, for the key the
@@ -267,7 +264,6 @@ QtObject {
     function persistActiveArrangement() {
         if (!state.activeArrangementId.length)
             return
-        state.flushSelectedChipMap()
         state.arrangements = state.arrangementsAsEdited()
     }
 
@@ -284,7 +280,7 @@ QtObject {
             id: a.id,
             name: a.name,
             order: order,
-            chips: state.chipMapsAsEdited()
+            chips: state.chipMaps
         })
     }
 
@@ -299,19 +295,6 @@ QtObject {
         const stored = String(name || "")
         return (!stored.length || stored === SongText.defaultArrangementName) ? qsTr("Default")
                                                                               : stored
-    }
-
-    /// Keep the selected theme change's map as its editor holds it.
-    function flushSelectedChipMap() {
-        state.playOrder.keepThemeMap(state.themeMapEditor.themeMap || {})
-    }
-
-    /// The chip maps with the selected chip's as its editor holds it, leaving
-    /// the editor as it is. A binding that reads it follows the maps, the
-    /// chip selected and the editor's map.
-    function chipMapsAsEdited() {
-        return state.playOrder.mapsWith(state.chipMaps, state.selectedThemeCode,
-                                        Object.assign({}, state.themeMapEditor.themeMap || {}))
     }
 
     /// Credit author ``index`` with ``type`` (``words``, ``music``, ...), or
@@ -522,7 +505,6 @@ QtObject {
     /// Pick chip ``index`` in the order: a theme change shows the theme
     /// changes in the well with it picked, a verse the verses with it picked.
     function selectOrderChip(index) {
-        state.flushSelectedChipMap()
         const code = state.playOrder.pick(index)
         if (!code.length)
             return
@@ -637,7 +619,6 @@ QtObject {
     /// Add a theme change at the end of the order, picked, with its map open;
     /// the theme changes show.
     function addThemeChip() {
-        state.flushSelectedChipMap()
         state.playOrder.appendTheme()
         state.orderChipAdded()
     }

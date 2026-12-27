@@ -185,11 +185,7 @@ TEST_CASE("SongPlayOrder adds a theme change with a map of its own", "[app][play
     CHECK(play.maps().contains(QStringLiteral("TH2")));
     CHECK(play.showingThemes());
 
-    // The open map, as its editor has it, is kept, or only read.
-    CHECK(SongPlayOrder::mapsWith(play.maps(), play.themeCode(), map_of("out-c"))
-              .value(QStringLiteral("TH2")).toMap() == map_of("out-c"));
-    CHECK(SongPlayOrder::mapsWith(play.maps(), QStringLiteral("V1"), map_of("out-c")) == play.maps());
-    CHECK(play.themeMap().isEmpty());
+    // The open map is kept as its editor has it.
     play.keepThemeMap(map_of("out-c"));
     CHECK(play.themeMap() == map_of("out-c"));
 

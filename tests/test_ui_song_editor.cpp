@@ -688,6 +688,8 @@ TEST_CASE("The song editor's well shows a song's theme changes, ten and more",
     // A verse picked turns the well back to the verses.
     pick(19);
     CHECK_FALSE(state->property("showingThemes").toBool());
+    // Looking at a change that has no map yet is no edit.
+    CHECK_FALSE(state->property("dirty").toBool());
     REQUIRE(QTest::qWaitFor([&] { return !cards->isVisible(); }, 1000));
 }
 

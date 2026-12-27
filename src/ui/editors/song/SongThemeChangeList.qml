@@ -32,7 +32,7 @@ WellPane {
         // libraryRevision is read so an edited, renamed or deleted theme repaints.
         if (!themes || themes.libraryRevision < 0 || !listPane.outputName.length)
             return []
-        return themes.songChangeLooks(listPane.outputName, listPane.dialog.chipMapsAsEdited(),
+        return themes.songChangeLooks(listPane.outputName, listPane.dialog.chipMaps,
                                       listPane.dialog.orderChips)
     }
 

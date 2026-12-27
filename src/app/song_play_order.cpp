@@ -232,19 +232,9 @@ void SongPlayOrder::load(const QString& order, const QVariantMap& maps)
 
 void SongPlayOrder::keepThemeMap(const QVariantMap& map)
 {
-    setMaps(mapsWith(maps_, theme_code_, map));
-}
-
-QVariantMap SongPlayOrder::mapsWith(const QVariantMap& maps, const QString& code,
-                                    const QVariantMap& map)
-{
-    const auto id = code.toUpper();
-    if (!SongText::isThemeCode(id)) {
-        return maps;
-    }
-    auto out = maps;
-    out.insert(id, map);
-    return out;
+    auto maps = maps_;
+    maps.insert(theme_code_, map);
+    setMaps(maps);
 }
 
 QVariantMap SongPlayOrder::themeMap() const
