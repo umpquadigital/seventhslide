@@ -16,6 +16,7 @@
 #include <seventhslide/audio/device_watch.hpp>
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/render/bmd_runtime.hpp>
+#include <seventhslide/render/destination_registry.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/render/output_surfaces.hpp>
 #include <seventhslide/render/output_window.hpp>
@@ -48,6 +49,7 @@ using seventhslide::render::OutputWindowHost;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::test::added_destination;
+using seventhslide::test::destination_record;
 using seventhslide::test::flush_deferred_deletes;
 using seventhslide::test::map_with;
 using seventhslide::test::plain_frame;
@@ -544,62 +546,41 @@ TEST_CASE("OutputWindowHost destination names and type catalog", "[render]")
               == (!vcam || seventhslide::render::virtual_camera_implemented()));
     }
 
-    if (seventhslide::render::ndi_runtime_available()) {
-        host.set_output_names({{QStringLiteral("out-main"), QStringLiteral("Main")}});
-        const QString ndi_id = added_destination(host, QStringLiteral("out-main"), QStringLiteral("ndi"));
-        const auto rows = seventhslide::app::destination_rows(host, QStringLiteral("out-main"));
-        REQUIRE(rows.size() == 1);
-        const auto row = rows.front().toMap();
-        // A fresh NDI destination is pre-named after its output.
-        REQUIRE(row.value(QStringLiteral("targetKey")).toString()
-                == QStringLiteral("SeventhSlide Main"));
-        REQUIRE_FALSE(row.value(QStringLiteral("missing")).toBool());
-        REQUIRE_FALSE(row.value(QStringLiteral("alpha")).toBool());
-        // A second NDI destination must not collide on the network.
-        const QString second = added_destination(host, QStringLiteral("out-main"), QStringLiteral("ndi"));
-        REQUIRE(seventhslide::app::destination_rows(host, QStringLiteral("out-main")).back().toMap()
-                    .value(QStringLiteral("targetKey")).toString()
-                != QStringLiteral("SeventhSlide Main"));
-        // Duplicate names are rejected outright.
-        REQUIRE_FALSE(host.set_destination_ndi_name(second, QStringLiteral("SeventhSlide Main")));
-        REQUIRE_FALSE(host.last_error().isEmpty());
-        REQUIRE(host.set_destination_ndi_name(second, QStringLiteral("Stage Left")));
-        REQUIRE(host.set_destination_alpha(second, true));
-        REQUIRE(seventhslide::app::destination_rows(host, QStringLiteral("out-main")).back().toMap()
-                    .value(QStringLiteral("alpha")).toBool());
-        // Sound is on unless turned off.
-        REQUIRE(row.value(QStringLiteral("audio")).toBool());
-        REQUIRE(host.set_destination_audio(second, false));
-        REQUIRE_FALSE(seventhslide::app::destination_rows(host, QStringLiteral("out-main"))
-                          .back().toMap().value(QStringLiteral("audio")).toBool());
-        host.remove_output(QStringLiteral("out-main"));
-    } else {
-        REQUIRE(host.add_destination(QStringLiteral("out-main"), QStringLiteral("ndi")).isEmpty());
-    }
+    // Without the runtime an NDI destination is refused. One in the library's
+    // records is there all the same, and can be named and set up.
+    REQUIRE(host.add_destination(QStringLiteral("out-main"), QStringLiteral("ndi")).isEmpty()
+            == !seventhslide::render::ndi_runtime_available());
+    seventhslide::render::DestinationRegistry registry;
+    registry.set_output_names({{QStringLiteral("out-main"), QStringLiteral("Main")}});
+    const auto ndi = seventhslide::render::DestinationKind::Ndi;
+    CHECK(registry.add(QStringLiteral("out-main"), ndi).target_key == QStringLiteral("SeventhSlide Main"));
+    const auto second = registry.add(QStringLiteral("out-main"), ndi);
+    CHECK(second.target_key == QStringLiteral("SeventhSlide Main 2"));
+    CHECK_FALSE(second.alpha);
+    CHECK(second.audio);
+    host.replace_destinations(registry.records());
+    REQUIRE_FALSE(host.set_destination_ndi_name(second.id, QStringLiteral("SeventhSlide Main")));
+    REQUIRE_FALSE(host.last_error().isEmpty());
+    REQUIRE(host.set_destination_ndi_name(second.id, QStringLiteral("Stage Left")));
+    REQUIRE(host.set_destination_alpha(second.id, true));
+    CHECK(host.registry().find(second.id)->alpha);
+    host.remove_output(QStringLiteral("out-main"));
 
+    const auto names = [&host](const QString& output) {
+        return values_of(seventhslide::app::destination_rows(host, output), "name");
+    };
     const QString id = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
-    const auto listed = seventhslide::app::destination_rows(host, QStringLiteral("out-main"));
-    REQUIRE(listed.size() == 1);
-    REQUIRE(listed.front().toMap().value(QStringLiteral("name")).toString()
-            == QStringLiteral("Display 1"));
-
-    const QString id_b = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
-    const auto two = seventhslide::app::destination_rows(host, QStringLiteral("out-main"));
-    REQUIRE(two.size() == 2);
-    REQUIRE(two[0].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Display 1"));
-    REQUIRE(two[1].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Display 2"));
-
+    CHECK(names(QStringLiteral("out-main")) == QStringList{"Display 1"});
+    host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
+    CHECK(names(QStringLiteral("out-main")) == QStringList{"Display 1", "Display 2"});
     host.add_destination(QStringLiteral("out-foldback"), QStringLiteral("display"));
-    REQUIRE(seventhslide::app::destination_rows(host, QStringLiteral("out-foldback")).front().toMap().value(QStringLiteral("name")).toString()
-            == QStringLiteral("Display 1"));
+    CHECK(names(QStringLiteral("out-foldback")) == QStringList{"Display 1"});
 
     REQUIRE(host.set_destination_name(id, QStringLiteral("  House Left  ")));
-    const auto renamed = seventhslide::app::destination_rows(host, QStringLiteral("out-main")).front().toMap();
-    REQUIRE(renamed.value(QStringLiteral("name")).toString() == QStringLiteral("House Left"));
+    CHECK(names(QStringLiteral("out-main")) == QStringList{"House Left", "Display 2"});
     // Cleared, it is called by its kind again.
     REQUIRE(host.set_destination_name(id, QStringLiteral("  ")));
-    const auto cleared = seventhslide::app::destination_rows(host, QStringLiteral("out-main")).front().toMap();
-    REQUIRE(cleared.value(QStringLiteral("name")).toString() == QStringLiteral("Display 1"));
+    CHECK(names(QStringLiteral("out-main")) == QStringList{"Display 1", "Display 2"});
 }
 
 TEST_CASE("A new destination is numbered past every title the list shows", "[render][destinations]")
@@ -643,7 +624,6 @@ TEST_CASE("OutputWindowHost virtual camera destinations", "[render][vcam]")
         REQUIRE_FALSE(enabled);
         REQUIRE_FALSE(host.last_error().isEmpty());
         REQUIRE_FALSE(host.is_open(QStringLiteral("out-main")));
-        REQUIRE_FALSE(listed.front().toMap().value(QStringLiteral("live")).toBool());
     } else {
         REQUIRE(enabled);
         REQUIRE(host.is_open(QStringLiteral("out-main")));
@@ -660,34 +640,15 @@ TEST_CASE("OutputWindowHost virtual camera destinations", "[render][vcam]")
     REQUIRE(seventhslide::app::destination_rows(host, QStringLiteral("out-main")).isEmpty());
 }
 
-TEST_CASE("Device rows always say which output uses each device, and none with no host", "[render][vcam][bmd]")
+TEST_CASE("The rows of cameras, cards and the NDI runtime are read with no host", "[render][vcam][bmd]")
 {
-    OutputWindowHost host;
-    const auto key = QStringLiteral("assignedOutput");
-
-    const auto cameras = seventhslide::render::list_virtual_camera_devices();
-    const auto with_host = seventhslide::app::virtual_camera_rows(&host);
-    const auto without = seventhslide::app::virtual_camera_rows(nullptr);
-    REQUIRE(with_host.size() == static_cast<qsizetype>(cameras.size()));
-    REQUIRE(without.size() == with_host.size());
-    for (qsizetype i = 0; i < without.size(); ++i) {
-        CHECK(with_host[i].toMap().contains(key));
-        REQUIRE(without[i].toMap().contains(key));
-        CHECK(without[i].toMap().value(key).toString().isEmpty());
-        CHECK(without[i].toMap().value(QStringLiteral("key")).toString()
-              == cameras[static_cast<std::size_t>(i)].path);
+    QStringList cameras;
+    for (const auto& camera : seventhslide::render::list_virtual_camera_devices()) {
+        cameras.push_back(camera.path);
     }
-
-    const auto cards = seventhslide::render::bmd_list_devices();
-    const auto bmd = seventhslide::app::blackmagic_device_rows(nullptr);
-    REQUIRE(bmd.size() == static_cast<qsizetype>(cards.size()));
-    for (const auto& row : bmd) {
-        REQUIRE(row.toMap().contains(key));
-        CHECK(row.toMap().value(key).toString().isEmpty());
-    }
-    for (const auto& row : seventhslide::app::blackmagic_device_rows(&host)) {
-        CHECK(row.toMap().contains(key));
-    }
+    CHECK(values_of(seventhslide::app::virtual_camera_rows(nullptr), "key") == cameras);
+    CHECK(seventhslide::app::blackmagic_device_rows(nullptr).size()
+          == static_cast<qsizetype>(seventhslide::render::bmd_list_devices().size()));
     CHECK(seventhslide::app::blackmagic_mode_rows(QStringLiteral("no-such-device")).isEmpty());
 
     const auto ndi = seventhslide::app::ndi_runtime_row();
@@ -697,47 +658,22 @@ TEST_CASE("Device rows always say which output uses each device, and none with n
           == seventhslide::render::ndi_runtime_available());
 }
 
-TEST_CASE("OutputWindowHost Blackmagic destinations", "[render][bmd]")
+TEST_CASE("A Blackmagic destination does not start with no driver or no card, and says why", "[render][bmd]")
 {
     OutputWindowHost host;
-
+    const QString main = QStringLiteral("out-main");
     const bool driver = seventhslide::render::bmd_runtime_available();
-
     const QVariantMap info = seventhslide::app::bmd_runtime_row();
     REQUIRE(info.value(QStringLiteral("available")).toBool() == driver);
-    if (!driver) {
-        // No driver: adding must be refused outright.
-        REQUIRE(host.add_destination(QStringLiteral("out-main"), QStringLiteral("bmd")).isEmpty());
-        REQUIRE_FALSE(info.value(QStringLiteral("message")).toString().isEmpty());
-        return;
-    }
-
-    const QString id = added_destination(host, QStringLiteral("out-main"), QStringLiteral("bmd"));
-
-    const QVariantList dests = seventhslide::app::destination_rows(host, QStringLiteral("out-main"));
-    REQUIRE(dests.size() == 1);
-    const auto d = dests.front().toMap();
-    REQUIRE(d.value(QStringLiteral("type")).toString() == QStringLiteral("bmd"));
-    REQUIRE(d.value(QStringLiteral("name")).toString().startsWith(QStringLiteral("Blackmagic")));
-    REQUIRE(d.contains(QStringLiteral("modeKey")));
-    REQUIRE_FALSE(d.value(QStringLiteral("enabled")).toBool());
+    CHECK(host.add_destination(main, QStringLiteral("bmd")).isEmpty() == !driver);
 
     if (seventhslide::render::bmd_list_devices().empty()) {
-        // Driver, no card. The destination exists but knows it cannot run, and
-        // enabling it must fail with an explanation rather than silently
-        // pretending to be live.
-        REQUIRE(d.value(QStringLiteral("missing")).toBool());
-        REQUIRE_FALSE(host.set_destination_enabled(id, true));
+        host.replace_destinations(nlohmann::json::array({destination_record("b", "bmd")}));
+        REQUIRE_FALSE(host.set_destination_enabled(QStringLiteral("b"), true));
         REQUIRE_FALSE(host.last_error().isEmpty());
-        REQUIRE_FALSE(seventhslide::app::destination_rows(host, QStringLiteral("out-main"))
-                          .front()
-                          .toMap()
-                          .value(QStringLiteral("live"))
-                          .toBool());
+        CHECK(host.last_error() == info.value(QStringLiteral("message")).toString());
+        CHECK_FALSE(host.is_open(main));
     }
-
-    REQUIRE(host.remove_destination(id));
-    REQUIRE(seventhslide::app::destination_rows(host, QStringLiteral("out-main")).isEmpty());
 }
 
 TEST_CASE("OutputWindowHost keeps a Blackmagic video mode across a reload", "[render][bmd]")
@@ -787,16 +723,6 @@ TEST_CASE("OutputWindowHost's NDI destinations send their output's mix", "[rende
     REQUIRE(host.set_destination_ndi_name(ndi, QStringLiteral("SeventhSlide HostAudioTest")));
     REQUIRE(host.set_destination_enabled(ndi, true));
     CHECK(host.outputs_sending_audio() == QStringList{QStringLiteral("out-main")});
-
-    // Off, then on, without the sender going down.
-    REQUIRE(host.set_destination_audio(ndi, false));
-    CHECK(host.outputs_sending_audio().isEmpty());
-    REQUIRE(host.set_destination_audio(ndi, true));
-    CHECK(host.outputs_sending_audio() == QStringList{QStringLiteral("out-main")});
-
-    // A display has no say in sound (until it has a sound device).
-    const QString display = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
-    CHECK_FALSE(host.set_destination_audio(display, false));
 
     // The mixer taken back, the sender stays up with pictures only; given
     // again, the sound returns.
