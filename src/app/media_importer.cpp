@@ -94,7 +94,7 @@ std::optional<MediaImporter::Placed> MediaImporter::place_file(db::MediaKind kin
     try {
         media_.media_repo_->upsert_file(kind, placed.filename, placed.title);
         // A folder deleted meanwhile: the file lands loose instead.
-        if (folder_id && media_.library_for(kind).folder_browser().contains(*folder_id)) {
+        if (folder_id && media_.library_for(kind).has_folder(*folder_id)) {
             (void)media_.media_repo_->add_folder_item(kind, *folder_id, placed.filename);
         }
     } catch (...) {

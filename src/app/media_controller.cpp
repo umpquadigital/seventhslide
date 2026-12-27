@@ -8,6 +8,7 @@
 
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_listing.hpp>
+#include <seventhslide/db/search_text.hpp>
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/content.hpp>
@@ -148,7 +149,7 @@ void MediaController::attach(db::Database& db)
 {
     media_repo_ = std::make_unique<db::MediaRepository>(db);
     for (const auto kind : db::k_media_kinds) {
-        library_for(kind).folder_browser().attach(media_repo_->folders(kind));
+        library_for(kind).attach_folders(media_repo_->folders(kind));
     }
 }
 
@@ -161,7 +162,7 @@ void MediaController::detach()
     ++library_revision_;
     forget_file_status();
     for (auto* lib : libraries_) {
-        lib->folder_browser().detach();
+        lib->detach_folders();
     }
 }
 
@@ -499,13 +500,13 @@ void MediaController::forget_file_status()
     }
 }
 
-std::vector<MediaBrowserEntry> MediaController::media_file_rows(db::MediaKind kind)
+std::vector<MediaBrowserEntry> MediaController::media_file_rows(db::MediaKind kind,
+                                                                std::optional<std::int64_t> folder,
+                                                                const db::SearchQuery& query)
 {
-    const auto& browser = library_for(kind).folder_browser();
     // Sound has no thumbnails; its tiles show a glyph.
     const bool thumbs = has_thumbs(kind);
-    const auto files =
-        db::list_media(*media_repo_, kind, browser.folder(), browser.query().toStdString());
+    const auto files = db::list_media(*media_repo_, kind, folder, query.typed().toStdString());
 
     std::vector<MediaBrowserEntry> entries;
     entries.reserve(files.size());

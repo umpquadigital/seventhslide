@@ -72,7 +72,6 @@ set(SEVENTHSLIDE_APP_SOURCES
     ui_font.cpp
     interface_setup.cpp
     media_kind_qml.hpp
-    folder_browser.cpp
     folder_library.cpp
     media_library.cpp
     file_importer.cpp

@@ -332,10 +332,12 @@ private:
         std::optional<freeform::OwnMedia> own;
     };
     [[nodiscard]] std::optional<MediaPlace> place_of(db::MediaKind kind, const std::string& ref) const;
-    /// The shown folder's files of ``kind`` that match the search, as
+    /// The files of ``kind`` in ``folder`` that match ``query``, as
     /// ``db::list_media`` lists them; then the ones not known since the
     /// registry was last read are looked at and their thumbnails warmed.
-    [[nodiscard]] std::vector<MediaBrowserEntry> media_file_rows(db::MediaKind kind);
+    [[nodiscard]] std::vector<MediaBrowserEntry> media_file_rows(db::MediaKind kind,
+                                                                 std::optional<std::int64_t> folder,
+                                                                 const db::SearchQuery& query);
 
     /// Rebuild one browser, after reading ``what`` again.
     void refresh_listing(db::MediaKind kind, Reread what);

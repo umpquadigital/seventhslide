@@ -308,13 +308,13 @@ void FreeformLibraryController::prune_own_media(const std::vector<std::string>& 
 void FreeformLibraryController::attach(db::Database& db)
 {
     repo_ = std::make_unique<db::FreeformRepository>(db);
-    folders_.attach(repo_->folders());
+    attach_folders(repo_->folders());
 }
 
 void FreeformLibraryController::detach()
 {
     repo_.reset();
-    folders_.detach();
+    detach_folders();
     emit changed();
 }
 
@@ -325,7 +325,7 @@ try {
         outputs.push_back(oc.id);
     }
     const auto item_name = model::freeform_name_or_untitled(name.trimmed().toStdString());
-    return add_document(freeform::make_document(item_name, outputs), {}, folders_.folder());
+    return add_document(freeform::make_document(item_name, outputs), {}, folder());
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return -1;
@@ -362,7 +362,7 @@ std::vector<MediaBrowserEntry> FreeformLibraryController::file_rows(const db::Se
     std::vector<MediaBrowserEntry> entries;
     const auto themes = theme_identity(show_);
     const auto fonts = previews_.fonts().library_revision();
-    for (const auto& item : repo_->list_browser_rows(folders_.folder())) {
+    for (const auto& item : repo_->list_browser_rows(folder())) {
         if (!query.matches(std::string_view(item.name))) {
             continue;
         }
