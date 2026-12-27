@@ -37,15 +37,11 @@ namespace {
 /// modern ``r g b / a`` slash form.
 [[nodiscard]] QColor parse_functional(std::string_view s)
 {
-    const bool rgba = util::starts_with_ci(s, "rgba(");
-    const bool rgb = !rgba && util::starts_with_ci(s, "rgb(");
-    if (!rgba && !rgb) {
+    if (s.back() != ')'
+        || (!util::starts_with_ci(s, "rgb(") && !util::starts_with_ci(s, "rgba("))) {
         return {};
     }
     const auto open = s.find('(');
-    if (s.back() != ')') {
-        return {};
-    }
     std::string_view body = s.substr(open + 1, s.size() - open - 2);
 
     std::string_view alpha_token;
@@ -57,22 +53,9 @@ namespace {
         }
     }
 
-    // Split on commas, falling back to whitespace for the modern syntax.
-    std::vector<std::string_view> parts;
-    const bool comma = body.find(',') != std::string_view::npos;
-    std::size_t start = 0;
-    for (std::size_t i = 0; i <= body.size(); ++i) {
-        const bool sep = i == body.size()
-            || (comma ? body[i] == ',' : (body[i] == ' ' || body[i] == '\t'));
-        if (!sep) {
-            continue;
-        }
-        const auto token = util::trim_view(body.substr(start, i - start));
-        if (!token.empty()) {
-            parts.push_back(token);
-        }
-        start = i + 1;
-    }
+    auto parts = body.find(',') != std::string_view::npos ? util::split(body, ",")
+                                                          : util::split_ws(body);
+    std::erase_if(parts, [](std::string_view part) { return util::trim_view(part).empty(); });
     if (parts.size() == 4 && alpha_token.empty()) {
         alpha_token = parts[3];
     }
