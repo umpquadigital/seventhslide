@@ -7,31 +7,8 @@
 // status. Linked to a library, it takes no invite for another until it has
 // left that one.
 //
-// Its sync is the one every SeventhSlide runs (``link::SyncNode``), in
-// signage mode: its library's member list alone, so it knows who may send it
-// a program; its own entries on it (its name, where it is), and nothing else
-// written to any store. It tells the members connected, on any network,
-// its status (``signage_status``): what it is called, the SeventhSlide it
-// runs, its hardware (displays, sound outputs, capture and DeckLink devices,
-// the NDI sources it sees), what its platform cannot do, and what it plays.
-//
-// It plays one program at a time: the one the newest Send it was handed sent,
-// once all of it is here (``SyncNode::edition_arrived``), until a newer Send
-// comes, or a Stop. Any computer of its library hands it Sends, from any
-// network; each is sealed by the editor that made it, and checked against
-// its own member list (``Peer::stands``). An edition all here is read
-// from its parts, its files laid out for it by their names in the library
-// (hard links to the folder by digest), and handed to what plays it
-// (``Player``). What it plays is kept (``active.json``), and played again
-// when it starts, before it goes on with a Send it had not done as it said
-// when it ended (``EditionsIn::resume``); how it went is in its status.
-//
-// It updates itself (``MachineUpdater``). Update Now, how its updates are set
-// and when to check for one are an editor's to say (``Peer::update_asked``,
-// ``update_settings_set``, ``update_check_asked``), the first from its own
-// network alone, whatever protocol that editor speaks. While an update is
-// installed it plays nothing; installed, the program ends, for the service
-// that keeps it running to start the new one, which plays what this one did.
+// It plays one program at a time, the newest sent to it (``Player``), again
+// after a restart, and updates itself (``MachineUpdater``).
 //
 // Its data folder holds:
 //
@@ -59,11 +36,6 @@
 // PIN that cannot be read opens for none, and update settings that cannot
 // install nothing by themselves. The rest is what it was sent and said, which
 // its library has: written over whatever it holds.
-//
-// Its controls (renaming it, leaving its library, restarting) are behind its
-// PIN on its own screen; where a terminal can
-// reach it, ``seventhslide --signage join|status|leave`` ask it over its
-// control socket.
 
 #include "seventhslide/library/store_file.hpp"
 #include "seventhslide/link/discovery.hpp"

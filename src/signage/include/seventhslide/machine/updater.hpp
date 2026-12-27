@@ -29,14 +29,10 @@
 // by hand. A build that cannot update at all (no release key, or no package
 // of its own) asks GitHub nothing.
 //
-// A list that fails is tried again after a while when there is none from
-// before; else the one from before stands until the next check, so what was
-// downloaded from it still installs. GitHub refusing a network that asks too
-// often is not asked again before the next check. Checksums or a download
-// that failed are fetched again after a while. An install that fails is
-// tried again a day later, as each try takes the screens away, and a version
-// the machine went back from (``IUpdateInstaller::went_back_from``) is never
-// installed again by itself. Update Now tries any of them at once.
+// An install that fails is tried again a day later, as each try takes the
+// screens away, and a version the machine went back from
+// (``IUpdateInstaller::went_back_from``) is never installed again by itself.
+// Update Now tries either at once.
 
 #include "signed_release_fetch.hpp"
 #include "verified_download.hpp"
