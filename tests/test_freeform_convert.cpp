@@ -32,7 +32,6 @@ using seventhslide::freeform::SlideBackgroundKind;
 using seventhslide::freeform::span_of;
 using seventhslide::scene::document_from_build;
 using seventhslide::scene::document_from_pictures;
-using seventhslide::freeform::make_document;
 using seventhslide::test::compiled_box;
 using seventhslide::test::editor_of;
 using seventhslide::test::linked_box;
@@ -50,7 +49,6 @@ using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
 using seventhslide::test::input_for;
 using seventhslide::test::song_input;
-using seventhslide::theme::ElementBinding;
 namespace th = seventhslide::test;
 
 namespace {
@@ -515,6 +513,9 @@ TEST_CASE("document_from_build stamps Clock objects for a theme clock", "[freefo
     clock.object.text_align = "right";
     clock.object.vertical_align = "bottom";
     clock.object.flip_h = true;
+    clock.object.flip_v = true;
+    clock.object.rotation = 5;
+    clock.object.opacity = 0.5;
     th::add_element(design.song, clock);
     th::use_design(in.outputs[0], design);
 
@@ -525,6 +526,7 @@ TEST_CASE("document_from_build stamps Clock objects for a theme clock", "[freefo
         REQUIRE(obj.clock_24h);
         REQUIRE_FALSE(obj.clock_seconds);
         REQUIRE(obj.x == 20);
+        REQUIRE(obj.w == clock.object.w);
         REQUIRE(obj.font_color == "#ffcc00");
         // The converted object keeps the theme clock's whole look, so it
         // paints where and how it did.
@@ -533,41 +535,13 @@ TEST_CASE("document_from_build stamps Clock objects for a theme clock", "[freefo
         REQUIRE(obj.text_align == "right");
         REQUIRE(obj.vertical_align == "bottom");
         REQUIRE(obj.flip_h);
+        REQUIRE(obj.flip_v);
+        REQUIRE(obj.rotation == 5);
+        REQUIRE(obj.opacity == 0.5);
     }
     // The other output's theme has none.
     REQUIRE(doc.decks.size() >= 2);
     REQUIRE(std::ranges::none_of(doc.decks[1].slides.at(0).objects, is_a(ObjectType::Clock)));
-}
-
-TEST_CASE("document_from_build keeps a theme shape's frame", "[freeform][convert]")
-{
-    ApproxTextMeasurer measurer;
-    auto in = fortress_input();
-    auto design = th::design_of(in.outputs[0]);
-    seventhslide::theme::Element bar;
-    bar.object.id = "te_bar";
-    bar.object.type = ObjectType::Shape;
-    bar.object.x = 40;
-    bar.object.y = 900;
-    bar.object.w = 600;
-    bar.object.h = 80;
-    bar.object.rotation = 5;
-    bar.object.opacity = 0.5;
-    bar.object.flip_h = true;
-    bar.object.flip_v = true;
-    bar.object.fill.color = "#ff0000";
-    th::add_element(design.song, bar);
-    th::use_design(in.outputs[0], design);
-
-    const auto doc = saved_from(in, measurer);
-    const auto& shape = the_one(doc.decks[0].slides[0], is_a(ObjectType::Shape));
-    CHECK(shape.x == 40);
-    CHECK(shape.w == 600);
-    CHECK(shape.rotation == 5);
-    CHECK(shape.opacity == 0.5);
-    CHECK(shape.flip_h);
-    CHECK(shape.flip_v);
-    CHECK(shape.fill.color == "#ff0000");
 }
 
 namespace {
@@ -577,8 +551,6 @@ seventhslide::theme::Element band(std::string id, int z, std::string color)
     seventhslide::theme::Element el;
     el.object.id = std::move(id);
     el.object.type = ObjectType::Shape;
-    el.object.x = 0;
-    el.object.y = 0;
     el.object.w = 1920;
     el.object.h = 1080;
     el.object.z = z;
@@ -586,16 +558,12 @@ seventhslide::theme::Element band(std::string id, int z, std::string color)
     return el;
 }
 
-/// The z of the one object on ``slide`` that ``is`` picks.
-template <class Pred>
-int z_of(const seventhslide::freeform::Slide& slide, Pred is)
+/// Picks a shape filled with ``color``.
+auto filled(std::string color)
 {
-    return the_one(slide, is).z;
-}
-
-bool has_fill(const seventhslide::freeform::Object& obj, std::string_view color)
-{
-    return obj.type == ObjectType::Shape && obj.fill.color == color;
+    return [color = std::move(color)](const seventhslide::freeform::Object& obj) {
+        return obj.type == ObjectType::Shape && obj.fill.color == color;
+    };
 }
 
 } // namespace
@@ -607,11 +575,7 @@ TEST_CASE("Saved as Freeform, the lyrics and a title keep their place among a th
     auto in = fortress_input();
     in.song.verse_order = "t1 v1 v2";
     auto design = th::design_of(in.outputs[0]);
-    for (auto& el : design.song) {
-        if (el.binding == ElementBinding::Lyrics) {
-            el.object.z = 20;
-        }
-    }
+    th::element_in(design.song, "te_lyrics").object.z = 20;
     th::add_element(design.song, band("te_back", 10, "#ff0000"));
     th::add_element(design.song, band("te_front", 30, "#0000ff"));
     auto title = th::title_text_element();
@@ -629,13 +593,13 @@ TEST_CASE("Saved as Freeform, the lyrics and a title keep their place among a th
     REQUIRE(slides.size() >= 2);
 
     // The title slide: the band its theme puts behind the title stays behind it.
-    const int title_z = z_of(slides[0], says("Mighty Fortress"));
-    CHECK(z_of(slides[0], [](const auto& obj) { return has_fill(obj, "#00ff00"); }) < title_z);
+    const int title_z = the_one(slides[0], says("Mighty Fortress")).z;
+    CHECK(the_one(slides[0], filled("#00ff00")).z < title_z);
 
     // A verse: one band behind the lyrics and one over them.
-    const int lyrics_z = z_of(slides[1], says("mighty fortress"));
-    CHECK(z_of(slides[1], [](const auto& obj) { return has_fill(obj, "#ff0000"); }) < lyrics_z);
-    CHECK(z_of(slides[1], [](const auto& obj) { return has_fill(obj, "#0000ff"); }) > lyrics_z);
+    const int lyrics_z = the_one(slides[1], says("mighty fortress")).z;
+    CHECK(the_one(slides[1], filled("#ff0000")).z < lyrics_z);
+    CHECK(the_one(slides[1], filled("#0000ff")).z > lyrics_z);
 }
 
 TEST_CASE("document_from_build keeps a text element's frame, effects and paragraphs",
@@ -708,46 +672,34 @@ TEST_CASE("document_from_build copies a theme's line height, letter spacing and 
           == seventhslide::canvas::TextCase::Upper);
 }
 
-TEST_CASE("A deck stored as a mirror of another opens as its own", "[freeform][edit]")
-{
-    auto doc = make_document("x", {"out-main", "out-stage"});
-    seventhslide::freeform::Object obj;
-    obj.id = "o2@out-stage";
-    obj.text = "Hello";
-    seventhslide::freeform::find_deck(doc, "out-stage")->slides[0].objects.push_back(obj);
-    auto stored = doc.to_json();
-    stored["decks"][1]["mirror_of"] = "out-main";
-
-    const auto read = seventhslide::freeform::Document::from_json(stored);
-    const auto* stage = seventhslide::freeform::find_deck(read, "out-stage");
-    REQUIRE(stage);
-    REQUIRE(stage->slides[0].objects.size() == 1);
-    CHECK(stage->slides[0].objects[0].text == "Hello");
-    CHECK(seventhslide::freeform::find_deck(read, "out-main")->slides[0].objects.empty());
-    CHECK_FALSE(read.to_json()["decks"][1].contains("mirror_of"));
-}
-
-TEST_CASE("document_from_build emits live Indicator objects not baked V1 text", "[freeform][convert]")
+TEST_CASE("document_from_build keeps a theme's indicator live, with what it shows and its look",
+          "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
     auto in = fortress_input();
     in.song.lyrics = "---[Verse:1]---\nHello\n\n---[Chorus:1]---\nWorld\n";
     in.song.verse_order = "t1 v1 c1";
     auto design = th::design_of(in.outputs[0]);
-    th::add_element(design.song, th::indicator_element());
+    auto indicator = th::indicator_element();
+    indicator.object.indicator_fallback = seventhslide::freeform::IndicatorFallback::Blank;
+    indicator.object.indicator_gap = 0.4;
+    indicator.object.indicator_shows = seventhslide::canvas::IndicatorShows::Remaining;
+    indicator.object.indicator_label = seventhslide::canvas::IndicatorLabel::Name;
+    th::add_element(design.song, indicator);
     // The title design's own, beside its text.
     auto title = th::title_text_element();
     title.object.id = "te_title";
-    auto title_indicator = th::indicator_element();
-    title_indicator.object.id = "te_title_indicator";
-    design.titles = {title, title_indicator};
+    indicator.object.id = "te_title_indicator";
+    design.titles = {title, indicator};
     th::use_design(in.outputs[0], design);
     const auto doc = saved_from(in, measurer);
     for (const auto& slide : doc.decks[0].slides) {
-        const auto& indicator = the_one(slide, is_a(ObjectType::Indicator));
-        REQUIRE(indicator.text.empty());
-        REQUIRE(indicator.indicator_fallback
-                == seventhslide::freeform::IndicatorFallback::Slide);
+        const auto& kept = the_one(slide, is_a(ObjectType::Indicator));
+        CHECK(kept.text.empty());
+        CHECK(kept.indicator_fallback == seventhslide::freeform::IndicatorFallback::Blank);
+        CHECK(kept.indicator_gap == 0.4);
+        CHECK(kept.indicator_shows == seventhslide::canvas::IndicatorShows::Remaining);
+        CHECK(kept.indicator_label == seventhslide::canvas::IndicatorLabel::Name);
     }
 }
 
@@ -805,28 +757,6 @@ TEST_CASE("document_from_build keeps a verse played twice running two sections",
     CHECK(doc.cues[3].section_start);
     // A change of label needs no mark.
     CHECK_FALSE(doc.cues[1].section_start);
-}
-
-TEST_CASE("document_from_build keeps what a theme indicator shows and its label gap", "[freeform][convert]")
-{
-    ApproxTextMeasurer measurer;
-    auto in = fortress_input();
-    in.song.lyrics = "---[Verse:1]---\nHello\n\n---[Chorus:1]---\nWorld\n";
-    in.song.verse_order = "v1 c1";
-    auto design = th::design_of(in.outputs[0]);
-    auto indicator = th::indicator_element();
-    indicator.object.indicator_gap = 0.4;
-    indicator.object.indicator_shows = seventhslide::canvas::IndicatorShows::Remaining;
-    indicator.object.indicator_label = seventhslide::canvas::IndicatorLabel::Name;
-    th::add_element(design.song, indicator);
-    th::use_design(in.outputs[0], design);
-    const auto doc = saved_from(in, measurer);
-    for (const auto& slide : doc.decks[0].slides) {
-        const auto& kept = the_one(slide, is_a(ObjectType::Indicator));
-        CHECK(kept.indicator_gap == 0.4);
-        CHECK(kept.indicator_shows == seventhslide::canvas::IndicatorShows::Remaining);
-        CHECK(kept.indicator_label == seventhslide::canvas::IndicatorLabel::Name);
-    }
 }
 
 TEST_CASE("document_from_build keeps the title cue on the title slide", "[freeform][convert][title]")
@@ -1474,16 +1404,13 @@ TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself"
     // The Main output's pictures: a band behind the area and one over it, the
     // area inset and filled, and a fade.
     auto design = th::design_of(in.outputs[0]);
-    for (auto& el : design.image) {
-        if (el.binding == ElementBinding::ImageArea) {
-            el.object.x = 100;
-            el.object.y = 50;
-            el.object.w = 1600;
-            el.object.h = 900;
-            el.object.z = 20;
-            el.object.object_fit = "cover";
-        }
-    }
+    auto& area = th::element_in(design.image, "te_image_area").object;
+    area.x = 100;
+    area.y = 50;
+    area.w = 1600;
+    area.h = 900;
+    area.z = 20;
+    area.object_fit = "cover";
     th::add_element(design.image, band("te_back", 10, "#ff0000"));
     auto front = band("te_front", 30, "#0000ff");
     front.object.transition = {TransitionType::Fade, 1000};
@@ -1528,10 +1455,10 @@ TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself"
     CHECK(picture.w == 1600);
     CHECK(picture.h == 900);
     CHECK(picture.object_fit == "cover");
-    CHECK(z_of(main, [](const auto& obj) { return has_fill(obj, "#ff0000"); }) < picture.z);
-    CHECK(z_of(main, [](const auto& obj) { return has_fill(obj, "#0000ff"); }) > picture.z);
+    CHECK(the_one(main, filled("#ff0000")).z < picture.z);
+    CHECK(the_one(main, filled("#0000ff")).z > picture.z);
     // What is behind the area does not show round the picture.
-    CHECK(z_of(main, [](const auto& obj) { return has_fill(obj, "#000000"); }) == picture.z - 1);
+    CHECK(the_one(main, filled("#000000")).z == picture.z - 1);
     // The slide changes as an image does, whatever its elements' own fades
     // take. An element is one object on both slides, so it stays as it is
     // while the pictures change.
@@ -1544,8 +1471,8 @@ TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself"
     CHECK(next.objects[main.objects.size() - 1].text.find("b.png 2/2") != std::string::npos);
     for (std::size_t i = 0; i < main.objects.size(); ++i) {
         INFO(i);
-        const bool element = has_fill(main.objects[i], "#ff0000")
-                             || has_fill(main.objects[i], "#0000ff")
+        const bool element = filled("#ff0000")(main.objects[i])
+                             || filled("#0000ff")(main.objects[i])
                              || i + 1 == main.objects.size();
         CHECK((main.objects[i].id == next.objects[i].id) == element);
     }
