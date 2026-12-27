@@ -22,6 +22,7 @@ Row {
     NumberField {
         id: number
         objectName: numbers.named + "Number"
+        accessibleName: qsTr("Number")
         visible: String(numbers.cue.verse_type || "").length > 0
         fieldWidth: 56
         minValue: numbers.ranges.verse_number.min
@@ -34,6 +35,7 @@ Row {
     }
     NumberField {
         objectName: numbers.named + "Chapter"
+        accessibleName: qsTr("Chapter")
         visible: numbers.bible
         fieldWidth: 44
         stepper: false
@@ -45,6 +47,7 @@ Row {
     }
     NumberField {
         objectName: numbers.named + "Verse"
+        accessibleName: qsTr("Verse")
         visible: numbers.bible
         label: ":"
         fieldWidth: 44
