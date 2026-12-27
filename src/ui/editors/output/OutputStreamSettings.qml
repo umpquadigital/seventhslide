@@ -22,7 +22,7 @@ Column {
 
     function change(changes) {
         if (stream.dest)
-            stream.dialog.setDestinationStream(stream.dest.id, changes)
+            stream.dialog.change(() => stream.dialog.editor.setStream(stream.dest.id, changes))
     }
 
     function checkPassphrase() {

@@ -26,12 +26,12 @@ Column {
 
     function change(changes) {
         if (rows.dest)
-            rows.dialog.setDestinationPart(rows.dest.id, changes)
+            rows.dialog.change(() => rows.dialog.editor.setPart(rows.dest.id, changes))
     }
 
     SettingRow {
         // Size and Frame rate are over it, where there are any.
-        ruled: rows.dialog.destSizable(rows.dest)
+        ruled: !!rows.dest?.sizable
         label: qsTr("Shows")
         OptionField {
             width: rows.controlW

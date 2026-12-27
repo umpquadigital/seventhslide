@@ -42,13 +42,17 @@ AppMenu {
 
     /// Put the destination on the target ``key``. The menu's own, as a pick
     /// taken reloads the lists, and the row that made it is gone by the time
-    /// the setter returns.
+    /// the change returns.
     function pick(key) {
-        const taken = menu.kind === "vcam" ? menu.dialog.setDestinationCamera(menu.destId, key)
-                    : menu.kind === "bmd" ? menu.dialog.setDestinationBmdDevice(menu.destId, key)
-                    : menu.kind === "bmdmode" ? menu.dialog.setDestinationBmdMode(menu.destId, key)
-                    : menu.kind === "sound" ? menu.dialog.setDestinationSoundDevice(menu.destId, key)
-                    : menu.dialog.setDestinationScreen(menu.destId, key)
+        const taken = menu.dialog.change(() => {
+            switch (menu.kind) {
+            case "vcam": return menu.dialog.editor.setCamera(menu.destId, key)
+            case "bmd": return menu.dialog.editor.setBmdDevice(menu.destId, key)
+            case "bmdmode": return menu.dialog.editor.setBmdMode(menu.destId, key)
+            case "sound": return menu.dialog.editor.setSoundDevice(menu.destId, key)
+            default: return menu.dialog.editor.setScreen(menu.destId, key)
+            }
+        })
         if (taken)
             menu.close()
     }
