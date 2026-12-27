@@ -187,7 +187,7 @@ QtObject {
     /// size themselves.
     readonly property int listRowH: 32
     /// How far the pointer moves from a press before the press becomes a
-    /// drag. Every drag starts at this distance.
+    /// drag. A library row's takes twice as far.
     readonly property int dragStart: 6
 
     /// The stacks as layers (Settings' Stacks page): the colors that tell them
