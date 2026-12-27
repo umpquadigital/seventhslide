@@ -7,11 +7,8 @@ import SeventhSlide
 
 // Import a Freeform file (.ssff, .ssfb) or a service's package (.zip):
 // ``start`` asks which file, session.freeformImport reads it, and this shows
-// what it holds: its items to tick, unless it is one item alone, and beside
-// them where they go. A service goes to the services, its items to the
-// Freeform library, or both; the items go in a folder, and each of the file's
-// outputs to one here of exactly its shape, or Don't import. Import brings
-// what was chosen; Cancel brings nothing.
+// what it holds. Each of the file's outputs goes to one here of exactly its
+// shape, or is not imported.
 AppDialog {
     id: root
 

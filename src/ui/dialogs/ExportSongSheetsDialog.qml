@@ -2,11 +2,8 @@ import QtQuick
 import QtQuick.Dialogs
 import SeventhSlide
 
-// Export songs as sheets to print, from the Songs tab: whether the chords are
-// printed over the words, the order the sections are printed in (each once,
-// as the verses list has them, or as an arrangement plays them), and, for
-// several songs, one PDF or one per song. Then where it goes. The tab starts
-// the export with what was chosen (``chosen``) and hears how it went from
+// Export songs as sheets to print, from the Songs tab. The tab starts the
+// export with what was chosen (``chosen``) and hears how it went from
 // session.exporter.
 AppDialog {
     id: root

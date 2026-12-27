@@ -183,9 +183,6 @@ Item {
             }
         }
 
-        // ---- Cards ----
-        // In a dark well whose bar is the height of Settings' wells' bars:
-        // what they are, and how many.
         ListWell {
             Layout.topMargin: -4
 

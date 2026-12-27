@@ -4,15 +4,9 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Sending a signage program to one signage machine, over Configure Programs:
-// which of the program's outputs drives each of the machine's destinations
-// (set up in Settings › Signage), and which of the machine's own devices
-// shows each live source the program names that wants one. Both open as
-// they were last sent to it (never sent there: each destination with a
-// picture takes the output in its place, in order, and a sound device the
-// first output), and are kept for the program on the
-// machine as it is sent, so the next Send and automatic sending show it the
-// same way. Replacing what another computer sent it says so first.
+// Sending a signage program to one signage machine: which of the program's
+// outputs drives each of the machine's destinations, and which of the machine's
+// own devices shows each live source that wants one.
 AppDialog {
     id: root
 

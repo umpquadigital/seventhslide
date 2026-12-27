@@ -2,12 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Shared shell for the app's small modal dialogs - confirms, prompts, pick-one
-// sheets. Scrim over the whole window, one centered card: title, optional muted
-// blurb, caller-supplied body, right-aligned Cancel / accept footer.
-//
-// Chrome comes from Style so these read as the same family as the big settings
-// sheets rather than the platform MessageDialog.
+// Shared shell for the app's small modal dialogs: confirms, prompts, pick-one
+// sheets.
 //
 //   AppDialog {
 //       title: qsTr("Delete output")

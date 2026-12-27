@@ -3,12 +3,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// One output's themes in a theme map: its icon and name, then its slots, a row per
-// category with two side by side (the song editor's theme changes and a
-// service's settings). A map with slots in more than one category heads each
-// row with it. ``beside`` (a service's audio fades) takes the place of the
-// last row's second slot, which a row of one slot leaves empty, from its
-// heading down.
+// One output's themes in a theme map, a row per category. ``beside`` (a
+// service's audio fades) fills the last row, where that has one slot.
 Rectangle {
     id: block
     required property ThemeMapEditor map
