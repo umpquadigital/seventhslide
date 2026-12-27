@@ -308,8 +308,7 @@ Item {
                         blank: !!overflowRow.modelData.blank
                         frozen: !!overflowRow.modelData.frozen
                         cued: !!overflowRow.modelData.cued
-                        iconSource: Icons.url(overflowRow.modelData.icon,
-                                                     overflowRow.glyphInk, 2)
+                        icon: overflowRow.modelData.icon
                         onClicked: {
                             moreMenu.close()
                             stripWrap.column.interacted()

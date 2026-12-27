@@ -6,7 +6,7 @@ import SeventhSlide
 // when chosen. Spaced and filled as a MenuItemRow is.
 Rectangle {
     id: row
-    property string iconSource: ""
+    property string icon: ""
     property string label: ""
     property bool chosen: false
     /// Status tags, for menus that list live stacks.
@@ -15,8 +15,6 @@ Rectangle {
     property bool frozen: false
     /// Something waits in its Preview.
     property bool cued: false
-    /// Ink for the glyph the caller builds into iconSource.
-    readonly property color glyphInk: row.chosen || hover.containsMouse ? Style.textBright : Style.iconIdle
     signal clicked()
 
     Accessible.role: Accessible.MenuItem
@@ -43,7 +41,8 @@ Rectangle {
 
         Glyph {
             side: 14
-            source: row.iconSource
+            source: Icons.url(row.icon, row.chosen || hover.containsMouse ? Style.textBright
+                                                                          : Style.iconIdle, 2)
         }
         Text {
             Layout.fillWidth: true

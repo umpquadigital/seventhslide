@@ -22,10 +22,9 @@ AppMenu {
         text: qsTr("Send to")
     }
     StackMenuRow {
-        id: defaultRow
         label: menu.defaultLabel
         chosen: !menu.mixed && menu.chosenId === ""
-        iconSource: Icons.url("sendTo", defaultRow.glyphInk, 2)
+        icon: "sendTo"
         onClicked: {
             menu.close()
             menu.picked("")
@@ -39,7 +38,7 @@ AppMenu {
             required property var modelData
             label: stackRow.modelData.name
             chosen: !menu.mixed && menu.chosenId === stackRow.modelData.id
-            iconSource: Icons.url(stackRow.modelData.icon, stackRow.glyphInk, 2)
+            icon: stackRow.modelData.icon
             onClicked: {
                 menu.close()
                 menu.picked(stackRow.modelData.id)

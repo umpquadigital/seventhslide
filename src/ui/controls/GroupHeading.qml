@@ -2,14 +2,10 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// The heading over a GroupList ("Organization", "Library tabs"), with room
-// above to set it off from the group before, and an optional quiet note or
-// tools on the right.
+// The heading over a GroupList, with optional tools on the right.
 Item {
     id: heading
     property string text: ""
-    /// A quieter word after the heading ("Front", "Back").
-    property string note: ""
     property alias tools: toolRow.data
     /// Space above; the first heading under a page header uses less.
     property real topGap: 18
@@ -28,17 +24,10 @@ Item {
 
         Text {
             id: label
-            visible: heading.text.length > 0
             text: heading.text
             color: Style.textSoft
             font.pixelSize: Style.fontBody
             font.bold: true
-        }
-        Text {
-            visible: heading.note.length > 0
-            text: heading.note
-            color: Style.textHint
-            font.pixelSize: Style.fontSmall
         }
         Item { Layout.fillWidth: true }
         Row {
