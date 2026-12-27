@@ -18,7 +18,6 @@
 #include <QSignalSpy>
 #include <QString>
 #include <QTest>
-#include <QUrl>
 #include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
@@ -41,7 +40,7 @@ struct Download {
     explicit Download(bool audio = false)
     {
         facade.tools()->set_search(seventhslide::platform::ToolSearch{.platform_id = "linux"});
-        QObject* window = scene.create(R"QML(
+        const QObject* window = scene.create(R"QML(
 import QtQuick
 import SeventhSlide as Ui
 
@@ -52,12 +51,9 @@ Window {
     Ui.DownloadDialog { id: dialog; session: win.session }
 }
 )QML",
-            QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/")),
             {{QStringLiteral("session"),
               QVariant::fromValue<seventhslide::app::SessionFacade*>(&facade)}});
-        REQUIRE(window != nullptr);
-        dialog = window->property("dialog").value<QObject*>();
-        REQUIRE(dialog != nullptr);
+        dialog = seventhslide::test::need(window->property("dialog").value<QObject*>());
         call(dialog, "openDialog", audio);
     }
 

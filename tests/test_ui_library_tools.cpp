@@ -31,7 +31,6 @@
 #include <QCoreApplication>
 #include <QMouseEvent>
 #include <QPointer>
-#include <QQmlContext>
 #include <QQmlEngine>
 #include <QQmlExpression>
 #include <QQuickItem>
@@ -180,11 +179,9 @@ seventhslide::test::FakeWebRenderer* shown_page(SessionFacade& facade,
                                                 const seventhslide::app::SideView* view,
                                                 std::source_location at = std::source_location::current())
 {
-    auto* page = dynamic_cast<seventhslide::test::FakeWebRenderer*>(
-        facade.library_show().web_sources()->renderer(view->webSource().toStdString()));
-    INFO("a page, asked for at " << at.file_name() << ':' << at.line());
-    REQUIRE(page != nullptr);
-    return page;
+    return need(dynamic_cast<seventhslide::test::FakeWebRenderer*>(
+                    facade.library_show().web_sources()->renderer(view->webSource().toStdString())),
+                at);
 }
 
 std::vector<seventhslide::model::LiveSource> two_cameras()
@@ -1897,9 +1894,8 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         seventhslide::test::drag(ui.window(), centre_of(handles.at(5)), above);
         QTest::qWait(30);
         // Its ghost went with the pointer.
-        const auto* ghost =
-            general->property("tabDrag").value<QObject*>()->property("ghost").value<QQuickItem*>();
-        REQUIRE(ghost != nullptr);
+        const auto* ghost = need(
+            general->property("tabDrag").value<QObject*>()->property("ghost").value<QQuickItem*>());
         CHECK(ghost->contains(ghost->mapFromScene(above)));
         CHECK(general->property("tabOrder").toStringList()
               == QStringList{"live", "bibles", "songs", "freeform", "images", "videos", "audio",

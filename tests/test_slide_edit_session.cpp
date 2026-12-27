@@ -358,7 +358,7 @@ QtObject {
     readonly property int seen: edit.revision
 }
 )QML",
-                                   {}, QVariantMap{{QStringLiteral("edit"), QVariant::fromValue(edit)}});
+                                   {{QStringLiteral("edit"), QVariant::fromValue(edit)}});
     CHECK(reader->property("seen").toInt() == edit->revision());
 
     REQUIRE(edit->openFreeform(id));

@@ -56,8 +56,7 @@ TEST_CASE("The operator window's panels work the show shown, and come back to th
     CHECK(show_of(service) == other);
     CHECK(show_of(controller) == other);
     CHECK(show_of(bar, "libraryShow") == library);
-    auto* outputs_item = qobject_cast<QQuickItem*>(outputs);
-    REQUIRE(outputs_item != nullptr);
+    auto* outputs_item = seventhslide::test::need(qobject_cast<QQuickItem*>(outputs));
     CHECK(visible_text_under(outputs_item, QStringLiteral("Lobby")) != nullptr);
     // Services open in the library show alone.
     CHECK_FALSE(service->property("servicesHere").toBool());

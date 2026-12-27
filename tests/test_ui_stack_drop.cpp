@@ -41,6 +41,7 @@ using seventhslide::test::drag;
 using seventhslide::test::drag_with;
 using seventhslide::test::InOwnFolder;
 using seventhslide::test::list_view_of;
+using seventhslide::test::need;
 using seventhslide::test::new_stack;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::role_values;
@@ -149,10 +150,8 @@ TEST_CASE("A song dropped on a stack's tab goes to that stack", "[ui][drag][stac
     CHECK(facade.library_show().rundown()->items()->rowCount() == 4);
 
     // Let go on the Controller but off its tabs, it goes nowhere.
-    auto* controller = qobject_cast<QQuickItem*>(ui.find_component("ControllerColumn"));
-    REQUIRE(controller != nullptr);
-    QQuickItem* title = visible_text_under(controller, QStringLiteral("Controller"));
-    REQUIRE(title != nullptr);
+    auto* controller = need(qobject_cast<QQuickItem*>(ui.find_component("ControllerColumn")));
+    QQuickItem* title = need(visible_text_under(controller, QStringLiteral("Controller")));
     drag(w, centre_of(row_of(list, 2)), centre_of(title));
     CHECK(showing(facade, lobby) == "Alpha");
     CHECK(showing(facade, k_main) == "Bravo");
@@ -394,8 +393,7 @@ TEST_CASE("One item of every kind goes to the tab it is dropped on, and nothing 
         for (const bool shift : {false, true}) {
             INFO((shift ? "live" : "cued"));
             CHECK(drop(k.payload, shift));
-            const auto* side = lobby_side(shift ? StackSide::Program : StackSide::Preview);
-            REQUIRE(side != nullptr);
+            const auto* side = need(lobby_side(shift ? StackSide::Program : StackSide::Preview));
             CHECK(side->content_kind() == k.content);
             CHECK(side->image_playlist().count() == k.images);
             CHECK(side->image_playlist().index == 0);

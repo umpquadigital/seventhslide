@@ -96,10 +96,8 @@ void drop(QQuickItem* view, QPoint from, QPoint to)
 /// Whether the ghost of ``list``'s drag shows under ``pointer``.
 bool ghost_under(const QQuickItem* list, QPoint pointer)
 {
-    const auto* reorder = list->property("reorder").value<QObject*>();
-    REQUIRE(reorder != nullptr);
-    const auto* ghost = reorder->property("ghost").value<QQuickItem*>();
-    REQUIRE(ghost != nullptr);
+    const auto* reorder = need(list->property("reorder").value<QObject*>());
+    const auto* ghost = need(reorder->property("ghost").value<QQuickItem*>());
     return ghost->isVisible() && ghost->contains(ghost->mapFromScene(pointer));
 }
 

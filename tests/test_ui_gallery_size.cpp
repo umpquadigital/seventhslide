@@ -44,6 +44,7 @@ using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::drag;
 using seventhslide::test::laid_out;
+using seventhslide::test::need;
 using seventhslide::test::shown_named;
 using seventhslide::test::wait_until;
 using seventhslide::test::ui::image_folder;
@@ -374,14 +375,12 @@ TEST_CASE("Only the live image is edged, over the picture", "[ui][gallery]")
         return shown_named(window->contentItem(), QStringLiteral("thumbEdge")).size() > 1;
     }));
 
-    auto* style = qmlEngine(window)->singletonInstance<QObject*>("SeventhSlide", "Style");
-    REQUIRE(style != nullptr);
+    auto* style = need(qmlEngine(window)->singletonInstance<QObject*>("SeventhSlide", "Style"));
     const auto live = style->property("liveThumbEdge").value<QColor>();
     const auto hovered = style->property("edgeStrong").value<QColor>();
     int live_edges = 0;
     for (auto* edge : shown_named(shown_one(window, "wellGallery"), QStringLiteral("thumbEdge"))) {
-        auto* border = edge->property("border").value<QObject*>();
-        REQUIRE(border != nullptr);
+        auto* border = need(edge->property("border").value<QObject*>());
         const auto color = border->property("color").value<QColor>();
         if (color != live) {
             // No edge, or the hover edge if the pointer is over it.

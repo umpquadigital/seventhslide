@@ -39,6 +39,7 @@ using seventhslide::test::row_of;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
 using seventhslide::test::made_row;
+using seventhslide::test::need;
 using seventhslide::test::OperatorUi;
 using namespace seventhslide::test::ui;
 
@@ -276,8 +277,7 @@ TEST_CASE("A row put first in the rundown while its panel is folded is at the to
         REQUIRE(facade.library_show().rundown()->addDivider(QStringLiteral("Part %1").arg(n)));
     }
     OperatorUi ui(facade);
-    auto* list = qobject_cast<QQuickItem*>(ui.find_component("ServiceItemList"));
-    REQUIRE(list != nullptr);
+    auto* list = need(qobject_cast<QQuickItem*>(ui.find_component("ServiceItemList")));
     laid_out(ui.window());
 
     ui.dock_layout()->setCollapsed(QStringLiteral("service"), true);
@@ -289,8 +289,7 @@ TEST_CASE("A row put first in the rundown while its panel is folded is at the to
     laid_out(ui.window());
     REQUIRE(list->property("contentHeight").toReal() > list->height());
 
-    QQuickItem* first = made_row(list, 0);
-    REQUIRE(first != nullptr);
+    QQuickItem* first = need(made_row(list, 0));
     CHECK(first->property("title").toString() == QStringLiteral("Welcome"));
     CHECK(first->y() == list->property("contentY").toReal());
 }

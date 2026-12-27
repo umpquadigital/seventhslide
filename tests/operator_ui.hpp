@@ -62,12 +62,11 @@ public:
                                  warnings_ += e.toString().toStdString() + '\n';
                              }
                          });
-        window_ = qobject_cast<QQuickWindow*>(scene_.create_from_module(
+        window_ = need(qobject_cast<QQuickWindow*>(scene_.create_from_module(
             "SeventhSlide", "Main",
             {{QStringLiteral("session"), QVariant::fromValue(&facade)},
              {QStringLiteral("remote"), QVariant::fromValue(&remote_)},
-             {QStringLiteral("sync"), QVariant::fromValue(sync)}}));
-        REQUIRE(window_ != nullptr);
+             {QStringLiteral("sync"), QVariant::fromValue(sync)}})));
     }
 
     OperatorUi(const OperatorUi&) = delete;

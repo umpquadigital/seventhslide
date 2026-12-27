@@ -73,11 +73,8 @@ struct GalleryWindow {
 
     GalleryWindow()
     {
-        window = qobject_cast<QQuickWindow*>(
-            scene.create(k_gallery_qml,
-                         QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/")),
-                         {{QStringLiteral("facade"), QVariant::fromValue(&facade)}}));
-        REQUIRE(window != nullptr);
+        window = scene.create_window(
+            k_gallery_qml, {{QStringLiteral("facade"), QVariant::fromValue(&facade)}});
         view = need(window->property("view").value<QObject*>());
     }
 
@@ -196,8 +193,8 @@ TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui
     toggle("live");
     toggle("stage");
     QTest::qWait(30);
-    QQuickItem* defaults =visible_text_under(window->contentItem(), QStringLiteral("Defaults only"));
-    REQUIRE(defaults != nullptr);
+    QQuickItem* defaults =
+        need(visible_text_under(window->contentItem(), QStringLiteral("Defaults only")));
     CHECK(defaults->mapToScene(QPointF(0, 0)).y() > list->mapToScene(QPointF(0, 0)).y());
     seventhslide::test::click(window, centre_of(defaults));
     QTest::qWait(30);

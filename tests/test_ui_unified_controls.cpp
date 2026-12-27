@@ -16,7 +16,6 @@
 #include <QString>
 #include <QStringList>
 #include <QTest>
-#include <QUrl>
 #include <QVariant>
 
 namespace {
@@ -35,9 +34,7 @@ using seventhslide::test::visible_items_of;
 
 QQuickWindow* show(QmlScene& scene, const char* qml)
 {
-    auto* window = qobject_cast<QQuickWindow*>(scene.create(
-        qml, QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/"))));
-    REQUIRE(window != nullptr);
+    auto* window = scene.create_window(qml);
     window->show();
     REQUIRE(QTest::qWaitForWindowExposed(window));
     return window;

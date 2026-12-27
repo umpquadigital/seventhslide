@@ -8,7 +8,6 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
-#include <QUrl>
 
 using seventhslide::test::call;
 using seventhslide::test::centre_of;
@@ -120,11 +119,8 @@ struct FieldWindow {
 
     explicit FieldWindow(const char* qml = k_field_qml)
     {
-        window = qobject_cast<QQuickWindow*>(scene.create(
-            qml, QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/"))));
-        REQUIRE(window != nullptr);
-        field = window->property("field").value<QObject*>();
-        REQUIRE(field != nullptr);
+        window = scene.create_window(qml);
+        field = need(window->property("field").value<QObject*>());
         seventhslide::test::activate(window);
     }
 

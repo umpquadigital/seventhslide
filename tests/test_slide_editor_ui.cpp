@@ -92,13 +92,13 @@ struct EditorWindow {
             });
         }
         seventhslide::app::add_image_providers(scene.engine(), facade);
-        window = need(qobject_cast<QQuickWindow*>(
-            scene.create(QByteArrayLiteral("import QtQuick\nimport SeventhSlide\n"
-                                           "Window {\n id: win; width: 1400; height: 900; visible: true\n"
-                                           " required property SessionFacade facade\n"
-                                           " property alias dialog: dialog\n "
-                                           "SlideEditorWindow { id: dialog; session: win.facade; show: win.facade.libraryShow }\n}\n"),
-                         {}, {{QStringLiteral("facade"), QVariant::fromValue<seventhslide::app::SessionFacade*>(&facade)}})));
+        window = scene.create_window(
+            "import QtQuick\nimport SeventhSlide\n"
+            "Window {\n id: win; width: 1400; height: 900; visible: true\n"
+            " required property SessionFacade facade\n"
+            " property alias dialog: dialog\n "
+            "SlideEditorWindow { id: dialog; session: win.facade; show: win.facade.libraryShow }\n}\n",
+            {{QStringLiteral("facade"), QVariant::fromValue<seventhslide::app::SessionFacade*>(&facade)}});
         dialog = need(window->property("dialog").value<QQuickItem*>());
         state = need_qml_object(dialog, "SlideEditState");
     }
@@ -1165,10 +1165,8 @@ TEST_CASE("A screen reader hears which of the ribbon's tabs is open, and can ope
     EditorWindow w;
     w.open_freeform("Card");
     const auto tab = [&w](const char* name) {
-        auto* told = QAccessible::queryAccessibleInterface(
-            seventhslide::test::visible_named(w.dialog, QString::fromLatin1(name)));
-        REQUIRE(told != nullptr);
-        return told;
+        return need(QAccessible::queryAccessibleInterface(
+            seventhslide::test::visible_named(w.dialog, QString::fromLatin1(name))));
     };
     const auto open = [](QAccessibleInterface* told) { return told->state().selected != 0; };
     auto* home = tab("slideEditorTab_home");
@@ -3494,8 +3492,7 @@ TEST_CASE("The Fields card stays open for a name it refuses, however it is close
     activate(quick);
     REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
     QObject* fields = need_qml_object(w.dialog, "FieldsWindow");
-    auto* card = qobject_cast<QQuickItem*>(need_qml_object(fields, "AppDialog"));
-    REQUIRE(card != nullptr);
+    auto* card = need(qobject_cast<QQuickItem*>(need_qml_object(fields, "AppDialog")));
     const auto error = [&] { return fields->property("errorText").toString(); };
     const auto is_open = [&] { return fields->property("open").toBool(); };
     auto* list = w.item("fieldsList");
@@ -4502,8 +4499,8 @@ TEST_CASE("What changes a linked box's cues keeps the styling typed into it", "[
     SECTION("a field renamed")
     {
         REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
-        auto* name = seventhslide::test::row_of(w.item("fieldsList"), 0)->findChild<QObject*>(QStringLiteral("fieldName"));
-        REQUIRE(name != nullptr);
+        auto* name = need(
+            seventhslide::test::row_of(w.item("fieldsList"), 0)->findChild<QObject*>(QStringLiteral("fieldName")));
         REQUIRE(QMetaObject::invokeMethod(name, "committed", Q_ARG(QString, QStringLiteral("whom"))));
         CHECK(w.field_names() == std::vector<std::string>{"whom"});
         CHECK(w.state->property("textEditDraft").toString().contains(QStringLiteral("{whom}")));

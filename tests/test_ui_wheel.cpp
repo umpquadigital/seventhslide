@@ -135,8 +135,8 @@ void at_rest(const QQuickItem* view)
 
 struct Page {
     Page()
-        : window(qobject_cast<QQuickWindow*>(scene.create(k_page_qml)))
-        , wheel(need(window))
+        : window(scene.create_window(k_page_qml))
+        , wheel(window)
     {
         laid_out(window);
         REQUIRE(furthest(page()) > 100);

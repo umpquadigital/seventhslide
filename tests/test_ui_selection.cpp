@@ -13,8 +13,6 @@
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
-#include <seventhslide/model/content.hpp>
-
 #include <QVariant>
 
 #include <vector>
@@ -182,8 +180,7 @@ TEST_CASE("Selecting images in the media browser", "[ui][selection]")
         }
         return n;
     };
-    auto* browser_item = qobject_cast<QQuickItem*>(browser);
-    REQUIRE(browser_item != nullptr);
+    auto* browser_item = seventhslide::test::need(qobject_cast<QQuickItem*>(browser));
     CHECK(tiles_in(tiles_in, browser_item) == (mode == QStringLiteral("list") ? 0 : 5));
     auto* w = ui.window();
     const auto files = [browser] {

@@ -22,7 +22,6 @@
 #include <QSet>
 #include <QSignalSpy>
 #include <QTest>
-#include <QUrl>
 
 #include <seventhslide/session/session.hpp>
 
@@ -62,10 +61,8 @@ using seventhslide::test::works_its_menu;
 /// (as Ui) are imported for it.
 QQuickWindow* show(QmlScene& scene, const char* qml)
 {
-    auto* window = qobject_cast<QQuickWindow*>(scene.create(
-        QByteArray("import QtQuick\nimport SeventhSlide as Ui\n") + qml,
-        QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/"))));
-    REQUIRE(window != nullptr);
+    auto* window =
+        scene.create_window(QByteArray("import QtQuick\nimport SeventhSlide as Ui\n") + qml);
     window->show();
     activate(window);
     laid_out(window);

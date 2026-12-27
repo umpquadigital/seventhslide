@@ -31,7 +31,7 @@ import QtQuick
 import "Reorder.js" as Reorder
 import "MultiSelect.js" as MultiSelect
 import "ChordLabels.js" as ChordLabels
-)" + object, beside);
+)" + object, {}, beside);
     QVariant out;
     REQUIRE(QMetaObject::invokeMethod(probe, "run", Q_RETURN_ARG(QVariant, out)));
     const auto checks = out.toList();

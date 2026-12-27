@@ -381,8 +381,7 @@ inline QQuickItem* scrolled_to(QQuickItem* item, qreal room = 40.0)
         if (!page->inherits("QQuickFlickable")) {
             continue;
         }
-        auto* content = page->property("contentItem").value<QQuickItem*>();
-        REQUIRE(content != nullptr);
+        auto* content = need(page->property("contentItem").value<QQuickItem*>());
         const qreal top = item->mapToItem(content, QPointF(0, 0)).y();
         const qreal most = std::max(0.0, page->property("contentHeight").toReal() - page->height());
         REQUIRE(page->setProperty("contentY", std::clamp(top - room, 0.0, most)));
@@ -455,8 +454,7 @@ inline void works_its_menu(QQuickWindow* window, QQuickItem* control,
         QTest::keyClick(window, key);
         CHECK(is_open());
         QTest::keyClick(window, Qt::Key_Down);
-        const QQuickItem* const at_row = window->activeFocusItem();
-        REQUIRE(at_row != nullptr);
+        const QQuickItem* const at_row = need(window->activeFocusItem(), at);
         CHECK(is_qml_type(at_row, "MenuItemRow"));
         QTest::keyClick(window, Qt::Key_Escape);
         CHECK_FALSE(is_open());

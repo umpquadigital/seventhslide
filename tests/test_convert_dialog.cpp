@@ -9,13 +9,12 @@
 
 #include <QCoreApplication>
 #include <QQuickItem>
-#include <QQuickWindow>
 #include <QStringList>
-#include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
 
 using seventhslide::test::call;
+using seventhslide::test::need;
 using seventhslide::test::values_of;
 
 namespace {
@@ -24,7 +23,7 @@ const QString k_kind_video = QStringLiteral("video");
 
 QObject* convert_dialog(seventhslide::test::QmlScene& scene)
 {
-    auto* window = qobject_cast<QQuickWindow*>(scene.create(R"QML(
+    const QObject* window = scene.create(R"QML(
 import QtQuick
 import SeventhSlide as Ui
 
@@ -33,13 +32,9 @@ Window {
     property alias dialog: dialog
     Ui.ConvertDialog { id: dialog }
 }
-)QML",
-        QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/"))));
-    REQUIRE(window != nullptr);
+)QML");
     QCoreApplication::processEvents();
-    auto* dialog = window->property("dialog").value<QObject*>();
-    REQUIRE(dialog != nullptr);
-    return dialog;
+    return need(window->property("dialog").value<QObject*>());
 }
 
 QVariantList options(QObject* dialog, const char* function)
