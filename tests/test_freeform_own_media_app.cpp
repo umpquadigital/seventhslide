@@ -312,7 +312,9 @@ TEST_CASE("Items deleted with a folder take their own files with them", "[app][f
     const auto [filed, filed_own] = with_picture("Filed", Qt::blue);
     const auto folder = library->createFolder(QStringLiteral("Folder"));
     REQUIRE(folder >= 0);
-    REQUIRE(library->moveItems({QVariant::fromValue(filed)}, folder).isEmpty());
+    const auto inner = library->createFolder(QStringLiteral("Inner"));
+    REQUIRE(library->moveFolder(inner, folder));
+    REQUIRE(library->moveItems({QVariant::fromValue(filed)}, inner).isEmpty());
 
     REQUIRE(library->deleteItems({QVariant::fromValue(loose)}, {QVariant::fromValue(folder)})
                 .isEmpty());

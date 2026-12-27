@@ -549,7 +549,6 @@ FolderLibrary::FileRows MediaController::media_file_rows(db::MediaKind kind)
     std::vector<std::string> probe;
     for (const auto& [item_id, file] : listing.files) {
         MediaBrowserEntry e;
-        e.kind = MediaBrowserEntry::Kind::File;
         e.id = item_id;
         e.name = file.title();
         e.filename = file.filename;
