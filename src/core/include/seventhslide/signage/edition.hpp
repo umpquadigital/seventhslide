@@ -43,7 +43,6 @@
 #include <functional>
 #include <map>
 #include <optional>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -63,15 +62,7 @@ inline constexpr std::size_t k_most_edition_files = 10000;
 /// The largest file an edition may name.
 inline constexpr std::int64_t k_largest_edition_file = 64LL * 1024 * 1024 * 1024;
 
-/// An edition a machine cannot read: of another format, or of a library
-/// schema this build does not have. ``what()`` says so for people.
-struct EditionUnreadable : std::runtime_error {
-    using std::runtime_error::runtime_error;
-};
-
 struct EditionIndex {
-    int format = k_edition_format;
-    int schema = 0;
     std::string library;
     /// The program's uid.
     std::string program;
@@ -85,8 +76,8 @@ struct EditionIndex {
 };
 
 [[nodiscard]] nlohmann::json edition_index_to_json(const EditionIndex& index);
-/// Throws ``std::runtime_error`` for what is no index, and
-/// ``EditionUnreadable`` for one of another format or schema.
+/// Throws ``std::runtime_error`` for what is no index, or one of another
+/// format or schema than this build's.
 [[nodiscard]] EditionIndex edition_index_from_json(const nlohmann::json& j);
 /// The SHA-256 of the index as written: the edition's name, lower-case hex.
 [[nodiscard]] std::string edition_hash(const EditionIndex& index);
@@ -128,9 +119,9 @@ struct Edition {
 /// ``edition`` as a Send's row keeps it (``signage_sends.edition``): its
 /// index, and its parts in the index's order.
 [[nodiscard]] nlohmann::json edition_to_json(const Edition& edition);
-/// An edition read back from that. Throws ``EditionUnreadable`` for one of
-/// another format or schema, and ``std::runtime_error`` for anything else
-/// that is not one: a part missing, or not what the index names.
+/// An edition read back from that. Throws ``std::runtime_error`` for one
+/// of another format or schema, and for anything that is not one: a part
+/// missing, or not what the index names.
 [[nodiscard]] Edition edition_from_json(const nlohmann::json& j);
 
 /// The digest of the file at ``path`` under the media folder; none when it

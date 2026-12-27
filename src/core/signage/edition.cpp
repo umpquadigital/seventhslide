@@ -21,8 +21,8 @@
 #include <algorithm>
 #include <charconv>
 #include <iterator>
-#include <limits>
 #include <set>
+#include <stdexcept>
 #include <system_error>
 #include <utility>
 
@@ -233,8 +233,8 @@ json edition_index_to_json(const EditionIndex& index)
     for (const auto& f : index.files) {
         files.push_back({{"path", f.path}, {"size", f.size}, {"root", f.root}});
     }
-    return {{"edition", index.format},
-            {"schema", index.schema},
+    return {{"edition", k_edition_format},
+            {"schema", db::k_schema_version},
             {"library", index.library},
             {"program", index.program},
             {"machine", index.machine},
@@ -250,20 +250,9 @@ EditionIndex edition_index_from_json(const json& j)
     EditionIndex out;
     const auto format = number(j, "edition");
     const auto schema = number(j, "schema");
-    if (format > std::numeric_limits<int>::max() || schema > std::numeric_limits<int>::max()) {
-        malformed("a format or schema that is not one");
-    }
-    out.format = static_cast<int>(format);
-    out.schema = static_cast<int>(schema);
-    if (out.format != k_edition_format) {
-        throw EditionUnreadable(out.format > k_edition_format
-                                    ? "It was sent by a newer SeventhSlide, which this machine cannot read."
-                                    : "It was sent by an older SeventhSlide, which this machine cannot read.");
-    }
-    if (out.schema != db::k_schema_version) {
-        throw EditionUnreadable(out.schema > db::k_schema_version
-                                    ? "Its library is of a newer SeventhSlide than this machine runs."
-                                    : "Its library is of an older SeventhSlide than this machine runs.");
+    if (format != k_edition_format || schema != db::k_schema_version) {
+        throw std::runtime_error("It is of another version of SeventhSlide (format " + std::to_string(format)
+                                 + ", schema " + std::to_string(schema) + ").");
     }
     out.library = text(j, "library");
     out.program = text(j, "program");
@@ -427,7 +416,6 @@ Edition make_edition(const EditionContent& content,
         throw std::invalid_argument("A program that is not stored has no edition");
     }
     Edition out;
-    out.index.schema = db::k_schema_version;
     out.index.library = library;
     out.index.program = p.uid;
     out.index.machine = machine;
@@ -453,8 +441,6 @@ Edition make_edition(const EditionContent& content,
     parts.finish();
     for (const auto& path : edition_files(content)) {
         if (auto digest = digest_of(path)) {
-            digest->path = path;
-            digest->version.reset();
             out.index.files.push_back(std::move(*digest));
         } else {
             out.missing.push_back(path);
