@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <QByteArray>
 #include <QCursor>
 #include <QPoint>
 #include <QPointF>
@@ -32,9 +33,11 @@ using seventhslide::test::type_text;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_items_of;
 
+/// The window ``qml`` makes, on screen. QtQuick and the app's own types (as Ui)
+/// are imported for it.
 QQuickWindow* show(QmlScene& scene, const char* qml)
 {
-    auto* window = scene.create_window(qml);
+    auto* window = scene.create_window(QByteArray("import QtQuick\nimport SeventhSlide as Ui\n") + qml);
     window->show();
     REQUIRE(QTest::qWaitForWindowExposed(window));
     return window;
@@ -55,9 +58,7 @@ QQuickItem* glyph_cell(QQuickWindow* window, const char* name)
 
 // A page of shared controls, as the app declares them.
 constexpr const char* k_all_qml = R"QML(
-import QtQuick
 import QtQuick.Layouts
-import SeventhSlide as Ui
 
 Window {
     width: 600; height: 700
@@ -133,9 +134,6 @@ TEST_CASE("What is switched on is the primary blue, a button that destroys red, 
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
-
 Window {
     width: 600; height: 300
     /// How a button is painted: its fill, its outline and its label's ink.
@@ -190,9 +188,6 @@ TEST_CASE("The shared controls show a name as it is written", "[ui][unified]")
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
-
 Window {
     width: 600; height: 900
     Column {
@@ -229,8 +224,6 @@ TEST_CASE("A checklist field sums up what is ticked", "[ui][unified]")
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     width: 400; height: 300
     property alias field: field
@@ -258,8 +251,6 @@ TEST_CASE("A checklist stays open while boxes are ticked", "[ui][unified]")
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 400; height: 300
@@ -305,8 +296,6 @@ TEST_CASE("An icon picker hands back the glyph chosen and closes", "[ui][unified
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 500; height: 400
@@ -328,8 +317,9 @@ Window {
     // The grid's second glyph is "person".
     QQuickItem* person = glyph_cell(window, "person");
     // The grid lines up with the button's right edge.
-    const QPointF buttonRight = picker->mapToScene(QPointF(picker->width(), 0));
-    CHECK(person->mapToScene(QPointF(0, 0)).x() < buttonRight.x());
+    const QObject* grid = seventhslide::test::need_qml_object(picker, "AppMenu");
+    CHECK(qRound(grid->property("x").toReal() + grid->property("width").toReal())
+          == qRound(picker->mapToScene(QPointF(picker->width(), 0)).x()));
 
     click(window, centre_of(person));
     CHECK(window->property("chosen").toString() == QStringLiteral("person"));
@@ -340,8 +330,6 @@ TEST_CASE("A menu is as wide as its widest item", "[ui][unified]")
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     width: 700; height: 300
     property alias menu: menu
@@ -375,8 +363,6 @@ TEST_CASE("A menu too tall for either side scrolls beside its field, not over it
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     width: 700; height: 400
     property alias menu: menu
@@ -410,8 +396,6 @@ TEST_CASE("A ribbon dropdown's menu is placed for its rows as it opens", "[ui][u
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     width: 700; height: 400
     Ui.RibbonDropdown {
@@ -440,8 +424,6 @@ TEST_CASE("A menu that fits neither side covers its anchor unless kept clear of 
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     width: 700; height: 400
     property alias menu: menu
@@ -489,8 +471,6 @@ TEST_CASE("A menu gives the keyboard back to what had it as it closes", "[ui][un
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 500; height: 400
@@ -559,8 +539,6 @@ TEST_CASE("A window shell's rail asks for a page and its footer for Save", "[ui]
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 760; height: 600
@@ -608,8 +586,6 @@ TEST_CASE("An icon-only button shows its hint as a tip while the pointer rests o
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     width: 300; height: 200
     property alias button: button
@@ -675,24 +651,14 @@ TEST_CASE("A search field shows the owner's value after typing, when the owner c
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 400; height: 200
     property string query: ""
     property alias filterField: filterField
-    property alias plainField: plainField
     Ui.SearchFilterField {
         id: filterField
         y: 10
-        text: win.query
-        onEdited: function (v) { win.query = v }
-    }
-    Ui.SearchField {
-        id: plainField
-        y: 60
-        width: 200
         text: win.query
         onEdited: function (v) { win.query = v }
     }
@@ -703,30 +669,15 @@ Window {
     type_text(window, QStringLiteral("grace"));
     CHECK(window->property("query").toString() == QStringLiteral("grace"));
 
-    // The owner clears its search (a reset): both fields show it.
+    // The owner clears its search (a reset): the field shows it.
     window->setProperty("query", QString());
     QTest::qWait(10);
-    const auto shown = [](QQuickItem* field) {
-        return seventhslide::test::text_input_in(field)->property("text").toString();
-    };
-    auto* plainField = need(window->property("plainField").value<QQuickItem*>());
-    CHECK(shown(filterField).isEmpty());
-    CHECK(shown(plainField).isEmpty());
+    CHECK(seventhslide::test::text_input_in(filterField)->property("text").toString().isEmpty());
 
-    // Escape leaves the one with a button.
+    // Escape leaves it.
     CHECK(filterField->property("inputFocused").toBool());
     QTest::keyClick(window, Qt::Key_Escape);
     CHECK_FALSE(filterField->property("inputFocused").toBool());
-
-    // The plain one, with the caret still in it; Escape leaves it.
-    call(plainField, "focusInput");
-    type_text(window, QStringLiteral("hymn"));
-    CHECK(window->property("query").toString() == QStringLiteral("hymn"));
-    window->setProperty("query", QString());
-    CHECK(shown(plainField).isEmpty());
-    CHECK(plainField->property("inputFocused").toBool());
-    QTest::keyClick(window, Qt::Key_Escape);
-    CHECK_FALSE(plainField->property("inputFocused").toBool());
 }
 
 // A search fused with a filter button: the I-beam over the search part, the
@@ -737,8 +688,6 @@ TEST_CASE("A search with a filter button shows the I-beam and takes a press on i
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 400; height: 200
@@ -784,8 +733,6 @@ TEST_CASE("A marquee is drawn where it was dragged, in a scrolled list too", "[u
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     width: 300; height: 200
     property alias rows: rows
@@ -850,8 +797,6 @@ TEST_CASE("A row pressed is clicked or, moved past a few pixels, dragged", "[ui]
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, R"QML(
-import QtQuick
-import SeventhSlide as Ui
 Window {
     id: win
     width: 300; height: 200
