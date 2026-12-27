@@ -84,7 +84,8 @@ private:
         std::vector<int> display_numbers;
         /// Per row: ``SectionIdRole``.
         std::vector<std::int64_t> section_ids;
-        /// Per row: a hash of what its roles show, but for ``k_stack_roles``.
+        /// Per row: a hash of its data, which alone can differ while the ids are
+        /// the same.
         std::vector<std::size_t> contents;
     };
 
