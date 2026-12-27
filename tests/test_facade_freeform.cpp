@@ -13,6 +13,7 @@
 #include "font_store.hpp"
 #include "freeform_thumb_cache.hpp"
 #include "overlay_text_item.hpp"
+#include "pixel_compare.hpp"
 #include "row_signals.hpp"
 #include "rundown_adds.hpp"
 #include "test_temp_dir.hpp"
@@ -642,7 +643,6 @@ TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it 
     const auto slide_before = facade.library_show().outputPreviews()->slideThumbUrl(facade.library_show().program(), 0);
 
     // Another picture arriving: nothing drawn without it, nothing asked for again.
-    std::filesystem::create_directories(facade.media_root() / "images");
     const auto themes_before = facade.previews().theme_revision();
     const auto previews_before = facade.library_show().preview_revision();
     facade.media_arrived({"images/other.png"});
@@ -651,9 +651,7 @@ TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it 
     CHECK(facade.previews().theme_revision() == themes_before);
     CHECK(facade.library_show().preview_revision() == previews_before);
 
-    QImage red(64, 36, QImage::Format_RGB32);
-    red.fill(Qt::red);
-    REQUIRE(red.save(QString::fromStdString((facade.media_root() / "images" / "late.png").string())));
+    seventhslide::test::save_picture(facade.media_root() / "images" / "late.png", {64, 36}, Qt::red);
     facade.media_arrived({"images/late.png"});
 
     // Asked for again, and drawn with it.

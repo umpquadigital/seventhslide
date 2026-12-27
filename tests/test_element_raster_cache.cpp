@@ -25,7 +25,6 @@
 #include <QTime>
 
 #include <cmath>
-#include <filesystem>
 #include <functional>
 #include <tuple>
 
@@ -35,6 +34,7 @@ using seventhslide::render::SceneResources;
 using seventhslide::render::ScenePresentation;
 using seventhslide::test::largest_diff;
 using seventhslide::test::plain_frame;
+using seventhslide::test::save_picture;
 using seventhslide::test::solid_image;
 using seventhslide::test::test_pattern;
 
@@ -85,11 +85,8 @@ sc::SceneFrame rich_frame(seventhslide::layout::ITextMeasurer& measurer)
 struct Fixture {
     Fixture()
     {
-        std::filesystem::create_directories(root.path / "images");
-        REQUIRE(test_pattern(1280, 720).save(
-            QString::fromStdString((root.path / "images" / "bg.png").string())));
-        REQUIRE(test_pattern(1600, 1067).save(
-            QString::fromStdString((root.path / "images" / "photo.png").string())));
+        save_picture(root.path / "images" / "bg.png", test_pattern(1280, 720));
+        save_picture(root.path / "images" / "photo.png", test_pattern(1600, 1067));
         images.set_static_root(root.path);
         res.cache = &images;
         res.faces = &measurer.faces();
@@ -379,8 +376,7 @@ TEST_CASE("A fading background picture is copied from its raster, pixel for pixe
           "[render][retained][transition]")
 {
     Fixture f;
-    REQUIRE(translucent_pattern(1024, 1024).save(
-        QString::fromStdString((f.root.path / "images" / "bg2.png").string())));
+    save_picture(f.root.path / "images" / "bg2.png", translucent_pattern(1024, 1024));
     const sc::SceneFrame from = background_only(f, "/static/images/bg.png");
     const sc::SceneFrame to = background_only(f, "/static/images/bg2.png");
     // Exact fits, and one at twice the pixels.
@@ -415,8 +411,7 @@ TEST_CASE("A picture copied at an opacity matches it drawn at that opacity",
           "[render][retained][transition]")
 {
     Fixture f;
-    REQUIRE(translucent_pattern(700, 1500).save(
-        QString::fromStdString((f.root.path / "images" / "tall.png").string())));
+    save_picture(f.root.path / "images" / "tall.png", translucent_pattern(700, 1500));
     // Scaled down, up, and not at all; at whole-pixel offsets.
     struct Place {
         double scale;

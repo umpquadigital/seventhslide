@@ -67,6 +67,7 @@ using seventhslide::test::cell;
 using seventhslide::test::centre;
 using seventhslide::test::copy_video;
 using seventhslide::test::output_id;
+using seventhslide::test::save_picture;
 
 TEST_CASE("A song whose verse order names nothing plays no slides, and the next one plays on", "[app]")
 {
@@ -350,11 +351,8 @@ TEST_CASE("A gallery's next picture is drawn from the one made ready for it", "[
     MediaFacade facade;
     facade.set_outputs({make_main()});
     const auto images = facade.media_root() / "images";
-    std::filesystem::create_directories(images);
     for (const auto& [name, color] : {std::pair{"a.png", Qt::red}, {"b.png", Qt::blue}}) {
-        QImage picture(64, 36, QImage::Format_RGB32);
-        picture.fill(color);
-        REQUIRE(picture.save(QString::fromStdString((images / name).string())));
+        save_picture(images / name, {64, 36}, color);
     }
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
@@ -406,8 +404,6 @@ TEST_CASE("On a canvas past 2560 a gallery's pictures are drawn at its full size
     wide.canvas_width = 3200;
     wide.canvas_height = 400;
     facade.set_outputs({wide});
-    const auto images = facade.media_root() / "images";
-    std::filesystem::create_directories(images);
     // Columns one pixel wide, which a picture scaled down to 2560 blurs.
     QImage columns(3200, 400, QImage::Format_RGB32);
     for (int x = 0; x < columns.width(); ++x) {
@@ -416,7 +412,7 @@ TEST_CASE("On a canvas past 2560 a gallery's pictures are drawn at its full size
         }
     }
     for (const char* name : {"a.png", "b.png", "c.png"}) {
-        REQUIRE(columns.save(QString::fromStdString((images / name).string())));
+        save_picture(facade.media_root() / "images" / name, columns);
     }
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
@@ -524,16 +520,6 @@ private:
     int paints_ = 0;
 };
 
-/// The library picture late.png, all ``colour``, in ``facade``'s media folder.
-void put_late_picture(const SessionFacade& facade, const QColor& colour)
-{
-    const auto images = facade.media_root() / "images";
-    std::filesystem::create_directories(images);
-    QImage picture(64, 36, QImage::Format_RGB32);
-    picture.fill(colour);
-    REQUIRE(picture.save(QString::fromStdString((images / "late.png").string())));
-}
-
 }  // namespace
 
 TEST_CASE("A painted item paints again as a file arrives in the session it holds, and in no other",
@@ -559,7 +545,7 @@ TEST_CASE("A painted item paints again as a file arrives in the session it holds
     picture->setSession(first.get());
     CHECK(shown() == QColor(Qt::black));
     // On the disk, but not said to have arrived: not painted again.
-    put_late_picture(*first, Qt::red);
+    save_picture(first->media_root() / "images" / "late.png", {64, 36}, Qt::red);
     int paints = picture->paints();
     CHECK(shown() == QColor(Qt::black));
     CHECK(picture->paints() == paints);
@@ -569,7 +555,7 @@ TEST_CASE("A painted item paints again as a file arrives in the session it holds
     CHECK(picture->paints() > paints);
 
     // Another session: painted from its library.
-    put_late_picture(second, Qt::blue);
+    save_picture(second.media_root() / "images" / "late.png", {64, 36}, Qt::blue);
     picture->setSession(&second);
     CHECK(shown() == QColor(Qt::blue));
     // A file arriving in the first no longer paints it; one in the second does.

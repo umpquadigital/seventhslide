@@ -409,14 +409,13 @@ TEST_CASE("Images and image folders saved as Freeform show as they play", "[app]
     const auto media_dir = facade.media_root();
     // Wide, tall and square, so each is letterboxed its own way.
     const auto picture = [&](const char* name, QSize size, Qt::GlobalColor left, Qt::GlobalColor right) {
-        fs::create_directories(media_dir / "images");
         QImage image = solid_image(size, left, QImage::Format_RGB32);
         for (int y = 0; y < size.height(); ++y) {
             for (int x = size.width() / 2; x < size.width(); ++x) {
                 image.setPixelColor(x, y, right);
             }
         }
-        REQUIRE(image.save(QString::fromStdString((media_dir / "images" / name).string())));
+        save_picture(media_dir / "images" / name, image);
         facade.media_repo()->upsert_file(MediaKind::Image, name, name);
     };
     picture("wide.png", {400, 100}, Qt::red, Qt::blue);

@@ -28,6 +28,7 @@
 #include "show_engine.hpp"
 #include "operator_ui.hpp"
 #include "output_host_test_helpers.hpp"
+#include "pixel_compare.hpp"
 #include "release_notes.hpp"
 #include "row_values.hpp"
 #include "signage_machines_controller.hpp"
@@ -120,6 +121,7 @@ using seventhslide::test::new_stack;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::output_id;
 using seventhslide::test::rundown_row;
+using seventhslide::test::save_picture;
 using seventhslide::test::url_of;
 
 namespace {
@@ -670,7 +672,6 @@ void seed_theme_song(SessionFacade& facade, OperatorUi& ui)
     }
     auto* themes = facade.library_show().themes();
     const fs::path pictures = facade.media_root() / "theme_backgrounds";
-    fs::create_directories(pictures);
     // A theme of ``kind``: the stock one, its style as ``change`` leaves it.
     const auto make = [&](const QString& output, const QString& kind, const char* name,
                           const std::function<void(const QString& id, QVariantMap& style)>& change) {
@@ -697,7 +698,7 @@ void seed_theme_song(SessionFacade& facade, OperatorUi& ui)
             g.setColorAt(1, bottom);
             p.fillRect(img.rect(), g);
             p.end();
-            REQUIRE(img.save(QString::fromStdString((pictures / picture).string()), "PNG"));
+            save_picture(pictures / picture, img);
             style.insert(QStringLiteral("background_image"),
                          QString::fromStdString("/static/theme_backgrounds/" + picture));
             style.insert(QStringLiteral("background_type"), QStringLiteral("image"));
@@ -1031,9 +1032,7 @@ std::vector<Scene> main_window_scenes()
                      const auto images = facade.media_root() / "images";
                      for (int i = 1; i <= 40; ++i) {
                          const std::string name = "Slide " + std::to_string(100 + i).substr(1) + ".png";
-                         QImage img(320, 180, QImage::Format_RGB32);
-                         img.fill(QColor::fromHsv((i * 9) % 360, 120, 200));
-                         REQUIRE(img.save(QString::fromStdString((images / name).string())));
+                         save_picture(images / name, {320, 180}, QColor::fromHsv((i * 9) % 360, 120, 200));
                          facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, name, name);
                      }
                      facade.refresh_library();
@@ -1988,7 +1987,7 @@ std::vector<Scene> convert_download_scenes()
         p.drawEllipse(QPointF(160, 128), 26, 26);
         p.fillRect(QRect(0, 138, 320, 42), QColor(40, 30, 34));
         p.end();
-        REQUIRE(img.save(QString::fromStdString(path.string()), "PNG"));
+        save_picture(path, img);
         return url_of(path);
     }();
     const auto convert_scene = [](const char* kind, QVariantList files, QVariantMap probe,

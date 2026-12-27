@@ -110,9 +110,6 @@ TEST_CASE("paint_background color / image / video", "[render]")
     SECTION("image cover paints from the media folder")
     {
         const seventhslide::test::TempDir root;
-        const auto dir = root.path / "theme_backgrounds";
-        std::filesystem::create_directories(dir);
-
         QImage src = solid_image({100, 50}, QColor(0, 200, 0), QImage::Format_RGB32);
         // Blue on both outer quarters, which a centered crop into a square leaves out.
         for (int y = 0; y < 50; ++y) {
@@ -121,7 +118,7 @@ TEST_CASE("paint_background color / image / video", "[render]")
                 src.setPixel(99 - x, y, qRgb(0, 0, 220));
             }
         }
-        REQUIRE(src.save(QString::fromStdString((dir / "bg.png").string()), "PNG"));
+        save_picture(root.path / "theme_backgrounds" / "bg.png", src);
 
         BackgroundImageCache cache;
         cache.set_static_root(root.path);
@@ -177,7 +174,7 @@ TEST_CASE("read_scaled fits a picture in the box asked for and never enlarges it
     const seventhslide::test::TempDir dir;
     const auto wide = dir.path / "wide.png";
     QImage picture = solid_image({300, 200}, Qt::blue, QImage::Format_RGB32);
-    REQUIRE(picture.save(QString::fromStdString(wide.string()), "PNG"));
+    save_picture(wide, picture);
 
     CHECK(read_scaled(wide, QSize(150, 150)).size() == QSize(150, 100));
     CHECK(read_scaled(wide, QSize(300, 50)).size() == QSize(75, 50));

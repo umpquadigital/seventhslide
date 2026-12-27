@@ -134,8 +134,7 @@ void report_us(const char* what, double ms)
 /// folder ``root``.
 void save_pattern(const std::filesystem::path& root, const char* name, int w, int h)
 {
-    std::filesystem::create_directories(root / "images");
-    REQUIRE(test_pattern(w, h).save(QString::fromStdString((root / "images" / name).string())));
+    seventhslide::test::save_picture(root / "images" / name, test_pattern(w, h));
 }
 
 /// ``pres`` composited over black at ``size``, into ``target``.

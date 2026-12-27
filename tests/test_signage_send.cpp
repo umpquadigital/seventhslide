@@ -8,6 +8,7 @@
 
 #include "file_test_helpers.hpp"
 #include "output_host_test_helpers.hpp"
+#include "pixel_compare.hpp"
 #include "signage_machine_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
@@ -309,9 +310,7 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
     SECTION("while the sender's sync is paused, as in a service, it goes, with a file the machine lacks")
     {
         net.host->node().set_paused(true);
-        QImage blue(64, 36, QImage::Format_RGB32);
-        blue.fill(Qt::blue);
-        REQUIRE(blue.save(QString::fromStdString((media_of(net) / "images/blue.png").string()), "PNG"));
+        seventhslide::test::save_picture(media_of(net) / "images/blue.png", {64, 36}, Qt::blue);
         auto db = net.host.database(net.uid());
         seventhslide::db::SignageRepository repo(db);
         repo.rename_program(program.id, "During the service");
