@@ -1245,8 +1245,7 @@ try {
         if (!media.path.empty()) {
             std::error_code ec;
             const auto size = fs::file_size(media.path, ec);
-            const auto kind = media.kind == canvas::MediaRefKind::Video ? db::MediaKind::Video : db::MediaKind::Image;
-            if (!ec && size > db::max_import_bytes(kind)) {
+            if (!ec && size > db::max_import_bytes(db::media_kind_of(media.kind))) {
                 job->notes.push_back(tr("“%1” is larger than a library takes in, so the library it "
                                         "goes to will leave it out.")
                                          .arg(QString::fromStdString(media.title)));

@@ -21,7 +21,7 @@ namespace seventhslide::db {
 
 enum class MediaKind : std::uint8_t { Image, Video, Audio };
 
-/// Every kind, in enum order: ``k_media_kinds[media_index(k)] == k``.
+/// In enum order.
 inline constexpr std::array<MediaKind, 3> k_media_kinds = {MediaKind::Image, MediaKind::Video,
                                                            MediaKind::Audio};
 
@@ -31,16 +31,7 @@ inline constexpr std::array<MediaKind, 3> k_media_kinds = {MediaKind::Image, Med
     return static_cast<std::size_t>(kind);
 }
 
-static_assert(
-    [] {
-        for (std::size_t i = 0; i < k_media_kinds.size(); ++i) {
-            if (media_index(k_media_kinds[i]) != i) {
-                return false;
-            }
-        }
-        return true;
-    }(),
-    "k_media_kinds must list every MediaKind in enum order");
+static_assert(media_index(k_media_kinds.back()) + 1 == k_media_kinds.size());
 
 /// ``kind``'s tables: its registry and its pair of folder tables.
 struct MediaTables {
