@@ -643,6 +643,7 @@ TEST_CASE("Session play_freeform simple two outputs", "[session][freeform]")
     frames = session.scene_frames();
     REQUIRE(seventhslide::model::plain_text(frames[0].objects[0].text->lines[0]) == "Main only — slot 3");
     REQUIRE(seventhslide::model::plain_text(frames[1].objects[0].text->lines[0]) == "LT slot 3");
+    REQUIRE(frames[2].objects.empty());
     const auto at = session.scene_frame_at({session.focused_stack_id()}, "out-main", 0);
     REQUIRE(at.has_value());
     REQUIRE(seventhslide::model::plain_text(at->objects[0].text->lines[0]) == "Sunday Worship");
@@ -657,6 +658,7 @@ TEST_CASE("Session play_freeform line-control fortress spans", "[session][freefo
 
     session.play_freeform({.document = load_doc("line_control_fortress.json")});
     REQUIRE(session.focused_stack().program.player().total_lines() == 8);
+    REQUIRE(session.focused_stack().program.last_build().player.all_lines.front() == "A mighty fortress is our God,");
     REQUIRE(session.focused_stack().program.last_build().outputs[0].line_to_slide
             == std::vector<int>({0, 0, 0, 0, 1, 1, 1, 1}));
     REQUIRE(session.focused_stack().program.last_build().outputs[1].line_to_slide

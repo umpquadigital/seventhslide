@@ -75,14 +75,19 @@ namespace seventhslide::test {
     return freeform::compile_text_object(doc, deck, slide_index, box, {}, measurer);
 }
 
-/// Each of ``box``'s lines without its styling, any chords it shows included.
-[[nodiscard]] inline std::vector<std::string> plain_lines(const layout::OverlayBox& box)
+/// Each of ``lines`` without its styling, any chords it shows included.
+[[nodiscard]] inline std::vector<std::string> plain_lines(const std::vector<model::RichLine>& lines)
 {
     std::vector<std::string> out;
-    for (const auto& line : box.lines) {
+    for (const auto& line : lines) {
         out.push_back(model::plain_text(line));
     }
     return out;
+}
+
+[[nodiscard]] inline std::vector<std::string> plain_lines(const layout::OverlayBox& box)
+{
+    return plain_lines(box.lines);
 }
 
 /// Each line the linked boxes of a deck paint, over all its slides.
