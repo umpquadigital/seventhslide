@@ -283,8 +283,8 @@ TEST_CASE("an object's parts round-trip and are stored only when set", "[freefor
 
     seventhslide::freeform::Object table;
     table.type = ObjectType::Table;
-    table.table = {.rows = 2, .columns = 2, .cells = {"a", "b", "c", "d"}, .border_color = "#888888",
-                   .border_width = 2, .header = true, .banding = true};
+    table.table = {.rows = 2, .columns = 3, .cells = {"a", "", "b", "c", "d", "e"},
+                   .border_color = "#888888", .border_width = 2, .header = true, .banding = true};
     CHECK(nlohmann::json(table).get<Object>() == table);
 
     seventhslide::freeform::Object clock;

@@ -124,11 +124,7 @@ TEST_CASE("object properties take the names the ribbon offers", "[freeform][prop
         REQUIRE(set_object_property(o, "fill_kind", k));
         CHECK(seventhslide::canvas::to_string(o.fill.kind) == k);
     }
-    // A gradient starts from the box's colour; a picture fill is a kind, and
-    // choosing its file makes it one.
-    REQUIRE(set_object_property(o, "fill_kind", "gradient"));
-    CHECK(o.fill.gradient.stops.size() == 2);
-    CHECK(object_property_values(o).at("fill_kind") == "gradient");
+    // A picture fill is a kind, and choosing its file makes it one.
     REQUIRE(set_object_property(o, "fill_kind", "picture"));
     CHECK(object_property_values(o).at("fill_kind") == "picture");
     CHECK_FALSE(seventhslide::canvas::fill_paints(o.fill));

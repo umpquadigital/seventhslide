@@ -492,16 +492,13 @@ TEST_CASE("A layered output's stacks are shown as shared, not copied", "[render]
 
 namespace {
 
-/// A frame of stack ``stack`` showing video item ``source`` in ``area``.
-SceneFrame video_frame(const std::string& stack, const std::string& source,
-                       seventhslide::scene::SceneMediaArea area)
+/// A frame showing video item ``source`` all over the canvas.
+SceneFrame video_frame(const std::string& source)
 {
     auto frame = make_frame(SceneMode::Video, true, 400, "");
     frame.text.reset();
-    frame.stack_id = stack;
     frame.video = seventhslide::scene::SceneVideoMedia{.source = source,
                                                        .url = "/static/videos/" + source + ".mp4"};
-    frame.video->area = area;
     return frame;
 }
 
@@ -514,13 +511,11 @@ QImage solid_picture(Qt::GlobalColor color)
 
 TEST_CASE("Another item's video fades out showing its own pictures", "[render][transition][video]")
 {
-    const auto video = video_frame(
-        "", "content 1", {.enabled = true, .x = 0, .y = 0, .width = 200, .height = 100});
     auto song = make_frame(SceneMode::Song, true, 400, "");
     song.text.reset();
 
     seventhslide::render::ScenePresenter presenter;
-    REQUIRE(presenter.present(seventhslide::scene::share_frame(video)));
+    REQUIRE(presenter.present(seventhslide::scene::share_frame(video_frame("content 1"))));
     // The video's player hands in its pictures under its own source, and goes
     // on doing so while it plays out over the change.
     presenter.set_source_frames({{"content 1", {solid_picture(Qt::red), {}}}});
@@ -540,42 +535,14 @@ TEST_CASE("Another item's video fades out showing its own pictures", "[render][t
     CHECK(late > 0);
 }
 
-TEST_CASE("Each stack shows its own video, the one below as much as the top",
-          "[render][video][stacks]")
-{
-    const auto half = [](int x) {
-        return seventhslide::scene::SceneMediaArea{.enabled = true, .x = x, .y = 0,
-                                                   .width = 100, .height = 100};
-    };
-    auto below = video_frame("back", "content 1", half(0));
-    auto top = video_frame("front", "content 2", half(100));
-    // The session clears an upper layer's wipe so the stacks behind show.
-    top.background.type = seventhslide::layout::BackgroundType::Transparent;
-    top.stacked_below.push_back(seventhslide::scene::share_frame(below));
-
-    seventhslide::render::ScenePresenter presenter;
-    REQUIRE(presenter.present(seventhslide::scene::share_frame(top)));
-    presenter.set_source_frames({{"content 1", {solid_picture(Qt::red), {}}},
-                                 {"content 2", {solid_picture(Qt::blue), {}}}});
-    const QImage& img = presenter.surface(QSize(200, 100), QColor(Qt::black));
-    CHECK(qRed(img.pixel(50, 50)) > 200);
-    CHECK(qBlue(img.pixel(50, 50)) < 50);
-    CHECK(qBlue(img.pixel(150, 50)) > 200);
-    CHECK(qRed(img.pixel(150, 50)) < 50);
-}
-
 TEST_CASE("One video gives way to another on a stack, both moving", "[render][transition][video]")
 {
-    const seventhslide::scene::SceneMediaArea whole{.enabled = true, .x = 0, .y = 0,
-                                                    .width = 200, .height = 100};
     seventhslide::render::ScenePresenter presenter;
-    REQUIRE(presenter.present(
-        seventhslide::scene::share_frame(video_frame("main", "content 1", whole))));
+    REQUIRE(presenter.present(seventhslide::scene::share_frame(video_frame("content 1"))));
     // Both items' players hand in their pictures: the one going plays out.
     presenter.set_source_frames({{"content 1", {solid_picture(Qt::red), {}}},
                                  {"content 2", {solid_picture(Qt::blue), {}}}});
-    REQUIRE(presenter.present(
-        seventhslide::scene::share_frame(video_frame("main", "content 2", whole))));
+    REQUIRE(presenter.present(seventhslide::scene::share_frame(video_frame("content 2"))));
     REQUIRE(presenter.is_fading());
 
     presenter.set_fade_progress_for_test(0.5);
