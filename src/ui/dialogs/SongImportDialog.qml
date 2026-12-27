@@ -33,7 +33,7 @@ AppDialog {
                 return
             root.readRequest = -1
             root.rows = rows
-            songTicks.reset()
+            songTicks.setAll(true)
             // None at all is an error the library has reported.
             root.open = root.rows.length > 0
         }
@@ -61,7 +61,5 @@ AppDialog {
             note: row.format
         }))
         title: qsTr("Songs")
-        allName: "songImportAll"
-        listName: "songImportList"
     }
 }

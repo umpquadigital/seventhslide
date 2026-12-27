@@ -4,14 +4,11 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Rows to tick in a well, each ticked to begin with: what an import brings.
-// The well's bar has their ``title``, how many are ticked, and a box that
-// ticks them all or none. A row is
-// ``{key, tickable, title, subtitle, subtitleInk, note, picture}``; the first
-// three are required. A row that is not ``tickable`` is shown dimmed, with its
-// reason as its ``subtitle``. A ``picture`` (a URL) shows small before its
-// title, a ``note`` at its right. ``chosen`` is the keys of the rows ticked;
-// ``reset`` ticks every row again, for a new set of ``rows``.
+// Rows to tick in a well, each ticked to begin with: what an import brings. A
+// row is ``{key, tickable, title, subtitle, subtitleInk, note, picture}``; the
+// first three are required. One not ``tickable`` is shown dimmed, with its
+// reason as its ``subtitle``; ``picture`` is a URL. ``chosen`` is the keys of
+// the rows ticked.
 //
 //   TickList { title: qsTr("Songs")
 //              rows: read.map(r => ({ key: r.row, tickable: r.importable, title: r.title })) }
@@ -20,34 +17,22 @@ ListWell {
 
     property var rows: []
     property string title: ""
-    /// objectNames, for a dialog's tests: the click on the bar, the list.
-    property string allName: ""
-    property string listName: ""
 
     /// The keys of the rows not ticked.
-    property var unticked: ({})
+    property var unticked: new Set()
 
     readonly property var tickable: list.rows.filter(r => r.tickable)
-    readonly property var chosen: list.tickable.map(r => r.key).filter(key => !list.unticked[key])
-
-    function reset() {
-        list.unticked = ({})
-    }
+    readonly property var chosen: list.tickable.map(r => r.key).filter(key => !list.unticked.has(key))
 
     function toggle(key) {
-        const next = Object.assign({}, list.unticked)
-        if (next[key])
-            delete next[key]
-        else
-            next[key] = true
+        const next = new Set(list.unticked)
+        if (!next.delete(key))
+            next.add(key)
         list.unticked = next
     }
 
     function setAll(on) {
-        const next = {}
-        if (!on)
-            list.tickable.forEach(r => { next[r.key] = true })
-        list.unticked = next
+        list.unticked = new Set(on ? [] : list.tickable.map(r => r.key))
     }
 
     readonly property string _count: qsTr("%1 of %2").arg(list.chosen.length).arg(list.rows.length)
@@ -116,7 +101,7 @@ ListWell {
                     }
                 }
                 MouseArea {
-                    objectName: list.allName
+                    objectName: list.objectName + "All"
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: allRow.clicked()
@@ -126,7 +111,7 @@ ListWell {
 
         WellList {
             id: rowList
-            objectName: list.listName
+            objectName: list.objectName + "List"
             model: list.rows
             stickyGutter: false
 
@@ -134,7 +119,7 @@ ListWell {
                 id: tickRow
                 required property var modelData
                 ticks: tickRow.modelData.tickable
-                ticked: tickRow.ticks && !list.unticked[tickRow.modelData.key]
+                ticked: tickRow.ticks && !list.unticked.has(tickRow.modelData.key)
 
                 title: tickRow.modelData.title
                 subtitle: tickRow.modelData.subtitle ?? ""

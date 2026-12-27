@@ -74,7 +74,7 @@ AppDialog {
         // The last file's targets go before its outputs do.
         root.mapping = []
         root.summary = summary
-        itemTicks.reset()
+        itemTicks.setAll(true)
         root.mapping = (summary.outputs ?? []).map(o => o.suggested)
         root.folderName = summary.defaultFolderName ?? ""
         root.addTo = 2
@@ -206,8 +206,6 @@ AppDialog {
                 subtitleInk: Style.textWarning,
                 picture: item.preview
             }))
-            allName: "freeformImportAll"
-            listName: "freeformImportItems"
         }
 
         // Where it goes, in one column that scrolls when the card is too short.
