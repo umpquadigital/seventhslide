@@ -26,12 +26,10 @@
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/render/text_painter.hpp>
-#include <seventhslide/signage/copy.hpp>
 #include <seventhslide/signage/edition.hpp>
 #include <seventhslide/signage/program.hpp>
 #include <seventhslide/signage/send.hpp>
 #include <seventhslide/sync/media_pieces.hpp>
-#include <seventhslide/theme/theme_library.hpp>
 
 #include <QBuffer>
 #include <QCursor>
@@ -42,7 +40,6 @@
 #include <algorithm>
 #include <fstream>
 #include <memory>
-#include <optional>
 #include <random>
 #include <set>
 #include <string>
@@ -94,77 +91,42 @@ std::string red_png()
     return bytes.toStdString();
 }
 
-/// ``made``, made on the server and shown on ``display`` of ``machine``: its
-/// row and its first output's id.
-std::pair<seventhslide::model::SignageProgram, std::string> program_of(OnNetwork& net, const std::string& machine,
-                                                                       const seventhslide::model::SignageProgram& made,
-                                                                       const QString& display)
+/// ``made``, made on the server, its first output shown on ``display`` of the
+/// machine: as the server has it.
+seventhslide::model::SignageProgram program_of(OnNetwork& net, const seventhslide::model::SignageProgram& made,
+                                               const QString& display)
 {
     auto db = net.host.database(net.uid());
     seventhslide::db::SignageRepository repo(db);
     auto program = repo.create_program(made);
-    const auto output = program.outputs.front().id;
-    repo.save_machine_destination(machine, {{"id", "d1"},
-                                            {"type", "display"},
-                                            {"enabled", true},
-                                            {"key", display.toStdString()},
-                                            {"name", "Screen"},
-                                            {"label", "Screen"}});
-    repo.set_routes(program.id, machine, {{"d1", output}});
-    return {*repo.get_program(program.id), output};
-}
-
-/// A program of one entry, ``entry``, as ``program_of`` makes it.
-std::pair<seventhslide::model::SignageProgram, std::string> program_of(OnNetwork& net, const std::string& machine,
-                                                                       const seventhslide::model::SignageEntry& entry,
-                                                                       const QString& display)
-{
-    auto made = seventhslide::signage::new_program("Lobby", "UTC");
-    made.entries = {entry};
-    return program_of(net, machine, made, display);
+    repo.save_machine_destination(net.id(), {{"id", "d1"},
+                                             {"type", "display"},
+                                             {"enabled", true},
+                                             {"key", display.toStdString()},
+                                             {"name", "Screen"},
+                                             {"label", "Screen"}});
+    repo.set_routes(program.id, net.id(), {{"d1", program.outputs.front().id}});
+    return *repo.get_program(program.id);
 }
 
 /// A program of one entry, ``item_type`` of ``filename``, as ``program_of``
 /// makes it.
-std::pair<seventhslide::model::SignageProgram, std::string> program_of(OnNetwork& net, const std::string& machine,
-                                                                       const std::string& item_type,
-                                                                       const std::string& filename,
-                                                                       const QString& display)
+seventhslide::model::SignageProgram program_of(OnNetwork& net, const std::string& item_type,
+                                               const std::string& filename, const QString& display)
 {
     const seventhslide::model::SignageEntry entry{.item_type = item_type,
                                                   .data = {{"filename", filename}, {"title", filename}},
                                                   .speed_ms = item_type == "image" ? 10000 : 0};
-    return program_of(net, machine, entry, display);
-}
-
-/// The edition of ``program_id`` for ``machine`` the server would send.
-std::shared_ptr<const Edition> edition_for(OnNetwork& net, std::int64_t program_id, const std::string& machine)
-{
-    auto db = net.host.database(net.uid());
-    const auto content = seventhslide::signage::read_edition_content(db, program_id, machine);
-    REQUIRE(content.has_value());
-    const auto media = media_of(net);
-    return std::make_shared<const Edition>(seventhslide::signage::make_edition(
-        *content, net.uid(), machine, [&](const std::string& path) -> std::optional<seventhslide::db::MediaDigest> {
-            const auto hashes = seventhslide::sync::hash_media_file(media / path);
-            if (!hashes) {
-                return std::nullopt;
-            }
-            return seventhslide::db::MediaDigest{path,
-                                                 static_cast<std::int64_t>(std::filesystem::file_size(media / path)),
-                                                 seventhslide::sync::media_root(*hashes), std::nullopt};
-        }));
+    auto made = seventhslide::signage::new_program("Lobby", "UTC");
+    made.entries = {entry};
+    return program_of(net, made, display);
 }
 
 /// Send ``edition`` from the server, and wait for the machine to play it or
 /// say why not: why not, empty when it plays.
 std::string send_and_wait(OnNetwork& net, const std::shared_ptr<const Edition>& edition)
 {
-    std::optional<std::string> refused;
-    net.host->node().send(net.uid(), net.id(), edition->index.program, edition,
-                          [&](std::string why) { refused = std::move(why); });
-    REQUIRE(seventhslide::test::wait_until([&] { return refused.has_value(); }, 20000));
-    REQUIRE(refused->empty());
+    REQUIRE(send_from(net, net.host->node(), edition).empty());
     REQUIRE(seventhslide::test::wait_until(
         [&] {
             return (net.machine->playing() && net.machine->playing()->edition == edition->hash)
@@ -235,15 +197,14 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
     OnNetwork net(&screens.player);
     const auto display = seventhslide::test::first_display_key(screens.host);
     put(net, "images/red.png", red_png());
-    const auto made = program_of(net, net.id(), "image", "red.png", display);
-    const auto& program = made.first;
-    const auto output = made.second;
+    const auto program = program_of(net, "image", "red.png", display);
+    const auto output = QString::fromStdString(program.outputs.front().id);
     {
         auto db = net.host.database(net.uid());
         seventhslide::db::ConfigRepository(db).set_setting("organization_name", "Grace");
     }
 
-    const auto edition = edition_for(net, program.id, net.id());
+    const auto edition = edition_of(net, net.host->node(), program.uid, net.id());
     CHECK(send_and_wait(net, edition).empty());
 
     // It plays it, and says so: which program, which version, sent by whom.
@@ -272,7 +233,7 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
     CHECK(screens.player.engine()->session().organization_name() == "Grace");
     REQUIRE(seventhslide::test::wait_until(
         [&] {
-            auto* window = screens.host.window(QString::fromStdString(output));
+            auto* window = screens.host.window(output);
             if (window == nullptr) {
                 return false;
             }
@@ -296,11 +257,11 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
     // Nobody at the machine opens a window again: Esc and the system's close
     // leave it open.
     {
-        auto* window = screens.host.window(QString::fromStdString(output));
+        auto* window = screens.host.window(output);
         QTest::keyClick(window, Qt::Key_Escape);
         CHECK_FALSE(window->close());
         QTest::qWait(50);
-        CHECK(screens.host.window(QString::fromStdString(output)) == window);
+        CHECK(screens.host.window(output) == window);
         CHECK(window->isVisible());
         CHECK_FALSE(screens.host.is_closed(QStringLiteral("d1")));
         // Nor is a pointer shown over it.
@@ -330,7 +291,7 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
     {
         auto db = net.host.database(net.uid());
         seventhslide::db::SignageRepository(db).rename_program(program.id, "Front lobby");
-        const auto edited = edition_for(net, program.id, net.id());
+        const auto edited = edition_of(net, net.host->node(), program.uid, net.id());
         REQUIRE(edited->hash != edition->hash);
         // Each part it lacks, once; not the picture, which it had.
         std::set<std::string> lacked;
@@ -367,11 +328,11 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
         seventhslide::db::SignageRepository repo(db);
         repo.rename_program(program.id, "During the service");
         repo.replace_entry_data(program.entries.front().id, {{"filename", "blue.png"}, {"title", "blue.png"}});
-        CHECK(send_and_wait(net, edition_for(net, program.id, net.id())).empty());
+        CHECK(send_and_wait(net, edition_of(net, net.host->node(), program.uid, net.id())).empty());
         CHECK(net.machine->playing()->name == "During the service");
         REQUIRE(seventhslide::test::wait_until(
             [&] {
-                auto* window = screens.host.window(QString::fromStdString(output));
+                auto* window = screens.host.window(output);
                 const auto image = window != nullptr ? window->snapshot() : QImage();
                 if (image.isNull()) {
                     return false;
@@ -383,10 +344,7 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
     }
     SECTION("sent a Stop, it plays nothing")
     {
-        std::optional<std::string> refused;
-        net.host->node().send(net.uid(), net.id(), {}, nullptr, [&](std::string why) { refused = std::move(why); });
-        REQUIRE(seventhslide::test::wait_until([&] { return refused.has_value(); }, 20000));
-        CHECK(refused->empty());
+        CHECK(send_from(net, net.host->node(), nullptr).empty());
         REQUIRE(seventhslide::test::wait_until([&] { return !net.machine->playing().has_value(); }, 20000));
         CHECK(screens.player.engine() == nullptr);
     }
@@ -398,18 +356,24 @@ TEST_CASE("A machine shows each step of what it plays on its screens: a song's l
     Screens screens;
     OnNetwork net(&screens.player);
     const auto display = seventhslide::test::first_display_key(screens.host);
+    auto made = seventhslide::signage::new_program("Lobby", "UTC");
+    auto& output = made.outputs.front();
+    output.bg_themes.push_back({.id = "dusk", .name = "Dusk",
+                                .style = {{"background_type", "color"}, {"background_color", "#303030"}}});
     const seventhslide::model::SignageEntry song{
         .item_type = std::string(seventhslide::model::k_item_type_song),
         .data = {{"title", "Notices"},
                  {"lyrics", "---[Verse:1]---\nLine 1\n[---][---]\nLine 2\n[---][---]\nLine 3\n"},
-                 {"verse_order", "v1"}},
+                 {"verse_order", "TH1 v1"},
+                 {"theme_map", seventhslide::test::chip_pack("TH1 v1", {{"TH1", {{"bg", "dusk"}}}}, output.id)}},
         .speed_ms = 2000};
-    const auto made = program_of(net, net.id(), song, display);
-    CHECK(send_and_wait(net, edition_for(net, made.first.id, net.id())).empty());
+    made.entries = {song};
+    const auto program = program_of(net, made, display);
+    CHECK(send_and_wait(net, edition_of(net, net.host->node(), program.uid, net.id())).empty());
 
     // What its window paints: the first line of the frame it shows.
     const auto shown = [&]() -> std::string {
-        auto* window = screens.host.window(QString::fromStdString(made.second));
+        auto* window = screens.host.window(QString::fromStdString(program.outputs.front().id));
         const auto* presenter = window != nullptr ? window->presenter() : nullptr;
         const auto* frame = presenter != nullptr ? presenter->current_frame() : nullptr;
         if (frame == nullptr || !frame->text || frame->text->lines.empty()) {
@@ -418,6 +382,9 @@ TEST_CASE("A machine shows each step of what it plays on its screens: a song's l
         return seventhslide::model::plain_text(frame->text->lines.front().runs);
     };
     REQUIRE(seventhslide::test::wait_until([&] { return shown() == "Line 1"; }, 20000));
+    // On the background theme its chip names.
+    auto* window = screens.host.window(QString::fromStdString(program.outputs.front().id));
+    CHECK(window->presenter()->current_frame()->background.color == "#303030");
     // Each step painted as the song takes it; the last runs the song out,
     // and its turn begins again.
     CHECK(seventhslide::test::wait_until([&] { return shown() == "Line 2"; }, 20000));
@@ -430,8 +397,8 @@ TEST_CASE("A clock that follows a timer shows nothing on a machine, which has no
     Screens screens;
     OnNetwork net(&screens.player);
     const auto display = seventhslide::test::first_display_key(screens.host);
-    auto program = seventhslide::signage::new_program("Lobby", "UTC");
-    auto slide = seventhslide::freeform::make_document("Doors", {program.outputs.front().id});
+    auto made = seventhslide::signage::new_program("Lobby", "UTC");
+    auto slide = seventhslide::freeform::make_document("Doors", {made.outputs.front().id});
     seventhslide::freeform::Object clock;
     clock.type = seventhslide::freeform::ObjectType::Clock;
     clock.w = 400;
@@ -443,14 +410,14 @@ TEST_CASE("A clock that follows a timer shows nothing on a machine, which has no
     const seventhslide::model::SignageEntry entry{.item_type = "freeform",
                                                   .data = {{"title", "Doors"}, {"document", slide.to_json()}},
                                                   .speed_ms = 10000};
-    program.entries = {entry};
-    const auto made = program_of(net, net.id(), program, display);
-    CHECK(send_and_wait(net, edition_for(net, made.first.id, net.id())).empty());
+    made.entries = {entry};
+    const auto program = program_of(net, made, display);
+    CHECK(send_and_wait(net, edition_of(net, net.host->node(), program.uid, net.id())).empty());
 
     const seventhslide::scene::SceneFrame* frame = nullptr;
     REQUIRE(seventhslide::test::wait_until(
         [&] {
-            auto* window = screens.host.window(QString::fromStdString(made.second));
+            auto* window = screens.host.window(QString::fromStdString(program.outputs.front().id));
             frame = window != nullptr ? window->presenter()->current_frame() : nullptr;
             return frame != nullptr && !frame->objects.empty();
         },
@@ -460,59 +427,13 @@ TEST_CASE("A clock that follows a timer shows nothing on a machine, which has no
                                                  {.clock_timers = frame->clock_timers.get()}));
 }
 
-TEST_CASE("A song copied into a program plays on a machine with the program's theme its chip names",
-          "[signage][machine][send]")
-{
-    Screens screens;
-    OnNetwork net(&screens.player);
-    const auto display = seventhslide::test::first_display_key(screens.host);
-
-    // The library's Main picks its Dusk; the program has a Dusk of its own.
-    const seventhslide::model::OutputConfig library_main{
-        .id = "main", .name = "Main",
-        .bg_themes = {{"lib-dusk", "Dusk", {{"background_type", "color"}, {"background_color", "#ff0000"}}}}};
-    auto made = seventhslide::signage::new_program("Lobby", "UTC");
-    auto created = seventhslide::theme::create_theme(
-        made.outputs.front(), seventhslide::theme::ThemeKind::Bg, "Dusk",
-        {{"background_type", "color"}, {"background_color", "#303030"}});
-    REQUIRE(created.ok);
-
-    const seventhslide::model::Song song{
-        .title = "Notices", .lyrics = "---[Verse:1]---\nLine 1\n",
-        .verse_order = "TH1 v1",
-        .theme_map = seventhslide::test::chip_pack("TH1 v1", {{"TH1", {{"bg", "lib-dusk"}}}}, "main")};
-    auto copy = seventhslide::signage::copy_for_program(
-        seventhslide::model::k_item_type_song, song.to_json(),
-        {library_main}, made.outputs);
-    REQUIRE(copy.data);
-    const seventhslide::model::SignageEntry entry{
-        .item_type = std::string(seventhslide::model::k_item_type_song),
-        .data = std::move(*copy.data), .speed_ms = 60000};
-    made.entries = {entry};
-    const auto sent = program_of(net, net.id(), made, display);
-    CHECK(send_and_wait(net, edition_for(net, sent.first.id, net.id())).empty());
-
-    // What its window paints: the program's Dusk behind the song's line.
-    const auto painted = [&]() -> std::string {
-        auto* window = screens.host.window(QString::fromStdString(sent.second));
-        const auto* presenter = window != nullptr ? window->presenter() : nullptr;
-        const auto* frame = presenter != nullptr ? presenter->current_frame() : nullptr;
-        if (frame == nullptr || !frame->text || frame->text->lines.empty()) {
-            return {};
-        }
-        return frame->background.color;
-    };
-    CHECK(seventhslide::test::wait_until([&] { return painted() == "#303030"; }, 20000));
-}
-
 TEST_CASE("A signage machine takes only the newest Send, sealed by an editor of its library, for itself",
           "[signage][machine][send]")
 {
     OnNetwork net;
     put(net, "images/red.png", red_png());
-    const auto made = program_of(net, net.id(), "image", "red.png", QStringLiteral("serial:1"));
-    const auto& program = made.first;
-    const auto mine = edition_for(net, program.id, net.id());
+    const auto program = program_of(net, "image", "red.png", QStringLiteral("serial:1"));
+    const auto mine = edition_of(net, net.host->node(), program.uid, net.id());
     const auto server = net.host->node().identity(net.uid()).machine;
     auto* from_server = connection_to(net.host->node().link(), net.uid(), net.id());
     const auto taken_nothing = [&] {
@@ -521,11 +442,8 @@ TEST_CASE("A signage machine takes only the newest Send, sealed by an editor of 
     };
 
     // Made for another machine: the sender's node will not write it.
-    const auto elsewhere = edition_for(net, program.id, "hall");
-    std::optional<std::string> refused;
-    net.host->node().send(net.uid(), net.id(), program.uid, elsewhere, [&](std::string why) { refused = why; });
-    REQUIRE(refused.has_value());
-    CHECK_THAT(*refused, ContainsSubstring("not made for this signage machine"));
+    const auto elsewhere = edition_of(net, net.host->node(), program.uid, "hall");
+    CHECK_THAT(send_from(net, net.host->node(), elsewhere), ContainsSubstring("not made for this signage machine"));
 
     // Handed on as for another machine, it is not taken.
     auto other = send_of(net, mine.get(), server);
@@ -585,8 +503,8 @@ TEST_CASE("A Send made on a computer the machine never reaches comes to it throu
 {
     OnNetwork net;
     put(net, "images/red.png", red_png());
-    const auto made = program_of(net, net.id(), "image", "red.png", QStringLiteral("serial:1"));
-    const auto edition = edition_for(net, made.first.id, net.id());
+    const auto program = program_of(net, "image", "red.png", QStringLiteral("serial:1"));
+    const auto edition = edition_of(net, net.host->node(), program.uid, net.id());
     REQUIRE(settle_all({&net.church}, net.host));
 
     // Kept in the church's library, as its own Send.
@@ -616,8 +534,8 @@ TEST_CASE("A Send sealed by a computer the machine's list does not name yet is t
 {
     OnNetwork net;
     put(net, "images/red.png", red_png());
-    const auto made = program_of(net, net.id(), "image", "red.png", QStringLiteral("serial:1"));
-    const auto edition = edition_for(net, made.first.id, net.id());
+    const auto program = program_of(net, "image", "red.png", QStringLiteral("serial:1"));
+    const auto edition = edition_of(net, net.host->node(), program.uid, net.id());
     auto* from_server = connection_to(net.host->node().link(), net.uid(), net.id());
     Computer late{"late", "Late PC"};
     const auto send = send_of(net, edition.get(), "late");
@@ -638,8 +556,8 @@ TEST_CASE("What one computer has not got of an edition comes from another that o
 {
     OnNetwork net;
     put(net, "images/red.png", red_png());
-    const auto made = program_of(net, net.id(), "image", "red.png", QStringLiteral("serial:1"));
-    const auto edition = edition_for(net, made.first.id, net.id());
+    const auto program = program_of(net, "image", "red.png", QStringLiteral("serial:1"));
+    const auto edition = edition_of(net, net.host->node(), program.uid, net.id());
     auto* from_server = connection_to(net.host->node().link(), net.uid(), net.id());
     net.church.link.connect_to("127.0.0.1", net.machine->port(), std::nullopt);
     auto* from_church = connection_to(net.church.link, net.uid(), net.id());
@@ -675,9 +593,8 @@ TEST_CASE("A program's transfer cut off goes on from where it stopped", "[signag
         c = static_cast<char>(random());
     }
     put(net, "videos/long.mp4", video);
-    const auto made = program_of(net, net.id(), "video", "long.mp4", QStringLiteral("serial:1"));
-    const auto& program = made.first;
-    const auto edition = edition_for(net, program.id, net.id());
+    const auto program = program_of(net, "video", "long.mp4", QStringLiteral("serial:1"));
+    const auto edition = edition_of(net, net.host->node(), program.uid, net.id());
 
     // The first piece written, the connection is cut.
     auto& link = net.machine->node().link();
@@ -695,11 +612,8 @@ TEST_CASE("A program's transfer cut off goes on from where it stopped", "[signag
         QObject::connect(peer, &Peer::media_progress, peer,
                          [&](const std::string&, const std::string&, std::int64_t bytes) { after.push_back(bytes); });
     });
-    std::optional<std::string> refused;
-    net.host->node().send(net.uid(), net.id(), program.uid, edition, [&](std::string why) { refused = why; });
+    CHECK(send_from(net, net.host->node(), edition).empty());
     REQUIRE(seventhslide::test::wait_until([&] { return !before.empty(); }, 20000));
-    REQUIRE(refused.has_value());
-    CHECK(refused->empty());
     CHECK(before.front() == seventhslide::sync::k_media_piece_bytes);
 
     // Connected again, the server offers it again, and the machine goes on
@@ -720,8 +634,8 @@ TEST_CASE("A program's transfer goes on when the sender's sync pauses part way",
         c = static_cast<char>(random());
     }
     put(net, "videos/long.mp4", video);
-    const auto made = program_of(net, net.id(), "video", "long.mp4", QStringLiteral("serial:1"));
-    const auto edition = edition_for(net, made.first.id, net.id());
+    const auto program = program_of(net, "video", "long.mp4", QStringLiteral("serial:1"));
+    const auto edition = edition_of(net, net.host->node(), program.uid, net.id());
 
     // The first piece written, the sender pauses, as for a service: the
     // connection halts at both ends, and the edition goes on all the same.
@@ -736,11 +650,8 @@ TEST_CASE("A program's transfer goes on when the sender's sync pauses part way",
                                  &link, [&] { net.host->node().set_paused(true); }, Qt::QueuedConnection);
                          }
                      });
-    std::optional<std::string> refused;
-    net.host->node().send(net.uid(), net.id(), made.first.uid, edition, [&](std::string why) { refused = why; });
+    CHECK(send_from(net, net.host->node(), edition).empty());
     REQUIRE(seventhslide::test::wait_until([&] { return net.host->node().paused(); }, 20000));
-    REQUIRE(refused.has_value());
-    CHECK(refused->empty());
     // Halted there before the rest came.
     REQUIRE(seventhslide::test::wait_until([&] { return peer->paused_there(); }, 20000));
     CHECK(pieces.size() < 6);

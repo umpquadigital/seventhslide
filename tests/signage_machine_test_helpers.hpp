@@ -10,6 +10,9 @@
 
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/machine/machine.hpp>
+#include <seventhslide/model/content.hpp>
+#include <seventhslide/model/live_source.hpp>
+#include <seventhslide/signage/program.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -115,5 +118,55 @@ struct OnNetwork {
     /// The machine's id in the library.
     [[nodiscard]] std::string id() const { return machine->node().identity(uid()).machine; }
 };
+
+/// A program of one entry, an NDI source (no file to fetch), made on the
+/// church and synced to the server: its uid.
+inline std::string make_program(OnNetwork& net, const std::string& name)
+{
+    db::SignageRepository repo(net.church.db);
+    auto made = signage::new_program(name, "UTC");
+    const model::SignageEntry entry{.item_type = std::string(model::k_item_type_live),
+                                    .data = model::live_item_data({"ndi", "STUDIO (Camera 1)", {}})};
+    made.entries = {entry};
+    const auto program = repo.create_program(made);
+    net.church.sync();
+    REQUIRE(server_fixture::settle_all({&net.church}, net.host));
+    return program.uid;
+}
+
+/// The edition of ``program`` (its uid) for ``machine``, as ``node`` makes it.
+inline std::shared_ptr<const signage::Edition> edition_of(OnNetwork& net, link::SyncNode& node,
+                                                          const std::string& program, const std::string& machine)
+{
+    std::optional<link::LibrarySync::MadeEdition> made;
+    node.library(net.uid())->make_edition(program, machine,
+                                          [&](link::LibrarySync::MadeEdition m) { made = std::move(m); });
+    REQUIRE(seventhslide::test::wait_until([&] { return made.has_value(); }));
+    INFO(made->problem);
+    REQUIRE(made->edition);
+    return made->edition;
+}
+
+/// Send the machine ``edition`` (none: a Stop) from ``node``: why it was
+/// refused, empty when it was not.
+inline std::string send_from(OnNetwork& net, link::SyncNode& node,
+                             const std::shared_ptr<const signage::Edition>& edition)
+{
+    std::optional<std::string> refused;
+    node.send(net.uid(), net.id(), edition ? edition->index.program : std::string(), edition,
+              [&](std::string why) { refused = std::move(why); });
+    REQUIRE(seventhslide::test::wait_until([&] { return refused.has_value(); }));
+    return *refused;
+}
+
+/// Send the machine program ``uid`` from ``node``, as made there, by hand;
+/// waited for until it plays it.
+inline void send_by_hand(OnNetwork& net, link::SyncNode& node, const std::string& uid)
+{
+    const auto edition = edition_of(net, node, uid, net.id());
+    REQUIRE(send_from(net, node, edition).empty());
+    REQUIRE(seventhslide::test::wait_until(
+        [&] { return net.machine->playing() && net.machine->playing()->edition == edition->hash; }));
+}
 
 }  // namespace seventhslide::test::signage_machine

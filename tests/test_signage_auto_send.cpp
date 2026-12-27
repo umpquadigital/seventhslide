@@ -9,19 +9,12 @@
 #include "signage_machine_test_helpers.hpp"
 
 #include <seventhslide/link/auto_sender.hpp>
-#include <seventhslide/model/content.hpp>
-#include <seventhslide/model/live_source.hpp>
-#include <seventhslide/signage/program.hpp>
 
 #include <QSignalSpy>
 
-#include <memory>
-#include <optional>
 #include <string>
 
 using seventhslide::link::AutoSender;
-using seventhslide::link::LibrarySync;
-using seventhslide::link::SyncNode;
 using seventhslide::sync::Role;
 using namespace seventhslide::test::link_fixture;
 using namespace seventhslide::test::server_fixture;
@@ -32,37 +25,19 @@ namespace {
 /// Past what the automatic sender waits, and what comes of it.
 constexpr int k_quiet_ms = 2500;
 
-/// A program of one entry, an NDI source (no file to fetch), made on the
-/// church and synced to the server: its uid.
-std::string make_program(OnNetwork& net, const std::string& name)
+/// Program ``uid`` as ``host`` has it.
+seventhslide::model::SignageProgram program_at(OnNetwork& net, ServerHost& host, const std::string& uid)
 {
-    seventhslide::db::SignageRepository repo(net.church.db);
-    auto made = seventhslide::signage::new_program(name, "UTC");
-    const seventhslide::model::SignageEntry entry{
-        .item_type = std::string(seventhslide::model::k_item_type_live),
-        .data = seventhslide::model::live_item_data({"ndi", "STUDIO (Camera 1)", {}})};
-    made.entries = {entry};
-    const auto program = repo.create_program(made);
-    net.church.sync();
-    REQUIRE(settle_all({&net.church}, net.host));
-    return program.uid;
-}
-
-/// The row of program ``uid`` in ``db``; 0 when it is not there.
-std::int64_t row_of_program(seventhslide::db::Database& db, const std::string& uid)
-{
-    for (const auto& row : seventhslide::db::SignageRepository(db).list_programs()) {
-        if (row.uid == uid) {
-            return row.id;
-        }
-    }
-    return 0;
+    auto db = host.database(net.uid());
+    seventhslide::db::SignageRepository repo(db);
+    return repo.get_program(repo.program_id(uid)).value();
 }
 
 /// An edit on the church, synced to the server: the program renamed.
 void rename_at_church(OnNetwork& net, const std::string& uid, const std::string& name)
 {
-    seventhslide::db::SignageRepository(net.church.db).rename_program(row_of_program(net.church.db, uid), name);
+    seventhslide::db::SignageRepository repo(net.church.db);
+    repo.rename_program(repo.program_id(uid), name);
     net.church.sync();
     REQUIRE(settle_all({&net.church}, net.host));
 }
@@ -71,7 +46,8 @@ void rename_at_church(OnNetwork& net, const std::string& uid, const std::string&
 /// the server.
 void set_auto_send(OnNetwork& net, const std::string& uid, bool on)
 {
-    seventhslide::db::SignageRepository(net.church.db).set_auto_send(row_of_program(net.church.db, uid), on);
+    seventhslide::db::SignageRepository repo(net.church.db);
+    repo.set_auto_send(repo.program_id(uid), on);
     net.church.sync();
     REQUIRE(settle_all({&net.church}, net.host));
 }
@@ -96,7 +72,7 @@ void join_editor(OnNetwork& net, ServerHost& host, const std::string& uid)
     REQUIRE(seventhslide::test::wait_until(
         [&] {
             auto db = host.database(net.uid());
-            return row_of_program(db, uid) != 0;
+            return seventhslide::db::SignageRepository(db).program_id(uid) != 0;
         },
         30000));
 }
@@ -120,26 +96,9 @@ void wait_alike(OnNetwork& net, ServerHost& a, ServerHost& b, const std::string&
 void rename_here(OnNetwork& net, ServerHost& host, const std::string& uid, const std::string& name)
 {
     auto db = host.database(net.uid());
-    seventhslide::db::SignageRepository(db).rename_program(row_of_program(db, uid), name);
+    seventhslide::db::SignageRepository repo(db);
+    repo.rename_program(repo.program_id(uid), name);
     emit host->node().library(net.uid())->edited();
-}
-
-/// Send the machine program ``uid`` from ``node``, as made there, by hand;
-/// waited for until it plays it.
-void send_by_hand(OnNetwork& net, SyncNode& node, const std::string& uid)
-{
-    std::shared_ptr<const seventhslide::signage::Edition> edition;
-    node.library(net.uid())->make_edition(uid, net.id(), [&](const LibrarySync::MadeEdition& made) {
-        REQUIRE(made.edition);
-        edition = made.edition;
-    });
-    REQUIRE(seventhslide::test::wait_until([&] { return edition != nullptr; }, 20000));
-    std::optional<std::string> refused;
-    node.send(net.uid(), net.id(), uid, edition, [&](std::string why) { refused = std::move(why); });
-    REQUIRE(seventhslide::test::wait_until([&] { return refused.has_value(); }, 20000));
-    REQUIRE(refused->empty());
-    REQUIRE(seventhslide::test::wait_until(
-        [&] { return net.machine->playing() && net.machine->playing()->edition == edition->hash; }, 20000));
 }
 
 /// What the machine plays is called ``name``, once it is.
@@ -224,12 +183,7 @@ TEST_CASE("A computer switched off while a program changed does not push its old
     // sent what it would send.
     other->node().set_paused(false);
     REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            auto db = other.database(net.uid());
-            return seventhslide::db::SignageRepository(db).get_program(row_of_program(db, program))->name
-                   == "Front lobby";
-        },
-        30000));
+        [&] { return program_at(net, other, program).name == "Front lobby"; }, 30000));
     REQUIRE(seventhslide::test::wait_until([&] { return !looked.isEmpty(); }, 30000));
     CHECK(other->node().auto_sender()->caught_up(net.uid()));
     CHECK(sent.isEmpty());
@@ -257,7 +211,7 @@ TEST_CASE("Two automatic senders with edits the other lacks send once each, then
     {
         auto there = other.database(net.uid());
         seventhslide::db::SignageRepository repo(there);
-        repo.set_time_zone(row_of_program(there, program), "Europe/London");
+        repo.set_time_zone(repo.program_id(program), "Europe/London");
     }
     emit other->node().library(net.uid())->edited();
     REQUIRE(seventhslide::test::wait_until([&] { return sent_here.count() == 1 && sent_there.count() == 1; },
@@ -270,9 +224,8 @@ TEST_CASE("Two automatic senders with edits the other lacks send once each, then
     other->node().library(net.uid())->sync_now();
     REQUIRE(seventhslide::test::wait_until(
         [&] {
-            auto db = other.database(net.uid());
-            const auto p = seventhslide::db::SignageRepository(db).get_program(row_of_program(db, program));
-            return p->name == "Front lobby" && p->time_zone == "Europe/London";
+            const auto there = program_at(net, other, program);
+            return there.name == "Front lobby" && there.time_zone == "Europe/London";
         },
         30000));
     REQUIRE(seventhslide::test::wait_until(
@@ -286,11 +239,7 @@ TEST_CASE("Two automatic senders with edits the other lacks send once each, then
     seventhslide::test::run_events_for(2 * k_quiet_ms);
     CHECK(sent_here.count() + sent_there.count() == settled);
     // What it plays is what each would send.
-    std::shared_ptr<const seventhslide::signage::Edition> mine;
-    server.library(net.uid())->make_edition(program, net.id(), [&](const LibrarySync::MadeEdition& made) {
-        mine = made.edition;
-    });
-    REQUIRE(seventhslide::test::wait_until([&] { return mine != nullptr; }, 20000));
+    const auto mine = edition_of(net, server, program, net.id());
     CHECK(seventhslide::test::wait_until(
         [&] { return net.machine->playing() && net.machine->playing()->edition == mine->hash; }, 30000));
 }
@@ -316,12 +265,7 @@ TEST_CASE("The computer a change is made on sends it, and the others leave it to
     // The other has the change too; it looks, once its time has come, and
     // finds it sent.
     REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            auto db = other.database(net.uid());
-            return seventhslide::db::SignageRepository(db).get_program(row_of_program(db, program))->name
-                   == "Front lobby";
-        },
-        30000));
+        [&] { return program_at(net, other, program).name == "Front lobby"; }, 30000));
     QSignalSpy looked(other->node().auto_sender(), &AutoSender::looked);
     REQUIRE(seventhslide::test::wait_until([&] { return !looked.isEmpty(); }, 30000));
     CHECK(sent_there.isEmpty());
@@ -348,21 +292,15 @@ TEST_CASE("A computer whose program did not change sends nothing over what anoth
     QSignalSpy sent_here(net.host->node().auto_sender(), &AutoSender::sent);
     QSignalSpy sent_there(other->node().auto_sender(), &AutoSender::sent);
     other->node().set_paused(true);
-    auto* lib = other->node().library(net.uid());
     auto db = other.database(net.uid());
     seventhslide::db::SignageRepository repo(db);
-    const auto row = row_of_program(db, program);
+    const auto row = repo.program_id(program);
     repo.rename_program(row, "Back lobby");
-    std::shared_ptr<const seventhslide::signage::Edition> edition;
-    lib->make_edition(program, net.id(), [&](const LibrarySync::MadeEdition& made) { edition = made.edition; });
-    REQUIRE(seventhslide::test::wait_until([&] { return edition != nullptr; }, 20000));
+    const auto edition = edition_of(net, other->node(), program, net.id());
     repo.rename_program(row, "Lobby");
-    std::optional<std::string> refused;
-    other->node().send(net.uid(), net.id(), program, edition, [&](std::string why) { refused = std::move(why); });
-    REQUIRE(seventhslide::test::wait_until([&] { return refused.has_value(); }, 20000));
-    REQUIRE(refused->empty());
+    REQUIRE(send_from(net, other->node(), edition).empty());
     other->node().set_paused(false);
-    lib->sync_now();
+    other->node().library(net.uid())->sync_now();
     REQUIRE(plays_name(net, "Back lobby"));
     looked_here.clear();
     looked_there.clear();
