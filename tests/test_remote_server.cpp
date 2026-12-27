@@ -1606,7 +1606,8 @@ TEST_CASE("RemoteServer: a request larger than it takes is not read, and is cut 
     // a whole write of any size at once while its send buffer has room, so
     // what it takes says nothing then. Piece by piece, the system takes what
     // its buffers at both ends hold, a few MiB, and what the server reads.
-    constexpr qint64 announced = 256LL * 1024 * 1024;
+    // Past 32 MiB, Qt 6.11 and later answer 413 themselves.
+    constexpr qint64 announced = 30LL * 1024 * 1024;
     constexpr qint64 piece = 1024 * 1024;
     raw.write("POST /api/v1/sign-in HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: "
               + QByteArray::number(announced) + "\r\n\r\n");
