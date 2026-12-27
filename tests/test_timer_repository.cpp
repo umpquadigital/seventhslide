@@ -164,12 +164,11 @@ TEST_CASE("What has a clock that looks for a timer is found by the timer's name"
     // Set to the time of day again, it only remembers the timer.
     slide("Old", cv::ClockMode::WallClock, {.follows = ClockFollows::Service, .name = "Sermon"});
 
-    using Where = std::vector<std::string>;
     const auto looking = [&](ClockFollows follows, const char* name) {
         return seventhslide::db::clocks_looking_for(db, follows, name);
     };
-    CHECK(looking(ClockFollows::Service, "Sermon") == Where{"Foldback card"});
-    CHECK(looking(ClockFollows::Library, "Sermon") == Where{"Lobby"});
+    CHECK(looking(ClockFollows::Service, "Sermon") == Names{"Foldback card"});
+    CHECK(looking(ClockFollows::Library, "Sermon") == Names{"Lobby"});
     CHECK(looking(ClockFollows::Service, "Prayer").empty());
     CHECK(looking(ClockFollows::Service, "").empty());
 
@@ -178,5 +177,5 @@ TEST_CASE("What has a clock that looks for a timer is found by the timer's name"
     const auto service = services.create_service("Sabbath");
     (void)services.add_item(service, "freeform", {{"document", sermon}});
     (void)services.add_item(service, "freeform", {{"document", sermon}});
-    CHECK(looking(ClockFollows::Service, "Sermon") == Where{"Foldback card", "Sabbath"});
+    CHECK(looking(ClockFollows::Service, "Sermon") == Names{"Foldback card", "Sabbath"});
 }

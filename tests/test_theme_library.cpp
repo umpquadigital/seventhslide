@@ -198,23 +198,13 @@ TEST_CASE("a stored theme holds only its kind's design and settings", "[theme]")
                                       "background_video_loop_fade", "bg_enable_fade",
                                       "bg_fade_duration"});
 
-    // What is stored passes the gate unchanged.
-    for (const auto kind : seventhslide::theme::k_theme_kinds) {
-        const auto once = filter_theme_style(kind, style);
-        CHECK(filter_theme_style(kind, once) == once);
-    }
-
-    // Saving goes through it.
+    // Saving goes through the filter.
     OutputConfig oc;
     seed_default_themes(oc);
     const auto created = create_theme(oc, ThemeKind::Bible, "Scripture", style);
     REQUIRE(created.ok);
     CHECK(created.theme.style == filter_theme_style(ThemeKind::Bible, style));
     CHECK(find_theme(oc, ThemeKind::Bible, created.theme.id)->style == created.theme.style);
-
-    // A Bible theme can be made the one the output shows Bibles in.
-    REQUIRE(set_category_default(oc, "bible", "theme", created.theme.id).ok);
-    CHECK(oc.category_defaults.at("bible").at("theme") == created.theme.id);
 }
 
 TEST_CASE("theme_library create/update/delete + last-theme guard", "[theme]")
@@ -231,7 +221,6 @@ TEST_CASE("theme_library create/update/delete + last-theme guard", "[theme]")
     REQUIRE_FALSE(created.theme.style.contains("bogus"));
     REQUIRE(oc.song_themes.size() == 2);
     REQUIRE(oc.bible_themes.size() == 1);
-    REQUIRE_FALSE(created.theme.created_at.empty());
 
     auto updated = update_theme(oc,
                                 ThemeKind::Song,

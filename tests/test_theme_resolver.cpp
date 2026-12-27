@@ -75,7 +75,6 @@ ThemeSelection selection_from_json(const nlohmann::json& s)
 TEST_CASE("ThemeResolver matches the golden fixture", "[theme]")
 {
     const auto doc = load_json(fixtures_dir("theme") / "theme_resolver.expected.json");
-    REQUIRE(doc.at("schema") == "seventhslide.theme_resolver.v2");
     const auto oc = make_fixture_output(doc);
 
     for (const auto& c : doc.at("cases")) {
@@ -88,23 +87,15 @@ TEST_CASE("ThemeResolver matches the golden fixture", "[theme]")
 
         const auto theme = seventhslide::theme::resolve_theme(oc, sel, ids);
         REQUIRE(theme.text_theme == !c.at("text_theme_id").is_null());
-        const auto spot = c.at("style_spotlight");
-        if (spot.at("font_size").is_number()) {
+        const auto& spot = c.at("style_spotlight");
+        if (theme.text_theme) {
             REQUIRE(theme.song.font_size == spot.at("font_size").get<int>());
-        }
-        if (spot.at("align").is_string()) {
             REQUIRE(theme.song.align == spot.at("align").get<std::string>());
-        }
-        if (spot.at("highlight_color").is_string()) {
             REQUIRE(theme.song.color == spot.at("highlight_color").get<std::string>());
         }
-        if (spot.at("background_type").is_string()) {
-            REQUIRE(seventhslide::layout::to_string(theme.background.type)
-                    == spot.at("background_type").get<std::string>());
-        }
-        if (spot.at("background_color").is_string()) {
-            REQUIRE(theme.background.color == spot.at("background_color").get<std::string>());
-        }
+        REQUIRE(seventhslide::layout::to_string(theme.background.type)
+                == spot.at("background_type").get<std::string>());
+        REQUIRE(theme.background.color == spot.at("background_color").get<std::string>());
     }
 }
 

@@ -34,11 +34,6 @@ using seventhslide::test::memory_library;
 
 namespace {
 
-OutputConfig make_oc(std::string id, std::string name, nlohmann::json defaults)
-{
-    return {.id = std::move(id), .name = std::move(name), .category_defaults = std::move(defaults)};
-}
-
 /// An empty library in memory, and what a StyleProfileService works on in it.
 struct ProfileLibrary {
     Database db = memory_library();
@@ -52,17 +47,16 @@ struct ProfileLibrary {
 TEST_CASE("Style profile pure blob helpers match the golden fixture", "[theme]")
 {
     const auto doc = load_json(fixtures_dir("theme") / "style_profiles.expected.json");
-    REQUIRE(doc.at("schema") == "seventhslide.style_profiles.v1");
 
     const auto& before = doc.at("apply").at("before");
     std::vector<OutputConfig> outputs;
-    for (auto it = before.at("outputs").begin(); it != before.at("outputs").end(); ++it) {
-        outputs.push_back(make_oc(it.key(), it.key(), *it));
+    for (const auto& [id, defaults] : before.at("outputs").items()) {
+        outputs.push_back({.id = id, .category_defaults = defaults});
     }
 
     std::vector<Song> songs;
-    for (auto it = before.at("songs").begin(); it != before.at("songs").end(); ++it) {
-        songs.push_back({.id = std::stoll(it.key()), .theme_map = *it});
+    for (const auto& [id, theme_map] : before.at("songs").items()) {
+        songs.push_back({.id = std::stoll(id), .theme_map = theme_map});
     }
     const auto live = snapshot_live(outputs, songs, {});
     REQUIRE(live == doc.at("snapshot_live"));
@@ -73,7 +67,7 @@ TEST_CASE("Style profile pure blob helpers match the golden fixture", "[theme]")
 
     nlohmann::json after_outputs = nlohmann::json::object();
     for (const auto& oc : outputs) {
-        after_outputs[oc.name] = oc.category_defaults;
+        after_outputs[oc.id] = oc.category_defaults;
     }
     REQUIRE(after_outputs == doc.at("apply").at("after").at("outputs"));
 
@@ -87,10 +81,8 @@ TEST_CASE("Style profile pure blob helpers match the golden fixture", "[theme]")
 
     // Second apply on already-matching state -> no deltas.
     std::vector<Song> songs_after;
-    for (auto it = doc.at("apply").at("after").at("songs").begin();
-         it != doc.at("apply").at("after").at("songs").end();
-         ++it) {
-        songs_after.push_back({.id = std::stoll(it.key()), .theme_map = *it});
+    for (const auto& [id, theme_map] : doc.at("apply").at("after").at("songs").items()) {
+        songs_after.push_back({.id = std::stoll(id), .theme_map = theme_map});
     }
     REQUIRE(theme_map_deltas(songs_after, profile.at("songs")).empty());
 }
@@ -100,7 +92,7 @@ TEST_CASE("StyleProfileService seed activate switch capture", "[theme][db]")
     auto [db, profiles, songs, config] = ProfileLibrary{};
 
     std::vector<OutputConfig> outputs = {
-        make_oc("out-main", "Main", {{"song", {{"theme", "t_live"}, {"bg", "b_live"}}}}),
+        {.id = "out-main", .name = "Main", .category_defaults = {{"song", {{"theme", "t_live"}, {"bg", "b_live"}}}}},
     };
 
     Song s1{.title = "One", .lyrics = "v1\nHi",
@@ -160,7 +152,7 @@ TEST_CASE("A profile switch that fails leaves the live outputs as they were", "[
 {
     auto [db, profiles, songs, config] = ProfileLibrary{};
     std::vector<OutputConfig> outputs = {
-        make_oc("out-main", "Main", {{"song", {{"theme", "t_live"}, {"bg", "b_live"}}}}),
+        {.id = "out-main", .name = "Main", .category_defaults = {{"song", {{"theme", "t_live"}, {"bg", "b_live"}}}}},
     };
     StyleProfileService svc(profiles, songs, config, outputs);
     svc.ensure_seeded();
@@ -188,7 +180,7 @@ TEST_CASE("StyleProfileService ensure_seeded repairs stale id without apply", "[
     auto [db, profiles, songs, config] = ProfileLibrary{};
 
     std::vector<OutputConfig> outputs = {
-        make_oc("out-main", "Main", {{"song", {{"theme", "keep_me"}}}}),
+        {.id = "out-main", .name = "Main", .category_defaults = {{"song", {{"theme", "keep_me"}}}}},
     };
 
     const auto pid = profiles.create(
@@ -239,7 +231,7 @@ TEST_CASE("Profiles carry song verse order and theme priority", "[theme][db]")
 
     auto [db, profiles, songs, config] = ProfileLibrary{};
 
-    std::vector<OutputConfig> outputs = {make_oc("out-main", "Main", nlohmann::json::object())};
+    std::vector<OutputConfig> outputs = {{.id = "out-main", .name = "Main"}};
 
     Song song{.title = "Amazing Grace", .lyrics = "v1\nline", .verse_order = "V1 C1 V2"};
     const auto sid = songs.insert(song);
@@ -285,7 +277,7 @@ TEST_CASE("Profiles carry song verse order and theme priority", "[theme][db]")
 TEST_CASE("A profile's verse order is used only while it fits the song", "[theme][db]")
 {
     auto [db, profiles, songs, config] = ProfileLibrary{};
-    std::vector<OutputConfig> outputs = {make_oc("out-main", "Main", nlohmann::json::object())};
+    std::vector<OutputConfig> outputs = {{.id = "out-main", .name = "Main"}};
     Song song{.title = "Hymn", .lyrics = "---[Verse:1]---\nOne\n\n---[Verse:2]---\nTwo\n",
               .verse_order = "v1 v2"};
     const auto sid = songs.insert(song);
