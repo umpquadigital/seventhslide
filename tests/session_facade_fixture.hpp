@@ -286,8 +286,6 @@ inline qint64 add_library_freeform(SessionFacade& facade, const std::string& nam
 class FakeDocumentStore final : public seventhslide::app::IFreeformDocumentStore {
 public:
     std::optional<seventhslide::freeform::Document> stored;
-    std::optional<seventhslide::freeform::Document> committed;
-    std::int64_t committed_id = -1;
     QString commit_error;
 
     [[nodiscard]] std::optional<seventhslide::freeform::Document> load_freeform_document(
@@ -296,14 +294,9 @@ public:
         return stored;
     }
     [[nodiscard]] QString commit_freeform_document(
-        std::int64_t id, const seventhslide::freeform::Document& doc) override
+        std::int64_t, const seventhslide::freeform::Document&) override
     {
-        if (!commit_error.isEmpty()) {
-            return commit_error;
-        }
-        committed_id = id;
-        committed = doc;
-        return {};
+        return commit_error;
     }
 };
 

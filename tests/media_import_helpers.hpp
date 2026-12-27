@@ -5,6 +5,7 @@
 // staging names such work writes under.
 
 #include "export_controller.hpp"
+#include "file_test_helpers.hpp"
 #include "media_controller.hpp"
 #include "session_facade.hpp"
 #include "test_wait.hpp"
@@ -19,7 +20,7 @@
 #include <QStringList>
 #include <QVariantMap>
 
-#include <filesystem>
+#include <algorithm>
 #include <optional>
 
 namespace seventhslide::test {
@@ -66,16 +67,9 @@ inline QVariantMap export_ok(app::ExportController& exporter, qint64 id)
 /// Whether anything in ``kind``'s media folder has a staging name.
 [[nodiscard]] inline bool any_staging(const app::SessionFacade& facade, db::MediaKind kind)
 {
-    const auto dir = facade.media_root() / db::media_subdir(kind);
-    if (!std::filesystem::exists(dir)) {
-        return false;
-    }
-    for (const auto& entry : std::filesystem::directory_iterator(dir)) {
-        if (library::is_staging_name(entry.path().filename().string())) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(
+        files_in(facade.media_root() / db::media_subdir(kind)),
+        [](const auto& file) { return library::is_staging_name(file.filename().string()); });
 }
 
 }  // namespace seventhslide::test

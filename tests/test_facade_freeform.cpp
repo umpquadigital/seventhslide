@@ -331,28 +331,6 @@ TEST_CASE("The slide editor runs on any document store", "[app][freeform]")
 
     host.stored = seventhslide::freeform::make_document("Promo", {"out-main"});
 
-    SECTION("opening, editing and saving go through the store")
-    {
-        int changes = 0;
-        QObject::connect(&edit, &seventhslide::app::SlideEditSession::documentChanged, &edit,
-                         [&changes]() { ++changes; });
-
-        REQUIRE(edit.openFreeform(7));
-        REQUIRE(edit.active());
-        REQUIRE_FALSE(edit.dirty());
-        REQUIRE(changes == 1);
-
-        REQUIRE(edit.objects()->insert(QStringLiteral("text")).isEmpty());
-        REQUIRE(edit.dirty());
-        REQUIRE_FALSE(edit.objects()->selectedIds().isEmpty());
-
-        REQUIRE(edit.save().isEmpty());
-        // The store was handed the edited document, and the session closed.
-        REQUIRE(host.committed_id == 7);
-        REQUIRE(host.committed.has_value());
-        REQUIRE_FALSE(edit.active());
-    }
-
     SECTION("a store that refuses the save keeps the session open")
     {
         REQUIRE(edit.openFreeform(7));

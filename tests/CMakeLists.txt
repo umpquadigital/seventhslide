@@ -53,13 +53,6 @@ endif()
 # benchmarks and the screenshots) is seventhslide_tests_dev, built only when
 # asked for.
 
-# What a program without the app has: the Qt application's bootstrap
-# (test_qt_app.hpp), in Qt's own look.
-add_library(seventhslide_test_base STATIC qt_plain_look.cpp)
-target_link_libraries(seventhslide_test_base
-    PUBLIC Catch2::Catch2 Qt6::Gui Qt6::Test
-    PRIVATE seventhslide_warnings)
-
 # What a program with the app has: the bootstrap in the app's look, and the
 # sample library (sample_library.hpp). Only where the app is built.
 if(SEVENTHSLIDE_BUILD_APP)
@@ -68,6 +61,7 @@ if(SEVENTHSLIDE_BUILD_APP)
         PUBLIC SeventhSlide::applib Catch2::Catch2 Qt6::Test
         PRIVATE seventhslide_warnings)
     target_compile_definitions(seventhslide_test_support
+        PUBLIC SEVENTHSLIDE_TESTS_HAVE_APP
         PRIVATE SEVENTHSLIDE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/fixtures")
 endif()
 
@@ -101,7 +95,7 @@ function(seventhslide_add_tests name)
     if(ARG_APP OR ARG_QML)
         target_link_libraries(${target} PRIVATE seventhslide_test_support)
     else()
-        target_link_libraries(${target} PRIVATE seventhslide_test_base)
+        target_link_libraries(${target} PRIVATE Catch2::Catch2 Qt6::Test)
     endif()
     target_link_libraries(${target} PRIVATE ${ARG_LIBS} SeventhSlide::core seventhslide_warnings)
     if(ARG_QML)

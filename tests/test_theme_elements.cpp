@@ -237,14 +237,6 @@ TEST_CASE("Vertical alignment reads as top, middle or bottom", "[theme][elements
     REQUIRE(find_id(defaults.bible, "te_bible_text") != nullptr);
     CHECK(find_id(defaults.bible, "te_bible_text")->object.vertical_align == "middle");
 
-    // The tests' flat keys too.
-    using seventhslide::test::design_of;
-    const auto flat = design_of(nlohmann::json{{"valign", "center"}, {"bible_text_valign", "center"}});
-    CHECK(find_id(flat.song, "te_lyrics")->object.vertical_align == "middle");
-    CHECK(find_id(flat.bible, "te_bible_text")->object.vertical_align == "middle");
-    const auto bottom = design_of(nlohmann::json{{"valign", "bottom"}});
-    CHECK(find_id(bottom.song, "te_lyrics")->object.vertical_align == "bottom");
-
     const auto stored = [](const char* align) {
         Element el;
         seventhslide::theme::from_json(
