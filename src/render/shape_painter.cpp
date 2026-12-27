@@ -75,7 +75,7 @@ namespace {
 {
     QGradientStops stops;
     for (const auto& stop : gradient.stops) {
-        stops.append({std::clamp(stop.at, 0.0, 1.0), css_color(stop.color)});
+        stops.append({std::clamp(stop.at, 0.0, 1.0), css_color_or(stop.color, Qt::transparent)});
     }
     if (gradient.kind == canvas::GradientKind::Radial) {
         const QPointF centre(bounds.left() + bounds.width() * std::clamp(gradient.center_x, 0.0, 1.0),
@@ -180,7 +180,7 @@ void paint_line_end(QPainter& painter, canvas::LineEnd end, const QPointF& from,
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setPen(Qt::NoPen);
-    painter.setBrush(css_color(line.color));
+    painter.setBrush(css_color_or(line.color, Qt::transparent));
     if (end == canvas::LineEnd::Dot) {
         const double r = size * 1.6;
         painter.drawEllipse(tip, r, r);
