@@ -2,10 +2,8 @@
 
 // IRemoteBridge - the entire surface src/remote is allowed to touch.
 //
-// src/app implements this over SessionFacade. Inverting the dependency this way
-// keeps the link graph honest (remote never links app, and so never links QML)
-// and lets the protocol and command layers be tested against a fake bridge with
-// no sockets and no Qt Quick.
+// src/app implements it over SessionFacade, so remote never links app or QML,
+// and the protocol is tested against a fake bridge.
 
 #include <nlohmann/json.hpp>
 
@@ -69,14 +67,11 @@ inline constexpr std::size_t k_event_count = static_cast<std::size_t>(Event::Run
 
 /// What a client calls ``event``: ``noun.pastTense`` (``item.live``).
 [[nodiscard]] std::string_view event_name(Event event) noexcept;
-/// The event a client calls ``name``; none for a name that is none.
 [[nodiscard]] std::optional<Event> event_named(std::string_view name) noexcept;
 
-/// Everything a client may ask the session to do. remote_protocol's table
-/// gives each its wire name and its arguments; the bridge implementation
-/// answers each one. Each is named as its wire name is, in Pascal case
-/// (slide.goTo is SlideGoTo): tests/remote_web/commands.mjs goes from one to
-/// the other.
+/// Everything a client may ask the session to do. Each is named as its wire
+/// name is, in Pascal case (slide.goTo is SlideGoTo):
+/// tests/remote_web/commands.mjs goes from one to the other.
 enum class Command {
     // Moving through what is showing
     SlideNext,
