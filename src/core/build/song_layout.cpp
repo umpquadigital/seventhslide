@@ -536,14 +536,11 @@ void plan_parts(SongStep& step,
     if (line.chord_text.empty()) {
         return out;
     }
-    auto plain_of = [](std::string_view markup) {
-        return model::plain_text_lines(model::parse_markup_lines(markup));
-    };
     const auto taken = layout::take_chord_marks(line.chord_text);
     if (taken.marks.size() != static_cast<std::size_t>(std::ranges::count_if(line.chords.items, has_chord))) {
         return out;
     }
-    const std::string whole = plain_of(taken.markup);
+    const std::string whole = model::strip_markup_tags(taken.markup);
     // The markers come in the order of the cells that hold them.
     std::size_t next_mark = 0;
     std::size_t from = 0;
@@ -553,7 +550,7 @@ void plan_parts(SongStep& step,
             return std::vector<std::string>(parts.size());
         }
         const std::string text = chord_part_text(line, parts[k]);
-        const std::string plain = plain_of(text);
+        const std::string plain = model::strip_markup_tags(text);
         const auto at = whole.find(plain, from);
         if (at == std::string::npos) {
             return std::vector<std::string>(parts.size());

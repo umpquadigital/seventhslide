@@ -24,11 +24,6 @@ namespace {
     return s;
 }
 
-[[nodiscard]] std::string markup_plain_joined(std::string_view markup)
-{
-    return model::plain_text_lines(model::parse_markup_lines(markup));
-}
-
 [[nodiscard]] std::string slice_markup_plain_range(std::string_view markup, std::size_t start,
                                                    std::size_t end)
 {
@@ -57,8 +52,8 @@ namespace {
     return model::format_markup_lines(out);
 }
 
-/// Where the ``n``th character that is not a newline sits in ``joined``
-/// (``markup_plain_joined``); the end when there are fewer.
+/// Where the ``n``th character that is not a newline sits in ``joined``, the
+/// plain text of markup; the end when there are fewer.
 [[nodiscard]] std::size_t joined_index_of_char(std::string_view joined, std::size_t n)
 {
     std::size_t seen = 0;
@@ -163,7 +158,7 @@ namespace {
         }
     }
     const std::string old_text = model::plain_text(flat);
-    const std::string next = strip_newlines(markup_plain_joined(body));
+    const std::string next = strip_newlines(model::strip_markup_tags(body));
     const auto out = model::reconcile_rich_line(flat, next);
 
     // A break keeps its place from whichever end of the line did not change.
@@ -211,8 +206,8 @@ namespace {
 [[nodiscard]] bool linked_overlay_matches(std::string_view cue_text,
                                           std::string_view overlay_markup)
 {
-    return strip_newlines(markup_plain_joined(cue_text))
-        == strip_newlines(markup_plain_joined(overlay_markup));
+    return strip_newlines(model::strip_markup_tags(cue_text))
+        == strip_newlines(model::strip_markup_tags(overlay_markup));
 }
 
 } // namespace
@@ -263,8 +258,7 @@ std::string cue_text_with_chords(const Deck& deck, const Cue& cue,
 {
     const std::size_t prefix = ref_prefix_size(deck, cue);
     const std::string body = cue_text_markup(cue);
-    const std::size_t body_size =
-        model::plain_text_lines(model::parse_markup_lines(body)).size();
+    const std::size_t body_size = model::strip_markup_tags(body).size();
     for (auto& mark : display_chords) {
         // A chord on the shown verse goes on the text's first character.
         mark.at = std::min(mark.at > prefix ? mark.at - prefix : 0, body_size);
@@ -332,7 +326,7 @@ namespace {
         if (!continues_line(deck, cue, owed)) {
             return false;
         }
-        if (!markup_plain_joined(cue_display_markup(deck, cue)).empty()) {
+        if (!model::strip_markup_tags(cue_display_markup(deck, cue)).empty()) {
             return owed;
         }
     }
@@ -353,7 +347,7 @@ EditResult split_linked_overlays(const Document& doc, const Deck& deck, int slid
     if (span.empty()) {
         return EditResult::fail("empty cue span");
     }
-    const std::string plain = markup_plain_joined(display_markup);
+    const std::string plain = model::strip_markup_tags(display_markup);
     const auto painted = [flags = line_flags(obj, false)](std::string_view markup) {
         return model::parse_editor_lines(markup, flags.bold, flags.italic, flags.underline);
     };
@@ -369,7 +363,7 @@ EditResult split_linked_overlays(const Document& doc, const Deck& deck, int slid
     for (int c = span.first_cue; c <= span.last_cue; ++c) {
         const auto& cue = doc.cues[static_cast<std::size_t>(c)];
         const std::string display = cue_display_markup(deck, cue);
-        const std::string need = strip_newlines(markup_plain_joined(display));
+        const std::string need = strip_newlines(model::strip_markup_tags(display));
         // Chords with no words: a box that hides chords has no line for them.
         // Text left for the last cue to take is not theirs to pass over.
         if (need.empty() && !cue_display_chords(deck, cue).empty()
@@ -414,8 +408,8 @@ EditResult split_linked_overlays(const Document& doc, const Deck& deck, int slid
             }
             // Blank lines after a cue are its own, unless they are the row of a
             // cue of chords with no words coming next.
-            const bool next_has_row = strip_newlines(markup_plain_joined(cue_display_markup(deck, next)))
-                                          .empty()
+            const bool next_has_row =
+                strip_newlines(model::strip_markup_tags(cue_display_markup(deck, next))).empty()
                 && !cue_display_chords(deck, next).empty();
             if (!next_has_row) {
                 i = text_at - 1;
@@ -452,7 +446,7 @@ EditResult owned_linked_markup(const Document& doc, const Deck& deck, int slide_
     bool on_line = false;
     for (int c = span.first_cue; c < n && c <= span.last_cue + upcoming; ++c) {
         const auto& cue = doc.cues[static_cast<std::size_t>(c)];
-        std::string plain = strip_newlines(markup_plain_joined(cue_display_markup(deck, cue)));
+        std::string plain = strip_newlines(model::strip_markup_tags(cue_display_markup(deck, cue)));
         if (c == span.first_cue || c == span.last_cue + 1
             || !continues_line(deck, cue, spaced)) {
             spaced = false;
@@ -471,7 +465,7 @@ EditResult owned_linked_markup(const Document& doc, const Deck& deck, int slide_
             follow += plain;
         }
     }
-    const std::string joined = markup_plain_joined(markup);
+    const std::string joined = model::strip_markup_tags(markup);
     const std::size_t follow_start = joined_index_of_char(joined, own_chars);
     if (strip_newlines(joined.substr(follow_start)) != follow) {
         return EditResult::fail("linked text no longer matches cues");
@@ -527,7 +521,7 @@ void carry_overlay(const Deck& deck, Object& obj, const Cue& before, const Cue& 
         // The old verse's characters, then the one space before the text.
         const std::size_t body_start =
             old_ref ? parse::format_verse_ref(*old_ref).size() + 1 : 0;
-        const std::string joined = markup_plain_joined(overlay);
+        const std::string joined = model::strip_markup_tags(overlay);
         const std::string styled =
             slice_markup_plain_range(overlay, joined_index_of_char(joined, body_start), joined.size());
         if (cue_text_markup(before) == body) {
@@ -577,7 +571,7 @@ void carry_cue_overlays(Document& doc, const Cue& before, const Cue& after)
 
 void share_cue_overlays(Document& doc, const Cue& from, std::size_t at, const Cue& to)
 {
-    const std::size_t size = strip_newlines(markup_plain_joined(cue_text_markup(to))).size();
+    const std::size_t size = strip_newlines(model::strip_markup_tags(cue_text_markup(to))).size();
     if (size == 0) {
         return;
     }
@@ -592,7 +586,7 @@ void share_cue_overlays(Document& doc, const Cue& from, std::size_t at, const Cu
                     || !linked_overlay_matches(from_display, it->second)) {
                     continue;
                 }
-                const std::string joined = markup_plain_joined(it->second);
+                const std::string joined = model::strip_markup_tags(it->second);
                 // Up to its last character, not the one after: a line break
                 // between the two is not part of it.
                 std::string look = slice_markup_plain_range(

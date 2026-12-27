@@ -513,8 +513,7 @@ LinkedEdit linked_edit(const Document& doc, const Deck& deck, int slide_index,
 
         bool space = false;
         if (c != span.first_cue && c != span.last_cue + 1 && continues_line(deck, cue, spaced)) {
-            if (model::plain_text_lines(model::parse_markup_lines(cue_display_markup(deck, cue)))
-                    .empty()) {
+            if (model::strip_markup_tags(cue_display_markup(deck, cue)).empty()) {
                 out.spaces_before.push_back(0);
                 continue;
             }

@@ -181,8 +181,8 @@ EditResult split_cue(Document& doc, int index, std::string_view text)
     std::size_t at = 0;
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const auto line = trim_line(lines[i]);
-        const std::string plain = model::plain_text_lines(
-            model::parse_markup_lines(layout::take_chord_marks(lines[i]).markup));
+        const std::string plain =
+            model::strip_markup_tags(layout::take_chord_marks(lines[i]).markup);
         if (i > 0) {
             const int put_at = index + static_cast<int>(i);
             if (const auto put = insert_cue(doc, put_at, line.markup); !put) {

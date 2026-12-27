@@ -32,8 +32,8 @@ namespace {
 /// chord offsets count in.
 [[nodiscard]] QString cue_display_plain(const freeform::Deck& deck, const freeform::Cue& cue)
 {
-    QString plain = QString::fromStdString(model::plain_text_lines(
-        model::parse_markup_lines(freeform::cue_display_markup(deck, cue))));
+    QString plain =
+        QString::fromStdString(model::strip_markup_tags(freeform::cue_display_markup(deck, cue)));
     plain.remove(QLatin1Char('\n'));
     return plain;
 }
@@ -45,8 +45,8 @@ namespace {
                                                      const freeform::Cue& cue)
 {
     const auto shown = model::parse_markup_lines(freeform::box_cue_markup(deck, box, cue));
-    const auto words = QString::fromStdString(model::plain_text_lines(
-        model::parse_markup_lines(freeform::cue_text_markup(cue))));
+    const auto words =
+        QString::fromStdString(model::strip_markup_tags(freeform::cue_text_markup(cue)));
     const qsizetype before = QString::fromStdString(model::plain_text_lines(shown)).size() - words.size();
     if (before <= 0 || words.isEmpty()) {
         return {0, 0};
@@ -297,7 +297,7 @@ QVariantList SlideCuesSession::rows() const
     }
     for (const auto& cue : owner_.freeform_.document().cues) {
         const auto taken = layout::take_chord_marks(cue.text);
-        const auto words = model::plain_text_lines(model::parse_markup_lines(taken.markup));
+        const auto words = model::strip_markup_tags(taken.markup);
         out.push_back(QVariantMap{
             {QStringLiteral("code"),
              QString::fromStdString(util::to_upper(freeform::cue_label_code(cue)))},

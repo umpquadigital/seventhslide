@@ -19,7 +19,7 @@ namespace {
 /// ``markup``'s plain text as ``ChordMark::at`` counts it: no line breaks.
 [[nodiscard]] std::string marked_plain(std::string_view markup)
 {
-    std::string out = model::plain_text_lines(model::parse_markup_lines(markup));
+    std::string out = model::strip_markup_tags(markup);
     std::erase(out, '\n');
     return out;
 }
@@ -355,8 +355,8 @@ std::string lyric_with_chords(std::string_view raw_line)
     const std::string lyric = lyric_without_chords(raw_line);
     // Collapsing and trimming only drop spaces, so walking the two plain texts
     // side by side says where each character of the first ended up.
-    const std::string before = model::plain_text_lines(model::parse_markup_lines(taken.markup));
-    const std::string after = model::plain_text_lines(model::parse_markup_lines(lyric));
+    const std::string before = model::strip_markup_tags(taken.markup);
+    const std::string after = model::strip_markup_tags(lyric);
     std::vector<std::size_t> moved(before.size() + 1, after.size());
     std::size_t j = 0;
     for (std::size_t i = 0; i < before.size(); ++i) {
