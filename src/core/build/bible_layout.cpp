@@ -125,14 +125,9 @@ struct BibleBoxMetrics {
     m.line_height_px = layout::css_line_height_px(m.style.size_px, m.style.line_height);
     m.citation_row_px = m.line_height_px;
     if (theme.bible.show_verse_numbers) {
-        const int pct = bible_citation_look(theme).size_pct;
-        if (pct > 100) {
-            m.citation_row_px = std::max(
-                m.line_height_px,
-                static_cast<int>(layout::line_box_height_px(
-                    m.style.size_px * (pct / 100.0),
-                    layout::clamp_css_line_height(m.style.line_height))));
-        }
+        const double size_px = m.style.size_px * (bible_citation_look(theme).size_pct / 100.0);
+        m.citation_row_px = std::max(m.line_height_px,
+                                     layout::css_line_height_px(size_px, m.style.line_height));
     }
     m.avail_w = std::max(1, theme.bible.width);
     m.avail_h = std::max(1, theme.bible.height);
