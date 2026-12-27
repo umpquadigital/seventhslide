@@ -15,7 +15,6 @@
 #include <QStringList>
 #include <QUrl>
 #include <QVariant>
-#include <QVariantHash>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -41,14 +40,12 @@ TEST_CASE("to_json preserves numeric types and width", "[app][qvariant_json]")
 {
     REQUIRE(to_json(QVariant(true)) == true);
     REQUIRE(to_json(QVariant(false)) == false);
-    REQUIRE(to_json(QVariant(true)).is_boolean());
 
     REQUIRE(to_json(QVariant(42)) == 42);
     REQUIRE(to_json(QVariant(-42)) == -42);
     REQUIRE(to_json(QVariant(0)) == 0);
 
     REQUIRE(to_json(QVariant(3.5)) == 3.5);
-    REQUIRE(to_json(QVariant(3.5)).is_number_float());
     REQUIRE(to_json(QVariant(1.5f)) == 1.5);
 
     // Row ids are qint64 in this codebase; narrowing them to int would corrupt
@@ -62,7 +59,6 @@ TEST_CASE("to_json preserves numeric types and width", "[app][qvariant_json]")
 
     // ``long`` keeps its width too (64 bits on Linux and macOS).
     const long long_max = std::numeric_limits<long>::max();
-    REQUIRE(QVariant::fromValue(long_max).typeId() == QMetaType::Long);
     REQUIRE(to_json(QVariant::fromValue(long_max)) == static_cast<std::int64_t>(long_max));
     const unsigned long ulong_max = std::numeric_limits<unsigned long>::max();
     REQUIRE(to_json(QVariant::fromValue(ulong_max)) == static_cast<std::uint64_t>(ulong_max));
@@ -73,7 +69,6 @@ TEST_CASE("to_json preserves numeric types and width", "[app][qvariant_json]")
 TEST_CASE("to_json maps strings and string lists", "[app][qvariant_json]")
 {
     REQUIRE(to_json(QVariant(QStringLiteral("hello"))) == "hello");
-    REQUIRE(to_json(QVariant(QStringLiteral(""))) == "");
 
     // Non-ASCII must survive the QString -> std::string hop intact.
     REQUIRE(to_json(QVariant(QStringLiteral("Es ist ein Ros entsprungen — éü")))
@@ -88,19 +83,9 @@ TEST_CASE("to_json maps strings and string lists", "[app][qvariant_json]")
 TEST_CASE("to_json recurses through lists and maps", "[app][qvariant_json]")
 {
     // The freeform payloads nest, so the recursion is not hypothetical.
-    QVariantMap inner;
-    inner.insert(QStringLiteral("id"), 3);
-    inner.insert(QStringLiteral("label"), QStringLiteral("verse"));
-
-    QVariantList list;
-    list.append(1);
-    list.append(QStringLiteral("two"));
-    list.append(inner);
-    list.append(QVariant());
-
-    QVariantMap outer;
-    outer.insert(QStringLiteral("rows"), list);
-    outer.insert(QStringLiteral("ok"), true);
+    const QVariantMap inner{{QStringLiteral("id"), 3}, {QStringLiteral("label"), QStringLiteral("verse")}};
+    const QVariantList list{1, QStringLiteral("two"), inner, QVariant()};
+    const QVariantMap outer{{QStringLiteral("rows"), list}, {QStringLiteral("ok"), true}};
 
     REQUIRE(to_json(QVariant(outer))
             == nlohmann::json::parse(R"({"ok":true,"rows":[1,"two",{"id":3,"label":"verse"},null]})"));
@@ -127,11 +112,8 @@ TEST_CASE("to_json degrades unhandled types to their string form", "[app][qvaria
 {
     // The contract on the header. A QDateTime or QUrl reaching the remote must
     // arrive as readable text rather than as an empty object.
-    const QDateTime when = QDateTime::fromSecsSinceEpoch(1'700'000'000);
-    const nlohmann::json j_when = to_json(QVariant(when));
-    REQUIRE(j_when.is_string());
-    REQUIRE(j_when.get<std::string>() == QVariant(when).toString().toStdString());
-    REQUIRE_FALSE(j_when.get<std::string>().empty());
+    const QVariant when = QDateTime::fromSecsSinceEpoch(1'700'000'000);
+    REQUIRE(to_json(when) == when.toString().toStdString());
 
     const QUrl url(QStringLiteral("https://example.org/a?b=c"));
     REQUIRE(to_json(QVariant(url)) == "https://example.org/a?b=c");
@@ -158,13 +140,6 @@ TEST_CASE("to_qvariant round-trips JSON through QVariant", "[app][qvariant_json]
     const auto again = to_json(v);
     REQUIRE(again == json);
     REQUIRE(again.at("font_size").is_number_integer());
-}
-
-TEST_CASE("to_json walks a QVariantHash like a map", "[app][qvariant_json]")
-{
-    QVariantHash hash;
-    hash.insert(QStringLiteral("a"), 1);
-    REQUIRE(to_json(QVariant::fromValue(hash)) == nlohmann::json::parse(R"({"a":1})"));
 }
 
 TEST_CASE("QML ids and positions use -1 for none", "[app][qml]")

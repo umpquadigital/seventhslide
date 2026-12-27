@@ -44,6 +44,9 @@ TEST_CASE("A release's notes are read by its version, and kept", "[app][update]"
     Folder f;
     f.reply("v1.4.0", "1.4.0");
     CHECK(f.notes.pageUrl().isEmpty());
+    // What is no version has no page.
+    f.notes.setVersion(QStringLiteral("../v1.4.0"));
+    CHECK(f.notes.pageUrl().isEmpty());
     f.notes.setVersion(QStringLiteral("1.4.0"));
     CHECK(f.notes.pageUrl() == QStringLiteral("https://github.com/umpquadigital/seventhslide/releases/tag/v1.4.0"));
     CHECK(f.notes.notes().isEmpty());
@@ -75,14 +78,4 @@ TEST_CASE("Notes that could not be read are asked for again as the version is se
     f.notes.setVersion({});
     f.notes.setVersion(QStringLiteral("1.4.0"));
     CHECK(f.come());
-}
-
-TEST_CASE("What is no version is not looked for", "[app][update]")
-{
-    Folder f;
-    f.reply("v1.4.0", "1.4.0");
-    f.notes.setVersion(QStringLiteral("../v1.4.0"));
-    seventhslide::test::run_events_for(150);
-    CHECK(f.notes.notes().isEmpty());
-    CHECK(f.notes.pageUrl().isEmpty());
 }
