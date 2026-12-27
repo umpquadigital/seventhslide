@@ -5,8 +5,5 @@
 # the umask of the build, which may let the group write.
 execute_process(
     COMMAND chmod -R go-w "${CPACK_TEMPORARY_INSTALL_DIRECTORY}"
-    RESULT_VARIABLE _ss_result
+    COMMAND_ERROR_IS_FATAL ANY
 )
-if(_ss_result)
-    message(FATAL_ERROR "chmod on ${CPACK_TEMPORARY_INSTALL_DIRECTORY} failed: ${_ss_result}")
-endif()

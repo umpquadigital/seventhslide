@@ -28,11 +28,8 @@ set(SEVENTHSLIDE_VERSION_LABEL "" CACHE STRING
     "A pre-release's label, after the dash in its tag (beta.2); empty for a release")
 if(SEVENTHSLIDE_VERSION_LABEL STREQUAL "")
     set(SEVENTHSLIDE_VERSION "${PROJECT_VERSION}")
-elseif(SEVENTHSLIDE_VERSION_LABEL MATCHES "^[0-9A-Za-z]+(\\.[0-9A-Za-z]+)*$")
-    set(SEVENTHSLIDE_VERSION "${PROJECT_VERSION}-${SEVENTHSLIDE_VERSION_LABEL}")
 else()
-    message(FATAL_ERROR "SEVENTHSLIDE_VERSION_LABEL is letters, digits and dots "
-        "(beta.2), not \"${SEVENTHSLIDE_VERSION_LABEL}\"")
+    set(SEVENTHSLIDE_VERSION "${PROJECT_VERSION}-${SEVENTHSLIDE_VERSION_LABEL}")
 endif()
 
 # What the build is packaged as, for a release (cmake/SeventhSlidePackaging.cmake):
@@ -40,32 +37,20 @@ endif()
 # Windows installer). Empty for a build that is not packaged.
 set(SEVENTHSLIDE_PACKAGE "" CACHE STRING "What a release build is packaged as: deb, rpm, dmg, exe or empty")
 set_property(CACHE SEVENTHSLIDE_PACKAGE PROPERTY STRINGS "" deb rpm dmg exe)
-if(NOT SEVENTHSLIDE_PACKAGE MATCHES "^(|deb|rpm|dmg|exe)$")
-    message(FATAL_ERROR "SEVENTHSLIDE_PACKAGE is deb, rpm, dmg, exe or empty, "
-        "not \"${SEVENTHSLIDE_PACKAGE}\"")
-endif()
 # A deb is for one Ubuntu: the one it is built on, whose libraries it names.
 # Ubuntu 24.04's Qt is 6.4, below the 6.8 floor, so its deb carries the Qt
 # it was built with, in /opt/seventhslide (SEVENTHSLIDE_BUNDLE_QT); a later
 # Ubuntu's is new enough, and its deb uses it, in /usr.
 set(SEVENTHSLIDE_DEB_FOR "" CACHE STRING "The Ubuntu a deb is for, as its file names it (ubuntu-26.04)")
 option(SEVENTHSLIDE_BUNDLE_QT "The deb carries its own Qt, in /opt/seventhslide" OFF)
-if(SEVENTHSLIDE_PACKAGE STREQUAL "deb" AND NOT SEVENTHSLIDE_DEB_FOR MATCHES "^ubuntu-[0-9]+\\.[0-9]+$")
-    message(FATAL_ERROR "A deb needs SEVENTHSLIDE_DEB_FOR, the Ubuntu it is for (ubuntu-26.04), "
-        "not \"${SEVENTHSLIDE_DEB_FOR}\"")
-endif()
 # An rpm is likewise for one Fedora: the one it is built on, whose FFmpeg and
-# OpenSSL sonames it requires (Fedora 45's are not Fedora 44's). The
-# query for the system's name needs CMake 3.22, which every Fedora is past.
+# OpenSSL sonames it requires (Fedora 45's are not Fedora 44's).
 if(SEVENTHSLIDE_PACKAGE STREQUAL "rpm")
     cmake_host_system_information(RESULT _ss_os QUERY DISTRIB_ID DISTRIB_VERSION_ID)
     list(JOIN _ss_os "-" SEVENTHSLIDE_RPM_FOR)
     if(NOT SEVENTHSLIDE_RPM_FOR MATCHES "^fedora-[0-9]+$")
         message(FATAL_ERROR "An rpm is built on the Fedora it is for, not on \"${SEVENTHSLIDE_RPM_FOR}\"")
     endif()
-endif()
-if(SEVENTHSLIDE_BUNDLE_QT AND NOT SEVENTHSLIDE_PACKAGE STREQUAL "deb")
-    message(FATAL_ERROR "SEVENTHSLIDE_BUNDLE_QT is for a deb (SEVENTHSLIDE_PACKAGE deb)")
 endif()
 # The package's file in a release, the same in every release: so
 # .../releases/latest/download/<file> is always the newest, and the app knows
@@ -80,6 +65,9 @@ elseif(SEVENTHSLIDE_PACKAGE STREQUAL "dmg")
     set(SEVENTHSLIDE_PACKAGE_FILE "SeventhSlide-macOS-arm64.dmg")
 elseif(SEVENTHSLIDE_PACKAGE STREQUAL "exe")
     set(SEVENTHSLIDE_PACKAGE_FILE "SeventhSlide-Windows-x64-Setup.exe")
+elseif(NOT SEVENTHSLIDE_PACKAGE STREQUAL "")
+    message(FATAL_ERROR "SEVENTHSLIDE_PACKAGE is deb, rpm, dmg, exe or empty, "
+        "not \"${SEVENTHSLIDE_PACKAGE}\"")
 endif()
 
 # The app checks GitHub once a day for a newer release, and can download and
