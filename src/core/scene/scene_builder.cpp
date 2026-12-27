@@ -1021,10 +1021,9 @@ theme::ElementContext song_slide_context(const build::OutputRuntime& rt, int sli
 {
     const auto* group = util::at(rt.layout.groups, slide_index);
     const bool title_slide = group != nullptr && group->is_title;
-    // With ``show_title_slides`` off the slide is still there (see
-    // ``build::title_slide_mode_active``), in the song design: the same chrome
-    // as any other slide, with an empty lyrics box (or the opening lines, under
-    // follow-lines).
+    // With ``show_title_slides`` off the slide is still there, in the song
+    // design: the same chrome as any other slide, with an empty lyrics box (or
+    // the opening lines, under follow-lines).
     return title_slide && rt.theme_for_slide(slide_index).behavior.show_title_slides
                ? theme::ElementContext::Titles
                : theme::ElementContext::Song;

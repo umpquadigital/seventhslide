@@ -16,7 +16,7 @@ namespace seventhslide::build {
 
 /// One finished logical line ready for packing / later paint.
 struct LayoutLine {
-    std::string text;  // plain lyric (empty for virtual title); may carry ``<b>/<i>/<u>``
+    std::string text;  // plain lyric (empty for a title); may carry ``<b>/<i>/<u>``
     std::string label;
     int verse_index = 0;
     int base_height_px = 0;
@@ -88,8 +88,8 @@ struct SongChords {
  * parts' rows. Each line is read and tokenised once for each way the outputs
  * show its chords.
  *
- * Applies ``balance_wrapped_lines`` when enabled. Virtual titles from
- * ``suppress_titles`` are included.
+ * Applies ``balance_wrapped_lines`` when enabled. A title token in
+ * ``verse_order`` takes a row and a slide of its own.
  * ``measurer`` supplies advance widths; line-height uses ``css_line_height_px``.
  *
  * Every chord in ``lyrics`` is moved as ``chords`` says before any line is
@@ -114,7 +114,6 @@ struct SongChords {
     layout::ITextMeasurer& measurer,
     std::string_view lyrics,
     std::string_view verse_order,
-    bool suppress_titles = false,
     const SongChords& chords = {},
     const std::vector<int>& leads = {});
 
@@ -124,7 +123,6 @@ struct SongChords {
     layout::ITextMeasurer& measurer,
     std::string_view lyrics,
     std::string_view verse_order,
-    bool suppress_titles = false,
     const SongChords& chords = {});
 
 /**

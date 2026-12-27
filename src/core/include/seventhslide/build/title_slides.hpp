@@ -1,23 +1,12 @@
 #pragma once
 
-// Title slides: upcoming-line reuse on a song's title slides.
+// A song's title slides: a title token (``t1``) in the play order makes one on
+// every output, as they all walk one line cursor. Each output's theme decides
+// what it paints there.
 
 #include "seventhslide/build/song_layout.hpp"
 
-#include <string_view>
-
 namespace seventhslide::build {
-
-/**
- * Whether the song has a title slide: a title token (``t1``) in its verse order.
- *
- * The song alone decides this. Every output walks one line cursor, so the
- * slide is on all of them or on none. Each output's theme then decides what it
- * paints there: its ``show_title_slides`` switches its Titles design on or off,
- * and one that shows no title text there may show the song's opening lines
- * instead (``should_show_title_upcoming``).
- */
-[[nodiscard]] bool title_slide_mode_active(std::string_view verse_order) noexcept;
 
 /**
  * Whether title slides hold the song's opening lines, dimmed (follow-lines +

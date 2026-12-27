@@ -29,12 +29,9 @@ struct LyricsBlocks {
 
 /// The verses ``verse_order`` plays from ``---[Label]---`` lyrics (or plain
 /// blank-line verses), in its order: none when it names nothing they have.
-/// ``suppress_titles`` drops baked Title sections and turns title order tokens
-/// (``t1``) into virtual empty verses (theme overlays replace them).
-[[nodiscard]] LyricsBlocks parse_verses(
-    std::string_view lyrics,
-    std::string_view verse_order,
-    bool suppress_titles = false);
+/// A title token (``t1``) is a verse without words, whatever a Title section
+/// holds.
+[[nodiscard]] LyricsBlocks parse_verses(std::string_view lyrics, std::string_view verse_order);
 
 /// One verse as the song editor shows it.
 struct LabelledVerse {

@@ -106,7 +106,6 @@ TEST_CASE("parse_verses plays nothing without a verse order", "[parse][lyrics]")
     const std::string lyrics = "---[Verse:1]---\nA\nB\n\n---[Chorus:1]---\nC\n";
     CHECK(parse_verses(lyrics, "").empty());
     CHECK(parse_verses(lyrics, "  ").empty());
-    CHECK(parse_verses(lyrics, "", true).empty());
     CHECK(parse_verses("Para one\n\nPara two", "").empty());
 }
 
@@ -139,13 +138,6 @@ TEST_CASE("parse_verses plays a verse's lettered sections apart in the lyrics as
     REQUIRE(blocks.verse_codes == std::vector<std::string>{"v1", "c1", "v1"});
     const std::string joined = "A\n" + std::string(k_forced_split) + "\nB";
     REQUIRE(blocks.verses == std::vector<std::string>{joined, "C", joined});
-
-    // A title in parts is one title slide too.
-    const auto titles = parse_verses(
-        "---[Title:1a]---\nT\n\n---[Verse:1]---\nA\n\n---[Title:1b]---\nU\n", "t1 v1");
-    REQUIRE(titles.verse_codes == std::vector<std::string>{"t1", "v1"});
-    REQUIRE(titles.verses
-            == std::vector<std::string>{"T\n" + std::string(k_forced_split) + "\nU", "A"});
 }
 
 TEST_CASE("parse_verses merges lettered sections into one verse", "[parse][lyrics]")
@@ -181,22 +173,18 @@ TEST_CASE("parse_verses skips theme chips in verse order", "[parse][lyrics]")
     REQUIRE(only_theme.verses.empty());
 }
 
-TEST_CASE("parse_verses suppress_titles virtual and baked", "[parse][lyrics]")
+TEST_CASE("parse_verses plays a title token as a verse without words", "[parse][lyrics]")
 {
     const std::string lyrics = "---[Title:1]---\nOld\n\n---[Verse:1]---\nA\n";
 
-    const auto kept = parse_verses(lyrics, "t1 v1");
-    REQUIRE(kept.verse_codes == std::vector<std::string>{"t1", "v1"});
-    REQUIRE(kept.verses == std::vector<std::string>{"Old", "A"});
-
-    const auto suppressed = parse_verses(lyrics, "t1 v1", true);
-    REQUIRE(suppressed.verse_codes == std::vector<std::string>{"t1", "v1"});
-    REQUIRE(suppressed.verses == std::vector<std::string>{"", "A"});
+    const auto blocks = parse_verses(lyrics, "t1 v1");
+    REQUIRE(blocks.verse_codes == std::vector<std::string>{"t1", "v1"});
+    REQUIRE(blocks.verses == std::vector<std::string>{"", "A"});
 
     // Each title keeps its order token's number.
-    CHECK(parse_verses(lyrics, "t1 v1 t2", true).verse_codes
+    CHECK(parse_verses(lyrics, "t1 v1 t2").verse_codes
           == std::vector<std::string>{"t1", "v1", "t2"});
-    CHECK(parse_verses("Para one", "t1 v1 T2", true).verse_codes
+    CHECK(parse_verses("Para one", "t1 v1 T2").verse_codes
           == std::vector<std::string>{"t1", "", "t2"});
 }
 
@@ -206,14 +194,10 @@ TEST_CASE("parse_verses plain blank-line split", "[parse][lyrics]")
     REQUIRE(plain.verse_codes == std::vector<std::string>{"", ""});
     REQUIRE(plain.verses == std::vector<std::string>{"Para one", "Para two"});
 
-    const auto with_title = parse_verses("Para one\n\nPara two", "t1 v1", true);
+    const auto with_title = parse_verses("Para one\n\nPara two", "t1 v1");
     REQUIRE(with_title.verse_codes == std::vector<std::string>{"t1", "", ""});
     REQUIRE(with_title.verses == std::vector<std::string>{"", "Para one", "Para two"});
-
-    // Without suppress_titles, t1 tokens are ignored for plain lyrics.
-    const auto no_suppress = parse_verses("Para one", "t1 v1", false);
-    REQUIRE(no_suppress.verse_codes == std::vector<std::string>{""});
-    REQUIRE(no_suppress.verses == std::vector<std::string>{"Para one"});
+    CHECK(parse_verses("Para one", "t1").verses == std::vector<std::string>{""});
 
     // Any run of blank lines is one break, and a verse has no spaces around it.
     const auto uneven = parse_verses("One\nline\n\n\n\n  Two  \n\n   \n\nThree\n", "v1");
@@ -225,8 +209,6 @@ TEST_CASE("parse_verses plays nothing for an order naming nothing the lyrics hav
           "[parse][lyrics]")
 {
     CHECK(parse_verses("---[Verse:1]---\nA\n", "v9").empty());
-    // Without suppress_titles, a t1 alone names no verse of plain lyrics.
-    CHECK(parse_verses("Para one", "t1", false).empty());
 }
 
 TEST_CASE("parse_verses empty and type map coverage", "[parse][lyrics]")

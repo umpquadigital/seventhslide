@@ -37,7 +37,7 @@ public:
 
     void flush_buffer();
 
-    /// Append an already-finished group (virtual title slides).
+    /// Append an already-finished group (title slides).
     void push_group(SlideGroup group);
 
     /// Steal groups (after final flush).

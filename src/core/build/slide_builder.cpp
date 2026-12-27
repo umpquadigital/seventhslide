@@ -155,7 +155,6 @@ void append_layout_segment(build::LayoutResult& dst, build::LayoutResult src)
 void extend_follow_across_theme_segments(
     build::LayoutResult& layout,
     const std::vector<const theme::ResolvedTheme*>& slide_themes,
-    bool title_mode,
     layout::ITextMeasurer& measurer)
 {
     for (std::size_t gi = 0; gi < layout.groups.size(); ++gi) {
@@ -195,9 +194,6 @@ void extend_follow_across_theme_segments(
         }
     }
 
-    if (!title_mode) {
-        return;
-    }
     for (std::size_t gi = 0; gi < layout.groups.size(); ++gi) {
         if (!layout.groups[gi].is_title) {
             continue;
@@ -295,8 +291,6 @@ void build_song(SlideBuildResult& result,
         shells.push_back(working_output(outputs[i], inherit));
     }
 
-    const bool title_mode = build::title_slide_mode_active(input.song.verse_order);
-
     // Every output laid out together per segment: they share the rows the
     // player's cursor walks, and each line is measured once per output. The
     // chords shown are moved into the key the song is played in, or on a
@@ -317,8 +311,8 @@ void build_song(SlideBuildResult& result,
         leads.push_back(slide_break_leads(
             outputs, themes, [](const theme::ResolvedTheme& theme) { return theme.song.shown; }));
         segment_layouts.push_back(build::compute_song_layouts(themes, measurer, input.song.lyrics,
-                                                              segments[s].verse_order, title_mode,
-                                                              chords, leads.back()));
+                                                              segments[s].verse_order, chords,
+                                                              leads.back()));
     }
 
     // Where each segment's rows start: every output has the same ones.
@@ -344,7 +338,7 @@ void build_song(SlideBuildResult& result,
         for (const int segment : a.slide_segment) {
             slide_themes.push_back(&a.segment_themes[static_cast<std::size_t>(segment)]);
         }
-        extend_follow_across_theme_segments(a.layout, slide_themes, title_mode, measurer);
+        extend_follow_across_theme_segments(a.layout, slide_themes, measurer);
         a.layout.line_to_slide =
             layout::build_line_to_slide(a.layout.groups, a.layout.lines.size());
         actives.push_back(std::move(a));
@@ -391,10 +385,9 @@ void build_song(SlideBuildResult& result,
             row_verse_indices.push_back(-1);
             continue;
         }
-        const bool title_row = title_mode && parse::is_title_code(ln->label);
-        result.player.all_lines.push_back(title_row ? title_text : ln->text);
+        result.player.all_lines.push_back(ln->is_title ? title_text : ln->text);
         // Only where the chords sit on exactly the words the row reads.
-        const bool chords_fit = !title_row && !ln->chord_text.empty()
+        const bool chords_fit = !ln->is_title && !ln->chord_text.empty()
             && layout::strip_chords(ln->chord_text) == result.player.all_lines.back();
         result.player.all_line_chords.push_back(chords_fit ? ln->chord_text : std::string());
         result.player.all_line_labels.push_back(ln->label);

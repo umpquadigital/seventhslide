@@ -15,7 +15,6 @@ using seventhslide::build::LayoutResult;
 using seventhslide::build::compute_song_layout;
 using seventhslide::build::should_show_title_upcoming;
 using seventhslide::build::show_upcoming_on_title;
-using seventhslide::build::title_slide_mode_active;
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::LenTextMeasurer;
 using seventhslide::test::load_json;
@@ -23,13 +22,6 @@ using seventhslide::test::require_slide_groups;
 
 TEST_CASE("title slide policy helpers", "[layout][title]")
 {
-    REQUIRE_FALSE(title_slide_mode_active(""));
-    REQUIRE_FALSE(title_slide_mode_active("   "));
-    REQUIRE_FALSE(title_slide_mode_active("v1"));
-    REQUIRE_FALSE(title_slide_mode_active("v1 c1"));
-    REQUIRE(title_slide_mode_active("t1 v1"));
-    REQUIRE(title_slide_mode_active("T1 V1"));
-
     seventhslide::theme::ResolvedTheme theme;
     theme.behavior.follow_lines = 2;
     theme.behavior.title_slide_show_lines = true;
@@ -84,11 +76,11 @@ TEST_CASE("Only a t1 in the order makes a title slide", "[layout][title]")
     });
     const std::string lyrics = "---[Verse:1]---\nHello\nWorld\n";
 
-    const auto none = compute_song_layout(theme, measurer, lyrics, "", false);
+    const auto none = compute_song_layout(theme, measurer, lyrics, "");
     REQUIRE(none.lines.empty());
     REQUIRE(none.groups.empty());
 
-    const auto result = compute_song_layout(theme, measurer, lyrics, "t1 v1", true);
+    const auto result = compute_song_layout(theme, measurer, lyrics, "t1 v1");
     REQUIRE(result.lines.size() == 3);
     REQUIRE(result.lines[0].label == "t1");
     REQUIRE(result.groups.front().is_title);
