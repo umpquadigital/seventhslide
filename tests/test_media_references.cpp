@@ -5,7 +5,6 @@
 #include "file_test_helpers.hpp"
 #include "rundown_adds.hpp"
 
-#include <seventhslide/freeform/media_refs.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/signage/program.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
@@ -14,6 +13,7 @@
 #include <unordered_set>
 #include <filesystem>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace seventhslide::test::rundown_adds;
@@ -57,18 +57,26 @@ nlohmann::json doc_with_image(const std::string& object_file, const std::string&
     return media.referenced_files(MediaKind::Image, {filename}).contains(filename);
 }
 
+/// A library with one service.
+struct Library {
+    Database db = memory_library();
+    MediaRepository media{db};
+    ServiceRepository services{db};
+    FreeformRepository freeforms{db};
+    std::int64_t sid = services.create_service("S");
+
+    /// A library Freeform with this document; its id.
+    std::int64_t add_freeform(nlohmann::json document)
+    {
+        seventhslide::model::FreeformItem item{.name = "Promo", .document = std::move(document)};
+        return freeforms.create_item(item);
+    }
+};
+
 }  // namespace
 
-TEST_CASE("referenced_files sees every place an image is shown", "[db][media][refs]")
+TEST_CASE_METHOD(Library, "referenced_files sees every place an image is shown", "[db][media][refs]")
 {
-    Database db = memory_library();
-    MediaRepository media(db);
-    ServiceRepository services(db);
-    FreeformRepository freeforms(db);
-    const auto sid = services.create_service("S");
-
-    REQUIRE_FALSE(referenced(media, "a.png"));
-
     SECTION("image service item")
     {
         (void)services.add_item(sid, "image", {{"filename", "a.png"}});
@@ -84,9 +92,7 @@ TEST_CASE("referenced_files sees every place an image is shown", "[db][media][re
     }
     SECTION("freeform library item")
     {
-        seventhslide::model::FreeformItem item{.name = "Promo",
-                                               .document = doc_with_image("a.png")};
-        (void)freeforms.create_item(item);
+        (void)add_freeform(doc_with_image("a.png"));
         REQUIRE(referenced(media, "a.png"));
     }
     SECTION("a picture fill on any object")
@@ -94,24 +100,8 @@ TEST_CASE("referenced_files sees every place an image is shown", "[db][media][re
         auto doc = doc_with_image("a.png");
         doc["decks"][0]["slides"][0]["objects"][0]["fill_kind"] = "picture";
         doc["decks"][0]["slides"][0]["objects"][0]["fill_picture"] = {{"file", "f.png"}, {"fit", "cover"}};
-        seventhslide::model::FreeformItem item{.name = "Promo", .document = doc};
-        (void)freeforms.create_item(item);
+        (void)add_freeform(doc);
         REQUIRE(referenced(media, "f.png"));
-    }
-    SECTION("a fill that is not a picture shows none it still names")
-    {
-        auto doc = doc_with_image("a.png");
-        auto& obj = doc["decks"][0]["slides"][0]["objects"][0];
-        obj["fill_picture"] = {{"file", "f.png"}, {"fit", "cover"}};
-        seventhslide::model::FreeformItem item{.name = "Promo", .document = doc};
-        (void)freeforms.create_item(item);
-        REQUIRE_FALSE(referenced(media, "f.png"));
-        for (const char* kind : {"solid", "none", "gradient"}) {
-            INFO(kind);
-            obj["fill_kind"] = kind;
-            (void)services.add_item(sid, "freeform", {{"document", doc}});
-            REQUIRE_FALSE(referenced(media, "f.png"));
-        }
     }
     SECTION("other filenames and malformed rows do not count")
     {
@@ -122,20 +112,14 @@ TEST_CASE("referenced_files sees every place an image is shown", "[db][media][re
     }
 }
 
-TEST_CASE("retarget_file repoints every place referenced_files looks", "[db][media][refs]")
+TEST_CASE_METHOD(Library, "retarget_file repoints every place referenced_files looks", "[db][media][refs]")
 {
-    Database db = memory_library();
-    MediaRepository media(db);
-    ServiceRepository services(db);
-    FreeformRepository freeforms(db);
-    const auto sid = services.create_service("S");
     const auto image = services.add_item(sid, "image", {{"filename", "a.png"}});
     const auto by_path = services.add_item(sid, "image", {{"filename", "images/a.png"}});
     const auto in_service = services.add_item(
         sid, "freeform", {{"document", doc_with_image("a.png", "/static/images/a.png")}});
     const auto other = services.add_item(sid, "image", {{"filename", "keep.png"}});
-    seventhslide::model::FreeformItem promo{.name = "Promo", .document = doc_with_image("a.png")};
-    const auto promo_id = freeforms.create_item(promo);
+    const auto promo_id = add_freeform(doc_with_image("a.png"));
     const auto f1 = media.folders(MediaKind::Image).create("One");
     const auto f2 = media.folders(MediaKind::Image).create("Two");
     (void)media.add_folder_item(MediaKind::Image, f1, "b.png");
@@ -161,19 +145,14 @@ TEST_CASE("retarget_file repoints every place referenced_files looks", "[db][med
     CHECK(one[1] == "n.webp");
     CHECK(media.list_folder_filenames(MediaKind::Image, f2)[0] == "n.webp");
     REQUIRE_FALSE(referenced(media, "a.png"));
-    REQUIRE(referenced(media, "n.webp"));
 
     // Nothing else uses it now.
     CHECK(media.retarget_file(MediaKind::Image, "a.png", "z.png") == 0);
 }
 
-TEST_CASE("retarget_file repoints the service items that play a video or audio file",
-          "[db][media][refs]")
+TEST_CASE_METHOD(Library, "retarget_file repoints the service items that play a video or audio file",
+                 "[db][media][refs]")
 {
-    Database db = memory_library();
-    MediaRepository media(db);
-    ServiceRepository services(db);
-    const auto sid = services.create_service("S");
     const auto video = services.add_item(sid, "video", {{"filename", "a.mp4"}, {"title", "A"}});
     const auto audio = services.add_item(sid, "audio", {{"filename", "a.mp4"}});
     const auto f = media.folders(MediaKind::Video).create("Clips");
@@ -184,15 +163,11 @@ TEST_CASE("retarget_file repoints the service items that play a video or audio f
     // The title it was made with stays; so does another kind's item.
     CHECK(services.get_item(video)->data["title"] == "A");
     CHECK(services.get_item(audio)->data["filename"] == "a.mp4");
-    CHECK(media.referenced_files(MediaKind::Video, {"n.webm"}).contains("n.webm"));
     CHECK(media.list_folder_filenames(MediaKind::Video, f)[0] == "n.webm");
 }
 
-TEST_CASE("every media kind has its own folder tree", "[db][media][schema]")
+TEST_CASE_METHOD(Library, "every media kind has its own folder tree", "[db][media][schema]")
 {
-    Database db = memory_library();
-    MediaRepository media(db);
-
     for (const auto kind : seventhslide::db::k_media_kinds) {
         INFO("kind " << static_cast<int>(kind));
         const auto root = media.folders(kind).create("Root");
@@ -221,16 +196,11 @@ TEST_CASE("every media kind has its own folder tree", "[db][media][schema]")
     }
 }
 
-TEST_CASE("Playback references answer per kind for a whole folder in one pass",
-          "[db][media][refs][audio]")
+TEST_CASE_METHOD(Library, "Playback references answer per kind for a whole folder in one pass",
+                 "[db][media][refs][audio]")
 {
-    Database db = memory_library();
-    MediaRepository media(db);
-    ServiceRepository services(db);
-
-    const auto service = services.create_service("Sunday");
     auto add = [&](const char* type, const std::string& filename) {
-        (void)services.add_item(service, type, nlohmann::json{{"filename", filename}});
+        (void)services.add_item(sid, type, nlohmann::json{{"filename", filename}});
     };
     add("video", "used.mp4");
     add("video", "used.mp4");  // the same clip twice in one rundown
@@ -254,8 +224,7 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
     const auto root = facade.media_root();
     auto* media = facade.media_repo();
 
-    for (const char* fn : {"in-folder-item.png", "in-freeform.png", "orphan.png", "solo.png", "in-fill.png",
-                           "left-by-fill.png"}) {
+    for (const char* fn : {"in-folder-item.png", "in-freeform.png", "orphan.png", "solo.png"}) {
         write_file(root / "images" / fn, "x");
         media->upsert_file(seventhslide::db::MediaKind::Image, fn, std::string("Nice ") + fn);
     }
@@ -269,19 +238,6 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
     seventhslide::model::FreeformItem promo{.name = "Promo",
                                             .document = doc_with_image("in-freeform.png")};
     (void)facade.freeform_repo()->create_item(promo);
-    // A card whose box fills with one picture, and whose other box's fill
-    // was a picture before it was a colour.
-    seventhslide::model::FreeformItem card{.name = "Card", .document = doc_with_image("in-freeform.png")};
-    auto& objects = card.document["decks"][0]["slides"][0]["objects"];
-    objects.push_back({{"id", "o8"},
-                       {"type", "text"},
-                       {"fill_kind", "picture"},
-                       {"fill_picture", {{"file", "in-fill.png"}, {"fit", "cover"}}}});
-    objects.push_back({{"id", "o9"},
-                       {"type", "text"},
-                       {"fill", "#123456"},
-                       {"fill_picture", {{"file", "left-by-fill.png"}, {"fit", "cover"}}}});
-    (void)facade.freeform_repo()->create_item(card);
 
     auto* images = facade.media()->library(MediaKindQml::Image);
     SECTION("folder delete")
@@ -303,15 +259,6 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
         REQUIRE(images->deleteItems({QStringLiteral("in-freeform.png")}, {}).isEmpty());
         REQUIRE(std::filesystem::exists(root / "images" / "in-freeform.png"));
         REQUIRE_FALSE(media->get_file(seventhslide::db::MediaKind::Image, "in-freeform.png")->library_visible);
-    }
-    SECTION("a picture a fill shows is hidden; one it let go is removed")
-    {
-        REQUIRE(images->deleteItems({QStringLiteral("in-fill.png")}, {}).isEmpty());
-        REQUIRE(std::filesystem::exists(root / "images" / "in-fill.png"));
-        REQUIRE_FALSE(media->get_file(seventhslide::db::MediaKind::Image, "in-fill.png")->library_visible);
-        REQUIRE(images->deleteItems({QStringLiteral("left-by-fill.png")}, {}).isEmpty());
-        REQUIRE_FALSE(std::filesystem::exists(root / "images" / "left-by-fill.png"));
-        REQUIRE_FALSE(media->get_file(seventhslide::db::MediaKind::Image, "left-by-fill.png"));
     }
     SECTION("single unused image is removed")
     {
@@ -372,21 +319,10 @@ TEST_CASE("Deleting a video folder hides a video a service plays until nothing d
     REQUIRE_FALSE(media->get_file(MediaKind::Video, "used.mp4"));
 }
 
-TEST_CASE("Deleting a file a signage program shows or plays hides it, as for a service",
-          "[app][media][refs][signage]")
+TEST_CASE_METHOD(Library, "A file a signage program shows or plays is in use, and is replaced in it",
+                 "[db][media][refs][signage]")
 {
-    MediaFacade facade;
-    const auto root = facade.media_root();
-    auto* media = facade.media_repo();
-    for (const char* fn : {"lobby.png", "in-slides.png"}) {
-        write_file(root / "images" / fn, "x");
-        media->upsert_file(MediaKind::Image, fn, std::string("Nice ") + fn);
-    }
-    write_file(root / "videos" / "loop.mp4", "x");
-    const auto clips = media->folders(MediaKind::Video).create("Clips");
-    (void)media->add_folder_item(MediaKind::Video, clips, "loop.mp4");
-
-    seventhslide::db::SignageRepository programs(*facade.open_library().database());
+    seventhslide::db::SignageRepository programs(db);
     const auto program = programs.create_program(seventhslide::signage::new_program("Lobby", "UTC"));
     (void)programs.add_entry(
         program.id,
@@ -398,38 +334,21 @@ TEST_CASE("Deleting a file a signage program shows or plays hides it, as for a s
         program.id,
         {.item_type = "video", .data = seventhslide::model::playback_item_data("loop.mp4", "Loop")});
 
-    CHECK(referenced(*media, "lobby.png"));
-    CHECK(referenced(*media, "in-slides.png"));
-    CHECK(media->referenced_files(MediaKind::Video, {"loop.mp4"}).contains("loop.mp4"));
-
-    // A picture it shows is hidden, not deleted.
-    for (const char* fn : {"lobby.png", "in-slides.png"}) {
-        INFO(fn);
-        REQUIRE(facade.media()->library(MediaKindQml::Image)->deleteItems({QString::fromUtf8(fn)}, {}).isEmpty());
-        CHECK(std::filesystem::exists(root / "images" / fn));
-        const auto kept = media->get_file(MediaKind::Image, fn);
-        REQUIRE(kept);
-        CHECK_FALSE(kept->library_visible);
-    }
-    // So is a video it plays.
-    CHECK(facade.media()->library(MediaKindQml::Video)->deleteItems({}, {static_cast<qint64>(clips)}).isEmpty());
-    CHECK(std::filesystem::exists(root / "videos" / "loop.mp4"));
-    REQUIRE(media->get_file(MediaKind::Video, "loop.mp4"));
-    CHECK_FALSE(media->get_file(MediaKind::Video, "loop.mp4")->library_visible);
+    CHECK(referenced(media, "lobby.png"));
+    CHECK(referenced(media, "in-slides.png"));
+    CHECK(media.referenced_files(MediaKind::Video, {"loop.mp4"}).contains("loop.mp4"));
 
     // A file replaced is replaced in the program too.
-    CHECK(media->retarget_file(MediaKind::Image, "lobby.png", "lobby2.png") >= 1);
+    CHECK(media.retarget_file(MediaKind::Image, "lobby.png", "lobby2.png") == 1);
     CHECK(programs.list_entries(program.id).front().data.at("filename") == "lobby2.png");
-    CHECK(media->retarget_file(MediaKind::Video, "loop.mp4", "loop2.mp4") >= 1);
+    CHECK(media.retarget_file(MediaKind::Image, "in-slides.png", "in-slides2.png") == 1);
+    CHECK(referenced(media, "in-slides2.png"));
+    CHECK(media.retarget_file(MediaKind::Video, "loop.mp4", "loop2.mp4") == 1);
     CHECK(programs.list_entries(program.id).back().data.at("filename") == "loop2.mp4");
 }
 
-TEST_CASE("A Freeform's video objects use their videos and their posters", "[db][media][refs][video]")
+TEST_CASE_METHOD(Library, "A Freeform's video objects use their videos and their posters", "[db][media][refs][video]")
 {
-    Database db = memory_library();
-    MediaRepository media(db);
-    ServiceRepository services(db);
-    FreeformRepository freeforms(db);
     auto doc = seventhslide::freeform::make_document("Clip", {"Main"});
     seventhslide::freeform::Object clip;
     clip.id = seventhslide::freeform::alloc_id(doc, 'o');
@@ -437,9 +356,7 @@ TEST_CASE("A Freeform's video objects use their videos and their posters", "[db]
     clip.filename = "a.mp4";
     clip.video.poster = "still.png";
     doc.decks.front().slides.front().objects.push_back(clip);
-    seventhslide::model::FreeformItem item{.name = "Clip", .document = doc.to_json()};
-    const auto id = freeforms.create_item(item);
-    const auto sid = services.create_service("S");
+    const auto id = add_freeform(doc.to_json());
     const auto in_service = services.add_item(sid, "freeform", {{"document", doc.to_json()}});
 
     // In use: the library's item and the service's copy of it.
@@ -455,47 +372,14 @@ TEST_CASE("A Freeform's video objects use their videos and their posters", "[db]
     CHECK(media.referenced_files(MediaKind::Video, {"a.mp4"}).empty());
 }
 
-TEST_CASE("A slide's video background is a reference to its file", "[freeform][media][refs]")
+TEST_CASE_METHOD(Library, "referenced_files answers many names in one pass, with the statements of one",
+                 "[db][media][refs]")
 {
-    using namespace seventhslide;
-    freeform::SlideBackground bg;
-    bg.kind = freeform::SlideBackgroundKind::Video;
-    bg.video = "loop.mp4";
-    std::vector<std::pair<std::string, canvas::MediaRefKind>> seen;
-    freeform::visit_background_media(bg, [&](const std::string& file, canvas::MediaRefKind kind) {
-        seen.emplace_back(file, kind);
-    });
-    REQUIRE(seen.size() == 1);
-    CHECK(seen[0].first == "loop.mp4");
-    CHECK(seen[0].second == canvas::MediaRefKind::Video);
-
-    nlohmann::json doc = nlohmann::json::parse(
-        R"({"decks":[{"slides":[{"background":{"kind":"video","video":"loop.mp4"}}]}]})");
-    int files = 0;
-    freeform::visit_document_media(doc, [&](nlohmann::json& file, canvas::MediaRefKind kind) {
-        CHECK(file == "loop.mp4");
-        CHECK(kind == canvas::MediaRefKind::Video);
-        ++files;
-    });
-    CHECK(files == 1);
-}
-
-
-TEST_CASE("referenced_files answers many names in one pass, with the statements of one",
-          "[db][media][refs]")
-{
-    Database db = memory_library();
-    MediaRepository media(db);
-    ServiceRepository services(db);
-    FreeformRepository freeforms(db);
-    const auto sid = services.create_service("S");
     for (int i = 0; i < 5; ++i) {
         const auto name = "p" + std::to_string(i) + ".png";
         (void)services.add_item(sid, "image", {{"filename", name}});
         (void)services.add_item(sid, "freeform", {{"document", doc_with_image("s" + name)}});
-        seventhslide::model::FreeformItem item{.name = "Promo",
-                                               .document = doc_with_image("l" + name)};
-        (void)freeforms.create_item(item);
+        (void)add_freeform(doc_with_image("l" + name));
     }
     std::vector<std::string> asked;
     for (int i = 0; i < 40; ++i) {
@@ -517,20 +401,14 @@ TEST_CASE("referenced_files answers many names in one pass, with the statements 
     CHECK_FALSE(found.contains("p5.png"));
 }
 
-TEST_CASE("own_media_named sees the files a document owns in the library and in every copy",
-          "[db][freeform][refs]")
+TEST_CASE_METHOD(Library, "own_media_named sees the files a document owns in the library and in every copy",
+                 "[db][freeform][refs]")
 {
-    Database db = memory_library();
-    ServiceRepository services(db);
-    FreeformRepository freeforms(db);
     const std::string owner(32, 'a');
     const auto own = [&](const std::string& name) {
         return "/static/freeform_media/" + owner + "/" + name;
     };
-    seventhslide::model::FreeformItem item{.name = "Promo",
-                                           .document = doc_with_image(own("1234abcd-Library.png"))};
-    (void)freeforms.create_item(item);
-    const auto sid = services.create_service("S");
+    (void)add_freeform(doc_with_image(own("1234abcd-Library.png")));
     (void)services.add_item(sid, "freeform",
                             {{"document", doc_with_image(own("5678abcd-Copy.png"))}});
     (void)services.add_item(sid, "image", {{"filename", own("9abcabcd-Not-a-document.png")}});

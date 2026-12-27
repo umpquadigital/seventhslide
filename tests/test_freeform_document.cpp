@@ -79,7 +79,7 @@ TEST_CASE("visit_document_media names every file, in the model and in the stored
           "[freeform][document][media]")
 {
     using seventhslide::canvas::MediaRefKind;
-    auto doc = seventhslide::freeform::make_document("Promo", {"out-a", "out-b"});
+    auto doc = seventhslide::freeform::make_document("Promo", {"out-a", "out-b", "out-c"});
     seventhslide::freeform::Object picture;
     picture.type = ObjectType::Image;
     picture.filename = "one.png";
@@ -91,23 +91,28 @@ TEST_CASE("visit_document_media names every file, in the model and in the stored
     REQUIRE(add_object(doc, "out-a", 0, text));
     doc.decks[1].slides[0].background.kind = SlideBackgroundKind::Image;
     doc.decks[1].slides[0].background.image = "/static/images/two.png";
+    doc.decks[2].slides[0].background.kind = SlideBackgroundKind::Video;
+    doc.decks[2].slides[0].background.video = "loop.mp4";
     // A colour background's leftover image name is not a file it shows.
     doc.decks[0].slides[0].background.kind = SlideBackgroundKind::Color;
     doc.decks[0].slides[0].background.image = "old.png";
 
-    std::vector<std::string> typed;
+    using Files = std::vector<std::pair<std::string, MediaRefKind>>;
+    Files typed;
     seventhslide::freeform::visit_document_media(std::as_const(doc), [&](const std::string& path,
                                                                         MediaRefKind kind) {
-        REQUIRE(kind == MediaRefKind::Picture);
-        typed.push_back(path);
+        typed.emplace_back(path, kind);
     });
-    REQUIRE(typed == std::vector<std::string>{"one.png", "/static/images/two.png"});
+    REQUIRE(typed
+            == Files{{"one.png", MediaRefKind::Picture},
+                     {"/static/images/two.png", MediaRefKind::Picture},
+                     {"loop.mp4", MediaRefKind::Video}});
 
     const nlohmann::json stored = doc.to_json();
-    std::vector<std::string> json;
+    Files json;
     seventhslide::freeform::visit_document_media(stored, [&](const nlohmann::json& path,
-                                                             MediaRefKind) {
-        json.push_back(path.get<std::string>());
+                                                             MediaRefKind kind) {
+        json.emplace_back(path.get<std::string>(), kind);
     });
     REQUIRE(json == typed);
 

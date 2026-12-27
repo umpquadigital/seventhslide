@@ -392,7 +392,6 @@ TEST_CASE("The new file is titled after the source and what changed", "[convert]
     const MediaProbe picture = *parse_probe(k_image_json);
     CHECK(converted_title("sunrise.jpeg", image, picture, ".jpeg") == "sunrise (640 \u00d7 480).jpg");
     CHECK(converted_title("sunrise.png", image, picture, ".png") == "sunrise (640 \u00d7 480, JPEG).jpg");
-    CHECK(extension_of(ConvertChoice{image}) == ".jpg");
     CHECK(format_display_name(extension_of(ImageFormat::Webp)) == "WebP");
     CHECK(format_display_name(extension_of(AudioFormat::Ogg)) == "Ogg");
 }

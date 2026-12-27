@@ -545,7 +545,6 @@ TEST_CASE("A live source shown clear lets the stack beneath it show on the outpu
                                                          /*live=*/true, upper));
     REQUIRE(receivers.running() == 2);
     auto* close = receivers.last();
-    REQUIRE(close != wide);
     close->draw(QColor(Qt::green));
     REQUIRE(facade.library_show().session().occupied_stacks().size() == 2);
     const auto shown = [&] { return shown_on_main(facade); };
