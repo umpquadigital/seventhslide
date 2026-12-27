@@ -47,13 +47,11 @@ void apply_output_defaults(std::vector<model::OutputConfig>& outputs,
 [[nodiscard]] std::vector<std::pair<std::int64_t, std::string>> verse_order_deltas(
     const std::vector<model::Song>& songs, const nlohmann::json& snapshot_by_str_id);
 
-/// Owns switching between named style profiles.
-///
-/// Live tables always mirror the *active* profile. Service / item snapshot
-/// theme_maps are intentionally NOT part of a profile.
-/// The active profile's stored data may be behind the live tables: it is
-/// captured when the profile is left for another or duplicated, and not when a
-/// library closes, so that a close is no edit for sync to send.
+/// Owns switching between named style profiles. Live tables always mirror the
+/// *active* profile, whose stored data may be behind them: it is captured when
+/// the profile is left for another or duplicated, and not when a library
+/// closes, so that a close is no edit for sync to send. Service / item
+/// snapshot theme_maps are not part of a profile.
 class StyleProfileService {
 public:
     StyleProfileService(StyleProfileRepository& profiles,

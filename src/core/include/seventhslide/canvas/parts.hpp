@@ -1,14 +1,8 @@
 #pragma once
 
-// The parts of a canvas object: what fills it, its outline, its effects, its
-// paragraph, picture, video and table. A box that is not an object
-// takes the parts that apply to it too (the theme's body text box, box.hpp,
-// has a fill and a line), so they live apart from the object.
-//
-// Each part has a stored form under its own key of the object; a part is
-// absent while it is the default. A fill's and a line's fields (``fill``,
-// ``fill_kind``, ``stroke``, ``line_dash``...) stand on the object itself
-// (object.hpp).
+// The parts of a canvas object (object.hpp). A box that is not an object takes
+// the parts that apply to it too (box.hpp), so they live apart from the
+// object.
 
 #include "seventhslide/canvas/enum_names.hpp"
 #include "seventhslide/canvas/property_value.hpp"

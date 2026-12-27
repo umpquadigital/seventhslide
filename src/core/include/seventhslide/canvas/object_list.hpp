@@ -1,16 +1,13 @@
 #pragma once
 
 // Operations on one stacking list of canvas objects, which ObjectEditor runs
-// for both canvas editors: a Freeform slide (``std::vector<freeform::Object>``)
-// and a text theme's design context (``std::vector<theme::Element>``, each
-// wrapping an Object).
+// for both canvas editors.
 //
-// A list item is anything ``object_of(item)`` maps to a ``canvas::Object``;
-// the overloads for Object are below, and each editor provides one for its
-// item, found by argument-dependent lookup.
+// A list item is anything ``object_of(item)`` maps to a ``canvas::Object``: an
+// Object itself (below), or a type with an overload beside it, as
+// theme::Element has.
 //
-// Lists are kept back-to-front: the ends of the vector are the ends of the
-// stack.
+// Lists are kept back-to-front.
 
 #include "seventhslide/canvas/edit_result.hpp"
 #include "seventhslide/canvas/layout.hpp"

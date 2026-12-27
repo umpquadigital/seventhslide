@@ -2,15 +2,10 @@
 
 // The editing core both canvas editors share: the text-theme designer
 // (theme::Editor, a list of theme::Element per design context) and the
-// Freeform editor (freeform::Editor, a list of its Object per slide).
-//
-// It owns the document, the undo history, the selection and the object
-// clipboard, and implements every command that is the same in both:
-// selecting, gestures, undo / redo, delete, copy / paste, stacking,
-// geometry, align / distribute / nudge / flip, group / lock, setting a
-// property by the design ribbon's name, typed text, a whole box's run style,
-// and an object's transition. What an editor adds on top
-// (bindings and contexts; slides and cues) stays in the editor.
+// Freeform editor (freeform::Editor, a list of its Object per slide). It owns
+// the document, the undo history, the selection and the object clipboard, and
+// implements every command that is the same in both. What an editor adds on
+// top (bindings and contexts; slides and cues) stays in the editor.
 //
 // An editor derives from ObjectEditor<Editor, Doc, Item, Part> and supplies,
 // as private members the base reaches as a friend:

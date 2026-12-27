@@ -3,10 +3,7 @@
 // Which font file a family names, from what the open library holds and nothing
 // else: a slide looks the same whatever a computer has installed. A family the
 // library has no font for is shown in a stand-in that SeventhSlide ships, and
-// whoever listens is told, so an operator can be.
-//
-// The tables are handed in as plain data: this module knows nothing of libraries
-// or databases (``app::FontController`` fills them). Any thread may look up.
+// whoever listens is told. Any thread may look up.
 
 #include <cstdint>
 #include <filesystem>

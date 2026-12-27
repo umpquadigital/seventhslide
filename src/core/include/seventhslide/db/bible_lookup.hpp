@@ -34,13 +34,11 @@ struct BibleLookup {
                                            int verse_end);
 
 /**
- * Resolve ``reference`` against ``bible_id``.
- *
- * Trailing punctuation an operator leaves while typing (": . -" and spaces) is
- * ignored. A reference with no verse means the whole chapter. In a
- * single-chapter book a bare trailing number is read as the verse, which is how
- * "Jude 4" is conventionally written. A verse range that runs past the end of
- * the chapter is clamped rather than refused.
+ * Resolve ``reference`` against ``bible_id``. Trailing punctuation (": . -"
+ * and spaces) is ignored, and a reference with no verse means the whole
+ * chapter. In a single-chapter book a number that is not its chapter is read
+ * as the verse ("Jude 4"). A verse range that runs past the end of the chapter
+ * is clamped.
  */
 [[nodiscard]] BibleLookup resolve_reference(BibleRepository& repo,
                                             std::int64_t bible_id,

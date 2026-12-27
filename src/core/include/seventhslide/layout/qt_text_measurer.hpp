@@ -17,15 +17,11 @@ namespace seventhslide::layout {
 
 /**
  * ``ITextMeasurer`` backed by Qt text layout (HarfBuzz) + ``FontRegistry``.
- *
- * Resolves the styled face when bold/italic, else the family; on failure falls
- * back to a ``0.5 * size`` average char width. Weight and italic come
- * from the resolved QFont (real face, or Qt synthesis when no styled file).
- *
- * Requires a ``QGuiApplication`` (tests use the offscreen QPA plugin).
+ * Where no face resolves, a width is ``approx_text_width``'s. Requires a
+ * ``QGuiApplication``.
  *
  * Widths are memoized per face, size and string: wrapping measures the same
- * prefixes over and over, and a rebuild re-measures the same lyrics.
+ * prefixes over and over.
  */
 class QtTextMeasurer final : public ITextMeasurer {
 public:
