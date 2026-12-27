@@ -96,10 +96,9 @@ public:
     // --- Outputs ---
     /// Make ``outputs`` program ``program_id``'s, in that order: an output it
     /// had is written only when it changed, one it did not is added, and one
-    /// it had that is not in ``outputs`` goes. Refused with
-    /// ``std::invalid_argument``, and nothing written, for an output whose id
-    /// is not a program output id, that two outputs share, or that another
-    /// program's output has.
+    /// it had that is not in ``outputs`` goes. Refused, and nothing written,
+    /// for an output whose id is not a program output id, that two outputs
+    /// share, or that another program's output has.
     void save_outputs(std::int64_t program_id, const std::vector<model::OutputConfig>& outputs);
     [[nodiscard]] std::vector<model::OutputConfig> load_outputs(std::int64_t program_id);
 

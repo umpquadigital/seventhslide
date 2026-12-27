@@ -256,19 +256,6 @@ void SignageRepository::save_outputs(std::int64_t program_id,
         QString data;
     };
     Transaction tx(db_);
-    {
-        // An id is one output's in the whole library, not only in a program.
-        auto taken = prepare(db_,
-                             QStringLiteral("SELECT 1 FROM signage_outputs WHERE uid = ? AND "
-                                            "program_id <> ?"),
-                             "check a program output's id");
-        for (const auto& id : ids) {
-            exec(taken, {sql_text(id), sql_id(program_id)}, "check a program output's id");
-            if (taken.next()) {
-                throw std::invalid_argument("Another program's output has this id: " + id);
-            }
-        }
-    }
     std::unordered_map<std::string, Row> had;
     {
         auto q = exec(db_,
@@ -607,20 +594,13 @@ void SignageRepository::set_routes(std::int64_t program_id, std::string_view mac
     }
     Transaction tx(db_);
     // Each row kept as it is when it is unchanged, so only what changed syncs.
-    std::vector<std::string> gone;
+    auto clear = prepare(db_,
+                         QStringLiteral("DELETE FROM signage_routes WHERE program_id = ? "
+                                        "AND machine_id = ? AND destination = ?"),
+                         "clear a program's route");
     for (const auto& [destination, output] : load_routes(program_id, machine_id)) {
         if (!routes.contains(destination)) {
-            gone.push_back(destination);
-        }
-    }
-    if (!gone.empty()) {
-        auto clear = prepare(db_,
-                             QStringLiteral("DELETE FROM signage_routes WHERE program_id = ? "
-                                            "AND machine_id = ? AND destination = ?"),
-                             "clear a program's route");
-        for (const auto& destination : gone) {
-            exec(clear,
-                 {sql_id(program_id), sql_text(machine_id), sql_text(destination)},
+            exec(clear, {sql_id(program_id), sql_text(machine_id), sql_text(destination)},
                  "clear a program's route");
         }
     }
@@ -651,11 +631,7 @@ std::map<std::string, nlohmann::json> SignageRepository::load_destinations(std::
             continue;  // left dark by this program
         }
         record["output"] = route->second;
-        auto& list = out[route->second];
-        if (!list.is_array()) {
-            list = nlohmann::json::array();
-        }
-        list.push_back(std::move(record));
+        out[route->second].push_back(std::move(record));
     }
     return out;
 }
