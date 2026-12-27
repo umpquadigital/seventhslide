@@ -188,8 +188,6 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
     engine.addImageProvider(
         QStringLiteral("mediathumb"),
         new MediaThumbProvider(session.open_library()));
-    // UI glyph set. Provider-backed (not data: URLs) so recoloured icons load
-    // synchronously and never blank for a frame - see IconImageProvider.
     engine.addImageProvider(
         QStringLiteral("ssicon"),
         new IconImageProvider());
