@@ -657,9 +657,6 @@ void SessionFacade::wire_controllers()
                     }
                 }
             });
-    // The media caches let go of the outgoing library's files.
-    connect(library_reg_.get(), &LibraryRegistryController::librarySwitching, media_.get(),
-            &MediaController::on_library_switched);
     library_reg_->set_thumbs_busy([this] {
         return media_->thumbs_ending() || previews_.thumb_jobs().ending();
     });
@@ -944,9 +941,8 @@ void SessionFacade::close_library()
     if (auto* host = library_engine_->output_host(); host != nullptr) {
         host->flush_edits();
     }
-    // Thumbnail warmers and background copies write into this library's
-    // media folder. (Media imports stop when the library detaches.)
-    media_->cancel_thumb_warmers();
+    // Background copies write into this library's media folder. (Media
+    // imports and thumbnail warmers stop when the library detaches.)
     library_console_->themes()->cancel_asset_copies();
     // Conversions, downloads and PowerPoint imports write there too, and
     // exports read its pictures and media files.

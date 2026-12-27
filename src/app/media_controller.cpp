@@ -103,14 +103,6 @@ void MediaController::refresh(db::MediaKind kind)
     refresh_listing(kind, Reread::Files);
 }
 
-void MediaController::on_library_switched()
-{
-    ++library_revision_;
-    warmer_.forget_all();
-    forget_file_status();
-    set_arrivals({});
-}
-
 void MediaController::files_arrived(db::MediaKind kind, const std::vector<std::string>& names)
 {
     // Warmed again: a warmer that found the file missing made nothing, and a
@@ -152,17 +144,9 @@ void MediaController::refresh_listing(db::MediaKind kind, Reread what)
     emit changed();
 }
 
-void MediaController::cancel_thumb_warmers()
-{
-    warmer_.cancel();
-}
-
 void MediaController::attach(db::Database& db)
 {
-    // An import belongs to the library it was started in.
-    importer_.cancel_all();
     media_repo_ = std::make_unique<db::MediaRepository>(db);
-    forget_file_status();
     for (const auto kind : db::k_media_kinds) {
         library_for(kind).folder_browser().attach(media_repo_->folders(kind));
     }
@@ -172,9 +156,9 @@ void MediaController::detach()
 {
     // Their files are meant for this library and its database.
     importer_.cancel_all();
-    // So are the thumbnails: a library that failed to open is never closed.
     warmer_.cancel();
     media_repo_.reset();
+    ++library_revision_;
     forget_file_status();
     emit audioFileFadesChanged();
     for (auto* lib : libraries_) {

@@ -98,9 +98,6 @@ signals:
     /// computer forgets it.
     void libraryRemoved(const QString& id);
     void errorOccurred(const QString& message);
-    /// One library has closed and another is about to open: anything that
-    /// caches the outgoing library's media lets go of it.
-    void librarySwitching();
 
 private:
     /// Make ``change`` to the set of libraries and tell of it, or answer why
