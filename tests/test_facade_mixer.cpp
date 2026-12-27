@@ -20,7 +20,6 @@
 #include <cmath>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -359,7 +358,7 @@ TEST_CASE("Listen's choices are the sound devices last found, the one picked kep
 
     QSignalSpy changed(&facade, &SessionFacade::listenDevicesChanged);
     facade.watch_sound_devices(std::make_unique<audio::DeviceWatch>(
-        [&]() -> std::optional<std::vector<audio::DeviceInfo>> {
+        [&] {
             const std::scoped_lock lock(mu);
             return plugged;
         },

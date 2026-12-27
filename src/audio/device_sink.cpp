@@ -21,8 +21,7 @@ constexpr std::size_t k_most_pull_frames = 8192;
 
 std::vector<DeviceInfo> playback_devices(AudioEngine::Backend backend)
 {
-    ma::Context context(backend);
-    return context.list().value_or(std::vector<DeviceInfo>{});
+    return ma::Context(backend).list();
 }
 
 void write_layout(const float* stereo, std::size_t frames, float* out, int out_channels,

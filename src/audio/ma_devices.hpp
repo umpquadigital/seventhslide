@@ -37,9 +37,9 @@ public:
     /// The open context; null when the sound system will not open.
     [[nodiscard]] ma_context* get();
 
-    /// Every playback device; nothing when the listing fails, and the next
-    /// call opens the sound system afresh.
-    [[nodiscard]] std::optional<std::vector<DeviceInfo>> list();
+    /// Every playback device; none when the listing fails, and the next call
+    /// opens the sound system afresh.
+    [[nodiscard]] std::vector<DeviceInfo> list();
 
     /// Device ``key``'s id; false when it is not there. A listing that fails
     /// is tried once more on the sound system opened afresh.

@@ -104,12 +104,12 @@ std::optional<std::span<const ma_device_info>> Context::devices()
     return std::span<const ma_device_info>(infos, count);
 }
 
-std::optional<std::vector<DeviceInfo>> Context::list()
+std::vector<DeviceInfo> Context::list()
 {
     const auto found = devices();
     if (!found) {
         close();
-        return std::nullopt;
+        return {};
     }
     std::vector<DeviceInfo> out;
     for (const auto& info : *found) {

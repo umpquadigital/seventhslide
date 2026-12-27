@@ -41,7 +41,6 @@ extern "C" {
 #include <limits>
 #include <mutex>
 #include <numbers>
-#include <optional>
 #include <stop_token>
 #include <string>
 #include <thread>
@@ -2030,9 +2029,9 @@ TEST_CASE("DeviceWatch keeps the devices it finds, and says when they change",
 {
     using Devices = std::vector<audio::DeviceInfo>;
     std::mutex mu;
-    std::optional<Devices> found = Devices{{"hdmi", "Projector", false}, {"usb", "Desk", true}};
+    Devices found{{"hdmi", "Projector", false}, {"usb", "Desk", true}};
     std::atomic<int> listings{0};
-    const auto find = [&](std::optional<Devices> next) {
+    const auto find = [&](Devices next) {
         std::lock_guard lock(mu);
         found = std::move(next);
     };
@@ -2079,8 +2078,8 @@ TEST_CASE("DeviceWatch keeps the devices it finds, and says when they change",
     REQUIRE(wait_until([&] { return told == 2; }));
     CHECK(watch.generation() == 3);
 
-    // The sound server restarts: the listing fails, then finds them again.
-    find(std::nullopt);
+    // The sound server restarts: a listing finds none, then the device again.
+    find(Devices{});
     REQUIRE(wait_until([&] { return told == 3; }));
     CHECK(watch.generation() == 4);
     CHECK(watch.devices().empty());
@@ -2114,7 +2113,7 @@ TEST_CASE("DeviceWatch lists the system's devices, and stops without waiting for
         audio::DeviceWatch watch(
             [&] {
                 ++listings;
-                return std::optional<std::vector<audio::DeviceInfo>>{std::in_place};
+                return std::vector<audio::DeviceInfo>{};
             },
             std::chrono::hours(1));
         REQUIRE(wait_until([&] { return watch.generation() == 1; }));
