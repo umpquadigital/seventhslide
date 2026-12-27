@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
+import "../js/Reorder.js" as Reorder
 
 // The timers of the library or of a service, for Settings' and Service Settings'
 // Timers pages. It changes nothing itself: each change is asked for with a
@@ -35,11 +36,7 @@ Item {
     /// The timer picked, and the one whose name is open for editing, or "".
     property string pickedUid: ""
     property string editingUid: ""
-    readonly property int shownIndex: {
-        if (!table.rows.length)
-            return -1
-        return Math.max(0, table.indexOf(table.pickedUid))
-    }
+    readonly property int shownIndex: Reorder.shownIndex(table.rows.map(t => t.uid), table.pickedUid)
 
     /// The columns but Order and Name, header and rows alike.
     readonly property int kindW: 112
@@ -47,9 +44,6 @@ Item {
 
     function indexOf(uid) {
         return table.rows.findIndex(function (t) { return t.uid === uid })
-    }
-    function pick(uid) {
-        table.pickedUid = uid
     }
 
     /// A new timer, last, its name open to be typed over.
@@ -65,7 +59,7 @@ Item {
         if (table.rows.length <= before)
             return
         const uid = table.rows[table.rows.length - 1].uid
-        table.pick(uid)
+        table.pickedUid = uid
         list.positionViewAtEnd()
         table.editingUid = uid
     }
@@ -120,7 +114,7 @@ Item {
     /// Move the timer picked ``step`` rows, keeping it in view.
     function moveShown(step) {
         const uid = table.rows[table.shownIndex].uid
-        table.pick(uid)
+        table.pickedUid = uid
         table.moved(uid, step)
         list.positionViewAtIndex(table.indexOf(uid), ListView.Contain)
     }
@@ -252,10 +246,10 @@ Item {
                         objectName: "timerSettingsRow"
                         implicitHeight: Style.groupRowH
                         selected: table.shownIndex === row.index
-                        onClicked: table.pick(row.timer.uid)
+                        onClicked: table.pickedUid = row.timer.uid
                         onDoubleClicked: function (x) {
                             if (x >= nameCell.x && x < nameCell.x + nameCell.width) {
-                                table.pick(row.timer.uid)
+                                table.pickedUid = row.timer.uid
                                 table.editingUid = row.timer.uid
                             }
                         }
@@ -292,7 +286,7 @@ Item {
                             ]
                             value: row.timer.kind
                             onPicked: function (v) {
-                                table.pick(row.timer.uid)
+                                table.pickedUid = row.timer.uid
                                 table.change(row.timer, { kind: v })
                             }
                         }
@@ -305,7 +299,7 @@ Item {
                             Layout.rightMargin: 6
                             text: table.timeText(row.timer)
                             placeholder: row.timer.kind === "elapsed" ? qsTr("No limit") : ""
-                            onInputFocusedChanged: if (inputFocused) table.pick(row.timer.uid)
+                            onInputFocusedChanged: if (inputFocused) table.pickedUid = row.timer.uid
                             onCommitted: function (v) { table.setTime(row.timer, v) }
                         }
                     }

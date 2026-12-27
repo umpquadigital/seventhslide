@@ -38,13 +38,11 @@ Item {
             asynchronous: true
             sourceSize: Qt.size(cell.thumbW * 2, cell.thumbH * 2)
         }
-        Image {
+        Glyph {
             anchors.centerIn: parent
             visible: thumb.status !== Image.Ready
-            width: Math.min(18, parent.height - 4)
-            height: width
+            side: 18
             source: Icons.url("list", Style.textCaption, 2)
-            sourceSize: Qt.size(18, 18)
         }
     }
 }

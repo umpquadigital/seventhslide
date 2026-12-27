@@ -37,12 +37,6 @@ QtObject {
     /// out of images).
     signal noticeShown(string title, string text)
 
-    /// Where the save dialog starts: a ZIP file named for the service, in
-    /// the folder the last export went to.
-    function suggestedFile() {
-        return state.session.exporter.suggestedFile(state.serviceName)
-    }
-
     /// Export the service as ``kind`` into ``file`` (a ZIP): its slides as
     /// images, as ``outputId`` shows them; or the whole service as a package
     /// (its rundown, its songs, Bible passages and Freeform items as a

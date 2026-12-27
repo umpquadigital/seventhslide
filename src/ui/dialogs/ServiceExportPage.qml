@@ -51,7 +51,8 @@ ScrollPage {
                 label: qsTr("Export…")
                 icon: "export"
                 onClicked: {
-                    saveDialog.selectedFile = page.dialog.suggestedFile()
+                    saveDialog.selectedFile =
+                        page.dialog.session.exporter.suggestedFile(page.dialog.serviceName)
                     saveDialog.open()
                 }
             }

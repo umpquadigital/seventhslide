@@ -55,8 +55,6 @@ ModalWindow {
     }
 
     function save() {
-        if (root.programId < 0)
-            return
         if (root.hasChanges()) {
             root.errorText = root.programs.updateProgram(root.programId, root.changes())
             if (root.errorText.length)

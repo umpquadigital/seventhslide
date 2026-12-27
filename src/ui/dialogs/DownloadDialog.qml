@@ -11,13 +11,10 @@ AppDialog {
     id: root
 
     required property SessionFacade session
-    /// Where the files go: the folder each tab shows (-1: none).
-    property var videoFolderId: -1
-    property var audioFolderId: -1
 
     property string url: ""
     property var lookupId: -1
-    property bool looking: false
+    readonly property bool looking: root.lookupId !== -1
     /// The lookup's result while it is the link's (see DownloadController).
     property var info: null
     property string error: ""
@@ -28,8 +25,8 @@ AppDialog {
     property var defaultGet: 0
     /// Advanced: a video's container, the sound's format.
     property bool advanced: false
-    property string container: root.containers.length ? root.containers[0].value : ""
-    property string audioFormat: root.audioFormats.length ? root.audioFormats[0].value : ""
+    property string container: ""
+    property string audioFormat: ""
     /// What each can be: ``[{value, label}]``, the first taken unless
     /// another is picked.
     readonly property var containers: root.session.download.containers
@@ -45,7 +42,6 @@ AppDialog {
     function forget() {
         if (root.looking)
             root.session.download.stopLookup()
-        root.looking = false
         root.lookupId = -1
         root.info = null
         root.error = ""
@@ -58,8 +54,8 @@ AppDialog {
         root.get = root.defaultGet
         root.forget()
         root.advanced = false
-        root.container = root.containers.length ? root.containers[0].value : ""
-        root.audioFormat = root.audioFormats.length ? root.audioFormats[0].value : ""
+        root.container = root.containers[0].value
+        root.audioFormat = root.audioFormats[0].value
         root.open = true
     }
 
@@ -67,7 +63,6 @@ AppDialog {
         if (!root.url.trim().length || root.looking)
             return
         root.forget()
-        root.looking = true
         root.lookupId = root.session.download.lookupUrl(root.url)
     }
 
@@ -93,7 +88,6 @@ AppDialog {
             if (requestId !== root.lookupId)
                 return
             root.lookupId = -1
-            root.looking = false
             if (!result.ok) {
                 root.error = result.error
                 return
@@ -120,7 +114,7 @@ AppDialog {
             playlist: !!root.info.playlist,
             container: root.container,
             audioFormat: root.audioFormat
-        }, root.info.title, root.videoFolderId, root.audioFolderId)
+        }, root.info.title, root.session.media.videoFolderId, root.session.media.audioFolderId)
         root.started(id)
     }
 
