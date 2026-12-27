@@ -179,18 +179,13 @@ Item {
             active: sheet.open
             sourceComponent: Component {
                 Rectangle {
-                    id: cardFace
                     width: 248
                     height: cardCol.implicitHeight + 20
-                    radius: Style.modalRadius
+                    radius: Style.radiusLarge
                     color: Style.dialogBg
                     border.color: Style.dialogEdge
 
-                    ModalShadow {
-                        anchors.fill: parent
-                        z: -1
-                        radius: cardFace.radius
-                    }
+                    ModalShadow {}
 
                     MouseArea { anchors.fill: parent }
 

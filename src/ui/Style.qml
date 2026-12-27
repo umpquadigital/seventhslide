@@ -234,7 +234,6 @@ QtObject {
     readonly property color sheetScrim: "#d90d0d0d"
     readonly property int modalPad: 14
     readonly property int modalGap: 10
-    readonly property int modalRadius: radiusLarge
     /// A card's width: a yes-or-no question with a line under it
     /// (modalNarrowW), a question or a name (modalWidth), a form
     /// (modalWideW), or a table or a list beside its settings (modalWidestW).
