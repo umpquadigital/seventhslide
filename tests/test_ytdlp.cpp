@@ -20,26 +20,8 @@
 
 namespace fs = std::filesystem;
 using namespace seventhslide::media;
+using seventhslide::test::has;
 using seventhslide::test::run_tool;
-
-namespace {
-
-bool has(const std::vector<std::string>& args, std::string_view a, std::string_view b)
-{
-    for (std::size_t i = 0; i + 1 < args.size(); ++i) {
-        if (args[i] == a && args[i + 1] == b) {
-            return true;
-        }
-    }
-    return false;
-}
-
-bool has(const std::vector<std::string>& args, std::string_view a)
-{
-    return std::find(args.begin(), args.end(), a) != args.end();
-}
-
-} // namespace
 
 TEST_CASE("A video's description reads its title and the heights it comes in", "[ytdlp]")
 {

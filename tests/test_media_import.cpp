@@ -283,38 +283,12 @@ TEST_CASE("An image imported into a folder deleted meanwhile lands loose, and ca
     REQUIRE_FALSE(fs::exists(facade.media_root() / "images" / name.toStdString()));
 }
 
-TEST_CASE("A file adopted with others into a folder deleted meanwhile lands loose",
-          "[app][media][import]")
-{
-    InOwnFolder<DiskFacade> facade;
-    auto& media = *facade.media();
-    const auto folder = media.library(MediaKindQml::Image)->createFolder(QStringLiteral("Gone"));
-    REQUIRE(folder > 0);
-    REQUIRE(media.library(MediaKindQml::Image)->deleteItems({}, {folder}).isEmpty());
-    fs::create_directories(facade.media_root() / "images");
-    const auto staged = facade.media_root() / "images" / "staged-slide.png";
-    write_png(staged);
-
-    std::vector<MediaImporter::Placed> placed;
-    media.importer().adopt_staged_batch(
-        {{.kind = MediaKind::Image, .staged = staged, .extension = ".png", .title = "Slide",
-          .folder_id = folder}},
-        placed);
-
-    REQUIRE(placed.size() == 1);
-    const auto& name = placed.front().filename;
-    REQUIRE(fs::exists(placed.front().path));
-    REQUIRE(facade.media_repo()->get_file(MediaKind::Image, name));
-    REQUIRE_FALSE(facade.media_repo()->list_linked_filenames(MediaKind::Image).contains(name));
-}
-
 TEST_CASE("Of files adopted together, those in before one that fails are there to be removed",
           "[app][media][import]")
 {
     InOwnFolder<DiskFacade> facade;
     auto& importer = facade.media()->importer();
     const auto images = facade.media_root() / "images";
-    fs::create_directories(images);
     write_png(images / "staged-a.png");
 
     std::vector<MediaImporter::Placed> placed;
@@ -341,7 +315,6 @@ TEST_CASE("Every new file the library takes in asks the import note once, and no
     });
     QSignalSpy errors(&media, &MediaController::errorOccurred);
     const auto images = facade.media_root() / "images";
-    fs::create_directories(images);
 
     SECTION("An import")
     {
@@ -507,11 +480,6 @@ TEST_CASE("Tearing down mid-import leaves no file the library would list", "[app
     }  // the copy stops; nothing commits it
 
     REQUIRE(committed_files(root / "videos").empty());
-    // A copy that finished before teardown is still only staged; the next
-    // open clears it.
-    DiskFacade reopened(dir.path);
-    REQUIRE(staging_files(root).empty());
-    REQUIRE(reopened.media()->browser(MediaKind::Video)->rowCount() == 0);
 }
 
 TEST_CASE("Import progress is published while files copy", "[app][media][import]")

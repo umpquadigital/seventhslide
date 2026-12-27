@@ -1,7 +1,7 @@
 #pragma once
 
 // The tools installed here, for the tests that run them: one run to its end,
-// and what the ffmpeg can do.
+// what a command's arguments hold, and what the ffmpeg can do.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -9,6 +9,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <algorithm>
+#include <array>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -37,6 +39,18 @@ namespace seventhslide::test {
     UNSCOPED_INFO(program.string() << (crashed ? " crashed, " : " ended, ") << p.exitCode() << ": "
                                    << p.readAllStandardError().toStdString());
     return !crashed && p.exitCode() == 0;
+}
+
+[[nodiscard]] inline bool has(const std::vector<std::string>& args, std::string_view a)
+{
+    return std::ranges::find(args, a) != args.end();
+}
+
+/// ``args`` holds ``a`` with ``b`` just after it.
+[[nodiscard]] inline bool has(const std::vector<std::string>& args, std::string_view a,
+                              std::string_view b)
+{
+    return !std::ranges::search(args, std::array{a, b}).empty();
 }
 
 /// ``ffmpeg`` has the encoder ``name``, by its own list: builds differ
