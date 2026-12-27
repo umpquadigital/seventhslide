@@ -24,6 +24,8 @@
 #include <seventhslide/util/strings.hpp>
 #include <seventhslide/util/word_list.hpp>
 
+#include <map>
+#include <string>
 #include <utility>
 
 namespace seventhslide::parse {
@@ -46,46 +48,24 @@ std::vector<ImportedSong> read_songselect_usr(std::string_view text)
     ImportedSong imported;
     imported.format = SongFormat::SongSelectUsr;
     model::Song& song = imported.song;
-    std::string authors;
-    std::string admin;
-    std::string themes;
-    std::string fields;
-    std::string words;
+    std::map<std::string, std::string> values;
     for (const auto raw : split_lines(text)) {
         const auto line = util::trim_view(raw);
         if (line.starts_with("[S ")) {
             song.ccli_song_number += util::digits_in(line.substr(0, line.find(']')));
-            continue;
-        }
-        const auto eq = line.find('=');
-        if (eq == std::string_view::npos) {
-            continue;
-        }
-        const auto key = line.substr(0, eq);
-        auto value = util::trim(line.substr(eq + 1));
-        if (key == "Title") {
-            song.title = std::move(value);
-        } else if (key == "Author") {
-            authors = std::move(value);
-        } else if (key == "Copyright") {
-            song.copyright = util::replace_all(value, " | ", "; ");
-        } else if (key == "Admin") {
-            admin = std::move(value);
-        } else if (key == "Themes") {
-            themes = util::replace_all(value, " | ", "/t");
-        } else if (key == "Keys") {
-            song.key = util::trim(util::split(value, "/t").front());
-        } else if (key == "Fields") {
-            fields = std::move(value);
-        } else if (key == "Words") {
-            words = std::move(value);
+        } else if (const auto eq = line.find('='); eq != std::string_view::npos) {
+            values[std::string(line.substr(0, eq))] = util::trim(line.substr(eq + 1));
         }
     }
-    if (!admin.empty()) {
+    song.title = values["Title"];
+    song.key = util::trim(util::split(values["Keys"], "/t").front());
+    song.copyright = util::replace_all(values["Copyright"], " | ", "; ");
+    if (const auto& admin = values["Admin"]; !admin.empty()) {
         song.copyright += (song.copyright.empty() ? "" : " ") + ("(Admin. by " + admin + ")");
     }
 
     // Authors: "/"-separated, or "|"-separated when there is no "/".
+    const auto& authors = values["Author"];
     auto names = util::split(authors, "/");
     if (names.size() < 2) {
         names = util::split(authors, "|");
@@ -96,6 +76,7 @@ std::vector<ImportedSong> read_songselect_usr(std::string_view text)
         }
     }
 
+    const auto themes = util::replace_all(values["Themes"], " | ", "/t");
     std::vector<std::string> topics;
     for (const auto topic : util::split(themes, "/t")) {
         topics.push_back(util::trim(topic));
@@ -103,8 +84,8 @@ std::vector<ImportedSong> read_songselect_usr(std::string_view text)
     song.topics = util::normalize_word_list(topics);
 
     SongBuilder builder;
-    const auto field_list = util::split(fields, "/t");
-    const auto word_list = util::split(words, "/t");
+    const auto field_list = util::split(values["Fields"], "/t");
+    const auto word_list = util::split(values["Words"], "/t");
     for (std::size_t i = 0; i < word_list.size(); ++i) {
         const std::string_view field = i < field_list.size() ? field_list[i] : "";
         auto heading = heading_label(field).value_or(SectionHeading{"Other", 0});
