@@ -1463,11 +1463,15 @@ TEST_CASE("The facade follows what every controller announces", "[app][wiring]")
 
     SECTION("live content changed: the models follow")
     {
+        QSignalSpy states(&facade.library_show(), &ShowConsole::mediaStateChanged);
+        QSignalSpy previews(&facade.library_show(), &ShowConsole::previewRevisionChanged);
         emit facade.library_show().rundown()->liveChanged(true);
         emit facade.library_show().live()->liveChanged(true);
         emit facade.library_show().stacks()->liveChanged(true);
         emit facade.library_show().program()->liveChanged(false);
         CHECK(session_changed.count() == 4);
+        CHECK(states.count() >= 4);
+        CHECK(previews.count() >= 4);
     }
     SECTION("a service made, changed or deleted in the library: the rundown follows")
     {
@@ -1556,6 +1560,9 @@ TEST_CASE("Stack commands pass the model's refusal through and save only what it
     CHECK(stacks->reorderStacks({nope}) == refusal::stack_gone());
     CHECK(stacks->clearStack(nope) == refusal::stack_gone());
     CHECK(stacks->setStackTypeDefault(QStringLiteral("song"), nope) == refusal::stack_gone());
+    CHECK_FALSE(stacks->setStackTypeDefault(QStringLiteral("bogus"), main).isEmpty());
+    CHECK(stacks->releaseStackTypeDefault(QStringLiteral("song"), main)
+          == QStringLiteral("Everything not sent to another stack plays here"));
     CHECK(stacks->setStackPreview(nope, true) == refusal::stack_gone());
     CHECK(stacks->transition(nope) == refusal::stack_gone());
     CHECK(stacks->setAutoAdvance(nope, true, 5, false) == refusal::stack_gone());

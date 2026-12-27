@@ -1315,6 +1315,7 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
     REQUIRE(a.value(QStringLiteral("audio")).toBool());
     REQUIRE_FALSE(a.value(QStringLiteral("audioCapable")).toBool());
     REQUIRE_FALSE(a.value(QStringLiteral("sizable")).toBool());
+    REQUIRE_FALSE(a.value(QStringLiteral("soundAloneCapable")).toBool());
     REQUIRE_FALSE(a.value(QStringLiteral("soundPlaying")).toBool());
     REQUIRE(a.value(QStringLiteral("sound")).toMap()
             == QVariantMap{{QStringLiteral("first"), 2},
