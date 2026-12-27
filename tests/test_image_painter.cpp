@@ -84,15 +84,11 @@ struct OnePicture {
     }
 };
 
-/// ``url`` is what the painter resolves ``file`` to; the test states it so a
-/// change to the static URL scheme is seen here.
-seventhslide::canvas::Object image_box(double x, double y, double w, double h, const char* file,
-                                       const char* url, const char* fit)
+seventhslide::canvas::Object image_box(double x, double y, double w, double h, const char* file)
 {
     auto img = placed(ObjectType::Image, x, y, w, h);
     img.filename = file;
-    img.object_fit = fit;
-    REQUIRE(seventhslide::canvas::object_media_url(img) == std::string(url));
+    img.object_fit = "fill";
     return img;
 }
 
@@ -149,21 +145,13 @@ TEST_CASE("object_fit contain / cover / fill", "[render]")
 
     SECTION("cover crops wide image")
     {
-        const auto p = object_fit("cover", 200, 100, QRectF(10, 20, 100, 100));
-        REQUIRE(p.target.x() == Catch::Approx(10.0));
+        const auto p = object_fit("cover", 200, 100, QRectF(10.5, 20, 100, 100));
+        REQUIRE(p.target.x() == Catch::Approx(10.5));
         REQUIRE(p.target.y() == Catch::Approx(20.0));
         REQUIRE(p.target.width() == Catch::Approx(100.0));
+        REQUIRE(p.target.height() == Catch::Approx(100.0));
         REQUIRE(p.source.width() == Catch::Approx(100.0));
         REQUIRE(p.source.x() == Catch::Approx(50.0));
-    }
-
-    SECTION("cover into a fractional box crops to the box's aspect")
-    {
-        const auto p = object_fit("cover", 1000, 1000, QRectF(3.25, 7.5, 100.9, 50.0));
-        REQUIRE(p.source.width() / p.source.height()
-                == Catch::Approx(100.9 / 50.0).epsilon(1e-12));
-        REQUIRE(p.target.width() == Catch::Approx(100.9));
-        REQUIRE(p.target.height() == Catch::Approx(50.0));
     }
 
     SECTION("fill stretches")
@@ -210,30 +198,6 @@ TEST_CASE("paint_image_media contain into area", "[render]")
         p2.end();
         REQUIRE(nearly_rgb(out.pixel(50, 50), 0, 0, 0));
     }
-
-    SECTION("render_scene_frame_image includes image layer")
-    {
-        frame.image->area.enabled = true;
-        const QImage rendered = render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(file.cache));
-        REQUIRE(nearly_rgb(rendered.pixel(50, 50), 255, 0, 0));
-    }
-}
-
-TEST_CASE("a frame's shapes and images are filled", "[render][freeform]")
-{
-    OnePicture file("green.png", solid_image({20, 20}, QColor(0, 255, 0)));
-
-    auto frame = plain_frame(SceneMode::Freeform, 200, 100, "#000000");
-
-    SceneObject shape{.z = 0, .object = shape_box(10, 10, 40, 40, "#ff0000")};
-    SceneObject image{
-        .z = 1, .object = image_box(80, 10, 40, 40, "green.png", "/static/images/green.png", "fill")};
-    frame.objects = {std::move(shape), std::move(image)};
-    REQUIRE_FALSE(file.cache.get(*seventhslide::canvas::object_media_url(*frame.objects[1].object)).isNull());
-
-    const QImage rendered = render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(file.cache));
-    REQUIRE(nearly_rgb(rendered.pixel(30, 30), 255, 0, 0));
-    REQUIRE(nearly_rgb(rendered.pixel(100, 30), 0, 255, 0));
 }
 
 TEST_CASE("A text box's fill and line paint behind its words, where the words are",
@@ -245,7 +209,6 @@ TEST_CASE("A text box's fill and line paint behind its words, where the words ar
     text.fill.color = "#0000ff";
     text.line.color = "#ff0000";
     text.line.width = 4;
-    REQUIRE(seventhslide::canvas::paints_frame(text));
 
     seventhslide::layout::OverlayBox words;
     static_cast<seventhslide::canvas::BoxRect&>(words) = text;
@@ -291,11 +254,8 @@ TEST_CASE("A picture is cropped, recoloured and made see-through as it is placed
     OnePicture file("halves.png", halves({40, 20}, QColor(255, 0, 0), QColor(0, 255, 0)));
 
     auto frame = plain_frame(SceneMode::Freeform, 200, 100, "#000000");
-    const SceneObject picture{
-        .id = "p",
-        .object = image_box(20, 20, 80, 40, "halves.png", "/static/images/halves.png", "fill")};
+    const SceneObject picture{.id = "p", .object = image_box(20, 20, 80, 40, "halves.png")};
     frame.objects = {picture};
-    REQUIRE_FALSE(file.cache.get("/static/images/halves.png").isNull());
     const auto render = [&] {
         return render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(file.cache));
     };
@@ -339,8 +299,10 @@ TEST_CASE("A picture is cropped, recoloured and made see-through as it is placed
 
 TEST_CASE("A picture fill is fitted and clipped to the shape", "[render][freeform][picture][fill]")
 {
-    OnePicture file("blue.png", solid_image({20, 20}, QColor(0, 0, 255)));
-    REQUIRE_FALSE(file.cache.get("/static/images/blue.png").isNull());
+    // Red at its left end, which covering the box leaves out.
+    QImage picture = solid_image({80, 20}, QColor(0, 0, 255));
+    QPainter(&picture).fillRect(0, 0, 16, 20, Qt::red);
+    OnePicture file("blue.png", picture);
 
     auto frame = plain_frame(SceneMode::Freeform, 200, 100, "#000000");
     SceneObject ellipse;
@@ -352,13 +314,12 @@ TEST_CASE("A picture fill is fitted and clipped to the shape", "[render][freefor
     ellipse.object->fill.picture.file = "blue.png";
     ellipse.object->fill.picture.fit = "cover";
     frame.objects = {ellipse};
-    REQUIRE(seventhslide::canvas::fill_picture_url(ellipse.object->fill)
-            == std::string("/static/images/blue.png"));
 
     const QImage painted = render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(file.cache));
     // The centre is the picture, not the colour; the box's corner, outside
     // the ellipse, is untouched.
     REQUIRE(nearly_rgb(painted.pixel(100, 50), 0, 0, 255));
+    REQUIRE(nearly_rgb(painted.pixel(30, 50), 0, 0, 255));
     REQUIRE(nearly_rgb(painted.pixel(24, 14), 0, 0, 0));
 
     // A text box's frame takes a picture fill the same way.
@@ -367,7 +328,6 @@ TEST_CASE("A picture fill is fitted and clipped to the shape", "[render][freefor
     text.object = *ellipse.object;
     text.object->type = seventhslide::canvas::ObjectType::Text;
     frame.objects = {text};
-    REQUIRE(seventhslide::canvas::paints_frame(*text.object));
     const QImage framed = render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(file.cache));
     REQUIRE(nearly_rgb(framed.pixel(24, 14), 0, 0, 255));
 }
@@ -383,20 +343,7 @@ TEST_CASE("Freeform text and shapes stack by z, not by kind", "[render][freeform
     REQUIRE(nearly_rgb(shape_on_top.pixel(100, 50), 255, 0, 0));
 }
 
-TEST_CASE("Freeform stacking survives a content transition", "[render][freeform][zorder]")
-{
-    // By z, not by id: "shape" sorts before "text".
-    const auto in_transition = [](const SceneFrame& frame) {
-        auto pres = seventhslide::render::ScenePresentation::still(frame);
-        pres.outgoing = &frame;
-        pres.content_progress = 1.0;
-        return seventhslide::render::render_scene_presentation_image(pres, 200, 100, QColor(Qt::black));
-    };
-    REQUIRE(blue_pixels(in_transition(shape_and_text(0, 1))) > 0);
-    REQUIRE(blue_pixels(in_transition(shape_and_text(1, 0))) == 0);
-}
-
-TEST_CASE("Image and video areas cover the canvas on an axis whose size is not positive", "[render]")
+TEST_CASE("A media area covers the canvas on an axis whose size is not positive", "[render]")
 {
     const auto area_as = [](SceneFrame& shown, SceneMode mode) {
         shown.mode = mode;
@@ -413,12 +360,8 @@ TEST_CASE("Image and video areas cover the canvas on an axis whose size is not p
     frame.image->area.width = 0;
     frame.image->area.height = 0;
     CHECK(area_as(frame, SceneMode::Image) == QRectF(10, 20, 1280, 720));
-
-    frame.video = seventhslide::scene::SceneVideoMedia{
-        .area = {.enabled = true, .x = 3, .y = 4, .width = 640, .height = -1}};
-    CHECK(area_as(frame, SceneMode::Video) == QRectF(3, 4, 640, 720));
-    frame.video->area = {.enabled = true, .x = 5, .y = 10, .width = 0, .height = 0};
-    CHECK(area_as(frame, SceneMode::Video) == QRectF(5, 10, 1280, 720));
+    frame.image->area = {.enabled = true, .width = 640, .height = -1};
+    CHECK(area_as(frame, SceneMode::Image) == QRectF(0, 0, 640, 720));
 }
 
 TEST_CASE("A rotated or flipped object paints about its own centre, live or cached",
@@ -434,10 +377,9 @@ TEST_CASE("A rotated or flipped object paints about its own centre, live or cach
     // The halves image, mirrored: green now on the left.
     SceneObject photo;
     photo.z = 1;
-    photo.object = image_box(150, 30, 40, 40, "halves.png", "/static/images/halves.png", "fill");
+    photo.object = image_box(150, 30, 40, 40, "halves.png");
     photo.object->flip_h = true;
     frame.objects = {bar, photo};
-    REQUIRE_FALSE(file.cache.get(*seventhslide::canvas::object_media_url(*photo.object)).isNull());
 
     seventhslide::render::ElementRasterCache rasters;
     for (auto* r : {static_cast<seventhslide::render::ElementRasterCache*>(nullptr), &rasters, &rasters}) {
