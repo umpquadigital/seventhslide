@@ -106,16 +106,11 @@ SampleLibrary fill_sample_library(app::SessionFacade& facade)
     (void)media->add_folder_item(MediaKind::Audio, preludes, "Prelude in G.mp3");
 
     // The Browser tab: a folder and two pages.
-    auto* web = facade.webLibrary();
-    (void)web->createFolder(QStringLiteral("Announcements"));
-    const auto save_page = [web](const char* name, const char* url) {
-        const auto saved = web->savePage(-1, {{QStringLiteral("name"), QString::fromUtf8(name)},
-                                              {QStringLiteral("url"), QString::fromUtf8(url)}});
-        REQUIRE(saved.contains(QStringLiteral("id")));
-        return saved.value(QStringLiteral("id")).toLongLong();
-    };
-    lib.web_page = save_page("Countdown", "https://example.com/countdown");
-    (void)save_page("Welcome slides", "https://example.com/welcome");
+    (void)facade.webLibrary()->createFolder(QStringLiteral("Announcements"));
+    lib.web_page = save_page(facade, QStringLiteral("https://example.com/countdown"),
+                             {{QStringLiteral("name"), QStringLiteral("Countdown")}});
+    (void)save_page(facade, QStringLiteral("https://example.com/welcome"),
+                    {{QStringLiteral("name"), QStringLiteral("Welcome slides")}});
 
     auto* freeform = facade.freeformLibrary();
     lib.freeform = freeform->createFreeform(QStringLiteral("Welcome"));

@@ -1383,11 +1383,9 @@ TEST_CASE("Freeform items and web pages are deleted with folders in one step",
     CHECK(freeform->deleteItems({-1}, {}) == refusal::freeform_gone());
 
     auto* web = facade.webLibrary();
-    const auto page = [web](const char* name) {
-        return web->savePage(-1, {{QStringLiteral("name"), QString::fromUtf8(name)},
-                                  {QStringLiteral("url"), QStringLiteral("https://example.com/")}})
-            .value(QStringLiteral("id"))
-            .toLongLong();
+    const auto page = [&](const char* name) {
+        return seventhslide::test::save_page(facade, QStringLiteral("https://example.com/"),
+                                             {{QStringLiteral("name"), QString::fromUtf8(name)}});
     };
     const auto one = page("One");
     const auto two = page("Two");
