@@ -1607,9 +1607,12 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
     };
     QQuickItem* root = ui.window()->contentItem();
     QQuickItem* up = need(seventhslide::test::visible_button_under(root, QStringLiteral("authorUp")));
+    const auto press = [&](const char* name) {
+        click(ui.window(), centre_of(need(visible_button_under(root, QString::fromLatin1(name)))));
+    };
 
     // A name being typed is kept when Up is pressed, and goes up with it.
-    call(state, "addAuthor");
+    press("listAdd");
     QTest::qWait(20);
     type_text(ui.window(), QStringLiteral("Dee"));
     seventhslide::test::click(ui.window(), seventhslide::test::centre_of(up));
@@ -1657,7 +1660,7 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
 
     // A songbook's name being typed is kept when Add is pressed for the
     // next, which opens in its turn.
-    QQuickItem* book_add = need(seventhslide::test::visible_button_under(root, QStringLiteral("songbookAdd")));
+    QQuickItem* book_add = need(seventhslide::test::visible_button_under(root, QStringLiteral("listAdd")));
     scrolled_to(book_add);
     call(state, "addSongbook");
     QTest::qWait(20);
@@ -1676,6 +1679,16 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
     QTest::qWait(20);
     CHECK(books->count() == 3);
     CHECK(state->property("selectedSongbookIndex").toInt() == -1);
+    // The trash takes the row picked from the list showing.
+    books->pick(0);
+    press("listRemove");
+    CHECK(books->count() == 2);
+    CHECK(authors->count() == 5);
+    show_list(ui, "Authors");
+    authors->pick(0);
+    press("listRemove");
+    CHECK(books->count() == 2);
+    CHECK(authors->count() == 4);
 }
 
 // A song author's name, driven by real keys: a new author takes them at once,

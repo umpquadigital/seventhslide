@@ -11,7 +11,6 @@ DropdownField {
     /// The song being edited.
     required property SongEditState dialog
 
-    implicitWidth: 132
     accessibleName: qsTr("Verse")
     enabled: versePicker.dialog.hasVerseSelection
     text: versePicker.dialog.hasVerseSelection

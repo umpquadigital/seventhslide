@@ -58,11 +58,8 @@ WellPane {
     /// Scroll the picked change into view: one picked in a long order may
     /// be any number of rows down.
     function showPicked() {
-        if (listPane.visible && listPane.selectedIndex >= 0)
-            Qt.callLater(function () {
-                if (listPane.selectedIndex >= 0 && listPane.selectedIndex < cards.count)
-                    cards.positionViewAtIndex(listPane.selectedIndex, GridView.Contain)
-            })
+        if (listPane.visible)
+            Qt.callLater(() => cards.positionViewAtIndex(listPane.selectedIndex, GridView.Contain))
     }
 
     GridView {

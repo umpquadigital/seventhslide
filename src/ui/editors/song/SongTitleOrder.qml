@@ -21,6 +21,7 @@ GroupList {
     readonly property alias strip: orderStrip
     readonly property alias stripFlick: orderFlick
     readonly property alias chips: chipFlow
+    readonly property alias chipRepeater: chipRepeater
 
     /// The labels' column, so the fields line up.
     readonly property int labelW: 52
@@ -133,12 +134,9 @@ GroupList {
             implicitHeight: Style.controlH + orderHBar.reservedHeight
             visible: group.dialog.lyricsMode === "guided"
             radius: Style.radiusSmall
-            color: group.dialog.verseDragActive && group.dialog.orderDropHover
-                   ? Style.dropTint : Style.fieldFace
-            border.color: group.dialog.verseDragActive && group.dialog.orderDropHover
-                          ? Style.dropIndicator
-                          : ((group.dialog.verseDragActive || group.dialog.chipDragActive)
-                             ? Style.controlEdgeHover : Style.controlEdge)
+            color: group.dialog.orderDropHover ? Style.dropTint : Style.fieldFace
+            border.color: group.dialog.orderDropHover ? Style.dropIndicator
+                          : (group.dialog.orderGhostActive ? Style.controlEdgeHover : Style.controlEdge)
             clip: true
 
             Text {
@@ -151,8 +149,7 @@ GroupList {
                 text: group.dialog.verseDragActive
                       ? qsTr("Drop to add to the order")
                       : qsTr("Drag verses here, or use Order")
-                color: group.dialog.verseDragActive && group.dialog.orderDropHover
-                       ? Style.dropInk : Style.fieldPlaceholder
+                color: group.dialog.orderDropHover ? Style.dropInk : Style.fieldPlaceholder
                 font.pixelSize: Style.fontBody
                 elide: Text.ElideRight
             }
@@ -166,7 +163,7 @@ GroupList {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 flickableDirection: Flickable.HorizontalFlick
-                interactive: !group.dialog.chipDragActive && !group.dialog.verseDragActive
+                interactive: !group.dialog.orderGhostActive
                 ScrollBar.horizontal: AppScrollBar {
                     id: orderHBar
                     contentGap: 0
@@ -180,6 +177,7 @@ GroupList {
                     spacing: 3
 
                     Repeater {
+                        id: chipRepeater
                         model: group.dialog.orderChips
                         delegate: Rectangle {
                             id: chip
@@ -191,14 +189,10 @@ GroupList {
                                 group.dialog.selectedOrderIndex === index
                                 || (group.dialog.selectedOrderVerse.length > 0
                                     && modelData.toUpperCase() === group.dialog.selectedOrderVerse)
-                            readonly property bool isDragging:
-                                group.dialog.chipDragActive && group.dialog.chipDragFrom === index
+                            readonly property bool isDragging: group.dialog.chipDragFrom === index
                             // A dragged chip, or a verse dragged onto the
                             // strip, lands beside this chip.
-                            readonly property bool dropHere:
-                                (group.dialog.chipDragActive
-                                 || (group.dialog.verseDragActive && group.dialog.orderDropHover))
-                                && group.dialog.chipDropHover === index
+                            readonly property bool dropHere: group.dialog.chipDropHover === index
 
                             height: 20
                             width: chipRow.implicitWidth + 10
