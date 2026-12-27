@@ -37,7 +37,9 @@ TEST_CASE("Transition json + inherit", "[model][transition]")
     REQUIRE(transition_type_from_string("fade") == TransitionType::Fade);
     REQUIRE(transition_type_from_string("fade_through_black") == TransitionType::FadeThroughBlack);
     REQUIRE(transition_type_from_string("sparkle") == TransitionType::Cut);
-    REQUIRE(transition_type_from_string("cut") == TransitionType::Cut);
+    REQUIRE(to_string(TransitionType::Split) == "split");
+    REQUIRE(to_string(TransitionType::Zoom) == "zoom");
+    REQUIRE(to_string(TransitionType::Cover) == "cover");
 
     Transition spec{TransitionType::Fade, 300};
     nlohmann::json j = spec;
@@ -102,6 +104,7 @@ TEST_CASE("A moving transition has a direction", "[model][transition]")
     nlohmann::json j = push;
     REQUIRE(j["direction"] == "up");
     REQUIRE(j.get<Transition>() == push);
+    REQUIRE(to_string(TransitionDirection::Down) == "down");
     // The default side is not written.
     push.direction = TransitionDirection::Right;
     j = push;

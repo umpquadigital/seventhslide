@@ -455,7 +455,6 @@ TEST_CASE("binding helpers match the insert menu", "[theme][elements][binding]")
     REQUIRE(binding_fits_context(ElementContext::Web, ElementBinding::WebArea));
     REQUIRE_FALSE(binding_fits_context(ElementContext::Video, ElementBinding::WebArea));
     REQUIRE_FALSE(binding_fits_context(ElementContext::Bible, ElementBinding::WebArea));
-    REQUIRE(seventhslide::theme::to_string(ElementBinding::WebArea) == "web_area");
 }
 
 // The slide editor offers a control only where it changes what paints.
