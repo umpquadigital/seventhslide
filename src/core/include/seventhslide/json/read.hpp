@@ -153,4 +153,22 @@ void read_object(const nlohmann::json& j, std::string_view key, T& out)
     return v != nullptr ? strings_in(*v) : std::vector<std::string>{};
 }
 
+/// The objects in the list ``j[key]``, each read as a ``T``; anything else in
+/// it is skipped.
+template <class T>
+[[nodiscard]] std::vector<T> records_or_empty(const nlohmann::json& j, std::string_view key)
+{
+    std::vector<T> out;
+    const auto* list = find(j, key);
+    if (list == nullptr || !list->is_array()) {
+        return out;
+    }
+    for (const auto& el : *list) {
+        if (el.is_object()) {
+            out.push_back(el.get<T>());
+        }
+    }
+    return out;
+}
+
 }  // namespace seventhslide::json

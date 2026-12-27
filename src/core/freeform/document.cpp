@@ -1,7 +1,7 @@
 #include "seventhslide/freeform/document.hpp"
 
 #include "seventhslide/json/read.hpp"
-
+#include "seventhslide/json/write.hpp"
 #include "seventhslide/layout/overlay_layout.hpp"
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
@@ -17,25 +17,9 @@ namespace {
 using seventhslide::json::bool_or;
 using seventhslide::json::int_or;
 using seventhslide::json::optional_bool;
+using seventhslide::json::put_unless;
+using seventhslide::json::records_or_empty;
 using seventhslide::json::str_or;
-
-/// The objects in the list ``j[key]``, each read as a ``T``; anything else in
-/// the list is no record at all, and skipped.
-template <class T>
-[[nodiscard]] std::vector<T> records_in(const nlohmann::json& j, const char* key)
-{
-    std::vector<T> out;
-    const auto* list = seventhslide::json::find(j, key);
-    if (list == nullptr || !list->is_array()) {
-        return out;
-    }
-    for (const auto& el : *list) {
-        if (el.is_object()) {
-            out.push_back(el.get<T>());
-        }
-    }
-    return out;
-}
 
 /// The strings of the object ``j[key]`` by their names.
 [[nodiscard]] std::map<std::string, std::string> strings_by_name(const nlohmann::json& j, const char* key)
@@ -135,17 +119,12 @@ void to_json(nlohmann::json& j, const Cue& v)
         j["verse"] = v.verse;
         j["show_ref"] = v.show_ref;
     }
-    if (v.section_start) {
-        j["section_start"] = true;
-    }
+    put_unless(j, "section_start", v.section_start, false);
 }
 
 void from_json(const nlohmann::json& j, Cue& v)
 {
     v = {};
-    if (!j.is_object()) {
-        return;
-    }
     v.id = str_or(j, "id");
     v.text = str_or(j, "text");
     v.verse_type = parse::canonicalize_verse_type(str_or(j, "verse_type"));
@@ -167,24 +146,14 @@ void from_json(const nlohmann::json& j, Cue& v)
 void to_json(nlohmann::json& j, const Object& v)
 {
     canvas::to_json(j, v);
-    if (!v.animations.empty()) {
-        j["animations"] = v.animations;
-    }
+    put_unless(j, "animations", v.animations, {});
     if (v.type != ObjectType::Text) {
         return;
     }
-    if (v.cue_linked) {
-        j["cue_linked"] = true;
-    }
-    if (v.show_upcoming) {
-        j["show_upcoming"] = true;
-    }
-    if (!v.upcoming_color.empty()) {
-        j["upcoming_color"] = v.upcoming_color;
-    }
-    if (v.upcoming_font_size > 0) {
-        j["upcoming_font_size"] = v.upcoming_font_size;
-    }
+    put_unless(j, "cue_linked", v.cue_linked, false);
+    put_unless(j, "show_upcoming", v.show_upcoming, false);
+    put_unless(j, "upcoming_color", v.upcoming_color, {});
+    put_unless(j, "upcoming_font_size", v.upcoming_font_size, 0);
     if (v.upcoming_bold) {
         j["upcoming_bold"] = *v.upcoming_bold;
     }
@@ -194,33 +163,22 @@ void to_json(nlohmann::json& j, const Object& v)
     if (v.upcoming_underline) {
         j["upcoming_underline"] = *v.upcoming_underline;
     }
-    if (v.show_chords) {
-        j["show_chords"] = true;
-    }
+    put_unless(j, "show_chords", v.show_chords, false);
     if (v.chords != layout::ChordStyle{}) {
         j["chord_size_pct"] = v.chords.size_pct;
         j["chord_gap_pct"] = v.chords.gap_pct;
         j["chord_color"] = v.chords.color;
     }
-    if (!v.verse_ref_look.empty()) {
-        j["verse_ref_look"] = v.verse_ref_look;
-    }
-    if (!v.cue_ref_looks.empty()) {
-        j["cue_ref_looks"] = v.cue_ref_looks;
-    }
-    if (!v.cue_overlays.empty()) {
-        j["cue_overlays"] = v.cue_overlays;
-    }
+    put_unless(j, "verse_ref_look", v.verse_ref_look, {});
+    put_unless(j, "cue_ref_looks", v.cue_ref_looks, {});
+    put_unless(j, "cue_overlays", v.cue_overlays, {});
 }
 
 void from_json(const nlohmann::json& j, Object& v)
 {
     v = {};
-    if (!j.is_object()) {
-        return;
-    }
     canvas::from_json(j, v);
-    v.animations = records_in<canvas::Animation>(j, "animations");
+    v.animations = records_or_empty<canvas::Animation>(j, "animations");
     // Text layout's clamps, which the stored form does not apply.
     v.line_height = layout::clamp_overlay_line_height(v.line_height);
     v.line_gap = layout::clamp_overlay_line_gap(v.line_gap);
@@ -249,26 +207,15 @@ void from_json(const nlohmann::json& j, Object& v)
 void to_json(nlohmann::json& j, const SlideBackground& v)
 {
     j = nlohmann::json{{"kind", to_string(v.kind)}};
-    if (!v.color.empty()) {
-        j["color"] = v.color;
-    }
-    if (!v.image.empty()) {
-        j["image"] = v.image;
-    }
-    if (!v.video.empty()) {
-        j["video"] = v.video;
-    }
-    if (v.video_loop_fade_ms > 0) {
-        j["video_loop_fade"] = v.video_loop_fade_ms;
-    }
+    put_unless(j, "color", v.color, {});
+    put_unless(j, "image", v.image, {});
+    put_unless(j, "video", v.video, {});
+    put_unless(j, "video_loop_fade", v.video_loop_fade_ms, 0);
 }
 
 void from_json(const nlohmann::json& j, SlideBackground& v)
 {
     v = {};
-    if (!j.is_object()) {
-        return;
-    }
     v.kind = slide_background_kind_from_string(str_or(j, "kind", "none"));
     v.color = str_or(j, "color");
     v.image = str_or(j, "image");
@@ -288,20 +235,15 @@ void to_json(nlohmann::json& j, const Slide& v)
     if (v.background_transition) {
         j["background_transition"] = *v.background_transition;
     }
-    if (!v.notes.empty()) {
-        j["notes"] = v.notes;
-    }
+    put_unless(j, "notes", v.notes, {});
 }
 
 void from_json(const nlohmann::json& j, Slide& v)
 {
     v = {};
-    if (!j.is_object()) {
-        return;
-    }
     v.id = str_or(j, "id");
     v.notes = str_or(j, "notes");
-    v.objects = records_in<Object>(j, "objects");
+    v.objects = records_or_empty<Object>(j, "objects");
     seventhslide::json::read_object(j, "background", v.background);
     v.transition = model::optional_transition(j, "transition");
     v.background_transition = model::optional_transition(j, "background_transition");
@@ -315,22 +257,14 @@ void to_json(nlohmann::json& j, const Deck& v)
         {"slides", v.slides},
         {"line_to_slide", v.line_to_slide},
     };
-    if (v.hide_verse_refs) {
-        j["hide_verse_refs"] = true;
-    }
+    put_unless(j, "hide_verse_refs", v.hide_verse_refs, false);
     if (!v.cue_flow.empty()) {
         auto& flow = j["cue_flow"] = nlohmann::json::array();
         for (const auto& cue : v.cue_flow) {
             nlohmann::json entry{{"id", cue.id}};
-            if (cue.runs_on) {
-                entry["runs_on"] = true;
-            }
-            if (cue.in_word) {
-                entry["in_word"] = true;
-            }
-            if (cue.gap_above > 0) {
-                entry["gap_above"] = cue.gap_above;
-            }
+            put_unless(entry, "runs_on", cue.runs_on, false);
+            put_unless(entry, "in_word", cue.in_word, false);
+            put_unless(entry, "gap_above", cue.gap_above, 0);
             flow.push_back(std::move(entry));
         }
     }
@@ -339,13 +273,10 @@ void to_json(nlohmann::json& j, const Deck& v)
 void from_json(const nlohmann::json& j, Deck& v)
 {
     v = {};
-    if (!j.is_object()) {
-        return;
-    }
     v.output_id = str_or(j, "output");
     const auto canvas = seventhslide::json::object_or_empty(j, "canvas");
     v.canvas = geom::canvas_or_reference(int_or(canvas, "width", 0), int_or(canvas, "height", 0));
-    v.slides = records_in<Slide>(j, "slides");
+    v.slides = records_or_empty<Slide>(j, "slides");
     for (const auto& el : seventhslide::json::array_or_empty(j, "line_to_slide")) {
         if (el.is_number()) {
             v.line_to_slide.push_back(seventhslide::json::int_value(el, 0));
@@ -383,13 +314,10 @@ nlohmann::json Document::to_json() const
 Document Document::from_json(const nlohmann::json& j)
 {
     Document d;
-    if (!j.is_object()) {
-        return d;
-    }
     d.name = str_or(j, "name");
     d.line_control = bool_or(j, "line_control", false);
     d.next_id = std::max(1, int_or(j, "next_id", 1));
-    d.cues = records_in<Cue>(j, "cues");
+    d.cues = records_or_empty<Cue>(j, "cues");
     if (j.contains("fields") && j["fields"].is_object()) {
         for (auto it = j["fields"].begin(); it != j["fields"].end(); ++it) {
             if (it.value().is_string()) {
@@ -399,7 +327,7 @@ Document Document::from_json(const nlohmann::json& j)
             }
         }
     }
-    d.decks = records_in<Deck>(j, "decks");
+    d.decks = records_or_empty<Deck>(j, "decks");
     d.background_transition = model::optional_transition(j, "background_transition");
     return d;
 }

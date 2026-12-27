@@ -63,11 +63,12 @@ struct Held {
     return {};
 }
 
-/// ``j[key]`` when it is an array, else null.
-[[nodiscard]] const json* list_at(const json& j, const char* key)
+/// ``j[key]`` when it is an array, else an empty one.
+[[nodiscard]] const json& list_at(const json& j, const char* key)
 {
+    static const json empty = json::array();
     const auto* v = seventhslide::json::find(j, key);
-    return v != nullptr && v->is_array() ? v : nullptr;
+    return v != nullptr && v->is_array() ? *v : empty;
 }
 
 [[nodiscard]] std::size_t text_size(const json& j)
@@ -84,10 +85,8 @@ struct Held {
         bytes += text_size(*text);
     }
     if (const auto* table = seventhslide::json::find(obj, "table"); table != nullptr) {
-        if (const auto* cells = list_at(*table, "cells")) {
-            for (const auto& cell : *cells) {
-                bytes += text_size(cell);
-            }
+        for (const auto& cell : list_at(*table, "cells")) {
+            bytes += text_size(cell);
         }
     }
     if (const auto* overlays = seventhslide::json::find(obj, "cue_overlays");
@@ -116,40 +115,26 @@ struct Held {
 [[nodiscard]] Held held_by(const json& blob)
 {
     Held held;
-    if (const auto* cues = list_at(blob, "cues")) {
-        held.cues = cues->size();
-        for (const auto& cue : *cues) {
-            if (const auto* text = seventhslide::json::find(cue, "text")) {
-                held.text = std::max(held.text, text_size(*text));
-            }
+    const auto& cues = list_at(blob, "cues");
+    held.cues = cues.size();
+    for (const auto& cue : cues) {
+        if (const auto* text = seventhslide::json::find(cue, "text")) {
+            held.text = std::max(held.text, text_size(*text));
         }
     }
-    const auto* decks = list_at(blob, "decks");
-    if (decks == nullptr) {
-        return held;
-    }
-    held.decks = decks->size();
-    for (const auto& deck : *decks) {
-        if (const auto* flow = list_at(deck, "cue_flow")) {
-            held.cues = std::max(held.cues, flow->size());
-        }
-        const auto* slides = list_at(deck, "slides");
-        if (slides == nullptr) {
-            continue;
-        }
-        held.slides = std::max(held.slides, slides->size());
-        for (const auto& slide : *slides) {
-            const auto* objects = list_at(slide, "objects");
-            if (objects == nullptr) {
-                continue;
-            }
-            held.on_slide = std::max(held.on_slide, objects->size());
-            held.objects += objects->size();
-            for (const auto& obj : *objects) {
+    const auto& decks = list_at(blob, "decks");
+    held.decks = decks.size();
+    for (const auto& deck : decks) {
+        held.cues = std::max(held.cues, list_at(deck, "cue_flow").size());
+        const auto& slides = list_at(deck, "slides");
+        held.slides = std::max(held.slides, slides.size());
+        for (const auto& slide : slides) {
+            const auto& objects = list_at(slide, "objects");
+            held.on_slide = std::max(held.on_slide, objects.size());
+            held.objects += objects.size();
+            for (const auto& obj : objects) {
                 held.text = std::max(held.text, stored_text_bytes(obj));
-                if (const auto* animations = list_at(obj, "animations")) {
-                    held.animations += animations->size();
-                }
+                held.animations += list_at(obj, "animations").size();
             }
         }
     }
@@ -195,30 +180,22 @@ std::string limits_refusal(const Document& doc)
 LoadedSize loaded_size(const json& blob)
 {
     LoadedSize size;
-    const auto* decks = list_at(blob, "decks");
-    if (decks == nullptr) {
-        return size;
-    }
+    const auto& decks = list_at(blob, "decks");
     const bool lines = seventhslide::json::bool_or(blob, "line_control", false);
     std::size_t longest = 0;
-    for (const auto& deck : *decks) {
-        const auto* slides = list_at(deck, "slides");
-        const std::size_t n = slides != nullptr ? slides->size() : 0;
+    for (const auto& deck : decks) {
+        const auto& slides = list_at(deck, "slides");
+        const auto n = slides.size();
         longest = std::max(longest, n);
         // Under line control each deck keeps its own slides, at least one.
         size.slides += std::max<std::size_t>(n, 1);
-        if (slides == nullptr) {
-            continue;
-        }
-        for (const auto& slide : *slides) {
-            if (const auto* objects = list_at(slide, "objects")) {
-                size.objects += objects->size();
-            }
+        for (const auto& slide : slides) {
+            size.objects += list_at(slide, "objects").size();
         }
     }
     if (!lines) {
         // Otherwise every deck is evened to the longest.
-        size.slides = longest * decks->size();
+        size.slides = longest * decks.size();
     }
     return size;
 }
