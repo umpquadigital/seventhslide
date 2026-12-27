@@ -22,8 +22,8 @@ Rectangle {
     readonly property TimersController timers: root.session.timers
     readonly property bool globalTab: root.timers.shownTab === "global"
     readonly property TimerListModel shownList: root.globalTab ? root.timers.globalList : root.timers.serviceList
-    /// The timer the buttons work (TimerListModel.picked); null for none.
-    readonly property var picked: root.shownList.picked.uid ? root.shownList.picked : null
+    /// The timer the buttons work (TimerListModel.picked); empty for none.
+    readonly property var picked: root.shownList.picked
 
     // The times run only while they are seen.
     Binding {
@@ -55,7 +55,7 @@ Rectangle {
                 strokeWidth: 2
                 icon: "reset"
                 hint: qsTr("Reset")
-                enabled: !!root.picked && root.picked.started
+                enabled: !!root.picked.started
                 onClicked: root.timers.resetTimer(root.picked.uid)
             }
             AppButton {
@@ -72,9 +72,9 @@ Rectangle {
                 // As wide whichever it says.
                 minWidth: 84
                 primary: true
-                enabled: !!root.picked && root.picked.worked
-                label: root.picked && root.picked.running ? qsTr("Pause") : qsTr("Start")
-                icon: root.picked && root.picked.running ? "pause" : "play"
+                enabled: !!root.picked.worked
+                label: root.picked.running ? qsTr("Pause") : qsTr("Start")
+                icon: root.picked.running ? "pause" : "play"
                 onClicked: root.timers.startOrPause(root.picked.uid)
             }
         }
@@ -106,7 +106,7 @@ Rectangle {
 
                     objectName: "timerRow"
                     accessibleName: row.name
-                    selected: !!root.picked && root.picked.uid === row.uid
+                    selected: root.picked.uid === row.uid
                     onClicked: root.shownList.pick(row.uid)
                     onDoubleClicked: root.timers.startOrPause(row.uid)
 

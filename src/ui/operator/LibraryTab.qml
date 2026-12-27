@@ -242,7 +242,6 @@ FocusScope {
         }
     }
 
-    // What an export asks, made the first time a tab exports.
     LazyLoader {
         id: imageExportLoader
         objectName: "ExportImagesDialog"

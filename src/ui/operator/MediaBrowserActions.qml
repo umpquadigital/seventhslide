@@ -39,7 +39,7 @@ MediaBrowserEntries {
     offersViewToggle: true
     addableSelectionCount: root.selectedEntryCount
     canEdit: root.selectedEntryCount === 1
-    canDuplicate: root.isItemLibrary && root.selectedItemIds.length > 0
+    canDuplicate: root.selectedItemIds.length > 0
     canDelete: root.selectedEntryCount > 0
     // Files convert; images, and folders of them, also save as Freeform.
     canConvert: root.canConvertFiles || (root.isImage && root.selectedEntryCount > 0)
@@ -228,14 +228,11 @@ MediaBrowserEntries {
     /// Duplicate the selected items of the item library (Freeform, web
     /// pages). Duplicating a row is each library's own, as it keys its rows.
     function duplicateSelected() {
-        if (!root.canDuplicate)
-            return
-        const ids = root.selectedItemIds
-        for (let i = 0; i < ids.length; ++i) {
+        for (const id of root.selectedItemIds) {
             if (root.isWeb)
-                root.session.webLibrary.duplicateItem(ids[i])
+                root.session.webLibrary.duplicateItem(id)
             else
-                root.session.freeformLibrary.duplicateItem(ids[i])
+                root.session.freeformLibrary.duplicateItem(id)
         }
     }
 
@@ -303,7 +300,7 @@ MediaBrowserEntries {
     /// Show ``err`` (an entry point's returned message) under ``title``; true
     /// when there was one. The prompt that asked has already closed.
     function reportActionError(title, err) {
-        if (!err || !err.length)
+        if (!err)
             return false
         root.tell(title, err)
         return true
@@ -418,8 +415,6 @@ MediaBrowserEntries {
         }
     }
 
-    // A presentation whose slides come in as an image folder, inside the
-    // folder showing.
     LazyLoader {
         id: powerPointLoader
         objectName: "PowerPointFileDialog"
