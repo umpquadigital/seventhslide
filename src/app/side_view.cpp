@@ -2,6 +2,7 @@
 
 #include "entry_error.hpp"
 #include "live_sources.hpp"
+#include "qml_ids.hpp"
 #include "web_sources.hpp"
 
 #include <seventhslide/model/web_page.hpp>
@@ -46,6 +47,11 @@ session::StackRuntime* SideView::runtime_mut()
     return session_.runtime({session_.focused_stack_id(), side_});
 }
 
+const session::StackRuntime& SideView::shown() const
+{
+    return lines_->shown();
+}
+
 template <typename Move>
 bool SideView::act(const char* entry, Move move)
 {
@@ -60,105 +66,82 @@ bool SideView::act(const char* entry, Move move)
 
 bool SideView::occupied() const
 {
-    const auto* st = runtime();
-    return st != nullptr && st->occupied();
+    return shown().occupied();
 }
 
 qint64 SideView::serviceItemId() const
 {
-    const auto* st = runtime();
-    const auto id = st != nullptr ? st->service_item_id() : std::nullopt;
-    return id ? static_cast<qint64>(*id) : -1;
+    return qml_id(shown().service_item_id());
 }
 
 int SideView::lineCursor() const
 {
-    const auto* st = runtime();
-    return st != nullptr ? side_line(*st) : 0;
+    return side_line(shown());
 }
 
 int SideView::totalLines() const
 {
-    const auto* st = runtime();
-    if (st == nullptr) {
-        return 0;
-    }
-    return st->image_mode_active() ? st->image_playlist().count() : st->player().total_lines();
+    const auto& st = shown();
+    return st.image_mode_active() ? st.image_playlist().count() : st.player().total_lines();
 }
 
 int SideView::current_step() const
 {
-    const auto* st = runtime();
-    return st != nullptr ? side_step(*st) : 0;
+    return side_step(shown());
 }
 
 int SideView::step_count() const
 {
-    const auto* st = runtime();
-    if (st == nullptr || st->image_mode_active()) {
-        return 1;
-    }
-    return st->player().steps_at(st->player().line_cursor());
+    const auto& st = shown();
+    return st.image_mode_active() ? 1 : st.player().steps_at(st.player().line_cursor());
 }
 
 bool SideView::imageMode() const
 {
-    const auto* st = runtime();
-    return st != nullptr && st->image_mode_active();
+    return shown().image_mode_active();
 }
 
 bool SideView::videoMode() const
 {
-    const auto* st = runtime();
-    return st != nullptr && st->video_mode_active();
+    return shown().video_mode_active();
 }
 
 bool SideView::mediaTransport() const
 {
-    const auto* st = runtime();
-    return st != nullptr && st->has_transport();
+    return shown().has_transport();
 }
 
 bool SideView::mediaPlaying() const
 {
-    const auto* st = runtime();
-    return st != nullptr && st->is_playing();
+    return shown().is_playing();
 }
 
 double SideView::mediaPositionSec() const
 {
-    const auto* st = runtime();
-    return st != nullptr ? st->media_position_sec() : 0.0;
+    return shown().media_position_sec();
 }
 
 double SideView::mediaDurationSec() const
 {
-    const auto* st = runtime();
-    return st != nullptr ? st->media_duration_sec() : 0.0;
+    return shown().media_duration_sec();
 }
 
 QString SideView::currentImageFilename() const
 {
-    const auto* st = runtime();
-    if (st == nullptr || !st->image_mode_active()) {
-        return {};
-    }
-    const auto& pl = st->image_playlist();
+    const auto& pl = shown().image_playlist();
     const auto* picture = util::at(pl.images, pl.index);
     return picture != nullptr ? QString::fromStdString(*picture) : QString();
 }
 
 bool SideView::freeformGallery() const
 {
-    const auto* st = runtime();
-    return st != nullptr && st->freeform_mode_active()
-           && !st->freeform().document.line_control;
+    const auto& st = shown();
+    return st.freeform_mode_active() && !st.freeform().document.line_control;
 }
 
 quint64 SideView::build_id() const
 {
-    const auto* st = runtime();
-    return st != nullptr ? st->build_id() : 0;
+    return shown().build_id();
 }
 
 bool SideView::nextSlide()
@@ -215,17 +198,12 @@ bool SideView::mediaRestart()
 
 bool SideView::webMode() const
 {
-    const auto* st = runtime();
-    return st != nullptr && st->web_mode_active();
+    return shown().web_mode_active();
 }
 
 QString SideView::webSource() const
 {
-    const auto* st = runtime();
-    if (st == nullptr || !st->web_mode_active()) {
-        return {};
-    }
-    const auto& web = st->scene_extras().web;
+    const auto& web = shown().scene_extras().web;
     return web ? QString::fromStdString(web->source) : QString{};
 }
 
@@ -268,7 +246,7 @@ QString SideView::webUrl() const
         return renderer->url().toString(QUrl::EncodeSpaces);
     }
     // Not drawn here: the address the item was added with.
-    const auto& web = runtime()->scene_extras().web;
+    const auto& web = shown().scene_extras().web;
     return web ? QString::fromStdString(web->url) : QString();
 }
 
@@ -320,17 +298,12 @@ bool SideView::reloadWeb()
 
 bool SideView::liveSourceMode() const
 {
-    const auto* st = runtime();
-    return st != nullptr && st->live_source_active();
+    return shown().live_source_active();
 }
 
 QString SideView::live_source_key() const
 {
-    const auto* st = runtime();
-    if (st == nullptr || !st->live_source_active()) {
-        return {};
-    }
-    const auto& live = st->scene_extras().live;
+    const auto& live = shown().scene_extras().live;
     return live ? QString::fromStdString(live->source) : QString{};
 }
 

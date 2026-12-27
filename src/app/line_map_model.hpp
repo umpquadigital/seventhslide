@@ -53,6 +53,9 @@ public:
     /// Refresh current / visible / next flags without resetting the model.
     void notify_rows_changed();
 
+    /// The runtime listed; an empty one for a Preview the stack does not have.
+    [[nodiscard]] const session::StackRuntime& shown() const;
+
 private:
     /// Row ``row``'s spans, without the ``ch:v `` prefix a Bible chunk keeps
     /// for layout (the label already shows it).
@@ -61,9 +64,6 @@ private:
     /// ``section_starts_`` for what is shown now.
     [[nodiscard]] std::vector<bool> find_section_starts() const;
     [[nodiscard]] int next_change_line() const;
-
-    /// The runtime listed: ``side_`` of the focused stack, or an empty one.
-    [[nodiscard]] const session::StackRuntime& shown() const;
 
     session::Session& session_;
     session::StackSide side_;
