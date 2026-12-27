@@ -1,5 +1,5 @@
-// SessionRemoteBridge's Audio Mixer: its section, and the commands that set a
-// strip's level, mute and Listen.
+// SessionRemoteBridge's Audio Mixer: its section, its meters, and the commands
+// that set a strip's level, mute and Listen.
 
 #include "session_remote_bridge.hpp"
 
@@ -19,6 +19,8 @@
 #include <QString>
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <string>
 #include <utility>
 
@@ -39,27 +41,61 @@ nlohmann::json strip_state(const library::ChannelMix& mix)
     };
 }
 
+/// How loud a strip is, as the wire has it: to a tenth of a decibel, and
+/// silence as strip_state has it.
+nlohmann::json strip_meter(const audio::MeterReading& reading)
+{
+    const auto sides = [](const std::array<float, audio::k_channels>& db) {
+        nlohmann::json out = nlohmann::json::array();
+        for (const float side : db) {
+            const double level = std::max<double>(side, media::k_fader_floor_db);
+            // Adding 0 turns -0 into 0.
+            out.push_back(std::round(level * 10.0) / 10.0 + 0.0);
+        }
+        return out;
+    };
+    return {{"levelDb", sides(reading.level_db)}, {"peakHoldDb", sides(reading.peak_hold_db)}};
+}
+
+/// Every strip of ``mixer`` by its stack's or output's id, each as ``read``
+/// has it: a stack's with its Preview's in ``preview``, null for none.
+template <class Read>
+nlohmann::json strips_of(MixerController& mixer, Read read)
+{
+    nlohmann::json stacks = nlohmann::json::object();
+    for (const auto& row : mixer.stacks()->rows()) {
+        if (row.cue) {
+            continue;
+        }
+        nlohmann::json strip = read(audio::StripKind::Stack, row);
+        const auto* cue = util::find_by(mixer.stacks()->rows(), audio::cue_strip_id(row.id),
+                                        &MixerChannelModel::Row::id);
+        strip["preview"] = cue != nullptr ? read(audio::StripKind::Stack, *cue) : nlohmann::json();
+        stacks[row.id] = std::move(strip);
+    }
+    nlohmann::json outputs = nlohmann::json::object();
+    for (const auto& row : mixer.outputs()->rows()) {
+        outputs[row.id] = read(audio::StripKind::Output, row);
+    }
+    return {{"stacks", std::move(stacks)}, {"outputs", std::move(outputs)}};
+}
+
 } // namespace
 
 nlohmann::json SessionRemoteBridge::section_mixer() const
 {
-    auto* mixer = facade_.library_show().mixer();
-    nlohmann::json stacks = nlohmann::json::object();
-    for (const auto& row : mixer->stacks()->rows()) {
-        if (row.cue) {
-            continue;
-        }
-        nlohmann::json strip = strip_state(row.mix);
-        const auto* cue = util::find_by(mixer->stacks()->rows(), audio::cue_strip_id(row.id),
-                                        &MixerChannelModel::Row::id);
-        strip["preview"] = cue != nullptr ? strip_state(cue->mix) : nlohmann::json();
-        stacks[row.id] = std::move(strip);
-    }
-    nlohmann::json outputs = nlohmann::json::object();
-    for (const auto& row : mixer->outputs()->rows()) {
-        outputs[row.id] = strip_state(row.mix);
-    }
-    return {{"stacks", std::move(stacks)}, {"outputs", std::move(outputs)}};
+    return strips_of(*facade_.library_show().mixer(),
+                     [](audio::StripKind, const MixerChannelModel::Row& row) {
+                         return strip_state(row.mix);
+                     });
+}
+
+nlohmann::json SessionRemoteBridge::meters() const
+{
+    auto& mixer = *facade_.library_show().mixer();
+    return strips_of(mixer, [&mixer](audio::StripKind kind, const MixerChannelModel::Row& row) {
+        return strip_meter(mixer.meter(kind, row.id));
+    });
 }
 
 CommandResult SessionRemoteBridge::invoke_mixer_command(remote::Command command,

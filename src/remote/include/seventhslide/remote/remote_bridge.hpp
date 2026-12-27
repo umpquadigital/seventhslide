@@ -310,6 +310,10 @@ public:
     /// it (settled).
     [[nodiscard]] virtual nlohmann::json section(Section s, const View& view) const = 0;
 
+    /// How loud each strip of Section::Mixer is now: ``{stacks, outputs}``,
+    /// nested as the section is.
+    [[nodiscard]] virtual nlohmann::json meters() const = 0;
+
     /// Run ``command`` for the device whose (settled) view this is; picking a
     /// tab, or sending content live to another stack, moves ``view``. Its
     /// arguments have been checked against the protocol's spec for it:

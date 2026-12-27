@@ -49,6 +49,9 @@ QString peer_key(const QHostAddress& address, quint16 port)
 /// Patch coalescing window. One service open marks every section and fires
 /// sessionChanged several times; this turns that into a single broadcast.
 constexpr int k_flush_interval_ms = 50;
+/// How often the meters are read while a client has them on. A level falls
+/// less than 2 dB in this time, so no peak goes unseen.
+constexpr int k_meter_interval_ms = 66;
 
 void send_json(QWebSocket* socket, const nlohmann::json& msg)
 {
@@ -101,10 +104,12 @@ RemoteServer::RemoteServer(IRemoteBridge& bridge, QObject* parent)
     boot_ = QString::number(QRandomGenerator::system()->generate64(), 16).toStdString();
     flush_timer_.setSingleShot(true);
     flush_timer_.setInterval(k_flush_interval_ms);
+    meter_timer_.setInterval(k_meter_interval_ms);
     // Two at a time: a phone and a tablet asking for a new frame's preview.
     encode_pool_.setMaxThreadCount(2);
     connect(&flush_timer_, &QTimer::timeout, this, &RemoteServer::flush_now);
     connect(&beat_timer_, &QTimer::timeout, this, &RemoteServer::beat);
+    connect(&meter_timer_, &QTimer::timeout, this, &RemoteServer::send_meters);
     connect(&render_timer_, &QTimer::timeout, this, &RemoteServer::render_waiting);
 }
 
@@ -187,6 +192,7 @@ void RemoteServer::stop()
 {
     flush_timer_.stop();
     beat_timer_.stop();
+    meter_timer_.stop();
     dirty_.clear();
     pending_events_.clear();
     for (Client& c : clients_) {
@@ -365,6 +371,27 @@ void RemoteServer::send_pending_events()
             }
         }
     }
+}
+
+void RemoteServer::send_meters()
+{
+    if (std::ranges::none_of(clients_, &Client::meters)) {
+        meter_timer_.stop();
+        return;
+    }
+    guarded("meters", [this] {
+        const QString text =
+            QString::fromStdString(protocol::meters_frame(bridge_.meters()).dump());
+        for (Client& c : clients_) {
+            // One still being sent something waits for the next reading, so
+            // old ones do not pile up here for a slow connection.
+            if (!c.meters || c.meters_sent == text || c.socket->bytesToWrite() > 0) {
+                continue;
+            }
+            c.socket->sendTextMessage(text);
+            c.meters_sent = text;
+        }
+    });
 }
 
 void RemoteServer::broadcast_dirty()
@@ -669,6 +696,10 @@ void RemoteServer::on_text_message(QWebSocket* socket, const QString& text)
         on_subscribe(*client, msg);
         return;
     }
+    if (msg.type == "meters") {
+        on_meters(*client, msg);
+        return;
+    }
     if (msg.type != "cmd") {
         send_json(socket,
                   protocol::error_frame(ErrorCode::InvalidArgs, "unsupported message type"));
@@ -738,6 +769,28 @@ void RemoteServer::on_subscribe(Client& client, const protocol::ClientMessage& m
         flush_now();
     }
     client.events = events;
+    answer(CommandResult::good());
+}
+
+void RemoteServer::on_meters(Client& client, const protocol::ClientMessage& msg)
+{
+    const auto answer = [&](const CommandResult& result) {
+        send_json(client.socket, protocol::ack_frame(msg.id, result));
+    };
+    // Every token may read, which is all a meter needs.
+    if (!client.access.token) {
+        answer(CommandResult::fail("The web remote is not sent meters.", ErrorCode::Forbidden));
+        return;
+    }
+    if (!msg.on) {
+        answer(CommandResult::fail("on must be true or false", ErrorCode::InvalidArgs));
+        return;
+    }
+    client.meters = *msg.on;
+    client.meters_sent.clear();
+    if (client.meters && !meter_timer_.isActive()) {
+        meter_timer_.start();
+    }
     answer(CommandResult::good());
 }
 

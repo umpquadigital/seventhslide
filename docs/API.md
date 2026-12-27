@@ -12,6 +12,7 @@ With it, a program can:
 - read the show's state: what is live, the current line, the open service,
   the outputs, the Audio Mixer;
 - follow that state as it changes, over a WebSocket;
+- follow the Audio Mixer's sound meters;
 - hear what happens as it happens: an item going live, a slide changing,
   media ending;
 - run commands: go to the next slide, play a song, blank an output, mute
@@ -167,7 +168,7 @@ A token holds scopes, chosen when it is made. Each command has one, which
 
 | Scope | In Settings | Grants |
 |---|---|---|
-| `read` | Not shown | The schema, the state and the WebSocket's sections, the events, the library lists, pictures, and the commands that only answer a question or move your own tab (`tab.select`, `bible.resolve`, `bible.suggestBooks`, `song.get`, `webPage.get`, `rundown.getSong`). Every token has it. |
+| `read` | Not shown | The schema, the state and the WebSocket's sections, the events, the sound meters, the library lists, pictures, and the commands that only answer a question or move your own tab (`tab.select`, `bible.resolve`, `bible.suggestBooks`, `song.get`, `webPage.get`, `rundown.getSong`). Every token has it. |
 | `control` | Control the show | Running the show: slides, video and sound, blank and freeze, takes and clears, auto-advance, sound levels and mutes, playing anything from the library or the rundown, opening and closing a service. |
 | `rundown` | Edit services | Changing services: making, copying, naming, dating, tagging and deleting them, and adding, moving, linking and removing the open one's items, and editing its copies of songs. |
 | `library` | Edit library items | Making, editing and deleting the library's songs and web pages, and adding pictures, videos and sound. |
@@ -554,13 +555,13 @@ sections that changed, each whole. Put each in place of the one you had.
 
 Changes are gathered for up to 50 ms, so one patch can hold several.
 
-`ack`, once for each `cmd` and `subscribe`:
+`ack`, once for each `cmd`, `subscribe` and `meters`:
 
 ```json
 {"type": "ack", "id": "7", "ok": true}
 ```
 
-It has the `id` of the `cmd` or `subscribe`. It has `data` when the command
+It has the `id` of the message it answers. It has `data` when the command
 answers a question, and `error` and `code` when `ok` is false. The patch that
 shows what a command changed can come before its `ack` or after it.
 
@@ -570,6 +571,9 @@ shows what a command changed can come before its `ack` or after it.
 ```json
 {"type": "event", "name": "item.live", "data": {"stack": "main", "content": "song", "title": "Amazing Grace", "item": "3f2a6c1e8b0d4f5a9c7e2b4d6f8a0c1e"}}
 ```
+
+`meters`, up to 15 times a second while the connection has them on: how loud
+each strip of the Audio Mixer is ([Sound meters](#sound-meters)).
 
 `tick`, every `tickSec` seconds:
 
@@ -610,6 +614,13 @@ when `events` is missing or not a list of strings ("events must be a list of
 event names"), or names an event there is not (`No event is named
 "item.lived".`). A refused `subscribe` changes nothing.
 
+`meters` turns the Audio Mixer's meters on or off for the connection
+([Sound meters](#sound-meters)):
+
+```json
+{"type": "meters", "id": "9", "on": true}
+```
+
 `resync` asks for a `snapshot`. It counts as a read of the state
 ([Limits](#limits)):
 
@@ -630,7 +641,48 @@ When you have heard nothing for two and a half ticks, the connection is gone,
 even if your library still says it is open. Connect again, with your token
 and with `?tab=` to keep your tab, and start from the new `snapshot`.
 Commands that had no `ack` may or may not have run. A new connection hears no
-events until it subscribes again, and is not sent those it missed.
+events until it subscribes again, and is not sent those it missed. Its meters
+are off.
+
+### Sound meters
+
+A program that shows the Audio Mixer turns the meters on with `meters` while
+they are in view, and off after. Any token may. The server then sends:
+
+```json
+{
+  "type": "meters",
+  "stacks": {
+    "main": {
+      "levelDb": [-18.2, -17.6],
+      "peakHoldDb": [-9.1, -8.8],
+      "preview": null
+    }
+  },
+  "outputs": {
+    "b3d1c7e2": {"levelDb": [-18.2, -17.6], "peakHoldDb": [-9.1, -8.8]}
+  }
+}
+```
+
+The strips are those of [`mixer`](#mixer), by the same ids. A stack with a
+Preview has a second meter in `preview`, for what is cued.
+
+| Field | Meaning |
+|---|---|
+| `levelDb` | How loud it is now, left then right, in dBFS. It rises to a peak at once and falls back at 23.5 dB a second. |
+| `peakHoldDb` | Its highest peak, held for 20 seconds. |
+
+-96 is silence, and a meter can go over 0. It reads after the strip's
+level and before its mute, so a muted strip still shows what it would send.
+
+Each message has every strip. None comes while no meter moves, so what was
+sent last still holds, and turning the meters on always brings one. A strip
+that comes or goes may do so here a moment before or after it does in `mixer`.
+
+`on` that is missing, or not true or false, is refused with `invalid_args`,
+and a connection without a token with `forbidden`. A version of SeventhSlide
+from before the meters sends no `ack`: it answers with an `error` message.
 
 ## Commands
 

@@ -41,6 +41,11 @@ public:
         }
         return body;
     }
+    [[nodiscard]] nlohmann::json meters() const override
+    {
+        ++meter_reads;
+        return readings;
+    }
     [[nodiscard]] remote::CommandResult invoke(remote::Command command, const nlohmann::json& args,
                                                remote::View& tab) override
     {
@@ -102,6 +107,9 @@ public:
     remote::View view;
 
     int tick = 0;
+    /// What the meters read, and how often they were read.
+    nlohmann::json readings{{"stacks", {{"console", {{"levelDb", {-20.0, -21.0}}}}}}};
+    mutable int meter_reads = 0;
     std::function<remote::PendingThumb(const remote::ThumbRequest&)> thumbs;
     mutable int thumb_renders = 0;
     /// The parts of files sent, and what each is answered at once; none

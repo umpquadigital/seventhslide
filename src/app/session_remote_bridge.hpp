@@ -38,6 +38,8 @@ public:
     void settle(remote::View& view) const override;
     [[nodiscard]] nlohmann::json section(remote::Section s,
                                          const remote::View& view) const override;
+    /// (session_remote_bridge_mixer.cpp)
+    [[nodiscard]] nlohmann::json meters() const override;
     [[nodiscard]] remote::CommandResult invoke(remote::Command command,
                                                const nlohmann::json& args,
                                                remote::View& view) override;

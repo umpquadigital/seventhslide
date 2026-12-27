@@ -154,6 +154,8 @@ struct ClientMessage {
     /// A ``subscribe`` message's, as sent: read_subscription refuses what is
     /// not a list of names. Null when absent.
     nlohmann::json events;
+    /// A ``meters`` message's. None when absent, or not true or false.
+    std::optional<bool> on;
 };
 
 struct DecodedMessage {
@@ -208,5 +210,8 @@ struct Subscription {
 [[nodiscard]] nlohmann::json error_frame(ErrorCode code, std::string_view why);
 /// ``event``, raised with ``data``, as a client that listens for it hears it.
 [[nodiscard]] nlohmann::json event_frame(Event event, const nlohmann::json& data);
+/// ``readings`` (IRemoteBridge::meters), as a client with meters on is sent
+/// them.
+[[nodiscard]] nlohmann::json meters_frame(nlohmann::json readings);
 
 } // namespace seventhslide::remote::protocol

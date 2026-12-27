@@ -260,6 +260,11 @@ struct Client {
     {
         return answered({{"type", "subscribe"}, {"events", events}});
     }
+    /// Turn the meters on or off and wait for the ack.
+    nlohmann::json meters(const nlohmann::json& on)
+    {
+        return answered({{"type", "meters"}, {"on", on}});
+    }
     /// The names of the events it was sent, in order.
     [[nodiscard]] std::vector<std::string> events() const
     {
@@ -2896,4 +2901,79 @@ TEST_CASE("RemoteServer: who listens is forgotten as they leave, are revoked or 
     CHECK(fx.server.wants(Event::MediaEnded));
     fx.server.stop();
     CHECK_FALSE(fx.server.wants(Event::MediaEnded));
+}
+
+TEST_CASE("RemoteServer: the meters go to a client that turned them on, as they change",
+          "[remote][meters]")
+{
+    Listening fx;
+    Client desk{socket_request(fx, bearer(fx.make_token({}, "Desk")))};
+    Client other{socket_request(fx, bearer(fx.make_token({}, "Captions PC")))};
+    const auto sent = [&desk](int count) {
+        return wait_until([&desk, count] { return desk.count("meters") == count; });
+    };
+
+    CHECK(desk.meters(true).at("ok") == true);
+    REQUIRE(sent(1));
+    nlohmann::json frame = fx.bridge.readings;
+    frame["type"] = "meters";
+    CHECK(desk.first("meters") == frame);
+
+    // Read again and the same, they are not sent again.
+    const int reads = fx.bridge.meter_reads;
+    REQUIRE(wait_until([&] { return fx.bridge.meter_reads >= reads + 3; }));
+    sent_before_next(fx, desk);
+    CHECK(desk.count("meters") == 1);
+    desk.received.clear();
+    fx.bridge.readings["stacks"]["console"]["levelDb"] = {-3.0, -4.0};
+    REQUIRE(sent(1));
+    CHECK(desk.first("meters").at("stacks") == fx.bridge.readings.at("stacks"));
+
+    // Off and on again, it is sent them whatever it had.
+    CHECK(desk.meters(false).at("ok") == true);
+    CHECK(desk.meters(true).at("ok") == true);
+    REQUIRE(sent(2));
+
+    sent_before_next(fx, other);
+    CHECK(other.count("meters") == 0);
+}
+
+TEST_CASE("RemoteServer: the meters are not read once each client turned them off, left or was revoked",
+          "[remote][meters]")
+{
+    Listening fx;
+    const QByteArray revoked_token = fx.make_token({}, "Revoked");
+    Client off{socket_request(fx, bearer(fx.make_token({}, "Off")))};
+    Client left{socket_request(fx, bearer(fx.make_token({}, "Left")))};
+    Client revoked{socket_request(fx, bearer(revoked_token))};
+    for (Client* client : {&off, &left, &revoked}) {
+        CHECK(client->meters(true).at("ok") == true);
+    }
+    REQUIRE(wait_until([&fx] { return fx.bridge.meter_reads > 0; }));
+
+    left.socket.close();
+    fx.revoke(revoked_token);
+    REQUIRE(wait_until([&fx] { return fx.server.client_count() == 1; }));
+    CHECK(off.meters(false).at("ok") == true);
+    const int reads = fx.bridge.meter_reads;
+    run_events_for(200);
+    CHECK(fx.bridge.meter_reads == reads);
+}
+
+TEST_CASE("RemoteServer: a refused meters message changes nothing", "[remote][meters]")
+{
+    Listening fx;
+    Client phone{socket_request(fx)};
+    CHECK(phone.meters(true).at("code") == "forbidden");
+
+    Client desk{socket_request(fx, bearer(fx.make_token({})))};
+    CHECK(desk.meters(true).at("ok") == true);
+    REQUIRE(wait_until([&desk] { return desk.count("meters") == 1; }));
+    for (const nlohmann::json& on : {nlohmann::json(), nlohmann::json(0), nlohmann::json("off")}) {
+        CHECK(desk.meters(on).at("code") == "invalid_args");
+    }
+    fx.bridge.readings["stacks"]["console"]["levelDb"] = {-3.0, -4.0};
+    REQUIRE(wait_until([&desk] { return desk.count("meters") == 2; }));
+    sent_before_next(fx, phone);
+    CHECK(phone.count("meters") == 0);
 }

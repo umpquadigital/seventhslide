@@ -560,6 +560,9 @@ DecodedMessage decode_client_message(std::string_view text)
     if (const auto* events = json::find(doc, "events"); events != nullptr) {
         msg.events = *events;
     }
+    if (const auto* on = json::find(doc, "on"); on != nullptr && on->is_boolean()) {
+        msg.on = on->get<bool>();
+    }
     return {std::move(msg), {}};
 }
 
@@ -642,6 +645,12 @@ nlohmann::json error_frame(ErrorCode code, std::string_view why)
 nlohmann::json event_frame(Event event, const nlohmann::json& data)
 {
     return {{"type", "event"}, {"name", std::string(event_name(event))}, {"data", data}};
+}
+
+nlohmann::json meters_frame(nlohmann::json readings)
+{
+    readings["type"] = "meters";
+    return readings;
 }
 
 } // namespace seventhslide::remote::protocol
