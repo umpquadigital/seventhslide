@@ -53,7 +53,6 @@
 namespace fs = std::filesystem;
 
 using seventhslide::app::FreeformImportController;
-using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
 using seventhslide::test::add_file;
 using seventhslide::test::export_ok;

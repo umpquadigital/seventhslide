@@ -107,10 +107,8 @@ public:
     [[nodiscard]] QObject* find_component(
         const char* name, std::source_location at = std::source_location::current()) const
     {
-        QObject* found = component_under(window(), name);
-        INFO("component " << name << ", asked for at " << at.file_name() << ':' << at.line());
-        REQUIRE(found != nullptr);
-        return found;
+        INFO("component " << name);
+        return need(component_under(window(), name), at);
     }
 
     // The same under ``root``; null when there is none.

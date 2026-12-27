@@ -82,6 +82,7 @@ using seventhslide::test::row_of;
 using seventhslide::test::row_with;
 using seventhslide::test::rundown_row;
 using seventhslide::test::save_page;
+using seventhslide::test::shown_named;
 using seventhslide::test::type_text;
 using seventhslide::test::values_of;
 using seventhslide::test::visible_button_under;
@@ -1855,10 +1856,8 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
                              "Live"});
         QQuickItem* dialog = ui.open_settings("general");
         QStringList labelled;
-        for (QQuickItem* row : seventhslide::test::visible_qml_items_of(dialog, "GroupRow")) {
-            if (row->objectName() == QStringLiteral("libraryTabRow")) {
-                labelled.push_back(row->property("labelText").toString());
-            }
+        for (const QQuickItem* row : shown_named(dialog, QStringLiteral("libraryTabRow"))) {
+            labelled.push_back(row->property("labelText").toString());
         }
         CHECK(labelled == titles());
 
@@ -1897,14 +1896,11 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         auto* page = need(qobject_cast<QQuickItem*>(qml_object(dialog, "SettingsGeneralPanel")));
         page->setProperty("contentY", page->property("contentHeight").toReal() - page->height());
         laid_out(ui.window());
-        std::vector<QQuickItem*> handles;
+        const auto handles = shown_named(dialog, QStringLiteral("libraryTabHandle"));
         QSet<QString> glyphs;
-        for (QQuickItem* item : visible_items_of(dialog, "QQuickItem")) {
-            if (item->objectName() == QStringLiteral("libraryTabHandle")) {
-                handles.push_back(item);
-                glyphs.insert(item->property("iconSource").toString());
-                CHECK(item->property("text").toString().isEmpty());
-            }
+        for (const QQuickItem* handle : handles) {
+            glyphs.insert(handle->property("iconSource").toString());
+            CHECK(handle->property("text").toString().isEmpty());
         }
         REQUIRE(handles.size() == 8);
         CHECK(glyphs.size() == 8);
@@ -1925,14 +1921,9 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         CHECK(titles()
               == QStringList{"Live", "Bibles", "Freeform", "Videos", "Images", "Audio", "Browser"});
 
-        QQuickItem* switched = nullptr;
-        for (QQuickItem* item : visible_items_of(dialog, "QQuickItem")) {
-            if (item->objectName() == QStringLiteral("libraryTabToggle")) {
-                switched = item;  // the last row's: Browser
-            }
-        }
-        REQUIRE(switched != nullptr);
-        click(ui.window(), centre_of(switched));
+        const auto switches = shown_named(dialog, QStringLiteral("libraryTabToggle"));
+        REQUIRE_FALSE(switches.isEmpty());
+        click(ui.window(), centre_of(switches.last()));  // Browser's
         REQUIRE(wait_until([&] {
             return general->property("hiddenTabs").toStringList()
                    == QStringList{"songs", "browser"};

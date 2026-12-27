@@ -14,7 +14,6 @@
 using namespace seventhslide::test::rundown_adds;
 
 using namespace seventhslide::test::facade;
-using seventhslide::app::ServiceItemModel;
 using seventhslide::app::StackController;
 using seventhslide::session::Land;
 

@@ -81,6 +81,7 @@ using seventhslide::test::date_parts;
 using seventhslide::test::insert_song;
 using seventhslide::test::point_in;
 using seventhslide::test::list_view_of;
+using seventhslide::test::map_with;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::new_stack;
 using seventhslide::test::open_dialog;
@@ -88,6 +89,7 @@ using seventhslide::test::qml_object;
 using seventhslide::test::role_values;
 using seventhslide::test::row_of;
 using seventhslide::test::rundown_row;
+using seventhslide::test::shown_named;
 using seventhslide::test::type_over;
 using seventhslide::test::type_text;
 using seventhslide::test::url_of;
@@ -1912,11 +1914,7 @@ TEST_CASE("Settings > Stacks keeps the name being typed, for the stack it was ty
     const auto stacks = controller->stacks();
     const QString other = stacks.front().toMap().value(QStringLiteral("id")).toString();
     const auto name_of = [controller](const QString& id) {
-        for (const QVariant& v : controller->stacks()) {
-            if (v.toMap().value(QStringLiteral("id")).toString() == id)
-                return v.toMap().value(QStringLiteral("name")).toString();
-        }
-        return QString();
+        return map_with(controller->stacks(), "id", id).value(QStringLiteral("name")).toString();
     };
 
     OperatorUi ui(facade);
@@ -1990,9 +1988,9 @@ TEST_CASE("Settings > Stacks: a stack dragged through the pile, and the keys pic
     CHECK(picked() == expected.at(0));
 
     // From the label picked, Up picks the next one forward and Home the front.
-    for (QQuickItem* item : visible_items_of(dialog, "QQuickItem")) {
-        if (item->objectName() == QStringLiteral("stackLabel") && item->property("isPicked").toBool())
-            item->forceActiveFocus(Qt::TabFocusReason);
+    for (QQuickItem* label : shown_named(dialog, QStringLiteral("stackLabel"))) {
+        if (label->property("isPicked").toBool())
+            label->forceActiveFocus(Qt::TabFocusReason);
     }
     QTest::keyClick(ui.window(), Qt::Key_Up);
     CHECK(picked() == expected.at(1));

@@ -22,7 +22,6 @@
 #include <vector>
 
 using seventhslide::app::LineMapModel;
-using seventhslide::app::ServiceItemModel;
 using seventhslide::test::cell;
 using seventhslide::test::facade::demo_song;
 using seventhslide::test::facade::MainFacade;

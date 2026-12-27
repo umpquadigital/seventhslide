@@ -29,6 +29,7 @@
 #include "operator_ui.hpp"
 #include "output_host_test_helpers.hpp"
 #include "release_notes.hpp"
+#include "row_values.hpp"
 #include "signage_machines_controller.hpp"
 #include "sample_library.hpp"
 #include "scene_object_helpers.hpp"
@@ -801,15 +802,11 @@ void set_all(SessionFacade& facade, const Props& props)
 /// The first object of the slide being edited whose ``key`` is ``value``.
 QVariantMap object_where(SessionFacade& facade, const char* key, const char* value)
 {
-    for (const auto& object : facade.slideEdit()->objects()->canvasObjects()) {
-        const auto map = object.toMap();
-        if (map.value(QLatin1String(key)).toString() == QLatin1String(value)) {
-            return map;
-        }
-    }
     INFO(key << " " << value);
-    FAIL("no such object on the slide");
-    return {};
+    const auto object = seventhslide::test::map_with(facade.slideEdit()->objects()->canvasObjects(), key,
+                                                     QString::fromLatin1(value));
+    REQUIRE_FALSE(object.isEmpty());
+    return object;
 }
 
 /// The Main output's first theme of ``kind`` open in the slide editor.

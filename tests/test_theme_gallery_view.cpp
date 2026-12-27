@@ -24,6 +24,7 @@
 using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::need;
+using seventhslide::test::shown_named;
 using seventhslide::test::values_of;
 using seventhslide::test::visible_text_under;
 
@@ -387,9 +388,8 @@ TEST_CASE("Theme gallery view asks only for the pictures near the view", "[ui][g
 
     // Whether the card for ``id`` has asked for its picture.
     const auto asked = [&](const QString& id) {
-        for (QQuickItem* item : seventhslide::test::visible_items_of(window->contentItem(), "QQuickItem")) {
-            if (item->objectName() == QStringLiteral("themeThumb")
-                && item->parentItem()->parentItem()->property("themeId").toString() == id) {
+        for (QQuickItem* item : shown_named(window->contentItem(), QStringLiteral("themeThumb"))) {
+            if (item->parentItem()->parentItem()->property("themeId").toString() == id) {
                 return !item->property("source").toUrl().isEmpty();
             }
         }
@@ -426,17 +426,13 @@ TEST_CASE("Theme gallery view shows pictures in memory from its first frame", "[
     g.view->setProperty("themes", listed);
     // Looked at before the event loop runs, so before a frame could be drawn.
     const auto check_shown = [&](const QSize& size) {
-        int shown = 0;
-        for (QQuickItem* item :
-             seventhslide::test::visible_items_of(g.window->contentItem(), "QQuickItem")) {
-            if (item->objectName() == QStringLiteral("themeThumb")) {
-                CHECK(item->property("status").toInt() == 1);  // Image.Ready
-                CHECK(item->implicitWidth() / item->implicitHeight()
-                      == Catch::Approx(double(size.width()) / size.height()).margin(0.02));
-                ++shown;
-            }
+        const auto thumbs = shown_named(g.window->contentItem(), QStringLiteral("themeThumb"));
+        CHECK_FALSE(thumbs.isEmpty());
+        for (const QQuickItem* thumb : thumbs) {
+            CHECK(thumb->property("status").toInt() == 1);  // Image.Ready
+            CHECK(thumb->implicitWidth() / thumb->implicitHeight()
+                  == Catch::Approx(double(size.width()) / size.height()).margin(0.02));
         }
-        CHECK(shown > 0);
     };
     check_shown(QSize(1920, 1080));
 
