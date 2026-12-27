@@ -54,10 +54,7 @@ struct Report {
 
 ToolJobs::Finished into(Report& report)
 {
-    return [&report](const ToolJob& job) {
-        report.delivered = true;
-        report.job = job;
-    };
+    return [&report](const ToolJob& job) { report = {true, job}; };
 }
 
 bool wait_delivered(const Report& report, int ms = seventhslide::test::k_tool_wait_ms)
@@ -146,25 +143,12 @@ TEST_CASE("A program that is not there reports Failed, still from the event loop
     CHECK_FALSE(jobs.busy());
 }
 
-TEST_CASE("Cancelling a running job stops it and reports Cancelled", "[tools][jobs]")
-{
-    // Ignores a polite request; terminate ends it.
-    FakeJob fake("echo progress=0.1\nsleep 30\n");
-    fake.spec.progress = parse_progress;
-    fake.spec.stop_input = "q";
-    const qint64 id = fake.start();
-    REQUIRE(QTest::qWaitFor([&fake] { return fake.jobs.jobs()[0].progress > 0.0; }, seventhslide::test::k_tool_wait_ms));
-    fake.jobs.cancel(id);
-    REQUIRE(wait_delivered(fake.report, ToolJobs::k_grace_ms + seventhslide::test::k_tool_wait_ms));
-    CHECK(fake.report.job.state == ToolJobState::Cancelled);
-    CHECK_FALSE(fake.jobs.busy());
-}
-
 TEST_CASE("A job that will not stop when asked or terminated is killed", "[tools][jobs]")
 {
     // Never ends by itself, so only the kill can end the wait below.
     FakeJob fake("trap '' TERM\necho progress=0.1\nwhile :; do sleep 0.1; done\n");
     fake.spec.progress = parse_progress;
+    fake.spec.stop_input = "q\n";
     const qint64 id = fake.start();
     REQUIRE(QTest::qWaitFor([&fake] { return fake.jobs.jobs()[0].progress > 0.0; }, seventhslide::test::k_tool_wait_ms));
     fake.jobs.cancel(id);
@@ -174,8 +158,11 @@ TEST_CASE("A job that will not stop when asked or terminated is killed", "[tools
 
 TEST_CASE("A job that stops cleanly when asked still reports Cancelled", "[tools][jobs]")
 {
-    // Like ffmpeg: a 'q' on stdin, and it finishes up and exits 0.
-    FakeJob fake("echo progress=0.1\nread line\nexit 0\n");
+    // Like ffmpeg: a 'q' on stdin, and it finishes up and exits 0. Deaf to
+    // terminate, it lives to write down what it was told.
+    FakeJob fake("trap '' TERM\necho progress=0.1\nread line\necho \"$line\" > \"$1\"\nexit 0\n");
+    const auto told = fake.tmp.path / "told";
+    fake.spec.args = {told.string()};
     fake.spec.progress = parse_progress;
     fake.spec.stop_input = "q\n";
     const qint64 id = fake.start();
@@ -183,6 +170,7 @@ TEST_CASE("A job that stops cleanly when asked still reports Cancelled", "[tools
     fake.jobs.cancel(id);
     REQUIRE(wait_delivered(fake.report));
     CHECK(fake.report.job.state == ToolJobState::Cancelled);
+    CHECK(seventhslide::test::read_file(told) == "q\n");
 }
 
 TEST_CASE("Jobs of one tool run one at a time; another tool's runs beside them",
@@ -255,14 +243,11 @@ TEST_CASE("A job whose context is gone ends without its callback", "[tools][jobs
 
 TEST_CASE("Destroying the runner kills what is running and reports nothing", "[tools][jobs]")
 {
-    const seventhslide::test::TempDir tmp;
-    const auto tool = need_fake_tool(tmp.path, "fake", "sleep 30\n");
     Report report;
     {
-        ToolJobs jobs;
-        ToolJobSpec spec{.tool = "a", .program = tool};
-        jobs.start(spec, &jobs, into(report));
-        REQUIRE(QTest::qWaitFor([&jobs] { return jobs.running("a").has_value(); }, seventhslide::test::k_tool_wait_ms));
+        FakeJob fake("sleep 30\n");
+        fake.jobs.start(fake.spec, &fake.jobs, into(report));
+        REQUIRE(QTest::qWaitFor([&fake] { return fake.jobs.running("fake").has_value(); }, seventhslide::test::k_tool_wait_ms));
     }
     QTest::qWait(50);
     CHECK_FALSE(report.delivered);
