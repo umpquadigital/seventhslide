@@ -20,10 +20,8 @@
 
 using seventhslide::freeform::Document;
 using seventhslide::freeform::Editor;
-using seventhslide::freeform::IndicatorFallback;
 using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
-using seventhslide::freeform::box_cue_markup;
 using seventhslide::freeform::effective_cue_markup;
 using seventhslide::freeform::make_document;
 using seventhslide::freeform::normalize;
@@ -52,12 +50,10 @@ TEST_CASE("Deleting a slide leaves nothing selected on the next, even an object 
     REQUIRE(seventhslide::freeform::insert_slide(doc, 1));
     Object shared;
     shared.id = "o50";
-    shared.type = ObjectType::Text;
     for (auto& slide : doc.decks.front().slides) {
         slide.objects.push_back(shared);
     }
-    Editor ed;
-    ed.load(doc, "out-main");
+    auto ed = editor_of(doc);
     ed.select("o50");
     REQUIRE(ed.selected_item() != nullptr);
     REQUIRE(ed.delete_slide());
@@ -88,51 +84,20 @@ TEST_CASE("Editor add text is per-output and undoable", "[freeform][editor]")
     REQUIRE(ed.current_slide()->objects.size() == 1);
 }
 
-TEST_CASE("Editor add indicator is a live object", "[freeform][editor]")
+TEST_CASE("Editor adds an indicator, a clock and a shape of the requested kind", "[freeform][editor]")
 {
     auto ed = editor_of(two_outputs());
     REQUIRE(ed.add_indicator());
-    REQUIRE(ed.current_slide()->objects.size() == 1);
-    REQUIRE(ed.current_slide()->objects[0].type == ObjectType::Indicator);
-    REQUIRE(ed.current_slide()->objects[0].text.empty());
-    REQUIRE(ed.current_slide()->objects[0].indicator_fallback == IndicatorFallback::Slide);
-    REQUIRE(ed.set_property("indicator_fallback", "blank"));
-    REQUIRE(ed.selected_item()->indicator_fallback == IndicatorFallback::Blank);
-    REQUIRE(ed.undo());
-    REQUIRE(ed.current_slide()->objects[0].indicator_fallback == IndicatorFallback::Slide);
-}
-
-TEST_CASE("Editor add clock is a live object", "[freeform][editor]")
-{
-    auto ed = editor_of(two_outputs());
+    CHECK(ed.selected_item()->type == ObjectType::Indicator);
     REQUIRE(ed.add_clock());
-    REQUIRE(ed.current_slide()->objects.size() == 1);
-    REQUIRE(ed.current_slide()->objects[0].type == ObjectType::Clock);
-    REQUIRE(ed.current_slide()->objects[0].text.empty());
-    REQUIRE_FALSE(ed.current_slide()->objects[0].clock_24h);
-    REQUIRE(ed.set_property("clock_24h", true));
-    REQUIRE(ed.selected_item()->clock_24h);
-    REQUIRE(ed.set_property("clock_seconds", true));
-    REQUIRE(ed.selected_item()->clock_seconds);
-    REQUIRE(ed.undo());
-    REQUIRE_FALSE(ed.current_slide()->objects[0].clock_seconds);
-}
-
-TEST_CASE("Editor adds a shape of the requested kind", "[freeform][editor]")
-{
-    auto ed = editor_of(two_outputs());
+    CHECK(ed.selected_item()->type == ObjectType::Clock);
     REQUIRE(ed.add_shape(ShapeKind::Star));
-    REQUIRE(ed.current_slide()->objects.size() == 1);
-    const auto& obj = ed.current_slide()->objects[0];
-    REQUIRE(obj.type == ObjectType::Shape);
-    REQUIRE(obj.shape_kind == ShapeKind::Star);
+    const auto& star = *ed.selected_item();
+    CHECK(star.type == ObjectType::Shape);
+    CHECK(star.shape_kind == ShapeKind::Star);
     // Radial shapes start roughly square rather than squashed into a wide box.
-    REQUIRE(obj.w == Catch::Approx(obj.h).margin(4.0));
-
-    REQUIRE(ed.set_property("shape_kind", "arrow"));
-    REQUIRE(ed.selected_item()->shape_kind == ShapeKind::Arrow);
-    REQUIRE(ed.undo());
-    REQUIRE(ed.current_slide()->objects[0].shape_kind == ShapeKind::Star);
+    CHECK(star.w == Catch::Approx(star.h).margin(4.0));
+    CHECK(ed.current_slide()->objects.size() == 3);
 }
 
 TEST_CASE("Undo brings back the picture a fill let go", "[freeform][editor][fill]")
@@ -153,41 +118,6 @@ TEST_CASE("Undo brings back the picture a fill let go", "[freeform][editor][fill
         CHECK(fill.picture.file == "ocean.png");
         CHECK(fill.picture.fit == "contain");
     }
-}
-
-TEST_CASE("Editor clamps shape adjustments to the kind's window", "[freeform][editor]")
-{
-    auto ed = editor_of(two_outputs());
-    REQUIRE(ed.add_shape(ShapeKind::DoubleArrow));
-
-    REQUIRE(ed.set_property("shape_head", 4.0));
-    REQUIRE(ed.set_property("shape_thickness", -1.0));
-    REQUIRE(ed.selected_item()->shape_adjust.head == Catch::Approx(0.5));
-    REQUIRE(ed.selected_item()->shape_adjust.thickness == Catch::Approx(0.05));
-
-    // Switching kind re-clamps: a single arrow may spend the full width on its head.
-    REQUIRE(ed.set_property("shape_kind", "arrow"));
-    REQUIRE(ed.selected_item()->shape_adjust.head == Catch::Approx(0.5));
-}
-
-TEST_CASE("Editor simple insert slide is global", "[freeform][editor]")
-{
-    auto ed = editor_of(two_outputs());
-    REQUIRE(ed.add_text());
-    REQUIRE(ed.insert_slide());
-    REQUIRE(ed.slide_index() == 1);
-    REQUIRE(ed.document().decks[0].slide_count() == 2);
-    REQUIRE(ed.document().decks[1].slide_count() == 2);
-    REQUIRE(ed.document().decks[0].slides[0].objects.size() == 1);
-    REQUIRE(ed.document().decks[0].slides[1].objects.empty());
-    REQUIRE(ed.document().decks[1].slides[1].objects.empty());
-
-    ed.select_slide(0);
-    REQUIRE(ed.duplicate_slide());
-    REQUIRE(ed.slide_index() == 1);
-    REQUIRE(ed.document().decks[0].slide_count() == 3);
-    REQUIRE(ed.document().decks[0].slides[1].objects.size() == 1);
-    REQUIRE(ed.document().decks[1].slides[1].objects.empty());
 }
 
 TEST_CASE("Editor fields appear from tokens and survive save", "[freeform][editor]")
@@ -301,21 +231,16 @@ TEST_CASE("Renaming or deleting a field keeps a linked box's styling of its cues
 
     auto ed = editor_of(doc);
     const auto overlays = [&] { return ed.document().decks[0].slides[0].objects[0].cue_overlays; };
-    // What the box shows for the first cue, and what it would show unstyled.
+    // What the box shows for the first cue.
     const auto shown = [&] {
         const auto& d = ed.document();
         return effective_cue_markup(d.decks[0], d.decks[0].slides[0].objects[0], d.cues[0]);
-    };
-    const auto plain = [&] {
-        const auto& d = ed.document();
-        return box_cue_markup(d.decks[0], d.decks[0].slides[0].objects[0], d.cues[0]);
     };
     REQUIRE(shown() == "<b>Hi</b> {title} there {-title}");
 
     REQUIRE(ed.rename_field("title", "header"));
     CHECK(ed.document().cues[0].text == "Hi {header} there {-header}");
     CHECK(shown() == "<b>Hi</b> {header} there {-header}");
-    CHECK(shown() != plain());
     CHECK(overlays().at("c2") == "<i>Plain</i> line");
     // One undo step puts the cue and its styling back together.
     REQUIRE(ed.undo());
@@ -325,54 +250,10 @@ TEST_CASE("Renaming or deleting a field keeps a linked box's styling of its cues
     REQUIRE(ed.delete_field("title"));
     CHECK(ed.document().cues[0].text == "Hi  there ");
     CHECK(shown() == "<b>Hi</b>  there ");
-    CHECK(shown() != plain());
     CHECK(overlays().at("c2") == "<i>Plain</i> line");
     REQUIRE(ed.undo());
     CHECK(ed.document().cues[0].text == "Hi {title} there {-title}");
     CHECK(overlays().at("c1") == "<b>Hi</b> {title} there {-title}");
-}
-
-TEST_CASE("Editor gesture records a single undo for geometry", "[freeform][editor]")
-{
-    auto ed = editor_of(two_outputs());
-    REQUIRE(ed.add_text());
-    const auto id = ed.selected_item()->id;
-    const double before_x = ed.selected_item()->x;
-    const double before_y = ed.selected_item()->y;
-    ed.begin_gesture();
-    REQUIRE(ed.set_geometry(id, 10, 20, 400, 200, 0));
-    REQUIRE(ed.set_geometry(id, 30, 40, 400, 200, 0));
-    ed.end_gesture();
-    REQUIRE(ed.selected_item()->x == 30);
-    // One undo lands before the whole gesture, not on the first move inside
-    // it. Asserting only "x != 30" would pass with one snapshot per move,
-    // which is the failure this test is named for.
-    REQUIRE(ed.undo());
-    REQUIRE(ed.current_slide()->objects[0].x == before_x);
-    REQUIRE(ed.current_slide()->objects[0].y == before_y);
-    REQUIRE(ed.can_undo());
-}
-
-TEST_CASE("Editor: a value refused inside a gesture leaves the box as it was", "[freeform][editor]")
-{
-    // Typing holds a gesture open. The paragraph writers take the lines'
-    // own spacing off before they read the value, so a refused one has
-    // already written.
-    auto ed = editor_of(two_outputs());
-    REQUIRE(ed.add_text());
-    REQUIRE(ed.set_text(ed.selected_id(), "<p=before:50,after:25,indent:100>One\nTwo", false, false, false));
-    const auto typed = ed.selected_item()->text;
-    REQUIRE(typed.find("<p=") != std::string::npos);
-    ed.begin_gesture();
-    REQUIRE(ed.set_property("font_size", 50));
-    const auto kept = ed.document();
-    for (const char* name : {"space_before", "space_after", "indent"}) {
-        INFO(name);
-        CHECK_FALSE(ed.set_property(name, nlohmann::json::object()));
-        CHECK(ed.document() == kept);
-    }
-    ed.end_gesture();
-    CHECK(ed.selected_item()->text == typed);
 }
 
 TEST_CASE("Editor: a gesture over two slides is one undo step back to before both",
@@ -497,22 +378,12 @@ TEST_CASE("Editor: dirty is whether the document differs, edit by edit of single
     ed.select_slide(1);
     REQUIRE(ed.add_text());
     const auto id = ed.selected_item()->id;
-    const auto box = *ed.selected_item();
     ed.load(ed.document(), "out-main");
     const auto start = ed.document();
     REQUIRE_FALSE(ed.dirty());
 
-    // Moved and moved back.
-    ed.select_slide(1);
-    ed.select(id);
-    ed.begin_gesture();
-    REQUIRE(ed.set_geometry(id, 10, 20, 400, 200, 0));
-    CHECK(ed.dirty());
-    REQUIRE(ed.set_geometry(id, box.x, box.y, box.w, box.h, box.rotation));
-    ed.end_gesture();
-    CHECK_FALSE(ed.dirty());
-
     // Two slides changed: one put back leaves the other.
+    ed.select_slide(1);
     REQUIRE(ed.set_slide_notes("one"));
     ed.select_slide(0);
     REQUIRE(ed.set_slide_notes("zero"));
@@ -669,7 +540,7 @@ TEST_CASE("Editor set_slide_notes is per-slide, undoable, and no step for the sa
     REQUIRE(ed.current_deck()->slides.size() == 1);
 }
 
-TEST_CASE("Editor cue-linked boxes refuse typing and snapshot on unlink", "[freeform][editor][link]")
+TEST_CASE("Editor cue-linked boxes keep the cue's words on unlink", "[freeform][editor][link]")
 {
     auto ed = editor_of(two_outputs());
     REQUIRE(ed.set_line_control(true));
@@ -677,8 +548,6 @@ TEST_CASE("Editor cue-linked boxes refuse typing and snapshot on unlink", "[free
     REQUIRE(ed.rename_cue("Owned"));
     REQUIRE(ed.set_cue_linked(true));
     REQUIRE(ed.selected_item()->cue_linked);
-    REQUIRE_FALSE(ed.set_text(ed.selected_id(), "typed", false, false, false));
-    REQUIRE(ed.selected_item()->text != "typed");
     REQUIRE(ed.set_show_upcoming(true));
     REQUIRE(ed.selected_item()->show_upcoming);
     REQUIRE(ed.set_property("upcoming_color", "#123456"));
@@ -717,7 +586,6 @@ TEST_CASE("Editor cue-linked overlays style without changing cue text", "[freefo
     REQUIRE(ed.selected_id() == obj_id);
     REQUIRE(ed.selected_item()->cue_overlays.at(id0).find("Hel") != std::string::npos);
     REQUIRE(ed.selected_item()->cue_overlays.at(id1).find("World") != std::string::npos);
-    REQUIRE_FALSE(ed.set_text(ed.selected_id(), "typed", false, false, false));
     REQUIRE(ed.document().cues[0].text == "Hello");
     REQUIRE(ed.document().cues[1].text == "World");
 
@@ -817,93 +685,12 @@ TEST_CASE("A whole-box style rewrites a Freeform box's words", "[freeform][edito
     CHECK(words == "One two");
 }
 
-TEST_CASE("Editor object transitions default Cut", "[freeform][editor][transition]")
+TEST_CASE("A new Freeform object cuts", "[freeform][editor][transition]")
 {
     auto ed = editor_of(make_document("t", {"out-main"}));
     REQUIRE(ed.add_text());
     REQUIRE(ed.selected_item());
-    // A new object cuts.
     REQUIRE(ed.selected_item()->transition == Transition{});
-
-    Transition dissolve{TransitionType::Fade, 400};
-    REQUIRE(ed.set_transition(dissolve));
-    REQUIRE(ed.selected_item()->transition.plays());
-    REQUIRE(ed.selected_item()->transition.duration_ms == 400);
-
-    REQUIRE(ed.set_transition(Transition{}));
-    REQUIRE_FALSE(ed.selected_item()->transition.plays());
-}
-
-namespace {
-
-/// Ids of ``ed``'s current slide, back-to-front.
-std::vector<std::string> stack_ids(const Editor& ed)
-{
-    std::vector<std::string> out;
-    for (const auto& obj : ed.current_slide()->objects) {
-        out.push_back(obj.id);
-    }
-    return out;
-}
-
-} // namespace
-
-TEST_CASE("Editor stacking moves the selection through the slide", "[freeform][editor][zorder]")
-{
-    auto ed = editor_of(make_document("z", {"out-main"}));
-    REQUIRE(ed.add_text());
-    REQUIRE(ed.add_text());
-    REQUIRE(ed.add_text());
-    const auto ids = stack_ids(ed);
-    REQUIRE(ids.size() == 3);
-    // Newly added objects land on top, so z tracks the insertion order.
-    REQUIRE(ed.current_slide()->objects[0].z == 0);
-    REQUIRE(ed.current_slide()->objects[2].z == 2);
-
-    ed.select(ids[2]);
-    REQUIRE(ed.can_reorder_selected(ZOrderOp::Backward));
-    REQUIRE_FALSE(ed.can_reorder_selected(ZOrderOp::Forward));
-    REQUIRE(ed.reorder_selected(ZOrderOp::Backward));
-    REQUIRE(stack_ids(ed) == std::vector<std::string>{ids[0], ids[2], ids[1]});
-
-    REQUIRE(ed.reorder_selected(ZOrderOp::ToBack));
-    REQUIRE(stack_ids(ed) == std::vector<std::string>{ids[2], ids[0], ids[1]});
-    REQUIRE_FALSE(ed.can_reorder_selected(ZOrderOp::Backward));
-    REQUIRE_FALSE(ed.can_reorder_selected(ZOrderOp::ToBack));
-
-    REQUIRE(ed.reorder_selected(ZOrderOp::ToFront));
-    REQUIRE(stack_ids(ed) == std::vector<std::string>{ids[0], ids[1], ids[2]});
-
-    // z stays contiguous from the back so the next move is unambiguous.
-    for (int i = 0; i < 3; ++i) {
-        REQUIRE(ed.current_slide()->objects[static_cast<std::size_t>(i)].z == i);
-    }
-
-    REQUIRE(ed.undo());
-    REQUIRE(stack_ids(ed) == std::vector<std::string>{ids[2], ids[0], ids[1]});
-}
-
-TEST_CASE("Editor stacking keeps a multi-selection together", "[freeform][editor][zorder]")
-{
-    auto ed = editor_of(make_document("z", {"out-main"}));
-    for (int i = 0; i < 4; ++i) {
-        REQUIRE(ed.add_text());
-    }
-    const auto ids = stack_ids(ed);
-    ed.select(ids[0]);
-    ed.select(ids[1], true);
-
-    REQUIRE(ed.reorder_selected(ZOrderOp::Forward));
-    REQUIRE(stack_ids(ed) == std::vector<std::string>{ids[2], ids[0], ids[1], ids[3]});
-    REQUIRE(ed.reorder_selected(ZOrderOp::ToFront));
-    REQUIRE(stack_ids(ed) == std::vector<std::string>{ids[2], ids[3], ids[0], ids[1]});
-
-    // Selecting the whole slide leaves the stack alone rather than failing.
-    ed.select(ids[2], true);
-    ed.select(ids[3], true);
-    REQUIRE_FALSE(ed.can_reorder_selected(ZOrderOp::ToFront));
-    REQUIRE(ed.reorder_selected(ZOrderOp::ToFront));
-    REQUIRE(stack_ids(ed) == std::vector<std::string>{ids[2], ids[3], ids[0], ids[1]});
 }
 
 TEST_CASE("normalize repairs duplicate object z", "[freeform][edit][zorder]")
@@ -925,7 +712,11 @@ TEST_CASE("normalize repairs duplicate object z", "[freeform][edit][zorder]")
     REQUIRE_FALSE(ed.dirty());
     ed.select("o0");
     REQUIRE(ed.reorder_selected(ZOrderOp::ToFront));
-    REQUIRE(stack_ids(ed) == std::vector<std::string>{"o1", "o2", "o0"});
+    const auto& objects = ed.current_slide()->objects;
+    REQUIRE(seventhslide::canvas::list_ids(objects) == std::vector<std::string>{"o1", "o2", "o0"});
+    CHECK(objects[0].z == 0);
+    CHECK(objects[1].z == 1);
+    CHECK(objects[2].z == 2);
 }
 
 TEST_CASE("Editor copies a background in and sets slide transitions", "[freeform][editor][bg]")

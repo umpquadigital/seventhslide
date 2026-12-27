@@ -745,9 +745,7 @@ namespace {
 Document doc_with_text(std::string text)
 {
     auto doc = make_document("x", {"out-main", "LT"});
-    doc.decks[0].slides[0].objects.push_back({});
-    doc.decks[0].slides[0].objects.back().type = ObjectType::Text;
-    doc.decks[0].slides[0].objects.back().text = std::move(text);
+    doc.decks[0].slides[0].objects.emplace_back().text = std::move(text);
     return doc;
 }
 

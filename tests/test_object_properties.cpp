@@ -273,6 +273,13 @@ TEST_CASE("object properties bring numbers into range", "[freeform][properties]"
     o.shape_kind = ShapeKind::DoubleArrow;
     REQUIRE(set_object_property(o, "shape_head", 4.0));
     CHECK(o.shape_adjust.head == Approx(0.5));
+    REQUIRE(set_object_property(o, "shape_thickness", -1.0));
+    CHECK(o.shape_adjust.thickness == Approx(0.05));
+    // Another kind brings them into its own window.
+    REQUIRE(set_object_property(o, "shape_kind", "arrow"));
+    REQUIRE(set_object_property(o, "shape_head", 0.9));
+    REQUIRE(set_object_property(o, "shape_kind", "double_arrow"));
+    CHECK(o.shape_adjust.head == Approx(0.5));
 }
 
 TEST_CASE("rotation wraps into one turn", "[freeform][properties]")

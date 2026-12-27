@@ -73,7 +73,8 @@ namespace {
 
 TEST_CASE("The stock copyright notice shows the song's credits", "[scene][copyright]")
 {
-    Song song{.authors = {"Alice", "Bob"}, .copyright = "© 2020", .show_copyright = true};
+    Song song{.authors = {"Alice", "Bob"}, .copyright = "© 2020", .ccli_song_number = "7201044",
+              .show_copyright = true};
     REQUIRE(copyright_text(song, "12345") == "Alice, Bob\n© 2020\nCCLI License #12345");
 
     // The song's own toggle hides the notice.
@@ -85,7 +86,6 @@ TEST_CASE("A copyright notice fills its tokens and drops empty lines", "[scene][
 {
     const Song song{.authors = {"Alice"}, .copyright = "© 2020", .ccli_song_number = "7201044",
                     .show_copyright = true};
-    REQUIRE(copyright_text(song, "12345") == "Alice\n© 2020\nCCLI License #12345");
     REQUIRE(copyright_text(song, "12345", "{-authors} — {-copyright}") == "Alice — © 2020");
     REQUIRE(copyright_text(song, "12345", "CCLI {ccli-number}") == "CCLI 7201044");
 

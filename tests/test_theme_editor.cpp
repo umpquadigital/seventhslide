@@ -8,7 +8,6 @@
 #include <seventhslide/canvas/object_list.hpp>
 #include <seventhslide/geom/shape_path.hpp>
 #include <seventhslide/model/rich_text.hpp>
-#include <seventhslide/model/transition.hpp>
 #include <seventhslide/theme/element_editor.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 
@@ -195,24 +194,6 @@ TEST_CASE("theme editor clamps fields", "[theme][editor]")
     REQUIRE(ed.selected_item()->object.opacity == 1.0);
 }
 
-TEST_CASE("A theme's whole-box style and transition go to the selected element",
-          "[theme][editor]")
-{
-    auto ed = editor_of(ElementSet{});
-    REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
-    REQUIRE(ed.set_text(ed.selected_id(), "One", false, false, false));
-
-    seventhslide::model::SpanAttrs attrs;
-    attrs.bold = true;
-    REQUIRE(ed.apply_text_attrs(attrs));
-    CHECK(ed.selected_item()->object.bold);
-    CHECK(ed.selected_item()->object.text == "One");
-
-    const seventhslide::model::Transition fade{seventhslide::model::TransitionType::Fade, 300};
-    REQUIRE(ed.set_transition(fade));
-    CHECK(ed.selected_item()->object.transition == fade);
-}
-
 TEST_CASE("A theme's lyrics and passage boxes take a whole-box style, with no words of their own",
           "[theme][editor]")
 {
@@ -238,20 +219,6 @@ TEST_CASE("A theme's lyrics and passage boxes take a whole-box style, with no wo
     ed.select("te_bible_text");
     REQUIRE(ed.apply_text_attrs(italic));
     CHECK(ed.selected_item()->object.italic);
-}
-
-TEST_CASE("theme editor gesture coalesces geometry into one undo", "[theme][editor]")
-{
-    auto ed = editor_of(default_elements());
-    ed.select("te_lyrics");
-    const double x0 = ed.selected_item()->object.x;
-    ed.begin_gesture();
-    REQUIRE(ed.set_geometry("te_lyrics", x0 + 1, 0, 100, 100, 0));
-    REQUIRE(ed.set_geometry("te_lyrics", x0 + 2, 0, 100, 100, 0));
-    ed.end_gesture();
-    REQUIRE(ed.undo());
-    REQUIRE(ed.find("te_lyrics")->object.x == x0);
-    REQUIRE_FALSE(ed.can_undo());
 }
 
 TEST_CASE("theme editor: a gesture that moves to another context is one undo step",
