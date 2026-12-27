@@ -9,7 +9,6 @@
 #include <QByteArray>
 #include <QHash>
 #include <QList>
-#include <QString>
 
 #include <cstddef>
 #include <cstdint>

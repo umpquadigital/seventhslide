@@ -9,7 +9,6 @@
 #include <QAbstractListModel>
 #include <QByteArray>
 #include <QHash>
-#include <QString>
 #include <QStringList>
 
 #include <string>

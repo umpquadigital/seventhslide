@@ -31,7 +31,6 @@
 #include <QString>
 #include <QStringList>
 #include <QTimer>
-#include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
 
