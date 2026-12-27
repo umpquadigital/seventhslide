@@ -24,12 +24,15 @@ using seventhslide::test::DiskFacade;
 using seventhslide::test::InOwnFolder;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::ui::BuiltFacade;
+using seventhslide::test::browser_of;
+using seventhslide::test::list_view_of;
 using seventhslide::test::need;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::dock_panel;
 using seventhslide::test::drag;
+using seventhslide::test::row_of;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::wheel;
@@ -279,6 +282,38 @@ TEST_CASE("A drag from the Library opens a collapsed Service panel", "[ui][dock]
     drag(ui.window(), centre_of(song),
          title_of(ui, QStringLiteral("service"), QStringLiteral("Service")));
     CHECK(layout->collapsed().isEmpty());
+}
+
+TEST_CASE("Media dragged onto a collapsed Service panel opens it, and is dropped in its list", "[ui][dock]")
+{
+    InOwnFolder<BuiltFacade> facade;
+    facade.media()->setMediaViewMode(QStringLiteral("list"));
+    OperatorUi ui(facade);
+    QObject* browser = browser_of(ui.open_library_tab(4), "isImage");
+    QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
+    auto* items = facade.library_show().rundown()->items();
+    auto* service = ui.find_component("ServicePanel");
+    QQuickItem* rows = list_view_of(service, items);
+    const int before = items->rowCount();
+    DockLayout* layout = ui.dock_layout();
+    layout->setCollapsed(QStringLiteral("service"), true);
+    QQuickWindow* w = ui.window();
+    seventhslide::test::laid_out(w);
+
+    // Moved within the Library, it leaves the panel as it is.
+    QTest::mousePress(w, Qt::LeftButton, {}, centre_of(row_of(list, 1)));
+    QTest::mouseMove(w, centre_of(row_of(list, 3)));
+    REQUIRE(browser->property("dragging").toBool());
+    CHECK(layout->collapsed() == QStringList{"service"});
+
+    QTest::mouseMove(w, title_of(ui, QStringLiteral("service"), QStringLiteral("Service")));
+    REQUIRE(layout->collapsed().isEmpty());
+    CHECK_FALSE(service->property("libAddDragActive").toBool());
+    seventhslide::test::laid_out(w);
+    const QPoint to = centre_of(row_of(rows, 1));
+    QTest::mouseMove(w, to);
+    QTest::mouseRelease(w, Qt::LeftButton, {}, to);
+    CHECK(items->rowCount() == before + 1);
 }
 
 TEST_CASE_METHOD(DockUi, "In Edit Mode, and only there, a panel moves by its title bar", "[ui][dock]")

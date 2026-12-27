@@ -227,6 +227,7 @@ Window {
                 }
 
                 DockPanel {
+                    id: serviceDock
                     area: dock
                     dockId: "service"
                     title: qsTr("Service")
@@ -237,6 +238,7 @@ Window {
                         session: root.session
                         show: root.show
                         controllerColumn: controller
+                        dock: serviceDock
                         onInteracted: root.blurFields()
                         onFailed: message => operationErrorDialog.tell(message)
                         onDropIncoming: dockLayout.setCollapsed("service", false)

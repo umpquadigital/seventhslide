@@ -19,6 +19,7 @@ Rectangle {
     required property ShowConsole show
     /// Whose stack tabs a dragged row can be dropped on.
     required property ControllerColumn controllerColumn
+    required property DockPanel dock
 
     /// The rundown has the keys (ServiceItemList's Return and F2).
     readonly property bool hasListKeys: itemList.activeFocus
@@ -245,6 +246,14 @@ Rectangle {
         itemList.forceLayout()
         const cy = mapItem.mapToItem(itemList.contentItem, mx, my).y
         return Reorder.slotInView(itemList, cy)
+    }
+
+    /// Open the panel if a service is open and ``mx``, ``my`` of ``mapItem`` is
+    /// over its collapsed title bar.
+    function openUnder(mapItem, mx, my) {
+        if (root.serviceOpen && root.dock.collapsed
+                && root.dock.contains(mapItem.mapToItem(root.dock, mx, my)))
+            root.dropIncoming()
     }
 
     /// The stack whose tab is under ``mx``, ``my`` of ``mapItem``; "" for none.
