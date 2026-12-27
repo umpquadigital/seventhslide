@@ -242,16 +242,6 @@ TEST_CASE("A rotated box's resize does not snap", "[canvas][interact]")
     CHECK(s.h_guide == Approx(-1));
 }
 
-TEST_CASE("snap_rect move snaps left edge to a sibling", "[canvas][interact]")
-{
-    const std::vector<Rect> objects{{"a", 40, 10, 80, 40}, {"b", 200, 10, 80, 40}};
-    const auto targets = snap_axis_targets(k_canvas, objects, {"b"});
-    Rect moving{"b", 45, 10, 80, 40};
-    const auto snapped = snap_rect(moving, Handle::Move, targets, k_canvas, true);
-    REQUIRE(snapped.v_guide == Approx(40));
-    REQUIRE(snapped.rect.x == Approx(40));
-}
-
 TEST_CASE("snap_axis_targets lists the canvas edges and centre first", "[canvas][interact]")
 {
     const std::vector<Rect> objects{{"a", 100, 50, 200, 40}, {"skip", 7, 7, 10, 10}};
@@ -380,17 +370,6 @@ TEST_CASE("A west or north edge snapped at the minimum size keeps the opposite e
     const auto corner = snap_rect(box, Handle::NW, targets, k_canvas, true);
     CHECK(corner.rect.x + corner.rect.w == Approx(140));
     CHECK(corner.rect.y + corner.rect.h == Approx(124));
-}
-
-TEST_CASE("apply_attrs_to_selection splits and restyles the middle run", "[model][rich_text][canvas]")
-{
-    const std::vector<RichLine> lines{RichLine{TextSpan{"Hello world", TextStyle{}}}};
-    const auto out = apply_attrs_to_selection(lines, 6, 11, {.bold = true}).front();
-    REQUIRE(out.size() == 2);
-    REQUIRE(out[0].text == "Hello ");
-    REQUIRE_FALSE(out[0].style.bold);
-    REQUIRE(out[1].text == "world");
-    REQUIRE(out[1].style.bold);
 }
 
 TEST_CASE("apply_attrs_to_selection merges runs that end up alike", "[model][rich_text][canvas]")

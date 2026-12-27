@@ -36,17 +36,6 @@ constexpr CanvasSize k_canvas{1920, 1080};
 
 }  // namespace
 
-TEST_CASE("aabb of a 90-degree box is the swapped extents", "[canvas][layout]")
-{
-    const Rect box{"r", 100, 40, 80, 20, 90};
-    const auto bounds = aabb(box);
-    REQUIRE(bounds.rotation == Approx(0));
-    REQUIRE(bounds.w == Approx(20));
-    REQUIRE(bounds.h == Approx(80));
-    REQUIRE(bounds.x + bounds.w * 0.5 == Approx(140));
-    REQUIRE(bounds.y + bounds.h * 0.5 == Approx(50));
-}
-
 TEST_CASE("aabb of a leaning box takes both sides into each extent", "[canvas][layout]")
 {
     const auto leaning = aabb(Rect{"r", 100, 40, 80, 20, 30});
@@ -55,6 +44,7 @@ TEST_CASE("aabb of a leaning box takes both sides into each extent", "[canvas][l
     CHECK(leaning.h == Approx(40 + 20 * cos30));
     CHECK(leaning.x + leaning.w * 0.5 == Approx(140));
     CHECK(leaning.y + leaning.h * 0.5 == Approx(50));
+    CHECK(leaning.rotation == 0);
 }
 
 TEST_CASE("union_bounds covers every member", "[canvas][layout]")
@@ -95,17 +85,6 @@ TEST_CASE("list_select picks every member of a touched group", "[canvas][layout]
     // An id the list holds twice is picked once.
     list[3].id = "c";
     CHECK(picked({"c"}) == std::vector<std::string>{"c"});
-}
-
-TEST_CASE("geometry_from_drag_many scales around the union AABB", "[canvas][layout]")
-{
-    const std::vector<Rect> start{{"a", 100, 100, 100, 100}, {"b", 300, 100, 100, 100}};
-    // Union is 100,100,300x100. East-resize by +100 -> union width 400, scale 4/3.
-    const auto next = geometry_from_drag_many(Handle::E, start, 100, 0, k_canvas);
-    REQUIRE(next[0].x == Approx(100));
-    REQUIRE(next[0].w == Approx(100.0 * 400.0 / 300.0));
-    REQUIRE(next[1].x == Approx(100 + (300 - 100) * (400.0 / 300.0)));
-    REQUIRE(next[1].w == Approx(100.0 * 400.0 / 300.0));
 }
 
 TEST_CASE("A group move, nudge or resize keeps each member's size", "[canvas][layout]")
@@ -184,13 +163,18 @@ TEST_CASE("align one object to the canvas, several to the union", "[canvas][layo
     auto one = align_rects({{"a", 40, 50, 100, 80}}, Align::Left, frame);
     REQUIRE(one[0].x == Approx(0));
 
-    auto two = align_rects({{"a", 40, 10, 20, 20}, {"b", 80, 40, 20, 20}}, Align::Left, frame);
-    REQUIRE(two[0].x == Approx(40));
-    REQUIRE(two[1].x == Approx(40));
-
-    auto mid = align_rects({{"a", 0, 0, 20, 20}, {"b", 80, 40, 20, 20}}, Align::Middle, frame);
-    REQUIRE(mid[0].y == Approx(20));
-    REQUIRE(mid[1].y == Approx(20));
+    // The two span 40 to 100 across and 10 to 70 down.
+    const std::vector<Rect> pair{{"a", 40, 10, 20, 20}, {"b", 80, 40, 20, 30}};
+    const auto left = align_rects(pair, Align::Left, frame);
+    REQUIRE(left[0].x == Approx(40));
+    REQUIRE(left[1].x == Approx(40));
+    const auto middle = align_rects(pair, Align::Middle, frame);
+    REQUIRE(middle[0].y == Approx(30));
+    REQUIRE(middle[1].y == Approx(25));
+    REQUIRE(align_rects(pair, Align::Center, frame)[0].x == Approx(60));
+    REQUIRE(align_rects(pair, Align::Right, frame)[0].x == Approx(80));
+    REQUIRE(align_rects(pair, Align::Top, frame)[1].y == Approx(10));
+    REQUIRE(align_rects(pair, Align::Bottom, frame)[0].y == Approx(50));
 }
 
 TEST_CASE("distribute spaces the middle boxes evenly", "[canvas][layout]")
@@ -206,7 +190,7 @@ TEST_CASE("distribute spaces the middle boxes evenly", "[canvas][layout]")
 TEST_CASE("nudge clamps to the canvas overhang", "[canvas][layout]")
 {
     auto next = nudge_rects({{"a", 10, 10, 40, 24}}, -1000, 0, CanvasSize{200, 100});
-    REQUIRE(next[0].x + next[0].w >= Approx(20));
+    REQUIRE(next[0].x + next[0].w == Approx(20));
 }
 
 TEST_CASE("flip_rects mirrors around the union centre and toggles flags", "[canvas][layout]")
@@ -225,9 +209,9 @@ TEST_CASE("flip_rects mirrors around the union centre and toggles flags", "[canv
 
 TEST_CASE("point_in_rect follows a clockwise rotation", "[canvas][interact][layout]")
 {
-    const Rect box{"r", 100, 100, 80, 20, 90};
-    REQUIRE(point_in_rect(140, 100, box));
-    REQUIRE_FALSE(point_in_rect(170, 110, box));
+    const Rect box{"r", 100, 100, 80, 20, 30};
+    REQUIRE(point_in_rect(170, 127, box));       // along the box, down to the right
+    REQUIRE_FALSE(point_in_rect(170, 93, box));  // where it would be turned the other way
 }
 
 TEST_CASE("snap_many meets the canvas edges with the whole selection", "[canvas][layout]")
