@@ -106,19 +106,14 @@ std::string said(const ShowEvent& event)
     return out;
 }
 
-std::vector<std::string> said(const std::vector<ShowEvent>& events)
-{
-    std::vector<std::string> out;
-    for (const auto& event : events) {
-        out.push_back(said(event));
-    }
-    return out;
-}
-
 /// What events_between says of ``before`` and ``after``.
 std::vector<std::string> between(const ShowKeys& before, const ShowKeys& after)
 {
-    return said(events_between(before, after));
+    std::vector<std::string> out;
+    for (const auto& event : events_between(before, after)) {
+        out.push_back(said(event));
+    }
+    return out;
 }
 
 using Said = std::vector<std::string>;

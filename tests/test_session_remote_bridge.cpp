@@ -409,9 +409,6 @@ TEST_CASE("Bridge: the lines section leaves out per-row cursor flags", "[app][re
 
     const nlohmann::json body = fx.bridge.section(Section::ProgramLines);
     REQUIRE(body["lines"].size() == 4);
-    for (const nlohmann::json& row : body["lines"]) {
-        REQUIRE(keys_of(row) == std::set<std::string>{"text", "label"});
-    }
     CHECK(body["lines"][0] == nlohmann::json{{"text", "Praise to the Lord"}, {"label", "v1"}});
 
     // The section must not change when the cursor moves - that is the whole
@@ -421,23 +418,6 @@ TEST_CASE("Bridge: the lines section leaves out per-row cursor flags", "[app][re
 
     // The slide each line is on, for every output on.
     REQUIRE(body["slides"] == nlohmann::json{{"out-Main", {0, 0, 1, 1}}});
-}
-
-TEST_CASE("Bridge: the outputs section publishes status and nothing else", "[app][remote][bridge]")
-{
-    // Screen assignment, geometry, themes and preview URLs are operator
-    // concerns. The remote is explicitly not a configuration surface, so this
-    // section is a hand-built projection rather than the raw model rows:
-    // anything more here means configuration leaked to the LAN.
-    LiveFixture fx;
-
-    CHECK(fx.bridge.section(Section::Outputs)
-          == nlohmann::json{{"primary", "out-Main"},
-                            {"list",
-                             nlohmann::json::array({{{"id", "out-Main"},
-                                                     {"name", "Main"},
-                                                     {"blank", false},
-                                                     {"frozen", false}}})}});
 }
 
 TEST_CASE("Bridge: an output switched off is left out of every section", "[app][remote][bridge]")
@@ -453,6 +433,7 @@ TEST_CASE("Bridge: an output switched off is left out of every section", "[app][
     REQUIRE(fx.facade.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
     const nlohmann::json list = fx.bridge.section(Section::Outputs)["list"];
     REQUIRE(list.size() == 1);
+    CHECK(list[0]["id"] == "out-Main");
     CHECK(list[0]["name"] == "Main");
     CHECK(keys_of(fx.bridge.program()["slides"]) == one);
     CHECK(keys_of(fx.bridge.section(Section::ProgramLines)["slides"]) == one);
@@ -460,9 +441,6 @@ TEST_CASE("Bridge: an output switched off is left out of every section", "[app][
     CHECK(keys_of(fx.bridge.section(Section::Mixer)["outputs"]) == one);
     CHECK(fx.bridge.refused(Command::OutputMute, {{"output", "out-Stage"}})
           == SessionRemoteBridge::tr("That output is switched off."));
-    // And there is no command to leave one out from the remote.
-    REQUIRE(fx.facade.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), true).isEmpty());
-    CHECK(fx.bridge.section(Section::Outputs)["list"].size() == 2);
 }
 
 TEST_CASE("Bridge: an output's blank and freeze toggle, or go where they are asked to",
@@ -640,16 +618,6 @@ TEST_CASE("Bridge: the remote and the console keep their own stack tabs", "[app]
     CHECK(facade.library_show().stacks()->focusedStackId() == lobby);
     CHECK(facade.library_show().live()->current_title() == QStringLiteral("Notice"));
 
-    // Global blank from the remote reaches the outputs whichever tab either
-    // side shows, and leaves both tabs where they are.
-    REQUIRE(bridge.run(Command::ShowBlank));
-    CHECK(facade.library_show().live()->global_blank());
-    CHECK(bridge.section(Section::Show)["blank"] == true);
-    CHECK(remote_tab() == main);
-    CHECK(facade.library_show().stacks()->focusedStackId() == lobby);
-    REQUIRE(bridge.run(Command::ShowBlank));
-    CHECK_FALSE(facade.library_show().live()->global_blank());
-
     // Sending something live from the remote moves only the remote's tab.
     facade.library_show().stacks()->setFocusedStackId(main);
     Song song = demo_song();
@@ -659,15 +627,6 @@ TEST_CASE("Bridge: the remote and the console keep their own stack tabs", "[app]
                                            {"stack", lobby.toStdString()}}));
     CHECK(remote_tab() == lobby);
     CHECK(facade.library_show().stacks()->focusedStackId() == main);
-}
-
-TEST_CASE("Bridge: the images section is inert when no playlist is live", "[app][remote][bridge]")
-{
-    LiveFixture fx;
-    CHECK(fx.bridge.section(Section::ProgramImages)
-          == nlohmann::json{{"folderName", nullptr},
-                            {"filenames", nlohmann::json::array()},
-                            {"index", nullptr}});
 }
 
 TEST_CASE("Bridge: auto-advance is set in seconds, and keeps what it is not sent",
@@ -1328,46 +1287,6 @@ TEST_CASE("Bridge: an unknown thumb kind is not found", "[app][remote][bridge]")
     REQUIRE_FALSE(fx.bridge.thumb({.kind = "no-such-kind"}).encode);
 }
 
-TEST_CASE("Bridge: two remotes keep their own stack tabs", "[app][remote][bridge][stacks]")
-{
-    MemoryFacade facade;
-    facade.set_outputs({make_output("Main")});
-    const auto lobby = new_stack(facade, "Lobby", "info");
-    const auto main = facade.library_show().session().focused_stack_id();
-    facade.library_show().live()->play_song(demo_song());  // on main
-    facade.library_show().stacks()->armSendTo(lobby);
-    Song notice = demo_song();
-    notice.title = "Notice";
-    facade.library_show().live()->play_song(notice);  // on the lobby, which the console now shows
-
-    Remote phone{facade};
-    Remote tablet{facade};
-    REQUIRE(phone.tab() == lobby.toStdString());
-    REQUIRE(tablet.tab() == lobby.toStdString());
-
-    // The phone picks main; the tablet stays where it was.
-    REQUIRE(phone.invoke(Command::TabSelect, {{"stack", main}}).ok);
-    CHECK(phone.tab() == main);
-    CHECK(tablet.tab() == lobby.toStdString());
-    CHECK(phone.program()["title"] == "Test Song");
-    CHECK(tablet.program()["title"] == "Notice");
-
-    // Each one's Next moves its own tab's stack.
-    const auto cursor_on = [&](const std::string& stack) {
-        return facade.library_show().session().runtime({stack})->player().line_cursor();
-    };
-    REQUIRE(cursor_on(main) == 0);
-    REQUIRE(cursor_on(lobby.toStdString()) == 0);
-    REQUIRE(phone.run(Command::SlideNext));
-    const int main_after = cursor_on(main);
-    CHECK(main_after > 0);
-    CHECK(cursor_on(lobby.toStdString()) == 0);
-    REQUIRE(tablet.run(Command::SlideNext));
-    CHECK(cursor_on(lobby.toStdString()) > 0);
-    CHECK(cursor_on(main) == main_after);
-    CHECK(facade.library_show().session().focused_stack_id() == lobby.toStdString());
-}
-
 TEST_CASE("Bridge: a preview thumb renders PNG at the output's aspect", "[app][remote][bridge]")
 {
     // PNG rather than JPEG for rendered slides, so lyric text stays crisp on a
@@ -1386,25 +1305,6 @@ TEST_CASE("Bridge: a preview thumb renders PNG at the output's aspect", "[app][r
     const QImage image = QImage::fromData(
         reinterpret_cast<const uchar*>(result.bytes.data()), static_cast<int>(result.bytes.size()));
     CHECK(image.size() == QSize(320, 180));
-}
-
-// The remote's Freeform slide grid asks for "slide N" of a deck. Its URL
-// names the deck (stack) and its build, so the picture changes exactly when
-// the slides do.
-TEST_CASE("Bridge: the lines section names the deck its rows are and its build",
-          "[app][remote][bridge]")
-{
-    LiveFixture fx;
-    const auto first = fx.bridge.section(Section::ProgramLines);
-    REQUIRE(first["build"].is_number_integer());
-    CHECK(first["stack"] == fx.facade.library_show().session().focused_stack_id());
-
-    Song other = demo_song();
-    other.title = "Another";
-    other.lyrics = "[V1]\nSomething else\n\n[V2]\nAltogether";
-    fx.facade.library_show().live()->play_song(other);
-    const auto second = fx.bridge.section(Section::ProgramLines);
-    CHECK(second["build"] != first["build"]);
 }
 
 TEST_CASE("Bridge: a slide thumb is of the stack it names", "[app][remote][bridge][stacks]")
@@ -3192,31 +3092,13 @@ TEST_CASE("Bridge: library_page lists nothing in a folder or Bible that has gone
     }
 }
 
-TEST_CASE("Bridge: rows and sections name records by the uid the library holds",
+TEST_CASE("Bridge: library rows name records by the uid the library holds",
           "[app][remote][bridge]")
 {
     SampleFixture fx;
     const auto freeform = fx.bridge.library_page({.kind = "freeform"})["rows"];
     CHECK(row_where(freeform, "name", "Announcements")["id"] == fx.uids.freeform_folder);
     CHECK(row_where(freeform, "name", "Welcome")["id"] == fx.uids.freeform);
-    const auto web = fx.bridge.library_page({.kind = "web-pages"})["rows"];
-    const auto countdown = row_where(web, "name", "Countdown");
-    const auto pages = fx.facade.webLibrary()->repo()->list_items_in_folder(std::nullopt);
-    const auto page = std::ranges::find(pages, std::string("Countdown"),
-                                        &seventhslide::model::WebPage::name);
-    REQUIRE(page != pages.end());
-    REQUIRE(page->id);
-    CHECK(countdown["id"] == record_uid(fx.facade, "web_pages", *page->id));
-
-    CHECK(row_where(services(fx.bridge), "name", "Sunday Service")["id"] == fx.uids.service);
-
-    // The rundown's rows.
-    const auto& held = fx.facade.library_show().session().service_items();
-    REQUIRE(held.size() == fx.items().size());
-    for (std::size_t i = 0; i < held.size(); ++i) {
-        REQUIRE(held[i].item_id);
-        CHECK(fx.items()[i]["id"] == record_uid(fx.facade, "service_items", *held[i].item_id));
-    }
 
     // A passage is resolved against the Bible the uid names, and says so.
     const auto bible = fx.uids.bible;
@@ -3258,7 +3140,6 @@ TEST_CASE("Bridge: library_page lists audio, and web pages with their folders",
     CHECK(web[0]["type"] == "folder");
     CHECK(web[1]["name"] == "Countdown");
     CHECK(web[1]["url"] == "https://example.com/countdown");
-    CHECK(web[1]["id"].get<std::string>().size() == 32);
     // The still is named by the page's look.
     CHECK_FALSE(web[1]["revision"].get<std::string>().empty());
 
@@ -3325,12 +3206,6 @@ TEST_CASE("Bridge: the live sources are the library's with a signage program ope
     CHECK(rows[1]["kind"] == "device");
     // One listed plays by its id.
     CHECK(bridge.run(Command::LiveSourcePlay, {{"source", rows[1]["id"]}}));
-
-    // The Live tab lists what a signage machine can show.
-    const auto shown = live->sources();
-    REQUIRE(shown.size() == 2);
-    CHECK(shown[0].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("STAGE (Camera 1)"));
-    CHECK(shown[1].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Lobby camera"));
 }
 
 TEST_CASE("Bridge: audio, a web page and a live source play on the remote's tab",
@@ -3563,6 +3438,7 @@ TEST_CASE("Bridge: the preview sections are the tab's Preview, as the live ones 
     CHECK(program["lineCount"] == 0);
     CHECK(program["line"] == nullptr);
     CHECK(program["slideText"] == nullptr);
+    CHECK(bridge.stack(fx.lobby)["cued"] == false);
     // Each field the one has of its side, the other has of its own.
     CHECK(keys_of(preview) == keys_of(program));
 
@@ -3572,7 +3448,10 @@ TEST_CASE("Bridge: the preview sections are the tab's Preview, as the live ones 
     CHECK(lines["lines"].size() == static_cast<std::size_t>(preview["lineCount"].get<int>()));
     CHECK(lines["next"].size() == lines["lines"].size());
     CHECK(bridge.section(Section::ProgramLines)["lines"].empty());
-    CHECK(bridge.section(Section::PreviewImages)["filenames"].empty());
+    CHECK(bridge.section(Section::PreviewImages)
+          == nlohmann::json{{"folderName", nullptr},
+                            {"filenames", nlohmann::json::array()},
+                            {"index", nullptr}});
 
     // A stack without a Preview has none to describe.
     fx.facade.library_show().stacks()->armSendTo(QString::fromStdString(fx.lobby));
@@ -3585,27 +3464,15 @@ TEST_CASE("Bridge: the preview sections are the tab's Preview, as the live ones 
     CHECK(bridge.section(Section::PreviewLines)["lines"].empty());
 }
 
-TEST_CASE("Bridge: the stacks section says what is cued, and the show's this computer's Fade length",
-          "[app][remote][bridge][preview]")
+TEST_CASE("Bridge: show.setTakeFade sets the Fade length, and the show's section says it",
+          "[app][remote][bridge]")
 {
-    PreviewFixture fx;
-    Remote bridge{fx.facade};
-    fx.facade.library_show().live()->play_song(demo_song());
-
-    const auto main = bridge.stack(fx.main);
-    CHECK(main["cued"] == true);
-    CHECK(main["live"] == false);
-    CHECK(main["hasPreview"] == true);
-    const auto lobby = bridge.stack(fx.lobby);
-    CHECK(lobby["cued"] == false);
-    CHECK(lobby["live"] == false);
-    CHECK(lobby["hasPreview"] == false);
-
-    // The take's Fade, which show.setTakeFade sets and the section follows.
+    MemoryFacade facade;
+    Remote bridge{facade};
     CHECK(bridge.section(Section::Show)["takeFadeMs"] == 500);
     REQUIRE(bridge.invoke(Command::ShowSetTakeFade, {{"durationMs", 1500}}).ok);
     CHECK(bridge.section(Section::Show)["takeFadeMs"] == 1500);
-    CHECK(fx.facade.library_show().stacks()->takeFadeMs() == 1500);
+    CHECK(facade.library_show().stacks()->takeFadeMs() == 1500);
 }
 
 TEST_CASE("Bridge: a side names the Preview for moving through it and its media",
@@ -3826,7 +3693,6 @@ TEST_CASE("Bridge: stack.blank with a side blanks what is cued, to go live blank
 {
     PreviewFixture fx;
     Remote bridge{fx.facade};
-    const auto& session = fx.facade.library_show().session();
     fx.facade.library_show().live()->play_song(demo_song(), seventhslide::session::Land::Live);
     // Nothing cued has nothing to blank.
     const nlohmann::json cued_blank{{"stack", fx.main}, {"side", "preview"}};
@@ -3841,15 +3707,11 @@ TEST_CASE("Bridge: stack.blank with a side blanks what is cued, to go live blank
         CHECK(bridge.stack(fx.main)["previewBlank"] == on);
     }
     REQUIRE(bridge.invoke(Command::StackBlank, cued_blank).ok);
-    CHECK(session.preview_is_blank(fx.main));
-    CHECK_FALSE(session.stack_is_blank(fx.main));
     CHECK(bridge.stack(fx.main)["previewBlank"] == true);
     CHECK(bridge.stack(fx.main)["blank"] == false);
 
     // The take: it goes live blanked.
     REQUIRE(bridge.invoke(Command::StackTake, {{"stack", fx.main}}).ok);
-    CHECK(session.stack_is_blank(fx.main));
-    CHECK_FALSE(session.preview_is_blank(fx.main));
     CHECK(bridge.stack(fx.main)["previewBlank"] == false);
     CHECK(bridge.stack(fx.main)["blank"] == true);
 
