@@ -26,16 +26,7 @@ Item {
     /// ``previewRects`` by object id.
     readonly property var previewById: intern.previewById
     /// The rects of the objects selected, a drag's while there is one.
-    readonly property var selectedRects: {
-        const ids = root.selectedIds
-        const out = []
-        for (let i = 0; i < ids.length; ++i) {
-            const r = root.rectOf(ids[i])
-            if (r)
-                out.push(Object.assign({}, r))
-        }
-        return out
-    }
+    readonly property var selectedRects: root.selectedIds.map(id => root.rectOf(id)).filter(r => r)
     /// Where the eight handles of a selection of two or more go, in stage
     /// pixels (``{x, y, w, h}``); null while there are none to show.
     readonly property var handleBox: {
@@ -43,7 +34,7 @@ Item {
         if (intern.handle === "marquee" || root.editingId.length || rects.length < 2)
             return null
         const u = tools.unionBounds(rects)
-        const sc = root.stageScale()
+        const sc = root.scaleFactor
         return { x: u.x * sc, y: u.y * sc, w: u.width * sc, h: u.height * sc }
     }
 
@@ -96,10 +87,6 @@ Item {
         return rects.length > 1 ? tools.unionBounds(rects) : rects[0] || null
     }
 
-    function stageScale() {
-        return root.scaleFactor > 0 ? root.scaleFactor : 1
-    }
-
     function additiveFrom(mouse) {
         return !!(mouse.modifiers & (Qt.ShiftModifier | Qt.ControlModifier))
     }
@@ -116,11 +103,6 @@ Item {
         const rects = intern.previewRects
         const moved = intern.moved
         const marquee = intern.handle === "marquee"
-        const additive = intern.additive
-        const mx1 = intern.marqueeX1
-        const my1 = intern.marqueeY1
-        const mx2 = intern.marqueeX2
-        const my2 = intern.marqueeY2
         intern.handle = ""
         intern.startRects = []
         intern.moved = false
@@ -128,20 +110,17 @@ Item {
         intern.snapH = -1
         intern.previewRects = []
         intern.previewById = {}
-        intern.additive = false
-        if (marquee) {
-            if (!moved) {
-                if (!additive)
-                    root.cleared()
-            } else {
-                const ids = tools.hitMarquee(mx1, my1, mx2 - mx1, my2 - my1)
-                root.marqueeSelected(ids, additive)
-            }
-            root.dragFinished(moved)
-            return
-        }
-        if (moved && rects.length)
+        if (marquee && moved) {
+            const ids = tools.hitMarquee(intern.marqueeX1, intern.marqueeY1,
+                                         intern.marqueeX2 - intern.marqueeX1,
+                                         intern.marqueeY2 - intern.marqueeY1)
+            root.marqueeSelected(ids, intern.additive)
+        } else if (marquee) {
+            if (!intern.additive)
+                root.cleared()
+        } else if (moved) {
             root.committedSet(rects)
+        }
         root.dragFinished(moved)
     }
 
@@ -159,7 +138,7 @@ Item {
                 return Qt.ArrowCursor
             const r = root.handleRect()
             if (r) {
-                const sc = root.stageScale()
+                const sc = root.scaleFactor
                 const h = tools.hitHandle(mouseX, mouseY, r, sc)
                 // Off its handles, one object alone is moved.
                 if (h.length || (root.selectedIds.length === 1
@@ -169,7 +148,7 @@ Item {
             return Qt.ArrowCursor
         }
         onPressed: function (mouse) {
-            const sc = root.stageScale()
+            const sc = root.scaleFactor
             const cx = mouse.x / sc
             const cy = mouse.y / sc
             if (root.editingId.length) {
@@ -201,10 +180,6 @@ Item {
                     root.selected(hitId, false)
                 intern.handle = "pending"
                 intern.startRects = root.selectedRects
-                if (!intern.startRects.length) {
-                    const hit = root.rectOf(hitId)
-                    intern.startRects = hit ? [Object.assign({ id: hitId }, hit)] : []
-                }
                 return
             }
 
@@ -217,21 +192,21 @@ Item {
         onPositionChanged: function (mouse) {
             if (!pressed)
                 return
-            const sc = root.stageScale()
+            const sc = root.scaleFactor
+            const far = Math.abs(mouse.x - intern.startMx) >= intern.slop
+                        || Math.abs(mouse.y - intern.startMy) >= intern.slop
             if (intern.handle === "marquee") {
                 intern.marqueeX2 = mouse.x / sc
                 intern.marqueeY2 = mouse.y / sc
-                if (Math.abs(mouse.x - intern.startMx) >= intern.slop
-                        || Math.abs(mouse.y - intern.startMy) >= intern.slop)
+                if (far)
                     intern.moved = true
                 return
             }
-            if (!intern.startRects || !intern.startRects.length)
+            if (!intern.startRects.length)
                 return
             let mode = intern.handle
             if (mode === "pending") {
-                if (Math.abs(mouse.x - intern.startMx) < intern.slop
-                        && Math.abs(mouse.y - intern.startMy) < intern.slop)
+                if (!far)
                     return
                 mode = "move"
                 intern.handle = "move"
@@ -252,7 +227,7 @@ Item {
             // typed in: it opens nothing.
             if ((intern.handle.length && intern.handle !== "pending") || root.editingId.length)
                 return
-            const sc = root.stageScale()
+            const sc = root.scaleFactor
             const hitId = tools.hitObject(mouse.x / sc, mouse.y / sc)
             if (hitId.length)
                 root.doubleClicked(hitId)
@@ -261,10 +236,10 @@ Item {
 
     Rectangle {
         visible: intern.handle === "marquee" && intern.moved
-        x: Math.min(intern.marqueeX1, intern.marqueeX2) * root.stageScale()
-        y: Math.min(intern.marqueeY1, intern.marqueeY2) * root.stageScale()
-        width: Math.abs(intern.marqueeX2 - intern.marqueeX1) * root.stageScale()
-        height: Math.abs(intern.marqueeY2 - intern.marqueeY1) * root.stageScale()
+        x: Math.min(intern.marqueeX1, intern.marqueeX2) * root.scaleFactor
+        y: Math.min(intern.marqueeY1, intern.marqueeY2) * root.scaleFactor
+        width: Math.abs(intern.marqueeX2 - intern.marqueeX1) * root.scaleFactor
+        height: Math.abs(intern.marqueeY2 - intern.marqueeY1) * root.scaleFactor
         z: 6
         enabled: false
         color: Style.canvasMarqueeFill
@@ -297,7 +272,7 @@ Item {
         // A guide past the canvas (a sibling's overhanging edge) stays hidden;
         // one exactly on the far edge is pulled inside the clipped stage.
         visible: intern.snapV >= 0 && intern.snapV <= root.canvasWidth
-        x: Math.min(intern.snapV * root.stageScale(), root.width - width)
+        x: Math.min(intern.snapV * root.scaleFactor, root.width - width)
         width: 1
         height: root.height
         z: 5
@@ -307,7 +282,7 @@ Item {
     }
     Rectangle {
         visible: intern.snapH >= 0 && intern.snapH <= root.canvasHeight
-        y: Math.min(intern.snapH * root.stageScale(), root.height - height)
+        y: Math.min(intern.snapH * root.scaleFactor, root.height - height)
         width: root.width
         height: 1
         z: 5
