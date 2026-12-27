@@ -20,12 +20,10 @@ Rectangle {
     /// Out of sight until it is placed again.
     function hide() {
         ghost.x = -10000
-        ghost.y = -10000
     }
 
     parent: Window.window ? Window.window.contentItem : parent
     x: -10000
-    y: -10000
     z: 2000
     height: ghost.divider ? 26 : Style.listRowH
     radius: Style.radiusSmall

@@ -96,7 +96,6 @@ Rectangle {
             /// its name on the ghost.
             readonly property ReorderDrag reorder: ReorderDrag {
                 view: outputList
-                count: outputList.count
                 ghost: outputGhost
             }
             /// A card is being dragged.

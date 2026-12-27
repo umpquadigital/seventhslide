@@ -3,8 +3,7 @@ import SeventhSlide
 
 // A press that becomes a drag once it has moved past a few pixels, in any
 // direction. Its release then still comes as ``released``, and as ``clicked``
-// where it is over the area: whoever handles those asks ``dragged`` first. See
-// ReorderMouseArea for a grip that only moves a row along its list.
+// where it is over the area: whoever handles those asks ``dragged`` first.
 MouseArea {
     id: area
 

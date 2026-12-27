@@ -41,8 +41,6 @@ QtObject {
     }
 
     function restore() {
-        if (guard.keptBuffer < 0)
-            return
         guard.view.forceLayout()
         guard.view.cacheBuffer = guard.keptBuffer
         guard.keptBuffer = -1

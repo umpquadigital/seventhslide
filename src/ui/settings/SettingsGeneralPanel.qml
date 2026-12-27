@@ -215,13 +215,20 @@ ScrollPage {
                     iconSource: Icons.url(tabRow.iconText, tabRow.shown ? Style.textSoft
                                                                         : Style.textMuted, 2)
                     draggable: true
-                    ReorderMouseArea {
+                    PressDragArea {
+                        id: grip
                         anchors.fill: parent
-                        reorder: tabRow.drag
-                        rows: tabList.column
-                        index: tabRow.index
-                        label: tabRow.labelText
-                        icon: Icons.url(tabRow.iconText, Style.textSoft, 2)
+                        cursorShape: tabRow.lifted ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        onDragStarted: {
+                            tabRow.drag.press(tabRow.index)
+                            tabRow.drag.start(tabRow.labelText, Icons.url(tabRow.iconText, Style.textSoft, 2),
+                                              tabRow.index + 1, grip.width / 2, grip.height / 2)
+                        }
+                        onDragMoved: function (x, y) {
+                            tabRow.drag.follow(grip.mapToItem(tabList.column, x, y).y, grip, x, y)
+                        }
+                        onDropped: tabRow.drag.finish()
+                        onDragCanceled: tabRow.drag.cancel()
                     }
                 }
                 Text {

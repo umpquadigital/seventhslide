@@ -3,7 +3,7 @@ import SeventhSlide
 
 // The square tile at the start of a row, with a glyph: a Library tab's, an
 // output's. ``draggable``, it is the row's drag handle - the caller puts its
-// ReorderMouseArea inside - and it lights up under the pointer so it reads as
+// PressDragArea inside - and it lights up under the pointer so it reads as
 // one. Without, it is just the tile.
 Rectangle {
     id: tile
