@@ -26,8 +26,7 @@ void Editor::load_theme(nlohmann::json style, std::string name, std::vector<std:
     design.elements.canvas = canvas.valid() ? canvas : geom::k_reference_canvas;
     if (first && has_elements(style)) {
         design.elements = ElementSet::from_json(element_model(style));
-        // The model is kept on the output's canvas, so this moves nothing;
-        // one on another canvas is shown as the output paints it.
+        // A model on another canvas is shown as the output paints it.
         int gap = seventhslide::json::int_or(style, "verse_gap", 0);
         const bool moved = fit_element_set(design.elements, gap, canvas);
         if (auto* stored = seventhslide::json::member(style, "verse_gap");

@@ -355,6 +355,13 @@ TEST_CASE("theme_library points a slot at an owned asset, and pruning drops the 
     seventhslide::theme::prune_unused_theme_assets(theme, tmp);
     REQUIRE_FALSE(std::filesystem::exists(video));
     REQUIRE(std::filesystem::is_regular_file(video2));
+
+    // Paint trims an address, so one with a space before it still names its
+    // file, and no name ends in a space.
+    CHECK(new_owned_asset_name(theme.id, "bg", ".png ").ends_with(".png"));
+    theme.style["background_image"] = " " + theme.style.at("background_image").get<std::string>();
+    seventhslide::theme::prune_unused_theme_assets(theme, tmp);
+    REQUIRE(std::filesystem::is_regular_file(owned2));
 }
 
 TEST_CASE("theme_library refuses a file the theme does not own", "[theme]")
@@ -374,9 +381,8 @@ TEST_CASE("theme_library refuses a file the theme does not own", "[theme]")
     REQUIRE_FALSE(set_owned_theme_asset(theme, "nope", owned.filename().string()).ok);
 
     // Sync must not wipe an already-owned URL when nothing needs adopting.
-    const auto synced = sync_theme_owned_assets(theme, tmp);
-    REQUIRE_FALSE(synced.changed);
-    REQUIRE(synced.copies.empty());
+    REQUIRE(sync_theme_owned_assets(theme, tmp).empty());
+    REQUIRE(theme.style.at("background_image").get<std::string>() == url);
     REQUIRE(std::filesystem::is_regular_file(owned));
 }
 
@@ -393,9 +399,9 @@ TEST_CASE("A background address stored as something other than text reads as non
     CHECK(seventhslide::theme::theme_asset_url(theme, "bg_video").empty());
     CHECK_NOTHROW(seventhslide::theme::prune_unused_theme_assets(theme, tmp_dir.path));
     CHECK(seventhslide::theme::shared_assets_not_here(theme, tmp_dir.path).empty());
-    const auto synced = seventhslide::theme::sync_theme_owned_assets(theme, tmp_dir.path);
-    CHECK_FALSE(synced.changed);
-    CHECK(synced.copies.empty());
+    const auto before = theme.style;
+    CHECK(sync_theme_owned_assets(theme, tmp_dir.path).empty());
+    CHECK(theme.style == before);
 }
 
 TEST_CASE("theme_library sync gives a shared background its own file at once", "[theme]")
@@ -411,10 +417,8 @@ TEST_CASE("theme_library sync gives a shared background its own file at once", "
     // Theme B points at A's owned file (duplicate-style share).
     b.style["background_image"] = a_url;
     b.style["background_type"] = "image";
-    const auto synced = sync_theme_owned_assets(b, tmp);
-    REQUIRE(synced.changed);
     // Linked, not queued for a copy.
-    REQUIRE(synced.copies.empty());
+    REQUIRE(sync_theme_owned_assets(b, tmp).empty());
     const auto b_url = b.style.at("background_image").get<std::string>();
     REQUIRE(b_url != a_url);
     const auto b_file = tmp / "theme_backgrounds" / std::filesystem::path(b_url).filename();
@@ -450,15 +454,15 @@ TEST_CASE("theme_library sync hands back a shared background it cannot link", "[
     const auto dir = theme_assets_dir(tmp);
     std::filesystem::permissions(dir, std::filesystem::perms::owner_write,
                                  std::filesystem::perm_options::remove);
-    const auto synced = sync_theme_owned_assets(b, tmp);
+    const auto copies = sync_theme_owned_assets(b, tmp);
     std::filesystem::permissions(dir, std::filesystem::perms::owner_write,
                                  std::filesystem::perm_options::add);
 
     // The slot stays on the shared file until the caller's copy lands.
     REQUIRE(b.style.at("background_image").get<std::string>() == a_url);
-    REQUIRE(synced.copies.size() == 1);
-    REQUIRE(synced.copies.front().slot == "bg");
-    REQUIRE(synced.copies.front().url == a_url);
-    REQUIRE(synced.copies.front().source == a_file);
+    REQUIRE(copies.size() == 1);
+    REQUIRE(copies.front().slot == "bg");
+    REQUIRE(copies.front().url == a_url);
+    REQUIRE(copies.front().source == a_file);
 }
 #endif

@@ -114,8 +114,7 @@ struct ThemeMutationResult {
                                                const nlohmann::json& tags_in);
 
 /// Delete theme; blocks last-of-kind; rewires category_defaults. It deletes no
-/// files: the caller deletes a background theme's (``delete_theme_owned_files``)
-/// once the outputs without it are saved, so a failed save loses nothing.
+/// files (see the owned assets below).
 [[nodiscard]] ThemeMutationResult delete_theme(model::OutputConfig& oc,
                                                ThemeKind kind,
                                                std::string_view theme_id);
@@ -130,11 +129,12 @@ struct ThemeMutationResult {
 
 // --- Owned theme background / video assets under ``media_dir/theme_backgrounds`` ---
 //
-// A theme owns its background files: each one is named for the theme and slot,
-// and is never changed once written (a new background is a new file). Copying
-// a file in is the caller's job, so the app can do it off the GUI thread.
-// These functions only name, link, point at and delete owned files, so none
-// of them takes longer than a directory listing.
+// Each file is named for the theme and slot, and is never changed once written
+// (a new background is a new file). Copying a file in is the caller's job, so
+// the app can do it off the GUI thread; none of these takes longer than a
+// directory listing. Only ``prune_unused_theme_assets`` and
+// ``delete_theme_owned_files`` delete files: the caller calls them once the
+// outputs are saved or put back, so a failed save loses nothing.
 
 inline constexpr std::string_view k_theme_bg_url_prefix = "/static/theme_backgrounds/";
 
@@ -155,9 +155,7 @@ inline constexpr std::string_view k_theme_bg_url_prefix = "/static/theme_backgro
                                                std::string_view extension);
 
 /// Point ``slot`` at ``filename``, an owned file already in
-/// ``theme_assets_dir``. It deletes no files: the caller deletes the slot's
-/// others (``prune_unused_theme_assets``) once the outputs naming the new one
-/// are saved, so a failure never loses the background.
+/// ``theme_assets_dir``.
 [[nodiscard]] ThemeMutationResult set_owned_theme_asset(model::ThemeEntry& theme,
                                                         std::string_view slot,
                                                         std::string_view filename);
@@ -181,24 +179,16 @@ struct PendingAssetCopy {
     std::filesystem::path source;
 };
 
-struct AssetSyncResult {
-    /// The theme's style changed.
-    bool changed = false;
-    std::vector<PendingAssetCopy> copies;
-};
-
 /// Enforce ownership: a slot pointing at another theme's file (a duplicated
 /// theme, say) gets a file of its own, so deleting either theme cannot break
-/// the other. It deletes no files: the caller deletes those the theme no
-/// longer names (``prune_unused_theme_assets``) once the outputs are saved,
-/// so a failure never loses the background.
+/// the other.
 ///
 /// Owned files never change, so the new file is a hard link: instant, and as
 /// independent as a copy. Where the filesystem has no hard links the slot is
-/// left on the shared URL and listed in ``copies``; the caller copies it off
-/// the GUI thread and finishes with ``set_owned_theme_asset``.
-[[nodiscard]] AssetSyncResult sync_theme_owned_assets(model::ThemeEntry& theme,
-                                                      const std::filesystem::path& media_dir);
+/// left on the shared URL and returned; the caller copies it off the GUI
+/// thread and finishes with ``set_owned_theme_asset``.
+[[nodiscard]] std::vector<PendingAssetCopy> sync_theme_owned_assets(
+    model::ThemeEntry& theme, const std::filesystem::path& media_dir);
 
 /// The backgrounds ``theme`` shares with another theme whose files are not
 /// here, by path under the media folder ("theme_backgrounds/<name>"):

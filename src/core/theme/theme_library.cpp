@@ -32,13 +32,12 @@ static_assert(k_theme_bg_url_prefix.starts_with(model::k_static_prefix));
 struct AssetSlot {
     std::string_view name;
     std::string_view url_key;
-    std::string_view type_key;
-    bool is_video = false;
+    std::string_view type;
 };
 
 constexpr AssetSlot k_slots[] = {
-    {"bg", "background_image", "background_type", false},
-    {"bg_video", "background_video", "background_type", true},
+    {"bg", "background_image", "image"},
+    {"bg_video", "background_video", "video"},
 };
 
 const AssetSlot* find_slot(std::string_view slot)
@@ -46,11 +45,12 @@ const AssetSlot* find_slot(std::string_view slot)
     return util::find_by(k_slots, slot, &AssetSlot::name);
 }
 
-/// ``style``'s address for ``slot``; empty when it holds none, or holds
-/// something that is not text (a synced style keeps its keys by name only).
+/// ``style``'s address for ``slot``, trimmed as paint trims it; empty when it
+/// holds none, or holds something that is not text (a synced style keeps its
+/// keys by name only).
 std::string slot_url(const nlohmann::json& style, const AssetSlot& slot)
 {
-    return json::str_or(style, slot.url_key);
+    return util::trim(json::str_or(style, slot.url_key));
 }
 
 std::string theme_bg_key(std::string_view theme_id)
@@ -99,23 +99,6 @@ std::optional<std::filesystem::path> shared_source(std::string_view url,
         return std::nullopt;
     }
     return path;
-}
-
-/// A file of its own for ``theme_id``/``slot`` with the bytes of ``src``, an
-/// owned file of another theme: a hard link, since owned files never change.
-/// The new basename, or nullopt where the filesystem has no hard links.
-std::optional<std::string> link_to_owned(const std::filesystem::path& src,
-                                         std::string_view theme_id,
-                                         std::string_view slot,
-                                         const std::filesystem::path& media_dir)
-{
-    auto filename = new_owned_asset_name(theme_id, slot, src.extension().string());
-    std::error_code ec;
-    std::filesystem::create_hard_link(src, theme_assets_dir(media_dir) / filename, ec);
-    if (ec) {
-        return std::nullopt;
-    }
-    return filename;
 }
 
 /// Delete this theme/slot's owned files except ``keep`` (a basename; empty
@@ -454,7 +437,7 @@ std::string new_owned_asset_name(std::string_view theme_id,
                                  std::string_view slot,
                                  std::string_view extension)
 {
-    return owned_prefix(theme_id, slot) + new_theme_id().substr(0, 8) + std::string(extension);
+    return owned_prefix(theme_id, slot) + new_theme_id().substr(0, 8) + util::trim(extension);
 }
 
 ThemeMutationResult set_owned_theme_asset(model::ThemeEntry& theme,
@@ -470,7 +453,7 @@ ThemeMutationResult set_owned_theme_asset(model::ThemeEntry& theme,
     }
 
     theme.style[info->url_key] = theme_bg_url(filename);
-    theme.style[info->type_key] = info->is_video ? "video" : "image";
+    theme.style["background_type"] = info->type;
 
     return ThemeMutationResult::success();
 }
@@ -491,37 +474,29 @@ void prune_unused_theme_assets(const model::ThemeEntry& theme,
     }
 }
 
-AssetSyncResult sync_theme_owned_assets(model::ThemeEntry& theme,
-                                        const std::filesystem::path& media_dir)
+std::vector<PendingAssetCopy> sync_theme_owned_assets(model::ThemeEntry& theme,
+                                                      const std::filesystem::path& media_dir)
 {
-    AssetSyncResult out;
+    std::vector<PendingAssetCopy> copies;
     if (theme.id.empty() || media_dir.empty()) {
-        return out;
+        return copies;
     }
     for (const auto& slot : k_slots) {
-        const auto stored = slot_url(theme.style, slot);
-        auto url = util::trim(stored);
-        if (stored != url) {
-            theme.style[slot.url_key] = url;
-            out.changed = true;
+        const auto url = slot_url(theme.style, slot);
+        const auto src = shared_source(url, theme.id, slot.name, media_dir);
+        std::error_code ec;
+        if (!src || !std::filesystem::is_regular_file(*src, ec)) {
+            continue;
         }
-
-        if (const auto src = shared_source(url, theme.id, slot.name, media_dir)) {
-            std::error_code ec;
-            // A source that is not there leaves the URL as it was, still
-            // pointing at the other theme's file.
-            if (std::filesystem::is_regular_file(*src, ec)) {
-                if (const auto filename = link_to_owned(*src, theme.id, slot.name, media_dir)) {
-                    url = theme_bg_url(*filename);
-                    theme.style[slot.url_key] = url;
-                    out.changed = true;
-                } else {
-                    out.copies.push_back({std::string(slot.name), url, *src});
-                }
-            }
+        const auto filename = new_owned_asset_name(theme.id, slot.name, src->extension().string());
+        std::filesystem::create_hard_link(*src, theme_assets_dir(media_dir) / filename, ec);
+        if (ec) {
+            copies.push_back({std::string(slot.name), url, *src});
+        } else {
+            theme.style[slot.url_key] = theme_bg_url(filename);
         }
     }
-    return out;
+    return copies;
 }
 
 std::vector<std::string> shared_assets_not_here(const model::ThemeEntry& theme,
@@ -532,7 +507,7 @@ std::vector<std::string> shared_assets_not_here(const model::ThemeEntry& theme,
         return out;
     }
     for (const auto& slot : k_slots) {
-        const auto url = util::trim(slot_url(theme.style, slot));
+        const auto url = slot_url(theme.style, slot);
         std::error_code ec;
         const auto src = shared_source(url, theme.id, slot.name, media_dir);
         if (src && !std::filesystem::is_regular_file(*src, ec)) {

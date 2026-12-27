@@ -386,7 +386,7 @@ try {
                 *oc = std::move(before);
                 return {{QStringLiteral("error"), why}};
             }
-            copies = theme::sync_theme_owned_assets(*t, library_.media_root()).copies;
+            copies = theme::sync_theme_owned_assets(*t, library_.media_root());
             result.theme = *t;
         }
     }
@@ -452,7 +452,7 @@ try {
                 *oc = std::move(before);
                 return why;
             }
-            copies = theme::sync_theme_owned_assets(*t, library_.media_root()).copies;
+            copies = theme::sync_theme_owned_assets(*t, library_.media_root());
         }
     }
     auto why = save_or_put_back(*oc, std::move(before));
