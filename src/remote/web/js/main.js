@@ -13,7 +13,7 @@ import {
 import { wireStacks } from './stacks.js';
 import { wirePreview } from './preview.js';
 import { renderService } from './service.js';
-import { loadLibraryIfEmpty, renderLibTabs, wireLibrary } from './library.js';
+import { followLibrary, loadLibraryIfEmpty, renderLibTabs, wireLibrary } from './library.js';
 import { wireBible } from './bible.js';
 import { menuKeydown, wireMenus } from './menus.js';
 import { listKeydown } from './gestures.js';
@@ -25,6 +25,7 @@ function renderPatched(keys) {
   // All but the rundown show in the controller.
   if (keys.some((key) => key !== 'rundown')) renderLive();
   if (any('autoAdvance', 'stacks', 'program')) renderAdvance();
+  if (any('show')) followLibrary();
 }
 
 wireMenus();
@@ -49,6 +50,7 @@ startConnection({
     renderService();
     renderLive();
     renderAdvance();
+    followLibrary();
   },
   patch: renderPatched,
   refused: renderLive,
