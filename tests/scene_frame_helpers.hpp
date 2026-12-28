@@ -66,7 +66,7 @@ namespace seventhslide::test {
 /// A ``canvas`` output of a big word over ``background``, changing by a Push:
 /// the word scaled with the canvas's height.
 [[nodiscard]] inline scene::SharedSceneFrame pushed_frame(const std::string& background,
-                                                          QSize canvas = QSize(1920, 1080))
+                                                          QSize canvas)
 {
     auto frame = plain_frame(scene::SceneMode::Song, canvas.width(), canvas.height(), background);
     frame.content_transition = {.type = model::TransitionType::Push, .duration_ms = 1000};

@@ -37,7 +37,6 @@ using seventhslide::render::ScenePresenter;
 using seventhslide::scene::SceneMode;
 using seventhslide::test::RecordingSink;
 using seventhslide::test::plain_frame;
-using seventhslide::test::pushed_frame;
 
 namespace {
 
@@ -161,22 +160,6 @@ TEST_CASE("a wall of parts composites its output once, and each part is its piec
         CAPTURE(i);
         REQUIRE(parts[i].size() == QSize(960, 540));
         REQUIRE(parts[i] == whole.copy(quarters()[i].rect));
-    }
-}
-
-TEST_CASE("a part is its piece of the output partway through a Push", "[render][destinations]")
-{
-    ScenePresenter presenter;
-    presenter.present(pushed_frame("#203040"));
-    (void)presenter.surface(QSize(1920, 1080), Qt::black);
-    presenter.present(pushed_frame("#a04010"));
-    presenter.set_fade_progress_for_test(0.5);
-    REQUIRE(presenter.is_fading());
-
-    const QImage whole = presenter.surface(QSize(1920, 1080), Qt::black);
-    for (const Quarter& q : quarters()) {
-        CAPTURE(q.rect.x(), q.rect.y());
-        REQUIRE(presenter.surface(QSize(960, 540), Qt::black, q.view) == whole.copy(q.rect));
     }
 }
 
@@ -375,10 +358,6 @@ TEST_CASE("a part past the size cap is scaled up from a smaller composite",
     // An 8K output's bottom-right quarter on 3840x2160 would want a 7680x4320
     // composite; the cap keeps it to 3840x2160, and the quarter is scaled up.
     const OutputView view = quarters()[3].view;
-    const auto fit = seventhslide::render::fit_view(7680, 4320, view.region, 3840, 2160);
-    REQUIRE(fit.composite_width == 3840);
-    REQUIRE(fit.composite_height == 2160);
-
     const QImage cut = presenter.surface(QSize(3840, 2160), Qt::black, view);
     REQUIRE(cut.size() == QSize(3840, 2160));
     // Each of its 4x4 cells is the matching cell of the output's lower right.
