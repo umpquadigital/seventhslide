@@ -281,7 +281,7 @@ TEST_CASE("Work that odd files beat is sent and shown by the others as here", "[
         zoe.exec("DELETE FROM sync_outbox");
         sync::LibraryState state(
             zoe,
-            {[](const std::string&) { return std::nullopt; },
+            {[](const std::set<std::string>&) { return std::map<std::string, db::MediaDigest>(); },
              [](const FileChanges& file) { return seventhslide::test::as_written(file); },
              [&](const std::vector<sync::WrittenFile>& files) {
                  for (const auto& sent : files) {

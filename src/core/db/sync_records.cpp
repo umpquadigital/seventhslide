@@ -370,7 +370,7 @@ QSqlQuery& RecordRows::statement(const QString& sql, std::string_view context)
     if (const auto it = statements_.find(sql); it != statements_.end()) {
         return it->second;
     }
-    return statements_.emplace(sql, prepare(uids_.db(), sql, context)).first->second;
+    return statements_.emplace(sql, prepare_forward_only(uids_.db(), sql, context)).first->second;
 }
 
 RecordRows::JsonIds& RecordRows::json_ids(const SyncTable& t)

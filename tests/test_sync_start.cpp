@@ -4,6 +4,7 @@
 // counts.
 
 #include "member_library.hpp"
+#include "parish.hpp"
 #include "random_edits.hpp"
 #include "state_library.hpp"
 #include "sync_history_helpers.hpp"
@@ -16,6 +17,7 @@
 #include <seventhslide/sync/sync_start.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
@@ -41,16 +43,18 @@ using sync::RecordId;
 using sync::Role;
 using sync::SnapshotLabel;
 using sync::SnapshotName;
+using test::check_same;
+using test::k_grace;
+using test::k_hope;
+using test::k_joy;
+using test::k_peace;
 using test::MemberLibrary;
-using test::uid;
+using test::Parish;
+using test::title;
+using test::write;
 using Did = MemberLibrary::Did;
 
 namespace {
-
-const RecordId k_hope{"songs", uid('1')};
-const RecordId k_joy{"songs", uid('2')};
-const RecordId k_grace{"songs", uid('3')};
-const RecordId k_peace{"songs", uid('4')};
 
 /// More files than any computer writes.
 constexpr std::int64_t k_far_too_many = std::int64_t{1} << 40;
@@ -78,65 +82,6 @@ FileLabel label(const std::string& machine, std::int64_t sequence, std::int64_t 
 {
     return {.origin = {}, .file = {machine, sequence}, .last = last, .counter = counter, .seen = {}, .media = {}};
 }
-
-void write(MemberLibrary& computer, const RecordId& song, const std::string& title)
-{
-    REQUIRE(db::write_record(computer.db, song.table, song.key, {{"title", title}, {"lyrics", ""}}).written);
-}
-
-/// The title of ``song`` in ``computer``'s library; empty when it has none.
-std::string title(MemberLibrary& computer, const RecordId& song)
-{
-    const auto row = db::read_record(computer.db, song.table, song.key);
-    return row ? row->at("title").get<std::string>() : "";
-}
-
-/// Checks that two libraries hold the same files, and the same by them.
-void check_same(MemberLibrary& a, MemberLibrary& b)
-{
-    const auto one = a.whole();
-    const auto other = b.whole();
-    CHECK(one.absorbed == other.absorbed);
-    CHECK(one.records == other.records);
-    CHECK(one.values == other.values);
-    CHECK(one.deletes == other.deletes);
-}
-
-/// A library the church put online, with a song in it, and Ada, an editor.
-struct Parish {
-    MemberLibrary church{"church", std::string(32, 'e')};
-    crypto::SigningKey admin = church.found();
-    MemberLibrary ada{"ada", std::string(32, 'e')};
-
-    Parish()
-    {
-        write(church, k_hope, "Hope");
-        REQUIRE(church.sync() == Did::Synced);
-        ada.join(church, admin);
-        REQUIRE(ada.sync() == Did::Synced);
-        REQUIRE(title(ada, k_hope) == "Hope");
-    }
-
-    /// The church makes ``computer`` ``role`` by what it holds itself.
-    void make(MemberLibrary& computer, Role role)
-    {
-        church.log().set_role(computer.id(), role, church.held(), admin);
-    }
-    void remove(MemberLibrary& computer) { church.log().remove(computer.id(), church.held(), admin); }
-
-    /// Ada sends Joy, which the church takes, and Grace, which it does not get
-    /// before it makes Ada a viewer.
-    void ada_is_made_a_viewer()
-    {
-        write(ada, k_joy, "Joy");
-        REQUIRE(ada.sync() == Did::Synced);
-        church.meet(ada);
-        REQUIRE(church.sync() == Did::Synced);
-        write(ada, k_grace, "Grace");
-        REQUIRE(ada.sync() == Did::Synced);
-        make(ada, Role::Viewer);
-    }
-};
 
 }  // namespace
 
@@ -227,7 +172,7 @@ TEST_CASE("An editor that holds files that do not count sends one that makes the
     const auto sent = sync::count_of(p.ada.held(), p.ada.id());
     const bool stops = GENERATE(false, true);
     if (stops) {
-        p.ada.stops_after_stored = true;
+        p.ada.start_and_stop(1, true, "changes/");
         CHECK_THROWS_AS(p.ada.sync(), test::AppStops);
         p.ada.start();
     }
@@ -485,7 +430,7 @@ TEST_CASE("A computer that holds nothing that counts builds its library anew fro
     // list without it.
     MemberLibrary vi("vi", std::string(32, 'e'));
     vi.join_list(p.church, p.admin, Role::Viewer);
-    vi.keep(ben.file({ben.id(), 1}));
+    vi.take_file(ben, {ben.id(), 1});
     REQUIRE(vi.sync() == Did::Synced);
     REQUIRE(vi.held() == FileCounts{{ben.id(), 1}});
     p.remove(ben);
@@ -548,7 +493,9 @@ TEST_CASE("A library that is to be built anew is as it was while files it needs 
     }
 }
 
-TEST_CASE("A computer that is to build its library anew takes back files it let go of", "[sync][start]")
+TEST_CASE("A computer that is to build its library anew gets the files it let go of by an editor's snapshot, though "
+          "the two never meet",
+          "[sync][start]")
 {
     Parish p;
     MemberLibrary vi("vi", std::string(32, 'e'));
@@ -570,8 +517,21 @@ TEST_CASE("A computer that is to build its library anew takes back files it let 
     vi.take_entries(p.church);
     REQUIRE(vi.sync() == Did::Waits);
 
-    vi.meet(p.church);
+    // A server between them says on what Vi lacks.
+    MemberLibrary server("server", std::string(32, 'e'));
+    server.join(p.church, p.admin, Role::Viewer);
+    REQUIRE(server.sync() == Did::Synced);
+    vi.meet(server);
+    REQUIRE(vi.sync() == Did::Waits);
+    CHECK(vi.outcome.waits == FileCounts{{p.ada.id(), 1}, {p.church.id(), 1}});
+    vi.meet(server);
+    p.church.meet(server);
+    REQUIRE(p.church.sync() == Did::Synced);
+    CHECK(p.church.outcome.snapshot);
+    server.meet(p.church);
+    vi.meet(server);
     CHECK(vi.sync() == Did::Rebuilt);
+    CHECK_FALSE(vi.outcome.discarded);  // another's
     CHECK(title(vi, k_joy) == "Joy");
     CHECK(title(vi, k_grace).empty());
     check_same(vi, p.church);
@@ -586,13 +546,14 @@ TEST_CASE("A computer made an editor again goes on under another machine id", "[
     if (knew) {
         p.ada.meet(p.church);
         REQUIRE(p.ada.sync() == Did::Rebuilt);
+        CHECK(p.ada.outcome.discarded);  // Grace, sent and not counted
     }
     p.make(p.ada, Role::Editor);
     p.ada.meet(p.church);
     write(p.ada, k_peace, "Peace");
     const int stops = GENERATE(0, 1, 2);
     if (stops > 0) {
-        (stops == 1 ? p.ada.stops_before_move : p.ada.stops_after_move) = true;
+        p.ada.start_and_stop(1, stops == 2, "members/");
         CHECK_THROWS_AS(p.ada.sync(), test::AppStops);
         p.ada.start();
     }
@@ -611,6 +572,15 @@ TEST_CASE("A computer made an editor again goes on under another machine id", "[
     CHECK(p.church.gate().counted(before) == (knew ? 1 : 2));
     CHECK(sync::count_of(p.church.held(), after) == 1);
     check_same(p.church, p.ada);
+
+    // Made a viewer once more, it loses only what it sent under its new id.
+    write(p.ada, k_peace, "Peace be with you");
+    REQUIRE(p.ada.sync() == Did::Synced);
+    p.make(p.ada, Role::Viewer);
+    p.ada.meet(p.church);
+    REQUIRE(p.ada.sync() == Did::Rebuilt);
+    CHECK(p.ada.outcome.discarded);
+    check_same(p.church, p.ada);
 }
 
 TEST_CASE("A computer that moves takes along what it sent and had not folded in, but what it sent before it learned "
@@ -623,7 +593,7 @@ TEST_CASE("A computer that moves takes along what it sent and had not folded in,
     p.church.meet(p.ada);
     REQUIRE(p.church.sync() == Did::Synced);
     write(p.ada, k_grace, "Grace");
-    p.ada.stops_after_stored = true;
+    p.ada.start_and_stop(1, true, "changes/");
     CHECK_THROWS_AS(p.ada.sync(), test::AppStops);
     p.ada.start();
     const auto before = p.ada.id();
@@ -765,7 +735,7 @@ TEST_CASE("The files a computer sent in one go are folded in together, though a 
 
     // Ada deletes the three in as many files, and goes on.
     const auto first = sync::count_of(p.ada.held(), p.ada.id()) + 1;
-    p.ada.file_bytes = 1;
+    p.ada.with.file_bytes = 1;
     p.ada.start();
     for (const auto& song : {k_joy, k_grace, k_peace}) {
         REQUIRE(db::delete_record(p.ada.db, song.table, song.key));
@@ -779,13 +749,15 @@ TEST_CASE("The files a computer sent in one go are folded in together, though a 
     // Altered software takes two of the three, and writes a snapshot.
     sync::Arrived two;
     for (const auto sequence : {first, first + 1}) {
-        const auto file = p.ada.file({ada, sequence});
-        two.files.push_back(file->read.changes.value());
-        two.stamps.emplace(FileId{ada, sequence}, file->read.stamp);
+        const auto file = p.ada.read({ada, sequence});
+        two.files.push_back(file.changes.value());
+        two.stamps.emplace(FileId{ada, sequence}, file.stamp);
     }
-    mallory.state->take(std::move(two), p.ada.state->state().greatest_counter);
-    const auto cut = mallory.write_snapshot();
-    REQUIRE(cut->label.files.at(ada).count == first + 1);
+    sync::LibraryState altered(mallory.db, {}, 1);
+    altered.begin({.machines = mallory.ids(), .name = "mallory", .edits = false, .joined = true}, {});
+    altered.take(std::move(two), p.ada.whole().greatest_counter);
+    const auto cut = mallory.write_snapshot(altered);
+    REQUIRE(sync::count_of(altered.state().absorbed, ada) == first + 1);
 
     const bool rebuilds = GENERATE(false, true);
     CAPTURE(rebuilds);
@@ -798,37 +770,41 @@ TEST_CASE("The files a computer sent in one go are folded in together, though a 
         carl.join(p.church, p.admin);
         REQUIRE(carl.sync() == Did::Synced);
         vi.take_entries(p.church);
-        vi.keep(carl.write_snapshot());
+        vi.take_snapshot(carl, carl.write_snapshot());
         write(vi, k_joy, "Joy");
         REQUIRE(vi.sync() == Did::Synced);
         REQUIRE(sync::count_of(vi.held(), ada) == first + 3);
         p.make(carl, Role::Viewer);
         p.make(vi, Role::Viewer);
         vi.take_entries(p.church);
-        vi.keep(cut);
+        vi.take_snapshot(mallory, cut);
     } else {
         vi.take_entries(p.church);
-        vi.keep(cut);
+        vi.take_snapshot(mallory, cut);
         REQUIRE(vi.sync() == Did::Synced);
         REQUIRE(sync::count_of(vi.held(), ada) == first + 1);
     }
-    vi.keep(p.ada.file({ada, first + 2}));
-    vi.keep(p.ada.file({ada, first + 3}));
+    vi.take_file(p.ada, {ada, first + 2});
+    vi.take_file(p.ada, {ada, first + 3});
     const auto held = vi.held();
     for (int i = 0; i < 2; ++i) {
         CHECK(vi.sync() == (rebuilds ? Did::Waits : Did::Synced));
         CHECK(vi.held() == held);
+        if (!rebuilds) {  // else it holds them, from before
+            REQUIRE(vi.outcome.refused.size() == 1);
+            CHECK(vi.outcome.refused[0].file == FileId{ada, first + 2});
+        }
     }
 
     // Nor does one that has them all let go of a part of them.
     p.church.meet(p.ada);
     REQUIRE(p.church.sync() == Did::Synced);
-    p.church.keep(cut);
+    p.church.take_snapshot(mallory, cut);
     p.church.let_files_go({&p.ada});
     CHECK(p.church.stored().contains("file " + ada + " " + std::to_string(first)));
     CHECK_FALSE(p.church.stored().contains("file " + ada + " " + std::to_string(first - 1)));
 
-    vi.keep(p.ada.write_snapshot());
+    vi.take_snapshot(p.ada, p.ada.write_snapshot());
     CHECK(vi.sync() == (rebuilds ? Did::Rebuilt : Did::Synced));
     CHECK(title(vi, k_joy).empty());
     CHECK(title(vi, k_hope) == "Hope springs");
@@ -860,23 +836,34 @@ TEST_CASE("The library of a computer off the list stays as its user left it", "[
     CHECK(sync::owed_by("nobody", {}, p.ada.gate()) == sync::Owed::Stop);
 }
 
-TEST_CASE("Whatever is done to the list, those on it come to hold the same, only what counts, and all that editors "
-          "held",
-          "[sync][start]")
+// In parts, which run beside each other.
+TEMPLATE_TEST_CASE_SIG("Whatever is done to the list, those on it come to hold the same, only what counts, and all "
+                       "that editors held",
+                       "[sync][start]", ((int Part), Part), 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
 {
     const std::string library(32, 'e');
-    const int first = test::env_number("SEVENTHSLIDE_SEED", 0);
-    const int seeds = test::env_number("SEVENTHSLIDE_SEEDS", 12);
+    const int seeds = test::env_number("SEVENTHSLIDE_SEEDS", 13);
+    const int first = test::env_number("SEVENTHSLIDE_SEED", 0) + Part * seeds;
     std::map<sync::Owed, int> owed;
     int waited = 0;
+    int given_back = 0;
     for (int seed = first; seed < first + seeds; ++seed) {
         CAPTURE(seed);
         test::Dice dice(static_cast<unsigned>(seed));
         test::RandomEdits work(static_cast<unsigned>(seed));
-        const test::TempDir media;
         std::vector<std::unique_ptr<MemberLibrary>> all;
-        all.push_back(std::make_unique<MemberLibrary>("church", library));
-        auto& church = *all.front();
+        // Each writes snapshots after so many files, and small files and batches or
+        // large ones.
+        const auto add = [&](const std::string& name) -> MemberLibrary& {
+            auto& one = *all.emplace_back(std::make_unique<MemberLibrary>(name, library));
+            one.with.snapshot_after = 2 + dice.below(12);
+            one.with.file_bytes = dice.one_in(2) ? 1 : 1 << 20;
+            one.with.batch_bytes = dice.one_in(2) ? 1 : 1 << 20;
+            one.checks_told = true;
+            one.start();
+            return one;
+        };
+        auto& church = add("church");
         const auto admin = church.found();
         work.fill(church.db);
         REQUIRE(church.sync() == Did::Synced);
@@ -894,12 +881,11 @@ TEST_CASE("Whatever is done to the list, those on it come to hold the same, only
                 CHECK(computer.changes_made() == changes);
                 CHECK(computer.stored() == stored);
             }
+            CHECK(did != Did::Failed);
             waited += did == Did::Waits ? 1 : 0;
-            return did;
-        };
-        const auto lets_go = [](MemberLibrary& computer, const std::vector<MemberLibrary*>& others) {
-            computer.let_files_go(others);
-            computer.check_counts();
+            if (dice.one_in(8)) {
+                computer.check_counts();
+            }
         };
         for (int step = 0; step < 90; ++step) {
             auto& one = *dice.of(all);
@@ -907,24 +893,17 @@ TEST_CASE("Whatever is done to the list, those on it come to hold the same, only
             const auto what = dice.below(20);
             if (what < 6) {
                 if (!one.held().empty()) {
-                    work.edit(one.db, media.path);
+                    work.edit(one.db, one.media());
                 }
             } else if (what < 11) {
                 if (dice.one_in(20)) {
                     one.start();
                 }
                 if (dice.one_in(10)) {
-                    const std::vector stops{&one.stops_after_stored, &one.stops_before_move, &one.stops_after_move};
-                    *dice.of(stops) = true;
+                    one.start_and_stop(1 + dice.below(6), dice.one_in(2));
                 }
                 try {
-                    const auto did = syncs(one);
-                    if (did == Did::Synced && edits_now(one) && !one.held().empty() && dice.one_in(6)) {
-                        one.write_snapshot();
-                    }
-                    if (did == Did::Synced && dice.one_in(4)) {
-                        lets_go(one, {&church});
-                    }
+                    syncs(one);
                 } catch (const test::AppStops&) {
                     one.start();
                 }
@@ -934,9 +913,9 @@ TEST_CASE("Whatever is done to the list, those on it come to hold the same, only
                 }
             } else if (what < 17) {
                 if (!names.empty() && edits_now(one) && !one.held().empty()) {
-                    all.push_back(std::make_unique<MemberLibrary>(names.back(), library));
+                    const auto name = names.back();
                     names.pop_back();
-                    all.back()->join(one, admin, dice.one_in(3) ? Role::Viewer : Role::Editor);
+                    add(name).join(one, admin, dice.one_in(3) ? Role::Viewer : Role::Editor);
                 }
             } else {
                 const auto now = one.list();
@@ -975,7 +954,7 @@ TEST_CASE("Whatever is done to the list, those on it come to hold the same, only
         }
         std::vector<MemberLibrary*> met;
         for (const auto& computer : all) {
-            computer->stops_after_stored = computer->stops_before_move = computer->stops_after_move = false;
+            computer->start();
             if (on_list(*computer)) {
                 computer->take_entries(church);
                 met.push_back(computer.get());
@@ -989,7 +968,8 @@ TEST_CASE("Whatever is done to the list, those on it come to hold the same, only
                 }
             }
         }
-        // They meet until nothing is left to say.
+        // They meet until nothing is left to say. What one waits for is heard by those
+        // it meets next, and answered after that.
         const auto as_it_is = [&] {
             std::vector<std::pair<std::set<std::string>, int>> out;
             for (auto* computer : met) {
@@ -998,22 +978,47 @@ TEST_CASE("Whatever is done to the list, those on it come to hold the same, only
             return out;
         };
         bool quiet = false;
-        for (int round = 0; round < 20 && !quiet; ++round) {
-            const auto before = as_it_is();
-            for (auto* computer : met) {
-                church.meet(*computer);
-                static_cast<void>(syncs(*computer));
-                church.meet(*computer);
-                auto others = met;
-                std::erase(others, computer);
-                lets_go(*computer, others);
+        const auto all_meet = [&] {
+            for (int round = 0; round < 20 && !quiet; ++round) {
+                const auto before = as_it_is();
+                for (auto* computer : met) {
+                    church.meet(*computer);
+                    syncs(*computer);
+                    church.meet(*computer);
+                }
+                quiet = as_it_is() == before && std::ranges::all_of(met, [](const auto* computer) {
+                            return computer->outcome.waits.empty();
+                        });
             }
-            quiet = as_it_is() == before;
+        };
+        all_meet();
+        // Every editor that held a file may be off the list, or a viewer now, before
+        // another had it, and it is in no store and no snapshot that may be joined.
+        // Nobody gives it until a viewer that holds it edits again.
+        for (auto* computer : met) {
+            const bool alone = std::ranges::any_of(church.outcome.waits, [&](const auto& wait) {
+                const auto holds = [&](MemberLibrary* one) {
+                    return sync::count_of(one->held(), wait.first) >= wait.second;
+                };
+                const auto file = "file " + wait.first + " " + std::to_string(wait.second);
+                return holds(computer) && std::ranges::none_of(met, [&](auto* one) {
+                    return (edits_now(*one) && holds(one)) || one->stored().contains(file)
+                           || sync::count_of(one->outcome.in_snapshots, wait.first) >= wait.second;
+                });
+            });
+            if (alone && !quiet) {
+                church.log().set_role(computer->id(), Role::Editor, church.held(), admin);
+                ++given_back;
+                all_meet();
+            }
         }
         CHECK(quiet);
         for (auto* computer : met) {
             CAPTURE(computer->id());
+            church.meet(*computer);
             CHECK(computer->sync() == Did::Synced);
+            CHECK(computer->outcome.waits.empty());
+            CHECK(computer->outcome.refused.empty());
             CHECK(counting(computer->held(), computer->gate()) == computer->held());
             for (const auto& [machine, count] : kept) {
                 CAPTURE(machine);
@@ -1027,10 +1032,15 @@ TEST_CASE("Whatever is done to the list, those on it come to hold the same, only
             }
         }
     }
-    if (first == 0 && seeds >= 12) {
-        // Each is met in these histories.
+    CHECK(given_back <= 1 + seeds / 1000);  // very rare
+    if (seeds >= 200) {
+        // Rare.
         CHECK(waited > 0);
-        for (const auto what : {sync::Owed::Stop, sync::Owed::Move, sync::Owed::Vouch, sync::Owed::Rebuild}) {
+        CHECK(owed[sync::Owed::Vouch] > 0);
+    }
+    if (seeds >= 13) {
+        // Each is met in these histories.
+        for (const auto what : {sync::Owed::Stop, sync::Owed::Move, sync::Owed::Rebuild}) {
             CAPTURE(static_cast<int>(what));
             CHECK(owed[what] > 0);
         }

@@ -53,6 +53,9 @@ void check_value(const RecordId& id, const std::string& field, const nlohmann::j
 
 [[nodiscard]] nlohmann::json record_to_json(const RecordId& id, const RecordChanges& change);
 [[nodiscard]] nlohmann::json deleted_to_json(const RecordId& id, const Ties& ties);
+/// Appends ``record_to_json``'s text to ``out``, with no copy made of the values,
+/// and what it writes of parts to ``parts``.
+void append_record(std::string& out, const RecordId& id, const RecordChanges& change, PartTexts& parts);
 
 /// Throws for what ``record_to_json`` does not write and for what
 /// ``check_record`` does not take.

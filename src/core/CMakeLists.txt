@@ -200,6 +200,7 @@ add_library(seventhslide_core STATIC
     db/service_repository.cpp
     db/signage_repository.cpp
     db/song_repository.cpp
+    db/state_tables.cpp
     db/style_profile_repository.cpp
     db/style_profiles.cpp
     db/sync_bookkeeping.cpp
@@ -231,6 +232,7 @@ add_library(seventhslide_core STATIC
     sync/housekeeping.cpp
     sync/library_media.cpp
     sync/library_state.cpp
+    sync/letting_go.cpp
     sync/media_json.cpp
     sync/media_pieces.cpp
     sync/member_entries.cpp
@@ -248,6 +250,7 @@ add_library(seventhslide_core STATIC
     sync/snapshot_state.cpp
     sync/state_rules.cpp
     sync/state_storage.cpp
+    sync/store_labels.cpp
     sync/sync_start.cpp
     sync/sync_engine.cpp
     sync/sync_engine_apply.cpp
@@ -257,6 +260,7 @@ add_library(seventhslide_core STATIC
     sync/sync_engine_merge.cpp
     sync/sync_engine_send.cpp
     sync/sync_engine_snapshot.cpp
+    sync/sync_pass.cpp
 
     scene/chrome_text.cpp
     scene/freeform_convert.cpp

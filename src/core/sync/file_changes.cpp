@@ -32,7 +32,7 @@ FileCounts with_file(FileCounts counts, const FileId& file)
 
 }  // namespace
 
-ReplicatedState changes_of(const FileChanges& changes)
+ReplicatedState changes_of(const FileChanges& changes, PartTexts parts)
 {
     const auto& [machine, sequence] = changes.file;
     const WrittenBy by{changes.counter, changes.file};
@@ -53,7 +53,8 @@ ReplicatedState changes_of(const FileChanges& changes)
                 record.owners[field][machine] = {write.value, by};
                 keeps_context = true;
             } else if (db::is_part_of(field, id.table)) {
-                auto content = write.value.dump();
+                const auto written = parts.find({id, field});
+                auto content = written != parts.end() ? std::move(written->second) : write.value.dump();
                 auto fingerprint = crypto::sha256_hex(content);
                 values.fields[field] = {fingerprint, by};
                 out.contents.emplace(std::move(fingerprint), std::move(content));

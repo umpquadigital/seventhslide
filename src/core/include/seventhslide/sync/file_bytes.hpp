@@ -81,6 +81,15 @@ struct ReadChangeFile {
     Stamp stamp;
 };
 
+/// A change file as it was written.
+struct WrittenFile {
+    FileId file;
+    std::string text;
+    Stamp stamp;
+    /// Those in ``text``.
+    PartTexts parts;
+};
+
 /// What a signature of the change file ``file`` of ``library`` signs it as
 /// (``is_stamp``).
 [[nodiscard]] FileName change_file_name(std::string_view library, const FileId& file);
@@ -90,7 +99,7 @@ struct ReadChangeFile {
 /// others will read it, and ``RefusedFile`` is thrown when they would refuse
 /// it, or read anything else than ``changes``: every later file of its writer
 /// would wait for it.
-[[nodiscard]] std::string write_change_file(const FileOrigin& origin, const FileChanges& changes,
+[[nodiscard]] WrittenFile write_change_file(const FileOrigin& origin, const FileChanges& changes,
                                             const crypto::SigningKey& key);
 
 /// Reads ``text``, the change file ``file`` of ``library``, whose writer's key

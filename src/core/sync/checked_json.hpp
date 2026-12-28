@@ -97,4 +97,35 @@ inline bool flag(const nlohmann::json& j, const char* name)
     return it != j.end();
 }
 
+/// Appends to ``out`` the text of the object ``rest`` with one more member,
+/// ``name``, whose text ``append_value`` appends: a large one, with no copy made.
+template <typename Append>
+void append_object(std::string& out, const nlohmann::json& rest, std::string_view name, Append append_value)
+{
+    char before = '{';
+    const auto begin = [&](std::string_view member) {
+        out += before;
+        out.append(nlohmann::json(member).dump()).append(":");
+        before = ',';
+    };
+    const auto append_it = [&] {
+        begin(name);
+        append_value();
+    };
+    // JSON is written in the order of the names.
+    bool to_come = true;
+    for (const auto& [member, held] : rest.items()) {
+        if (to_come && name < member) {
+            append_it();
+            to_come = false;
+        }
+        begin(member);
+        out += held.dump();
+    }
+    if (to_come) {
+        append_it();
+    }
+    out += '}';
+}
+
 }  // namespace seventhslide::sync

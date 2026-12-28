@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <ranges>
 #include <set>
 #include <string>
 #include <vector>
@@ -99,9 +100,35 @@ bool fits(const json& value)
     return text == nullptr || (text->size() <= db::k_largest_record && !reads_turned(*text));
 }
 
+/// The same of two values of one column that are alike, and seldom of others.
+std::size_t hash_of(const json& value)
+{
+    if (const auto* text = value.get_ptr<const std::string*>()) {
+        return std::hash<std::string>()(*text);
+    }
+    if (value.is_number_integer()) {
+        return std::hash<std::int64_t>()(value.get<std::int64_t>());  // a 0 may be signed, or not
+    }
+    return value.is_number() ? std::hash<double>()(value.get<double>()) : 0;
+}
+
 /// Whether two of ``rows`` hold the same in ``columns``.
 bool holds_two_alike(const json& rows, const std::vector<std::size_t>& columns)
 {
+    // First by what is quickly compared: a Bible has 31,000 verses.
+    std::vector<std::size_t> hashes;
+    hashes.reserve(rows.size());
+    for (const auto& row : rows) {
+        std::size_t hash = 0;
+        for (const auto column : columns) {
+            hash = hash * 1'000'003 + hash_of(row[column]);
+        }
+        hashes.push_back(hash);
+    }
+    std::ranges::sort(hashes);
+    if (std::ranges::adjacent_find(hashes) == hashes.end()) {
+        return false;
+    }
     std::vector<const json*> sorted;
     sorted.reserve(rows.size());
     for (const auto& row : rows) {
@@ -348,7 +375,43 @@ void check_deleted(const RecordId& id, const Ties& ties)
     }
 }
 
-json record_to_json(const RecordId& id, const RecordChanges& change)
+namespace {
+
+/// How long ``value.dump()`` is. Not written for that: a Bible is 5 MB.
+std::size_t dumped_size(const json& value)
+{
+    if (value.is_number_unsigned()) {
+        return std::to_string(value.get<std::uint64_t>()).size();
+    }
+    if (value.is_number_integer()) {
+        return std::to_string(value.get<std::int64_t>()).size();
+    }
+    if (!value.is_string() && !value.is_structured()) {
+        return value.dump().size();
+    }
+    std::size_t out = 2;
+    if (value.is_string()) {
+        const auto& text = value.get_ref<const std::string&>();
+        for (const char c : text) {
+            if (c == '"' || c == '\\' || (c >= '\b' && c <= '\r' && c != '\v')) {
+                out += 1;
+            } else if (static_cast<unsigned char>(c) < ' ') {
+                out += 5;  // \u001f
+            }
+        }
+        return out + text.size();
+    }
+    for (auto it = value.begin(); it != value.end(); ++it) {
+        out += dumped_size(*it) + (it != value.begin() ? 1 : 0);
+        if (value.is_object()) {
+            out += dumped_size(json(it.key())) + 1;
+        }
+    }
+    return out;
+}
+
+/// ``record_to_json`` but for the values, which are large.
+json without_values(const RecordId& id, const RecordChanges& change)
 {
     json out{{"table", id.table}, {"key", id.key}};
     if (change.created) {
@@ -360,14 +423,50 @@ json record_to_json(const RecordId& id, const RecordChanges& change)
     for (const auto& [field, write] : change.fields) {
         if (write.cut) {
             out["cut"].push_back(field);
-        } else {
-            out["fields"][field] = write.value;
         }
     }
     for (const auto& [field, words] : change.words) {
         out["words"][field] = words_to_json(words);
     }
     return out;
+}
+
+}  // namespace
+
+json record_to_json(const RecordId& id, const RecordChanges& change)
+{
+    auto out = without_values(id, change);
+    for (const auto& [field, write] : change.fields) {
+        if (!write.cut) {
+            out["fields"][field] = write.value;
+        }
+    }
+    return out;
+}
+
+void append_record(std::string& out, const RecordId& id, const RecordChanges& change, PartTexts& parts)
+{
+    const auto rest = without_values(id, change);
+    if (std::ranges::all_of(change.fields, [](const auto& field) { return field.second.cut; })) {
+        out += rest.dump();
+        return;
+    }
+    append_object(out, rest, "fields", [&] {
+        char before = '{';
+        for (const auto& [field, write] : change.fields) {
+            if (write.cut) {
+                continue;
+            }
+            out += before;
+            before = ',';
+            auto text = write.value.dump();
+            out.append(json(field).dump()).append(":").append(text);
+            if (db::is_part_of(field, id.table)) {
+                parts.insert_or_assign({id, field}, std::move(text));
+            }
+        }
+        out += '}';
+    });
 }
 
 json deleted_to_json(const RecordId& id, const Ties& ties)
@@ -449,12 +548,22 @@ std::map<RecordId, Ties> deleted_records_from_json(const json& entries)
 
 std::size_t entry_size(const RecordId& id, const RecordChanges& change)
 {
-    return record_to_json(id, change).dump().size();
+    const auto written = [](const auto& field) { return !field.second.cut; };
+    auto out = dumped_size(without_values(id, change));
+    if (std::ranges::any_of(change.fields, written)) {
+        out += std::string_view(R"("fields":{},)").size();
+    }
+    std::size_t between = 0;
+    for (const auto& [field, write] : change.fields | std::views::filter(written)) {
+        out += between + dumped_size(json(field)) + 1 + dumped_size(write.value);
+        between = 1;  // a comma
+    }
+    return out;
 }
 
 std::size_t entry_size(const RecordId& id, const Ties& ties)
 {
-    return deleted_to_json(id, ties).dump().size();
+    return dumped_size(deleted_to_json(id, ties));
 }
 
 FileCounts counts_from_json(const json& j)

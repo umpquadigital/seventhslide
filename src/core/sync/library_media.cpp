@@ -138,7 +138,7 @@ std::vector<db::MediaDigest> missing_media(const std::filesystem::path& media, c
 }
 
 std::optional<db::MediaDigest> read_digest(const std::filesystem::path& media, const PieceHashes& pieces,
-                                           const std::string& path)
+                                           const std::string& path, const std::function<void()>& before_piece)
 {
     const auto file = media / path;
     std::error_code ec;
@@ -146,7 +146,7 @@ std::optional<db::MediaDigest> read_digest(const std::filesystem::path& media, c
     if (ec) {
         return std::nullopt;
     }
-    const auto hashes = pieces.of(path, file);
+    const auto hashes = pieces.of(path, file, before_piece);
     if (!hashes) {
         return std::nullopt;
     }
@@ -154,11 +154,12 @@ std::optional<db::MediaDigest> read_digest(const std::filesystem::path& media, c
 }
 
 std::map<std::string, db::MediaDigest> read_digests(const std::filesystem::path& media, const PieceHashes& pieces,
-                                                    const std::set<std::string>& paths)
+                                                    const std::set<std::string>& paths,
+                                                    const std::function<void()>& before_piece)
 {
     std::map<std::string, db::MediaDigest> out;
     for (const auto& path : paths) {
-        if (auto digest = read_digest(media, pieces, path)) {
+        if (auto digest = read_digest(media, pieces, path, before_piece)) {
             out.emplace(path, std::move(*digest));
         }
     }

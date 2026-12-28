@@ -221,15 +221,16 @@ TEST_CASE("A number is the nearest there is, on every platform", "[json][parse]"
 TEST_CASE("An object naming a member twice is found, however it is written", "[json][parse]")
 {
     for (const auto* once : {"{}", "[]", "7", R"("a")", R"({"a":1,"b":{"a":1}})", R"([{"a":1},{"a":1}])",
-                             R"({"a":{"b":1},"c":{"b":1}})", R"({"a":"a","b":"b"})", R"({"a":1,"A":1})"}) {
+                             R"({"a":{"b":1},"c":{"b":1}})", R"({"a":"a","b":"b"})", R"({"a":1,"A":1})",
+                             R"({"a:\"b\":":":\\","c":[":",{"{":1}]})"}) {
         INFO(once);
-        CHECK_FALSE(repeats_a_member(once));
+        CHECK_FALSE(repeats_a_member(once, nlohmann::json::parse(once)));
     }
     for (const auto* twice : {R"({"a":1,"a":1})", R"({"a":1,"b":2,"a":3})", R"({"a":1,"\u0061":2})",
-                              R"([1,{"b":{"c":[{"a":1,"a":2}]}}])", R"({"a":{"x":1},"b":1,"a":2})", R"({"":1,"":1})"}) {
+                              R"([1,{"b":{"c":[{"a":1,"a":2}]}}])", R"({"a":{"x":1},"b":1,"a":2})", R"({"":1,"":1})",
+                              R"({"a":{"b":1,"c":2},"a":{}})", R"({"a":{"b":":"},"a":{"b":{"c":1}}})",
+                              R"({"a":[{"b":1,"b":2}],"a":[{"b":1}]})"}) {
         INFO(twice);
-        CHECK(repeats_a_member(twice));
+        CHECK(repeats_a_member(twice, nlohmann::json::parse(twice)));
     }
-    // What does not parse has no two readings.
-    CHECK_FALSE(repeats_a_member(R"({"a":1,"a":)"));
 }

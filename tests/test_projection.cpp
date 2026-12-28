@@ -147,6 +147,36 @@ TEST_CASE("A record shown again has a new id, and what names it names that one",
     library.check_shown();
 }
 
+TEST_CASE("Rows read before one was added are read again: it may have the number that one of them names",
+          "[db][sync][projection]")
+{
+    const RecordId song{"songs", uid('1')};
+    const RecordId next{"songs", uid('2')};
+    const RecordId profile{"style_profiles", uid('1')};
+    const auto naming = [](const std::string& key) {
+        return json{{"songs", {{key, {{"main", "t1"}}}}}}.dump();
+    };
+    Computer ada("ada");
+    ada.create(song, {{"title", "Hope"}});
+    ada.create(profile, {{"name", "Default"}, {"data", naming(song.key)}});
+    ada.send();
+    Library library;
+    library.take(ada.sent().back());
+
+    // It names a song that is not there, by the number that the next one gets.
+    library.db.exec("UPDATE style_profiles SET data = '" + naming(std::to_string(*library.id_of(song) + 1)) + "'");
+    const auto songs = [&] { return json::parse(library.row(profile)->at("data").get<std::string>()).at("songs"); };
+    REQUIRE(songs().empty());
+    const auto read = sync::read_rows(library.db, library.view, {profile}).records;
+    ada.write(profile, "data", R"({"songs":{}})");
+    ada.create(next, {{"title", "Joy"}});
+    ada.send();
+    library.rows_read = &read;
+    library.take(ada.sent().back());
+    CHECK(library.id_of(next) == *library.id_of(song) + 1);
+    CHECK(songs().empty());
+}
+
 TEST_CASE("Rows added together that name each other hold each other's ids", "[db][sync][projection]")
 {
     const RecordId service{"services", uid('1')};

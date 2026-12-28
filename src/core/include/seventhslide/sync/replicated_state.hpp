@@ -71,6 +71,9 @@ inline constexpr std::size_t k_most_computers = 1024;
 /// How many of ``machine``'s files ``counts`` counts.
 [[nodiscard]] std::int64_t count_of(const FileCounts& counts, const std::string& machine);
 
+/// Counts at least as many files of each computer in ``counts`` as ``more`` does.
+void raise(FileCounts& counts, const FileCounts& more);
+
 /// Whether ``file`` is among the files ``counts`` counts: whether what was
 /// made with them *saw* it.
 [[nodiscard]] bool saw(const FileCounts& counts, const FileId& file);
@@ -243,5 +246,7 @@ struct ReplicatedState {
 /// ``std::logic_error``, and leaves ``into`` as it was, when ``other`` holds a
 /// value of a record whose values in ``into`` were not read.
 void join(ReplicatedState& into, const ReplicatedState& other);
+/// The same, its contents, which are large, taken and not copied.
+void join(ReplicatedState& into, ReplicatedState&& other);
 
 }  // namespace seventhslide::sync

@@ -345,7 +345,7 @@ TEST_CASE("Hostile files of a shared library are read in time", "[hostile]")
         auto& page = changes.records[{"style_profiles", library}];
         page.fields["name"].value = text;
         page.fields["data"].value = text;
-        const auto written = sync::write_change_file({library, "", "2026-12-25T10:00:00Z"}, changes, key);
+        const auto written = sync::write_change_file({library, "", "2026-12-25T10:00:00Z"}, changes, key).text;
         keep(sync::read_change_file(library, id, key.public_key(), written).changes->records.size());
     });
 }

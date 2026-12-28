@@ -16,6 +16,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -64,15 +65,17 @@ struct MediaUse {
 
 /// The media file ``path`` as it is on the disk: its size, and its root from
 /// its pieces' hashes, which ``pieces`` keeps for the link to send it by.
-/// Nullopt when it is not there. One ``pieces`` has none of is read through: a
-/// video takes a while.
+/// Nullopt when it is not there. One ``pieces`` has none of is read through
+/// (``hash_media_file``).
 [[nodiscard]] std::optional<db::MediaDigest> read_digest(const std::filesystem::path& media, const PieceHashes& pieces,
-                                                         const std::string& path);
+                                                         const std::string& path,
+                                                         const std::function<void()>& before_piece = {});
 /// ``read_digest`` of each of ``paths`` that is there, by path: read before the
 /// library is held, so that whoever holds it only looks them up.
 [[nodiscard]] std::map<std::string, db::MediaDigest> read_digests(const std::filesystem::path& media,
                                                                   const PieceHashes& pieces,
-                                                                  const std::set<std::string>& paths);
+                                                                  const std::set<std::string>& paths,
+                                                                  const std::function<void()>& before_piece = {});
 
 /// Removes from the disk each of ``paths``, files that records let go of, that
 /// no record here owns now: once what let go of them is committed.

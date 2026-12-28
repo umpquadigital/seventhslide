@@ -133,6 +133,9 @@ public:
     void add(const FileLabel& label);
     void add(const SnapshotLabel& label);
 
+    /// Forgets what the store let go of: for one that is told of every file by
+    /// ``add``. On any thread; it does not throw.
+    void forget();
     /// Read the files stored since the last refresh, and forget those let go of.
     /// On any thread, one at a time; it does not throw.
     void refresh();
@@ -171,8 +174,8 @@ private:
     void read_snapshot(const SnapshotName& name, Found& found);
     /// ``found`` into what ``up_to`` answers.
     void take(Found& found);
-    /// The files the store let go of, and the snapshots not there, out of it:
-    /// none while the store cannot say.
+    /// Under ``refreshing_``: the files the store let go of, and the snapshots not
+    /// there, out of it; none while the store cannot say.
     void forget_gone();
 
     SyncStore& store_;

@@ -13,6 +13,7 @@
 #include <nlohmann/json.hpp>
 
 #include <stdexcept>
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -34,9 +35,10 @@ auto refusing(const FileName& file, Read read)
 /// ``read_signed``, of a file whose writer's key is ``key``.
 [[nodiscard]] SignedFile read_signed_by(const crypto::PublicKey& key, const FileName& file, std::string_view text);
 
-/// ``body`` as the text of the file ``file``, signed with ``key``. Throws
-/// ``RefusedFile`` for one that no store takes.
-[[nodiscard]] std::string sign_body(const FileName& file, const nlohmann::json& body, const crypto::SigningKey& key);
+/// The body that ``write`` gives as the text of the file ``file``, signed with
+/// ``key``. Throws ``RefusedFile`` for one that no store takes, or that is no JSON.
+[[nodiscard]] std::string sign_body(const FileName& file, const std::function<std::string()>& write,
+                                    const crypto::SigningKey& key);
 
 /// A body, as the one thing every reader takes it for.
 [[nodiscard]] nlohmann::json parse_body(std::string_view body);

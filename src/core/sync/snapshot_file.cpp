@@ -186,7 +186,7 @@ FileName snapshot_file_name(std::string_view library, const SnapshotName& name)
 std::string write_snapshot_index(const SnapshotLabel& label, const crypto::SigningKey& key)
 {
     const auto file = snapshot_file_name(label.origin.library, label.name());
-    auto text = sign_body(file, to_json(label), key);
+    auto text = sign_body(file, [&] { return to_json(label).dump(); }, key);
     if (read_snapshot_index(label.origin.library, label.name(), key.public_key(), text) != label) {
         refuse_file(file, "It would not be read as it was written");
     }

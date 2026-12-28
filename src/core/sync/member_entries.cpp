@@ -130,7 +130,7 @@ MemberEntry read_entry(std::string_view library, std::string_view text)
     const auto body = body_of(text);
     const auto& b = out.envelope.body;
     try {
-        if (body.find('\0') != std::string_view::npos || seventhslide::json::repeats_a_member(body)) {
+        if (body.find('\0') != std::string_view::npos || seventhslide::json::repeats_a_member(body, b)) {
             refuse("it is not one piece of JSON that says each thing once");
         }
         if (const auto format = number_in(b, "format", 0, k_max_counter); format > k_member_format) {

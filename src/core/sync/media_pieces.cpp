@@ -41,7 +41,7 @@ std::string media_root(std::string_view hashes)
     return crypto::sha256_hex(hashes);
 }
 
-std::optional<std::string> hash_media_file(const std::filesystem::path& path)
+std::optional<std::string> hash_media_file(const std::filesystem::path& path, const std::function<void()>& before_piece)
 {
     std::ifstream in(path, std::ios::binary);
     if (!in) {
@@ -50,6 +50,9 @@ std::optional<std::string> hash_media_file(const std::filesystem::path& path)
     std::string hashes;
     std::vector<char> piece(static_cast<std::size_t>(k_media_piece_bytes));
     do {
+        if (before_piece) {
+            before_piece();
+        }
         in.read(piece.data(), static_cast<std::streamsize>(piece.size()));
         const auto got = static_cast<std::size_t>(in.gcount());
         if (in.bad()) {
@@ -107,7 +110,8 @@ void PieceHashes::forget(std::string_view path) const
     std::filesystem::remove(folder_ / path, ec);
 }
 
-std::optional<std::string> PieceHashes::of(std::string_view path, const std::filesystem::path& file) const
+std::optional<std::string> PieceHashes::of(std::string_view path, const std::filesystem::path& file,
+                                           const std::function<void()>& before_piece) const
 {
     std::error_code ec;
     const auto size = std::filesystem::file_size(file, ec);
@@ -124,7 +128,7 @@ std::optional<std::string> PieceHashes::of(std::string_view path, const std::fil
             }
         }
     }
-    auto hashes = hash_media_file(file);
+    auto hashes = hash_media_file(file, before_piece);
     if (hashes) {
         (void)save(path, static_cast<std::int64_t>(size), *hashes);
     }

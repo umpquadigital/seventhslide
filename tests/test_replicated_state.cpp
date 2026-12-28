@@ -156,6 +156,9 @@ TEST_CASE("States join in any order, any grouping, any number of times", "[sync]
         REQUIRE(joined(joined(a, b), b) == joined(a, b));
         REQUIRE(joined(a, ReplicatedState{}) == a);
         REQUIRE(joined(ReplicatedState{}, a) == a);
+        auto taken_from = a;
+        join(taken_from, ReplicatedState(b));
+        REQUIRE(taken_from == joined(a, b));
     }
 }
 

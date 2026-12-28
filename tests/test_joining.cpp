@@ -456,10 +456,10 @@ TEST_CASE("A snapshot with nothing new changes no row", "[db][sync][joining]")
     zoe.state->begin(zoe.who, {});
     // Nor is any record kept again.
     zoe.db.exec("CREATE TRIGGER kept BEFORE INSERT ON state_records BEGIN SELECT RAISE(ABORT, 'kept'); END");
-    CHECK(zoe.state->take(arrived({}, {snapshot_of(ada.state())}), 0).empty());
+    CHECK(zoe.state->take(arrived({}, {snapshot_of(ada.state())}), 0).written.empty());
     zoe.db.exec("DROP TRIGGER kept");
     // An older one says of some records what they were.
-    CHECK(zoe.state->take(arrived({}, {older}), 0).empty());
+    CHECK(zoe.state->take(arrived({}, {older}), 0).written.empty());
     zoe.check({&ada});
 }
 

@@ -17,6 +17,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -155,6 +156,17 @@ TEST_CASE("A record's changes are written as they are read", "[sync][record]")
     CHECK(sync::deleted_from_json(sent(deleted)) == std::pair(RecordId{"service_items", k_uid}, ties));
 }
 
+namespace {
+
+std::string text_of(const RecordId& id, const RecordChanges& change, sync::PartTexts& parts)
+{
+    std::string out;
+    sync::append_record(out, id, change, parts);
+    return out;
+}
+
+}  // namespace
+
 TEST_CASE("Changes at random come back as they were, of every table", "[sync][record]")
 {
     seventhslide::test::ensure_qt_application();
@@ -173,6 +185,13 @@ TEST_CASE("Changes at random come back as they were, of every table", "[sync][re
             CHECK_NOTHROW(sync::check_record(id, change, file, seen));
             CHECK(sync::record_from_json(sent(written), file, seen) == std::pair(id, change));
             CHECK(sync::entry_size(id, change) == written.dump().size());
+            sync::PartTexts parts;
+            CHECK(text_of(id, change, parts) == written.dump());
+            for (const auto& [field, write] : change.fields) {
+                const auto part = parts.find({id, field});
+                CHECK((part != parts.end()) == (db::is_part_of(field, id.table) && !write.cut));
+                CHECK((part == parts.end() || part->second == write.value.dump()));
+            }
             for (const auto& [field, write] : change.fields) {
                 for (const auto& [place, name] : sync::names_in_json(id, field, write.value)) {
                     named_by.emplace(id.table, place);
@@ -187,6 +206,23 @@ TEST_CASE("Changes at random come back as they were, of every table", "[sync][re
             CHECK(sync::entry_size(id, ties) == deleted.dump().size());
         }
     }
+    std::string every(128, ' ');
+    std::ranges::generate(every, [c = '\0']() mutable { return c++; });
+    const sync::RecordId song{"songs", std::string(32, 'a')};
+    const sync::RecordChanges odd{.created = true,
+                                  .fields = {{"title", {every + "\xC3\xA9\xE2\x9C\xA0\xF0\x9F\x8E\xB5"}},
+                                             {"lyrics", {json{{every, {-1, 0, 1.5, 18446744073709551615U, true, nullptr}},
+                                                              {"empty", {json::array(), json::object(), ""}}}}},
+                                             {"key", {.cut = true}}}};
+    CHECK(sync::entry_size(song, odd) == sync::record_to_json(song, odd).dump().size());
+    sync::PartTexts parts;
+    CHECK(text_of(song, odd, parts) == sync::record_to_json(song, odd).dump());
+    for (const auto& change :
+         {sync::RecordChanges{}, sync::RecordChanges{.touched = true, .fields = {{"key", {.cut = true}}}}}) {
+        CHECK(sync::entry_size(song, change) == sync::record_to_json(song, change).dump().size());
+        CHECK(text_of(song, change, parts) == sync::record_to_json(song, change).dump());
+    }
+    CHECK(parts.empty());
     for (const auto& ref : db::k_sync_references) {
         INFO(ref.table << " " << ref.field);
         CHECK((ref.in == db::RefIn::Column || named_by.contains({std::string(ref.table), ref.field})));
@@ -449,6 +485,9 @@ TEST_CASE("A Bible's verses are rows of its table, each once", "[sync][record]")
     refuses(verses(json::array({json{"John", 3, 16, std::string(db::k_largest_record + 1, 'x')}})), other_kind);
     refuses(verses(json::array({john, {"John", 3, 17, "x"}, {"John", 3, 16, "Other words"}})),
             "two rows that may not be alike");
+    refuses(verses(json::parse(R"([["John",3,0,"x"],["John",3,-0,"y"]])")), "two rows that may not be alike");
+    // Alike to JSON, of two kinds.
+    refuses(verses(json::parse(R"([["John",3,1,"x"],["John",3,1.0,"y"]])")), other_kind);
 }
 
 TEST_CASE("A deleted record is tied to what it was in and what it named", "[sync][record]")

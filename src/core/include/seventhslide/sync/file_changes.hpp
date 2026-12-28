@@ -90,7 +90,12 @@ struct FileChanges {
     friend bool operator==(const FileChanges&, const FileChanges&) = default;
 };
 
-/// The state holding what ``changes`` says and nothing else.
-[[nodiscard]] ReplicatedState changes_of(const FileChanges& changes);
+/// What parts of records hold (``db::SyncPart``), as JSON text, each by its record
+/// and field. Large, so written once: a Bible's is 5 MB.
+using PartTexts = std::map<std::pair<RecordId, std::string>, std::string>;
+
+/// The state holding what ``changes`` says and nothing else. ``parts``: those of
+/// its texts that are written already.
+[[nodiscard]] ReplicatedState changes_of(const FileChanges& changes, PartTexts parts = {});
 
 }  // namespace seventhslide::sync
