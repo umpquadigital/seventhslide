@@ -151,19 +151,8 @@ public:
             more = take_files(other) || there;
         }
     }
-    /// All its member list entries, but for ``but`` when it is named.
-    void take_entries(MemberLibrary& from, const std::optional<sync::FileId>& but = std::nullopt)
-    {
-        for (const auto& machine : from.store_.machines(sync::Numbered::Members)) {
-            const auto here = store_.sequences(sync::Numbered::Members, machine);
-            for (const auto n : from.store_.sequences(sync::Numbered::Members, machine)) {
-                if (!std::ranges::binary_search(here, n) && but != sync::FileId{machine, n}) {
-                    store_.write(sync::Numbered::Members, machine, n,
-                                   from.store_.read(sync::Numbered::Members, machine, n));
-                }
-            }
-        }
-    }
+    /// All its member list entries.
+    void take_entries(MemberLibrary& from) { copy_member_entries(from.store_, store_); }
 
     /// The files and snapshots ``from`` has that its gate lets in; of
     /// ``machine``'s files alone when it is named. Of those it let go of, only
@@ -347,7 +336,7 @@ public:
         learn(started);
         started.refresh();
         const auto& on = now.members();
-        for (const auto& machine : store_.machines(sync::Numbered::Members)) {
+        for (const auto& machine : entry_machines(store_)) {
             CAPTURE(me_.computer, machine);
             CHECK(vouches_->up_to(machine, on) == started.up_to(machine, on));
         }
@@ -363,8 +352,8 @@ public:
         for (const auto& [name, snapshot] : snapshots_) {
             out.insert("snapshot " + name.first + " " + std::to_string(name.second));
         }
-        for (const auto& machine : store_.machines(sync::Numbered::Members)) {
-            for (const auto n : store_.sequences(sync::Numbered::Members, machine)) {
+        for (const auto& machine : entry_machines(store_)) {
+            for (const auto n : entry_numbers(store_, machine)) {
                 out.insert("entry " + machine + " " + std::to_string(n));
             }
         }

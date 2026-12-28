@@ -233,6 +233,7 @@ add_library(seventhslide_core STATIC
     sync/library_state.cpp
     sync/media_json.cpp
     sync/media_pieces.cpp
+    sync/member_entries.cpp
     sync/member_list.cpp
     sync/projection.cpp
     sync/projection_writer.cpp

@@ -1,6 +1,6 @@
-// Peer: member list entries, shared log entries and admin keys asked for, as
-// they come, and change files and snapshots' indexes checked at the gate off
-// this thread, held for their media, and stored.
+// Peer: shared log entries and admin keys asked for, as they come, and change
+// files and snapshots' indexes checked at the gate off this thread, held for
+// their media, and stored.
 
 #include "seventhslide/link/peer.hpp"
 
@@ -97,13 +97,39 @@ void Peer::not_let_in(const std::string& uid, const std::string& name, const syn
         // Not known whether it is still that one: nothing is recorded, and
         // it is asked for again once the list can be read.
         undecide(uid);
-    } else if (by.now() != nullptr && by.entries() == read.entries()) {
+    } else if (by.now() != nullptr && list_said(*by.now()) == list_said(*read.now())) {
         fetches_.say(uid, this, name, FetchTable::Said::NotYet);
     }
 }
 
 void Peer::take_entry(const SyncedLibrary& lib, const std::string& name, std::function<void(const sync::Gate&)> check,
                       std::function<void(sync::SyncStore&)> keep, bool shared_log)
+{
+    // Gated by the list as the worker reads it: by every entry put before
+    // this one, through any connection. ``by``: that list.
+    auto by = std::make_shared<sync::MemberList>();
+    put_entry(
+        lib, name,
+        [uid = lib.uid, vouches = lib.vouches, check = std::move(check), keep = std::move(keep),
+         by](sync::SyncStore& store) {
+            return put(
+                [&] {
+                    *by = sync::member_list(store, uid);
+                    return gate_of(vouches.get(), *by);
+                },
+                check, [&](const sync::Gate&) { keep(store); });
+        },
+        shared_log, [this, uid = lib.uid, name, by](const Taken& taken) {
+            if (taken.put == Put::NotYet) {
+                not_let_in(uid, name, *by);
+            } else {
+                not_taken(uid, name, taken);
+            }
+        });
+}
+
+void Peer::put_entry(const SyncedLibrary& lib, const std::string& name, std::function<Taken(sync::SyncStore&)> work,
+                     bool shared_log, std::function<void(const Taken&)> not_kept)
 {
     // Sent only in answer to a want (``serve``), and put once: anything else
     // is let by.
@@ -112,22 +138,12 @@ void Peer::take_entry(const SyncedLibrary& lib, const std::string& name, std::fu
     }
     // Still fetched, until put, whether or not this connection lasts that
     // long, or pauses: the link's once it is gone (``FetchTable::release_all``).
-    fetches_.move(lib.uid, name, this, FetchTable::Stage::Storing, shared_.now());
-    // Gated by the list as the worker reads it: by every entry put before
-    // this one, through any connection. ``by``: that list.
-    auto by = std::make_shared<sync::MemberList>();
+    state_[lib.uid].requested.erase(name);
+    fetches_.storing(lib.uid, name, this, shared_.now());
     lib.files->put(
-        [uid = lib.uid, machine = lib.machine, vouches = lib.vouches, check = std::move(check),
-         keep = std::move(keep), by](sync::SyncStore& store) {
-            return put(
-                [&] {
-                    *by = sync::member_list(store, uid);
-                    return gate_of(machine, vouches.get(), *by);
-                },
-                check, [&](const sync::Gate&) { keep(store); });
-        },
-        &shared_.context,
-        [this, here = QPointer(this), shared = &shared_, uid = lib.uid, name, shared_log, by](const Taken& taken) {
+        std::move(work), &shared_.context,
+        [this, here = QPointer(this), shared = &shared_, uid = lib.uid, name, shared_log,
+         not_kept = std::move(not_kept)](const Taken& taken) {
             shared->fetches.stored(uid, name);
             // This connection is gone, or shares the library no more.
             if (!here || closed_ || failing_ || !allowed_.contains(uid)) {
@@ -138,6 +154,8 @@ void Peer::take_entry(const SyncedLibrary& lib, const std::string& name, std::fu
                 // As ``Peer::not_taken`` has it.
                 if (taken.put == Put::Ours) {
                     shared->not_kept(uid, name, taken.why);
+                } else if (!taken.kept() && shared->fetch_again) {
+                    shared->fetch_again(uid);  // another may have it
                 }
                 return;
             }
@@ -150,10 +168,8 @@ void Peer::take_entry(const SyncedLibrary& lib, const std::string& name, std::fu
                     } else {
                         store_changed(uid);
                     }
-                } else if (taken.put == Put::NotYet) {
-                    not_let_in(uid, name, *by);
                 } else {
-                    not_taken(uid, name, taken);
+                    not_kept(taken);
                 }
                 got(uid, name, taken.kept() ? Got::Stored : Got::NotHere);
                 // Once for every entry the same read let be told.
@@ -161,18 +177,6 @@ void Peer::take_entry(const SyncedLibrary& lib, const std::string& name, std::fu
                 check_next();
             });
         });
-}
-
-void Peer::take_member(const SyncedLibrary& lib, const json& m)
-{
-    const auto machine = text_of(m, "machine");
-    const auto n = number_of(m, "sequence");
-    auto text = std::make_shared<const std::string>(text_of(m, "text"));
-    take_entry(
-        lib, item("member", machine, n),
-        [machine, n, text](const sync::Gate& gate) { gate.member_entry(machine, n, *text); },
-        [machine, n, text](sync::SyncStore& store) { store.write(sync::Numbered::Members, machine, n, *text); },
-        false);
 }
 
 void Peer::take_log(const SyncedLibrary& lib, const json& m)
@@ -224,7 +228,7 @@ void Peer::check_next()
     // that holds them. The files of a library keep their order; another's
     // are checked meanwhile.
     const auto entries_coming = [this](const std::string& uid) {
-        return fetches_.any(this, uid, "member/", FetchTable::bit(FetchTable::Stage::Storing));
+        return fetches_.any(this, uid, item(k_member, ""), FetchTable::bit(FetchTable::Stage::Storing));
     };
     while (!checking_) {
         const auto next = std::ranges::find_if(arrived_, [&](const Arrived& a) { return !entries_coming(a.library); });

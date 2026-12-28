@@ -45,7 +45,7 @@ ALLOWED = {
     "tests/test_background_image_cache.cpp": (1, "a second request given time to find the decode in flight"),
     "tests/test_bmd_driver.cpp": (1, "a picture painted over black, which a keyed card must never show"),
     "tests/test_destination_format.cpp": (3, "keepalive ticks, which send only with the video on"),
-    "tests/test_discovery.cpp": (17, "Reach's forgetting, what it must keep, and what must not be heard, tried or introduced"),
+    "tests/test_discovery.cpp": (18, "Reach's forgetting, what it must keep, and what must not be heard, tried or introduced"),
     "tests/test_facade_media.cpp": (1, "the thumbnail warmer's look for a file not there, which changes nothing"),
     "tests/test_facade_playback.cpp": (16, "fades on their way, polls, what must not move or stop, and a thread held"),
     "tests/test_ffmpeg_live_input.cpp": (3, "a rate over a second, an input that blocks, and a slow device list"),

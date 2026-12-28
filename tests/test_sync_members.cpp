@@ -42,6 +42,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <string>
 #include <string_view>
@@ -64,10 +65,20 @@ using seventhslide::sync::Role;
 using seventhslide::sync::seal;
 using seventhslide::sync::StoreUnreadable;
 using seventhslide::sync::unseal;
+using seventhslide::test::copy_member_entries;
+using seventhslide::test::entries_of;
+using seventhslide::test::entry_digest;
+using seventhslide::test::entry_machines;
+using seventhslide::test::entry_numbers;
+using seventhslide::test::entry_text;
 using seventhslide::test::EntryStore;
 using seventhslide::test::joining;
+using seventhslide::test::keep_entry;
+using seventhslide::test::last_entries;
+using seventhslide::test::member_entry;
 using seventhslide::test::MemberLog;
 using seventhslide::test::moving;
+using seventhslide::test::set_entry_aside;
 
 namespace {
 
@@ -163,16 +174,10 @@ void join_by_hand(seventhslide::sync::SyncStore& store, Identity& computer,
                 {{seventhslide::sync::k_signed_as_invite, &*invite.secret}});
 }
 
-/// What ``store`` has of each computer's entries: a ``seen`` as of now.
-json seen_in(FolderStore& store, const std::string& except)
+/// What an entry names that is written now, with all there is in ``store``.
+json seen_in(FolderStore& store)
 {
-    json out = json::object();
-    for (const auto& [machine, last] : read_members(store, k_library).heads) {
-        if (machine != except) {
-            out[machine] = last;
-        }
-    }
-    return out;
+    return read_members(store, k_library).ends;
 }
 
 /// The refused and waiting entries, for a failing test to say.
@@ -180,7 +185,7 @@ std::string describe(const Members& m)
 {
     std::string out;
     for (const auto& r : m.refused) {
-        out += r.machine + ":" + std::to_string(r.sequence) + " refused: " + r.why + "\n";
+        out += r.entry.machine + ":" + std::to_string(r.entry.sequence) + " refused: " + r.why + "\n";
     }
     for (const auto& w : m.waiting) {
         out += w.machine + ":" + std::to_string(w.sequence) + " waiting\n";
@@ -192,7 +197,7 @@ std::string describe(const Members& m)
 bool refused_for(const Members& m, const std::string& machine, const std::string& why)
 {
     return std::ranges::any_of(m.refused, [&](const Members::Refused& r) {
-        return r.machine == machine && r.why.find(why) != std::string::npos;
+        return r.entry.machine == machine && r.why.find(why) != std::string::npos;
     });
 }
 
@@ -205,70 +210,46 @@ void rename_often(seventhslide::sync::SyncStore& store, const Identity& computer
     }
 }
 
-/// Every entry of ``from`` copied into ``to``, as the link would.
-void copy_entries(FolderStore& from, FolderStore& to)
+/// ``text`` put to the gate of ``store``, which computer ``machine`` has: let in as the
+/// entry it is, or as the one named ``as``.
+void offer(FolderStore& store, const std::string& text, const std::string& machine = "church", std::string as = {})
 {
-    for (const auto& machine : from.machines(Numbered::Members)) {
-        const auto have = to.sequences(Numbered::Members, machine);
-        for (const auto n : from.sequences(Numbered::Members, machine)) {
-            if (std::ranges::find(have, n) == have.end()) {
-                to.write(Numbered::Members, machine, n, from.read(Numbered::Members, machine, n));
-            }
-        }
+    if (as.empty()) {
+        as = seventhslide::sync::entry_name(text).digest;
     }
+    seventhslide::sync::EntryGate(store, k_library, machine).check(as, text);
 }
 
-/// The entries of ``from`` that ``to`` lacks, taken as the link takes them:
-/// each let in by the list ``to`` has then, asked for again while others come.
+/// The entries of ``from`` that ``to`` lacks, taken as the link takes them.
 void take_entries(FolderStore& from, FolderStore& to)
 {
-    for (bool took = true; took;) {
-        took = false;
-        for (const auto& machine : from.machines(Numbered::Members)) {
-            const auto have = to.sequences(Numbered::Members, machine);
-            for (const auto n : from.sequences(Numbered::Members, machine)) {
-                if (std::ranges::find(have, n) != have.end()) {
-                    continue;
-                }
-                const auto text = from.read(Numbered::Members, machine, n);
-                try {
-                    Gate(read_members(to, k_library)).member_entry(machine, n, text);
-                } catch (const seventhslide::sync::NotYet&) {
-                    continue;
-                }
-                to.write(Numbered::Members, machine, n, text);
-                took = true;
-            }
+    const auto have = seventhslide::sync::member_list(to, k_library).ends();
+    seventhslide::sync::EntryGate gate(to, k_library, "church");
+    for (const auto& name : seventhslide::sync::member_list(from, k_library).beyond(have)) {
+        if (!seventhslide::sync::member_list(to, k_library).has(name.digest)) {
+            gate.check(name.digest, from.read_entry(name));
+            gate.keep();
         }
     }
 }
 
 /// Every entry of ``from`` copied into ``to`` the other way round: the
 /// computers last to first, the newest of each first, the list read after
-/// each, as a link fetching them out of turn would leave it.
+/// each, though it cannot be told before the last of them has come.
 void copy_entries_backwards(FolderStore& from, FolderStore& to)
 {
-    auto machines = from.machines(Numbered::Members);
-    std::ranges::reverse(machines);
-    for (const auto& machine : machines) {
-        auto numbers = from.sequences(Numbered::Members, machine);
-        std::ranges::reverse(numbers);
-        const auto have = to.sequences(Numbered::Members, machine);
-        for (const auto n : numbers) {
-            if (std::ranges::find(have, n) == have.end()) {
-                to.write(Numbered::Members, machine, n, from.read(Numbered::Members, machine, n));
-                (void)read_members(to, k_library);
-            }
-        }
+    for (const auto& name : from.entries() | std::views::reverse) {
+        to.write_entry(name, from.read_entry(name));
+        (void)seventhslide::sync::member_list(to, k_library);
     }
 }
 
 /// What a list says of its entries and invites.
 json said(const Members& m)
 {
-    json out{{"heads", m.heads}, {"used", m.invites_used}, {"withdrawn", m.invites_withdrawn}};
+    json out{{"ends", m.ends}, {"used", m.invites_used}, {"withdrawn", m.invites_withdrawn}};
     for (const auto& r : m.refused) {
-        out["refused"].push_back({r.machine, r.sequence, r.why});
+        out["refused"].push_back({r.entry.digest, r.why});
     }
     for (const auto& [id, made] : m.invites) {
         out["invites"][id] = {seventhslide::sync::role_name(made.role), made.expires, made.made_by};
@@ -283,7 +264,7 @@ void check_everywhere(FolderStore& from)
     seventhslide::test::TempDir dir;
     FolderStore in_order(dir.path / "in_order");
     FolderStore backwards(dir.path / "backwards");
-    copy_entries(from, in_order);
+    copy_member_entries(from, in_order);
     copy_entries_backwards(from, backwards);
     const auto here = read_members(from, k_library);
     for (auto* store : {&in_order, &backwards}) {
@@ -294,7 +275,6 @@ void check_everywhere(FolderStore& from)
         CHECK(there.admin == here.admin);
         CHECK(there.recovery == here.recovery);
         CHECK(there.recovery_sure == here.recovery_sure);
-        CHECK(there.admins == here.admins);
         CHECK(there.size_limit == here.size_limit);
         CHECK(there.members == here.members);
         CHECK(there.never_on == here.never_on);
@@ -355,7 +335,7 @@ TEST_CASE("Founding a library makes its first editor, its admin key and its reco
         MemberLog log(store, who("pc"), k_library);
         CHECK_THROWS_WITH(log.found("church1", k_quick), ContainsSubstring("12 characters"));
         CHECK(store.admin_keys().empty());
-        CHECK(store.machines(Numbered::Members).empty());
+        CHECK(entry_machines(store).empty());
         CHECK(seventhslide::sync::passphrase_problem("  lilies of the field  ") == std::nullopt);
         CHECK(seventhslide::sync::passphrase_problem("    short     ").has_value());
     }
@@ -392,7 +372,7 @@ TEST_CASE("The member list is read once, and again only for an entry that came",
     CHECK(member_reads() == 3);
 
     // One set aside is gone from the list, with nothing read.
-    writer.set_aside(Numbered::Members, laptop.machine, 1);
+    set_entry_aside(writer, laptop.machine, 1);
     CHECK(read_members(reader, k_library).find(laptop.machine) == nullptr);
     CHECK(member_reads() == 3);
 }
@@ -463,7 +443,7 @@ TEST_CASE("The admin key unlocks with the password alone", "[sync][members]")
     {
         seventhslide::test::TempDir dir;
         FolderStore store(dir.path / "sync");
-        copy_entries(f.store, store);
+        copy_member_entries(f.store, store);
         MemberLog log(store, who("viewer"), k_library);
         CHECK_THROWS_WITH(log.unlock_admin(k_passphrase), ContainsSubstring("holds no copy"));
     }
@@ -573,7 +553,7 @@ TEST_CASE("An invite admits a computer as the role it names", "[sync][members]")
         const auto after = f.members();
         CHECK(after.find(intruder.machine) == nullptr);
         REQUIRE(after.refused.size() == 1);
-        CHECK(after.refused[0].machine == intruder.machine);
+        CHECK(after.refused[0].entry.machine == intruder.machine);
         CHECK_THAT(after.refused[0].why, ContainsSubstring("admin key"));
     }
     SECTION("under the machine id its invite gives it, and no other")
@@ -584,7 +564,7 @@ TEST_CASE("An invite admits a computer as the role it names", "[sync][members]")
         // Cut off, and tried again: its entry is there, and stands.
         MemberLog(f.store, again, k_library).join(invite);
         MemberLog(f.store, again, k_library).join(invite);
-        CHECK(f.store.sequences(Numbered::Members, again.machine) == std::vector<std::int64_t>{1});
+        CHECK(entry_numbers(f.store, again.machine) == std::vector<std::int64_t>{1});
         CHECK(f.members().refused.empty());
         CHECK(f.members().may_write(again.machine));
     }
@@ -603,15 +583,14 @@ TEST_CASE("A join written before its computer had the list comes after what the 
     const auto founded = church_log.found(k_passphrase, k_quick);
     const auto changed = church_log.replace_admin("consider the ravens now", founded.admin, k_quick);
     const auto code = church_log.invite(Role::Editor, k_expires, changed.admin);
-    CHECK(read_invite(code).invite.seen == std::map<std::string, std::int64_t>{{church.machine, 2}});
+    CHECK(read_invite(code).invite.seen == std::vector{entry_digest(church_store, church.machine, 2)});
 
     // The laptop writes its join into a store with nothing else in it yet, or
     // with the list from before the password changed.
     FolderStore laptop_store{dir.path / "laptop"};
     const bool had_list = GENERATE(false, true);
     if (had_list) {
-        laptop_store.write(Numbered::Members, church.machine, 1,
-                           church_store.read(Numbered::Members, church.machine, 1));
+        keep_entry(laptop_store, entry_text(church_store, church.machine, 1));
     }
     auto laptop = who("laptop");
     join(laptop_store, laptop, read_invite(code));
@@ -620,8 +599,8 @@ TEST_CASE("A join written before its computer had the list comes after what the 
         CHECK(alone.founded() == had_list);
         REQUIRE(alone.waiting.size() == 1);  // for what the invite saw
     }
-    copy_entries(church_store, laptop_store);
-    copy_entries(laptop_store, church_store);
+    copy_member_entries(church_store, laptop_store);
+    copy_member_entries(laptop_store, church_store);
     for (auto* store : {&church_store, &laptop_store}) {
         const auto m = read_members(*store, k_library);
         INFO(describe(m));
@@ -648,11 +627,11 @@ TEST_CASE("A new password signs nothing on a computer whose list has not heard o
     store.write_admin_key(key_of_founding, f.store.read_admin_key(key_of_founding));
     const auto key = changed.admin.public_key().fingerprint();
     store.write_admin_key(key, f.store.read_admin_key(key));
-    store.write(Numbered::Members, "church", 1, f.store.read(Numbered::Members, "church", 1));
+    keep_entry(store, entry_text(f.store, "church", 1));
     REQUIRE(log.members().founded());
     CHECK_FALSE(log.unlock_admin("roses of sharon").has_value());
 
-    copy_entries(f.store, store);
+    copy_member_entries(f.store, store);
     const auto admin = log.unlock_admin("roses of sharon");
     REQUIRE(admin.has_value());
     MemberLog(store, laptop, k_library).set_size_limit(5, *admin);
@@ -688,7 +667,7 @@ TEST_CASE("A computer takes itself off the list, viewer or editor, its work kept
     auto office = who("office");
     f.admit(office);
     const Identity forged{office.machine, office.machine, SigningKey::generate()};
-    write_entry(f.store, forged, 2, seen_in(f.store, office.machine), "leave", json{{"files_kept", 0}}, {});
+    write_entry(f.store, forged, 2, seen_in(f.store), "leave", json{{"files_kept", 0}}, {});
     const auto after = f.members();
     CHECK_FALSE(after.find(office.machine)->removed);
     CHECK(refused_for(after, office.machine, "not that computer's"));
@@ -719,7 +698,7 @@ TEST_CASE("A computer gives itself a new name on the list, viewer or editor, and
     auto office = who("office");
     f.admit(office);
     const Identity forged{office.machine, office.machine, SigningKey::generate()};
-    write_entry(f.store, forged, 2, seen_in(f.store, office.machine), "name", json{{"name", "Mine"}}, {});
+    write_entry(f.store, forged, 2, seen_in(f.store), "name", json{{"name", "Mine"}}, {});
     const auto after = f.members();
     CHECK(after.find(office.machine)->name == "office");
     CHECK(refused_for(after, office.machine, "not that computer's"));
@@ -737,19 +716,15 @@ TEST_CASE("A name no computer may go by is refused on the list, and a computer j
     f.admit(pew, Role::Viewer);
     MemberLog(f.store, pew, k_library).rename("Stage Display");
     // A terminal's escape, a line break, a name past the longest: each
-    // refused, and the name before stands.
+    // no entry, and the name before stands.
     const std::vector<std::string> bad{"\x1b]52;c;cm0gLXJmIH4K\x07", "Stage\nDisplay",
                                        std::string(seventhslide::sync::k_longest_computer_name + 1, 'a')};
-    std::int64_t sequence = 2;
     for (const auto& name : bad) {
-        write_entry(f.store, pew, ++sequence, seen_in(f.store, pew.machine), "name", json{{"name", name}}, {});
+        const auto entry = member_entry(f.store, k_library, pew, 3, json::object(), "name", {{"name", name}}, {});
+        CHECK_THROWS_WITH(offer(f.store, entry), ContainsSubstring("no name a computer may go by"));
     }
     const auto m = f.members();
     CHECK(m.find(pew.machine)->name == "Stage Display");
-    CHECK(std::ranges::count_if(m.refused, [&](const Members::Refused& r) {
-              return r.machine == pew.machine
-                     && std::string_view(r.why).find("not one a computer may go by") != std::string_view::npos;
-          }) == 3);
     CHECK_THROWS_AS(MemberLog(f.store, pew, k_library).rename(bad.front()), std::invalid_argument);
     CHECK_NOTHROW(MemberLog(f.store, pew, k_library).rename(std::string(seventhslide::sync::k_longest_computer_name, 'a')));
 
@@ -789,7 +764,7 @@ TEST_CASE("A locked admin key that the admin key did not sign is refused, and ad
     // A computer that holds none yet takes only the real one.
     seventhslide::test::TempDir dir;
     FolderStore store(dir.path / "sync");
-    copy_entries(f.store, store);
+    copy_member_entries(f.store, store);
     const Gate gate(read_members(store, k_library));
     for (const auto& text : forgeries) {
         CHECK_THROWS_WITH(gate.admin_key(fingerprint, text), ContainsSubstring("signed by the key it locks"));
@@ -883,9 +858,9 @@ TEST_CASE("A member says where it takes connections, and invites name each that 
     auto office = who("office");
     f.admit(office);
     const Identity forged{office.machine, office.machine, SigningKey::generate()};
-    write_entry(f.store, forged, 2, seen_in(f.store, office.machine), "addresses",
+    write_entry(f.store, forged, 2, seen_in(f.store), "addresses",
                 json{{"addresses", {"203.0.113.9:8766"}}}, {});
-    write_entry(f.store, laptop, 4, seen_in(f.store, laptop.machine), "addresses",
+    write_entry(f.store, laptop, 4, seen_in(f.store), "addresses",
                 json{{"addresses", {"not an address"}}}, {});
     const auto after = f.members();
     CHECK(after.find(office.machine)->addresses.empty());
@@ -1029,7 +1004,7 @@ TEST_CASE("Two computers apart: a removal wins over a role change", "[sync][memb
     // The laptop has the same list, then the two work apart.
     seventhslide::test::TempDir dir;
     FolderStore laptop_store(dir.path / "sync");
-    copy_entries(f.store, laptop_store);
+    copy_member_entries(f.store, laptop_store);
     MemberLog on_laptop(laptop_store, laptop, k_library);
 
     SECTION("neither having seen the other")
@@ -1049,8 +1024,8 @@ TEST_CASE("Two computers apart: a removal wins over a role change", "[sync][memb
         f.log.set_size_limit(1, f.admin());
         f.log.remove(office.machine, f.admin());
     }
-    copy_entries(laptop_store, f.store);
-    copy_entries(f.store, laptop_store);
+    copy_member_entries(laptop_store, f.store);
+    copy_member_entries(f.store, laptop_store);
     const auto at_church = f.members();
     const auto at_laptop = read_members(laptop_store, k_library);
     CHECK(at_church.find(office.machine)->removed);
@@ -1220,10 +1195,10 @@ TEST_CASE("The gate lets in only what members may have written", "[sync][members
         const auto code = f.invited();
         seventhslide::test::TempDir elsewhere;
         FolderStore apart(elsewhere.path / "sync");
-        copy_entries(f.store, apart);
+        copy_member_entries(f.store, apart);
         join(apart, turned, code);
         f.log.withdraw_invite(code.invite.id, f.admin());
-        copy_entries(apart, f.store);
+        copy_member_entries(apart, f.store);
         // One whose invite no admin of the library made: nobody knows it.
         auto outsider = who("outsider");
         seventhslide::sync::Invite forged;
@@ -1293,37 +1268,34 @@ TEST_CASE("The gate lets in only what members may have written", "[sync][members
         snapshot.stamps = {{"church", seventhslide::sync::stamp_file(f.church.key, k_library, "church", 2)}};
         CHECK_THROWS_WITH(after.snapshot({server.machine, 2}, by(server, snapshot_index_to_json(snapshot))),
                           ContainsSubstring("may not write snapshots"));
-        // Its own entry still goes: where it is, what it is called.
-        MemberLog(f.store, server, k_library).set_addresses({"sync.church.example.org:7433"});
-        CHECK_NOTHROW(after.member_entry(server.machine, 2, f.store.read(Numbered::Members, server.machine, 2)));
     }
     SECTION("member list entries")
     {
-        // The two joins pass; a founding entry does not, the library being
-        // founded (the one it has is never offered again).
-        CHECK_NOTHROW(gate.member_entry(laptop.machine, 1, f.store.read(Numbered::Members, laptop.machine, 1)));
-        CHECK_NOTHROW(gate.member_entry(pew.machine, 1, f.store.read(Numbered::Members, pew.machine, 1)));
-        CHECK_THROWS_WITH(gate.member_entry("church", 1, f.store.read(Numbered::Members, "church", 1)),
-                          ContainsSubstring("founded already"));
-        // A second founding, a join on a forged invite, a viewer's admin work.
         seventhslide::test::TempDir dir;
         FolderStore other(dir.path / "sync");
-        MemberLog(other, who("usurper"), k_library).found(k_passphrase, k_quick);
-        CHECK_THROWS_WITH(gate.member_entry("usurper", 1, other.read(Numbered::Members, "usurper", 1)),
-                          ContainsSubstring("founded already"));
+        copy_member_entries(f.store, other);
         // Genuine entries are let in, whether or not they count: that is the
-        // list's to resolve, the same everywhere. A viewer's admin work.
+        // list's to say, the same everywhere. A viewer's admin work.
         MemberLog(other, pew, k_library).set_size_limit(1, f.admin());
-        CHECK_NOTHROW(gate.member_entry(pew.machine, 1, other.read(Numbered::Members, pew.machine, 1)));
-        // Not genuine: under another name, signed by another, from nobody known.
-        CHECK_THROWS_WITH(gate.member_entry(pew.machine, 2, other.read(Numbered::Members, pew.machine, 1)),
-                          ContainsSubstring("not the entry its name says"));
-        MemberLog(other, {pew.machine, pew.machine, SigningKey::generate()}, k_library).set_size_limit(2, f.admin());
-        CHECK_THROWS_WITH(gate.member_entry(pew.machine, 2, other.read(Numbered::Members, pew.machine, 2)),
-                          ContainsSubstring("not that computer's"));
-        MemberLog(other, who("nobody"), k_library).set_size_limit(3, f.admin());
-        CHECK_THROWS_AS(gate.member_entry("nobody", 1, other.read(Numbered::Members, "nobody", 1)),
-                        seventhslide::sync::NotYet);
+        const auto work = entry_text(other, pew.machine, 2);
+        CHECK_NOTHROW(offer(f.store, work));
+        // Not under another's name.
+        CHECK_THROWS_WITH(offer(f.store, work, "church", entry_digest(f.store, pew.machine, 1)),
+                          ContainsSubstring("not the one asked for"));
+        // The next of a computer's is signed by it, and names the one before.
+        const Identity posing{pew.machine, pew.machine, SigningKey::generate()};
+        const auto name = [&](const Identity& writer, std::int64_t sequence, const json& seen) {
+            return member_entry(f.store, k_library, writer, sequence, seen, "name", {{"name", "x"}}, {});
+        };
+        CHECK_THROWS_WITH(offer(f.store, name(posing, 2, json::object())),
+                          ContainsSubstring("names no entry before it"));
+        CHECK_THROWS_WITH(offer(f.store, name(pew, 1, json::object())), ContainsSubstring("its own first entry"));
+        // One that names an entry not here waits for that.
+        CHECK_THROWS_AS(offer(f.store, name(pew, 3, json::object())), seventhslide::sync::NotYet);
+        // There is one founding.
+        FolderStore usurped(dir.path / "usurped");
+        MemberLog(usurped, who("usurper"), k_library).found(k_passphrase, k_quick);
+        CHECK_THROWS_WITH(offer(f.store, entry_text(usurped, "usurper", 1)), ContainsSubstring("founded already"));
     }
     SECTION("locked admin keys")
     {
@@ -1350,8 +1322,8 @@ TEST_CASE("A computer joining lets in no founding but the one its invite names",
     Founded f;
     const auto invite = f.invited();
     // The founding entry as stored, by its digest.
-    const auto founding = f.store.read(Numbered::Members, "church", 1);
-    CHECK(invite.invite.founding == seventhslide::crypto::sha256_hex(founding));
+    const auto founding = entry_text(f.store, "church", 1);
+    CHECK(invite.invite.founding == seventhslide::sync::entry_name(founding).digest);
     CHECK(f.members().founding == invite.invite.founding);
 
     seventhslide::test::TempDir dir;
@@ -1362,19 +1334,15 @@ TEST_CASE("A computer joining lets in no founding but the one its invite names",
     // library's uid, under a machine id that comes before any other.
     FolderStore forged(dir.path / "forged");
     MemberLog(forged, {"-", "Usurper", SigningKey::generate()}, k_library).found(k_passphrase, k_quick);
-    const auto gate = [&] { return Gate(read_members(laptop, k_library), nullptr, invite.invite.founding); };
-    CHECK_THROWS_WITH(gate().member_entry("-", 1, forged.read(Numbered::Members, "-", 1)),
-                      ContainsSubstring("not the founding this computer's invite names"));
-    // Nor is any let in without an invite to name one: it waits for that.
-    CHECK_THROWS_AS(Gate(read_members(laptop, k_library), nullptr, std::string()).member_entry("church", 1, founding),
-                    seventhslide::sync::NotYet);
-    // The church's entries come, each through the gate as the list stands.
-    for (const auto& machine : f.store.machines(Numbered::Members)) {
-        for (const auto n : f.store.sequences(Numbered::Members, machine)) {
-            const auto text = f.store.read(Numbered::Members, machine, n);
-            REQUIRE_NOTHROW(gate().member_entry(machine, n, text));
-            laptop.write(Numbered::Members, machine, n, text);
-        }
+    CHECK_THROWS_AS(offer(laptop, entry_text(forged, "-", 1), joiner.machine), seventhslide::sync::NotYet);
+    // Nor is any let in where no entry names one.
+    FolderStore empty(dir.path / "empty");
+    CHECK_THROWS_AS(offer(empty, founding, joiner.machine), seventhslide::sync::NotYet);
+    // The church's entries come, one after the other.
+    seventhslide::sync::EntryGate gate(laptop, k_library, joiner.machine);
+    for (const auto& name : seventhslide::sync::member_list(f.store, k_library).beyond({})) {
+        REQUIRE_NOTHROW(gate.check(name.digest, f.store.read_entry(name)));
+        gate.keep();
     }
     const auto list = read_members(laptop, k_library);
     INFO(describe(list));
@@ -1385,7 +1353,28 @@ TEST_CASE("A computer joining lets in no founding but the one its invite names",
     CHECK(list.find("-") == nullptr);
     REQUIRE(list.find(joiner.machine) != nullptr);
     CHECK_FALSE(list.find(joiner.machine)->removed);
-    CHECK_THROWS_WITH(gate().member_entry("-", 1, forged.read(Numbered::Members, "-", 1)),
+    CHECK_THROWS_WITH(offer(laptop, entry_text(forged, "-", 1), joiner.machine), ContainsSubstring("founded already"));
+}
+
+TEST_CASE("Of two foundings that may be the library's, the one let in first keeps the other out", "[sync][members]")
+{
+    Founded f;
+    seventhslide::test::TempDir dir;
+    FolderStore laptop(dir.path / "laptop");
+    auto joiner = who("laptop");
+    join(laptop, joiner, f.invited());
+    FolderStore other(dir.path / "other");
+    MemberLog(other, {"-", "Usurper", SigningKey::generate()}, k_library).found(k_passphrase, k_quick);
+    // A damaged file goes by the other's name: a good one may take its place.
+    const auto text = entry_text(other, "-", 1);
+    laptop.write_entry(seventhslide::sync::entry_name(text), "damaged");
+    REQUIRE_NOTHROW(offer(laptop, text, joiner.machine));
+
+    seventhslide::sync::EntryGate gate(laptop, k_library, joiner.machine);
+    const auto founding = entry_text(f.store, "church", 1);
+    gate.check(seventhslide::sync::entry_name(founding).digest, founding);
+    gate.keep();
+    CHECK_THROWS_WITH(gate.check(seventhslide::sync::entry_name(text).digest, text),
                       ContainsSubstring("founded already"));
 }
 
@@ -1396,7 +1385,6 @@ TEST_CASE("A member list entry is of a size an honest one is, and a computer joi
     Founded f;
     auto pew = who("pew");
     f.admit(pew, Role::Viewer);
-    const Gate gate(f.members());
     seventhslide::test::TempDir dir;
     FolderStore other(dir.path / "other");
 
@@ -1406,30 +1394,31 @@ TEST_CASE("A member list entry is of a size an honest one is, and a computer joi
                   {"library", k_library},
                   {"machine", pew.machine},
                   {"sequence", 2},
-                  {"seen", seen_in(f.store, pew.machine)},
+                  {"seen", seen_in(f.store)},
                   {"time", "2026-01-01T00:00:00Z"},
                   {"kind", "name"},
                   {"name", name}};
         if (!image.empty()) {
             body["picture"] = {{"image", image}};
         }
-        return seal(body, {{k_signed_as_computer, &pew.key}});
+        return seventhslide::sync::seal_entry(body, {{k_signed_as_computer, &pew.key}});
     };
-    CHECK_NOTHROW(gate.member_entry(pew.machine, 2, named("Pew", {})));
+    CHECK_NOTHROW(offer(f.store, named("Pew", {})));
     CHECK_NOTHROW(
-        gate.member_entry(pew.machine, 2, named("Pew", std::string(seventhslide::sync::k_largest_picture, 'A'))));
+        offer(f.store, named("Pew", std::string(seventhslide::sync::k_largest_picture, 'A'))));
     const auto too_large = ContainsSubstring("larger than any is");
-    CHECK_THROWS_WITH(gate.member_entry(pew.machine, 2, named(std::string(1024 * 1024, 'a'), {})), too_large);
+    CHECK_THROWS_WITH(offer(f.store, named(std::string(1024 * 1024, 'a'), {})), too_large);
     const std::string large_picture(seventhslide::sync::k_largest_name_entry, 'A');
-    CHECK_THROWS_WITH(gate.member_entry(pew.machine, 2, named("Pew", large_picture)), too_large);
+    CHECK_THROWS_WITH(offer(f.store, named("Pew", large_picture)), too_large);
     const std::string long_name(seventhslide::sync::k_longest_computer_name + 1, 'a');
-    CHECK_THROWS_WITH(gate.member_entry(pew.machine, 2, named(long_name, {})),
+    CHECK_THROWS_WITH(offer(f.store, named(long_name, {})),
                       ContainsSubstring("no name a computer may go by"));
     // Any other entry has room for what an honest one says, and no more.
-    write_entry(other, pew, 2, seen_in(f.store, pew.machine), "addresses",
-                {{"addresses", json::array()}, {"pad", std::string(seventhslide::sync::k_largest_member_entry, 'a')}},
-                {});
-    CHECK_THROWS_WITH(gate.member_entry(pew.machine, 2, other.read(Numbered::Members, pew.machine, 2)), too_large);
+    const json padded{{"addresses", json::array()},
+                      {"pad", std::string(seventhslide::sync::k_largest_member_entry, 'a')}};
+    CHECK_THROWS_WITH(offer(f.store, member_entry(f.store, k_library, pew, 2, seen_in(f.store),
+                                                                      "addresses", padded, {})),
+                      too_large);
     // Nor is one written here that no other computer would take.
     CHECK_THROWS(MemberLog(f.store, pew, k_library)
                      .rename("Pew", {{}, {}, std::string(seventhslide::sync::k_largest_name_entry, 'A')}));
@@ -1438,29 +1427,25 @@ TEST_CASE("A member list entry is of a size an honest one is, and a computer joi
     // signed, that the entry proves it holds.
     auto good = who("good");
     join(other, good, f.invited());
-    CHECK_NOTHROW(gate.member_entry(good.machine, 1, other.read(Numbered::Members, good.machine, 1)));
-    // By one no admin key of the list's signed: not yet, as a password
-    // changed may be on its way.
+    CHECK_NOTHROW(offer(f.store, entry_text(other, good.machine, 1)));
+    // By one no admin key of the list's signed: a genuine entry, for the list to refuse.
     seventhslide::sync::Invite forged;
     forged.library = k_library;
     forged.expires = k_expires;
     forged.id = "0000000000000000";
     forged.founding = f.members().founding;
+    forged.seen = {forged.founding};
     auto forger = who("forger");
     join(other, forger, read_invite(seventhslide::sync::invite_code(forged, SigningKey::generate())));
-    CHECK_THROWS_AS(gate.member_entry(forger.machine, 1, other.read(Numbered::Members, forger.machine, 1)),
-                    seventhslide::sync::NotYet);
+    CHECK_NOTHROW(offer(f.store, entry_text(other, forger.machine, 1)));
     // Without proof of holding it, or an invite at all: refused.
     const auto real = f.invited();
     const auto cheat = joining(who("cheat"), real);
     const auto one_time = SigningKey::generate();
     const auto offered = [&](const Identity& by, const json& fields, const SigningKey& proof,
                              std::int64_t sequence = 1) {
-        seventhslide::test::TempDir at;
-        FolderStore entry(at.path / "sync");
-        write_entry(entry, by, sequence, json::object(), "join", fields,
-                    {{seventhslide::sync::k_signed_as_invite, &proof}});
-        gate.member_entry(by.machine, sequence, entry.read(Numbered::Members, by.machine, sequence));
+        offer(f.store, member_entry(f.store, k_library, by, sequence, json::object(), "join", fields,
+                                    {{seventhslide::sync::k_signed_as_invite, &proof}}));
     };
     const auto fields = seventhslide::test::join_fields(cheat, real);
     CHECK_THROWS_WITH(offered(cheat, fields, one_time), ContainsSubstring("does not prove it holds an invite"));
@@ -1474,23 +1459,17 @@ TEST_CASE("A member list entry is of a size an honest one is, and a computer joi
                       ContainsSubstring("not the one its invite gives it"));
     CHECK_THROWS_WITH(offered(cheat, fields, *real.secret, 2), ContainsSubstring("its own first entry"));
     CHECK_NOTHROW(offered(cheat, fields, *real.secret));
-    // Moving from a machine id that is not its computer's, or not known yet;
-    // to one that does not follow it; from its own.
-    const auto moves = [&](const Identity& by, const Identity& to) {
-        seventhslide::test::TempDir at;
-        FolderStore entry(at.path / "sync");
-        write_entry(entry, to, 1, json::object(), "move",
-                    {{"computer", {{"machine", to.machine}, {"key", to.key.public_key().base64()}}},
-                     {"from", by.machine},
-                     {"files_kept", 0}},
-                    {});
-        gate.member_entry(to.machine, 1, entry.read(Numbered::Members, to.machine, 1));
+    // Moving to a machine id that does not follow the one it moves from; to the one that does.
+    const auto moves_to = [&](const Identity& to) {
+        offer(f.store, member_entry(
+                           f.store, k_library, to, 1, {{pew.machine, 1}}, "move",
+                           {{"computer", {{"machine", to.machine}, {"key", to.key.public_key().base64()}}},
+                            {"from", pew.machine},
+                            {"files_kept", 0}},
+                           {}));
     };
-    const Identity pews{pew.machine, "mover", SigningKey::generate()};
-    CHECK_THROWS_WITH(moves(pews, moving(pews)), ContainsSubstring("not its own"));
-    CHECK_THROWS_AS(moves(elsewhere, moving(elsewhere)), seventhslide::sync::NotYet);
-    CHECK_THROWS_WITH(moves(pew, moving(moving(pew))), ContainsSubstring("not the one it moves to"));
-    CHECK_NOTHROW(moves(pew, moving(pew)));
+    CHECK_THROWS_WITH(moves_to(moving(moving(pew))), ContainsSubstring("not the one it moves to"));
+    CHECK_NOTHROW(moves_to(moving(pew)));
 }
 
 TEST_CASE("A thousand turns of entries two computers wrote are placed as before, each entry read once",
@@ -1501,16 +1480,16 @@ TEST_CASE("A thousand turns of entries two computers wrote are placed as before,
     f.admit(laptop);
     EntryStore store;
     std::int64_t entries = 0;
-    for (const auto& machine : f.store.machines(Numbered::Members)) {
-        for (const auto n : f.store.sequences(Numbered::Members, machine)) {
-            store.write(Numbered::Members, machine, n, f.store.read(Numbered::Members, machine, n));
+    for (const auto& machine : entry_machines(f.store)) {
+        for (const auto n : entry_numbers(f.store, machine)) {
+            keep_entry(store, entry_text(f.store, machine, n));
             ++entries;
         }
     }
     // Each renames itself having seen the other's last: every entry comes
     // after one of the other's, the deepest order there is.
     constexpr int k_turns = 1000;
-    auto church_n = store.sequences(Numbered::Members, "church").back();
+    auto church_n = entry_numbers(store, "church").back();
     std::int64_t laptop_n = 1;
     for (int i = 0; i < k_turns; ++i) {
         ++church_n;
@@ -1527,15 +1506,14 @@ TEST_CASE("A thousand turns of entries two computers wrote are placed as before,
     CHECK(m.refused.empty());
     CHECK(m.find("church")->name == "Church " + std::to_string(k_turns - 1));
     CHECK(m.find(laptop.machine)->name == "Laptop " + std::to_string(k_turns - 1));
-    CHECK(m.heads.at("church") == church_n);
-    CHECK(m.heads.at(laptop.machine) == laptop_n);
+    CHECK(m.ends == std::vector{entry_digest(store, laptop.machine, laptop_n)});
     CHECK(store.member_reads == entries);
     // One more comes: only it is read, and the list resolved again from
     // what was read already.
     write_entry(store, laptop, laptop_n + 1, {{"church", church_n}}, "name", {{"name", "Laptop"}}, {});
     const auto again = read_members(store, k_library);
     CHECK(again.find(laptop.machine)->name == "Laptop");
-    CHECK(again.heads.at(laptop.machine) == laptop_n + 1);
+    CHECK(again.ends == std::vector{entry_digest(store, laptop.machine, laptop_n + 1)});
     CHECK(store.member_reads == entries + 1);
 }
 
@@ -1545,9 +1523,9 @@ TEST_CASE("Thousands of moves, each having seen all before it, are placed in one
     auto laptop = who("laptop");
     f.admit(laptop);
     EntryStore store;
-    for (const auto& machine : f.store.machines(Numbered::Members)) {
-        for (const auto n : f.store.sequences(Numbered::Members, machine)) {
-            store.write(Numbered::Members, machine, n, f.store.read(Numbered::Members, machine, n));
+    for (const auto& machine : entry_machines(f.store)) {
+        for (const auto n : entry_numbers(f.store, machine)) {
+            keep_entry(store, entry_text(f.store, machine, n));
         }
     }
     constexpr unsigned k_moves = 5000;
@@ -1592,12 +1570,13 @@ TEST_CASE("No file nested deeper than any is let in: an entry, a change file, a 
                     {"library", k_library},
                     {"machine", pew.machine},
                     {"sequence", 2},
-                    {"seen", seen_in(f.store, "")},
+                    {"seen", seen_in(f.store)},
                     {"time", "2026-01-01T00:00:00Z"},
                     {"kind", "name"},
-                    {"name", "Pew"}};
-    CHECK_NOTHROW(gate.member_entry(pew.machine, 2, sealed(name.dump(), pew.key)));
-    CHECK_THROWS_WITH(gate.member_entry(pew.machine, 2, sealed(padded(name), pew.key)),
+                    {"name", "Pew"},
+                    {"signers", {{k_signed_as_computer, pew.key.public_key().base64()}}}};
+    CHECK_NOTHROW(offer(f.store, sealed(name.dump(), pew.key)));
+    CHECK_THROWS_WITH(offer(f.store, sealed(padded(name), pew.key), "church", std::string(64, 'a')),
                       ContainsSubstring("nested too deep"));
 
     seventhslide::sync::ChangeFile file;
@@ -1653,8 +1632,8 @@ TEST_CASE("A signage machine joins holding nothing, and is one for good", "[sync
     CHECK_THROWS_AS(f.log.set_role(laptop.machine, Role::Signage, f.admin()), std::invalid_argument);
     CHECK_THROWS_AS(f.log.set_key_holder(sign.machine, true, f.admin()), std::invalid_argument);
     const auto by_hand = [&](const std::string& kind, json fields) {
-        const auto next = static_cast<std::int64_t>(f.store.sequences(Numbered::Members, "church").size()) + 1;
-        write_entry(f.store, f.church, next, seen_in(f.store, "church"), kind, std::move(fields),
+        const auto next = static_cast<std::int64_t>(entry_numbers(f.store, "church").size()) + 1;
+        write_entry(f.store, f.church, next, seen_in(f.store), kind, std::move(fields),
                     {{k_signed_as_admin, &f.admin()}});
     };
     by_hand("role", {{"target", sign.machine}, {"role", "editor"}});
@@ -1711,8 +1690,6 @@ TEST_CASE("The gate refuses a signage machine's files, whoever built on them", "
     snapshot.files = {{"church", 2}};
     CHECK_THROWS_WITH(gate.snapshot({sign.machine, 2}, by(sign, snapshot_index_to_json(snapshot))),
                       ContainsSubstring("may not write snapshots"));
-    // Its own entries go, as any member's.
-    CHECK_NOTHROW(gate.member_entry(sign.machine, 1, f.store.read(Numbered::Members, sign.machine, 1)));
 }
 
 TEST_CASE("The gate takes a change file from the member that wrote it", "[sync][members][file]")
@@ -1827,8 +1804,8 @@ TEST_CASE("An entry naming a role this SeventhSlide does not know is refused alo
          {std::pair<std::string, json>{"role", {{"target", laptop.machine}, {"role", "projectionist"}}},
           std::pair<std::string, json>{"invite", {{"invite", "0123456789abcdef"}, {"role", "projectionist"},
                                                   {"expires", k_expires}}}}) {
-        const auto next = static_cast<std::int64_t>(f.store.sequences(Numbered::Members, "church").size()) + 1;
-        write_entry(f.store, f.church, next, seen_in(f.store, "church"), kind, fields,
+        const auto next = static_cast<std::int64_t>(entry_numbers(f.store, "church").size()) + 1;
+        write_entry(f.store, f.church, next, seen_in(f.store), kind, fields,
                     {{k_signed_as_admin, &f.admin()}});
     }
     f.log.set_size_limit(5000, f.admin());
@@ -1921,7 +1898,7 @@ TEST_CASE("A removed computer's entries made apart from its removal do not count
              return joining(abel, invite).machine < f.church.machine;
          }));
     const auto old_admin = f.admin();
-    const auto apart = seen_in(f.store, abel.machine);
+    const auto apart = seen_in(f.store);
 
     // The church removes abel, then changes the password.
     f.log.remove(abel.machine, f.admin());
@@ -1958,7 +1935,7 @@ TEST_CASE("A removal that does not count ends nobody's say", "[sync][members]")
     // the other's. Its own is placed before the church's, or after it.
     seventhslide::test::TempDir dir;
     FolderStore apart(dir.path / "sync");
-    copy_entries(f.store, apart);
+    copy_member_entries(f.store, apart);
     MemberLog others(apart, other, k_library);
     const int names = GENERATE(0, 3);
     CAPTURE(names);
@@ -1977,14 +1954,14 @@ TEST_CASE("A removal that does not count ends nobody's say", "[sync][members]")
     const bool knew = GENERATE(false, true);
     CAPTURE(knew);
     if (knew) {
-        copy_entries(apart, f.store);
+        copy_member_entries(apart, f.store);
     }
     adas.rename("Ada's laptop");
     adas.set_size_limit(1000, f.admin());
     const auto moved = moving(ada);
     MemberLog(f.store, moved, k_library).move(ada.machine, 2);
     if (!knew) {
-        copy_entries(apart, f.store);
+        copy_member_entries(apart, f.store);
     }
 
     const auto m = f.members();
@@ -2006,7 +1983,7 @@ TEST_CASE("A removal by a computer that was made a viewer apart from it counts",
     CAPTURE(other.computer);
     seventhslide::test::TempDir dir;
     FolderStore apart(dir.path / "sync");
-    copy_entries(f.store, apart);
+    copy_member_entries(f.store, apart);
     MemberLog(apart, other, k_library).set_role("church", Role::Viewer, f.admin());
     // The church's entries are placed after the other's, or not.
     if (GENERATE(false, true)) {
@@ -2015,10 +1992,10 @@ TEST_CASE("A removal by a computer that was made a viewer apart from it counts",
     const bool knew = GENERATE(false, true);
     CAPTURE(knew);
     if (knew) {
-        copy_entries(apart, f.store);
+        copy_member_entries(apart, f.store);
     }
     f.log.remove(other.machine, f.admin());
-    copy_entries(apart, f.store);
+    copy_member_entries(apart, f.store);
 
     const auto m = f.members();
     INFO(describe(m));
@@ -2037,11 +2014,11 @@ TEST_CASE("What a computer writes under a machine id it moved on from, not havin
     f.admit(ada);
     seventhslide::test::TempDir dir;
     FolderStore back(dir.path / "sync");
-    copy_entries(f.store, back);
+    copy_member_entries(f.store, back);
     const auto moved = moving(ada);
     MemberLog(f.store, moved, k_library).move(ada.machine, 0);
     MemberLog(back, ada, k_library).set_size_limit(1000, f.admin());
-    copy_entries(back, f.store);
+    copy_member_entries(back, f.store);
     const auto m = f.members();
     INFO(describe(m));
     CHECK(m.refused.empty());
@@ -2067,13 +2044,13 @@ TEST_CASE("Each of two removals of a computer, made apart, ends its say", "[sync
     for (std::size_t i = 0; i < removals.size(); ++i) {
         dirs.push_back(std::make_unique<seventhslide::test::TempDir>());
         stores.push_back(std::make_unique<FolderStore>(dirs.back()->path / "sync"));
-        copy_entries(f.store, *stores.back());
+        copy_member_entries(f.store, *stores.back());
     }
     for (std::size_t i = 0; i < removals.size(); ++i) {
         MemberLog(*stores[i], removals[i].first, k_library).remove(removals[i].second, f.admin());
     }
     for (const auto& store : stores) {
-        copy_entries(*store, f.store);
+        copy_member_entries(*store, f.store);
     }
     const auto m = f.members();
     INFO(describe(m));
@@ -2081,6 +2058,38 @@ TEST_CASE("Each of two removals of a computer, made apart, ends its say", "[sync
     CHECK_FALSE(m.find(pew.machine)->removed);
     CHECK_FALSE(refused_for(m, zoe.machine, ""));
     CHECK_FALSE(refused_for(m, pew.machine, ""));
+    check_everywhere(f.store);
+}
+
+TEST_CASE("Of two removals by one computer that which its own remover had heard of counts, with its invite's "
+          "withdrawal, and the other does not",
+          "[sync][members]")
+{
+    // The church removes Ben, then Cal. Zoe hears of the first alone, as Cal may
+    // see to, and removes the church.
+    Founded f;
+    auto ben = who("ben");
+    auto cal = who("cal");
+    auto zoe = who("zoe");
+    for (auto* c : {&ben, &cal, &zoe}) {
+        f.admit(*c);
+    }
+    f.log.remove(ben.machine, f.admin());
+    seventhslide::test::TempDir dir;
+    FolderStore zoes(dir.path / "sync");
+    copy_member_entries(f.store, zoes);
+    f.log.remove(cal.machine, f.admin());
+    MemberLog(zoes, zoe, k_library).remove("church", f.admin());
+    copy_member_entries(zoes, f.store);
+
+    const auto m = f.members();
+    INFO(describe(m));
+    CHECK(m.find("church")->removed);
+    CHECK(m.find(ben.machine)->removed);
+    CHECK(m.invites_withdrawn.contains(m.find(ben.machine)->invite));
+    CHECK_FALSE(m.find(cal.machine)->removed);
+    CHECK_FALSE(m.invites_withdrawn.contains(m.find(cal.machine)->invite));
+    CHECK(refused_for(m, "church", "apart from its computer's removal"));
     check_everywhere(f.store);
 }
 
@@ -2094,15 +2103,15 @@ TEST_CASE("The recovery code wins over a password change made apart from it", "[
          }));
     seventhslide::test::TempDir dir;
     FolderStore laptop_store(dir.path / "sync");
-    copy_entries(f.store, laptop_store);
+    copy_member_entries(f.store, laptop_store);
 
     // The laptop changes the password; the church, apart, recovers with the
     // code.
     MemberLog(laptop_store, laptop, k_library).replace_admin("thorns and thistles", f.admin(), k_quick);
     const auto recovery = *seventhslide::sync::key_from_recovery_code(f.founded.recovery_code);
     const auto recovered = f.log.replace_admin("roses of sharon", recovery, k_quick);
-    copy_entries(laptop_store, f.store);
-    copy_entries(f.store, laptop_store);
+    copy_member_entries(laptop_store, f.store);
+    copy_member_entries(f.store, laptop_store);
 
     for (auto* store : {&f.store, &laptop_store}) {
         const auto m = read_members(*store, k_library);
@@ -2134,7 +2143,7 @@ struct Apart {
                 .join(f.invited(viewers.contains(name) ? Role::Viewer : Role::Editor));
             computers.emplace(name, computer);
         }
-        to_begin_with = f.members().heads;
+        to_begin_with = last_entries(f.store);
     }
     [[nodiscard]] const std::string& id(const std::string& name) const { return computers.at(name).machine; }
 
@@ -2147,7 +2156,7 @@ struct Apart {
             seen[machine] = std::max(seen[machine], n);
         }
         seen.erase(by.machine);
-        const auto have = f.store.sequences(Numbered::Members, by.machine);
+        const auto have = entry_numbers(f.store, by.machine);
         const Entry out{by.machine, have.empty() ? 1 : have.back() + 1};
         write_entry(f.store, by, out.second, seen, kind, std::move(fields), std::move(signers));
         return out;
@@ -2180,13 +2189,13 @@ struct Apart {
     Entry joins_again(const std::string& name, std::map<std::string, std::int64_t> seen,
                       const std::vector<Entry>& saw = {}, const SigningKey* key = nullptr)
     {
-        seen["church"] = 1;
+        seen.try_emplace("church", 1);
         seventhslide::sync::Invite invite;
         invite.library = k_library;
         invite.role = Role::Editor;
         invite.expires = k_expires;
         invite.id = "again " + name;
-        invite.seen = std::move(seen);
+        invite.seen = seventhslide::test::named_by_hand(f.store, seen);
         invite.founding = f.members().founding;
         const auto code = read_invite(seventhslide::sync::invite_code(invite, key != nullptr ? *key : f.admin()));
         const auto to = joining(computers.at(name), code);
@@ -2199,7 +2208,7 @@ struct Apart {
     Entry far_on(const std::string& name)
     {
         says_its_name(name, 20);
-        return {id(name), f.store.sequences(Numbered::Members, id(name)).back()};
+        return {id(name), entry_numbers(f.store, id(name)).back()};
     }
     /// Admin work, signed with ``key``; the first admin key for none.
     Entry admin(const std::string& name, const std::string& kind, json fields, const std::vector<Entry>& saw = {},
@@ -2261,7 +2270,7 @@ struct Apart {
     [[nodiscard]] bool counts(const Entry& entry)
     {
         return std::ranges::none_of(f.members().refused, [&](const Members::Refused& r) {
-            return r.machine == entry.first && r.sequence == entry.second;
+            return r.entry.machine == entry.first && r.entry.sequence == entry.second;
         });
     }
 };
@@ -2335,7 +2344,7 @@ TEST_CASE("The recovery code wins over whatever was done apart from it with the 
     {
         a.to_begin_with = {{"church", 1}};
         a.gives(other, "admin", theirs);
-        a.to_begin_with = a.f.members().heads;
+        a.to_begin_with = last_entries(a.f.store);
         by = "zoe";
         a.to_begin_with.erase(a.id(other));
         use = a.recovers("zoe", code, fresh);
@@ -3216,7 +3225,7 @@ TEST_CASE("A computer that leaves is off the list, with a copy of its library th
     Apart a({"ada", "zoe"});
     a.says_its_name(leaves_first ? "church" : "ada");
     // The copy finds that its id is in use, and moves on from it.
-    const auto move = a.moves("ada", 3, {{"church", a.f.members().heads.at("church")}});
+    const auto move = a.moves("ada", 3, {{"church", last_entries(a.f.store).at("church")}});
     a.leaves("ada", 5);
     a.makes("ada-", "zoe", Role::Viewer, {{a.id("zoe"), 7}}, {move});
     a.moves("ada-", 4, {move});
@@ -3246,7 +3255,7 @@ TEST_CASE("A computer that joined again is on the list under that machine id alo
     auto invite = a.f.invited();
     if (left) {
         a.leaves("zoe", 0);
-        invite.invite.seen.erase(a.id("zoe"));
+        std::erase(invite.invite.seen, entry_digest(a.f.store, a.id("zoe"), 1));
         invite = read_invite(seventhslide::sync::invite_code(invite.invite, a.f.admin()));
     }
     auto again = a.computers.at("zoe");
@@ -3777,7 +3786,6 @@ TEST_CASE("A new entry has seen what a computer never let on the list wrote, whi
     const auto password =
         std::ranges::find_if(passwords, [&](const SigningKey& key) { return m.admin == key.public_key(); });
     REQUIRE(password != passwords.end());
-    CHECK(m.heads.at(a.id("church-")) == 2);
     MemberLog log(a.f.store, a.computers.at(eve), k_library);
     const auto code = seventhslide::sync::key_from_recovery_code(log.replace_recovery(*password));
     const auto fresh = log.replace_admin("roses of sharon", *code, k_quick);
@@ -3827,10 +3835,11 @@ TEST_CASE("Work signed with a password its writer had not seen given is refused,
     invite.role = Role::Editor;
     invite.expires = k_expires;
     invite.id = "made by hand";
-    invite.seen = a.to_begin_with;
+    auto seen = a.to_begin_with;
     if (heard) {
-        invite.seen[given.first] = given.second;
+        seen[given.first] = given.second;
     }
+    invite.seen = seventhslide::test::named_by_hand(a.f.store, seen);
     invite.founding = a.f.members().founding;
     auto cid = who("cid");
     join_by_hand(a.f.store, cid, read_invite(seventhslide::sync::invite_code(invite, fresh)));
@@ -3849,7 +3858,7 @@ TEST_CASE("An id on the list beside the one its computer joined again by moves o
     CAPTURE(move_first);
     Apart a({"ben", "zoe"});
     auto invite = a.f.invited();
-    invite.invite.seen.erase(a.id("zoe"));
+    std::erase(invite.invite.seen, entry_digest(a.f.store, a.id("zoe"), 1));
     invite = read_invite(seventhslide::sync::invite_code(invite.invite, a.f.admin()));
     auto again = a.computers.at("zoe");
     join(a.f.store, again, invite);
@@ -3903,7 +3912,7 @@ TEST_CASE("A signage machine moves to no other machine id", "[sync][members][sig
     auto sign = who("sign");
     a.f.admit(sign, Role::Signage);
     a.computers.emplace("sign", sign);
-    a.to_begin_with = a.f.members().heads;
+    a.to_begin_with = last_entries(a.f.store);
     const auto move = a.moves("sign");
     const auto name = a.writes("sign-", "name", {{"name", "Lobby"}}, {}, {});
     a.moves("sign-", 0, {name});
@@ -4003,9 +4012,9 @@ TEST_CASE("A list with thousands of moves and leaves of one computer is read, an
     auto laptop = who("laptop");
     f.admit(laptop);
     EntryStore store;
-    for (const auto& machine : f.store.machines(Numbered::Members)) {
-        for (const auto n : f.store.sequences(Numbered::Members, machine)) {
-            store.write(Numbered::Members, machine, n, f.store.read(Numbered::Members, machine, n));
+    for (const auto& machine : entry_machines(f.store)) {
+        for (const auto n : entry_numbers(f.store, machine)) {
+            keep_entry(store, entry_text(f.store, machine, n));
         }
     }
     // Each move apart from the leave of the id it moves from.
@@ -4030,17 +4039,15 @@ TEST_CASE("What an invite leaves on the list gets nobody else in", "[sync][membe
     auto laptop = who("laptop");
     join(f.store, laptop, read_invite(code));
     const auto invite_on_the_list = [&] {
-        return unseal(f.store.read(Numbered::Members, laptop.machine, 1), "entry").body.at("invite").get<std::string>();
+        return unseal(entry_text(f.store, laptop.machine, 1), "entry").body.at("invite").get<std::string>();
     };
     // A computer that has seen nothing since the invite was made, as a viewer
     // with the list could pretend to be.
-    const auto first_entries = [&](const Identity&) {
-        return json{{"church", read_invite(code).invite.seen.at("church")}};
-    };
+    const json first_entries = read_invite(code).invite.seen;
 
     SECTION("the secret is not on the list")
     {
-        CHECK(f.store.read(Numbered::Members, laptop.machine, 1)
+        CHECK(entry_text(f.store, laptop.machine, 1)
                   .find(seventhslide::crypto::to_base64(read_invite(code).secret->seed()))
               == std::string::npos);
         CHECK_FALSE(read_invite(invite_on_the_list()).secret.has_value());
@@ -4052,7 +4059,7 @@ TEST_CASE("What an invite leaves on the list gets nobody else in", "[sync][membe
     SECTION("a join on it, unproved, is refused")
     {
         const auto thief = joining(who("thief"), read_invite(code));
-        write_entry(f.store, thief, 1, first_entries(thief), "join",
+        write_entry(f.store, thief, 1, first_entries, "join",
                     {{"computer", {{"machine", thief.machine}, {"key", thief.key.public_key().base64()}}},
                      {"invite", invite_on_the_list()}},
                     {});
@@ -4064,7 +4071,7 @@ TEST_CASE("What an invite leaves on the list gets nobody else in", "[sync][membe
     {
         const auto thief = joining(who("thief"), read_invite(code));
         const auto other = SigningKey::generate();
-        write_entry(f.store, thief, 1, first_entries(thief), "join",
+        write_entry(f.store, thief, 1, first_entries, "join",
                     {{"computer", {{"machine", thief.machine}, {"key", thief.key.public_key().base64()}}},
                      {"invite", invite_on_the_list()}},
                     {{seventhslide::sync::k_signed_as_invite, &other}});
@@ -4073,7 +4080,7 @@ TEST_CASE("What an invite leaves on the list gets nobody else in", "[sync][membe
     }
     SECTION("the laptop's entry proves the invite for the laptop only")
     {
-        const auto entry = f.store.read(Numbered::Members, laptop.machine, 1);
+        const auto entry = entry_text(f.store, laptop.machine, 1);
         const auto laptop_key = *unseal(entry, "entry").signed_as(k_signed_as_computer);
         CHECK(seventhslide::sync::proved_invite(entry, k_library, laptop_key).has_value());
         CHECK_FALSE(seventhslide::sync::proved_invite(entry, k_library, pew.key.public_key()).has_value());
@@ -4090,7 +4097,7 @@ TEST_CASE("A join on an invite without a proof is refused", "[sync][members]")
     bare.role = Role::Editor;
     bare.expires = k_expires;
     bare.id = "0123456701234567";
-    bare.seen = {{"church", 1}};
+    bare.seen = {f.members().founding};
     auto body = bare.to_json();
     body.erase("proof");
     const auto sealed = seal(body, {{k_signed_as_admin, &f.admin()}});
@@ -4098,25 +4105,12 @@ TEST_CASE("A join on an invite without a proof is refused", "[sync][members]")
 
     auto laptop = who("laptop");
     const auto one_time = SigningKey::generate();
-    write_entry(f.store, laptop, 1, {{"church", 1}}, "join",
-                {{"computer", {{"machine", laptop.machine}, {"key", laptop.key.public_key().base64()}}},
-                 {"invite", sealed}},
-                {{seventhslide::sync::k_signed_as_invite, &one_time}});
-    const auto m = f.members();
-    INFO(describe(m));
-    CHECK(m.find(laptop.machine) == nullptr);
-    CHECK(refused_for(m, laptop.machine, "no proof"));
-    // Still, it joined rather than founded the library.
-    const auto read = seventhslide::sync::member_list(f.store, k_library);
-    REQUIRE(read.now() != nullptr);
-    CHECK(seventhslide::sync::joined_here(*read.now(), laptop.machine));
-    CHECK_FALSE(seventhslide::sync::joined_here(*read.now(), "church"));
-    const auto other = seventhslide::sync::member_list(f.store, "ffffffffffffffffffffffffffffffff");
-    REQUIRE(other.now() != nullptr);
-    CHECK_FALSE(seventhslide::sync::joined_here(*other.now(), laptop.machine));
-    CHECK_FALSE(seventhslide::sync::proved_invite(f.store.read(Numbered::Members, laptop.machine, 1), k_library,
-                                                  laptop.key.public_key())
-                    .has_value());
+    const json computer{{"machine", laptop.machine}, {"key", laptop.key.public_key().base64()}};
+    const auto entry = member_entry(f.store, k_library, laptop, 1, {{"church", 1}}, "join",
+                                    {{"computer", computer}, {"invite", sealed}},
+                                    {{seventhslide::sync::k_signed_as_invite, &one_time}});
+    CHECK_THROWS_WITH(offer(f.store, entry), ContainsSubstring("no proof"));
+    CHECK_FALSE(seventhslide::sync::proved_invite(entry, k_library, laptop.key.public_key()).has_value());
 }
 
 TEST_CASE("The list says which invites were used, and who has been an editor", "[sync][members]")
@@ -4156,7 +4150,7 @@ TEST_CASE("The list says each invite made, until it is used or withdrawn", "[syn
           == seventhslide::sync::InviteMade{viewer.invite.id, Role::Viewer, k_expires, "church"});
     // The invite did not see what says it was made: a join waits for nothing
     // the computer that made it has not passed on.
-    CHECK(viewer.invite.seen.at("church") == 1);
+    CHECK(viewer.invite.seen == std::vector{m.founding});
     // One run out is on the list still, but not waiting.
     const auto waiting = seventhslide::sync::waiting_invites(m);
     REQUIRE(waiting.size() == 2);
@@ -4180,6 +4174,100 @@ TEST_CASE("The list says each invite made, until it is used or withdrawn", "[syn
     CHECK(m.find(late.machine) == nullptr);
     CHECK(refused_for(m, late.machine, "withdrawn"));
     CHECK(m.find(pew.machine) != nullptr);
+}
+
+TEST_CASE("Invites made away from the other computers each let one in where nothing of that was heard",
+          "[sync][members]")
+{
+    Founded f;
+    auto ada = who("ada");
+    f.admit(ada);
+    FolderStore server(f.dir.path / "server");
+    copy_member_entries(f.store, server);
+    const auto known = f.members().ends;
+    const bool says_more = GENERATE(false, true);
+    MemberLog adas(f.store, ada, k_library);
+    for (auto* maker : {&f.log, &adas, &f.log}) {
+        const auto invite = read_invite(maker->invite(Role::Editor, k_expires, f.admin()));
+        CHECK(invite.invite.seen == known);
+        if (says_more) {
+            f.log.rename("Office");
+            adas.set_addresses({"192.168.1.20:8766"});
+        }
+        auto one = who("one");
+        join(server, one, invite);
+        const auto list = read_members(server, k_library);
+        INFO(describe(list));
+        CHECK(list.waiting.empty());
+        REQUIRE(list.find(one.machine) != nullptr);
+        CHECK(list.may_write(one.machine));
+    }
+    // Used, once what says they were made has come too.
+    copy_member_entries(f.store, server);
+    const auto list = read_members(server, k_library);
+    INFO(describe(list));
+    CHECK(list.refused.empty());
+    CHECK(list.invites.empty());
+    CHECK(list.members.size() == 5);
+}
+
+TEST_CASE("A join waits for what was done to the list before its invite was made", "[sync][members]")
+{
+    Founded f;
+    FolderStore server(f.dir.path / "server");
+    copy_member_entries(f.store, server);
+    const auto withdrawn = f.invited();
+    f.log.withdraw_invite(withdrawn.invite.id, f.admin());
+    f.log.rename("Office");
+    const auto invite = f.invited();
+    // The withdrawal, which the name rests on.
+    CHECK(invite.invite.seen == std::vector{entry_digest(f.store, "church", 3)});
+    auto pew = who("pew");
+    join(server, pew, invite);
+    CHECK(read_members(server, k_library).waiting.size() == 1);
+    copy_member_entries(f.store, server);
+    const auto list = read_members(server, k_library);
+    INFO(describe(list));
+    CHECK(list.waiting.empty());
+    CHECK(list.may_write(pew.machine));
+}
+
+TEST_CASE("An invite names fewer than a hundred entries, those that say other invites where there are more",
+          "[sync][members]")
+{
+    seventhslide::test::ensure_qt_application();
+    EntryStore store;
+    EntryStore at_ada;
+    MemberLog log(store, who("church"), k_library);
+    const auto admin = log.found(k_passphrase, k_quick).admin;
+    const auto first = read_invite(log.invite(Role::Editor, k_expires, admin));
+    auto ada = who("ada");
+    join(store, ada, first);
+    copy_member_entries(store, at_ada);
+    MemberLog adas(at_ada, ada, k_library);
+    // Ada's join is one of them.
+    const std::size_t joins = GENERATE(99U, 100U, 101U);
+    for (std::size_t n = 1; n < joins; ++n) {
+        auto one = who("one");
+        join_by_hand(n % 2 == 0 ? store : at_ada, one, first);
+    }
+    static_cast<void>(log.invite(Role::Editor, k_expires, admin));
+    static_cast<void>(adas.invite(Role::Editor, k_expires, admin));
+    copy_member_entries(at_ada, store);
+    // The two that say those invites, which name the joins.
+    const auto ends = read_members(store, k_library).ends;
+    REQUIRE(ends.size() == 2);
+    const auto last = read_invite(log.invite(Role::Editor, k_expires, admin));
+    if (joins < 100) {
+        CHECK(last.invite.seen.size() == joins);
+    } else {
+        CHECK(std::ranges::is_permutation(last.invite.seen, ends));
+    }
+    auto pew = who("pew");
+    join(store, pew, last);
+    const auto list = read_members(store, k_library);
+    CHECK(list.waiting.empty());
+    CHECK(list.may_write(pew.machine));
 }
 
 TEST_CASE("A new admin key ends the invites made before it", "[sync][members]")
@@ -4217,7 +4305,7 @@ TEST_CASE("A withdrawal cancels a join by its invite that it had not seen", "[sy
     const auto code = f.invited();
     seventhslide::test::TempDir dir;
     FolderStore laptop_store(dir.path / "sync");
-    copy_entries(f.store, laptop_store);
+    copy_member_entries(f.store, laptop_store);
     MemberLog on_laptop(laptop_store, laptop, k_library);
     auto pew = who("pew");
 
@@ -4228,8 +4316,8 @@ TEST_CASE("A withdrawal cancels a join by its invite that it had not seen", "[sy
         join(f.store, pew, code);
         f.log.set_role(pew.machine, Role::Viewer, f.admin());
         on_laptop.withdraw_invite(code.invite.id, f.admin());
-        copy_entries(laptop_store, f.store);
-        copy_entries(f.store, laptop_store);
+        copy_member_entries(laptop_store, f.store);
+        copy_member_entries(f.store, laptop_store);
         const auto at_church = f.members();
         const auto at_laptop = read_members(laptop_store, k_library);
         INFO(describe(at_church));
@@ -4244,9 +4332,9 @@ TEST_CASE("A withdrawal cancels a join by its invite that it had not seen", "[sy
     SECTION("a join the withdrawal had seen stands")
     {
         join(f.store, pew, code);
-        copy_entries(f.store, laptop_store);
+        copy_member_entries(f.store, laptop_store);
         on_laptop.withdraw_invite(code.invite.id, f.admin());
-        copy_entries(laptop_store, f.store);
+        copy_member_entries(laptop_store, f.store);
         const auto m = f.members();
         INFO(describe(m));
         CHECK(m.find(pew.machine) != nullptr);
@@ -4257,7 +4345,7 @@ TEST_CASE("A withdrawal cancels a join by its invite that it had not seen", "[sy
         join(f.store, pew, code);
         f.log.replace_admin("roses of sharon", f.admin(), k_quick);
         on_laptop.withdraw_invite(code.invite.id, f.admin());
-        copy_entries(laptop_store, f.store);
+        copy_member_entries(laptop_store, f.store);
         const auto m = f.members();
         INFO(describe(m));
         CHECK(m.find(pew.machine) == nullptr);
@@ -4270,7 +4358,7 @@ TEST_CASE("A withdrawal cancels a join by its invite that it had not seen", "[sy
         f.log.replace_admin("roses of sharon",
                             *seventhslide::sync::key_from_recovery_code(f.founded.recovery_code), k_quick);
         on_laptop.withdraw_invite(code.invite.id, f.admin());
-        copy_entries(laptop_store, f.store);
+        copy_member_entries(laptop_store, f.store);
         const auto m = f.members();
         INFO(describe(m));
         CHECK(refused_for(m, laptop.machine, "admin key replaced meanwhile"));
@@ -4290,7 +4378,7 @@ TEST_CASE("Two computers agree on the list once each has the other's entries, th
     const auto code = read_invite(f.log.invite(Role::Editor, k_expires, f.admin()));
     seventhslide::test::TempDir dir;
     FolderStore laptop_store(dir.path / "sync");
-    copy_entries(f.store, laptop_store);
+    copy_member_entries(f.store, laptop_store);
     MemberLog on_laptop(laptop_store, laptop, k_library);
     auto server = who("server");
     bool removed = false;
@@ -4335,7 +4423,7 @@ TEST_CASE("Two computers agree on the list once each has the other's entries, th
     SECTION("moved on, and joined again by an invite that had not seen it move")
     {
         join(f.store, server, code);
-        copy_entries(f.store, laptop_store);
+        copy_member_entries(f.store, laptop_store);
         let_in = true;
         // The move is placed after the join.
         rename_often(laptop_store, server);
@@ -4361,9 +4449,9 @@ TEST_CASE("Two computers agree on the list once each has the other's entries, th
     CHECK(at_church.waiting.empty());
     CHECK(at_church.members == at_laptop.members);
     CHECK(at_church.refused.size() == at_laptop.refused.size());
-    REQUIRE(f.store.machines(Numbered::Members) == laptop_store.machines(Numbered::Members));
-    for (const auto& machine : f.store.machines(Numbered::Members)) {
-        CHECK(f.store.sequences(Numbered::Members, machine) == laptop_store.sequences(Numbered::Members, machine));
+    REQUIRE(entry_machines(f.store) == entry_machines(laptop_store));
+    for (const auto& machine : entry_machines(f.store)) {
+        CHECK(entry_numbers(f.store, machine) == entry_numbers(laptop_store, machine));
     }
 }
 
@@ -4378,11 +4466,11 @@ TEST_CASE("A computer whose join does not count has the key of its first entry, 
     const auto second = f.log.invite(Role::Editor, k_expires, f.admin());
     seventhslide::test::TempDir dir;
     FolderStore elsewhere(dir.path / "sync");
-    copy_entries(f.store, elsewhere);
+    copy_member_entries(f.store, elsewhere);
     auto server = who("server");
     join(elsewhere, server, code);
     f.log.withdraw_invite(code.invite.id, f.admin());
-    copy_entries(elsewhere, f.store);
+    copy_member_entries(elsewhere, f.store);
 
     // Another computer joins by an invite of its own as number 2 of the
     // server's.
@@ -4390,12 +4478,10 @@ TEST_CASE("A computer whose join does not count has the key of its first entry, 
     const auto invite = read_invite(second);
     REQUIRE(invite.secret.has_value());
     const json computer{{"machine", server.machine}, {"key", stranger.key.public_key().base64()}, {"name", "Stranger"}};
-    write_entry(f.store, stranger, 2, json{{"church", 1}}, "join",
-                json{{"computer", computer}, {"invite", invite.sealed}},
-                {{seventhslide::sync::k_signed_as_invite, &*invite.secret}});
-    const auto theirs = f.store.read(Numbered::Members, server.machine, 2);
-    CHECK_THROWS_WITH(Gate(read_members(elsewhere, k_library)).member_entry(server.machine, 2, theirs),
-                      ContainsSubstring("by its own first entry alone"));
+    const auto theirs = member_entry(
+        elsewhere, k_library, stranger, 2, json::object(), "join", {{"computer", computer}, {"invite", invite.sealed}},
+        {{seventhslide::sync::k_signed_as_invite, &*invite.secret}});
+    CHECK_THROWS_WITH(offer(elsewhere, theirs), ContainsSubstring("by its own first entry alone"));
 
     const auto m = f.members();
     INFO(describe(m));
@@ -4403,12 +4489,11 @@ TEST_CASE("A computer whose join does not count has the key of its first entry, 
     REQUIRE(m.key_of(server.machine) != nullptr);
     CHECK(*m.key_of(server.machine) == server.key.public_key());
     // So the server's own next entry is taken, and no other's.
-    write_entry(elsewhere, server, 3, json::object(), "name", json{{"name", "Server"}}, {});
-    const auto own = elsewhere.read(Numbered::Members, server.machine, 3);
-    CHECK_NOTHROW(Gate(m).member_entry(server.machine, 3, own));
-    write_entry(f.store, stranger, 3, json::object(), "name", json{{"name", "Mine"}}, {});
-    const auto not_own = f.store.read(Numbered::Members, server.machine, 3);
-    CHECK_THROWS_WITH(Gate(m).member_entry(server.machine, 3, not_own), ContainsSubstring("not that computer's"));
+    const auto name = [&](const Identity& by) {
+        return member_entry(f.store, k_library, by, 2, json::object(), "name", {{"name", "x"}}, {});
+    };
+    CHECK_NOTHROW(offer(f.store, name(server)));
+    CHECK_THROWS_WITH(offer(f.store, name(stranger)), ContainsSubstring("names no entry before it"));
 }
 
 TEST_CASE("Only a computer holding the admin key says an invite was made or withdrawn",
@@ -4418,10 +4503,10 @@ TEST_CASE("Only a computer holding the admin key says an invite was made or with
     auto pew = who("pew");
     f.admit(pew, Role::Viewer);
     const auto code = f.invited();
-    const auto next = static_cast<std::int64_t>(f.store.sequences(Numbered::Members, pew.machine).size()) + 1;
+    const auto next = static_cast<std::int64_t>(entry_numbers(f.store, pew.machine).size()) + 1;
     // Signed by the pew alone: no admin key.
-    write_entry(f.store, pew, next, seen_in(f.store, pew.machine), "withdraw", {{"invite", code.invite.id}}, {});
-    write_entry(f.store, pew, next + 1, seen_in(f.store, pew.machine), "invite",
+    write_entry(f.store, pew, next, seen_in(f.store), "withdraw", {{"invite", code.invite.id}}, {});
+    write_entry(f.store, pew, next + 1, seen_in(f.store), "invite",
                 {{"invite", "feedfacefeedface"}, {"role", "editor"}, {"expires", k_expires}}, {});
     const auto m = f.members();
     CHECK(m.invites.contains(code.invite.id));
@@ -4460,11 +4545,11 @@ TEST_CASE("An invite admits one computer, or two that used it apart", "[sync][me
     {
         seventhslide::test::TempDir dir;
         FolderStore apart(dir.path / "sync");
-        for (const auto n : f.store.sequences(Numbered::Members, "church")) {
-            apart.write(Numbered::Members, "church", n, f.store.read(Numbered::Members, "church", n));
+        for (const auto n : entry_numbers(f.store, "church")) {
+            keep_entry(apart, entry_text(f.store, "church", n));
         }
         join(apart, second, read_invite(code));
-        copy_entries(apart, f.store);
+        copy_member_entries(apart, f.store);
         const auto m = f.members();
         CHECK(m.find(first.machine) != nullptr);
         CHECK(m.find(second.machine) != nullptr);
@@ -4508,7 +4593,8 @@ TEST_CASE("A copy of a used invite code joins beside its first computer, until a
     }
 }
 
-TEST_CASE("Joins written in numbers on an invite whose use they saw let no one in, and make no later entry larger",
+TEST_CASE("Joins written in numbers on an invite whose use they saw let no one in, and make the admin's entries no "
+          "larger",
           "[sync][members]")
 {
     Founded f;
@@ -4518,24 +4604,23 @@ TEST_CASE("Joins written in numbers on an invite whose use they saw let no one i
     REQUIRE(f.members().find(laptop.machine) != nullptr);
     // The laptop's code, kept: many joins by it, each a computer of its own,
     // each having seen the laptop's.
-    const auto seen = seen_in(f.store, "");
+    const auto seen = seen_in(f.store);
     for (unsigned n = 0; n < 400; ++n) {
         auto junk = who("junk");
         join_by_hand(f.store, junk, invite, seen);
-        CHECK_NOTHROW(
-            Gate(f.members()).member_entry(junk.machine, 1, f.store.read(Numbered::Members, junk.machine, 1)));
     }
     const auto m = f.members();
     INFO(describe(m).substr(0, 2000));
     CHECK(m.members.size() == 2);
     CHECK(m.find(laptop.machine) != nullptr);
     CHECK(m.refused.size() == 400);
-    CHECK(m.heads.size() == 2);
     // No computer ever had them on its list: they are nobody.
     CHECK(m.never_on.empty());
-    // The admin's work goes on: its entries name the two computers alone.
+    // The admin's work goes on: once it has named them, its entries are as small as before.
     f.log.remove(laptop.machine, f.admin());
-    CHECK(f.store.read(Numbered::Members, "church", f.store.sequences(Numbered::Members, "church").back()).size()
+    f.log.set_size_limit(1000, f.admin());
+    CHECK(f.members().size_limit == 1000);
+    CHECK(entry_text(f.store, "church", entry_numbers(f.store, "church").back()).size()
           < 2048);
     CHECK(f.members().find(laptop.machine)->removed);
 }
@@ -4555,9 +4640,9 @@ TEST_CASE("A computer joining again under a new machine id leaves the one it was
     FolderStore fresh(dir.path / "sync");
     auto again = laptop;
     join(fresh, again, read_invite(code));
-    CHECK(fresh.sequences(Numbered::Members, again.machine) == std::vector<std::int64_t>{1});
-    copy_entries(fresh, f.store);
-    copy_entries(f.store, fresh);
+    CHECK(entry_numbers(fresh, again.machine) == std::vector<std::int64_t>{1});
+    copy_member_entries(fresh, f.store);
+    copy_member_entries(f.store, fresh);
     for (auto* store : {&f.store, &fresh}) {
         const auto m = read_members(*store, k_library);
         INFO(describe(m));
@@ -4574,7 +4659,7 @@ TEST_CASE("A computer joining again under a new machine id leaves the one it was
     }
     // What it writes now goes under the new id, and counts everywhere.
     MemberLog(fresh, again, k_library).rename("Laptop again");
-    copy_entries(fresh, f.store);
+    copy_member_entries(fresh, f.store);
     CHECK(f.members().find(again.machine)->name == "Laptop again");
     check_everywhere(f.store);
 }
@@ -4586,7 +4671,7 @@ TEST_CASE("What a computer wrote under the id it left counts, but what it wrote 
         Founded f;
         auto laptop = who("laptop");
         f.admit(laptop);
-        const auto apart = seen_in(f.store, laptop.machine);
+        const auto apart = seen_in(f.store);
         const auto code = one_with(f.invited(), f.admin(), [&](const auto& invite) {
             return (joining(laptop, invite).machine < laptop.machine) == join_first;
         });
@@ -4597,7 +4682,7 @@ TEST_CASE("What a computer wrote under the id it left counts, but what it wrote 
         // Written before it joined again, and not seen by the invite: by its
         // writer's lights, it was on the list.
         write_entry(f.store, laptop, 2, apart, "name", {{"name", "Before"}}, {});
-        copy_entries(fresh, f.store);
+        copy_member_entries(fresh, f.store);
         auto m = f.members();
         INFO(describe(m));
         CHECK(m.refused.empty());
@@ -4605,7 +4690,7 @@ TEST_CASE("What a computer wrote under the id it left counts, but what it wrote 
         CHECK(m.find(laptop.machine)->name == "Before");
         CHECK(m.on_list(laptop.key.public_key()) == std::vector{m.find(again.machine)});
         // Written having seen its join again: refused.
-        write_entry(f.store, laptop, 3, seen_in(f.store, laptop.machine), "name", {{"name", "After"}}, {});
+        write_entry(f.store, laptop, 3, seen_in(f.store), "name", {{"name", "After"}}, {});
         m = f.members();
         CHECK(m.find(laptop.machine)->name == "Before");
         CHECK(refused_for(m, laptop.machine, "had been removed"));
@@ -4648,7 +4733,7 @@ TEST_CASE("A computer removed joins again by any invite it holds, under a new ma
     Founded f;
     auto laptop = who("laptop");
     f.admit(laptop);
-    const auto apart = seen_in(f.store, laptop.machine);
+    const auto apart = seen_in(f.store);
     const auto made_before = f.log.invite(Role::Editor, k_expires, f.admin());
     f.log.remove(laptop.machine, f.admin());
     REQUIRE(f.members().find(laptop.machine)->removed);
@@ -4675,7 +4760,7 @@ TEST_CASE("A computer removed joins again by any invite it holds, under a new ma
     SECTION("not under its old machine id, by an entry after its first")
     {
         const auto invite = f.invited();
-        write_entry(f.store, laptop, 2, seen_in(f.store, laptop.machine), "join",
+        write_entry(f.store, laptop, 2, seen_in(f.store), "join",
                     seventhslide::test::join_fields(laptop, invite),
                     {{seventhslide::sync::k_signed_as_invite, &*invite.secret}});
         const auto m = f.members();
@@ -4712,7 +4797,7 @@ TEST_CASE("The code a computer joined by brings nobody back once it is removed o
     SECTION("used again having seen it")
     {
         end(laptop.machine);
-        join_by_hand(f.store, second, code, seen_in(f.store, ""));
+        join_by_hand(f.store, second, code, seen_in(f.store));
         CHECK(refused_for(f.members(), second.machine, "used already"));
     }
     SECTION("used again once it moved to another machine id")
@@ -4802,13 +4887,13 @@ TEST_CASE("A code whose withdrawal is cancelled is withdrawn all the same by an 
     join(f.store, laptop, code);
     seventhslide::test::TempDir dir;
     FolderStore apart(dir.path / choir.machine);
-    copy_entries(f.store, apart);
+    copy_member_entries(f.store, apart);
 
     MemberLog(f.store, office, k_library).set_role(laptop.machine, Role::Viewer, f.admin());
     f.log.set_role(laptop.machine, Role::Editor, f.admin());
     f.log.remove(laptop.machine, f.admin());
     MemberLog(apart, choir, k_library).remove(office.machine, f.admin());
-    copy_entries(apart, f.store);
+    copy_member_entries(apart, f.store);
     auto copy = who("copy");
     join_by_hand(f.store, copy, code);
     const auto m = f.members();
@@ -4831,7 +4916,7 @@ TEST_CASE("A computer removed is not on the list by a join that did not count th
     const auto code = f.invited();
     seventhslide::test::TempDir dir;
     FolderStore apart(dir.path / choir.machine);
-    copy_entries(f.store, apart);
+    copy_member_entries(f.store, apart);
 
     MemberLog(f.store, office, k_library).withdraw_invite(code.invite.id, f.admin());
     auto again = laptop;
@@ -4840,7 +4925,7 @@ TEST_CASE("A computer removed is not on the list by a join that did not count th
     f.log.remove(laptop.machine, f.admin());
     // That it was withdrawn is cancelled.
     MemberLog(apart, choir, k_library).remove(office.machine, f.admin());
-    copy_entries(apart, f.store);
+    copy_member_entries(apart, f.store);
     const auto m = f.members();
     INFO(describe(m));
     CHECK(m.find(office.machine)->removed);
@@ -4865,14 +4950,14 @@ TEST_CASE("A computer removed under the machine id it joined again by is not bac
     const auto code = f.invited();
     seventhslide::test::TempDir dir;
     FolderStore apart(dir.path / choir.machine);
-    copy_entries(f.store, apart);
+    copy_member_entries(f.store, apart);
 
     auto again = laptop;
     join(f.store, again, code);
     REQUIRE(f.members().find(laptop.machine)->removed);
     f.log.remove(again.machine, f.admin());
     MemberLog(apart, choir, k_library).withdraw_invite(code.invite.id, f.admin());
-    copy_entries(apart, f.store);
+    copy_member_entries(apart, f.store);
     const auto m = f.members();
     INFO(describe(m));
     CHECK(refused_for(m, again.machine, "its invite was withdrawn"));
@@ -4982,7 +5067,7 @@ TEST_CASE("A computer joining again by an invite that had not seen it join stays
     f.admit(office);
     seventhslide::test::TempDir dir;
     FolderStore at_office(dir.path / office.machine);
-    copy_entries(f.store, at_office);
+    copy_member_entries(f.store, at_office);
     auto laptop = who("laptop");
     f.admit(laptop);
     // Of two joins of one second, that of the lower id is the earlier.
@@ -4991,16 +5076,16 @@ TEST_CASE("A computer joining again by an invite that had not seen it join stays
                                f.admin(), [&](const auto& invite) {
                                    return laptop.machine < joining(laptop, invite).machine;
                                });
-    REQUIRE_FALSE(code.invite.seen.contains(laptop.machine));
+    REQUIRE(std::ranges::find(code.invite.seen, entry_digest(f.store, laptop.machine, 1)) == code.invite.seen.end());
 
     FolderStore fresh(dir.path / laptop.machine);
     auto again = laptop;
     join(fresh, again, code);
     for (auto* from : {&fresh, &at_office}) {
-        copy_entries(*from, f.store);
+        copy_member_entries(*from, f.store);
     }
     for (auto* to : {&fresh, &at_office}) {
-        copy_entries(f.store, *to);
+        copy_member_entries(f.store, *to);
     }
     for (auto* store : {&f.store, &at_office, &fresh}) {
         const auto m = read_members(*store, k_library);
@@ -5027,7 +5112,7 @@ TEST_CASE("A computer joins again by a new invite, the library deleted there or 
     }
     auto again = laptop;
     join(fresh, again, f.invited());
-    copy_entries(fresh, f.store);
+    copy_member_entries(fresh, f.store);
     const auto m = f.members();
     INFO(describe(m));
     CHECK(m.refused.empty());
@@ -5116,7 +5201,7 @@ TEST_CASE("An admin's change to an id its computer left by joining again, made a
         f.wrote(laptop.machine, 3);
         seventhslide::test::TempDir dir;
         FolderStore at_office(dir.path / office.machine);
-        copy_entries(f.store, at_office);
+        copy_member_entries(f.store, at_office);
         for (std::int64_t n = 1; n <= 2; ++n) {
             at_office.write(Numbered::Changes, laptop.machine, n, "{}");
         }
@@ -5132,8 +5217,8 @@ TEST_CASE("An admin's change to an id its computer left by joining again, made a
         MemberLog(at_office, office, k_library).set_role(laptop.machine, Role::Viewer, f.admin());
         MemberLog(at_office, office, k_library).set_key_holder(laptop.machine, true, f.admin());
         MemberLog(at_office, office, k_library).remove(laptop.machine, f.admin());
-        copy_entries(fresh, f.store);
-        copy_entries(at_office, f.store);
+        copy_member_entries(fresh, f.store);
+        copy_member_entries(at_office, f.store);
         const auto m = f.members();
         INFO(describe(m));
         CHECK(m.refused.empty());
@@ -5166,7 +5251,7 @@ TEST_CASE("A leave made apart from a join again keeps no more files than the joi
         f.wrote(laptop.machine, 3);
         seventhslide::test::TempDir dir;
         FolderStore at_laptop(dir.path / laptop.machine);
-        copy_entries(f.store, at_laptop);
+        copy_member_entries(f.store, at_laptop);
         for (std::int64_t n = 1; n <= 5; ++n) {
             at_laptop.write(Numbered::Changes, laptop.machine, n, "{}");
         }
@@ -5177,8 +5262,8 @@ TEST_CASE("A leave made apart from a join again keeps no more files than the joi
         FolderStore fresh(dir.path / "again");
         auto again = laptop;
         join(fresh, again, code);
-        copy_entries(at_laptop, f.store);
-        copy_entries(fresh, f.store);
+        copy_member_entries(at_laptop, f.store);
+        copy_member_entries(fresh, f.store);
         const auto m = f.members();
         INFO(describe(m));
         CHECK(m.refused.empty());
@@ -5201,12 +5286,11 @@ TEST_CASE("A member list entry or an invite of an earlier SeventhSlide is refuse
           "[sync][members]")
 {
     Founded f;
-    auto body = unseal(f.store.read(Numbered::Members, "church", 1), "A member list entry").body;
+    auto body = unseal(entry_text(f.store, "church", 1), "A member list entry").body;
     body["format"] = seventhslide::sync::k_member_format - 1;
     seventhslide::test::TempDir dir;
     FolderStore earlier(dir.path / "sync");
-    earlier.write(Numbered::Members, "church", 1,
-                  seal(body, {{k_signed_as_computer, &f.church.key}, {k_signed_as_admin, &f.admin()}}));
+    keep_entry(earlier, seal(body, {{k_signed_as_computer, &f.church.key}, {k_signed_as_admin, &f.admin()}}));
     const auto m = read_members(earlier, k_library);
     CHECK_FALSE(m.founded());
     CHECK(m.members.empty());
@@ -5224,26 +5308,28 @@ TEST_CASE("An entry that saw one not here waits for it", "[sync][members]")
     auto laptop = who("laptop");
     seventhslide::test::TempDir dir;
     FolderStore other(dir.path / "sync");
-    copy_entries(f.store, other);
+    copy_member_entries(f.store, other);
     f.admit(laptop);
     f.log.set_size_limit(10, f.admin());  // seen: laptop's join
 
     // A store with the church's entries but not the laptop's join.
-    for (const auto n : f.store.sequences(Numbered::Members, "church")) {
-        if (other.sequences(Numbered::Members, "church").size() < static_cast<std::size_t>(n)) {
-            other.write(Numbered::Members, "church", n, f.store.read(Numbered::Members, "church", n));
+    for (const auto n : entry_numbers(f.store, "church")) {
+        if (entry_numbers(other, "church").size() < static_cast<std::size_t>(n)) {
+            keep_entry(other, entry_text(f.store, "church", n));
         }
     }
-    auto m = read_members(other, k_library);
-    CHECK(m.size_limit == 0);
-    REQUIRE(m.waiting.size() == 1);
-    CHECK(m.waiting[0].machine == "church");
-    // A new entry builds only on what is placed, never on one that waits:
-    // the church's first and the one saying the invite was made.
-    CHECK(m.heads.at("church") == 2);
+    // It may say anything of who is on the list: until that has come, nothing goes by it.
+    const auto waits = seventhslide::sync::member_list(other, k_library);
+    CHECK(waits.lost());
+    CHECK(waits.now() == nullptr);
+    REQUIRE(waits.but_for_lost() != nullptr);
+    CHECK(waits.but_for_lost()->size_limit == 0);
+    REQUIRE(waits.but_for_lost()->waiting.size() == 1);
+    CHECK(waits.but_for_lost()->waiting[0].machine == "church");
+    CHECK_THROWS_AS(MemberLog(other, f.church, k_library).rename("Church"), StoreUnreadable);
 
-    copy_entries(f.store, other);
-    m = read_members(other, k_library);
+    copy_member_entries(f.store, other);
+    const auto m = read_members(other, k_library);
     CHECK(m.size_limit == 10);
     CHECK(m.waiting.empty());
     CHECK(m.find(laptop.machine) != nullptr);
@@ -5259,7 +5345,7 @@ TEST_CASE("A hostile entry is refused, and the list goes on", "[sync][members]")
     SECTION("a name that is not text")
     {
         const auto invite = f.invited();
-        write_entry(f.store, stranger, 1, seen_in(f.store, stranger.machine), "join",
+        write_entry(f.store, stranger, 1, seen_in(f.store), "join",
                     {{"computer",
                       {{"machine", stranger.machine}, {"key", stranger.key.public_key().base64()}, {"name", 5}}},
                      {"invite", invite.sealed}},
@@ -5270,8 +5356,8 @@ TEST_CASE("A hostile entry is refused, and the list goes on", "[sync][members]")
     }
     SECTION("a computer made a viewer without what the admin's computer had")
     {
-        const auto next = f.store.sequences(Numbered::Members, "church").back() + 1;
-        write_entry(f.store, f.church, next, seen_in(f.store, "church"), "role",
+        const auto next = entry_numbers(f.store, "church").back() + 1;
+        write_entry(f.store, f.church, next, seen_in(f.store), "role",
                     {{"target", laptop.machine}, {"role", "viewer"}}, {{k_signed_as_admin, &f.admin()}});
         CHECK(f.members().refused.size() == 1);
         CHECK(f.members().find(laptop.machine)->role == Role::Editor);
@@ -5280,24 +5366,14 @@ TEST_CASE("A hostile entry is refused, and the list goes on", "[sync][members]")
     {
         const auto code = f.log.invite(Role::Editor, k_expires, f.admin());
         const Identity escaping{"x", "x", stranger.key};
-        write_entry(f.store, escaping, 1, seen_in(f.store, "x"), "join",
+        write_entry(f.store, escaping, 1, seen_in(f.store), "join",
                     {{"computer", {{"machine", "../../escape"}, {"key", stranger.key.public_key().base64()}}},
                      {"invite", read_invite(code).sealed}},
                     {});
         CHECK(f.members().find("../../escape") == nullptr);
-        CHECK_THROWS_AS(f.store.write(Numbered::Members, "../../escape", 1, "{}"),
-                        std::invalid_argument);
+        CHECK_THROWS_AS(f.store.write_entry({"../../escape", 1, std::string(64, 'a')}, "{}"), std::invalid_argument);
         CHECK_THROWS_AS(f.store.sequences(Numbered::Changes, ".."), std::invalid_argument);
         CHECK_THROWS_AS(f.store.read_admin_key("../../../etc/settings"), std::invalid_argument);
-    }
-    SECTION("a seen that claims far more than there is")
-    {
-        write_entry(f.store, laptop, 2, {{"church", std::numeric_limits<std::int64_t>::max()}},
-                    "limit", {{"bytes", 1}}, {{k_signed_as_admin, &f.admin()}});
-        const auto m = f.members();
-        CHECK(m.size_limit == 0);
-        REQUIRE(m.waiting.size() == 1);
-        CHECK(m.waiting[0].machine == laptop.machine);
     }
     // Whatever came, the church's next entry counts.
     f.log.set_size_limit(20, f.admin());
@@ -5346,18 +5422,15 @@ TEST_CASE("A computer moves to a new machine id with its key alone, as itself, t
     REQUIRE(read.now() != nullptr);
     CHECK(seventhslide::sync::came_in_here(*read.now(), moved.machine));
     CHECK(seventhslide::sync::joined_here(*read.now(), moved.machine));
-    // The gate lets the move in by the key it gives.
+    // The gate lets the move in.
     seventhslide::test::TempDir dir;
     FolderStore elsewhere(dir.path / "sync");
-    for (const auto& machine : f.store.machines(Numbered::Members)) {
-        if (machine != moved.machine) {
-            for (const auto n : f.store.sequences(Numbered::Members, machine)) {
-                elsewhere.write(Numbered::Members, machine, n, f.store.read(Numbered::Members, machine, n));
-            }
+    for (const auto& name : f.store.entries()) {
+        if (name.machine != moved.machine) {
+            elsewhere.write_entry(name, f.store.read_entry(name));
         }
     }
-    CHECK_NOTHROW(Gate(read_members(elsewhere, k_library))
-                      .member_entry(moved.machine, 1, f.store.read(Numbered::Members, moved.machine, 1)));
+    CHECK_NOTHROW(offer(elsewhere, entry_text(f.store, moved.machine, 1)));
     check_everywhere(f.store);
 }
 
@@ -5372,7 +5445,7 @@ TEST_CASE("A computer moves only from an id of its own on the list, and to a new
     SECTION("another computer's id")
     {
         const Identity thief{laptop.machine, "thief", office.key};
-        write_move(f.store, thief, seen_in(f.store, ""));
+        write_move(f.store, thief, seen_in(f.store));
         const auto m = f.members();
         CHECK(refused_for(m, moving(thief).machine, "not this computer's"));
         CHECK(m.find(moving(thief).machine) == nullptr);
@@ -5382,7 +5455,7 @@ TEST_CASE("A computer moves only from an id of its own on the list, and to a new
     {
         MemberLog(f.store, laptop, k_library).leave();
         CHECK_THROWS(MemberLog(f.store, moving(laptop), k_library).move(laptop.machine, 0));
-        write_move(f.store, laptop, seen_in(f.store, ""));
+        write_move(f.store, laptop, seen_in(f.store));
         const auto m = f.members();
         CHECK(refused_for(m, moving(laptop).machine, "off the list"));
         CHECK(m.find(moving(laptop).machine) == nullptr);
@@ -5392,14 +5465,14 @@ TEST_CASE("A computer moves only from an id of its own on the list, and to a new
         for (int i = 0; i < 2; ++i) {
             MemberLog(f.store, moving(laptop), k_library).move(laptop.machine, 0);
         }
-        CHECK(f.store.sequences(Numbered::Members, moving(laptop).machine) == std::vector<std::int64_t>{1});
+        CHECK(entry_numbers(f.store, moving(laptop).machine) == std::vector<std::int64_t>{1});
     }
     SECTION("to one that does not follow its own")
     {
         const auto elsewhere = moving(moving(laptop));
         CHECK_THROWS_AS(MemberLog(f.store, elsewhere, k_library).move(laptop.machine, 0), std::logic_error);
-        CHECK(f.store.sequences(Numbered::Members, elsewhere.machine).empty());
-        write_entry(f.store, elsewhere, 1, seen_in(f.store, ""), "move",
+        CHECK(entry_numbers(f.store, elsewhere.machine).empty());
+        write_entry(f.store, elsewhere, 1, seen_in(f.store), "move",
                     {{"computer", {{"machine", elsewhere.machine}, {"key", laptop.key.public_key().base64()}}},
                      {"from", laptop.machine},
                      {"files_kept", 0}},
@@ -5426,7 +5499,7 @@ TEST_CASE("What an admin did to a computer apart from its move holds for the id 
         f.wrote(laptop.machine, 3);
         seventhslide::test::TempDir dir;
         FolderStore at_office(dir.path / office.machine);
-        copy_entries(f.store, at_office);
+        copy_member_entries(f.store, at_office);
         for (std::int64_t n = 1; n <= 2; ++n) {
             at_office.write(Numbered::Changes, laptop.machine, n, "{}");
         }
@@ -5438,7 +5511,7 @@ TEST_CASE("What an admin did to a computer apart from its move holds for the id 
         MemberLog(f.store, moving(laptop), k_library).move(laptop.machine, 3);
         MemberLog(at_office, office, k_library).set_role(laptop.machine, Role::Viewer, f.admin());
         MemberLog(at_office, office, k_library).set_key_holder(laptop.machine, true, f.admin());
-        copy_entries(at_office, f.store);
+        copy_member_entries(at_office, f.store);
         const auto m = f.members();
         INFO(describe(m));
         CHECK(m.refused.empty());
@@ -5473,7 +5546,7 @@ TEST_CASE("A computer removed while it was apart stays removed, whichever is pla
         f.admit(laptop);
         seventhslide::test::TempDir dir;
         FolderStore at_office(dir.path / office.machine);
-        copy_entries(f.store, at_office);
+        copy_member_entries(f.store, at_office);
         if (move_first) {
             rename_often(at_office, office);
         } else {
@@ -5481,7 +5554,7 @@ TEST_CASE("A computer removed while it was apart stays removed, whichever is pla
         }
         MemberLog(f.store, moving(laptop), k_library).move(laptop.machine, 0);
         MemberLog(at_office, office, k_library).remove(laptop.machine, f.admin());
-        copy_entries(at_office, f.store);
+        copy_member_entries(at_office, f.store);
         const auto m = f.members();
         INFO(describe(m));
         CHECK(m.find(laptop.machine)->removed);
@@ -5526,27 +5599,27 @@ TEST_CASE("A computer is turned away when an entry of its own was refused or can
     // Its join saw an entry not here yet: it waits.
     seventhslide::test::TempDir dir;
     FolderStore elsewhere(dir.path / "sync");
-    copy_entries(f.store, elsewhere);
+    copy_member_entries(f.store, elsewhere);
     MemberLog(elsewhere, f.church, k_library).set_size_limit(1, f.admin());
     join(elsewhere, laptop,
          read_invite(MemberLog(elsewhere, f.church, k_library).invite(Role::Editor, k_expires, f.admin())));
-    for (const auto n : elsewhere.sequences(Numbered::Members, laptop.machine)) {
-        f.store.write(Numbered::Members, laptop.machine, n, elsewhere.read(Numbered::Members, laptop.machine, n));
+    for (const auto n : entry_numbers(elsewhere, laptop.machine)) {
+        keep_entry(f.store, entry_text(elsewhere, laptop.machine, n));
     }
     auto m = f.members();
     REQUIRE(m.find(laptop.machine) == nullptr);
     REQUIRE_FALSE(m.waiting.empty());
     CHECK_FALSE(m.turned_away(laptop.machine));
     // The church removed it, and its move made apart from that is cancelled.
-    copy_entries(elsewhere, f.store);
+    copy_member_entries(elsewhere, f.store);
     REQUIRE(f.members().find(laptop.machine) != nullptr);
     CHECK_FALSE(f.members().turned_away(laptop.machine));
     seventhslide::test::TempDir moved_dir;
     FolderStore at_laptop(moved_dir.path / "sync");
-    copy_entries(f.store, at_laptop);
+    copy_member_entries(f.store, at_laptop);
     f.log.remove(laptop.machine, f.admin());
     MemberLog(at_laptop, moving(laptop), k_library).move(laptop.machine, 0);
-    copy_entries(at_laptop, f.store);
+    copy_member_entries(at_laptop, f.store);
     m = f.members();
     CHECK(m.turned_away(laptop.machine));
     CHECK(m.find(moving(laptop).machine) == nullptr);
@@ -5647,16 +5720,16 @@ TEST_CASE("A computer made a viewer changes nothing under the machine id it move
     const auto moved = moving(laptop);
     seventhslide::test::TempDir dir;
     FolderStore at_laptop(dir.path / "sync");
-    copy_entries(f.store, at_laptop);
+    copy_member_entries(f.store, at_laptop);
     if (!move_first) {
         rename_often(at_laptop, laptop);
     }
     seventhslide::sync::MemberLog(at_laptop, moved, k_library).move(laptop.machine, 5);
     if (heard) {
-        copy_entries(at_laptop, f.store);
+        copy_member_entries(at_laptop, f.store);
     }
     end_with(f, laptop.machine, {{"church", 1}, {laptop.machine, 5}}, false);
-    copy_entries(at_laptop, f.store);
+    copy_member_entries(at_laptop, f.store);
 
     const auto m = f.members();
     INFO(describe(m));
@@ -5713,7 +5786,7 @@ TEST_CASE("A computer that joined and holds nothing yet takes no computer off th
     CHECK_THROWS_WITH(log.remove(pew.machine, {}, f.admin()), nothing_yet);
     CHECK_THROWS_WITH(log.set_role(pew.machine, Role::Viewer, {}, f.admin()), nothing_yet);
     CHECK_THROWS_WITH(log.invite(Role::Editor, k_expires, {}, f.admin()), nothing_yet);
-    CHECK(f.store.sequences(Numbered::Members, laptop.machine) == std::vector<std::int64_t>{1});
+    CHECK(entry_numbers(f.store, laptop.machine) == std::vector<std::int64_t>{1});
     // The first computer founded the library, and has it.
     CHECK_NOTHROW(seventhslide::sync::MemberLog(f.store, f.church, k_library).remove(pew.machine, {}, f.admin()));
     CHECK(f.members().find(pew.machine)->removed);
@@ -5767,6 +5840,38 @@ TEST_CASE("A viewer's files all count once it is made an editor, but for one tha
     check_everywhere(f.store);
 }
 
+TEST_CASE("Of a computer made a viewer again no more files come to count by a move as if before than that admin had, and "
+          "of one removed none do",
+          "[sync][members]")
+{
+    Founded f;
+    auto pew = who("pew");
+    f.admit(pew, Role::Viewer);
+    // An editor that moved as a viewer: none of its files count until it moves once more.
+    const auto now = moving(pew);
+    seventhslide::sync::MemberLog(f.store, now, k_library).move(pew.machine, 0);
+    f.log.set_role(now.machine, Role::Editor, f.admin());
+    REQUIRE(f.members().find(now.machine)->to_move());
+    seventhslide::test::TempDir dir;
+    FolderStore apart(dir.path / "sync");
+    copy_member_entries(f.store, apart);
+
+    const bool removed = GENERATE(true, false);
+    CAPTURE(removed);
+    end_with(f, now.machine, {{"church", 1}, {now.machine, 2}}, removed);
+    CHECK(f.members().counted(now.machine) == 0);
+    seventhslide::sync::MemberLog(apart, moving(now), k_library).move(now.machine, 1000);
+    copy_member_entries(apart, f.store);
+
+    const auto m = f.members();
+    INFO(describe(m));
+    CHECK(m.counted(now.machine) == (removed ? 0 : 2));
+    CHECK(m.find(now.machine)->removed);
+    CHECK((m.find(moving(now).machine) == nullptr) == removed);
+    CHECK(m.counted(moving(now).machine) == 0);
+    check_everywhere(f.store);
+}
+
 TEST_CASE("A computer made an editor by an entry that does not count is one that may have been an editor",
           "[sync][members]")
 {
@@ -5782,7 +5887,7 @@ TEST_CASE("A computer made an editor by an entry that does not count is one that
     {
         // Its writer was removed meanwhile.
         f.admit(office);
-        copy_entries(f.store, at_office);
+        copy_member_entries(f.store, at_office);
         // Placed before the one that counts, and after it.
         if (GENERATE(true, false)) {
             rename_often(at_office, office);
@@ -5792,7 +5897,7 @@ TEST_CASE("A computer made an editor by an entry that does not count is one that
         MemberLog(at_office, office, k_library).set_role(pew.machine, Role::Editor, old_admin);
         f.log.remove(office.machine, f.admin());
         f.log.set_role(pew.machine, Role::Editor, f.admin());
-        copy_entries(at_office, f.store);
+        copy_member_entries(at_office, f.store);
         const auto m = f.members();
         INFO(describe(m));
         CHECK(m.find(pew.machine)->role == Role::Editor);
@@ -5802,7 +5907,7 @@ TEST_CASE("A computer made an editor by an entry that does not count is one that
     SECTION("by a computer made a viewer apart from it, before it moved or once it had: that one counts")
     {
         f.admit(office);
-        copy_entries(f.store, at_office);
+        copy_member_entries(f.store, at_office);
         if (GENERATE(true, false)) {
             rename_often(at_office, office);
         } else {
@@ -5815,7 +5920,7 @@ TEST_CASE("A computer made an editor by an entry that does not count is one that
         MemberLog(at_office, moved, k_library).set_role(pew.machine, Role::Editor, old_admin);
         f.log.set_role(office.machine, Role::Viewer, f.admin());
         f.log.set_role(pew.machine, Role::Editor, f.admin());
-        copy_entries(at_office, f.store);
+        copy_member_entries(at_office, f.store);
         const auto m = f.members();
         INFO(describe(m));
         CHECK(m.refused.empty());
@@ -5827,10 +5932,10 @@ TEST_CASE("A computer made an editor by an entry that does not count is one that
         f.admit(office);
         f.log.set_role(pew.machine, Role::Editor, f.admin());
         end_with(f, pew.machine, {{"church", 1}, {pew.machine, 50}}, false);
-        copy_entries(f.store, at_office);
+        copy_member_entries(f.store, at_office);
         MemberLog(at_office, office, k_library).set_role(pew.machine, Role::Editor, old_admin);
         f.log.replace_admin("roses of sharon", old_admin, k_quick);
-        copy_entries(at_office, f.store);
+        copy_member_entries(at_office, f.store);
         const auto m = f.members();
         INFO(describe(m));
         CHECK(refused_for(m, office.machine, "admin key replaced meanwhile"));
@@ -5861,7 +5966,7 @@ TEST_CASE("A computer made an editor by an entry that does not count is one that
     }
     SECTION("by a computer that had not seen it come in: all its files count")
     {
-        const auto n = f.store.sequences(Numbered::Members, "church").back() + 1;
+        const auto n = entry_numbers(f.store, "church").back() + 1;
         write_entry(f.store, f.church, n, json::object(), "role", {{"target", pew.machine}, {"role", "editor"}},
                     {{k_signed_as_admin, &old_admin}});
         CHECK(refused_for(f.members(), "church", "about a computer that is not a member"));
@@ -5897,7 +6002,7 @@ TEST_CASE("The files of a computer never let on the list are read by its key, an
     laptop = joining(laptop, invite);
     seventhslide::test::TempDir dir;
     FolderStore at_laptop(dir.path / "sync");
-    copy_entries(f.store, at_laptop);
+    copy_member_entries(f.store, at_laptop);
     // It joins, says its name and moves twice, its invite withdrawn meanwhile.
     std::vector ids{laptop};
     MemberLog(at_laptop, laptop, k_library).join(invite);
@@ -5910,7 +6015,7 @@ TEST_CASE("The files of a computer never let on the list are read by its key, an
         }
     }
     f.log.withdraw_invite(invite.invite.id, f.admin());
-    copy_entries(at_laptop, f.store);
+    copy_member_entries(at_laptop, f.store);
 
     const auto m = f.members();
     INFO(describe(m));
@@ -5921,7 +6026,6 @@ TEST_CASE("The files of a computer never let on the list are read by its key, an
         CAPTURE(id.machine);
         CHECK(m.find(id.machine) == nullptr);
         CHECK(m.turned_away(id.machine));
-        CHECK(m.heads.contains(id.machine));
         REQUIRE(m.key_of(id.machine) != nullptr);
         CHECK(*m.key_of(id.machine) == laptop.key.public_key());
         CHECK(m.holds_library(id.machine) == (role == Role::Editor));
@@ -5952,7 +6056,6 @@ TEST_CASE("Nobody but its own computer makes a machine id known", "[sync][member
     Founded f;
     auto ada = who("ada");
     f.admit(ada);
-    const auto heads = f.members().heads;
     auto stranger = who("stranger");
 
     SECTION("by a move of another's id")
@@ -5980,14 +6083,14 @@ TEST_CASE("Nobody but its own computer makes a machine id known", "[sync][member
         const auto invite = f.invited();
         auto pew = who("pew");
         join(f.store, pew, invite);
-        join_by_hand(f.store, stranger, invite, seen_in(f.store, ""));
+        join_by_hand(f.store, stranger, invite, seen_in(f.store));
         CHECK(refused_for(f.members(), stranger.machine, "used already"));
     }
     SECTION("by a join with another's key")
     {
         const auto invite = f.invited();
         stranger.machine = joining(ada, invite).machine;
-        write_entry(f.store, stranger, 1, seen_in(f.store, ""), "join",
+        write_entry(f.store, stranger, 1, seen_in(f.store), "join",
                     seventhslide::test::join_fields({stranger.machine, "x", ada.key}, invite),
                     {{seventhslide::sync::k_signed_as_invite, &*invite.secret}});
         CHECK(refused_for(f.members(), stranger.machine, "not signed by the computer it adds"));
@@ -6012,8 +6115,6 @@ TEST_CASE("Nobody but its own computer makes a machine id known", "[sync][member
     INFO(describe(m));
     CHECK(m.key_of(stranger.machine) == nullptr);
     CHECK(m.never_on.empty());
-    CHECK_FALSE(m.heads.contains(stranger.machine));
-    CHECK(m.heads.at(ada.machine) == heads.at(ada.machine));
     // The gate waits for whoever that is.
     CHECK_THROWS_AS(Gate(m).changes({stranger.machine, 1}, "{}"), seventhslide::sync::NotYet);
     check_everywhere(f.store);
@@ -6054,29 +6155,29 @@ TEST_CASE("The list is given an admin key by an entry that one it was given befo
 
     SECTION("the code")
     {
-        write_entry(f.store, ada, 2, seen_in(f.store, ada.machine), "admin", gives,
+        write_entry(f.store, ada, 2, seen_in(f.store), "admin", gives,
                     {{seventhslide::sync::k_signed_as_recovery, &*code}});
-        CHECK(f.members().admins.contains(given.public_key()));
+        CHECK(f.members().admin == given.public_key());
     }
     SECTION("not a password of its writer's own")
     {
-        write_entry(f.store, ada, 2, seen_in(f.store, ada.machine), "admin", {{"admin", given.public_key().base64()}},
+        write_entry(f.store, ada, 2, seen_in(f.store), "admin", {{"admin", given.public_key().base64()}},
                     {{k_signed_as_admin, &own}});
-        CHECK_FALSE(f.members().admins.contains(given.public_key()));
+        CHECK(f.members().admin == f.admin().public_key());
     }
     SECTION("nor a code of its writer's own, whatever gave it")
     {
         // The code gives a new code only together with a new password.
         if (GENERATE(true, false)) {
-            write_entry(f.store, ada, 2, seen_in(f.store, ada.machine), "recovery",
+            write_entry(f.store, ada, 2, seen_in(f.store), "recovery",
                         {{"recovery", own.public_key().base64()}},
                         {{seventhslide::sync::k_signed_as_recovery, &*code}});
         } else {
             MemberLog(f.store, ada, k_library).rename("Ada");
         }
-        write_entry(f.store, ada, 3, seen_in(f.store, ada.machine), "admin", gives,
+        write_entry(f.store, ada, 3, seen_in(f.store), "admin", gives,
                     {{seventhslide::sync::k_signed_as_recovery, &own}});
-        CHECK_FALSE(f.members().admins.contains(given.public_key()));
+        CHECK(f.members().admin == f.admin().public_key());
     }
 }
 
@@ -6156,7 +6257,7 @@ TEST_CASE("An entry after a machine id's first adds nobody under it, whoever sig
     // The stranger's, under the laptop's id; and the laptop's own.
     const Identity posing{laptop.machine, "stranger", stranger.key};
     const auto& by = GENERATE(true, false) ? posing : laptop;
-    write_entry(f.store, by, 2, seen_in(f.store, laptop.machine), "join",
+    write_entry(f.store, by, 2, seen_in(f.store), "join",
                 seventhslide::test::join_fields(by, invite),
                 {{seventhslide::sync::k_signed_as_invite, &*invite.secret}});
     const auto m = f.members();
@@ -6269,30 +6370,38 @@ TEST_CASE("Only a file that counts makes more of others' count", "[sync][members
     auto office = who("office");
     auto pew = who("pew");
     auto ben = who("ben");
+    auto zoe = who("zoe");
     f.admit(office);
     f.admit(pew, Role::Viewer);
     f.admit(ben);
+    f.admit(zoe);
     end_with(f, ben.machine, {{"church", 1}});
+    f.wrote(zoe.machine, 1);
+    f.log.remove(zoe.machine, f.admin());
+    REQUIRE(f.members().counted(zoe.machine) == 1);
     const Gate gate(f.members());
     CHECK(gate.would_raise({office.machine, 1}, ben.machine, 3));
     CHECK_FALSE(gate.would_raise({pew.machine, 1}, ben.machine, 3));
+    CHECK_FALSE(gate.would_raise({zoe.machine, 2}, ben.machine, 3));
 }
 
-TEST_CASE("The machine ids a computer has had are those of its moves that do not count too", "[sync][members]")
+TEST_CASE("A computer's machine ids include those of moves that do not count", "[sync][members]")
 {
     Founded f;
     auto laptop = who("laptop");
     f.admit(laptop);
     FolderStore away(f.dir.path / "away");
-    copy_entries(f.store, away);
+    copy_member_entries(f.store, away);
     const auto moved = moving(laptop);
     MemberLog(away, moved, k_library).move(laptop.machine, 0);
+    const auto once_more = moving(moved);
+    MemberLog(away, once_more, k_library).move(moved.machine, 0);
     f.log.remove(laptop.machine, f.admin());
     take_entries(away, f.store);
     const auto m = f.members();
     CHECK(m.find(moved.machine) == nullptr);
     CHECK(seventhslide::sync::ids_of(m, laptop.machine, laptop.key.public_key())
-          == std::vector{laptop.machine, moved.machine});
+          == std::vector{laptop.machine, moved.machine, once_more.machine});
 }
 
 TEST_CASE("Files count on the word of what a store holds now, as after a start of the app", "[sync][members]")
@@ -6387,26 +6496,26 @@ TEST_CASE("A sync folder's listings say what is there, nothing for what is not, 
     seventhslide::test::TempDir dir;
     FolderStore store(dir.path / "sync");
     // Nothing there yet: nothing listed.
-    CHECK(store.machines(Numbered::Members).empty());
+    CHECK(entry_machines(store).empty());
     CHECK(store.sequences(Numbered::Changes, "church").empty());
     CHECK(store.admin_keys().empty());
     CHECK(store.snapshots().empty());
     CHECK(store.parts().empty());
     CHECK(store.dropped_through("church") == 0);
 
-    store.write(Numbered::Members, "church", 1, "{}");
+    store.write_entry({"church", 1, std::string(64, '0')}, "{}");
     store.write(Numbered::Changes, "church", 1, "{}");
     store.write(Numbered::Changes, "church", 2, "{}");
     const auto members = dir.path / "sync" / "members";
     // A link to nothing, or a folder gone as it is listed, is not there.
     std::error_code ec;
     std::filesystem::create_directory_symlink(dir.path / "nowhere", members / "gone", ec);
-    CHECK(store.machines(Numbered::Members) == std::vector<std::string>{"church"});
+    CHECK(entry_machines(store) == std::vector<std::string>{"church"});
 
     // A folder where the list is, as a file: not a list to be read as empty.
     std::filesystem::rename(members, dir.path / "aside");
     seventhslide::test::write_file_bytes(members, "");
-    CHECK_THROWS_AS(store.machines(Numbered::Members), StoreUnreadable);
+    CHECK_THROWS_AS(entry_machines(store), StoreUnreadable);
     std::filesystem::remove(members);
     std::filesystem::rename(dir.path / "aside", members);
 
@@ -6424,12 +6533,11 @@ TEST_CASE("A sync folder's listings say what is there, nothing for what is not, 
     if (!unlistable.unlistable()) {
         SKIP("Permissions do not stop this user from listing a folder");
     }
-    CHECK(store.machines(Numbered::Members) == std::vector<std::string>{"church"});
-    CHECK_THROWS_WITH(store.sequences(Numbered::Members, "church"), ContainsSubstring((members / "church").string()));
+    CHECK_THROWS_WITH(store.entries(), ContainsSubstring((members / "church").string()));
     unlistable.restore();
     seventhslide::test::UnlistableFolder all(members);
     REQUIRE(all.unlistable());
-    CHECK_THROWS_AS(store.machines(Numbered::Members), StoreUnreadable);
+    CHECK_THROWS_AS(entry_machines(store), StoreUnreadable);
 #endif
 }
 
@@ -6451,7 +6559,8 @@ TEST_CASE("A member list that cannot be read now decides nothing: its last read 
     auto pew = who("pew");
     FolderStore elsewhere(f.dir.path / "sync");
     join(elsewhere, pew, read_invite(code));
-    const auto entry = f.dir.path / "sync" / "members" / pew.machine / "0000000001.json";
+    const auto entry = f.dir.path / "sync" / "members" / pew.machine
+                       / seventhslide::test::entry_file_name(1, entries_of(elsewhere, pew.machine).front().digest);
     REQUIRE(std::filesystem::exists(entry));
     {
         seventhslide::test::UnreadableFile unreadable(entry);
@@ -6465,8 +6574,7 @@ TEST_CASE("A member list that cannot be read now decides nothing: its last read 
         // As last read: with the laptop, without the pew.
         CHECK(read.known().find(laptop.machine) != nullptr);
         CHECK(read.known().find(pew.machine) == nullptr);
-        CHECK(read.known().heads == before.now()->heads);
-        CHECK(read.entries() == before.entries());
+        CHECK(read.ends() == before.ends());
         CHECK_THROWS_AS(read_members(f.store, k_library), StoreUnreadable);
     }
     const auto after = seventhslide::sync::member_list(f.store, k_library);
@@ -6509,3 +6617,1113 @@ TEST_CASE("Whether a library was made here is not known while its list cannot be
     CHECK(seventhslide::sync::made_here(read, "church") == std::optional(true));
 }
 #endif
+
+namespace {
+
+/// Where ``store`` keeps the entry ``name``.
+std::filesystem::path file_of(const FolderStore& store, const seventhslide::sync::EntryName& name)
+{
+    return store.root() / "members" / name.machine
+           / seventhslide::test::entry_file_name(name.sequence, name.digest);
+}
+
+std::string kind_of(FolderStore& store, const seventhslide::sync::EntryName& name)
+{
+    return unseal(store.read_entry(name), "an entry").body.at("kind").get<std::string>();
+}
+
+}  // namespace
+
+TEST_CASE("What a library goes on without is told by what it did and whom it was about", "[sync][members]")
+{
+    Founded f;
+    auto xan = who("xan");
+    f.admit(xan);
+    f.log.remove(xan.machine, f.admin());
+    REQUIRE(f.members().find(xan.machine)->removed);
+    // The founding, the invite, that withdrawn, and the removal, which rests on the withdrawal.
+    const auto names = entries_of(f.store, "church");
+    REQUIRE(names.size() == 4);
+    REQUIRE(kind_of(f.store, names[2]) == "withdraw");
+    REQUIRE(kind_of(f.store, names[3]) == "remove");
+    const bool gone = GENERATE(false, true);
+    CAPTURE(gone);
+    if (gone) {
+        std::filesystem::remove(file_of(f.store, names[2]));
+    } else {
+        seventhslide::test::write_file_bytes(file_of(f.store, names[2]), "{");
+    }
+
+    // The app started again: not told, rather than told without the removal.
+    FolderStore store(f.dir.path / "sync");
+    const auto list = seventhslide::sync::member_list(store, k_library);
+    CHECK(list.now() == nullptr);
+    CHECK(list.lost());
+    CHECK_THROWS_AS(MemberLog(store, f.church, k_library).rename("Office"), StoreUnreadable);
+
+    // Whoever decides to go on hears that the removal of xan is undone by it.
+    std::vector<seventhslide::sync::LetGo> expected{{"remove", "church", xan.machine}};
+    if (!gone) {
+        // Of a damaged one, no more than whose it was.
+        expected.insert(expected.begin(), {"", "church", "church"});
+    }
+    CHECK(seventhslide::sync::set_aside_lost(store, k_library, "church") == expected);
+    const auto after = seventhslide::sync::member_list(store, k_library);
+    REQUIRE(after.now() != nullptr);
+    CHECK_FALSE(after.now()->find(xan.machine)->removed);
+    CHECK(seventhslide::sync::set_aside_lost(store, k_library, "church")->empty());
+}
+
+TEST_CASE("Where nothing is lost, nothing is set aside: not a join that waits for its library", "[sync][members]")
+{
+    Founded f;
+    seventhslide::test::TempDir dir;
+    FolderStore laptop(dir.path / "sync");
+    auto joiner = who("laptop");
+    join(laptop, joiner, f.invited());
+    const auto here = laptop.entries();
+    REQUIRE(here.size() == 1);
+    const auto gone = seventhslide::sync::set_aside_lost(laptop, k_library, joiner.machine);
+    REQUIRE(gone.has_value());
+    CHECK(gone->empty());
+    CHECK(laptop.entries() == here);
+}
+
+TEST_CASE("Whom an entry was about is told as far as it says so", "[sync][members]")
+{
+    Founded f;
+    auto xan = who("xan");
+    f.admit(xan);
+    MemberLog(f.store, f.church, k_library).rename("Office");
+    const auto lost = entries_of(f.store, "church").back();
+    // A computer that moves, and one that says it removes no computer there is.
+    const auto moved = moving(xan);
+    MemberLog(f.store, moved, k_library).move(xan.machine, 0);
+    write_entry(f.store, f.church, lost.sequence + 1, seen_in(f.store), "remove",
+                {{"target", 5}, {"held", json::object()}}, {{k_signed_as_admin, &f.admin()}});
+    std::filesystem::remove(file_of(f.store, lost));
+    FolderStore store(f.dir.path / "sync");
+    const std::vector<seventhslide::sync::LetGo> expected{{"remove", "church", "church"},
+                                                          {"move", moved.machine, xan.machine}};
+    auto told = seventhslide::sync::set_aside_lost(store, k_library, "church");
+    REQUIRE(told.has_value());
+    std::ranges::sort(*told, std::greater(), &seventhslide::sync::LetGo::kind);
+    CHECK(*told == expected);
+    CHECK_FALSE(read_members(store, k_library).find(xan.machine)->removed);
+}
+
+TEST_CASE("A library is not gone on with where nothing would be left that this computer came in by", "[sync][members]")
+{
+    Founded f;
+    auto xan = who("xan");
+    f.admit(xan);
+    const bool founding = GENERATE(true, false);
+    CAPTURE(founding);
+    const auto first = entries_of(f.store, founding ? "church" : xan.machine, 1);
+    REQUIRE(first.size() == 1);
+    seventhslide::test::write_file_bytes(file_of(f.store, first.front()), "{");
+    FolderStore store(f.dir.path / "sync");
+    REQUIRE(seventhslide::sync::member_list(store, k_library).lost());
+    const auto here = store.entries();
+    CHECK_FALSE(seventhslide::sync::set_aside_lost(store, k_library, xan.machine).has_value());
+    CHECK(store.entries() == here);
+    // The one that founded it goes on without the join of another.
+    CHECK(seventhslide::sync::set_aside_lost(store, k_library, "church").has_value() == !founding);
+}
+
+TEST_CASE("A damaged entry stays until the good one is in its place", "[sync][members]")
+{
+    Founded f;
+    auto xan = who("xan");
+    f.admit(xan);
+    f.log.remove(xan.machine, f.admin());
+    const auto removal = entries_of(f.store, "church").back();
+    const auto text = f.store.read_entry(removal);
+    seventhslide::test::write_file_bytes(file_of(f.store, removal), "{");
+    seventhslide::test::FaultStore store(f.dir.path / "sync");
+    REQUIRE(seventhslide::sync::member_list(store, k_library).lost());
+    store.plan().add({.ops = {seventhslide::test::StoreOp::Write},
+                      .under = "members/",
+                      .times = 1,
+                      .fault = seventhslide::test::Fault::WriteFails});
+    seventhslide::sync::EntryGate gate(store, k_library, "church");
+    gate.check(removal.digest, text);
+    CHECK_THROWS(gate.keep());
+    // Not told without the removal.
+    CHECK(seventhslide::sync::member_list(store, k_library).now() == nullptr);
+    gate.check(removal.digest, text);
+    gate.keep();
+    CHECK(read_members(store, k_library).find(xan.machine)->removed);
+    CHECK(f.store.read_entry(removal) == text);
+}
+
+TEST_CASE("A list that a newer SeventhSlide wrote part of can't be read, and none of it is lost", "[sync][members]")
+{
+    Founded f;
+    auto xan = who("xan");
+    f.admit(xan);
+    const auto text = f.store.read_entry(entries_of(f.store, "church").back());
+    auto body = unseal(text, "an entry").body;
+    const bool envelope = GENERATE(false, true);
+    CAPTURE(envelope);
+    body["format"] = seventhslide::sync::k_member_format + (envelope ? 0 : 1);
+    body["sequence"] = body.at("sequence").get<int>() + 1;
+    body["seen"] = f.members().ends;
+    auto newer = seventhslide::sync::seal_entry(body, {{seventhslide::sync::k_signed_as_computer, &f.church.key}});
+    if (envelope) {
+        const auto line = newer.find('\n');
+        auto head = json::parse(newer.substr(0, line));
+        head["format"] = seventhslide::sync::k_envelope_format + 1;
+        newer = head.dump() + newer.substr(line);
+    }
+    keep_entry(f.store, newer);
+    FolderStore store(f.dir.path / "sync");
+    const auto list = seventhslide::sync::member_list(store, k_library);
+    CHECK(list.now() == nullptr);
+    CHECK_FALSE(list.lost());
+    CHECK_THAT(list.unreadable(), ContainsSubstring("update SeventhSlide on this computer"));
+    CHECK_THROWS_AS(seventhslide::sync::set_aside_lost(store, k_library, "church"), StoreUnreadable);
+}
+
+TEST_CASE("What a library went on without comes back with whoever has it, beside what was written since",
+          "[sync][members]")
+{
+    Founded f;
+    auto xan = who("xan");
+    f.admit(xan);
+    f.log.remove(xan.machine, f.admin());
+    seventhslide::test::TempDir dir;
+    FolderStore elsewhere(dir.path / "sync");
+    copy_member_entries(f.store, elsewhere);
+    const auto lost = entries_of(f.store, "church")[2];
+    std::filesystem::remove(file_of(f.store, lost));
+    FolderStore store(f.dir.path / "sync");
+    REQUIRE(seventhslide::sync::set_aside_lost(store, k_library, "church")->size() == 1);
+
+    // Its next entry has the number of the lost one.
+    MemberLog(store, f.church, k_library).rename("Office");
+    REQUIRE(entries_of(store, "church").back().sequence == lost.sequence);
+    take_entries(elsewhere, store);
+    take_entries(store, elsewhere);
+    CHECK(entries_of(store, "church", lost.sequence).size() == 2);
+    CHECK(entries_of(elsewhere, "church", lost.sequence).size() == 2);
+    const auto list = read_members(store, k_library);
+    INFO(describe(list));
+    CHECK(list.refused.empty());
+    CHECK(list.find(xan.machine)->removed);
+    CHECK(list.find("church")->name == "Office");
+    CHECK(said(read_members(elsewhere, k_library)) == said(list));
+    // And the one after both comes after both.
+    MemberLog(store, f.church, k_library).rename("Hall");
+    CHECK(entries_of(store, "church").back().sequence == 5);
+    CHECK(read_members(store, k_library).find("church")->name == "Hall");
+    CHECK(read_members(store, k_library).ends.size() == 1);
+    check_everywhere(store);
+}
+
+TEST_CASE("What an admin did to a computer holds whichever of its first entries they had heard of, its disk put back "
+          "between the two",
+          "[sync][members]")
+{
+    Founded f;
+    auto xan = who("xan");
+    const auto invite = f.invited();
+    const bool moved = GENERATE(false, true);
+    const bool heard_first = GENERATE(false, true);
+    const std::string what = GENERATE(std::string("remove"), std::string("withdraw"), std::string("viewer"));
+    CAPTURE(moved, heard_first, what);
+    if (moved) {
+        join(f.store, xan, invite);
+    }
+    const auto before = f.store.entries();
+    seventhslide::test::TempDir dir;
+    // It comes in, under the same machine id each time.
+    const auto come_in = [&](FolderStore& store, const std::string& name) {
+        auto as = xan;
+        as.computer = name;
+        if (moved) {
+            as = moving(as);
+            MemberLog(store, as, k_library).move(xan.machine, 0);
+        } else {
+            join(store, as, invite);
+        }
+        return as.machine;
+    };
+    // Its other entry: the one heard of has the lower digest, or the higher.
+    std::unique_ptr<FolderStore> other;
+    std::string machine;
+    std::string there;
+    for (int n = 0; !other; ++n) {
+        auto store = std::make_unique<FolderStore>(dir.path / std::to_string(n));
+        for (const auto& name : before) {
+            store->write_entry(name, f.store.read_entry(name));
+        }
+        machine = come_in(*store, "xan " + std::to_string(n));
+        there = entry_digest(*store, machine, 1);
+        if ((there > std::string(64, '8')) == heard_first) {
+            other = std::move(store);
+        }
+    }
+    std::string here;
+    for (int n = 0; here.empty(); ++n) {
+        come_in(f.store, "xan as heard of " + std::to_string(n));
+        here = entry_digest(f.store, machine, 1);
+        if ((here < there) != heard_first) {
+            set_entry_aside(f.store, machine, 1);
+            here.clear();
+        }
+    }
+    if (what == "remove") {
+        f.log.remove(machine, f.admin());
+    } else if (what == "withdraw") {
+        f.log.withdraw_invite(invite.invite.id, f.admin());
+    } else {
+        f.log.set_role(machine, Role::Viewer, f.admin());
+    }
+    const auto as_left = *f.members().find(machine);
+
+    take_entries(*other, f.store);
+    take_entries(f.store, *other);
+    CHECK(entries_of(f.store, machine, 1).size() == 2);
+    const auto list = f.members();
+    INFO(describe(list));
+    const auto* now = list.find(machine);
+    REQUIRE(now != nullptr);
+    CHECK(now->removed == as_left.removed);
+    CHECK(now->role == as_left.role);
+    CHECK(now->removed == (what == "remove"));
+    CHECK(now->role == (what == "viewer" ? Role::Viewer : Role::Editor));
+    CHECK(said(read_members(*other, k_library)) == said(list));
+    check_everywhere(f.store);
+}
+
+TEST_CASE("Of a computer that moved twice to one id, neither time knowing of the other, no more files count than "
+          "each says",
+          "[sync][members]")
+{
+    Founded f;
+    auto xan = who("xan");
+    f.admit(xan);
+    for (const auto* name : {"Office", "Church", "Hall"}) {
+        f.log.rename(name);
+    }
+    const auto church = entry_numbers(f.store, "church").back();
+    const auto [first, second] = GENERATE(table<std::int64_t, std::int64_t>({{5, 1000}, {1000, 5}}));
+    CAPTURE(first, second);
+    const bool leaves = GENERATE(false, true);
+    write_move(f.store, xan, {{xan.machine, 1}}, first);
+    if (leaves) {
+        MemberLog(f.store, moving(xan), k_library).leave();
+    }
+    write_move(f.store, xan, {{xan.machine, 1}, {"church", church}}, second);
+    const auto list = f.members();
+    INFO(describe(list));
+    CHECK(list.refused.empty());
+    CHECK(list.find(xan.machine)->removed);
+    CHECK(list.counted(xan.machine) == 5);
+    CHECK(list.find(moving(xan).machine)->removed == leaves);
+    check_everywhere(f.store);
+}
+
+TEST_CASE("Of a computer that moved twice to one id, as many files count for one who joins it again as it said, "
+          "whichever of the moves its invite had seen",
+          "[sync][members]")
+{
+    Founded f;
+    auto xan = who("xan");
+    f.admit(xan);
+    const auto came_in = entries_of(f.store, xan.machine, 1).front().digest;
+    for (const auto* name : {"Office", "Church", "Hall"}) {
+        f.log.rename(name);
+    }
+    const auto renamed = entries_of(f.store, "church").back().digest;
+    seventhslide::test::TempDir dir;
+    FolderStore other(dir.path / "sync");
+    copy_member_entries(f.store, other);
+    write_move(f.store, xan, json::array({came_in}), 5);
+    // Whoever invites it again had two of its files, and the move placed second.
+    write_move(other, xan, {came_in, renamed}, 5);
+    for (int n = 1; n <= 2; ++n) {
+        other.write(Numbered::Changes, xan.machine, n, "{}");
+    }
+    const auto invite =
+        read_invite(MemberLog(other, f.church, k_library).invite(Role::Editor, k_expires, f.admin()));
+    auto again = xan;
+    join_by_hand(other, again, invite, seen_in(other));
+    CHECK(read_members(other, k_library).counted(xan.machine) == 5);
+    take_entries(other, f.store);
+    const auto list = f.members();
+    INFO(describe(list));
+    CHECK(list.refused.empty());
+    CHECK(list.counted(xan.machine) == 5);
+    check_everywhere(f.store);
+}
+
+TEST_CASE("An id whose place a join again took is off the list also where it comes to count only later",
+          "[sync][members]")
+{
+    Founded f;
+    auto ada = who("ada");
+    auto ben = who("ben");
+    f.admit(ada);
+    f.admit(ben);
+    const auto first = f.invited();
+    seventhslide::test::TempDir dir;
+    FolderStore at_ada(dir.path / "ada");
+    FolderStore at_ben(dir.path / "ben");
+    copy_member_entries(f.store, at_ada);
+    copy_member_entries(f.store, at_ben);
+    for (int i = 0; i < 4; ++i) {
+        rename_often(at_ben, ben);
+    }
+    // Xan joins by an invite, having seen it withdrawn: that does not count, though the
+    // withdrawal doesn't either in the end.
+    MemberLog(at_ada, ada, k_library).withdraw_invite(first.invite.id, f.admin());
+    const auto key = who("xan");
+    auto xan = key;
+    join_by_hand(at_ada, xan, first, seen_in(at_ada));
+    f.log.remove(ada.machine, f.admin());
+    take_entries(at_ada, f.store);
+    REQUIRE(f.members().find(xan.machine) == nullptr);
+    // Then by another, and by the first once more as if before.
+    auto now = key;
+    join_by_hand(f.store, now, f.invited(), seen_in(f.store));
+    auto seen = first.invite.seen;
+    const bool later = GENERATE(true, false);
+    CAPTURE(later);
+    if (later) {
+        take_entries(at_ben, f.store);
+        seen.push_back(entries_of(at_ben, ben.machine).back().digest);
+    }
+    auto again = key;
+    join_by_hand(f.store, again, first, seen);
+    REQUIRE(again.machine == xan.machine);
+
+    const auto list = f.members();
+    INFO(describe(list));
+    REQUIRE(list.find(xan.machine) != nullptr);
+    CHECK(list.find(xan.machine)->removed);
+    CHECK(list.counted(xan.machine) == 0);
+    CHECK_FALSE(list.find(now.machine)->removed);
+    // Nor does it move on from there.
+    write_move(f.store, xan, seen_in(f.store));
+    CHECK(f.members().on_list(key.key.public_key()).size() == 1);
+    check_everywhere(f.store);
+}
+
+TEST_CASE("What an admin did to a computer that joined twice by one invite holds whichever of its joins counts",
+          "[sync][members]")
+{
+    Founded f;
+    auto ada = who("ada");
+    auto cyd = who("cyd");
+    f.admit(ada);
+    f.admit(cyd);
+    const auto from = GENERATE(Role::Viewer, Role::Editor);
+    // The second join is placed after what ada does, or before it.
+    const bool later = GENERATE(true, false);
+    CAPTURE(seventhslide::sync::role_name(from), later);
+    const auto to = from == Role::Editor ? Role::Viewer : Role::Editor;
+    const auto invite = f.invited(from);
+    seventhslide::test::TempDir dir;
+    FolderStore at_cyd(dir.path / "sync");
+    copy_member_entries(f.store, at_cyd);
+    const auto key = who("xan");
+    auto xan = key;
+    join_by_hand(f.store, xan, invite);
+    // An app withdraws the invites of one it makes a viewer: that would cancel both joins.
+    write_entry(f.store, ada, 2, seen_in(f.store), "role",
+                {{"target", xan.machine}, {"role", seventhslide::sync::role_name(to)}, {"held", json::object()}},
+                {{k_signed_as_admin, &f.admin()}});
+    REQUIRE(f.members().find(xan.machine)->role == to);
+
+    // As if before it joins once more, and cyd, who has only that join, withdraws the invite.
+    for (const auto* name : {"Office", "Church", "Hall", "Cellar", "Yard"}) {
+        MemberLog(at_cyd, cyd, k_library).rename(name);
+    }
+    auto fields = seventhslide::test::join_fields(xan, invite);
+    fields["computer"]["name"] = "Xan once more";
+    write_entry(at_cyd, xan, 1, later ? seen_in(at_cyd) : json(invite.invite.seen), "join", fields,
+                {{seventhslide::sync::k_signed_as_invite, &*invite.secret}});
+    write_entry(at_cyd, cyd, static_cast<std::int64_t>(entry_numbers(at_cyd, cyd.machine).back()) + 1, seen_in(at_cyd),
+                "withdraw", {{"invite", invite.invite.id}}, {{k_signed_as_admin, &f.admin()}});
+    take_entries(at_cyd, f.store);
+
+    const auto list = f.members();
+    INFO(describe(list));
+    REQUIRE(list.refused.size() == 1);
+    CHECK(refused_for(list, xan.machine, "withdrawn"));
+    REQUIRE(list.find(xan.machine) != nullptr);
+    CHECK_FALSE(list.find(xan.machine)->removed);
+    CHECK(list.find(xan.machine)->role == to);
+    CHECK((list.counted(xan.machine) == 0) == (to == Role::Viewer));
+    // What it does as an admin counts as that says.
+    write_entry(f.store, xan, 2, seen_in(f.store), "limit", {{"bytes", 5000}}, {{k_signed_as_admin, &f.admin()}});
+    CHECK((f.members().size_limit == 5000) == (to == Role::Editor));
+    check_everywhere(f.store);
+}
+
+TEST_CASE("A computer none of whose joins counts is not on the list, wherever they are placed, and nothing done to it "
+          "has an effect",
+          "[sync][members]")
+{
+    Founded f;
+    auto ada = who("ada");
+    auto cyd = who("cyd");
+    f.admit(ada);
+    f.admit(cyd);
+    const auto invite = f.invited(Role::Viewer);
+    seventhslide::test::TempDir dir;
+    FolderStore at_cyd(dir.path / "sync");
+    copy_member_entries(f.store, at_cyd);
+    const auto key = who("xan");
+    auto xan = key;
+    join_by_hand(f.store, xan, invite);
+    MemberLog(f.store, ada, k_library).set_role(xan.machine, Role::Editor, f.admin());
+    for (const auto* name : {"Office", "Church", "Hall"}) {
+        f.log.rename(name);
+    }
+    auto again = key;
+    const auto last = entries_of(f.store, "church").back().digest;
+    MemberLog(at_cyd, cyd, k_library).withdraw_invite(invite.invite.id, f.admin());
+    take_entries(at_cyd, f.store);
+    // It saw what follows ada's change, and so that too: its invite was used already.
+    join_by_hand(f.store, again, invite, json::array({last}));
+
+    const auto list = f.members();
+    INFO(describe(list));
+    CHECK(list.find(xan.machine) == nullptr);
+    CHECK(list.never_on.contains(xan.machine));
+    CHECK(list.counted(xan.machine) == 0);
+    CHECK(refused_for(list, ada.machine, "of no effect"));
+    write_entry(f.store, xan, 2, seen_in(f.store), "limit", {{"bytes", 5000}}, {{k_signed_as_admin, &f.admin()}});
+    CHECK(f.members().size_limit == 0);
+    check_everywhere(f.store);
+}
+
+TEST_CASE("By a join as if before that does not count, a computer has no more than by the one that does",
+          "[sync][members]")
+{
+    Founded f;
+    auto ada = who("ada");
+    auto xan = who("xan");
+    auto viv = who("viv");
+    f.admit(ada);
+    f.admit(xan);
+    f.admit(viv, Role::Viewer);
+    const auto invite = f.invited();
+    const auto start = f.members().ends;
+    // Ada withdraws the invite, and that is cancelled by her removal. What xan writes having
+    // seen the one but not the other never counts, and comes in before all that follows.
+    MemberLog(f.store, ada, k_library).withdraw_invite(invite.invite.id, f.admin());
+    const auto withdrawn = entries_of(f.store, ada.machine).back().digest;
+    seventhslide::test::TempDir dir;
+    FolderStore other(dir.path / "sync");
+    copy_member_entries(f.store, other);
+    const auto key = xan;
+    auto early = key;
+    join_by_hand(other, early, invite, json::array({withdrawn}));
+    take_entries(other, f.store);
+    REQUIRE(f.members().find(early.machine) == nullptr);
+    CHECK(f.members().never_on.contains(early.machine));
+
+    // Without that join, and with it: a removal, a promotion, and then the join that counts.
+    std::map<bool, std::string> said;
+    std::map<bool, std::int64_t> files;
+    for (const bool with : {false, true}) {
+        FolderStore store(dir.path / (with ? "with" : "without"));
+        for (const auto& name : f.store.entries()) {
+            if (with || name.machine != early.machine) {
+                store.write_entry(name, f.store.read_entry(name));
+            }
+        }
+        write_entry(store, f.church, static_cast<std::int64_t>(entry_numbers(store, "church").back()) + 1, start,
+                    "remove", {{"target", ada.machine}, {"held", json::object()}}, {{k_signed_as_admin, &f.admin()}});
+        const auto removal = entries_of(store, "church").back().digest;
+        write_entry(store, f.church, static_cast<std::int64_t>(entry_numbers(store, "church").back()) + 1,
+                    json::array({removal}), "role", {{"target", viv.machine}, {"role", "editor"}},
+                    {{k_signed_as_admin, &f.admin()}});
+        const auto promotion = entries_of(store, "church").back().digest;
+        auto now = key;
+        join_by_hand(store, now, invite, json::array({promotion}));
+        const auto list = read_members(store, k_library);
+        INFO(describe(list));
+        CAPTURE(with);
+        REQUIRE(list.find(now.machine) != nullptr);
+        CHECK_FALSE(list.find(now.machine)->removed);
+        CHECK(list.find(now.machine)->role == Role::Editor);
+        CHECK(list.find(ada.machine)->removed);
+        CHECK(list.find(viv.machine)->role == Role::Editor);
+        for (const auto& [machine, member] : list.members) {
+            said[with] += machine + (member.removed ? " off " : " on ") + std::to_string(list.counted(machine)) + "\n";
+        }
+        files[with] = list.counted(xan.machine);
+        check_everywhere(store);
+    }
+    CHECK(said[true] == said[false]);
+    CHECK(files[true] <= files[false]);
+}
+
+TEST_CASE("Of a computer that moved without that counting, and once more so that it does, a join again does as with "
+          "any other",
+          "[sync][members]")
+{
+    Founded f;
+    auto ada = who("ada");
+    auto ben = who("ben");
+    auto xan = who("xan");
+    f.admit(ada);
+    f.admit(ben);
+    f.admit(xan);
+    const auto came_in = entries_of(f.store, xan.machine, 1).front().digest;
+    // Whoever invites it again has not seen it move, but says that they had files of that id.
+    auto invite = f.invited().invite;
+    const auto secret = SigningKey::generate();
+    invite.proof = secret.public_key();
+    invite.files[moving(xan).machine] = 4;
+    const auto invited = read_invite(json{{"invite", seal(invite.to_json(), {{k_signed_as_admin, &f.admin()}})},
+                                          {"secret", seventhslide::crypto::to_base64(secret.seed())}}
+                                         .dump());
+    seventhslide::test::TempDir dir;
+    FolderStore at_ada(dir.path / "ada");
+    FolderStore at_ben(dir.path / "ben");
+    copy_member_entries(f.store, at_ada);
+    copy_member_entries(f.store, at_ben);
+    for (int i = 0; i < 4; ++i) {
+        rename_often(at_ben, ben);
+    }
+    // It moves having seen itself removed, and that removal doesn't count in the end.
+    MemberLog(at_ada, ada, k_library).remove(xan.machine, f.admin());
+    write_move(at_ada, xan, seen_in(at_ada));
+    const auto moved = moving(xan);
+    const auto move = entries_of(at_ada, moved.machine, 1).front().digest;
+    f.log.remove(ada.machine, f.admin());
+    rename_often(f.store, f.church);  // what has seen these is placed after that move
+    take_entries(at_ada, f.store);
+    REQUIRE(f.members().find(moved.machine) == nullptr);
+
+    // It joins again, having seen that move or not, and then moves as if before.
+    const bool saw = GENERATE(true, false);
+    CAPTURE(saw);
+    auto now = xan;
+    join_by_hand(f.store, now, invited,
+                 json::array({saw ? move : entries_of(f.store, "church").back().digest}));
+    take_entries(at_ben, f.store);
+    write_move(f.store, xan, {came_in, entries_of(at_ben, ben.machine).back().digest});
+
+    auto list = f.members();
+    INFO(describe(list));
+    REQUIRE(list.find(moved.machine) != nullptr);
+    CHECK(list.find(xan.machine)->removed);
+    CHECK_FALSE(list.find(now.machine)->removed);
+    CHECK(list.find(moved.machine)->removed == !saw);
+    CHECK((list.counted(moved.machine) == 0) == !saw);
+    // What it writes there counts if it is on the list.
+    write_entry(f.store, moved, 2, seen_in(f.store), "name", {{"name", "x"}}, {});
+    CHECK(refused_for(f.members(), moved.machine, "had been removed") == !saw);
+    check_everywhere(f.store);
+}
+
+TEST_CASE("A computer that joined by two invites with one secret holds the admin key as the join that counts says",
+          "[sync][members]")
+{
+    Founded f;
+    auto ada = who("ada");
+    f.admit(ada);
+    const auto role = GENERATE(Role::Viewer, Role::Editor);
+    CAPTURE(seventhslide::sync::role_name(role));
+    // No app makes a second invite with the secret of another: an admin with one of its own can.
+    const auto with_secret = SigningKey::generate();
+    const auto invited = [&](Role as) {
+        auto invite = f.invited(as).invite;
+        invite.proof = with_secret.public_key();
+        return read_invite(json{{"invite", seal(invite.to_json(), {{k_signed_as_admin, &f.admin()}})},
+                                {"secret", seventhslide::crypto::to_base64(with_secret.seed())}}
+                               .dump());
+    };
+    const auto counts = invited(role);
+    const auto does_not = invited(role == Role::Viewer ? Role::Editor : Role::Viewer);
+    for (const auto* name : {"Office", "Church", "Hall"}) {
+        f.log.rename(name);
+    }
+    const auto renamed = seen_in(f.store);
+    // The first of its joins was written having seen its invite withdrawn.
+    write_entry(f.store, ada, 2, does_not.invite.seen, "withdraw", {{"invite", does_not.invite.id}},
+                {{k_signed_as_admin, &f.admin()}});
+    const auto key = who("xan");
+    auto xan = key;
+    auto seen = does_not.invite.seen;
+    seen.push_back(entries_of(f.store, ada.machine, 2).front().digest);
+    join_by_hand(f.store, xan, does_not, seen);
+    REQUIRE(f.members().find(xan.machine) == nullptr);
+    auto same = key;
+    join_by_hand(f.store, same, counts, renamed);
+    REQUIRE(same.machine == xan.machine);
+    REQUIRE(f.members().find(xan.machine)->role == role);
+
+    write_entry(f.store, xan, 2, seen_in(f.store), "remove", {{"target", ada.machine}, {"held", json::object()}},
+                {{k_signed_as_admin, &f.admin()}});
+    const auto list = f.members();
+    INFO(describe(list));
+    CHECK(list.find(ada.machine)->removed == (role == Role::Editor));
+    CHECK(refused_for(list, xan.machine, "written by a computer that may not") == (role == Role::Viewer));
+    check_everywhere(f.store);
+}
+
+TEST_CASE("Of a computer that left, what it says of itself a second time as if before has no more files count, and "
+          "puts it back under no id",
+          "[sync][members]")
+{
+    Founded f;
+    auto xan = who("xan");
+    f.admit(xan);
+    const auto came_in = entries_of(f.store, xan.machine, 1).front().digest;
+    for (const auto* name : {"Office", "Church", "Hall"}) {
+        f.log.rename(name);
+    }
+    const auto names = entry_numbers(f.store, "church");
+    const auto said_by_church = [&](std::size_t back) {
+        return entries_of(f.store, "church", names.at(names.size() - back)).front().digest;
+    };
+    const auto kept = GENERATE(0, 3);
+    write_entry(f.store, xan, 2, {came_in, said_by_church(3)}, "leave", {{"files_kept", kept}}, {});
+    const auto left = f.members();
+    REQUIRE(left.find(xan.machine)->removed);
+    REQUIRE(left.counted(xan.machine) == kept);
+
+    const auto kind = GENERATE(as<std::string>{}, "leave", "move", "name", "addresses", "seen");
+    // Placed before the leave there is, or after it: it has seen that in neither.
+    const bool later = GENERATE(false, true);
+    CAPTURE(kind, later, kept);
+    const auto seen = later ? json{came_in, said_by_church(1)} : json::array({came_in});
+    if (kind == "move") {
+        write_move(f.store, xan, seen, 1000);
+    } else {
+        const std::map<std::string, json> says{{"leave", {{"files_kept", 1000}}},
+                                               {"name", {{"name", "Church PC"}}},
+                                               {"addresses", {{"addresses", json::array({"203.0.113.9:8766"})}}},
+                                               {"seen", json::object()}};
+        write_entry(f.store, xan, 2, seen, kind, says.at(kind), {});
+    }
+    const auto list = f.members();
+    INFO(describe(list));
+    CHECK(list.refused.empty());
+    CHECK(list.on_list(xan.key.public_key()).empty());
+    CHECK(list.counted(xan.machine) == kept);
+    CHECK(list.counted(moving(xan).machine) == 0);
+    check_everywhere(f.store);
+}
+
+TEST_CASE("Of a computer made a viewer, no more files count by what it says of itself as if before", "[sync][members]")
+{
+    Founded f;
+    auto xan = who("xan");
+    f.admit(xan);
+    const std::vector<std::string> came_in{entries_of(f.store, xan.machine, 1).front().digest};
+    f.wrote(xan.machine, 3);
+    // Placed after what it writes as if before, or before that.
+    const bool later = GENERATE(true, false);
+    const auto kind = GENERATE(as<std::string>{}, "leave", "move");
+    CAPTURE(kind, later);
+    f.log.rename("Office");
+    f.log.rename("Church");
+    auto seen = came_in;
+    if (!later) {
+        // As many entries on as there are here now, and more.
+        for (int n = 2; n < 8; ++n) {
+            write_entry(f.store, xan, n, seen, "name", {{"name", "x"}}, {});
+            seen = {entries_of(f.store, xan.machine, n).front().digest};
+        }
+    }
+    FolderStore& store = f.store;
+    f.log.set_role(xan.machine, Role::Viewer, f.admin());
+    REQUIRE(f.members().counted(xan.machine) == 3);
+    if (kind == "move") {
+        write_move(store, xan, seen, 1000);
+    } else {
+        write_entry(store, xan, later ? 2 : 8, seen, "leave", {{"files_kept", 1000}}, {});
+    }
+    const auto list = f.members();
+    INFO(describe(list));
+    CHECK(list.refused.empty());
+    CHECK(list.counted(xan.machine) == 3);
+    CHECK(list.counted(moving(xan).machine) == 0);
+    check_everywhere(f.store);
+}
+
+TEST_CASE("A computer that joined twice by one invite stays on the list under no id that either join takes the "
+          "place of",
+          "[sync][members]")
+{
+    Founded f;
+    const auto role = GENERATE(Role::Viewer, Role::Editor);
+    const bool leaves = GENERATE(false, true);
+    // Its second join is placed before the one there is, or after it.
+    const bool later = GENERATE(false, true);
+    CAPTURE(seventhslide::sync::role_name(role), leaves, later);
+    auto had = who("xan");
+    f.admit(had);
+    const auto invite = f.invited(role);
+    for (const auto* name : {"Office", "Church", "Hall"}) {
+        f.log.rename(name);
+    }
+    const auto renamed = entries_of(f.store, "church", entry_numbers(f.store, "church").back()).front().digest;
+    auto xan = had;
+    join_by_hand(f.store, xan, invite, later ? json(invite.invite.seen) : seen_in(f.store));
+    if (leaves) {
+        MemberLog(f.store, xan, k_library).leave();
+    }
+    const auto before = f.members();
+    REQUIRE(before.find(had.machine)->removed);
+    REQUIRE(before.find(xan.machine)->removed == leaves);
+
+    // As if before: it moved on from the id it had, and joined having seen that.
+    auto had_seen = std::vector{entries_of(f.store, had.machine, 1).front().digest};
+    if (later) {
+        had_seen.push_back(renamed);
+    }
+    write_move(f.store, had, had_seen, 1000);
+    const auto moved = moving(had);
+    auto seen = invite.invite.seen;
+    seen.push_back(entries_of(f.store, moved.machine, 1).front().digest);
+    auto again = had;
+    join_by_hand(f.store, again, invite, seen);
+    REQUIRE(again.machine == xan.machine);
+    REQUIRE(entries_of(f.store, xan.machine, 1).size() == 2);
+
+    const auto list = f.members();
+    INFO(describe(list));
+    CHECK(list.refused.empty());
+    CHECK(list.find(had.machine)->removed);
+    CHECK(list.find(moved.machine)->removed);
+    CHECK(list.find(xan.machine)->removed == leaves);
+    CHECK(list.find(xan.machine)->role == role);
+    CHECK(list.counted(had.machine) == before.counted(had.machine));
+    CHECK(list.counted(moved.machine) == 0);
+    // Nor does what it writes there count, having seen both.
+    write_entry(f.store, moved, 2, seen_in(f.store), "name", {{"name", "x"}}, {});
+    CHECK(refused_for(f.members(), moved.machine, "had been removed"));
+    check_everywhere(f.store);
+}
+
+TEST_CASE("What a computer writes under an id it moved on to apart from its join again does not count once it had "
+          "seen that join",
+          "[sync][members]")
+{
+    Founded f;
+    const auto had = [&] {
+        auto xan = who("xan");
+        f.admit(xan);
+        return xan;
+    }();
+    auto xan = had;
+    join_by_hand(f.store, xan, f.invited(Role::Viewer), seen_in(f.store));
+    write_move(f.store, had, {{had.machine, 1}});
+    const auto moved = moving(had);
+    REQUIRE(f.members().find(moved.machine)->removed);
+    const auto moves = GENERATE(false, true);
+    if (moves) {
+        write_move(f.store, moved, seen_in(f.store));
+    } else {
+        write_entry(f.store, moved, 2, seen_in(f.store), "limit", {{"bytes", 5000}},
+                    {{seventhslide::sync::k_signed_as_admin, &f.admin()}});
+    }
+    const auto list = f.members();
+    INFO(describe(list));
+    CHECK(refused_for(list, (moves ? moving(moved) : moved).machine, moves ? "off the list" : "had been removed"));
+    CHECK(list.size_limit != 5000);
+    check_everywhere(f.store);
+}
+
+TEST_CASE("A computer that joins again takes the place of the id it had, whichever entry that came in by its invite "
+          "had seen",
+          "[sync][members]")
+{
+    Founded f;
+    auto xan = who("xan");
+    const auto invite = f.invited();
+    f.log.rename("Office");
+    join_by_hand(f.store, xan, invite, seen_in(f.store));
+    // Before its disk was put back it had joined by that code already, as nobody heard.
+    seventhslide::test::TempDir dir;
+    FolderStore other(dir.path / "sync");
+    for (const auto& name : f.store.entries()) {
+        if (name.machine != xan.machine) {
+            other.write_entry(name, f.store.read_entry(name));
+        }
+    }
+    auto before = xan;
+    join_by_hand(other, before, invite);
+    REQUIRE(before.machine == xan.machine);
+    auto again = xan;
+    f.admit(again);
+    REQUIRE(again.machine != xan.machine);
+    take_entries(other, f.store);
+    REQUIRE(entries_of(f.store, xan.machine, 1).size() == 2);
+    const auto list = f.members();
+    INFO(describe(list));
+    CHECK(list.find(xan.machine)->removed);
+    CHECK_FALSE(list.find(again.machine)->removed);
+    check_everywhere(f.store);
+}
+
+TEST_CASE("An entry is read in the one form that an honest one has", "[sync][members]")
+{
+    using seventhslide::sync::DamagedFile;
+    using seventhslide::sync::seal_entry;
+    Founded f;
+    auto pew = who("pew");
+    f.log.rename("Office");
+    f.admit(pew, Role::Viewer);
+    const auto ends = seen_in(f.store).get<std::vector<std::string>>();
+    const json good{{"format", seventhslide::sync::k_member_format},
+                    {"library", k_library},
+                    {"machine", pew.machine},
+                    {"sequence", 2},
+                    {"seen", ends},
+                    {"time", "2026-01-01T00:00:00Z"},
+                    {"kind", "name"},
+                    {"name", "Pew"}};
+    const auto with = [&](const char* field, json value) {
+        auto body = good;
+        body[field] = std::move(value);
+        return seal_entry(body, {{k_signed_as_computer, &pew.key}});
+    };
+    CHECK_NOTHROW(offer(f.store, with("name", "Pew")));
+    CHECK_THROWS_WITH(offer(f.store, with("library", std::string(32, 'a'))), ContainsSubstring("another library"));
+    CHECK_THROWS_WITH(offer(f.store, with("machine", "../pew")), ContainsSubstring("from no computer"));
+    CHECK_THROWS_WITH(offer(f.store, with("seen", json::array())), ContainsSubstring("rests on no other"));
+    CHECK_THROWS_WITH(offer(f.store, with("seen", {"church:1"})), ContainsSubstring("by no digest, or twice"));
+    CHECK_THROWS_WITH(offer(f.store, with("seen", {ends.front(), ends.front()})),
+                      ContainsSubstring("by no digest, or twice"));
+    std::vector<std::string> many;
+    for (int n = 0; n < 101; ++n) {
+        many.push_back(seventhslide::crypto::sha256_hex(std::to_string(n)));
+    }
+    CHECK_THROWS_WITH(offer(f.store, with("seen", many)), ContainsSubstring("as an entry does"));
+    // Its number is the next after one of its own that it names.
+    CHECK_THROWS_WITH(offer(f.store, with("sequence", 3)), ContainsSubstring("names no entry before it"));
+
+    const auto text = with("name", "Pew");
+    const auto line = text.find('\n');
+    CHECK_THROWS_AS(offer(f.store, "{ " + text.substr(1)), DamagedFile);
+    // One thing said twice, and signed as it is.
+    auto twice = text.substr(line + 1);
+    twice.insert(1, R"("kind":"name",)");
+    auto head = json::parse(text.substr(0, line));
+    head.at("signatures")[0]["signature"] = seventhslide::crypto::to_base64(pew.key.sign(twice));
+    CHECK_THROWS_WITH(offer(f.store, head.dump() + "\n" + twice), ContainsSubstring("says each thing once"));
+    // A join names all that its invite does.
+    const auto invite = f.invited();
+    const auto zoe = joining(who("zoe"), invite);
+    auto body = good;
+    body.update(seventhslide::test::join_fields(zoe, invite));
+    body.erase("name");
+    body["machine"] = zoe.machine;
+    body["sequence"] = 1;
+    body["kind"] = "join";
+    body["seen"] = {invite.invite.founding};
+    const auto join = [&] {
+        return seal_entry(body, {{k_signed_as_computer, &zoe.key},
+                                 {seventhslide::sync::k_signed_as_invite, &*invite.secret}});
+    };
+    CHECK_THROWS_WITH(offer(f.store, join()), ContainsSubstring("does not name what its invite does"));
+    body["seen"] = invite.invite.seen;
+    CHECK_NOTHROW(offer(f.store, join()));
+}
+
+TEST_CASE("The founding is let in where something here says which it is, and there alone", "[sync][members]")
+{
+    Founded f;
+    f.log.set_size_limit(1'000'000'000, f.admin());
+    const auto name = entries_of(f.store, "church", 1).front();
+    const auto text = f.store.read_entry(name);
+    seventhslide::test::TempDir dir;
+    FolderStore store(dir.path / "sync");
+    std::string machine = "church";
+    SECTION("its own damaged file")
+    {
+        store.write_entry(name, "{");
+    }
+    SECTION("an entry that names it")
+    {
+        const auto next = entries_of(f.store, "church", 2).front();
+        store.write_entry(next, f.store.read_entry(next));
+    }
+    SECTION("the invite of this computer's own join, which names later ones")
+    {
+        const auto invite = f.invited();
+        REQUIRE(invite.invite.seen != std::vector{name.digest});
+        auto pew = joining(who("pew"), invite);
+        MemberLog(store, pew, k_library).join(invite);
+        machine = pew.machine;
+        CHECK_THROWS_AS(offer(store, text, "church"), seventhslide::sync::NotYet);
+    }
+    CHECK_NOTHROW(offer(store, text, machine));
+    FolderStore none(dir.path / "none");
+    CHECK_THROWS_AS(offer(none, text, machine), seventhslide::sync::NotYet);
+}
+
+TEST_CASE("However many entries were made apart, any written next names a hundred at most, and has seen them all",
+          "[sync][members]")
+{
+    seventhslide::test::ensure_qt_application();
+    EntryStore store;
+    const auto church = who("church");
+    MemberLog log(store, church, k_library);
+    const auto admin = log.found(k_passphrase, k_quick).admin;
+    const auto invite = read_invite(log.invite(Role::Editor, k_expires, admin));
+    std::vector<std::string> joined;
+    for (int n = 0; n < 1500; ++n) {
+        auto one = who("one");
+        join_by_hand(store, one, invite);
+        joined.push_back(one.machine);
+    }
+    // Each by itself after the invite's founding, and the entry that says the invite.
+    REQUIRE(read_members(store, k_library).ends.size() == 1501);
+    const auto next = GENERATE(std::string("name"), std::string("invite"));
+    if (next == "name") {
+        log.rename("Office");
+    } else {
+        CHECK(read_invite(log.invite(Role::Editor, k_expires, admin)).invite.seen.size() <= 100);
+    }
+    int only_naming = 0;
+    for (const auto& name : entries_of(store, "church")) {
+        const auto body = unseal(store.read_entry(name), "an entry").body;
+        const bool names = body.at("kind") == "seen";
+        only_naming += names ? 1 : 0;
+        CHECK(body.at("seen").size() <= (names ? 1000U : 100U));
+    }
+    CHECK(only_naming == 2);
+    // One removed after that is removed by who had seen it.
+    log.remove(joined.front(), admin);
+    const auto list = read_members(store, k_library);
+    INFO(describe(list).substr(0, 1000));
+    CHECK(list.ends.size() == 1);
+    CHECK(list.refused.empty());
+    CHECK(list.find(joined.front())->removed);
+    CHECK_FALSE(list.find(joined.back())->removed);
+}
+
+TEST_CASE("Nobody founds a library a second time by an entry that names a founding of theirs", "[sync][members]")
+{
+    Founded f;
+    auto xan = who("xan");
+    f.admit(xan, Role::Viewer);
+    // Under a lower machine id than the church's, or a higher.
+    const auto id = GENERATE(std::string(32, '0'), std::string(32, 'f'));
+    seventhslide::test::TempDir dir;
+    FolderStore own(dir.path / "sync");
+    auto founder = who("xan");
+    founder.machine = id;
+    MemberLog theirs(own, founder, k_library);
+    const auto founded = theirs.found("xan's own password", k_quick);
+    const auto founding = entry_text(own, id, 1);
+    auto as = who("xan");
+    join(own, as, read_invite(theirs.invite(Role::Editor, k_expires, founded.admin)));
+    const auto join_text = entry_text(own, as.machine, 1);
+    // Its join by it is another library's; the founding is none of this one's.
+    CHECK_THROWS_AS(offer(f.store, join_text), seventhslide::sync::NotYet);
+    CHECK_THROWS_WITH(offer(f.store, founding), ContainsSubstring("founded already"));
+    // Nor where the founding here is damaged.
+    const auto church = entries_of(f.store, "church", 1).front();
+    const auto text = f.store.read_entry(church);
+    seventhslide::test::write_file_bytes(file_of(f.store, church), "{");
+    FolderStore started(f.dir.path / "sync");
+    REQUIRE(seventhslide::sync::member_list(started, k_library).lost());
+    CHECK_THROWS_AS(offer(started, founding), seventhslide::sync::NotYet);
+    seventhslide::sync::EntryGate gate(started, k_library, "church");
+    gate.check(church.digest, text);
+    gate.keep();
+    CHECK_FALSE(seventhslide::sync::member_list(started, k_library).lost());
+    CHECK(read_members(started, k_library).founding == church.digest);
+}
+
+TEST_CASE("An entry of a later format is refused by itself, and stops nothing", "[sync][members]")
+{
+    Founded f;
+    auto pew = who("pew");
+    f.admit(pew, Role::Viewer);
+    json body{{"format", 99}, {"library", k_library}, {"machine", pew.machine}, {"sequence", 2},
+              {"seen", {entry_digest(f.store, pew.machine, 1)}}, {"time", ""}, {"kind", "name"}, {"name", "Pew"}};
+    const auto text = seventhslide::sync::seal_entry(std::move(body), {{k_signed_as_computer, &pew.key}});
+    CHECK_THROWS_AS(offer(f.store, text), std::runtime_error);
+    CHECK(f.members().find(pew.machine)->name == "pew");
+}
+
+TEST_CASE("A use of the founding's code, and a removal after it, count on every computer, whichever of two entries of "
+          "one number each had",
+          "[sync][members]")
+{
+    // A member who writes two second entries: the church hears of the one, ben of the other.
+    const bool church_heard_name = GENERATE(false, true);
+    const bool names_nothing = GENERATE(false, true);
+    CAPTURE(church_heard_name, names_nothing);
+    Founded f;
+    auto ben = who("ben");
+    auto xan = who("xan");
+    f.admit(ben);
+    f.admit(xan);
+    seventhslide::test::TempDir dir;
+    FolderStore at_ben(dir.path / "sync");
+    copy_member_entries(f.store, at_ben);
+    const auto name = member_entry(f.store, k_library, xan, 2, seen_in(f.store), "name", {{"name", "Xan"}}, {});
+    // One that nobody can take is taken by nobody, and so is what rests on it.
+    const auto seen = names_nothing ? json{std::string(64, '1')} : seen_in(f.store);
+    const auto other = member_entry(f.store, k_library, xan, 2, seen, "name", {{"name", "Xander"}}, {});
+    const auto give = [](FolderStore& store, const std::string& text) {
+        seventhslide::sync::EntryGate gate(store, k_library, "church");
+        try {
+            gate.check(seventhslide::sync::entry_name(text).digest, text);
+            gate.keep();
+        } catch (const seventhslide::sync::NotYet&) {
+        }
+    };
+    give(f.store, church_heard_name ? name : other);
+    give(at_ben, church_heard_name ? other : name);
+
+    const auto recovery = *seventhslide::sync::key_from_recovery_code(f.founded.recovery_code);
+    const auto admin = f.log.replace_admin("consider the ravens", recovery, k_quick).admin;
+    f.log.remove(xan.machine, admin);
+    take_entries(f.store, at_ben);
+    take_entries(at_ben, f.store);
+    const auto there = read_members(at_ben, k_library);
+    INFO(describe(there));
+    CHECK(at_ben.entries() == f.store.entries());
+    CHECK(there.on_list(xan.key.public_key()).empty());
+    CHECK(there.admin == admin.public_key());
+    CHECK(said(there) == said(f.members()));
+    check_everywhere(f.store);
+}
+
+TEST_CASE("An entry passed on with a signature left out, or another put in, is damaged, and comes whole from the next",
+          "[sync][members]")
+{
+    Founded f;
+    auto xan = who("xan");
+    f.admit(xan);
+    seventhslide::test::TempDir dir;
+    FolderStore there(dir.path / "sync");
+    copy_member_entries(f.store, there);
+    f.log.set_size_limit(1000, f.admin());
+    const auto text = entry_text(f.store, "church", entry_numbers(f.store, "church").back());
+    const auto line = text.find('\n');
+    auto head = json::parse(text.substr(0, line));
+    auto& signatures = head.at("signatures");
+    REQUIRE(signatures.size() == 2);
+    SECTION("the admin's left out") { signatures.erase(1); }
+    SECTION("a stranger's put first")
+    {
+        const auto stranger = SigningKey::generate();
+        auto forged = signatures[1];
+        forged["key"] = stranger.public_key().base64();
+        forged["signature"] = seventhslide::crypto::to_base64(stranger.sign(text.substr(line + 1)));
+        signatures.insert(signatures.begin(), forged);
+    }
+    SECTION("the two the other way round") { std::swap(signatures[0], signatures[1]); }
+    const auto changed = head.dump() + text.substr(line);
+    REQUIRE(seventhslide::sync::entry_name(changed) == seventhslide::sync::entry_name(text));
+    CHECK_THROWS_AS(offer(there, changed), seventhslide::sync::DamagedFile);
+    take_entries(f.store, there);
+    CHECK(read_members(there, k_library).size_limit == 1000);
+}

@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -198,25 +199,172 @@ private:
     std::string machine_;
 };
 
-/// An entry written by hand, as a computer bent on getting round the rules
-/// could: ``seen`` whatever it likes, signed by ``signers``.
-inline void write_member_entry(sync::SyncStore& store, const std::string& library, const sync::Identity& by,
-                               std::int64_t sequence, nlohmann::json seen, const std::string& kind,
-                               nlohmann::json fields,
-                               std::vector<std::pair<std::string_view, const crypto::SigningKey*>> signers)
+/// Where the member list entry of another computer that no read gets is, once a folder
+/// is made there; ``members``: the folder of a store's entries.
+inline std::filesystem::path unread_entry(const std::filesystem::path& members)
 {
+    return members / std::string(32, 'c') / ("0000000001-" + std::string(64, 'c') + ".json");
+}
+
+/// The computers with member list entries in ``store``.
+inline std::vector<std::string> entry_machines(sync::SyncStore& store)
+{
+    std::vector<std::string> out;
+    for (const auto& name : store.entries()) {
+        if (out.empty() || out.back() != name.machine) {
+            out.push_back(name.machine);
+        }
+    }
+    return out;
+}
+
+/// What names those of ``machine`` in ``store``: of number ``sequence`` alone, when given.
+inline std::vector<sync::EntryName> entries_of(sync::SyncStore& store, std::string_view machine,
+                                               std::int64_t sequence = 0)
+{
+    auto out = store.entries();
+    std::erase_if(out, [&](const auto& name) {
+        return name.machine != machine || (sequence != 0 && name.sequence != sequence);
+    });
+    return out;
+}
+
+/// Their numbers, lowest first.
+inline std::vector<std::int64_t> entry_numbers(sync::SyncStore& store, std::string_view machine)
+{
+    std::vector<std::int64_t> out;
+    for (const auto& name : entries_of(store, machine)) {
+        out.push_back(name.sequence);
+    }
+    return out;
+}
+
+/// The last number of each computer's in ``store``.
+inline std::map<std::string, std::int64_t> last_entries(sync::SyncStore& store)
+{
+    std::map<std::string, std::int64_t> out;
+    for (const auto& name : store.entries()) {
+        out[name.machine] = name.sequence;
+    }
+    return out;
+}
+
+/// What names entry ``sequence`` of ``machine``, of which there is one.
+inline std::string entry_digest(sync::SyncStore& store, std::string_view machine, std::int64_t sequence)
+{
+    const auto names = entries_of(store, machine, sequence);
+    if (names.size() != 1) {
+        throw std::runtime_error("not one entry of that number");
+    }
+    return names.front().digest;
+}
+
+inline std::string entry_text(sync::SyncStore& store, std::string_view machine, std::int64_t sequence)
+{
+    return store.read_entry({std::string(machine), sequence, entry_digest(store, machine, sequence)});
+}
+
+/// ``text``, an entry, written to ``store`` as it is.
+inline void keep_entry(sync::SyncStore& store, const std::string& text)
+{
+    store.write_entry(sync::entry_name(text), text);
+}
+
+inline void set_entry_aside(sync::SyncStore& store, std::string_view machine, std::int64_t sequence)
+{
+    for (const auto& name : entries_of(store, machine, sequence)) {
+        store.set_aside_entry(name);
+    }
+}
+
+/// The entries of ``from`` that ``to`` has not, copied.
+inline void copy_member_entries(sync::SyncStore& from, sync::SyncStore& to)
+{
+    const auto have = to.entries();
+    for (const auto& name : from.entries()) {
+        if (!std::ranges::binary_search(have, name)) {
+            to.write_entry(name, from.read_entry(name));
+        }
+    }
+}
+
+/// The digests that ``seen`` stands for: each computer's last entry by its number, or
+/// digests as they are. Of a number two entries here have, both; of one none has, a
+/// digest nothing has. Of nothing at all, the founding.
+inline std::vector<std::string> named_by_hand(sync::SyncStore& store, const nlohmann::json& seen)
+{
+    std::vector<std::string> out;
+    if (seen.is_array()) {
+        out = seen.get<std::vector<std::string>>();
+    } else {
+        for (const auto& [machine, number] : seen.items()) {
+            const auto names = entries_of(store, machine, number.get<std::int64_t>());
+            std::ranges::transform(names, std::back_inserter(out), &sync::EntryName::digest);
+            if (names.empty()) {
+                out.push_back(crypto::sha256_hex("nothing " + machine + " " + number.dump()));
+            }
+        }
+    }
+    for (const auto& one : out.empty() ? store.entries() : std::vector<sync::EntryName>()) {
+        if (sync::unseal(store.read_entry(one), "entry").body.value("kind", "") == "found") {
+            out.push_back(one.digest);
+        }
+    }
+    return out;
+}
+
+/// An entry written by hand, as a computer bent on getting round the rules
+/// could: having ``seen`` whatever it likes (``named_by_hand``), signed by ``signers``. It
+/// names the one before it of its computer's too, where that does not.
+inline std::string member_entry(sync::SyncStore& store, const std::string& library, const sync::Identity& by,
+                                std::int64_t sequence, const nlohmann::json& seen, const std::string& kind,
+                                const nlohmann::json& fields,
+                                std::vector<std::pair<std::string_view, const crypto::SigningKey*>> signers)
+{
+    std::vector<std::string> named;
+    const auto name = [&](const std::vector<std::string>& digests) {
+        for (const auto& digest : digests) {
+            if (std::ranges::find(named, digest) == named.end()) {
+                named.push_back(digest);
+            }
+        }
+    };
+    if (sequence == 1 || !seen.empty()) {
+        name(named_by_hand(store, seen));
+    }
+    const auto before = sequence > 1 ? named_by_hand(store, {{by.machine, sequence - 1}}) : std::vector<std::string>();
+    if (std::ranges::find_first_of(named, before) == named.end()) {
+        name(before);
+    }
+    if (kind == "join") {
+        // What its invite had seen, whether or not that is one to join by.
+        const auto invite = fields.at("invite").get<std::string>();
+        const auto body = nlohmann::json::parse(invite.substr(invite.find('\n') + 1), nullptr, false);
+        if (body.is_object()) {
+            name(body.value("seen", std::vector<std::string>()));
+        }
+    }
     nlohmann::json body{{"format", sync::k_member_format},
                         {"library", library},
                         {"machine", by.machine},
                         {"sequence", sequence},
-                        {"seen", std::move(seen)},
+                        {"seen", kind == "found" ? std::vector<std::string>() : std::move(named)},
                         {"time", "2026-01-01T00:00:00Z"},
                         {"kind", kind}};
-    for (auto& [k, v] : fields.items()) {
+    for (const auto& [k, v] : fields.items()) {
         body[k] = v;
     }
     signers.insert(signers.begin(), {sync::k_signed_as_computer, &by.key});
-    store.write(sync::Numbered::Members, by.machine, sequence, sync::seal(body, signers));
+    return sync::seal_entry(std::move(body), signers);
+}
+
+/// ``member_entry``, into ``store``.
+inline void write_member_entry(sync::SyncStore& store, const std::string& library, const sync::Identity& by,
+                               std::int64_t sequence, const nlohmann::json& seen, const std::string& kind,
+                               const nlohmann::json& fields,
+                               std::vector<std::pair<std::string_view, const crypto::SigningKey*>> signers)
+{
+    keep_entry(store, member_entry(store, library, by, sequence, seen, kind, fields, std::move(signers)));
 }
 
 /// A store of member list entries held in memory, each read counted: one
@@ -225,39 +373,34 @@ class EntryStore final : public sync::SyncStore {
 public:
     int member_reads = 0;
 
-    std::vector<std::string> machines(sync::Numbered kind) override
+    std::vector<sync::EntryName> entries() override
     {
-        std::vector<std::string> out;
+        std::vector<sync::EntryName> out;
         for (const auto& [name, text] : files_) {
-            if (name.kind == kind && (out.empty() || out.back() != name.machine)) {
-                out.push_back(name.machine);
-            }
+            out.push_back(name);
         }
         return out;
     }
-    std::vector<std::int64_t> sequences(sync::Numbered kind, std::string_view machine) override
+    std::string read_entry(const sync::EntryName& name) override
     {
-        std::vector<std::int64_t> out;
-        for (const auto& [name, text] : files_) {
-            if (name.kind == kind && name.machine == machine) {
-                out.push_back(name.sequence);
-            }
-        }
-        return out;
+        ++member_reads;
+        return files_.at(name);
     }
-    std::string read(sync::Numbered kind, std::string_view machine, std::int64_t sequence) override
+    void write_entry(const sync::EntryName& name, std::string_view contents) override
     {
-        member_reads += kind == sync::Numbered::Members ? 1 : 0;
-        return files_.at({kind, std::string(machine), sequence});
+        files_.emplace(name, std::string(contents));
     }
-    void write(sync::Numbered kind, std::string_view machine, std::int64_t sequence, std::string_view contents) override
+    void replace_entry(const sync::EntryName& name, std::string_view contents) override
     {
-        files_.emplace(Name{kind, std::string(machine), sequence}, std::string(contents));
+        files_.insert_or_assign(name, std::string(contents));
     }
-    void set_aside(sync::Numbered kind, std::string_view machine, std::int64_t sequence) override
-    {
-        files_.erase({kind, std::string(machine), sequence});
-    }
+    void set_aside_entry(const sync::EntryName& name) override { files_.erase(name); }
+
+    std::vector<std::string> machines(sync::Numbered) override { return {}; }
+    std::vector<std::int64_t> sequences(sync::Numbered, std::string_view) override { return {}; }
+    std::string read(sync::Numbered, std::string_view, std::int64_t) override { throw std::runtime_error("none"); }
+    void write(sync::Numbered, std::string_view, std::int64_t, std::string_view) override {}
+    void set_aside(sync::Numbered, std::string_view, std::int64_t) override {}
     void set_aside_snapshot(const sync::SnapshotName&) override {}
     void drop_changes_through(std::string_view, std::int64_t) override {}
     std::int64_t dropped_through(std::string_view) override { return 0; }
@@ -276,13 +419,7 @@ public:
     void write_admin_key(std::string_view, std::string_view) override {}
 
 private:
-    struct Name {
-        sync::Numbered kind;
-        std::string machine;
-        std::int64_t sequence = 0;
-        friend auto operator<=>(const Name&, const Name&) = default;
-    };
-    std::map<Name, std::string> files_;
+    std::map<sync::EntryName, std::string> files_;
 };
 
 }  // namespace seventhslide::test

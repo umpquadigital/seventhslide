@@ -31,7 +31,8 @@
 //
 // Messages are JSON frames (``frames.hpp``): ``hello``, ``offer`` (a library
 // synced here once connected), ``have``, ``have_media`` (a media file come
-// here since), ``want``, ``member``, ``log``, ``admin_key``, ``change``, ``snapshot``,
+// here since), ``want``, ``want_entries`` and ``entries`` (the names of member list
+// entries), ``member``, ``log``, ``admin_key``, ``change``, ``snapshot``,
 // ``part``, ``piece``, ``pieces`` and ``media`` (each of the last three
 // followed by a bytes frame), ``cancel``, ``missing``, ``coming``, ``introduce``, ``met``,
 // ``pause`` and ``ping``. Those about a
@@ -189,6 +190,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -207,7 +209,7 @@ namespace seventhslide::link {
 /// The protocol both ends speak: a hello that says another is refused, but its
 /// opening (``hello`` with ``app``, then perhaps ``update_now``) is read first
 /// and never changes.
-inline constexpr int k_protocol_version = 14;
+inline constexpr int k_protocol_version = 15;
 /// The longest SeventhSlide version a hello or ``update_now`` may say.
 inline constexpr std::size_t k_longest_version = 64;
 /// A signage machine's status (``signage_status``), as it sealed it with its
@@ -303,6 +305,12 @@ public:
     /// said it has (0 for none, or not heard yet): what has come through.
     [[nodiscard]] std::int64_t their_last(const std::string& library, sync::Numbered kind,
                                           const std::string& machine) const;
+    /// Whether it said that it has ``ours``, the last member list entries of ``library``
+    /// that this computer wrote (``sync::MemberList::last_of``).
+    [[nodiscard]] bool has_all(const std::string& library, const std::vector<std::string>& ours) const;
+    /// Whether it has one this computer wrote that is not here: from before this
+    /// computer's copy of the library was deleted, or taken from an old disk.
+    [[nodiscard]] bool has_more_of_ours(const std::string& library) const;
     /// Whether the other end shares ``library`` and has said what it has of it.
     [[nodiscard]] bool told(const std::string& library) const;
     /// Whether this computer went on after a pause (``pause_changed``) and the
@@ -573,6 +581,8 @@ private:
     /// ``message``, a ``have``, read whole: a list longer than any, or
     /// anything in it that is not what it says, is malformed.
     [[nodiscard]] static Have read_have(const nlohmann::json& message);
+    /// Its member list entries, into ``have``.
+    static void read_ends(const nlohmann::json& message, Have& have);
 
     /// ``work()``; an exception it throws closes this connection, in a
     /// moment (the link may be going through its connections), and no
@@ -607,8 +617,8 @@ private:
     /// (``PeerShared::not_kept``).
     void not_taken(const std::string& uid, const std::string& name, const Taken& taken);
     /// Whether ``name`` of ``uid`` is asked of the other end and has not come:
-    /// an entry or a file the fetch table holds for this connection at
-    /// ``Asked``, anything else in ``requested``.
+    /// a file, an admin key or a log entry the fetch table holds for this
+    /// connection at ``Asked``, anything else in ``requested``.
     [[nodiscard]] bool asked(const std::string& uid, const std::string& name) const;
     /// Whether an entry or a file asked of the other end for ``uid`` is not
     /// taken in yet: asked, come, or an entry being written; or an edition's
@@ -645,16 +655,45 @@ private:
     void take_have_media(const SyncedLibrary& lib, const nlohmann::json& message);
     void take_coming(const SyncedLibrary& lib, const nlohmann::json& message);
     void serve(const SyncedLibrary& lib, const nlohmann::json& want);
+    /// Throws for a ``want`` that asks for more than any computer does at once.
+    static void check_batch(const nlohmann::json& want);
+    // --- the member list's entries (peer_members.cpp) ---
+    /// Ask which member list entries the other end has that may not be here, when it has
+    /// said the last of them are not. Nothing while those it named still come. ``list``
+    /// is the one here.
+    void ask_entries(const SyncedLibrary& lib, const sync::MemberList& list);
+    void take_entries(const SyncedLibrary& lib, const nlohmann::json& m);
+    /// Nothing more of the member list of ``uid`` is asked for over this connection: the
+    /// other end sent what none could take, or named not all, and the rest rests on it.
+    void entries_at_fault(const std::string& uid, const std::string& why);
+    /// Likewise until it next says what it has.
+    void no_more_entries(const std::string& uid);
+    /// An entry asked for holds up those after it, over every connection: after
+    /// ``PeerShared::unanswered_ms``, whatever else came of the other end, another
+    /// connection may ask for it. It is still taken from this one, and not asked again.
+    void pass_on_overdue_entries();
+    void serve_entries(const SyncedLibrary& lib, const nlohmann::json& m);
+    /// Name to the other end the entries of ``list`` it may lack, as it asks in ``m``.
+    void name_entries(const SyncedLibrary& lib, const sync::MemberList& list, const nlohmann::json& m);
+    /// Send the entries of ``list`` that ``want`` names.
+    void serve_members(const SyncedLibrary& lib, const sync::MemberList& list, const nlohmann::json& want);
     void take_member(const SyncedLibrary& lib, const nlohmann::json& m);
+    struct EntryBatch;
+    /// Entry ``name``, one of ``batch``, was not put in the store.
+    void member_not_taken(const std::string& uid, const std::string& name, EntryBatch& batch, const Taken& taken);
+    // ---
     void take_log(const SyncedLibrary& lib, const nlohmann::json& m);
     void take_admin_key(const SyncedLibrary& lib, const nlohmann::json& m);
     /// Entry ``name`` of ``lib`` came, if asked for and not being put already:
-    /// put on the library's worker (``LibraryStore::put``), checked there by
-    /// ``check`` against the gate on the member list as read there, and
-    /// written by ``keep``. Then stored here (a shared log entry, when
-    /// ``shared_log``), or not taken (``not_taken``, ``not_let_in``); if this
-    /// connection is gone or shares the library no more by then, what
-    /// outlasts it hears.
+    /// put on the library's worker by ``work`` (``LibraryStore::put``). Then
+    /// stored here (a shared log entry, when ``shared_log``), or ``not_kept`` is
+    /// told why not; if this connection is gone or shares the library no more by
+    /// then, what outlasts it hears.
+    void put_entry(const SyncedLibrary& lib, const std::string& name, std::function<Taken(sync::SyncStore&)> work,
+                   bool shared_log, std::function<void(const Taken&)> not_kept);
+    /// ``put_entry`` for one checked by ``check`` against the gate on the member
+    /// list as the worker reads it, and written by ``keep``, or not taken
+    /// (``not_taken``, ``not_let_in``).
     void take_entry(const SyncedLibrary& lib, const std::string& name, std::function<void(const sync::Gate&)> check,
                     std::function<void(sync::SyncStore&)> keep, bool shared_log);
     /// Entry ``name`` of ``uid`` was not let in yet by the member list
@@ -756,10 +795,9 @@ private:
     /// ``sync::NotYet`` while the list cannot be read: what came is let in or
     /// not once it can.
     [[nodiscard]] static sync::Gate gate_of(const SyncedLibrary& lib, const sync::MemberList& read);
-    /// As above, for the library this computer is ``machine`` of, whose
-    /// stored files vouch through ``vouches`` (null for none): on any thread.
-    [[nodiscard]] static sync::Gate gate_of(const std::string& machine, sync::Vouches* vouches,
-                                            const sync::MemberList& read);
+    /// As above, for the library whose stored files vouch through ``vouches`` (null for
+    /// none): on any thread.
+    [[nodiscard]] static sync::Gate gate_of(sync::Vouches* vouches, const sync::MemberList& read);
     /// ``uid``, shared over this connection, waits for its member list to be
     /// read again (``undecided_``).
     void undecide(const std::string& uid);
@@ -778,6 +816,10 @@ private:
     /// Whether the other end may share ``lib``; its role when an invite let
     /// it in.
     [[nodiscard]] bool allowed(const SyncedLibrary& lib, const nlohmann::json& offered);
+    /// Whether the other end is shared the member list alone, for what is lost of it here
+    /// (``sync::MemberList::lost``) to come again: a member by the rest of it, or one that
+    /// wrote an entry that rests on what is lost, not off the list by the rest.
+    [[nodiscard]] bool may_have_lost(const sync::MemberList& read) const;
     /// Whether the other end may go on sharing ``lib``, shared already, by
     /// ``list``, its member list now: on it, as ``allowed`` asks, or the invite
     /// it came in by is signed by the admin key now, neither used nor
@@ -796,7 +838,7 @@ private:
     /// learns nothing of it here.
     bool keep_sharing(const SyncedLibrary& lib, const sync::MemberList& read);
     /// A ``type`` message about ``lib``, taken back from the other end: of
-    /// a ``want``, the member list entries it was taken back at are sent;
+    /// a ``want``, the member list entries it was taken back at are named and sent;
     /// once a ``have`` says it has those, nothing more goes.
     void take_listed_only(const SyncedLibrary& lib, const std::string& type, const nlohmann::json& message);
     /// Nothing more of ``uid`` goes to the other end, taken back from it; a
@@ -812,8 +854,10 @@ private:
     /// by says; none while not known.
     [[nodiscard]] std::optional<sync::Role> role_here(const SyncedLibrary& lib) const;
     /// Whether only the member list of ``lib`` moves over this connection:
-    /// either end is a signage machine.
+    /// either end is a signage machine, or part of the list is lost here.
     [[nodiscard]] bool list_only(const SyncedLibrary& lib) const;
+    /// Whether either end is a signage machine of ``lib``.
+    [[nodiscard]] bool with_signage(const SyncedLibrary& lib) const;
     void store_changed(const std::string& uid);
     [[nodiscard]] nlohmann::json have(const SyncedLibrary& lib) const;
     /// Send ``have(lib)``: whether it went. A folder of it that cannot be
@@ -1073,10 +1117,9 @@ private:
     std::map<std::string, Invited> invited_;
     /// The libraries taken back from the other end (``keep_sharing``) whose
     /// member list entries still go to it, for it to learn that it is off
-    /// the list, or that its leave came: those here when it was taken back,
-    /// the last of each computer's.
+    /// the list, or that its leave came: those here when it was taken back.
     struct ListedOnly {
-        std::map<std::string, std::int64_t> heads;
+        sync::MemberList list;
         /// Which take-back it is (``take_backs_``): the time it is given is
         /// its own.
         std::uint64_t taking = 0;
@@ -1093,6 +1136,32 @@ private:
     /// (``take_hello``): a computer that shares nothing yet is not waited on.
     std::map<std::string, nlohmann::json> undecided_;
     std::uint64_t take_backs_ = 0;
+    /// Entries asked for together. What is being put holds it, whatever is asked next.
+    struct EntryBatch {
+        /// What they are let in by, one after the other: made as the first of them is put,
+        /// on the library's worker.
+        std::unique_ptr<sync::EntryGate> gate;
+        /// It could not be made: the list here could not be read.
+        std::atomic<bool> unread = false;
+        /// One was not taken, or was missing there: those after it may rest on it.
+        bool cut_off = false;
+    };
+    /// What is asked of the other end of a library's member list (``ask_entries``).
+    struct Entries {
+        /// ``entries_at_fault``.
+        bool at_fault = false;
+        /// Its last entries that were not here when it was asked what it has.
+        std::vector<std::string> ends;
+        /// Of those it named, each after all it rests on, the ones not here when last
+        /// looked; the last it named; and whether it has more after that.
+        std::vector<std::string> listed;
+        std::string last;
+        bool more = false;
+        /// How many it named since it was first asked.
+        std::size_t named = 0;
+        /// Those asked for last.
+        std::shared_ptr<EntryBatch> batch;
+    };
     /// Per library: the other end's last ``have``, the media, parts and an
     /// edition's files asked for and not got, what we hold back for its media
     /// or parts, and the digests of media we expect. Entries and files asked
@@ -1102,7 +1171,9 @@ private:
         std::optional<Have> their_have;
         /// ``yet_to_say``.
         bool yet_to_say = false;
-        /// Media, snapshots' parts and an edition's files asked for.
+        /// Media, snapshots' parts, an edition's files and member list entries asked
+        /// for. Whose turn an entry is, the fetch table says: another connection may have
+        /// it (``pass_on_overdue_entries``).
         std::set<std::string> requested;
         /// The media files the other end says are on their way to it.
         std::set<std::string> coming_there;
@@ -1123,10 +1194,10 @@ private:
         /// Change files, snapshots' indexes and parts arriving in pieces, by
         /// item.
         std::map<std::string, std::string> in_pieces;
-        /// The member list's heads, and how many entries it refused, when
-        /// whether the other end may share the library was last asked
-        /// (``keep_sharing``).
-        std::optional<std::pair<std::map<std::string, std::int64_t>, std::size_t>> heads_checked;
+        /// What the member list was worked out from (``list_said``) when whether the
+        /// other end may share the library was last asked (``keep_sharing``).
+        std::optional<std::pair<std::vector<std::string>, std::size_t>> list_checked;
+        Entries entries;
         /// What the list let files in by then (``lets_in``).
         std::set<std::string> let_in;
         /// Why what is here could not be said (``send_have``), as last said.

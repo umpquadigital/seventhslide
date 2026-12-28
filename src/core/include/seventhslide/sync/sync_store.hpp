@@ -6,11 +6,12 @@
 // (``library::sync_root``); the link copies between computers' stores whatever
 // one has and another lacks, after checking it (``Gate``).
 //
-// Three kinds of file are numbered: each computer's change files, 1, 2, 3, ...
-// in a place of their own (``changes/<machine id>/``), its member list entries
-// likewise (``members/<machine id>/``), and its entries in the library's
-// shared log, the messages and the notes of what it changed
+// Two kinds of file are numbered: each computer's change files, 1, 2, 3, ...
+// in a place of their own (``changes/<machine id>/``), and its entries in the
+// library's shared log, the messages and the notes of what it changed
 // (``log/<machine id>/``, ``shared_log.hpp``); a computer writes only its own.
+// Its member list entries (``members/<machine id>/``) have numbers too, but are
+// told apart by the SHA-256 of what they say (``EntryName``).
 // Its snapshots' indexes are in another (``snapshot_index/<machine id>/``),
 // each numbered by how many change files it holds, all computers' together, so
 // the one that leaves least to replay is known by its name (``older``). A snapshot's parts
@@ -90,9 +91,21 @@ struct PartFile {
     std::filesystem::file_time_type touched;
 };
 
-/// The numbered files: a computer's change files, its member list entries, and
-/// its entries in the shared log.
-enum class Numbered { Changes, Members, Log };
+/// The numbered files: a computer's change files, and its entries in the
+/// shared log.
+enum class Numbered { Changes, Log };
+
+/// A member list entry in the store: its computer, its number there, and the
+/// SHA-256 of what was signed, which alone names it (``member_list.hpp``). A
+/// computer put back from an old copy of its disk may write a number again.
+struct EntryName {
+    std::string machine;
+    std::int64_t sequence = 0;
+    /// 64 lower-case hex digits.
+    std::string digest;
+
+    friend auto operator<=>(const EntryName&, const EntryName&) = default;
+};
 
 /// A file a newer SeventhSlide made, which this one cannot read whole: kept,
 /// and applied once this computer is updated. Any other file that cannot be
@@ -180,6 +193,21 @@ public:
     /// Likewise a snapshot.
     virtual void set_aside_snapshot(const SnapshotName& name) = 0;
 
+    /// Every member list entry here, by computer, then number, then digest. Throws
+    /// ``StoreUnreadable`` when they cannot be listed.
+    [[nodiscard]] virtual std::vector<EntryName> entries() = 0;
+    /// Throws ``StoreUnreadable`` when the file cannot be read.
+    [[nodiscard]] virtual std::string read_entry(const EntryName& name) = 0;
+    /// As ``write``. Whether ``contents`` are the entry is for who writes it to
+    /// know.
+    virtual void write_entry(const EntryName& name, std::string_view contents) = 0;
+    /// Write the entry ``name`` over a damaged one, in one step: the damaged one stays
+    /// until ``contents`` are there. Throws ``std::runtime_error`` when they cannot be
+    /// written.
+    virtual void replace_entry(const EntryName& name, std::string_view contents) = 0;
+    /// As ``set_aside``.
+    virtual void set_aside_entry(const EntryName& name) = 0;
+
     /// Let go of ``machine``'s change files numbered up to ``sequence``, for
     /// good. Throws ``std::runtime_error`` when the mark of it cannot be
     /// written (then none goes).
@@ -236,9 +264,9 @@ public:
     /// there already, and ``std::runtime_error`` when it cannot be written.
     virtual void write_admin_key(std::string_view fingerprint, std::string_view contents) = 0;
 
-    /// What ``read_members`` keeps of this store (``member_list.cpp``): each
-    /// member list entry read here, parsed and its signature checked once (a
-    /// file in the store never changes), and the list they resolve to. Any
+    /// What ``member_list`` keeps of this store (``member_list.cpp``): each
+    /// member list entry read here, parsed and its signatures checked once (a
+    /// file in the store never changes), and the list they come to. Any
     /// thread may use it.
     struct MemberCache;
     [[nodiscard]] MemberCache& member_cache() const;
@@ -251,13 +279,13 @@ private:
 /// The store in a folder: ``<root>/changes/<machine id>/<sequence>.json``
 /// (and ``dropped`` beside them, how far they were let go of; and files set
 /// aside in ``<root>/damaged/``),
-/// ``<root>/members/<machine id>/<sequence>.json``,
+/// ``<root>/members/<machine id>/<sequence>-<sha256>.json``,
 /// ``<root>/log/<machine id>/<sequence>.json``,
 /// ``<root>/snapshot_index/<machine id>/<files>.json``,
 /// ``<root>/snapshot_parts/<sha256>.json`` and
 /// ``<root>/admin_keys/<fingerprint>.json``. A machine id that is not one
-/// (``is_machine_id``), a number below 1, or a part's name or fingerprint
-/// that is not one throws ``std::invalid_argument``: no name from another
+/// (``is_machine_id``), a number below 1, or a digest or fingerprint that is
+/// not one throws ``std::invalid_argument``: no name from another
 /// computer reaches outside the folder.
 class FolderStore final : public SyncStore {
 public:
@@ -275,6 +303,11 @@ public:
                std::string_view contents) override;
     void set_aside(Numbered kind, std::string_view machine, std::int64_t sequence) override;
     void set_aside_snapshot(const SnapshotName& name) override;
+    [[nodiscard]] std::vector<EntryName> entries() override;
+    [[nodiscard]] std::string read_entry(const EntryName& name) override;
+    void write_entry(const EntryName& name, std::string_view contents) override;
+    void replace_entry(const EntryName& name, std::string_view contents) override;
+    void set_aside_entry(const EntryName& name) override;
     void drop_changes_through(std::string_view machine, std::int64_t sequence) override;
     [[nodiscard]] std::int64_t dropped_through(std::string_view machine) override;
     [[nodiscard]] std::vector<SnapshotName> snapshots() override;
@@ -303,12 +336,14 @@ public:
 
 private:
     [[nodiscard]] std::filesystem::path folder(Numbered kind) const;
+    [[nodiscard]] std::filesystem::path entries_dir() const { return root_ / "members"; }
     [[nodiscard]] std::filesystem::path index_dir() const { return root_ / "snapshot_index"; }
     [[nodiscard]] std::filesystem::path admin_keys_dir() const { return root_ / "admin_keys"; }
     [[nodiscard]] std::filesystem::path parts_dir() const { return root_ / "snapshot_parts"; }
     [[nodiscard]] std::filesystem::path part(std::string_view sha256) const;
     [[nodiscard]] std::filesystem::path file(Numbered kind, std::string_view machine,
                                              std::int64_t sequence) const;
+    [[nodiscard]] std::filesystem::path entry(const EntryName& name) const;
     [[nodiscard]] std::filesystem::path snapshot(const SnapshotName& name) const;
     /// Move ``file`` to ``damaged/`` as ``name``.
     void move_aside(const std::filesystem::path& file, const std::string& name) const;

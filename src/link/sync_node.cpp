@@ -885,11 +885,12 @@ LibrarySync* SyncNode::hold(const std::string& uid, const std::filesystem::path&
         }
         // Read before anything of it is held: what reads it later, the link
         // and the window among it, goes by one that could be read once.
+        // Held where part of the list is lost too: the other computers have it.
         const auto read = sync::member_list(*store, uid);
-        if (read.now() == nullptr) {
+        if (read.but_for_lost() == nullptr) {
             return refuse(NotHeld::Unreadable, q(read.unreadable()));
         }
-        const auto& list = *read.now();
+        const auto& list = *read.but_for_lost();
         const auto& key = identity().key.public_key();
         if (machine && (another_computers(list, *machine, key) || (from && another_computers(list, *from, key)))) {
             return refuse(NotHeld::AnotherKey,
@@ -1334,13 +1335,8 @@ try {
         return;
     }
     // A code used again after this computer's copy was deleted gives it the
-    // machine id it had. What it wrote under that comes first: an entry
-    // written here before would take a number used already.
-    const auto own = list.heads.find(me.machine);
-    if (std::ranges::any_of(link_->peers(), [&](const Peer* peer) {
-            return peer->their_last(uid, sync::Numbered::Members, me.machine)
-                   > (own != list.heads.end() ? own->second : 0);
-        })) {
+    // machine id it had. What it wrote under that comes first, to go on from.
+    if (std::ranges::any_of(link_->peers(), [&](const Peer* peer) { return peer->has_more_of_ours(uid); })) {
         return;
     }
     const auto wrote = [this](const QString& what) {

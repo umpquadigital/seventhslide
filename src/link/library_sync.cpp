@@ -291,39 +291,6 @@ struct LibrarySync::Work {
                + " is not applied, nor any after it from there, and is tried again at each sync: " + what.why;
     }
 
-    /// What computer ``machine`` called itself in the member list entries it
-    /// wrote for this library (counted or not: a refused join still says),
-    /// among those ``read`` was read from; empty when none do.
-    std::string name_of(const sync::MemberList& read, const std::string& machine)
-    {
-        std::string name;
-        const auto mine = read.entries().find(machine);
-        if (mine == read.entries().end()) {
-            return name;
-        }
-        for (const auto n : mine->second) {
-            try {
-                const auto body = sync::unseal(store.read(sync::Numbered::Members, machine, n),
-                                               "A member list entry")
-                                      .body;
-                if (body.value("library", std::string()) != uid) {
-                    continue;
-                }
-                // A join or founding names the computer, and a rename names it again.
-                const auto said = body.value("kind", std::string()) == "name"
-                                      ? body
-                                      : body.value("computer", nlohmann::json::object());
-                if (const auto it = said.find("name");
-                    it != said.end() && it->is_string() && !it->get_ref<const std::string&>().empty()) {
-                    name = it->get<std::string>();
-                }
-            } catch (const std::exception&) {
-                // not one to go by
-            }
-        }
-        return name;
-    }
-
     /// The database open() opened; what works on the library asks for it
     /// only once it has.
     db::Database& opened_db()
@@ -554,10 +521,12 @@ struct LibrarySync::Work {
             // be once a connection is back, is not waited on for good.
             if (!result.waiting_on.empty()) {
                 const auto applied = db::SyncBookkeeping(opened_db()).applied();
+                const auto* list = members_read.now();
                 for (const auto& machine : result.waiting_on) {
                     const auto next = applied.contains(machine) ? applied.at(machine) + 1 : 1;
                     if (refuses(members_read.known(), machine, next)) {
-                        out.waiting_on.push_back({machine, name_of(members_read, machine)});
+                        out.waiting_on.push_back(
+                            {machine, list != nullptr ? sync::called_itself(*list, machine) : std::string()});
                     }
                 }
             }

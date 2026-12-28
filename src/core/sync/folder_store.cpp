@@ -44,26 +44,44 @@ namespace {
 
 Q_LOGGING_CATEGORY(lc_folder_store, "seventhslide.sync", QtInfoMsg)
 
-/// ``0000000003.json`` for 3: the names sort as the numbers do.
-std::string file_name(std::int64_t number)
+/// ``0000000003`` for 3: the names sort as the numbers do.
+std::string digits_of(std::int64_t number)
 {
-    std::string digits = std::to_string(number);
-    return std::string(digits.size() < 10 ? 10 - digits.size() : 0, '0') + digits + ".json";
+    const auto digits = std::to_string(number);
+    return std::string(digits.size() < 10 ? 10 - digits.size() : 0, '0') + digits;
 }
 
-std::optional<std::int64_t> number_of(const std::filesystem::path& file)
+std::string file_name(std::int64_t number)
 {
-    if (file.extension() != ".json") {
-        return std::nullopt;
-    }
-    const auto stem = file.stem().string();
+    return digits_of(number) + ".json";
+}
+
+std::optional<std::int64_t> number_in(std::string_view digits)
+{
     std::int64_t n = 0;
-    const auto end = stem.data() + stem.size();
-    const auto [at, ec] = std::from_chars(stem.data(), end, n);
+    const auto* end = digits.data() + digits.size();
+    const auto [at, ec] = std::from_chars(digits.data(), end, n);
     if (ec != std::errc{} || at != end || n < 1) {
         return std::nullopt;
     }
     return n;
+}
+
+std::optional<std::int64_t> number_of(const std::filesystem::path& file)
+{
+    return file.extension() == ".json" ? number_in(file.stem().string()) : std::nullopt;
+}
+
+/// The number and the digest that name ``file``, an entry's.
+std::optional<std::pair<std::int64_t, std::string>> entry_of(const std::filesystem::path& file)
+{
+    const auto stem = file.stem().string();
+    const auto dash = stem.find('-');
+    if (file.extension() != ".json" || dash == std::string::npos || !is_fingerprint(stem.substr(dash + 1))) {
+        return std::nullopt;
+    }
+    const auto number = number_in(std::string_view(stem).substr(0, dash));
+    return number ? std::optional(std::pair(*number, stem.substr(dash + 1))) : std::nullopt;
 }
 
 void check_machine(std::string_view machine)
@@ -178,6 +196,14 @@ std::vector<std::int64_t> numbers_in(const std::filesystem::path& folder)
     return out;
 }
 
+/// The computers with a folder of their own in ``folder``, by machine id.
+std::vector<std::string> machines_in(const std::filesystem::path& folder)
+{
+    auto out = folders_in(folder);
+    std::erase_if(out, [](const std::string& m) { return !is_machine_id(m); });
+    return out;
+}
+
 std::string read_file(const std::filesystem::path& path, const std::string& what)
 {
     auto contents = util::read_file(path);
@@ -204,14 +230,13 @@ void write_new_file(const std::filesystem::path& target, std::string_view conten
     }
 }
 
-/// What a file of ``kind`` is called in messages.
+/// What the files are called in messages.
+constexpr const char* k_entry = "A sync member list entry";
 const char* name_of(Numbered kind)
 {
     switch (kind) {
     case Numbered::Changes:
         return "A sync change file";
-    case Numbered::Members:
-        return "A sync member list entry";
     case Numbered::Log:
         return "A shared log entry";
     }
@@ -225,8 +250,6 @@ std::filesystem::path FolderStore::folder(Numbered kind) const
     switch (kind) {
     case Numbered::Changes:
         return root_ / "changes";
-    case Numbered::Members:
-        return root_ / "members";
     case Numbered::Log:
         return root_ / "log";
     }
@@ -248,11 +271,56 @@ std::filesystem::path FolderStore::snapshot(const SnapshotName& name) const
     return index_dir() / name.machine / file_name(name.files);
 }
 
+std::filesystem::path FolderStore::entry(const EntryName& name) const
+{
+    check_machine(name.machine);
+    check_number(name.sequence);
+    if (!is_fingerprint(name.digest)) {
+        throw std::invalid_argument("A member list entry is named by its SHA-256");
+    }
+    return entries_dir() / name.machine / (digits_of(name.sequence) + "-" + name.digest + ".json");
+}
+
 std::vector<std::string> FolderStore::machines(Numbered kind)
 {
-    auto out = folders_in(folder(kind));
-    std::erase_if(out, [](const std::string& m) { return !is_machine_id(m); });
+    return machines_in(folder(kind));
+}
+
+std::vector<EntryName> FolderStore::entries()
+{
+    std::vector<EntryName> out;
+    for (const auto& machine : machines_in(entries_dir())) {
+        list_folder(entries_dir() / machine, [&](const std::filesystem::directory_entry& file) {
+            if (auto named = entry_of(file.path())) {
+                out.push_back({machine, named->first, std::move(named->second)});
+            }
+        });
+    }
+    std::ranges::sort(out);
     return out;
+}
+
+std::string FolderStore::read_entry(const EntryName& name)
+{
+    return read_file(entry(name), k_entry);
+}
+
+void FolderStore::write_entry(const EntryName& name, std::string_view contents)
+{
+    write_new_file(entry(name), contents, k_entry);
+}
+
+void FolderStore::replace_entry(const EntryName& name, std::string_view contents)
+{
+    const auto target = entry(name);
+    if (!util::write_file_atomically(target, contents)) {
+        throw std::runtime_error(std::string(k_entry) + " could not be written: " + target.string());
+    }
+}
+
+void FolderStore::set_aside_entry(const EntryName& name)
+{
+    move_aside(entry(name), "member-" + name.machine + "-" + std::to_string(name.sequence));
 }
 
 std::vector<std::int64_t> FolderStore::sequences(Numbered kind, std::string_view machine)
@@ -368,7 +436,7 @@ void FolderStore::move_aside(const std::filesystem::path& file, const std::strin
 
 void FolderStore::set_aside(Numbered kind, std::string_view machine, std::int64_t sequence)
 {
-    const char* prefix = kind == Numbered::Changes ? "change-" : kind == Numbered::Members ? "member-" : "log-";
+    const char* prefix = kind == Numbered::Changes ? "change-" : "log-";
     move_aside(file(kind, machine, sequence),
                std::string(prefix) + std::string(machine) + "-" + std::to_string(sequence));
 }

@@ -16,6 +16,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -24,17 +25,19 @@ namespace seventhslide::link {
 
 struct StoreView;
 
-/// The most numbered files (member list entries, shared log entries and
-/// change files, together) one ``want`` asks for, and the most admin keys:
-/// what is asked for again only once they have come.
+/// The most member list entries, shared log entries and change files, together,
+/// one ``want`` asks for, and the most admin keys: what is asked for again only once
+/// they have come.
 inline constexpr int k_want_batch = 200;
 
 /// What the other end said its store holds of a library (``have``), read
 /// whole when it came, within bounds (``Peer::take_have``).
 struct Have {
-    /// The last member list entry, shared log entry and change file of each
-    /// computer.
-    std::map<std::string, std::int64_t> members;
+    /// The last member list entries (``sync::MemberList::ends``), and the last ones this
+    /// computer wrote (``sync::MemberList::last_of``), by digest.
+    std::vector<std::string> ends;
+    std::vector<std::string> yours;
+    /// The last shared log entry and change file of each computer.
     std::map<std::string, std::int64_t> log;
     std::map<std::string, std::int64_t> changes;
     /// How far each computer's change files were let go of there: none up to
@@ -62,7 +65,11 @@ struct Have {
 /// What to ask for, of each kind, in the order to ask.
 struct WantPlan {
     std::vector<std::pair<std::string, std::int64_t>> log;
-    std::vector<std::pair<std::string, std::int64_t>> members;
+    /// Member list entries, by digest, each after all it rests on that is not here.
+    std::vector<std::string> members;
+    /// The next of those there that is not asked for, as another connection fetches it or
+    /// it could not be kept here; empty for none. Any after it may rest on it.
+    std::string held_up;
     std::vector<std::string> admin_keys;
     std::vector<std::pair<std::string, std::int64_t>> changes;
     std::optional<sync::SnapshotName> snapshot;
@@ -85,6 +92,9 @@ struct PlanAsk {
     /// none of its later ones is asked for past one it does not. Asked only
     /// when a change file may be asked for.
     std::function<bool(const std::string& machine, std::int64_t n)> may_count;
+    /// The member list entries it named that this computer lacked, in the order they are
+    /// taken in (``Peer::ask_entries``).
+    std::span<const std::string> entries = {};
     /// Halted: the shared log alone, which changes nothing in the library.
     bool log_only = false;
     /// A signage machine at either end: the member list alone.
@@ -96,10 +106,9 @@ struct PlanAsk {
     bool coming = false;
 };
 
-/// The numbers of ``machine``'s files of ``kind`` in ``view``, lowest first:
-/// of member list entries, those its list was read from. Lives as long as
-/// ``view``. Throws ``sync::StoreUnreadable`` for shared log entries and
-/// change files while the folder cannot be listed, as the store would.
+/// The numbers of ``machine``'s files of ``kind`` in ``view``, lowest first.
+/// Lives as long as ``view``. Throws ``sync::StoreUnreadable`` while the folder
+/// cannot be listed, as the store would.
 [[nodiscard]] const std::vector<std::int64_t>& numbers_here(const StoreView& view, sync::Numbered kind,
                                                             const std::string& machine);
 /// The computers with files of ``kind`` in ``view``: only these have any

@@ -1643,28 +1643,26 @@ struct World::Impl {
                 if (leaving) {
                     entries.leave();
                 }
-                const auto mine = store.sequences(Numbered::Members, me.machine);
-                return nlohmann::json{{"ok", true},
-                                      {"wrote", leaving},
-                                      {"sequence", self != nullptr && !mine.empty() ? mine.back() : 0}};
+                const auto mine = self != nullptr
+                                      ? seventhslide::sync::member_list(store, uid).last_of(me.key.public_key())
+                                      : std::vector<std::string>();
+                return nlohmann::json{{"ok", true}, {"wrote", leaving}, {"entries", mine}};
             },
             within(ms(10000)));
         if (!reply || !reply->value("ok", false)) {
             return s.host->name() + " did not leave: " + (reply ? reply->value("error", std::string()) : "no answer");
         }
-        const auto sequence = reply->value("sequence", std::int64_t{0});
+        const auto entries = reply->value("entries", std::vector<std::string>());
         const auto machine = l->machine();
         // Until a computer connected says it has the leave, or a while.
-        const bool heard = sequence == 0 || wait_for(
-                                                [&] {
-                                                    return std::ranges::any_of(
-                                                        s.host->node().link().peers(), [&](const auto* p) {
-                                                            return p->ready()
-                                                                   && p->their_last(uid, Numbered::Members, machine)
-                                                                          >= sequence;
-                                                        });
-                                                },
-                                                within(ms(3000)));
+        const bool heard = entries.empty()
+                           || wait_for(
+                               [&] {
+                                   return std::ranges::any_of(s.host->node().link().peers(), [&](const auto* p) {
+                                       return p->ready() && p->has_all(uid, entries);
+                                   });
+                               },
+                               within(ms(3000)));
         let_go_for_good(s);
         s.leaves.push_back(machine);
         return s.host->name() + (heard ? "" : ", not heard");
@@ -1956,8 +1954,18 @@ struct World::Impl {
         };
         try {
             seventhslide::sync::FolderStore store(seventhslide::library::sync_root(root));
-            const std::array<std::pair<Numbered, const char*>, 3> kinds{
-                {{Numbered::Changes, "changes"}, {Numbered::Members, "members"}, {Numbered::Log, "log"}}};
+            for (const auto& name : store.entries()) {
+                const auto path = "members/" + name.machine + "/" + std::to_string(name.sequence);
+                const bool whole =
+                    is_whole([&] { return seventhslide::sync::entry_name(store.read_entry(name)) == name; });
+                // Two of a number, as a computer put back from an old disk writes, are both to be.
+                const auto [it, first] = out.files.emplace(path, whole);
+                it->second = it->second && whole;
+                out.entries.emplace("member/" + name.digest,
+                                    "member/" + name.machine + "/" + std::to_string(name.sequence));
+            }
+            const std::array<std::pair<Numbered, const char*>, 2> kinds{
+                {{Numbered::Changes, "changes"}, {Numbered::Log, "log"}}};
             for (const auto& [kind, folder] : kinds) {
                 for (const auto& m : store.machines(kind)) {
                     for (const auto n : store.sequences(kind, m)) {
@@ -2079,6 +2087,16 @@ struct World::Impl {
             life.closed_at = s.closed_at;
             life.let_go = s.let_go;
             state.lives.push_back(std::move(life));
+        }
+        for (auto& life : state.lives) {
+            for (auto& r : life.refusals) {
+                for (const auto& n : state.nodes) {
+                    if (const auto it = n.store.entries.find(r.name); it != n.store.entries.end()) {
+                        r.name = it->second;
+                        break;
+                    }
+                }
+            }
         }
         return state;
     }

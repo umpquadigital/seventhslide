@@ -222,18 +222,29 @@ std::string send_stop(LibrarySync& sync)
     return **problem;
 }
 
-/// All of ``church``'s files of ``kinds``, and its admin keys, put in ``to``,
-/// which has none of them yet: what the link brings a computer joining.
-/// ``copy_files`` takes one kind, and only the files ``to`` lacks.
-void bring_files(Computer& church, seventhslide::sync::SyncStore& to, std::initializer_list<Numbered> kinds)
+/// Each of ``kind``'s files ``from`` has that ``to`` lacks, of every computer
+/// but ``except``'s, put in by no gate.
+void copy_files(seventhslide::sync::SyncStore& from, seventhslide::sync::SyncStore& to, Numbered kind,
+                const std::string& except = {})
 {
-    for (const auto kind : kinds) {
-        for (const auto& machine : church.store.machines(kind)) {
-            for (const auto n : church.store.sequences(kind, machine)) {
-                to.write(kind, machine, n, church.store.read(kind, machine, n));
+    for (const auto& machine : from.machines(kind)) {
+        if (machine == except) {
+            continue;
+        }
+        const auto have = to.sequences(kind, machine);
+        for (const auto n : from.sequences(kind, machine)) {
+            if (std::ranges::find(have, n) == have.end()) {
+                to.write(kind, machine, n, from.read(kind, machine, n));
             }
         }
     }
+}
+
+/// ``church``'s member list entries and admin keys, put in ``to``: what the link
+/// brings a computer joining first.
+void bring_list(Computer& church, seventhslide::sync::SyncStore& to)
+{
+    copy_member_entries(church.store, to);
     for (const auto& fp : church.store.admin_keys()) {
         to.write_admin_key(fp, church.store.read_admin_key(fp));
     }
@@ -510,16 +521,8 @@ TEST_CASE("Changes from another computer are applied, and said by record", "[lib
                      [&](const seventhslide::sync::Changed& c) { changed.add(c); });
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
     MemberLog(sync->store(), laptop, church.uid).join(seventhslide::sync::read_invite(code));
-    for (const auto kind : {Numbered::Members, Numbered::Changes}) {
-        for (const auto& machine : church.store.machines(kind)) {
-            for (const auto n : church.store.sequences(kind, machine)) {
-                sync->store().write(kind, machine, n, church.store.read(kind, machine, n));
-            }
-        }
-    }
-    for (const auto& fp : church.store.admin_keys()) {
-        sync->store().write_admin_key(fp, church.store.read_admin_key(fp));
-    }
+    bring_list(church, sync->store());
+    copy_files(church.store, sync->store(), Numbered::Changes);
     sync->schedule_sync();
     REQUIRE(wait_until([&] { return sync->report().joined && !changed.empty(); }));
     // Each song by its uid, so a window reads again only those.
@@ -557,7 +560,8 @@ TEST_CASE("Joining waits while the library's files go on coming, and not once th
     auto sync = std::make_unique<LibrarySync>(dir.path / "laptop", church.uid, laptop, [] { return true; }, options);
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
     MemberLog(sync->store(), laptop, church.uid).join(seventhslide::sync::read_invite(code));
-    bring_files(church, sync->store(), {Numbered::Members, Numbered::Changes});
+    bring_list(church, sync->store());
+    copy_files(church.store, sync->store(), Numbered::Changes);
     sync->schedule_sync();
     QElapsedTimer timer;
     timer.start();
@@ -603,7 +607,8 @@ TEST_CASE("Nothing but sync writes a library before it has arrived: a signage ma
     auto sync = std::make_unique<LibrarySync>(root, church.uid, laptop, [busy] { return busy->load(); }, options);
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
     MemberLog(sync->store(), laptop, church.uid).join(seventhslide::sync::read_invite(code));
-    bring_files(church, sync->store(), {Numbered::Members, Numbered::Changes});
+    bring_list(church, sync->store());
+    copy_files(church.store, sync->store(), Numbered::Changes);
     // Read again, as the link has it read once it stored them.
     bool read = false;
     QObject reading;
@@ -659,7 +664,7 @@ TEST_CASE("A library joined with nothing yet to take in has not arrived, and is 
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
     MemberLog(sync->store(), laptop, church.uid).join(seventhslide::sync::read_invite(code));
     // The member list alone: joined, with no snapshot or change file to take.
-    bring_files(church, sync->store(), {Numbered::Members});
+    bring_list(church, sync->store());
     sync->schedule_sync();
     REQUIRE(wait_until([&] {
         const auto report = sync->report();
@@ -740,11 +745,11 @@ TEST_CASE("A library whose list has this computer's id under another key is not 
         seventhslide::sync::SyncStore* joiner = &store;
         seventhslide::sync::SyncStore* at_church = &church.store;
         for (const auto& [from, to] : {std::pair{joiner, at_church}, std::pair{at_church, joiner}}) {
-            for (const auto& m : from->machines(Numbered::Members)) {
-                const auto there = to->sequences(Numbered::Members, m);
-                for (const auto n : from->sequences(Numbered::Members, m)) {
+            for (const auto& m : entry_machines(*from)) {
+                const auto there = entry_numbers(*to, m);
+                for (const auto n : entry_numbers(*from, m)) {
                     if (std::ranges::find(there, n) == there.end()) {
-                        to->write(Numbered::Members, m, n, from->read(Numbered::Members, m, n));
+                        keep_entry(*to, entry_text(*from, m, n));
                     }
                 }
             }
@@ -825,8 +830,8 @@ TEST_CASE("A library whose list cannot be read is not held, and the node goes on
         }
     }
     // An entry of another computer's that no read gets.
-    const auto entry = seventhslide::library::sync_root(dir.path / broken) / "members" / std::string(32, 'c')
-                       / "0000000001.json";
+    const auto entry =
+        seventhslide::test::unread_entry(seventhslide::library::sync_root(dir.path / broken) / "members");
     std::filesystem::create_directories(entry);
     seventhslide::link::SyncNode node(me, options);
     CHECK(node.hold(broken, dir.path / broken) == nullptr);
@@ -1066,24 +1071,6 @@ TEST_CASE("Old files go once every member has said it has them, and what each sa
 
 namespace {
 
-/// Each of ``kind``'s files ``from`` has that ``to`` lacks, of every computer
-/// but ``except``'s, put in by no gate.
-void copy_files(seventhslide::sync::SyncStore& from, seventhslide::sync::SyncStore& to, Numbered kind,
-                const std::string& except = {})
-{
-    for (const auto& machine : from.machines(kind)) {
-        if (machine == except) {
-            continue;
-        }
-        const auto have = to.sequences(kind, machine);
-        for (const auto n : from.sequences(kind, machine)) {
-            if (std::ranges::find(have, n) == have.end()) {
-                to.write(kind, machine, n, from.read(kind, machine, n));
-            }
-        }
-    }
-}
-
 /// ``who``, with all ``store`` has, makes each of ``edits`` and sends it to
 /// ``store``: a change file for each is put there.
 void send_edits(FolderStore& store, const std::string& uid, const Identity& who,
@@ -1091,7 +1078,7 @@ void send_edits(FolderStore& store, const std::string& uid, const Identity& who,
 {
     seventhslide::test::TempDir there;
     FolderStore theirs(there.path / "sync");
-    copy_files(store, theirs, Numbered::Members);
+    copy_member_entries(store, theirs);
     copy_files(store, theirs, Numbered::Changes);
     auto db = new_library();
     SyncEngine engine(db, theirs, there.path / "media", who);
@@ -1106,35 +1093,6 @@ void send_edits(FolderStore& store, const std::string& uid, const Identity& who,
 void send_edit(FolderStore& store, const std::string& uid, const Identity& who, const std::string& edit)
 {
     send_edits(store, uid, who, {edit});
-}
-
-/// A join entry for ``who`` on an invite with no proof, as SeventhSlide made
-/// them before an invite had to prove itself: today's rules refuse it.
-std::string unproved_join(const Identity& who, const std::string& library, const SigningKey& admin,
-                          const std::map<std::string, std::int64_t>& seen)
-{
-    seventhslide::sync::Invite bare;
-    bare.library = library;
-    bare.role = Role::Editor;
-    bare.expires = k_expires;
-    bare.id = "0123456701234567";
-    bare.seen = seen;
-    auto invite = bare.to_json();
-    invite.erase("proof");
-    const auto one_time = SigningKey::generate();
-    const nlohmann::json body{
-        {"format", seventhslide::sync::k_member_format},
-        {"library", library},
-        {"machine", who.machine},
-        {"sequence", 1},
-        {"seen", seen},
-        {"time", "2026-11-02T00:15:44Z"},
-        {"kind", "join"},
-        {"computer",
-         {{"machine", who.machine}, {"key", who.key.public_key().base64()}, {"name", who.computer}}},
-        {"invite", seventhslide::sync::seal(invite, {{seventhslide::sync::k_signed_as_admin, &admin}})}};
-    return seventhslide::sync::seal(body, {{seventhslide::sync::k_signed_as_computer, &who.key},
-                                           {seventhslide::sync::k_signed_as_invite, &one_time}});
 }
 
 }  // namespace
@@ -1155,7 +1113,7 @@ TEST_CASE("A snapshot that came while the link was busy is caught up from once t
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
     MemberLog(sync->store(), laptop, church.uid).join(seventhslide::sync::read_invite(code));
     // Joined with the member list alone.
-    bring_files(church, sync->store(), {Numbered::Members});
+    bring_list(church, sync->store());
     sync->sync_now();
     REQUIRE(wait_until([&] { return sync->report().joined && !sync->busy(); }));
     REQUIRE_FALSE(sync->report().arrived);
@@ -1225,8 +1183,8 @@ TEST_CASE("Of a removed computer's files here already, those its removal does no
     CHECK(count_in(o.root, "SELECT COUNT(*) FROM songs WHERE key = 'A'") == 1);
 }
 
-TEST_CASE("A computer whose join today's rules refuse holds up no one: its files go in a snapshot "
-          "at once, and a computer waiting on them says so",
+TEST_CASE("A computer whose join does not count holds up no one: its files go in a snapshot "
+          "at once, and a computer that waits on them, not having heard of it, says so",
           "[librarysync]")
 {
     Online o;
@@ -1236,16 +1194,25 @@ TEST_CASE("A computer whose join today's rules refuse holds up no one: its files
     const auto& uid = o.uid;
     REQUIRE(wait_until([&] { return o.sent().size() == 1 && !church->busy(); }));
 
-    // "fedora" joined before an invite had to prove itself, and the church
-    // took in what it wrote. Its join counts no longer.
     // ``who``, with all the church has, makes ``edit`` and sends it to the church.
     const auto send_from = [&](const Identity& who, const std::string& edit) { send_edit(store, uid, who, edit); };
+    // What a laptop joining has heard before all of the below, by its invite.
+    Identity pew{named("pew", "Pew PC")};
+    o.add_member(pew);
+    const auto laptops = seventhslide::sync::read_invite(o.invite());
+    FolderStore heard(o.dir.path / "heard");
+    copy_member_entries(store, heard);
+    // "fedora" joined by an invite withdrawn meanwhile, by an admin who had not heard of
+    // it. The church had its first file before the withdrawal.
     Identity fedora{named("fedora", "Fedora")};
-    store.write(Numbered::Members, machine_of("fedora"), 1,
-                unproved_join(fedora, uid, o.founded.admin,
-                              seventhslide::sync::read_members(store, uid).heads));
-    REQUIRE(seventhslide::sync::read_members(store, uid).find(machine_of("fedora")) == nullptr);
+    const auto invite = seventhslide::sync::read_invite(o.invite());
+    const auto unheard = seventhslide::sync::member_list(store, uid).ends();
+    MemberLog(store, fedora, uid).join(invite);
     send_from(fedora, "UPDATE songs SET key = 'F' WHERE title = 'Amazing Grace'");
+    seventhslide::test::write_member_entry(store, uid, o.me, entry_numbers(store, "church").back() + 1, unheard,
+                                           "withdraw", {{"invite", invite.invite.id}},
+                                           {{seventhslide::sync::k_signed_as_admin, &o.founded.admin}});
+    REQUIRE(seventhslide::sync::read_members(store, uid).find(machine_of("fedora")) == nullptr);
     CHECK(church->store().snapshots().empty());
     church->sync_now();
     // Taken in here, it goes in a snapshot straight away: the others refuse it.
@@ -1263,8 +1230,6 @@ TEST_CASE("A computer whose join today's rules refuse holds up no one: its files
     window.exec("UPDATE songs SET title = 'It Is Well With My Soul' WHERE id = 2");
     REQUIRE(wait_until([&] { return o.sent().size() == 2 && !church->busy(); }));
     // A member's file, which the church builds on too.
-    Identity pew{named("pew", "Pew PC")};
-    o.add_member(pew);
     send_from(pew, "UPDATE songs SET lyrics = '[V1]\nfrom the pew' WHERE title = 'Amazing Grace'");
     church->sync_now();
     REQUIRE(wait_until([&] { return church->applied_files()->contains(machine_of("pew")) && !church->busy(); }));
@@ -1273,16 +1238,16 @@ TEST_CASE("A computer whose join today's rules refuse holds up no one: its files
     CHECK(church->store().snapshots() == snapshots);  // the one it wrote holds the fedora's
 
     // A laptop joining gets every file but the fedora's, which its gate
-    // refuses, and the pew's, not come yet; and no snapshot yet: the church's
-    // second file waits.
+    // does not know, and the pew's, not come yet; and no snapshot yet: the
+    // church's second file waits.
     const auto laptop_root = o.dir.path / "laptop";
     Identity laptop{named("laptop", "Laptop")};
     bool busy = false;
     auto joiner = std::make_unique<LibrarySync>(laptop_root, uid, laptop, [&busy] { return busy; }, quick());
     int turns = 0;
     QObject::connect(joiner.get(), &LibrarySync::turn_ended, [&turns] { ++turns; });
-    MemberLog(joiner->store(), laptop, uid).join(seventhslide::sync::read_invite(o.invite()));
-    copy_files(store, joiner->store(), Numbered::Members);
+    MemberLog(joiner->store(), laptop, uid).join(laptops);
+    copy_member_entries(heard, joiner->store());
     joiner->sync_now();
     REQUIRE(wait_until([&] { return joiner->report().joined && !joiner->busy(); }));
     for (const auto n : store.sequences(Numbered::Changes, "church")) {
@@ -1300,7 +1265,7 @@ TEST_CASE("A computer whose join today's rules refuse holds up no one: its files
     const auto waiting = joiner->report().waiting_on;
     REQUIRE(waiting.size() == 1);
     CHECK(waiting.front().machine == machine_of("fedora"));
-    CHECK(waiting.front().name == "Fedora");
+    CHECK(waiting.front().name.empty());
     CHECK(joiner->applied_files()->at("church") == 1);
 
     // The snapshot comes, its parts first: it catches up from it, and has all
@@ -1418,7 +1383,7 @@ namespace {
 /// (their parts first).
 void bring(FolderStore& from, FolderStore& to)
 {
-    copy_files(from, to, Numbered::Members);
+    copy_member_entries(from, to);
     for (const auto& machine : from.machines(Numbered::Changes)) {
         const auto have = to.sequences(Numbered::Changes, machine);
         for (const auto n : from.sequences(Numbered::Changes, machine)) {
@@ -1676,7 +1641,7 @@ TEST_CASE("A move to a new machine id cut short is taken up again where it stopp
         const auto done = a.refresh(std::nullopt);
         CHECK(done.problem.empty());
         moved = moved_machine_of("laptop");
-        CHECK(a.laptop.store.sequences(Numbered::Members, moved_machine_of("laptop")).size() == 1);
+        CHECK(entry_numbers(a.laptop.store, moved_machine_of("laptop")).size() == 1);
     }
     a.check_taken(moved);
 }
@@ -1713,7 +1678,7 @@ TEST_CASE("A library whose move was written, and whose taking failed after it, i
     a.after_move = nullptr;
     const auto again = a.refresh(std::nullopt);
     CHECK(again.problem.empty());
-    CHECK(a.laptop.store.sequences(Numbered::Members, *moved).size() == 1);
+    CHECK(entry_numbers(a.laptop.store, *moved).size() == 1);
     a.check_taken(*moved);
 }
 
@@ -1744,7 +1709,7 @@ TEST_CASE("A library apart is taken only once the newest snapshot is all here: b
     CHECK_FALSE(done.held_again);
     CHECK(a.machines.machine_id_in(a.uid) == machine_of("laptop"));
     CHECK_FALSE(a.machines.moving_from(a.uid));
-    CHECK(a.laptop.store.machines(Numbered::Members).size() == 2);
+    CHECK(entry_machines(a.laptop.store).size() == 2);
     CHECK_FALSE(seventhslide::sync::read_members(a.laptop.store, a.uid).find(machine_of("laptop"))->removed);
 }
 
@@ -1792,7 +1757,7 @@ TEST_CASE("A library apart whose newest snapshot holds a record it cannot take i
     CHECK_FALSE(done.held_again);
     CHECK(a.machines.machine_id_in(a.uid) == machine_of("laptop"));
     CHECK_FALSE(a.machines.moving_from(a.uid));
-    CHECK(a.laptop.store.machines(Numbered::Members).size() == 2);
+    CHECK(entry_machines(a.laptop.store).size() == 2);
     CHECK(a.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == 1);
     held = a.node->library(a.uid);
     REQUIRE(held != nullptr);
@@ -1960,8 +1925,7 @@ TEST_CASE("A held library whose member list cannot be read is shown so, and the 
     REQUIRE(wait_until([&] { return status_of()["standing"] == "member"; }));
 
     // An entry of another computer's that no read gets: a folder in its place.
-    const auto entry = seventhslide::library::sync_root(dir.path / uid) / "members" / std::string(32, 'c')
-                       / "0000000001.json";
+    const auto entry = seventhslide::test::unread_entry(seventhslide::library::sync_root(dir.path / uid) / "members");
     std::filesystem::create_directories(entry);
     CHECK_NOTHROW((void)node.status());
     CHECK_NOTHROW(node.reach().check());

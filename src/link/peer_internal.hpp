@@ -23,6 +23,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::link {
 
@@ -95,12 +96,13 @@ inline const json& list_of(const json& j, const char* name)
     return *it;
 }
 
-/// How much a member list says: its heads, and how many entries it refused.
-using ListSaid = std::pair<std::map<std::string, std::int64_t>, std::size_t>;
+/// What a member list was worked out from: the last entries (``Members::ends``), and
+/// how many entries it refused, those damaged among them.
+using ListSaid = std::pair<std::vector<std::string>, std::size_t>;
 
 inline ListSaid list_said(const sync::Members& list)
 {
-    return {list.heads, list.refused.size()};
+    return {list.ends, list.refused.size()};
 }
 
 /// What the gate lets shared log entries, snapshots and admin keys in by:
@@ -147,24 +149,52 @@ inline bool is_part_item(const std::string& name)
     return name.starts_with(part_item(""));
 }
 
+/// The most member list entries one message names: some hundreds of kilobytes.
+inline constexpr std::size_t k_most_listed = 10000;
+
+/// The last of ``digests``, entries that one message is to name. There are more only
+/// where somebody makes there be, and until the next entry written here has them all under
+/// it: whoever is told as many as this asks for the others (``Peer::ask_entries``).
+inline std::vector<std::string> last_said(std::vector<std::string> digests)
+{
+    if (digests.size() > k_most_listed) {
+        digests.erase(digests.begin(), digests.end() - k_most_listed);
+    }
+    return digests;
+}
+
+/// What the items of member list entries are named by, before their digest.
+inline constexpr const char* k_member = "member";
+
+inline bool is_member(const std::string& name)
+{
+    return name.starts_with(item(k_member, ""));
+}
+
+/// What names the question which member list entries the other end has that are not here
+/// (``Peer::ask_entries``), among what is asked for.
+inline const std::string k_entries_item = "entries";
+
 /// Whether ``name`` names a member list entry, shared log entry, admin key,
 /// change file or snapshot's index in a fetch: what the fetch table follows
 /// from asked to stored (``PeerShared::fetches``). Media, parts and an
 /// edition's files are each followed by their own.
 inline bool is_entry_or_file(const std::string& name)
 {
-    return name.starts_with("member/") || name.starts_with("log/") || name.starts_with("admin_key/")
+    return is_member(name) || name.starts_with("log/") || name.starts_with("admin_key/")
            || name.starts_with(item(store_file_name(StoreFile::Change), ""))
            || name.starts_with(item(store_file_name(StoreFile::Snapshot), ""));
 }
 
-/// Whether a message of ``type`` answers what was asked: an entry, a file, a
-/// part (an edition's too) or media, a piece of one, or that it is missing.
+/// Whether a message of ``type`` answers what was asked: an entry (or the names of
+/// some), a file, a part (an edition's too) or media, a piece of one, or that it is
+/// missing.
 /// What the other end asks, offers, or says of itself is no answer
 /// (``Peer::let_go_of_unanswered``).
 inline bool is_answer(std::string_view type)
 {
-    static const std::set<std::string, std::less<>> kinds{"member",
+    static const std::set<std::string, std::less<>> kinds{"entries",
+                                                          "member",
                                                           "log",
                                                           "admin_key",
                                                           store_file_name(StoreFile::Change),

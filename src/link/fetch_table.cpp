@@ -104,6 +104,11 @@ bool FetchTable::move(const std::string& library, const std::string& item, Owner
     return true;
 }
 
+void FetchTable::storing(const std::string& library, const std::string& item, Owner by, Time now)
+{
+    libraries_[library].fetching.insert_or_assign(item, Fetch{by, Stage::Storing, now});
+}
+
 void FetchTable::forget(const std::string& library)
 {
     const auto lib = libraries_.find(library);
@@ -333,13 +338,15 @@ std::string FetchTable::trouble(const std::string& library) const
     return newest != nullptr ? newest->why : std::string();
 }
 
-bool FetchTable::blocked(const std::string& library, Owner by, const std::string& item) const
+bool FetchTable::troubled(const std::string& library, const std::string& item) const
 {
-    if (said(library, by, item) != 0) {
-        return true;
-    }
     const auto* lib = this->library(library);
     return lib != nullptr && lib->ours.contains(item);
+}
+
+bool FetchTable::blocked(const std::string& library, Owner by, const std::string& item) const
+{
+    return said(library, by, item) != 0 || troubled(library, item);
 }
 
 bool FetchTable::stopped(const std::string& library, Owner by, const std::string& prefix, bool in_turn) const

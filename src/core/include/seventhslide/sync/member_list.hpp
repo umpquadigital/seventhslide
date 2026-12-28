@@ -1,10 +1,10 @@
 #pragma once
 
 // The member list: who belongs to a synced library, and what each may do. It
-// is the library's own signed log, kept in the store (``Numbered::Members``):
-// each computer writes numbered entries of its own, and every computer
-// resolves the same list from the union of them. Nothing here is decided by
-// "the later change wins" on a record.
+// is the library's own signed log, kept in the store (``SyncStore::entries``):
+// each computer writes entries of its own, and every computer resolves the
+// same list from the union of them. Nothing here is decided by "the later
+// change wins" on a record.
 //
 // The first entry founds the library: the founding computer, the admin key
 // and the recovery key. Every later entry is signed by the computer that
@@ -18,16 +18,27 @@
 // sign nothing else (a forgotten password; the code is spent, and a new one is
 // made).
 //
-// **Before and after are facts, not claims.** Each entry names what its
-// writer had of the list when it wrote it (``seen``: the last entry of each
-// other computer; its own earlier ones it had too). An entry is resolved
-// once everything it saw is here; until then it waits. Those that count have
-// their effect in an order where each comes after everything it saw. Of two of
-// which neither had seen the other, the one whose longest chain of entries, each
-// seen by the next, is shorter comes first, then the one of the lower machine id:
-// that only has every computer take them alike. Of two size limits, roles of a
-// computer or recovery codes given so, all of which count, the one placed later
-// holds.
+// **An entry is named by its digest** (``EntryName``), the SHA-256 of what its
+// writer signed. A computer numbers its entries too, but one whose disk was
+// put back from an old copy writes a number again: both are entries, and
+// nothing goes by which of the two came first.
+//
+// **Before and after are facts, not claims.** Each entry names the last ones its
+// writer had when it wrote it (``seen``, by digest): those that no other it had
+// names, its own last one among them or under them. All that those rest on it
+// had too: that is what it **had seen**, the same on every computer that has the
+// entry, as nobody can name one not written yet. A store takes an entry in only
+// once all that it had seen is here (``EntryGate``), but for this computer's own
+// join, so the list is worked out from what is whole. Where an entry was lost
+// from the disk the list is not told until that has come again, or a person
+// goes on without it (``MemberList::lost``, ``set_aside_lost``).
+//
+// Those that count have their effect in an order where each comes after
+// everything it had seen. Of two of which neither had seen the other, the one
+// whose longest chain of entries, each seen by the next, is shorter comes first,
+// then the one of the lower machine id, number and digest: that only has every
+// computer take them alike. Of two size limits, roles of a computer or recovery
+// codes given so, all of which count, the one placed later holds.
 //
 // **Two entries are made apart unless the writer of one had the other in force:**
 // had seen it, and it counted by their list.
@@ -79,13 +90,14 @@
 //    moves on to from there.* That is a removal, a leave, or a join again that had seen
 //    the id, as its invite had. Whoever left or was removed could else come back by a
 //    move as if before. Only a join again leaves one on the list: an id moved on to that
-//    it had seen and its invite had not. A leave or a join takes the place alone: what
+//    it had seen and its invite had not, unless another join by that invite takes it off.
+//    A leave or a join takes the place alone: what
 //    was written under those ids, not having seen it, counts, admin work too, or whoever
 //    changed the password could undo that by leaving as if before.
 //    An id off the list from its start has no files that count by the list.
-// 4. *An entry names what its writer had of every genuine computer*
-//    (``Members::heads``), also one never let on the list, its join cancelled:
-//    what that wrote may have decided what counts.
+// 4. *An entry names all that its writer had* (``Members::ends``), also what did
+//    not count, or is of a computer never let on the list: that may have decided
+//    what counts.
 //
 // **An entry that counts by rule 1 and is not cancelled counts, whether its writer is
 // on the list in the end or not.** One other than a removal, about a computer never
@@ -140,22 +152,30 @@
 // A computer joins under the one its invite gives its key (``joined_id``) and
 // moves to the one that follows the id it leaves (``moved_id``); its first
 // entry says so, and any other that founds, joins or moves adds no computer
-// (``detail::added_by``). So nobody writes under somebody else's id, there is
-// one move from an id, and a computer that joins again writes under numbers it
-// never wrote under before, unless it is by the same invite. Whether an id is
-// a computer's is the same wherever the entries are, whatever counts: one
-// whose join or move does not count is not on the list, but its key is known
-// (``Members::never_on``). A join that had seen another on its invite adds
-// none, and neither does one whose invite cannot be read, or is signed with no
-// admin key the list was given.
+// (``detail::added_by``). So nobody writes under somebody else's id, an id is
+// moved from to one other only, and a computer that joins again writes under
+// numbers it never wrote under before, unless it is by the same invite. Whether
+// an id is a computer's is the same wherever the entries are, whatever counts:
+// one whose join or move does not count is not on the list, but its key is
+// known (``Members::never_on``). A join that had seen another on its invite
+// adds none, and neither does one that is signed with no admin key the list was
+// given.
+//
+// More than one entry may add an id, by a computer put back from an old copy
+// of its disk before it wrote the first. *A machine id has come in for an entry if
+// that had seen any entry that adds it. It comes in on the list if any of those counts:
+// as the first placed of those that count says, but where the first of all that add it
+// is placed, whether that one counts or not.* So whatever is written about it comes
+// after that.
 //
 // A join takes the computer's id on the list that it and its invite saw join
 // (the invite's ``seen``, which the admin key signed) off it: from then on,
 // what was written under that id counts as it did, but for an entry whose
 // writer had the join in force, and its change files count as far as the
-// invite's maker had them (``Invite::files``). An id one of the two had not seen join stays on the
-// list beside the new one, the same on every computer, as an earlier entry for
-// an admin to remove (``Members::earlier_entry``).
+// invite's maker had them (``Invite::files``): none of an id they had not seen
+// come in. An id one of the two had not seen join stays on the list beside the
+// new one, the same on every computer, as an earlier entry for an admin to remove
+// (``Members::earlier_entry``).
 //
 // **A computer may move** to another machine id
 // (``MemberLog::move``, ``SyncEngine::refresh``), with no password: it
@@ -169,12 +189,17 @@
 //
 // **An invite made is said on the list**, without its secret: its id, role and
 // expiry, for every member to show it waiting, to reach out with it where
-// someone said the computer joining is, and for an admin to withdraw it. The
-// invite has not seen that entry, so its join waits for nothing the computer
-// that made it has not passed on: a join placed before it leaves it used, not
+// someone said the computer joining is, and for an admin to withdraw it.
+//
+// **An invite names the latest entries its maker had, passing over those that
+// say an invite, a name or addresses** to what those rest on: they decide
+// nothing of who is on the list, and its join would wait for them where the
+// computer that wrote them has not passed them on. Where that would be
+// ``k_most_seen`` or more, it names the latest as they are. It never names the
+// one that says it was made: a join placed before that leaves it used, not
 // waiting. A withdrawal lets no computer in by the invite from then on, and
-// cancels a join by it made apart from the withdrawal: whoever withdrew it had not
-// that computer on their list.
+// cancels a join by it made apart from the withdrawal: whoever withdrew it had
+// not that computer on their list.
 //
 // **An invite's secret stays with whoever was given it.** An invite names a
 // one-time key (``Invite::proof``) the admin key signed; the secret half is
@@ -186,7 +211,7 @@
 //
 // **An invite names the library's founding entry**, by its digest
 // (``Invite::founding``), and the computer joining lets in no other while its
-// list is not founded (``Gate``): no computer it joins through can found
+// list is not founded (``EntryGate``): no computer it joins through can found
 // another library under the same uid for it.
 //
 // **How many of its change files count** goes with a computer
@@ -194,14 +219,19 @@
 // before. One made an editor again keeps the count it had, as others may have
 // dropped what was past it, and moves (``Member::to_move``); an "editor" entry
 // that was cancelled is such a time too, unless it had seen the one that
-// counts. An editor that leaves or moves says itself how many it had. An
+// counts. An editor that leaves or moves says itself how many it had. That holds
+// as if before too: one made a viewer can still say so for the time it was an
+// editor, and no more files count than that admin had. Of one removed none do. An
 // admin's entry that removes a computer or makes it a viewer says what the
 // admin's computer had of everybody's (``held``), and holds to that what it had
 // seen others say of the computer it is about, and that one of others
 // (``Members::claimed``). Each removal of a computer that counts holds its files to
 // what that admin had, also of one that had left by its own word: whoever left, or
 // removed it with a password since ended, may have said any number, and it writes on
-// up to that until an admin removes it.
+// up to that until an admin removes it. The count is of numbers, not of what the
+// files say: of a computer that wrote a number again after its disk was put back,
+// others may have taken in the one file or the other, and no list mends that. That
+// computer is to join again.
 //
 // A computer's name entry may carry its picture (``Picture``), shown beside
 // what it says and does in the shared log: a later name entry without one
@@ -254,7 +284,7 @@
 namespace seventhslide::sync {
 
 /// The entries' format. An entry of another format is refused.
-inline constexpr int k_member_format = 5;
+inline constexpr int k_member_format = 6;
 
 enum class Role { Editor, Viewer, Signage };
 
@@ -324,14 +354,32 @@ inline constexpr std::size_t k_largest_picture = 48 * 1024;
 /// picture; any other. Every computer keeps every entry for good. A member may
 /// write as many entries of its own name, picture and addresses as it likes,
 /// each small and quick to resolve: an admin removes a computer that writes
-/// too many. Every entry names the last entry of each computer the list has
-/// had that its writer has seen (``seen``; an invite's ``seen`` and ``files``
-/// too), about 45 bytes for each, and one removing a computer or making it a
-/// viewer as much again for the files its writer had (``held``). That grows as
-/// computers join again and move: a name entry has room for its picture and
-/// over a thousand of them, any other entry for thousands.
+/// too many. The entries one names are few (below), 67 bytes each. What grows,
+/// as computers join again and move, is what an invite says of the files its
+/// maker had (``files``), and an entry removing a computer or making it a viewer
+/// (``held``): about 45 bytes for each computer the list has had, so there is
+/// room for thousands.
+///
+/// No later format may take less: an entry that a computer refuses for its size
+/// it never has, nor any that rests on it.
 inline constexpr std::size_t k_largest_name_entry = k_largest_picture + 64 * 1024;
 inline constexpr std::size_t k_largest_member_entry = 256 * 1024;
+
+/// The kind of an entry that says only what it names, and the most it names; the most
+/// any other entry names, an invite fewer. Whoever has more to name writes such entries
+/// first: a join says its invite's names twice, and is to fit in a connection's first
+/// message. No later format may name fewer, for the same reason.
+inline constexpr std::string_view k_seen_kind = "seen";
+inline constexpr std::size_t k_most_seen_by_seen = 1000;
+inline constexpr std::size_t k_most_seen = 100;
+
+/// An entry that says ``body``, signed by its computer (``k_signed_as_computer``) and the
+/// others of ``signers``, as a store keeps it.
+[[nodiscard]] std::string
+seal_entry(nlohmann::json body, const std::vector<std::pair<std::string_view, const crypto::SigningKey*>>& signers);
+/// What names the entry ``text``, whatever else is wrong with it. Throws
+/// ``std::runtime_error`` for what is none.
+[[nodiscard]] EntryName entry_name(std::string_view text);
 
 [[nodiscard]] nlohmann::json picture_to_json(const Picture& picture);
 /// ``j`` as a picture; none for anything that is not one.
@@ -429,21 +477,12 @@ struct Members {
     std::int64_t size_limit = 0;
     /// By machine id, those off the list too.
     std::map<std::string, Member> members;
-    /// The last entry here of each computer that founded, joined or moved, on
-    /// the list, off it or never let on it (``never_on``), counting only those
-    /// with all their earlier ones here: what a new entry has seen. An id that
-    /// nothing genuine gave a computer is left out: what it wrote changed
-    /// nothing, and entries written in numbers under such ids make no entry
-    /// after them larger.
-    std::map<std::string, std::int64_t> heads;
+    /// The entries here that no other names, by digest, but those that wait: with
+    /// all they rest on, every entry the list comes from. What a new entry names.
+    std::vector<std::string> ends;
 
-    struct Entry {
-        std::string machine;
-        std::int64_t sequence = 0;
-    };
     struct Refused {
-        std::string machine;
-        std::int64_t sequence = 0;
+        EntryName entry;
         std::string why;
     };
     std::vector<Refused> refused;
@@ -453,8 +492,9 @@ struct Members {
     /// In the order of their entries. Shared by the copies of a list, as each
     /// names every computer.
     std::vector<std::shared_ptr<const Limit>> limits;
-    /// Entries waiting for an entry they saw, not here yet.
-    std::vector<Entry> waiting;
+    /// Entries that rest on one not here: this computer's own join until the others'
+    /// have come, or what rests on one that was lost (``MemberList::now``).
+    std::vector<EntryName> waiting;
     /// The ids of the invites a computer has joined by. Such an invite lets
     /// in no other computer: not a code seen since, in a chat or a photo.
     std::set<std::string> invites_used;
@@ -464,11 +504,7 @@ struct Members {
     std::map<std::string, InviteMade> invites;
     /// The ids of the invites withdrawn. Such an invite lets in no computer.
     std::set<std::string> invites_withdrawn;
-    /// Every admin key an entry gave the list, counted or not, that one
-    /// before it had signed: an invite a join is let in by is signed by one of
-    /// them.
-    std::set<crypto::PublicKey> admins;
-    /// SHA-256 of the founding entry, as stored, in hex: what an invite names
+    /// What names the founding entry (``EntryName::digest``), as an invite does
     /// (``Invite::founding``); empty before it is founded.
     std::string founding;
 
@@ -550,11 +586,11 @@ struct Invite {
     std::string id;
     /// The members that take connections, to join through.
     std::vector<ComputerAddress> through;
-    /// The member list as the computer that made it had it (each computer's
-    /// last entry): the join entry names these as seen, so it comes after all of
-    /// them, wherever the joining computer's id falls among the others',
-    /// and is judged by the admin key that signed the invite.
-    std::map<std::string, std::int64_t> seen;
+    /// The latest entries that the computer that made it had, as ``MemberLog::invite``
+    /// names them: the join entry names them too, so it comes after all of them,
+    /// wherever the joining computer's id falls among the others', and is judged by
+    /// the admin key that signed the invite.
+    std::vector<std::string> seen;
     /// How many change files of each computer the one that made it had, by
     /// its state: a join by it that takes a machine id off the list keeps that
     /// many of its files.
@@ -570,7 +606,7 @@ struct Invite {
     /// pasted, and only there. Set by ``invite_code``.
     crypto::PublicKey proof;
     /// The library's founding entry (``Members::founding``): the only one
-    /// the computer joining lets in (``Gate``), so no computer it joins
+    /// the computer joining lets in (``EntryGate``), so no computer it joins
     /// through can found another library under its uid.
     std::string founding;
 
@@ -612,10 +648,11 @@ struct SignedInvite {
                                                         const crypto::PublicKey& computer);
 
 /// A library's member list as a store has it now, or why it cannot be read
-/// now (a folder that will not list, an entry that will not read): never an
-/// empty list in place of one that cannot be read. Cheap to ask again: an
-/// entry is read and checked once, and the list resolved again only when
-/// entries came or went (``SyncStore::member_cache``); nothing need keep it.
+/// now (a folder that will not list, an entry that will not read or was lost):
+/// never an empty list, or an earlier one, in place of one that cannot be read.
+/// Cheap to ask again: an entry is read and checked once, and the list resolved
+/// again only when entries came or went (``SyncStore::member_cache``); nothing
+/// need keep it.
 ///
 /// While it cannot be read, nothing is decided anew by it, and every caller
 /// goes by one of these, stated here once:
@@ -630,7 +667,8 @@ struct SignedInvite {
 /// - **Anything left?** (is something coming, lacking, joining): no, for that
 ///   library; its problem says why it is not in step.
 /// A library's own thread syncs nothing while its list cannot be read
-/// (``link::LibrarySync``), and tries again.
+/// (``link::LibrarySync``), and tries again. While an entry is lost (``lost``)
+/// the member list alone goes between computers, until that has come again.
 class MemberList {
 public:
     /// The list as one read of the store found it (``now``).
@@ -640,12 +678,37 @@ public:
     /// anything goes by this alone, and what decides by the entries takes it
     /// (``own_invite``, ``moved_from``, ``joined_here``, ``came_in_here``).
     [[nodiscard]] const Read* now() const noexcept;
-    /// The list read now, else the last read whole through the same store,
-    /// else an empty list, not founded: for showing, naming and reaching.
+    /// As ``now``, but where entries are lost too: the list as it was before them. For
+    /// having them again: whom to ask, and as whom.
+    [[nodiscard]] const Read* but_for_lost() const noexcept;
+    /// Whether the list cannot be told for an entry that is damaged here, or gone,
+    /// though others rest on it. One that is gone, and that a join alone names, is not
+    /// known to be: a computer's own join is here before what it names. It comes again
+    /// as any does that is not here.
+    [[nodiscard]] bool lost() const noexcept { return lost_; }
+    /// The list read now, as far as it can be told, else the last read through the same
+    /// store, else an empty list, not founded: for showing, naming and reaching.
     [[nodiscard]] const Members& known() const noexcept;
-    /// The numbers of the entries ``known()`` was resolved from, by
-    /// computer, lowest first: every entry listed, counted or not.
-    [[nodiscard]] const std::map<std::string, std::vector<std::int64_t>>& entries() const noexcept;
+
+    /// The entries here, counted or not, that rest on none that is not here, by those
+    /// of them that no other names. Whoever has these has them all.
+    [[nodiscard]] const std::vector<std::string>& ends() const noexcept;
+    /// Whether the entry named ``digest`` is one of them.
+    [[nodiscard]] bool has(const std::string& digest) const;
+    /// What names that one; none when it is not one of them.
+    [[nodiscard]] std::optional<EntryName> name_of(const std::string& digest) const;
+    /// The last ``most`` of them, each after all it rests on.
+    [[nodiscard]] std::vector<std::string> latest(std::size_t most) const;
+    /// How many are here, with all they rest on.
+    [[nodiscard]] std::size_t size() const;
+    /// Those that whoever has ``theirs`` may lack, each after all it rests on.
+    [[nodiscard]] std::vector<EntryName> beyond(const std::vector<std::string>& theirs) const;
+    /// The last of each machine id of the computer with ``key``: those that no other of
+    /// that id names.
+    [[nodiscard]] std::vector<std::string> last_of(const crypto::PublicKey& key) const;
+    /// Whether the computer with ``key`` wrote an entry here that rests on a lost one: it
+    /// had that.
+    [[nodiscard]] bool had_lost(const crypto::PublicKey& key) const;
     /// Why it cannot be read now, in words for people naming the folder or
     /// file; empty when it can.
     [[nodiscard]] const std::string& unreadable() const noexcept { return why_; }
@@ -658,33 +721,18 @@ public:
 private:
     friend MemberList member_list(SyncStore& store, std::string_view library);
     std::shared_ptr<const Read> read_;
+    /// ``read_`` is what is there now.
     bool now_ = false;
+    bool lost_ = false;
     std::string why_;
 };
 
-struct Envelope;
-
 namespace detail {
-/// An entry read and checked for shape (member_list.cpp's own).
-struct MemberEntry;
-
-/// The computer an entry founding the library, joining it or moving adds, by
-/// that entry alone.
-struct Added {
-    Member computer;
-    /// The invite it joins by; empty for any other.
-    SignedInvite invite;
-    /// The machine id it moves from.
-    std::string from;
-};
-/// Throws ``std::runtime_error`` saying why it adds none: it is not its
-/// computer's first, it is not signed by it, or its machine id is not the one
-/// it joins under or moves to; or a join does not prove it holds its invite.
-[[nodiscard]] Added added_by(const Envelope& entry);
+class MemberEntries;
 }  // namespace detail
 
-/// The list one read of a store found whole, and the entries it was resolved
-/// from. Only ``MemberList::now`` gives one: what decides by it cannot go by
+/// The list one read of a store found, and the entries it was worked out from.
+/// ``MemberList::now`` gives one that is whole: what decides by it cannot go by
 /// a list read before.
 class MemberList::Read : public Members {
 private:
@@ -692,23 +740,48 @@ private:
     friend MemberList member_list(SyncStore& store, std::string_view library);
     friend std::optional<SignedInvite> own_invite(const Read& list, std::string_view machine);
     friend std::optional<std::string> moved_from(const Read& list, std::string_view machine);
-    friend bool wrote_one_of(const Read& list, std::string_view machine,
-                             std::initializer_list<std::string_view> kinds);
+    friend bool joined_here(const Read& list, std::string_view machine);
+    friend std::string called_itself(const Read& list, std::string_view machine);
+    friend bool came_in_here(const Read& list, std::string_view machine);
+    friend class MemberLog;
     Read() = default;
 
-    /// Every entry listed, by computer and number, lowest first.
-    std::vector<std::pair<std::string, std::int64_t>> names_;
-    std::map<std::string, std::vector<std::int64_t>> entries_;
-    /// Those parsed, by computer, in the order of their numbers: the ones
-    /// refused as they were read (another library's, a newer format's) are
-    /// not among them.
-    std::map<std::string, std::vector<std::shared_ptr<const detail::MemberEntry>>> parsed_;
+    /// Those that could be read as entries, the ones that wait too.
+    std::shared_ptr<const detail::MemberEntries> entries_;
+    /// The computers whose first entry is here, damaged or not.
+    std::set<std::string> came_in_;
 };
 
 /// The member list of ``library`` in ``store``, or why it cannot be read
 /// now. Never throws ``StoreUnreadable``: that is the answer it gives. Any
 /// other exception is a fault here, and goes on.
 [[nodiscard]] MemberList member_list(SyncStore& store, std::string_view library);
+/// An entry let go of (``set_aside_lost``).
+struct LetGo {
+    /// Its kind ("remove", "withdraw", ...); empty for a damaged one, of which no more
+    /// can be told than whose it was.
+    std::string kind;
+    /// The machine id of the computer that wrote it.
+    std::string by;
+    /// The machine id it was about (of a computer removed, say; the one before of a
+    /// computer that moved, on the list again), or the invite's; for any other, that of
+    /// its writer.
+    std::string about;
+
+    friend bool operator==(const LetGo&, const LetGo&) = default;
+};
+/// Goes on without what is lost (``MemberList::lost``): sets that and what rests on it
+/// aside. For a person to decide, who is to be asked whether another computer may still
+/// have it, and told what went, as is said here. What each of them did is undone until a
+/// computer that has it comes: whoever it removed is a member again, an invite it withdrew
+/// lets in again, and the password or the role before it holds. Files taken in here by that
+/// meanwhile stay. Of an entry gone, file and all, nothing can be said, so there may have
+/// been more. None, and nothing is set aside, where that would
+/// leave this computer, ``machine``, no place of its own here: its first entry is lost, or
+/// the founding, and it is to join again by a new invite. Nothing either where nothing is
+/// lost. Throws ``StoreUnreadable``.
+std::optional<std::vector<LetGo>> set_aside_lost(SyncStore& store, std::string_view library,
+                                                 std::string_view machine);
 /// The list now: ``member_list``'s ``now()``. Throws ``StoreUnreadable``
 /// while it cannot be read: for work that reports what it could not do
 /// (writing to the list, on the library's own thread).
@@ -724,10 +797,9 @@ private:
 /// its own entry among those ``list`` was read from, counted or not; none
 /// when it wrote none. Reads no file.
 [[nodiscard]] std::optional<std::string> moved_from(const MemberList::Read& list, std::string_view machine);
-/// Whether computer ``machine`` wrote an entry of one of ``kinds`` among
-/// those ``list`` was read from, counted or not. Reads no file.
-[[nodiscard]] bool wrote_one_of(const MemberList::Read& list, std::string_view machine,
-                                std::initializer_list<std::string_view> kinds);
+/// What computer ``machine`` called itself last in the entries it wrote among those
+/// ``list`` was read from, counted or not; empty when it did not. Reads no file.
+[[nodiscard]] std::string called_itself(const MemberList::Read& list, std::string_view machine);
 /// Whether computer ``machine`` joined the library rather than founding it:
 /// it wrote a join entry, or moved to it from another id (where it had
 /// founded or joined it), whether or not that counts by today's rules (an
@@ -738,8 +810,8 @@ private:
 /// known.
 [[nodiscard]] std::optional<bool> made_here(const MemberList& list, std::string_view machine);
 /// Whether computer ``machine`` founded the library, joined it or moved to it
-/// here: its own entry doing so is there, counted or not. A copy of the
-/// library from before then is no place for it to write.
+/// here: its own entry doing so is there, counted or not, damaged or not. A copy of
+/// the library from before then is no place for it to write.
 [[nodiscard]] bool came_in_here(const MemberList::Read& list, std::string_view machine);
 /// Whether ``invite`` has run out, by this computer's clock.
 [[nodiscard]] bool invite_expired(const Invite& invite);
@@ -755,7 +827,9 @@ private:
 /// Writing entries to this computer's own place in the store, under its
 /// machine id in the library (``me``). Each call writes one entry, numbered
 /// after this computer's last, having seen every entry here; removing a
-/// computer, or making it a viewer, writes those withdrawing its codes first.
+/// computer, or making it a viewer, writes those withdrawing its codes first,
+/// and where more are the last here than one entry may name, entries that
+/// only name them come first.
 ///
 /// ``held`` is how many change files of each computer this one's state holds.
 /// An entry that says it is not made while it holds none after joining:
@@ -784,9 +858,8 @@ public:
     /// signature on the invite to admit, under the machine id that invite gives
     /// it (``me``, ``joined_id``), which it is on the list under from then on
     /// (and off it under any the invite saw join). Nothing is written when that
-    /// entry is here already. It has seen what the invite was
-    /// made from, so it waits here for those entries, which come from the
-    /// computer letting this one in. Throws
+    /// entry is here already. It names what the invite names, so it waits here for
+    /// those entries, which come from the computer letting this one in. Throws
     /// ``std::runtime_error`` when the invite is for another library, expired
     /// by this computer's clock (the computer letting this one in checks it
     /// again by its own), or has no one-time key with it (not a code as it
@@ -853,9 +926,9 @@ public:
     /// locked copy (a viewer not given one, or a library not founded).
     [[nodiscard]] std::optional<crypto::SigningKey> unlock_admin(std::string_view passphrase) const;
 
-    /// An invite for ``role``, good until ``expires``, naming the members
-    /// on the list that take connections, the library's ``name`` and, when given, the computer making
-    /// it (``from``); as the code to pass on. It is said on the list too
+    /// An invite for ``role``, good until ``expires``, naming the members on
+    /// the list that take connections, the library's ``name`` and, when given,
+    /// the computer making it (``from``); as the code to pass on. It is said on the list too
     /// (``Members::invites``), in an entry it has not seen.
     [[nodiscard]] std::string invite(Role role, std::string_view expires,
                                      const std::map<std::string, std::int64_t>& held,
@@ -866,7 +939,16 @@ public:
     void withdraw_invite(std::string_view id, const crypto::SigningKey& admin);
 
 private:
-    nlohmann::json body(std::string_view kind) const;
+    /// What a new entry of ``kind`` says before what its kind does.
+    nlohmann::json body(std::string_view kind);
+    /// Of ``machine``, this computer's, naming at most ``most``.
+    [[nodiscard]] nlohmann::json body(std::string_view kind, const std::string& machine, std::size_t most) const;
+    /// Writes entries as ``machine`` that say only what they name, until a next one
+    /// can name all there is.
+    void name_in_few(const std::string& machine);
+    [[nodiscard]] std::shared_ptr<const detail::MemberEntries> entries() const;
+    /// Whether ``machine``'s first entry is here.
+    [[nodiscard]] bool wrote_here(std::string_view machine) const;
     /// Throws unless ``held`` may be said (above).
     void check_held(const std::map<std::string, std::int64_t>& held) const;
     /// Withdraws the invites ``target``'s computer joined by, under whichever

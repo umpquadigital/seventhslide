@@ -408,9 +408,9 @@ private:
     /// Why library ``id`` may not be opened yet (still arriving); empty when
     /// it may (``LibraryRegistryController::set_open_check``).
     [[nodiscard]] QString why_not_open(const std::string& id) const;
-    /// Stopping: wait for a computer to take this one's leave (its member
-    /// list entry ``sequence``, 0 for none), then ``finish_stop``.
-    void await_leave(const std::string& id, std::int64_t sequence);
+    /// Stopping: wait for a computer to take this one's leave (``entries``, its last
+    /// member list entries by digest, none for none), then ``finish_stop``.
+    void await_leave(const std::string& id, const std::vector<std::string>& entries);
     /// Put library ``id`` aside as a plain library; ``heard``: another
     /// computer has the leave.
     void finish_stop(const std::string& id, bool heard);

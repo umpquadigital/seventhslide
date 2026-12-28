@@ -21,7 +21,7 @@
 // this computer could not keep (``ours``) is no connection's doing: no
 // connection is asked for it until a while after.
 //
-// Items are named as the peer names them ("member/<machine>/<n>",
+// Items are named as the peer names them ("member/<sha256>",
 // "change/<machine>/<n>", "media/<path>", ...), per library. Media files are
 // claimed here too, at the one stage; their own progress is ``MediaIn``'s.
 //
@@ -99,6 +99,8 @@ public:
     /// ``to``, when given): false when ``by`` does not hold it.
     bool move(const std::string& library, const std::string& item, Owner by, Stage stage, Time now,
               Owner to = nullptr);
+    /// ``item`` came to ``by``, and is being put in the store, whoever else it was asked of.
+    void storing(const std::string& library, const std::string& item, Owner by, Time now);
     /// Forget ``library``: what was said of it, its troubles, and what is
     /// fetched of it, but what is being written, which ends when the write does.
     void forget(const std::string& library);
@@ -158,6 +160,8 @@ public:
     /// empty for none.
     [[nodiscard]] std::string trouble(const std::string& library) const;
 
+    /// Whether ``item`` could not be kept here, and is asked of nobody for now.
+    [[nodiscard]] bool troubled(const std::string& library, const std::string& item) const;
     /// Whether ``item`` is not to be asked of ``by`` now: it said something of
     /// it, or it could not be kept here.
     [[nodiscard]] bool blocked(const std::string& library, Owner by, const std::string& item) const;
