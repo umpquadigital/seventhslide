@@ -192,9 +192,8 @@ QVariantList MachineDestinations::displays() const
 {
     QVariantList out;
     for (const auto& screen : machines_.hardware(machine_.toStdString()).displays) {
-        out.push_back(QVariantMap{
-            {QStringLiteral("key"), q(screen.key)},
-            {QStringLiteral("label"), q(screen.label.empty() ? screen.key : screen.label)}});
+        out.push_back(QVariantMap{{QStringLiteral("key"), q(screen.key)},
+                                  {QStringLiteral("label"), q(screen.label)}});
     }
     return out;
 }

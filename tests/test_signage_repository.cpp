@@ -389,6 +389,7 @@ TEST_CASE("A machine's hardware reads back what it has, and leaves out what it i
     const auto read = MachineHardware::from_json(odd);
     REQUIRE(read.displays.size() == 1);
     CHECK(read.displays.front().key == "k");
+    CHECK(read.displays.front().label == "k");
     CHECK(read.displays.front().width == 0);
     CHECK(read.sound.empty());
     CHECK(MachineHardware::from_json("nothing") == MachineHardware{});
@@ -420,6 +421,6 @@ TEST_CASE("A machine's report keeps 64 of each thing it lists, and no text over 
          {"ndi", json::array({longest + "x", longest})}});
     REQUIRE(texts.sound.size() == 1);
     CHECK(texts.sound.front().id == longest);
-    CHECK(texts.sound.front().label.empty());
+    CHECK(texts.sound.front().label == longest);
     CHECK(texts.ndi == std::vector<std::string>{longest});
 }
