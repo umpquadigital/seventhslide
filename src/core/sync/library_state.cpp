@@ -11,8 +11,11 @@
 #include "signed_body.hpp"
 
 #include <algorithm>
+#include <chrono>
+#include <iterator>
 #include <map>
 #include <memory>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -27,6 +30,21 @@ namespace {
 /// time meanwhile, before they are read with the others kept waiting.
 constexpr int k_reads_unlocked = 3;
 
+/// The fields ``change`` says its user wrote.
+std::vector<std::string> fields_written(const RecordChanges& change)
+{
+    std::vector<std::string> out;
+    for (const auto& [field, write] : change.fields) {
+        if (!write.cut) {
+            out.push_back(field);
+        }
+    }
+    for (const auto& [field, words] : change.words) {
+        out.push_back(field);
+    }
+    return out;
+}
+
 /// The fields that ``files`` say this computer's user wrote, of each record they
 /// worked on; none for one deleted.
 LeftRecords worked_on(const std::vector<FileChanges>& files)
@@ -34,17 +52,9 @@ LeftRecords worked_on(const std::vector<FileChanges>& files)
     LeftRecords out;
     for (const auto& file : files) {
         for (const auto& [id, change] : file.records) {
-            std::set<std::string> fields;
-            for (const auto& [field, write] : change.fields) {
-                if (!write.cut) {
-                    fields.insert(field);
-                }
-            }
-            for (const auto& [field, words] : change.words) {
-                fields.insert(field);
-            }
+            const auto fields = fields_written(change);
             if (change.created || !fields.empty()) {
-                out[id].merge(fields);
+                out[id].insert(fields.begin(), fields.end());
             }
         }
         if (file.deleted) {
@@ -88,6 +98,27 @@ std::vector<FileChanges> rest_after(const FileChanges& last)
     return out;
 }
 
+/// ``sync_state``'s key for the file a send began with, until that is folded in,
+/// and for the media files that could not be read when a record came to own them.
+constexpr std::string_view k_sending = "sending";
+constexpr std::string_view k_undeclared = "undeclared";
+
+std::string text_of(const FileId& file)
+{
+    return file.machine + "/" + std::to_string(file.sequence);
+}
+
+/// The media files kept as undeclared that no computer has declared since.
+std::set<std::string> undeclared_media(db::SyncBookkeeping& kept)
+{
+    std::set<std::string> out;
+    if (const auto text = kept.state(k_undeclared)) {
+        out = json::parse(*text).get<std::set<std::string>>();
+        std::erase_if(out, [&](const std::string& path) { return kept.media_digest(path).has_value(); });
+    }
+    return out;
+}
+
 bool deleted_in(const std::vector<FileChanges>& files, const RecordId& id)
 {
     return std::ranges::any_of(
@@ -123,7 +154,7 @@ void LibraryState::discard_unsent()
              "keep that unsent work goes");
 }
 
-std::set<RecordId> LibraryState::join_library(std::string_view library, Arrived arrived)
+SyncWork LibraryState::join_library(std::string_view library, Arrived arrived)
 {
     db::Transaction together(db_);
     if (!state().absorbed.empty() || db::has_records(db_)) {
@@ -131,11 +162,11 @@ std::set<RecordId> LibraryState::join_library(std::string_view library, Arrived 
     }
     db::exec(db_, QStringLiteral("INSERT OR REPLACE INTO library_meta (key, value) VALUES (?, ?)"),
              {db::sql_text(db::k_library_uid_key), db::sql_text(library)}, "take the library's uid");
-    auto written = start_from(std::move(arrived));
+    auto work = start_from(std::move(arrived));
     loaded_ = false;
     together.commit();
     loaded_ = true;
-    return written;
+    return work;
 }
 
 void LibraryState::check_begun() const
@@ -167,7 +198,7 @@ void LibraryState::check_stamps()
     }
 }
 
-std::set<RecordId> LibraryState::begin(ThisComputer computer, OwnFiles own_files)
+SyncWork LibraryState::begin(ThisComputer computer, OwnFiles own_files)
 {
     static_cast<void>(state());
     begun_ = false;
@@ -200,7 +231,7 @@ std::set<RecordId> LibraryState::begin(ThisComputer computer, OwnFiles own_files
             left = discards ? LeftRecords() : left_since(own);
             return true;
         },
-        [] {});
+        [] {}, [] {});
     if (state_.absorbed.empty()) {
         // The library's first files, which compared every record. What they
         // lack, were they not stored to the end, no mark says.
@@ -217,13 +248,14 @@ std::set<RecordId> LibraryState::begin(ThisComputer computer, OwnFiles own_files
     }
     keep_media(folded);
     view_ = view_of(state_);
-    auto written = write_projection(
+    auto rows_written = write_projection(
         db_, storage_, state_,
         {before, view_, folded, discards ? every_record(db_, view_) : std::set<RecordId>(), left});
     if (discards) {
         db::SyncBookkeeping(db_).clear_marks();
         db_.exec("DELETE FROM sync_state WHERE key = 'discard_unsent'");
     }
+    db_.exec("DELETE FROM sync_state WHERE key = 'sending'");
     check_stamps();
     std::set<RecordId> hidden;
     db::RecordRows rows(db_);
@@ -240,32 +272,49 @@ std::set<RecordId> LibraryState::begin(ThisComputer computer, OwnFiles own_files
     state_.values.clear();
     loaded_ = true;
     begun_ = true;
-    return written;
+    return {std::move(rows_written.records), std::move(rows_written.media_let_go), {}};
+}
+
+bool LibraryState::was_sending(const std::string& machine)
+{
+    const FileId next{machine, count_of(state().absorbed, machine) + 1};
+    return db::SyncBookkeeping(db_).state(k_sending) == text_of(next);
 }
 
 /// Calls ``read``, then ``make``, and begins a transaction with nothing written
 /// since. The app's own writes wait only for what is done after; or for both,
-/// when it writes each time and ``read`` says that ``make`` reads no media file.
+/// when it writes each time and ``read`` says that no media file is to be read.
 std::unique_ptr<db::Transaction> LibraryState::read_then_lock(const std::function<bool()>& read,
+                                                              const std::function<void()>& read_media,
                                                               const std::function<void()>& make)
 {
     // Of the database, changed by a commit on any other connection.
     const auto version = [this] { return db_.query_int64("PRAGMA data_version"); };
     for (int reads = 1;; ++reads) {
+        const auto began = std::chrono::steady_clock::now();
         std::int64_t read_at = 0;
         {
             const db::ReadTransaction at_once(db_);
             read_at = version();
             static_cast<void>(read());
         }
+        auto took = std::chrono::steady_clock::now() - began;
+        read_media();
+        const auto goes_on = std::chrono::steady_clock::now();
         make();
-        auto together = std::make_unique<db::Transaction>(db_);
-        if (version() == read_at) {
-            return together;
+        took += std::chrono::steady_clock::now() - goes_on;
+        {
+            auto together = std::make_unique<db::Transaction>(db_);
+            if (version() == read_at) {
+                return together;
+            }
+            if (reads >= k_reads_unlocked && read()) {
+                make();
+                return together;
+            }
         }
-        if (reads >= k_reads_unlocked && read()) {
-            make();
-            return together;
+        if (reads + 1 == k_reads_unlocked) {
+            send_with_.last_try(took);
         }
     }
 }
@@ -309,8 +358,9 @@ LibraryState::Outgoing LibraryState::outgoing(std::vector<FileChanges> files) co
     Outgoing out;
     for (auto& changes : files) {
         const auto file = std::exchange(changes, {});
-        out.files.push_back(send_with_.write(file));
-        join(out.changes, changes_of(file));
+        auto written = send_with_.write(file);
+        join(out.changes, changes_of(file, std::exchange(written.parts, {})));
+        out.files.push_back(std::move(written));
     }
     return out;
 }
@@ -320,7 +370,8 @@ void LibraryState::send(Outgoing sent, ReplicatedState& folded)
     send_with_.store(sent.files);
     storage_.keep_stamps({{sent.files.back().file, sent.files.back().stamp}});
     sent.files.clear();  // large, of a library's first
-    fold(sent.changes, folded);
+    storage_.fold(state_, sent.changes);
+    join(folded, std::move(sent.changes));
 }
 
 /// The records whose rows may not be as they were written.
@@ -352,7 +403,7 @@ FileChanges LibraryState::next_file(std::int64_t counter_read) const
 }
 
 /// What the rows say was done, for files from ``counter`` on.
-std::optional<FileChanges> LibraryState::done_here(std::int64_t counter)
+std::optional<LibraryState::Done> LibraryState::done_here(std::int64_t counter)
 {
     const auto compared = to_compare();
     if (compared.empty()) {
@@ -362,13 +413,35 @@ std::optional<FileChanges> LibraryState::done_here(std::int64_t counter)
     auto rows = read_rows(db_, view_, compared);
     rows.hidden_by_own = hidden_by_own_;
     const auto& machine = computer_.machines.back();
-    return capture(state_, view_, rows, {machine, count_of(state_.absorbed, machine) + 1}, counter,
-                   [this](ReplicatedState& after, const std::set<RecordId>& records) {
-                       storage_.load_contexts(after, records);
-                   });
+    auto changes = capture(state_, view_, rows, {machine, count_of(state_.absorbed, machine) + 1}, counter,
+                           [this](ReplicatedState& after, const std::set<RecordId>& records) {
+                               storage_.load_contexts(after, records);
+                           });
+    if (!changes) {
+        return std::nullopt;
+    }
+    std::vector<NotedRecord> notes;
+    const auto before = [&](const RecordId& id) {
+        return written_as(state_, view_, rows.placed, id, rows.defaults.at(id.table));
+    };
+    if (changes->deleted) {
+        for (const auto& [id, ties] : changes->deleted->records) {
+            notes.push_back(noted_record(id.table, id.key, before(id), nullptr, {}));
+        }
+    }
+    for (const auto& [id, change] : changes->records) {
+        auto fields = fields_written(change);
+        if (!change.created && fields.empty()) {
+            continue;  // used, or above one that was worked on
+        }
+        const auto was = change.created ? json() : goes_by_before(id.table) ? before(id) : json::object();
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): one without a row was deleted, not changed
+        notes.push_back(noted_record(id.table, id.key, was, rows.records.at(id).value(), std::move(fields)));
+    }
+    return Done{std::move(*changes), std::move(notes), std::move(rows.records)};
 }
 
-std::set<RecordId> LibraryState::take(Arrived arrived, std::int64_t counter_read, bool vouches)
+SyncWork LibraryState::take(Arrived arrived, std::int64_t counter_read, bool vouches)
 {
     check_begun();
     vouches = vouches && computer_.edits;
@@ -388,8 +461,12 @@ std::set<RecordId> LibraryState::take(Arrived arrived, std::int64_t counter_read
     }
     const auto changes = said_by(arrived.files, std::move(arrived.snapshots));
     loaded_ = false;
-    std::optional<FileChanges> done;
+    std::optional<Done> done;
     Outgoing own;
+    db::SyncBookkeeping kept(db_);
+    const auto undeclared_before = undeclared_media(kept);
+    auto undeclared = undeclared_before;
+    bool tried = false;
     // By path: one that cannot be read is tried once.
     std::map<std::string, std::optional<db::MediaDigest>> media;
     // Written though nothing of theirs is folded in: one left hidden that its
@@ -403,25 +480,57 @@ std::set<RecordId> LibraryState::take(Arrived arrived, std::int64_t counter_read
                 return true;
             }
             done = done_here(next_counter(counter_read));
-            return !done
-                   || std::ranges::all_of(done->media, [&](const auto& file) { return media.contains(file.path); });
+            if (!done) {
+                return true;
+            }
+            for (const auto& file : done->changes.media) {
+                undeclared.insert(file.path);
+            }
+            return std::ranges::all_of(undeclared, [&](const auto& path) { return media.contains(path); });
+        },
+        [&] {
+            std::set<std::string> unread;
+            if (done) {
+                std::ranges::copy_if(undeclared, std::inserter(unread, unread.end()),
+                                     [&](const auto& path) { return !media.contains(path); });
+            }
+            if (!unread.empty()) {
+                auto read = send_with_.read_media(unread);
+                for (const auto& path : unread) {
+                    const auto it = read.find(path);
+                    media.emplace(path, it != read.end() ? std::optional(std::move(it->second)) : std::nullopt);
+                }
+            }
         },
         [&] {
             own = {};
             if (done) {
-                std::vector<db::MediaDigest> declared;
-                for (const auto& file : done->media) {
-                    if (!media.contains(file.path)) {
-                        media.emplace(file.path, send_with_.read_media(file.path));
-                    }
-                    if (const auto& read = media.at(file.path)) {
-                        declared.push_back(*read);
+                done->changes.media.clear();
+                auto unread = undeclared_before;
+                for (const auto& path : undeclared) {
+                    if (const auto& read = media.at(path)) {
+                        done->changes.media.push_back(*read);
+                    } else {
+                        unread.insert(path);
                     }
                 }
-                done->media = std::move(declared);
-                own = outgoing(split(std::move(*done), file_bytes_));
+                // Before the file is stored, which may be all that is there after
+                // a crash; one declared by it is found so then.
+                if (const auto text = json(unread).dump(); text != kept.state(k_undeclared).value_or("[]")) {
+                    kept.set_state(k_undeclared, text);
+                }
+                own = outgoing(split(std::move(done->changes), file_bytes_));
             } else if (vouches) {
                 own = outgoing({next_file(counter_read)});
+            }
+            // One file is stored whole or not at all. What arrived may ask for
+            // copies, in any number of files. The third time this may be in the
+            // transaction, too late to be kept.
+            const bool several = own.files.size() > 1 || (came && computer_.edits) || std::exchange(tried, true);
+            if (const auto first = text_of({computer_.machines.back(),
+                                            count_of(state_.absorbed, computer_.machines.back()) + 1});
+                several && kept.state(k_sending) != first) {
+                kept.set_state(k_sending, first);
             }
         });
     const auto before = view_;
@@ -430,23 +539,38 @@ std::set<RecordId> LibraryState::take(Arrived arrived, std::int64_t counter_read
         send(std::move(own), folded);
         view_ = view_of(state_);
     }
+    std::vector<RecordId> copied;
     if (came) {
-        fold_with_copies(changes, counter_read, folded);
+        copied = fold_with_copies(changes, counter_read, folded);
         storage_.keep_stamps(arrived.stamps);
     }
     keep_media(folded);
-    auto written = write_projection(db_, storage_, state_, {before, view_, folded, std::move(also), {}});
-    db::SyncBookkeeping(db_).clear_marks();
+    // The rows that ``done`` was told from are still so, whatever the app saved
+    // meanwhile: ``read_then_lock`` began this transaction with nothing written since
+    // it last read them, and nothing here has written one.
+    const auto* rows_read = done && !came ? &done->rows : nullptr;
+    auto written = write_projection(db_, storage_, state_,
+                                    {before, view_, folded, std::move(also), {}, came, rows_read});
+    kept.clear_marks();
+    SyncWork out{std::move(written.records), std::move(written.media_let_go),
+                 done ? std::move(done->notes) : std::vector<NotedRecord>()};
+    db::RecordRows rows(db_);
+    for (const auto& id : copied) {
+        if (const auto row = rows.read(id.table, id.key)) {
+            out.sent.push_back(noted_record(id.table, id.key, nullptr, *row, {}));
+        }
+    }
+    db_.exec("DELETE FROM sync_state WHERE key = 'sending'");
     check_stamps();
     together->commit();
     state_.values.clear();
     hidden_by_own_.clear();
     loaded_ = true;
     begun_ = true;
-    return written;
+    return out;
 }
 
-std::set<RecordId> LibraryState::start_from(Arrived arrived)
+SyncWork LibraryState::start_from(Arrived arrived)
 {
     begun_ = false;
     loaded_ = false;
@@ -459,7 +583,7 @@ std::set<RecordId> LibraryState::start_from(Arrived arrived)
     storage_.replace(state_);
     storage_.keep_stamps(arrived.stamps);
     db_.exec("DELETE FROM sync_media");
-    db_.exec("DELETE FROM sync_state WHERE key = 'discard_unsent'");
+    db_.exec("DELETE FROM sync_state WHERE key IN ('discard_unsent', 'sending', 'undeclared')");
     const StateView nothing;
     // All that is here is new, and each row is looked at.
     auto written = write_projection(db_, storage_, state_, {nothing, view_, state_, every_record(db_, view_), {}});
@@ -470,7 +594,7 @@ std::set<RecordId> LibraryState::start_from(Arrived arrived)
     state_.values.clear();
     hidden_by_own_.clear();
     loaded_ = true;
-    return written;
+    return {std::move(written.records), std::move(written.media_let_go), {}};
 }
 
 std::string LibraryState::write_snapshot(FileOrigin origin, const crypto::SigningKey& key,
@@ -498,9 +622,10 @@ void LibraryState::fold(const ReplicatedState& changes, ReplicatedState& folded)
     join(folded, changes);
 }
 
-/// Folds in ``changes``, others', and a file of the copies they ask for;
-/// ``view_`` is then of the state with them.
-void LibraryState::fold_with_copies(const ReplicatedState& changes, std::int64_t counter_read, ReplicatedState& folded)
+/// Folds in ``changes``, others', and the copies they ask for, in files of their
+/// own; ``view_`` is then of the state with them.
+std::vector<RecordId> LibraryState::fold_with_copies(const ReplicatedState& changes, std::int64_t counter_read,
+                                                     ReplicatedState& folded)
 {
     std::set<RecordId> kept_both;
     if (computer_.edits) {
@@ -527,16 +652,20 @@ void LibraryState::fold_with_copies(const ReplicatedState& changes, std::int64_t
     fold(changes, folded);
     const auto shown_before = std::exchange(view_, view_of(state_));
     if (kept_both.empty()) {
-        return;
+        return {};
     }
     auto copies = copies_of({before, shown_before}, {state_, view_}, changes, computer_, defaults);
     if (copies.empty()) {
-        return;
+        return {};
     }
+    std::vector<RecordId> copied;
+    std::ranges::copy_if(copies | std::views::keys, std::back_inserter(copied),
+                         [&copies](const RecordId& id) { return copies.at(id).created; });
     auto made = next_file(counter_read);
     made.records = std::move(copies);
     send(outgoing(split(std::move(made), file_bytes_)), folded);
     view_ = view_of(state_);
+    return copied;
 }
 
 /// Keeps how the media files that ``folded`` declares were declared.

@@ -24,13 +24,11 @@
 // than the changes made, and counts what both had before) carries on. A
 // computer of the other side is apart (``apart``): its store let go of files
 // it applied that the newest's writer never had, so merging is no longer
-// possible, and it takes the newest as the others have it, under a machine id
-// new to the library, what it holds kept in a copy if it is wanted
-// (``link::SyncNode::refresh``). Files are let go of only once every member
-// heard from lately applied them, so a computer briefly behind, one just
-// joined, or one with edits not sent yet is never apart. The files of the id
-// it moved from past what that snapshot held count nowhere
-// (``MemberLog::move``): no computer fetches them, applies them, or counts
+// possible, and nothing syncs there until its user joins the library again.
+// Files are let go of only once every member heard from lately applied them, so a
+// computer briefly behind, one just joined, or one with edits not sent yet is
+// never apart. The files of the id it had, past what that snapshot held, count
+// nowhere (``MemberLog::move``): no computer fetches them, applies them, or counts
 // them toward a snapshot due (``SyncEngine::set_counts``). Those already in a
 // store stay there, as many as that side wrote apart, and do nothing: letting
 // go of a file cannot be undone, and one may still be made to count by a file

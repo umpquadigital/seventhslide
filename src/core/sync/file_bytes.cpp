@@ -128,7 +128,8 @@ FileChanges changes_from_json(json body, const FileLabel& label)
     return out;
 }
 
-json to_json(const FileOrigin& origin, const FileChanges& changes)
+/// The body that says ``changes``, but for its records.
+json without_records(const FileOrigin& origin, const FileChanges& changes)
 {
     auto out = head_to_json(k_change_file_format, origin);
     out["machine"] = changes.file.machine;
@@ -140,9 +141,6 @@ json to_json(const FileOrigin& origin, const FileChanges& changes)
     }
     for (const auto& media : changes.media) {
         out["media"].push_back(media_to_json(media));
-    }
-    for (const auto& [id, change] : changes.records) {
-        out["records"].push_back(record_to_json(id, change));
     }
     if (const auto& deleted = changes.deleted) {
         json records = json::array();
@@ -184,14 +182,31 @@ FileLabel read_change_file_label(std::string_view library, const FileId& file, c
     return refusing(name, [&] { return label_from_json(parse_body(read.body), library, file); });
 }
 
-std::string write_change_file(const FileOrigin& origin, const FileChanges& changes, const crypto::SigningKey& key)
+WrittenFile write_change_file(const FileOrigin& origin, const FileChanges& changes, const crypto::SigningKey& key)
 {
     const auto name = change_file_name(origin.library, changes.file);
-    auto text = sign_body(name, to_json(origin, changes), key);
-    if (read_change_file(origin.library, changes.file, key.public_key(), text).changes != changes) {
+    PartTexts parts;
+    auto text = sign_body(name, [&] {
+        const auto rest = without_records(origin, changes);
+        if (changes.records.empty()) {
+            return rest.dump();
+        }
+        std::string body;
+        append_object(body, rest, "records", [&] {
+            char before = '[';
+            for (const auto& [id, change] : changes.records) {
+                body += std::exchange(before, ',');
+                append_record(body, id, change, parts);
+            }
+            body += ']';
+        });
+        return body;
+    }, key);
+    auto read = read_change_file(origin.library, changes.file, key.public_key(), text);
+    if (read.changes != changes) {
         refuse_file(name, "It would not be read as it was written");
     }
-    return text;
+    return {changes.file, std::move(text), std::move(read.stamp), std::move(parts)};
 }
 
 std::size_t entry_size(const db::MediaDigest& media)

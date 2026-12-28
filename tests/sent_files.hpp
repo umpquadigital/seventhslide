@@ -34,8 +34,9 @@ inline const crypto::SigningKey& files_key()
 /// throws.
 inline sync::WrittenFile as_written(const sync::FileChanges& file, const std::string& library = std::string(32, 'e'))
 {
-    return {file.file, sync::write_change_file({library, "", "2026-12-25T10:00:00Z"}, file, files_key()),
-            stamp_of(file.file)};
+    auto out = sync::write_change_file({library, "", "2026-12-25T10:00:00Z"}, file, files_key());
+    out.stamp = stamp_of(file.file);
+    return out;
 }
 
 /// ``file`` as another computer reads it.

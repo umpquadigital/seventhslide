@@ -168,6 +168,11 @@ std::string lookup(db::Database& db, const char* sql, const std::string& uid)
 
 }  // namespace
 
+bool goes_by_before(std::string_view table)
+{
+    return table == "style_profiles";
+}
+
 NotedRecord noted_record(std::string_view table, std::string_view key, const json& before, const json& after,
                          std::vector<std::string> fields)
 {
@@ -184,7 +189,7 @@ NotedRecord noted_record(std::string_view table, std::string_view key, const jso
     if (const auto* part = part_of(table)) {
         out.owner = text_at(doc, part->owner_column);
     }
-    if (table == "style_profiles" && !out.added && !out.removed
+    if (goes_by_before(table) && !out.added && !out.removed
         && std::ranges::find(out.fields, "data") != out.fields.end()) {
         const auto was = json_column(before, "data");
         const auto now = json_column(after, "data");

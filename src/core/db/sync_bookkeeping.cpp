@@ -3,6 +3,7 @@
 #include "seventhslide/db/json_codec.hpp"
 #include "seventhslide/db/query.hpp"
 #include "seventhslide/db/schema.hpp"
+#include "seventhslide/db/state_tables.hpp"
 #include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/json/parse.hpp"
@@ -516,11 +517,15 @@ void SyncBookkeeping::leave_synced_library()
     for (const char* table : {"sync_shared", "sync_applied", "sync_state", "sync_held", "sync_outbox"}) {
         db_.exec(std::string("DELETE FROM ") + table);
     }
+    drop_state_tables(db_);
     tx.commit();
 }
 
 bool SyncBookkeeping::synced_before()
 {
+    if (has_state_tables(db_)) {
+        return true;
+    }
     for (const char* table : {"sync_shared", "sync_applied", "sync_held", "sync_media"}) {
         if (db_.query_int64(std::string("SELECT EXISTS (SELECT 1 FROM ") + table + ")") != 0) {
             return true;

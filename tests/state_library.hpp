@@ -8,6 +8,7 @@
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/query.hpp>
+#include <seventhslide/db/state_tables.hpp>
 #include <seventhslide/db/sync_bookkeeping.hpp>
 #include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/db/sync_tables.hpp>
@@ -29,6 +30,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -52,100 +54,11 @@ inline db::MediaDigest media_at(const std::string& path)
     return {path, static_cast<std::int64_t>(path.size()), crypto::sha256_hex(path), std::nullopt};
 }
 
-/// Gives a library the state's tables.
-inline void make_state_tables(db::Database& db)
-{
-    db.exec(R"SQL(
-CREATE TABLE state_computers (
-    machine_id TEXT PRIMARY KEY,
-    absorbed INTEGER NOT NULL,
-    built_on TEXT NOT NULL
-) WITHOUT ROWID
-)SQL");
-    db.exec(R"SQL(
-CREATE TABLE state_records (
-    record_table TEXT NOT NULL,
-    record_key TEXT NOT NULL,
-    record_state TEXT NOT NULL,
-    PRIMARY KEY (record_table, record_key)
-) WITHOUT ROWID
-)SQL");
-    // Rows of any size, a document among them: a table with rowids keeps them
-    // out of the index they are found by.
-    db.exec(R"SQL(
-CREATE TABLE state_values (
-    record_table TEXT NOT NULL,
-    record_key TEXT NOT NULL,
-    held TEXT NOT NULL,
-    PRIMARY KEY (record_table, record_key)
-)
-)SQL");
-    db.exec(R"SQL(
-CREATE TABLE state_names (
-    record_table TEXT NOT NULL,
-    record_key TEXT NOT NULL,
-    named_table TEXT NOT NULL,
-    named_key TEXT NOT NULL,
-    PRIMARY KEY (record_table, record_key, named_table, named_key)
-) WITHOUT ROWID
-)SQL");
-    db.exec("CREATE INDEX idx_state_names_named ON state_names(named_table, named_key)");
-    db.exec(R"SQL(
-CREATE TABLE state_deletes (
-    machine_id TEXT NOT NULL,
-    sequence INTEGER NOT NULL,
-    parts INTEGER NOT NULL,
-    seen TEXT NOT NULL,
-    PRIMARY KEY (machine_id, sequence)
-) WITHOUT ROWID
-)SQL");
-    db.exec(R"SQL(
-CREATE TABLE state_delete_parts (
-    machine_id TEXT NOT NULL,
-    sequence INTEGER NOT NULL,
-    part INTEGER NOT NULL,
-    file_sequence INTEGER NOT NULL,
-    records TEXT NOT NULL,
-    PRIMARY KEY (machine_id, sequence, part)
-)
-)SQL");
-    db.exec(R"SQL(
-CREATE TABLE state_contexts (
-    machine_id TEXT NOT NULL,
-    sequence INTEGER NOT NULL,
-    seen TEXT NOT NULL,
-    PRIMARY KEY (machine_id, sequence)
-) WITHOUT ROWID
-)SQL");
-    db.exec(R"SQL(
-CREATE TABLE state_contents (
-    fingerprint TEXT PRIMARY KEY,
-    content TEXT NOT NULL
-)
-)SQL");
-    db.exec(R"SQL(
-CREATE TABLE state_stamps (
-    machine_id TEXT PRIMARY KEY,
-    sequence INTEGER NOT NULL,
-    digest TEXT NOT NULL,
-    signature TEXT NOT NULL
-) WITHOUT ROWID
-)SQL");
-    db.exec(R"SQL(
-CREATE TABLE sync_placed (
-    record_table TEXT NOT NULL,
-    record_key TEXT NOT NULL,
-    owners TEXT NOT NULL,
-    PRIMARY KEY (record_table, record_key)
-) WITHOUT ROWID
-)SQL");
-}
-
-/// A new library in memory, with those.
+/// A new library in memory, with those tables.
 inline db::Database state_library()
 {
     auto db = memory_library();
-    make_state_tables(db);
+    db::create_state_tables(db);
     return db;
 }
 
@@ -218,9 +131,10 @@ public:
         db::Transaction together(db);
         storage.fold(state, folded);
         const auto before = std::exchange(view, view_of(state));
-        auto written = write_projection(db, storage, state, {before, view, folded, std::move(also), std::move(left)});
+        auto written = write_projection(db, storage, state,
+                                        {before, view, folded, std::move(also), std::move(left), true, rows_read});
         together.commit();
-        return written;
+        return std::move(written.records);
     }
 
     /// ``fold``, each record a file creates given every field, as a computer
@@ -280,6 +194,8 @@ public:
     sync::StateStorage storage{db};
     sync::ReplicatedState state = storage.load();
     sync::StateView view;
+    /// ``ProjectionChange::rows`` of the next fold.
+    const std::map<sync::RecordId, std::optional<nlohmann::json>>* rows_read = nullptr;
 };
 
 }  // namespace seventhslide::test

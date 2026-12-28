@@ -1,62 +1,56 @@
 #pragma once
 
-// A computer on a library's member list, with its library: the list, the files
-// and the snapshots in its store are what others gave it and its gate let in,
-// and it syncs in the order a sync goes (``sync/sync_start.hpp``,
-// ``sync/library_state.hpp``). It lets files go as housekeeping does.
+// A computer on a library's member list, with its library, its store and its
+// media folder. It syncs as every computer does (``sync::SyncPass``). Here is only
+// what its connections would do: ``meet`` gives and takes what each one's gate
+// lets in, and keeps what the other says it has, lacks and let go of.
 
+#include "fault_store.hpp"
 #include "member_test_helpers.hpp"
 #include "state_library.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/db/database.hpp>
-#include <seventhslide/db/schema.hpp>
+#include <seventhslide/db/sync_records.hpp>
+#include <seventhslide/db/sync_tables.hpp>
+#include <seventhslide/sync/changed.hpp>
 #include <seventhslide/sync/file_bytes.hpp>
-#include <seventhslide/sync/file_changes.hpp>
 #include <seventhslide/sync/gate.hpp>
 #include <seventhslide/sync/identity.hpp>
+#include <seventhslide/sync/letting_go.hpp>
 #include <seventhslide/sync/library_state.hpp>
+#include <seventhslide/sync/media_pieces.hpp>
 #include <seventhslide/sync/member_list.hpp>
+#include <seventhslide/sync/now_utc.hpp>
 #include <seventhslide/sync/signed_file.hpp>
 #include <seventhslide/sync/snapshot_file.hpp>
-#include <seventhslide/sync/snapshot_state.hpp>
 #include <seventhslide/sync/state_storage.hpp>
+#include <seventhslide/sync/store_labels.hpp>
+#include <seventhslide/sync/sync_pass.hpp>
 #include <seventhslide/sync/sync_start.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
-#include <cstddef>
+#include <chrono>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
 #include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 namespace seventhslide::test {
-
-/// A change file as every computer that takes it has it.
-struct SharedFile {
-    std::string text;
-    sync::ReadChangeFile read;
-};
-
-/// Likewise a snapshot.
-struct SharedSnapshot {
-    std::string index;
-    sync::SnapshotLabel label;
-    /// By name.
-    std::map<std::string, std::string> parts;
-};
 
 /// The app stops there.
 struct AppStops : std::exception {
@@ -75,38 +69,74 @@ public:
         Waits,
         /// It is off the list.
         Stopped,
+        /// Nothing of the library is here yet.
+        Arriving,
+        /// ``outcome`` says what.
+        Failed,
     };
 
     /// The computer called ``name``, whose library is ``library``.
     MemberLibrary(const std::string& name, std::string library)
-        : db(state_library())
-        , library_(std::move(library))
-        , me_(named(name))
-        , store_(dir_.path / "sync")
+        : db(state_library()), library_(std::move(library)), me_(named(name))
     {
         db.exec("DELETE FROM library_meta");
         db.exec("DELETE FROM sync_outbox");
+        with.now_and_then = std::chrono::milliseconds(0);
         start();
     }
 
-    /// The app starts, or starts again: it knows what is in its library and its
-    /// store.
+    /// The app starts, or starts again.
     void start()
     {
-        learn(vouches_.emplace(store_));
-        state.emplace(db,
-                      sync::SendWith{[](const std::string&) { return std::nullopt; },
-                                     [this](const sync::FileChanges& changes) { return write_file(changes); },
-                                     [this](const std::vector<sync::WrittenFile>& sent) { store(sent); }},
-                      file_bytes);
+        stops_ = false;
+        start_over(std::make_shared<sync::FolderStore>(store_->root()));
+    }
+    /// The app starts again, and stops at the ``nth`` write from then on to its
+    /// store under ``under``: before that is made, or when it has ``landed``.
+    void start_and_stop(int nth, bool landed, const std::string& under = {})
+    {
+        start_with(std::make_shared<FaultPlan>());
+        stops_ = true;
+        FaultRule stop{.under = under, .skip = nth - 1, .times = 1};
+        stop.fault = landed ? Fault::LandedThenFails : Fault::WriteFails;
+        stop.before = [plan = faults_.get()](StoreOp, const std::string&) {
+            FaultRule after;
+            after.fault = Fault::Unreadable;
+            plan->add(after);
+        };
+        faults_->add(stop);
+    }
+    /// The app starts again, and its syncs meet what ``faults`` says at its store.
+    void start_with(std::shared_ptr<FaultPlan> faults)
+    {
+        stops_ = false;
+        faults_ = std::move(faults);
+        start_over(std::make_shared<FaultStore>(store_, faults_));
+    }
+
+    /// Copies its library and its store to the folder ``to``.
+    void back_up(const std::filesystem::path& to)
+    {
+        std::filesystem::create_directories(to);
+        db.exec("VACUUM INTO '" + (to / "library.db").string() + "'");
+        std::filesystem::copy(store_->root(), to / "sync", std::filesystem::copy_options::recursive);
+    }
+    /// Its library is put back from there; its store too, if ``whole``.
+    void put_back(const std::filesystem::path& from, bool whole)
+    {
+        pass_.reset();
+        db = db::Database::open_file(from / "library.db");
+        if (whole) {
+            std::filesystem::remove_all(store_->root());
+            std::filesystem::copy(from / "sync", store_->root(), std::filesystem::copy_options::recursive);
+        }
+        start();
     }
 
     /// Puts the library online; the admin key.
     crypto::SigningKey found()
     {
-        auto founded = sync::MemberLog(store_, me_, library_).found("mustard seed faith", crypto::k_box_params_quick);
-        joined_ = false;
-        return founded.admin;
+        return sync::MemberLog(*store_, me_, library_).found("mustard seed faith", crypto::k_box_params_quick).admin;
     }
     /// Joins by an invite of ``other``'s, and meets it.
     void join(MemberLibrary& other, const crypto::SigningKey& admin, sync::Role role = sync::Role::Editor)
@@ -119,17 +149,17 @@ public:
     {
         detail::remember_admin(admin);
         const auto code = other.log().invite(role, "2099-01-01T00:00:00Z", other.held(), admin);
-        sync::MemberLog(store_, me_, library_).join(made_for(me_.machine, sync::read_invite(code)));
+        sync::MemberLog(*store_, me_, library_).join(made_for(me_.machine, sync::read_invite(code)));
         other.take_entries(*this);
         take_entries(other);
     }
 
-    [[nodiscard]] sync::Members list() { return sync::read_members(store_, library_); }
+    [[nodiscard]] sync::Members list() { return sync::read_members(*store_, library_); }
     [[nodiscard]] std::vector<std::string> ids() { return ids_of(list(), me_.machine, me_.key.public_key()); }
     /// The machine id it has now.
     [[nodiscard]] std::string id() { return ids().back(); }
     /// The member log of the computer as it is now.
-    [[nodiscard]] sync::MemberLog log() { return {store_, {id(), me_.computer, me_.key}, library_}; }
+    [[nodiscard]] sync::MemberLog log() { return {*store_, {id(), me_.computer, me_.key}, library_}; }
     [[nodiscard]] bool on_list()
     {
         const auto now = list();
@@ -139,219 +169,178 @@ public:
     /// By what is in its store now.
     [[nodiscard]] sync::Gate gate()
     {
-        vouches_->refresh();
-        return sync::Gate(list(), &*vouches_);
+        const auto now = list();
+        labels_.look(now);
+        return sync::Gate(now, &labels_.vouches());
     }
-    [[nodiscard]] const sync::FileCounts& held() { return state->state().absorbed; }
+    [[nodiscard]] const sync::FileCounts& held() const { return outcome.held; }
+    [[nodiscard]] sync::FolderStore& store() { return *store_; }
+    [[nodiscard]] std::filesystem::path media() const { return dir_.path / "media"; }
 
     /// Gives ``other`` what it lacks and gets what it has, as far as each one's
-    /// gate lets it in.
+    /// gate lets it in, and each hears what the other says.
     void meet(MemberLibrary& other)
     {
+        if (this == &other) {
+            return;
+        }
         other.take_entries(*this);
         take_entries(other);
         for (bool more = true; more;) {
             const bool there = other.take_files(*this);
             more = take_files(other) || there;
         }
+        const auto what_i_say = says(other);
+        hear(other.id(), other.says(*this));
+        other.hear(id(), what_i_say);
     }
     /// All its member list entries.
-    void take_entries(MemberLibrary& from) { copy_member_entries(from.store_, store_); }
+    void take_entries(MemberLibrary& from) { copy_member_entries(*from.store_, *store_); }
 
-    /// The files and snapshots ``from`` has that its gate lets in; of
-    /// ``machine``'s files alone when it is named. Of those it let go of, only
-    /// what its library lacks, or is to be built anew from. Whether there were
-    /// any.
+    /// The files and snapshots ``from`` has that its gate lets in and it has not let
+    /// go of; of ``machine``'s files alone when it is named. Whether there were any.
     bool take_files(MemberLibrary& from, const std::optional<std::string>& machine = std::nullopt)
     {
         bool took = false;
+        static_cast<void>(from.gate());
         const auto now = gate();
-        const auto together = held_together(joinable(now));
-        const auto wanted = [&](const sync::FileId& file) {
-            return file.sequence > store_.dropped_through(file.machine)
-                   || (file.sequence > sync::count_of(together, file.machine)
-                       && (waits_ || file.sequence > sync::count_of(held(), file.machine)));
-        };
-        for (const auto& [file, shared] : from.files_) {
-            if (file.machine == machine.value_or(file.machine) && !files_.contains(file) && wanted(file)
+        for (const auto& [file, there] : from.labels_.files()) {
+            if (file.machine == machine.value_or(file.machine) && !labels_.files().contains(file)
+                && file.sequence > store_->dropped_through(file.machine)
                 && now.may_count(file.machine, file.sequence)) {
-                keep(shared);
+                take_file(from, file);
                 took = true;
             }
         }
-        for (const auto& [name, snapshot] : from.snapshots_) {
+        const auto together = held_together(labels_.joinable(now));
+        for (const auto& [name, there] : from.labels_.snapshots()) {
             // Files that do not count here are no less in it: it vouches for them.
-            const bool has_more = std::ranges::any_of(snapshot->label.files, [&](const auto& writer) {
-                return writer.second.count > sync::count_of(together, writer.first);
-            });
-            if (snapshots_.contains(name) || !has_more) {
+            if (labels_.snapshots().contains(name) || !sync::of_use(counts_in(there.label), together)) {
                 continue;
             }
             try {
-                static_cast<void>(now.snapshot_label({name.first, name.second}, snapshot->index));
+                static_cast<void>(now.snapshot_label(name, from.store_->read_snapshot(name)));
             } catch (const std::runtime_error&) {
                 continue;  // its writer may not write one
             }
-            keep(snapshot);
+            take_snapshot(from, name);
             took = true;
         }
         return took;
+    }
+    /// A file ``from`` has, whatever its gate says.
+    void take_file(MemberLibrary& from, const sync::FileId& file)
+    {
+        store_->write(sync::Numbered::Changes, file.machine, file.sequence,
+                      from.store_->read(sync::Numbered::Changes, file.machine, file.sequence));
+    }
+    /// Likewise a snapshot.
+    void take_snapshot(MemberLibrary& from, const sync::SnapshotName& name)
+    {
+        const auto index = from.store_->read_snapshot(name);
+        const auto label = read_snapshot_index(library_, name, *from.list().key_of(name.machine), index);
+        for (const auto& part : label.parts) {
+            if (!store_->keep_part(part.sha256)) {
+                store_->write_part(part.sha256, from.store_->read_part(part.sha256));
+            }
+        }
+        store_->write_snapshot(name, index);
     }
 
     Did sync()
     {
         const auto now = gate();
-        const auto mine = ids();
-        const auto* self = now.members().find(mine.back());
-        const auto owed = owed_by(mine.back(), held(), now);
-        waits_ = false;
-        ++owed_so_far[owed];
-        if (owed == sync::Owed::Stop) {
+        ++owed_so_far[owed_by(id(), held(), now)];
+        return sync(heard());
+    }
+    /// Likewise, having heard ``what``.
+    Did sync(const sync::Heard& what)
+    {
+        settled_ = false;
+        outcome = run(what);
+        if (stops_ && faults_->fired() > 0) {
+            throw AppStops();
+        }
+        using End = sync::Outcome::End;
+        switch (outcome.end) {
+        case End::Synced:
+            return outcome.rebuilt ? Did::Rebuilt : Did::Synced;
+        case End::Arriving:
+            return Did::Arriving;
+        case End::Removed:
             return Did::Stopped;
+        case End::WaitsForMove:
+        case End::WaitsForFiles:
+            return Did::Waits;
+        default:
+            UNSCOPED_INFO(me_.computer << ": " << outcome.problem);
+            return Did::Failed;
         }
-        if (joined_ && held().empty()) {
-            // Before a move, which would leave behind what it wrote before.
-            auto first = found(held_together(joinable(now)), {}, now, false);
-            if (!first) {
-                return Did::Synced;
-            }
-            state->join_library(library_, std::move(first->arrived));
-            return sync();
+    }
+    /// A sync of one whose member list may not be read.
+    [[nodiscard]] sync::Outcome sync_unmet() { return run({}); }
+    /// What it heard from those it met.
+    [[nodiscard]] sync::Heard heard() const
+    {
+        sync::Heard out{.settled = settled_, .members = members_};
+        for (const auto& [machine, said] : said_) {
+            sync::raise(out.waits, said.waits);
+            sync::raise(out.let_go, said.let_go);
+            out.has.emplace(machine, said.has);
         }
-        if (edited_ && !edits(self->role)) {
-            state->discard_unsent();
-        }
-        sync::ThisComputer who{.machines = mine, .name = me_.computer, .edits = true, .joined = joined_};
-        if (owed == sync::Owed::Move) {
-            who.edits = false;
-            // One that had learned that it only views sends no more of what
-            // it wrote before.
-            state->begin(who, own(edited_ ? sync::k_all_files : now.counted(mine.back())));
-            if (std::exchange(stops_before_move, false)) {
-                throw AppStops();
-            }
-            const auto from = mine.back();
-            const sync::Identity next{sync::moved_id(from, me_.key.public_key()), me_.computer, me_.key};
-            sync::MemberLog(store_, next, library_).move(from, sync::count_of(held(), from));
-            if (std::exchange(stops_after_move, false)) {
-                throw AppStops();
-            }
-            return id() == from ? Did::Waits : sync();
-        }
-        edited_ = edits(self->role);
-        if (owed == sync::Owed::Rebuild) {
-            auto needed = held_together(joinable(now));
-            for (const auto& [machine, count] : counting(held(), now)) {
-                needed[machine] = std::max(needed[machine], count);
-            }
-            auto from = found(needed, {}, now, true);
-            if (!from) {
-                waits_ = true;
-                return Did::Waits;
-            }
-            state->start_from(std::move(from->arrived));
-            return Did::Rebuilt;
-        }
-        who.edits = edited_;
-        state->begin(who, own(now.counted(mine.back())));
-        auto more = found(held_together(joinable(now)), held(), now, false).value_or(Found());
-        state->take(std::move(more.arrived), more.counter, owed == sync::Owed::Vouch);
-        if (edited_ && owes_snapshot(gate())) {
-            write_snapshot();
-        }
-        return Did::Synced;
+        return out;
     }
 
-    /// The snapshot of its library as it is, written now unless it is there.
-    std::shared_ptr<const SharedSnapshot> write_snapshot()
+    /// Writes the snapshot of its library as it is; its name.
+    sync::SnapshotName write_snapshot()
     {
-        const sync::SnapshotName name{id(), sync::files_counted(held())};
-        if (const auto there = snapshots_.find({name.machine, name.files}); there != snapshots_.end()) {
-            return there->second;
-        }
-        auto written = std::make_shared<SharedSnapshot>();
-        written->index = state->write_snapshot(
+        sync::LibraryState state(db, {}, with.file_bytes);
+        return write_snapshot(state);
+    }
+    /// Likewise by ``state``, the library's.
+    sync::SnapshotName write_snapshot(sync::LibraryState& state)
+    {
+        state.begin({.machines = ids(), .name = me_.computer, .edits = false, .joined = true}, {});
+        const auto index = state.write_snapshot(
             {library_, me_.computer, "2026-12-25T10:00:00Z"}, me_.key,
-            [&](const sync::SnapshotPartRef& part, std::string_view bytes) {
-                written->parts.emplace(part.sha256, std::string(bytes));
-            });
-        written->label = gate().snapshot_label(name, written->index);
-        keep(written);
-        return written;
-    }
-    /// The change file ``file`` in its store.
-    [[nodiscard]] std::shared_ptr<const SharedFile> file(const sync::FileId& file) { return files_.at(file); }
-    /// Stores what its gate let in.
-    void keep(const std::shared_ptr<const SharedFile>& file)
-    {
-        const auto& label = file->read.label;
-        files_.emplace(label.file, file);
-        // One it let go of and took back is no file of its store's.
-        if (label.file.sequence > store_.dropped_through(label.file.machine)) {
-            store_.write(sync::Numbered::Changes, label.file.machine, label.file.sequence, file->text);
-            vouches_->add(label);
-        }
-    }
-    void keep(const std::shared_ptr<const SharedSnapshot>& snapshot)
-    {
-        const auto name = snapshot->label.name();
-        store_.write_snapshot(name, snapshot->index);
-        vouches_->add(snapshot->label);
-        snapshots_.emplace(std::pair(name.machine, name.files), snapshot);
+            [&](const sync::SnapshotPartRef& part, std::string_view bytes) { store_->write_part(part.sha256, bytes); });
+        const sync::SnapshotName name{id(), sync::files_counted(state.state().absorbed)};
+        store_->write_snapshot(name, index);
+        return name;
     }
 
-    /// Lets the change files go that the snapshots it may join hold together, and
-    /// it and ``others`` have folded in; then the snapshots that newer ones hold
-    /// all of, and those it may not join that hold no other file that counts.
+    /// What the change file ``file`` in its store says.
+    [[nodiscard]] sync::ReadChangeFile read(const sync::FileId& file)
+    {
+        return read_change_file(library_, file, *list().key_of(file.machine),
+                                store_->read(sync::Numbered::Changes, file.machine, file.sequence));
+    }
+
+    /// Lets go of what it needs no more, as though ``others`` had just said what they
+    /// have, and nobody else had for long.
     void let_files_go(const std::vector<MemberLibrary*>& others)
     {
         const auto now = gate();
-        const auto together = held_together(joinable(now));
-        for (const auto& [machine, count] : together) {
-            auto through = std::min(count, sync::count_of(held(), machine));
-            for (auto* other : others) {
-                through = std::min(through, sync::count_of(other->held(), machine));
-            }
-            through = end_of_one_go(machine, through);
-            if (through > store_.dropped_through(machine)) {
-                store_.drop_changes_through(machine, through);
-            }
+        std::map<std::string, sync::Progress> heard;
+        for (const auto& [machine, member] : now.members().members) {
+            heard[machine].at = "2020-01-01T00:00:00Z";
         }
-        std::erase_if(files_, [&](const auto& entry) {
-            const auto& [machine, sequence] = entry.first;
-            return sequence <= std::min(store_.dropped_through(machine), sync::count_of(together, machine));
-        });
-        auto kept = joinable(now);
-        std::ranges::sort(kept, [](const auto& a, const auto& b) { return older(a.name(), b.name()); });
-        while (!kept.empty()) {
-            // The oldest left, by those that are newer.
-            const auto oldest = kept.front();
-            kept.erase(kept.begin());
-            if (covered(kept, oldest, now)) {
-                let_go(oldest.name());
-            }
+        for (auto* other : others) {
+            heard[other->id()] = {other->held(), sync::now_utc()};
         }
-        const auto may_join = joinable(now);
-        std::vector<sync::SnapshotName> others_gone;
-        for (const auto& [name, snapshot] : snapshots_) {
-            if (!now.may_join(snapshot->label) && covered(may_join, snapshot->label, now)) {
-                others_gone.push_back(snapshot->label.name());
-            }
-        }
-        std::ranges::for_each(others_gone, [this](const auto& name) { let_go(name); });
+        sync::let_files_go(*store_, labels_, now, id(), held(), heard, sync::now_utc());
     }
 
     /// Checks that as many files count as would if the app were started again.
     void check_counts()
     {
         const auto now = gate();
-        sync::Vouches started(store_);
-        learn(started);
-        started.refresh();
+        sync::StoreLabels started(*store_, [](const sync::FileId&) {});
+        started.look(now.members());
         const auto& on = now.members();
-        for (const auto& machine : entry_machines(store_)) {
+        for (const auto& machine : entry_machines(*store_)) {
             CAPTURE(me_.computer, machine);
-            CHECK(vouches_->up_to(machine, on) == started.up_to(machine, on));
+            CHECK(labels_.vouches().up_to(machine, on) == started.vouches().up_to(machine, on));
         }
     }
 
@@ -359,16 +348,16 @@ public:
     [[nodiscard]] std::set<std::string> stored()
     {
         std::set<std::string> out;
-        for (const auto& [file, shared] : files_) {
-            out.insert("file " + file.machine + " " + std::to_string(file.sequence));
-        }
-        for (const auto& [name, snapshot] : snapshots_) {
-            out.insert("snapshot " + name.first + " " + std::to_string(name.second));
-        }
-        for (const auto& machine : entry_machines(store_)) {
-            for (const auto n : entry_numbers(store_, machine)) {
-                out.insert("entry " + machine + " " + std::to_string(n));
+        for (const auto& machine : store_->machines(sync::Numbered::Changes)) {
+            for (const auto n : store_->sequences(sync::Numbered::Changes, machine)) {
+                out.insert("file " + machine + " " + std::to_string(n));
             }
+        }
+        for (const auto& name : store_->snapshots()) {
+            out.insert("snapshot " + name.machine + " " + std::to_string(name.files));
+        }
+        for (const auto& name : store_->entries()) {
+            out.insert("entry " + name.machine + " " + std::to_string(name.sequence));
         }
         return out;
     }
@@ -390,245 +379,157 @@ public:
     }
 
     db::Database db;
-    std::optional<sync::LibraryState> state;
+    /// What its last sync came to.
+    sync::Outcome outcome;
+    /// The records its last sync said it wrote, by transaction.
+    std::vector<sync::Changed> told;
+    /// Whether that is checked to be just what each changed, which takes a while.
+    bool checks_told = false;
     /// How often it owed each at a sync.
     std::map<sync::Owed, int> owed_so_far;
-    /// About how much a file of its holds, from the next ``start`` on.
-    std::size_t file_bytes = 1U << 20U;
-    /// The app stops at the next sync that has a file to send, once it is
-    /// stored, or that moves: before its move is written, or once it is.
-    bool stops_after_stored = false;
-    bool stops_before_move = false;
-    bool stops_after_move = false;
+    /// What it syncs with from the next ``start`` on, but for its media folder: all
+    /// that is done now and then is done each time.
+    sync::SyncWith with{.media = {}, .pieces = sync::PieceHashes({})};
 
 private:
-    struct Found {
-        sync::Arrived arrived;
-        /// The greatest of what is there.
-        std::int64_t counter = 0;
+    /// What a computer says to another it meets.
+    struct Says {
+        sync::FileCounts holds;
+        sync::FileCounts waits;
+        sync::FileCounts let_go;
+        sync::FileCounts has;
     };
 
-    /// What is here of ``needed``, and what goes on from it, for a library that
-    /// holds ``held``: nothing when nothing is, or unless ``whole`` some is
-    /// missing.
-    std::optional<Found> found(const sync::FileCounts& needed, const sync::FileCounts& held, const sync::Gate& now,
-                               bool whole)
+    /// To ``other``: what it waits for, and what others said to it that they do, but
+    /// what the snapshots here hold; what it has only in one, or let go of; and all it has.
+    [[nodiscard]] Says says(MemberLibrary& other)
     {
-        std::map<std::string, std::set<std::int64_t>> numbers;
-        std::map<sync::FileId, sync::FileLabel> labels;
-        for (const auto& [file, shared] : files_) {
-            if (now.may_count(file.machine, file.sequence)) {
-                numbers[file.machine].insert(file.sequence);
-                labels.emplace(file, shared->read.label);
+        const auto now = gate();
+        Says out{.holds = held(), .waits = outcome.waits};
+        for (const auto& [machine, said] : said_) {
+            if (machine != other.id()) {
+                sync::raise(out.waits, said.waits);
             }
         }
-        for (;;) {
-            const auto from = sources_of(needed, held, joinable(now), numbers);
-            if (whole && !from.missing.empty()) {
-                return std::nullopt;
-            }
-            auto then = held;
-            for (const auto& name : from.snapshots) {
-                for (const auto& [machine, writer] : snapshots_.at({name.machine, name.files})->label.files) {
-                    then[machine] = std::max(then[machine], writer.count);
-                }
-            }
-            const auto ready = ready_of(then, labels);
-            const auto refused = first_refused(ready);
-            if (refused.empty()) {
-                return read_all(from.snapshots, ready);
-            }
-            for (const auto& file : refused) {
-                numbers[file.machine].erase(file.sequence);
-                labels.erase(file);
-            }
-        }
-    }
-
-    /// Of ``ready``, what the first computer sent in one go that sent it wrong.
-    std::vector<sync::FileId> first_refused(const std::vector<sync::FileId>& ready)
-    {
-        for (auto begin = ready.begin(); begin != ready.end();) {
-            const auto last = files_.at(*begin)->read.label.last;
-            const auto end = std::next(begin, last - begin->sequence + 1);
-            std::vector<sync::FileChanges> together;
-            std::transform(begin, end, std::back_inserter(together),
-                           [this](const auto& file) { return files_.at(file)->read.changes.value(); });
-            try {
-                check_capture(together);
-            } catch (const sync::RefusedFile&) {
-                return {begin, end};
-            }
-            begin = end;
-        }
-        return {};
-    }
-
-    std::optional<Found> read_all(const std::vector<sync::SnapshotName>& snapshots,
-                                  const std::vector<sync::FileId>& files)
-    {
-        if (snapshots.empty() && files.empty()) {
-            return std::nullopt;
-        }
-        Found out;
-        for (const auto& name : snapshots) {
-            const auto& snapshot = *snapshots_.at({name.machine, name.files});
-            out.arrived.snapshots.push_back(read_snapshot_state(
-                snapshot.label, [&](const sync::SnapshotPartRef& part) { return snapshot.parts.at(part.sha256); }));
-            out.counter = std::max(out.counter, snapshot.label.counter);
-            for (const auto& [machine, writer] : snapshot.label.files) {
-                out.arrived.stamps.emplace(sync::FileId{machine, writer.count}, writer.stamp);
-            }
-        }
-        for (const auto& file : files) {
-            const auto& read = files_.at(file)->read;
-            out.arrived.files.push_back(read.changes.value());
-            out.arrived.stamps.emplace(file, read.stamp);
-            out.counter = std::max(out.counter, read.label.counter);
-        }
-        return out;
-    }
-
-    /// The snapshots here it may join.
-    std::vector<sync::SnapshotLabel> joinable(const sync::Gate& now)
-    {
-        std::vector<sync::SnapshotLabel> out;
-        for (const auto& [name, snapshot] : snapshots_) {
-            if (now.may_join(snapshot->label)) {
-                out.push_back(snapshot->label);
-            }
-        }
-        return out;
-    }
-
-    /// How many files of each computer ``snapshots`` hold together.
-    static sync::FileCounts held_together(const std::vector<sync::SnapshotLabel>& snapshots)
-    {
-        sync::FileCounts out;
-        for (const auto& snapshot : snapshots) {
-            for (const auto& [machine, writer] : snapshot.files) {
-                out[machine] = std::max(out[machine], writer.count);
-            }
-        }
-        return out;
-    }
-
-    /// Whether ``by`` hold together every file of ``snapshot`` that counts.
-    static bool covered(const std::vector<sync::SnapshotLabel>& by, const sync::SnapshotLabel& snapshot,
-                        const sync::Gate& now)
-    {
-        const auto together = held_together(by);
-        return std::ranges::all_of(snapshot.files, [&](const auto& writer) {
-            const auto count = now.may_count(writer.first, writer.second.count) ? writer.second.count
-                                                                                : now.counted(writer.first);
-            return sync::count_of(together, writer.first) >= count;
+        std::erase_if(out.waits, [together = held_together(labels_.joinable(now))](const auto& wait) {
+            return sync::count_of(together, wait.first) >= wait.second;
         });
-    }
-
-    /// The last of ``machine``'s files up to ``through`` that ends what was sent
-    /// in one go, as far as its files here tell.
-    std::int64_t end_of_one_go(const std::string& machine, std::int64_t through)
-    {
-        for (; through > 0; --through) {
-            const auto file = files_.find({machine, through});
-            if (file == files_.end() || file->second->read.label.last == through) {
-                break;
-            }
+        for (const auto& machine : store_->machines(sync::Numbered::Changes)) {
+            out.let_go[machine] = store_->dropped_through(machine);
         }
-        return through;
-    }
-
-    /// Whether it is to write a snapshot, as an editor whose library holds a file
-    /// that is here neither by itself nor in one that may be joined.
-    bool owes_snapshot(const sync::Gate& now)
-    {
-        const auto together = held_together(joinable(now));
-        const auto is_here = [&](const auto& file) {
-            for (auto n = sync::count_of(together, file.first) + 1; n <= file.second; ++n) {
-                if (!files_.contains({file.first, n})) {
-                    return false;
+        for (const auto& [name, snapshot] : labels_.snapshots()) {
+            for (const auto& [machine, count] : counts_in(snapshot.label)) {
+                if (!labels_.files().contains({machine, count})) {
+                    sync::raise(out.let_go, {{machine, count}});
                 }
             }
-            return true;
-        };
-        return !std::ranges::all_of(held(), is_here);
+        }
+        out.has = out.let_go;
+        sync::raise(out.has, held());
+        for (const auto& [file, there] : labels_.files()) {
+            sync::raise(out.has, {{file.machine, file.sequence}});
+        }
+        return out;
+    }
+    void hear(const std::string& machine, Says said)
+    {
+        settled_ = true;
+        members_[machine] = {said.holds, sync::now_utc()};
+        said_.insert_or_assign(machine, std::move(said));
     }
 
-    /// Its own files that are stored, count up to ``counted``, and are not in
-    /// its library.
-    sync::OwnFiles own(std::int64_t counted)
+    /// Every record, as its rows are; less the library's uid, which no one shows.
+    [[nodiscard]] std::map<sync::RecordId, nlohmann::json> records()
     {
-        sync::OwnFiles out;
-        const auto machine = id();
-        for (auto next = sync::count_of(held(), machine) + 1; next <= counted; ++next) {
-            const auto file = files_.find({machine, next});
-            if (file == files_.end()) {
-                break;
-            }
-            out.files.push_back(file->second->read.changes.value());
-            out.stamp = file->second->read.stamp;
-        }
-        for (const auto& [file, shared] : files_) {
-            if (file.machine == machine) {
-                out.sent = std::max(out.sent, file.sequence);
-            }
-        }
-        for (const auto& [name, snapshot] : snapshots_) {
-            if (const auto in_it = snapshot->label.files.find(machine); in_it != snapshot->label.files.end()) {
-                out.sent = std::max(out.sent, in_it->second.count);
+        std::map<sync::RecordId, nlohmann::json> out;
+        for (const auto table : db::record_tables_in_order()) {
+            for (const auto& key : db::record_keys(db, table)) {
+                if (!db::is_the_librarys_uid(table, key)) {
+                    out.emplace(sync::RecordId{std::string(table), key}, db::read_record(db, table, key).value());
+                }
             }
         }
         return out;
     }
-
-    void let_go(const sync::SnapshotName& name)
+    sync::Outcome run(const sync::Heard& what)
     {
-        REQUIRE(store_.remove_snapshot(name));
-        snapshots_.erase({name.machine, name.files});
+        told.clear();
+        if (checks_told) {
+            records_ = records();
+        }
+        auto out = pass_->run(what);
+        if (checks_told) {
+            CHECK(records_ == records());
+        }
+        return out;
+    }
+    void hear_of(const sync::Changed& changed)
+    {
+        told.push_back(changed);
+        // It is committed: this throws in a transaction.
+        db.exec("BEGIN");
+        db.exec("ROLLBACK");
+        if (!checks_told) {
+            return;
+        }
+        std::set<sync::RecordId> said;
+        for (const auto& table : changed.tables()) {
+            for (const auto& key : changed.keys(table)) {
+                said.insert({table, key});
+            }
+        }
+        const auto before = std::exchange(records_, records());
+        std::set<sync::RecordId> differ;
+        const auto compare = [&](const auto& here, const auto& there) {
+            for (const auto& [id, row] : here) {
+                if (const auto it = there.find(id); it == there.end() || it->second != row) {
+                    differ.insert(id);
+                }
+            }
+        };
+        compare(before, records_);
+        compare(records_, before);
+        std::set<sync::RecordId> untold;
+        std::ranges::set_difference(differ, said, std::inserter(untold, untold.end()));
+        CHECK(untold == std::set<sync::RecordId>{});
+        std::set<sync::RecordId> as_before;
+        std::ranges::set_difference(said, differ, std::inserter(as_before, as_before.end()));
+        // A style profile that names a song which is not here is written as it was.
+        std::erase_if(as_before, [](const sync::RecordId& id) { return id.table == "style_profiles"; });
+        CHECK(as_before == std::set<sync::RecordId>{});
     }
 
-    /// Tells ``vouches`` of all that is in the store.
-    void learn(sync::Vouches& vouches)
+    void start_over(std::shared_ptr<sync::SyncStore> store)
     {
-        for (const auto& [file, shared] : files_) {
-            vouches.add(shared->read.label);
-        }
-        for (const auto& [name, snapshot] : snapshots_) {
-            vouches.add(snapshot->label);
-        }
-    }
-
-    sync::WrittenFile write_file(const sync::FileChanges& changes)
-    {
-        auto text = write_change_file({library_, me_.computer, "2026-12-25T10:00:00Z"}, changes, me_.key);
-        auto stamp = read_signed(sync::change_file_name(library_, changes.file), text).stamp;
-        return {changes.file, std::move(text), std::move(stamp)};
-    }
-    void store(const std::vector<sync::WrittenFile>& sent)
-    {
-        for (const auto& file : sent) {
-            auto read = read_change_file(library_, file.file, me_.key.public_key(), file.text);
-            keep(std::make_shared<const SharedFile>(file.text, std::move(read)));
-        }
-        if (std::exchange(stops_after_stored, false)) {
-            throw AppStops();
-        }
+        pass_.reset();
+        pass_store_ = std::move(store);
+        with.media = media();
+        with.changed = [this](const sync::Changed& changed) { hear_of(changed); };
+        said_.clear();
+        members_.clear();
+        settled_ = false;
+        pass_ = std::make_unique<sync::SyncPass>(db, *pass_store_, library_, me_, with);
     }
 
     TempDir dir_;
     std::string library_;
     /// As it joined the library, or founded it.
     sync::Identity me_;
-    sync::FolderStore store_;
-    /// What is in it, as read, and what it let go of and took back.
-    std::map<sync::FileId, std::shared_ptr<const SharedFile>> files_;
-    std::map<std::pair<std::string, std::int64_t>, std::shared_ptr<const SharedSnapshot>> snapshots_;
-    std::optional<sync::Vouches> vouches_;
-    bool joined_ = true;
-    /// Whether it was an editor at its last sync.
-    bool edited_ = false;
-    /// Whether its library was to be built anew then, and files were nowhere.
-    bool waits_ = false;
+    std::shared_ptr<sync::FolderStore> store_ = std::make_shared<sync::FolderStore>(dir_.path / "sync");
+    /// What is in it, as its connections know it.
+    sync::StoreLabels labels_{*store_, [](const sync::FileId&) {}};
+    /// The store its syncs go by, and what fails there.
+    std::shared_ptr<sync::SyncStore> pass_store_;
+    std::shared_ptr<FaultPlan> faults_;
+    /// Whether the app stops at the first of them.
+    bool stops_ = false;
+    std::unique_ptr<sync::SyncPass> pass_;
+    /// What each computer it met said last, and whether it met one since its last sync.
+    std::map<std::string, Says> said_;
+    std::map<std::string, sync::Progress> members_;
+    bool settled_ = false;
+    /// As it was told last, where that is checked.
+    std::map<sync::RecordId, nlohmann::json> records_;
 };
 
 }  // namespace seventhslide::test

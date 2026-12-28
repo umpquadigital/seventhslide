@@ -123,12 +123,6 @@ void Vouches::read_new(Found& found)
 
 void Vouches::take(Found& found)
 {
-    const auto raise = [](Seen& had, const Seen& more) {
-        for (const auto& [other, count] : more) {
-            auto& up = had[other];
-            up = std::max(up, count);
-        }
-    };
     std::lock_guard lock(mu_);
     for (auto& [machine, writer] : found) {
         auto& had = writers_[machine];
@@ -188,6 +182,12 @@ void Vouches::forget_gone()
                       [&](const auto& snapshot) { return !here.contains({writer.first, snapshot.first}); });
     }
     std::erase_if(read_snapshots_, [&](const auto& name) { return !here.contains(name); });
+}
+
+void Vouches::forget()
+{
+    std::lock_guard refreshing(refreshing_);
+    forget_gone();
 }
 
 void Vouches::refresh()

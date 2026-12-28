@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <tuple>
+#include <utility>
 
 namespace seventhslide::sync {
 
@@ -100,6 +101,14 @@ std::int64_t count_of(const FileCounts& counts, const std::string& machine)
     return it == counts.end() ? 0 : it->second;
 }
 
+void raise(FileCounts& counts, const FileCounts& more)
+{
+    for (const auto& [machine, count] : more) {
+        auto& most = counts[machine];
+        most = std::max(most, count);
+    }
+}
+
 bool saw(const FileCounts& counts, const FileId& file)
 {
     return file.sequence <= count_of(counts, file.machine);
@@ -161,6 +170,13 @@ void join(ReplicatedState& into, const ReplicatedState& other)
     for (const auto& [path, digest] : other.media) {
         join_media(into.media.try_emplace(path, digest).first->second, digest);
     }
+}
+
+void join(ReplicatedState& into, ReplicatedState&& other)
+{
+    auto contents = std::exchange(other.contents, {});
+    join(into, std::as_const(other));
+    into.contents.merge(contents);  // what is here stands
 }
 
 }  // namespace seventhslide::sync

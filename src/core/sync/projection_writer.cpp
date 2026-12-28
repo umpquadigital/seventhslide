@@ -43,7 +43,7 @@ public:
     {
     }
 
-    std::set<RecordId> run()
+    RowsWritten run()
     {
         gather();
         add_new();
@@ -52,7 +52,7 @@ public:
         remove_hidden();
         save_owners_placed();
         clear_marks();
-        return std::move(written_);
+        return {std::move(written_), std::move(media_let_go_)};
     }
 
 private:
@@ -60,6 +60,7 @@ private:
     [[nodiscard]] bool left(const RecordId& id) const { return change_.left.contains(id); }
     [[nodiscard]] bool has_row(const RecordId& id) { return rows_.holds(id.table, id.key); }
     [[nodiscard]] json row_of(const RecordId& id);
+    void let_go_of_media(const RecordId& id, const json& before, const json& after);
 
     void gather();
     void look_at(std::set<RecordId> records);
@@ -91,6 +92,10 @@ private:
     /// Every record that may have to be written.
     std::set<RecordId> records_;
     std::set<RecordId> written_;
+    /// Whether rows were added. One may have the number of a row that is gone, and
+    /// then what named that one reads otherwise than before.
+    bool adds_ = false;
+    std::set<std::string> media_let_go_;
     /// Records with no row that get none: each left so, and what is in it.
     std::set<RecordId> gone_;
     /// Records shown in one of those, whose rows stay where they were.
@@ -149,6 +154,18 @@ json Writer::row_of(const RecordId& id)
         throw std::logic_error("A record has no row: " + id.table + " " + id.key);
     }
     return std::move(*row);
+}
+
+/// Notes the media files that ``id``'s row owned as ``before`` and not as
+/// ``after``.
+void Writer::let_go_of_media(const RecordId& id, const json& before, const json& after)
+{
+    const auto now = db::files_owned(id.table, id.key, after);
+    for (auto& path : db::files_owned(id.table, id.key, before)) {
+        if (std::ranges::find(now, path) == now.end()) {
+            media_let_go_.insert(std::move(path));
+        }
+    }
 }
 
 /// The records ``id`` is shown in.
@@ -274,6 +291,7 @@ void Writer::add_new()
             added.insert(id);
         }
     }
+    adds_ = !added.empty();
     look_at(storage_.named_by(added));
     written_ = std::move(added);
     // The rest of what they name is here now.
@@ -397,7 +415,13 @@ void Writer::cut_circle_above(const RecordId& id)
 /// for those left.
 void Writer::write_over(const RecordId& id, const json& document)
 {
-    const auto here = row_of(id);
+    const json* read = nullptr;
+    if (change_.rows != nullptr && !adds_ && !written_.contains(id)) {
+        const auto it = change_.rows->find(id);
+        read = it != change_.rows->end() && it->second ? &*it->second : nullptr;
+    }
+    std::optional<json> now;
+    const json& here = read != nullptr ? *read : now.emplace(row_of(id));
     const bool kept = kept_.contains(id);
     json changes = json::object();
     for (const auto& [field, value] : document.items()) {
@@ -408,7 +432,7 @@ void Writer::write_over(const RecordId& id, const json& document)
     const auto folded = change_.folded.values.find(id);
     for (const auto& p : db::parts_of(id.table)) {
         const std::string field(p.table);
-        if (folded == change_.folded.values.end() || !folded->second.fields.contains(field)
+        if (!change_.others || folded == change_.folded.values.end() || !folded->second.fields.contains(field)
             || leaves(id, field, kept)) {
             continue;
         }
@@ -417,6 +441,11 @@ void Writer::write_over(const RecordId& id, const json& document)
         }
     }
     if (!changes.empty()) {
+        if (db::owns_files(id.table)) {
+            auto after = here;
+            after.update(changes);
+            let_go_of_media(id, here, after);
+        }
         write(id, changes);
     }
 }
@@ -442,6 +471,11 @@ void Writer::remove_hidden()
         }
         // One may take another, a folder what is in it.
         for (auto& id : hidden) {
+            if (db::owns_files(id.table) && has_row(id)) {
+                for (auto& path : db::files_owned(id.table, id.key, row_of(id))) {
+                    media_let_go_.insert(std::move(path));
+                }
+            }
             rows_.remove(id.table, id.key);
             written_.insert(std::move(id));
         }
@@ -502,8 +536,8 @@ void Writer::clear_marks()
 
 }  // namespace
 
-std::set<RecordId> write_projection(db::Database& db, StateStorage& storage, ReplicatedState& state,
-                                    const ProjectionChange& change)
+RowsWritten write_projection(db::Database& db, StateStorage& storage, ReplicatedState& state,
+                             const ProjectionChange& change)
 {
     db::Transaction transaction(db);
     auto written = Writer(db, storage, state, change).run();

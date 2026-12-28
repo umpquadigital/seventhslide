@@ -26,7 +26,7 @@ bool any_name(const RecordId& /*named*/)
 
 class Capture {
 public:
-    Capture(const ReplicatedState& state, const StateView& view, const RowsRead& rows, const FileId& file,
+    Capture(const ReplicatedState& state, const StateView& view, RowsRead& rows, const FileId& file,
             std::int64_t counter, const LoadContexts& load_contexts)
         : state_(state)
         , before_(view)
@@ -44,7 +44,7 @@ public:
     std::optional<FileChanges> run()
     {
         find_deleted();
-        for (const auto& [id, row] : rows_.records) {
+        for (auto& [id, row] : rows_.records) {
             if (row) {
                 compare(id, *row);
             }
@@ -70,8 +70,8 @@ private:
     void find_deleted();
     [[nodiscard]] Ties ties_of(const RecordId& id) const;
 
-    void compare(const RecordId& id, const json& row);
-    void create(const RecordId& id, const json& row);
+    void compare(const RecordId& id, json& row);
+    void create(const RecordId& id, json& row);
     void write(const RecordId& id, const std::string& field, const json& now, const json& was);
     void write_words(const RecordId& id, const std::string& field, const std::vector<std::string>& now,
                      const std::vector<std::string>& was);
@@ -95,7 +95,7 @@ private:
     const ReplicatedState& state_;
     /// What the rows were written as.
     const StateView& before_;
-    const RowsRead& rows_;
+    RowsRead& rows_;
     const LoadContexts& load_contexts_;
     /// That, less what was deleted.
     StateView view_;
@@ -230,7 +230,7 @@ Ties Capture::ties_of(const RecordId& id) const
     return out;
 }
 
-void Capture::compare(const RecordId& id, const json& row)
+void Capture::compare(const RecordId& id, json& row)
 {
     if (!view_.shows(id) && !rows_.placed.contains(id) && !rows_.hidden_by_own.contains(id)) {
         create(id, row);
@@ -254,11 +254,15 @@ void Capture::compare(const RecordId& id, const json& row)
     }
 }
 
-void Capture::create(const RecordId& id, const json& row)
+void Capture::create(const RecordId& id, json& row)
 {
     changes_.records[id].created = true;
-    for (const auto& [field, now] : row.items()) {
-        if (db::is_word_list(id.table, field)) {
+    for (auto it = row.begin(); it != row.end(); ++it) {
+        const auto& field = it.key();
+        auto& now = it.value();
+        if (db::is_part_of(field, id.table)) {
+            changes_.records[id].fields[field].value = std::move(now);
+        } else if (db::is_word_list(id.table, field)) {
             create_words(id, field, words_in(now));
         } else {
             write(id, field, now, nullptr);
@@ -546,7 +550,7 @@ static_assert(static_cast<std::int64_t>(db::k_largest_record + db::k_record_allo
 
 }  // namespace
 
-std::optional<FileChanges> capture(const ReplicatedState& state, const StateView& view, const RowsRead& rows,
+std::optional<FileChanges> capture(const ReplicatedState& state, const StateView& view, RowsRead& rows,
                                    const FileId& file, std::int64_t counter, const LoadContexts& load_contexts)
 {
     return Capture(state, view, rows, file, counter, load_contexts).run();

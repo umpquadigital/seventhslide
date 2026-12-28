@@ -420,6 +420,7 @@ seventhslide_add_tests(sync
         test_hostile_files.cpp
         test_joining.cpp
         test_lan.cpp
+        test_letting_go.cpp
         test_library_media.cpp
         test_library_state.cpp
         test_library_store.cpp
@@ -448,7 +449,9 @@ seventhslide_add_tests(sync
         test_member_histories.cpp
         test_sync_members.cpp
         test_sync_order.cpp
+        test_sync_pass.cpp
         test_sync_start.cpp
+        test_sync_stops.cpp
         test_sync_outbox.cpp
         test_sync_records.cpp
         test_sync_tables.cpp

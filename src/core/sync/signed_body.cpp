@@ -42,11 +42,11 @@ SignedFile read_signed_by(const crypto::PublicKey& key, const FileName& file, st
     return read;
 }
 
-std::string sign_body(const FileName& file, const json& body, const crypto::SigningKey& key)
+std::string sign_body(const FileName& file, const std::function<std::string()>& write, const crypto::SigningKey& key)
 {
     std::string text;
     try {
-        text = sign_file(file, body.dump(), key);
+        text = sign_file(file, write(), key);
     } catch (const json::exception& ex) {
         refuse_file(file, ex.what());  // a text that is not UTF-8
     }
@@ -65,7 +65,7 @@ json parse_body(std::string_view body)
     if (!out) {
         refuse("It is not JSON");
     }
-    if (seventhslide::json::repeats_a_member(body)) {
+    if (seventhslide::json::repeats_a_member(body, *out)) {
         refuse("It says one thing twice");
     }
     return std::move(*out);

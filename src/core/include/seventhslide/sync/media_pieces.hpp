@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -40,8 +41,10 @@ inline constexpr std::size_t k_piece_hash_bytes = 32;
 [[nodiscard]] std::string media_root(std::string_view hashes);
 
 /// The pieces' hashes of the file at ``path``, read through; nullopt when it
-/// cannot be read.
-[[nodiscard]] std::optional<std::string> hash_media_file(const std::filesystem::path& path);
+/// cannot be read. A large video takes minutes: ``before_piece`` is called before
+/// each piece is read, and ends the reading by what it throws.
+[[nodiscard]] std::optional<std::string> hash_media_file(const std::filesystem::path& path,
+                                                         const std::function<void()>& before_piece = {});
 
 /// The hashes a computer keeps of its media files, by path under the media
 /// folder ("images/<name>"): ``<folder>/<path>``, the file's size in 8 bytes,
@@ -63,9 +66,9 @@ public:
     /// Keep none for ``path`` any more: the file is gone.
     void forget(std::string_view path) const;
     /// Those kept, unless ``file`` changed since; otherwise read through it
-    /// (and kept). Nullopt when it cannot be read.
-    [[nodiscard]] std::optional<std::string> of(std::string_view path,
-                                                const std::filesystem::path& file) const;
+    /// (``hash_media_file``) and kept. Nullopt when it cannot be read.
+    [[nodiscard]] std::optional<std::string> of(std::string_view path, const std::filesystem::path& file,
+                                                const std::function<void()>& before_piece = {}) const;
 
 private:
     std::filesystem::path folder_;

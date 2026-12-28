@@ -1711,7 +1711,7 @@ TEST_CASE("The gate takes a change file from the member that wrote it", "[sync][
         file.last = id.sequence;
         file.counter = 1;
         file.records[{"songs", std::string(32, 'a')}].fields["title"].value = "Joy";
-        return seventhslide::sync::write_change_file({library, by.computer, "2026-12-25T10:00:00Z"}, file, by.key);
+        return seventhslide::sync::write_change_file({library, by.computer, "2026-12-25T10:00:00Z"}, file, by.key).text;
     };
     const auto text = written(first, laptop);
     CHECK(gate.changes(first, text).changes->records.size() == 1);
@@ -6036,7 +6036,7 @@ TEST_CASE("The files of a computer never let on the list are read by its key, an
         file.counter = 1;
         file.records[{"songs", std::string(32, 'a')}].fields["title"].value = "Joy";
         const auto text = seventhslide::sync::write_change_file({k_library, "Laptop", "2026-12-25T10:00:00Z"}, file,
-                                                                laptop.key);
+                                                                laptop.key).text;
         const Gate gate(m, &vouches);
         CHECK_FALSE(gate.may_count(id.machine, 1));
         if (role == Role::Editor) {

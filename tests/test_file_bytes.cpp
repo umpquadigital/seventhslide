@@ -84,7 +84,7 @@ FileChanges sample()
 /// The body ``sample`` is written as.
 json sample_body()
 {
-    const auto text = write_change_file(k_origin, sample(), key());
+    const auto text = write_change_file(k_origin, sample(), key()).text;
     return json::parse(text.substr(text.find('\n') + 1));
 }
 
@@ -138,7 +138,7 @@ TEST_CASE("A change file's bytes do not change", "[sync][file]")
                       R"("schema":)" + std::to_string(db::k_schema_version)
                       + R"(,"seen":{"laptop":17},"sequence":41,"time":"2026-12-25T10:00:00Z"})";
     const auto text = sync::sign_file({"change file", k_library + "/office/41"}, body, key());
-    CHECK(write_change_file(k_origin, sample(), key()) == text);
+    CHECK(write_change_file(k_origin, sample(), key()).text == text);
 
     const auto read = read_change_file(k_library, k_file, key().public_key(), text);
     CHECK(read.label.format == 4);
@@ -164,8 +164,13 @@ TEST_CASE("What is sent at random is read as it was", "[sync][file]")
         std::vector<FileChanges> there;
         const auto sent = samples.capture({"office", static_cast<std::int64_t>(1 + samples.below(50))});
         for (const auto& file : sent) {
-            const auto text = write_change_file(k_origin, file, key());
-            const auto read = read_change_file(k_library, file.file, key().public_key(), text);
+            const auto written = write_change_file(k_origin, file, key());
+            const auto read = read_change_file(k_library, file.file, key().public_key(), written.text);
+            CHECK(written.stamp == read.stamp);
+            // As JSON is written, whoever writes it.
+            const auto body = written.text.substr(written.text.find('\n') + 1);
+            CHECK(json::parse(body).dump() == body);
+            CHECK(changes_of(file, written.parts) == changes_of(file));
             there.push_back(read.changes.value());
         }
         CHECK(there == sent);
@@ -182,7 +187,7 @@ TEST_CASE("A file that says nothing is one", "[sync][file]")
     empty.last = 41;
     empty.counter = 1;
     const FileOrigin unnamed{k_library, "", k_origin.time};
-    const auto read = read_change_file(k_library, k_file, key().public_key(), write_change_file(unnamed, empty, key()));
+    const auto read = read_change_file(k_library, k_file, key().public_key(), write_change_file(unnamed, empty, key()).text);
     CHECK(read.changes == empty);
     CHECK(read.label.origin.computer.empty());
 }
@@ -387,7 +392,7 @@ TEST_CASE("No file changes whose library it is", "[sync][file]")
     auto& own = first.records[{"library_meta", uid}];
     own.created = true;
     own.fields["value"].value = k_library;
-    const auto text = write_change_file(k_origin, first, key());
+    const auto text = write_change_file(k_origin, first, key()).text;
     CHECK(read_change_file(k_library, k_file, key().public_key(), text).changes == first);
 }
 
@@ -456,7 +461,7 @@ TEST_CASE("A file changed on the way is damaged, and one its writer changed is r
         CAPTURE(seed);
         seventhslide::test::ChangeSamples samples(static_cast<std::uint64_t>(seed));
         const auto file = samples.one_of(samples.capture({"office", static_cast<std::int64_t>(1 + samples.below(50))}));
-        const auto text = write_change_file(k_origin, file, key());
+        const auto text = write_change_file(k_origin, file, key()).text;
         const auto name = sync::change_file_name(k_library, file.file);
         for (int times = 0; times < 20; ++times) {
             auto spoiled = text;
@@ -485,7 +490,7 @@ TEST_CASE("A file changed on the way is damaged, and one its writer changed is r
                 const auto signed_again = sync::sign_file(name, body, key());
                 const auto read = read_change_file(k_library, file.file, key().public_key(), signed_again);
                 if (read.changes) {
-                    const auto again = write_change_file(read.label.origin, *read.changes, key());
+                    const auto again = write_change_file(read.label.origin, *read.changes, key()).text;
                     CHECK(read_change_file(k_library, file.file, key().public_key(), again).changes == read.changes);
                     ++taken;
                 }
@@ -563,8 +568,8 @@ TEST_CASE("Work is cut into files by the bytes it takes in them", "[sync][file]"
                 label.records.clear();
                 label.media.clear();
                 label.deleted.reset();
-                const auto size = write_change_file(k_origin, file, key()).size()
-                                  - write_change_file(k_origin, label, key()).size();
+                const auto size = write_change_file(k_origin, file, key()).text.size()
+                                  - write_change_file(k_origin, label, key()).text.size();
                 // "records", "media" and "deleted" are named besides.
                 CHECK(size <= before + 100);
 

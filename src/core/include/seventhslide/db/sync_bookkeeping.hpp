@@ -205,10 +205,11 @@ public:
     /// them before.
     void start_afresh();
 
-private:
+    /// What a sync keeps under ``key`` until it stops syncing the library.
     [[nodiscard]] std::optional<std::string> state(std::string_view key);
     void set_state(std::string_view key, const std::string& value);
 
+private:
     Database& db_;
 };
 

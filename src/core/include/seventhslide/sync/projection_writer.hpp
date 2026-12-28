@@ -32,7 +32,10 @@
 #include "seventhslide/sync/state_rules.hpp"
 #include "seventhslide/sync/state_storage.hpp"
 
+#include <nlohmann/json.hpp>
+
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 
@@ -57,11 +60,24 @@ struct ProjectionChange {
     /// discarded.
     std::set<RecordId> also;
     LeftRecords left;
+    /// Whether others' changes are in ``folded``. This computer's own were read
+    /// from the rows, whose parts (``db::SyncPart``), large, are as they say.
+    bool others = true;
+    /// Rows as they are now, less their parts, if they were read already
+    /// (``RowsRead::records``): none is read again to compare.
+    const std::map<RecordId, std::optional<nlohmann::json>>* rows = nullptr;
+};
+
+struct RowsWritten {
+    /// The records whose rows were added, changed or taken away.
+    std::set<RecordId> records;
+    /// The media files that rows changed or taken away owned, and do not now.
+    /// Another may own one still.
+    std::set<std::string> media_let_go;
 };
 
 /// Writes the rows ``state`` shows, in one transaction or as part of the one
-/// running, and says which records' rows that added, changed or took away. The
-/// values it needs are read into ``state``.
+/// running. The values it needs are read into ``state``.
 ///
 /// A row that is not shown stays while one that is left, or stays where it is,
 /// is under it, and reads as the state has it, less an owner that has no row.
@@ -70,7 +86,7 @@ struct ProjectionChange {
 /// The marks (``db/sync_outbox.hpp``) of the records looked at are cleared, but
 /// for those of such records. Throws ``std::logic_error`` for a reference to a
 /// record that has no row where the state shows one.
-std::set<RecordId> write_projection(db::Database& db, StateStorage& storage, ReplicatedState& state,
-                                    const ProjectionChange& change);
+RowsWritten write_projection(db::Database& db, StateStorage& storage, ReplicatedState& state,
+                             const ProjectionChange& change);
 
 }  // namespace seventhslide::sync

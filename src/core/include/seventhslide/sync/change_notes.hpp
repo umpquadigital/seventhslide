@@ -49,9 +49,13 @@ struct NotedRecord {
 /// What was done with ``table``'s record ``key``: ``before`` is its document as
 /// the others had it, null for one added, ``after`` as they have it now, null
 /// for one removed, and ``fields`` what was written of one changed. Of one
-/// changed ``before`` is only told from null, but for a style profile's.
+/// changed ``before`` is only told from null, unless ``goes_by_before``.
 [[nodiscard]] NotedRecord noted_record(std::string_view table, std::string_view key, const nlohmann::json& before,
                                        const nlohmann::json& after, std::vector<std::string> fields);
+
+/// Whether the note of one changed in ``table`` goes by what its document was: it
+/// does for a style profile, which says by it which songs are changed.
+[[nodiscard]] bool goes_by_before(std::string_view table);
 
 struct ChangeNotes {
     std::vector<LogItem> items;

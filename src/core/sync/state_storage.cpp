@@ -106,11 +106,13 @@ RecordState record_state_of(const json& j)
     return out;
 }
 
-json values_to_json(const RecordValues& values)
+/// ``values`` as JSON text, written with no copy made of what they hold.
+std::string text_of(const RecordValues& values)
 {
-    json fields = json::object();
+    std::string out = R"({"fields":{)";
     for (const auto& [field, write] : values.fields) {
-        fields[field] = write_to_json(write);
+        out.append(out.ends_with('{') ? "" : ",").append(json(field).dump()).append(":[");
+        out.append(write.value.dump()).append(",").append(by_to_json(write.by).dump()).append("]");
     }
     json lists = json::object();
     for (const auto& [field, list] : values.words) {
@@ -118,12 +120,12 @@ json values_to_json(const RecordValues& values)
         for (const auto& [word, marks] : list.words) {
             words[word] = {{"added", marks.added}, {"removed", marks.removed}};
         }
-        lists[field] = {{"words", words}};
+        lists[field] = {{"words", std::move(words)}};
         if (list.order) {
             lists[field]["order"] = {{"words", list.order->words}, {"by", by_to_json(list.order->by)}};
         }
     }
-    return {{"fields", fields}, {"words", lists}};
+    return out.append(R"(},"words":)").append(lists.dump()).append("}");
 }
 
 RecordValues values_of(const json& j)
@@ -577,7 +579,7 @@ void StateStorage::save_values(const ReplicatedState& state, const std::set<Reco
         const auto table = sql_text(id.table);
         const auto key = sql_text(id.key);
         const auto& values = state.values.at(id);
-        exec(held, {table, key, sql_json(values_to_json(values))}, "keep a record's values");
+        exec(held, {table, key, sql_text(text_of(values))}, "keep a record's values");
         exec(unname, {table, key}, "clear what a record names");
         for (const auto& named : named_in(id, values)) {
             exec(name, {table, key, sql_text(named.table), sql_text(named.key)}, "keep what a record names");

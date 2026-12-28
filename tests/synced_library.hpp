@@ -23,6 +23,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <functional>
 #include <initializer_list>
@@ -100,9 +101,10 @@ public:
     void start()
     {
         state.emplace(db,
-                      sync::SendWith{[this](const std::string& path) { return read_media(path); },
+                      sync::SendWith{[this](const std::set<std::string>& paths) { return read_media(paths); },
                                      [this](const sync::FileChanges& file) { return write_file(file); },
-                                     [this](const std::vector<sync::WrittenFile>& files) { store(files); }},
+                                     [this](const std::vector<sync::WrittenFile>& files) { store(files); },
+                                     [this](auto took) { before_the_last_try(took); }},
                       file_bytes_);
     }
 
@@ -251,16 +253,22 @@ public:
     /// Called as a file is written, and as a media file is read.
     std::function<void()> when_a_file_is_written = [] {};
     std::function<void()> when_media_is_read = [] {};
+    std::function<void(std::chrono::steady_clock::duration)> before_the_last_try = [](auto) {};
     sync::ThisComputer who{.machines = {"zoe"}, .name = "Zoe's laptop"};
     std::optional<sync::LibraryState> state;
 
 private:
-    std::optional<db::MediaDigest> read_media(const std::string& path)
+    std::map<std::string, db::MediaDigest> read_media(const std::set<std::string>& paths)
     {
-        when_media_is_read();
-        media_read.push_back(path);
-        const auto file = disk.find(path);
-        return file != disk.end() ? std::optional(file->second) : std::nullopt;
+        std::map<std::string, db::MediaDigest> out;
+        for (const auto& path : paths) {
+            when_media_is_read();
+            media_read.push_back(path);
+            if (const auto file = disk.find(path); file != disk.end()) {
+                out.insert(*file);
+            }
+        }
+        return out;
     }
     sync::WrittenFile write_file(const sync::FileChanges& file)
     {
