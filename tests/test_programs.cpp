@@ -492,7 +492,46 @@ TEST_CASE("A program's background file stays while a copy of the program still s
     const auto unnamed = file.parent_path() / theme::new_owned_asset_name(background.id, "bg", ".png");
     seventhslide::test::write_file(unnamed, "picture");
 
-    REQUIRE(facade.programs()->deleteProgram(id).isEmpty());
+    const auto output = QString::fromStdString(outputs.front().id);
+    const auto theme_id = QString::fromStdString(background.id);
+    const auto bg = QStringLiteral("bg");
+
+    SECTION("the program deleted")
+    {
+        REQUIRE(facade.programs()->deleteProgram(id).isEmpty());
+    }
+    SECTION("its output deleted")
+    {
+        REQUIRE(facade.openProgram(id).isEmpty());
+        REQUIRE(facade.shown_show().outputSettings()->deleteOutput(output).isEmpty());
+    }
+    SECTION("the theme deleted")
+    {
+        REQUIRE(facade.openProgram(id).isEmpty());
+        auto& themes = *facade.shown_show().themes();
+        REQUIRE(themes.create(output, bg, QStringLiteral("Other")).contains(QStringLiteral("id")));
+        REQUIRE(themes.remove(output, bg, theme_id).isEmpty());
+    }
+    SECTION("the theme's background taken off")
+    {
+        REQUIRE(facade.openProgram(id).isEmpty());
+        auto& themes = *facade.shown_show().themes();
+        REQUIRE(themes.update_theme(output, bg, theme_id, QStringLiteral("Base"), {}, {}).isEmpty());
+        CHECK(std::filesystem::exists(file));
+        // As the editor closes.
+        themes.prune_assets(output, theme_id);
+    }
+    SECTION("the theme given another picture")
+    {
+        REQUIRE(facade.openProgram(id).isEmpty());
+        auto& themes = *facade.shown_show().themes();
+        const auto picture = file.parent_path() / "picked.png";
+        seventhslide::test::write_file(picture, "another");
+        const auto upload = themes.upload_asset(output, theme_id, bg, seventhslide::test::url_of(picture));
+        REQUIRE(seventhslide::test::wait_for_reply<QString>(
+                    themes, &seventhslide::app::ThemeController::assetUploadFinished, upload)
+                    .isEmpty());
+    }
     CHECK(std::filesystem::exists(file));
     CHECK_FALSE(std::filesystem::exists(unnamed));
 }

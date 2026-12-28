@@ -1,7 +1,10 @@
 #include "open_library.hpp"
 
+#include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/freeform/own_media.hpp>
 
+#include <algorithm>
+#include <iterator>
 #include <system_error>
 #include <utility>
 
@@ -89,6 +92,25 @@ void OpenLibrary::close() noexcept
     config_.reset();
     db_.reset();
     read_only_ = false;
+}
+
+std::vector<model::ThemeEntry> OpenLibrary::background_themes()
+{
+    std::vector<model::ThemeEntry> themes;
+    if (!db_) {
+        return themes;
+    }
+    const auto add = [&themes](std::vector<model::OutputConfig> outputs) {
+        for (auto& output : outputs) {
+            std::ranges::move(output.bg_themes, std::back_inserter(themes));
+        }
+    };
+    add(config_->load_outputs());
+    db::SignageRepository programs(*db_);
+    for (const auto& program : programs.list_programs()) {
+        add(programs.load_outputs(program.id));
+    }
+    return themes;
 }
 
 void OpenLibrary::set_media_root(std::filesystem::path root)

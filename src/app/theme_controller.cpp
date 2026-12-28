@@ -448,18 +448,17 @@ try {
         }
     }
     auto why = save_or_put_back(*oc, std::move(before));
+    if (why.isEmpty()) {
+        emit outputsEdited();
+        library_changed();
+        copy_shared_assets(output_id, id, copies);
+    }
     // The files no theme names can go: saved, those this one named before;
     // not saved and put back, those just made for it.
     if (bg) {
-        theme::prune_unused_theme_assets(oc->bg_themes, id, library_.media_root());
+        theme::prune_unused_theme_assets(library_.background_themes(), id, library_.media_root());
     }
-    if (!why.isEmpty()) {
-        return why;
-    }
-    emit outputsEdited();
-    library_changed();
-    copy_shared_assets(output_id, id, copies);
-    return {};
+    return why;
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -497,12 +496,12 @@ try {
     if (auto why = save_or_put_back(*oc, std::move(before)); !why.isEmpty()) {
         return why;
     }
-    // Saved without it: its files can go.
-    if (*parsed == theme::ThemeKind::Bg) {
-        theme::prune_unused_theme_assets(oc->bg_themes, theme_id.toStdString(), library_.media_root());
-    }
     emit outputsEdited();
     library_changed();
+    if (*parsed == theme::ThemeKind::Bg) {
+        theme::prune_unused_theme_assets(library_.background_themes(), theme_id.toStdString(),
+                                         library_.media_root());
+    }
     return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
@@ -792,10 +791,9 @@ QString ThemeController::commit_asset(const QString& output_id,
         std::filesystem::remove(owned, ec);
         return why;
     }
-    // Saved with the new one: the slot's others can go.
-    theme::prune_unused_theme_assets(oc->bg_themes, theme_id, media_dir, slot);
     emit outputsEdited();
     library_changed();
+    theme::prune_unused_theme_assets(library_.background_themes(), theme_id, media_dir, slot);
     return {};
 }
 
@@ -805,7 +803,7 @@ try {
     const auto* theme =
         oc != nullptr ? theme::find_theme(*oc, theme::ThemeKind::Bg, theme_id.toStdString()) : nullptr;
     if (theme != nullptr) {
-        theme::prune_unused_theme_assets(oc->bg_themes, theme->id, library_.media_root());
+        theme::prune_unused_theme_assets(library_.background_themes(), theme->id, library_.media_root());
     }
 } catch (const std::exception& ex) {
     emit errorOccurred(report_entry_error(__func__, ex));
