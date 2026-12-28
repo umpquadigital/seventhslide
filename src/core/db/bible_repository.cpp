@@ -15,9 +15,6 @@
 namespace seventhslide::db {
 namespace {
 
-/// Sizes are said in decimal megabytes, as the snapshot writer says them.
-constexpr std::size_t k_megabyte = 1000 * 1000;
-
 // The columns bible_from_row reads, in its order.
 constexpr QLatin1StringView k_bible_columns{
     "id, name, copyright, abbreviation, enabled, uid"};
@@ -77,10 +74,7 @@ std::int64_t BibleRepository::import_bible(std::string_view name,
     const auto record = read_record(db_, "bibles", RecordUids(db_).uid_of("bibles", id).value_or(""));
     const auto bytes = record ? record->dump().size() : 0;
     if (bytes > k_largest_record) {
-        // Its size rounded up and the most rounded down: never the same.
-        throw std::runtime_error("This Bible is too large to sync ("
-                                 + std::to_string((bytes + k_megabyte - 1) / k_megabyte) + " MB; the most is "
-                                 + std::to_string(k_largest_record / k_megabyte) + " MB).");
+        throw std::runtime_error("This Bible is " + too_large_to_sync(bytes) + ".");
     }
     tx.commit();
     return id;

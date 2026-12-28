@@ -940,6 +940,34 @@ TEST_CASE("importSongs takes every song format and says what it could not", "[ap
     CHECK(facade.library()->songs()->rowCount() == 3);
 }
 
+TEST_CASE("A file too large for a song is named, and the other songs are imported", "[app]")
+{
+    MemoryFacade facade;
+    const seventhslide::test::TempDir tmp_dir;
+    std::string words;
+    while (words.size() < 13'000'000) {
+        words += std::string(999, 'a') + '\n';
+    }
+    const auto wrong = tmp_dir.path / "Minutes.txt";
+    seventhslide::test::write_file(wrong, words);
+    const auto song = std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "songs" / "import" / "holy_holy.usr";
+    const QStringList paths{QString::fromStdString(wrong.string()), QString::fromStdString(song.string())};
+    const QString why = QStringLiteral("“Minutes” was not saved: it is too large to sync (14 MB; the most is 12 MB). "
+                                       "Make it smaller or split it into several.");
+
+    auto* library = facade.library();
+    const auto result = import_songs(*library, paths);
+    CHECK(result.value(QStringLiteral("count")).toInt() == 1);
+    CHECK(result.value(QStringLiteral("errors")).toStringList() == QStringList{QStringLiteral("Minutes.txt: ") + why});
+    CHECK(library->songs()->rowCount() == 1);
+
+    REQUIRE(read_song_files(*library, paths).size() == 2);
+    const auto chosen = library->importReadSongs({0, 1});
+    CHECK(chosen.value(QStringLiteral("count")).toInt() == 1);
+    CHECK(chosen.value(QStringLiteral("errors")).toStringList() == QStringList{why});
+    CHECK(library->songs()->rowCount() == 2);
+}
+
 TEST_CASE("readSongFiles holds songs until importReadSongs saves those asked for", "[app]")
 {
     MemoryFacade facade;

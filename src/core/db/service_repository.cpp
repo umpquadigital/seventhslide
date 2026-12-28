@@ -5,6 +5,7 @@
 #include "seventhslide/db/json_codec.hpp"
 #include "seventhslide/db/list_order.hpp"
 #include "seventhslide/db/search_text.hpp"
+#include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/db/timer_repository.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/model/action.hpp"
@@ -218,12 +219,14 @@ std::int64_t ServiceRepository::add_item(std::int64_t service_id,
     const auto sql = QStringLiteral(
         "INSERT INTO service_items (service_id, order_num, item_type, data) "
         "VALUES (?, ?, ?, ?)");
-    exec(db_, sql,
-         {sql_id(service_id),
-          static_cast<qint64>(order),
-          sql_text(item_type),
-          json_to_qstring(data)},
-         "add item");
+    write_sendable(db_, "service_items", std::nullopt, [&] {
+        return exec(db_, sql,
+                    {sql_id(service_id),
+                     static_cast<qint64>(order),
+                     sql_text(item_type),
+                     json_to_qstring(data)},
+                    "add item");
+    });
     const auto id = db_.last_insert_id();
     tx.commit();
     return id;
@@ -268,8 +271,10 @@ void ServiceRepository::reorder_items(std::int64_t service_id,
 
 void ServiceRepository::replace_item_data(std::int64_t item_id, const nlohmann::json& data)
 {
-    exec(db_, QStringLiteral("UPDATE service_items SET data = ? WHERE id = ?"),
-         {json_to_qstring(data), sql_id(item_id)}, "replace item data");
+    write_sendable(db_, "service_items", item_id, [&] {
+        return exec(db_, QStringLiteral("UPDATE service_items SET data = ? WHERE id = ?"),
+                    {json_to_qstring(data), sql_id(item_id)}, "replace item data");
+    });
 }
 
 std::optional<model::ServiceItem> ServiceRepository::get_item(std::int64_t item_id)

@@ -17,7 +17,8 @@
 namespace seventhslide::db {
 
 /// A song stored without a verse order, by an older version, is read with the
-/// one it is written in (``parse::fill_verse_order``).
+/// one it is written in (``parse::fill_verse_order``). ``insert`` and
+/// ``update`` refuse one too large to sync (``write_sendable``).
 class SongRepository {
 public:
     explicit SongRepository(Database& db) : db_(db) {}

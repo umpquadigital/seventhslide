@@ -8,6 +8,8 @@
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/model/output_config.hpp"
 
+#include <nlohmann/json.hpp>
+
 #include <map>
 #include <optional>
 #include <set>
@@ -51,6 +53,10 @@ bool keep_decks_of(freeform::Document& doc, const std::vector<BundleOutput>& out
 
 /// Every file entry ``doc`` names (``media/…``).
 [[nodiscard]] std::set<std::string> entries_named(const freeform::Document& doc);
+
+/// Whether the stored ``document`` is too large for a library record to hold
+/// (``db::k_largest_record``), so that no library could import it.
+[[nodiscard]] bool too_large(const nlohmann::json& document);
 
 struct Adapted {
     std::optional<freeform::Document> document;

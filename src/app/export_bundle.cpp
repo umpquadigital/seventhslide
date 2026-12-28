@@ -7,7 +7,6 @@
 
 #include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/db/media_kind.hpp>
-#include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/exchange/adapt.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/limits.hpp>
@@ -135,18 +134,6 @@ void find_fonts(const std::vector<db::LibraryFont>& library, const fs::path& med
             source.fonts_not_included.push_back(spelled);
         }
     }
-}
-
-[[nodiscard]] bool too_large(const freeform::Document& doc)
-{
-    // In the file each reference is an entry's name, which may be longer
-    // than the library's (``media/<64 hex>.ext``): room is left for that.
-    std::size_t refs = 0;
-    freeform::visit_document_media(doc, [&refs](const std::string& ref, canvas::MediaRefKind) {
-        refs += ref.empty() ? 0 : 1;
-    });
-    const std::size_t room = 96 * refs;
-    return doc.to_json().dump().size() + room > db::k_largest_record;
 }
 
 namespace {
@@ -281,7 +268,7 @@ private:
             job.notes.push_back(ExportController::tr("“%1” has no slides to carry, so it is not in the file.").arg(row_title()));
             return false;
         }
-        if (too_large(*doc)) {
+        if (exchange::too_large(doc->to_json())) {
             job.notes.push_back(
                 ExportController::tr("“%1” is larger than a library item may be, so it is not in the file.").arg(row_title()));
             return false;

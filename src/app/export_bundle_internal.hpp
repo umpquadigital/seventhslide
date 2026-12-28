@@ -83,10 +83,6 @@ void find_files(const MediaIndex& index, const freeform::Document& doc,
 void find_fonts(const std::vector<db::LibraryFont>& library, const std::filesystem::path& media_root,
                 exchange::BundleSource& source);
 
-/// A document too large for a library record to hold, which no library
-/// could import.
-[[nodiscard]] bool too_large(const freeform::Document& doc);
-
 /// Worker thread. Freeform file ``job`` at ``job.file``.
 [[nodiscard]] ExportOutcome write_freeform_file(BundleJob& job, PreviewResources& previews,
                                                 const ExportProgress& progress);

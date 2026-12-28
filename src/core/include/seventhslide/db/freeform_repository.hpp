@@ -28,6 +28,8 @@ struct FreeformBrowserRow {
 /// of one (freeform/own_media.hpp). Whatever else is in those folders is no one's.
 [[nodiscard]] std::set<std::string, std::less<>> own_media_named(Database& db);
 
+/// ``create_item`` and ``update_item`` refuse one too large to sync
+/// (``write_sendable``).
 class FreeformRepository : public FolderedRepository {
 public:
     explicit FreeformRepository(Database& db)

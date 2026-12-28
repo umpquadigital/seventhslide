@@ -5,6 +5,8 @@
 #include "seventhslide/db/record_uids.hpp"
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/json/parse.hpp"
+#include "seventhslide/json/read.hpp"
+#include "seventhslide/model/content.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <QSqlQuery>
@@ -771,6 +773,69 @@ std::optional<json> read_record(Database& db, std::string_view table, std::strin
         }
     }
     return doc;
+}
+
+std::string too_large_to_sync(std::size_t bytes)
+{
+    // In decimal megabytes, the size rounded up and the most rounded down:
+    // never the same.
+    constexpr std::size_t megabyte = 1000 * 1000;
+    return "too large to sync (" + std::to_string((bytes + megabyte - 1) / megabyte) + " MB; the most is "
+           + std::to_string(k_largest_record / megabyte) + " MB)";
+}
+
+namespace {
+
+/// What people call ``record``, a song, a Freeform item or a row of a service
+/// or a program: the start of a name as long as a wrong file's.
+std::string name_for_people(const json& record)
+{
+    auto name = seventhslide::json::str_or(record, "title", seventhslide::json::str_or(record, "name"));
+    if (const auto type = seventhslide::json::str_or(record, "item_type"); !type.empty()) {
+        name = model::ServiceItem{.item_id = {},
+                                  .item_type = type,
+                                  .data = json_in(seventhslide::json::str_or(record, "data"))}
+                   .title();
+    }
+    constexpr std::size_t most = 80;
+    return name.size() <= most ? name : std::string(util::utf8_prefix(name, most)) + "…";
+}
+
+}  // namespace
+
+void write_sendable(Database& db, std::string_view table, std::optional<std::int64_t> id,
+                    const std::function<QSqlQuery()>& write)
+{
+    const auto read = [&](std::int64_t row) {
+        return read_record(db, table, RecordUids(db).uid_of(table, row).value_or("")).value_or(json());
+    };
+    json record;
+    std::size_t bytes = 0;
+    {
+        Transaction tx(db);
+        const auto written = write();
+        qsizetype characters = 0;
+        for (const auto& value : written.boundValues()) {
+            characters += value.toString().size();
+        }
+        // A character is at most six bytes of the record ("\u001f"), so
+        // nearly every write is known to fit without reading it back.
+        if (static_cast<std::size_t>(characters) > k_largest_record / 7) {
+            record = read(id.value_or(db.last_insert_id()));
+            bytes = record.dump().size();
+        }
+        if (bytes <= k_largest_record) {
+            tx.commit();
+            return;
+        }
+    }
+    // One already too large may be edited, as long as it does not grow.
+    if (id && bytes <= read(*id).dump().size()) {
+        (void)write();
+        return;
+    }
+    throw std::runtime_error("“" + name_for_people(record) + "” was not saved: it is " + too_large_to_sync(bytes)
+                             + ". Make it smaller or split it into several.");
 }
 
 RecordWrite write_record(Database& db, std::string_view table, std::string_view key, const json& document,
