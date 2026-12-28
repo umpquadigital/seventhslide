@@ -357,6 +357,16 @@ void PlaybackController::tick_leaving()
     }
 }
 
+void PlaybackController::stop_leaving()
+{
+    for (auto it = decks_.begin(); it != decks_.end();) {
+        it = it->second.state == MediaDeck::State::Leaving
+                 ? release(it, std::max<qint64>(k_keep_last_picture_ms,
+                                                session_.transition_ms_on(it->second.stack_id)))
+                 : std::next(it);
+    }
+}
+
 void PlaybackController::sync_backends()
 {
     // Asking for a player makes its deck.

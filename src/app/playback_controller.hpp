@@ -108,6 +108,8 @@ public:
     /// theme's background video is ``sync_background_video``'s, from the
     /// frames the outputs are given.
     void sync_backends();
+    /// Stop now what is still playing out over its change.
+    void stop_leaving();
     /// Play a theme's background video, or stop it (``BackgroundVideo::sync``).
     /// Takes the frames composed for the outputs, so none is composed only to
     /// find the video.
