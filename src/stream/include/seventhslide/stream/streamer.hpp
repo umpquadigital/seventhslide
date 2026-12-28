@@ -53,7 +53,7 @@ struct StreamStatus {
     [[nodiscard]] bool operator==(const StreamStatus&) const = default;
 };
 
-class SrtStreamer {
+class Streamer {
 public:
     /// Told the status changed; called on the streaming thread.
     using StatusListener = std::function<void()>;
@@ -65,11 +65,14 @@ public:
         int retry_after_ms = 2000;
         /// How long a caller waits for the receiver to answer.
         int connect_timeout_ms = 3000;
+        /// Tests: called on the streaming thread before each step that may
+        /// block for long, opening a connection and closing it.
+        std::function<void()> before_blocking;
     };
 
-    SrtStreamer() : SrtStreamer(Options{}) {}
-    explicit SrtStreamer(Options options);
-    ~SrtStreamer();
+    Streamer() : Streamer(Options{}) {}
+    explicit Streamer(Options options);
+    ~Streamer();
 
     /// Set before ``start``; it is called until ``stop`` returns.
     void set_status_listener(StatusListener listener);
@@ -82,18 +85,18 @@ public:
     /// (``known_encoders``) and none opens. When they have not been tried
     /// yet, what was streaming stops, and the new stream tries them without
     /// this waiting; finding none leaves it ``Failed``. ``stop`` meanwhile
-    /// does not wait for them either; ``finish_encoder_probes`` does.
+    /// does not wait for them either; ``finish_stopped`` does.
     bool start(const StreamSettings& settings, int width, int height, std::string& error,
                double frame_rate = k_frame_rate);
-    /// Stop and wait for the thread; nothing more is sent.
+    /// Stop sending. One that cannot end at once (a server that does not
+    /// answer) ends by itself, unheard; ``finish_stopped`` waits for it.
     void stop();
 
-    /// Wait, at most ``limit``, until the encoders streams asked for have all
-    /// been tried, those of streams stopped meanwhile among them. True once
-    /// they have. The application's end waits for them, so FFmpeg and the GPU
-    /// drivers are not opening an encoder while the program's libraries are
-    /// torn down.
-    [[nodiscard]] static bool finish_encoder_probes(std::chrono::milliseconds limit);
+    /// Wait, at most ``limit``, until every stream that was stopped has ended,
+    /// and the encoders streams asked for have all been tried. True once they
+    /// have. The application's end waits for them, so FFmpeg and the GPU
+    /// drivers are not at work while the program's libraries are torn down.
+    [[nodiscard]] static bool finish_stopped(std::chrono::milliseconds limit);
 
     /// The GUI thread: the picture to send from now on, 8-bit B,G,R,X rows
     /// top first. Copied; scaled when it is not the size started at.
@@ -107,10 +110,11 @@ public:
     // ---- For tests ----------------------------------------------------
     /// Pictures sent over the current connection.
     [[nodiscard]] std::int64_t pictures_sent() const noexcept;
-    /// It has a streaming thread (from ``start`` until ``stop``).
+    /// From ``start`` until ``stop``.
     [[nodiscard]] bool running() const noexcept;
 
 private:
+    struct Run;
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };

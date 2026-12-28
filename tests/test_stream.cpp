@@ -10,8 +10,8 @@
 #include "test_wait.hpp"
 
 #include <seventhslide/stream/encoder_catalog.hpp>
-#include <seventhslide/stream/srt_streamer.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
+#include <seventhslide/stream/streamer.hpp>
 #include <seventhslide/util/frame_ratio.hpp>
 
 #include <algorithm>
@@ -108,7 +108,7 @@ std::chrono::milliseconds long_enough()
 }
 
 /// A tone, so the stream's sound is not silence.
-void push_tone(SrtStreamer& streamer, std::size_t frames)
+void push_tone(Streamer& streamer, std::size_t frames)
 {
     std::vector<float> block(frames * 2);
     for (std::size_t i = 0; i < frames; ++i) {
@@ -237,7 +237,7 @@ TEST_CASE("A stream waits for a receiver and sends it pictures and sound",
     // is not where it waits: it waits on every address.
     settings.host = "192.0.2.1";
     std::atomic<int> told{0};
-    SrtStreamer streamer;
+    Streamer streamer;
     streamer.set_status_listener([&] { ++told; });
     std::string error;
     REQUIRE(streamer.start(settings, 320, 180, error));
@@ -285,7 +285,7 @@ TEST_CASE("A stream's pictures arrive at the size they are sent at", "[stream][l
         }
         for (const auto& [w, h] : {std::pair{854, 480}, std::pair{640, 360}}) {
             const auto s = on_free_port(codec);
-            SrtStreamer streamer;
+            Streamer streamer;
             std::string error;
             REQUIRE(streamer.start(s, w, h, error));
             SrtTestReceiver receiver;
@@ -312,7 +312,7 @@ TEST_CASE("A stream is sent at its destination's frame rate", "[stream][live]")
     auto settings = streamable(SrtMode::Listener);
     const double rate = GENERATE(5.0, 29.97, 60.0, 120.0);
     INFO(rate << " a second");
-    SrtStreamer streamer;
+    Streamer streamer;
     std::string error;
     REQUIRE(streamer.start(settings, 320, 180, error, rate));
     SrtTestReceiver receiver;
@@ -330,8 +330,8 @@ TEST_CASE("A stream calls its receiver, and tries again until it answers",
     const auto settings = streamable(SrtMode::Caller);
     // Given up on, and tried again, sooner than a stream is: a handshake on
     // loopback takes far less than a second.
-    SrtStreamer streamer(
-        SrtStreamer::Options{.retry_after_ms = 200, .connect_timeout_ms = 1000});
+    Streamer streamer(
+        Streamer::Options{.retry_after_ms = 200, .connect_timeout_ms = 1000});
     std::string error;
     REQUIRE(streamer.start(settings, 320, 180, error));
     // Nobody there yet: it says so, and keeps trying.
@@ -352,7 +352,7 @@ TEST_CASE("An encrypted stream reaches only a receiver with its passphrase",
 {
     auto settings = streamable(SrtMode::Listener);
     settings.passphrase = "a passphrase for testing";
-    SrtStreamer streamer;
+    Streamer streamer;
     std::string error;
     REQUIRE(streamer.start(settings, 320, 180, error));
     const std::string url = "srt://127.0.0.1:" + std::to_string(settings.port);
@@ -369,8 +369,8 @@ TEST_CASE("Stopping a stream leaves another sending", "[stream][live]")
 {
     const auto stopped_settings = streamable(SrtMode::Listener);
     const auto kept_settings = streamable(SrtMode::Listener);
-    SrtStreamer stopped;
-    SrtStreamer kept;
+    Streamer stopped;
+    Streamer kept;
     SrtTestReceiver of_stopped;
     SrtTestReceiver of_kept;
     std::string error;
@@ -392,7 +392,7 @@ TEST_CASE("A receiver that connects again gets the picture being sent at once", 
 {
     const auto settings = streamable(SrtMode::Listener);
     // Waiting again soon after the first receiver goes.
-    SrtStreamer streamer(SrtStreamer::Options{.retry_after_ms = 200});
+    Streamer streamer(Streamer::Options{.retry_after_ms = 200});
     std::string error;
     REQUIRE(streamer.start(settings, 320, 180, error));
     const std::string url = "srt://127.0.0.1:" + std::to_string(settings.port);
@@ -438,7 +438,7 @@ TEST_CASE("A receiver that connects again gets the picture being sent at once", 
 TEST_CASE("A stream waiting for a receiver stops at once", "[stream][live]")
 {
     const auto settings = streamable(SrtMode::Listener);
-    SrtStreamer streamer;
+    Streamer streamer;
     std::string error;
     REQUIRE(streamer.start(settings, 320, 180, error));
     REQUIRE(wait_until([&] { return streamer.status().state == StreamState::Waiting; }, 5s));
@@ -448,9 +448,54 @@ TEST_CASE("A stream waiting for a receiver stops at once", "[stream][live]")
     CHECK_FALSE(streamer.running());
 }
 
+TEST_CASE("Stopping a stream does not wait for a connection that will not end", "[stream][live]")
+{
+    const auto settings = streamable(SrtMode::Listener);
+    const bool sending = GENERATE(false, true);
+    INFO((sending ? "closing" : "opening") << " the connection blocks");
+    std::mutex mu;
+    std::condition_variable changed;
+    int steps = 0;
+    bool released = false;
+    std::atomic<int> told{0};
+    Streamer streamer(Streamer::Options{.before_blocking = [&] {
+        std::unique_lock lock(mu);
+        ++steps;
+        changed.notify_all();
+        changed.wait_for(lock, long_enough(), [&] { return released || steps <= (sending ? 1 : 0); });
+    }});
+    streamer.set_status_listener([&] { ++told; });
+    std::string error;
+    REQUIRE(streamer.start(settings, 320, 180, error));
+    SrtTestReceiver receiver;
+    if (sending) {
+        REQUIRE(receiver.open("srt://127.0.0.1:" + std::to_string(settings.port),
+                              {{"mode", "caller"}}, 15s));
+    } else {
+        std::unique_lock lock(mu);
+        REQUIRE(changed.wait_for(lock, long_enough(), [&] { return steps == 1; }));
+    }
+
+    const auto before = std::chrono::steady_clock::now();
+    streamer.stop();
+    CHECK(std::chrono::steady_clock::now() - before < 2s);
+    CHECK_FALSE(streamer.running());
+    CHECK(streamer.status() == StreamStatus{});
+    // It is left to end by itself, unheard, and can be waited for.
+    CHECK_FALSE(Streamer::finish_stopped(0ms));
+    const int told_by_then = told;
+    {
+        const std::lock_guard lock(mu);
+        released = true;
+    }
+    changed.notify_all();
+    CHECK(Streamer::finish_stopped(long_enough()));
+    CHECK(told == told_by_then);
+}
+
 TEST_CASE("A stream refuses settings it cannot send", "[stream]")
 {
-    SrtStreamer streamer;
+    Streamer streamer;
     std::string error;
     StreamSettings s;
     s.mode = SrtMode::Caller;  // and no host
@@ -480,7 +525,7 @@ TEST_CASE("A stream tries encoders not tried yet on its own thread", "[stream]")
         ~PutBack() { set_encoder_trial_for_tests({}); }
     } put_back;
 
-    SrtStreamer streamer;
+    Streamer streamer;
     std::string error;
     REQUIRE(streamer.start(s, 320, 180, error));
     REQUIRE(wait_until([&] { return streamer.status().state == StreamState::Failed; }, 5s));
@@ -498,7 +543,7 @@ TEST_CASE("A stream stopped while its encoders are being tried stops at once", "
     const auto s = on_free_port(VideoCodec::H264);
     HeldEncoderTrial held;
 
-    SrtStreamer streamer;
+    Streamer streamer;
     std::string error;
     REQUIRE(streamer.start(s, 320, 180, error));
     REQUIRE(wait_until([&] { return held.trying.load(); }, 5s));
@@ -518,16 +563,16 @@ TEST_CASE("The encoders a stopped stream was trying can be waited for", "[stream
     const auto s = on_free_port(VideoCodec::H264);
     const auto limit = long_enough();
     // Any probe still queued or running ends first.
-    REQUIRE(SrtStreamer::finish_encoder_probes(limit));
+    REQUIRE(Streamer::finish_stopped(limit));
     HeldEncoderTrial held;
 
-    SrtStreamer streamer;
+    Streamer streamer;
     std::string error;
     REQUIRE(streamer.start(s, 320, 180, error));
     REQUIRE(wait_until([&] { return held.trying.load(); }, 5s));
     streamer.stop();
-    CHECK_FALSE(SrtStreamer::finish_encoder_probes(0ms));
+    CHECK_FALSE(Streamer::finish_stopped(0ms));
     held.let_go();
-    REQUIRE(SrtStreamer::finish_encoder_probes(limit));
+    REQUIRE(Streamer::finish_stopped(limit));
     CHECK(known_encoders(VideoCodec::H264).has_value());
 }
