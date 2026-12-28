@@ -4,10 +4,13 @@
 #include "test_wait.hpp"
 #include "ui_test_helpers.hpp"
 
+#include <QAccessible>
 #include <QImage>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
+
+#include <utility>
 
 using seventhslide::test::call;
 using seventhslide::test::centre_of;
@@ -317,6 +320,18 @@ TEST_CASE("A password prompt hides the password while it is typed", "[ui][dialog
     CHECK(w.field->property("value").toString() == QStringLiteral("secret"));
     CHECK(input->property("activeFocus").toBool());
     CHECK(input->property("displayText").toString() != QStringLiteral("secret"));
+}
+
+TEST_CASE("A prompt's field is called by the words on its card", "[ui][dialog-field]")
+{
+    FieldWindow w(k_prompt_qml);
+    call(w.field, "ask", QString());
+    auto* field = need(QAccessible::queryAccessibleInterface(text_input_in(w.window)));
+    for (const auto& [words, name] : {std::pair{"title", "New folder"}, {"placeholder", "Arrangement name"},
+                                      {"label", "Name"}}) {
+        w.field->setProperty(words, QString::fromLatin1(name));
+        CHECK(field->text(QAccessible::Name) == QLatin1String(name));
+    }
 }
 
 TEST_CASE("A rename shows the file's extension in the field and keeps the prompt's width",

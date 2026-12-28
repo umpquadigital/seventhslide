@@ -68,6 +68,7 @@ AppDialog {
         Layout.fillWidth: true
         text: root.value
         placeholder: root.placeholder
+        accessibleName: root.label || root.placeholder || root.title
         password: root.password
         suffix: root.suffix
         onEdited: function (v) { root.value = v }
