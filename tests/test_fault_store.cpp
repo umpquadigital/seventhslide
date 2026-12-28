@@ -37,6 +37,7 @@
 
 namespace {
 
+using seventhslide::sync::EntryName;
 using seventhslide::sync::FolderStore;
 using seventhslide::sync::Numbered;
 using seventhslide::sync::SnapshotName;
@@ -53,6 +54,9 @@ std::string file_name(std::int64_t n)
 {
     return seventhslide::test::numbered_file_name(n);
 }
+
+/// The church's member list entry ``n``.
+EntryName entry(std::int64_t n) { return {"church", n, seventhslide::crypto::sha256_hex(std::to_string(n))}; }
 
 /// What a call came to: "returned", "returned true" or "returned false",
 /// or what it threw and its words.
@@ -93,7 +97,7 @@ struct Folder {
     {
         folder->write(Numbered::Changes, "church", 1, "change one");
         folder->write(Numbered::Changes, "church", 2, "change two");
-        folder->write(Numbered::Members, "church", 1, "entry one");
+        folder->write_entry(entry(1), "entry one");
         folder->write(Numbered::Log, "church", 1, "message one");
         folder->write_snapshot(snapshot, "an index");
         folder->write_part(part, part_text);
@@ -103,6 +107,10 @@ struct Folder {
     [[nodiscard]] std::filesystem::path numbered(const char* kind, std::int64_t n) const
     {
         return root / kind / "church" / file_name(n);
+    }
+    [[nodiscard]] std::filesystem::path entry_file(std::int64_t n) const
+    {
+        return root / "members" / "church" / seventhslide::test::entry_file_name(n, entry(n).digest);
     }
     [[nodiscard]] std::filesystem::path index_file() const
     {
@@ -140,7 +148,7 @@ TEST_CASE("A fault store fails each call as the folder would", "[sync][faults]")
     {
         CHECK(store.machines(Numbered::Changes) == std::vector<std::string>{"church"});
         CHECK(store.sequences(Numbered::Changes, "church") == std::vector<std::int64_t>{1, 2});
-        CHECK(store.read(Numbered::Members, "church", 1) == "entry one");
+        CHECK(store.read_entry(entry(1)) == "entry one");
         CHECK(store.dropped_through("church") == 0);
         CHECK(store.read_snapshot(f.snapshot) == "an index");
         CHECK(store.keep_part(f.part));
@@ -169,8 +177,7 @@ TEST_CASE("A fault store fails each call as the folder would", "[sync][faults]")
     {
         const int rule = f.plan->add({.fault = Fault::Unreadable});
         CHECK(outcome([&] { return store.machines(Numbered::Changes); }) == unlisted(f.root / "changes"));
-        CHECK(outcome([&] { return store.sequences(Numbered::Members, "church"); })
-              == unlisted(f.root / "members" / "church"));
+        CHECK(outcome([&] { return store.entries(); }) == unlisted(f.root / "members"));
         CHECK(outcome([&] { return store.snapshots(); }) == unlisted(f.root / "snapshot_index"));
         CHECK(outcome([&] { return store.parts(); }) == unlisted(f.root / "snapshot_parts"));
         CHECK(outcome([&] { return store.admin_keys(); }) == unlisted(f.root / "admin_keys"));
@@ -190,19 +197,19 @@ TEST_CASE("A fault store fails each call as the folder would", "[sync][faults]")
         // A write: a change file's reads ``dropped`` first; any other fails,
         // there already or not, as the folder cannot be looked in.
         CHECK(outcome([&] { store.write(Numbered::Changes, "church", 3, "change three"); }) == dropped);
-        CHECK(outcome([&] { store.write(Numbered::Members, "church", 2, "entry two"); })
+        CHECK(outcome([&] { store.write_entry(entry(2), "entry two"); })
               == "runtime_error: A sync member list entry could not be written: "
-                     + f.numbered("members", 2).string());
-        CHECK(outcome([&] { store.write(Numbered::Members, "church", 1, "entry one"); })
+                     + f.entry_file(2).string());
+        CHECK(outcome([&] { store.write_entry(entry(1), "entry one"); })
               == "runtime_error: A sync member list entry could not be written: "
-                     + f.numbered("members", 1).string());
+                     + f.entry_file(1).string());
         CHECK(outcome([&] { store.write_checked_part(f.part, f.part_text); })
               == "runtime_error: A snapshot's part could not be written: " + f.part_file(f.part).string());
         CHECK(outcome([&] { return store.remove_snapshot(f.snapshot); }) == "returned false");
         CHECK(outcome([&] { store.set_aside_part(f.part); }) == "returned");
         // The files themselves are as they were.
         CHECK_FALSE(there(f.numbered("changes", 3)));
-        CHECK_FALSE(there(f.numbered("members", 2)));
+        CHECK_FALSE(there(f.entry_file(2)));
         for (const auto& file : {f.numbered("changes", 1), f.index_file(), f.part_file(f.part)}) {
             CHECK(there(file));
         }
@@ -215,9 +222,9 @@ TEST_CASE("A fault store fails each call as the folder would", "[sync][faults]")
         f.plan->add({.fault = Fault::WriteFails});
         CHECK(outcome([&] { store.write(Numbered::Changes, "church", 3, "change three"); })
               == "runtime_error: A sync change file could not be written: " + f.numbered("changes", 3).string());
-        CHECK(outcome([&] { store.write(Numbered::Members, "church", 2, "entry two"); })
+        CHECK(outcome([&] { store.write_entry(entry(2), "entry two"); })
               == "runtime_error: A sync member list entry could not be written: "
-                     + f.numbered("members", 2).string());
+                     + f.entry_file(2).string());
         CHECK(outcome([&] { store.write(Numbered::Log, "church", 2, "message two"); })
               == "runtime_error: A shared log entry could not be written: " + f.numbered("log", 2).string());
         CHECK(outcome([&] { store.write_snapshot({"church", 3}, "an index"); })
@@ -230,7 +237,7 @@ TEST_CASE("A fault store fails each call as the folder would", "[sync][faults]")
         const std::string other_key(64, 'b');
         CHECK(outcome([&] { store.write_admin_key(other_key, "another key"); })
               == "runtime_error: A sync locked admin key could not be written: " + f.key_file(other_key).string());
-        for (const auto& file : {f.numbered("changes", 3), f.numbered("members", 2), f.numbered("log", 2),
+        for (const auto& file : {f.numbered("changes", 3), f.entry_file(2), f.numbered("log", 2),
                                  f.part_file(f.other_part), f.key_file(other_key)}) {
             CHECK_FALSE(there(file));
         }
@@ -257,8 +264,8 @@ TEST_CASE("A fault store fails each call as the folder would", "[sync][faults]")
     SECTION("WriteFails lets the folder answer what it answers without writing, and is not spent on it")
     {
         const int rule = f.plan->add({.times = 1, .fault = Fault::WriteFails});
-        CHECK(outcome([&] { store.write(Numbered::Members, "church", 1, "entry one"); })
-              == "AlreadyThere: A sync member list entry is there already: " + f.numbered("members", 1).string());
+        CHECK(outcome([&] { store.write_entry(entry(1), "entry one"); })
+              == "AlreadyThere: A sync member list entry is there already: " + f.entry_file(1).string());
         CHECK(outcome([&] { store.write_snapshot(f.snapshot, "an index"); })
               == "AlreadyThere: A sync snapshot is there already: " + f.index_file().string());
         CHECK(outcome([&] { store.write_admin_key(f.key, "a locked key"); })
@@ -275,33 +282,33 @@ TEST_CASE("A fault store fails each call as the folder would", "[sync][faults]")
                                            std::filesystem::file_time_type::clock::now() + std::chrono::hours(1));
               })
               == "returned true");
-        CHECK(outcome([&] { store.set_aside(Numbered::Members, "church", 9); }) == "returned");
+        CHECK(outcome([&] { store.set_aside_entry(entry(9)); }) == "returned");
         CHECK(f.plan->fired(rule) == 0);
         for (const auto& call : f.plan->calls_made()) {
             CHECK_FALSE(call.fault.has_value());
         }
         // The first write the folder would make is the one it fails.
-        CHECK(outcome([&] { store.write(Numbered::Members, "church", 2, "entry two"); })
+        CHECK(outcome([&] { store.write_entry(entry(2), "entry two"); })
               == "runtime_error: A sync member list entry could not be written: "
-                     + f.numbered("members", 2).string());
+                     + f.entry_file(2).string());
         CHECK(f.plan->fired(rule) == 1);
     }
     SECTION("WriteFails: skip counts what the folder answers, and what a before hook leaves is the folder's")
     {
         const int rule = f.plan->add({.ops = {StoreOp::Write}, .skip = 1, .times = 1, .fault = Fault::WriteFails});
-        CHECK(outcome([&] { store.write(Numbered::Members, "church", 1, "again"); }).starts_with("AlreadyThere"));
-        CHECK(outcome([&] { store.write(Numbered::Members, "church", 5, "five"); }).starts_with("runtime_error"));
-        CHECK(outcome([&] { store.write(Numbered::Members, "church", 6, "six"); }) == "returned");
+        CHECK(outcome([&] { store.write_entry(entry(1), "again"); }).starts_with("AlreadyThere"));
+        CHECK(outcome([&] { store.write_entry(entry(5), "five"); }).starts_with("runtime_error"));
+        CHECK(outcome([&] { store.write_entry(entry(6), "six"); }) == "returned");
         CHECK(f.plan->fired(rule) == 1);
         f.plan->remove(rule);
         // Another writer puts the file there as the call begins.
         f.plan->add({.ops = {StoreOp::Write}, .before = [&](StoreOp, const std::string&) {
-                         f.folder->write(Numbered::Members, "church", 7, "seven, by another");
+                         f.folder->write_entry(entry(7), "seven, by another");
                      }});
         f.plan->add({.ops = {StoreOp::Write}, .fault = Fault::WriteFails});
-        CHECK(outcome([&] { store.write(Numbered::Members, "church", 7, "seven"); })
-              == "AlreadyThere: A sync member list entry is there already: " + f.numbered("members", 7).string());
-        CHECK(f.folder->read(Numbered::Members, "church", 7) == "seven, by another");
+        CHECK(outcome([&] { store.write_entry(entry(7), "seven"); })
+              == "AlreadyThere: A sync member list entry is there already: " + f.entry_file(7).string());
+        CHECK(f.folder->read_entry(entry(7)) == "seven, by another");
     }
     SECTION("a call the folder refuses for what it was given meets no fault")
     {
@@ -409,7 +416,7 @@ TEST_CASE("A fault store fails each call as the folder would", "[sync][faults]")
                                       .fault = Fault::Unreadable});
         failed.clear();
         for (int i = 0; i < 4; ++i) {
-            failed.push_back(outcome([&] { return store.read(Numbered::Members, "church", 1); })
+            failed.push_back(outcome([&] { return store.read_entry(entry(1)); })
                                  .starts_with("StoreUnreadable"));
         }
         CHECK(failed == std::vector<bool>{false, false, true, false});
@@ -441,10 +448,10 @@ TEST_CASE("A fault store fails each call as the folder would", "[sync][faults]")
     SECTION("the trace keeps each call's outcome, a drop's number and what stayed, and the store's folder")
     {
         f.plan->add({.ops = {StoreOp::Write}, .under = "members/", .times = 1, .fault = Fault::WriteFails});
-        CHECK_THROWS(store.write(Numbered::Members, "church", 2, "entry two"));
+        CHECK_THROWS(store.write_entry(entry(2), "entry two"));
         auto call = f.last();
         CHECK(call.threw == "runtime_error");
-        CHECK(call.message == "A sync member list entry could not be written: " + f.numbered("members", 2).string());
+        CHECK(call.message == "A sync member list entry could not be written: " + f.entry_file(2).string());
         CHECK(call.fault == Fault::WriteFails);
         CHECK_THROWS_AS(store.write(Numbered::Changes, "church", 1, "again"), seventhslide::sync::AlreadyThere);
         CHECK(f.last().threw == "AlreadyThere");
@@ -479,20 +486,18 @@ TEST_CASE("A fault store fails each call as the folder would", "[sync][faults]")
     SECTION("unlistable fails every call under its folder, and no other")
     {
         auto none = seventhslide::test::unlistable(*f.plan, "members/");
-        CHECK(outcome([&] { return store.machines(Numbered::Members); }) == unlisted(f.root / "members"));
-        CHECK(outcome([&] { return store.sequences(Numbered::Members, "church"); })
-              == unlisted(f.root / "members" / "church"));
-        CHECK(outcome([&] { return store.read(Numbered::Members, "church", 1); })
-              == "StoreUnreadable: A sync member list entry could not be read: " + f.numbered("members", 1).string());
-        CHECK(outcome([&] { store.write(Numbered::Members, "church", 2, "entry two"); })
+        CHECK(outcome([&] { return store.entries(); }) == unlisted(f.root / "members"));
+        CHECK(outcome([&] { return store.read_entry(entry(1)); })
+              == "StoreUnreadable: A sync member list entry could not be read: " + f.entry_file(1).string());
+        CHECK(outcome([&] { store.write_entry(entry(2), "entry two"); })
               == "runtime_error: A sync member list entry could not be written: "
-                     + f.numbered("members", 2).string());
-        CHECK(outcome([&] { store.set_aside(Numbered::Members, "church", 1); }) == "returned");
-        CHECK(there(f.numbered("members", 1)));
+                     + f.entry_file(2).string());
+        CHECK(outcome([&] { store.set_aside_entry(entry(1)); }) == "returned");
+        CHECK(there(f.entry_file(1)));
         CHECK(store.machines(Numbered::Changes) == std::vector<std::string>{"church"});
         CHECK(store.read(Numbered::Changes, "church", 1) == "change one");
         none.end();
-        CHECK(store.read(Numbered::Members, "church", 1) == "entry one");
+        CHECK(store.read_entry(entry(1)) == "entry one");
         // A change folder's: its writes and drops read ``dropped`` first.
         const auto changes = seventhslide::test::unlistable(*f.plan, "changes/church/");
         const auto dropped = "StoreUnreadable: How far a sync folder's change files were let go of could not be read: "
@@ -683,8 +688,18 @@ namespace {
 std::vector<std::string> calls_under(seventhslide::sync::SyncStore& store, const Folder& f, const std::string& under)
 {
     const auto later = std::filesystem::file_time_type::clock::now() + std::chrono::hours(1);
-    if (under == "members/" || under == "changes/") {
-        const auto kind = under == "members/" ? Numbered::Members : Numbered::Changes;
+    if (under == "members/") {
+        return {
+            outcome([&] { return store.entries(); }),
+            outcome([&] { return store.read_entry(entry(1)); }),
+            outcome([&] { store.write_entry(entry(5), "five"); }),
+            outcome([&] { store.write_entry(entry(1), "one again"); }),
+            outcome([&] { store.set_aside_entry(entry(1)); }),
+            outcome([&] { store.set_aside_entry(entry(9)); }),
+        };
+    }
+    if (under == "changes/") {
+        const auto kind = Numbered::Changes;
         return {
             outcome([&] { return store.machines(kind); }),
             outcome([&] { return store.sequences(kind, "church"); }),
@@ -754,7 +769,7 @@ TEST_CASE("unlistable fails what taking a folder's permissions fails, in the sam
     CHECK(faulted == real);
     // Nothing under it went.
     const std::map<std::string, std::filesystem::path> kept{
-        {"members/", f.numbered("members", 1)}, {"changes/", f.numbered("changes", 1)},
+        {"members/", f.entry_file(1)}, {"changes/", f.numbered("changes", 1)},
         {"snapshot_index/church/", f.index_file()}, {"snapshot_parts/", f.part_file(f.part)},
         {"admin_keys/", f.key_file(f.key)}};
     CHECK(there(kept.at(under)));

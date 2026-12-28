@@ -37,6 +37,8 @@ using seventhslide::link::Announcement;
 using seventhslide::link::Discovery;
 using seventhslide::link::Reach;
 using namespace seventhslide::test::link_fixture;
+using seventhslide::test::Fault;
+using seventhslide::test::StoreOp;
 using seventhslide::test::wait_until;
 
 namespace {
@@ -797,6 +799,34 @@ TEST_CASE("A computer reaching out for an invite stops only for the library that
     // Each try to a computer connected already ends in one connection, the
     // newer: between them, for a moment, this end may have neither ready.
     CHECK(wait_until([&] { return ready_peers(church) == 1; }));
+}
+
+TEST_CASE("A computer that came by one of two invites is left to join before it is reached for the other",
+          "[discovery]")
+{
+    Computer church{"church", "Church PC"};
+    Computer far{"far", "Cloud computer"};
+    const auto founded = put_online(church);
+    const std::string other(32, 'b');
+    church.link.add_library({other, "church", std::make_shared<FolderStore>(church.root.path / "other" / "sync"),
+                             church.root.path / "other" / "media", {}, {}, {}, {}});
+    const auto invite_id = invite_far(church, far, founded);
+    Reach there(far.link, far.root.path / "addresses.json", quick_reach());
+    // Its join is a while on its way.
+    auto held = church.faults->scoped({.ops = {StoreOp::Write}, .under = "members/", .fault = Fault::Held});
+    Reach here(church.link, church.root.path / "addresses.json", quick_reach());
+    here.start();
+    const auto far_address = "127.0.0.1:" + std::to_string(far.port());
+    here.set_invite_addresses(church.uid, invite_id, k_expires, {far_address});
+    here.set_invite_addresses(other, invite_id, k_expires, {far_address});
+    REQUIRE(wait_until([&] { return church.faults->held() > 0; }));
+    church.closed.clear();
+    run_events_for(3000);
+    // After 300 ms, 600, 1200, ...: not at each look, 200 ms apart.
+    CHECK(church.closed.size() <= 5);
+    held.end();
+    church.faults->let_all();
+    CHECK(wait_until([&] { return here.invite_addresses(church.uid, invite_id).empty(); }));
 }
 
 TEST_CASE("Connected some other way, a computer heard on the network moves there, both ends alike",

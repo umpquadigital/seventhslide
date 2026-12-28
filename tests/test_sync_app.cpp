@@ -14,6 +14,7 @@
 #include "font_fixtures.hpp"
 #include "held_thread_helpers.hpp"
 #include "join_progress.hpp"
+#include "member_test_helpers.hpp"
 #include "operator_ui.hpp"
 #include "shipped_fonts.hpp"
 #include "song_list_model.hpp"
@@ -70,8 +71,13 @@
 using Catch::Matchers::ContainsSubstring;
 using seventhslide::app::SessionFacade;
 using seventhslide::app::SyncController;
+using seventhslide::test::entries_of;
+using seventhslide::test::entry_machines;
+using seventhslide::test::entry_numbers;
+using seventhslide::test::entry_text;
 using seventhslide::test::file_bytes;
 using seventhslide::test::HeldThread;
+using seventhslide::test::keep_entry;
 using seventhslide::test::run_events_for;
 using seventhslide::test::wait_until;
 using seventhslide::test::write_file_bytes;
@@ -1151,16 +1157,19 @@ TEST_CASE("Sync Now waits no more for an edit the others do not count", "[syncap
     const bool read_only = wait_until([&] { return laptop.facade.readOnly(); });
     {
         // How far the church's entry came, if it did not come through.
-        using seventhslide::sync::Numbered;
         const auto uid = laptop.library_uid();
         const auto by = q_machine(church).toStdString();
         const auto last = [&](AppComputer& computer) {
-            const auto entries = computer.sync->open_sync()->store().sequences(Numbered::Members, by);
+            const auto entries = entry_numbers(computer.sync->open_sync()->store(), by);
             return entries.empty() ? std::int64_t{0} : entries.back();
         };
         const auto& peers = laptop.sync->link().peers();
         INFO("waiting again: " << laptop.sync->paused_now() << ", entries of the church: made " << last(church)
-                               << ", told of " << (peers.empty() ? -1 : peers.front()->their_last(uid, Numbered::Members, by))
+                               << ", told of "
+                               << (peers.empty()
+                                       ? -1
+                                       : static_cast<int>(peers.front()->has_all(
+                                             uid, {entries_of(church.sync->open_sync()->store(), by).back().digest})))
                                << ", here " << last(laptop));
         REQUIRE(read_only);
     }
@@ -1232,7 +1241,7 @@ TEST_CASE("Addresses typed go on the list, and clearing them takes them off", "[
     settle(church, laptop);
     const auto entries = [&] {
         auto* open = laptop.sync->open_sync();
-        return open->store().sequences(seventhslide::sync::Numbered::Members, machine).size();
+        return entry_numbers(open->store(), machine).size();
     };
     const auto written = entries();
     laptop.sync->node().set_addresses({"192.0.2.7:9001", "slides.example.org:9001"});
@@ -2208,7 +2217,10 @@ TEST_CASE("A synced library deleted here does not come back, and can be joined a
     settle(church, laptop);
     auto& here = laptop.sync->open_sync()->store();
     using seventhslide::sync::Numbered;
-    for (const auto kind : {Numbered::Members, Numbered::Log, Numbered::Changes}) {
+    const auto entries = entries_of(here, machine);
+    CHECK_FALSE(entries.empty());
+    CHECK(entries_of(at_church, machine) == entries);
+    for (const auto kind : {Numbered::Log, Numbered::Changes}) {
         INFO("kind " << static_cast<int>(kind));
         const auto mine = here.sequences(kind, machine);
         CHECK_FALSE(mine.empty());
@@ -2425,7 +2437,7 @@ TEST_CASE("Sync off, a synced library opens as it may without it: view only for 
                                   {{"machine.json", "computer_key.pem"}},
                                   {{"sync_settings.json"}, true}};
     const auto list_entry =
-        seventhslide::library::sync_root(root) / "members" / std::string(32, 'c') / "0000000001.json";
+        seventhslide::test::unread_entry(seventhslide::library::sync_root(root) / "members");
     for (const auto& c : cases) {
         const auto file = data / c.damaged.front();
         CAPTURE(c.damaged, c.unreadable_list, viewer);
@@ -2647,8 +2659,8 @@ TEST_CASE("A synced library whose list cannot be read leaves the others syncing 
     settle(school, laptop);
     const std::filesystem::path root = libraries()->active_library_path().toStdString();
     laptop.sync.reset();
-    std::filesystem::create_directories(seventhslide::library::sync_root(root) / "members" / std::string(32, 'c')
-                                        / "0000000001.json");
+    std::filesystem::create_directories(
+        seventhslide::test::unread_entry(seventhslide::library::sync_root(root) / "members"));
     laptop.start();
     // The school's: said, and view only all the same.
     CHECK(laptop.sync->open_sync() == nullptr);
@@ -2813,7 +2825,7 @@ TEST_CASE("A library that could not be read is synced again once it can, and no 
     const auto members = seventhslide::library::sync_root(root) / "members";
     const bool wholly = GENERATE(false, true);
     CAPTURE(wholly);
-    const auto entry = members / std::string(32, 'c') / "0000000001.json";
+    const auto entry = seventhslide::test::unread_entry(members);
     if (wholly) {
         move_folder(members, laptop.dir.path / "members");
         write_file_bytes(members, "");
@@ -2947,7 +2959,7 @@ TEST_CASE("Of a library and copies of it one is synced, whatever the order, and 
         return seventhslide::library::sync_root(library) / "members";
     };
     const auto unread = [&](const std::filesystem::path& library) {
-        std::filesystem::create_directories(members(library) / std::string(32, 'c') / "0000000001.json");
+        std::filesystem::create_directories(seventhslide::test::unread_entry(members(library)));
     };
     const auto is_copy = ContainsSubstring("this copy of it is not synced");
 
@@ -3299,15 +3311,15 @@ TEST_CASE("A join that fails leaves no library behind, nor its folder", "[syncap
     }
     SECTION("its join entry could not be written")
     {
-        // One that has seen this many computers is larger than any entry may be.
+        // One that names this many entries is larger than any entry may be.
         for (int n = 0; n < 8000; ++n) {
-            invite.seen[QStringLiteral("%1").arg(n, 32, 16, QLatin1Char('0')).toStdString()] = 1;
+            invite.seen.push_back(QStringLiteral("%1").arg(n, 64, 16, QLatin1Char('0')).toStdString());
         }
         REQUIRE(laptop.sync->joinLibrary(QString::fromStdString(seventhslide::sync::invite_code(invite, admin))).isEmpty());
         const auto joined = laptop.await(QStringLiteral("join"));
         CHECK_FALSE(joined.value(QStringLiteral("ok")).toBool());
         CHECK_THAT(joined.value(QStringLiteral("error")).toString().toStdString(),
-                   ContainsSubstring("larger than any computer takes"));
+                   ContainsSubstring("larger than any is"));
     }
     CHECK(folders() == before);
     CHECK(laptop.facade.libraries()->libraries() == listed);
@@ -4505,12 +4517,11 @@ TEST_CASE("A computer that moved to a new machine id while an admin removed it s
     seventhslide::sync::MemberLog(at_laptop, moved, uid).move(from, 0);
     REQUIRE(laptop.facade.open_library().machine_store()->set_machine_id_in(uid, moved.machine));
     seventhslide::sync::FolderStore at_church(church_store);
-    for (const auto& machine : at_church.machines(seventhslide::sync::Numbered::Members)) {
-        const auto have = at_laptop.sequences(seventhslide::sync::Numbered::Members, machine);
-        for (const auto n : at_church.sequences(seventhslide::sync::Numbered::Members, machine)) {
+    for (const auto& machine : entry_machines(at_church)) {
+        const auto have = entry_numbers(at_laptop, machine);
+        for (const auto n : entry_numbers(at_church, machine)) {
             if (std::ranges::find(have, n) == have.end()) {
-                at_laptop.write(seventhslide::sync::Numbered::Members, machine, n,
-                                at_church.read(seventhslide::sync::Numbered::Members, machine, n));
+                keep_entry(at_laptop, entry_text(at_church, machine, n));
             }
         }
     }
@@ -4547,12 +4558,11 @@ TEST_CASE("A computer apart from the others that an admin removed meanwhile is s
         }
         to.write_snapshot(snapshot, from.read_snapshot(snapshot));
     }
-    for (const auto& machine : from.machines(seventhslide::sync::Numbered::Members)) {
-        const auto have = to.sequences(seventhslide::sync::Numbered::Members, machine);
-        for (const auto n : from.sequences(seventhslide::sync::Numbered::Members, machine)) {
+    for (const auto& machine : entry_machines(from)) {
+        const auto have = entry_numbers(to, machine);
+        for (const auto n : entry_numbers(from, machine)) {
             if (std::ranges::find(have, n) == have.end()) {
-                to.write(seventhslide::sync::Numbered::Members, machine, n,
-                         from.read(seventhslide::sync::Numbered::Members, machine, n));
+                keep_entry(to, entry_text(from, machine, n));
             }
         }
     }
@@ -4576,7 +4586,7 @@ TEST_CASE("A library whose list of computers cannot be read says so, decides not
     const std::filesystem::path root = church.facade.libraries()->active_library_path().toStdString();
     // An entry of another computer's that no read gets: a folder in its place.
     const auto entry =
-        seventhslide::library::sync_root(root) / "members" / std::string(32, 'c') / "0000000001.json";
+        seventhslide::test::unread_entry(seventhslide::library::sync_root(root) / "members");
     std::filesystem::create_directories(entry);
     // Read again, as after the library's next turn.
     bool read = false;

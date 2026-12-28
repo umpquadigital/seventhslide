@@ -61,6 +61,14 @@ using seventhslide::db::Database;
 using seventhslide::link::Link;
 using seventhslide::sync::FolderStore;
 using seventhslide::sync::Identity;
+using seventhslide::test::copy_member_entries;
+using seventhslide::test::entries_of;
+using seventhslide::test::entry_digest;
+using seventhslide::test::entry_machines;
+using seventhslide::test::entry_numbers;
+using seventhslide::test::entry_text;
+using seventhslide::test::keep_entry;
+using seventhslide::test::set_entry_aside;
 using seventhslide::test::machine_of;
 using seventhslide::test::MemberLog;
 using seventhslide::test::named;
@@ -183,6 +191,7 @@ struct Computer {
         REQUIRE(read.now() != nullptr);
         const auto own = seventhslide::sync::own_invite(*read.now(), me.machine);
         REQUIRE(own.has_value());
+        reread();  // the link goes by the invite in it
         return own->entry;
     }
     seventhslide::sync::Members list() { return seventhslide::sync::read_members(store, uid); }
@@ -441,8 +450,10 @@ inline MemberLog::Founded put_online(Computer& church, const std::map<std::strin
 /// be reached (``Reach::set_invite_addresses``).
 inline std::string invite_to_reach(Computer& church, const seventhslide::crypto::SigningKey& admin)
 {
-    return church.members().invite(Role::Viewer, k_expires, admin, {},
-                                   seventhslide::sync::ComputerAddress{church.me.machine, church.key(), {}});
+    auto code = church.members().invite(Role::Viewer, k_expires, admin, {},
+                                        seventhslide::sync::ComputerAddress{church.me.machine, church.key(), {}});
+    church.reread();
+    return code;
 }
 
 /// ``joiner`` joins ``uid`` through the computer at ``port``, on an invite.
@@ -458,8 +469,9 @@ inline void join_through(Computer& joiner, const std::string& uid, const std::st
 inline void join_library(Computer& joiner, Computer& church, const MemberLog::Founded& founded,
                          Role role = Role::Editor)
 {
-    join_through(joiner, church.uid, church.members().invite(role, k_expires, founded.admin), church.key(),
-                 church.port());
+    const auto code = church.members().invite(role, k_expires, founded.admin);
+    church.reread();
+    join_through(joiner, church.uid, code, church.key(), church.port());
 }
 
 /// ``work`` done with ``library``'s store, on its thread.

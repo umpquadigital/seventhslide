@@ -25,8 +25,6 @@ const char* folder_of(Numbered kind)
     switch (kind) {
     case Numbered::Changes:
         return "changes";
-    case Numbered::Members:
-        return "members";
     case Numbered::Log:
         return "log";
     }
@@ -39,8 +37,6 @@ const char* what_of(Numbered kind)
     switch (kind) {
     case Numbered::Changes:
         return "A sync change file";
-    case Numbered::Members:
-        return "A sync member list entry";
     case Numbered::Log:
         return "A shared log entry";
     }
@@ -233,6 +229,12 @@ std::string numbered_file_name(std::int64_t number)
 {
     std::string digits = std::to_string(number);
     return std::string(digits.size() < 10 ? 10 - digits.size() : 0, '0') + digits + ".json";
+}
+
+std::string entry_file_name(std::int64_t number, const std::string& digest)
+{
+    auto name = numbered_file_name(number);
+    return name.insert(name.size() - std::string_view(".json").size(), "-" + digest);
 }
 
 std::uint64_t splitmix(std::uint64_t x)
@@ -631,6 +633,9 @@ bool FaultStore::answered_without_writing(const Target& t) const
         const auto had = util::read_file(t.file);
         return had && *had == t.contents;
     }
+    if (t.replaces) {
+        return false;
+    }
     if (there(t.file)) {
         return true;  // AlreadyThere
     }
@@ -935,6 +940,44 @@ void FaultStore::set_aside(Numbered kind, std::string_view machine, std::int64_t
 {
     const auto t = numbered_target(StoreOp::SetAside, kind, machine, sequence);
     run<void>(t, [&] { inner_->set_aside(kind, machine, sequence); }, left_there(t));
+}
+
+std::vector<sync::EntryName> FaultStore::entries()
+{
+    const Target t{.op = StoreOp::Machines, .path = "members/", .file = root_ / "members"};
+    return run<std::vector<sync::EntryName>>(t, [&] { return inner_->entries(); });
+}
+
+FaultStore::Target FaultStore::entry_target(StoreOp op, const sync::EntryName& name) const
+{
+    return {.op = op,
+            .path = "members/" + name.machine + "/" + std::to_string(name.sequence),
+            .file = root_ / "members" / name.machine / entry_file_name(name.sequence, name.digest),
+            .what = "A sync member list entry",
+            .valid = sync::is_machine_id(name.machine) && name.sequence >= 1 && sync::is_fingerprint(name.digest)};
+}
+
+std::string FaultStore::read_entry(const sync::EntryName& name)
+{
+    return run<std::string>(entry_target(StoreOp::Read, name), [&] { return inner_->read_entry(name); });
+}
+
+void FaultStore::write_entry(const sync::EntryName& name, std::string_view contents)
+{
+    run<void>(entry_target(StoreOp::Write, name), [&] { inner_->write_entry(name, contents); });
+}
+
+void FaultStore::replace_entry(const sync::EntryName& name, std::string_view contents)
+{
+    auto t = entry_target(StoreOp::Write, name);
+    t.replaces = true;
+    run<void>(t, [&] { inner_->replace_entry(name, contents); });
+}
+
+void FaultStore::set_aside_entry(const sync::EntryName& name)
+{
+    const auto t = entry_target(StoreOp::SetAside, name);
+    run<void>(t, [&] { inner_->set_aside_entry(name); }, left_there(t));
 }
 
 FaultStore::Target FaultStore::snapshot_target(StoreOp op, const sync::SnapshotName& name) const

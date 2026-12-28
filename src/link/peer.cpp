@@ -43,12 +43,13 @@ QString brief(const json& message)
         out += QStringLiteral(" %1=%2").arg(name, QString::fromStdString(seventhslide::json::brief(value, k_traced)));
     };
     for (const char* name : {"machine", "sequence", "files", "sha256", "path", "offset", "last", "kind",
-                             "fingerprint"}) {
+                             "fingerprint", "digest", "after", "more"}) {
         if (const auto it = message.find(name); it != message.end()) {
             field(name, *it);
         }
     }
-    for (const char* name : {"members", "changes", "snapshots", "parts", "admin_keys", "media", "paths"}) {
+    for (const char* name : {"members", "changes", "snapshots", "parts", "admin_keys", "media", "paths",
+                             "ends", "yours", "entries"}) {
         if (const auto it = message.find(name); it != message.end() && !it->empty()) {
             field(name, *it);
         }
@@ -168,6 +169,7 @@ void Peer::keep_alive()
     } else if (outbox_.quiet_ms() >= shared_.ping_ms) {
         send({{"type", "ping"}});
     }
+    pass_on_overdue_entries();
     let_go_of_unanswered();
     let_go_of_quiet_editions();
     settle_held();
@@ -194,7 +196,8 @@ void Peer::list_read_again(const std::string& uid)
     }
     if (const auto* lib = library(uid); lib == nullptr) {
         undecided_.erase(uid);
-    } else if (members(*lib).now() != nullptr) {
+    } else if (const auto read = members(*lib);
+               read.now() != nullptr || (read.lost() && (allowed_.contains(uid) || may_have_lost(read)))) {
         library_changed(uid);
     } else {
         return;
@@ -230,7 +233,7 @@ void Peer::library_changed(const std::string& uid)
         const auto* lib = library(uid);
         const bool shared = ready_ && lib != nullptr && (allowed_.contains(uid) || undecided_.contains(uid));
         const auto read = shared ? members(*lib) : sync::MemberList();
-        if (shared && read.now() == nullptr) {
+        if (shared && read.now() == nullptr && !read.lost()) {
             // Nothing is decided by a list that cannot be read: what was
             // stands, and it is asked again (``keep_alive``).
             if (allowed_.contains(uid)) {
@@ -525,12 +528,14 @@ void Peer::handle(const json& message)
         heard_answer();
     }
     if (late) {
+        // Asked for again first: what comes late is among it, and is taken.
         fetches_.answered_late(uid, this);
+        want_more(uid);
+        if (closed_ || !allowed_.contains(uid)) {
+            return;
+        }
     }
     (this->*handler->second)(*lib, message);
-    if (late && !closed_ && allowed_.contains(uid)) {
-        want_more(uid);
-    }
 }
 
 const std::map<std::string, Peer::Handler, std::less<>>& Peer::handlers()
@@ -540,6 +545,8 @@ const std::map<std::string, Peer::Handler, std::less<>>& Peer::handlers()
         {"have_media", &Peer::take_have_media},
         {"coming", &Peer::take_coming},
         {"want", &Peer::serve},
+        {"want_entries", &Peer::serve_entries},
+        {"entries", &Peer::take_entries},
         {"member", &Peer::take_member},
         {"log", &Peer::take_log},
         {"admin_key", &Peer::take_admin_key},
@@ -624,7 +631,7 @@ void Peer::halt()
     // a pause holds the member list alone.
     std::set<std::string> signage;
     for (const auto& uid : allowed_) {
-        if (const auto* lib = library(uid); lib != nullptr && list_only(*lib)) {
+        if (const auto* lib = library(uid); lib != nullptr && with_signage(*lib)) {
             signage.insert(uid);
         }
     }
@@ -672,7 +679,7 @@ bool Peer::in_hand(const std::string& uid, const std::string& name) const
 bool Peer::edition_ask(const std::string& uid, const std::string& name) const
 {
     const auto* lib = library(uid);
-    return allowed_.contains(uid) && lib != nullptr && list_only(*lib)
+    return allowed_.contains(uid) && lib != nullptr && with_signage(*lib)
            && (name.starts_with("media/") || is_edition_part_item(name));
 }
 
@@ -708,6 +715,9 @@ bool Peer::release_asked(const std::string& uid, bool halting, std::set<std::str
         }
         fetches_.release(uid, name, this);
         it = st.requested.erase(it);
+        if (name == k_entries_item) {
+            st.entries = {.at_fault = st.entries.at_fault};
+        }
         if (media) {
             media_in_.forget(uid, name.substr(6));
         }
@@ -743,7 +753,7 @@ void Peer::new_session(const std::string& uid)
     // An edition being sent goes on: it is not asked for by what is had
     // (``fetch_edition``).
     const auto* lib = library(uid);
-    outbox_.drop_library(uid, allowed_.contains(uid) && lib != nullptr && list_only(*lib));
+    outbox_.drop_library(uid, allowed_.contains(uid) && lib != nullptr && with_signage(*lib));
     const auto it = state_.find(uid);
     if (it == state_.end()) {
         return;
@@ -752,6 +762,7 @@ void Peer::new_session(const std::string& uid)
     auto& st = it->second;
     // Nothing is asked for again until it says what it has.
     st.their_have.reset();
+    st.entries = {};
     fetches_.new_have(uid, this);
     st.coming_there.clear();
     // It may have forgotten: told again at the next look.

@@ -137,25 +137,16 @@ sync::MemberList Peer::members(const SyncedLibrary& lib) const
 
 sync::Gate Peer::gate_of(const SyncedLibrary& lib, const sync::MemberList& read)
 {
-    return gate_of(lib.machine, lib.vouches.get(), read);
+    return gate_of(lib.vouches.get(), read);
 }
 
-sync::Gate Peer::gate_of(const std::string& machine, sync::Vouches* vouches, const sync::MemberList& read)
+sync::Gate Peer::gate_of(sync::Vouches* vouches, const sync::MemberList& read)
 {
     const auto* list = read.now();
     if (list == nullptr) {
         throw sync::NotYet(read.unreadable());
     }
-    // Until the list here is founded, the only founding let in is the one
-    // this computer's own invite names. A library just held is offered, and
-    // the others' entries come, before its thread has written the join entry
-    // that holds the invite: until then a founding waits.
-    std::optional<std::string> founding;
-    if (!list->founded()) {
-        const auto invite = sync::own_invite(*list, machine);
-        founding = invite ? invite->invite.founding : std::string();
-    }
-    return sync::Gate(*list, vouches, std::move(founding));
+    return sync::Gate(*list, vouches);
 }
 
 void Peer::undecide(const std::string& uid)
@@ -200,6 +191,9 @@ bool Peer::allowed(const SyncedLibrary& lib, const json& offered)
     // waits for it, kept by this read (``resume_undecided``), though it keeps
     // no connection open.
     const auto read = members(lib);
+    if (read.lost() && may_have_lost(read)) {
+        return true;
+    }
     if (read.now() == nullptr) {
         if (offered.empty()) {
             undecided_.try_emplace(lib.uid, json::object());
@@ -238,6 +232,17 @@ bool Peer::allowed(const SyncedLibrary& lib, const json& offered)
     return true;
 }
 
+bool Peer::may_have_lost(const sync::MemberList& read) const
+{
+    const auto* list = read.but_for_lost();
+    if (!key_ || list == nullptr) {
+        return false;
+    }
+    return !list->on_list(*key_).empty()
+           || (read.had_lost(*key_)
+               && std::ranges::none_of(list->members, [&](const auto& m) { return m.second.key == *key_; }));
+}
+
 bool Peer::still_allowed(const SyncedLibrary& lib, const sync::Members& list) const
 {
     // Its entries, and those this computer's join saw, may be on their way.
@@ -267,11 +272,13 @@ bool Peer::keep_sharing(const SyncedLibrary& lib, const sync::MemberList& read)
 {
     if (read.now() == nullptr) {
         // Taken back by no list but one read now: what was decided stands.
-        undecide(lib.uid);
+        if (!read.lost()) {
+            undecide(lib.uid);
+        }
         return true;
     }
     const auto& list = *read.now();
-    auto& checked = state_[lib.uid].heads_checked;
+    auto& checked = state_[lib.uid].list_checked;
     auto now = list_said(list);
     if (checked == now) {
         return true;
@@ -299,14 +306,8 @@ bool Peer::keep_sharing(const SyncedLibrary& lib, const sync::MemberList& read)
     library_removed(lib.uid);
     // What the ``have`` just sent said is here, and no more: the entry that
     // took it off the list is among them.
-    std::map<std::string, std::int64_t> heads;
-    for (const auto& [machine, numbers] : read.entries()) {
-        if (!numbers.empty()) {
-            heads.emplace(machine, numbers.back());
-        }
-    }
     const auto taking = ++take_backs_;
-    listed_only_.insert_or_assign(lib.uid, ListedOnly{std::move(heads), taking});
+    listed_only_.insert_or_assign(lib.uid, ListedOnly{read, taking});
     // Not while the link goes through its connections: what this one was
     // fetching, another fetches.
     QMetaObject::invokeMethod(
@@ -330,31 +331,23 @@ bool Peer::keep_sharing(const SyncedLibrary& lib, const sync::MemberList& read)
 
 void Peer::take_listed_only(const SyncedLibrary& lib, const std::string& type, const json& message)
 {
-    const auto& heads = listed_only_.at(lib.uid).heads;
-    const auto taken_back_at = [&](const std::string& machine, std::int64_t n) {
-        const auto it = heads.find(machine);
-        return it != heads.end() && n <= it->second;
-    };
-    if (type == "want") {
-        json members = json::array();
-        for (const auto& entry : list_of(message, "members")) {
-            if (entry.is_array() && entry.size() == 2 && entry[0].is_string() && entry[1].is_number_integer()
-                && taken_back_at(entry[0].get<std::string>(), entry[1].get<std::int64_t>())) {
-                members.push_back(entry);
-            }
+    if (halted()) {
+        return;  // it lets go of what it asked for, as this end does
+    }
+    const auto& list = listed_only_.at(lib.uid).list;
+    if (type == "want_entries") {
+        name_entries(lib, list, message);
+    } else if (type == "want") {
+        check_batch(message);
+        serve_members(lib, list, message);
+        outbox_.pump();
+    } else if (type == "have") {
+        const auto there = read_have(message).ends;
+        if (std::ranges::all_of(list.ends(), [&](const auto& digest) {
+                return std::ranges::find(there, digest) != there.end();
+            })) {
+            end_listed_only(lib.uid);
         }
-        serve(lib, {{"library", lib.uid}, {"members", std::move(members)}});
-        return;
-    }
-    if (type != "have") {
-        return;
-    }
-    const auto have = read_have(message);
-    if (std::ranges::all_of(heads, [&](const auto& head) {
-            const auto there = have.members.find(head.first);
-            return there != have.members.end() && there->second >= head.second;
-        })) {
-        end_listed_only(lib.uid);
     }
 }
 
@@ -474,6 +467,11 @@ std::optional<sync::Role> Peer::role_here(const SyncedLibrary& lib) const
 }
 
 bool Peer::list_only(const SyncedLibrary& lib) const
+{
+    return with_signage(lib) || members(lib).lost();
+}
+
+bool Peer::with_signage(const SyncedLibrary& lib) const
 {
     const auto holds = [](const std::optional<sync::Role>& role) {
         return !role || sync::holds_library(*role);

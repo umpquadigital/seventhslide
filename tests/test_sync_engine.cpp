@@ -85,6 +85,8 @@ using seventhslide::crypto::SigningKey;
 using seventhslide::sync::FolderStore;
 using seventhslide::sync::Gate;
 using seventhslide::sync::Identity;
+using seventhslide::test::copy_member_entries;
+using seventhslide::test::entry_numbers;
 using seventhslide::test::machine_of;
 using seventhslide::test::MemberLog;
 using seventhslide::test::moved_machine_of;
@@ -308,18 +310,16 @@ struct Link {
     /// Everything ``from`` has that ``to`` lacks.
     void pass(Computer& from, Computer& to)
     {
-        for (const auto& machine : from.store.machines(Numbered::Members)) {
-            const auto have = to.store.sequences(Numbered::Members, machine);
-            for (const auto n : from.store.sequences(Numbered::Members, machine)) {
-                if (std::ranges::find(have, n) == have.end()) {
-                    const auto contents = from.store.read(Numbered::Members, machine, n);
-                    // Each entry may change who the next is from.
-                    const Gate gate(seventhslide::sync::read_members(to.store, library));
-                    if (passes([&] { gate.member_entry(machine, n, contents); })) {
-                        to.store.write(Numbered::Members, machine, n, contents);
-                        ++stored;
-                    }
-                }
+        if (to.store.entries().empty()) {
+            copy_member_entries(from.store, to.store);  // a test's own way in, with no invite
+        }
+        seventhslide::sync::EntryGate entries(to.store, library, to.machine);
+        const auto there = seventhslide::sync::member_list(to.store, library);
+        for (const auto& name : seventhslide::sync::member_list(from.store, library).beyond(there.ends())) {
+            if (!there.has(name.digest)
+                && passes([&] { entries.check(name.digest, from.store.read_entry(name)); })) {
+                entries.keep();
+                ++stored;
             }
         }
         seventhslide::sync::Vouches vouches(to.store);
@@ -358,10 +358,10 @@ struct Link {
             }
         }
         // Only a snapshot newer than any there.
-        const auto there = to.store.snapshots();
-        const auto newest = std::ranges::max_element(there, seventhslide::sync::older);
+        const auto snapshots = to.store.snapshots();
+        const auto newest = std::ranges::max_element(snapshots, seventhslide::sync::older);
         for (const auto& name : from.store.snapshots()) {
-            if (newest != there.end() && !seventhslide::sync::older(*newest, name)) {
+            if (newest != snapshots.end() && !seventhslide::sync::older(*newest, name)) {
                 continue;
             }
             const auto contents = from.store.read_snapshot(name);
@@ -1882,14 +1882,13 @@ TEST_CASE("A computer joining starts from the newest snapshot, and replays only 
 
 namespace {
 
-/// Each of ``machine``'s ``kind`` files ``from`` has and ``to`` lacks, put in
-/// by no gate.
-void copy_unchecked(Computer& from, Computer& to, Numbered kind, const std::string& machine)
+/// Each of ``machine``'s change files ``from`` has and ``to`` lacks, put in by no gate.
+void copy_unchecked(Computer& from, Computer& to, const std::string& machine)
 {
-    const auto have = to.store.sequences(kind, machine);
-    for (const auto n : from.store.sequences(kind, machine)) {
+    const auto have = to.store.sequences(Numbered::Changes, machine);
+    for (const auto n : from.store.sequences(Numbered::Changes, machine)) {
         if (std::ranges::find(have, n) == have.end()) {
-            to.store.write(kind, machine, n, from.store.read(kind, machine, n));
+            to.store.write(Numbered::Changes, machine, n, from.store.read(Numbered::Changes, machine, n));
         }
     }
 }
@@ -1907,19 +1906,18 @@ TEST_CASE("Files from a computer the member list turns away now hold up no one: 
     const auto code = seventhslide::sync::read_invite(
         s.church.members(s.library).invite(Role::Editor, k_expires, s.admin()));
     s.link.all();
-    for (const auto kind : {Numbered::Members, Numbered::Changes}) {
-        for (const auto& machine : s.church.store.machines(kind)) {
-            copy_unchecked(s.church, fedora, kind, machine);
-        }
+    copy_member_entries(s.church.store, fedora.store);
+    for (const auto& machine : s.church.store.machines(Numbered::Changes)) {
+        copy_unchecked(s.church, fedora, machine);
     }
     fedora.members(s.library).join(code);
     s.laptop.members(s.library).withdraw_invite(code.invite.id, s.admin());
-    copy_unchecked(fedora, s.church, Numbered::Members, machine_of("fedora"));
+    copy_member_entries(fedora.store, s.church.store);
     fedora.engine.join(s.library);
     REQUIRE(fedora.engine.sync().files_applied == 1);
     fedora.db.exec("UPDATE songs SET key = 'F' WHERE title = 'Amazing Grace'");
     REQUIRE(fedora.engine.sync().changes_sent == 1);
-    copy_unchecked(fedora, s.church, Numbered::Changes, machine_of("fedora"));
+    copy_unchecked(fedora, s.church, machine_of("fedora"));
     REQUIRE(s.church.engine.sync().files_applied == 1);
     s.link.all();
     REQUIRE(s.laptop.store.sequences(Numbered::Changes, machine_of("fedora")).empty());
@@ -4877,7 +4875,7 @@ TEST_CASE("A library whose move was written and whose taking then failed to comm
     CHECK(engine.sync(true, s.heard_by(s.laptop)).apart);
     REQUIRE(engine.refresh(moved_machine_of("laptop"), *newest));
     CHECK_FALSE(engine.taken_as_another());
-    CHECK(s.laptop.store.sequences(Numbered::Members, moved_machine_of("laptop")).size() == 1);
+    CHECK(entry_numbers(s.laptop.store, moved_machine_of("laptop")).size() == 1);
     CHECK(s.laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == "0");
     CHECK(s.laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Church 1'") == "1");
 }

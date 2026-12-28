@@ -32,6 +32,7 @@ const char k_other_peer = 'b';
 const FetchTable::Owner k_one = &k_one_peer;
 const FetchTable::Owner k_other = &k_other_peer;
 
+using Entries = std::vector<std::string>;
 using Files = std::vector<std::pair<std::string, std::int64_t>>;
 
 /// ``machine``'s files numbered ``from`` to ``to``.
@@ -67,6 +68,8 @@ struct Flags {
 struct Ask {
     FetchTable table;
     Have there;
+    /// The member list entries it named that this computer lacked.
+    Entries entries;
     StoreView here;
     /// Change files the gate does not let in yet, by computer: from this
     /// number on.
@@ -86,6 +89,7 @@ struct Ask {
                                                  const auto it = gate_stops.find(machine);
                                                  return it == gate_stops.end() || n < it->second;
                                              },
+                                         .entries = entries,
                                          .log_only = flags.log_only,
                                          .members_only = flags.members_only,
                                          .admin_keys = flags.admin_keys,
@@ -100,14 +104,15 @@ TEST_CASE("Every numbered file missing here is asked for, gaps too, but those le
     Ask a;
     a.there.changes = {{"church", 6}, {"office", 2}};
     a.there.log = {{"church", 3}};
-    a.there.members = {{"church", 2}};
+    a.entries = {"e1", "e2"};
     a.here.changes = {{"church", numbers({1, 3})}};
     a.here.log = {{"church", numbers({2})}};
     SECTION("all of them")
     {
         const auto p = a.plan();
         CHECK(p.log == Files{{"church", 1}, {"church", 3}});
-        CHECK(p.members == run("church", 1, 2));
+        CHECK(p.members == a.entries);
+        CHECK(p.held_up.empty());
         CHECK(p.changes == Files{{"church", 2}, {"church", 4}, {"church", 5}, {"church", 6}} + run("office", 1, 2));
         CHECK(p.admin_keys.empty());
         CHECK_FALSE(p.snapshot);
@@ -167,24 +172,31 @@ TEST_CASE("What a connection said of a file holds back what is asked of it, each
         CHECK(a.plan().changes == run("office", 1, 1));
         CHECK(a.plan({.coming = true}).changes == run("office", 1, 1));
     }
-    SECTION("an entry not let in yet: those before it are asked for, as one of them may let it in, and none after it")
+    SECTION("a log entry not let in yet: none after it")
     {
-        a.there.members = {{"church", 4}, {"office", 1}};
         a.there.log = {{"church", 3}};
-        a.table.say(k_lib, k_one, "member/church/3", Said::NotYet);
         a.table.say(k_lib, k_one, "log/church/1", Said::NotYet);
-        const auto p = a.plan();
-        CHECK(p.members == run("church", 1, 2) + run("office", 1, 1));
-        CHECK(p.log.empty());
+        CHECK(a.plan().log.empty());
     }
     SECTION("not kept here: that one alone, as change files are kept out of turn; an entry holds back the rest")
     {
-        a.there.members = {{"church", 3}};
+        a.entries = {"e1", "e2", "e3"};
         a.table.not_kept(k_lib, "change/church/2", "the disk is full", k_start);
-        a.table.not_kept(k_lib, "member/church/2", "the disk is full", k_start);
+        a.table.not_kept(k_lib, "member/e2", "the disk is full", k_start);
         const auto p = a.plan();
         CHECK(p.changes == Files{{"church", 1}, {"church", 3}, {"church", 4}} + run("office", 1, 1));
-        CHECK(p.members.empty());
+        CHECK(p.members == Entries{"e1"});
+        CHECK(p.held_up == "e2");
+    }
+    SECTION("an entry another connection fetches holds back those after it, which may rest on it")
+    {
+        a.entries = {"e1", "e2", "e3"};
+        REQUIRE(a.table.claim(k_lib, "member/e2", k_other, k_start));
+        CHECK(a.plan().members == Entries{"e1"});
+        CHECK(a.plan().held_up == "e2");
+        REQUIRE(a.table.claim(k_lib, "member/e1", k_one, k_start));
+        CHECK(a.plan().members.empty());
+        CHECK(a.plan().held_up == "e1");
     }
 }
 
@@ -192,13 +204,15 @@ TEST_CASE("A connection is asked a batch of numbered files at a time, the shared
 {
     Ask a;
     a.there.log = {{"church", 150}};
-    a.there.members = {{"church", 100}};
+    for (int n = 0; n < 100; ++n) {
+        a.entries.push_back("e" + std::to_string(n));
+    }
     a.there.changes = {{"church", 10}};
     a.there.admin_keys = {"aa", "bb"};
     a.here.admin_keys = {"aa"};
     const auto p = a.plan({.admin_keys = true});
     CHECK(p.log == run("church", 1, 150));
-    CHECK(p.members == run("church", 1, k_want_batch - 150));
+    CHECK(p.members == Entries(a.entries.begin(), a.entries.begin() + (k_want_batch - 150)));
     CHECK(p.changes.empty());
     // Admin keys are counted apart.
     CHECK(p.admin_keys == std::vector<std::string>{"bb"});
@@ -211,7 +225,7 @@ TEST_CASE("Halted, only the shared log is asked for; at a signage machine, only 
 {
     Ask a;
     a.there.log = {{"church", 1}};
-    a.there.members = {{"church", 1}};
+    a.entries = {"e1"};
     a.there.changes = {{"church", 1}};
     a.there.snapshots = {{"church", 1}};
     a.there.admin_keys = {"aa"};
@@ -223,7 +237,7 @@ TEST_CASE("Halted, only the shared log is asked for; at a signage machine, only 
     CHECK_FALSE(halted.snapshot);
     const auto signage = a.plan({.members_only = true});
     CHECK(signage.log.empty());
-    CHECK(signage.members == run("church", 1, 1));
+    CHECK(signage.members == a.entries);
     CHECK(signage.changes.empty());
     CHECK_FALSE(signage.snapshot);
     CHECK(a.plan({.log_only = true, .members_only = true}).empty());
@@ -290,10 +304,10 @@ TEST_CASE("While the folder here cannot be listed, nothing is planned but the me
 {
     Ask a;
     a.there.log = {{"church", 1}};
-    a.there.members = {{"church", 1}};
+    a.entries = {"e1"};
     a.there.changes = {{"church", 1}};
     a.here.unlisted = "cannot list";
     CHECK_THROWS_AS(a.plan(), seventhslide::sync::StoreUnreadable);
     CHECK_THROWS_AS(a.plan({.coming = true}), seventhslide::sync::StoreUnreadable);
-    CHECK(a.plan({.members_only = true}).members == run("church", 1, 1));
+    CHECK(a.plan({.members_only = true}).members == a.entries);
 }

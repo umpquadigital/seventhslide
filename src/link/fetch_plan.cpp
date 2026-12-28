@@ -25,8 +25,6 @@ const StoreView::Numbers& listed(const StoreView& view, sync::Numbered kind)
 const std::map<std::string, std::int64_t>& Have::last(sync::Numbered kind) const
 {
     switch (kind) {
-    case sync::Numbered::Members:
-        return members;
     case sync::Numbered::Log:
         return log;
     case sync::Numbered::Changes:
@@ -38,11 +36,6 @@ const std::map<std::string, std::int64_t>& Have::last(sync::Numbered kind) const
 const std::vector<std::int64_t>& numbers_here(const StoreView& view, sync::Numbered kind, const std::string& machine)
 {
     static const std::vector<std::int64_t> none;
-    if (kind == sync::Numbered::Members) {
-        const auto& entries = view.members.entries();
-        const auto it = entries.find(machine);
-        return it != entries.end() ? it->second : none;
-    }
     const auto& by_machine = listed(view, kind);
     const auto it = by_machine.find(machine);
     return it != by_machine.end() ? *it->second : none;
@@ -51,12 +44,6 @@ const std::vector<std::int64_t>& numbers_here(const StoreView& view, sync::Numbe
 std::set<std::string> machines_here(const StoreView& view, sync::Numbered kind)
 {
     std::set<std::string> out;
-    if (kind == sync::Numbered::Members) {
-        for (const auto& [machine, numbers] : view.members.entries()) {
-            out.insert(machine);
-        }
-        return out;
-    }
     for (const auto& [machine, numbers] : listed(view, kind)) {
         out.insert(machine);
     }
@@ -91,7 +78,7 @@ WantPlan plan(const PlanAsk& ask)
         // Listed and read only for a computer with files here (or change
         // files let go of here): of any other, none are here.
         const auto known = machines_here(ask.here, kind);
-        // Of entries, which are taken in turn, one not kept here holds back
+        // Of log entries, which are taken in turn, one not kept here holds back
         // the rest; change files are kept out of turn.
         const bool in_turn = kind != sync::Numbered::Changes;
         for (const auto& [machine, last] : ask.there.last(kind)) {
@@ -150,7 +137,21 @@ WantPlan plan(const PlanAsk& ask)
     if (ask.log_only) {
         return out;
     }
-    numbered(sync::Numbered::Members, "member", out.members);
+    for (const auto& digest : ask.entries) {
+        if (ask.here.members.has(digest)) {
+            continue;
+        }
+        if (full()) {
+            break;
+        }
+        const auto name = item("member", digest);
+        if (table.claimed(uid, name) || table.troubled(uid, name)) {
+            out.held_up = digest;
+            break;
+        }
+        out.members.push_back(digest);
+        ++count;
+    }
     if (ask.members_only) {
         return out;
     }

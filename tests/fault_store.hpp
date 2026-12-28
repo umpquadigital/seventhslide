@@ -120,6 +120,8 @@ static_assert(in_order(k_store_ops, StoreOp::WriteAdminKey));
 
 /// How the folder names its file ``number`` (``0000000003.json``).
 [[nodiscard]] std::string numbered_file_name(std::int64_t number);
+/// Likewise a member list entry.
+[[nodiscard]] std::string entry_file_name(std::int64_t number, const std::string& digest);
 
 /// How a call fails, each as ``FolderStore`` does when the disk under it
 /// does (``FaultPlan::add`` refuses the others):
@@ -428,6 +430,12 @@ public:
                std::string_view contents) override;
     void set_aside(sync::Numbered kind, std::string_view machine, std::int64_t sequence) override;
     void set_aside_snapshot(const sync::SnapshotName& name) override;
+    /// ``StoreOp::Machines`` of "members/". An entry is "members/<machine>/<number>".
+    [[nodiscard]] std::vector<sync::EntryName> entries() override;
+    [[nodiscard]] std::string read_entry(const sync::EntryName& name) override;
+    void write_entry(const sync::EntryName& name, std::string_view contents) override;
+    void replace_entry(const sync::EntryName& name, std::string_view contents) override;
+    void set_aside_entry(const sync::EntryName& name) override;
     void drop_changes_through(std::string_view machine, std::int64_t sequence) override;
     [[nodiscard]] std::int64_t dropped_through(std::string_view machine) override;
     [[nodiscard]] std::vector<sync::SnapshotName> snapshots() override;
@@ -462,6 +470,8 @@ private:
         /// Of a change file's write, its number; of a part's, its bytes.
         std::int64_t change = 0;
         std::string_view contents;
+        /// Of a write, that a file there already is written over.
+        bool replaces = false;
         /// Of ``Snapshots``, the folders it lists in it, as paths and on the
         /// disk.
         std::vector<std::string> within;
@@ -489,6 +499,7 @@ private:
     [[nodiscard]] bool answered_without_writing(const Target& target) const;
     [[nodiscard]] Target numbered_target(StoreOp op, sync::Numbered kind, std::string_view machine,
                                          std::int64_t sequence) const;
+    [[nodiscard]] Target entry_target(StoreOp op, const sync::EntryName& name) const;
     [[nodiscard]] Target snapshot_target(StoreOp op, const sync::SnapshotName& name) const;
     [[nodiscard]] Target admin_key_target(StoreOp op, std::string_view fingerprint) const;
     [[nodiscard]] Target part_target(StoreOp op, std::string_view sha256, std::string_view contents = {}) const;

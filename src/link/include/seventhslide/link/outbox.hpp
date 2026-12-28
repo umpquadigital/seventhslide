@@ -111,12 +111,14 @@ public:
 
     /// ``message`` goes next, ahead of any file.
     void message(const nlohmann::json& message);
-    /// Member list entry or shared log entry ``number`` of ``name``, a
-    /// machine (``Member``, ``Log``), or the locked admin key whose
-    /// fingerprint is ``name`` (``AdminKey``), of ``library``: read in its
-    /// turn, ahead of the files, and sent whole; ``missing`` when it cannot
-    /// be read or is larger than ``k_inline_file``.
+    /// Shared log entry ``number`` of ``name``, a machine (``Log``), or the
+    /// locked admin key whose fingerprint is ``name`` (``AdminKey``), of
+    /// ``library``: read in its turn, ahead of the files, and sent whole;
+    /// ``missing`` when it cannot be read or is larger than ``k_inline_file``.
     void entry(std::string library, Entry kind, std::string name, std::int64_t number);
+    /// Member list entry ``name`` of ``library``: likewise, and ``missing`` too when it is
+    /// damaged here: the other end would blame this computer.
+    void member(std::string library, sync::EntryName name);
     /// Change file ``number`` (or, ``Snapshot``, the index of the snapshot of
     /// that many files) of ``machine``, in ``library``: read and sent in its
     /// turn, or ``missing`` when it cannot be read or is larger than
@@ -205,9 +207,12 @@ private:
     struct EntryJob {
         std::string library;
         Entry kind = Entry::Member;
-        /// The machine, or the admin key's fingerprint.
+        /// The machine, the admin key's fingerprint, or the member list entry's digest.
         std::string name;
+        /// Of a shared log entry or member list entry.
         std::int64_t number = 0;
+        /// The member list entry's.
+        std::string machine;
         std::shared_ptr<const std::string> text;
 
         [[nodiscard]] bool same(const EntryJob& other) const

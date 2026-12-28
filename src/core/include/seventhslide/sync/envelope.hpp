@@ -44,6 +44,8 @@ inline constexpr std::string_view k_signed_as_invite = "invite";
 struct Signature {
     std::string as;
     crypto::PublicKey key;
+    /// In base64.
+    std::string signature;
 };
 
 struct Envelope {
@@ -54,6 +56,9 @@ struct Envelope {
     /// The key that signed as ``as``, or null.
     [[nodiscard]] const crypto::PublicKey* signed_as(std::string_view as) const;
 };
+
+/// The first line, without its end, as ``seal`` writes it for ``signatures``.
+[[nodiscard]] std::string first_line(const std::vector<Signature>& signatures);
 
 /// ``body`` signed by each key as its role, as the text to keep.
 [[nodiscard]] std::string seal(const nlohmann::json& body,

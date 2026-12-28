@@ -16,6 +16,7 @@ add_library(seventhslide_link STATIC
     peer_hello.cpp
     peer_want.cpp
     peer_media.cpp
+    peer_members.cpp
     peer_pieces.cpp
     peer_editions.cpp
     editions_in.cpp

@@ -42,7 +42,10 @@ using seventhslide::crypto::PublicKey;
 using seventhslide::crypto::SigningKey;
 using sync::FolderStore;
 using sync::Identity;
+using seventhslide::test::entries_of;
 using seventhslide::test::EntryStore;
+using seventhslide::test::keep_entry;
+using seventhslide::test::last_entries;
 using seventhslide::test::MemberLog;
 using sync::Members;
 using sync::Numbered;
@@ -53,12 +56,15 @@ constexpr const char* k_passphrase = "lilies of the field";
 constexpr const char* k_expires = "2999-01-01T00:00:00Z";
 constexpr auto k_quick = seventhslide::crypto::k_box_params_quick;
 
-/// An entry's computer and number.
-using Name = std::pair<std::string, std::int64_t>;
+/// What names an entry: a computer put back from an old copy of its disk writes a number
+/// again.
+using Name = sync::EntryName;
 
 /// An entry as it was written, read by itself.
 struct Written {
     Name name;
+    /// Its file.
+    std::string contents;
     std::string kind;
     nlohmann::json body;
     std::optional<PublicKey> admin;
@@ -91,14 +97,47 @@ public:
     /// Those of ``store`` not known yet.
     void read(sync::SyncStore& store)
     {
+        auto names = store.entries();
+        std::erase_if(names, [&](const Name& name) { return all_.contains(name); });
         for (bool more = true; more;) {
-            more = false;
-            for (const auto& machine : store.machines(Numbered::Members)) {
-                for (const auto n : store.sequences(Numbered::Members, machine)) {
-                    more = (!all_.contains({machine, n}) && add(store, {machine, n})) || more;
-                }
+            more = std::erase_if(names, [&](const Name& name) { return add(store, name); }) > 0;
+        }
+    }
+    /// Nobody has ``name`` any more, nor what rests on it.
+    void forget(const Name& name)
+    {
+        all_.erase(name);
+        by_digest_.erase(name.digest);
+    }
+    [[nodiscard]] bool knows(const std::string& digest) const { return by_digest_.contains(digest); }
+    /// ``names`` and all they rest on, into ``store``.
+    void give(const std::set<Name>& names, sync::SyncStore& store) const
+    {
+        auto missing = names;
+        for (const auto& name : names) {
+            missing.insert(at(name).saw.begin(), at(name).saw.end());
+        }
+        for (const auto& name : store.entries()) {
+            missing.erase(name);
+        }
+        for (const auto& name : missing) {
+            store.write_entry(name, at(name).contents);
+        }
+    }
+    /// What names the entry with ``digest``.
+    [[nodiscard]] const Name& named(const std::string& digest) const { return by_digest_.at(digest); }
+    /// Of ``names``, those that none of the others had, by digest: what an entry names
+    /// whose writer had them all.
+    [[nodiscard]] std::vector<std::string> ends(std::set<Name> names) const
+    {
+        for (const auto& name : std::set(names)) {
+            for (const auto& earlier : at(name).saw) {
+                names.erase(earlier);
             }
         }
+        std::vector<std::string> out;
+        std::ranges::transform(names, std::back_inserter(out), &Name::digest);
+        return out;
     }
     [[nodiscard]] const Written& at(const Name& name) const { return all_.at(name); }
     [[nodiscard]] const std::map<Name, Written>& all() const { return all_; }
@@ -140,9 +179,9 @@ private:
     /// The machine id that the writer of ``w`` had before it moved to any.
     [[nodiscard]] std::string joined_as(const Written& w) const
     {
-        auto machine = w.name.first;
-        while (at({machine, 1}).kind == "move") {
-            machine = at({machine, 1}).text("from");
+        auto machine = w.name.machine;
+        for (auto from = moves_.find(machine); from != moves_.end(); from = moves_.find(machine)) {
+            machine = from->second;
         }
         return machine;
     }
@@ -151,7 +190,7 @@ private:
     [[nodiscard]] bool ends(const Written& e, const Written& v) const
     {
         const auto computers = ended_by(e);
-        if (computers.contains(v.name.first) || (v.kind == "move" && computers.contains(v.text("from")))) {
+        if (computers.contains(v.name.machine) || (v.kind == "move" && computers.contains(v.text("from")))) {
             return true;
         }
         if (e.kind == "withdraw") {
@@ -168,24 +207,18 @@ private:
     }
     bool add(sync::SyncStore& store, const Name& name)
     {
-        const auto text = store.read(Numbered::Members, name.first, name.second);
+        const auto text = store.read_entry(name);
         const auto envelope = sync::unseal(text, "An entry");
-        Written w{name, envelope.body.at("kind"), envelope.body, {}, {}, {}, {}, false, {}, 1};
-        std::vector<Name> had;
-        if (name.second > 1) {
-            had.emplace_back(name.first, name.second - 1);
-        }
-        for (const auto& [machine, last] : w.body.at("seen").items()) {
-            had.emplace_back(machine, last.get<std::int64_t>());
-        }
-        for (const auto& one : had) {
-            const auto it = all_.find(one);
-            if (it == all_.end()) {
+        Written w{name, text, envelope.body.at("kind"), envelope.body, {}, {}, {}, {}, false, {}, 1};
+        for (const auto& digest : w.body.at("seen")) {
+            const auto it = by_digest_.find(digest.get<std::string>());
+            if (it == by_digest_.end()) {
                 return false;  // after that one
             }
-            w.saw.insert(it->second.saw.begin(), it->second.saw.end());
-            w.saw.insert(one);
-            w.place = std::max(w.place, it->second.place + 1);
+            const auto& earlier = all_.at(it->second);
+            w.saw.insert(earlier.saw.begin(), earlier.saw.end());
+            w.saw.insert(it->second);
+            w.place = std::max(w.place, earlier.place + 1);
         }
         if (const auto* key = envelope.signed_as(sync::k_signed_as_admin)) {
             w.admin = *key;
@@ -202,6 +235,10 @@ private:
             w.invited_by = invite.admin;
             w.invite = invite.invite.id;
         }
+        if (w.kind == "move") {
+            moves_.emplace(name.machine, w.text("from"));
+        }
+        by_digest_.emplace(name.digest, name);
         all_.emplace(name, std::move(w));
         return true;
     }
@@ -215,9 +252,9 @@ private:
         std::set<std::string> out{e.text("target")};
         for (bool more = true; more;) {
             more = false;
-            for (const auto& [name, w] : all_) {
-                if (w.kind == "move" && (out.contains(w.text("from")) || out.contains(name.first))) {
-                    more = out.insert(name.first).second || out.insert(w.text("from")).second || more;
+            for (const auto& [to, from] : moves_) {
+                if (out.contains(from) || out.contains(to)) {
+                    more = out.insert(to).second || out.insert(from).second || more;
                 }
             }
         }
@@ -225,6 +262,9 @@ private:
     }
 
     std::map<Name, Written> all_;
+    std::map<std::string, Name> by_digest_;
+    /// By machine id moved to, the one moved from.
+    std::map<std::string, std::string> moves_;
 };
 
 /// Why ``list`` refused each entry that it did.
@@ -232,7 +272,7 @@ std::map<Name, std::string> refused_in(const Members& list)
 {
     std::map<Name, std::string> out;
     for (const auto& r : list.refused) {
-        out.emplace(Name(r.machine, r.sequence), r.why);
+        out.emplace(r.entry, r.why);
     }
     return out;
 }
@@ -247,8 +287,8 @@ Members list_had(sync::SyncStore& store, const Written& w, bool with_it)
     if (with_it) {
         names.insert(w.name);
     }
-    for (const auto& [machine, n] : names) {
-        had.write(Numbered::Members, machine, n, store.read(Numbered::Members, machine, n));
+    for (const auto& name : names) {
+        had.write_entry(name, store.read_entry(name));
     }
     return sync::read_members(had, k_library);
 }
@@ -327,7 +367,7 @@ std::string broken(sync::SyncStore& store, const Entries& entries, const ByTheir
     for (const auto& [name, w] : entries.all()) {
         const auto here = why(name);
         const auto say = [&](const std::string& what) {
-            wrong << name.first << ":" << name.second << " (" << w.kind << ") " << what << ": " << here << "\n";
+            wrong << name.machine << ":" << name.sequence << " (" << w.kind << ") " << what << ": " << here << "\n";
         };
         if (const auto never = own.refused.find(name); never != own.refused.end()) {
             if (here != never->second) {
@@ -339,10 +379,10 @@ std::string broken(sync::SyncStore& store, const Entries& entries, const ByTheir
         const auto canceller = std::ranges::find_if(counting, cancels);
         if (here.empty() || here == k_no_effect) {
             if (canceller != counting.end()) {
-                say("counts, and so does what cancels it, " + (*canceller)->name.first);
+                say("counts, and so does what cancels it, " + (*canceller)->name.machine);
             }
             const auto target = w.text("target");
-            if (!here.empty() && list.find(target.empty() ? name.first : target) != nullptr) {
+            if (!here.empty() && list.find(target.empty() ? name.machine : target) != nullptr) {
                 say("has no effect");
             }
         } else if (here == "one of the removals that cancel each other in a ring") {
@@ -363,6 +403,9 @@ std::string broken(sync::SyncStore& store, const Entries& entries, const ByTheir
 struct ListedComputer {
     Identity me;
     std::unique_ptr<FolderStore> store;
+    /// A copy of its disk: what it had then, and as whom.
+    std::vector<Name> copied;
+    Identity copied_as = me;
 
     [[nodiscard]] Members list() const { return sync::read_members(*store, k_library); }
     [[nodiscard]] MemberLog log() const { return {*store, me, k_library}; }
@@ -389,19 +432,17 @@ std::string code_of(sync::Invite invite, const SigningKey& admin, const SigningK
     return code.dump();
 }
 
-/// What ``list`` comes to: of each computer whether it is on, its role, whether
-/// it holds the admin key, and with ``files`` how many of its files count; the
-/// keys, the invites and the size limit.
-std::string said(const Members& list, bool files = true)
+/// What ``list`` comes to: of each computer whether it is on, whether it holds the admin
+/// key, how many of its files count, and its role, which of one off the list may be left
+/// out, as nothing goes by that; the keys, the invites and the size limit.
+std::string said(const Members& list, bool role_of_those_off = true)
 {
     std::ostringstream out;
     for (const auto& [machine, member] : list.members) {
-        out << machine << (member.removed ? " off, " : " on, ") << sync::role_name(member.role)
-            << (member.has_admin_key() ? ", key" : "");
-        if (files) {
-            out << ", " << list.counted(machine) << (member.to_move() ? " to move" : "");
-        }
-        out << "\n";
+        out << machine << (member.removed ? " off, " : " on, ")
+            << (role_of_those_off || !member.removed ? sync::role_name(member.role) : "")
+            << (member.has_admin_key() ? ", key" : "") << ", " << list.counted(machine)
+            << (member.to_move() ? " to move" : "") << "\n";
     }
     out << "admin " << list.admin->base64() << "\nrecovery " << list.recovery->base64()
         << (list.recovery_sure ? " sure" : "") << "\nlimit " << list.size_limit;
@@ -418,19 +459,65 @@ std::string said(const Members& list, bool files = true)
     return out.str();
 }
 
-/// Whether a computer with one of ``keys`` is on ``list``, or one of its
-/// machine ids counts more files than on ``before``.
-std::string back(const Members& before, const Members& list, const std::set<PublicKey>& keys)
+/// How many files of ``machine`` may come to count by what ``viewer``, whose id that is or
+/// was, writes as if before: none, unless it was an editor by one of the ``entries`` that
+/// count on ``list``. It may have said then how many it had, and each admin that made it a
+/// viewer since holds that to what they had.
+std::int64_t said_as_an_editor(const Members& list, const Entries& entries, const sync::Member& viewer,
+                               const std::string& machine)
+{
+    const auto refused = refused_in(list);
+    std::vector<const Written*> about;
+    for (const auto& [name, w] : entries.all()) {
+        const bool adds = w.kind == "found" || w.kind == "join";
+        const auto* its = adds || w.kind == "role" ? list.find(adds ? name.machine : w.text("target")) : nullptr;
+        if (its != nullptr && its->joined_as == viewer.joined_as && !refused.contains(name)) {
+            about.push_back(&w);
+        }
+    }
+    std::ranges::sort(about, {}, [](const Written* w) { return std::pair(w->place, w->name); });
+    std::int64_t most = 0;
+    for (const auto* w : about) {
+        const bool editor = w->kind == "join" ? sync::edits(sync::join_entry_invite(w->contents).invite.role)
+                                              : w->kind == "found" || w->text("role") == "editor";
+        if (editor) {
+            most = sync::k_all_files;
+        } else if (w->kind == "role") {
+            const auto& held = w->body.at("held");
+            most = std::min(most, held.value(machine, std::int64_t{0}));
+        }
+    }
+    return most;
+}
+
+/// Whether a computer with one of ``keys`` is on ``list`` under a machine id that neither
+/// was on ``before`` nor was moved on to from one that was, or an id of its that was off
+/// it, or is so new, or is a viewer's, counts more files than there, and than that viewer
+/// may have said as an editor (``said_as_an_editor``). ``entries`` are those of ``before``.
+std::string back(const Members& before, const Entries& entries, const Members& list, const std::set<PublicKey>& keys)
 {
     std::string out;
     for (const auto& [machine, member] : list.members) {
         if (!keys.contains(member.key)) {
             continue;
         }
-        if (!member.removed) {
+        // As which it was on the list, if it was.
+        const sync::Member* on = nullptr;
+        for (const auto& [id, other] : before.members) {
+            if (!other.removed && other.joined_as == member.joined_as) {
+                on = &other;
+            }
+        }
+        const auto* was = before.find(machine);
+        const bool was_off = was != nullptr ? was->removed : on == nullptr;
+        if (!member.removed && was_off) {
             out += machine + " is on the list\n";
         }
-        if (const auto files = list.counted(machine); files > before.counted(machine)) {
+        const bool no_more = was_off || !sync::edits(on->role);
+        const auto files = list.counted(machine);
+        if (no_more && files > before.counted(machine)
+            && (on == nullptr || sync::edits(on->role)
+                || files > said_as_an_editor(before, entries, *on, machine))) {
             out += machine + " counts " + std::to_string(files) + " files\n";
         }
     }
@@ -469,11 +556,15 @@ std::size_t next_kind(seventhslide::test::Dice& dice, unsigned seed, std::size_t
     return dice.below(kinds);
 }
 
+/// Keys, by their public halves.
+using Keys = std::map<PublicKey, SigningKey>;
+
 /// A computer that writes entries as if before others, each seeing whatever suits
 /// it: with its own keys alone, or also with passwords it knows. Or more than one,
 /// each of which has what the others have.
 class Hostile {
 public:
+    using Signers = std::vector<std::pair<std::string_view, const SigningKey*>>;
     /// As many files it says there are, of any computer.
     static constexpr int k_files = 1000;
 
@@ -504,6 +595,24 @@ public:
     void knows_code(const SigningKey& code) { codes_.insert_or_assign(code.public_key(), code); }
     /// The codes to join by that it has from now on, and no others.
     void holds(const std::vector<std::string>& invites) { invites_ = invites; }
+    /// It still has those of ``codes`` it joined by: with them it says again that it joined,
+    /// as the computer it was, and no other joins. If ``none_open``, only what brought it
+    /// on ``list`` or was withdrawn: any other may let it in.
+    void joined_by(const std::vector<std::string>& codes, const Members& list, bool none_open = false)
+    {
+        came_by_.clear();
+        for (const auto& code : codes) {
+            const auto invite = sync::read_invite(code);
+            for (const auto& me : us_) {
+                auto id = seventhslide::test::joining(me, invite).machine;
+                if (list.members.contains(id)
+                    || (list.never_on.contains(id)
+                        && (!none_open || list.invites_withdrawn.contains(invite.invite.id)))) {
+                    came_by_.emplace(std::move(id), invite);
+                }
+            }
+        }
+    }
     /// It has no recovery code, and does nothing with a password that a new password
     /// would not cancel.
     void does_no_more_than_a_new_password_ends()
@@ -511,8 +620,15 @@ public:
         codes_.clear();
         mild_ = true;
     }
-    [[nodiscard]] const std::map<PublicKey, SigningKey>& passwords() const { return passwords_; }
-    [[nodiscard]] const std::vector<Identity>& computers() const { return mine_; }
+    [[nodiscard]] const Keys& passwords() const { return passwords_; }
+    void add_keys(Keys& out) const
+    {
+        for (const auto* ids : {&us_, &mine_}) {
+            for (const auto& id : *ids) {
+                out.emplace(id.key.public_key(), id.key);
+            }
+        }
+    }
     [[nodiscard]] std::set<PublicKey> keys() const
     {
         std::set<PublicKey> out;
@@ -525,30 +641,47 @@ public:
     }
     void hears(const Members& list)
     {
-        for (const auto& [machine, member] : list.members) {
+        const auto hears_of = [&](const std::string& machine, const PublicKey& key) {
             if (std::ranges::find(targets_, machine) == targets_.end()) {
                 targets_.push_back(machine);
-                to_come_.push_back(sync::moved_id(machine, member.key));
+                to_come_.push_back(sync::moved_id(machine, key));
             }
             const auto same = [&](const Identity& id) { return id.machine == machine; };
             for (const auto& me : us_) {
-                if (member.key == me.key.public_key() && std::ranges::none_of(mine_, same)) {
+                if (key == me.key.public_key() && std::ranges::none_of(mine_, same)) {
                     mine_.push_back({machine, me.computer, me.key});
                 }
             }
+        };
+        for (const auto& [machine, member] : list.members) {
+            hears_of(machine, member.key);
+        }
+        for (const auto& [machine, known] : list.never_on) {
+            hears_of(machine, known.key);
         }
     }
-    /// Joins by ``invite``, with a key it had or as a computer with another.
+    /// Joins by ``invite``, with a key it had or as a computer with another; every other
+    /// time twice.
     void joins(sync::SyncStore& store, const Entries& entries, const sync::SignedInvite& invite)
     {
         const auto& me = dice_.of(us_);
         const auto fresh = seventhslide::test::joining({"", me.computer, dice_.one_in(2) ? me.key : key()}, invite);
         writes(store, entries, fresh, "join", seventhslide::test::join_fields(fresh, invite),
-               {{sync::k_signed_as_invite, &*invite.secret}}, invite.invite.seen);
+               {{sync::k_signed_as_invite, &*invite.secret}}, named(entries, invite.invite.seen));
         mine_.push_back(fresh);
+        came_by_.emplace(fresh.machine, invite);
+        if (dice_.one_in(2)) {
+            auto all = entries;
+            all.read(store);
+            joins_again(store, std::move(all), fresh, invite);
+        }
     }
     void writes_something(sync::SyncStore& store, const Entries& entries)
     {
+        if (dice_.one_in(3)) {
+            comes_once_more(store, entries);
+            return;
+        }
         if (!invites_.empty() && dice_.one_in(5)) {
             joins(store, entries, sync::read_invite(dice_.of(invites_)));
             return;
@@ -574,14 +707,11 @@ public:
         } else if (does < 1) {
             write("name", {{"name", "x"}}, {});
         } else if (does < 2) {
-            write("leave", {{"files_kept", k_files}}, {});
+            write("leave", {{"files_kept", says_files()}}, {});
         } else if (does < 4) {
             const auto to = seventhslide::test::moving(by);
-            writes(store, entries, to, "move",
-                   {{"computer", {{"machine", to.machine}, {"key", to.key.public_key().base64()}, {"name", "x"}}},
-                    {"from", by.machine},
-                    {"files_kept", k_files}},
-                   {}, dice_.one_in(8) ? Seen() : Seen{{by.machine, 1}});
+            writes(store, entries, to, "move", move_fields(by, to), {},
+                   dice_.one_in(8) ? Seen() : first_of(entries, by.machine));
             mine_.push_back(to);
             targets_.push_back(to.machine);
         } else if (does < 9) {
@@ -632,9 +762,11 @@ public:
             invite.expires = k_expires;
             invite.id = "own" + std::to_string(keys_);
             invite.role = dice_.one_in(4) ? Role::Viewer : Role::Editor;
-            invite.seen = {{"church", 1}};
+            invite.seen = {founding_};
             if (dice_.one_in(2)) {
-                see(invite.seen, entries.all());
+                Seen seen;
+                see(seen, entries.all());
+                invite.seen = entries.ends(seen);
             }
             if (dice_.one_in(2)) {
                 invite.files = {{dice_.of(mine_).machine, k_files}};
@@ -645,14 +777,186 @@ public:
     }
 
 private:
-    using Signers = std::vector<std::pair<std::string_view, const SigningKey*>>;
-    using Seen = std::map<std::string, std::int64_t>;
+    using Seen = std::set<Name>;
 
+    /// How many of its files it says there are.
+    [[nodiscard]] int says_files() { return dice_.one_in(3) ? static_cast<int>(dice_.below(5)) : k_files; }
+    [[nodiscard]] nlohmann::json move_fields(const Identity& from, const Identity& to)
+    {
+        return {{"computer", {{"machine", to.machine}, {"key", to.key.public_key().base64()}, {"name", "x"}}},
+                {"from", from.machine},
+                {"files_kept", says_files()}};
+    }
+    /// It joins or moves a second time, to an id it came to so before: by the same invite,
+    /// or from the same id. It knows nothing of the first time.
+    void comes_once_more(sync::SyncStore& store, const Entries& entries)
+    {
+        auto by = dice_.of(mine_);
+        if (dice_.one_in(2)) {
+            auto joined = mine_;
+            std::erase_if(joined, [&](const Identity& id) { return !came_by_.contains(id.machine); });
+            by = joined.empty() ? by : dice_.of(joined);
+        }
+        const auto invite = came_by_.find(by.machine);
+        if (invite == came_by_.end() || first_of(entries, by.machine).empty() || dice_.one_in(3)) {
+            moves_first(store, entries, by, {});
+            return;
+        }
+        joins_again(store, entries, by, invite->second);
+    }
+    /// It joins as ``by`` by ``invite``, knowing nothing of the first time it did.
+    void joins_again(sync::SyncStore& store, Entries all, const Identity& by, const sync::SignedInvite& invite)
+    {
+        auto seen = named(all, invite.invite.seen);
+        // Often it had just moved on from another id of the same computer, that had not seen
+        // it join either.
+        auto others = mine_;
+        std::erase_if(others, [&](const Identity& id) {
+            const auto first = first_of(all, id.machine);
+            const auto joined = [&](const Name& saw) { return saw.machine == by.machine; };
+            return id.machine == by.machine || id.key.public_key() != by.key.public_key() || first.empty()
+                   || std::ranges::any_of(all.at(*first.begin()).saw, joined);
+        });
+        std::optional<Identity> moved;
+        if (!others.empty() && !dice_.one_in(3)) {
+            const auto other = dice_.of(others);
+            if (const auto move = moves_first(store, all, other, by.machine)) {
+                all.read(store);
+                seen.insert(*move);
+                moved = seventhslide::test::moving(other);
+            }
+        }
+        const bool withdraws = !passwords_.empty() && !mild_ && dice_.one_in(2);
+        const auto withdrawing = dice_.of(mine_);
+        if (withdraws && dice_.one_in(2)) {
+            if (const auto last = names_past_a_role(store, all, by.machine, withdrawing)) {
+                seen.insert(*last);
+            }
+        }
+        const auto join = writes_first(store, all, by, "join", seventhslide::test::join_fields(by, invite),
+                                       {{sync::k_signed_as_invite, &*invite.secret}}, std::move(seen),
+                                       {by.machine});
+        if (!join) {
+            return;
+        }
+        all.read(store);
+        if (moved && dice_.one_in(2)) {
+            goes_on(store, all, *moved, by.machine, {*join}, "name", {{"name", "x"}}, {});
+        }
+        if (withdraws) {
+            // That cancels each of the other joins by it.
+            const auto password = any_of(passwords_);
+            goes_on(store, all, withdrawing, by.machine, {*join}, "withdraw",
+                    {{"invite", invite.invite.id}}, {{sync::k_signed_as_admin, &password}});
+        }
+    }
+    /// One of its computers says the role of ``machine``, by the first time that joined, and
+    /// ``by``, who knows nothing of that, writes until what follows is placed after it. The
+    /// last of those.
+    std::optional<Name> names_past_a_role(sync::SyncStore& store, Entries& entries, const std::string& machine,
+                                          const Identity& by)
+    {
+        const auto password = any_of(passwords_);
+        nlohmann::json fields{{"target", machine}, {"role", "editor"}};
+        if (dice_.one_in(2)) {
+            fields = {{"target", machine}, {"role", "viewer"}, {"held", nlohmann::json::object()}};
+        }
+        const auto role = goes_on(store, entries, dice_.of(mine_), machine, first_of(entries, machine), "role",
+                                  std::move(fields), {{sync::k_signed_as_admin, &password}});
+        if (!role) {
+            return {};
+        }
+        entries.read(store);
+        std::optional<Name> last;
+        do {
+            last = goes_on(store, entries, by, machine, {}, "name", {{"name", "x"}}, {});
+            entries.read(store);
+        } while (last && entries.at(*last).place < entries.at(*role).place);
+        return last;
+    }
+    /// ``by`` goes on from the last of its entries that had seen none of ``machine``'s but
+    /// ``seen``, and has those.
+    std::optional<Name> goes_on(sync::SyncStore& store, const Entries& entries, const Identity& by,
+                                const std::string& machine, Seen seen, const std::string& kind,
+                                nlohmann::json fields, Signers signers)
+    {
+        const auto another = [&](const Name& saw) { return saw.machine == machine && !seen.contains(saw); };
+        const Name* after = nullptr;
+        for (const auto& [name, w] : entries.all()) {
+            if (name.machine == by.machine && !another(name) && std::ranges::none_of(w.saw, another)) {
+                after = &name;  // in the order of their numbers
+            }
+        }
+        if (after == nullptr) {
+            return {};
+        }
+        std::vector<std::string> named{after->digest};
+        std::ranges::transform(seen, std::back_inserter(named), &Name::digest);
+        seen.insert(*after);
+        return put(store, entries, by, after->sequence + 1, seen, named, kind, std::move(fields), std::move(signers));
+    }
+    /// It moves on from ``by``, knowing nothing of what it wrote under ``unknown``.
+    std::optional<Name> moves_first(sync::SyncStore& store, const Entries& entries, const Identity& by,
+                                    const std::string& unknown)
+    {
+        const auto to = seventhslide::test::moving(by);
+        auto move = writes_first(store, entries, to, "move", move_fields(by, to), {}, first_of(entries, by.machine),
+                                 {to.machine, unknown});
+        if (std::ranges::none_of(mine_, [&](const Identity& id) { return id.machine == to.machine; })) {
+            mine_.push_back(to);
+            targets_.push_back(to.machine);
+        }
+        return move;
+    }
+    /// A first entry of ``by``, whether it has one or not: having seen ``seen``, and every
+    /// other time no more, so that it is placed before most; else now and then one of its own
+    /// or another, but none of those ``unknown`` or that had seen one.
+    std::optional<Name> writes_first(sync::SyncStore& store, const Entries& entries, const Identity& by,
+                                     const std::string& kind, nlohmann::json fields, Signers signers, Seen seen,
+                                     const std::set<std::string>& unknown)
+    {
+        std::vector<Name> own;
+        std::vector<Name> others;
+        for (const auto& [name, w] : entries.all()) {
+            const auto one = [&](const Name& saw) { return unknown.contains(saw.machine); };
+            if (!one(name) && std::ranges::none_of(w.saw, one)) {
+                const bool wrote = std::ranges::any_of(mine_, [&](const Identity& id) {
+                    return id.machine == name.machine;
+                });
+                (wrote ? own : others).push_back(name);
+            }
+        }
+        const bool no_more = !seen.empty() && dice_.one_in(2);
+        if (!no_more && !own.empty() && !dice_.one_in(3)) {
+            seen.insert(dice_.of(own));
+        }
+        if (!no_more && !others.empty() && dice_.one_in(2)) {
+            seen.insert(dice_.of(others));
+        }
+        if (seen.empty()) {
+            return {};
+        }
+        return put(store, entries, by, 1, seen, entries.ends(seen), kind, std::move(fields), std::move(signers));
+    }
+    /// Those there are of ``digests``.
+    [[nodiscard]] static Seen named(const Entries& entries, const std::vector<std::string>& digests)
+    {
+        Seen out;
+        std::ranges::transform(digests, std::inserter(out, out.end()),
+                               [&](const std::string& digest) { return entries.named(digest); });
+        return out;
+    }
+    /// The first entry of ``machine``: one of them, where it wrote more.
+    [[nodiscard]] static Seen first_of(const Entries& entries, const std::string& machine)
+    {
+        const auto it = entries.all().lower_bound(Name{machine, 1, {}});
+        return it != entries.all().end() && it->first.machine == machine ? Seen{it->first} : Seen{};
+    }
     /// A machine id it heard of, or one that nobody has yet, but may move to.
     [[nodiscard]] const std::string& target() { return dice_.of(dice_.one_in(5) ? to_come_ : targets_); }
     /// Another key each time.
     [[nodiscard]] SigningKey key() { return key_of(seed_, "own " + std::to_string(keys_++)); }
-    [[nodiscard]] const SigningKey& any_of(const std::map<PublicKey, SigningKey>& keys)
+    [[nodiscard]] const SigningKey& any_of(const Keys& keys)
     {
         return std::next(keys.begin(), static_cast<std::ptrdiff_t>(dice_.below(keys.size())))->second;
     }
@@ -682,10 +986,7 @@ private:
     void see(Seen& seen, const std::map<Name, Written>& from)
     {
         const auto it = std::next(from.begin(), static_cast<std::ptrdiff_t>(dice_.below(from.size())));
-        for (const auto& [machine, n] : it->second.saw) {
-            seen[machine] = std::max(seen[machine], n);
-        }
-        seen[it->first.first] = std::max(seen[it->first.first], it->first.second);
+        seen.insert(it->first);
     }
     /// All there is, but one or two changes of authority and what had seen them.
     void see_all_but(Seen& seen, const std::map<Name, Written>& from)
@@ -703,15 +1004,16 @@ private:
         for (const auto& [name, w] : from) {
             if (!but.contains(name)
                 && std::ranges::none_of(but, [&](const Name& one) { return w.saw.contains(one); })) {
-                seen[name.first] = std::max(seen[name.first], name.second);
+                seen.insert(name);
             }
         }
     }
     void writes(sync::SyncStore& store, const Entries& entries, const Identity& by, const std::string& kind,
                 nlohmann::json fields, Signers signers, Seen seen = {})
     {
-        const auto have = store.sequences(Numbered::Members, by.machine);
-        if (!have.empty() && (kind == "join" || kind == "move")) {
+        auto have = entries_of(store, by.machine);
+        const bool adds = kind == "join" || kind == "move";
+        if (adds ? !have.empty() && !dice_.one_in(4) : have.empty()) {
             return;
         }
         if (dice_.one_in(3)) {
@@ -722,22 +1024,45 @@ private:
             }
         }
         if (!own_.empty() && !dice_.one_in(3)) {
-            const auto& [machine, n] = dice_.of(own_);
-            seen[machine] = std::max(seen[machine], n);
+            seen.insert(dice_.of(own_));
         }
-        seen.erase(by.machine);
-        const auto n = have.empty() ? 1 : have.back() + 1;
-        seventhslide::test::write_member_entry(store, k_library, by, n, seen, kind, std::move(fields),
-                                               std::move(signers));
-        own_.emplace_back(by.machine, n);
+        std::int64_t n = 1;
+        auto named = entries.ends(seen);
+        if (!adds) {
+            // Now and then it goes on from an earlier one of its own, as from an old disk.
+            const auto after = dice_.one_in(8) ? dice_.of(have) : std::ranges::max(have, {}, &Name::sequence);
+            seen.insert(after);
+            named = entries.ends(seen);
+            if (std::ranges::find(named, after.digest) == named.end()) {
+                named.push_back(after.digest);
+            }
+            n = after.sequence + 1;
+        }
+        put(store, entries, by, n, seen, named, kind, std::move(fields), std::move(signers));
+    }
+    /// What names the entry: one it wrote before, if it says the same.
+    Name put(sync::SyncStore& store, const Entries& entries, const Identity& by, std::int64_t n, const Seen& seen,
+             const std::vector<std::string>& named, const std::string& kind, nlohmann::json fields, Signers signers)
+    {
+        entries.give(seen, store);
+        const auto text = seventhslide::test::member_entry(store, k_library, by, n, named, kind, std::move(fields),
+                                                           std::move(signers));
+        const auto name = sync::entry_name(text);
+        if (!std::ranges::binary_search(store.entries(), name)) {
+            store.write_entry(name, text);
+            own_.push_back(name);
+        }
+        return name;
     }
 
     /// It, and those it goes on with.
     std::vector<Identity> us_;
-    std::map<PublicKey, SigningKey> passwords_;
+    Keys passwords_;
     /// Recovery codes it gave, or was given with a password.
-    std::map<PublicKey, SigningKey> codes_;
+    Keys codes_;
     std::vector<std::string> invites_;
+    /// By machine id, the invite that one of its computers joined by.
+    std::map<std::string, sync::SignedInvite> came_by_;
     bool mild_ = false;
     std::string founding_;
     unsigned history_;
@@ -751,9 +1076,9 @@ private:
 };
 
 /// Whoever is on the list by their own word works on it, hearing of the others
-/// now and then. In two histories of three one computer writes what suits it,
-/// which the others hear of as of the rest: in one of the two it knows each
-/// password there was.
+/// now and then, and put back from an old copy of its disk now and then. In two
+/// histories of three one computer writes what suits it, which the others hear of as
+/// of the rest: in one of the two it knows each password there was.
 class ListHistory {
 public:
     /// ``joining``: what all join as, or as it comes.
@@ -774,6 +1099,9 @@ public:
         if (seed % 3 != 0) {
             its_ = all_[1 + dice_.below(4)].get();
             hostile_.emplace(its_->list(), its_->me, seed);
+            if (with_passwords()) {
+                told_.insert(its_);
+            }
         }
     }
 
@@ -791,10 +1119,35 @@ public:
             }
             hostile_->hears(c.list());
             hostile_->holds(unused_);
+            hostile_->joined_by(every_invite(), c.list());
             hostile_->writes_something(*c.store, entries_);
             entries_.read(*c.store);
             // Whoever is to go on with one of its passwords is told it.
-            admins_.insert(hostile_->passwords().begin(), hostile_->passwords().end());
+            has_the_keys_of(*hostile_);
+        } else if (dice_.one_in(10)) {
+            c.copied = c.store->entries();
+            c.copied_as = c.me;
+        } else if (!c.copied.empty() && dice_.one_in(10)) {
+            // Put back from it, what it wrote since is with others alone, and it writes
+            // those numbers again.
+            for (const auto& name : c.store->entries()) {
+                if (std::ranges::binary_search(c.copied, name)) {
+                    continue;
+                }
+                c.store->set_aside_entry(name);
+                if (std::ranges::none_of(all_, [&](const auto& other) {
+                        return std::ranges::binary_search(other->store->entries(), name);
+                    })) {
+                    entries_.forget(name);
+                }
+            }
+            for (auto* codes : {&invites_, &unused_}) {
+                std::erase_if(*codes, [&](const std::string& code) {
+                    return !std::ranges::all_of(sync::read_invite(code).invite.seen,
+                                                [&](const auto& digest) { return entries_.knows(digest); });
+                });
+            }
+            c.me = c.copied_as;
         } else {
             work(c);
             entries_.read(*c.store);
@@ -814,31 +1167,27 @@ public:
     {
         auto& store = together();
         const auto here = sync::read_members(store, k_library);
-        std::vector<Name> names;
-        for (const auto& [name, w] : entries_.all()) {
-            names.push_back(name);
-        }
+        auto names = store.entries();
         for (auto left = names.size(); left > 1; --left) {
             std::swap(names[left - 1], names[dice_.below(left)]);
         }
         FolderStore other(dir_.path / ("order " + std::to_string(++orders_)));
-        for (const auto& [machine, n] : names) {
-            other.write(Numbered::Members, machine, n, store.read(Numbered::Members, machine, n));
-            (void)sync::read_members(other, k_library);
+        for (const auto& name : names) {
+            other.write_entry(name, store.read_entry(name));
+            (void)sync::member_list(other, k_library);
         }
         const auto there = sync::read_members(other, k_library);
         CHECK(there.members == here.members);
         CHECK(there.never_on == here.never_on);
-        CHECK(there.admins == here.admins);
         CHECK(there.waiting.empty());
-        CHECK(there.heads == here.heads);
+        CHECK(there.ends == here.ends);
         CHECK(said(there) == said(here));
         CHECK(refused_in(there) == refused_in(here));
         CHECK(std::ranges::equal(there.limits, here.limits, [](const auto& a, const auto& b) { return *a == *b; }));
     }
     /// What the list breaks of its rules (``broken``), and whether what does not count by
-    /// the list its writer had changes anything: with an entry that says nothing in the
-    /// place of each the list is the same. ``cancelled`` and ``never`` are how many were.
+    /// the list its writer had changes anything: without each that none but such rest on
+    /// the list is the same. ``cancelled`` and ``never`` are how many were.
     void check_the_rules(int& cancelled, int& never)
     {
         auto& store = together();
@@ -847,43 +1196,59 @@ public:
         never += static_cast<int>(own.refused.size());
         EntryStore there;
         copy(store, there);
-        const Identity nobody{"nobody", "nobody", key_of(seed_, "nobody")};
-        for (const auto& [name, why] : own.refused) {
-            there.set_aside(Numbered::Members, name.first, name.second);
-            seventhslide::test::write_member_entry(there, k_library, {name.first, name.first, nobody.key}, name.second,
-                                                   entries_.at(name).body.at("seen"), "nothing", {}, {});
+        auto gone = own.refused;
+        for (const auto& [name, w] : entries_.all()) {
+            if (!own.refused.contains(name)) {
+                std::ranges::for_each(w.saw, [&](const Name& earlier) { gone.erase(earlier); });
+            }
         }
-        CHECK(said(sync::read_members(there, k_library)) == said(sync::read_members(store, k_library)));
+        for (const auto& [name, why] : gone) {
+            there.set_aside_entry(name);
+        }
+        // An id may come in earlier by one of those, and so another of its computer's be given
+        // a role. That is the same but for ids off the list, and nothing goes by their role.
+        CHECK(said(sync::read_members(there, k_library), false) == said(sync::read_members(store, k_library), false));
     }
-    /// Whoever is on the list may write, having all there is, and whoever was on it and is
-    /// off it may not, under each machine id it had there.
-    void check_who_may_write()
+    /// Whoever is on the list may write, having all there is, and do admin work if it has
+    /// the admin key; whoever was on it and is off it may not, under each machine id it had
+    /// there.
+    void check_who_may_write() { check_who_may_write(together(), entries_, admins_, keys_); }
+    /// So it is by the list of ``store``, which has ``entries``: by computers with these
+    /// ``keys``, and by one of the ``passwords``.
+    void check_who_may_write(sync::SyncStore& store, const Entries& entries, const Keys& passwords,
+                             const Keys& keys) const
     {
-        auto& store = together();
         const auto list = sync::read_members(store, k_library);
-        std::map<PublicKey, SigningKey> keys;
-        for (const auto& c : all_) {
-            keys.emplace(c->me.key.public_key(), c->me.key);
-        }
-        for (const auto& id : hostile_ ? hostile_->computers() : std::vector<Identity>{}) {
-            keys.emplace(id.key.public_key(), id.key);
-        }
+        const auto& admin = passwords.at(*list.admin);
         EntryStore there;
-        copy(store, there);
+        copy(store, there, entries);
+        auto last = last_entries(store);
+        auto seen = nlohmann::json::array();
+        for (const auto& digest : list.ends) {
+            seen.push_back(digest);
+        }
+        struct Wrote {
+            Name name;
+            Name limit;
+        };
+        std::map<std::string, Wrote> wrote;
         for (const auto& [machine, member] : list.members) {
-            auto seen = list.heads;
-            seen.erase(machine);
             const Identity by{machine, machine, keys.at(member.key)};
-            seventhslide::test::write_member_entry(there, k_library, by, list.heads.at(machine) + 1, seen, "name",
-                                                   {{"name", "here"}}, {});
+            const auto write = [&](const std::string& kind, const nlohmann::json& fields, Hostile::Signers signers) {
+                const auto text = seventhslide::test::member_entry(there, k_library, by, ++last.at(machine), seen, kind,
+                                                                   fields, std::move(signers));
+                keep_entry(there, text);
+                return sync::entry_name(text);
+            };
+            auto name = write("name", {{"name", "here"}}, {});
+            wrote.emplace(machine, Wrote{std::move(name), write("limit", {{"bytes", 1}},
+                                                                {{sync::k_signed_as_admin, &admin}})});
         }
-        std::set<Name> refused;
-        for (const auto& r : sync::read_members(there, k_library).refused) {
-            refused.emplace(r.machine, r.sequence);
-        }
-        for (const auto& [machine, member] : list.members) {
+        const auto refused = refused_in(sync::read_members(there, k_library));
+        for (const auto& [machine, its] : wrote) {
             CAPTURE(machine);
-            CHECK(refused.contains(Name(machine, list.heads.at(machine) + 1)) == member.removed);
+            CHECK(refused.contains(its.name) == list.find(machine)->removed);
+            CHECK(refused.contains(its.limit) != list.find(machine)->has_admin_key());
         }
     }
     /// Nobody is on the list by an invite that was withdrawn by a computer that had not
@@ -936,10 +1301,11 @@ public:
             CHECK(vouches.up_to(machine, list) <= k_most_files);
         }
     }
-    /// Each computer off the list writes entries as if before, ``times``,
-    /// knowing no password: that changes nothing. Nor does it for any other
+    /// Each computer off the list that never knew a password writes entries as if before,
+    /// ``times``: that changes nothing. Nor does it for any other
     /// computer when it has an invite nobody used, which lets it in, nor what more than one
-    /// of them write together. How many computers did that an admin had removed.
+    /// of them write together. One on the list gets back under no id that is off it. How many
+    /// computers did that an admin had removed.
     int check_those_off_the_list(int times)
     {
         auto& store = together();
@@ -960,13 +1326,17 @@ public:
         int out = 0;
         std::optional<Hostile> together_off;
         for (const auto& c : all_) {
-            if (c.get() == its_ && with_passwords()) {
+            if (told_.contains(c.get())) {
                 continue;
             }
             const auto its = [&](const auto& member) { return member.second.key == c->me.key.public_key(); };
             const auto one = c.get() == its_ ? *hostile_ : Hostile(list, c->me, seed_);
             const auto keys = one.keys();
-            if (std::ranges::any_of(keys, on) || std::ranges::none_of(list.members, its)) {
+            if (std::ranges::none_of(list.members, its)) {
+                continue;
+            }
+            if (std::ranges::any_of(keys, on)) {
+                check_as_if_before(store, list, one, withdrawn, true, times);
                 continue;
             }
             out += std::ranges::any_of(keys, [&](const PublicKey& key) { return removed.contains(key); }) ? 1 : 0;
@@ -1023,10 +1393,14 @@ public:
         hear_all(by);
         auto log = by.log();
         const auto by_id = by.me.machine;  // it may go on under another
-        const auto first = list.heads.at(by_id) + 1;
+        const auto had = entries_of(*by.store, by_id);
         Codes invites;
         if (knew != Knew::Nothing) {
             knows_what_passwords_give(other);
+            told_.insert(&its);
+            if (second != nullptr) {
+                told_.insert(second);
+            }
             if (knew == Knew::PasswordsBefore) {
                 other.does_no_more_than_a_new_password_ends();
             }
@@ -1054,9 +1428,11 @@ public:
                 log.sync::MemberLog::remove(id->machine, held(list), admin);
             }
         }
-        const auto last = by.list().heads.at(by_id);
+        auto wrote = entries_of(*by.store, by_id);
+        std::erase_if(wrote, [&](const Name& name) { return std::ranges::binary_search(had, name); });
         entries_.read(*by.store);
         other.holds(unused_);
+        other.joined_by(every_invite(), list);
         go_on(on, its, other);
         if (second != nullptr) {
             take(its, *second);  // what was written there under its machine id
@@ -1066,22 +1442,13 @@ public:
         list = sync::read_members(store, k_library);
         other.hears(list);
         const auto keys = other.keys();
-        const bool all_count = std::ranges::none_of(list.refused, [&](const Members::Refused& r) {
-            return r.machine == by_id && r.sequence >= first && r.sequence <= last;
-        });
-        // Whatever cancels its withdrawals cancels its removals, as each of the others got
-        // them all at once.
+        int cancelled = 0;
+        CHECK(broken(store, entries_, by_their_own(store, entries_), cancelled) == "");
         const auto refused = refused_in(list);
-        bool removes = false;
-        bool withdraws = true;
-        for (const auto& [name, w] : entries_.all()) {
-            if (name.first == by_id && name.second >= first && name.second <= last) {
-                removes = removes || (w.kind == "remove" && !refused.contains(name));
-                withdraws = withdraws && (w.kind != "withdraw" || !refused.contains(name));
-            }
-        }
-        CHECK((!removes || withdraws));
-        if (!all_count || !back(list, list, keys).empty()) {
+        if (std::ranges::any_of(wrote, [&](const Name& name) { return refused.contains(name); })
+            || std::ranges::any_of(keys, [&](const PublicKey& key) { return !list.on_list(key).empty(); })) {
+            // Whoever is off all the same stays so.
+            check_those_off_the_list(1);
             return false;
         }
         const auto withdrawn = withdrawn_on(list);
@@ -1108,21 +1475,17 @@ public:
             for (auto n = 5 + dice_.below(5); n > 0; --n) {
                 const auto& by = dice_.of(all_)->me;
                 Written next;
-                auto seen = now.heads;
                 for (const auto& [name, w] : entries.all()) {
                     const bool first = entries_.all().contains(name);
-                    if (first || name.first == by.machine || dice_.one_in(6)) {
+                    if (first || name.machine == by.machine || dice_.one_in(6)) {
                         next.saw.insert(w.saw.begin(), w.saw.end());
                         next.saw.insert(name);
                     }
                 }
-                for (const auto& [machine, last] : next.saw) {
-                    seen[machine] = std::max(seen[machine], last);
-                }
                 const auto list = list_had(all, next, false);
                 const auto others = others_on(list, by.machine);
                 if (!list.find(by.machine)->removed && !others.empty()) {
-                    write_removal(all, by, dice_.of(others), std::move(seen), admin);
+                    write_removal(all, by, dice_.of(others), entries.ends(next.saw), admin);
                     entries.read(all);
                 }
             }
@@ -1134,7 +1497,7 @@ public:
                     CAPTURE(machine, other);
                     EntryStore there;
                     copy(all, there, entries);
-                    write_removal(there, by, other, list.heads, admin);
+                    write_removal(there, by, other, list.ends, admin);
                     const auto after = sync::read_members(there, k_library);
                     CHECK(after.find(other)->removed);
                     CHECK(std::ranges::equal(refused_in(after) | std::views::keys,
@@ -1207,6 +1570,10 @@ public:
 private:
     using Codes = std::vector<std::string>;
 
+    [[nodiscard]] static std::string shown(const Name& name)
+    {
+        return name.machine + ":" + std::to_string(name.sequence) + "." + name.digest.substr(0, 4);
+    }
     /// Those of ``entries`` that ``but`` has not.
     [[nodiscard]] static std::string told(const Entries& entries, const Entries& but)
     {
@@ -1215,7 +1582,7 @@ private:
             if (but.all().contains(name)) {
                 continue;
             }
-            out += name.first + ":" + std::to_string(name.second) + " " + w.kind;
+            out += shown(name) + " " + w.kind;
             for (const auto* field : {"target", "role", "from"}) {
                 if (const auto text = w.text(field); !text.empty()) {
                     out += " " + text;
@@ -1223,8 +1590,8 @@ private:
             }
             out += w.recovery ? " (by the code)" : "";
             out += " saw";
-            for (const auto& [machine, last] : w.body.at("seen").items()) {
-                out += " " + machine + ":" + last.dump();
+            for (const auto& digest : w.body.at("seen")) {
+                out += " " + shown(entries.named(digest.get<std::string>()));
             }
             out += "\n";
         }
@@ -1232,6 +1599,11 @@ private:
     }
 
     [[nodiscard]] bool with_passwords() const { return seed_ % 3 == 1; }
+    void has_the_keys_of(const Hostile& hostile)
+    {
+        admins_.insert(hostile.passwords().begin(), hostile.passwords().end());
+        hostile.add_keys(keys_);
+    }
     /// Every password there was, and every recovery code that is no surer than one.
     void knows_what_passwords_give(Hostile& hostile) const
     {
@@ -1248,8 +1620,7 @@ private:
     static void copy(sync::SyncStore& from, sync::SyncStore& to, const Entries& entries)
     {
         for (const auto& [name, w] : entries.all()) {
-            to.write(Numbered::Members, name.first, name.second,
-                     from.read(Numbered::Members, name.first, name.second));
+            to.write_entry(name, from.read_entry(name));
         }
     }
     /// Those on ``list`` but ``machine``.
@@ -1263,14 +1634,12 @@ private:
         }
         return out;
     }
-    /// ``by`` removes ``target``, having ``seen`` that.
+    /// ``by`` removes ``target``, having had those ``named`` and what they rest on.
     static void write_removal(sync::SyncStore& store, const Identity& by, const std::string& target,
-                              std::map<std::string, std::int64_t> seen, const SigningKey& admin)
+                              const std::vector<std::string>& named, const SigningKey& admin)
     {
-        const auto n = seen[by.machine] + 1;
-        seen.erase(by.machine);
-        seventhslide::test::write_member_entry(store, k_library, by, n, seen, "remove",
-                                               {{"target", target}, {"held", nlohmann::json::object()}},
+        seventhslide::test::write_member_entry(store, k_library, by, last_entries(store).at(by.machine) + 1, named,
+                                               "remove", {{"target", target}, {"held", nlohmann::json::object()}},
                                                {{sync::k_signed_as_admin, &admin}});
     }
     [[nodiscard]] Codes every_invite() const
@@ -1302,7 +1671,7 @@ private:
                 hostile.writes_something(*its.store, entries_);
                 entries_.read(*its.store);
                 take(its, c);
-                admins_.insert(hostile.passwords().begin(), hostile.passwords().end());
+                has_the_keys_of(hostile);
             } else {
                 // Mostly removals, new passwords and withdrawals.
                 const std::array<std::size_t, 4> mostly{7, 7, 16, 23};
@@ -1311,10 +1680,9 @@ private:
             entries_.read(*c.store);
         }
     }
-    /// ``hostile``, off ``list`` (that of ``store``), writes a few entries as if
-    /// before, some by ``invites``, ``times`` over: ``list`` stays as it is for
-    /// all others and, if it ``stays_off``, the computer off it, counting no more
-    /// files.
+    /// ``hostile`` writes a few entries as if before, some by ``invites``, ``times`` over:
+    /// ``list`` (that of ``store``) stays as it is for all others and, if it ``stays_off``,
+    /// each id of its that is off it does, counting no more files.
     void check_as_if_before(FolderStore& store, const Members& list, const Hostile& hostile, const Codes& invites,
                             bool stays_off, int times)
     {
@@ -1324,21 +1692,30 @@ private:
             auto one = hostile;
             one.turns(seed_ * 1000 + static_cast<unsigned>(++tries_));
             one.holds(invites);
+            one.joined_by(every_invite(), list, stays_off);
+            auto all = entries_;
             for (const auto& code : invites) {
                 if (dice_.one_in(3)) {
-                    one.joins(there, entries_, sync::read_invite(code));
+                    one.joins(there, all, sync::read_invite(code));
+                    all.read(there);
                 }
             }
             for (auto n = 1 + dice_.below(6); n > 0; --n) {
-                one.writes_something(there, entries_);
+                one.writes_something(there, all);
+                all.read(there);
             }
             const auto after = sync::read_members(there, k_library);
             const auto keys = one.keys();
-            Entries all;
-            all.read(there);
             INFO((hostile.passwords().empty() ? "" : "with passwords\n") << told(all, entries_));
             if (stays_off) {
-                CHECK(back(list, after, keys) == "");
+                CHECK(back(list, entries_, after, keys) == "");
+            }
+            if (i == 0) {
+                auto passwords = admins_;
+                passwords.insert(one.passwords().begin(), one.passwords().end());
+                auto keys_there = keys_;
+                one.add_keys(keys_there);
+                check_who_may_write(there, all, passwords, keys_there);
             }
             // One it would have made an editor before may have been one, by a password:
             // no more files of it count than did, and maybe fewer.
@@ -1355,7 +1732,9 @@ private:
     ListedComputer& add(const std::string& name)
     {
         all_.push_back(std::make_unique<ListedComputer>(
-            ListedComputer{{name, name, key_of(seed_, name)}, std::make_unique<FolderStore>(dir_.path / name)}));
+            ListedComputer{{name, name, key_of(seed_, name)}, std::make_unique<FolderStore>(dir_.path / name), {}}));
+        const auto& key = all_.back()->me.key;
+        keys_.emplace(key.public_key(), key);
         return *all_.back();
     }
     /// ``used``: the recovery code that ``given`` was given by, if one was.
@@ -1372,14 +1751,7 @@ private:
     /// ``to`` has what ``from`` has.
     static void take(const ListedComputer& from, const ListedComputer& to)
     {
-        for (const auto& machine : from.store->machines(Numbered::Members)) {
-            const auto have = to.store->sequences(Numbered::Members, machine);
-            for (const auto n : from.store->sequences(Numbered::Members, machine)) {
-                if (std::ranges::find(have, n) == have.end()) {
-                    to.store->write(Numbered::Members, machine, n, from.store->read(Numbered::Members, machine, n));
-                }
-            }
-        }
+        seventhslide::test::copy_member_entries(*from.store, *to.store);
     }
     void hear_all(const ListedComputer& c)
     {
@@ -1404,13 +1776,18 @@ private:
         const auto any = dice_.one_in(8) ? Role::Signage : dice_.one_in(4) ? Role::Viewer : Role::Editor;
         const auto role = joining_.value_or(any);
         const auto made = sync::read_invite(by.log().invite(role, k_expires, admin));
-        const auto n = invites_.size() + unused_.size();
-        return code_of(made.invite, admin, key_of(seed_, "invite " + std::to_string(n)));
+        entries_.read(*by.store);
+        return code_of(made.invite, admin, key_of(seed_, "invite " + std::to_string(++codes_made_)));
     }
-    /// By one it joined by before, ``c`` is back under the machine id it had then.
-    static void joins(ListedComputer& c, const std::string& code)
+    /// By one it joined by before, ``c`` is back under the machine id it had then. It has
+    /// what its invite had seen, from whoever it joins through.
+    void joins(ListedComputer& c, const std::string& code)
     {
         const auto invite = sync::read_invite(code);
+        std::set<Name> had;
+        std::ranges::transform(invite.invite.seen, std::inserter(had, had.end()),
+                               [&](const std::string& digest) { return entries_.named(digest); });
+        entries_.give(had, *c.store);
         c.me = seventhslide::test::joining(c.me, invite);
         c.log().join(invite);
     }
@@ -1529,8 +1906,10 @@ private:
     std::vector<std::unique_ptr<ListedComputer>> all_;
     /// Every password and recovery code there was: whoever works on the list
     /// knows those of the list they have.
-    std::map<PublicKey, SigningKey> admins_;
-    std::map<PublicKey, SigningKey> codes_;
+    Keys admins_;
+    Keys codes_;
+    /// Those of every computer that wrote any of the entries.
+    Keys keys_;
     /// The founding's, and those given by the use of one of these.
     std::set<PublicKey> sure_codes_;
     Codes invites_;
@@ -1538,6 +1917,9 @@ private:
     /// The computer that writes what suits it, if one does.
     ListedComputer* its_ = nullptr;
     std::optional<Hostile> hostile_;
+    /// Those that wrote what suited them knowing passwords.
+    std::set<const ListedComputer*> told_;
+    int codes_made_ = 0;
     int orders_ = 0;
     int tries_ = 0;
     Entries entries_;

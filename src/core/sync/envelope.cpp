@@ -18,20 +18,26 @@ const crypto::PublicKey* Envelope::signed_as(std::string_view as) const
     return nullptr;
 }
 
+std::string first_line(const std::vector<Signature>& signatures)
+{
+    nlohmann::json list = nlohmann::json::array();
+    for (const auto& s : signatures) {
+        list.push_back({{"as", s.as}, {"key", s.key.base64()}, {"signature", s.signature}});
+    }
+    // A JSON dump writes no line break.
+    return nlohmann::json{{"format", k_envelope_format}, {"signatures", std::move(list)}}.dump();
+}
+
 std::string seal(const nlohmann::json& body,
                  const std::vector<std::pair<std::string_view, const crypto::SigningKey*>>& signers)
 {
     const auto text = body.dump();
-    nlohmann::json signatures = nlohmann::json::array();
+    std::vector<Signature> signatures;
     for (const auto& [as, key] : signers) {
-        signatures.push_back({{"as", std::string(as)},
-                              {"key", key->public_key().base64()},
-                              {"signature", crypto::to_base64(key->sign(text))}});
+        signatures.push_back({std::string(as), key->public_key(), crypto::to_base64(key->sign(text))});
     }
-    // One line (a JSON dump writes no line break), then the body as it is:
-    // a large file is not held twice.
-    const nlohmann::json head{{"format", k_envelope_format}, {"signatures", std::move(signatures)}};
-    return head.dump() + "\n" + text;
+    // The body as it is after the first line: a large file is not held twice.
+    return first_line(signatures) + "\n" + text;
 }
 
 Envelope unseal(std::string_view text, std::string_view what)
@@ -81,7 +87,7 @@ Envelope unseal(std::string_view text, std::string_view what)
                                      + " was refused: its signature is not its key's. The file "
                                        "was changed after it was signed.");
         }
-        out.signatures.push_back({s["as"].get<std::string>(), std::move(*key)});
+        out.signatures.push_back({s["as"].get<std::string>(), std::move(*key), s["signature"].get<std::string>()});
     }
     return out;
 }

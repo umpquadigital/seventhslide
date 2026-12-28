@@ -50,8 +50,7 @@ struct StoreView {
     std::string unlisted;
     /// Each computer's file numbers of one kind here, lowest first.
     using Numbers = std::map<std::string, std::shared_ptr<const std::vector<std::int64_t>>>;
-    /// Its shared log entries and its change files (its member list entries
-    /// are ``members.entries()``).
+    /// Its shared log entries and its change files.
     Numbers log;
     Numbers changes;
     /// How far each computer's change files were let go of here, for those

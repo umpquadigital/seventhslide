@@ -668,39 +668,6 @@ TEST_CASE("A computer put back from before its move goes by the move it finds", 
     check_same(put_back, p.church);
 }
 
-TEST_CASE("A computer put back from before its move waits while the move does", "[sync][start]")
-{
-    Parish p;
-    MemberLibrary eve("eve", std::string(32, 'e'));
-    eve.join(p.church, p.admin);
-    MemberLibrary put_back("ada", std::string(32, 'e'));
-    put_back.meet(p.church);
-    REQUIRE(put_back.sync() == Did::Synced);
-
-    p.make(p.ada, Role::Viewer);
-    p.make(p.ada, Role::Editor);
-    p.ada.meet(p.church);
-    // Ada moves having seen what Eve says since.
-    eve.log().rename("Eve's laptop");
-    p.ada.meet(eve);
-    REQUIRE(p.ada.sync() == Did::Synced);
-    p.church.meet(p.ada);
-    REQUIRE(p.church.sync() == Did::Synced);
-
-    const auto before = put_back.id();
-    put_back.take_entries(p.church, FileId{eve.id(), 2});
-    const auto stored = put_back.stored();
-    for (int i = 0; i < 2; ++i) {
-        CHECK(put_back.sync() == Did::Waits);
-        CHECK(put_back.id() == before);
-        CHECK(put_back.stored() == stored);
-    }
-    put_back.meet(p.church);
-    CHECK(put_back.ids() == p.ada.ids());
-    REQUIRE(put_back.sync() == Did::Synced);
-    check_same(put_back, p.church);
-}
-
 TEST_CASE("A copy of a library that moves, not having heard that its computer left, is off the list, and stays as its "
           "user left it",
           "[sync][start]")

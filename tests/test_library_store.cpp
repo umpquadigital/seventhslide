@@ -324,9 +324,10 @@ TEST_CASE("What a connection stores is in the library's view before the computer
     // after it is told with the view holding it.
     std::vector<std::pair<bool, bool>> heard;
     QObject::connect(&church.link, &Link::store_changed, [&](const std::string&) {
-        const auto on_disk = church.store.inner().machines(Numbered::Members);
+        const auto on_disk = entry_machines(church.store.inner());
+        const auto& list = files->view()->members;
         heard.emplace_back(std::ranges::find(on_disk, machine_of("laptop")) != on_disk.end(),
-                           files->view()->members.entries().contains(machine_of("laptop")));
+                           seventhslide::sync::own_invite(*list.now(), machine_of("laptop")).has_value());
     });
     join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
@@ -455,14 +456,15 @@ TEST_CASE("An entry being put as this computer pauses stays fetched by none othe
     REQUIRE(wait_until([&] { return church.faults->held() > 0; }));
     church.link.set_paused(true);
     // Let go of by the connection, it is still in hand: no other asks for it.
-    CHECK(church.link.shared().fetches.claimed(church.uid, "member/" + machine_of("laptop") + "/1"));
+    const auto join = "member/" + entry_digest(laptop.store, machine_of("laptop"), 1);
+    CHECK(church.link.shared().fetches.claimed(church.uid, join));
     const int before = heard;
     church.faults->remove(holding);
     church.faults->let_all();
     REQUIRE(wait_until([&] { return heard > before; }));
     CHECK(church.list().find(machine_of("laptop")) != nullptr);
     REQUIRE(wait_until([&] { return !church.link.busy(); }));
-    CHECK_FALSE(church.link.shared().fetches.claimed(church.uid, "member/" + machine_of("laptop") + "/1"));
+    CHECK_FALSE(church.link.shared().fetches.claimed(church.uid, join));
 }
 
 TEST_CASE("Once a library is shared, what moves between two computers touches its folder off the window's thread alone",
@@ -484,7 +486,7 @@ TEST_CASE("Once a library is shared, what moves between two computers touches it
     // And an entry of the church's, written past the plan: what the link
     // does with both is all the plan sees.
     const auto entries = [](Computer& c, const std::string& machine) {
-        return c.store.inner().sequences(Numbered::Members, machine).size();
+        return entry_numbers(c.store.inner(), machine).size();
     };
     const auto had = entries(laptop, "church");
     MemberLog(church.store.inner(), church.me, church.uid).rename("Church office");

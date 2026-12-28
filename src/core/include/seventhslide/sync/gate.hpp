@@ -46,19 +46,22 @@
 // is what an index let in names, by its hash (``snapshot_part``), and is read
 // whole too, but for one of a newer format, which its hash alone lets in.
 //
-// A member list entry is let in when it is genuine: signed by the computer
-// it is from (a joining or moving one by the key the entry gives), of a size
-// an honest one is (``k_largest_member_entry``), a name entry naming a name
-// a computer may go by. A computer the list does not know comes in by its
-// first entry alone (``detail::added_by``): it joins by an invite signed by an
-// admin key given the list (``Members::admins``) that the entry proves it
-// holds; it moves from a machine id known here as its own; or, while the list
-// here is not founded, it founds the library its own invite names
-// (``Invite::founding``). Whether an entry counts is the list's to resolve
-// (``read_members``), the same on every computer; the gate does not judge it
-// by the list as this computer has it now. So it lets in what a computer
-// wrote whose join or move does not count (``Members::never_on``), too: other
-// computers may have counted it, and what they wrote since waits for it.
+// A member list entry is let in (``EntryGate``) by what it says and by the
+// entries it names, and by nothing else that is or isn't here: a computer
+// refuses for good only what every other would, and lacks for a while only
+// what whoever has the entry has too. So any two computers come to have the
+// same entries. It is let in when it is genuine: signed by the computer it is
+// from and by whoever else it says signs it, in the one form
+// (``seal_entry``); of the size, and naming as many, as an honest one does; a
+// computer's first by the key it gives, whose machine id is worked out from
+// it, an invite it proves it holds or an id it leaves; any later by the key of
+// the one before, which it names. And when every entry it names is here
+// (``NotYet``): so a store has all that the entries in it rest on. The
+// founding is let in first, when this computer's own invite names it
+// (``Invite::founding``), or again after it was lost, when an entry here or
+// its damaged file does. Whether an entry counts is the list's to say (``member_list``), the
+// same on every computer: other computers may have counted what does not, and
+// what they wrote since rests on it.
 //
 // A shared log entry (``shared_log.hpp``) is let in when its writer signed
 // it and is an editor on the list now, under that machine id or another it
@@ -88,6 +91,7 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -185,14 +189,7 @@ private:
 class Gate {
 public:
     /// ``vouches`` may be null: no file is then let in on another's word.
-    /// ``founding``: while the list is not founded, the only founding entry
-    /// let in is the one with this digest (``Invite::founding``, from this
-    /// computer's own invite); none lets in any. Empty, that invite is not
-    /// here: a founding waits for it.
-    explicit Gate(Members members, Vouches* vouches = nullptr, std::optional<std::string> founding = std::nullopt)
-        : members_(std::move(members)), vouches_(vouches), founding_(std::move(founding))
-    {
-    }
+    explicit Gate(Members members, Vouches* vouches = nullptr) : members_(std::move(members)), vouches_(vouches) {}
 
     [[nodiscard]] const Members& members() const noexcept { return members_; }
 
@@ -247,8 +244,6 @@ public:
     /// ``std::runtime_error``, unless it is that part and, of this format, a
     /// part whole. On any thread.
     static void snapshot_part(std::string_view sha256, std::string_view text);
-    /// A member list entry, checked to be genuine.
-    void member_entry(std::string_view machine, std::int64_t sequence, std::string_view text) const;
     /// ``machine``'s shared log entry ``sequence``, checked. Throws
     /// ``NotYet`` while its writer is not known here, or
     /// ``std::runtime_error`` saying why it is refused.
@@ -268,7 +263,35 @@ private:
 
     Members members_;
     Vouches* vouches_;
-    std::optional<std::string> founding_;
+};
+
+/// The gate for member list entries, and where they are stored: it goes by the
+/// entries in the store alone, never by the list they come to, so any number may be
+/// taken one after the other.
+class EntryGate {
+public:
+    /// ``machine``: the machine id of this computer in the library. Throws
+    /// ``StoreUnreadable``.
+    EntryGate(SyncStore& store, std::string library, std::string_view machine);
+    ~EntryGate();
+    EntryGate(const EntryGate&) = delete;
+    EntryGate& operator=(const EntryGate&) = delete;
+    EntryGate(EntryGate&&) = delete;
+    EntryGate& operator=(EntryGate&&) = delete;
+
+    /// Checks ``text``, asked for as the entry named ``digest``. Throws ``NotYet``
+    /// where it rests on one not here, or ``std::runtime_error`` saying why it is
+    /// refused.
+    void check(std::string_view digest, std::string_view text);
+    /// Stores the entry checked last, in the place of a damaged one if that is here.
+    /// Throws ``AlreadyThere`` where it is here whole.
+    void keep();
+
+private:
+    struct State;
+    SyncStore& store_;
+    std::string library_;
+    std::unique_ptr<State> state_;
 };
 
 }  // namespace seventhslide::sync

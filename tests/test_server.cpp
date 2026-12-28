@@ -114,6 +114,7 @@ TEST_CASE("A computer joins a second library over its connection to the server",
     const auto second_media = laptop.root.path / "second" / "media";
     laptop.link.add_library({school.uid, machine_of("laptop"), second, second_media, {}, {}, {}});
     MemberLog(second_store, laptop.me, school.uid).join(seventhslide::sync::read_invite(code));
+    laptop.reread(school.uid);
     const auto read = seventhslide::sync::member_list(second_store, school.uid);
     REQUIRE(read.now() != nullptr);
     const auto own = seventhslide::sync::own_invite(*read.now(), machine_of("laptop"));
@@ -313,7 +314,7 @@ TEST_CASE("A server reached out to shares nothing with a computer it was not inv
     other.link.connect_to("127.0.0.1", host->port(), std::nullopt);
     REQUIRE(settle_all({&other}, host));
     CHECK(other.link.peers().empty());
-    CHECK(other.store.machines(Numbered::Members).empty());
+    CHECK(entry_machines(other.store).empty());
 }
 
 TEST_CASE("The same settings on a server: a file, which a flag overrides for a run", "[server]")
@@ -996,7 +997,7 @@ TEST_CASE("A library the server cannot read the list of is listed with its probl
     const auto machine = host.machine(church.uid);
     host.stop();
     const auto entry =
-        seventhslide::library::sync_root(host.root(church.uid)) / "members" / std::string(32, 'c') / "0000000001.json";
+        seventhslide::test::unread_entry(seventhslide::library::sync_root(host.root(church.uid)) / "members");
     std::filesystem::create_directories(entry);
     host.hold_again_ms = 50;
     host.start();
@@ -1297,7 +1298,7 @@ TEST_CASE("A server says where it is on its libraries' lists, and invites name i
     REQUIRE(church.list().find(machine) != nullptr);
     // Once in, it says where it is: its join, then that.
     CHECK(church.list().find(machine)->addresses == host->addresses());
-    CHECK(church.store.sequences(Numbered::Members, machine) == std::vector<std::int64_t>{1, 2});
+    CHECK(entry_numbers(church.store, machine) == std::vector<std::int64_t>{1, 2});
 
     // Back on another port: it says so, and an invite names it there.
     host.stop();
@@ -1307,7 +1308,7 @@ TEST_CASE("A server says where it is on its libraries' lists, and invites name i
     REQUIRE(settle_all({&church}, host));
     INFO("church closed: " << why(church));
     CHECK(church.list().find(machine)->addresses == host->addresses());
-    CHECK(church.store.sequences(Numbered::Members, machine) == std::vector<std::int64_t>{1, 2, 3});
+    CHECK(entry_numbers(church.store, machine) == std::vector<std::int64_t>{1, 2, 3});
     CHECK(church.list().refused.empty());
     const auto invite = seventhslide::sync::read_invite(church.members().invite(Role::Editor, k_expires, founded.admin));
     REQUIRE(invite.invite.through.size() == 1);
@@ -1759,10 +1760,10 @@ TEST_CASE("A server removed while it was apart is shown removed, and neither cop
 {
     ApartServer a;
     a.church.members().remove(a.machine, a.founded->admin);
-    const auto have = a.store().sequences(Numbered::Members, "church");
-    for (const auto n : a.church.store.sequences(Numbered::Members, "church")) {
+    const auto have = entry_numbers(a.store(), "church");
+    for (const auto n : entry_numbers(a.church.store, "church")) {
         if (std::ranges::find(have, n) == have.end()) {
-            a.store().write(Numbered::Members, "church", n, a.church.store.read(Numbered::Members, "church", n));
+            keep_entry(a.store(), entry_text(a.church.store, "church", n));
         }
     }
     a.host.start();

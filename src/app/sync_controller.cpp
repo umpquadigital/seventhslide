@@ -69,18 +69,16 @@ try {
     // A folder that will not list, or an entry that will not read, throws
     // (``sync::StoreUnreadable``).
     sync::FolderStore store(library::sync_root(root));
-    for (const auto& machine : store.machines(sync::Numbered::Members)) {
-        for (const auto n : store.sequences(sync::Numbered::Members, machine)) {
-            const auto text = store.read(sync::Numbered::Members, machine, n);
-            try {
-                const auto envelope = sync::unseal(text, "A sync member list entry");
-                auto uid = envelope.body.value("library", std::string());
-                if (sync::is_library_uid(uid)) {
-                    return {std::move(uid), false};
-                }
-            } catch (const std::exception&) {
-                // the next one may say
+    for (const auto& name : store.entries()) {
+        const auto text = store.read_entry(name);
+        try {
+            const auto envelope = sync::unseal(text, "A sync member list entry");
+            auto uid = envelope.body.value("library", std::string());
+            if (sync::is_library_uid(uid)) {
+                return {std::move(uid), false};
             }
+        } catch (const std::exception&) {
+            // the next one may say
         }
     }
     return {};
@@ -1755,13 +1753,12 @@ QString SyncController::stopSyncing(const QString& id_text)
             if (leaving) {
                 log.leave(sync::files_here(store, list)[me.machine]);
             }
-            // What the others are to have: this computer's last entry (its
+            // What the others are to have: this computer's last entries (its
             // leave, now or from a stop that went no further); none when it
             // was never on the list.
-            const auto mine = store.sequences(sync::Numbered::Members, me.machine);
-            return json{{"ok", true},
-                        {"wrote", leaving},
-                        {"sequence", self != nullptr && !mine.empty() ? mine.back() : 0}};
+            const auto mine = self != nullptr ? sync::member_list(store, uid).last_of(me.key.public_key())
+                                              : std::vector<std::string>();
+            return json{{"ok", true}, {"wrote", leaving}, {"entries", mine}};
         },
         [this, id](json reply) {
             if (!reply.value("ok", false)) {
@@ -1772,7 +1769,7 @@ QString SyncController::stopSyncing(const QString& id_text)
             if (!node_->sync_automatically()) {
                 node_->sync_now();
             }
-            await_leave(id, reply.value("sequence", std::int64_t{0}));
+            await_leave(id, reply.value("entries", std::vector<std::string>()));
         });
     return {};
 }
@@ -1840,19 +1837,19 @@ QString SyncController::refreshLibrary(const QString& id_text, bool keepCopy)
     return {};
 }
 
-void SyncController::await_leave(const std::string& id, std::int64_t sequence)
+void SyncController::await_leave(const std::string& id, const std::vector<std::string>& entries)
 {
     const auto* held = held_for_id(id);
-    if (sequence == 0 || held == nullptr) {
+    if (entries.empty() || held == nullptr) {
         finish_stop(id, true);
         return;
     }
     // Until a computer connected now says it has the leave, or a while has
     // passed: once the library is put aside, nothing here sends it.
     const auto uid = held->sync->uid();
-    const auto taken = [this, uid, me = held->sync->machine(), sequence] {
+    const auto taken = [this, uid, entries] {
         return std::ranges::any_of(node_->link().peers(), [&](const link::Peer* p) {
-            return p->ready() && p->their_last(uid, sync::Numbered::Members, me) >= sequence;
+            return p->ready() && p->has_all(uid, entries);
         });
     };
     auto* poll = new QTimer(this);

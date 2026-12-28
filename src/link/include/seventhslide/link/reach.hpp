@@ -227,6 +227,9 @@ private:
         std::string address;
         /// The address tried: ``address``, or one the name has.
         std::string at;
+        /// For a computer invited (no ``fingerprint``): to which library, by which invite.
+        std::string library;
+        std::string invite;
         QElapsedTimer since;
     };
     struct LookedUp {
@@ -259,9 +262,8 @@ private:
     /// ``key``: asked of every connection, a stranger's too, so it looks no
     /// further than those libraries.
     [[nodiscard]] std::vector<Joining> joining_through(const crypto::PublicKey& key) const;
-    /// The computer ``fingerprint`` is being reached for ``address``, at ``at`` (the
-    /// address, or one its name has), by ``peer``.
-    void attempting(Peer* peer, const std::string& fingerprint, const std::string& address, const std::string& at);
+    /// ``attempt`` is being made, by ``peer``.
+    void attempting(Peer* peer, Attempt attempt);
     /// What ``address`` ("host:port") stands for, "host:port" each: itself, when it
     /// is one; for a name, the addresses it was last found to have, the name looked
     /// up again when that was long ago. Nothing while it is being looked up.
@@ -271,8 +273,6 @@ private:
     [[nodiscard]] std::optional<std::string> to_try(const std::string& address, bool local_only);
     /// Reach out for the computers invited (``set_invite_addresses``).
     void reach_expected();
-    /// Whether ``peer`` got in by an invite reached out with.
-    [[nodiscard]] bool came_by_invite(const Peer& peer) const;
     /// A connection this computer made to ``address`` got as far as it did:
     /// whether that counts as reaching what it was made for.
     [[nodiscard]] bool got_through(const Attempt& attempt, const Peer& peer);

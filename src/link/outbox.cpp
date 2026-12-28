@@ -4,7 +4,9 @@
 #include "seventhslide/link/frames.hpp"
 #include "seventhslide/link/off_thread.hpp"
 #include "seventhslide/link/peer_shared.hpp"
+#include "seventhslide/sync/envelope.hpp"
 #include "seventhslide/sync/media_pieces.hpp"
+#include "seventhslide/sync/member_list.hpp"
 
 #include <QFile>
 #include <QFileInfo>
@@ -42,6 +44,16 @@ static_assert(sync::k_media_piece_bytes % k_media_piece == 0);
 constexpr std::int64_t k_max_media_pieces =
     k_max_bytes_frame / static_cast<std::int64_t>(sync::k_piece_hash_bytes);
 
+/// Entry ``name`` of ``store``. Throws for one that is not what its name says.
+std::string read_member(sync::SyncStore& store, const sync::EntryName& name)
+{
+    auto text = store.read_entry(name);
+    if (sync::entry_name(text) != name) {
+        throw sync::DamagedFile("A sync member list entry is not the one its file's name says");
+    }
+    return text;
+}
+
 /// ``message`` with what names the file: its machine and number, as a
 /// ``missing`` or a whole file says them (``pieces``: as a ``piece`` does),
 /// or a part's SHA-256.
@@ -71,12 +83,16 @@ const char* entry_name(Entry kind)
     return "admin_key";
 }
 
-/// ``message`` with what names the entry: its machine and number, or an
-/// admin key's fingerprint.
+/// ``message`` with what names the entry: a shared log entry's machine and number, an
+/// admin key's fingerprint, or a member list entry's digest.
 json named(json message, Entry kind, const std::string& name, std::int64_t number)
 {
     if (kind == Entry::AdminKey) {
         message["fingerprint"] = name;
+        return message;
+    }
+    if (kind == Entry::Member) {
+        message["digest"] = name;
         return message;
     }
     message["machine"] = name;
@@ -125,7 +141,13 @@ void Outbox::message(const json& message)
 
 void Outbox::entry(std::string library, Entry kind, std::string name, std::int64_t number)
 {
-    entry_jobs_.push_back({std::move(library), kind, std::move(name), number, nullptr});
+    entry_jobs_.push_back({std::move(library), kind, std::move(name), number, {}, nullptr});
+}
+
+void Outbox::member(std::string library, sync::EntryName name)
+{
+    entry_jobs_.push_back({std::move(library), Entry::Member, std::move(name.digest), name.sequence,
+                           std::move(name.machine), nullptr});
 }
 
 void Outbox::file(std::string library, StoreFile kind, std::string machine, std::int64_t number)
@@ -488,9 +510,9 @@ bool Outbox::read_entry_job()
                 try {
                     auto text = std::make_shared<const std::string>(
                         job.kind == Entry::AdminKey ? store->read_admin_key(job.name)
-                                                    : store->read(job.kind == Entry::Log ? sync::Numbered::Log
-                                                                                          : sync::Numbered::Members,
-                                                                  job.name, job.number));
+                        : job.kind == Entry::Log
+                            ? store->read(sync::Numbered::Log, job.name, job.number)
+                            : read_member(*store, {job.machine, job.number, job.name}));
                     bytes += static_cast<std::int64_t>(text->size());
                     texts.push_back(std::move(text));
                 } catch (const std::exception&) {

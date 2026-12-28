@@ -260,7 +260,8 @@ void Reach::reach_closer(const std::string& fingerprint, const crypto::PublicKey
     }
     qCDebug(lc_reach).noquote() << "a closer way to" << QString::fromStdString(fingerprint.substr(0, 8))
                                 << "at" << QString::fromStdString(address);
-    attempting(link_.connect_instead(heard.address.toString(), heard.port, key), fingerprint, address, address);
+    attempting(link_.connect_instead(heard.address.toString(), heard.port, key),
+               {.fingerprint = fingerprint, .address = address, .at = address});
 }
 
 bool Reach::being_tried(const std::string& address) const
@@ -275,19 +276,18 @@ bool Reach::heard_at(const Heard& heard, const QHostAddress& address) const
     });
 }
 
-void Reach::attempting(Peer* peer, const std::string& fingerprint, const std::string& address, const std::string& at)
+void Reach::attempting(Peer* peer, Attempt attempt)
 {
     // Refused at once (no route: the network down, a Mac just awake), it
     // closed inside connect_to, before it could be noted here, so peer_closed
     // found nothing to take out. Noted, it would stay after it is deleted, and
     // the next check would use it. Tried, and not reached.
     if (peer == nullptr || peer->is_closed()) {
-        tried(at, false);
+        tried(attempt.at, false);
         return;
     }
-    auto& attempt = attempts_[peer];
-    attempt = {fingerprint, address, at, {}};
     attempt.since.start();
+    attempts_[peer] = std::move(attempt);
 }
 
 std::optional<std::vector<std::string>> Reach::addresses_at(const std::string& address)
@@ -403,19 +403,15 @@ std::vector<std::string> Reach::invite_addresses(const std::string& library, con
     return it == expected_.end() ? std::vector<std::string>{} : it->addresses;
 }
 
-bool Reach::came_by_invite(const Peer& peer) const
-{
-    return std::ranges::any_of(expected_, [&](const Expected& e) { return peer.invited_by(e.library) == e.invite; });
-}
-
 bool Reach::got_through(const Attempt& attempt, const Peer& peer)
 {
     if (!peer.ready()) {
         return false;
     }
     // Reached out to for whoever was invited there: something else answering
-    // (a computer of the library, say) is no reason to try again at once.
-    return !attempt.fingerprint.empty() || came_by_invite(peer);
+    // (a computer of the library, or this one by its invite to another library) is no
+    // reason to try again at once, in place of the connection there is.
+    return !attempt.fingerprint.empty() || peer.invited_by(attempt.library) == attempt.invite;
 }
 
 bool Reach::all_reached() const
@@ -478,8 +474,8 @@ void Reach::reach_expected()
             }
             qCDebug(lc_reach).noquote() << "reaching for a computer invited at" << QString::fromStdString(address)
                                         << "(" << QString::fromStdString(*tried_at) << ")";
-            attempting(link_.connect_to(QString::fromStdString(at->host), at->port, std::nullopt), {}, address,
-                       *tried_at);
+            attempting(link_.connect_to(QString::fromStdString(at->host), at->port, std::nullopt),
+                       {.address = address, .at = *tried_at, .library = e.library, .invite = e.invite});
             break;
         }
     }
@@ -639,8 +635,8 @@ void Reach::reach_for(const std::string& fingerprint, const Wanted& want, Heard*
         }
         qCDebug(lc_reach).noquote() << "reaching" << QString::fromStdString(fingerprint.substr(0, 8)) << "at"
                                     << QString::fromStdString(address) << "(" << QString::fromStdString(*tried_at) << ")";
-        attempting(link_.connect_to(QString::fromStdString(at->host), at->port, want.key, want.joining), fingerprint,
-                   address, *tried_at);
+        attempting(link_.connect_to(QString::fromStdString(at->host), at->port, want.key, want.joining),
+                   {.fingerprint = fingerprint, .address = address, .at = *tried_at});
         break;  // one address at a time
     }
 }

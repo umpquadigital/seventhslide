@@ -183,6 +183,8 @@ struct Script {
 /// its name).
 struct StoreRead {
     std::map<std::string, bool> files;
+    /// The member list entries, as a connection names them, and by their computer and number.
+    std::map<std::string, std::string> entries;
     /// Change files let go of, by computer.
     std::map<std::string, std::int64_t> dropped_through;
     /// Of each whole snapshot index, by its path, the change files it holds,
@@ -196,8 +198,8 @@ struct StoreRead {
 /// A Bad refusal one computer made (the link's debug line).
 struct Refusal {
     Time at;
-    /// What the connection named it, and the computer that sent it, by its
-    /// hello (``Peer::machine``).
+    /// What the connection named it, a member list entry by its computer and number, and
+    /// the computer that sent it, by its hello (``Peer::machine``).
     std::string name;
     std::string sender;
 };
