@@ -91,10 +91,8 @@ export class RemotePage {
     this.videoDuration = page.locator('#videoDur');
     this.webBack = page.locator('#btnWebBack');
     this.webReload = page.locator('#btnWebReload');
-    this.webAddress = this.live.locator('.web-address');
-    this.webNote = this.live.locator('.web-note');
     // The app's mark, faint, where nothing is shown: nothing live, a video,
-    // audio.
+    // audio, a web page, a live source.
     this.liveMark = this.live.locator('.well-mark');
     this.title = page.locator('#mobileNavTitle');
 
@@ -103,7 +101,7 @@ export class RemotePage {
     this.preview = page.locator('#p_lines');
     this.previewLines = this.preview.locator('.lyric-line');
     this.previewCurrentWords = this.preview.locator('.lyric-line.current .line-content');
-    this.previewWebAddress = this.preview.locator('.web-address');
+    this.previewMark = this.preview.locator('.well-mark');
     this.previewClear = page.locator('#btnPreviewClear');
     this.previewBlank = page.locator('#btnPreviewBlank');
     this.transition = page.locator('#btnTransition');

@@ -644,12 +644,12 @@ TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it 
 
     // Another picture arriving: nothing drawn without it, nothing asked for again.
     const auto themes_before = facade.previews().theme_revision();
-    const auto previews_before = facade.library_show().preview_revision();
+    QSignalSpy previews(&facade.library_show(), &seventhslide::app::ShowConsole::previewRevisionChanged);
     facade.media_arrived({"images/other.png"});
     CHECK(freeform_tile_url(facade, QStringLiteral("Card")) == before);
     CHECK(facade.library_show().outputPreviews()->slideThumbUrl(facade.library_show().program(), 0) == slide_before);
     CHECK(facade.previews().theme_revision() == themes_before);
-    CHECK(facade.library_show().preview_revision() == previews_before);
+    CHECK(previews.isEmpty());
 
     seventhslide::test::save_picture(facade.media_root() / "images" / "late.png", {64, 36}, Qt::red);
     facade.media_arrived({"images/late.png"});
@@ -660,7 +660,7 @@ TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it 
     // So is the controller's slide thumbnail, drawn as the outputs draw, and
     // every preview of what is shown.
     CHECK(facade.library_show().outputPreviews()->slideThumbUrl(facade.library_show().program(), 0) != slide_before);
-    CHECK(facade.library_show().preview_revision() != previews_before);
+    CHECK_FALSE(previews.isEmpty());
     const auto with = centre();
     CHECK(with != without);
     CHECK(with.red() > 200);

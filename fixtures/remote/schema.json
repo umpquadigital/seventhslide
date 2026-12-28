@@ -3251,12 +3251,6 @@
           "name": "liveSource",
           "nullable": true,
           "type": "object"
-        },
-        {
-          "description": "Changes with a moving picture (a video, a live source), at most four times a second; null for anything else.",
-          "name": "pictureRevision",
-          "nullable": true,
-          "type": "int"
         }
       ],
       "name": "program"
@@ -3527,12 +3521,6 @@
           "name": "liveSource",
           "nullable": true,
           "type": "object"
-        },
-        {
-          "description": "Changes with a moving picture (a video, a live source), at most four times a second; null for anything else.",
-          "name": "pictureRevision",
-          "nullable": true,
-          "type": "int"
         }
       ],
       "name": "preview"

@@ -61,13 +61,22 @@ test('a song sent to a stack with a Preview is cued, worked there, and taken whe
   ]);
 });
 
-test('a web page is cued by its address, with no picture of it', async ({ app, remote, observer }) => {
+test('a web page or a live source cued shows the app\'s mark alone', async ({ app, remote, observer }) => {
   await cueGrace(app, remote, observer);
   const pictures = remote.outputPictures();
+  const stack = app.fixture.previewStackId;
   const listed = await remote.page.request.get(`${app.url}/api/v1/library/web-pages`);
   const page = (await listed.json()).rows.find((row) => row.name === 'Countdown').id;
-  await observer.run('webPage.play', { page, stack: app.fixture.previewStackId });
-  await expect(remote.previewWebAddress).toHaveText('https://example.com/countdown');
+  await observer.run('webPage.play', { page, stack });
+  await expect(remote.previewMark).toBeVisible();
+  await expect(remote.preview).toHaveText('');
+  await expect(remote.preview.locator('img')).toHaveCount(0);
+
+  await remote.serviceRow('Amazing Grace').dblclick();
+  await expect(remote.previewCurrentWords).toHaveText(GRACE_FIRST);
+  await observer.run('liveSource.play', { source: 'stream:srt://127.0.0.1:9', stack });
+  await expect(remote.previewMark).toBeVisible();
+  await expect(remote.preview).toHaveText('');
   await expect(remote.preview.locator('img')).toHaveCount(0);
   expect(pictures).toEqual([]);
 });

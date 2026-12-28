@@ -136,7 +136,6 @@ public:
     [[nodiscard]] WebSources* web_sources() noexcept { return &engine_.web_sources(); }
     [[nodiscard]] LiveSources* live_sources() noexcept { return &engine_.live_sources(); }
     [[nodiscard]] QVariantList liveArrivals() const { return live_arrivals_; }
-    [[nodiscard]] int preview_revision() const noexcept { return preview_revision_; }
 
     /// The show is the program of uid ``program``'s: make its schedule, which
     /// plays what is live here and follows what happens in the show. Once,
@@ -236,7 +235,6 @@ private:
     void save_output_destinations();
     /// End a ``run_in_view``: hand the console its focus back, then announce.
     void leave_view();
-    void bump_preview_revision();
     /// Work out ``liveArrivals`` again, telling only if it changed.
     void follow_live_arrivals();
 
@@ -261,7 +259,6 @@ private:
     std::unique_ptr<ScheduleController> schedule_;
 
     PointerConfinement* pointer_confinement_ = nullptr;
-    int preview_revision_ = 0;
     QVariantList live_arrivals_;
 
     /// Set while ``run_in_view`` runs a command for another view.

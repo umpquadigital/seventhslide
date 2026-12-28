@@ -54,10 +54,6 @@ public:
     /// one about a stack that is gone, which is then not sent.
     [[nodiscard]] nlohmann::json event_data(const ShowEvent& event) const;
 
-    /// A live source has a new picture: a side's pictureRevision moves while
-    /// one is on it (RemoteController calls this at most four times a second).
-    void note_source_frame() noexcept { ++source_frames_; }
-
 private:
     /// The stack ``view`` shows: its tab. When that was left with nothing
     /// live or cued, and the view is not ``exact``, the frontmost stack that
@@ -111,7 +107,6 @@ private:
     [[nodiscard]] static nlohmann::json side_images(const SideView& side);
 
     SessionFacade& facade_;
-    std::uint64_t source_frames_ = 0;
     std::unique_ptr<MediaThumbProvider> media_thumbs_;
     std::unique_ptr<MediaUploads> uploads_;
 };

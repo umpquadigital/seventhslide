@@ -433,7 +433,6 @@ nlohmann::json SessionRemoteBridge::side_state(SideView& side) const
         {"playback", nullptr},
         {"web", nullptr},
         {"liveSource", nullptr},
-        {"pictureRevision", nullptr},
     };
     if (side.mediaTransport()) {
         body["playback"] = {{"playing", side.mediaPlaying()},
@@ -450,13 +449,6 @@ nlohmann::json SessionRemoteBridge::side_state(SideView& side) const
     if (side.liveSourceMode()) {
         body["liveSource"] = {{"problem", or_null(side.liveSourceProblem())},
                               {"lost", side.liveSourceLost()}};
-    }
-    // Only a moving picture has one: on every side it would change with each
-    // clock tick, and make a client fetch pictures that have not changed.
-    if (side.videoMode()) {
-        body["pictureRevision"] = show.preview_revision();
-    } else if (side.liveSourceMode()) {
-        body["pictureRevision"] = source_frames_;
     }
     return body;
 }

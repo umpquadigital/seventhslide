@@ -1,11 +1,10 @@
 // One well of the Controller: what one side of this device's stack shows
-// (its lines, a gallery, a picture, a web page's address, the app's mark),
-// kept on its current line as it moves. The Program's well and the Preview's
-// are two of these, each over its side's sections (program / programLines /
-// programImages, or preview / previewLines / previewImages, which the server
-// sends alike).
+// (its lines, a gallery, a picture, the app's mark), kept on its current line
+// as it moves. The Program's well and the Preview's are two of these, each over
+// its side's sections (program / programLines / programImages, or preview /
+// previewLines / previewImages, which the server sends alike).
 
-import { $, el, emptyNote, glyph, placeChildren, retryPicture, setText } from './dom.js';
+import { $, el, emptyNote, glyph, placeChildren, retryPicture } from './dom.js';
 import { focusedStackId, isAdvancing, state } from './state.js';
 import { send } from './connection.js';
 
@@ -41,89 +40,16 @@ export function makeWell(box, side) {
 
   function setMode(mode) {
     box.classList.toggle('is-gallery', mode === 'images' || mode === 'freeform');
-    box.classList.toggle('is-media', ['image-single', 'web', 'live', 'mark'].includes(mode));
+    box.classList.toggle('is-media', ['image-single', 'mark'].includes(mode));
     if (box.dataset.mode === mode) return false;
     box.dataset.mode = mode;
     box.replaceChildren();
     return true;
   }
 
-  /* The side's picture while a live source is on it. A Preview's is its
-     current slide on its own deck. */
-  function pictureUrl() {
-    const out = state.outputs.primary;
-    if (!out) return '';
-    const deck = cued ? `&stack=${encodeURIComponent(lines().stack)}&side=preview` : '';
-    return `/api/v1/thumbs/output/${encodeURIComponent(out)}?width=640${deck}`
-      + `&revision=${state.boot}-${shown().pictureRevision}`;
-  }
-
-  /* The picture of ``mode``, with a rim, and a note over it that starts
-     hidden. */
-  function ensureMediaStage(mode, alt) {
-    if (setMode(mode)) {
-      const stage = el('div', 'media-preview');
-      const fit = el('div', 'media-fit');
-      const img = el('img', 'media-preview-img');
-      img.decoding = 'async';
-      retryPicture(img);
-      const note = el('div', 'media-note');
-      note.hidden = true;
-      fit.append(img, el('div', 'media-rim'), note);
-      stage.append(fit);
-      box.replaceChildren(stage);
-    }
-    const img = box.querySelector('img');
-    img.alt = alt;
-    return img;
-  }
-
-  /* Show ``src`` in ``img`` once it has loaded. One asked for meanwhile waits
-     until then, the newest alone: on a slow network each picture would else be
-     passed over for the next. */
-  function swapImage(img, src) {
-    if (!src) return;
-    img.dataset.wantedSrc = src;
-    if (img.dataset.loadingSrc || img.getAttribute('src') === src) return;
-    img.dataset.loadingSrc = src;
-    const probe = new Image();
-    const ended = (loaded) => {
-      if (img.dataset.loadingSrc !== src) return;
-      delete img.dataset.loadingSrc;
-      if (loaded) img.src = src;
-      if (img.dataset.wantedSrc !== src) swapImage(img, img.dataset.wantedSrc);
-    };
-    probe.onload = () => ended(true);
-    probe.onerror = () => ended(false);
-    probe.src = src;
-  }
-
-  /* A live source: its picture, and over it why it does not show. One whose
-     picture stopped is rimmed in orange, as on the console. */
-  function renderLiveSource() {
-    const { problem, lost } = shown().liveSource;
-    // No alt text: the note over the frame says what a missing picture means.
-    swapImage(ensureMediaStage('live', ''), pictureUrl());
-    box.querySelector('.media-rim').classList.toggle('is-lost', lost);
-    setText(box.querySelector('.media-note'), problem || '');
-  }
-
-  /* A web page: the address it is on, and why it does not show. */
-  function renderWebPage() {
-    const { url, loading, problem } = shown().web;
-    if (setMode('web')) {
-      const page = el('div', 'web-page');
-      const words = el('div');
-      words.append(el('div', 'web-address'), el('div', 'web-note'));
-      page.append(glyph('globe'), words);
-      box.replaceChildren(page);
-    }
-    setText(box.querySelector('.web-address'), url || '');
-    setText(box.querySelector('.web-note'), problem || (loading ? 'Loading…' : ''));
-  }
-
-  /* Nothing to show in words or pictures (nothing there, a video, audio):
-     the app's mark, faint, as the console's Controller shows it. */
+  /* Nothing to show in words or pictures (nothing there, a video, audio, a
+     web page, a live source): the app's mark, faint, as the console's
+     Controller shows it. */
   function renderMark() {
     if (setMode('mark')) {
       const mark = el('div', 'well-mark');
@@ -237,6 +163,18 @@ export function makeWell(box, side) {
     }));
   }
 
+  /* A lone picture's frame, with a rim. */
+  function makeMediaStage() {
+    const stage = el('div', 'media-preview');
+    const fit = el('div', 'media-fit');
+    const img = el('img', 'media-preview-img');
+    img.decoding = 'async';
+    retryPicture(img);
+    fit.append(img, el('div', 'media-rim'));
+    stage.append(fit);
+    return stage;
+  }
+
   function renderImageGallery() {
     const { filenames: files, index } = images();
     if (!files.length) {
@@ -247,7 +185,9 @@ export function makeWell(box, side) {
     if (files.length === 1) {
       const src = `/api/v1/thumbs/media/images/${encodeURIComponent(files[0])}?width=640`
         + `&revision=${revision}`;
-      const img = ensureMediaStage('image-single', files[0]);
+      if (setMode('image-single')) box.replaceChildren(makeMediaStage());
+      const img = box.querySelector('img');
+      img.alt = files[0];
       if (img.getAttribute('src') !== src) img.src = src;
       return;
     }
@@ -326,18 +266,13 @@ export function makeWell(box, side) {
     }
   }
 
-  /* Draw what the side shows. Video and audio show no picture here: the
-     transport is what drives them. */
+  /* Draw what the side shows. */
   function render() {
     const s = shown();
     // A folder whose pictures are all gone still says so.
     if (images().filenames.length || s.content === 'image') {
       renderImageGallery();
-    } else if (s.web) {
-      renderWebPage();
-    } else if (s.liveSource) {
-      renderLiveSource();
-    } else if (s.playback) {
+    } else if (s.playback || s.web || s.liveSource) {
       renderMark();
     } else if (s.gallery) {
       renderFreeformGallery();
@@ -349,18 +284,13 @@ export function makeWell(box, side) {
 
   return {
     render,
-    /* What it shows now: 'lines', 'images', 'freeform', 'web', ... */
+    /* What it shows now: 'lines', 'images', 'freeform', 'mark', ... */
     mode: () => box.dataset.mode,
     /* Where next (dir > 0) or previous goes from its current line, or -1. */
     target: (dir) => changeTarget(cursor(), dir),
     /* A move this device asks for: followed when it lands. */
     navigated() { follow.nav = true; },
-    resetFollow() {
-      follow.deck = '';
-      // A picture asked for before the connection was lost may never come, so
-      // none is waited for.
-      delete box.querySelector('.media-preview-img')?.dataset.loadingSrc;
-    },
+    resetFollow() { follow.deck = ''; },
     followCurrent,
     command,
   };
