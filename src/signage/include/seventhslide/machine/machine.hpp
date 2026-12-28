@@ -157,6 +157,9 @@ public:
     [[nodiscard]] std::vector<std::string> addresses() const { return node_->addresses(); }
     /// Its library; none before it is linked to one.
     [[nodiscard]] const std::optional<HeldLibrary>& library() const noexcept { return held_; }
+    /// Whether it is linked to its library: to one an earlier version shared it
+    /// is no longer, and waits to be linked again, playing on.
+    [[nodiscard]] bool linked() const;
     /// Its pairing, while it waits to be paired: the code it shows, and for
     /// which computer (``link::PairingHost``).
     [[nodiscard]] const link::PairingHost& pairing() const noexcept { return *pairing_; }
@@ -216,7 +219,7 @@ private:
     /// What went wrong is ``why`` (empty: nothing): said, if it is news.
     void set_problem(std::string why);
     /// Play again what it played when it last stopped, unless it was stopped
-    /// since.
+    /// since; not while it shows a code.
     void play_kept();
     /// What it plays when it starts is nothing.
     void forget_kept();
@@ -224,7 +227,10 @@ private:
     void go_on();
     /// Nothing is being made ready to play any more.
     void cancel_preparing();
-    /// Wait to be paired while linked to no library: say so on the network,
+    /// Library ``uid``, held no more, is let go of for good: where its folder
+    /// is kept.
+    std::filesystem::path put_aside(const std::string& uid);
+    /// Wait to be paired while not linked to a library: say so on the network,
     /// and let pairing connections in.
     void follow_pairing();
     /// What it has is ``now``: said, if it is news.
@@ -270,6 +276,8 @@ private:
     /// The player plays what ``playing_`` says: not while an update is
     /// installed, nor after it could not.
     bool shows_ = false;
+    /// A library is being joined (``join``): one at a time.
+    bool joining_ = false;
     /// Each edition made ready to play takes a turn: one whose turn has
     /// passed by the time it is ready does not play. And whether one is being
     /// made ready.

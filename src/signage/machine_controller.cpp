@@ -34,7 +34,7 @@ QStringList MachineController::hosts() const
 
 bool MachineController::joined() const
 {
-    return machine_.library().has_value();
+    return machine_.linked();
 }
 
 bool MachineController::playing() const

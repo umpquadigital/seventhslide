@@ -119,6 +119,9 @@ public:
     [[nodiscard]] const QString& with() const noexcept { return with_name_; }
     /// That computer typed the code.
     [[nodiscard]] bool proven() const noexcept { return proven_; }
+    /// Whether it waits may have changed, by another way than this one: a code
+    /// shown goes once it waits no more.
+    void follow_waits();
 
 signals:
     /// A code is shown, or no longer, or was typed.

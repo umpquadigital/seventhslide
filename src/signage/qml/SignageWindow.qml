@@ -16,7 +16,8 @@ Window {
 
     MachineScreen {
         anchors.fill: parent
-        visible: !root.machine.joined || !root.machine.playing || root.machine.installing.length > 0
+        visible: !root.machine.playing || root.machine.pairingCode.length > 0
+                 || root.machine.installing.length > 0
         machine: root.machine
     }
 

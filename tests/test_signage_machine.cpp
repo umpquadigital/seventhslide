@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "fixture_files.hpp"
@@ -805,6 +806,34 @@ TEST_CASE("A signage machine joins no computer that has not typed its code, and 
     CHECK_FALSE(machine.library().has_value());
     CHECK_FALSE(shown.item("pairingCode")->isVisible());
     CHECK_THAT(shown.text("headline").toStdString(), ContainsSubstring("Sync settings"));
+    INFO(shown.warnings.join(QStringLiteral("\n")).toStdString());
+    CHECK(shown.warnings.isEmpty());
+}
+
+TEST_CASE("A signage machine linked by an earlier version shows a code when asked, over nothing it plays",
+          "[signage][machine][ui]")
+{
+    const seventhslide::test::TempDir dir;
+    seventhslide::test::unpack_beta4("signage", dir.path / "machine");
+    // Or going off as it joined another, what it plays noted as that one's.
+    if (GENERATE(false, true)) {
+        const auto active = dir.path / "machine" / "active.json";
+        auto was = json::parse(seventhslide::util::read_file(active).value_or(std::string()));
+        was["library"] = std::string(32, 'a');
+        seventhslide::test::write_file_bytes(active, was.dump());
+    }
+    const auto hardware = screens(1);
+    Machine machine(options_in(dir.path / "machine", &hardware, /*discovery=*/false));
+    MachineController controller(machine);
+    MachineWindow shown(controller);
+    REQUIRE(wait_until([&] { return controller.playing(); }));
+    CHECK_FALSE(need(shown.item("headline"))->isVisible());
+    RawPairing raw("raw", "Main PC", machine.port());
+    REQUIRE(raw.begin().value("type", std::string()) == "pair_shown");
+    CHECK(shown.item("pairingCode")->isVisible());
+    CHECK_THAT(shown.text("headline").toStdString(), ContainsSubstring(raw.key()));
+    REQUIRE(raw.ask({{"type", "pair_invite"}, {"invite", "an invite"}}).value("type", std::string()) == "pair_done");
+    CHECK_FALSE(shown.item("headline")->isVisible());
     INFO(shown.warnings.join(QStringLiteral("\n")).toStdString());
     CHECK(shown.warnings.isEmpty());
 }

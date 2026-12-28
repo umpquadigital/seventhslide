@@ -277,15 +277,24 @@ Machine::Machine(MachineOptions options)
     hold_again_.start(options_.hold_again_ms);
     // Paired from a computer of a library on its network, while linked to none.
     pairing_ = std::make_unique<link::PairingHost>(
-        node_->link(), [this] { return identity().computer; }, [this] { return !held_.has_value(); },
+        node_->link(), [this] { return identity().computer; }, [this] { return !linked(); },
         [this](const std::string& invite, std::function<void(std::string)> done) {
             join(invite, [done = std::move(done)](const json& reply) {
                 done(reply.value("ok", false) ? std::string() : reply.value("error", std::string("It could not join.")));
             });
         },
         options_.pairing);
-    connect(pairing_.get(), &link::PairingHost::changed, this, &Machine::changed);
-    node_->link().shared().pairs = [this] { return !held_.has_value(); };
+    connect(pairing_.get(), &link::PairingHost::changed, this, [this] {
+        // What it plays is over the code: it stops, and goes on after.
+        if (!pairing_->code().isEmpty()) {
+            cancel_preparing();
+            stop_player();
+        } else if (!shows_) {
+            play_kept();
+        }
+        emit changed();
+    });
+    node_->link().shared().pairs = [this] { return !linked(); };
     follow_pairing();
     start_updates();
     node_->set_signage_status([this](const std::string& uid) { return signage_status(uid); });
@@ -319,13 +328,14 @@ void Machine::set_problem(std::string why)
 
 void Machine::play_kept()
 {
-    if (!held_) {
+    if (!held_ || !pairing_->code().isEmpty()) {
         return;
     }
     // Stopped since, or of a library left: as this computer was going off.
     const auto taken = node_->editions()->taken(held_->uid);
     auto was = Playing::from_json(read_json_file(options_.data / k_active_filename));
-    if (!was || was->library != held_->uid || (taken && taken->stop())) {
+    // Not yet linked again, it may be noted as the new library's already (``join``).
+    if (!was || (linked() && was->library != held_->uid) || (taken && taken->stop())) {
         forget_kept();
         return;
     }
@@ -420,10 +430,18 @@ bool Machine::editor_here(const link::Peer& peer) const
     return list && std::ranges::any_of(list->on_list(*key), [](const sync::Member* m) { return sync::edits(m->role); });
 }
 
+bool Machine::linked() const
+{
+    return held_ && node_->not_held(held_->uid) != link::SyncNode::NotHeld::Earlier;
+}
+
 void Machine::follow_pairing()
 {
     if (auto* discovery = node_->discovery()) {
-        discovery->set_pairs(!held_.has_value());
+        discovery->set_pairs(!linked());
+    }
+    if (pairing_) {
+        pairing_->follow_waits();
     }
 }
 
@@ -457,6 +475,7 @@ bool Machine::hold_library()
     if (!unheld_.empty()) {
         qCWarning(lc_machine).noquote() << q(unheld_);
     }
+    follow_pairing();
     emit changed();
     return unheld_.empty();
 }
@@ -485,12 +504,17 @@ void Machine::join(const std::string& code, std::function<void(json)> done)
         done(link::failure("This invite has expired. Ask for a new one."));
         return;
     }
-    // One library at a time.
-    if (held_) {
+    // One library at a time; one an earlier version shared gives way to it.
+    if (held_ && (linked() || held_->uid == uid)) {
         done(link::failure(held_->uid == uid ? "This machine belongs to that library already."
                                              : "This machine shows the library \"" + held_->name
                                                    + "\". Leave it first, with seventhslide --signage leave, "
                                                      "to show another."));
+        return;
+    }
+    // The library of the one before would go with its reply.
+    if (joining_) {
+        done(link::failure("This machine is joining a library already."));
         return;
     }
     const auto root = options_.data / library::k_libraries_dirname / uid;
@@ -502,6 +526,7 @@ void Machine::join(const std::string& code, std::function<void(json)> done)
         done(link::failure("This machine's id in the library could not be written in " + machines_->file().string() + "."));
         return;
     }
+    joining_ = true;
     lib->run(
         [uid, code = util::trim(code)](sync::SyncStore& store, const sync::Identity& me) {
             sync::MemberLog(store, me, uid).join(sync::read_invite(code));
@@ -511,6 +536,7 @@ void Machine::join(const std::string& code, std::function<void(json)> done)
             // On a turn of its own: on failure it lets go of the library whose
             // reply this is.
             QTimer::singleShot(0, this, [this, uid, root, was_there, name, done, reply = std::move(reply)]() mutable {
+                joining_ = false;
                 if (!reply.value("ok", false)) {
                     node_->forget(uid);
                     if (!was_there) {
@@ -520,8 +546,27 @@ void Machine::join(const std::string& code, std::function<void(json)> done)
                     done(std::move(reply));
                     return;
                 }
-                held_ = HeldLibrary{uid, name};
+                if (held_) {
+                    // What it plays goes on, as this library's: after a restart
+                    // too, and noted first, so that one between the two notes
+                    // finds it.
+                    if (auto kept = Playing::from_json(read_json_file(options_.data / k_active_filename))) {
+                        kept->library = uid;
+                        (void)write_json_file(options_.data / k_active_filename, kept->to_json());
+                    }
+                    if (playing_) {
+                        playing_->library = uid;
+                    }
+                    unheld_.clear();
+                }
+                const auto earlier = std::exchange(held_, HeldLibrary{uid, name});
                 save_registry();
+                if (earlier) {
+                    (void)put_aside(earlier->uid);
+                    if (preparing_) {
+                        play_kept();  // what was being made ready was the earlier one's
+                    }
+                }
                 follow_pairing();
                 qCInfo(lc_machine).noquote() << "Joining library" << q(uid);
                 node_->reach().check();
@@ -532,6 +577,20 @@ void Machine::join(const std::string& code, std::function<void(json)> done)
         });
 }
 
+fs::path Machine::put_aside(const std::string& uid)
+{
+    node_->forget(uid);  // waits for its thread; its machine id there goes with it
+    node_->editions()->forget(uid);
+    const auto root = options_.data / library::k_libraries_dirname / uid;
+    const auto left = options_.data / "left";
+    const auto kept =
+        left / (uid + "-" + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss")).toStdString());
+    std::error_code ec;
+    fs::create_directories(left, ec);
+    fs::rename(root, kept, ec);
+    return ec ? root : kept;
+}
+
 json Machine::leave()
 {
     if (!held_) {
@@ -539,28 +598,18 @@ json Machine::leave()
     }
     const auto uid = held_->uid;
     const bool still_listed = node_->library(uid) != nullptr && !removed();
-    const auto root = options_.data / library::k_libraries_dirname / uid;
-    node_->forget(uid);  // waits for its thread; its machine id there goes with it
     held_.reset();
     unheld_.clear();
     save_registry();
     follow_pairing();
     problem_.clear();
-    node_->editions()->forget(uid);
     // Its program plays no more, nor does what was being made ready of it.
     cancel_preparing();
     play_again_.stop();
     stop_player();
     playing_.reset();
     forget_kept();
-    const auto left = options_.data / "left";
-    auto kept = left / (uid + "-" + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss")).toStdString());
-    std::error_code ec;
-    fs::create_directories(left, ec);
-    fs::rename(root, kept, ec);
-    if (ec) {
-        kept = root;
-    }
+    const auto kept = put_aside(uid);
     qCInfo(lc_machine).noquote() << "Left library" << q(uid) << ", its folder kept in" << q(kept.string());
     emit changed();
     return {{"ok", true}, {"library", uid}, {"still_listed", still_listed}};
