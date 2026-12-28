@@ -363,20 +363,15 @@ public:
         return out;
     }
 
-    /// The picture ``snap`` shows at ``size`` over ``letterbox``. Worker only.
-    QImage composite(const Snapshot& snap, QSize size, QRgb letterbox)
-    {
-        forget_unused_cuts(snap, nullptr);
-        return paint(snap, surface_for(snap, size, letterbox)).image;
-    }
-
-    /// The same with its video apart, if it can be. Worker only.
-    PresentedLayers layers(const Snapshot& snap, QSize size, QRgb letterbox)
+    /// The picture ``snap`` shows at ``size`` over ``letterbox``; with
+    /// ``apart``, its video apart if it can be. Worker only.
+    PresentedLayers layers(const Snapshot& snap, QSize size, QRgb letterbox, bool apart)
     {
         forget_unused_cuts(snap, nullptr);
         Surface& surface = surface_for(snap, size, letterbox);
-        const QImage* video = video_layer_of(presentation(snap, surface), size.width(),
-                                             size.height(), resources(snap));
+        const QImage* video = apart ? video_layer_of(presentation(snap, surface), size.width(),
+                                                     size.height(), resources(snap))
+                                    : nullptr;
         paint(snap, surface, video);
         if (video == nullptr || surface.target.isEmpty()) {
             return {.image = surface.image};
@@ -968,7 +963,8 @@ QImage ScenePresenter::surface(QSize size, const QColor& letterbox, const Output
     auto snap = snapshot();
     return compositor_->wait_for(
         [compositor = compositor_.get(), snap, size, key, cut = std::move(cut)] {
-            return cut ? compositor->cut(*snap, *cut) : compositor->composite(*snap, size, key);
+            return cut ? compositor->cut(*snap, *cut)
+                       : compositor->layers(*snap, size, key, false).image;
         });
 }
 
@@ -994,18 +990,17 @@ void ScenePresenter::request_layers(PresenterSeat& seat, QSize size, const QColo
     seat.cut_ = cut;
     seat.draws_video_ = draws_video && !cut;
     // One composite for all who ask for the shape, never one of each kind.
-    const bool layers = std::none_of(seats_.begin(), seats_.end(), [&seat](const auto& weak) {
+    const bool apart = std::none_of(seats_.begin(), seats_.end(), [&seat](const auto& weak) {
         const auto other = weak.lock();
         return other && other->shape_ == seat.shape_ && !other->draws_video_;
     });
     auto snap = snapshot();
     QPointer<QObject> guard(context);
     compositor_->post([compositor = compositor_.get(), snap, size, key, cut = std::move(cut),
-                       layers, guard, done = std::move(done)]() mutable {
+                       apart, guard, done = std::move(done)]() mutable {
         PresentedLayers picture =
-            layers ? compositor->layers(*snap, size, key)
-                   : PresentedLayers{.image = cut ? compositor->cut(*snap, *cut)
-                                                  : compositor->composite(*snap, size, key)};
+            cut ? PresentedLayers{.image = compositor->cut(*snap, *cut)}
+                : compositor->layers(*snap, size, key, apart);
         // Back on the application's thread, which ``context`` lives on, and
         // asked there whether it has gone. Posted to ``context`` from here,
         // it could go between the asking and the posting.
