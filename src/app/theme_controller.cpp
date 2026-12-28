@@ -99,7 +99,7 @@ QVariantMap theme_entry_to_map(const model::ThemeEntry& t, WithStyle with_style 
     if (!parsed || *parsed == theme::ThemeKind::Bg) {
         return std::nullopt;
     }
-    const auto named = theme::element_context_from_string(context.toStdString());
+    const auto named = theme::from_string<theme::ElementContext>(context.toStdString());
     return theme::kind_of(named) == *parsed ? named : theme::primary_context(*parsed);
 }
 

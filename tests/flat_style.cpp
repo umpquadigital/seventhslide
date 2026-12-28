@@ -79,7 +79,7 @@ theme::ElementSet elements_from_flat_style(const nlohmann::json& style)
             .size_pct = int_or(style, "chord_size_pct", chords.size_pct),
             .gap_pct = int_or(style, "chord_gap_pct", chords.gap_pct),
         });
-        el->body.chord_shapes = theme::chord_shapes_from_string(str_or(style, "chord_shapes", "sounding"));
+        el->body.chord_shapes = theme::from_string<theme::ChordShapes>(str_or(style, "chord_shapes", "sounding"));
     }
 
     if (auto* el = canvas::list_find(set.bible, "te_bible_text")) {

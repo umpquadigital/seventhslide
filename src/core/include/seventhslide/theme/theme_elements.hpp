@@ -20,6 +20,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cstddef>
+#include <iterator>
 #include <map>
 #include <string>
 #include <string_view>
@@ -56,6 +57,22 @@ enum class ElementContext {
     Titles,
 };
 
+inline constexpr util::Named<ElementContext> k_element_context_names[] = {
+    {ElementContext::Song, "song"},
+    {ElementContext::Bible, "bible"},
+    {ElementContext::Image, "image"},
+    {ElementContext::Video, "video"},
+    {ElementContext::Web, "web"},
+    {ElementContext::Live, "live"},
+    {ElementContext::Titles, "titles"},
+};
+static_assert(std::size(k_element_context_names)
+              == static_cast<std::size_t>(ElementContext::Titles) + 1);
+[[nodiscard]] constexpr const auto& enum_names(ElementContext) noexcept
+{
+    return k_element_context_names;
+}
+
 inline constexpr ElementContext k_element_contexts[] = {
     ElementContext::Song,
     ElementContext::Bible,
@@ -76,9 +93,6 @@ inline constexpr ElementContext k_content_contexts[] = {
     ElementContext::Live,
 };
 
-[[nodiscard]] std::string_view to_string(ElementContext ctx) noexcept;
-/// Unknown names become ``Song``.
-[[nodiscard]] ElementContext element_context_from_string(std::string_view s) noexcept;
 /// The context whose settings a context uses: Titles uses the Song's, the
 /// rest their own.
 [[nodiscard]] constexpr ElementContext settings_context(ElementContext ctx) noexcept
@@ -107,8 +121,23 @@ enum class ElementBinding {
     Upcoming,    // the song's lines or passage's verses still to come (Text objects)
 };
 
-[[nodiscard]] std::string_view to_string(ElementBinding binding) noexcept;
-[[nodiscard]] ElementBinding element_binding_from_string(std::string_view s) noexcept;
+inline constexpr util::Named<ElementBinding> k_element_binding_names[] = {
+    {ElementBinding::Static, "static"},
+    {ElementBinding::Lyrics, "lyrics"},
+    {ElementBinding::BibleText, "bible_text"},
+    {ElementBinding::Indicator, "indicator"},
+    {ElementBinding::Countdown, "countdown"},
+    {ElementBinding::VideoArea, "video_area"},
+    {ElementBinding::ImageArea, "image_area"},
+    {ElementBinding::WebArea, "web_area"},
+    {ElementBinding::Upcoming, "upcoming"},
+};
+static_assert(std::size(k_element_binding_names)
+              == static_cast<std::size_t>(ElementBinding::Upcoming) + 1);
+[[nodiscard]] constexpr const auto& enum_names(ElementBinding) noexcept
+{
+    return k_element_binding_names;
+}
 
 /// Lyrics / BibleText / VideoArea / ImageArea / WebArea: one per context.
 [[nodiscard]] bool binding_is_exclusive(ElementBinding binding) noexcept;
@@ -163,8 +192,15 @@ enum class SlideRule {
     ExceptLast,
 };
 
-[[nodiscard]] std::string_view to_string(SlideRule rule) noexcept;
-[[nodiscard]] SlideRule slide_rule_from_string(std::string_view s) noexcept;
+inline constexpr util::Named<SlideRule> k_slide_rule_names[] = {
+    {SlideRule::All, "all"},
+    {SlideRule::First, "first"},
+    {SlideRule::Last, "last"},
+    {SlideRule::ExceptFirst, "except_first"},
+    {SlideRule::ExceptLast, "except_last"},
+};
+static_assert(std::size(k_slide_rule_names) == static_cast<std::size_t>(SlideRule::ExceptLast) + 1);
+[[nodiscard]] constexpr const auto& enum_names(SlideRule) noexcept { return k_slide_rule_names; }
 
 /// The span a rule's count of slides is held to.
 inline constexpr canvas::Range k_slide_count_range{1, 99};
@@ -191,8 +227,15 @@ enum class ChordShapes {
     Capo,
 };
 
-[[nodiscard]] std::string_view to_string(ChordShapes shapes) noexcept;
-[[nodiscard]] ChordShapes chord_shapes_from_string(std::string_view s) noexcept;
+inline constexpr util::Named<ChordShapes> k_chord_shapes_names[] = {
+    {ChordShapes::Sounding, "sounding"},
+    {ChordShapes::Capo, "capo"},
+};
+static_assert(std::size(k_chord_shapes_names) == static_cast<std::size_t>(ChordShapes::Capo) + 1);
+[[nodiscard]] constexpr const auto& enum_names(ChordShapes) noexcept
+{
+    return k_chord_shapes_names;
+}
 
 /// What follow-lines paints the lines other than the active one in.
 inline constexpr std::string_view k_default_dim_color = "#888888";
@@ -207,8 +250,16 @@ enum class UpcomingShows {
     NextLines,
 };
 
-[[nodiscard]] std::string_view to_string(UpcomingShows shows) noexcept;
-[[nodiscard]] UpcomingShows upcoming_shows_from_string(std::string_view s) noexcept;
+inline constexpr util::Named<UpcomingShows> k_upcoming_shows_names[] = {
+    {UpcomingShows::NextSlide, "next_slide"},
+    {UpcomingShows::NextLines, "next_lines"},
+};
+static_assert(std::size(k_upcoming_shows_names)
+              == static_cast<std::size_t>(UpcomingShows::NextLines) + 1);
+[[nodiscard]] constexpr const auto& enum_names(UpcomingShows) noexcept
+{
+    return k_upcoming_shows_names;
+}
 
 /// The most lines (verses) an Upcoming box counts out.
 inline constexpr int k_max_upcoming_count = 20;

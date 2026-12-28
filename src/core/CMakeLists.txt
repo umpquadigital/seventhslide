@@ -171,7 +171,6 @@ add_library(seventhslide_core STATIC
     theme/resolved_theme.cpp
     theme/show_values.cpp
     theme/song_theme_pack.cpp
-    theme/theme_category.cpp
     theme/theme_elements.cpp
     theme/theme_kind.cpp
     theme/theme_library.cpp

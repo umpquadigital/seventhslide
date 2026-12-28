@@ -30,7 +30,7 @@ struct Property {
 constexpr std::array k_properties = {
     Property{"rule",
              [](Element& el, const json& v) {
-                 const auto rule = pv::named(v, slide_rule_from_string);
+                 const auto rule = pv::named(v, from_string<SlideRule>);
                  if (!rule) {
                      return EditResult::fail("invalid slide rule");
                  }

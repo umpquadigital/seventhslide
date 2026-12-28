@@ -3,14 +3,18 @@
 // The content families a theme is chosen for (songs, Bible passages, media),
 // and which of them each kind of content takes its looks from.
 
+#include "seventhslide/canvas/enum_names.hpp"
 #include "seventhslide/model/content_kind.hpp"
 
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <string_view>
 #include <vector>
 
 namespace seventhslide::theme {
+
+using canvas::to_string;
 
 enum class ThemeCategory {
     Song,
@@ -18,17 +22,29 @@ enum class ThemeCategory {
     Media,
 };
 
+inline constexpr util::Named<ThemeCategory> k_theme_category_names[] = {
+    {ThemeCategory::Song, "song"},
+    {ThemeCategory::Bible, "bible"},
+    {ThemeCategory::Media, "media"},
+};
+[[nodiscard]] constexpr const auto& enum_names(ThemeCategory) noexcept
+{
+    return k_theme_category_names;
+}
+
 inline constexpr ThemeCategory k_theme_categories[] = {
     ThemeCategory::Song,
     ThemeCategory::Bible,
     ThemeCategory::Media,
 };
 inline constexpr std::size_t k_theme_category_count = std::size(k_theme_categories);
+static_assert(std::size(k_theme_category_names) == k_theme_category_count);
 
-/// ``song`` | ``bible`` | ``media``: the category's name in stored JSON.
-[[nodiscard]] std::string_view to_string(ThemeCategory category) noexcept;
-[[nodiscard]] std::optional<ThemeCategory> theme_category_from_string(
-    std::string_view name) noexcept;
+[[nodiscard]] constexpr std::optional<ThemeCategory> theme_category_from_string(
+    std::string_view name) noexcept
+{
+    return util::find_value(k_theme_category_names, name);
+}
 
 /// Whether the category is given a background theme. Media is not: a
 /// picture, video, web page or live source fills the canvas over black, and

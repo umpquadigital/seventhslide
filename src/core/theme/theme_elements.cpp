@@ -10,7 +10,6 @@
 
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/model/rich_text.hpp"
-#include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -32,34 +31,6 @@ using seventhslide::json::str_or;
 constexpr double k_chrome_width_per_pt = 3.2;
 constexpr double k_chrome_height_pad = 10.0;
 
-/// Each enum's stored names; the first row is what an unknown name reads as.
-constexpr util::Named<ElementContext> k_context_names[] = {
-    {ElementContext::Song, "song"},   {ElementContext::Bible, "bible"}, {ElementContext::Image, "image"},
-    {ElementContext::Video, "video"}, {ElementContext::Web, "web"},     {ElementContext::Live, "live"},
-    {ElementContext::Titles, "titles"},
-};
-constexpr util::Named<ElementBinding> k_binding_names[] = {
-    {ElementBinding::Static, "static"},
-    {ElementBinding::Lyrics, "lyrics"},
-    {ElementBinding::BibleText, "bible_text"},
-    {ElementBinding::Indicator, "indicator"},
-    {ElementBinding::Countdown, "countdown"},
-    {ElementBinding::VideoArea, "video_area"},
-    {ElementBinding::ImageArea, "image_area"},
-    {ElementBinding::WebArea, "web_area"},
-    {ElementBinding::Upcoming, "upcoming"},
-};
-constexpr util::Named<SlideRule> k_slide_rule_names[] = {
-    {SlideRule::All, "all"},
-    {SlideRule::First, "first"},
-    {SlideRule::Last, "last"},
-    {SlideRule::ExceptFirst, "except_first"},
-    {SlideRule::ExceptLast, "except_last"},
-};
-static_assert(std::size(k_context_names) == static_cast<std::size_t>(ElementContext::Titles) + 1);
-static_assert(std::size(k_binding_names) == static_cast<std::size_t>(ElementBinding::Upcoming) + 1);
-static_assert(std::size(k_slide_rule_names) == static_cast<std::size_t>(SlideRule::ExceptLast) + 1);
-
 /// The canvas a stored element model is laid out on; the reference canvas when
 /// it names none an output may declare.
 [[nodiscard]] geom::CanvasSize stored_canvas(const nlohmann::json& blob)
@@ -74,26 +45,6 @@ static_assert(std::size(k_slide_rule_names) == static_cast<std::size_t>(SlideRul
 }
 
 }  // namespace
-
-std::string_view to_string(ElementContext ctx) noexcept
-{
-    return util::name_of(k_context_names, ctx);
-}
-
-ElementContext element_context_from_string(std::string_view s) noexcept
-{
-    return util::value_of(k_context_names, s);
-}
-
-std::string_view to_string(ElementBinding binding) noexcept
-{
-    return util::name_of(k_binding_names, binding);
-}
-
-ElementBinding element_binding_from_string(std::string_view s) noexcept
-{
-    return util::value_of(k_binding_names, s);
-}
 
 bool binding_is_exclusive(ElementBinding binding) noexcept
 {
@@ -172,16 +123,6 @@ ObjectControls object_controls(freeform::ObjectType type, ElementBinding binding
     return out;
 }
 
-std::string_view to_string(SlideRule rule) noexcept
-{
-    return util::name_of(k_slide_rule_names, rule);
-}
-
-SlideRule slide_rule_from_string(std::string_view s) noexcept
-{
-    return util::value_of(k_slide_rule_names, s);
-}
-
 bool rule_covers_slide(const ElementVisibility& vis, int slide_index, int slide_count) noexcept
 {
     if (slide_count <= 0 || slide_index < 0) {
@@ -239,8 +180,8 @@ void from_json(const nlohmann::json& j, Element& v)
         return;
     }
     freeform::from_json(j, v.object);
-    v.binding = element_binding_from_string(str_or(j, "binding", "static"));
-    v.visibility.rule = slide_rule_from_string(str_or(j, "slide_rule", "all"));
+    v.binding = from_string<ElementBinding>(str_or(j, "binding", "static"));
+    v.visibility.rule = from_string<SlideRule>(str_or(j, "slide_rule", "all"));
     v.visibility.count = k_slide_count_range.clamp(int_or(j, "slide_count", 1));
     if (const auto* stored = seventhslide::json::find(j, "conditions")) {
         // Damaged, they hide the element: it may be a notice the song's

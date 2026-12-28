@@ -15,6 +15,7 @@
 #include <nlohmann/json.hpp>
 
 #include <array>
+#include <cstddef>
 #include <iterator>
 #include <string_view>
 
@@ -56,10 +57,16 @@ enum class LiveSignalLoss {
     Clear,
 };
 
-/// ``"hold"`` / ``"clear"``, as stored.
-[[nodiscard]] std::string_view to_string(LiveSignalLoss loss) noexcept;
-/// What ``key`` names; anything else reads as Hold.
-[[nodiscard]] LiveSignalLoss live_signal_loss_from_string(std::string_view key) noexcept;
+inline constexpr util::Named<LiveSignalLoss> k_live_signal_loss_names[] = {
+    {LiveSignalLoss::Hold, "hold"},
+    {LiveSignalLoss::Clear, "clear"},
+};
+static_assert(std::size(k_live_signal_loss_names)
+              == static_cast<std::size_t>(LiveSignalLoss::Clear) + 1);
+[[nodiscard]] constexpr const auto& enum_names(LiveSignalLoss) noexcept
+{
+    return k_live_signal_loss_names;
+}
 
 /// How a theme's lyrics or passage break into slides.
 enum class SlideBreaks {
@@ -71,10 +78,16 @@ enum class SlideBreaks {
     Output,
 };
 
-/// ``"fit"`` / ``"fixed"`` / ``"output"``.
-[[nodiscard]] std::string_view to_string(SlideBreaks breaks) noexcept;
-/// What ``key`` names; anything else reads as Fit.
-[[nodiscard]] SlideBreaks slide_breaks_from_string(std::string_view key) noexcept;
+inline constexpr util::Named<SlideBreaks> k_slide_breaks_names[] = {
+    {SlideBreaks::Fit, "fit"},
+    {SlideBreaks::Fixed, "fixed"},
+    {SlideBreaks::Output, "output"},
+};
+static_assert(std::size(k_slide_breaks_names) == static_cast<std::size_t>(SlideBreaks::Output) + 1);
+[[nodiscard]] constexpr const auto& enum_names(SlideBreaks) noexcept
+{
+    return k_slide_breaks_names;
+}
 
 /// What is stored on the text theme, not on any one element: layout policy,
 /// what a lost live source shows, and the transition of each content type.

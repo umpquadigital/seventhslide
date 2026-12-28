@@ -8,6 +8,7 @@
 #include "seventhslide/theme/theme_elements.hpp"
 #include "seventhslide/theme/theme_picks.hpp"
 
+#include <iterator>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -21,15 +22,22 @@ enum class ThemeKind {
     Bg,
 };
 
+inline constexpr util::Named<ThemeKind> k_theme_kind_names[] = {
+    {ThemeKind::Song, "song"},
+    {ThemeKind::Bible, "bible"},
+    {ThemeKind::Media, "media"},
+    {ThemeKind::Bg, "bg"},
+};
+[[nodiscard]] constexpr const auto& enum_names(ThemeKind) noexcept { return k_theme_kind_names; }
+
 inline constexpr ThemeKind k_theme_kinds[] = {
     ThemeKind::Song,
     ThemeKind::Bible,
     ThemeKind::Media,
     ThemeKind::Bg,
 };
+static_assert(std::size(k_theme_kind_names) == std::size(k_theme_kinds));
 
-/// ``song`` | ``bible`` | ``media`` | ``bg``: what the app and QML call it.
-[[nodiscard]] std::string_view to_string(ThemeKind kind) noexcept;
 [[nodiscard]] std::optional<ThemeKind> parse_theme_kind(std::string_view raw) noexcept;
 
 [[nodiscard]] constexpr ThemeKind text_kind_of(ThemeCategory category) noexcept

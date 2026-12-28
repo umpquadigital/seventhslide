@@ -14,7 +14,9 @@
 #include <nlohmann/json.hpp>
 
 #include <array>
+#include <cstddef>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <span>
@@ -30,8 +32,12 @@ enum class ThemeField {
     Bg,
 };
 
-/// ``theme`` | ``bg``: the field's name in stored JSON.
-[[nodiscard]] std::string_view to_string(ThemeField field) noexcept;
+inline constexpr util::Named<ThemeField> k_theme_field_names[] = {
+    {ThemeField::Theme, "theme"},
+    {ThemeField::Bg, "bg"},
+};
+static_assert(std::size(k_theme_field_names) == static_cast<std::size_t>(ThemeField::Bg) + 1);
+[[nodiscard]] constexpr const auto& enum_names(ThemeField) noexcept { return k_theme_field_names; }
 
 /// The field ``name`` spells, if any.
 [[nodiscard]] std::optional<ThemeField> theme_field_from_string(std::string_view name) noexcept;

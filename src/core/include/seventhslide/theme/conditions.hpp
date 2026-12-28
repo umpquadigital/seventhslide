@@ -3,9 +3,12 @@
 // When a theme element shows, by the values of the slide it is on: "current
 // verse number is more than 1". Beside its slide rule (``SlideRule``).
 
+#include "seventhslide/canvas/enum_names.hpp"
+
 #include <nlohmann/json.hpp>
 
 #include <cstddef>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <string>
@@ -13,6 +16,9 @@
 #include <vector>
 
 namespace seventhslide::theme {
+
+using canvas::from_string;
+using canvas::to_string;
 
 /// How a condition compares its value. Letters match whatever their case (ASCII).
 /// ``More`` and ``Less`` read the whole number each side starts with, and are
@@ -27,7 +33,17 @@ enum class Comparison {
     NotEmpty,
 };
 
-[[nodiscard]] std::string_view to_string(Comparison comparison) noexcept;
+inline constexpr util::Named<Comparison> k_comparison_names[] = {
+    {Comparison::Is, "is"},
+    {Comparison::IsNot, "is_not"},
+    {Comparison::More, "more"},
+    {Comparison::Less, "less"},
+    {Comparison::Contains, "contains"},
+    {Comparison::Empty, "empty"},
+    {Comparison::NotEmpty, "not_empty"},
+};
+static_assert(std::size(k_comparison_names) == static_cast<std::size_t>(Comparison::NotEmpty) + 1);
+[[nodiscard]] constexpr const auto& enum_names(Comparison) noexcept { return k_comparison_names; }
 
 /// One test of a value (``value_pool``).
 struct Condition {

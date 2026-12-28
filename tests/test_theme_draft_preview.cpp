@@ -46,7 +46,7 @@ ApproxTextMeasurer measurer;
 {
     std::optional<ElementContext> design;
     if (context != "bg") {
-        design = seventhslide::theme::element_context_from_string(context);
+        design = seventhslide::theme::from_string<ElementContext>(context);
         REQUIRE(seventhslide::theme::to_string(*design) == context);
     }
     return seventhslide::scene::build_theme_draft_frame(

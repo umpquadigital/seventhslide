@@ -115,7 +115,7 @@ QString SlideObjectsSession::insert(const QString& type, const QVariantMap& opti
         options.value(QStringLiteral("shapeKind"), QStringLiteral("rectangle"))
             .toString().toStdString());
     if (owner_.text_theme_mode()) {
-        const auto binding = theme::element_binding_from_string(
+        const auto binding = theme::from_string<theme::ElementBinding>(
             options.value(QStringLiteral("binding"), QStringLiteral("static"))
                 .toString().toStdString());
         return apply(owner_.theme_editor_.insert(kind, binding, shape));
