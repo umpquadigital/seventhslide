@@ -21,7 +21,6 @@ class RecordingSink : public render::OffscreenSink {
 public:
     ~RecordingSink() override { stop(); }
 
-    /// Wait for the picture asked for to be delivered.
     void settle() const { (void)settled(); }
 
     [[nodiscard]] int deliveries() const { return settled().deliveries_; }

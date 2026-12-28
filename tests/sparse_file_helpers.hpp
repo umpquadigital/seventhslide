@@ -20,11 +20,9 @@ namespace seventhslide::test {
 inline void lengthen_unstored(const std::filesystem::path& path, std::uint64_t size)
 {
 #if defined(_WIN32)
-    // The zeros would be written out on Windows: NTFS stores a file's length
-    // unless it is sparse, and the C runtime's resize (under
-    // std::filesystem::resize_file) writes the zeros itself. Marked sparse
-    // and lengthened by its end, the file stores nothing. (Linux and macOS
-    // file systems leave the hole unwritten as it is.)
+    // NTFS stores a file's length unless it is sparse, and the C runtime's
+    // resize (under std::filesystem::resize_file) writes the zeros itself.
+    // Linux and macOS file systems leave the hole unwritten.
     const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
                                     OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     REQUIRE(file != INVALID_HANDLE_VALUE);

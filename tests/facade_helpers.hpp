@@ -28,7 +28,6 @@
 
 namespace seventhslide::test {
 
-/// A facade on a library in memory.
 struct MemoryFacade : app::SessionFacade {
     MemoryFacade() { REQUIRE(open_memory_database()); }
 };

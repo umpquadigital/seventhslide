@@ -242,15 +242,11 @@ private:
     QUrl url_;
 };
 
-/// The most runs at once.
 constexpr int k_most_runs = 64;
 
-/// Which of the runs at once this one is: 1 while it is alone, else the
-/// first number no other run holds. A run holds its number until it ends,
-/// so runs at once share no file or port, and a run alone uses the paths
-/// and port the run before it did, which the scenes that show one (the
-/// library's path, the media tools', the remote's address) need to read the
-/// same.
+/// This run's number: the first that no other run holds, kept until this run
+/// ends. So runs at once share no file or port, and a run alone always has the
+/// paths and port of number 1: the scenes that show them read the same.
 int run_number()
 {
     static std::unique_ptr<QLockFile> held;
@@ -537,7 +533,6 @@ void set(QObject* object, const char* property, const QVariant& value)
     REQUIRE(object->setProperty(property, value));
 }
 
-/// Calls a QML function or a signal that takes ``args`` as QVariants.
 template <class... Args>
 void call(QObject* object, const char* method, const Args&... args)
 {
@@ -582,7 +577,6 @@ constexpr const char* k_ffprobe_script =
     "echo '{\"streams\":[{\"codec_type\":\"video\",\"width\":1920,"
     "\"height\":1080}],\"format\":{\"duration\":\"2.0\"}}'";
 
-/// Add an output named Stage, the first one's twin, with the id "stage".
 void add_stage(SessionFacade& facade)
 {
     auto outputs = facade.library_show().session().outputs();
@@ -593,7 +587,6 @@ void add_stage(SessionFacade& facade)
     facade.set_outputs(outputs);
 }
 
-/// The output editor on its Destinations tab, and that tab's state.
 struct DestinationsTab {
     QObject* dialog = nullptr;
     QObject* dests = nullptr;
@@ -790,7 +783,6 @@ void seed_theme_song(SessionFacade& facade, OperatorUi& ui)
 /// Properties of the slide editor's selected objects, set in this order.
 using Props = std::vector<std::pair<const char*, QVariant>>;
 
-/// Set ``props`` on what is selected in the slide editor.
 void set_all(SessionFacade& facade, const Props& props)
 {
     for (const auto& [name, value] : props) {
@@ -812,7 +804,6 @@ QVariantMap object_where(SessionFacade& facade, const char* key, const char* val
     return object;
 }
 
-/// The Main output's first theme of ``kind`` open in the slide editor.
 void open_theme(SessionFacade& facade, OperatorUi& ui, const char* kind)
 {
     ui.open_output(QStringLiteral("Main"), QString::fromLatin1(kind));
@@ -1078,7 +1069,6 @@ std::vector<Scene> main_window_scenes()
                      call(component(ui, "ServicePanel")->property("itemSelection").value<QObject*>(),
                           "set", QVariantList{id}, id, id);
                  }});
-    // The services' menu, at the end of the open service's name.
     s.push_back({"main_service_menu", [](F&, OperatorUi& ui, const L&) {
                      Shooter::settle(*ui.window());
                      QObject* button = need(ui.window()->findChild<QObject*>(QStringLiteral("serviceMenuButton")));
@@ -1216,17 +1206,14 @@ std::vector<Scene> main_window_scenes()
                      call(browser, "pick", QStringLiteral("file:") + filename, false);
                      call(browser, "editSelected");
                  }});
-    // The toolbar's Send to menu, with a second stack to send to.
     s.push_back({"main_send_to_menu", [](F& facade, OperatorUi& ui, const L&) {
                      new_stack(facade, "Lobby");
                      open_menu(ui, "sendToMenu");
                  }});
-    // The controller's message menu, with a message up.
     s.push_back({"main_message", [](F& facade, OperatorUi& ui, const L&) {
                      facade.library_show().live()->sendMessage(QStringLiteral("Two minutes left"));
                      open_menu(ui, "messageMenu");
                  }});
-    // The controller's options menu (the ⋯ button).
     s.push_back({"main_controller_options", [](F&, OperatorUi& ui, const L&) {
                      open_menu(ui, "controllerOptionsMenu");
                  }});
@@ -1264,7 +1251,6 @@ std::vector<Scene> main_window_scenes()
                  }});
     // The tab strip's second page, Browser and Live, behind the arrow after Audio.
     s.push_back({"main_browser", library_tab(6)});
-    // A page's dialog, editing the first.
     s.push_back({"main_browser_page", [](F& facade, OperatorUi& ui, const L& lib) {
                      ui.open_library_tab(6);
                      Shooter::settle(*ui.window());
@@ -1272,14 +1258,12 @@ std::vector<Scene> main_window_scenes()
                      QObject* dialog = need(OperatorUi::component_under(browser, "WebPageDialog"));
                      call(dialog, "openFor", facade.webLibrary()->page(lib.web_page));
                  }});
-    // A page live: the Controller shows it, with Reload.
     s.push_back({"main_browser_live", [](F& facade, OperatorUi& ui, const L& lib) {
                      ui.open_library_tab(6);
                      facade.set_web_renderer_factory(
                          [] { return std::make_unique<ShotWebPage>(); });
                      REQUIRE(facade.library_show().live()->playWebPage(lib.web_page));
                  }});
-    // The pages' thumbnails, as icons.
     s.push_back({"main_browser_icons", [](F& facade, OperatorUi& ui, const L&) {
                      facade.media()->setMediaViewMode(QStringLiteral("icons"));
                      ui.open_library_tab(6);
@@ -1369,8 +1353,6 @@ std::vector<Scene> main_window_scenes()
                          REQUIRE(facade.library_show().program()->jumpToLine(line));
                      }, 1600, 1000});
     }
-    // A stack with Preview on: one song live, the next cued beside it, and
-    // Transition between them.
     s.push_back({"main_preview", [](F& facade, OperatorUi&, const L&) {
                      const auto main = facade.library_show().stacks()->focusedStackId();
                      REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
@@ -1417,7 +1399,6 @@ std::vector<Scene> live_scenes()
     s.push_back({"live_freeze", [](F& facade, OperatorUi&, const L&) {
                      facade.library_show().live()->toggleGlobalFreeze();
                  }});
-    // A library just made: no service open, and no songs.
     s.push_back({"new_library", [](F& facade, OperatorUi&, const L&) {
                      REQUIRE(facade.init_libraries(fixture_dir() / "libraries"));
                      REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Youth")).isEmpty());
@@ -1429,7 +1410,6 @@ std::vector<Scene> live_scenes()
     return s;
 }
 
-/// The Services window, open on a service with dozens of tags.
 QObject* open_many_tags(SessionFacade& facade, OperatorUi& ui)
 {
     REQUIRE(facade.library_show().rundown()->openService(add_season_services(facade)));
@@ -1635,7 +1615,6 @@ std::vector<Scene> service_scenes()
                      REQUIRE(facade.library_show().rundown()->openService(add_season_services(facade)));
                      call(component(ui, "ServicePickerDialog"), "showPage", QStringLiteral("services"));
                  }});
-    // The same, by name, A to Z from a click on Name.
     s.push_back({"service_picker_by_name", [](F& facade, OperatorUi& ui, const L&) {
                      REQUIRE(facade.library_show().rundown()->openService(add_season_services(facade)));
                      QObject* dialog = component(ui, "ServicePickerDialog");
@@ -1662,7 +1641,6 @@ std::vector<Scene> service_scenes()
                      call(state, "toggleTag", QStringLiteral("Youth"));
                      call(seventhslide::test::need_qml_object(dialog, "TagFilterMenu"), "toggle");
                  }});
-    // Dozens of tags: the tag menu scrolls.
     s.push_back({"service_picker_many_tags", [](F& facade, OperatorUi& ui, const L&) {
                      QObject* dialog = open_many_tags(facade, ui);
                      call(seventhslide::test::need_qml_object(dialog, "TagFilterMenu"), "toggle");
@@ -1779,7 +1757,6 @@ OperatorUi::SongEditor open_grace(SessionFacade& facade, OperatorUi& ui, const c
     return editor;
 }
 
-/// The song editor.
 std::vector<Scene> song_editor_scenes()
 {
     std::vector<Scene> s;
@@ -2143,7 +2120,6 @@ std::vector<Scene> convert_download_scenes()
     return s;
 }
 
-/// The app's settings.
 std::vector<Scene> settings_scenes()
 {
     std::vector<Scene> s;
@@ -2282,7 +2258,6 @@ std::vector<Scene> settings_scenes()
                      QObject* state = state_of(ui, "AppSettingsDialog", "SettingsRemoteState");
                      REQUIRE(QTest::qWaitFor([&] { return !state->property("address").toString().isEmpty(); }));
                  }});
-    // The library's own timers.
     s.push_back({"settings_timers_open", [](F& facade, OperatorUi& ui, const L& lib) {
                      add_timers(facade, lib);
                      ui.open_settings("timers");
@@ -2306,7 +2281,6 @@ std::vector<Scene> settings_scenes()
                      Shooter::settle(*ui.window());
                      to_foot(state_of(ui, "AppSettingsDialog", "SettingsRemotePanel"));
                  }});
-    // New token, as it opens.
     s.push_back({"settings_remote_new_token", [](F&, OperatorUi& ui, const L&) {
                      ui.open_settings("remote");
                      REQUIRE(QMetaObject::invokeMethod(
@@ -2392,7 +2366,6 @@ std::vector<Scene> settings_scenes()
                           QVariant::fromValue(static_cast<qint64>(lib.bible)), QStringLiteral("name"));
                  }});
 
-    // A stack's icon picker, open: the stacks' glyphs.
     s.push_back({"settings_stacks_icons", [](F& facade, OperatorUi& ui, const L&) {
                      const QString id = new_stack(facade, "Lower Thirds", "titles");
                      QObject* dialog = ui.open_settings("stacks");
@@ -2459,7 +2432,6 @@ std::vector<Scene> output_scenes()
                      call(gallery, "toggleTag", QStringLiteral("hymn"));
                      call(seventhslide::test::need_qml_object(gallery, "TagFilterMenu"), "toggle");
                  }});
-    // The output's icon picker, open: the outputs' glyphs.
     s.push_back({"output_icons", [](F&, OperatorUi& ui, const L&) {
                      QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));
                      Shooter::settle(*ui.window());
@@ -2494,7 +2466,6 @@ std::vector<Scene> output_scenes()
                      set(state, "canvasW", QStringLiteral("2560"));
                      set(state, "canvasH", QStringLiteral("1080"));
                  }});
-    // A destination opened in place.
     s.push_back({"output_destinations_open", [](F& facade, OperatorUi& ui, const L&) {
                      const QVariant id = add_destination(facade, "display");
                      QObject* dests = open_destinations(ui).dests;
@@ -2614,7 +2585,6 @@ std::vector<Scene> output_scenes()
     return s;
 }
 
-/// The slide editor on a theme.
 std::vector<Scene> theme_designer_scenes()
 {
     std::vector<Scene> s;
@@ -2670,7 +2640,6 @@ std::vector<Scene> theme_designer_scenes()
                      open_theme(facade, ui, "song");
                      facade.slideEdit()->objects()->selectObject(QStringLiteral("te_lyrics"));
                  }});
-    // The Lyrics box showing another output's slides.
     s.push_back({"designer_slide_breaks", [](F& facade, OperatorUi& ui, const L&) {
                      const auto stage = QStringLiteral("Stage");
                      REQUIRE(facade.library_show().outputSettings()->createOutput(stage).contains(QStringLiteral("name")));
@@ -2746,8 +2715,6 @@ std::vector<Scene> freeform_editor_scenes()
                              QString::fromLatin1(tab));
                      }});
     }
-    // The Animations tab with the slide's builds in the Build pane: every
-    // object fades in on one click, the first one picked.
     s.push_back({"freeform_animations", [](F& facade, OperatorUi& ui, const L& lib) {
                      auto* fe = facade.slideEdit();
                      REQUIRE(fe->openFreeform(lib.freeform));
@@ -2930,7 +2897,6 @@ std::vector<Scene> freeform_editor_scenes()
                      set(state, "editSelEnd", 3);
                      set(state, "editSelTick", state->property("editSelTick").toInt() + 1);
                  }});
-    // The cues one by one: the first, its chords over its words.
     s.push_back({"freeform_edit_cues", [open_chord_doc](F& facade, OperatorUi& ui, const L&) {
                      open_chord_doc(facade);
                      facade.slideEdit()->cues()->select(0);
@@ -2952,8 +2918,6 @@ std::vector<Scene> freeform_editor_scenes()
                      facade.slideEdit()->cues()->select(0);
                      REQUIRE(facade.slideEdit()->cues()->setScripture(3, 16).isEmpty());
                  }});
-    // A text box with a fill and a dashed line: the Fill and Line sections,
-    // and the frame on the stage and in the sorter's thumbnail.
     s.push_back({"freeform_fill_line", [](F& facade, OperatorUi&, const L& lib) {
                      REQUIRE(facade.slideEdit()->openFreeform(lib.freeform));
                      facade.slideEdit()->objects()->selectObject(
@@ -2964,8 +2928,6 @@ std::vector<Scene> freeform_editor_scenes()
                                       {"stroke_width", 6},
                                       {"line_dash", "dash"}});
                  }});
-    // Effects: the words with an outline and a shadow over a glowing frame,
-    // and the ellipse with a shadow; the Effects section open on the text.
     s.push_back({"freeform_effects", [](F& facade, OperatorUi&, const L& lib) {
                      REQUIRE(facade.slideEdit()->openFreeform(lib.freeform));
                      auto* objects = facade.slideEdit()->objects();
@@ -2985,7 +2947,6 @@ std::vector<Scene> freeform_editor_scenes()
                                       {"text_shadow_on", true},
                                       {"text_shadow_distance", 6}});
                  }});
-    // Paragraphs: a numbered list with an indent and margins in a framed box.
     s.push_back({"freeform_paragraphs", [](F& facade, OperatorUi&, const L& lib) {
                      REQUIRE(facade.slideEdit()->openFreeform(lib.freeform));
                      auto* objects = facade.slideEdit()->objects();
@@ -3001,8 +2962,6 @@ std::vector<Scene> freeform_editor_scenes()
                                       {"margin_left", 40},
                                       {"margin_top", 24}});
                  }});
-    // Pictures: a cropped, tinted, see-through picture beside the ellipse
-    // filled with another; the Picture section open.
     s.push_back({"freeform_pictures", [](F& facade, OperatorUi&, const L& lib) {
                      REQUIRE(facade.slideEdit()->openFreeform(lib.freeform));
                      auto* objects = facade.slideEdit()->objects();
@@ -3298,8 +3257,6 @@ std::vector<Scene> dialog_scenes()
     s.push_back({"theme_picker", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme_picker(facade, ui);
                  }});
-    // The theme picker's tag menu, as the song editor opens the picker,
-    // one tag picked.
     s.push_back({"theme_picker_tag_menu", [](F& facade, OperatorUi& ui, const L&) {
                      add_tagged_themes(facade, "song");
                      open_theme_picker(facade, ui);
@@ -3430,7 +3387,6 @@ std::vector<Scene> dialog_scenes()
     return s;
 }
 
-/// The id of the rundown's divider titled ``title``.
 qint64 divider_id(SessionFacade& facade, const std::string& title)
 {
     for (const auto& item : facade.library_show().session().service_items()) {
@@ -3460,7 +3416,6 @@ void add_sections(SessionFacade& facade, OperatorUi& ui, const Library& lib)
     ui.dock_layout()->setCollapsed(QStringLiteral("library"), true);
 }
 
-/// The pointer on the rundown row of divider ``title``.
 void hover_divider(OperatorUi& ui, const QString& title)
 {
     Shooter::settle(*ui.window());

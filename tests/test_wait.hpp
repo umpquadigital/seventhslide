@@ -89,7 +89,6 @@ private:
     QDeadlineTimer end_;
 };
 
-/// Milliseconds from ``start`` to now.
 inline double ms_since(std::chrono::steady_clock::time_point start)
 {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();

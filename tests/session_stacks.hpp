@@ -1,7 +1,5 @@
 #pragma once
 
-// Stacks for the tests of a Session.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/model/stack.hpp>

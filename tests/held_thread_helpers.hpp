@@ -1,7 +1,5 @@
 #pragma once
 
-// A thread of the code under test kept busy, so what waits for it waits.
-
 #include <QThreadPool>
 
 #include <future>

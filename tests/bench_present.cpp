@@ -114,7 +114,6 @@ TEST_CASE("bench: presenting a frame", "[.bench]")
               us_per_present(make_frames(single, k_presents, same)));
     report_us("two stacks, the same frame again (a clock's tick)",
               us_per_present(make_frames(layered, k_presents, same)));
-    // A busy slide on top: forty objects, each a laid-out text box.
     SceneFrame busy = layered;
     {
         seventhslide::scene::SceneObject box;
@@ -133,7 +132,6 @@ TEST_CASE("bench: presenting a frame", "[.bench]")
                 layered.objects.size(), busy.objects.size());
     report_us("two stacks, a busy slide on top, the same again",
               us_per_present(make_frames(busy, k_presents / 4, same)));
-    // The top stack frozen and thawed in turn: only its freeze moves.
     report_us("two stacks, the busy slide frozen and thawed in turn",
               us_per_present(make_frames(busy, k_presents / 4, [](SceneFrame& frame, int i) {
                   frame.is_frozen = i % 2 == 1;

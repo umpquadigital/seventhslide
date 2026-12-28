@@ -1,8 +1,5 @@
 #pragma once
 
-// What the tests of the library share: a library of their own, in memory,
-// and the uid a record has in one.
-
 #include "test_qt_app.hpp"
 
 #include <catch2/catch_test_macros.hpp>

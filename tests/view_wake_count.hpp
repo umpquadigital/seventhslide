@@ -1,7 +1,5 @@
 #pragma once
 
-// Counting how often output windows' views (PresenterView) are woken.
-
 #include <QCoreApplication>
 #include <QEvent>
 #include <QObject>

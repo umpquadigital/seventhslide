@@ -71,8 +71,6 @@ inline float peak(const std::vector<float>& interleaved, int channel)
     return p;
 }
 
-/// Receives one NDI source on this machine: its sound, and if asked its
-/// pictures.
 class NdiTestReceiver {
 public:
     NdiTestReceiver() = default;

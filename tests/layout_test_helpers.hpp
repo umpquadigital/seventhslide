@@ -1,8 +1,5 @@
 #pragma once
 
-// Layout steps the tests drive on their own, measurers of one unit a
-// character, and what a painted line holds.
-
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/layout/word_wrap.hpp>
 #include <seventhslide/model/rich_text.hpp>
@@ -16,7 +13,6 @@
 
 namespace seventhslide::test {
 
-/// One unit per character (plain words).
 [[nodiscard]] inline double len_measure(std::string_view s)
 {
     return static_cast<double>(s.size());

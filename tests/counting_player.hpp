@@ -12,8 +12,6 @@
 
 namespace seventhslide::test {
 
-/// Counts pauses, unloads and restarts, so a test can tell which stack drove
-/// the player.
 class CountingPlayer final : public media::IMediaPlayer {
 public:
     void play() override
@@ -96,7 +94,6 @@ struct Players {
     {
         return videos.at(st.media_instance());
     }
-    /// The audio player ``st``'s item was given.
     [[nodiscard]] CountingPlayer& audio_of(const session::StackRuntime& st)
     {
         return audio.at(st.media_instance());

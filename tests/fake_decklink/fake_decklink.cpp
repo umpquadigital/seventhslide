@@ -1,19 +1,10 @@
 // A stand-in for Desktop Video's libDeckLinkAPI.so, built for the tests only
 // and never shipped. The SDK's own dispatch loads it as it would the real
-// driver, so the probe, discovery, output, keyer, sound and input run through
-// the same calls a card gets, on a machine with no card and no driver.
+// driver, so the same calls run as with a card.
 //
-// FAKE_DECKLINK_API_VERSION is the driver version it reports, packed as the
-// SDK packs it. FAKE_DECKLINK_ITERATOR (0 or 1) is whether it has the device
+// FAKE_DECKLINK_API_VERSION is the driver version it reports, packed as the SDK
+// packs it. FAKE_DECKLINK_ITERATOR (0 or 1) is whether it has the device
 // iterator entry point this build's dispatch looks for.
-//
-// One card, "Fake DeckLink (1)", with four modes: 1080p23.98, 1080p59.94 and
-// 1080p29.97, which it plays in BGRA or 8-bit YUV, and 1080i59.94, in 8-bit
-// YUV only. It keys internally in its progressive modes; a test can take its
-// keyers or their keying away, and say what the card answers of its input.
-// Every object counts itself, so a test can see that all were released, and
-// the frame buffers check that their bytes are reached only between
-// StartAccess and EndAccess.
 
 #include "fake_decklink.hpp"
 

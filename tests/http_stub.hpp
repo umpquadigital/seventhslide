@@ -1,8 +1,5 @@
 #pragma once
 
-// An HTTP server on this computer that answers every request alike, or none:
-// GitHub, as a test has it answer, or a network that stalls.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include <QByteArray>

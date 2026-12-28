@@ -1,12 +1,5 @@
 #pragma once
 
-// What the slide, scene and session tests share: the outputs the oracle
-// files describe, the names of a list of outputs, what a build starts from,
-// the text a frame paints for one element, a measurer that counts characters,
-// the slides and lines a golden fixture lists, the designer's sample song, and
-// a song item pinned to a stack. The fixtures themselves are
-// fixture_files.hpp's.
-
 #include "fixture_files.hpp"
 #include "flat_style.hpp"
 
@@ -54,7 +47,6 @@ inline constexpr const char* k_sample_song_lyrics =
     return oc;
 }
 
-/// The names of ``outputs``, in order.
 [[nodiscard]] inline std::vector<std::string> output_names(
     const std::vector<model::OutputConfig>& outputs)
 {
@@ -73,7 +65,6 @@ inline constexpr const char* k_sample_song_lyrics =
     return {.selection = {.kind = kind}, .outputs = std::move(outputs)};
 }
 
-/// ``input_for`` a song of ``lyrics`` played in ``order``.
 [[nodiscard]] inline build::SlideBuildInput song_input(std::string lyrics, std::string order,
                                                        std::vector<model::OutputConfig> outputs = {})
 {
@@ -94,7 +85,6 @@ inline constexpr const char* k_sample_song_lyrics =
     return in;
 }
 
-/// ``frame``'s object with ``id``, or null.
 [[nodiscard]] inline const scene::SceneObject* object(const scene::SceneFrame& frame,
                                                       std::string_view id)
 {

@@ -49,7 +49,6 @@ struct Releases {
     /// None yet, and GitHub lists none.
     Releases() { list_all(); }
 
-    /// What the package of ``version`` holds.
     static std::string package_of(const std::string& version) { return "SeventhSlide " + version; }
     /// Publish ``version``, its package's digest ``digest`` (its own when
     /// empty), listing ``files`` of it.
@@ -86,7 +85,6 @@ struct Releases {
         }
         std::ofstream{dir.path / "list.json"} << out.dump();
     }
-    /// Where GitHub's list of them is.
     [[nodiscard]] QUrl list_url() const
     {
         return QUrl::fromLocalFile(QString::fromStdString((dir.path / "list.json").string()));

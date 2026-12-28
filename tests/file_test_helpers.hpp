@@ -20,8 +20,6 @@
 
 namespace seventhslide::test {
 
-/// The bytes of ``path``, as they are. The test fails when it cannot be
-/// opened.
 [[nodiscard]] inline std::string read_file(const std::filesystem::path& path)
 {
     std::ifstream in(path, std::ios::binary);

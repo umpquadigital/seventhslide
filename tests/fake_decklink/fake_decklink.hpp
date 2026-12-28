@@ -6,7 +6,6 @@
 
 #include <cstdint>
 
-/// What the stand-in card has been asked to do so far.
 struct FakeDeckLinkLog {
     /// Stand-in objects handed out and not yet released.
     int live_objects;
@@ -66,9 +65,7 @@ struct FakeDeckLinkCard {
     std::uint32_t input_detected = 0;
 };
 
-/// What a test does with the stand-in card.
 struct FakeDeckLinkControls {
-    /// What the card has done so far.
     FakeDeckLinkLog (*log)();
     /// Every field is set anew.
     void (*set_card)(const FakeDeckLinkCard& card);

@@ -1,7 +1,5 @@
 #pragma once
 
-// Song lyrics for the tests that need a number of slides, whatever they say.
-
 #include <string>
 #include <string_view>
 

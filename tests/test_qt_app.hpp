@@ -35,11 +35,9 @@ inline void ensure_qt_application()
     if (!qEnvironmentVariableIsSet("SEVENTHSLIDE_TEST_WEBENGINE")) {
         qputenv("QT_QPA_PLATFORM", "offscreen");
     }
-    // Settings the UI saves (the media view mode) go to a directory that
-    // lives as long as this process, so no run reads what an earlier one
-    // left behind and none writes to the user's own config. As INI files on
-    // every system: the native format is the registry on Windows and
-    // macOS's preferences, which no path redirects.
+    // Settings go to a directory of this process, so no run reads another's and
+    // none reads or writes the user's own. As INI files: no path redirects the
+    // registry or macOS's preferences.
     static QTemporaryDir settings_dir;
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settings_dir.path());
@@ -53,10 +51,8 @@ inline void ensure_qt_application()
 }
 
 /// In a program without test_qt_listener.cpp, the first base or member of a
-/// fixture whose other members need the application (a SessionFacade measures
-/// text as it is built): members are constructed before the fixture's own
-/// constructor runs, so calling ``ensure_qt_application`` there is too late
-/// when the test runs alone.
+/// fixture whose other members need the application: they are constructed
+/// before the fixture's own constructor runs.
 struct QtBootstrap {
     QtBootstrap() { ensure_qt_application(); }
 };

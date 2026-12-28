@@ -12,20 +12,16 @@
 
 namespace seventhslide::test {
 
-/**
- * The stock design, with its body boxes - lyrics, passage and video areas -
- * taken from the flat keys ``style`` carries. Flat keys describe the reference
- * canvas, like the stock design; ``0`` for an area's width or height means the
- * whole canvas. Of the image area they say only whether it is there. Chrome is
- * always stock: there are no flat chrome keys.
- */
+/// The stock design, its body boxes taken from the flat keys ``style`` carries,
+/// in the reference canvas's pixels. ``0`` for the video area's width or height
+/// means the whole canvas. Of the image area they say only whether it is there.
+/// Chrome is always stock.
 [[nodiscard]] theme::ElementSet elements_from_flat_style(const nlohmann::json& style);
 
 /// Give ``oc`` a theme of every kind described by ``style``, and defaults
-/// naming them. Each text theme holds only its own kind's contexts of the
-/// design, as a stored theme does. The flat keys stay on every theme, so a
-/// test that adds more later describes the same look. False, with nothing
-/// done, when ``oc`` already has any theme.
+/// naming them. The flat keys stay on every theme, so a test that adds more
+/// later describes the same look. False, with nothing done, when ``oc`` already
+/// has any theme.
 bool install_flat_style(model::OutputConfig& oc, const nlohmann::json& style);
 
 }  // namespace seventhslide::test

@@ -1,8 +1,5 @@
 #pragma once
 
-// A steady sound to put on an Audio Mixer, a sink that keeps what an output
-// sends it, and one block through the mixer.
-
 #include <seventhslide/audio/audio_format.hpp>
 #include <seventhslide/audio/audio_source.hpp>
 #include <seventhslide/audio/mixer.hpp>
@@ -56,7 +53,6 @@ private:
     float right_;
 };
 
-/// Keeps the last block an output sends it, and counts them.
 class TestSink final : public audio::OutputAudioSink {
 public:
     void push(const float* frames, std::size_t count) override
