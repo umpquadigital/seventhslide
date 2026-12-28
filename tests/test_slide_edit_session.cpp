@@ -539,6 +539,32 @@ TEST_CASE("A background theme has no canvas to type into", "[app][slide-edit][th
     CHECK(edit->objects()->selectedType().isEmpty());
 }
 
+TEST_CASE("A Freeform item too large to sync stays open and editable when its save is refused", "[app][slide-edit]")
+{
+    MemoryFacade facade;
+    auto* edit = facade.slideEdit();
+    const auto id = new_freeform(facade, "Card");
+    const QString words(3'500'000, QLatin1Char('a'));
+    for (int i = 0; i < 4; ++i) {
+        (void)seventhslide::test::add_text(*edit->objects(), words);
+    }
+
+    CHECK(edit->save()
+          == QStringLiteral("“Card” was not saved: it is too large to sync (15 MB; the most is 12 MB). "
+                            "Make it smaller or split it into several."));
+    CHECK(edit->active());
+    CHECK(edit->dirty());
+    CHECK(edit->objects()->canvasObjects().size() == 4);
+
+    // One box fewer, it is saved.
+    REQUIRE(edit->objects()->deleteSelected().isEmpty());
+    CHECK(edit->save().isEmpty());
+    CHECK_FALSE(edit->active());
+    const auto saved = facade.freeformLibrary()->load_freeform_document(id);
+    REQUIRE(saved);
+    CHECK(saved->decks.front().slides.front().objects.size() == 3);
+}
+
 TEST_CASE("A Freeform box gone, or styled whole, keeps the editor's own words", "[app][slide-edit]")
 {
     MemoryFacade facade;

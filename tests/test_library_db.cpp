@@ -8,13 +8,19 @@
 #include <seventhslide/db/list_order.hpp>
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/service_repository.hpp>
+#include <seventhslide/db/signage_repository.hpp>
+#include <seventhslide/db/song_repository.hpp>
+#include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/model/content.hpp>
 
 #include "db_test_helpers.hpp"
 
+#include <nlohmann/json.hpp>
+
 #include <QSqlQuery>
 
+#include <functional>
 #include <optional>
 #include <unordered_set>
 #include <stdexcept>
@@ -179,6 +185,117 @@ TEST_CASE("A Bible too large to sync is refused at import, adding nothing", "[db
     // One a little smaller goes in.
     verses.resize(25000);
     CHECK(bibles.import_bible("Shorter Bible", "", verses) > 0);
+}
+
+TEST_CASE("A song or a Freeform document too large to sync is refused as it is written, and what was there stays",
+          "[db][library]")
+{
+    using seventhslide::db::k_largest_record;
+    Database db = memory_library();
+    // Saves ``text`` as the first record of ``table``, or as a new one.
+    std::string table;
+    std::string column;
+    std::function<void(const std::string& text, bool as_new)> save;
+
+    // Its quotes, which a document has many of, are escaped in the record.
+    const auto card = [](const std::string& text) {
+        auto document = make_document("Long One", {"main"}).to_json();
+        document["pad"] = text;
+        document["quoted"] = nlohmann::json(std::vector<std::string>(100000, "word"));
+        return document;
+    };
+    seventhslide::db::SongRepository songs(db);
+    FreeformRepository freeforms(db);
+    ServiceRepository services(db);
+    seventhslide::db::SignageRepository signage(db);
+    SECTION("a song")
+    {
+        table = "songs";
+        column = "lyrics";
+        save = [&](const std::string& text, bool as_new) {
+            seventhslide::model::Song song;
+            song.title = "Long One";
+            song.lyrics = "[V1]\n" + text;
+            song.verse_order = "v1";
+            if (as_new) {
+                (void)songs.insert(song);
+            } else {
+                song.id = 1;
+                songs.update(song);
+            }
+        };
+    }
+    SECTION("a Freeform item")
+    {
+        table = "freeform_items";
+        column = "document";
+        save = [&](const std::string& text, bool as_new) {
+            FreeformItem item;
+            item.name = "Long One";
+            item.document = card(text);
+            if (as_new) {
+                (void)freeforms.create_item(item);
+            } else {
+                item.id = 1;
+                freeforms.update_item(item);
+            }
+        };
+    }
+    SECTION("a service's copy")
+    {
+        table = "service_items";
+        column = "data";
+        const auto service = services.create_service("Sunday");
+        save = [&, service](const std::string& text, bool as_new) {
+            const nlohmann::json data{{"name", "Long One"}, {"document", card(text)}};
+            if (as_new) {
+                (void)services.add_item(service, "freeform", data);
+            } else {
+                services.replace_item_data(1, data);
+            }
+        };
+    }
+    SECTION("a program's copy")
+    {
+        table = "signage_entries";
+        column = "data";
+        const auto program = signage.create_program({}).id;
+        save = [&, program](const std::string& text, bool as_new) {
+            seventhslide::model::SignageEntry entry;
+            entry.item_type = "freeform";
+            entry.data = {{"name", "Long One"}, {"document", card(text)}};
+            if (as_new) {
+                (void)signage.add_entry(program, entry);
+            } else {
+                signage.replace_entry_data(1, entry.data);
+            }
+        };
+    }
+
+    save("", true);
+    const auto uid = seventhslide::db::record_keys(db, table).front();
+    const auto size = [&] { return seventhslide::db::read_record(db, table, uid)->dump().size(); };
+    const auto refused = Catch::Matchers::Equals("“Long One” was not saved: it is too large to sync "
+                                                 "(13 MB; the most is 12 MB). Make it smaller or split it into several.");
+    const std::string most(k_largest_record - size(), 'a');
+    save(most, false);
+    CHECK(size() == k_largest_record);
+    CHECK_THROWS_WITH(save(most + "a", false), refused);
+    CHECK(size() == k_largest_record);
+    CHECK_THROWS_WITH(save(most + std::string(1000, 'a'), true), refused);
+    CHECK(seventhslide::db::record_keys(db, table).size() == 1);
+
+    // One larger already, from before this was checked: it may be made
+    // smaller step by step, and does not grow.
+    auto record = *seventhslide::db::read_record(db, table, uid);
+    auto& text = record[column].get_ref<std::string&>();
+    text.insert(text.find("aaaa"), 1000, 'a');
+    seventhslide::db::write_record(db, table, uid, record);
+    REQUIRE(size() == k_largest_record + 1000);
+    save(most + std::string(500, 'a'), false);
+    CHECK(size() == k_largest_record + 500);
+    CHECK_THROWS_WITH(save(most + std::string(501, 'a'), false), refused);
+    CHECK(size() == k_largest_record + 500);
 }
 
 TEST_CASE("A Bible import told to stop adds nothing", "[db][library][bible]")

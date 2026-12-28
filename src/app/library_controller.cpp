@@ -319,16 +319,17 @@ try {
                     + ": " + QString::fromStdString(file.error));
                 continue;
             }
-            try {
-                for (auto& imported : file.songs) {
+            for (auto& imported : file.songs) {
+                try {
                     added.push_back(song_repo_->insert(imported.song));
-                    for (const auto& warning : imported.warnings) {
-                        warnings.push_back(QString::fromStdString(imported.song.title) + ": "
-                                           + QString::fromStdString(warning));
-                    }
+                } catch (const std::exception& ex) {
+                    errors.push_back(name + ": " + report_entry_error("importSongs", ex));
+                    continue;
                 }
-            } catch (const std::exception& ex) {
-                errors.push_back(name + ": " + report_entry_error("importSongs", ex));
+                for (const auto& warning : imported.warnings) {
+                    warnings.push_back(QString::fromStdString(imported.song.title) + ": "
+                                       + QString::fromStdString(warning));
+                }
             }
         }
         tx.commit();
@@ -409,18 +410,23 @@ try {
         return import_result(0, {refusal::no_library()});
     }
     auto songs = std::exchange(read_songs_, {});
+    QStringList errors;
     std::vector<std::int64_t> added;
     {
         db::Transaction tx(*db_);
         for (const auto& row : rows) {
             if (auto* song = util::at(songs, row.toInt())) {
-                added.push_back(song_repo_->insert(*song));
+                try {
+                    added.push_back(song_repo_->insert(*song));
+                } catch (const std::exception& ex) {
+                    errors.push_back(report_entry_error(__func__, ex));
+                }
             }
         }
         tx.commit();
     }
     songs_changed(added);
-    return import_result(static_cast<int>(added.size()), {});
+    return import_result(static_cast<int>(added.size()), errors);
 } catch (const std::exception& ex) {
     return import_result(0, {report_entry_error(__func__, ex)});
 }

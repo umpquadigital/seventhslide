@@ -49,7 +49,7 @@ namespace seventhslide::db {
 
 /// The largest record that syncs, as its document's JSON: a long Bible, with
 /// room to spare. A larger one is never sent; a Bible that large is not
-/// imported.
+/// imported, nor a song or a Freeform item saved (``write_sendable``).
 inline constexpr std::size_t k_largest_record = 12 * 1024 * 1024;
 /// What a file between computers holds beside a record's document, at most:
 /// its table, key and versions, its media, a change file's label and signed
@@ -75,6 +75,17 @@ inline constexpr std::size_t k_record_allowance = 1024 * 1024;
 /// ids leaves the entry out).
 [[nodiscard]] std::optional<nlohmann::json> read_record(Database& db, std::string_view table,
                                                          std::string_view key);
+
+/// "too large to sync (14 MB; the most is 12 MB)", for a record of ``bytes``.
+[[nodiscard]] std::string too_large_to_sync(std::size_t bytes);
+
+/// Run ``write``, the statement that adds a record of ``table`` (one of those
+/// with a uid) or, given ``id``, changes that one. A record it leaves larger
+/// than ``k_largest_record`` is written only when it was at least as large
+/// before; otherwise nothing is, and a ``std::runtime_error`` says so for
+/// people, by the record's name. ``write`` may be run a second time.
+void write_sendable(Database& db, std::string_view table, std::optional<std::int64_t> id,
+                    const std::function<QSqlQuery()>& write);
 
 /// ``value``, field ``field`` of ``table``'s record ``key``. Of the column that
 /// holds the record's own id (``SyncAs::JsonId``), one that holds none, or

@@ -5,6 +5,7 @@
 #include "seventhslide/db/list_order.hpp"
 #include "seventhslide/db/query.hpp"
 #include "seventhslide/db/record_uids.hpp"
+#include "seventhslide/db/sync_records.hpp"
 
 #include "seventhslide/db/json_codec.hpp"
 #include "seventhslide/freeform/compile.hpp"
@@ -68,16 +69,18 @@ std::int64_t FreeformRepository::create_item(model::FreeformItem& item, std::str
         "INSERT INTO freeform_items (name, folder_id, sort_order, tags, document, "
         "thumb_output_id, thumb_key, uid) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-    exec(db_, sql,
-         {QString::fromStdString(item.name),
-          sql_id(item.folder_id),
-          static_cast<qint64>(sort_order),
-          json_to_qstring(nlohmann::json(item.tags)),
-          json_to_qstring(item.document),
-          QString::fromStdString(item.thumb_output_id),
-          QString::fromStdString(item.thumb_key),
-          uid.empty() ? QVariant() : QVariant(QString::fromUtf8(uid))},
-         "create freeform item");
+    write_sendable(db_, "freeform_items", std::nullopt, [&] {
+        return exec(db_, sql,
+                    {QString::fromStdString(item.name),
+                     sql_id(item.folder_id),
+                     static_cast<qint64>(sort_order),
+                     json_to_qstring(nlohmann::json(item.tags)),
+                     json_to_qstring(item.document),
+                     QString::fromStdString(item.thumb_output_id),
+                     QString::fromStdString(item.thumb_key),
+                     uid.empty() ? QVariant() : QVariant(QString::fromUtf8(uid))},
+                    "create freeform item");
+    });
     item.id = db_.last_insert_id();
     item.uid = RecordUids(db_).uid_of("freeform_items", *item.id).value_or("");
     return *item.id;
@@ -93,14 +96,16 @@ void FreeformRepository::update_item(const model::FreeformItem& item)
     const auto sql = QStringLiteral(
         "UPDATE freeform_items SET name=?, tags=?, document=?, "
         "thumb_output_id=?, thumb_key=? WHERE id=?");
-    exec(db_, sql,
-         {QString::fromStdString(stamped.name),
-          json_to_qstring(nlohmann::json(stamped.tags)),
-          json_to_qstring(stamped.document),
-          QString::fromStdString(stamped.thumb_output_id),
-          QString::fromStdString(stamped.thumb_key),
-          sql_id(item.id)},
-         "update freeform item");
+    write_sendable(db_, "freeform_items", item.id, [&] {
+        return exec(db_, sql,
+                    {QString::fromStdString(stamped.name),
+                     json_to_qstring(nlohmann::json(stamped.tags)),
+                     json_to_qstring(stamped.document),
+                     QString::fromStdString(stamped.thumb_output_id),
+                     QString::fromStdString(stamped.thumb_key),
+                     sql_id(item.id)},
+                    "update freeform item");
+    });
 }
 
 std::optional<model::FreeformItem> FreeformRepository::get_item(std::int64_t id)

@@ -1,6 +1,7 @@
 #include "seventhslide/db/song_repository.hpp"
 
 #include "seventhslide/db/query.hpp"
+#include "seventhslide/db/sync_records.hpp"
 
 #include "seventhslide/db/json_codec.hpp"
 #include "seventhslide/json/read.hpp"
@@ -109,9 +110,12 @@ std::int64_t SongRepository::insert(model::Song& song)
     const QStringList marks(names.size(), QStringLiteral("?"));
     const QString sql = QStringLiteral("INSERT INTO songs (") + names.join(QStringLiteral(", "))
                         + QStringLiteral(") VALUES (") + marks.join(QStringLiteral(", ")) + QStringLiteral(")");
-    auto q = prepare(db_, sql, "insert song");
-    bind_song_columns(q, song);
-    exec(q, {}, "insert song");
+    write_sendable(db_, "songs", std::nullopt, [&] {
+        auto q = prepare(db_, sql, "insert song");
+        bind_song_columns(q, song);
+        exec(q, {}, "insert song");
+        return q;
+    });
     const auto id = db_.last_insert_id();
     song.id = id;
     return id;
@@ -125,10 +129,13 @@ void SongRepository::update(const model::Song& song)
     // ``column=?`` for every column.
     const QString sql = QStringLiteral("UPDATE songs SET ") + column_names().join(QStringLiteral("=?, "))
                         + QStringLiteral("=? WHERE id=?");
-    auto q = prepare(db_, sql, "update song");
-    bind_song_columns(q, song);
-    q.addBindValue(sql_id(song.id));
-    exec(q, {}, "update song");
+    write_sendable(db_, "songs", song.id, [&] {
+        auto q = prepare(db_, sql, "update song");
+        bind_song_columns(q, song);
+        q.addBindValue(sql_id(song.id));
+        exec(q, {}, "update song");
+        return q;
+    });
 }
 
 std::optional<model::Song> SongRepository::get(std::int64_t id)

@@ -1172,7 +1172,7 @@ try {
             job->notes.push_back(tr("“%1” has no slides for this library's outputs.").arg(name));
             return;
         }
-        if (too_large(*doc)) {
+        if (exchange::too_large(doc->to_json())) {
             job->notes.push_back(tr("“%1” is larger than a library item may be.").arg(name));
             return;
         }

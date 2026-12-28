@@ -119,6 +119,19 @@ void point_at_entries(freeform::Document& doc, const std::map<std::string, std::
     });
 }
 
+bool too_large(const nlohmann::json& document)
+{
+    // A reference is written anew on its way (an entry ``media/<64 hex>.ext``
+    // in the file, the item's own file in the library), and the record holds
+    // a name, tags and a thumbnail's key too: room is left for those.
+    std::size_t room = 16 * 1024;
+    freeform::visit_document_media(document, [&room](const nlohmann::json& ref, canvas::MediaRefKind) {
+        room += ref.get_ref<const std::string&>().empty() ? 0 : 96;
+    });
+    // A record holds the document as text, each of its quotes escaped.
+    return nlohmann::json(document.dump()).dump().size() + room > db::k_largest_record;
+}
+
 Adapted adapt_document(freeform::Document doc, const std::vector<BundleOutput>& file,
                        const std::vector<LibraryOutput>& outputs, const OutputMapping& mapping,
                        const std::map<std::string, std::string, std::less<>>& files)
@@ -153,7 +166,7 @@ Adapted adapt_document(freeform::Document doc, const std::vector<BundleOutput>& 
     if (const auto why = freeform::document_refusal(stored); !why.empty()) {
         return {std::nullopt, why};
     }
-    if (stored.dump().size() > db::k_largest_record) {
+    if (too_large(stored)) {
         return {std::nullopt, "It is larger than a library item may be."};
     }
     return {std::move(doc), {}};

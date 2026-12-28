@@ -344,13 +344,15 @@ model::SignageEntry SignageRepository::insert_entry(std::int64_t program_id,
     if (!entry.data.is_object()) {
         entry.data = nlohmann::json::object();
     }
-    exec(db_,
-         QStringLiteral("INSERT INTO signage_entries (program_id, order_num, item_type, data, "
-                        "starts_at, ends_at, speed_ms) VALUES (?, ?, ?, ?, ?, ?, ?)"),
-         {sql_id(program_id), static_cast<qint64>(order), sql_text(entry.item_type),
-          json_to_qstring(entry.data), sql_text(entry.starts_at), sql_text(entry.ends_at),
-          static_cast<qint64>(std::max<std::int64_t>(entry.speed_ms, 0))},
-         "add an entry");
+    write_sendable(db_, "signage_entries", std::nullopt, [&] {
+        return exec(db_,
+                    QStringLiteral("INSERT INTO signage_entries (program_id, order_num, item_type, data, "
+                                   "starts_at, ends_at, speed_ms) VALUES (?, ?, ?, ?, ?, ?, ?)"),
+                    {sql_id(program_id), static_cast<qint64>(order), sql_text(entry.item_type),
+                     json_to_qstring(entry.data), sql_text(entry.starts_at), sql_text(entry.ends_at),
+                     static_cast<qint64>(std::max<std::int64_t>(entry.speed_ms, 0))},
+                    "add an entry");
+    });
     auto stored = get_entry(program_id, db_.last_insert_id());
     if (!stored) {
         throw std::runtime_error("An entry just added cannot be read");
@@ -371,8 +373,10 @@ void SignageRepository::reorder_entries(std::int64_t program_id,
 
 void SignageRepository::replace_entry_data(std::int64_t entry_id, const nlohmann::json& data)
 {
-    exec(db_, QStringLiteral("UPDATE signage_entries SET data = ? WHERE id = ?"),
-         {json_to_qstring(json::as_object(data)), sql_id(entry_id)}, "replace an entry's copy");
+    write_sendable(db_, "signage_entries", entry_id, [&] {
+        return exec(db_, QStringLiteral("UPDATE signage_entries SET data = ? WHERE id = ?"),
+                    {json_to_qstring(json::as_object(data)), sql_id(entry_id)}, "replace an entry's copy");
+    });
 }
 
 void SignageRepository::set_entry_times(std::int64_t entry_id,

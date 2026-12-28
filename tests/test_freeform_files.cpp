@@ -295,6 +295,12 @@ TEST_CASE("A document lands on its outputs, fitted, with its files repointed", "
     const auto none = ex::adapt_document(doc, file, library, {"", ""}, {});
     CHECK_FALSE(none.document);
     CHECK_FALSE(none.refusal.empty());
+
+    // Some 7 MB, but some 14 MB in a record, where its quotes are escaped.
+    doc.fields["note"] = std::string(3'500'000, '"');
+    const auto large = ex::adapt_document(doc, file, library, {"uhd", ""}, {});
+    CHECK_FALSE(large.document);
+    CHECK(large.refusal == "It is larger than a library item may be.");
 }
 
 TEST_CASE("A line-control document keeps its lines on the decks that land", "[freeform-files]")
