@@ -41,6 +41,8 @@ struct MediaArea {
     int height = 0;
     /// Its place in the stack, among the canvas's objects.
     int z = 0;
+    /// Degrees clockwise about its middle: the area and what plays in it.
+    double rotation = 0.0;
 
     /// This area on a ``canvas_width`` x ``canvas_height`` canvas: an unset
     /// (not positive) width or height becomes the canvas's.
@@ -122,6 +124,8 @@ struct TextBox {
     int y = 0;
     int width = 0;
     int height = 0;
+    /// Degrees clockwise about the middle of its ``frame``.
+    double rotation = 0.0;
     std::string font_family{k_default_font_family};
     int font_size = k_default_font_size;
     bool bold = false;
@@ -140,6 +144,15 @@ struct TextBox {
     /// The box's rectangle is where its words go; the frame reaches past it
     /// by these (the element's margins, which the words keep inside).
     Margins margins;
+
+    /// The element's rectangle: the words' and the margins round it.
+    [[nodiscard]] BoxRect frame() const noexcept
+    {
+        return {.x = x - margins.left,
+                .y = y - margins.top,
+                .w = width + margins.left + margins.right,
+                .h = height + margins.top + margins.bottom};
+    }
 
     [[nodiscard]] bool operator==(const TextBox&) const noexcept = default;
 };

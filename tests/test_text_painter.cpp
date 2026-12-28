@@ -761,6 +761,58 @@ TEST_CASE("A turned text box turns its words", "[render][text][rotation]")
     CHECK(lit(turned, QRect(150, 150, 45, 100)) == 0);
 }
 
+TEST_CASE("A turned body box turns its words and its frame, on the canvas", "[render][text][rotation]")
+{
+    // The lyrics' frame, 200x100 in the middle of the canvas, on red. Its words
+    // are along its top, and with a wide margin on the right.
+    auto frame = seventhslide::test::plain_frame(seventhslide::scene::SceneMode::Song, 400, 400, "#000000");
+    SceneTextContent content;
+    content.box = {.x = 100, .y = 150, .width = 140, .height = 100, .font_size = 30, .align = "left",
+                   .valign = "top"};
+    content.box.margins = {.left = 0, .top = 0, .right = 60, .bottom = 0};
+    content.box.fill.color = "#ff0000";
+    content.lines = {SceneTextLine{.runs = {TextSpan{"MMM", {}}}}};
+    const auto paint = [&](double rotation, seventhslide::render::ElementRasterCache* rasters, QSize size) {
+        content.box.rotation = rotation;
+        frame.text = content;
+        return seventhslide::render::render_scene_frame_image(frame, size.width(), size.height(), Qt::black,
+                                                              {.rasters = rasters});
+    };
+    const auto words = [](const QImage& img, const QRect& area) {
+        return seventhslide::test::count_pixels_in(img, area, [](QRgb px) { return qGreen(px) > 128; });
+    };
+    const auto red = [](QRgb px) { return qRed(px) > 200 && qGreen(px) < 60; };
+
+    seventhslide::render::ElementRasterCache cache;
+    for (auto* rasters : {static_cast<seventhslide::render::ElementRasterCache*>(nullptr), &cache, &cache}) {
+        INFO((rasters != nullptr ? "cached" : "live"));
+        const QImage level = paint(0, rasters, {400, 400});
+        CHECK(red(level.pixel(110, 240)));
+        CHECK(words(level, QRect(100, 150, 200, 50)) > 0);
+        CHECK(words(level, QRect(100, 205, 200, 45)) == 0);
+
+        // A quarter clockwise about the frame's middle it is 100 wide and 200
+        // tall, its words down the right side, and nothing is where it lay.
+        const QImage turned = paint(90, rasters, {400, 400});
+        CHECK(red(turned.pixel(160, 103)));
+        CHECK(red(turned.pixel(160, 296)));
+        CHECK_FALSE(red(turned.pixel(160, 97)));
+        CHECK_FALSE(red(turned.pixel(160, 303)));
+        CHECK_FALSE(red(turned.pixel(110, 240)));
+        CHECK(words(turned, QRect(200, 100, 50, 200)) > 0);
+        CHECK(words(turned, QRect(150, 100, 45, 200)) == 0);
+    }
+
+    // Longer than the canvas is tall: it does not reach into the bars of a
+    // screen of another shape.
+    content.box.x = -100;
+    content.box.width = 540;
+    const QImage tall = paint(90, nullptr, {400, 500});
+    CHECK(red(tall.pixel(160, 55)));
+    CHECK_FALSE(red(tall.pixel(160, 45)));
+    CHECK_FALSE(red(tall.pixel(160, 455)));
+}
+
 TEST_CASE("A box's words paint in its case, and its chords as written", "[render][case]")
 {
     using seventhslide::canvas::TextCase;

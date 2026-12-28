@@ -22,7 +22,8 @@ namespace {
 }
 
 /// ``o`` as a body box: its words' rectangle in whole pixels (the element's
-/// less its margins), its type, its opacity, its frame and its effects.
+/// less its margins), its turn, its type, its opacity, its frame and its
+/// effects.
 [[nodiscard]] canvas::TextBox text_box_of(const freeform::Object& o)
 {
     canvas::TextBox box;
@@ -32,6 +33,7 @@ namespace {
     box.width = std::max(1, px(o.w - m.left - m.right));
     box.height = std::max(1, px(o.h - m.top - m.bottom));
     box.margins = m;
+    box.rotation = o.rotation;
     box.font_family = o.font_family;
     box.font_size = o.font_size;
     box.bold = o.bold;
@@ -50,8 +52,8 @@ namespace {
     return box;
 }
 
-/// ``o`` as a media area: shown, its rectangle in whole pixels, its place in
-/// the stack and its fit.
+/// ``o`` as a media area: shown, its rectangle in whole pixels, its turn, its
+/// place in the stack and its fit.
 [[nodiscard]] MediaRect media_area_of(const freeform::Object& o)
 {
     MediaRect area;
@@ -61,6 +63,7 @@ namespace {
     area.width = px(o.w);
     area.height = px(o.h);
     area.z = o.z;
+    area.rotation = o.rotation;
     area.fit = o.object_fit;
     return area;
 }

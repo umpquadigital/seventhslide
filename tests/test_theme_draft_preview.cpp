@@ -504,6 +504,32 @@ TEST_CASE("A media design's draft is a media frame with a stand-in in its area",
     CHECK(video.video->source.empty());
 }
 
+TEST_CASE("A theme's words and media areas are turned as its design turns them",
+          "[theme][draft_preview][rotation]")
+{
+    nlohmann::json style = {{"font_size", 36}};
+    auto set = seventhslide::test::elements_from_flat_style(style);
+    for (const auto ctx : seventhslide::theme::k_element_contexts) {
+        for (auto& el : set.at(ctx)) {
+            el.object.rotation = 30;
+        }
+    }
+    style[std::string(seventhslide::theme::k_elements_key)] = set.to_json();
+
+    for (const char* context : {"song", "bible"}) {
+        INFO(context);
+        const auto frame = draft_frame(style, context);
+        REQUIRE(frame.text.has_value());
+        CHECK(frame.text->box.rotation == 30);
+    }
+    const auto video = draft_frame(style, "video");
+    REQUIRE(video.video.has_value());
+    CHECK(video.video->area.rotation == 30);
+    CHECK(draft_frame(style, "image").image->area.rotation == 30);
+    CHECK(draft_frame(style, "web").web->area.rotation == 30);
+    CHECK(draft_frame(style, "live").live->area.rotation == 30);
+}
+
 TEST_CASE("A media design's draft places its area as a frame that plays does",
           "[theme][draft_preview][paint_order]")
 {

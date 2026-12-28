@@ -6,6 +6,7 @@
 #include <seventhslide/freeform/paint.hpp>
 #include <seventhslide/render/element_raster_cache.hpp>
 #include <seventhslide/render/image_painter.hpp>
+#include <seventhslide/render/object_fit.hpp>
 #include <seventhslide/media/media_player.hpp>
 #include <seventhslide/layout/box_font.hpp>
 #include <seventhslide/layout/overlay_layout.hpp>
@@ -396,16 +397,18 @@ void draw_chord_line(QPainter& painter,
     return canvas::effects_reach(shadow_only);
 }
 
-/// Everything a body box paints: its words' rectangle, the margins round
-/// it (the frame), its line, its effects and its words' shadow. Its raster
-/// covers this, and the direct draw replaces the clip with it, so the two
-/// agree whatever clip the painter arrives with.
+[[nodiscard]] QRectF frame_of(const canvas::TextBox& box)
+{
+    const canvas::BoxRect frame = box.frame();
+    return {frame.x, frame.y, frame.w, frame.h};
+}
+
+/// Everything a body box paints: its frame, its line, its effects and its
+/// words' shadow. Its raster covers this, and the direct draw is clipped to it.
 [[nodiscard]] QRectF body_bounds(const canvas::TextBox& box)
 {
     const double reach = line_reach(box.line) + 1.0 + canvas::effects_reach(box.effects);
-    const auto& m = box.margins;
-    return QRectF(box.x, box.y, box.width, box.height)
-        .adjusted(-m.left - reach, -m.top - reach, m.right + reach, m.bottom + reach);
+    return frame_of(box).adjusted(-reach, -reach, reach, reach);
 }
 
 /// The text box drawn directly. Callers have checked it has lines and area.
@@ -435,16 +438,11 @@ void paint_text_content_live(QPainter& painter,
 
     painter.save();
     painter.setOpacity(painter.opacity() * box.opacity);
-    // The box replaces the clip with everything it paints (its raster is
-    // copied under the same clip: ElementPlacement::replace_clip), then the
-    // frame behind the words, with its effects; then the words, clipped to
-    // their rectangle, over their shadow.
-    painter.setClipRect(body_bounds(box));
-    // The frame is the element's rectangle: the words' plus the margins.
-    const auto& margins = box.margins;
-    const QRectF outer =
-        inner.adjusted(-margins.left, -margins.top, margins.right, margins.bottom);
-    paint_rect_frame(painter, outer, box.fill, box.line, box.effects, picture);
+    // Clipped to everything the box paints, the frame behind the words, with
+    // its effects; then the words, clipped to their rectangle, over their
+    // shadow.
+    painter.setClipRect(body_bounds(box), Qt::IntersectClip);
+    paint_rect_frame(painter, frame_of(box), box.fill, box.line, box.effects, picture);
 
     const QColor box_color = css_color_or(box.color, QColor(Qt::white));
     const canvas::TextOutline& outline = box.effects.text_outline;
@@ -484,17 +482,10 @@ void paint_text_content_live(QPainter& painter,
     painter.restore();
 }
 
-/// What turns ``box`` about its middle; identity when it is not turned.
+/// What turns ``box`` about its middle.
 [[nodiscard]] QTransform overlay_turn(const layout::OverlayBox& box)
 {
-    QTransform turn;
-    if (box.rotation != 0.0) {
-        const QPointF middle(box.x + box.w * 0.5, box.y + box.h * 0.5);
-        turn.translate(middle.x(), middle.y());
-        turn.rotate(box.rotation);
-        turn.translate(-middle.x(), -middle.y());
-    }
-    return turn;
+    return turned_in_place(QRectF(box.x, box.y, box.w, box.h), box.rotation);
 }
 
 /// One overlay box drawn directly. Callers have checked it has lines and area.
@@ -561,8 +552,7 @@ void paint_overlay_box_live(QPainter& painter,
     };
     painter.save();
     painter.setTransform(overlay_turn(box), true);
-    // Narrows the clip: a Wipe's, say, holds for the words too (its raster
-    // is copied under the same call: see ElementPlacement::replace_clip).
+    // Narrows the clip: a Wipe's, say, holds for the words too.
     painter.setClipRect(outer.adjusted(-reach, -reach, reach, reach), Qt::IntersectClip);
     paint_with_effects(painter, {.shadow = box.effects.text_shadow}, rect, words, kept);
     painter.restore();
@@ -577,12 +567,10 @@ void paint_text_content(QPainter& painter,
     if (text.lines.empty() || text.box.width <= 0 || text.box.height <= 0) {
         return;
     }
-    const QRectF box_rect = body_bounds(text.box);
     const QImage picture = fill_picture(text.box.fill, ctx);
     ElementRasterCache::draw(
         painter, ctx.rasters, text, ElementInputs{ctx.faces, picture.cacheKey()},
-        {.bounds = box_rect,
-         .replace_clip = [box_rect](QPainter& p) { p.setClipRect(box_rect); }},
+        {.bounds = body_bounds(text.box)},
         [&](QPainter& p) { paint_text_content_live(p, text, ctx.faces, &picture); });
 }
 
@@ -596,9 +584,7 @@ void paint_overlay_box(QPainter& painter, const layout::OverlayBox& box, const P
         overlay_turn(box).mapRect(QRectF(box.x, box.y, box.w, box.h).adjusted(-reach, -reach, reach, reach));
     EffectsCache* const kept = ctx.fading_effects(painter);
     ElementRasterCache::draw(
-        painter, ctx.rasters, box, ElementInputs{ctx.faces},
-        {.bounds = bounds,
-         .replace_clip = [bounds](QPainter& p) { p.setClipRect(bounds, Qt::IntersectClip); }},
+        painter, ctx.rasters, box, ElementInputs{ctx.faces}, {.bounds = bounds},
         [&](QPainter& p) { paint_overlay_box_live(p, box, ctx.faces, kept); });
 }
 

@@ -1,9 +1,11 @@
 #pragma once
 
 // CSS ``object-fit`` placement math.
-// ``contain`` / ``cover`` / ``fill`` into a destination rect.
+// ``contain`` / ``cover`` / ``fill`` into a destination rect; and what turns a
+// box in its place.
 
 #include <QRectF>
+#include <QTransform>
 
 #include <string_view>
 
@@ -27,5 +29,9 @@ struct ObjectFitPlacement {
  */
 [[nodiscard]] ObjectFitPlacement object_fit(std::string_view fit, int img_w, int img_h,
                                             const QRectF& dest) noexcept;
+
+/// What turns ``box`` ``degrees`` clockwise about its middle; the identity for
+/// none.
+[[nodiscard]] QTransform turned_in_place(const QRectF& box, double degrees);
 
 } // namespace seventhslide::render

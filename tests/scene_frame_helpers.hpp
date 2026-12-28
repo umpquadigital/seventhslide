@@ -95,7 +95,8 @@ namespace seventhslide::test {
     frame.background.image = "/static/images/bg.png";
 
     scene::SceneTextContent text;
-    text.box = {100, 160, 1720, 760, "Liberation Sans", 84};
+    text.box = {.x = 100, .y = 160, .width = 1720, .height = 760,
+                .font_family = "Liberation Sans", .font_size = 84};
     for (const char* words : lyrics) {
         scene::SceneTextLine line;
         line.runs = model::parse_inline_markup(words);

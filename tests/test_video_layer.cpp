@@ -249,6 +249,12 @@ TEST_CASE("A video is a layer when it is the one thing that moves", "[render][vi
         same.below.emplace_back().current = &clip;
         CHECK_FALSE(layered(same, res));
     }
+    SECTION("not one in an area its design turns")
+    {
+        SceneFrame turned = clip;
+        turned.video->area.rotation = 30;
+        CHECK_FALSE(layered(ScenePresentation::still(turned), res));
+    }
     SECTION("a live source, unless its loss clears it, and a web page")
     {
         const SceneFrame camera = own_camera();
@@ -791,6 +797,15 @@ TEST_CASE("A window that draws a video itself shows the composite in one picture
             out.play(slope(100, 65, 120));
             CHECK(out.shows_it());
         }
+    }
+    SECTION("in an area its design turns")
+    {
+        SceneFrame turned = own_video();
+        turned.video->area.rotation = 30;
+        out.presenter.present(share_frame(turned));
+        CHECK(out.shows_it());
+        out.play(slope(100, 65, 120));
+        CHECK(out.shows_it());
     }
     SECTION("at another size while it plays")
     {
