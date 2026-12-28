@@ -297,7 +297,8 @@ public:
     /// shows them, and nothing else (the songs by record, the other lists by
     /// table), and what is held here only to be written back (the outputs,
     /// the settings), so a later save cannot undo them. What is live stays
-    /// as it is until the operator moves on.
+    /// as it is until the operator moves on. What cannot be read is said
+    /// (``errorOccurred``), and what was still to be read again is as it was.
     void reload_after_sync(const sync::Changed& changed);
     /// Library files ``paths`` ("<folder>/<name>" under the media folder)
     /// came from another computer, after what names them may have: whatever

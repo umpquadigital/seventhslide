@@ -294,7 +294,8 @@ public:
 
     /// Remove the temp files of writes a crash stopped here, old enough that
     /// no write still owns them (``util::remove_old_temps``), and put back a
-    /// part a crash stopped ``remove_part`` with.
+    /// part a crash stopped ``remove_part`` with. A folder of parts that
+    /// cannot be read is logged, and what is in it left.
     void remove_old_temps();
     /// Remove ``<root>/snapshots``, where snapshots of an earlier format were
     /// kept, which nothing reads: whether it was there and is gone now.

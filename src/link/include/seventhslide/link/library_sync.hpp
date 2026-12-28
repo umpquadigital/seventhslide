@@ -188,7 +188,9 @@ public:
     void schedule_sync();
     /// Sync now (unless paused).
     void sync_now();
-    /// Mark every record to be sent, then sync: a library put online.
+    /// Sync, marking every record to be sent first: a library put online.
+    /// One it could not mark is marked at the next sync, or once the library
+    /// is next opened (founded here, and nothing sent).
     void share_everything();
     /// What this computer is called in what it writes from now on.
     void set_computer_name(std::string name);
