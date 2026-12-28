@@ -30,7 +30,8 @@ public:
     Q_INVOKABLE [[nodiscard]] QVariantMap unionBounds(const QVariantList& rects) const;
     Q_INVOKABLE [[nodiscard]] QVariantMap dragged(const QString& mode, const QVariantList& start,
                                                   qreal dx, qreal dy, bool snap) const;
-    Q_INVOKABLE [[nodiscard]] int cursorFor(const QString& handle) const;
+    /// The cursor for ``handle`` of a box turned ``rotation`` degrees.
+    Q_INVOKABLE [[nodiscard]] int cursorFor(const QString& handle, qreal rotation) const;
 
 private:
     int canvas_w_ = geom::k_reference_canvas.width;

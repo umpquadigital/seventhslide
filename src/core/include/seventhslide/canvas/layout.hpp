@@ -32,9 +32,6 @@ enum class FlipAxis {
     Vertical,
 };
 
-/// Axis-aligned bounds of a possibly rotated rect.
-[[nodiscard]] Rect aabb(const Rect& rect) noexcept;
-
 /// Union AABB of ``rects``. Empty input -> a zero rect.
 [[nodiscard]] Rect union_bounds(const std::vector<Rect>& rects) noexcept;
 

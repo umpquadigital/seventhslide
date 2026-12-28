@@ -132,7 +132,7 @@ Item {
             if (intern.handle === "marquee")
                 return Qt.CrossCursor
             if (intern.handle.length)
-                return tools.cursorFor(intern.handle)
+                return tools.cursorFor(intern.handle, root.handleRect()?.rotation ?? 0)
             if (root.editingId.length)
                 return Qt.ArrowCursor
             const r = root.handleRect()
@@ -142,7 +142,8 @@ Item {
                 // Off its handles, one object alone is moved.
                 if (h.length || (root.selectedIds.length === 1
                                  && tools.pointInRect(mouseX / sc, mouseY / sc, r)))
-                    return root.selectionLocked() ? Qt.ForbiddenCursor : tools.cursorFor(h.length ? h : "move")
+                    return root.selectionLocked() ? Qt.ForbiddenCursor
+                                                  : tools.cursorFor(h.length ? h : "move", r.rotation)
             }
             return Qt.ArrowCursor
         }

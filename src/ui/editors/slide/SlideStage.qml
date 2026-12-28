@@ -418,6 +418,7 @@ Rectangle {
                         sc: box.sc
                         selected: box.isSelected
                         editing: box.isEditing
+                        turned: box.rotation !== 0
                         resizable: stage.dialog.hasSingleSel && !box.obj.locked
                         contentHtml: !box.themeMode && !box.drawsAsOutput && box.textLike
                                      ? stage.dialog.objectRichHtml(box.obj, box.sc) : ""
@@ -440,6 +441,11 @@ Rectangle {
                 y: Number(stage.dialog.sel.y) * stage.stageScale
                 width: Math.max(20, Number(stage.dialog.sel.width) * stage.stageScale)
                 height: Math.max(20, Number(stage.dialog.sel.height) * stage.stageScale)
+                rotation: Number(stage.dialog.sel.rotation) || 0
+                Binding on renderType {
+                    when: stageEdit.rotation !== 0
+                    value: TextEdit.QtRendering
+                }
                 textFormat: TextEdit.RichText
                 padding: stage.dialog.isTheme ? 4 : 0
                 // Room over the first line for its chord labels.
@@ -594,6 +600,7 @@ Rectangle {
                 y: stageEdit.y
                 width: stageEdit.width
                 height: stageEdit.height
+                rotation: stageEdit.rotation
                 z: 13
                 clip: true
                 readonly property int labelPx: Math.max(8, Math.round(
@@ -631,6 +638,10 @@ Rectangle {
                         font.family: stage.dialog.painted(stage.dialog.sel.font_family)
                         font.pixelSize: chordLabels.labelPx
                         font.bold: true
+                        Binding on renderType {
+                            when: stageEdit.rotation !== 0
+                            value: Text.QtRendering
+                        }
                     }
                 }
             }

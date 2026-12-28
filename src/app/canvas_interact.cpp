@@ -90,9 +90,11 @@ QVariantMap CanvasInteract::dragged(const QString& mode, const QVariantList& sta
     return m;
 }
 
-int CanvasInteract::cursorFor(const QString& handle) const
+int CanvasInteract::cursorFor(const QString& handle, qreal rotation) const
 {
-    switch (canvas::from_string<canvas::Handle>(handle.toStdString())) {
+    const auto held = canvas::turned_handle(canvas::from_string<canvas::Handle>(handle.toStdString()),
+                                            rotation);
+    switch (held) {
     case canvas::Handle::N:
     case canvas::Handle::S:
         return static_cast<int>(Qt::SizeVerCursor);
