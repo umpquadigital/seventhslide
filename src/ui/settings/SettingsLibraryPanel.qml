@@ -56,6 +56,8 @@ Item {
                                 : cloud.length ? qsTr("Synced by %1, which can damage it").arg(cloud)
                                 : sync ? (sync.viewOnly ? qsTr("View only · %1").arg(syncText) : syncText)
                                 : String(modelData.path)
+                        // What to do about it, whole.
+                        subtitleLines: syncTrouble ? 0 : 1
                         subtitleInk: modelData.missing || cloud.length || syncTrouble ? Style.textWarning
                                    : (selected ? Style.textSoft : Style.textCaption)
                         dimmed: !!modelData.missing

@@ -300,6 +300,14 @@ std::vector<EntryName> FolderStore::entries()
     return out;
 }
 
+bool FolderStore::of_earlier_version()
+{
+    const auto machines = machines_in(entries_dir());
+    return entries().empty() && std::ranges::any_of(machines, [this](const std::string& machine) {
+               return !numbers_in(entries_dir() / machine).empty();
+           });
+}
+
 std::string FolderStore::read_entry(const EntryName& name)
 {
     return read_file(entry(name), k_entry);

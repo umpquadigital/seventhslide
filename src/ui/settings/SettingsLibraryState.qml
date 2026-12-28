@@ -47,6 +47,7 @@ QtObject {
         : qsTr("This permanently deletes %1 and everything in it: the songs, services, media and "
                + "themes. It cannot be undone.").arg(String(state.selectedLibrary.path))
           + (state.syncStates[state.selectedLibraryId]
+             && state.syncStates[state.selectedLibraryId].state !== "earlier"
              ? qsTr("\n\nThe other computers keep their copies, and this computer stays on their "
                     + "list until an admin removes it.") : "")
 

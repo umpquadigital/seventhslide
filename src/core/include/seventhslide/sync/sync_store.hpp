@@ -325,6 +325,11 @@ public:
     [[nodiscard]] std::string read_admin_key(std::string_view fingerprint) override;
     void write_admin_key(std::string_view fingerprint, std::string_view contents) override;
 
+    /// Whether a version of SeventhSlide before member list entries were named
+    /// by their digest wrote this folder: by the names of its files alone, none
+    /// of them read. Throws ``StoreUnreadable`` when they cannot all be listed.
+    [[nodiscard]] bool of_earlier_version();
+
     /// Remove the temp files of writes a crash stopped here, old enough that
     /// no write still owns them (``util::remove_old_temps``), and put back a
     /// part a crash stopped ``remove_part`` with. A folder of parts that

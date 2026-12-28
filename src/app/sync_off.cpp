@@ -29,6 +29,16 @@ fs::path viewing_mark(const fs::path& root)
     return library::sync_root(root) / "viewing";
 }
 
+fs::path told_mark(const fs::path& root)
+{
+    return library::sync_root(root) / "told";
+}
+
+fs::path joined_again_mark(const fs::path& root)
+{
+    return library::sync_root(root) / "joined_again";
+}
+
 bool set_mark(const fs::path& mark, const char* what)
 {
     const bool wanted = *what != '\0';
@@ -49,6 +59,13 @@ bool has_mark(const fs::path& mark)
 {
     std::error_code ec;
     return fs::exists(mark, ec);
+}
+
+std::string mark_says(const fs::path& mark)
+{
+    std::string word;
+    std::ifstream(mark) >> word;
+    return word;
 }
 
 bool has_sync_folder(const fs::path& root)

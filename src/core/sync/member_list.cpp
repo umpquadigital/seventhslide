@@ -1781,7 +1781,7 @@ Invite Invite::from_json(const json& j)
         }
         return out;
     } catch (const Refusal& ex) {
-        throw std::invalid_argument(std::string("An invite could not be read (") + ex.what() + ")");
+        throw std::invalid_argument(std::string("An invite could not be read (") + ex.what() + "). Ask for a new one.");
     } catch (const json::exception& ex) {
         throw std::invalid_argument(std::string("An invite could not be read (") + ex.what() + ")");
     }

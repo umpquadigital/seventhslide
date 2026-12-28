@@ -197,7 +197,9 @@ ScrollPage {
                 sourceSize: Qt.size(16, 16)
             }
             Text {
-                Layout.maximumWidth: 420
+                // As wide as it is, or what the row has left.
+                Layout.fillWidth: true
+                Layout.maximumWidth: Math.ceil(implicitWidth)
                 wrapMode: Text.WordWrap
                 horizontalAlignment: Text.AlignRight
                 text: !panel.dialog.synced ? qsTr("Off") : panel.library.text || ""
@@ -207,6 +209,17 @@ ScrollPage {
             StatusBadge {
                 visible: panel.dialog.synced && panel.dialog.viewer
                 text: qsTr("View only")
+            }
+        }
+
+        SettingRow {
+            visible: panel.dialog.earlier && !panel.dialog.viewer && !panel.library.joinedAgain
+            label: qsTr("Put this library online again")
+            AppButton {
+                size: "control"
+                enabled: !panel.dialog.working
+                label: qsTr("Put online…")
+                onClicked: panel.dialog.putOnline()
             }
         }
 
@@ -262,7 +275,7 @@ ScrollPage {
         }
 
         SettingRow {
-            visible: panel.dialog.synced
+            visible: panel.dialog.synced && !panel.dialog.earlier
             label: qsTr("Sync with the other computers")
             AppButton {
                 size: "control"
@@ -280,7 +293,7 @@ ScrollPage {
     // from here and, for an admin, its role) and, for an admin, removing it
     // (withdrawing an invite) and inviting another.
     GroupHeading {
-        visible: panel.dialog.synced
+        visible: panel.dialog.synced && !panel.dialog.earlier
         text: qsTr("Computers")
         tools: [
             AppButton {
@@ -346,7 +359,7 @@ ScrollPage {
         ]
     }
     ListWell {
-        visible: panel.dialog.synced
+        visible: panel.dialog.synced && !panel.dialog.earlier
         width: panel.columnWidth
         height: computersPane.implicitHeight + 2
 

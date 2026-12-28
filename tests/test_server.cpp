@@ -22,6 +22,7 @@
 #include <seventhslide/link/frames.hpp>
 
 #include "../src/server/commands.hpp"
+#include "fixture_files.hpp"
 #include "held_thread_helpers.hpp"
 #include "link_test_helpers.hpp"
 #include "server_test_helpers.hpp"
@@ -1313,6 +1314,35 @@ TEST_CASE("A server says where it is on its libraries' lists, and invites name i
     const auto invite = seventhslide::sync::read_invite(church.members().invite(Role::Editor, k_expires, founded.admin));
     REQUIRE(invite.invite.through.size() == 1);
     CHECK(invite.invite.through.front().addresses == host->addresses());
+}
+
+TEST_CASE("A server says that a library an earlier version shared no longer syncs, and lets it go", "[server]")
+{
+    ServerHost host;
+    host.stop();
+    std::filesystem::remove_all(host.data());
+    seventhslide::test::unpack_beta4("server", host.data());
+    const auto uid =
+        nlohmann::json::parse(file_bytes(host.data() / "held.json")).at("libraries").front().at("uid").get<std::string>();
+    const auto files = seventhslide::test::files_under(host.root(uid));
+    host.start();
+    const auto lib = host.library(uid);
+    CHECK(lib.value("standing", std::string()) == "not_synced");
+    CHECK(lib.value("problem", std::string())
+          == "it was shared by an earlier SeventhSlide, so it no longer syncs. Let it go (seventhslide --server leave "
+                 + uid.substr(0, 8) + "), then join it again by a new invite.");
+    CHECK(seventhslide::test::files_under(host.root(uid)) == files);
+
+    // It takes the library it became by an invite, before the old one is let
+    // go or after.
+    Computer church("church", "Church PC");
+    const auto founded = put_online(church);
+    keep_at(church, host, founded.admin);
+    const auto left = host->leave(uid);
+    CHECK(left["ok"] == true);
+    CHECK(left["still_listed"] == false);
+    CHECK(seventhslide::test::files_under(left["kept_at"].get<std::string>()) == files);
+    CHECK(host->status()["libraries"].size() == 1);
 }
 
 TEST_CASE("A server takes no library without a good invite", "[server]")

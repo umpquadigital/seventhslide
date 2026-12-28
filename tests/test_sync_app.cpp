@@ -10,6 +10,7 @@
 
 #include "already_running.hpp"
 #include "facade_all.hpp"
+#include "fixture_files.hpp"
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
 #include "held_thread_helpers.hpp"
@@ -30,6 +31,7 @@
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/font_repository.hpp>
+#include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/db/sync_outbox.hpp>
 #include <seventhslide/library/computer_key.hpp>
 #include <seventhslide/library/library.hpp>
@@ -51,6 +53,7 @@
 #include <iostream>
 #include <QSignalSpy>
 #include <QSqlQuery>
+#include <QSqlRecord>
 #include <QTcpServer>
 #include <QTest>
 #include <QTimer>
@@ -3026,10 +3029,11 @@ TEST_CASE("A synced library none of which can be read is not put online, nor joi
     const auto code = church.invite_code(QStringLiteral("editor"));
     laptop.sync.reset();
     const auto members = seventhslide::library::sync_root(root) / "members";
-    const bool listed = GENERATE(false, true);
-    CAPTURE(listed);
-    if (listed) {
-        // Each entry there, and none a read gets.
+    enum class Lost { Folder, Reads, Contents };
+    const auto lost = GENERATE(Lost::Folder, Lost::Reads, Lost::Contents);
+    CAPTURE(static_cast<int>(lost));
+    if (lost != Lost::Folder) {
+        // Each entry there, and none a read gets, or none that says anything.
         std::vector<std::filesystem::path> files;
         for (const auto& item : std::filesystem::recursive_directory_iterator(members)) {
             if (item.is_regular_file()) {
@@ -3038,7 +3042,11 @@ TEST_CASE("A synced library none of which can be read is not put online, nor joi
         }
         for (const auto& file : files) {
             std::filesystem::remove(file);
-            std::filesystem::create_directories(file);
+            if (lost == Lost::Contents) {
+                write_file_bytes(file, "damaged");
+            } else {
+                std::filesystem::create_directories(file);
+            }
         }
     } else {
         // Nothing that can be looked into.
@@ -3216,67 +3224,301 @@ TEST_CASE("A sync leaves the lists where they are scrolled", "[syncapp]")
     CHECK(ui.warnings().empty());
 }
 
-TEST_CASE("A library synced by an earlier build is put online afresh, and every computer gets it whole",
+namespace {
+
+/// Every row of every table of library ``root``, off the app.
+std::string rows_of(const std::filesystem::path& root)
+{
+    auto db = seventhslide::db::Database::open_file(seventhslide::library::database_file(root));
+    std::string out;
+    QSqlQuery tables(db.handle());
+    REQUIRE(tables.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type = 'table' AND sql NOT LIKE "
+                                       "'CREATE VIRTUAL%' ORDER BY name")));
+    while (tables.next()) {
+        const auto table = tables.value(0).toString();
+        out += table.toStdString() + "\n";
+        QSqlQuery rows(db.handle());
+        REQUIRE(rows.exec(QStringLiteral("SELECT * FROM \"%1\"").arg(table)));
+        while (rows.next()) {
+            for (int i = 0; i < rows.record().count(); ++i) {
+                out += rows.value(i).toString().toStdString() + "|";
+            }
+            out += "\n";
+        }
+    }
+    return out;
+}
+
+/// A computer with ``part`` of the fixture as its library "Sunday Library", as
+/// one that was updated has it: opened, when it may be.
+struct Updated : AppComputer {
+    std::filesystem::path root;
+    QString id;
+    /// Its files but the database's, and the database's rows, before the app
+    /// looked at it (``as_it_is``).
+    std::pair<std::map<std::string, std::string>, std::string> before;
+
+    Updated(const QString& name, const std::string& part) : AppComputer(name), root(dir.path / "sunday")
+    {
+        sync.reset();
+        seventhslide::test::unpack_beta4(part, root);
+        before = as_it_is();
+        start();
+        REQUIRE(facade.libraries()->attachLibrary(QString::fromStdString(root.string()), QStringLiteral("Sunday Library"))
+                    .isEmpty());
+        for (const auto& entry : facade.open_library().registry()->entries()) {
+            if (entry.name == "Sunday Library") {
+                id = QString::fromStdString(entry.id);
+            }
+        }
+        REQUIRE_FALSE(id.isEmpty());
+    }
+    std::pair<std::map<std::string, std::string>, std::string> as_it_is() const
+    {
+        auto files = seventhslide::test::files_under(root);
+        std::erase_if(files, [](const auto& f) {
+            return f.first.starts_with(seventhslide::library::k_database_filename);
+        });
+        return {std::move(files), rows_of(root)};
+    }
+    QVariantMap line() const { return sync->libraryStates().value(id).toMap(); }
+    std::string words() const { return line().value(QStringLiteral("text")).toString().toStdString(); }
+};
+
+}  // namespace
+
+TEST_CASE("A library an earlier version shared opens as it was, nothing of it changed, and says it no longer syncs",
           "[syncapp]")
 {
-    AppComputer church(QStringLiteral("Church PC"));
-    AppComputer laptop(QStringLiteral("Laptop"));
-    fill(church.db());
-    church.facade.refresh_library();
-    const auto* entry = church.facade.open_library().registry()->active();
-    const auto root = entry->root;
+    const std::string part = GENERATE("editor", "viewer");
+    CAPTURE(part);
+    Updated laptop(QStringLiteral("Laptop"), part);
+    REQUIRE(laptop.facade.libraries()->switchLibrary(laptop.id).isEmpty());
 
-    // A picture, and all an earlier build's sync left of it: its files, which
-    // this one cannot read, and what the database kept, the picture declared
-    // by a whole-file hash.
-    const auto picture = entry->media_root() / "images/ab12.png";
-    std::filesystem::create_directories(picture.parent_path());
-    std::ofstream(picture, std::ios::binary) << "lilies";
-    church.db().exec("INSERT INTO image_files (filename, display_name) VALUES ('ab12.png', 'Lilies')");
-    const auto old_entry = root / "sync/members/94c81bf2d25e604917e951d4f6227ee3/0000000001.json";
-    const auto old_change = root / "sync/changes/94c81bf2d25e604917e951d4f6227ee3/0000000001.json";
-    std::filesystem::create_directories(old_entry.parent_path());
-    std::filesystem::create_directories(old_change.parent_path());
-    std::ofstream(old_entry) << R"({"format":1,"body":{"kind":"found"},"signatures":[]})";
-    std::ofstream(old_change) << R"({"format":1,"body":{},"signatures":[]})";
-    const std::string old_hash(64, 'a');
-    church.db().exec("INSERT INTO sync_media (path, size, sha256, counter, machine) VALUES ('images/ab12.png', 6, '"
-                     + old_hash + "', 1, 'old')");
-    church.db().exec("INSERT INTO sync_applied (machine_id, sequence, stamp) VALUES ('old', 5, '')");
-    const auto old_uid = church.library_uid();
-
-    // Started again on this build, it is a plain library.
-    church.start();
-    CHECK_FALSE(church.sync->openLibrary().value(QStringLiteral("synced")).toBool());
-    church.done(church.sync->putOnline(k_password), QStringLiteral("putOnline"));
-    CHECK(church.sync->openLibrary().value(QStringLiteral("synced")).toBool());
-
-    // A new library, what was left kept beside it and not used.
-    CHECK(church.library_uid() != old_uid);
-    bool kept_aside = false;
-    for (const auto& item : std::filesystem::directory_iterator(root)) {
-        kept_aside = kept_aside
-                     || (item.path().filename().string().starts_with("sync-left-")
-                         && std::filesystem::exists(item.path() / "members/94c81bf2d25e604917e951d4f6227ee3"));
+    CHECK(laptop.sync->open_sync() == nullptr);
+    CHECK(laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Amazing Grace'") == "1");
+    const auto open = laptop.sync->openLibrary();
+    CHECK(open.value(QStringLiteral("synced")).toBool());
+    CHECK(open.value(QStringLiteral("state")).toString() == QStringLiteral("earlier"));
+    CHECK(open.value(QStringLiteral("trouble")).toBool());
+    CHECK(laptop.facade.readOnly() == (part == "viewer"));
+    CHECK(open.value(QStringLiteral("viewOnly")).toBool() == (part == "viewer"));
+    if (part == "editor") {
+        CHECK(laptop.words()
+              == "Not synced since the update. Put it online again on one computer, then invite the others. Changes "
+                 "made on this computer that never synced: 3. They are only in this copy.");
+    } else {
+        CHECK_THAT(laptop.words(), ContainsSubstring("Ask for a new invite, or stop syncing it"));
+        CHECK_THAT(laptop.sync->putOnline(k_password).toStdString(), ContainsSubstring("view only"));
     }
-    CHECK(kept_aside);
-    CHECK_FALSE(std::filesystem::exists(old_change));
-    CHECK(church.text("SELECT COUNT(*) FROM sync_applied WHERE machine_id = 'old'") == "0");
 
-    // Sent as it is now: the computer that joins takes all of it.
-    REQUIRE(wait_until([&] {
-        return church.text("SELECT COUNT(*) FROM sync_media WHERE path = 'images/ab12.png' AND sha256 <> '" + old_hash
-                           + "'")
-               == "1";
+    // Looked at, by Sync Now too, and closed: as it was.
+    laptop.sync->syncNow();
+    QCoreApplication::processEvents();
+    laptop.sync.reset();
+    laptop.facade.close_library();
+    CHECK(laptop.as_it_is() == laptop.before);
+}
+
+TEST_CASE("A library an earlier version was still getting is not opened, and says to join again", "[syncapp]")
+{
+    Updated hall(QStringLiteral("Hall PC"), "arriving");
+    CHECK_FALSE(hall.facade.libraries()->switchLibrary(hall.id).isEmpty());
+    CHECK(hall.words() == "This copy can’t sync with this version. Remove it and join again by a new invite.");
+    CHECK(hall.sync->notTold().isEmpty());  // it says that all of it is still here
+    // An invite an earlier version made is no way in.
+    for (const auto& [name, bytes] : seventhslide::test::files_under(hall.root / "sync/members")) {
+        const auto body = seventhslide::sync::unseal(bytes, "entry").body;
+        if (body.contains("invite")) {
+            const auto code = QString::fromStdString(body.at("invite").get<std::string>());
+            CHECK_THAT(hall.sync->joinLibrary(code).toStdString(), ContainsSubstring("Ask for a new one."));
+        }
+    }
+    CHECK(hall.facade.libraries()->removeLibrary(hall.id).isEmpty());
+}
+
+TEST_CASE("The window says once, at its start, that a library an earlier version shared has to be shared again",
+          "[syncapp]")
+{
+    Updated laptop(QStringLiteral("Laptop"), "editor");
+    REQUIRE(laptop.facade.libraries()->switchLibrary(laptop.id).isEmpty());
+    {
+        seventhslide::test::OperatorUi ui(laptop.facade, QStringLiteral("songs"), laptop.sync.get());
+        QObject* told = ui.window()->findChild<QObject*>(QStringLiteral("shareAgainDialog"));
+        REQUIRE(told != nullptr);
+        REQUIRE(told->property("open").toBool());
+        CHECK_THAT(told->property("blurb").toString().toStdString(), ContainsSubstring("“Sunday Library”"));
+        REQUIRE(QMetaObject::invokeMethod(told, "close"));
+        CHECK(laptop.sync->notTold().isEmpty());
+
+        // Settings › Sync offers to put it online, and asks first whether another has.
+        auto* settings = ui.open_settings("sync");
+        QObject* state = ui.find_component("SettingsSyncState");
+        CHECK(state->property("earlier").toBool());
+        REQUIRE(QMetaObject::invokeMethod(state, "putOnline"));
+        bool asked = false;
+        for (const auto* dialog : settings->findChildren<QObject*>()) {
+            asked = asked
+                    || (dialog->property("open").toBool()
+                        && dialog->property("blurb").toString().contains(
+                            QStringLiteral("Has another computer already put this library online?")));
+        }
+        CHECK(asked);
+        INFO(ui.warnings());
+        CHECK(ui.warnings().empty());
+    }
+    laptop.start();
+    CHECK(laptop.line().value(QStringLiteral("state")).toString() == QStringLiteral("earlier"));
+    CHECK(laptop.sync->notTold().isEmpty());
+}
+
+TEST_CASE("A library an earlier version shared is put online anew by one computer, and joined by the others",
+          "[syncapp]")
+{
+    using seventhslide::db::SignageRepository;
+    Updated church(QStringLiteral("Church PC"), "editor");
+    Updated laptop(QStringLiteral("Laptop"), "editor");
+    REQUIRE(church.facade.libraries()->switchLibrary(church.id).isEmpty());
+    const auto old_uid = church.library_uid();
+    // A picture declared by what it was, and a signage machine linked to the
+    // library it was.
+    church.db().exec("UPDATE sync_media SET sha256 = '" + std::string(64, 'a') + "' WHERE path = 'images/ab12.png'");
+    church.db().exec("INSERT INTO signage_destinations (machine_id, destination) VALUES ('m1', 'lobby')");
+    REQUIRE(SignageRepository(church.db()).machines_with_rows().size() == 1);
+
+    church.done(church.sync->putOnline(k_password), QStringLiteral("putOnline"));
+    CHECK(church.library_uid() != old_uid);
+    CHECK(SignageRepository(church.db()).machines_with_rows().empty());
+    CHECK(church.text("SELECT COUNT(*) FROM songs WHERE title = 'Never Synced'") == "1");
+    // What it synced with is kept beside it, and not used.
+    const auto files = seventhslide::test::files_under(church.root);
+    CHECK(std::ranges::any_of(files, [](const auto& f) {
+        return f.first.starts_with("sync-left-") && f.first.ends_with("/0000000001.json");
     }));
+
+    // Joined, it is a library of its own beside the earlier copy, all of it
+    // sent again.
     QStringList refused;
     QObject::connect(&laptop.sync->link(), &seventhslide::link::Link::refused,
                      [&](const QString& why) { refused.push_back(why); });
     join(church, laptop, QStringLiteral("editor"));
-    CHECK(laptop.text("SELECT COUNT(*) FROM songs") == "2");
-    const auto* laptop_entry = laptop.facade.open_library().registry()->active();
-    REQUIRE(wait_until([&] { return std::filesystem::exists(laptop_entry->media_root() / "images/ab12.png"); }));
+    settle(church, laptop);
+    CHECK(laptop.library_uid() == church.library_uid());
+    CHECK(laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Never Synced'") == "1");
+    const auto media = laptop.facade.open_library().registry()->active()->media_root();
+    REQUIRE(wait_until([&] { return std::filesystem::exists(media / "images/ab12.png"); }));
     CHECK(refused.isEmpty());
+    CHECK_THAT(laptop.words(), ContainsSubstring("The earlier copy of “Sunday Library” is still here."));
+    CHECK(laptop.line().value(QStringLiteral("joinedAgain")).toBool());
+    CHECK(std::filesystem::exists(laptop.root / "sync/members"));
+    // Called something else, and after a restart, it says the same.
+    REQUIRE(laptop.facade.libraries()->renameLibrary(laptop.id, QStringLiteral("Old one")).isEmpty());
+    laptop.start();
+    CHECK_THAT(laptop.words(), ContainsSubstring("The earlier copy of “Old one” is still here."));
+
+    // It can be kept as a library of its own; no computer is to hear of it.
+    REQUIRE(laptop.facade.libraries()->switchLibrary(laptop.id).isEmpty());
+    REQUIRE(laptop.sync->stopSyncing(laptop.id).isEmpty());
+    const auto stopped = laptop.await(QStringLiteral("stopSyncing"));
+    CHECK(stopped.value(QStringLiteral("ok")).toBool());
+    CHECK(stopped.value(QStringLiteral("heard")).toBool());
+    CHECK_FALSE(laptop.sync->openLibrary().value(QStringLiteral("synced")).toBool());
+    CHECK(laptop.library_uid() != old_uid);
+}
+
+namespace {
+
+/// Make ``copy``, of a library an earlier version shared, one that never
+/// synced, with that library's id. The id.
+std::string never_synced(const std::filesystem::path& copy)
+{
+    std::filesystem::remove_all(seventhslide::library::sync_root(copy));
+    auto db = seventhslide::db::Database::open_file(seventhslide::library::database_file(copy));
+    const auto uid = seventhslide::db::library_uid(db);
+    seventhslide::db::SyncBookkeeping book(db);
+    book.start_afresh();
+    REQUIRE_FALSE(book.synced_before());
+    db.exec("UPDATE library_meta SET value = '" + uid + "' WHERE key = '"
+            + std::string(seventhslide::db::k_library_uid_key) + "'");
+    REQUIRE(seventhslide::db::library_uid(db) == uid);
+    return uid;
+}
+
+}  // namespace
+
+TEST_CASE("Two copies of a library an earlier version shared are each put online or not by themselves", "[syncapp]")
+{
+    Updated laptop(QStringLiteral("Laptop"), "editor");
+    const auto copy = laptop.dir.path / "copy";
+    seventhslide::test::unpack_beta4("editor", copy);
+    // One of the two, never synced itself, has the other's id all the same.
+    const bool plain = GENERATE(false, true);
+    CAPTURE(plain);
+    if (plain) {
+        never_synced(copy);
+    }
+    REQUIRE(laptop.facade.libraries()->attachLibrary(QString::fromStdString(copy.string()), QStringLiteral("Copy"))
+                .isEmpty());
+    REQUIRE(laptop.sync->libraryStates().size() == (plain ? 1 : 2));
+    CHECK(laptop.line().value(QStringLiteral("state")).toString() == QStringLiteral("earlier"));
+    QString other;
+    for (const auto& entry : laptop.facade.open_library().registry()->entries()) {
+        if (entry.name == "Copy") {
+            other = QString::fromStdString(entry.id);
+        }
+    }
+
+    REQUIRE(laptop.facade.libraries()->switchLibrary(other).isEmpty());
+    laptop.done(laptop.sync->putOnline(k_password), QStringLiteral("putOnline"));
+    CHECK(laptop.line().value(QStringLiteral("state")).toString() == QStringLiteral("earlier"));
+    CHECK(laptop.as_it_is() == laptop.before);
+    // Started again too, with a library id of its own.
+    laptop.start();
+    REQUIRE(laptop.sync->open_sync() != nullptr);
+    auto db = seventhslide::db::Database::open_file(seventhslide::library::database_file(laptop.root));
+    CHECK(laptop.library_uid() != seventhslide::db::library_uid(db));
+}
+
+TEST_CASE("A copy an earlier version shared, listed beside the synced library with its id, leaves that one syncing",
+          "[syncapp]")
+{
+    AppComputer laptop(QStringLiteral("Laptop"));
+    const auto attach = [&](const std::filesystem::path& root, const QString& name) {
+        REQUIRE(laptop.facade.libraries()->attachLibrary(QString::fromStdString(root.string()), name).isEmpty());
+        for (const auto& entry : laptop.facade.open_library().registry()->entries()) {
+            if (entry.name == name.toStdString()) {
+                return QString::fromStdString(entry.id);
+            }
+        }
+        return QString();
+    };
+    seventhslide::test::unpack_beta4("editor", laptop.dir.path / "plain");
+    const auto uid = never_synced(laptop.dir.path / "plain");
+    const auto plain = attach(laptop.dir.path / "plain", QStringLiteral("Plain"));
+    REQUIRE(laptop.facade.libraries()->switchLibrary(plain).isEmpty());
+    laptop.done(laptop.sync->putOnline(k_password), QStringLiteral("putOnline"));
+    REQUIRE(laptop.sync->open_sync()->uid() == uid);
+
+    seventhslide::test::unpack_beta4("editor", laptop.dir.path / "earlier");
+    const auto earlier = attach(laptop.dir.path / "earlier", QStringLiteral("Earlier"));
+    CHECK(laptop.state_of(earlier) == QStringLiteral("earlier"));
+    CHECK(laptop.sync->node().library(uid) == laptop.sync->open_sync());
+    laptop.done(laptop.sync->stopSyncing(earlier), QStringLiteral("stopSyncing"));
+    CHECK(laptop.state_of(earlier).isEmpty());
+    CHECK(laptop.sync->node().library(uid) != nullptr);
+    laptop.start();
+    REQUIRE(laptop.sync->open_sync() != nullptr);
+    CHECK(laptop.sync->open_sync()->uid() == uid);
+}
+
+TEST_CASE("A viewer's copy an earlier version shared can be changed once it stops syncing", "[syncapp]")
+{
+    Updated stage(QStringLiteral("Stage display"), "viewer");
+    REQUIRE(stage.facade.libraries()->switchLibrary(stage.id).isEmpty());
+    REQUIRE(stage.facade.readOnly());
+    stage.done(stage.sync->stopSyncing(stage.id), QStringLiteral("stopSyncing"));
+    CHECK_FALSE(stage.facade.readOnly());
+    CHECK(stage.text("SELECT COUNT(*) FROM songs WHERE title = 'Amazing Grace'") == "1");
 }
 
 TEST_CASE("A join that fails leaves no library behind, nor its folder", "[syncapp]")
@@ -4216,7 +4458,29 @@ TEST_CASE("Sync shots", "[.syncshots]")
         REQUIRE(ui.window()->grabWindow().save(QString::fromStdString(std::string(out) + "/" + name + ".png")));
         std::cout << ui.warnings();
     };
+    const auto to_the_end = [](seventhslide::test::OperatorUi& ui) {
+        QObject* panel = ui.find_component("SettingsSyncPanel");
+        QCoreApplication::processEvents();  // laid out
+        panel->setProperty("contentY", panel->property("contentHeight").toReal() - panel->property("height").toReal());
+    };
     shoot(church, "sync", "sync_offline");
+    {
+        Updated earlier(QStringLiteral("Laptop"), "editor");
+        REQUIRE(earlier.facade.libraries()->switchLibrary(earlier.id).isEmpty());
+        shoot(earlier, nullptr, "sync_earlier_notice");
+        earlier.sync->told();
+        shoot(earlier, "sync", "sync_earlier", to_the_end);
+        shoot(earlier, "sync", "sync_earlier_put_online", [](seventhslide::test::OperatorUi& ui) {
+            QMetaObject::invokeMethod(ui.find_component("SettingsSyncState"), "putOnline");
+        });
+        shoot(earlier, "library", "sync_earlier_line");
+    }
+    {
+        Updated viewer(QStringLiteral("Stage display"), "viewer");
+        REQUIRE(viewer.facade.libraries()->switchLibrary(viewer.id).isEmpty());
+        viewer.sync->told();
+        shoot(viewer, "sync", "sync_earlier_viewer", to_the_end);
+    }
     put_online(church);
     join(church, laptop, QStringLiteral("viewer"));
     settle(church, laptop);
@@ -4277,7 +4541,7 @@ TEST_CASE("Sync shots", "[.syncshots]")
     REQUIRE(church.sync->setReachAddresses(QString()).isEmpty());
     shoot(church, "library", "sync_libraries");
     shoot(laptop, nullptr, "sync_viewer_window");
-    shoot(laptop, "sync", "sync_viewer_page");
+    shoot(laptop, "sync", "sync_viewer_page", to_the_end);
 
     // Removing the synced library, kept and then deleted for its typed name.
     const auto joined = laptop.facade.libraries()->activeLibraryId();

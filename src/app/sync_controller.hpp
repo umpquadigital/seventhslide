@@ -125,11 +125,13 @@ class SyncController : public QObject {
     /// is live too, nor was for a moment (``live_grace_ms``), when the window
     /// asks by itself), "refreshing" (being taken so), "blocked" (waiting on
     /// changes from a computer this one does not accept),
+    /// "earlier" (shared by an earlier version, which this one does not sync
+    /// with: to be put online again, or joined again),
     /// "missing" (files no connected computer has), "elsewhere" (files not here
     /// that a connected computer is itself still getting), "full" (over its size
     /// limit: files not syncing), "problem", "removed" (off the list, or
     /// never let on it: ``sync::Members::turned_away``)), ``trouble`` (shown
-    /// as a warning: "problem", "removed", "full", "missing", "blocked", and
+    /// as a warning: "problem", "earlier", "removed", "full", "missing", "blocked", and
     /// "apart" while it is to be asked),
     /// ``text`` (for the operator),
     /// ``viewOnly``, ``active`` (something under way now: a sync, a file going
@@ -143,8 +145,12 @@ class SyncController : public QObject {
     /// ``tooLarge`` (what is too large to sync, in words, whatever the state;
     /// the state is "problem" for it once nothing passing outranks it) and
     /// ``snapshotProblem`` (why no snapshot is written, in words, likewise,
-    /// below ``tooLarge``).
+    /// below ``tooLarge``). ``joinedAgain``, of an "earlier" one: the library
+    /// that came of it is here too.
     Q_PROPERTY(QVariantMap libraryStates READ libraryStates NOTIFY stateChanged)
+    /// The libraries an earlier version shared that the window is yet to tell
+    /// of, by name: once ``told``, not again on this computer.
+    Q_PROPERTY(QStringList notTold READ notTold NOTIFY stateChanged)
     /// The admin work on the open library.
     Q_PROPERTY(seventhslide::app::SyncAdmin* admin READ admin CONSTANT)
     /// Adding a signage machine on this network to the open library.
@@ -218,6 +224,7 @@ public:
     [[nodiscard]] bool working() const noexcept { return working_ > 0; }
     [[nodiscard]] QVariantMap openLibrary() const;
     [[nodiscard]] QVariantMap libraryStates() const;
+    [[nodiscard]] QStringList notTold() const;
     [[nodiscard]] link::SyncNode& node() noexcept { return *node_; }
     [[nodiscard]] link::Link& link() noexcept { return node_->link(); }
     [[nodiscard]] SyncAdmin* admin() const noexcept { return admin_; }
@@ -277,6 +284,9 @@ public:
     /// editor"), or why it is not one: ``{text}`` or ``{error}``.
     Q_INVOKABLE QVariantMap readInvite(const QString& code) const;
 
+    /// The window has told of ``notTold``.
+    Q_INVOKABLE void told();
+
     // Each of these ends with ``finished`` (or returns why it cannot start).
     /// Put the open library online, ``passphrase`` its admin password;
     /// gives the ``recoveryCode``. Whatever an earlier sync left behind (one
@@ -293,7 +303,7 @@ public:
     /// Stop syncing library ``id`` here: this computer leaves its member list
     /// (waiting a while for a computer connected now to take that), and the
     /// library stays as a plain one, under a uid of its own; ``heard`` says
-    /// whether another computer took the leave.
+    /// whether another computer took the leave, or none is to hear of one.
     Q_INVOKABLE QString stopSyncing(const QString& id);
     /// Take library ``id``, apart from the others, as they have it
     /// (``link::SyncNode::refresh``), what they never had left behind; with
@@ -324,8 +334,19 @@ private:
         /// is held or has a place in it. Which of the two is the older cannot
         /// be told, and an older copy would write numbers written before.
         std::optional<NotHeld> reason;
+        /// Of one an earlier version shared: how many changes made here never
+        /// synced, and whether the window has said that it is one
+        /// (``notTold``), or need not (never all here, it opens nowhere).
+        /// ``joined_again``: the id of the library that came of it, joined
+        /// here (``joined_again_mark``).
+        int unsynced = 0;
+        bool told = false;
+        std::string joined_again;
 
-        [[nodiscard]] bool has_place() const noexcept { return reason && *reason != NotHeld::NoPlace; }
+        [[nodiscard]] bool has_place() const noexcept
+        {
+            return reason && *reason != NotHeld::NoPlace && *reason != NotHeld::Earlier;
+        }
         /// Whether a later look may find it otherwise.
         [[nodiscard]] bool tried_again() const noexcept { return !reason || *reason == NotHeld::Unreadable; }
     };
@@ -414,6 +435,10 @@ private:
     /// Put library ``id`` aside as a plain library; ``heard``: another
     /// computer has the leave.
     void finish_stop(const std::string& id, bool heard);
+    /// Library ``uid``, called ``name``, was joined here: the copy of it an
+    /// earlier version shared, when one alone has that name, says so from now
+    /// on, whatever either is called later.
+    void note_joined_again(const std::string& uid, const std::string& name);
     /// Put aside what an earlier sync left in library ``root``, the open one,
     /// for it to start afresh; why not, when it could not be.
     [[nodiscard]] QString clear_earlier_sync(const std::filesystem::path& root);

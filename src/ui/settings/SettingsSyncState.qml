@@ -18,7 +18,10 @@ QtObject {
     /// The open library, as the controller says it.
     readonly property var library: state.available ? state.sync.openLibrary : ({})
     readonly property bool synced: !!state.library.synced
-    readonly property bool viewer: state.library.role === "viewer"
+    /// An earlier version shared it, which this one does not sync with: it is
+    /// put online again, or joined again.
+    readonly property bool earlier: state.library.state === "earlier"
+    readonly property bool viewer: state.library.role === "viewer" || (state.earlier && !!state.library.viewOnly)
     readonly property var computers: state.library.computers || []
     /// Admin work takes the locked admin key: an editor's, or a viewer's given one.
     readonly property bool holdsAdminKey: {
@@ -274,10 +277,11 @@ QtObject {
             state.withPassword("limit", { gigabytes: gigabytes }, qsTr("Size limit"))
     }
     function askStopSyncing() {
-        state.confirmAsked(qsTr("Stop syncing"),
-                           qsTr("Stop syncing “%1” on this computer? It stays here as a library of its "
-                                + "own, and this computer leaves the library’s list of computers.")
-                           .arg(state.library.name || ""),
+        const text = state.earlier
+                   ? qsTr("Stop syncing “%1” on this computer? It stays here as a library of its own.")
+                   : qsTr("Stop syncing “%1” on this computer? It stays here as a library of its "
+                          + "own, and this computer leaves the library’s list of computers.")
+        state.confirmAsked(qsTr("Stop syncing"), text.arg(state.library.name || ""),
                            "stop")
     }
     function syncNow() {

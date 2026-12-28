@@ -89,6 +89,8 @@ Rectangle {
             return qsTr("Removed")
         case "problem":
             return qsTr("Sync problem")
+        case "earlier":
+            return qsTr("Not synced")
         case "full":
             return qsTr("Over size limit")
         case "missing":

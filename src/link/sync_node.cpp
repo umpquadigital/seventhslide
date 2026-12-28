@@ -883,6 +883,10 @@ LibrarySync* SyncNode::hold(const std::string& uid, const std::filesystem::path&
         if (!store) {
             throw std::invalid_argument("A library's Options::store gave no store");
         }
+        if (folder->of_earlier_version()) {
+            return refuse(NotHeld::Earlier, QStringLiteral("it was shared by an earlier SeventhSlide. Share it again "
+                                                           "from one computer, then join it by a new invite."));
+        }
         // Read before anything of it is held: what reads it later, the link
         // and the window among it, goes by one that could be read once.
         // Held where part of the list is lost too: the other computers have it.
