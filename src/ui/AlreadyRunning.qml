@@ -27,19 +27,24 @@ Window {
         width: root.width - 2 * Style.modalPad
         spacing: Style.modalPad
 
-        Text {
+        Column {
             width: parent.width
-            wrapMode: Text.WordWrap
-            text: qsTr("SeventhSlide is already running")
-            color: Style.textStrong
-            font.pixelSize: Style.fontTitle
-        }
-        Text {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            text: qsTr("It opens here by itself once the other copy has closed.")
-            color: Style.text
-            font.pixelSize: Style.fontBody
+            spacing: Style.titleGap
+
+            Text {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: qsTr("SeventhSlide is already running")
+                color: Style.textStrong
+                font.pixelSize: Style.fontTitle
+            }
+            Text {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: qsTr("It opens here by itself once the other copy has closed.")
+                color: Style.text
+                font.pixelSize: Style.fontBody
+            }
         }
         Text {
             width: parent.width

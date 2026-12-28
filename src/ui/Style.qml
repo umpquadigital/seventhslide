@@ -230,8 +230,11 @@ QtObject {
     readonly property color modalScrim: "#88000000"
     readonly property color sheetScrim: "#d90d0d0d"
     readonly property int modalPad: 14
+    /// Between a card's title (with the line under it) and its body.
     readonly property int modalGap: 10
-    /// A card's width: a yes-or-no question with a line under it
+    /// Between a title, a card's or a page's, and the line under it.
+    readonly property int titleGap: 5
+    /// A card's width: a short yes-or-no question
     /// (modalNarrowW), a question or a name (modalWidth), a form
     /// (modalWideW), or a table or a list beside its settings (modalWidestW).
     readonly property int modalNarrowW: 340
