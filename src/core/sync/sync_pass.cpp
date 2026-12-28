@@ -133,7 +133,7 @@ struct SyncPass::State {
 
     [[nodiscard]] Chosen choose(const FileCounts& held, const Gate& gate, const FileCounts& also_needed = {}) const;
     void cut_to_batch(Chosen& chosen) const;
-    std::optional<Arrived> read(const Chosen& chosen, const Members& list);
+    std::optional<Arrived> read(const Chosen& chosen, const Members& list, const HeldContent& held = {});
     bool read_go(const std::vector<FileId>& go, const Members& list, Arrived& into);
     OwnFiles own_files(const Members& list, std::int64_t counted, bool may_end);
     std::int64_t others_have(const Members& list, const std::string& id, std::int64_t held_here);
@@ -472,7 +472,9 @@ void SyncPass::State::fold_in(const Gate& gate, ThisComputer who, bool vouches)
         stop_if_asked();
         const auto counter = chosen.counter;
         cut_to_batch(chosen);
-        auto arrived = read(chosen, gate.members());
+        auto arrived = read(chosen, gate.members(), [this](const auto& id, const auto& part, const auto& fingerprint) {
+            return state.names_content(id, part, fingerprint);
+        });
         if (!arrived) {
             continue;
         }
@@ -551,15 +553,15 @@ void SyncPass::State::cut_to_batch(Chosen& chosen) const
 }
 
 /// All that ``chosen`` holds; nullopt when some of it is not to be folded in after
-/// all, and will not be chosen again.
-std::optional<Arrived> SyncPass::State::read(const Chosen& chosen, const Members& list)
+/// all, and will not be chosen again. ``held`` as ``read_snapshot_state`` has it.
+std::optional<Arrived> SyncPass::State::read(const Chosen& chosen, const Members& list, const HeldContent& held)
 {
     Arrived arrived;
     for (const auto& name : chosen.snapshots) {
         for (const auto& [machine, writer] : labels.snapshots().at(name).label.files) {
             arrived.stamps.emplace(FileId{machine, writer.count}, writer.stamp);
         }
-        auto snapshot = labels.read_state(name);
+        auto snapshot = labels.read_state(name, held);
         if (!snapshot) {
             return std::nullopt;
         }

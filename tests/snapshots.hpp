@@ -90,14 +90,15 @@ inline StateSnapshot snapshot_of(sync::StateStorage& storage, const sync::Replic
     return out;
 }
 
-/// What a computer that joins by ``snapshot`` reads.
-inline sync::ReplicatedState state_in(const StateSnapshot& snapshot)
+/// What a computer that joins by ``snapshot`` reads, or one that has what ``held``
+/// says.
+inline sync::ReplicatedState state_in(const StateSnapshot& snapshot, const sync::HeldContent& held = {})
 {
     const auto text = write_snapshot_index(snapshot.label, snapshot_key());
     const auto label = sync::read_snapshot_index(snapshot.label.origin.library, snapshot.label.name(),
                                                  snapshot_key().public_key(), text);
-    return read_snapshot_state(label,
-                               [&](const sync::SnapshotPartRef& part) { return snapshot.parts.at(part.sha256); });
+    return read_snapshot_state(
+        label, [&](const sync::SnapshotPartRef& part) { return snapshot.parts.at(part.sha256); }, held);
 }
 
 /// ``state`` but for what no snapshot says: what files were made with of

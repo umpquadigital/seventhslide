@@ -1,7 +1,6 @@
 #include "seventhslide/sync/store_labels.hpp"
 
 #include "seventhslide/db/schema.hpp"
-#include "seventhslide/sync/snapshot_state.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -173,18 +172,21 @@ std::optional<ReadChangeFile> StoreLabels::read(const Members& list, const FileI
     return out;
 }
 
-std::optional<ReplicatedState> StoreLabels::read_state(const SnapshotName& name)
+std::optional<ReplicatedState> StoreLabels::read_state(const SnapshotName& name, const HeldContent& held)
 {
     auto& snapshot = snapshots_.at(name);
     std::string part;
     try {
-        auto out = read_snapshot_state(snapshot.label, [&](const SnapshotPartRef& ref) {
-            part = ref.sha256;
-            if (!store_.keep_part(part)) {
-                throw DamagedFile("A part of a sync snapshot is gone");
-            }
-            return store_.read_part(part);
-        });
+        auto out = read_snapshot_state(
+            snapshot.label,
+            [&](const SnapshotPartRef& ref) {
+                part = ref.sha256;
+                if (!store_.keep_part(part)) {
+                    throw DamagedFile("A part of a sync snapshot is gone");
+                }
+                return store_.read_part(part);
+            },
+            held);
         snapshot.whole = true;
         return out;
     } catch (const RefusedFile&) {

@@ -119,11 +119,19 @@ private:
     std::vector<SnapshotPartRef> parts_;
 };
 
+/// Whether a record here names the content ``fingerprint`` as its ``part``, and
+/// that content is here.
+using HeldContent =
+    std::function<bool(const RecordId& id, const std::string& part, const std::string& fingerprint)>;
+
 /// The state of the snapshot whose index says ``label``, one of this build's
 /// format and schema. ``part`` gives the bytes of a part, which are checked.
-/// Throws ``DamagedFile`` for a part that is not the one its index names, and
-/// ``RefusedFile`` for a state that no computer takes.
+/// A content that ``held`` says is here was checked when it was taken in: it is
+/// not parsed again, and is left out. Throws ``DamagedFile`` for a part that is
+/// not the one its index names, and ``RefusedFile`` for a state that no computer
+/// takes.
 [[nodiscard]] ReplicatedState read_snapshot_state(const SnapshotLabel& label,
-                                                  const std::function<std::string(const SnapshotPartRef&)>& part);
+                                                  const std::function<std::string(const SnapshotPartRef&)>& part,
+                                                  const HeldContent& held = {});
 
 }  // namespace seventhslide::sync

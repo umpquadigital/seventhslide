@@ -46,7 +46,8 @@
 
 namespace seventhslide::sync {
 
-/// The snapshot format this build writes and reads.
+/// The snapshot format this build writes and reads. To refuse what is taken now
+/// asks for another: a computer does not check again what it holds.
 inline constexpr int k_snapshot_file_format = 5;
 
 /// The most parts an index names: 16 GiB of them, at ``k_snapshot_part_bytes``.

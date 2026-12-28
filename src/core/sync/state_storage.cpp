@@ -315,6 +315,20 @@ std::string StateStorage::content(std::string_view fingerprint)
     return text_of(q, 0);
 }
 
+bool StateStorage::names_content(const RecordId& id, const std::string& part, std::string_view fingerprint)
+{
+    auto q = exec(db_,
+                  QStringLiteral("SELECT held FROM state_values WHERE record_table = ? AND record_key = ? "
+                                 "AND EXISTS (SELECT 1 FROM state_contents WHERE fingerprint = ?)"),
+                  {sql_text(id.table), sql_text(id.key), sql_text(fingerprint)}, "read which content a record names");
+    if (!q.next()) {
+        return false;
+    }
+    const auto values = values_of(json_of(q, 0));
+    const auto named = values.fields.find(part);
+    return named != values.fields.end() && named->second.value == fingerprint;
+}
+
 std::set<RecordId> StateStorage::named_by(const std::set<RecordId>& records)
 {
     std::set<RecordId> out;
