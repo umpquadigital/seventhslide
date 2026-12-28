@@ -454,7 +454,7 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
         if (!card_status || !d_->keying || on_external) {
             return Input::Unknown;
         }
-        bool locked = false;
+        bmd::SdkBool locked = false;
         if (card_status->GetFlag(bmdDeckLinkStatusVideoInputSignalLocked, &locked) != S_OK) {
             return Input::Unknown;
         }
@@ -485,7 +485,7 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
             return QStringLiteral("This Blackmagic device has no video output.");
         }
 
-        display_mode = bmd::fourcc_from_key(mode.key);
+        display_mode = BMDDisplayMode(bmd::fourcc_from_key(mode.key));
 
         // BGRA first: it needs no colour conversion from what we render, and
         // it is the only way to carry alpha for the keyer. Not every output

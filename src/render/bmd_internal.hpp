@@ -1,7 +1,6 @@
 #pragma once
 
-// Shared DeckLink internals for bmd_runtime.cpp, bmd_output.cpp and
-// bmd_input.cpp.
+// Shared DeckLink internals.
 //
 // PRIVATE to src/render, as it includes the SDK (see bmd_runtime.hpp).
 
@@ -17,6 +16,13 @@
 #include <cstdlib>
 #include <utility>
 #include <vector>
+
+#if defined(_WIN32)
+// The two ways into the driver (bmd_dispatch_win.cpp). The SDK's header
+// declares them on Linux and macOS.
+IDeckLinkIterator* CreateDeckLinkIteratorInstance();
+IDeckLinkAPIInformation* CreateDeckLinkAPIInformationInstance();
+#endif
 
 namespace seventhslide::render::bmd {
 
@@ -113,8 +119,8 @@ private:
     void* bytes_ = nullptr;
 };
 
-/// IUnknown's IID, for a callback's QueryInterface: the Linux SDK's COM shim
-/// names it IID_IUnknown, macOS's CFPlugInCOM gives it as a CFUUID.
+/// IUnknown's IID, for a callback's QueryInterface: IID_IUnknown, but on
+/// macOS CFPlugInCOM gives it as a CFUUID.
 [[nodiscard]] inline REFIID iid_unknown()
 {
 #if defined(__APPLE__)
@@ -124,12 +130,16 @@ private:
 #endif
 }
 
-/// The type of the strings the SDK hands out: a malloc'd ``const char*`` on
-/// Linux, a ``CFStringRef`` on macOS (Windows' ``BSTR`` when it is wired up).
+/// The types of the strings and flags the SDK hands out.
 #if defined(__APPLE__)
 using SdkString = CFStringRef;
+using SdkBool = bool;
+#elif defined(_WIN32)
+using SdkString = BSTR;
+using SdkBool = BOOL;
 #else
 using SdkString = const char*;
+using SdkBool = bool;
 #endif
 
 /**
@@ -148,6 +158,10 @@ using SdkString = const char*;
 #if defined(__APPLE__)
     const QString out = QString::fromCFString(s);
     CFRelease(s);
+    return out;
+#elif defined(_WIN32)
+    const QString out = QString::fromWCharArray(s);
+    SysFreeString(s);
     return out;
 #else
     const QString out = QString::fromUtf8(s);
@@ -197,7 +211,7 @@ using SdkString = const char*;
 [[nodiscard]] inline bool output_supports(IDeckLinkOutput& output, BMDDisplayMode mode,
                                           BMDPixelFormat format)
 {
-    bool supported = false;
+    SdkBool supported = false;
     return output.DoesSupportVideoMode(bmdVideoConnectionUnspecified, mode, format,
                                        bmdNoVideoOutputConversion, bmdSupportedVideoModeDefault,
                                        nullptr, &supported)
@@ -210,7 +224,7 @@ using SdkString = const char*;
 /// itself says whether it turns on.
 [[nodiscard]] inline bool output_keys(IDeckLinkOutput& output, BMDDisplayMode mode)
 {
-    bool supported = false;
+    SdkBool supported = false;
     return output.DoesSupportVideoMode(bmdVideoConnectionUnspecified, mode, bmdFormat8BitBGRA,
                                        bmdNoVideoOutputConversion, bmdSupportedVideoModeKeying,
                                        nullptr, &supported)
@@ -233,7 +247,7 @@ inline void read_attributes(IDeckLink* device, BmdDeviceInfo* out)
         out->can_capture = (io & bmdDeviceSupportsCapture) != 0;
     }
 
-    bool flag = false;
+    SdkBool flag = false;
     if (attrs->GetFlag(BMDDeckLinkSupportsInternalKeying, &flag) == S_OK) {
         out->supports_internal_key = flag;
     }

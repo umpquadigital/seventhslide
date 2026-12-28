@@ -33,10 +33,10 @@ void probe_locked()
     if (g_runtime.state == BmdDriverState::Ready) {
         return;  // Already up; never churn a live driver.
     }
-    // The vendored dispatch loads libDeckLinkAPI.so (DeckLinkAPI.framework on
-    // macOS) and returns nullptr from each factory the driver lacks. The
-    // version comes first: every Desktop Video answers it, so one too old for
-    // the rest still says which it is, and is never asked for anything else.
+    // The dispatch (the SDK's, or bmd_dispatch_win.cpp) returns nullptr from
+    // each factory the driver lacks. The version comes first: every Desktop
+    // Video answers it, so one too old for the rest still says which it is, and
+    // is never asked for anything else.
     ComRef<IDeckLinkAPIInformation> info(CreateDeckLinkAPIInformationInstance());
     int64_t version = 0;
     if (info && info->GetInt(BMDDeckLinkAPIVersion, &version) != S_OK) {

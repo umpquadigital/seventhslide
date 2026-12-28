@@ -3,10 +3,10 @@
 // Runtime discovery of the Blackmagic DeckLink driver (Desktop Video).
 //
 // SeventhSlide never ships, links, or redistributes any Blackmagic binary. The
-// operator installs Desktop Video themselves; the vendored SDK dispatch
-// (third_party/decklink) dlopen's it at run time, and we light up the
-// Blackmagic destination type only when it is actually there. Everything here
-// is safe to call on a machine that has never heard of DeckLink.
+// operator installs Desktop Video themselves; it is loaded at run time, by the
+// vendored SDK dispatch (third_party/decklink) or Windows' COM, and we light
+// up the Blackmagic destination type only when it is actually there. Everything
+// here is safe to call on a machine that has never heard of DeckLink.
 //
 // NOTE: no SDK header is included here, deliberately - the SDK include path is
 // PRIVATE to seventhslide_render. Video modes cross this boundary as opaque
@@ -100,9 +100,10 @@ enum class BmdDriverState {
 /// Operator-facing explanation for "driver installed, but no card". Never empty.
 [[nodiscard]] QString bmd_no_device_message();
 
-/// Probe again. A driver that is already usable is kept as it is. The SDK's
-/// dispatch loads the driver library once per process, so a Desktop Video
-/// installed or updated after the first probe is found only after a restart.
+/// Probe again. A driver that is already usable is kept as it is. The driver
+/// is loaded once per process, so a Desktop Video updated since is found only
+/// after a restart; on Linux and macOS, so is one installed since the first
+/// probe.
 void bmd_runtime_refresh();
 
 /// Output-capable devices, freshly enumerated (never cached - cards are

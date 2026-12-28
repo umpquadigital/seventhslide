@@ -399,10 +399,11 @@ FFmpeg has it; Homebrew's doesn't.
 
 ### Blackmagic DeckLink
 
-The DeckLink SDK 16.6 headers are vendored in `third_party/decklink`. The
-driver (Desktop Video 16.0 or later) is loaded at run time. DeckLink output is
-available on Linux and macOS only. On Linux, `seventhslide_tests_bmd_driver`
-tests the DeckLink code against a fake driver.
+The DeckLink SDK 16.6 headers are vendored in `third_party/decklink`. On
+Windows, `widl` (MSYS2's `tools` package) generates the header from the SDK's
+IDL files. The driver (Desktop Video 16.0 or later) is loaded at run time. On
+Linux and Windows, `seventhslide_tests_bmd_driver` tests the DeckLink code
+against a fake driver.
 
 ### NDI
 

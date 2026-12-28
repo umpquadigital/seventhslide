@@ -1,7 +1,6 @@
 // What DeckLink's input and output do that needs no driver: a mode's
 // rate, 2vuy to RGB, the sound kept on a card, and which drivers the build
-// can use and what it says about the others. Built on every system, so
-// the tests hold it to the same numbers wherever the SDK is not wired up.
+// can use and what it says about the others.
 
 #include <seventhslide/render/bmd_input.hpp>
 #include <seventhslide/render/bmd_output.hpp>

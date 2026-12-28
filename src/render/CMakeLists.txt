@@ -1,34 +1,49 @@
 # Blackmagic DeckLink: the SDK's API headers plus its own dispatch, which loads
 # the driver at run time: libDeckLinkAPI.so (dlopen) on Linux,
-# /Library/Frameworks/DeckLinkAPI.framework (CFBundle) on macOS. Build-time
-# only - no Blackmagic binary is linked or shipped. See
-# third_party/decklink/README.md. Windows has no headers here:
-# bmd_unavailable.cpp stands in for the parts that talk to the driver, which
-# then is never found. bmd_common.cpp, what needs no driver, is built everywhere.
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR APPLE)
-    if(APPLE)
-        set(SEVENTHSLIDE_DECKLINK_DIR ${CMAKE_SOURCE_DIR}/third_party/decklink/mac)
-    else()
-        set(SEVENTHSLIDE_DECKLINK_DIR ${CMAKE_SOURCE_DIR}/third_party/decklink/linux)
-    endif()
-    set(SEVENTHSLIDE_DECKLINK_SOURCES
-        ${SEVENTHSLIDE_DECKLINK_DIR}/include/DeckLinkAPIDispatch.cpp
-        bmd_output.cpp
-        bmd_input.cpp
-        bmd_runtime.cpp
-    )
-    # Vendored SDK source: build it, but don't hold it to our warning set.
-    set_source_files_properties(${SEVENTHSLIDE_DECKLINK_DIR}/include/DeckLinkAPIDispatch.cpp
-        PROPERTIES COMPILE_OPTIONS "-w")
+# /Library/Frameworks/DeckLinkAPI.framework (CFBundle) on macOS. On Windows the
+# SDK has its interfaces as IDL, which widl makes the header from, and COM loads
+# the driver (bmd_dispatch_win.cpp). Build-time only - no Blackmagic binary is
+# linked or shipped. See third_party/decklink/README.md.
+# Its headers are SYSTEM: vendored, not held to our warnings.
+add_library(seventhslide_decklink INTERFACE)
+if(WIN32)
+    find_program(SEVENTHSLIDE_WIDL widl REQUIRED)
+    set(_idl_dir ${CMAKE_SOURCE_DIR}/third_party/decklink/win/include)
+    set(_decklink_dir ${CMAKE_CURRENT_BINARY_DIR}/decklink)
+    file(MAKE_DIRECTORY ${_decklink_dir})
+    file(GLOB _idl_files CONFIGURE_DEPENDS ${_idl_dir}/*.idl)
+    # widl has no "bool", which two interfaces of an older release say for BOOL.
+    add_custom_command(
+        OUTPUT ${_decklink_dir}/DeckLinkAPI.h
+        COMMAND ${SEVENTHSLIDE_WIDL} -h -Dbool=BOOL -o ${_decklink_dir}/DeckLinkAPI.h
+                ${_idl_dir}/DeckLinkAPI.idl
+        DEPENDS ${_idl_files}
+        COMMENT "Generating DeckLinkAPI.h"
+        VERBATIM)
+    add_custom_target(seventhslide_decklink_header DEPENDS ${_decklink_dir}/DeckLinkAPI.h)
+    add_dependencies(seventhslide_decklink seventhslide_decklink_header)
+    target_include_directories(seventhslide_decklink SYSTEM INTERFACE ${_decklink_dir} ${_idl_dir})
+    target_link_libraries(seventhslide_decklink INTERFACE ole32 oleaut32)
+    set(_decklink_dispatch bmd_dispatch_win.cpp)
 else()
-    set(SEVENTHSLIDE_DECKLINK_DIR ${CMAKE_SOURCE_DIR}/third_party/decklink/linux)
-    set(SEVENTHSLIDE_DECKLINK_SOURCES bmd_unavailable.cpp)
+    if(APPLE)
+        set(_decklink_dir ${CMAKE_SOURCE_DIR}/third_party/decklink/mac/include)
+    else()
+        set(_decklink_dir ${CMAKE_SOURCE_DIR}/third_party/decklink/linux/include)
+    endif()
+    target_include_directories(seventhslide_decklink SYSTEM INTERFACE ${_decklink_dir})
+    set(_decklink_dispatch ${_decklink_dir}/DeckLinkAPIDispatch.cpp)
+    # Vendored SDK source: build it, but don't hold it to our warning set.
+    set_source_files_properties(${_decklink_dispatch} PROPERTIES COMPILE_OPTIONS "-w")
 endif()
 
 add_library(seventhslide_render STATIC
-    ${SEVENTHSLIDE_DECKLINK_SOURCES}
+    ${_decklink_dispatch}
     background_painter.cpp
     bmd_common.cpp
+    bmd_input.cpp
+    bmd_output.cpp
+    bmd_runtime.cpp
     canvas_fit.cpp
     css_color.cpp
     deinterlace.cpp
@@ -107,11 +122,6 @@ if(WIN32)
 endif()
 
 target_include_directories(seventhslide_render PUBLIC include)
-# SYSTEM: vendored, not held to our warnings.
-target_include_directories(seventhslide_render SYSTEM
-    PRIVATE
-        ${SEVENTHSLIDE_DECKLINK_DIR}/include
-)
 
 target_link_libraries(seventhslide_render
     PUBLIC
@@ -123,6 +133,7 @@ target_link_libraries(seventhslide_render
         Qt6::Quick
         SeventhSlide::mpv
     PRIVATE
+        seventhslide_decklink
         Qt6::GuiPrivate
         # dlopen/dlsym for the optional NDI runtime and for the DeckLink
         # dispatch.

@@ -19,6 +19,10 @@ std::vector<BmdDeviceInfo> bmd_list_input_devices()
     return bmd::list_devices(&BmdDeviceInfo::can_capture);
 }
 
+// Windows' COM interfaces have no virtual destructor; this is deleted only as
+// what it is.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
 /// The input and the callback the driver calls with its frames.
 struct BmdReceiver::Impl final : public IDeckLinkInputCallback {
     explicit Impl(audio::StreamSource& to) : sound(to) {}
@@ -147,6 +151,7 @@ struct BmdReceiver::Impl final : public IDeckLinkInputCallback {
         sound.push(samples.data(), static_cast<std::size_t>(frames), audio::k_sample_rate);
     }
 };
+#pragma GCC diagnostic pop
 
 BmdReceiver::BmdReceiver(QString device_name, FrameReady on_frame, audio::StreamSource& sound)
     : impl_(std::make_unique<Impl>(sound))
