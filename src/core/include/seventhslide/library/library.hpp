@@ -57,12 +57,6 @@ inline constexpr std::string_view k_thumbs_dirname = "thumbs";
 /// under another name, then named), so a file linked stays as it was. Whether
 /// it is there.
 [[nodiscard]] bool link_or_copy(const std::filesystem::path& from, const std::filesystem::path& to);
-/// Every media file of the library at ``from`` in the library at ``to``, at
-/// the same place, each by ``link_or_copy``: not thumbnails, nor what is not
-/// whole yet (``is_unfinished``). The media folder may be a link, and so may
-/// the folders and files in it; one of those to nothing is passed by, as
-/// ``from`` lacks it too. Whether every other file is there.
-[[nodiscard]] bool link_media(const std::filesystem::path& from, const std::filesystem::path& to);
 /// The bytes the media files in ``media`` (a library's ``media_root``) take
 /// on the disk: not thumbnails; a file sync is still fetching (``*.part``), as
 /// far as it has come, only with ``coming``.

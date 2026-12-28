@@ -177,15 +177,14 @@
 // new one, the same on every computer, as an earlier entry for an admin to remove
 // (``Members::earlier_entry``).
 //
-// **A computer may move** to another machine id
-// (``MemberLog::move``, ``SyncEngine::refresh``), with no password: it
-// carries on in the place of its own on the list, as that one, which it takes
-// off the list as a leave would. It needs no more say than a leave does, and
-// gains none: what an admin did to the id it left holds for the one it moved
-// to, whichever was placed first. A computer removed while it was away stays
-// removed (rule 2), and one that had left, or joined again, stays off the list
-// under the id it moved to (rule 3): a copy of a library that goes on, not
-// having heard of that, is to be invited again.
+// **A computer may move** to another machine id (``MemberLog::move``), with no
+// password: it carries on in the place of its own on the list, as that one,
+// which it takes off the list as a leave would. It needs no more say than a
+// leave does, and gains none: what an admin did to the id it left holds for the
+// one it moved to, whichever was placed first. A computer removed while it was
+// away stays removed (rule 2), and one that had left, or joined again, stays
+// off the list under the id it moved to (rule 3): a copy of a library that goes
+// on, not having heard of that, is to be invited again.
 //
 // **An invite made is said on the list**, without its secret: its id, role and
 // expiry, for every member to show it waiting, to reach out with it where
@@ -657,7 +656,7 @@ struct SignedInvite {
 /// While it cannot be read, nothing is decided anew by it, and every caller
 /// goes by one of these, stated here once:
 /// - **Decide** (let files go, a role or holds-only setting, take a library
-///   back from a computer, write to the list, leave, refresh, a mark kept on
+///   back from a computer, write to the list, leave, a mark kept on
 ///   disk): only by ``now()``; while that is none, it is not done now, what
 ///   was decided stands, and the next read that can be made decides.
 /// - **Let in** (a file at the gate, a library shared anew, a join, an
@@ -676,7 +675,7 @@ public:
 
     /// The list as read now; none while it cannot be read. What decides
     /// anything goes by this alone, and what decides by the entries takes it
-    /// (``own_invite``, ``moved_from``, ``joined_here``, ``came_in_here``).
+    /// (``own_invite``, ``joined_here``, ``came_in_here``).
     [[nodiscard]] const Read* now() const noexcept;
     /// As ``now``, but where entries are lost too: the list as it was before them. For
     /// having them again: whom to ask, and as whom.
@@ -739,7 +738,6 @@ private:
     friend class MemberList;
     friend MemberList member_list(SyncStore& store, std::string_view library);
     friend std::optional<SignedInvite> own_invite(const Read& list, std::string_view machine);
-    friend std::optional<std::string> moved_from(const Read& list, std::string_view machine);
     friend bool joined_here(const Read& list, std::string_view machine);
     friend std::string called_itself(const Read& list, std::string_view machine);
     friend bool came_in_here(const Read& list, std::string_view machine);
@@ -793,10 +791,6 @@ std::optional<std::vector<LetGo>> set_aside_lost(SyncStore& store, std::string_v
 /// list has come. None when ``machine`` wrote no join entry there. Reads no
 /// file.
 [[nodiscard]] std::optional<SignedInvite> own_invite(const MemberList::Read& list, std::string_view machine);
-/// The machine id computer ``machine`` moved from (``MemberLog::move``), by
-/// its own entry among those ``list`` was read from, counted or not; none
-/// when it wrote none. Reads no file.
-[[nodiscard]] std::optional<std::string> moved_from(const MemberList::Read& list, std::string_view machine);
 /// What computer ``machine`` called itself last in the entries it wrote among those
 /// ``list`` was read from, counted or not; empty when it did not. Reads no file.
 [[nodiscard]] std::string called_itself(const MemberList::Read& list, std::string_view machine);

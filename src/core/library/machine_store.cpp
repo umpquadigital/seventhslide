@@ -37,7 +37,6 @@ void MachineStore::load()
     machine_id_.clear();
     settings_.reset();
     machine_ids_.clear();
-    moving_.clear();
 
     auto got = file_.read();
     if (got.state == StoreFileRead::State::Missing) {
@@ -47,7 +46,7 @@ void MachineStore::load()
             load_error_ = ex.what();
             return;
         }
-        if (write(settings_, machine_ids_, moving_)) {
+        if (write(settings_, machine_ids_)) {
             return;
         }
         got = file_.read();
@@ -100,7 +99,6 @@ void MachineStore::hold(std::string why)
 {
     machine_id_.clear();
     machine_ids_.clear();
-    moving_.clear();
     load_error_ = std::move(why);
 }
 
@@ -115,21 +113,19 @@ std::string MachineStore::read_ids(const nlohmann::json& doc)
     if (machine_id_.empty()) {
         return "its machine id is not one";
     }
-    for (const auto& [name, ids] : {std::pair{"libraries", &machine_ids_}, std::pair{"moving", &moving_}}) {
-        const auto entries = doc.find(name);
-        if (entries == doc.end()) {
-            continue;
+    const auto entries = doc.find("libraries");
+    if (entries == doc.end()) {
+        return {};
+    }
+    if (!entries->is_object()) {
+        return "its libraries are not a list of ids";
+    }
+    for (const auto& [library, _] : entries->items()) {
+        auto id = id_at(*entries, library);
+        if (id.empty() || !is_id(library)) {
+            return "the entry for library \"" + library + "\" in its libraries is not right";
         }
-        if (!entries->is_object()) {
-            return std::string("its ") + name + " are not a list of ids";
-        }
-        for (const auto& [library, _] : entries->items()) {
-            auto id = id_at(*entries, library);
-            if (id.empty() || !is_id(library) || (ids == &moving_ && !machine_ids_.contains(library))) {
-                return "the entry for library \"" + library + "\" in its " + name + " is not right";
-            }
-            ids->emplace(library, std::move(id));
-        }
+        machine_ids_.emplace(library, std::move(id));
     }
     return {};
 }
@@ -144,74 +140,35 @@ bool MachineStore::set_machine_id_in(std::string_view library, std::string machi
 {
     auto next = machine_ids_;
     next.insert_or_assign(std::string(library), std::move(machine));
-    auto moving = moving_;
-    moving.erase(std::string(library));
-    return keep(std::move(next), std::move(moving));
+    return keep(std::move(next));
 }
 
 bool MachineStore::forget_machine_id_in(std::string_view library)
 {
-    const std::string uid(library);
     auto next = machine_ids_;
-    auto moving = moving_;
-    if (next.erase(uid) + moving.erase(uid) == 0) {
-        return true;
-    }
-    return keep(std::move(next), std::move(moving));
+    return next.erase(std::string(library)) == 0 || keep(std::move(next));
 }
 
-std::optional<std::string> MachineStore::moving_from(std::string_view library) const
+bool MachineStore::keep(Ids machine_ids)
 {
-    const auto it = moving_.find(library);
-    return it != moving_.end() ? std::optional(it->second) : std::nullopt;
-}
-
-bool MachineStore::start_move_in(std::string_view library, std::string from, std::string to)
-{
-    auto next = machine_ids_;
-    next.insert_or_assign(std::string(library), std::move(to));
-    auto moving = moving_;
-    moving.insert_or_assign(std::string(library), std::move(from));
-    return keep(std::move(next), std::move(moving));
-}
-
-bool MachineStore::end_move_in(std::string_view library, bool moved)
-{
-    const auto it = moving_.find(library);
-    if (it == moving_.end()) {
-        return true;
-    }
-    auto next = machine_ids_;
-    if (!moved) {
-        next.insert_or_assign(std::string(library), it->second);
-    }
-    auto moving = moving_;
-    moving.erase(std::string(library));
-    return keep(std::move(next), std::move(moving));
-}
-
-bool MachineStore::keep(Ids machine_ids, Ids moving)
-{
-    if (!write(settings_, machine_ids, moving)) {
+    if (!write(settings_, machine_ids)) {
         return false;
     }
     machine_ids_ = std::move(machine_ids);
-    moving_ = std::move(moving);
     return true;
 }
 
 bool MachineStore::save_settings(nlohmann::json settings)
 {
     std::optional<nlohmann::json> next = std::move(settings);
-    if (!write(next, machine_ids_, moving_)) {
+    if (!write(next, machine_ids_)) {
         return false;
     }
     settings_ = std::move(next);
     return true;
 }
 
-bool MachineStore::write(const std::optional<nlohmann::json>& settings,
-                         const Ids& machine_ids, const Ids& moving) const
+bool MachineStore::write(const std::optional<nlohmann::json>& settings, const Ids& machine_ids) const
 {
     if (machine_id_.empty()) {
         return false;
@@ -222,9 +179,6 @@ bool MachineStore::write(const std::optional<nlohmann::json>& settings,
     }
     if (!machine_ids.empty()) {
         doc["libraries"] = machine_ids;
-    }
-    if (!moving.empty()) {
-        doc["moving"] = moving;
     }
     return file_.write(doc);
 }

@@ -150,14 +150,11 @@
 //
 // A computer apart from the others (``housekeeping.hpp``) neither catches up
 // nor merges: files it applied are gone from every store the others can
-// reach. A sync then does nothing but say so (``SyncResult::apart``), and the
-// computer takes the newest snapshot as it is, under a machine id new to the
-// library (``refresh``): what it has not sent, and what it sent that the
-// snapshot does not hold, go.
+// reach. A sync then does nothing but say so (``SyncResult::apart``).
 //
-// So does a computer whose next file will never come because it refuses it:
-// a file from a computer that is no member by the member list's rules now,
-// which the editors took in when it was made. An editor holding such a file
+// A computer catches up too when its next file will never come because it
+// refuses it: a file from a computer that is no member by the member list's
+// rules now, which the editors took in when it was made. An editor holding such a file
 // writes a snapshot straight away (``set_refused_by_others``), so no computer
 // waits on one it will not take in. The snapshot is the editor's word for what
 // the library holds, trusted as anything else it writes; the refused computer
@@ -308,7 +305,7 @@ struct SyncResult {
     /// here: nor is a snapshot written meanwhile.
     bool behind = false;
     /// Whether this computer is apart from the others (above): the sync did
-    /// nothing else, and the library is to be taken afresh (``refresh``).
+    /// nothing else.
     bool apart = false;
     /// What each change it sent did, for the shared log (``change_notes``).
     std::vector<NotedRecord> sent;
@@ -365,45 +362,18 @@ public:
     /// it needs is not here (above): the link has nothing more on its way.
     /// Nothing at all while it is apart from the others, by what is known of
     /// what they applied (``heard``, ``sync::apart``), or the library sends
-    /// under another of this computer's machine ids (``taken_as_another``):
+    /// under another of this computer's machine ids (``SyncBookkeeping::sender``):
     /// the result says so. A file or snapshot that cannot be applied is said
     /// (``SyncResult::not_applied``). Throws ``std::runtime_error`` (the
     /// database left as it was by the step that failed) when the store
     /// cannot be read or written.
     SyncResult sync(bool may_catch_up = true, const std::map<std::string, Progress>& heard = {});
 
-    /// Take snapshot ``newest`` as this library, as a computer that never
-    /// wrote here (above): what is unsent here, and what this computer sent
-    /// that the snapshot does not hold, go, and the files after the snapshot
-    /// come next. From then on the library sends under ``machine``, an id new
-    /// to it, having sent nothing: an engine as that id syncs it, and one as
-    /// any other does nothing (``taken_as_another``). The media files on the
-    /// disk stay as they are, unchecked: a file's name is opaque and never
-    /// written again, so one here is the one the snapshot means. False, doing
-    /// nothing, when the snapshot turned out damaged (set aside, to be fetched
-    /// again). ``before_commit`` runs once it is all worked out and written,
-    /// before it is committed: the move on the member list, written only
-    /// once the snapshot can be taken. Throws ``std::runtime_error``, the
-    /// library unchanged, when it belongs to another library, holds a record
-    /// this library cannot take, has a version counter far past any here
-    /// (``k_counter_leap``), ``before_commit`` throws, or the commit fails.
-    /// A move written by then stays: the library, sending under another id
-    /// than the one moved to (``taken_as_another``), is taken again, with no
-    /// move again.
-    bool refresh(std::string_view machine, const SnapshotName& newest,
-                 const std::function<void()>& before_commit = {});
     /// The newest snapshot in the store (``older``): the others' library.
     [[nodiscard]] std::optional<SnapshotName> newest_snapshot();
     /// The bytes of the newest snapshot's parts, as its index gives them: what
     /// a computer joining takes of it. 0 for none, or none that reads.
     [[nodiscard]] std::int64_t newest_parts_bytes();
-    /// The machine id this library here sends under
-    /// (``db::SyncBookkeeping::sender``); none before it first synced.
-    [[nodiscard]] std::optional<std::string> sends_as() { return book_.sender(); }
-    /// Whether this library here sends under another of this computer's
-    /// machine ids than this engine's (``refresh``): the engine syncs it not
-    /// (``SyncResult::apart``), and it is to be taken afresh.
-    [[nodiscard]] bool taken_as_another();
 
     /// Write a snapshot of this library now. False, writing nothing, when
     /// what this computer sent before joining again is not back yet, a
@@ -612,17 +582,11 @@ private:
     [[nodiscard]] bool newest_snapshot_holds(const std::map<std::string, std::int64_t>& files);
     /// Take the snapshot ``name`` as described above; the files it lets go
     /// of are left in ``unowned_`` until the files after it are applied.
-    /// With ``afresh_as``, what is unsent here goes too, and the library
-    /// sends as that machine id from then on, having sent nothing
-    /// (``refresh``). False, doing nothing, when it turned out damaged (set
-    /// aside), or a part changed after what it changes was worked out, or
-    /// could not be read then (tried again at the next sync). Throws
-    /// ``UnusableSnapshot`` for one no computer can take.
-    /// ``before_commit`` runs last, in its transaction: what it throws
-    /// undoes all of it.
-    bool catch_up(const SnapshotName& name, SyncResult& result,
-                  std::optional<std::string_view> afresh_as = std::nullopt,
-                  const std::function<void()>& before_commit = {});
+    /// False, doing nothing, when it turned out damaged (set aside), or a part
+    /// changed after what it changes was worked out, or could not be read
+    /// then (tried again at the next sync). Throws ``UnusableSnapshot`` for
+    /// one no computer can take.
+    bool catch_up(const SnapshotName& name, SyncResult& result);
     /// ``snapshot()``, given how many change files the newest one holds.
     /// ``waits`` says why when a Bible too large to send keeps it from being
     /// written.

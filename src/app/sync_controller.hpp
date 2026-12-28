@@ -18,12 +18,6 @@
 // last live item closes, as the next is often about to start; and opens a
 // viewer's library read-only (``SessionFacade::set_read_only``).
 //
-// A library this computer is apart from the others in (``link::SyncNode::apart``)
-// holds what they never had, which taking it as they have it leaves behind: the
-// window asks (``refreshLibrary``), never while something is live (``askNow``),
-// whether to keep a copy of it as it is here first, a library of its own.
-// Edits made between the copy and taking the library are in neither.
-//
 // The Sync page's work: putting the open library online, joining one by an
 // invite, and stopping syncing one; the admin work on the open library
 // (invites, roles, the password, a viewer's copy of the admin key, ...) is its ``admin``'s
@@ -119,21 +113,15 @@ class SyncController : public QObject {
     Q_PROPERTY(QVariantMap openLibrary READ openLibrary NOTIFY stateChanged)
     /// Each synced library's state by registry id: ``state`` ("starting",
     /// "uptodate", "sending", "downloading", "joining", "waiting", "paused",
-    /// "apart" (apart from the others too long to combine their changes:
-    /// nothing syncs until it is taken as they have it, ``refreshLibrary``;
-    /// ``askApart`` while that is to be asked, and ``askNow`` while nothing
-    /// is live too, nor was for a moment (``live_grace_ms``), when the window
-    /// asks by itself), "refreshing" (being taken so), "blocked" (waiting on
-    /// changes from a computer this one does not accept),
+    /// "blocked" (waiting on changes from a computer this one does not accept),
     /// "earlier" (shared by an earlier version, which this one does not sync
     /// with: to be put online again, or joined again),
     /// "missing" (files no connected computer has), "elsewhere" (files not here
     /// that a connected computer is itself still getting), "full" (over its size
     /// limit: files not syncing), "problem", "removed" (off the list, or
     /// never let on it: ``sync::Members::turned_away``)), ``trouble`` (shown
-    /// as a warning: "problem", "earlier", "removed", "full", "missing", "blocked", and
-    /// "apart" while it is to be asked),
-    /// ``text`` (for the operator),
+    /// as a warning: "problem", "earlier", "removed", "full", "missing",
+    /// "blocked"), ``text`` (for the operator),
     /// ``viewOnly``, ``active`` (something under way now: a sync, a file going
     /// either way), ``arriving`` (joined here, and not all of it here yet:
     /// it cannot be opened, and the bar shows it coming), ``progress`` (how
@@ -305,13 +293,6 @@ public:
     /// library stays as a plain one, under a uid of its own; ``heard`` says
     /// whether another computer took the leave, or none is to hear of one.
     Q_INVOKABLE QString stopSyncing(const QString& id);
-    /// Take library ``id``, apart from the others, as they have it
-    /// (``link::SyncNode::refresh``), what they never had left behind; with
-    /// ``keepCopy``, a copy of it as it is here first, a library of its own
-    /// named for it and the day, listed once it is whole, and the library
-    /// taken only once it is. Ends with ``finished("refresh",
-    /// ...)``.
-    Q_INVOKABLE QString refreshLibrary(const QString& id, bool keepCopy);
     /// Sync every library now, and look for the computers not connected. Not
     /// syncing automatically, it goes on until everything has moved. While
     /// something is live it waits for that, when the operator wants it to.
@@ -453,10 +434,6 @@ private:
     std::map<std::string, std::unique_ptr<Held>> held_;
     /// By registry id.
     std::map<std::string, Unheld> unheld_;
-    /// Something was live at the last look: nothing opens by itself
-    /// (``askNow``), nor until ``ask_grace_`` runs out after.
-    bool live_now_ = false;
-    QTimer ask_grace_;
     QTimer state_soon_;
     /// The port it asked for at its start.
     quint16 port_at_start_ = 0;

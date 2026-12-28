@@ -1527,11 +1527,14 @@ TEST_CASE("Syncing waits a moment after the last live item closes", "[syncapp]")
 
     SECTION("not at once, and not if the next item comes first")
     {
+        const auto says = [&] { return laptop.state().value(QStringLiteral("text")).toString(); };
+        CHECK(says() == QStringLiteral("Syncing waits until nothing is live"));
         clear_live();
         run_events_for(200);
         CHECK(laptop.sync->paused_now());
-        CHECK(laptop.state().value(QStringLiteral("text")).toString() == QStringLiteral("Syncing goes on in a moment"));
+        CHECK(says() == QStringLiteral("Syncing goes on in a moment"));
         go_live();
+        CHECK(says() == QStringLiteral("Syncing waits until nothing is live"));
         run_events_for(800);  // past when the first would have ended
         CHECK(laptop.sync->paused_now());
         clear_live();
@@ -4682,15 +4685,11 @@ void heard(const std::filesystem::path& at, AppComputer& from, const std::string
 
 }  // namespace
 
-TEST_CASE("A computer apart from the others too long asks, once nothing is live, whether to keep a copy of the "
-          "library as it is here: it is kept, and the library goes on as the others have it",
-          "[syncapp]")
+TEST_CASE("A computer apart from the others too long says so, and keeps the library as it is here", "[syncapp]")
 {
     Joined pair;
     auto& [church, laptop] = pair;
     settle(church, laptop);
-    const auto id = laptop.facade.libraries()->activeLibraryId();
-    const auto name = laptop.facade.libraries()->activeLibraryName();
     const auto church_machine = q_machine(church).toStdString();
 
     // Apart for long, each changes the library; the church changes more.
@@ -4707,57 +4706,22 @@ TEST_CASE("A computer apart from the others too long asks, once nothing is live,
         to.write_snapshot(snapshot, from.read_snapshot(snapshot));
     }
     church.start();
-    // Live items a moment apart, as in a service.
-    laptop.live_grace_ms = 2000;
     laptop.start();
 
-    // Nothing syncs, and it asks; not by itself while something is live, nor
-    // between items of a service.
-    REQUIRE(wait_until([&] { return laptop.state().value(QStringLiteral("askNow")).toBool(); }));
-    CHECK(laptop.state().value(QStringLiteral("state")).toString() == QStringLiteral("apart"));
+    REQUIRE(wait_until([&] { return laptop.sync->open_sync() != nullptr && laptop.sync->open_sync()->report().apart; }));
+    REQUIRE(wait_until(
+        [&] { return laptop.state().value(QStringLiteral("state")).toString() == QStringLiteral("problem"); }));
     CHECK(laptop.state().value(QStringLiteral("trouble")).toBool());
+    CHECK_THAT(laptop.state().value(QStringLiteral("text")).toString().toStdString(),
+               ContainsSubstring("apart too long to combine their changes"));
     CHECK(laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == "1");
-    const auto song = std::stoll(laptop.text("SELECT id FROM songs WHERE title = 'Amazing Grace'"));
-    for (int item = 0; item < 2; ++item) {
-        REQUIRE(laptop.facade.library_show().live()->playSong(song));
-        REQUIRE(wait_until([&] { return !laptop.state().value(QStringLiteral("askNow")).toBool(); }));
-        CHECK(laptop.state().value(QStringLiteral("askApart")).toBool());
-        laptop.facade.library_show().stacks()->clearAllStacks();
-        REQUIRE(wait_until([&] { return !laptop.facade.anything_live(); }));
-        CHECK_FALSE(laptop.state().value(QStringLiteral("askNow")).toBool());
-    }
-    REQUIRE(wait_until([&] { return laptop.state().value(QStringLiteral("askNow")).toBool(); }));
+    CHECK(laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Church 1'") == "0");
     // The church carries on, having synced since it started.
     REQUIRE(wait_until([&] {
         const auto* synced = church.sync->open_sync();
         return synced != nullptr && synced->report().last_sync.isValid() && !synced->busy();
     }));
-    CHECK(church.state().value(QStringLiteral("state")).toString() != QStringLiteral("apart"));
-    CHECK_FALSE(church.state().value(QStringLiteral("askApart")).toBool());
-
-    REQUIRE(laptop.sync->refreshLibrary(id, true).isEmpty());
-    const auto done = laptop.await(QStringLiteral("refresh"));
-    INFO(done.value(QStringLiteral("error")).toString().toStdString());
-    REQUIRE(done.value(QStringLiteral("ok")).toBool());
-
-    // The library goes on as the church has it, read again in the window.
-    REQUIRE(wait_until([&] {
-        return laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Church 1'") == "1"
-               && laptop.state().value(QStringLiteral("state")).toString() != QStringLiteral("apart");
-    }));
-    CHECK(laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == "0");
-    CHECK(laptop.facade.libraries()->activeLibraryId() == id);
-    CHECK(std::to_string(laptop.facade.library()->songs()->rowCount()) == church.text("SELECT COUNT(*) FROM songs"));
-    // Beside it, a copy as it was here, a library of its own.
-    const auto* registry = laptop.facade.open_library().registry();
-    const auto copy = std::ranges::find_if(registry->entries(), [&](const auto& e) {
-        return QString::fromStdString(e.name).startsWith(name + QStringLiteral(" (copy, "));
-    });
-    REQUIRE(copy != registry->entries().end());
-    auto kept = seventhslide::db::Database::open_file(seventhslide::library::database_file(copy->root));
-    CHECK(kept.query_int64("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'", -1) == 1);
-    CHECK(seventhslide::db::library_uid(kept) != laptop.library_uid());
-    CHECK(laptop.state_of(QString::fromStdString(copy->id)).isEmpty());
+    CHECK(church.state().value(QStringLiteral("state")).toString() != QStringLiteral("problem"));
 }
 
 TEST_CASE("A computer that moved to a new machine id while an admin removed it shows it was removed", "[syncapp]")
@@ -4798,13 +4762,11 @@ TEST_CASE("A computer that moved to a new machine id while an admin removed it s
     CHECK(laptop.state().value(QStringLiteral("trouble")).toBool());
 }
 
-TEST_CASE("A computer apart from the others that an admin removed meanwhile is shown removed, and asks nothing",
-          "[syncapp]")
+TEST_CASE("A computer apart from the others that an admin removed meanwhile is shown removed", "[syncapp]")
 {
     Joined pair;
     auto& [church, laptop] = pair;
     settle(church, laptop);
-    const auto id = laptop.facade.libraries()->activeLibraryId();
     const auto removed = q_machine(laptop);
     const auto church_machine = q_machine(church).toStdString();
 
@@ -4836,9 +4798,6 @@ TEST_CASE("A computer apart from the others that an admin removed meanwhile is s
         return synced != nullptr && synced->report().last_sync.isValid() && !synced->busy();
     }));
     CHECK(laptop.state().value(QStringLiteral("state")).toString() == QStringLiteral("removed"));
-    CHECK_FALSE(laptop.state().value(QStringLiteral("askApart")).toBool());
-    CHECK_FALSE(laptop.state().value(QStringLiteral("askNow")).toBool());
-    CHECK_FALSE(laptop.sync->refreshLibrary(id, false).isEmpty());
 }
 
 TEST_CASE("A library whose list of computers cannot be read says so, decides nothing by it, and goes on once it can",
@@ -4870,8 +4829,7 @@ TEST_CASE("A library whose list of computers cannot be read says so, decides not
     REQUIRE(wait_until([&] { return church.sync->open_sync()->report().problem == text.toStdString(); }));
     CHECK(church.state_of(id) == QStringLiteral("problem"));
 
-    // Nothing that goes by the list: not taken afresh, not left.
-    CHECK(church.sync->refreshLibrary(id, false) == text);
+    // Nothing that goes by the list: it is not left.
     REQUIRE(church.sync->stopSyncing(id).isEmpty());
     const auto stopped = church.await(QStringLiteral("stopSyncing"));
     CHECK_FALSE(stopped.value(QStringLiteral("ok")).toBool());

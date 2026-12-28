@@ -149,8 +149,7 @@ public:
     [[nodiscard]] std::int64_t last_sent();
     void set_last_sent(std::int64_t sequence);
     /// The machine id this library here sends under, whose change files
-    /// ``last_sent`` counts; none before it first synced, joined, or took
-    /// the others' library afresh (``sync::SyncEngine::refresh``).
+    /// ``last_sent`` counts; none before it first synced or joined.
     [[nodiscard]] std::optional<std::string> sender();
     void set_sender(std::string_view machine);
     /// The last change file applied from each other computer, by machine id.
