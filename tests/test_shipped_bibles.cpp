@@ -10,6 +10,7 @@
 
 #include <seventhslide/db/schema.hpp>
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QString>
@@ -399,6 +400,24 @@ TEST_CASE("The app quitting while the shipped Bibles wait to go in lets the libr
     const auto held = held_in(file);
     CHECK(held.bibles.empty());
     CHECK_FALSE(held.taken);
+}
+
+TEST_CASE("Bibles that cannot be read again once a shipped one is in do not end the app", "[bible][app]")
+{
+    OpenWithShipped open;
+    auto& db = *open.facade.open_library().database();
+    auto& library = *open.facade.bibles();
+    // In the way of the library's own table, for this connection only.
+    db.exec("CREATE TEMP TABLE bibles (other)");
+    library.take_shipped_bibles();
+    REQUIRE(wait_until([&db] { return BibleRepository(db).bundled_taken(); }));
+    REQUIRE(wait_until([&library] { return !library.taking_bibles(); }));
+    QCoreApplication::processEvents();
+    CHECK(library.bibles().isEmpty());
+
+    db.exec("DROP TABLE temp.bibles");
+    library.refresh_bibles();
+    CHECK(library.bibles().size() == 2);
 }
 
 TEST_CASE("A library held only in memory takes none of the shipped Bibles", "[bible][app]")
