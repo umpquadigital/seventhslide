@@ -94,7 +94,11 @@ public:
     void start()
     {
         learn(vouches_.emplace(store_));
-        state.emplace(db, [this](const std::vector<sync::FileChanges>& sent) { return store(sent); }, file_bytes);
+        state.emplace(db,
+                      sync::SendWith{[](const std::string&) { return std::nullopt; },
+                                     [this](const sync::FileChanges& changes) { return write_file(changes); },
+                                     [this](const std::vector<sync::WrittenFile>& sent) { store(sent); }},
+                      file_bytes);
     }
 
     /// Puts the library online; the admin key.
@@ -204,6 +208,15 @@ public:
         ++owed_so_far[owed];
         if (owed == sync::Owed::Stop) {
             return Did::Stopped;
+        }
+        if (joined_ && held().empty()) {
+            // Before a move, which would leave behind what it wrote before.
+            auto first = found(held_together(joinable(now)), {}, now, false);
+            if (!first) {
+                return Did::Synced;
+            }
+            state->join_library(library_, std::move(first->arrived));
+            return sync();
         }
         if (edited_ && !edits(self->role)) {
             state->discard_unsent();
@@ -585,19 +598,21 @@ private:
         }
     }
 
-    sync::Stamp store(const std::vector<sync::FileChanges>& sent)
+    sync::WrittenFile write_file(const sync::FileChanges& changes)
     {
-        sync::Stamp last;
-        for (const auto& changes : sent) {
-            auto text = write_change_file({library_, me_.computer, "2026-12-25T10:00:00Z"}, changes, me_.key);
-            auto read = read_change_file(library_, changes.file, me_.key.public_key(), text);
-            last = read.stamp;
-            keep(std::make_shared<const SharedFile>(std::move(text), std::move(read)));
+        auto text = write_change_file({library_, me_.computer, "2026-12-25T10:00:00Z"}, changes, me_.key);
+        auto stamp = read_signed(sync::change_file_name(library_, changes.file), text).stamp;
+        return {changes.file, std::move(text), std::move(stamp)};
+    }
+    void store(const std::vector<sync::WrittenFile>& sent)
+    {
+        for (const auto& file : sent) {
+            auto read = read_change_file(library_, file.file, me_.key.public_key(), file.text);
+            keep(std::make_shared<const SharedFile>(file.text, std::move(read)));
         }
         if (std::exchange(stops_after_stored, false)) {
             throw AppStops();
         }
-        return last;
     }
 
     TempDir dir_;

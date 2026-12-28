@@ -11,13 +11,21 @@
 //   4. ``take`` for each batch of files and snapshots: the same, then the batch
 //      is folded in and the rows are written.
 //
-// A library that was joined is another's from the first that comes: what the app
-// put in it by itself is no one's work. Until something has come nothing is sent.
+// A library that was joined is empty until its first files come, and is made of
+// those (``join_library``); steps 2 to 4 are for the syncs after that.
 //
-// ``begin``, each ``take`` and ``start_from`` are one transaction each, and a
-// file is stored before the commit that folds it in. So a file is never lost:
-// either it is in the state, or the next ``begin`` finds it stored. One that was
-// not stored was not sent either, and its work is still in the rows.
+// ``begin``, each ``take``, ``join_library`` and ``start_from`` are one
+// transaction each, and a file is stored before the commit that folds it in. So
+// a file is never lost: either it is in the state, or the next ``begin`` finds it
+// stored. One that was not stored was not sent either, and its work is still in
+// the rows.
+//
+// The app's own writes wait while a transaction runs. So what its user did is
+// told from the rows, its media files read, and its files cut, written and
+// signed before one begins, and again each time the app wrote meanwhile. An app
+// that writes each time is kept waiting for that too, but never for a media file
+// to be read. The copies that a fold asks for, and the empty files that end what
+// was sent in one go, are always made while it waits.
 //
 // When one throws, that sync is over: ``take`` refuses until ``begin`` has
 // been called again, with the files stored since. A file written before those
@@ -27,6 +35,7 @@
 
 #include "seventhslide/crypto/signing.hpp"
 #include "seventhslide/db/database.hpp"
+#include "seventhslide/db/sync_bookkeeping.hpp"
 #include "seventhslide/sync/copies.hpp"
 #include "seventhslide/sync/file_changes.hpp"
 #include "seventhslide/sync/projection_writer.hpp"
@@ -45,16 +54,32 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 namespace seventhslide::sync {
 
-/// Stores files of this computer's, in their order, so that they are there
-/// after a crash; the last one's stamp. The library's write lock is held
-/// meanwhile: it may not write to the library, nor wait for a store that is
-/// slow.
-using StoreFiles = std::function<Stamp(const std::vector<FileChanges>&)>;
+/// A file of this computer's, as the others read it.
+struct WrittenFile {
+    FileId file;
+    std::string text;
+    Stamp stamp;
+};
+
+/// What the files a computer sends are made with. None of it may write to the
+/// library.
+struct SendWith {
+    /// The media file at ``path`` ("images/a.png") as it is on the disk; nullopt
+    /// when it is not there or cannot be read. Such a one is not declared, so the
+    /// others miss it, until another record comes to own it where it can be read.
+    std::function<std::optional<db::MediaDigest>(const std::string& path)> read_media;
+    /// Writes and signs a file.
+    std::function<WrittenFile(const FileChanges&)> write;
+    /// Stores files in their order, so that they are there after a crash. The
+    /// library is held meanwhile.
+    std::function<void(const std::vector<WrittenFile>&)> store;
+};
 
 /// This computer's own files, as its store has them when a sync begins.
 struct OwnFiles {
@@ -88,14 +113,19 @@ struct PutBack : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
+/// The library that was to become a joined one holds something already.
+struct NotEmpty : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
 /// The replicated state of a library, held between its syncs, and its rows.
 class LibraryState {
 public:
     /// A file holds about ``file_bytes`` at most.
-    LibraryState(db::Database& db, StoreFiles store_files, std::size_t file_bytes)
+    LibraryState(db::Database& db, SendWith send_with, std::size_t file_bytes)
         : db_(db)
         , storage_(db)
-        , store_files_(std::move(store_files))
+        , send_with_(std::move(send_with))
         , file_bytes_(file_bytes)
     {
     }
@@ -105,11 +135,22 @@ public:
     /// What it shows.
     [[nodiscard]] const StateView& view();
 
+    /// Makes a new, empty library the one called ``library``, holding what
+    /// ``arrived`` does: the first files and snapshots of a library this computer
+    /// joined. The records written. ``begin`` comes before the next ``take``.
+    /// Throws ``NotEmpty``. Whatever it throws, nothing is done.
+    ///
+    /// None of what comes may be sent under the machine id this computer has now:
+    /// an earlier copy of the library here had another, as each join is by an
+    /// invite of its own.
+    std::set<RecordId> join_library(std::string_view library, Arrived arrived);
+
     /// Begins a sync on ``computer``. What it sent in one go and did not store
     /// to the end is ended with empty files, so that each number means the same
     /// everywhere. Under an id this computer is about to leave for a new one
     /// it sends no more, and does not edit. The records written. Throws
-    /// ``PutBack``, with nothing done.
+    /// ``PutBack``, with nothing done, and ``std::logic_error`` for a library that
+    /// was joined and holds nothing yet.
     std::set<RecordId> begin(ThisComputer computer, OwnFiles own);
 
     /// Puts what the user did in files of its own, then folds ``arrived`` in, with
@@ -117,7 +158,7 @@ public:
     /// file or snapshot read for this sync but those that wait for their
     /// counter: what is sent counts past it, but no further than others take it
     /// (``most_counter``). The records written. Throws ``PutBack``, with nothing
-    /// done. To a library that was joined and holds nothing it is ``start_from``.
+    /// done.
     ///
     /// An editor that ``vouches`` sends a file though its user did nothing: made
     /// with all the library holds, it makes that count (``Owed::Vouch``).
@@ -145,14 +186,21 @@ private:
     void check_begun() const;
     void check_not_put_back(std::int64_t held, std::int64_t sent) const;
     void check_stamps();
-    [[nodiscard]] std::unique_ptr<db::Transaction> read_then_lock(const std::function<void()>& read);
+    /// Files of this computer's, and what they say.
+    struct Outgoing {
+        std::vector<WrittenFile> files;
+        ReplicatedState changes;
+    };
+    [[nodiscard]] std::unique_ptr<db::Transaction> read_then_lock(const std::function<bool()>& read,
+                                                                  const std::function<void()>& make);
     [[nodiscard]] std::set<RecordId> to_compare();
     [[nodiscard]] std::int64_t next_counter(std::int64_t counter_read) const;
     [[nodiscard]] FileChanges next_file(std::int64_t counter_read) const;
     [[nodiscard]] std::optional<FileChanges> done_here(std::int64_t counter);
     [[nodiscard]] LeftRecords left_since(const std::vector<FileChanges>& own);
-    void store(const std::vector<FileChanges>& files);
-    void end_last(std::vector<FileChanges>& own);
+    [[nodiscard]] Outgoing outgoing(std::vector<FileChanges> files) const;
+    /// Stores ``sent``, and folds it in.
+    void send(Outgoing sent, ReplicatedState& folded);
     /// Folds ``changes`` into the state, and into ``folded``.
     void fold(const ReplicatedState& changes, ReplicatedState& folded);
     void fold_with_copies(const ReplicatedState& changes, std::int64_t counter_read, ReplicatedState& folded);
@@ -160,7 +208,7 @@ private:
 
     db::Database& db_;
     StateStorage storage_;
-    StoreFiles store_files_;
+    SendWith send_with_;
     std::size_t file_bytes_;
     ReplicatedState state_;
     StateView view_;

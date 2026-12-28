@@ -24,8 +24,10 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <functional>
 #include <initializer_list>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -97,7 +99,11 @@ public:
     /// The app starts, or starts again.
     void start()
     {
-        state.emplace(db, [this](const std::vector<sync::FileChanges>& files) { return store(files); }, file_bytes_);
+        state.emplace(db,
+                      sync::SendWith{[this](const std::string& path) { return read_media(path); },
+                                     [this](const sync::FileChanges& file) { return write_file(file); },
+                                     [this](const std::vector<sync::WrittenFile>& files) { store(files); }},
+                      file_bytes_);
     }
 
     /// Her files that are stored and not in the state.
@@ -119,6 +125,12 @@ public:
     /// A sync that folds in ``snapshots``, and those of ``files`` it has not.
     void sync(std::vector<sync::FileChanges> files = {}, const std::vector<StateSnapshot>& snapshots = {})
     {
+        if (who.joined && state->state().absorbed.empty()) {
+            if (!files.empty() || !snapshots.empty()) {
+                state->join_library(library_uid, arrived(std::move(files), snapshots));
+            }
+            return;
+        }
         state->begin(who, own());
         state->take({}, 0);
         std::erase_if(files, [this](const sync::FileChanges& file) { return saw(state->state().absorbed, file.file); });
@@ -233,19 +245,37 @@ public:
     std::optional<Stop> stop;
     /// Files stored before a stop, when that is not all of them.
     std::optional<std::size_t> stored_first;
+    /// The media files on her disk, and those read of them.
+    std::map<std::string, db::MediaDigest> disk;
+    std::vector<std::string> media_read;
+    /// Called as a file is written, and as a media file is read.
+    std::function<void()> when_a_file_is_written = [] {};
+    std::function<void()> when_media_is_read = [] {};
     sync::ThisComputer who{.machines = {"zoe"}, .name = "Zoe's laptop"};
     std::optional<sync::LibraryState> state;
 
 private:
-    sync::Stamp store(const std::vector<sync::FileChanges>& files)
+    std::optional<db::MediaDigest> read_media(const std::string& path)
+    {
+        when_media_is_read();
+        media_read.push_back(path);
+        const auto file = disk.find(path);
+        return file != disk.end() ? std::optional(file->second) : std::nullopt;
+    }
+    sync::WrittenFile write_file(const sync::FileChanges& file)
+    {
+        when_a_file_is_written();
+        return as_written(file, library_uid);
+    }
+    void store(const std::vector<sync::WrittenFile>& files)
     {
         if (stop == Stop::BeforeStored) {
             throw std::runtime_error("The folder is gone");
         }
         const auto count = stop && stored_first ? *stored_first : files.size();
-        auto sent = as_read(files, library_uid);
-        sent.resize(count);
-        std::ranges::move(sent, std::back_inserter(stored));
+        for (std::size_t i = 0; i < count; ++i) {
+            stored.push_back(read_back(files[i], library_uid));
+        }
         if (stop == Stop::AfterStored) {
             throw std::runtime_error("The app stops");
         }
@@ -254,7 +284,6 @@ private:
             db.exec("PRAGMA defer_foreign_keys = ON");
             db.exec("INSERT INTO service_items (service_id, order_num) VALUES (4711, 1)");
         }
-        return stamp_of(files.back().file);
     }
 
     std::size_t file_bytes_;

@@ -52,6 +52,9 @@ public:
         touch_owners_of_deleted();
         write_cuts();
         forget_touches_said();
+        for (const auto& path : new_files_) {
+            changes_.media.push_back({path, 0, {}, std::nullopt});
+        }
         if (changes_.records.empty() && !changes_.deleted) {
             return std::nullopt;
         }
@@ -99,6 +102,8 @@ private:
     std::set<RecordId> deleted_;
     /// Records whose owners, up to the top, are touched.
     std::set<RecordId> touched_above_;
+    /// The media files that records own and did not.
+    std::set<std::string> new_files_;
     FileChanges changes_;
 };
 
@@ -232,13 +237,20 @@ void Capture::compare(const RecordId& id, const json& row)
         return;
     }
     const auto written = written_as(state_, view_, rows_.placed, id, rows_.defaults.at(id.table));
+    bool changed = false;
     for (const auto& [field, was] : written.items()) {
         const auto& now = row.at(field);
         if (same_value(id, field, now, was)) {
             continue;
         }
         write(id, field, now, was);
+        changed = true;
+    }
+    if (changed) {
         touch_above(id);
+        const auto files = db::files_owned(id.table, id.key, row);
+        const auto before = db::files_owned(id.table, id.key, written);
+        std::ranges::set_difference(files, before, std::inserter(new_files_, new_files_.end()));
     }
 }
 
@@ -258,6 +270,8 @@ void Capture::create(const RecordId& id, const json& row)
         }
     }
     touch_above(id);
+    const auto files = db::files_owned(id.table, id.key, row);
+    new_files_.insert(files.begin(), files.end());
 }
 
 /// ``id``'s ``field`` now holds ``now``, and is shown as ``was``.

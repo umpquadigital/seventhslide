@@ -258,35 +258,49 @@ TEST_CASE("A computer that comes back to a snapshot is as one that comes back to
     by_snapshot.check({&ada});
 }
 
-TEST_CASE("What the app put in a library goes as it joins another's, and is not sent", "[db][sync][joining]")
+TEST_CASE("A library that holds anything is not made another's", "[db][sync][joining]")
 {
-    const bool by_snapshot = GENERATE(false, true);
     Computer ada("ada");
     fill(ada);
     Library zoe;
     zoe.who.joined = true;
-    zoe.write({"style_profiles", uid('9')}, {{"name", "Default"}});
+    test::set_library_uid(zoe.db, uid('9'));
     zoe.write(k_hope, {{"title", "Made here"}, {"lyrics", ""}});
-    // Nothing has come yet.
-    zoe.sync();
+    // No sync of its own before it holds what it joined.
+    CHECK_THROWS_AS(zoe.state->begin(zoe.who, {}), std::logic_error);
+    CHECK_THROWS_AS(zoe.sync(files_of(ada)), sync::NotEmpty);
+    CHECK_THROWS_AS(zoe.sync({}, {snapshot_of(ada.state())}), sync::NotEmpty);
     CHECK(zoe.stored.empty());
+    CHECK(zoe.state->state().absorbed.empty());
     CHECK(zoe.row(k_hope)->at("title") == "Made here");
+    CHECK_FALSE(zoe.row(k_joy));
+    CHECK(db::library_uid(zoe.db) == uid('9'));
 
-    if (by_snapshot) {
-        zoe.sync({}, {snapshot_of(ada.state())});
-    } else {
-        zoe.sync(files_of(ada));
-    }
-    CHECK(zoe.stored.empty());
-    CHECK_FALSE(zoe.row({"style_profiles", uid('9')}));
+    zoe.remove(k_hope);
+    zoe.sync(files_of(ada));
+    CHECK(db::library_uid(zoe.db) == zoe.library_uid);
     CHECK(zoe.row(k_hope)->at("title") == "Hope");
-    zoe.check({&ada});
-
     zoe.write(k_hope, {{"title", "Zoe's"}});
     zoe.sync();
     REQUIRE(zoe.stored.size() == 1);
     CHECK(zoe.stored.front().records.size() == 1);
     CHECK(zoe.stored.front().seen == ada.state().absorbed);
+    zoe.check({&ada});
+}
+
+TEST_CASE("A library whose records were all deleted is not made another's", "[db][sync][joining]")
+{
+    Computer ada("ada");
+    ada.create(k_hope, {{"title", "Hope"}, {"lyrics", ""}});
+    ada.send();
+    Library zoe;
+    zoe.sync(files_of(ada));
+    zoe.remove(k_hope);
+    REQUIRE_FALSE(db::has_records(zoe.db));
+    CHECK_THROWS_AS(zoe.state->join_library(uid('9'), arrived(files_of(ada))), sync::NotEmpty);
+    zoe.sync();
+    REQUIRE(zoe.stored.size() == 1);
+    CHECK(zoe.stored.front().deleted);
     zoe.check({&ada});
 }
 
@@ -406,6 +420,17 @@ TEST_CASE("Nothing is folded in without the stamp of each computer's last file",
     CHECK(zoe.state->state().absorbed.empty());
     zoe.sync(files);
     zoe.check({&ada});
+
+    // One that was to join stays the new, empty library it was.
+    Library ben;
+    ben.who.joined = true;
+    test::set_library_uid(ben.db, uid('9'));
+    CHECK_THROWS_AS(ben.state->join_library(ben.library_uid, one), std::logic_error);
+    CHECK(db::library_uid(ben.db) == uid('9'));
+    CHECK(ben.state->state().absorbed.empty());
+    CHECK_FALSE(db::has_records(ben.db));
+    ben.sync(files);
+    ben.check({&ada});
 }
 
 TEST_CASE("No library starts from nothing", "[db][sync][joining]")
@@ -511,14 +536,6 @@ TEST_CASE("A library put back from an older copy sends nothing until it holds al
                         std::logic_error);
         CHECK(put_back.state->state().absorbed.at("zoe") == 1);
         CHECK(put_back.row(k_joy)->at("title") == "Not sent");
-    }
-    SECTION("nor is it sent from when it held nothing of what it joined")
-    {
-        Library empty;
-        empty.who.joined = true;
-        empty.stored = zoe.stored;
-        CHECK_THROWS_AS(empty.state->begin(empty.who, empty.own()), sync::PutBack);
-        CHECK(empty.state->state().absorbed.empty());
     }
     SECTION("but one built anew from the others does not wait for them")
     {

@@ -551,6 +551,61 @@ TEST_CASE("The media files a record newly names are used, and those of one delet
     CHECK(deleted->deleted->records.at(row).names == std::set{RecordId{"image_files", "one.png"}});
 }
 
+TEST_CASE("The media files a record owns are said when it did not own them", "[db][sync][capture]")
+{
+    const RecordId picture{"image_files", "one.png"};
+    const auto files_in = [](const FileChanges& changes) {
+        std::set<std::string> out;
+        for (const auto& file : changes.media) {
+            out.insert(file.path);
+        }
+        CHECK(out.size() == changes.media.size());
+        return out;
+    };
+    // A document shows its own pictures by where they are kept.
+    const auto shows = [](const std::vector<std::string>& pictures) {
+        json urls = json::array();
+        for (const auto& name : pictures) {
+            urls.push_back("/static/freeform_media/" + document('1').key + "/" + name);
+        }
+        return json{{"background", urls}}.dump();
+    };
+    const auto own = [](const std::string& name) { return "freeform_media/" + document('1').key + "/" + name; };
+    Computer ada("ada");
+    ada.create(document('1'), {{"name", "Notes"}, {"document", shows({"a.png"})}});
+    ada.send();
+    Library library(ada);
+    SECTION("made")
+    {
+        library.write(picture, {{"display_name", "One"}});
+        library.write(document('2'), {{"name", "Copy"}, {"document", shows({"a.png", "b.png"})}});
+        const auto changes = library.work();
+        REQUIRE(changes);
+        CHECK(files_in(*changes) == std::set<std::string>{"images/one.png", own("a.png"), own("b.png")});
+    }
+    SECTION("changed")
+    {
+        library.write(document('1'), {{"document", shows({"a.png", "b.png"})}});
+        const auto changes = library.work();
+        REQUIRE(changes);
+        CHECK(files_in(*changes) == std::set{own("b.png")});
+    }
+    SECTION("changed in what names none, or less")
+    {
+        library.write(document('1'), {{"name", "Other"}, {"document", shows({})}});
+        const auto changes = library.work();
+        REQUIRE(changes);
+        CHECK(changes->media.empty());
+    }
+    SECTION("deleted")
+    {
+        library.remove(document('1'));
+        const auto changes = library.work();
+        REQUIRE(changes);
+        CHECK(changes->media.empty());
+    }
+}
+
 TEST_CASE("A folder shown at the top of a circle stays there when its user opens it", "[db][sync][capture]")
 {
     Computer ada("ada");
