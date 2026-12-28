@@ -923,6 +923,7 @@ void SessionFacade::close_library()
     // exports read its pictures and media files.
     tools_->jobs().cancel_all();
     exporter_->cancel_exports();
+    download_->library_closing();
     freeform_import_->library_closing();
     programs_->library_closing();
 
