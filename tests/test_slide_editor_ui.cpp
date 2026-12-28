@@ -468,7 +468,13 @@ TEST_CASE("The sidebar gives a text box a fill and a line", "[ui][slide-editor][
     CHECK(w.shown("sideFillKind").toString() == QStringLiteral("none"));
     CHECK(w.shown("sideLineDash").toString() == QStringLiteral("solid"));
 
+    CHECK(need_qml_object(w.control("sideFillKind"), "SegmentedControl")->property("accessibleName").toString()
+          == QStringLiteral("Fill"));
+
     w.pick("sideFillKind", QStringLiteral("solid"));
+    CHECK(need(QAccessible::queryAccessibleInterface(need_qml_object(w.control("sideFill"), "AppButton")))
+              ->text(QAccessible::Name)
+          == QStringLiteral("Fill color"));
     w.swatch("sideFill", "#1a2b3c");
     w.swatch("sideStroke", "#ffffff");
     w.commit("sideStrokeWidth", 3);

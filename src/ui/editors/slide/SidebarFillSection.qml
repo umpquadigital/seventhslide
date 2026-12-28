@@ -25,6 +25,7 @@ SidebarSection {
             height: fillKindStrip.implicitHeight
             SegmentedControl {
                 id: fillKindStrip
+                accessibleName: sec.title
                 width: parent.width
                 stretch: true
                 options: [qsTr("None"), qsTr("Solid"), qsTr("Gradient"), qsTr("Picture")]

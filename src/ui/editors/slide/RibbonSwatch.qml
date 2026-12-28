@@ -30,6 +30,7 @@ Row {
         size: swatch.compact ? "compact" : "ribbon"
         splitMenu: true
         implicitWidth: swatch.face + button._splitW
+        Accessible.name: picker.dialogTitle
         onClicked: picker.openDialog()
         onMenuClicked: picker.openDialog()
 
