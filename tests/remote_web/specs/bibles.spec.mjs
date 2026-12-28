@@ -261,6 +261,16 @@ test('the Bible menu lists more Bibles than 50, and with none on the tab says so
   await expect(remote.bibleSelect).toHaveText('Select bible…');
 });
 
+test('a Bible renamed in the app has its new name on the button', async ({ remote }) => {
+  const renamed = { type: 'item', id: remote.app.fixture.bibleId, name: 'Renamed Bible' };
+  await remote.page.route(/\/api\/v1\/library\/bibles\?/, (route) => (
+    route.fulfill({ json: { rows: [renamed], total: 1, offset: 0 } })
+  ));
+  await remote.showLibrary('Songs');
+  await remote.showLibrary('Bibles');
+  await expect(remote.bibleSelect).toHaveText('Renamed Bible');
+});
+
 test('an older list of Bibles does not replace a newer one', async ({ remote }) => {
   const url = /\/api\/v1\/library\/bibles\?/;
   const asked = [];
