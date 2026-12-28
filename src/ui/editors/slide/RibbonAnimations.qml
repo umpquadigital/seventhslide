@@ -1,10 +1,8 @@
 import QtQuick
 import SeventhSlide
 
-// The Animations tab: an effect for the selected object - a new
-// one, or the one picked in the Build pane - and when and how long it plays.
-// The slide's animations are listed, ordered, removed and played in the
-// sidebar's Build tab.
+// The Animations tab: an effect for the selected object - a new one, or the one
+// picked in the Build pane - and when and how long it plays.
 Row {
     id: tab
     required property SlideEditState dialog

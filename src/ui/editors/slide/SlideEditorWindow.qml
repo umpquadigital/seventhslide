@@ -12,7 +12,6 @@ import SeventhSlide
 Item {
     id: root
     required property SessionFacade session
-    /// The show whose outputs and themes the editor designs for.
     required property ShowConsole show
     readonly property SlideEditSession edit: root.session.slideEdit
 

@@ -4,11 +4,10 @@ import QtQuick
 import SeventhSlide
 
 // Comments page of the song editor (library songs only): the operator's notes
-// on the song. The song is SongEditState (`dialog`).
+// on the song.
 ScrollPage {
     id: panel
 
-    /// The song editor's state.
     required property SongEditState dialog
 
     PageHeader {

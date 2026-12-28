@@ -117,8 +117,6 @@ QtObject {
     /// News that is no error (what Copy put on the clipboard), shown in the
     /// footer for a moment while there is no error.
     property string statusMessage: ""
-    /// Why the last edit was refused; shown in the footer until an edit goes
-    /// through.
     readonly property EditorError error: EditorError {
         id: editorError
     }
@@ -169,7 +167,6 @@ QtObject {
     /// ``sel``: {min, max}, as C++ clamps it.
     readonly property var selRanges: state.edit.objects.ranges
 
-    /// An edit's answer: "" clears the footer's error, else it shows there.
     function report(err) {
         return state.error.report(err)
     }
@@ -177,7 +174,6 @@ QtObject {
         state.statusMessage = String(msg || "")
         state.statusTimer.restart()
     }
-    /// One property of the selection, by the table's name.
     function setProp(name, value) {
         return state.report(state.edit.objects.setSelectedProperty(name, value))
     }

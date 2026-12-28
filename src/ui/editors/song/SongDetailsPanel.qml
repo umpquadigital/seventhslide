@@ -7,11 +7,10 @@ import "../../js/Reorder.js" as Reorder
 
 // Details page of the song editor (library songs only): the song's authors and
 // songbooks, its music and copyright, and its topics. Authors read in the order
-// the operator gives them. The song is SongEditState (`dialog`).
+// the operator gives them.
 ScrollPage {
     id: panel
 
-    /// The song editor's state.
     required property SongEditState dialog
     // Its columns are as wide with a scrollbar as without.
     stickyGutter: false
@@ -76,7 +75,6 @@ ScrollPage {
         panel.dialog.finishAuthorName(index, text)
     }
 
-    /// Open songbook ``index``'s ``field``.
     function beginSongbookEdit(index, field) {
         panel.dialog.songbookModel.pick(index)
         panel.editingSongbook = panel.dialog.selectedSongbookIndex

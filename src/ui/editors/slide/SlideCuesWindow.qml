@@ -5,15 +5,12 @@ import QtQuick.Layouts
 import SeventhSlide
 import "../../js/InSight.js" as InSight
 
-// The Edit cues window: a Freeform's cues in a list, and the one picked beside
-// it as the song editor has a verse, its words and its chords over them. Each
-// change goes to the document as it is made, all of them one step to undo once
-// Done keeps them; Cancel takes them back.
-// A cue is one line: Enter splits it in two, and lines pasted are a cue each.
-// A cue that already runs over several lines keeps them.
+// The Edit cues window. Each change goes to the document as it is made, all of
+// them one step to undo once Done keeps them; Cancel takes them back. A cue is
+// one line: Enter splits it in two, and lines pasted are a cue each. A cue that
+// already runs over several lines keeps them.
 ModalWindow {
     id: root
-    // Over the slide editor.
     z: Style.editorZ + 1
     discardName: "cuesDiscardConfirm"
 
@@ -60,7 +57,6 @@ ModalWindow {
         words.forceActiveFocus()
         return false
     }
-    /// Cancel: every change since it opened is taken back.
     function close() {
         const edit = root.dialog.edit
         root.open = false

@@ -4,8 +4,7 @@ import "../../js/Fades.js" as Fades
 
 // The Output editor's view-model: the output's settings and destinations and
 // its theme gallery. A theme is designed in the slide editor
-// (session.slideEdit); the gallery reloads when that closes. OutputEditDialog
-// is the sheet around it and its panels show it.
+// (session.slideEdit); the gallery reloads when that closes.
 //
 // What only the view can do is asked for, through ``confirmWanted`` and the
 // ``...Requested`` signals (the gallery's own paging and menus).
@@ -17,9 +16,7 @@ QtObject {
     property ShowConsole show: null
 
     signal confirmWanted(string title, string acceptLabel, bool danger, string question, var act)
-    /// The gallery goes back to the top, unfiltered.
     signal galleryResetRequested()
-    /// The gallery closes its menus.
     signal galleryMenusCloseRequested()
 
     property bool open: false
@@ -166,7 +163,6 @@ QtObject {
         state.enabledStackIds = now.length === ids.length ? [] : now
     }
 
-    /// One of the audio fades, as typed.
     function setAudioFade(key, text) {
         state.audioFades = Fades.withField(state.audioFades, key, text)
     }

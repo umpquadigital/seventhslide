@@ -2,12 +2,9 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Output editor: its pages in a WindowShell. A theme opened from its gallery
-// is edited in the slide editor (SlideEditorWindow), which draws over this.
-// OutputEditState is its view-model; this is the sheet around its panels,
-// plus what only a view has: the confirm the state asks for, focus and keys.
-// Closing with a change to General unsaved asks first; the other pages keep
-// each change as it is made.
+// Output editor: its pages in a WindowShell, over OutputEditState. Closing with
+// a change to General unsaved asks first; the other pages keep each change as
+// it is made.
 ModalWindow {
     id: root
 
@@ -27,7 +24,6 @@ ModalWindow {
         }
     }
 
-    /// Close at once, unsaved.
     function close() {
         outputEditState.close()
     }
@@ -106,13 +102,11 @@ ModalWindow {
             focus: true
             onClicked: root.clearFieldFocus()
 
-            // ========== BROWSE: General ==========
             OutputGeneralPanel {
                 visible: outputEditState.tab === "general"
                 dialog: outputEditState
             }
 
-            // ========== BROWSE: Destinations ==========
             ColumnLayout {
                 anchors.fill: parent
                 visible: outputEditState.tab === "destinations"
@@ -133,7 +127,6 @@ ModalWindow {
                 }
             }
 
-            // ========== BROWSE: Theme gallery (each theme library) ==========
             OutputThemeGallery {
                 id: themeGallery
                 anchors.fill: parent

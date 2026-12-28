@@ -1,7 +1,6 @@
 import QtQuick
 import SeventhSlide
 
-// Text options
 SidebarSection {
     id: sec
     /// An indicator that names verses, not only the slide's number.

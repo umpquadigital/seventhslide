@@ -1,22 +1,14 @@
 import QtQuick
 import SeventhSlide
 
-// Song editor, in a WindowShell: Lyrics (title, order, verses), then for a
-// library song Details (authors, music, copyright and topics) and Comments,
-// and for a service item Key & Capo (how that service plays it). A theme
-// change in the order is set on the Lyrics page, whose well shows the theme
-// changes while one is picked.
-// SongEditState holds the song and every edit to it; this is the sheet
-// around its panels, plus the pieces only a view has: the drag ghost, the
-// theme picker and map editor, the arrangement name prompt, focus.
+// Song editor, in a WindowShell, over SongEditState: Lyrics, then for a library
+// song Details and Comments, and for a service item Key & Capo (how that
+// service plays it).
 ModalWindow {
     id: root
 
     required property SessionFacade session
-    /// The show whose outputs the song's themes are picked for, and whose
-    /// rundown holds a service item's copy.
     required property ShowConsole show
-    /// The tab showing: "lyrics", "authors", "comments", "play".
     property alias tab: songEditState.tab
 
     open: songEditState.open
@@ -35,17 +27,14 @@ ModalWindow {
         onChordRewriteAsked: chordRewriteConfirm.open = true
     }
 
-    /// Edit the song of rundown item ``id``; changes stay in that service.
     function openItem(id) {
         songEditState.openItem(id)
     }
 
-    /// Edit library song ``id``.
     function openLibrary(id) {
         songEditState.openLibrary(id)
     }
 
-    /// Start a new library song.
     function openNewLibrary() {
         songEditState.openNewLibrary()
     }

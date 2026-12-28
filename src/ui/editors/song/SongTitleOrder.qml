@@ -10,7 +10,6 @@ import SeventhSlide
 // view) and + for a title or theme change.
 GroupList {
     id: group
-    /// The song being edited.
     required property SongEditState dialog
     /// The lyrics panel, for the verse editor's and the drags' helpers.
     /// Untyped, since SongLyricsPanel makes this type and Qt refuses the

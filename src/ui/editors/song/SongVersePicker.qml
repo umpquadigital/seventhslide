@@ -8,7 +8,6 @@ import SeventhSlide
 // its number among that type's, in one menu.
 DropdownField {
     id: versePicker
-    /// The song being edited.
     required property SongEditState dialog
 
     accessibleName: qsTr("Verse")

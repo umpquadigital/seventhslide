@@ -2,10 +2,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// An icon on the ribbon with a split caret whose menu picks one of
-// ``options``, [{value, label}], the current ``value`` checked: bullets,
-// line spacing, columns. The icon's press is ``picked(defaultValue)`` when
-// there is a ``defaultValue``, or opens the menu.
+// An icon on the ribbon with a split caret whose menu picks one of ``options``,
+// [{value, label}]: bullets, line spacing, columns.
 RibbonButton {
     id: choice
     property var options: []

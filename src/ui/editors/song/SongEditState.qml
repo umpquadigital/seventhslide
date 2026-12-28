@@ -2,15 +2,8 @@ import QtQuick
 import SeventhSlide
 import "../../js/Reorder.js" as Reorder
 
-// The song editor's view-model: the song being edited (title, lyrics in
-// the guided and raw views, play order and arrangements, authors, the
-// per-chip theme maps) and every edit to it. SongEditDialog is the sheet
-// around it and its panels show it.
-//
-// What only the view can do is asked for: the verse editor reloads on
-// ``verseEditorReloadRequested`` and scrolls on ``verseShown``, and the
-// Details page puts the cursor in a new author's name on ``authorAdded`` and
-// a new songbook's on ``songbookAdded``.
+// The song editor's view-model: the song being edited and every edit to it.
+// What only the view can do is asked for by signals.
 QtObject {
     id: state
 
@@ -81,14 +74,11 @@ QtObject {
     /// opened: the save goes back there whatever is shown since. Null once
     /// that show closes.
     property ShowConsole itemShow: null
-    /// Why the last edit or Save was refused, shown in the footer until an
-    /// edit changes what Save would write.
     readonly property EditorError error: EditorError {
         id: editorError
         form: state.form
     }
     readonly property alias errorText: editorError.text
-    /// What Save would write while the editor is open (``savedForm``).
     readonly property string form: state.open ? state.savedForm() : ""
     /// What Save would have written when the song was opened (``savedForm``).
     property string loadedForm: ""
@@ -112,12 +102,10 @@ QtObject {
         ? SongText.verseTypeIndex(state.verses[state.selectedVerse].label) : 0
     readonly property int selectedVerseNumber: state.hasVerseSelection
         ? SongText.verseNumber(state.verses[state.selectedVerse].label) : 1
-    // Drag verse -> reorder list, or drop on the play-order strip
     property int verseDragFrom: -1
     readonly property bool verseDragActive: state.verseDragFrom >= 0
     property bool orderDropHover: false
     property int verseDropInsert: -1
-    // Drag chips within the play-order strip to reorder
     property int chipDragFrom: -1
     readonly property bool chipDragActive: state.chipDragFrom >= 0
     readonly property string chipDragCode: state.orderChips[state.chipDragFrom] || ""
@@ -134,8 +122,6 @@ QtObject {
     property var arrangements: []        // [{id, name, order, chips}]
     property string activeArrangementId: ""
     readonly property alias selectedThemeCode: playOrder.themeCode
-    /// The Lyrics page's well shows the theme changes and their themes in
-    /// place of the verses and their words (SongPlayOrder.showingThemes).
     readonly property alias showingThemes: playOrder.showingThemes
     /// Where in the play order the selected theme change was picked
     /// (SongPlayOrder.themePlace): what its Previous takes depends on where.
@@ -178,14 +164,12 @@ QtObject {
             state.openSong(data, false)
     }
 
-    /// Open on library song ``id``.
     function openLibrary(id) {
         const data = state.session.library.getSong(id)
         if (data.songId !== undefined)
             state.openSong(data, true)
     }
 
-    /// Open on a new, empty library song.
     function openNewLibrary() {
         state.openSong({}, true)
     }
@@ -352,7 +336,6 @@ QtObject {
         state.playSpelling = spelling
     }
 
-    /// Ask to write the chords out as they are played (chordRewriteAsked).
     function askChordRewrite() {
         state.chordRewriteAsked()
     }
@@ -384,7 +367,6 @@ QtObject {
                                              : state.rawLyrics
     }
 
-    /// A new, unnamed author, open for its name.
     function addAuthor() {
         state.authorModel.letGo()
         state.authorModel.append("")
@@ -398,7 +380,6 @@ QtObject {
         state.authorModel.move(state.selectedAuthorIndex, state.selectedAuthorIndex + delta)
     }
 
-    /// A new, empty songbook, open for its name.
     function addSongbook() {
         state.songbookModel.letGo()
         state.songbookModel.append()

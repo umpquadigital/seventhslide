@@ -4,10 +4,8 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import SeventhSlide
 
-// The sidebar: Properties (the selection's, each part a section that folds;
-// which sections show is what the selection is) and, for a Freeform item,
-// Build (the slide's animations) and Notes (its speaker notes). A theme has
-// no tabs, having neither.
+// The sidebar: Properties (its sections follow what is selected) and, for a
+// Freeform item, Build and Notes.
 Item {
     id: side
     required property SlideEditState dialog
@@ -62,7 +60,6 @@ Item {
         onChosen: function (index) { side.dialog.sidebarTab = side.tabIds[index] }
     }
 
-    // Build and Notes are made the first time they show, then kept.
     Item {
         id: pages
         anchors.left: parent.left
@@ -71,12 +68,10 @@ Item {
         anchors.bottom: parent.bottom
         anchors.topMargin: side.tabbed ? 8 : 0
 
-        // ---- Build: the slide's animations in order
         LazyPage {
             shown: side.tab === "build"
             sourceComponent: SidebarBuildPane { dialog: side.dialog }
         }
-        // ---- Notes: the slide's speaker notes, saved with the slide
         LazyPage {
             shown: side.tab === "notes"
             sourceComponent: SidebarNotesPane { dialog: side.dialog }

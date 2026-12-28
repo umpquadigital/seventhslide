@@ -2,15 +2,9 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// The selected verse's tools for its words, over the lyrics well's editor
-// side, at its right, 6 apart: B / I / U as one strip (the slide editor's),
-// the chord of the word the cursor is in, then a slide break. Before them,
-// a word when the chord field holds what is no chord name.
-// Its picker, adding, duplicating and deleting it are over the verses
-// (SongVersePicker and SongLyricsPanel).
+// The selected verse's tools for its words, over the lyrics well's editor side.
 RowLayout {
     id: verseTools
-    /// The song being edited.
     required property SongEditState dialog
     /// The lyrics panel, untyped: see tools/panel_refs.py.
     required property var panel // SongLyricsPanel

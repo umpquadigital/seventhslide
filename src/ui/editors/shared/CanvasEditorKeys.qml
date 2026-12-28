@@ -1,15 +1,9 @@
 import QtQuick
 import SeventhSlide
 
-// The slide editor's canvas keyboard shortcuts, applied to the canvas
-// session ``editor`` (session.slideEdit.objects). The window keeps its own
-// keys (Escape, its browsers) and forwards the rest here:
-//
-//     Keys.onPressed: function (event) { if (canvasKeys.handle(event)) event.accepted = true }
-//
-// Delete / Backspace, Undo, Redo, Copy, Cut, Paste, Select All, the arrows
-// (Shift: ten pixels), Ctrl+G / Ctrl+Shift+G, Ctrl+L, and Ctrl+] / Ctrl+[
-// (Shift: all the way), as in PowerPoint.
+// The slide editor's canvas keyboard shortcuts, applied to the canvas session
+// ``editor`` (session.slideEdit.objects). The window keeps its own keys and
+// hands the rest to ``handle``.
 QtObject {
     id: keys
 

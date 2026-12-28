@@ -1,10 +1,8 @@
 import QtQuick
 import SeventhSlide
 
-// The slide editor's files being brought in: what each import under way is
-// for, and the files that have come while typing or a drag on the stage is
-// under way, which wait for it to end. SlideEditState starts an import and
-// uses the file; this keeps track of it in between.
+// The slide editor's files being brought in, from when SlideEditState starts an
+// import until it uses the file.
 //
 // A file is used (``arrived``) only while the editor is still on the slide it
 // was chosen for. A file for a use that changes the selection waits while
@@ -20,8 +18,6 @@ QtObject {
     /// selection waits for it to end.
     property bool held: false
 
-    /// The file ``filename`` that ``entry`` (as ``start`` kept it) was for
-    /// is in, and may be used now.
     signal arrived(var entry, string filename)
     /// An import failed; ``message`` says why.
     signal failed(string message)
@@ -62,10 +58,8 @@ QtObject {
         }
     }
 
-    /// ``entry``'s file is in: it is used at once or, if it changes the
-    /// selection while ``held``, when that ends, and only if the operator is
-    /// still on the slide it was chosen for. A Freeform item's own file not
-    /// used goes when the editor closes.
+    /// ``entry``'s file is in: used now, held, or dropped. A Freeform item's
+    /// own file not used goes when the editor closes.
     function deliver(entry, filename) {
         if (!imports.active || imports.edit.slides.currentId !== entry.slideId)
             return
