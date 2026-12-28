@@ -37,7 +37,8 @@ struct ImportFile {
     std::filesystem::path source;
     /// The source's file name: what errors call it.
     std::string display;
-    /// Where the worker left the bytes. Empty unless the copy succeeded.
+    /// Where the bytes are, once copied. A file that arrives with one is not
+    /// copied.
     std::filesystem::path staged;
     /// Why the file was not copied. Empty when it was, or before the worker
     /// has run. A file that arrives with an error is not copied.

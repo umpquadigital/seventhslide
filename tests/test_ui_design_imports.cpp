@@ -8,6 +8,7 @@
 #include "pixel_compare.hpp"
 #include "facade_all.hpp"
 #include "row_values.hpp"
+#include "sparse_file_helpers.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "ui_test_helpers.hpp"
@@ -248,6 +249,27 @@ TEST_CASE("A background theme is copied into the slide, not linked", "[ui][freef
     for (const QQuickItem* image : visible_items_of(stage, "QQuickImage")) {
         CHECK_FALSE(image->property("source").toString().startsWith(QStringLiteral("image://themepreview/")));
     }
+}
+
+TEST_CASE("A slide has its background theme's picture when the theme is deleted straight after", "[ui][freeform][bg]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    const auto freeform = new_freeform(facade, "Bg");
+    auto* slides = facade.slideEdit()->slides();
+    auto* themes = facade.library_show().themes();
+    const auto dawn = dawn_theme(*themes, dir.path);
+
+    // A long copy is ahead of it.
+    const auto clip = dir.path / "clip.mp4";
+    write_file(clip, "a video");
+    seventhslide::test::lengthen_unstored(clip, 128ull * 1024 * 1024);
+    facade.media()->import_files(seventhslide::db::MediaKind::Video, {QString::fromStdString(clip.string())}, -1);
+    REQUIRE(slides->copyBackgroundTheme(dawn).isEmpty());
+    REQUIRE(themes->remove(QStringLiteral("Main"), QStringLiteral("bg"), dawn).isEmpty());
+
+    REQUIRE(wait_until([&] { return !facade.media()->importing(); }, 60000));
+    CHECK(is_own_file_of(facade, freeform, slides->background().value(QStringLiteral("image")).toString()));
 }
 
 TEST_CASE("A colour slide background opens its colour picker", "[ui][freeform]")

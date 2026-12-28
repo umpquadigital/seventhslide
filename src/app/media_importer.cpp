@@ -10,6 +10,8 @@
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/freeform/own_media.hpp>
+#include <seventhslide/library/library.hpp>
+#include <seventhslide/platform/paths.hpp>
 #include <seventhslide/util/atomic_file.hpp>
 
 #include <QMetaObject>
@@ -252,6 +254,18 @@ qint64 MediaImporter::import_freeform_media(db::MediaKind kind, const QStringLis
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
     auto batch = batch_for(kind, std::move(dir), local_paths);
+    for (auto& file : batch.files) {
+        // A library's own file (a theme's) can be deleted before a copy's turn
+        // comes: linked now, its bytes stay.
+        if (file.error.empty() && !std::filesystem::is_symlink(file.source, ec)
+            && platform::Paths::path_is_within(file.source, media_dir)) {
+            const auto staged = library::staging_path(batch.dir);
+            std::filesystem::create_hard_link(file.source, staged, ec);
+            if (!ec) {
+                file.staged = staged;
+            }
+        }
+    }
     const qint64 id = batch.id;
     files_.start(std::move(batch), [this, kind, owner, title](ImportBatch done) {
         finish_freeform_import(kind, owner, title, std::move(done));
@@ -278,7 +292,11 @@ void MediaImporter::finish_freeform_import(db::MediaKind kind, const std::string
             std::error_code ec;
             std::filesystem::rename(file.staged, dest, ec);
             if (ec) {
-                std::filesystem::remove(file.staged, ec);
+                // Windows renames no link to a file that is open, but makes another.
+                std::filesystem::create_hard_link(file.staged, dest, ec);
+                util::remove_quietly(file.staged);
+            }
+            if (ec) {
                 errors.push_back(file_error(file, import_not_copied()));
                 continue;
             }

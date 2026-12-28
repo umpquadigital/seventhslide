@@ -76,7 +76,7 @@ void FileImporter::copy_batch(ImportBatch& batch, const CancelFlag& cancelled)
 void FileImporter::copy_one(ImportFile& file, const std::filesystem::path& dir,
                             std::uintmax_t max_bytes, const CancelFlag& cancelled)
 {
-    if (!file.error.empty()) {
+    if (!file.error.empty() || !file.staged.empty()) {
         return;
     }
     if (cancelled->load()) {
