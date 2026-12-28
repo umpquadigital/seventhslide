@@ -3,6 +3,7 @@
 // copied into another library, whose ids differ, points at the same things.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/record_uids.hpp>
@@ -407,6 +408,58 @@ TEST_CASE("Deleting a record takes what belongs to it", "[db][sync]")
     CHECK(number(db, "SELECT COUNT(*) FROM image_folder_items") == 0);
     CHECK_FALSE(delete_record(db, "songs", "00000000000000000000000000000000"));
     CHECK_FALSE(read_record(db, "bibles", record_uid(db, "songs", 1)));
+}
+
+TEST_CASE("A Bible's verses are written many at once, each as if alone", "[db][sync]")
+{
+    Database db = current_library();
+    const std::string uid(32, 'b');
+    const auto verses = [](int count) {
+        json rows = json::array();
+        for (int i = 0; i < count; ++i) {
+            rows.push_back({"Genesis", 1, i + 1, "Verse " + std::to_string(i + 1)});
+        }
+        return json{{"columns", {"book", "chapter", "verse_num", "text"}}, {"rows", rows}};
+    };
+    REQUIRE(write_record(db, "bibles", uid, json{{"name", "KJV"}}).written);
+    db.exec("CREATE TABLE fired (verse INTEGER)");
+    db.exec("CREATE TRIGGER count_them AFTER INSERT ON verses BEGIN INSERT INTO fired VALUES (NEW.verse_num); END");
+    db.exec("DELETE FROM sync_outbox");
+
+    SECTION("However many")
+    {
+        const int count = GENERATE(0, 1, 99, 100, 101, 200, 201);
+        INFO(count);
+        const json document{{"verses", verses(count)}};
+        CHECK(write_record(db, "bibles", uid, document).written);
+        CHECK(read_record(db, "bibles", uid)->at("verses") == document["verses"]);
+        CHECK(number(db, "SELECT COUNT(*) FROM fired") == count);
+        CHECK(number(db, "SELECT COUNT(DISTINCT verse) FROM fired") == count);
+        CHECK(number(db, "SELECT COUNT(*) FROM sync_outbox") == (count > 0 ? 1 : 0));
+        CHECK(number(db, "SELECT COUNT(*) FROM sync_outbox WHERE record_table = 'bibles' AND record_key = '" + uid
+                             + "'")
+              == (count > 0 ? 1 : 0));
+    }
+    SECTION("One refused takes back the Bible's own, and no other's")
+    {
+        const std::string other(32, 'c');
+        REQUIRE(write_record(db, "bibles", uid, json{{"verses", verses(3)}}).written);
+        const auto before = *read_record(db, "bibles", uid);
+        seventhslide::db::Transaction together(db);
+        REQUIRE(write_record(db, "bibles", other, json{{"name", "ASV"}, {"verses", verses(150)}}).written);
+        // In the first statement, the second, or across them.
+        const int again = GENERATE(50, 100, 149);
+        INFO(again);
+        json document{{"name", "Another"}, {"verses", verses(150)}};
+        document["verses"]["rows"][again] = document["verses"]["rows"][again == 149 ? 120 : 0];
+        CHECK_THROWS_AS(write_record(db, "bibles", uid, document), seventhslide::db::DatabaseError);
+        document["verses"] = verses(150);
+        document["verses"]["rows"][again] = {"Genesis", 1};
+        CHECK_THROWS_AS(write_record(db, "bibles", uid, document), std::invalid_argument);
+        together.commit();
+        CHECK(read_record(db, "bibles", uid) == before);
+        CHECK(read_record(db, "bibles", other)->at("verses") == verses(150));
+    }
 }
 
 TEST_CASE("Only what syncs on its own is a record, with only its own fields", "[db][sync]")
