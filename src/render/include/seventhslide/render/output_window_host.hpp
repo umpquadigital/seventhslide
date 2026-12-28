@@ -130,10 +130,11 @@ public:
     /// Put a display, virtual camera, Blackmagic or sound device destination
     /// on the screen or device ``key`` of its kind (``Destination::target_key``).
     bool set_destination_target(const QString& dest_id, const QString& key);
-    /// Set the NDI source name receivers will see. Must be unique among this
-    /// app's NDI destinations.
-    bool set_destination_ndi_name(const QString& dest_id, const QString& source_name);
-    /// NDI: send a transparent background so a switcher can key the output.
+    /// Set the source name an NDI or Syphon destination's receivers see. Must
+    /// be unique among this app's of its kind.
+    bool set_destination_source_name(const QString& dest_id, const QString& source_name);
+    /// NDI and Syphon: send a transparent background so the output can be
+    /// keyed.
     bool set_destination_alpha(const QString& dest_id, bool alpha);
     /// Blackmagic: key (``alpha``) as fill and key on two connectors
     /// (``external``) or over the card's input. Both at once, live.
@@ -387,6 +388,7 @@ private:
     [[nodiscard]] bool start_sink(const Destination& dest, OffscreenSink* sink);
     bool start_vcam_sink(Destination& dest);
     bool start_ndi_sink(Destination& dest);
+    bool start_syphon_sink(Destination& dest);
     /// Hand ``dest``'s sink, when it has one, the mixer.
     void apply_audio(const Destination& dest);
     /// Play each display's sound on its device while its window is open,

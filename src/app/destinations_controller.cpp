@@ -208,11 +208,11 @@ void DestinationsController::probe_encoders_soon() const
         });
 }
 
-QString DestinationsController::setNdiName(const QString& dest_id,
-                                           const QString& source_name)
+QString DestinationsController::setSourceName(const QString& dest_id,
+                                              const QString& source_name)
 {
-    return change(dest_id, tr("The NDI source name could not be set."),
-                  &render::OutputWindowHost::set_destination_ndi_name, source_name);
+    return change(dest_id, tr("The source name could not be set."),
+                  &render::OutputWindowHost::set_destination_source_name, source_name);
 }
 
 QString DestinationsController::setAlpha(const QString& dest_id, bool alpha)

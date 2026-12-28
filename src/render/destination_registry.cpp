@@ -236,7 +236,8 @@ void DestinationRegistry::choose_target(Destination& dest)
         dest.label = DeviceCatalog::camera_label(dest.target_key);
         break;
     case DestinationKind::Ndi:
-        dest.target_key = unused_ndi_name(dest.output_id);
+    case DestinationKind::Syphon:
+        dest.target_key = unused_source_name(dest.kind, dest.output_id);
         break;
     case DestinationKind::Bmd:
         // mode_key stays empty: the sink picks the card's usual 1080p mode
@@ -396,11 +397,17 @@ QString DestinationRegistry::unused_camera_key() const
     return fallback;
 }
 
-QString DestinationRegistry::unused_ndi_name(const QString& output_id) const
+QString DestinationRegistry::unused_source_name(DestinationKind kind,
+                                                const QString& output_id) const
 {
-    const QString base = ndi_default_source_name(output_label(output_id));
+    const QString output = output_label(output_id);
+    QString base = kind == DestinationKind::Ndi ? ndi_default_source_name(output)
+                                                : clean_source_name(kind, output);
+    if (base.isEmpty()) {
+        base = QStringLiteral("Output");
+    }
     QString name = base;
-    for (int n = 2; ndi_name_taken(name, {}); ++n) {
+    for (int n = 2; source_name_taken(kind, name, {}); ++n) {
         name = QStringLiteral("%1 %2").arg(base).arg(n);
     }
     return name;
@@ -432,10 +439,11 @@ int DestinationRegistry::unused_srt_port() const
     return port;
 }
 
-bool DestinationRegistry::ndi_name_taken(const QString& name, const QString& dest_id) const
+bool DestinationRegistry::source_name_taken(DestinationKind kind, const QString& name,
+                                            const QString& dest_id) const
 {
     return std::ranges::any_of(destinations_, [&](const Destination& other) {
-        return other.id != dest_id && other.kind == DestinationKind::Ndi
+        return other.id != dest_id && other.kind == kind
                && other.target_key.compare(name, Qt::CaseInsensitive) == 0;
     });
 }

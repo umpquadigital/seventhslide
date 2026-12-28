@@ -36,8 +36,8 @@ Optional:
 - **Xlib** (`libX11-devel` / `libx11-dev`, Linux). Keeps a window
   destination's aspect ratio under X11.
 
-On first configure, CMake downloads Catch2, nlohmann/json, pugixml and FTXUI
-with `FetchContent`, so network access is needed.
+On first configure, CMake downloads Catch2, nlohmann/json, pugixml, FTXUI and,
+on macOS, Syphon with `FetchContent`, so network access is needed.
 
 ## Installing the dependencies
 
@@ -167,7 +167,8 @@ To record local paths, create an untracked `CMakeUserPresets.json`:
 There is one test program per layer: `seventhslide_tests_core`, `_media`,
 `_app`, `_remote`, `_remote_app`, `_sync`, `_ui` and `_syncapp`. The core,
 media, remote and sync programs don't link app code, so tests of app code go
-in one of the others.
+in one of the others. On macOS, `_syphon` tests Syphon destinations with a
+client of its own.
 
 Run everything with `ctest`, or one program with its label, for example
 `ctest -L sync`. Plain `ctest` also runs the seeded sync worlds (label

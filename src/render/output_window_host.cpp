@@ -9,6 +9,7 @@
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/render/sound_device_sink.hpp>
 #include <seventhslide/render/srt_output.hpp>
+#include <seventhslide/render/syphon_output.hpp>
 #include <seventhslide/render/virtual_camera.hpp>
 
 #include "device_catalog_internal.hpp"
@@ -338,38 +339,42 @@ bool OutputWindowHost::set_destination_target(const QString& dest_id, const QStr
         break;
     case DestinationKind::Ndi:
     case DestinationKind::Srt:
+    case DestinationKind::Syphon:
     case DestinationKind::Window:
         return fail(QStringLiteral("Invalid destination"));
     }
     return commit(*dest, dest->enabled);
 }
 
-bool OutputWindowHost::set_destination_ndi_name(const QString& dest_id,
-                                                const QString& source_name)
+bool OutputWindowHost::set_destination_source_name(const QString& dest_id,
+                                                   const QString& source_name)
 {
     Destination* dest = find_to_edit(dest_id);
-    if (dest == nullptr || dest->kind != DestinationKind::Ndi) {
+    if (dest == nullptr || !destination_kind_is_source(dest->kind)) {
         return fail(QStringLiteral("Invalid destination"));
     }
-    const QString clean = ndi_sanitize_source_name(source_name);
+    const QString kind = QString::fromUtf8(destination_kind_info(dest->kind).title);
+    const QString clean = clean_source_name(dest->kind, source_name);
     if (clean.isEmpty()) {
-        return fail(QStringLiteral("An NDI destination needs a source name."));
+        return fail(QStringLiteral("This %1 destination needs a source name.").arg(kind));
     }
-    if (registry_.ndi_name_taken(clean, dest_id)) {
-        return fail(QStringLiteral("Another NDI destination is already called \"%1\".").arg(clean));
+    if (registry_.source_name_taken(dest->kind, clean, dest_id)) {
+        return fail(QStringLiteral("Another %1 destination is already called \"%2\".").arg(kind, clean));
     }
     if (dest->target_key == clean) {
         return true;
     }
     dest->target_key = clean;
-    // The source name is baked into the sender at create time.
-    return commit(*dest, dest->enabled);
+    // An NDI sender has the name it was made with: it starts again.
+    OffscreenSink* sink = surfaces_.sink(dest_id);
+    const bool renamed = sink != nullptr && sink->rename(clean);
+    return commit(*dest, dest->enabled && !renamed);
 }
 
 bool OutputWindowHost::set_destination_alpha(const QString& dest_id, bool alpha)
 {
     Destination* dest = find_to_edit(dest_id);
-    if (dest == nullptr || dest->kind != DestinationKind::Ndi) {
+    if (dest == nullptr || !destination_kind_is_source(dest->kind)) {
         return fail(QStringLiteral("Invalid destination"));
     }
     if (dest->alpha == alpha) {
@@ -864,6 +869,20 @@ bool OutputWindowHost::start_ndi_sink(Destination& dest)
     return start_sink(dest, sink);
 }
 
+bool OutputWindowHost::start_syphon_sink([[maybe_unused]] Destination& dest)
+{
+#if defined(Q_OS_MACOS)
+    if (dest.target_key.isEmpty()) {
+        registry_.choose_target(dest);
+    }
+    auto* sink = new SyphonSink;
+    sink->set_alpha_enabled(dest.alpha);
+    return start_sink(dest, sink);
+#else
+    return fail(QStringLiteral("Syphon is on macOS only."));
+#endif
+}
+
 bool OutputWindowHost::start_bmd_sink(Destination& dest)
 {
     if (!bmd_runtime_available()) {
@@ -913,6 +932,8 @@ bool OutputWindowHost::start_destination(Destination& dest)
         return start_bmd_sink(dest);
     case DestinationKind::Srt:
         return start_srt_sink(dest);
+    case DestinationKind::Syphon:
+        return start_syphon_sink(dest);
     case DestinationKind::Audio:
         return start_sound_sink(dest);
     }

@@ -126,7 +126,7 @@ QByteArray encode_yuyv(const QImage& image)
 }
 
 bool write_bgra(const QImage& image, BgraAlpha alpha, std::uint8_t* dst, qsizetype dst_stride,
-                int rows)
+                int rows, RowOrder order)
 {
     const QImage src = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     if (src.isNull() || dst == nullptr || dst_stride < 0 || rows < 0) {
@@ -135,13 +135,16 @@ bool write_bgra(const QImage& image, BgraAlpha alpha, std::uint8_t* dst, qsizety
     const int width = src.width();
     const int copy_rows = std::min(rows, src.height());
     const qsizetype copy_bytes = std::min(dst_stride, qsizetype(width) * 4);
+    const auto row_at = [&](int y) {
+        return dst + dst_stride * qsizetype(order == RowOrder::BottomUp ? rows - 1 - y : y);
+    };
     // Held until the next row's is made, with straight_row's wrapper let go
     // before the copy: otherwise the rows take up to a tenth longer at 4K on
     // a Mac.
     QImage straight;
     for (int y = 0; y < copy_rows; ++y) {
         const auto* line = reinterpret_cast<const QRgb*>(src.constScanLine(y));
-        std::uint8_t* row = dst + dst_stride * qsizetype(y);
+        std::uint8_t* row = row_at(y);
         if (alpha == BgraAlpha::Premultiplied || opaque_row(line, width)) {
             std::memcpy(row, line, std::size_t(copy_bytes));
         } else if (alpha == BgraAlpha::Straight) {
@@ -160,7 +163,7 @@ bool write_bgra(const QImage& image, BgraAlpha alpha, std::uint8_t* dst, qsizety
         std::memset(row + copy_bytes, 0, std::size_t(dst_stride - copy_bytes));
     }
     for (int y = copy_rows; y < rows; ++y) {
-        std::memset(dst + dst_stride * qsizetype(y), 0, std::size_t(dst_stride));
+        std::memset(row_at(y), 0, std::size_t(dst_stride));
     }
     return true;
 }

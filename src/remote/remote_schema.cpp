@@ -188,10 +188,10 @@ std::vector<SectionSpec> build_sections()
                        {"name", F::String, false, "Its name."},
                        {"type", F::String, false,
                         "What it is: display (a full screen), window, audio (a sound device), "
-                        "ndi, srt, bmd (Blackmagic) or vcam (a virtual camera)."},
+                        "ndi, syphon, srt, bmd (Blackmagic) or vcam (a virtual camera)."},
                        {"target", F::String, true,
-                        "The screen, device, NDI name or SRT address it sends to; null for a "
-                        "window, and where none is chosen."},
+                        "The screen, device, NDI or Syphon name, or SRT address it sends to; null "
+                        "for a window, and where none is chosen."},
                        {"on", F::Bool, false, "It is switched on."},
                        {"ignoreLive", F::Bool, false, "It sends whether Live is on or off."},
                        {"state", F::String, false,

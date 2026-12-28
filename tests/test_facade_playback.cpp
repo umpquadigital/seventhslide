@@ -976,9 +976,9 @@ TEST_CASE("An unknown kind of destination is refused; NDI takes a name and trans
     // Changed while it is off, which needs no runtime.
     host.replace_destinations(nlohmann::json::array({seventhslide::test::destination_record("n", "ndi")}));
     const auto ndi = QStringLiteral("n");
-    CHECK(destinations.setNdiName(ndi, QStringLiteral("Foyer")).isEmpty());
+    CHECK(destinations.setSourceName(ndi, QStringLiteral("Foyer")).isEmpty());
     CHECK(host.registry().find(ndi)->target_key == QStringLiteral("Foyer"));
-    CHECK_FALSE(destinations.setNdiName(ndi, QStringLiteral("  ")).isEmpty());
+    CHECK_FALSE(destinations.setSourceName(ndi, QStringLiteral("  ")).isEmpty());
     CHECK(destinations.setAlpha(ndi, true).isEmpty());
     CHECK(host.registry().find(ndi)->alpha);
 

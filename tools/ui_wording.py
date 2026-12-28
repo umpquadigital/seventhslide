@@ -58,12 +58,12 @@ NAMES = sorted([
     "Pause during services", "Add a Signage Machine",
     # Products, and the example names a field shows.
     "Blackmagic Desktop Video Setup", "Blackmagic Desktop Video", "Wi-Fi",
-    "Pre Multiplied Key",
+    "Pre Multiplied Key", "Allow Transparency",
     "Riverside Community", "SeventhSlide Main", "SeventhSlide Remote",
 ], key=len, reverse=True)
 PROPER = {
     "Bible", "Bibles", "Blackmagic", "Freeform",
-    "Vizrt", "Zefania",
+    "Syphon", "Vizrt", "Zefania",
     # Units.
     "Mb",
     # The app's states and places.

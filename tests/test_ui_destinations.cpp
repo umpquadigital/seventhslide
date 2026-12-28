@@ -268,6 +268,7 @@ QVariantMap fake(const char* type)
     row.insert({{QStringLiteral("id"), QStringLiteral("d1")},
                 {QStringLiteral("name"), QStringLiteral("Booth")},
                 {QStringLiteral("enabled"), true},
+                {QStringLiteral("audioCapable"), seventhslide::render::destination_kind_carries_audio(*kind)},
                 {QStringLiteral("screenLabel"), QStringLiteral("Screen One")},
                 {QStringLiteral("targetKey"), QStringLiteral("dev")},
                 {QStringLiteral("modeKey"), QStringLiteral("mode")},
@@ -357,6 +358,17 @@ TEST_CASE_METHOD(HostedDestinations,
         CHECK_FALSE(shown("Device"));
         CHECK_FALSE(shown("Video mode"));
         CHECK(shown("Source name"));
+        CHECK(shown("Send audio"));
+    }
+
+    SECTION("Syphon has a name and a background, and nothing of the network or sound")
+    {
+        tab.show({fake("syphon")}, QStringLiteral("d1"));
+        CHECK(shown("Source name"));
+        CHECK(shown("Transparent background"));
+        CHECK_FALSE(shown("Transport"));
+        CHECK_FALSE(shown("Send audio"));
+        CHECK_FALSE(shown("Device"));
     }
 
     SECTION("no row open: only the row shows")
@@ -424,7 +436,7 @@ TEST_CASE_METHOD(HostedDestinations,
         {"setName", {QStringLiteral("X")}},
         {"setTarget", {QStringLiteral("k")}},
         {"setEnabled", {true}},
-        {"setNdiName", {QStringLiteral("n")}},
+        {"setSourceName", {QStringLiteral("n")}},
         {"setAlpha", {true}},
         {"setBmdKeying", {QStringLiteral("external")}},
         {"setPremultiplied", {false}},

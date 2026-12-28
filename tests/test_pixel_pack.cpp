@@ -104,6 +104,7 @@ TEST_CASE("DeckLink's YUV round-trips in its standard's matrix", "[render][pixel
 namespace {
 
 using seventhslide::render::BgraAlpha;
+using seventhslide::render::RowOrder;
 using seventhslide::render::encode_yuyv_into;
 using seventhslide::render::write_bgra;
 
@@ -230,6 +231,24 @@ TEST_CASE("write_bgra writes the premultiplied picture, Qt's straight copy of it
         }
     }
     CHECK_FALSE(write_bgra(QImage(), BgraAlpha::Straight, nullptr, 0, 0));
+}
+
+TEST_CASE("write_bgra from the bottom up writes the same rows the other way round",
+          "[render][pixelpack]")
+{
+    const QImage image = mixed(QImage::Format_ARGB32_Premultiplied, 37, 9);
+    constexpr qsizetype k_stride = 40 * 4;
+    constexpr int k_rows = 11;  // two more than the picture has
+    QByteArray down(k_stride * k_rows, '\x5a');
+    QByteArray up(k_stride * k_rows, '\x5a');
+    REQUIRE(write_bgra(image, BgraAlpha::Straight, reinterpret_cast<std::uint8_t*>(down.data()),
+                       k_stride, k_rows));
+    REQUIRE(write_bgra(image, BgraAlpha::Straight, reinterpret_cast<std::uint8_t*>(up.data()),
+                       k_stride, k_rows, RowOrder::BottomUp));
+    for (int y = 0; y < k_rows; ++y) {
+        INFO("row " << y);
+        CHECK(up.mid((k_rows - 1 - y) * k_stride, k_stride) == down.mid(y * k_stride, k_stride));
+    }
 }
 
 TEST_CASE("encode_yuyv_into packs into the buffer it is given", "[render][pixelpack]")

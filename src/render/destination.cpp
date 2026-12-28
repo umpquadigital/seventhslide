@@ -3,7 +3,9 @@
 #include <seventhslide/audio/pipewire_source.hpp>
 
 #include <seventhslide/render/bmd_runtime.hpp>
+#include <seventhslide/render/ndi_output.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
+#include <seventhslide/render/syphon_output.hpp>
 #include <seventhslide/render/virtual_camera.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
 
@@ -18,7 +20,7 @@ namespace seventhslide::render {
 namespace {
 
 /// In ``DestinationKind`` order.
-constexpr std::array<DestinationKindInfo, 7> k_kinds{{
+constexpr std::array<DestinationKindInfo, 8> k_kinds{{
     {DestinationKind::Display, "display", "Display", true, true, true, false},
     {DestinationKind::Ndi, "ndi", "NDI", false, true, true, true},
     {DestinationKind::Bmd, "bmd", "Blackmagic", false, true, false, false},
@@ -26,6 +28,7 @@ constexpr std::array<DestinationKindInfo, 7> k_kinds{{
     {DestinationKind::Srt, "srt", "SRT", false, true, true, false},
     {DestinationKind::Window, "window", "Window", true, true, true, false},
     {DestinationKind::Audio, "audio", "Sound device", false, false, false, false},
+    {DestinationKind::Syphon, "syphon", "Syphon", false, true, true, false},
 }};
 
 }  // namespace
@@ -68,6 +71,8 @@ bool destination_kind_available(DestinationKind kind)
         return virtual_camera_implemented();
     case DestinationKind::Srt:
         return stream::srt_supported();
+    case DestinationKind::Syphon:
+        return syphon_implemented();
     case DestinationKind::Display:
     case DestinationKind::Window:
     case DestinationKind::Audio:
@@ -78,7 +83,14 @@ bool destination_kind_available(DestinationKind kind)
 
 bool destination_kind_built(DestinationKind kind)
 {
-    return kind != DestinationKind::Vcam || virtual_camera_implemented();
+    switch (kind) {
+    case DestinationKind::Vcam:
+        return virtual_camera_implemented();
+    case DestinationKind::Syphon:
+        return syphon_implemented();
+    default:
+        return true;
+    }
 }
 
 QSize destination_send_size(QSize full, int max_height)
@@ -181,6 +193,16 @@ bool destination_kind_carries_audio(DestinationKind kind)
     }
     return kind == DestinationKind::Ndi || kind == DestinationKind::Bmd
            || kind == DestinationKind::Srt;
+}
+
+bool destination_kind_is_source(DestinationKind kind)
+{
+    return kind == DestinationKind::Ndi || kind == DestinationKind::Syphon;
+}
+
+QString clean_source_name(DestinationKind kind, const QString& name)
+{
+    return kind == DestinationKind::Ndi ? ndi_sanitize_source_name(name) : name.simplified();
 }
 
 }  // namespace seventhslide::render

@@ -1,7 +1,7 @@
 #pragma once
 
-// One place an output is sent: a screen, a window on the desktop, an NDI
-// source, a DeckLink output, a virtual camera, an SRT stream or a sound
+// One place an output is sent: a screen, a window on the desktop, an NDI or
+// Syphon source, a DeckLink output, a virtual camera, an SRT stream or a sound
 // device. The record and what each kind is.
 
 #include <seventhslide/audio/sound_layout.hpp>
@@ -22,7 +22,7 @@ namespace seventhslide::render {
 /// ``Window`` is an ordinary window on the desktop, which the operator moves
 /// and resizes; ``Display`` covers a whole screen. ``Audio`` is a sound
 /// device (a sound card, an audio interface) playing the output's mix alone.
-enum class DestinationKind { Display, Ndi, Bmd, Vcam, Srt, Window, Audio };
+enum class DestinationKind { Display, Ndi, Bmd, Vcam, Srt, Window, Audio, Syphon };
 
 struct DestinationKindInfo {
     DestinationKind kind;
@@ -47,26 +47,32 @@ struct DestinationKindInfo {
 [[nodiscard]] const DestinationKindInfo& destination_kind_info(DestinationKind kind);
 
 /// The kind's name in stored records and in QML: "display", "ndi", "bmd",
-/// "vcam", "srt", "window", "audio".
+/// "vcam", "srt", "window", "audio", "syphon".
 [[nodiscard]] QString destination_kind_name(DestinationKind kind);
 [[nodiscard]] std::optional<DestinationKind> destination_kind_from_name(const QString& name);
 /// Its sound plays on a sound device of its own, placed and delayed as its
 /// ``sound`` says: a sound device's (``target_key``), and a display's or
 /// window's (``audio_device``).
 [[nodiscard]] bool destination_kind_has_sound_device(DestinationKind kind);
-/// This build and machine can add one: a virtual camera on Linux, NDI and
-/// Blackmagic where their runtime or driver is installed, SRT where FFmpeg was
-/// built with it, the rest always. Not whether a device is there: a driver
-/// with no card is an enabled kind whose destination reports its device
-/// missing.
+/// This build and machine can add one: a virtual camera on Linux, Syphon on
+/// macOS, NDI and Blackmagic where their runtime or driver is installed, SRT
+/// where FFmpeg was built with it, the rest always. Not whether a device is
+/// there: a driver with no card is an enabled kind whose destination reports
+/// its device missing.
 [[nodiscard]] bool destination_kind_available(DestinationKind kind);
 /// This build can have a destination of this kind at all, whatever is
-/// installed: not a virtual camera off Linux. One it cannot is not offered
-/// to add; one that came from another computer is still listed, missing.
+/// installed: not a virtual camera off Linux, nor Syphon off macOS. One it
+/// cannot is not offered to add; one that came from another computer is still
+/// listed, missing.
 [[nodiscard]] bool destination_kind_built(DestinationKind kind);
 /// A destination of this kind can send its output's sound ("Send audio").
 /// Not a sound device: the sound is all it sends.
 [[nodiscard]] bool destination_kind_carries_audio(DestinationKind kind);
+/// A destination of this kind is a source that receivers list by name (its
+/// ``target_key``), and can be keyed there (its ``alpha``): NDI and Syphon.
+[[nodiscard]] bool destination_kind_is_source(DestinationKind kind);
+/// ``name`` as a source of ``kind`` can have it; empty when nothing is left.
+[[nodiscard]] QString clean_source_name(DestinationKind kind, const QString& name);
 
 /// The size a destination draws at, given the size it would draw at in full
 /// (the output's canvas for a sink, the screen in pixels for a window) and
@@ -101,16 +107,16 @@ struct Destination {
     /// (``OutputWindowHost::set_live``).
     bool ignore_live = false;
     /// What it sends to, by kind: a screen key for a display, a /dev/video*
-    /// path for a virtual camera, the source name for NDI, a DeckLink
-    /// device id for Blackmagic, for SRT where its stream goes or waits
+    /// path for a virtual camera, the source name for NDI and Syphon, a
+    /// DeckLink device id for Blackmagic, for SRT where its stream goes or waits
     /// (``stream::address_text`` of ``stream``), and for a sound device its
     /// ``audio::playback_devices`` id.
     QString target_key;
     QString name;  // operator title (inspector Name)
     /// The target's own name when last seen, not the operator title: a
     /// screen's QScreen::name() (to find it again after an unplug), or a
-    /// camera's, DeckLink device's or sound device's label. Not set for NDI
-    /// and SRT.
+    /// camera's, DeckLink device's or sound device's label. Not set for NDI,
+    /// Syphon and SRT.
     QString label;
     /// "x,y,w,h" logical: a display's screen when last seen, a desktop
     /// window's own place and size, as the operator left it.
@@ -119,7 +125,7 @@ struct Destination {
     /// A DeckLink output is locked to a mode, so unlike every other sink
     /// the device alone does not say what to send.
     QString mode_key;
-    bool alpha = false;  // ndi/bmd: send BGRA over a transparent background
+    bool alpha = false;  // ndi/syphon/bmd: send BGRA over a transparent background
     /// bmd: ``alpha`` keys as fill and key on two connectors, for a
     /// switcher's keyer, rather than over the card's own input.
     bool external_key = false;

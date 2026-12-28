@@ -24,6 +24,8 @@ Item {
     readonly property bool rateTyped: panel.typeRate || panel.dialog.destFrameRateTyped(panel.dest)
     onDestIdChanged: panel.typeRate = false
     readonly property string destType: (panel.dest && panel.dest.type) || ""
+    /// It is a source that receivers list by name.
+    readonly property bool isSource: panel.destType === "ndi" || panel.destType === "syphon"
     /// A field's or picker's width on the settings island: the row less its
     /// insets (22) and a label column of about 100.
     readonly property real controlW: Math.max(Style.fieldShortW, settings.width - 22 - 12 - 100)
@@ -291,15 +293,15 @@ Item {
                                     }
                                 }
                                 SettingRow {
-                                    visible: panel.destType === "ndi"
+                                    visible: panel.isSource
                                     label: qsTr("Source name")
                                     DialogField {
                                         width: panel.controlW
                                         text: panel.dest ? (panel.dest.targetKey || "") : ""
-                                        placeholder: qsTr("SeventhSlide Main")
+                                        placeholder: panel.destType === "syphon" ? qsTr("Main") : qsTr("SeventhSlide Main")
                                         onCommitted: function (v) {
                                             if (panel.dest && v !== (panel.dest.targetKey || ""))
-                                                panel.dialog.change(() => panel.editor.setNdiName(panel.dest.id, v))
+                                                panel.dialog.change(() => panel.editor.setSourceName(panel.dest.id, v))
                                         }
                                     }
                                 }
@@ -335,10 +337,12 @@ Item {
                                 }
                                 // Sound alone has no background to clear.
                                 SettingRow {
-                                    visible: panel.destType === "ndi"
+                                    visible: panel.isSource
                                     enabled: !panel.dialog.destAudioOnly(panel.dest)
                                     opacity: enabled ? 1 : Style.offOpacity
                                     label: qsTr("Transparent background")
+                                    hint: panel.destType === "syphon"
+                                          ? qsTr("In OBS, also turn on Allow Transparency for the source.") : ""
                                     ToggleSwitch {
                                         checked: !!(panel.dest && panel.dest.alpha)
                                         onToggled: panel.dialog.change(
@@ -570,7 +574,7 @@ Item {
                                 color: Style.textOk
                             }
                             Note {
-                                visible: (panel.destType === "bmd" || panel.destType === "ndi")
+                                visible: (panel.destType === "bmd" || panel.isSource)
                                          && !!panel.dest.live && !!panel.dest.solidKey
                                 text: qsTr("Nothing in the picture is see-through: keyed, it "
                                            + "covers the whole program.")
@@ -594,6 +598,10 @@ Item {
                             Note {
                                 visible: panel.destType === "ndi" && !panel.dialog.ndiRuntime.available
                                 text: panel.dialog.ndiRuntime.message
+                            }
+                            Note {
+                                visible: panel.destType === "syphon" && !!panel.dest.missing
+                                text: qsTr("Syphon is on macOS only.")
                             }
                             Note {
                                 visible: panel.destType === "vcam" && !!panel.dest.missing

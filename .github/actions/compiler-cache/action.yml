@@ -30,5 +30,6 @@ runs:
         {
           echo CMAKE_C_COMPILER_LAUNCHER=ccache
           echo CMAKE_CXX_COMPILER_LAUNCHER=ccache
+          echo CMAKE_OBJC_COMPILER_LAUNCHER=ccache
           echo CMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
         } >> "$GITHUB_ENV"
