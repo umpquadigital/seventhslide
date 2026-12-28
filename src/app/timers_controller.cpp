@@ -11,6 +11,7 @@
 #include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/platform/since_boot.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
+#include <seventhslide/util/find.hpp>
 
 #include <QLatin1StringView>
 #include <QSettings>
@@ -47,19 +48,6 @@ TimersController::TimersController(OpenLibrary& library, QObject* parent)
     , shown_tab_(normalized_tab(QSettings().value(k_tab_setting).toString()))
 {
     saves_.setMaxThreadCount(1);
-    // The clocks showing a timer read the board by themselves, so a clock set
-    // while they do is looked for here.
-    clock_check_.setInterval(1000);
-    connect(&clock_check_, &QTimer::timeout, this, [this] { (void)now(); });
-    const auto watch = [this] {
-        if (board_.runs().empty()) {
-            clock_check_.stop();
-        } else if (!clock_check_.isActive()) {
-            clock_check_.start();
-        }
-    };
-    connect(this, &TimersController::timersChanged, this, watch);
-    connect(this, &TimersController::runChanged, this, watch);
     list_tick_.setSingleShot(true);
     list_tick_.setTimerType(Qt::PreciseTimer);
     connect(&list_tick_, &QTimer::timeout, this, &TimersController::list_timers);
@@ -219,11 +207,6 @@ double progress_of(const session::TimerReading& reading)
     return reading.length_ms ? static_cast<double>(reading.elapsed_ms) / static_cast<double>(*reading.length_ms) : 0;
 }
 
-QString timer_gone()
-{
-    return TimersController::tr("That timer is no longer in the library.");
-}
-
 }  // namespace
 
 void TimersController::list_timers()
@@ -231,8 +214,8 @@ void TimersController::list_timers()
     const auto at = now();
     std::vector<TimerListModel::Row> of_service;
     std::vector<TimerListModel::Row> global;
-    // The clocks can be set, and a timer that stands still can come back by
-    // itself: looked at each second all the same.
+    // At least each second: the computer's clock can be set, which only this
+    // looks for, and a timer that stands still can come back by itself.
     std::int64_t soonest = 1000;
     const auto changes_in = [&](const scene::ClockReading& reading) {
         if (reading.changes_in_ms > 0) {
@@ -272,12 +255,13 @@ void TimersController::list_timers()
     }
     service_list_.set_rows(std::move(of_service));
     global_list_.set_rows(std::move(global));
-    if (listed_) {
+    if (starts || !board_.timers().empty()) {
         // A moment past it: the times are whole milliseconds.
         list_tick_.start(static_cast<int>(std::clamp<std::int64_t>(soonest, 1, 1000)) + 1);
     } else {
         list_tick_.stop();
     }
+    emit timesRead();
 }
 
 void TimersController::setShownTab(const QString& tab)
@@ -291,21 +275,20 @@ void TimersController::setShownTab(const QString& tab)
     emit shownTabChanged();
 }
 
-void TimersController::setListed(bool listed)
-{
-    if (listed_ == listed) {
-        return;
-    }
-    listed_ = listed;
-    emit listedChanged();
-    list_timers();
-}
-
 void TimersController::startOrPause(const QString& uid)
 {
     const auto id = uid.toStdString();
     const auto at = now();
     if (board_.pause(id, at) || board_.start(id, at)) {
+        run_changed();
+    }
+}
+
+void TimersController::set_running(const QString& uid, bool running)
+{
+    const auto id = uid.toStdString();
+    const auto at = now();
+    if (running ? board_.start(id, at) : board_.pause(id, at)) {
         run_changed();
     }
 }
@@ -335,34 +318,50 @@ QVariantList TimersController::fields_at(std::optional<std::int64_t> service_id)
 }
 
 QString TimersController::keepTimer(const QVariantMap& fields)
+{
+    std::string uid;
+    return keep_timer(fields, std::nullopt, uid);
+}
+
+QString TimersController::keep_timer(const QVariantMap& fields, std::optional<std::int64_t> service_id,
+                                     std::string& uid)
 try {
     auto* db = library_.database();
     if (db == nullptr) {
         return refusal::no_library();
-    }
-    auto timer = timer_from_fields(fields);
-    if (timer.name.empty()) {
-        return refusal::name_required();
     }
     {
         // Looked for with the library held for writing, as LibraryController
         // looks for a service it changes.
         db::Transaction tx(*db);
         db::TimerRepository repo(*db);
+        const auto timers = repo.list_all();
+        model::Timer timer{.service_id = service_id};
+        if (const auto named = fields.value(QStringLiteral("uid")).toString(); !named.isEmpty()) {
+            const auto* kept = util::find_by(timers, named.toStdString(), &model::Timer::uid);
+            if (kept == nullptr) {
+                return refusal::timer_gone();
+            }
+            timer = *kept;
+        }
+        timer = timer_from_fields(fields, std::move(timer));
+        if (timer.name.empty()) {
+            return refusal::name_required();
+        }
         const auto key = db::timer_name_key(timer.name);
-        for (const auto& other : repo.list(std::nullopt)) {
-            if (other.uid == timer.uid) {
-                timer.id = other.id;
-            } else if (db::timer_name_key(other.name) == key) {
+        for (const auto& other : timers) {
+            if (other.service_id == timer.service_id && other.uid != timer.uid
+                && db::timer_name_key(other.name) == key) {
                 return timer_name_taken(QString::fromUtf8(other.name));
             }
         }
-        if (timer.uid.empty()) {
+        if (timer.id) {
+            (void)repo.update(timer);
+        } else {
             (void)repo.create(timer);
-        } else if (!timer.id || !repo.update(timer)) {
-            return timer_gone();
         }
         tx.commit();
+        uid = timer.uid;
     }
     refresh();
     return {};
@@ -389,30 +388,22 @@ try {
 }
 
 QString TimersController::moveTimer(const QString& uid, int by)
+{
+    // The library's own are first on the board.
+    const auto& timers = board_.timers();
+    const auto at = std::ranges::find(timers, uid.toStdString(), &model::Timer::uid) - timers.begin();
+    return place_timer(uid, static_cast<int>(at) + by);
+}
+
+QString TimersController::place_timer(const QString& uid, int at)
 try {
     auto* db = library_.database();
     if (db == nullptr) {
         return refusal::no_library();
     }
-    {
-        db::Transaction tx(*db);
-        db::TimerRepository repo(*db);
-        auto timers = repo.list(std::nullopt);
-        const auto moving = std::ranges::find(timers, uid.toStdString(), &model::Timer::uid);
-        if (moving == timers.end()) {
-            return timer_gone();
-        }
-        if (by < 0 ? moving == timers.begin() : moving + 1 == timers.end()) {
-            return {};
-        }
-        std::iter_swap(moving, by < 0 ? moving - 1 : moving + 1);
-        std::vector<std::int64_t> ids;
-        for (const auto& timer : timers) {
-            // NOLINTNEXTLINE(bugprone-unchecked-optional-access): list gives every timer its id
-            ids.push_back(*timer.id);
-        }
-        repo.reorder(std::nullopt, ids);
-        tx.commit();
+    const auto* timer = util::find_by(board_.timers(), uid.toStdString(), &model::Timer::uid);
+    if (timer == nullptr || !db::TimerRepository(*db).place(*timer, at)) {
+        return refusal::timer_gone();
     }
     refresh();
     return {};

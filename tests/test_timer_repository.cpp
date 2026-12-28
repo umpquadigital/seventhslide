@@ -10,7 +10,6 @@
 
 #include "db_test_helpers.hpp"
 
-#include <algorithm>
 #include <optional>
 #include <string>
 #include <vector>
@@ -57,6 +56,7 @@ TEST_CASE("A timer is read back as it was made and edited", "[db][timers]")
     REQUIRE(repo.remove(id));
     CHECK_FALSE(repo.remove(id));
     CHECK_FALSE(repo.update(timer));
+    CHECK_FALSE(repo.place(timer, 0));
     CHECK(repo.list_all().empty());
 }
 
@@ -66,17 +66,19 @@ TEST_CASE("Timers list the library's own first, each service's in its order", "[
     seventhslide::db::ServiceRepository services(db);
     const auto service = services.create_service("Sabbath");
     TimerRepository repo(db);
-    std::vector<std::int64_t> own;
     for (const char* name : {"Welcome", "Sermon"}) {
         Timer timer{.service_id = service, .name = name};
-        own.push_back(repo.create(timer));
+        (void)repo.create(timer);
     }
     Timer doors{.name = "Doors"};
     (void)repo.create(doors);
     CHECK(names(repo) == Names{"Doors", "Welcome", "Sermon"});
-    std::ranges::reverse(own);
-    repo.reorder(service, own);
+
+    // One is moved among those of its own level; past the end is last.
+    REQUIRE(repo.place(repo.list(service).front(), 9));
     CHECK(names(repo) == Names{"Doors", "Sermon", "Welcome"});
+    REQUIRE(repo.place(repo.list(service).back(), 0));
+    CHECK(names(repo) == Names{"Doors", "Welcome", "Sermon"});
 
     // A service's timers go with it, and only they.
     REQUIRE(services.delete_service(service));

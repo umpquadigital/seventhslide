@@ -83,12 +83,8 @@ public:
     }
 
 private:
-    /// Have the timers read them, as they do each second while one runs.
-    void look()
-    {
-        timers_.setListed(true);
-        timers_.setListed(false);
-    }
+    /// Have the timers read them, as they do each second.
+    void look() { timers_.read_times(); }
 
     TimersController& timers_;
     TimersController::Clocks clocks_{QDateTime(QDate(2026, 12, 20), QTime(10, 0)), 0};
@@ -569,14 +565,13 @@ TEST_CASE("The library's own timers are added, edited, moved and deleted at once
     CHECK_FALSE(timers.keepTimer(edited).isEmpty());  // gone
 }
 
-TEST_CASE("The panel's times run while they are on screen", "[app][timers][panel]")
+TEST_CASE("The panel's times run", "[app][timers][panel]")
 {
     MemoryFacade facade;
     auto& timers = *facade.timers();
     const auto uid = add_timer(facade, {.name = "Up", .kind = TimerKind::Elapsed}).uid;
     timers.startOrPause(QString::fromStdString(uid));
     auto* list = timers.globalList();
-    timers.setListed(true);
     // Not which time: a busy machine may miss a second.
     CHECK(QTest::qWaitFor([&] { return list->rows().front().time != QStringLiteral("0:00"); }, 5000));
 }

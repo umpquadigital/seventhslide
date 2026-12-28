@@ -20,12 +20,12 @@ public:
     /// the library; sets its id and uid.
     std::int64_t create(model::Timer& timer);
     /// Writes ``timer``'s name and settings (normalized). Its service and its
-    /// uid stay; its place is moved by ``reorder``. False when it is gone.
+    /// uid stay; its place is moved by ``place``. False when it is gone.
     bool update(const model::Timer& timer);
     bool remove(std::int64_t id);
-    /// Put the timers of ``service_id`` (nullopt: the library's own) in the
-    /// order of ``ids``, which lists every one.
-    void reorder(std::optional<std::int64_t> service_id, const std::vector<std::int64_t>& ids);
+    /// Move ``timer`` to ``at`` among the others of its service, or of the
+    /// library; past the end is last. False when it is gone.
+    bool place(const model::Timer& timer, int at);
 
     /// Keep ``timers``, in this order, as service ``service_id``'s: one with no
     /// uid is made, any other written over the one it names, and those

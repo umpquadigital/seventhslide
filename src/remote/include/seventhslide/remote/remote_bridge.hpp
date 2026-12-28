@@ -23,13 +23,14 @@ namespace seventhslide::remote {
 /// library is deliberately absent - it is paged over REST instead (see
 /// IRemoteBridge::library_page).
 enum class Section {
-    Show,         ///< what is true of the whole show: every output's blank and freeze
+    Show,         ///< what is true of the whole show: every output's blank and freeze, the message
     Stacks,       ///< every stack, and what it holds
     Outputs,      ///< the outputs that are on: their blank and freeze, and the primary
     Destinations, ///< Live, and every output with where it goes and its state
     Rundown,      ///< the open service and its items
     AutoAdvance,  ///< per-stack auto-advance settings
     Mixer,        ///< the Audio Mixer: each stack's and output's level, mute and Listen
+    Timers,       ///< the library's own timers and the open service's, and what each reads
     // The tab's Program, and its Preview, each as the other is sent:
     Program,        ///< what is live: cursor, show text, media and page state
     ProgramLines,   ///< its line map
@@ -90,6 +91,9 @@ enum class Command {
     ShowClear,
     ShowSetTakeFade,
     ShowSetLive,
+    // The stage message
+    MessageSend,
+    MessageClear,
     // One output
     OutputBlank,
     OutputFreeze,
@@ -193,11 +197,19 @@ enum class Command {
     RundownReorder,
     RundownSetStack,
     RundownSetActions,
+    // Timers
+    TimerCreate,
+    TimerUpdate,
+    TimerMove,
+    TimerDelete,
+    TimerStart,
+    TimerPause,
+    TimerReset,
 };
 
 /// How many commands there are: one past the last.
 inline constexpr std::size_t k_command_count =
-    static_cast<std::size_t>(Command::RundownSetActions) + 1;
+    static_cast<std::size_t>(Command::TimerReset) + 1;
 
 /// Why the server turned a request down. ``error_name`` is what a client is
 /// told, over HTTP and the WebSocket alike.

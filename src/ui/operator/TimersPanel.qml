@@ -22,13 +22,6 @@ Rectangle {
     /// The timer the buttons work (TimerListModel.picked); empty for none.
     readonly property var picked: root.shownList.picked
 
-    // The times run only while they are seen.
-    Binding {
-        target: root.timers
-        property: "listed"
-        value: root.visible
-    }
-
     ColumnLayout {
         anchors.fill: parent
         spacing: 0

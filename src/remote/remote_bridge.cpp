@@ -14,10 +14,10 @@ constexpr util::Named<Section> k_sections[] = {
     {Section::Show, "show"},                   {Section::Stacks, "stacks"},
     {Section::Outputs, "outputs"},             {Section::Destinations, "destinations"},
     {Section::Rundown, "rundown"},             {Section::AutoAdvance, "autoAdvance"},
-    {Section::Mixer, "mixer"},                 {Section::Program, "program"},
-    {Section::ProgramLines, "programLines"},   {Section::ProgramImages, "programImages"},
-    {Section::Preview, "preview"},             {Section::PreviewLines, "previewLines"},
-    {Section::PreviewImages, "previewImages"},
+    {Section::Mixer, "mixer"},                 {Section::Timers, "timers"},
+    {Section::Program, "program"},             {Section::ProgramLines, "programLines"},
+    {Section::ProgramImages, "programImages"}, {Section::Preview, "preview"},
+    {Section::PreviewLines, "previewLines"},   {Section::PreviewImages, "previewImages"},
 };
 static_assert(std::size(k_sections) == static_cast<std::size_t>(Section::PreviewImages) + 1);
 

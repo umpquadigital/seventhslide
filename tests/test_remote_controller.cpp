@@ -9,12 +9,14 @@
 #include "already_running.hpp"
 #include "facade_helpers.hpp"
 #include "library_registry_controller.hpp"
+#include "live_controller.hpp"
 #include "pixel_compare.hpp"
 #include "remote_controller.hpp"
 #include "row_values.hpp"
 #include "sample_library.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
+#include "timers_controller.hpp"
 
 #include <seventhslide/library/api_token_store.hpp>
 #include <seventhslide/render/output_window.hpp>
@@ -434,6 +436,31 @@ TEST_CASE("A program is sent the Audio Mixer as a fader moves on the console", "
     REQUIRE(show.mixer()->setGainDb(QStringLiteral("output"), QString::fromStdString(output), -9.0)
                 .isEmpty());
     REQUIRE(program.waited_patch(showing("mixer", "/outputs/" + output + "/gainDb", -9.0)));
+}
+
+TEST_CASE("A program is sent a timer as it counts, and a message sent on the console", "[app][remote]")
+{
+    ApiOn api;
+    auto& timers = *api.facade.timers();
+    Program program(api.port, api.token(QStringLiteral("Stage")));
+    auto fields = timers.newFields();
+    fields[QStringLiteral("name")] = QStringLiteral("Up");
+    fields[QStringLiteral("kind")] = QStringLiteral("elapsed");
+    REQUIRE(timers.keepTimer(fields).isEmpty());
+    timers.startOrPause(timers.globalFields().front().toMap().value(QStringLiteral("uid")).toString());
+    // Not which times: a busy machine may miss a second.
+    const auto shows_seconds = [](int at_least) {
+        return [at_least](const nlohmann::json& patch) {
+            const auto& sections = patch.at("sections");
+            return sections.contains("timers") && !sections["timers"]["library"].empty()
+                   && sections["timers"]["library"][0]["shownSec"] >= at_least;
+        };
+    };
+    REQUIRE(program.waited_patch(shows_seconds(1)));
+    REQUIRE(program.waited_patch(shows_seconds(2)));
+
+    api.facade.library_show().live()->sendMessage(QStringLiteral("Please stand"));
+    REQUIRE(program.waited_patch(showing("show", "/message", "Please stand")));
 }
 
 TEST_CASE("A program is sent the open service's new name as it is renamed", "[app][remote]")

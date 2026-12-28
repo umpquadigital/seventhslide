@@ -76,10 +76,9 @@ bool TimerRepository::remove(std::int64_t id)
     return delete_row(db_, "timers", id, "delete timer");
 }
 
-void TimerRepository::reorder(std::optional<std::int64_t> service_id,
-                              const std::vector<std::int64_t>& ids)
+bool TimerRepository::place(const model::Timer& timer, int at)
 {
-    reorder_rows(db_, {"timers", "sort_order", "service_id", service_id}, ids);
+    return timer.id && place_row(db_, {"timers", "sort_order", "service_id", timer.service_id}, *timer.id, at);
 }
 
 void TimerRepository::save_service(std::int64_t service_id, std::vector<model::Timer> timers,
@@ -109,7 +108,7 @@ void TimerRepository::save_service(std::int64_t service_id, std::vector<model::T
             order.push_back(*old.id);
         }
     }
-    reorder(service_id, order);
+    reorder_rows(db_, {"timers", "sort_order", "service_id", service_id}, order);
     tx.commit();
 }
 

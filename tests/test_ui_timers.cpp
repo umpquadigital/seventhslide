@@ -105,14 +105,12 @@ TEST_CASE("The Timers panel is hidden until asked for, and works the timer picke
     };
     timers.setShownTab(QStringLiteral("service"));
     CHECK(visible_named(ui.window()->contentItem(), "timerStart") == nullptr);
-    CHECK_FALSE(timers.listed());
 
     // In the Audio Mixer's place, so there is room for its list.
     ui.dock_layout()->setShown(QStringLiteral("mixer"), false);
     ui.dock_layout()->setShown(QStringLiteral("timers"), true);
-    REQUIRE(wait_until([&] { return timers.listed(); }));
     // It opens on the service's, and none is open.
-    CHECK(shows(ui, "No service open"));
+    REQUIRE(wait_until([&] { return shows(ui, "No service open"); }));
     CHECK_FALSE(visible_named(ui.window()->contentItem(), "timerSettings")->isEnabled());
     QQuickItem* tabs = need(visible_named(ui.window()->contentItem(), "timerTabs"));
     click(ui.window(), centre_of(need(visible_text_under(tabs, QStringLiteral("Global")))));
@@ -147,10 +145,6 @@ TEST_CASE("The Timers panel is hidden until asked for, and works the timer picke
     press(ui, "timerSettings");
     CHECK(wait_until([&] { return visible_named(ui.window()->contentItem(), "timerNew") != nullptr; }));
     call(ui.find_component("AppSettingsDialog"), "close");
-
-    // Folded away, its times need not run.
-    ui.dock_layout()->setCollapsed(QStringLiteral("timers"), true);
-    CHECK(wait_until([&] { return !timers.listed(); }));
     timers.setShownTab(QStringLiteral("service"));
 }
 

@@ -104,6 +104,25 @@ std::vector<FieldSpec> strip_fields()
     };
 }
 
+std::vector<FieldSpec> timer_fields()
+{
+    return {
+        {"id", F::String, false, "The timer's id."},
+        {"name", F::String, false, "Its name."},
+        {"kind", F::String, false,
+         "What it counts: down from a length (countdown), down to a time of day (countdown_to), "
+         "or up (elapsed)."},
+        {"lengthSec", F::Int, false, "What a countdown counts down from, in seconds."},
+        {"limitSec", F::Int, true, "What an elapsed timer counts up to, in seconds; null for no limit."},
+        {"timeOfDaySec", F::Int, false,
+         "The time a countdown_to counts to, in seconds from midnight."},
+        {"state", F::String, false,
+         "Its state: idle (not started), running or paused. A countdown_to always runs."},
+        {"text", F::String, false, "What it reads, as 4:05; a countdown past its end, as -0:45."},
+        {"shownSec", F::Int, false, "The same, in seconds."},
+    };
+}
+
 std::vector<SectionSpec> build_sections()
 {
     std::vector<FieldSpec> stack_strip = strip_fields();
@@ -117,6 +136,7 @@ std::vector<SectionSpec> build_sections()
              {"blank", F::Bool, false, "Every output that is not exempt is blank."},
              {"frozen", F::Bool, false, "Every output that is not exempt is frozen."},
              {"takeFadeMs", F::Int, false, "How long this computer's Fade takes."},
+             {"message", F::String, true, "The stage message that is up."},
              {"libraryRevision", F::Int, false, "Moves when another library opens."},
          }},
         {S::Stacks, "Every stack, and what it holds.",
@@ -239,6 +259,11 @@ std::vector<SectionSpec> build_sections()
               std::move(stack_strip)},
              {"outputs", F::ObjectMap, false, "Each output's sound, by the output's id.",
               strip_fields()},
+         }},
+        {S::Timers, "The timers, and what each reads now.",
+         {
+             {"library", F::ObjectArray, false, "The library's own, in order.", timer_fields()},
+             {"service", F::ObjectArray, false, "The open service's, in order.", timer_fields()},
          }},
         {S::Program, "What is live on the tab.", side_fields()},
         {S::ProgramLines, "The lines of what is live.", line_fields()},

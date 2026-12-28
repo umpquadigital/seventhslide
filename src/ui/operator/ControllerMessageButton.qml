@@ -51,7 +51,7 @@ AppButton {
                 width: parent.width - 16
                 placeholder: qsTr("Type a message")
                 placeholderStays: true
-                maximumLength: 500
+                maximumLength: root.show.live.longestMessage
                 text: menu.draft
                 onEdited: function (value) { menu.draft = value }
                 onSubmitted: function (value) { menu.send(value) }

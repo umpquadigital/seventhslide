@@ -454,13 +454,7 @@ private:
         const auto all = timers.list_all();
         auto timer = *std::ranges::find(all, id, &model::Timer::id);
         if (part == 3) {
-            std::vector<std::int64_t> ids{*id};
-            for (const auto& other : all) {
-                if (other.service_id == timer.service_id && other.id != id) {
-                    ids.push_back(*other.id);
-                }
-            }
-            timers.reorder(timer.service_id, ids);
+            (void)timers.place(timer, 0);
             return;
         }
         if (part == 4) {

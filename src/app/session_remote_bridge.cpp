@@ -265,6 +265,7 @@ nlohmann::json SessionRemoteBridge::section(Section s, const remote::View& view)
     case Section::Rundown: return section_rundown();
     case Section::AutoAdvance: return section_auto_advance();
     case Section::Mixer: return section_mixer();
+    case Section::Timers: return section_timers();
     case Section::Program: return side_state(*show.program());
     case Section::ProgramLines: return side_lines(*show.program());
     case Section::ProgramImages: return side_images(*show.program());
@@ -283,6 +284,7 @@ nlohmann::json SessionRemoteBridge::section_show() const
         {"frozen", show.live()->global_freeze()},
         // As Transition's menu offers it.
         {"takeFadeMs", show.stacks()->takeFadeMs()},
+        {"message", or_null(show.live()->message())},
         {"libraryRevision", facade_.media()->library_revision()},
     };
 }
@@ -715,6 +717,15 @@ Where where_it_runs(remote::Command command)
     case Command::ServiceSetDate:
     case Command::ServiceSetTags:
     case Command::RundownGetSong:
+    case Command::TimerCreate:
+    case Command::TimerUpdate:
+    case Command::TimerMove:
+    case Command::TimerDelete:
+    case Command::TimerStart:
+    case Command::TimerPause:
+    case Command::TimerReset:
+    case Command::MessageSend:
+    case Command::MessageClear:
         return Where::NoStack;
     default:
         return Where::Tab;
@@ -834,6 +845,7 @@ QString what_is_gone(SessionFacade& facade, remote::Command command, const nlohm
         {"freeform", "freeform_items", &refusal::freeform_gone},
         {"page", "web_pages", &refusal::web_page_gone},
         {"service", "services", &refusal::service_gone},
+        {"timer", "timers", &refusal::timer_gone},
     };
     WireIds ids(facade.open_library().database());
     for (const Record& record : k_records) {
@@ -1009,6 +1021,22 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         return CommandResult::good();
     case Command::ShowSetTakeFade:
         return from_error(stacks->setTakeFadeMs(arg_int(a, "durationMs")));
+
+    // The stage message
+    case Command::MessageSend: {
+        const QString text = qs(a, "text").simplified();
+        if (text.isEmpty()) {
+            return refused(tr("Type a message."));
+        }
+        if (text.size() > LiveController::longestMessage()) {
+            return refused(tr("The message is too long."));
+        }
+        live->sendMessage(text);
+        return CommandResult::good();
+    }
+    case Command::MessageClear:
+        live->sendMessage({});
+        return CommandResult::good();
 
     // One output
     case Command::OutputBlank:
@@ -1230,6 +1258,16 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::RundownSetStack:
     case Command::RundownSetActions:
         return invoke_service_command(command, a);
+
+    // The timers (session_remote_bridge_timers.cpp).
+    case Command::TimerCreate:
+    case Command::TimerUpdate:
+    case Command::TimerMove:
+    case Command::TimerDelete:
+    case Command::TimerStart:
+    case Command::TimerPause:
+    case Command::TimerReset:
+        return invoke_timer_command(command, a);
     }
     return refused(refusal::unknown_command());
 }

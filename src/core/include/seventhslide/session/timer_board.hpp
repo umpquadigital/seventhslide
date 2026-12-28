@@ -65,9 +65,11 @@ inline constexpr std::int64_t k_run_kept_ms = std::int64_t{24} * 3600 * 1000;
 /// nothing after this long: a service of another day is open.
 inline constexpr std::int64_t k_service_overtime_ms = std::int64_t{24} * 3600 * 1000;
 
-/// What a clock shows of ``timer``, reading ``reading``: whole seconds, those
-/// left rounded up, so one stands at its length as it starts and at zero as
-/// it ends.
+/// The whole seconds ``timer``, reading ``reading``, shows, below 0 in
+/// overtime. Those left are rounded up, so one stands at its length as it
+/// starts and at zero as it ends.
+[[nodiscard]] std::int64_t shown_seconds(const model::Timer& timer, const TimerReading& reading);
+/// What a clock shows of ``timer``, reading ``reading``: its ``shown_seconds``.
 [[nodiscard]] scene::ClockReading clock_reading(const model::Timer& timer, const TimerReading& reading);
 
 class TimerBoard final : public scene::ClockTimers {

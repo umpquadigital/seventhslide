@@ -12,6 +12,7 @@
 #include "stack_controller.hpp"
 #include "side_view.hpp"
 #include "store_problems.hpp"
+#include "timers_controller.hpp"
 
 #include <seventhslide/sync/now_utc.hpp>
 #include <seventhslide/util/enum_names.hpp>
@@ -139,6 +140,8 @@ void RemoteController::wire_facade_signals()
     for (const MixerChannelModel* strips : {show.mixer()->stacks(), show.mixer()->outputs()}) {
         connect(strips, &QAbstractItemModel::dataChanged, this, mark(Section::Mixer));
     }
+    // The timers, as they are edited, worked and count.
+    connect(facade_.timers(), &TimersController::timesRead, this, mark(Section::Timers));
     // Destinations switched, opened, closed or lost, here or there, and what
     // a stream or a card says of itself. (Outputs switched come with
     // sessionChanged.)

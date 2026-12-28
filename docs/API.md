@@ -78,8 +78,8 @@ Settings, and its scopes can't be changed. `read` comes with every token:
 | Scope | In Settings | Allows |
 |---|---|---|
 | `read` | | Reading the state, events, library lists and pictures |
-| `control` | Control the show | Playing things, slides, blanks, takes, sound levels, opening a service |
-| `rundown` | Edit services | Changing services and their items |
+| `control` | Control the show | Playing things, slides, blanks, takes, sound levels, opening a service, starting timers, stage messages |
+| `rundown` | Edit services and timers | Changing services and their items, and timers |
 | `library` | Edit library items | Changing songs, web pages, media files and folders, sending files, renaming, moving and deleting Freeform items |
 | `setup` | Turn outputs on and off | Switching outputs, destinations and Live |
 
@@ -766,6 +766,66 @@ An item's actions run when it goes live, and a divider's when its section
 starts. An item's actions can't use its own stack. A divider's can use any,
 but one on the stack its first item takes is skipped.
 
+### Timers
+
+<!-- commands timer.*: made by tools/api_docs.py -->
+
+| Command | Arguments | What it does | Scope |
+| --- | --- | --- | --- |
+| `timer.create` | `name`, `kind`, `service?`, `lengthSec?`, `limitSec?`, `timeOfDaySec?` | Add a timer, last in its list. | `rundown` |
+| `timer.update` | `timer`, `name?`, `kind?`, `lengthSec?`, `limitSec?`, `timeOfDaySec?` | Change a timer. What is left out stays as it is. It runs on, unless its kind changes. | `rundown` |
+| `timer.move` | `timer`, `index` | Move a timer to a place. | `rundown` |
+| `timer.delete` | `timer` | Delete a timer. | `rundown` |
+| `timer.start` | `timer` | Start a timer, or go on from where it was paused. | `control` |
+| `timer.pause` | `timer` | Pause a timer. | `control` |
+| `timer.reset` | `timer` | Put a timer back to not started. | `control` |
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `name` | string | Its name, which no other in its list may have. |
+| `kind` | `countdown`, `countdown_to`, `elapsed` | What it counts: down from a length (countdown), down to a time of day (countdown_to), or up (elapsed). |
+| `service` | string | The id of the service it is for. Without it, it is the library's, for any service. |
+| `lengthSec` | int | What a countdown counts down from, in seconds: 1 to 359999, 300 in a new one. |
+| `limitSec` | int | What an elapsed timer counts up to, in seconds, at most 359999; 0 for no limit, as in a new one. |
+| `timeOfDaySec` | int | The time a countdown_to counts to, on this computer's clock, in seconds from midnight: 36000 (10:00) in a new one. |
+| `timer` | string | The timer's id. |
+| `index` | int | Its new place in its list, counted from 0. |
+
+<!-- end -->
+
+`timer.create` returns `{"timer": "<id>"}`.
+
+A clock on an output or a slide finds its timer by name. Renaming or deleting
+that timer leaves the clock with nothing to show.
+
+Starting a timer that runs, or pausing or resetting one that doesn't need it,
+does nothing. All three are refused for a `countdown_to`, which runs by itself.
+How a timer runs isn't synced to other computers.
+
+What each timer reads is in [`timers`](#timers-1). It is sent again whenever
+one of the times shown changes, so a client doesn't need to count. The countdown
+to the service's start, which the Timers panel lists first, isn't in it.
+
+### Stage message
+
+<!-- commands message.*: made by tools/api_docs.py -->
+
+Scope: `control`
+
+| Command | Arguments | What it does |
+| --- | --- | --- |
+| `message.send` | `text` | Put a stage message up, in place of the one that is. |
+| `message.clear` |  | Take the stage message down. |
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `text` | string | The message, at most 500 characters. Line breaks become spaces. |
+
+<!-- end -->
+
+The message shows wherever the theme or the Freeform slide that is live has
+`{alert-message}`. The one that is up is `message` in [`show`](#show).
+
 ## State
 
 The state is what a `snapshot` or `GET /api/v1/state` holds, in the sections
@@ -795,6 +855,7 @@ What is true of the whole show.
 | `blank` | bool | Every output that is not exempt is blank. |
 | `frozen` | bool | Every output that is not exempt is frozen. |
 | `takeFadeMs` | int | How long this computer's Fade takes. |
+| `message` | string or null | The stage message that is up. |
 | `libraryRevision` | int | Moves when another library opens. |
 
 ### `stacks`
@@ -907,6 +968,33 @@ The Audio Mixer: the sound of each stack, and of each output that is on.
 | `outputs.<id>.gainDb` | number | Its level, in decibels: 0 is the most, and -96 is silence. |
 | `outputs.<id>.muted` | bool | It is muted. |
 | `outputs.<id>.listen` | bool | It is heard on this computer's Listen. |
+
+### `timers`
+
+The timers, and what each reads now.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `library` | object[] | The library's own, in order. |
+| `library[].id` | string | The timer's id. |
+| `library[].name` | string | Its name. |
+| `library[].kind` | string | What it counts: down from a length (countdown), down to a time of day (countdown_to), or up (elapsed). |
+| `library[].lengthSec` | int | What a countdown counts down from, in seconds. |
+| `library[].limitSec` | int or null | What an elapsed timer counts up to, in seconds; null for no limit. |
+| `library[].timeOfDaySec` | int | The time a countdown_to counts to, in seconds from midnight. |
+| `library[].state` | string | Its state: idle (not started), running or paused. A countdown_to always runs. |
+| `library[].text` | string | What it reads, as 4:05; a countdown past its end, as -0:45. |
+| `library[].shownSec` | int | The same, in seconds. |
+| `service` | object[] | The open service's, in order. |
+| `service[].id` | string | The timer's id. |
+| `service[].name` | string | Its name. |
+| `service[].kind` | string | What it counts: down from a length (countdown), down to a time of day (countdown_to), or up (elapsed). |
+| `service[].lengthSec` | int | What a countdown counts down from, in seconds. |
+| `service[].limitSec` | int or null | What an elapsed timer counts up to, in seconds; null for no limit. |
+| `service[].timeOfDaySec` | int | The time a countdown_to counts to, in seconds from midnight. |
+| `service[].state` | string | Its state: idle (not started), running or paused. A countdown_to always runs. |
+| `service[].text` | string | What it reads, as 4:05; a countdown past its end, as -0:45. |
+| `service[].shownSec` | int | The same, in seconds. |
 
 ### `program`
 
@@ -1027,8 +1115,8 @@ An event comes after the patch that shows the change. A command raises events
 only for where it left the show: `rundown.play` with a `line` raises
 `item.live`, and no `slide.changed`.
 
-Play, pause and seek raise none, and neither do changes to tabs, settings or
-which outputs are on. Follow the state for those.
+Play, pause and seek raise none, and neither do timers, the stage message or
+changes to tabs, settings or which outputs are on. Follow the state for those.
 
 ## Library
 
