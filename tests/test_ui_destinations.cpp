@@ -1135,7 +1135,15 @@ TEST_CASE_METHOD(HostedDestinations,
     SECTION("no passphrase, as the destination is switched on in the list")
     {
         encrypt();
-        click(w, centre_of(control_on_row(tab.panel, "s1", "ToggleSwitch")));
+        auto* in_list = control_on_row(tab.panel, "s1", "ToggleSwitch");
+        click(w, centre_of(in_list));
+        CHECK(error() == too_short);
+        type_in("Passphrase", "short");
+        click(w, centre_of(in_list));
+        CHECK(control_on_row(tab.panel, "Passphrase", "DialogField")->property("inputFocused").toBool());
+        in_list->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(w, Qt::Key_Space);
+        CHECK(in_list->hasActiveFocus());
         CHECK_FALSE(host.registry().find(QStringLiteral("s1"))->enabled);
         CHECK(error() == too_short);
     }

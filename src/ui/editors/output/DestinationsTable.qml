@@ -45,9 +45,13 @@ Item {
 
     function setDestinationEnabled(id, on) {
         if (on && id === panel.destId && streamSettings.passphraseMissing) {
+            const focused = panel.Window.activeFocusItem
             panel.finishTyping()
-            if (streamSettings.passphraseMissing)
+            if (streamSettings.passphraseMissing) {
+                if (focused?.visible)
+                    focused.forceActiveFocus()
                 return
+            }
         }
         panel.dialog.change(() => panel.editor.setEnabled(id, on))
     }
