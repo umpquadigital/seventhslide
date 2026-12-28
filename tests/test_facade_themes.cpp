@@ -28,7 +28,6 @@
 #include <cstddef>
 #include <filesystem>
 #include <string>
-#include <system_error>
 #include <utility>
 
 namespace CanvasAlignQml = seventhslide::app::CanvasAlignQml;
@@ -52,16 +51,6 @@ QString open_text_theme(SessionFacade& facade, const nlohmann::json& style = {})
     const auto id = make_theme(*facade.library_show().themes(), QStringLiteral("song"), QStringLiteral("Test"),
                                style.is_null() ? QVariantMap{} : seventhslide::app::to_qvariant(style).toMap());
     REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"), id));
-    facade.slideEdit()->setContext(QStringLiteral("song"));
-    return id;
-}
-
-/// A text box put on the stage, inserted with ``options``: its id.
-QString insert_text(seventhslide::app::SlideObjectsSession& objects, const QVariantMap& options = {})
-{
-    REQUIRE(objects.insert(QStringLiteral("text"), options).isEmpty());
-    const QString id = objects.selection().value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(id.isEmpty());
     return id;
 }
 
@@ -78,8 +67,7 @@ TEST_CASE("The editor shows each value as it paints", "[app][editor][defaults]")
         // Paint puts an indicator's empty fields top-left at 30 px.
         const nlohmann::json style = {
             {"elements",
-             {{"canvas", {{"width", 1920}, {"height", 1080}}},
-              {"song",
+             {{"song",
                nlohmann::json::array({{{"id", "te1"},
                                        {"type", "indicator"},
                                        {"font_family", ""},
@@ -103,8 +91,7 @@ TEST_CASE("The editor shows each value as it paints", "[app][editor][defaults]")
     {
         const nlohmann::json style = {
             {"elements",
-             {{"canvas", {{"width", 1920}, {"height", 1080}}},
-              {"song",
+             {{"song",
                nlohmann::json::array(
                    {{{"id", "plain"}, {"type", "text"}},
                     {{"id", "fades"},
@@ -751,7 +738,6 @@ TEST_CASE("An output change that cannot be saved leaves the output, its themes a
 TEST_CASE("Theme designer selection signals only while a theme is open", "[app][theme][editor]")
 {
     MemoryFacade facade;
-    facade.set_outputs({make_main()});
     auto* te = facade.slideEdit();
     auto* objects = te->objects();
     QSignalSpy doc(te, &seventhslide::app::SlideEditSession::documentChanged);
@@ -772,7 +758,7 @@ TEST_CASE("Theme designer selection signals only while a theme is open", "[app][
     CHECK(signals_since() == std::pair{0, 0});
 
     open_text_theme(facade);
-    const QString id = insert_text(*objects);
+    const QString id = add_text(*objects, QStringLiteral("Welcome"));
     signals_since();
 
     objects->clearSelection();
@@ -789,7 +775,6 @@ TEST_CASE("Theme designer selection signals only while a theme is open", "[app][
 TEST_CASE("An arrange choice outside its enum is refused", "[app][theme][editor]")
 {
     MemoryFacade facade;
-    facade.set_outputs({make_main()});
     // What QML could pass as a bare number.
     const auto align = static_cast<CanvasAlignQml::Align>(99);
     const auto dist = static_cast<CanvasDistributeQml::Distribute>(99);
@@ -811,7 +796,6 @@ TEST_CASE("A text theme's elements copy and paste through the same canvas comman
           "[app][theme][clipboard]")
 {
     MemoryFacade facade;
-    facade.set_outputs({make_main()});
     auto* edit = facade.slideEdit();
     auto* objects = edit->objects();
     open_text_theme(facade);
@@ -846,19 +830,13 @@ TEST_CASE("The box being typed into stays out of the draft through the edits mad
     // typing (a size, bold) paints the draft again, which must still leave it
     // out, or its words show twice.
     MemoryFacade facade;
-    facade.set_outputs({make_main()});
     auto* edit = facade.slideEdit();
     open_text_theme(facade);
     auto* objects = edit->objects();
-    const QString id = insert_text(*objects, {{QStringLiteral("binding"), QStringLiteral("static")}});
-    REQUIRE(objects->setText(id, QStringLiteral("Welcome"), false, false, false).isEmpty());
+    const QString id = add_text(*objects, QStringLiteral("Welcome"));
     const auto in_draft = [&] {
-        for (const auto& so : facade.library_show().themes()->draft_frame().objects) {
-            if (QString::fromStdString(so.id) == id) {
-                return true;
-            }
-        }
-        return false;
+        return seventhslide::test::object(facade.library_show().themes()->draft_frame(), id.toStdString())
+               != nullptr;
     };
     REQUIRE(in_draft());
 
@@ -876,12 +854,10 @@ TEST_CASE("A drag on a theme's stage shows the draft as it goes and edits nothin
           "[app][theme][paint_order]")
 {
     MemoryFacade facade;
-    facade.set_outputs({make_main()});
     auto* edit = facade.slideEdit();
     open_text_theme(facade);
     auto* objects = edit->objects();
-    const QString id = insert_text(*objects, {{QStringLiteral("binding"), QStringLiteral("static")}});
-    REQUIRE(objects->setText(id, QStringLiteral("Welcome"), false, false, false).isEmpty());
+    const QString id = add_text(*objects, QStringLiteral("Welcome"));
     const auto at = [&](double x) { return seventhslide::test::geometry(id, x, 300, 400, 200); };
     REQUIRE(objects->setGeometries(at(100)).isEmpty());
     auto* themes = facade.library_show().themes();
@@ -916,7 +892,6 @@ TEST_CASE("A theme thumb kept on disk is drawn again once a font it names comes,
           "[app][themes][thumbs][fonts]")
 {
     InOwnFolder<DiskFacade> facade;
-    REQUIRE_FALSE(facade.media_root().empty());
     facade.fonts()->set_may_reload([] { return true; });
     const std::string wide(seventhslide::test::k_fixture_wide);
     const auto stand_in = facade.previews().fonts().find(wide, false, false);
@@ -927,8 +902,7 @@ TEST_CASE("A theme thumb kept on disk is drawn again once a font it names comes,
     // A box of words in a font the library has not got.
     const nlohmann::json style = {
         {"elements",
-         {{"canvas", {{"width", 1920}, {"height", 1080}}},
-          {"song", nlohmann::json::array({{{"id", "te1"},
+         {{"song", nlohmann::json::array({{{"id", "te1"},
                                            {"type", "text"},
                                            {"text", "WIDE"},
                                            {"font_family", wide},
@@ -947,12 +921,9 @@ TEST_CASE("A theme thumb kept on disk is drawn again once a font it names comes,
     };
     const auto kept = [&] {
         std::size_t count = 0;
-        std::error_code ec;
-        for (std::filesystem::recursive_directory_iterator it(facade.media_root() / "thumbs" / "themes",
-                                                              ec),
-             end;
-             !ec && it != end; it.increment(ec)) {
-            count += it->path().extension() == ".jpg" ? 1 : 0;
+        for (const auto& entry :
+             std::filesystem::recursive_directory_iterator(facade.media_root() / "thumbs" / "themes")) {
+            count += entry.path().extension() == ".jpg" ? 1 : 0;
         }
         return count;
     };

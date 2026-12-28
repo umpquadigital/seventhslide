@@ -87,8 +87,6 @@ TEST_CASE("The Controller cues on a stack with Preview on and takes it live",
     CHECK(facade.library_show().preview()->occupied());
 
     // Cleared, a Preview drops its cue and leaves what is live.
-    facade.library_show().live()->play_song(demo_song());
-    REQUIRE(facade.library_show().preview()->occupied());
     REQUIRE(stacks->clearPreview(main).isEmpty());
     CHECK_FALSE(facade.library_show().preview()->occupied());
     CHECK(facade.library_show().program()->occupied());

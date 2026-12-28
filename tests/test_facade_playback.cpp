@@ -536,10 +536,7 @@ TEST_CASE("A painted item paints again as a file arrives in the session it holds
     REQUIRE(picture->setProperty("fit", QStringLiteral("fill")));
     REQUIRE(picture->setProperty("filename", QStringLiteral("late.png")));
     window.show();
-    const auto shown = [&] {
-        const QImage image = window.grabWindow();
-        return image.pixelColor(image.width() / 2, image.height() / 2);
-    };
+    const auto shown = [&] { return centre(window.grabWindow()); };
 
     // The picture is not in the library yet: nothing is painted.
     picture->setSession(first.get());

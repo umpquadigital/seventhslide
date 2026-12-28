@@ -8,8 +8,6 @@
 #include "facade_helpers.hpp"
 #include "row_signals.hpp"
 
-#include <seventhslide/model/output_config.hpp>
-
 #include <QAbstractItemModel>
 #include <QSignalSpy>
 
@@ -24,7 +22,6 @@ namespace CanvasFlipQml = seventhslide::app::CanvasFlipQml;
 using seventhslide::app::SlideEditSession;
 using seventhslide::app::FreeformSlideListModel;
 using seventhslide::app::SessionFacade;
-using seventhslide::model::OutputConfig;
 using seventhslide::test::add_text;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::new_freeform;
@@ -35,7 +32,6 @@ namespace {
 /// Three slides of three boxes, with a field token in them, on slide 1.
 SlideEditSession& open_deck(SessionFacade& facade)
 {
-    facade.set_outputs({OutputConfig{.id = "out-main", .name = "Main"}});
     new_freeform(facade, "Deck");
     auto& edit = *facade.slideEdit();
     auto* objects = edit.objects();
