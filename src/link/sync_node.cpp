@@ -67,6 +67,20 @@ bool another_computers(const sync::Members& list, const std::string& machine, co
     return member != nullptr && member->key != key;
 }
 
+/// Whether the member list in ``root``, library ``uid``'s folder, is there and
+/// not founded yet: it has this computer's join at most.
+bool still_unfounded(sync::SyncStore& store, const std::string& uid, const std::filesystem::path& root)
+{
+    try {
+        const auto read = sync::member_list(store, uid);
+        // A folder deleted reads as an empty list.
+        return read.now() != nullptr && !read.now()->founded()
+               && std::filesystem::is_directory(library::sync_root(root));
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
 /// Whether ``listen`` stands for all of the computer's addresses, not one.
 bool on_every_network(const QHostAddress& listen)
 {
@@ -913,17 +927,30 @@ LibrarySync* SyncNode::hold(const std::string& uid, const std::filesystem::path&
 
 LibrarySync* SyncNode::hold_new(const std::string& uid, const std::filesystem::path& root)
 {
-    return hold_under(uid, root, library::new_machine_id());
+    auto machine = library::new_machine_id();
+    const bool kept = options_.machines.set_machine_id_in(uid, machine);
+    return hold_under(uid, root, std::move(machine), kept);
+}
+
+bool SyncNode::joined_before(const sync::Invite& invite) const
+{
+    return options_.machines.joined_as(sync::joined_id(invite.proof, identity().key.public_key()));
 }
 
 LibrarySync* SyncNode::hold_joining(const sync::Invite& invite, const std::filesystem::path& root)
 {
-    return hold_under(invite.library, root, sync::joined_id(invite.proof, identity().key.public_key()));
+    if (joined_before(invite)) {
+        return nullptr;
+    }
+    auto machine = sync::joined_id(invite.proof, identity().key.public_key());
+    const bool kept = options_.machines.join_as(invite.library, machine);
+    return hold_under(invite.library, root, std::move(machine), kept);
 }
 
-LibrarySync* SyncNode::hold_under(const std::string& uid, const std::filesystem::path& root, std::string machine)
+LibrarySync* SyncNode::hold_under(const std::string& uid, const std::filesystem::path& root, std::string machine,
+                                  bool kept)
 {
-    if (!options_.machines.set_machine_id_in(uid, machine)) {
+    if (!kept) {
         qCWarning(lc_node).noquote() << "This computer's machine id in library" << q(uid.substr(0, 8))
                                      << "could not be kept in" << q(options_.machines.file().string());
         return nullptr;
@@ -934,7 +961,8 @@ LibrarySync* SyncNode::hold_under(const std::string& uid, const std::filesystem:
 void SyncNode::forget(const std::string& uid)
 {
     let_go(uid);
-    if (!options_.machines.forget_machine_id_in(uid)) {
+    const bool unheard_of = reached_nobody_.erase(uid) > 0;
+    if (!(unheard_of ? options_.machines.take_back_join(uid) : options_.machines.forget_machine_id_in(uid))) {
         qCWarning(lc_node).noquote() << "This computer's machine id in library" << q(uid.substr(0, 8))
                                      << "could not be forgotten in" << q(options_.machines.file().string());
     }
@@ -945,6 +973,7 @@ LibrarySync& SyncNode::hold_as(const std::string& uid, const std::filesystem::pa
     // Held again: the one before goes first, so one library is never open on
     // two threads.
     let_go(uid);
+    reached_nobody_.erase(uid);
     not_held_.erase(uid);
     auto options = options_.library;
     options.list_only = options_.signage;
@@ -1039,7 +1068,13 @@ void SyncNode::let_go(const std::string& uid)
     if (auto_sender_) {
         auto_sender_->forget(uid);
     }
+    const bool founded = it->second.founded;
+    const auto store = it->second.sync->shared_store();
+    const auto root = it->second.sync->root();
     held_.erase(it);  // waits for its thread
+    if (!founded && still_unfounded(*store, uid, root)) {
+        reached_nobody_.insert(uid);
+    }
 }
 
 LibrarySync* SyncNode::library(const std::string& uid) const
@@ -1211,6 +1246,7 @@ try {
         return;
     }
     const auto& list = *view->members.now();
+    held.founded = held.founded || list.founded();
     const auto* self = list.find(me.machine);
     if (self == nullptr || self->removed) {
         return;

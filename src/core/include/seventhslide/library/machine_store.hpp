@@ -15,6 +15,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -58,10 +59,21 @@ public:
     /// ``library``, as it founds or joins it, before it writes anything
     /// there. False on I/O failure, and then nothing changes.
     [[nodiscard]] bool set_machine_id_in(std::string_view library, std::string machine);
+    /// Likewise ``machine``, the id an invite to ``library`` gives this computer,
+    /// and remember that it joined by it (``joined_as``), in the same write.
+    [[nodiscard]] bool join_as(std::string_view library, std::string machine);
+    /// Whether this computer ever joined a library under ``machine``. The same
+    /// invite gives the same id: a second copy of the library under it would give
+    /// its files numbers the first one gave. Remembered whatever becomes of that
+    /// copy and its id.
+    [[nodiscard]] bool joined_as(std::string_view machine) const { return joined_.contains(machine); }
     /// Forget this computer's machine id in ``library``, no longer synced
     /// here: joining it again gives it a new one. False on I/O failure, and
     /// then nothing changes.
     [[nodiscard]] bool forget_machine_id_in(std::string_view library);
+    /// Likewise, and that it joined under it: no other computer ever heard of
+    /// it, so the same invite may be used again.
+    [[nodiscard]] bool take_back_join(std::string_view library);
 
     /// The settings object last saved, or ``std::nullopt`` when none ever
     /// was on this computer.
@@ -76,19 +88,22 @@ public:
 private:
     /// Machine ids by library uid.
     using Ids = std::map<std::string, std::string, std::less<>>;
+    using Joined = std::set<std::string, std::less<>>;
 
     /// The ids ``doc`` holds, taken; or what is wrong with it, for the
     /// operator, when one of them is not an id.
     [[nodiscard]] std::string read_ids(const nlohmann::json& doc);
-    [[nodiscard]] bool write(const std::optional<nlohmann::json>& settings, const Ids& machine_ids) const;
+    [[nodiscard]] bool write(const std::optional<nlohmann::json>& settings, const Ids& machine_ids,
+                             const Joined& joined) const;
     /// Write these, and keep them once written.
-    [[nodiscard]] bool keep(Ids machine_ids);
+    [[nodiscard]] bool keep(Ids machine_ids, Joined joined);
 
     JsonStoreFile file_;
     std::string load_error_;
     std::string machine_id_;
     std::optional<nlohmann::json> settings_;
     Ids machine_ids_;
+    Joined joined_;
 };
 
 }  // namespace seventhslide::library

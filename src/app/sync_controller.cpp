@@ -1745,6 +1745,9 @@ QString SyncController::joinLibrary(const QString& code)
         || std::ranges::any_of(unheld_, [&](const auto& u) { return u.second.uid == uid; })) {
         return tr("This computer has that library already: stop syncing the copy here first.");
     }
+    if (node_->joined_before(invite.invite)) {
+        return tr("This computer joined by this invite before. Ask for a new one.");
+    }
     auto* registry = facade_.open_library().registry();
     if (registry == nullptr) {
         return tr("This computer’s list of libraries could not be read.");

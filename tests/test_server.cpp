@@ -3,6 +3,7 @@
 // server, coming back after a restart, leaving; and the program itself run
 // as a server with no window system to be had.
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <seventhslide/db/database.hpp>
@@ -300,6 +301,38 @@ TEST_CASE("A server joins by an invite, and keeps the library as a library of it
     CHECK(again["ok"] == false);
     CHECK_THAT(again["error"].get<std::string>(), ContainsSubstring("holds that library already"));
     CHECK(host->library_uids().size() == 1);
+}
+
+TEST_CASE("A server joins by an invite once, unless it reached no computer of the library", "[server]")
+{
+    Computer church{"church", "Church PC"};
+    ServerHost host;
+    const auto founded = put_online(church);
+    const auto code = invite_to_reach(church, founded.admin);
+    REQUIRE(host.join(code)["ok"] == true);
+    // Nobody was there to answer: it may try again, after a restart too.
+    REQUIRE(host->leave(church.uid)["ok"] == true);
+    host.stop();
+    host.start();
+    REQUIRE(host.join(code)["ok"] == true);
+    church.link.connect_to("127.0.0.1", host->port(), std::nullopt);
+    REQUIRE(settle_all({&church}, host));
+    REQUIRE(church.list().find(host.machine(church.uid)) != nullptr);
+
+    const bool by_hand = GENERATE(false, true);
+    CAPTURE(by_hand);
+    if (by_hand) {
+        host.stop();
+        std::filesystem::remove_all(host.root(church.uid));
+        host.start();
+    }
+    REQUIRE(host->leave(church.uid)["ok"] == true);
+    host.stop();
+    host.start();
+    CHECK(host.join(code)["error"] == "This computer joined by this invite before. Ask for a new one.");
+    CHECK(host->library_uids().empty());
+    CHECK_FALSE(std::filesystem::exists(host.root(church.uid)));
+    CHECK(host.join(invite_to_reach(church, founded.admin))["ok"] == true);
 }
 
 TEST_CASE("A server reached out to shares nothing with a computer it was not invited through",

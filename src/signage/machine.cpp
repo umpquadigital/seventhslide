@@ -517,6 +517,10 @@ void Machine::join(const std::string& code, std::function<void(json)> done)
         done(link::failure("This machine is joining a library already."));
         return;
     }
+    if (node_->joined_before(invite.invite)) {
+        done(link::failure(link::SyncNode::k_joined_before));
+        return;
+    }
     const auto root = options_.data / library::k_libraries_dirname / uid;
     std::error_code ec;
     const bool was_there = fs::exists(root, ec);
