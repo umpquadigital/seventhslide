@@ -9,6 +9,7 @@
 #include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 #include <seventhslide/platform/paths.hpp>
+#include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/find.hpp>
 #include <seventhslide/util/hash.hpp>
 #include <seventhslide/util/strings.hpp>
@@ -121,7 +122,7 @@ void prune_theme_owned_files(std::string_view theme_id,
         const auto fn = entry.path().filename().string();
         if (fn.starts_with(prefix) && std::ranges::find(keep, theme_bg_url(fn)) == keep.end()) {
             // A file that will not go is left behind, not a reason to stop.
-            std::filesystem::remove(entry.path(), entry_ec);
+            (void)util::remove_file(entry.path());
         }
     }
 }
