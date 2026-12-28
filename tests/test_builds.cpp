@@ -174,24 +174,20 @@ TEST_CASE("Next walks a slide's steps; previous walks them back", "[builds][sess
     REQUIRE(player.steps_at(0) == 3);
     REQUIRE(player.steps_at(1) == 1);
 
-    const auto ids = [&] {
-        const auto frames = session.scene_frames();
+    const auto ids_in = [](const seventhslide::scene::SceneFrame& frame) {
         Ids out;
-        for (const auto& so : frames.front().objects) {
+        for (const auto& so : frame.objects) {
             out.insert(so.id);
         }
         return out;
     };
+    const auto ids = [&] { return ids_in(session.scene_frames().front()); };
     CHECK(ids() == Ids{"title"});
     // A slide's picture (a thumbnail) is the slide fully built.
     {
         const auto picture = session.scene_frame_at({session.focused_stack_id()}, "out-main", 0);
         REQUIRE(picture);
-        Ids shown;
-        for (const auto& so : picture->objects) {
-            shown.insert(so.id);
-        }
-        CHECK(shown == Ids{"box", "line"});
+        CHECK(ids_in(*picture) == Ids{"box", "line"});
         CHECK(picture->builds_end_ms == 0);
     }
     // The first click: a step, on the same line; the box and line build in.

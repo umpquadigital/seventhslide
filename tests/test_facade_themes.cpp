@@ -611,13 +611,9 @@ TEST_CASE("Changing an output's canvas carries its themes and Freeform decks ove
         }
         return nlohmann::json::object();
     };
-    const auto stored_canvas = [&facade, &tid] {
-        for (const auto& t : facade.library_show().session().outputs().at(0).song_themes) {
-            if (t.id == tid.toStdString()) {
-                return seventhslide::theme::ElementSet::from_json(t.style.at("elements")).canvas;
-            }
-        }
-        return seventhslide::geom::CanvasSize{};
+    const auto stored_canvas = [&facade] {
+        const auto& theme = facade.library_show().session().outputs().at(0).song_themes.at(0);
+        return seventhslide::theme::ElementSet::from_json(theme.style.at("elements")).canvas;
     };
 
     // A Freeform item with a deck on Main: a text box and a square.

@@ -34,6 +34,7 @@ using seventhslide::test::dock_panel;
 using seventhslide::test::drag;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
+using seventhslide::test::new_stack;
 using seventhslide::test::row_of;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_qml_items_of;
@@ -63,7 +64,7 @@ QPoint button_of(QQuickItem* strip, const char* icon)
 TEST_CASE("The Audio Mixer sits under Outputs, a strip per stack", "[ui][audio]")
 {
     InOwnFolder<DiskFacade> facade;
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
+    new_stack(facade, "Lobby", "info");
     OperatorUi ui(facade);
     QTest::qWait(50);
     MixerController& mixer = *facade.library_show().mixer();
@@ -147,9 +148,7 @@ TEST_CASE("Horizontal, the Audio Mixer's faders run left to right", "[ui][audio]
 {
     InOwnFolder<DiskFacade> facade;
     for (const char* name : {"Lobby", "Walk-in", "Countdown"}) {
-        REQUIRE(facade.library_show().stacks()
-                    ->addStack(QString::fromUtf8(name), QStringLiteral("info"))
-                    .isEmpty());
+        new_stack(facade, name, "info");
     }
     OperatorUi ui(facade);
     ui.dock_layout()->setHorizontal(QStringLiteral("mixer"), true);
@@ -239,7 +238,7 @@ TEST_CASE("A stack with Preview on shows its cue strip under its own", "[ui][aud
 {
     InOwnFolder<DiskFacade> facade;
     REQUIRE(facade.library_show().stacks()->setStackPreview(QStringLiteral("main"), true).isEmpty());
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
+    new_stack(facade, "Lobby", "info");
     OperatorUi ui(facade);
     MixerController& mixer = *facade.library_show().mixer();
 

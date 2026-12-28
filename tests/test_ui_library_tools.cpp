@@ -294,11 +294,7 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
 TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]")
 {
     InOwnFolder<BuiltFacade> facade;
-    const auto folder = facade.media_repo()
-                            ->folders(seventhslide::db::MediaKind::Image)
-                            .create("Backgrounds");
-    REQUIRE(folder > 0);
-    facade.refresh_library();
+    const auto folder = image_folder(facade, "Backgrounds", {});
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
     QObject* panel = ui.open_library_tab(0);
@@ -2343,10 +2339,7 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     auto* live_page = shown_page(facade, facade.library_show().program());
     const auto text = [address] { return address->property("text").toString(); };
     auto* problem = need(seventhslide::test::program_well(w)->findChild<QObject*>(QStringLiteral("webAddressProblem")));
-    const auto transport = [w](const char* action) {
-        return visible_named(w->contentItem(), QStringLiteral("transport_") + QLatin1String(action));
-    };
-    auto* previous = need(transport("webBack"));
+    auto* previous = need(visible_named(w->contentItem(), "transport_webBack"));
     const auto stack = facade.library_show().stacks()->focusedStackId();
     const auto& session = facade.library_show().session();
 
@@ -2449,7 +2442,7 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     // keys back to the app's shortcuts.
     click(w, centre_of(address));
     REQUIRE(address->hasActiveFocus());
-    click(w, centre_of(need(transport("webReload"))));
+    click(w, centre_of(need(visible_named(w->contentItem(), "transport_webReload"))));
     CHECK(live_page->reloads_ == 1);
     CHECK_FALSE(address->hasActiveFocus());
     QTest::keyClick(w, Qt::Key_B);
