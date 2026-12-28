@@ -71,7 +71,14 @@ Row {
             CueLabelNumber {
                 named: "ribbonCue"
                 cues: tab.cues
-                onAsked: edit => tab.change(edit)
+                // Ending the typing on the slide takes the keys from any field:
+                // a number being stepped gets them back.
+                onAsked: function (edit) {
+                    const keys = tab.Window.activeFocusItem
+                    tab.change(edit)
+                    if (keys instanceof TextInput)
+                        keys.forceActiveFocus()
+                }
             }
         ]
         row2: [
