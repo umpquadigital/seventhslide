@@ -76,7 +76,7 @@ void OffscreenSink::on_resize(QSize size)
 
 QSize OffscreenSink::wanted_size() const
 {
-    return negotiate_size(part_send_size(full_size_, view_.region, max_height_));
+    return negotiate_size(part_send_size(full_size_, view_, max_height_));
 }
 
 void OffscreenSink::follow_size()

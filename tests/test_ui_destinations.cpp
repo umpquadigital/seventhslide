@@ -427,6 +427,7 @@ TEST_CASE_METHOD(HostedDestinations,
         {"setFormat", {720, true}},
         {"setIgnoreLive", {true}},
         {"setKeepAspect", {true}},
+        {"setRotation", {90}},
         {"setAudio", {true}},
         {"setFrameRate", {25}},
         {"setPart", {QVariantMap{{QStringLiteral("shows"), QStringLiteral("grid")}}}},
@@ -910,6 +911,14 @@ TEST_CASE_METHOD(HostedDestinations,
     CHECK(visible_text_under(tab.panel, QStringLiteral("Format")) != nullptr);
     shows("Match output", "1920 × 1080");
 
+    // Turned on its side, its sizes are too.
+    tab.pick("Rotation", "90° clockwise");
+    CHECK(stored("n1").rotation == 90);
+    shows("Match output", "1080 × 1920");
+    CHECK(offered("n1").contains(QStringLiteral("720p 406 × 720")));
+    tab.pick("Rotation", "None");
+    CHECK(stored("n1").rotation == 0);
+
     // Its frame rate is its own even so: 30 until another is picked.
     const auto rate_shown = [&] { return tab.control("Frame rate", "OptionField")->property("text").toString(); };
     CHECK(rate_shown() == QStringLiteral("30 fps"));
@@ -1019,9 +1028,11 @@ TEST_CASE_METHOD(HostedDestinations,
     CHECK(stored("d1").max_height == 360);
 
     // A Blackmagic card's video mode decides its size and frame rate: no
-    // choice offered but of what it shows.
+    // choice offered but of what it shows, and how it is turned.
     tab.select("b1");
     CHECK(visible_text_under(tab.panel, QStringLiteral("Shows")) != nullptr);
+    tab.pick("Rotation", "90° counterclockwise");
+    CHECK(stored("b1").rotation == 270);
     CHECK(visible_text_under(tab.panel, QStringLiteral("Size")) == nullptr);
     CHECK(visible_text_under(tab.panel, QStringLiteral("Frame rate")) == nullptr);
 }
@@ -1534,8 +1545,10 @@ TEST_CASE_METHOD(HostedDestinations, "A part of another shape than its monitor s
     output({screen.width() * 2, screen.height()});
     CHECK(part.bars().isEmpty());
     // Its own sizes are the output's: it is drawn at its monitor's pixels.
-    CHECK(tab.control("Size", "OptionField")->property("detail").toString()
-          == QStringLiteral("%1 × %2").arg(screen.width() * 2).arg(screen.height()));
+    const auto size = [&] { return tab.control("Size", "OptionField")->property("detail").toString(); };
+    CHECK(size() == QStringLiteral("%1 × %2").arg(screen.width() * 2).arg(screen.height()));
+    tab.pick("Rotation", "90° clockwise");
+    CHECK(size() == QStringLiteral("%1 × %2").arg(screen.height()).arg(screen.width() * 2));
 }
 
 // The New menu greys Blackmagic out without a usable driver. With none

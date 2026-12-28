@@ -98,6 +98,7 @@ public:
     QString setPart(const QString& dest_id, const QVariantMap& changes) override;
     /// Not known: a program's output, picked as it is sent, drives it.
     [[nodiscard]] QVariantMap partFit(const QString& dest_id, int width, int height) const override;
+    QString setRotation(const QString& dest_id, int degrees) override;
     /// Refused: a machine has no window on a desktop.
     QString setKeepAspect(const QString& dest_id, bool keep) override;
     QString setStream(const QString& dest_id, const QVariantMap& changes) override;

@@ -740,13 +740,20 @@ struct Shown {
         sources["content 1"].image = image;
         presenter.set_source_frames(sources);
     }
-    /// The window comes to show the composite in one picture.
+    /// The window comes to show the composite in one picture. The software
+    /// renderer, which no output window leaves its video to, blurs the edge of
+    /// a picture it draws on its side: there, all but a line round the video.
     [[nodiscard]] bool shows_it()
     {
         return wait_until([&] {
             const QImage shown = window.grabWindow().convertToFormat(QImage::Format_RGB32);
-            const QImage whole = presenter.surface(view->pixel_size(), Qt::black);
-            return largest_diff(shown, whole.convertToFormat(QImage::Format_RGB32)) <= 4;
+            const QImage whole = presenter.surface(view->pixel_size(), Qt::black, view->view())
+                                     .convertToFormat(QImage::Format_RGB32);
+            if (view->view().on_side()
+                && !QSGRendererInterface::isApiRhiBased(window.rendererInterface()->graphicsApi())) {
+                return seventhslide::test::count_differing(shown, whole, 4) < 2 * (shown.width() + shown.height());
+            }
+            return largest_diff(shown, whole) <= 4;
         });
     }
 };
@@ -795,6 +802,16 @@ TEST_CASE("A window that draws a video itself shows the composite in one picture
             out.presenter.present(share_frame(frame));
             CHECK(out.shows_it());
             out.play(slope(100, 65, 120));
+            CHECK(out.shows_it());
+        }
+    }
+    SECTION("turned")
+    {
+        for (const int degrees : {90, 180, 270}) {
+            CAPTURE(degrees);
+            out.view->set_view({.rotation = degrees});
+            CHECK(out.shows_it());
+            out.play(slope(100, 65, degrees / 2));
             CHECK(out.shows_it());
         }
     }

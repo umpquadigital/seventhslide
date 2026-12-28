@@ -138,6 +138,8 @@ struct CutSurface {
     /// As ``Surface::image`` and ``Surface::spare``.
     QImage image;
     QImage spare;
+    /// A part drawn here first when its view turns it.
+    QImage upright;
     /// Its soft edges (``blend_weights``); empty without any.
     BlendWeights blend;
 };
@@ -210,6 +212,45 @@ void draw_cut(QImage& into, const QImage& composite, const ViewFit& fit, QRgb le
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
     painter.drawImage(QRect(to.x, to.y, to.width, to.height), composite,
                       QRect(from.x, from.y, from.width, from.height));
+}
+
+/// ``from`` turned ``degrees`` clockwise (90, 180 or 270) into ``into``, which
+/// has its size turned with it: the same pixels, never resampled.
+void turn_into(QImage& into, const QImage& from, int degrees)
+{
+    const auto line = static_cast<std::ptrdiff_t>(from.bytesPerLine() / sizeof(QRgb));
+    const std::ptrdiff_t last_x = from.width() - 1;
+    const std::ptrdiff_t last_line = line * (from.height() - 1);
+    // Where the first pixel comes from, and how far on the next one across
+    // and the next one down do.
+    std::ptrdiff_t first = last_line + last_x;
+    std::ptrdiff_t across = -1;
+    std::ptrdiff_t down = -line;
+    if (degrees == 90) {
+        first = last_line;
+        across = -line;
+        down = 1;
+    } else if (degrees == 270) {
+        first = last_x;
+        across = line;
+        down = -1;
+    }
+    const auto* source = reinterpret_cast<const QRgb*>(from.constBits());
+    // In blocks: a whole row across would read a line of memory for each pixel.
+    constexpr int block = 32;
+    for (int top = 0; top < into.height(); top += block) {
+        const int bottom = std::min(top + block, into.height());
+        for (int left = 0; left < into.width(); left += block) {
+            const int right = std::min(left + block, into.width());
+            for (int y = top; y < bottom; ++y) {
+                auto* to = reinterpret_cast<QRgb*>(into.scanLine(y));
+                const std::ptrdiff_t row = first + y * down;
+                for (int x = left; x < right; ++x) {
+                    to[x] = source[row + x * across];
+                }
+            }
+        }
+    }
 }
 
 /// What a soft edge dims each column and row of a destination by, as
@@ -384,14 +425,27 @@ public:
             snap, surface_for(snap, QSize(part.fit.composite_width, part.fit.composite_height),
                               part.letterbox));
         free_to_paint(it->image, it->spare);
+        const auto sized = [](QImage& image, QSize size) {
+            if (image.size() != size) {
+                image = QImage(size, QImage::Format_ARGB32_Premultiplied);
+            }
+        };
         const QSize size(part.fit.dest_width, part.fit.dest_height);
-        if (it->image.size() != size) {
-            it->image = QImage(size, QImage::Format_ARGB32_Premultiplied);
-        }
+        const bool turned = part.view.rotation != 0;
         // The composite is read in place, never copied: a copy kept would
         // make its next paint use the spare.
-        draw_cut(it->image, composite.image, part.fit, part.letterbox);
-        apply_blend(it->image, it->blend, part.fit.target);
+        const QImage* upright = &composite.image;
+        if (!part.view.upright().whole()) {
+            QImage& drawn = turned ? it->upright : it->image;
+            sized(drawn, size);
+            draw_cut(drawn, composite.image, part.fit, part.letterbox);
+            apply_blend(drawn, it->blend, part.fit.target);
+            upright = &drawn;
+        }
+        if (turned) {
+            sized(it->image, part.view.on_side() ? size.transposed() : size);
+            turn_into(it->image, *upright, part.view.rotation);
+        }
         it->revision = snap.revision;
         return it->image;
     }
@@ -916,8 +970,22 @@ std::optional<PresenterCut> ScenePresenter::cut_for(QSize size, QRgb letterbox,
     }
     // The canvas the worker paints this snapshot at: the top stack's frame,
     // which is the whole frame.
-    cut.fit = fit_view(whole_->canvas_width, whole_->canvas_height, cut.view.region, size.width(),
-                       size.height());
+    const QSize upright = cut.view.on_side() ? size.transposed() : size;
+    if (cut.view.upright().whole()) {
+        // Only turned: the composite a destination that size upright shows.
+        const PixelRect all{0, 0, upright.width(), upright.height()};
+        cut.fit = {.canvas_width = whole_->canvas_width,
+                   .canvas_height = whole_->canvas_height,
+                   .dest_width = all.width,
+                   .dest_height = all.height,
+                   .composite_width = all.width,
+                   .composite_height = all.height,
+                   .source = all,
+                   .target = all};
+    } else {
+        cut.fit = fit_view(whole_->canvas_width, whole_->canvas_height, cut.view.region,
+                           upright.width(), upright.height());
+    }
     cut.letterbox = letterbox;
     return cut;
 }

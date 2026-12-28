@@ -237,6 +237,7 @@ QVariantMap destination_setting_row(const render::DestinationRegistry& registry,
     m.insert(QStringLiteral("soundAloneCapable"), render::destination_kind_info(d.kind).sound_alone);
     m.insert(QStringLiteral("maxHeight"), d.max_height);
     m.insert(QStringLiteral("frameRate"), d.frame_rate);
+    m.insert(QStringLiteral("rotation"), d.rotation);
     m.insert(QStringLiteral("video"), d.video);
     if (render::destination_kind_info(d.kind).picture) {
         m.insert(QStringLiteral("part"), output_part_row(d.part));
@@ -393,7 +394,7 @@ std::vector<DestinationState> destination_states(const render::OutputWindowHost&
     return out;
 }
 
-QVariantList destination_size_rows(QSize canvas, const render::CanvasRegion& region)
+QVariantList destination_size_rows(QSize canvas, const render::OutputView& view)
 {
     QVariantList out;
     if (canvas.width() <= 0 || canvas.height() <= 0) {
@@ -403,11 +404,11 @@ QVariantList destination_size_rows(QSize canvas, const render::CanvasRegion& reg
         out.push_back(QVariantMap{{QStringLiteral("w"), size.width()},
                                   {QStringLiteral("h"), size.height()}});
     };
-    const QSize largest = render::part_send_size(canvas, region, 0);
+    const QSize largest = render::part_send_size(canvas, view, 0);
     row(largest);
     for (const int h : {2160, 1440, 1080, 720, 540, 480, 360}) {
         if (h < largest.height()) {
-            row(render::part_send_size(canvas, region, h));
+            row(render::part_send_size(canvas, view, h));
         }
     }
     return out;
@@ -641,7 +642,8 @@ std::optional<render::OutputPart> output_part_from(const QVariantMap& changes, r
         base.grid.soft_edges = soft.toBool();
     }
 
-    auto& [region, blend] = base.custom;
+    render::CanvasRegion& region = base.custom.region;
+    render::EdgeBlend& blend = base.custom.blend;
     PartAxis x{region.left, region.right - region.left, blend.left, blend.right};
     PartAxis y{region.top, region.bottom - region.top, blend.top, blend.bottom};
     // Whether ``changes`` place ``axis``, then brought into range: its size
@@ -681,12 +683,16 @@ std::optional<render::OutputPart> output_part_from(const QVariantMap& changes, r
     return base.normalized();
 }
 
-QVariantMap part_fit_row(const render::OutputPart& part, QSize canvas, QSize screen)
+QVariantMap part_fit_row(const render::Destination& d, QSize canvas, QSize screen)
 {
-    if (part.shown == render::PartShown::All || canvas.isEmpty() || screen.isEmpty()) {
+    if (d.part.shown == render::PartShown::All || canvas.isEmpty() || screen.isEmpty()) {
         return {};
     }
-    const render::CanvasRegion region = part.view().region;
+    const render::OutputView view = d.view();
+    const render::CanvasRegion& region = view.region;
+    if (view.on_side()) {
+        screen.transpose();
+    }
     const auto target = render::fit_view(canvas.width(), canvas.height(), region, screen.width(),
                                          screen.height())
                             .target;
@@ -700,7 +706,7 @@ QVariantMap part_fit_row(const render::OutputPart& part, QSize canvas, QSize scr
                     {QStringLiteral("atSides"), at_sides}};
     const geom::CanvasSize fill{qRound(screen.width() / (region.right - region.left)),
                                 qRound(screen.height() / (region.bottom - region.top))};
-    if (part.shown == render::PartShown::Grid && geom::within_limits(fill)) {
+    if (d.part.shown == render::PartShown::Grid && geom::within_limits(fill)) {
         row.insert(QStringLiteral("fillW"), fill.width);
         row.insert(QStringLiteral("fillH"), fill.height);
     }

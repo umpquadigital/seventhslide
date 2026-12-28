@@ -53,8 +53,8 @@ class ScenePresenter;
 
 /// The part of an output one destination shows (``ScenePresenter::request``
 /// or ``surface`` with a view of part of it): its view, where that is cut
-/// from the whole canvas's composite and drawn (``fit``), and the letterbox
-/// around it.
+/// from the whole canvas's composite and drawn (``fit``, before its view turns
+/// it), and the letterbox around it.
 struct PresenterCut {
     OutputView view;
     ViewFit fit;
@@ -152,9 +152,11 @@ public:
     ///
     /// A view that is not whole is cut from a composite of the whole canvas
     /// (``fit_view``), which destinations showing other parts of this output
-    /// share, then given its soft edges; the cut is cached and its buffers
-    /// reused the same way. An invalid region is drawn whole, and an invalid
-    /// blend not at all. Before the first frame the whole output is drawn.
+    /// share, given its soft edges, then turned as the view is; one only turned
+    /// shares the composite of a destination its size upright. The cut is
+    /// cached and its buffers reused the same way. An invalid region is drawn
+    /// whole, and an invalid blend not at all. Before the first frame the whole
+    /// output is drawn.
     [[nodiscard]] QImage surface(QSize size, const QColor& letterbox,
                                  const OutputView& view = {});
 

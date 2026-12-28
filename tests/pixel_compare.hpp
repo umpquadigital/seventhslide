@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
+#include <limits>
 #include <vector>
 
 namespace seventhslide::test {
@@ -117,6 +118,27 @@ inline void save_picture(const std::filesystem::path& path, QSize size, const QC
         }
     }
     return most;
+}
+
+/// How many pixels differ by more than ``tol`` in a channel; all of them for
+/// pictures of different sizes.
+[[nodiscard]] inline int count_differing(const QImage& a, const QImage& b, int tol)
+{
+    if (a.size() != b.size()) {
+        return std::numeric_limits<int>::max();
+    }
+    int n = 0;
+    for (int y = 0; y < a.height(); ++y) {
+        for (int x = 0; x < a.width(); ++x) {
+            const QRgb p = a.pixel(x, y);
+            const QRgb q = b.pixel(x, y);
+            if (std::abs(qRed(p) - qRed(q)) > tol || std::abs(qGreen(p) - qGreen(q)) > tol
+                || std::abs(qBlue(p) - qBlue(q)) > tol || std::abs(qAlpha(p) - qAlpha(q)) > tol) {
+                ++n;
+            }
+        }
+    }
+    return n;
 }
 
 /// How many pixels inside ``rect`` (clipped to image bounds) are wanted:

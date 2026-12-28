@@ -8,8 +8,9 @@
 // destination's pixels, and the part is taken from that (``fit_view``), so
 // every destination of a wall shares one composite and a transition crosses
 // the wall as one picture. The soft edges are multiplied in after
-// (``blend_factors``).
+// (``blend_factors``), and a screen on its side has the picture turned last.
 
+#include <array>
 #include <vector>
 
 namespace seventhslide::render {
@@ -54,19 +55,36 @@ struct EdgeBlend {
     [[nodiscard]] bool operator==(const EdgeBlend&) const noexcept = default;
 };
 
-/// How a destination looks at its output: the part it shows, and its soft
-/// edges.
+/// The turns a destination can give its picture, in degrees clockwise.
+inline constexpr std::array k_view_rotations{0, 90, 180, 270};
+[[nodiscard]] bool is_view_rotation(int degrees) noexcept;
+
+/// How a destination looks at its output: the part it shows, its soft edges,
+/// and its rotation.
 struct OutputView {
     CanvasRegion region;
     EdgeBlend blend;
+    /// The picture is turned this far clockwise on the destination
+    /// (``is_view_rotation``), for a screen mounted on its side or upside down.
+    /// Last of all: the part and its soft edges are the output's, upright.
+    int rotation = 0;
 
-    /// All of the output with no soft edge: drawn as the output is.
-    [[nodiscard]] bool whole() const noexcept { return region.whole() && blend.none(); }
+    /// All of the output, upright and with no soft edge: drawn as the output
+    /// is.
+    [[nodiscard]] bool whole() const noexcept
+    {
+        return region.whole() && blend.none() && rotation == 0;
+    }
+    /// The picture lies on its side: it is as wide as the destination is tall.
+    [[nodiscard]] bool on_side() const noexcept { return rotation == 90 || rotation == 270; }
+    /// The same not turned.
+    [[nodiscard]] OutputView upright() const noexcept { return {region, blend, 0}; }
     [[nodiscard]] bool operator==(const OutputView&) const noexcept = default;
 };
 
 /// ``view`` as it is drawn: an invalid region is the whole output with no
-/// soft edge, and a blend not valid for the region is none.
+/// soft edge, a blend not valid for the region is none, and a rotation that is
+/// not one of ``k_view_rotations`` is none.
 [[nodiscard]] OutputView as_drawn(const OutputView& view) noexcept;
 
 /// A rectangle of whole pixels.

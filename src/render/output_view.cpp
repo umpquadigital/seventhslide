@@ -154,12 +154,20 @@ bool EdgeBlend::valid_for(const CanvasRegion& region) const noexcept
            && gamma >= k_min_blend_gamma && gamma <= k_max_blend_gamma;
 }
 
+bool is_view_rotation(int degrees) noexcept
+{
+    return std::ranges::find(k_view_rotations, degrees) != k_view_rotations.end();
+}
+
 OutputView as_drawn(const OutputView& view) noexcept
 {
-    if (!view.region.valid()) {
-        return {};
-    }
     OutputView out;
+    if (is_view_rotation(view.rotation)) {
+        out.rotation = view.rotation;
+    }
+    if (!view.region.valid()) {
+        return out;
+    }
     out.region = view.region;
     if (view.blend.valid_for(view.region)) {
         out.blend = view.blend;

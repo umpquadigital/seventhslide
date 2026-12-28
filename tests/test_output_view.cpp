@@ -98,7 +98,7 @@ constexpr double k_cap = 3840.0 * 2160.0;
     DestinationRegistry registry;
     registry.replace(nlohmann::json::array({record("d", extra)}));
     REQUIRE(registry.all().size() == 1);
-    return registry.all().front().part.view();
+    return registry.all().front().view();
 }
 
 }  // namespace
@@ -517,4 +517,25 @@ TEST_CASE("A stored part or soft edge that cannot be is read as none",
     CHECK(view_read_from({{"region", {{"right", 0.5}}}, {"blend", {{"left", 0.25}, {"right", 0.25}}}})
               .blend
           == EdgeBlend{.left = 0.25, .right = 0.25});
+}
+
+TEST_CASE("A destination's record keeps its rotation, one of the quarters", "[render][destinations][rotation]")
+{
+    DestinationRegistry registry;
+    registry.replace(nlohmann::json::array({record("plain"), record("side")}));
+    registry.find(QStringLiteral("side"))->rotation = 270;
+    const nlohmann::json records = registry.records();
+    CHECK_FALSE(records[0].contains("rotation"));
+    CHECK(records[1].value("rotation", 0) == 270);
+
+    CHECK(view_read_from({{"rotation", 90}}).rotation == 90);
+    CHECK(view_read_from({{"rotation", 45}}).rotation == 0);
+    CHECK(view_read_from({{"rotation", "90"}}).rotation == 0);
+    // Whatever becomes of its part.
+    CHECK(view_read_from({{"rotation", 90}, {"region", "0,0,960,540"}}).rotation == 90);
+
+    // Drawn with a part that cannot be, the whole output is still turned.
+    const OutputView odd{.region = {.left = 0.8, .right = 0.2}, .rotation = 90};
+    CHECK(seventhslide::render::as_drawn(odd) == OutputView{.rotation = 90});
+    CHECK_FALSE(OutputView{.rotation = 180}.whole());
 }

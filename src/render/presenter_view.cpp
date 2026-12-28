@@ -5,12 +5,15 @@
 #include <seventhslide/render/scene_presenter.hpp>
 
 #include <QImage>
+#include <QMatrix4x4>
 #include <QMetaObject>
 #include <QQuickWindow>
+#include <QSGNode>
 #include <QSGSimpleRectNode>
 #include <QSGSimpleTextureNode>
 #include <QSGTexture>
 #include <QTransform>
+#include <QVector3D>
 
 #include <algorithm>
 #include <utility>
@@ -53,13 +56,15 @@ private:
     qint64 shown_ = 0;
 };
 
-/// The composite, over the video it has a hole for, if any.
-class LayersNode final : public QSGNode {
+/// The composite, over the video it has a hole for, if any, turned as the
+/// view it was asked for with is.
+class LayersNode final : public QSGTransformNode {
 public:
     LayersNode() { appendChildNode(composite_); }
 
-    void show(PresentedLayers layers, QQuickWindow& window)
+    void show(PresentedLayers layers, int rotation, QQuickWindow& window)
     {
+        rotation_ = rotation;
         size_ = layers.image.size();
         target_ = layers.target;
         source_ = layers.source;
@@ -77,19 +82,28 @@ public:
         }
     }
 
-    /// Over ``item``, the video past its hole by a pixel or two of the
+    /// Over ``over``, the video past its hole by a pixel or two of the
     /// composite on each side: the composite is opaque there, and the hole's
     /// edges may fall between pixels, in it or on the screen.
-    void place(const QRectF& item)
+    void place(const QRectF& over)
     {
+        const bool on_side = rotation_ == 90 || rotation_ == 270;
+        const QRectF item(QPointF(0, 0), on_side ? over.size().transposed() : over.size());
+        QMatrix4x4 turn;
+        turn.translate(QVector3D(over.center()));
+        turn.rotate(static_cast<float>(rotation_), 0.0F, 0.0F, 1.0F);
+        turn.translate(-QVector3D(item.center()));
+        // Setting it, even to what it is, has the scene graph draw it all again.
+        if (turn != matrix()) {
+            setMatrix(turn);
+        }
         composite_->setRect(item);
         if (video_ == nullptr) {
             return;
         }
         const QRectF whole(QPointF(0, 0), QSizeF(size_));
         const QRectF drawn = QRectF(target_.toAlignedRect().adjusted(-1, -1, 1, 1)) & whole;
-        video_->setRect(QTransform::fromTranslate(item.x(), item.y())
-                            .scale(item.width() / whole.width(), item.height() / whole.height())
+        video_->setRect(QTransform::fromScale(item.width() / whole.width(), item.height() / whole.height())
                             .mapRect(drawn));
         video_->setSourceRect(QTransform::fromTranslate(source_.x(), source_.y())
                                   .scale(source_.width() / target_.width(),
@@ -106,6 +120,8 @@ private:
     QSize size_;
     QRectF target_;
     QRectF source_;
+    /// ``OutputView::rotation``.
+    int rotation_ = 0;
 };
 
 }  // namespace
@@ -194,6 +210,11 @@ QSize PresenterView::pixel_size() const
     return destination_send_size(full, max_height_);
 }
 
+QSize PresenterView::upright_size() const
+{
+    return view_.on_side() ? pixel_size().transposed() : pixel_size();
+}
+
 void PresenterView::wake()
 {
     // Ticking, the next tick finds it, on the view's beat. Asleep, a look as
@@ -237,7 +258,7 @@ void PresenterView::refresh()
 bool PresenterView::look()
 {
     const std::uint64_t revision = presenter_ != nullptr ? presenter_->revision() : 0;
-    const QSize size = pixel_size();
+    const QSize size = upright_size();
     if (revision == shown_revision_ && size == shown_size_ && letterbox_.rgba() == shown_letterbox_
         && view_ == shown_view_) {
         return false;
@@ -257,7 +278,7 @@ bool PresenterView::look()
         return true;
     }
     in_flight_ = true;
-    presenter_->request_layers(*seat_, size, letterbox_, view_, draws_video_, this,
+    presenter_->request_layers(*seat_, size, letterbox_, view_.upright(), draws_video_, this,
                                [this, view = view_](PresentedLayers picture) {
                                    take_picture(std::move(picture), view);
                                });
@@ -273,6 +294,7 @@ void PresenterView::take_picture(PresentedLayers picture, const OutputView& view
         // Shared with every other destination on this output asking for the
         // same shape; released once uploaded.
         pending_ = std::move(picture);
+        pending_rotation_ = view.rotation;
         has_picture_ = !pending_.image.isNull();
         update();
     }
@@ -326,7 +348,7 @@ QSGNode* PresenterView::updatePaintNode(QSGNode* old, UpdatePaintNodeData* /*dat
             delete old;
             picture = new LayersNode();
         }
-        picture->show(std::exchange(pending_, {}), *window());
+        picture->show(std::exchange(pending_, {}), pending_rotation_, *window());
         picture->place(rect);
         return picture;
     }

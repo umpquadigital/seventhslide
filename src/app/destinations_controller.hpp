@@ -78,6 +78,7 @@ public:
     QString setFrameRate(const QString& dest_id, double frame_rate) override;
     QString setPart(const QString& dest_id, const QVariantMap& changes) override;
     [[nodiscard]] QVariantMap partFit(const QString& dest_id, int width, int height) const override;
+    QString setRotation(const QString& dest_id, int degrees) override;
     QString setKeepAspect(const QString& dest_id, bool keep) override;
     QString setStream(const QString& dest_id, const QVariantMap& changes) override;
     /// Empty while this computer's encoders are being tried, on a worker
@@ -85,7 +86,7 @@ public:
     [[nodiscard]] QVariantList streamCodecs() const override;
     [[nodiscard]] int automaticBitrate(const QString& dest_id, int width, int height) const override;
     /// A display or window is drawn at its own pixels whatever part it shows,
-    /// so its sizes are the output's.
+    /// so its sizes are the output's, on its side when turned so.
     [[nodiscard]] QVariantList sizeOptions(const QString& dest_id, int width, int height) const override;
     QString setSoundDevice(const QString& dest_id, const QString& device_id) override;
     QString setSoundLayout(const QString& dest_id, const QVariantMap& changes) override;

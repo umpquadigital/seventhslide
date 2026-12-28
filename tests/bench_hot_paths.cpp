@@ -2059,8 +2059,8 @@ struct RegionDestination {
 /// whole output, the whole canvas's that its part is cut from otherwise.
 QSize composite_size(QSize canvas, const RegionDestination& destination)
 {
-    if (destination.view.whole()) {
-        return destination.size;
+    if (destination.view.upright().whole()) {
+        return destination.view.on_side() ? destination.size.transposed() : destination.size;
     }
     const auto fit = seventhslide::render::fit_view(canvas.width(), canvas.height(),
                                                     destination.view.region,
@@ -2201,6 +2201,8 @@ TEST_CASE("bench: destination regions", "[.bench]")
     const QSize uhd(3840, 2160);
     const Case cases[] = {
         {"1920x1080 whole on 1920x1080", hd, whole(hd)},
+        {"1080x1920 on its side, 1920x1080", hd.transposed(), {{hd, {.rotation = 90}}}},
+        {"2160x3840 on its side, 3840x2160", uhd.transposed(), {{uhd, {.rotation = 90}}}},
         {"5120x1080 whole on 5120x1080", QSize(5120, 1080), whole(QSize(5120, 1080))},
         {"5120x1080 in 3 blended thirds, 1920x1080", QSize(5120, 1080), projectors},
         {"the same thirds with no soft edges", QSize(5120, 1080), hard_edged},

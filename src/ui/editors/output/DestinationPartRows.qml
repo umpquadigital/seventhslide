@@ -30,8 +30,8 @@ Column {
     }
 
     SettingRow {
-        // Size and Frame rate are over it, where there are any.
-        ruled: !!rows.dest?.sizable
+        // First in this column, but Rotation is over it.
+        ruled: true
         label: qsTr("Shows")
         OptionField {
             width: rows.controlW

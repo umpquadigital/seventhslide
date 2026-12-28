@@ -21,6 +21,7 @@
 #include <QRect>
 #include <QRgb>
 #include <QSize>
+#include <QTransform>
 
 #include <cmath>
 #include <cstddef>
@@ -504,4 +505,125 @@ TEST_CASE("a picture asked for before a sink's view changed is not sent",
         CAPTURE(i);
         CHECK(sink.pictures[i] == want);
     }
+}
+
+namespace {
+
+/// All of the output, turned ``degrees`` clockwise.
+[[nodiscard]] OutputView turned(int degrees)
+{
+    OutputView view;
+    view.rotation = degrees;
+    return view;
+}
+
+/// ``image`` turned ``degrees`` clockwise.
+[[nodiscard]] QImage turn(const QImage& image, int degrees)
+{
+    return image.transformed(QTransform().rotate(degrees));
+}
+
+}  // namespace
+
+TEST_CASE("a turned destination shows the output's picture turned, pixel for pixel",
+          "[render][destinations][rotation]")
+{
+    // A tall output on a screen lying down: it fills it, with no bars.
+    ScenePresenter presenter;
+    presenter.present(video_frame(1080, 1920));
+    show(presenter, pattern(1080, 1920));
+    const QImage upright = presenter.surface(QSize(1080, 1920), Qt::red);
+    for (const int degrees : {90, 270}) {
+        CAPTURE(degrees);
+        const QImage out = presenter.surface(QSize(1920, 1080), Qt::red, turned(degrees));
+        REQUIRE(out.size() == QSize(1920, 1080));
+        CHECK(out == turn(upright, degrees));
+    }
+    CHECK(presenter.surface(QSize(1080, 1920), Qt::red, turned(180)) == turn(upright, 180));
+    // On a screen of another shape it has its bars, see-through ones too, and
+    // paints nothing again for them.
+    for (const QColor& letterbox : {QColor(Qt::red), QColor(Qt::transparent)}) {
+        ScenePresenter keyed;
+        auto frame = plain_frame(SceneMode::Song, 1080, 1920);
+        frame.text = seventhslide::test::make_line_box(
+            {.width = 1080, .height = 1920, .font_family = seventhslide::test::sans_family(), .font_size = 300}, "WM");
+        keyed.present(seventhslide::scene::share_frame(frame));
+        const QImage whole = keyed.surface(QSize(600, 800), letterbox);
+        REQUIRE(whole.pixel(0, 0) == qPremultiply(letterbox.rgba()));
+        const auto painted = keyed.composites_painted_for_test();
+        CHECK(keyed.surface(QSize(800, 600), letterbox, turned(90)) == turn(whole, 90));
+        CHECK(keyed.composites_painted_for_test() == painted);
+    }
+    // A turn that is not one draws the output as it is.
+    CHECK(presenter.surface(QSize(1080, 1920), Qt::red, turned(45)) == upright);
+
+    // A part with a soft edge is cut and dimmed first, then turned.
+    OutputView view = part(0.0, 0.0, 0.5, 0.5);
+    view.blend.right = 0.1;
+    const QImage tile = presenter.surface(QSize(540, 960), Qt::red, view);
+    view.rotation = 90;
+    CHECK(presenter.surface(QSize(960, 540), Qt::red, view) == turn(tile, 90));
+}
+
+TEST_CASE("a turned picture still held is not painted over", "[render][destinations][rotation]")
+{
+    Showing presenter;
+    // Turned alone, and turned after its part is cut.
+    for (OutputView view : {OutputView{}, quarters()[1].view}) {
+        const QImage first = presenter.surface(QSize(960, 540), Qt::black, view);
+        view.rotation = 90;
+        const QImage held = presenter.surface(QSize(540, 960), Qt::black, view);
+        show(presenter, pattern(1920, 1080, 7));
+        const QImage next = presenter.surface(QSize(540, 960), Qt::black, view);
+        CHECK(held == turn(first, 90));
+        CHECK(next != held);
+        show(presenter, pattern(1920, 1080));
+    }
+}
+
+TEST_CASE("a turned sink of a fixed size fits the output on its side in it",
+          "[render][destinations][offscreen][rotation]")
+{
+    LoggingSink sink;
+    sink.fixed = QSize(1280, 720);
+    sink.set_view(turned(90));
+    REQUIRE(sink.start(QStringLiteral("test"), QSize(1080, 1920)));
+    CHECK(sink.output_size() == QSize(1280, 720));
+    sink.presenter().set_source_frames({{"content 1", {pattern(1080, 1920), {}}}});
+    sink.present(video_frame(1080, 1920));
+    const QImage want = turn(sink.presenter().surface(QSize(720, 1280), Qt::black), 90);
+    CHECK(seventhslide::test::wait_until(
+        [&] { return !sink.pictures.empty() && sink.pictures.back() == want; }));
+}
+
+TEST_CASE("a turned sink sends the output on its side", "[render][destinations][offscreen][rotation]")
+{
+    LoggingSink sink;
+    sink.set_view(turned(90));
+    REQUIRE(sink.start(QStringLiteral("test"), QSize(1080, 1920)));
+    CHECK(sink.output_size() == QSize(1920, 1080));
+    sink.presenter().set_source_frames({{"content 1", {pattern(1080, 1920), {}}}});
+    sink.present(video_frame(1080, 1920));
+    const auto shows = [&](QSize size, int degrees) {
+        return seventhslide::test::wait_until([&] {
+            return !sink.pictures.empty() && sink.pictures.back().size() == size
+                   && sink.pictures.back() == sink.presenter().surface(size, Qt::black, turned(degrees));
+        });
+    };
+    CHECK(shows(QSize(1920, 1080), 90));
+
+    // Turned as it runs; its height limit is that of what it sends.
+    sink.set_view(turned(180));
+    CHECK(shows(QSize(1080, 1920), 180));
+    sink.set_view(turned(270));
+    sink.set_max_height(720);
+    CHECK(shows(QSize(1280, 720), 270));
+
+    // Its left half alone, on its side.
+    sink.set_max_height(0);
+    OutputView half = part(0.0, 0.0, 0.5, 1.0);
+    const QImage upright = sink.presenter().surface(QSize(540, 1920), Qt::black, half);
+    half.rotation = 90;
+    sink.set_view(half);
+    CHECK(seventhslide::test::wait_until([&] { return sink.pictures.back() == turn(upright, 90); }));
 }

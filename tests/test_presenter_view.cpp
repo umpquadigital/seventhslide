@@ -412,3 +412,27 @@ TEST_CASE("An output view lets go of a presenter that has gone", "[render][windo
     REQUIRE(wait_until([&] { return seventhslide::test::nearly_rgb(centre(window), 0x00, 0xa0, 0x00); }));
     REQUIRE(wait_until([&] { return !view->is_ticking(); }));
 }
+
+TEST_CASE("An output view turns its picture as a sink's is turned", "[render][window][view][rotation]")
+{
+    Shown out;
+    // Nothing alike in it whichever way it is turned.
+    auto frame = still("#2040a0");
+    auto corner = seventhslide::test::placed(seventhslide::canvas::ObjectType::Shape, 0, 0, 60, 30);
+    corner.fill.color = "#ff0000";
+    frame.objects.push_back({.object = std::move(corner)});
+    out.presenter.present(seventhslide::scene::share_frame(frame));
+    REQUIRE(out.shows_it());
+    for (const int degrees : {90, 180, 270, 0}) {
+        CAPTURE(degrees);
+        out.view->set_view({.rotation = degrees});
+        CHECK(out.shows_it());
+    }
+    // On a window its own shape on its side, the red corner is at the top right.
+    out.resize(k_view_h, k_view_w);
+    out.view->set_view({.rotation = 90});
+    REQUIRE(out.shows_it());
+    const QImage shown = Shown::shown(out.window);
+    CHECK(qRed(shown.pixel(shown.width() - 4, 4)) > 200);
+    CHECK(qRed(shown.pixel(4, 4)) < 100);
+}

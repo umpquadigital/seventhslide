@@ -139,9 +139,10 @@ public:
 
     /// Send ``view``'s part of the output (all of it by default), at the
     /// part's size in canvas pixels: a quarter of a 1920x1080 output sends
-    /// 960x540. ``max_height`` and the transport's limits apply after; a
-    /// transport of a fixed size (Blackmagic) shows the part inside it. A
-    /// live sink resizes at once. Taken as it is drawn (``as_drawn``).
+    /// 960x540, and on its side 540x960. ``max_height`` and the transport's
+    /// limits apply after; a transport of a fixed size (Blackmagic) shows the
+    /// part inside it. A live sink resizes at once. Taken as it is drawn
+    /// (``as_drawn``).
     void set_view(const OutputView& view);
 
     /// Send pictures (on by default). Off draws and delivers nothing, so a
