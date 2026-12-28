@@ -56,6 +56,7 @@ FocusScope {
 
         TextEdit {
             id: input
+            Accessible.name: area.placeholder
             focus: true
             width: flick.width - Style.scrollGutter(flick)
             // At least the area's height, so a click below the words types.

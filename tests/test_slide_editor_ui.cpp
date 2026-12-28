@@ -899,6 +899,8 @@ TEST_CASE("The sidebar's Notes tab writes the slide's speaker notes as they are 
         }
     }
     REQUIRE(typing != nullptr);
+    CHECK(need(QAccessible::queryAccessibleInterface(typing))->text(QAccessible::Name)
+          == QStringLiteral("Speaker notes for this slide"));
     typing->setProperty("text", QStringLiteral("Pause here for the offering."));
     CHECK(w.edit()->slides()->property("notes").toString()
           == QStringLiteral("Pause here for the offering."));
