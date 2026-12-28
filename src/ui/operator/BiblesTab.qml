@@ -117,11 +117,14 @@ LibraryTab {
     function exportChosen(id) {
         if (!tab.canExport)
             return
+        const bible = tab.session.bibles.selectedBibleId
+        const book = tab.session.bibles.selectedBibleBook
+        const chapter = tab.session.bibles.selectedBibleChapter
         const ranges = tab.verseRuns
         const label = tab.dragLabel()
         tab.exportImages(label, ranges.length > 1 ? qsTr("Bible passages") : qsTr("Bible passage"),
                          label, (outputId, file) =>
-                         tab.session.exporter.exportBibleImages(ranges, outputId, file))
+                         tab.session.exporter.exportBibleImages(bible, book, chapter, ranges, outputId, file))
     }
 
     function searchKeyPressed(key) {

@@ -75,7 +75,6 @@ public:
 
     [[nodiscard]] static QString stack_gone() { return tr("That stack is no longer there."); }
     [[nodiscard]] static QString no_preview() { return tr("That stack has no Preview."); }
-    [[nodiscard]] static QString no_bible_chosen() { return tr("Choose a Bible first."); }
 
     /// A book, chapter or verses the chosen Bible does not have.
     [[nodiscard]] static QString passage_not_found() { return tr("That passage is not in this Bible."); }
