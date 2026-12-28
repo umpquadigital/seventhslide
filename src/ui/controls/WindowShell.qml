@@ -58,8 +58,12 @@ Rectangle {
         readonly property bool on: modelData.id === shell.page
 
         function activate() {
-            if (!railItem.on)
-                shell.pageActivated(railItem.modelData.id)
+            if (railItem.on)
+                return
+            const hadKeys = railItem.activeFocus
+            shell.pageActivated(railItem.modelData.id)
+            if (hadKeys)
+                railItem.forceActiveFocus(Qt.TabFocusReason)
         }
 
         Accessible.role: Accessible.PageTab

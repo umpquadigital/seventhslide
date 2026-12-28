@@ -1311,13 +1311,18 @@ Window {
     width: 700; height: 600
     property string page: "one"
     Ui.WindowShell {
+        id: shell
         anchors.fill: parent
         title: "Window"
         closeOnly: true
         pages: [{ id: "one", label: "One", icon: "list" },
                 { id: "two", label: "Two", icon: "tv" }]
         page: win.page
-        onPageActivated: id => win.page = id
+        // The keys come off the page left, as in the Output window.
+        onPageActivated: id => {
+            shell.forceActiveFocus()
+            win.page = id
+        }
         ColumnLayout {
             anchors.fill: parent
             Ui.TickList {
@@ -1364,6 +1369,7 @@ Window {
     CHECK(name_of(focus()) == "Two");
     QTest::keyClick(window, Qt::Key_Return);
     CHECK(window->property("page").toString() == QStringLiteral("two"));
+    CHECK(name_of(focus()) == "Two");
     CHECK(said(focus())->state().selected);
 
     QTest::keyClick(window, Qt::Key_Tab);
