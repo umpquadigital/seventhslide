@@ -10,7 +10,7 @@ import {
 import { state } from './state.js';
 import { api, send } from './connection.js';
 import { selectOrActivate } from './gestures.js';
-import { ensureBibles, liveBibleSearch, renderBibleVerses, syncBibleToolbar } from './bible.js';
+import { liveBibleSearch, renderBibleVerses, syncBibleToolbar, takeBibles } from './bible.js';
 
 /* Each tab, as the console's LibraryTab: ``kind`` is the server's list, and
    ``row`` makes a row's element. */
@@ -191,8 +191,9 @@ async function loadLibrary(reset) {
 
   try {
     if (lib.kind === 'bibles') {
-      await ensureBibles();
+      const { rows } = await api('/api/v1/library/bibles?limit=200');
       if (gen !== reading.gen) return;
+      takeBibles(rows);
       syncLibToolbar();
       await liveBibleSearch();
       return;
