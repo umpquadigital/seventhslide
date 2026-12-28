@@ -690,7 +690,7 @@ TEST_CASE("A package carries each kind of row, each file once, and a row whose f
     auto& exporter = *from.exporter();
     const auto file = out.path / "Evening.zip";
     const auto exported = export_ok(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)));
-    CHECK(std::distance(fs::directory_iterator(out.path), fs::directory_iterator{}) == 1);  // no staging left
+    CHECK(seventhslide::test::files_in(out.path).size() == 1);  // no staging left
     // The missing video is said.
     CHECK(exported.value(QStringLiteral("notes")).toStringList().join(QStringLiteral(" ")).contains(QStringLiteral("Gone")));
 

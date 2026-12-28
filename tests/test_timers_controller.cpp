@@ -320,7 +320,7 @@ void play_clock(SessionFacade& facade, const seventhslide::canvas::ClockTimer& t
 class Output {
 public:
     explicit Output(SessionFacade& facade)
-        : id_(QString::fromStdString(facade.library_show().session().primary_output()->id))
+        : id_(seventhslide::test::first_output_id(facade))
     {
         facade.set_output_host(&host_);
         presenter_ = host_.hold_presenter(id_);

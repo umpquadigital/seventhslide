@@ -245,9 +245,7 @@ TEST_CASE("Only the look-up asked for last runs", "[app][download]")
 TEST_CASE("Without yt-dlp, a lookup says so", "[app][download]")
 {
     Library lib;
-    seventhslide::platform::ToolSearch nowhere;
-    nowhere.platform_id = "linux";
-    lib.facade.tools()->set_search(nowhere);
+    lib.facade.tools()->set_search({.platform_id = "linux"});
     const auto info = lib.lookup(QStringLiteral("https://v.example/abc"));
     CHECK_FALSE(info.value(QStringLiteral("ok")).toBool());
     CHECK(info.value(QStringLiteral("error")).toString().contains(QStringLiteral("Settings › Updates & Tools")));

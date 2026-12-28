@@ -454,8 +454,7 @@ TEST_CASE("A program is sent a destination as it is switched on the console", "[
     auto& facade = api.facade;
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
-    const QString output =
-        QString::fromStdString(facade.library_show().session().outputs().front().id);
+    const QString output = seventhslide::test::first_output_id(facade);
     const QString dest = host.add_destination(output, QStringLiteral("window"));
     Program program(api.port, api.token(QStringLiteral("Rack")));
 

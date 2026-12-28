@@ -398,7 +398,7 @@ TEST_CASE("ThemeController shows each theme change of a song as it plays", "[app
     MemoryFacade facade;
     auto* themes = facade.library_show().themes();
     const QString main = QStringLiteral("Main");
-    const QString main_id = QString::fromStdString(facade.library_show().session().outputs().front().id);
+    const QString main_id = first_output_id(facade);
 
     const QString red = make_bg(facade, "Red", "#ff0000");
     const QString blue = make_bg(facade, "Blue", "#0000ff");
