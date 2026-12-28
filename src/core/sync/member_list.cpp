@@ -2419,16 +2419,6 @@ std::optional<SignedInvite> own_invite(const MemberList::Read& list, std::string
     return std::nullopt;
 }
 
-std::optional<std::string> moved_from(const MemberList::Read& list, std::string_view machine)
-{
-    for (const auto& entry : list.entries_->of(machine)) {
-        if (entry->kind == "move") {
-            return entry->adds().from;
-        }
-    }
-    return std::nullopt;
-}
-
 std::string called_itself(const MemberList::Read& list, std::string_view machine)
 {
     std::string name;

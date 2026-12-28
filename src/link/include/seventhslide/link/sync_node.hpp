@@ -314,14 +314,10 @@ public:
     /// the node is; one held already is let go of first. Null, the library
     /// not held, when this computer has no machine id there, or the library's
     /// folder holds no entry founding or joining it under that id (a copy
-    /// from before then): it is to join again by a new invite. But for a move
-    /// to a new id cut short before its entry was written (``refresh``, noted
-    /// under way: ``MachineStore::start_move_in``), from an id of this
-    /// computer's on the list: the move is given up, and the library held as
-    /// that id, which it writes under only while it still sends as it
-    /// (``sync::SyncEngine::taken_as_another``). Null too when its list names
-    /// that id with another key than this computer's (nothing it wrote there
-    /// would count), or cannot be read; ``not_held`` says which.
+    /// from before then): it is to join again by a new invite. Null too when
+    /// its list names that id with another key than this computer's (nothing
+    /// it wrote there would count), or cannot be read; ``not_held`` says
+    /// which.
     LibrarySync* hold(const std::string& uid, const std::filesystem::path& root);
     /// Why a library was not held (``hold``).
     enum class NotHeld {
@@ -351,25 +347,6 @@ public:
     /// Likewise the library ``invite`` is to, under the machine id this
     /// computer joins it by.
     LibrarySync* hold_joining(const sync::Invite& invite, const std::filesystem::path& root);
-    /// What ``refresh`` did.
-    struct Refreshed {
-        /// The copy asked for is there, whole.
-        bool copied = false;
-        /// Moved to the new id, the library is held again under it
-        /// (``library(uid)`` is another object), whether or not it was taken.
-        bool held_again = false;
-        /// Why it could not, or could not finish; empty when it did.
-        std::string problem;
-    };
-    /// Take library ``uid``, apart from the others, as they have it, under a
-    /// machine id new to it, kept from now on (``LibrarySync::start_over``);
-    /// with ``copy_to``, the library as it is here is copied there first, a
-    /// library of its own (``LibrarySync::copy_to``), and is taken only once
-    /// it is.
-    void refresh(const std::string& uid, std::optional<std::filesystem::path> copy_to,
-                 std::function<void(const Refreshed&)> done);
-    /// Whether ``uid`` is being taken so now (``refresh``).
-    [[nodiscard]] bool refreshing(const std::string& uid) const { return refreshing_.contains(uid); }
     /// Stop syncing ``uid``: off the link, its thread waited for.
     void let_go(const std::string& uid);
     /// Let go of ``uid`` for good, no longer synced here (stopped, deleted,
@@ -425,9 +402,6 @@ signals:
     /// Library ``uid``'s shared log has entries it had not: one that came, a
     /// note of what a sync here sent, a message posted here.
     void log_changed(const std::string& uid);
-    /// Library ``uid`` is apart from the others and not being taken as they
-    /// have it (``refresh``): said after each of its syncs until it is.
-    void apart(const std::string& uid);
     /// The signage machines of ``uid`` heard changed: one said a new status,
     /// or its connection closed (``found_machines``).
     void machines_changed(const std::string& uid);
@@ -460,9 +434,6 @@ private:
     LibrarySync& hold_as(const std::string& uid, const std::filesystem::path& root, std::string machine);
     /// ``hold_as``, ``machine`` kept from now on; null when it could not be.
     LibrarySync* hold_under(const std::string& uid, const std::filesystem::path& root, std::string machine);
-    /// The refresh of ``uid`` under way ends: what to say of it, once; none
-    /// when none is under way.
-    std::function<void(bool, const std::string&)> end_refresh(const std::string& uid);
     void share(const std::string& uid);
     /// Put the name this computer goes by on ``uid``'s member list, when
     /// the list has another (``MemberLog::rename``), and the addresses it
@@ -518,9 +489,6 @@ private:
     std::shared_ptr<SyncTurns> turns_;
     std::map<std::string, Held> held_;
     std::map<std::string, NotHeld> not_held_;
-    /// The libraries being taken as the others have them (``refresh``).
-    /// What to say when each ends (``end_refresh``).
-    std::map<std::string, std::function<void(bool held_again, const std::string& problem)>> refreshing_;
     /// Last heard, by key fingerprint: ISO 8601 UTC.
     std::map<std::string, std::string> heard_;
     /// The signage machines found, by library and machine id, and the

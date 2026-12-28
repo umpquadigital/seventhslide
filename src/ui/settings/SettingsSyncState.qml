@@ -34,7 +34,7 @@ QtObject {
     readonly property bool canAdmin: state.synced && state.holdsAdminKey && state.library.state !== "removed"
     readonly property bool working: state.available && state.sync.working
     /// Changes are going in or out now, so Sync Now has nothing to add.
-    readonly property bool syncing: ["starting", "joining", "downloading", "sending", "refreshing"]
+    readonly property bool syncing: ["starting", "joining", "downloading", "sending"]
                                     .indexOf(state.library.state) >= 0
 
     /// The row picked in the list (its ``key``: a computer, or an invite
@@ -288,13 +288,6 @@ QtObject {
         if (state.available)
             state.sync.syncNow()
     }
-    /// Take the library, apart from the others, as they have it: a copy of
-    /// it as it is here first, or none.
-    function refresh(keepCopy) {
-        if (state.available)
-            state.reported(state.sync.refreshLibrary(state.session.libraries.activeId, keepCopy))
-    }
-
     /// A confirm was accepted.
     function confirmed(action) {
         if (action === "remove") {
@@ -308,9 +301,6 @@ QtObject {
 
     /// What came of an action the controller ran.
     function finished(action, result) {
-        // The window says what came of it, wherever it was asked.
-        if (action === "refresh")
-            return
         if (!result.ok) {
             state.reported(result.error)
             return

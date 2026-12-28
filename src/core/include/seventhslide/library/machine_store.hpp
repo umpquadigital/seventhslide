@@ -63,19 +63,6 @@ public:
     /// then nothing changes.
     [[nodiscard]] bool forget_machine_id_in(std::string_view library);
 
-    /// This computer is moving from machine id ``from`` to ``to``, new, in
-    /// ``library`` (``link::SyncNode::refresh``): ``to`` is its id there from
-    /// now on, and ``from`` is kept beside it until the move is written or
-    /// given up (``end_move_in``), so a move cut short between the two is
-    /// known for one. False on I/O failure, and then nothing changes.
-    [[nodiscard]] bool start_move_in(std::string_view library, std::string from, std::string to);
-    /// The id a move under way in ``library`` is from; none when none is.
-    [[nodiscard]] std::optional<std::string> moving_from(std::string_view library) const;
-    /// The move under way in ``library`` is written (``moved``): the id it
-    /// moved to stays. Or it was given up: the id it was from is its id there
-    /// again. False on I/O failure, and then nothing changes.
-    [[nodiscard]] bool end_move_in(std::string_view library, bool moved);
-
     /// The settings object last saved, or ``std::nullopt`` when none ever
     /// was on this computer.
     [[nodiscard]] const std::optional<nlohmann::json>& settings() const noexcept
@@ -93,18 +80,15 @@ private:
     /// The ids ``doc`` holds, taken; or what is wrong with it, for the
     /// operator, when one of them is not an id.
     [[nodiscard]] std::string read_ids(const nlohmann::json& doc);
-    [[nodiscard]] bool write(const std::optional<nlohmann::json>& settings,
-                             const Ids& machine_ids, const Ids& moving) const;
+    [[nodiscard]] bool write(const std::optional<nlohmann::json>& settings, const Ids& machine_ids) const;
     /// Write these, and keep them once written.
-    [[nodiscard]] bool keep(Ids machine_ids, Ids moving);
+    [[nodiscard]] bool keep(Ids machine_ids);
 
     JsonStoreFile file_;
     std::string load_error_;
     std::string machine_id_;
     std::optional<nlohmann::json> settings_;
     Ids machine_ids_;
-    /// The id each move under way is from.
-    Ids moving_;
 };
 
 }  // namespace seventhslide::library

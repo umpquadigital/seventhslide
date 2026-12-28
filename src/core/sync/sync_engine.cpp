@@ -56,10 +56,8 @@ SyncResult SyncEngine::sync(bool may_catch_up, const std::map<std::string, Progr
     not_applied_more_ = 0;
     not_applied_said_.clear();
     const auto newest = newest_snapshot();
-    // Whose this library here sends as: taken afresh under another id and cut
-    // short, it is to be taken again (``refresh``), once there is one to take.
-    // Apart from the others, nothing is merged: catching up would overwrite
-    // what only this side has.
+    // Sending as another, or apart from the others, nothing is merged:
+    // catching up would overwrite what only this side has.
     if (const auto sender = book_.sender(); !sender) {
         db::Transaction tx(db_);
         book_.set_sender(machine_);

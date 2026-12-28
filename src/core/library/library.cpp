@@ -101,35 +101,6 @@ bool link_or_copy(const fs::path& from, const fs::path& to)
     return true;
 }
 
-bool link_media(const fs::path& from, const fs::path& to)
-{
-    std::error_code ec;
-    const auto media = media_root(from);
-    bool all = true;
-    for (auto it = fs::recursive_directory_iterator(media, fs::directory_options::follow_directory_symlink, ec);
-         !ec && it != fs::end(it); it.increment(ec)) {
-        // As it is named, not where a link leads: that is outside the library.
-        const auto relative = it->path().lexically_relative(from);
-        const auto name = relative.filename().string();
-        // Thumbnails are made again.
-        if (is_unfinished(name) || (it.depth() == 0 && name == k_thumbs_dirname)) {
-            if (it->is_directory(ec)) {
-                it.disable_recursion_pending();
-            }
-            continue;
-        }
-        // What cannot be looked at (``none``) is tried, and fails the copy.
-        const auto type = it->status(ec).type();
-        if (type != fs::file_type::regular && type != fs::file_type::none) {
-            continue;
-        }
-        const auto target = to / relative;
-        fs::create_directories(target.parent_path(), ec);
-        all = link_or_copy(it->path(), target) && all;
-    }
-    return all && !ec;
-}
-
 std::int64_t media_bytes(const fs::path& media, bool coming)
 {
     std::int64_t total = 0;

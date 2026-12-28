@@ -86,10 +86,8 @@ using seventhslide::sync::FolderStore;
 using seventhslide::sync::Gate;
 using seventhslide::sync::Identity;
 using seventhslide::test::copy_member_entries;
-using seventhslide::test::entry_numbers;
 using seventhslide::test::machine_of;
 using seventhslide::test::MemberLog;
-using seventhslide::test::moved_machine_of;
 using seventhslide::sync::Members;
 using seventhslide::sync::Numbered;
 using seventhslide::sync::Role;
@@ -4603,45 +4601,6 @@ void add_song(Shared& s, Computer& c, const std::string& title)
     s.link.all();
 }
 
-/// ``engine``, on ``store``, counts another's change file as the gate does
-/// (``link::LibrarySync`` sets it so).
-void count_as_gate(SyncEngine& engine, SyncStore& store, const std::string& library)
-{
-    engine.set_counts([&store, library](const std::string& machine, std::int64_t n) {
-        seventhslide::sync::Vouches vouches(store);
-        vouches.refresh();
-        return Gate(seventhslide::sync::read_members(store, library), &vouches).may_count(machine, n);
-    });
-}
-
-/// Whether ``machine``'s change file ``n`` counts at ``c`` (``Gate::may_count``).
-bool counts_at(Computer& c, const std::string& library, const std::string& machine, std::int64_t n)
-{
-    seventhslide::sync::Vouches vouches(c.store);
-    vouches.refresh();
-    return Gate(seventhslide::sync::read_members(c.store, library), &vouches).may_count(machine, n);
-}
-
-/// ``c``'s library, apart, taken as the others have it as its host does
-/// (``link::SyncNode::refresh``): the move to machine id ``to`` first, then the
-/// newest snapshot. The engine that syncs it from then on.
-std::unique_ptr<SyncEngine> refreshed(Shared& s, Computer& c, const std::string& to)
-{
-    const auto newest = apart(s, c);
-    REQUIRE(newest);
-    CHECK(c.engine.sync(true, s.heard_by(c)).apart);
-    const auto held = seventhslide::test::read_index(c.store, *newest).files;
-    const Identity moved{to, c.me.computer, c.me.key};
-    MemberLog(c.store, moved, s.library).move(c.machine, held.contains(c.machine) ? held.at(c.machine) : 0);
-    REQUIRE(c.engine.refresh(to, *newest));
-    CHECK(c.engine.taken_as_another());
-    CHECK(c.engine.sync(true, s.heard_by(c)).apart);
-    auto engine = std::make_unique<SyncEngine>(c.db, c.store, c.media, moved);
-    count_as_gate(*engine, c.store, s.library);
-    CHECK_FALSE(engine->taken_as_another());
-    return engine;
-}
-
 /// The digest of each media file of ``c``, read from the disk.
 seventhslide::signage::DigestOf digests_of(const Computer& c)
 {
@@ -4684,14 +4643,12 @@ TEST_CASE("Snapshots are newer by the change files they hold, then by the machin
     CHECK_FALSE(older({machine_of("laptop"), 4}, {machine_of("laptop"), 4}));
 }
 
-TEST_CASE("A laptop away past the time old files go, with changes of its own, is apart from the church: the "
-          "library goes on as the side holding more has it, nothing of either overwritten",
+TEST_CASE("A laptop away past the time old files go, with changes of its own, is apart from the church "
+          "when it holds less: it syncs nothing, and nothing of either is overwritten",
           "[sync][apart]")
 {
     Shared s;
     s.settle();
-    const auto shared_song = s.laptop.text("SELECT key FROM songs WHERE title = 'Amazing Grace'");
-
     // Apart: each side changes the library, writes a snapshot and lets go of
     // its files. ``church_files`` and ``laptop_files`` decide whose holds more.
     const auto [church_files, laptop_files, carries_on] = GENERATE(table<int, int, std::string>(
@@ -4726,49 +4683,10 @@ TEST_CASE("A laptop away past the time old files go, with changes of its own, is
     const auto reads = off.faults->calls(StoreOp::ReadSnapshot);
     CHECK(off.engine.sync(true, s.heard_by(off)).apart);
     CHECK(off.faults->calls(StoreOp::ReadSnapshot) == reads);
-
-    // Changes made on the side apart and not sent go with what it sent: an
-    // edit of a record the others have, and a record they never had.
-    off.db.exec("UPDATE songs SET key = 'B' WHERE title = 'Amazing Grace'");
-    off.db.exec("INSERT INTO songs (title, lyrics) VALUES ('Unsent', '[V1]\nline')");
-    const auto engine = refreshed(s, off, seventhslide::test::moving(off.me).machine);
-    CHECK_FALSE(apart(s, off));
-    engine->sync();
-    s.link.all();
-    s.sync(on);
-    engine->sync();
-    s.link.all();
-    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
-    const auto theirs = on.machine == "church" ? "Church 0" : "Laptop 0";
-    const auto mine = on.machine == "church" ? "Laptop 0" : "Church 0";
-    CHECK(off.count("SELECT COUNT(*) FROM songs WHERE title = '" + std::string(theirs) + "'") == 1);
-    CHECK(off.count("SELECT COUNT(*) FROM songs WHERE title = '" + std::string(mine) + "'") == 0);
-    CHECK(off.count("SELECT COUNT(*) FROM songs WHERE title = 'Unsent'") == 0);
-    CHECK(off.text("SELECT key FROM songs WHERE title = 'Amazing Grace'") == shared_song);
-
-    // On the list, the id it left is off it, its files counting, and the new
-    // one in its place.
-    const auto members = s.members();
-    CHECK(members.find(off.machine)->removed);
-    REQUIRE(members.find(seventhslide::test::moving(off.me).machine) != nullptr);
-    CHECK_FALSE(members.find(seventhslide::test::moving(off.me).machine)->removed);
-
-    // From then on, what each changes reaches the other.
-    off.db.exec("INSERT INTO songs (title, lyrics) VALUES ('After, apart', '[V1]\nline')");
-    engine->sync();
-    s.link.all();
-    s.sync(on);
-    on.db.exec("INSERT INTO songs (title, lyrics) VALUES ('After, on', '[V1]\nline')");
-    s.sync(on);
-    engine->sync();
-    s.link.all();
-    CHECK(on.count("SELECT COUNT(*) FROM songs WHERE title = 'After, apart'") == 1);
-    CHECK(off.count("SELECT COUNT(*) FROM songs WHERE title = 'After, on'") == 1);
-    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
 }
 
 TEST_CASE("A church split in two for long: each computer of the side holding less is apart, the one holding "
-          "only its partner's work too, and all four come together",
+          "only its partner's work too",
           "[sync][apart]")
 {
     Shared s;
@@ -4802,178 +4720,10 @@ TEST_CASE("A church split in two for long: each computer of the side holding les
     s.link.all();
     CHECK_FALSE(apart(s, s.church));
     CHECK_FALSE(apart(s, office));
-    const auto laptop = apart(s, s.laptop);
-    const auto at_pew = apart(s, pew);
+    REQUIRE(apart(s, s.laptop));
     // The pew sent nothing of its own, but holds the laptop's work, which
     // the others never had: it is apart too.
-    REQUIRE(laptop);
-    REQUIRE(at_pew);
-
-    const auto laptop_engine = refreshed(s, s.laptop, moved_machine_of("laptop"));
-    const auto pew_engine = refreshed(s, pew, moved_machine_of("pew"));
-    for (int round = 0; round < 2; ++round) {
-        for (auto* c : {&s.church, &office}) {
-            s.sync(*c);
-        }
-        laptop_engine->sync();
-        pew_engine->sync();
-        s.link.all();
-    }
-    for (auto* c : {&office, &s.laptop, &pew}) {
-        seventhslide::test::check_same_records(s.church.db, c->db);
-        CHECK(c->count("SELECT COUNT(*) FROM songs WHERE title = 'Office 1'") == 1);
-        CHECK(c->count("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == 0);
-        CHECK_FALSE(apart(s, *c));
-    }
-    pew.db.exec("INSERT INTO songs (title, lyrics) VALUES ('From the pew', '[V1]\nline')");
-    pew_engine->sync();
-    s.link.all();
-    s.sync(office);
-    CHECK(office.count("SELECT COUNT(*) FROM songs WHERE title = 'From the pew'") == 1);
-}
-
-TEST_CASE("A library whose move was written and whose taking then failed to commit is as it was, and is taken "
-          "later under the id it moved to, with no move again",
-          "[sync][apart]")
-{
-    Shared s;
-    s.settle();
-    s.link.computers = {&s.church};
-    add_song(s, s.church, "Church 0");
-    add_song(s, s.church, "Church 1");
-    snapshot_and_let_go(s, s.church);
-    s.link.computers = {&s.laptop};
-    add_song(s, s.laptop, "Laptop 0");
-    snapshot_and_let_go(s, s.laptop);
-    s.link.computers = {&s.church, &s.laptop};
-    s.link.all();
-    const auto newest = apart(s, s.laptop);
-    REQUIRE(newest);
-    const auto held = seventhslide::test::read_index(s.laptop.store, *newest).files;
-    const Identity moved{moved_machine_of("laptop"), s.laptop.me.computer, s.laptop.me.key};
-
-    // The move written, then a row the database refuses only as it commits.
-    CHECK_THROWS(s.laptop.engine.refresh(moved_machine_of("laptop"), *newest, [&] {
-        MemberLog(s.laptop.store, moved, s.library)
-            .move(machine_of("laptop"), held.contains(machine_of("laptop")) ? held.at(machine_of("laptop")) : 0);
-        s.laptop.db.exec("PRAGMA defer_foreign_keys = ON");
-        s.laptop.db.exec("INSERT INTO service_items (service_id, order_num) VALUES (999999, 0)");
-    }));
-    CHECK(s.laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == "1");
-    CHECK(s.laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Church 1'") == "0");
-    CHECK(s.laptop.text("SELECT COUNT(*) FROM service_items WHERE service_id = 999999") == "0");
-    CHECK(s.laptop.engine.sends_as() == std::optional<std::string>(machine_of("laptop")));
-    const auto read = seventhslide::sync::member_list(s.laptop.store, s.library);
-    REQUIRE(read.now() != nullptr);
-    CHECK(seventhslide::sync::moved_from(*read.now(), moved_machine_of("laptop"))
-          == std::optional<std::string>(machine_of("laptop")));
-
-    // As the id it moved to: apart, then taken, with no move again.
-    SyncEngine engine(s.laptop.db, s.laptop.store, s.laptop.media, moved);
-    count_as_gate(engine, s.laptop.store, s.library);
-    CHECK(engine.taken_as_another());
-    CHECK(engine.sync(true, s.heard_by(s.laptop)).apart);
-    REQUIRE(engine.refresh(moved_machine_of("laptop"), *newest));
-    CHECK_FALSE(engine.taken_as_another());
-    CHECK(entry_numbers(s.laptop.store, moved_machine_of("laptop")).size() == 1);
-    CHECK(s.laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == "0");
-    CHECK(s.laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Church 1'") == "1");
-}
-
-TEST_CASE("Taken as the others have it, a computer's files past what the snapshot held count nowhere, and hold no "
-          "snapshot due",
-          "[sync][apart]")
-{
-    Shared s;
-    s.settle();
-    count_as_gate(s.church.engine, s.church.store, s.library);
-    s.link.computers = {&s.church};
-    add_song(s, s.church, "Church 0");
-    add_song(s, s.church, "Church 1");
-    snapshot_and_let_go(s, s.church);
-    // The laptop's first file goes with its snapshot; two after it stay.
-    s.link.computers = {&s.laptop};
-    add_song(s, s.laptop, "Laptop 0");
-    snapshot_and_let_go(s, s.laptop);
-    add_song(s, s.laptop, "Laptop 1");
-    add_song(s, s.laptop, "Laptop 2");
-
-    // Back together, the church takes the two, which wait on the one gone.
-    s.link.computers = {&s.church, &s.laptop};
-    s.link.all();
-    REQUIRE(s.church.store.sequences(Numbered::Changes, machine_of("laptop")).size() == 2);
-    const auto engine = refreshed(s, s.laptop, moved_machine_of("laptop"));
-    engine->sync();
-    s.link.all();
-    for (std::int64_t n = 1; n <= 3; ++n) {
-        CHECK_FALSE(counts_at(s.church, s.library, machine_of("laptop"), n));
-        CHECK_FALSE(counts_at(s.laptop, s.library, machine_of("laptop"), n));
-    }
-    // They stay where they are, and no change at the church makes a snapshot
-    // due by them.
-    CHECK(s.church.store.sequences(Numbered::Changes, machine_of("laptop")).size() == 2);
-    s.church.engine.set_snapshot_after(2);
-    s.church.db.exec("INSERT INTO songs (title, lyrics) VALUES ('Church 2', '[V1]\nline')");
-    const auto after = s.sync(s.church);
-    CHECK(after.changes_sent > 0);
-    CHECK_FALSE(after.snapshot_written);
-    CHECK(s.church.store.snapshots().size() == 1);
-}
-
-TEST_CASE("What both computers of a side apart wrote on top of each other after the snapshot taken counts nowhere: "
-          "neither keeps the other's counting",
-          "[sync][apart]")
-{
-    Shared s;
-    Computer office("office", "Office");
-    Computer pew("pew", "Pew");
-    for (auto* c : {&office, &pew}) {
-        s.add(*c);
-        c->engine.join(s.library);
-        s.sync(*c);
-    }
-    for (auto* c : {&s.church, &office}) {
-        count_as_gate(c->engine, c->store, s.library);
-    }
-    s.link.computers = {&s.church, &office};
-    add_song(s, office, "Office 0");
-    add_song(s, office, "Office 1");
-    s.sync(s.church);
-    snapshot_and_let_go(s, s.church);
-    snapshot_and_let_go(s, office);
-    // The laptop and the pew: a snapshot, then files on top of each other's.
-    s.link.computers = {&s.laptop, &pew};
-    add_song(s, s.laptop, "Laptop 0");
-    s.sync(pew);
-    snapshot_and_let_go(s, s.laptop);
-    snapshot_and_let_go(s, pew);
-    add_song(s, s.laptop, "Laptop 1");
-    s.sync(pew);
-    add_song(s, pew, "Pew 0");
-    s.sync(s.laptop);
-    add_song(s, s.laptop, "Laptop 2");
-    REQUIRE(pew.change_file(machine_of("pew"), 1).seen.at(machine_of("laptop")) == 2);
-    REQUIRE(s.laptop.change_file(machine_of("laptop"), 3).seen.at(machine_of("pew")) == 1);
-
-    s.link.computers = {&s.church, &office, &s.laptop, &pew};
-    s.link.all();
-    const auto laptop = refreshed(s, s.laptop, moved_machine_of("laptop"));
-    const auto at_pew = refreshed(s, pew, moved_machine_of("pew"));
-    for (int round = 0; round < 2; ++round) {
-        s.sync(s.church);
-        s.sync(office);
-        laptop->sync();
-        at_pew->sync();
-        s.link.all();
-    }
-    for (auto* c : {&s.church, &office, &s.laptop, &pew}) {
-        INFO(c->machine);
-        CHECK_FALSE(counts_at(*c, s.library, machine_of("laptop"), 2));
-        CHECK_FALSE(counts_at(*c, s.library, machine_of("laptop"), 3));
-        CHECK_FALSE(counts_at(*c, s.library, machine_of("pew"), 1));
-        seventhslide::test::check_same_records(s.church.db, c->db);
-        CHECK(c->count("SELECT COUNT(*) FROM songs WHERE title IN ('Laptop 1', 'Laptop 2', 'Pew 0')") == 0);
-    }
+    REQUIRE(apart(s, pew));
 }
 
 TEST_CASE("A computer that let go of files the newest snapshot's writer holds fewer of is not apart when that writer "
@@ -5009,8 +4759,7 @@ TEST_CASE("A computer that let go of files the newest snapshot's writer holds fe
                            {seventhslide::db::SyncBookkeeping(s.laptop.db).applied(), "2026-01-01T00:00:00Z"}}}));
 }
 
-TEST_CASE("A church in three parts for long: the two holding less are apart, and all three come together",
-          "[sync][apart]")
+TEST_CASE("A church in three parts for long: the two holding less are apart", "[sync][apart]")
 {
     Shared s;
     Computer pew("pew", "Pew");
@@ -5032,19 +4781,6 @@ TEST_CASE("A church in three parts for long: the two holding less are apart, and
     CHECK_FALSE(apart(s, s.church));
     REQUIRE(apart(s, s.laptop));
     REQUIRE(apart(s, pew));
-    const auto laptop = refreshed(s, s.laptop, moved_machine_of("laptop"));
-    const auto at_pew = refreshed(s, pew, moved_machine_of("pew"));
-    for (int round = 0; round < 2; ++round) {
-        s.sync(s.church);
-        laptop->sync();
-        at_pew->sync();
-        s.link.all();
-    }
-    for (auto* c : {&s.laptop, &pew}) {
-        seventhslide::test::check_same_records(s.church.db, c->db);
-        CHECK(c->count("SELECT COUNT(*) FROM songs WHERE title = 'church 2'") == 1);
-        CHECK(c->count("SELECT COUNT(*) FROM songs WHERE title LIKE 'laptop %' OR title LIKE 'pew %'") == 0);
-    }
 }
 
 TEST_CASE("An editor stamping far more files of its own than it wrote hides only its own later files: the others "
@@ -6101,29 +5837,6 @@ TEST_CASE("What names a record deleted, changed here and not sent, is kept throu
     CHECK(s.sync(s.church).changes_sent == 0);
 }
 
-TEST_CASE("A computer apart takes afresh a snapshot holding records that name one deleted",
-          "[sync][apart][tombstones]")
-{
-    const auto named = GENERATE(from_range(named_records()));
-    CAPTURE(named.what);
-    Shared s;
-    delete_everywhere(s, named);
-    s.link.computers = {&s.church};
-    add_song(s, s.church, "Church 0");
-    add_song(s, s.church, "Church 1");
-    snapshot_and_let_go(s, s.church);
-    s.link.computers = {&s.laptop};
-    add_song(s, s.laptop, "Laptop 0");
-    snapshot_and_let_go(s, s.laptop);
-    // What names it, changed here and not sent, is taken as the others have it.
-    named.change_namer(s.laptop.db);
-    s.link.computers = {&s.church, &s.laptop};
-    s.link.all();
-    const auto engine = refreshed(s, s.laptop, moved_machine_of("laptop"));
-    check_took(s, s.laptop, *engine, s.church);
-    CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == 0);
-}
-
 TEST_CASE("A snapshot holding a record that names one neither in it nor deleted is refused", "[sync][tombstones]")
 {
     using seventhslide::sync::SnapshotRecord;
@@ -6702,26 +6415,6 @@ TEST_CASE("A folder moved out of one deleted since keeps its pictures and its fo
     check_moved_whole(s.laptop, in, parent);
     seventhslide::test::check_same_records(s.church.db, s.laptop.db);
     CHECK(s.laptop.has_file("images/ab12.png"));
-}
-
-TEST_CASE("A folder moved out of one deleted since keeps its pictures and its folders in a library taken afresh",
-          "[sync][apart][moves]")
-{
-    Shared s;
-    add_nested_folders(s, k_first_uid);
-    s.link.computers = {&s.church};
-    add_song(s, s.church, "Church 0");
-    move_out_and_delete(s.church, k_first_uid, "");
-    s.sync(s.church);
-    snapshot_and_let_go(s, s.church);
-    s.link.computers = {&s.laptop};
-    add_song(s, s.laptop, "Laptop 0");
-    snapshot_and_let_go(s, s.laptop);
-    s.link.computers = {&s.church, &s.laptop};
-    s.link.all();
-    const auto engine = refreshed(s, s.laptop, moved_machine_of("laptop"));
-    check_took(s, s.laptop, *engine, s.church);
-    check_moved_whole(s.laptop, "", k_first_uid);
 }
 
 // Many small edits, at random by a seed.

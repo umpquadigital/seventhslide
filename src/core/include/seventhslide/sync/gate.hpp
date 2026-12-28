@@ -38,9 +38,8 @@
 // joining alike. An editor can stamp any count of its own files, and so make
 // its snapshot the newest: it then hides its own later files, which it could
 // as well delete, and with the stamps it holds of the others' files it can
-// put computers apart, or past files of the others they let go of (the copy
-// kept before a library is taken afresh is the safeguard). An editor is
-// trusted with the library's content anyway.
+// put computers apart, or past files of the others they let go of. An editor
+// is trusted with the library's content anyway.
 //
 // A snapshot's index is signed; its parts are not. A part is let in when it
 // is what an index let in names, by its hash (``snapshot_part``), and is read

@@ -195,10 +195,10 @@ editor), or the other computers will keep looking for it.
 
 If a library's computers are out of contact with each other for more than 90
 days, they can no longer merge their changes. When they reconnect, the side
-with more changes carries on. If the server is on the other side, it saves its
-copy to the `apart` folder (keeping the newest three) and takes the library as
-the others have it. Open a saved copy in SeventhSlide to recover anything from
-it.
+with more changes carries on. If the server is on the other side, it stops
+syncing the library, and `status` says so. Run `leave`, then join it again with
+a new invite. The server's copy stays in the `left` folder: open it in
+SeventhSlide to recover anything from it.
 
 ## Reaching the server from outside
 
