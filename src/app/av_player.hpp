@@ -31,7 +31,6 @@ struct AvPlayer {
     /// A video's: its picture and its sound, joined. ``on_frame`` is the
     /// picture's (MpvMediaPlayer).
     [[nodiscard]] static AvPlayer make_video(std::function<void()> on_frame);
-    /// A sound alone.
     [[nodiscard]] static AvPlayer make_sound();
 
     /// Put the sound on stack ``stack_id``'s strip, as a video's when there is

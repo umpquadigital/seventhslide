@@ -11,8 +11,6 @@
 // while it is open. The library's tabs make content, and the console's live
 // and rundown controllers play it or add it to the show's rundown
 // (LibraryTabs).
-//
-// Call on the GUI thread.
 
 #include "library_tabs.hpp"
 #include "schedule_controller.hpp"
@@ -212,7 +210,6 @@ signals:
     void errorOccurred(const QString& message);
 
 private:
-    /// Connect what each controller announces to what follows from it.
     void wire_controllers();
     /// Connect what a well's side follows (focus, media, the clock) and what
     /// it announces.

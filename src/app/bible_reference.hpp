@@ -14,7 +14,6 @@
 
 namespace seventhslide::app {
 
-/// The most books ``bible_book_suggestions`` offers.
 inline constexpr qsizetype k_max_bible_book_suggestions = 12;
 
 /// The book part of a reference being typed: ``1 Cor 13:4`` -> ``1 Cor``.

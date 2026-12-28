@@ -199,12 +199,10 @@ private:
     /// Let go of the rows of machines removed from the list, whichever of its
     /// rows a machine has.
     void forget_removed(db::SignageRepository& repo, const SignageMachineSources& sources);
-    /// ``machine`` as listed; null when it is not.
     [[nodiscard]] const SignageMachineRow* row_of(const std::string& machine) const;
 
     /// Why nothing can be changed here now; empty when it can.
     [[nodiscard]] QString why_not_change() const;
-    /// What ``machine`` is called, as listed.
     [[nodiscard]] QString name_of(const std::string& machine) const;
     /// What ``machine`` last said it has; empty when it said nothing.
     [[nodiscard]] model::MachineHardware hardware_of(const std::string& machine) const;

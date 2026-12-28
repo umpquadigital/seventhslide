@@ -6,8 +6,6 @@
 //
 // They come from GitHub's API and are kept while the app runs. A build
 // configured with SEVENTHSLIDE_UPDATE_CHECK off asks nothing.
-//
-// Call on the GUI thread.
 
 #include <QHash>
 #include <QNetworkAccessManager>

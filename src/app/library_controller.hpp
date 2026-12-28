@@ -5,8 +5,6 @@
 // It touches no show: the service open in one is its rundown
 // (RundownController), and what is made or edited here reaches it through the
 // application (``serviceCreated``, ``serviceChanged``, ``serviceDeleted``).
-//
-// SessionFacade owns one and exposes it as `session.library`.
 
 #include "off_gui.hpp"
 #include "rundown_rows.hpp"
@@ -190,9 +188,7 @@ public:
     [[nodiscard]] ServiceListModel* services() noexcept { return &services_model_; }
     [[nodiscard]] SongListModel* songs() noexcept { return &songs_model_; }
 
-    /// Song ``song_id``; nullopt without a library or such a song.
     [[nodiscard]] std::optional<model::Song> song(qint64 song_id) const;
-    /// Service ``service_id``; nullopt without a library or such a service.
     [[nodiscard]] std::optional<model::Service> service(qint64 service_id) const;
     /// The rows of service ``service_id``, for a rundown to open; null
     /// without a library or such a service.

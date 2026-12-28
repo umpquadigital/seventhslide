@@ -36,7 +36,6 @@ struct Glyph {
     std::string_view body;
 };
 
-/// Glyph ``name``, or null.
 [[nodiscard]] const Glyph* find(std::string_view name) noexcept;
 /// The SVG document for glyph ``name`` in ``ink`` (a colour as SVG reads it;
 /// empty for the default grey). ``stroke_width`` applies to stroke glyphs. An

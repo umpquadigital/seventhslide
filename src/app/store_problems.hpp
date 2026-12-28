@@ -50,9 +50,7 @@ template <class Store>
     return store_problem_to_tell(store);
 }
 
-/// Keep ``mix`` in ``store`` under ``key``: nothing when it was saved;
-/// otherwise what to tell the operator, empty when they have been told
-/// already.
+/// ``IShowSetup::save_mix``, into ``store`` under ``key``.
 [[nodiscard]] std::optional<QString> save_mix_in(library::AudioMixStore& store,
                                                  const std::string& key,
                                                  const library::LibraryMix& mix);

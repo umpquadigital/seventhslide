@@ -10,7 +10,6 @@
 
 #include <utility>
 
-// The property's type is only named here; moc needs it whole to register it.
 Q_MOC_INCLUDE("show_console.hpp")
 
 namespace seventhslide::app {

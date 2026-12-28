@@ -13,7 +13,7 @@
 // digest itself comes from decides what that is worth: see the callers.
 //
 // The owner deletes one with deleteLater, never in a slot of its own
-// ``finished``. Call on the GUI thread.
+// ``finished``.
 
 #include <seventhslide/crypto/sha256.hpp>
 

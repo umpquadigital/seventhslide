@@ -535,11 +535,9 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
         warnings.push_back("Dropped instrumentals from order");
     }
 
-    // Authors: .//authors/author (direct children of an authors node), with the
-    // OpenLyrics ``type`` ("words" / "music" / "translation") and, for a
-    // translation, its ``lang``. The format credits one role per element, so a
-    // writer of both words and music appears twice; fold repeats of a name into
-    // a single author carrying both roles instead of listing it twice.
+    // The format credits one role per element, so a writer of both words and
+    // music appears twice; fold repeats of a name into a single author carrying
+    // both roles.
     for (auto authors : find_all_local(s, "authors")) {
         for (auto a : authors.children()) {
             if (!local_name_is(a, "author")) {

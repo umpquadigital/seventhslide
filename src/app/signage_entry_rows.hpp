@@ -8,8 +8,6 @@
 // at its content's starting speed, playing from Now and Forever. A row reads
 // as its entry plays (``signage::play_data``), and its copy is kept without
 // that (``signage::content_data``).
-//
-// Call on the GUI thread.
 
 #include "rundown_rows.hpp"
 

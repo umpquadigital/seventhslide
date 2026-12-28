@@ -120,7 +120,6 @@ void ServiceItemModel::rebuild_derived()
     derived_.contents.reserve(items.size());
 
     int num = 0;
-    // The divider over the row.
     std::int64_t section = -1;
     for (const auto& item : items) {
         const auto id = item.item_id.value_or(-1);

@@ -2,8 +2,6 @@
 
 // The object a QML item draws from, held weakly, and the connections the item
 // made to follow it.
-//
-// Call on the GUI thread.
 
 #include <QMetaObject>
 #include <QObject>
@@ -35,7 +33,6 @@ public:
         object_ = next;
         return true;
     }
-    /// Keep ``connection`` while this object is held.
     void keep(QMetaObject::Connection connection) { connections_.push_back(std::move(connection)); }
 
 private:

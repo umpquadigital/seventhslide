@@ -122,6 +122,8 @@ library's own show, plus a signage program when one is open.
 - Controllers don't hold references to other controllers, apart from the
   exceptions listed in `ALLOWED` in `tools/controller_deps.py`. They signal
   changes instead, and `SessionFacade::wire_controllers` connects them.
+- Classes in `src/app` belong to the GUI thread unless their header says
+  otherwise.
 - The window's thread also draws the outputs, so slow work (parsing, device
   enumeration, large database writes) runs through `run_off_gui`
   (`off_gui.hpp`). Mark functions that must never run on the GUI thread with

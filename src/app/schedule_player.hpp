@@ -6,8 +6,6 @@
 //
 // While it plays, it carries the plan out whenever a change is due or what
 // the show plays may have changed, and at least once a minute.
-//
-// Call on the GUI thread.
 
 #include <seventhslide/model/signage_program.hpp>
 #include <seventhslide/session/advance_clock.hpp>

@@ -35,7 +35,6 @@ struct ShippedBible {
     parse::ParsedBible bible;
 };
 
-/// Whether ``dir`` holds any Bible.
 [[nodiscard]] bool has_shipped_bibles(const QString& dir);
 
 /// Read the Bibles in ``dir``, by name. One that does not read, or has no verse,

@@ -9,7 +9,6 @@
 #include <QtQml/qqmlregistration.h>
 #include <QQuickItem>
 
-// The property's type is only named here; moc needs it whole to register it.
 Q_MOC_INCLUDE("slide_edit_session.hpp")
 
 namespace seventhslide::render {

@@ -9,8 +9,6 @@
 // a timer is worked during a show: one job at a time, in order. With another
 // copy of SeventhSlide on the same data folder the file is that one's, and
 // this one only reads it.
-//
-// Call on the GUI thread.
 
 #include "off_gui.hpp"
 #include "open_library.hpp"
@@ -95,7 +93,6 @@ public:
     [[nodiscard]] bool listed() const noexcept { return listed_; }
     void setListed(bool listed);
 
-    /// Start timer ``uid``, or pause it while it runs.
     Q_INVOKABLE void startOrPause(const QString& uid);
     Q_INVOKABLE void resetTimer(const QString& uid);
 

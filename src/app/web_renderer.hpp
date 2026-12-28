@@ -33,9 +33,7 @@ public:
     virtual void reload() = 0;
     /// The address it is on now: where it was loaded, or where a link took it.
     [[nodiscard]] virtual QUrl url() const = 0;
-    /// It has a page to go back to.
     [[nodiscard]] virtual bool can_go_back() const = 0;
-    /// Go back to the page before.
     virtual void go_back() = 0;
     /// Go to ``url``, as a link followed there would: back comes back from it.
     /// False when this renderer draws nothing (``problem()`` says why).

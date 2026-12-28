@@ -1,8 +1,6 @@
 #pragma once
 
 // The open library's resources (IShowResources), shared by every show.
-//
-// Call on the GUI thread.
 
 #include "show_resources.hpp"
 

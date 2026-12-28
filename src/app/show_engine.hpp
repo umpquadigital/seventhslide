@@ -10,8 +10,6 @@
 //
 // SessionFacade owns the library show's, and one for a second show while it
 // is open.
-//
-// Call on the GUI thread.
 
 #include "show_resources.hpp"
 

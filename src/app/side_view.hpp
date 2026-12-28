@@ -75,7 +75,6 @@ class SideView : public QObject {
     /// The address the page is on now (after any link followed); empty
     /// outside web mode.
     Q_PROPERTY(QString webUrl READ webUrl NOTIFY webStateChanged)
-    /// The page has a page to go back to.
     Q_PROPERTY(bool webCanGoBack READ webCanGoBack NOTIFY webStateChanged)
     /// A live source (a camera).
     Q_PROPERTY(bool liveSourceMode READ liveSourceMode NOTIFY focusedStackChanged)
@@ -171,7 +170,6 @@ signals:
     /// The side's video or audio was sought: the picture held there is
     /// drawn again (the application follows; nothing went live).
     void sought();
-    /// Something moved. ``rebuildModels``: rows were added or removed.
     void liveChanged(bool rebuildModels);
     /// See entry_error.hpp.
     void errorOccurred(const QString& message);

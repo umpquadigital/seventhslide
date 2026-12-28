@@ -1,10 +1,10 @@
 #pragma once
 
-// An image provider whose picture is a function's. Every ``image://`` scheme
-// the operator QML loads from is one: it reads the request's id once (its
-// path, decoded, and its query), asks the function for the picture, paints a
-// placeholder where it draws none, and keeps an exception from reaching Qt's
-// pixmap reader, which cannot take one.
+// An image provider whose picture is a function's, which may run on any thread.
+// Every ``image://`` scheme the operator QML loads from is one: it reads the
+// request's id once (its path, decoded, and its query), asks the function for
+// the picture, paints a placeholder where it draws none, and keeps an exception
+// from reaching Qt, which cannot take one.
 //
 // image_providers.cpp registers each scheme with its function.
 
@@ -20,7 +20,6 @@
 
 namespace seventhslide::app {
 
-/// One request of a provider.
 struct ImageRequest {
     /// The id's path, before any ``?``, percent-decoded.
     QString path;

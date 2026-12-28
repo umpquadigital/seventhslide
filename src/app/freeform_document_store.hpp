@@ -5,8 +5,6 @@
 // An interface, as the editor edits the library's items
 // (FreeformLibraryController) and a program's entries (ScheduleController), and
 // is tested without a database.
-//
-// Call on the GUI thread.
 
 #include <seventhslide/freeform/document.hpp>
 

@@ -40,12 +40,8 @@ class MediaImporter {
 public:
     explicit MediaImporter(MediaController& media);
 
-    /// An import has been started and has not finished.
     [[nodiscard]] bool busy() const noexcept { return files_.busy(); }
-    /// 0 to 1 across every import still running.
     [[nodiscard]] double progress() const noexcept { return files_.progress(); }
-    /// Stop every import still running: each finishes with its files reported
-    /// as stopped (the library closed).
     void cancel_all() { files_.cancel_all(); }
 
     /// Copy files into ``kind``'s media folder under new opaque names, register

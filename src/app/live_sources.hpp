@@ -31,7 +31,6 @@ public:
     /// silent (tests). ``mixer`` must outlive this.
     LiveSources(const session::Session& session, audio::Mixer* mixer, QObject* parent = nullptr);
 
-    /// How sources are received.
     void set_factory(LiveReceiverFactory factory);
     /// ``SourceRouting::set_output_host``.
     void set_output_host(render::OutputWindowHost* host);

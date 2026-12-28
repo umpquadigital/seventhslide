@@ -5,8 +5,6 @@
 // It is the editor's document store, and makes what a rundown row or a live
 // item showing an item carries. It touches no show: a saved item reaches the
 // shows through the application (``documentSaved``).
-//
-// SessionFacade owns one and exposes it as `session.freeformLibrary`.
 
 #include "folder_library.hpp"
 #include "freeform_document_store.hpp"

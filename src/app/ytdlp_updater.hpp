@@ -19,10 +19,6 @@
 // kept until the next one, an update or an uninstall. A yt-dlp the system
 // installed is used when the app has none of its own, and never checked or
 // updated.
-//
-// ToolsController owns one: `session.tools.ytdlp`.
-//
-// Call on the GUI thread.
 
 #include "verified_download.hpp"
 

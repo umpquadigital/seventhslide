@@ -61,7 +61,6 @@ private:
     /// for layout (the label already shows it).
     [[nodiscard]] model::RichLine line_spans(std::size_t row) const;
     [[nodiscard]] bool line_is_visible(int line) const;
-    /// ``section_starts_`` for what is shown now.
     [[nodiscard]] std::vector<bool> find_section_starts() const;
     [[nodiscard]] int next_change_line() const;
 
