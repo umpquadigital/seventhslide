@@ -82,15 +82,18 @@ public:
     QString setAudio(const QString& dest_id, bool audio) override;
     QString setFormat(const QString& dest_id, int max_height, bool video) override;
     QString setFrameRate(const QString& dest_id, double frame_rate) override;
+    QString setPart(const QString& dest_id, const QVariantMap& changes) override;
+    [[nodiscard]] QVariantMap partFit(const QString& dest_id, int width, int height) const override;
     QString setKeepAspect(const QString& dest_id, bool keep) override;
     QString setStream(const QString& dest_id, const QVariantMap& changes) override;
     /// Empty while this computer's encoders are being tried, on a worker
     /// (opening one can take a second).
     [[nodiscard]] QVariantList streamCodecs() const override;
     [[nodiscard]] int automaticBitrate(const QString& dest_id, int width, int height) const override;
-    /// The output's size, then each usual height under it in the output's
-    /// shape.
-    [[nodiscard]] QVariantList sizeOptions(int width, int height) const override;
+    /// The size of what it is sent, then each usual height under it in the
+    /// same shape. A display or window is drawn at its own pixels whatever
+    /// part it shows, so its sizes are the output's.
+    [[nodiscard]] QVariantList sizeOptions(const QString& dest_id, int width, int height) const override;
     QString setSoundDevice(const QString& dest_id, const QString& device_id) override;
     QString setSoundLayout(const QString& dest_id, const QVariantMap& changes) override;
     /// The likeliest devices for its screen after None; a sound device

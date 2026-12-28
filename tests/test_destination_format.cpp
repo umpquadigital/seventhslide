@@ -92,6 +92,20 @@ TEST_CASE("A destination is drawn no taller than its limit, in its full shape",
     CHECK(destination_send_size(hd, 1) == QSize(4, 2));
 }
 
+TEST_CASE("A part of an output is sent at its own size, made even by a pixel beside it",
+          "[render][destinations]")
+{
+    using seventhslide::render::part_send_size;
+    const QSize hd(1920, 1080);
+    CHECK(part_send_size(hd, {}, 0) == hd);
+    CHECK(part_send_size(hd, {.right = 0.5}, 0) == QSize(960, 1080));
+    CHECK(part_send_size(hd, {.right = 0.5}, 720) == QSize(640, 720));
+    // The second of seven across: 275 pixels.
+    CHECK(part_send_size(hd, {.left = 1.0 / 7, .right = 2.0 / 7}, 0) == QSize(276, 1080));
+    // Nothing is beside all of it.
+    CHECK(part_send_size(QSize(1921, 1080), {}, 0) == QSize(1921, 1080));
+}
+
 TEST_CASE("An offscreen sink draws no taller than its limit as its canvas changes",
           "[render][offscreen][destinations]")
 {
@@ -236,7 +250,10 @@ TEST_CASE("A destination's record keeps its settings under their own keys", "[re
                                            {"sound", {{"first", 1}, {"channels", 2}, {"mono", true},
                                                       {"delay_ms", 40}}}}),
         destination_record("n", "ndi", {{"name", "Foyer"}, {"alpha", true}, {"video", false},
-                                        {"max_height", 720}}),
+                                        {"max_height", 720}, {"shows", "grid"},
+                                        {"grid", {{"columns", 5}, {"rows", 3}, {"column", 4}, {"row", 1},
+                                                  {"overlap_x", 0.03}, {"overlap_y", 0.02},
+                                                  {"soft_edges", false}}}}),
         destination_record("s", "srt", {{"stream", {{"mode", "caller"}, {"host", "studio.local"},
                                                     {"port", 9100}, {"preset", "reliable"},
                                                     {"codec", "h264"}, {"bitrate_kbps", 8000},

@@ -94,6 +94,19 @@ QSize destination_send_size(QSize full, int max_height)
     return {std::max(2, static_cast<int>(2 * halves)), h};
 }
 
+QSize part_send_size(QSize canvas, const CanvasRegion& region, int max_height)
+{
+    const PixelRect part = region_pixels(canvas.width(), canvas.height(), region);
+    QSize size = destination_send_size(QSize(part.width, part.height), max_height);
+    if (size.width() % 2 != 0 && part.width < canvas.width()) {
+        size.rwidth() += 1;
+    }
+    if (size.height() % 2 != 0 && part.height < canvas.height()) {
+        size.rheight() += 1;
+    }
+    return size;
+}
+
 QString bounds_text(QRect r)
 {
     return QStringLiteral("%1,%2,%3,%4").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height());

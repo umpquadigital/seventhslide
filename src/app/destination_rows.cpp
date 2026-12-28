@@ -3,6 +3,7 @@
 #include "lan_addresses.hpp"
 
 #include <seventhslide/audio/device_sink.hpp>
+#include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/render/bmd_runtime.hpp>
 #include <seventhslide/render/destination.hpp>
 #include <seventhslide/render/destination_registry.hpp>
@@ -10,6 +11,7 @@
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/virtual_camera.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
+#include <seventhslide/util/numbers.hpp>
 
 #include <QCoreApplication>
 #include <QHash>
@@ -18,6 +20,7 @@
 #include <QVariantMap>
 
 #include <algorithm>
+#include <cmath>
 
 namespace seventhslide::app {
 namespace {
@@ -251,6 +254,9 @@ QVariantMap destination_setting_row(const render::DestinationRegistry& registry,
     m.insert(QStringLiteral("maxHeight"), d.max_height);
     m.insert(QStringLiteral("frameRate"), d.frame_rate);
     m.insert(QStringLiteral("video"), d.video);
+    if (render::destination_kind_info(d.kind).picture) {
+        m.insert(QStringLiteral("part"), output_part_row(d.part));
+    }
     switch (d.kind) {
     case render::DestinationKind::Bmd:
         m.insert(QStringLiteral("modeKey"), d.mode_key);
@@ -403,7 +409,7 @@ std::vector<DestinationState> destination_states(const render::OutputWindowHost&
     return out;
 }
 
-QVariantList destination_size_rows(QSize canvas)
+QVariantList destination_size_rows(QSize canvas, const render::CanvasRegion& region)
 {
     QVariantList out;
     if (canvas.width() <= 0 || canvas.height() <= 0) {
@@ -413,10 +419,11 @@ QVariantList destination_size_rows(QSize canvas)
         out.push_back(QVariantMap{{QStringLiteral("w"), size.width()},
                                   {QStringLiteral("h"), size.height()}});
     };
-    row(canvas);
+    const QSize largest = render::part_send_size(canvas, region, 0);
+    row(largest);
     for (const int h : {2160, 1440, 1080, 720, 540, 480, 360}) {
-        if (h < canvas.height()) {
-            row(render::destination_send_size(canvas, h));
+        if (h < largest.height()) {
+            row(render::part_send_size(canvas, region, h));
         }
     }
     return out;
@@ -574,6 +581,158 @@ std::optional<audio::SoundLayout> sound_layout_from(const QVariantMap& changes,
         base.mono = mono.toBool();
     }
     return base.normalized();
+}
+
+QVariantMap output_part_row(const render::OutputPart& part)
+{
+    const render::GridPart grid = part.grid.normalized();
+    const render::CanvasRegion cell = grid.view().region;
+    const render::OutputView view = part.view();
+    return {{QStringLiteral("shows"), QString::fromUtf8(render::part_shown_name(part.shown))},
+            {QStringLiteral("columns"), grid.columns},
+            {QStringLiteral("rows"), grid.rows},
+            {QStringLiteral("column"), grid.column},
+            {QStringLiteral("row"), grid.row},
+            {QStringLiteral("overlapX"), grid.overlap_x},
+            {QStringLiteral("overlapY"), grid.overlap_y},
+            {QStringLiteral("maxOverlapX"), render::GridPart::max_overlap(grid.columns)},
+            {QStringLiteral("maxOverlapY"), render::GridPart::max_overlap(grid.rows)},
+            {QStringLiteral("cellWidth"), cell.right - cell.left},
+            {QStringLiteral("cellHeight"), cell.bottom - cell.top},
+            {QStringLiteral("softEdges"), grid.soft_edges},
+            {QStringLiteral("x"), view.region.left},
+            {QStringLiteral("y"), view.region.top},
+            {QStringLiteral("width"), view.region.right - view.region.left},
+            {QStringLiteral("height"), view.region.bottom - view.region.top},
+            {QStringLiteral("softLeft"), view.blend.left},
+            {QStringLiteral("softRight"), view.blend.right},
+            {QStringLiteral("softTop"), view.blend.top},
+            {QStringLiteral("softBottom"), view.blend.bottom}};
+}
+
+namespace {
+
+/// One axis of a part placed by hand.
+struct PartAxis {
+    double from = 0.0;
+    double size = 1.0;
+    double soft_near = 0.0;
+    double soft_far = 0.0;
+
+    [[nodiscard]] double to() const { return std::min(1.0, from + size); }
+};
+
+}  // namespace
+
+std::optional<render::OutputPart> output_part_from(const QVariantMap& changes, render::OutputPart base)
+{
+    bool ok = true;
+    // ``into`` as ``changes`` gives it: whether they do.
+    const auto number = [&](const char* key, double& into) {
+        const QVariant v = changes.value(QLatin1String(key));
+        if (!v.isValid()) {
+            return false;
+        }
+        bool is_number = false;
+        const double n = v.toDouble(&is_number);
+        if (!is_number || !std::isfinite(n)) {
+            ok = false;
+            return false;
+        }
+        into = n;
+        return true;
+    };
+    const auto whole = [&](const char* key, int& into) {
+        double n = into;
+        if (number(key, n)) {
+            into = util::int_from(n).value_or(into);
+        }
+    };
+
+    if (const QVariant v = changes.value(QStringLiteral("shows")); v.isValid()) {
+        const auto shown = render::part_shown_from_name(v.toString().toStdString());
+        if (!shown) {
+            return std::nullopt;
+        }
+        base.custom = base.view();
+        base.shown = *shown;
+    }
+
+    whole("columns", base.grid.columns);
+    whole("rows", base.grid.rows);
+    whole("column", base.grid.column);
+    whole("row", base.grid.row);
+    number("overlapX", base.grid.overlap_x);
+    number("overlapY", base.grid.overlap_y);
+    if (const QVariant soft = changes.value(QStringLiteral("softEdges")); soft.isValid()) {
+        ok = ok && soft.typeId() == QMetaType::Bool;
+        base.grid.soft_edges = soft.toBool();
+    }
+
+    auto& [region, blend] = base.custom;
+    PartAxis x{region.left, region.right - region.left, blend.left, blend.right};
+    PartAxis y{region.top, region.bottom - region.top, blend.top, blend.bottom};
+    // Whether ``changes`` place ``axis``, then brought into range: its size
+    // first, its start moved to fit that, then its soft edges.
+    const auto place = [&](PartAxis& axis, double smallest, const char* from, const char* size,
+                           const char* soft_near, const char* soft_far) {
+        const bool moved = number(from, axis.from);
+        const bool sized = number(size, axis.size);
+        const bool near_given = number(soft_near, axis.soft_near);
+        const bool far_given = number(soft_far, axis.soft_far);
+        // One as long as the output has nowhere to move to: it is cut.
+        if (moved && !sized && axis.size >= 1.0 && axis.from > 0.0 && axis.from < 1.0) {
+            axis.size = 1.0 - axis.from;
+        }
+        axis.size = std::clamp(axis.size, smallest, 1.0);
+        axis.from = std::clamp(axis.from, 0.0, 1.0 - axis.size);
+        // A soft edge given alone stops at the other.
+        const bool keep_far = near_given && !far_given;
+        double& kept = keep_far ? axis.soft_far : axis.soft_near;
+        double& other = keep_far ? axis.soft_near : axis.soft_far;
+        kept = std::clamp(kept, 0.0, axis.size);
+        other = std::clamp(other, 0.0, axis.size - kept);
+        return moved || sized || near_given || far_given;
+    };
+    const bool placed_x = place(x, 1.0 / geom::k_max_canvas.width, "x", "width", "softLeft", "softRight");
+    const bool placed_y = place(y, 1.0 / geom::k_max_canvas.height, "y", "height", "softTop", "softBottom");
+    if (!ok) {
+        return std::nullopt;
+    }
+    if (placed_x || placed_y) {
+        region = {.left = x.from, .top = y.from, .right = x.to(), .bottom = y.to()};
+        blend.left = x.soft_near;
+        blend.right = x.soft_far;
+        blend.top = y.soft_near;
+        blend.bottom = y.soft_far;
+    }
+    return base.normalized();
+}
+
+QVariantMap part_fit_row(const render::OutputPart& part, QSize canvas, QSize screen)
+{
+    if (part.shown == render::PartShown::All || canvas.isEmpty() || screen.isEmpty()) {
+        return {};
+    }
+    const render::CanvasRegion region = part.view().region;
+    const auto target = render::fit_view(canvas.width(), canvas.height(), region, screen.width(),
+                                         screen.height())
+                            .target;
+    // A pixel each side is rounding, not a shape of its own.
+    const bool at_sides = screen.width() - target.width > 2;
+    if (!at_sides && screen.height() - target.height <= 2) {
+        return {};
+    }
+    QVariantMap row{{QStringLiteral("screenW"), screen.width()},
+                    {QStringLiteral("screenH"), screen.height()},
+                    {QStringLiteral("atSides"), at_sides}};
+    const geom::CanvasSize fill{qRound(screen.width() / (region.right - region.left)),
+                                qRound(screen.height() / (region.bottom - region.top))};
+    if (part.shown == render::PartShown::Grid && geom::within_limits(fill)) {
+        row.insert(QStringLiteral("fillW"), fill.width);
+        row.insert(QStringLiteral("fillH"), fill.height);
+    }
+    return row;
 }
 
 QVariantList sound_channel_rows(int device_channels)

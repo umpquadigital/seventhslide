@@ -2499,6 +2499,39 @@ std::vector<Scene> output_scenes()
                      Shooter::settle(*ui.window());
                      call(drawn_component(dialog, "OptionField"), "clicked");
                  }});
+    // A display showing a square of an LED wall's grid; one of two projectors
+    // blended, their monitor another shape; and a part placed by hand.
+    const auto part_scene = [](const QVariantMap& part) {
+        return [part](F& facade, OperatorUi& ui, const L&) {
+            const QVariant id = add_destination(facade, "display");
+            const auto [dialog, dests] = open_destinations(ui);
+            set(dests, "selectedDestId", id);
+            call(dests, "setDestinationPart", id, part);
+            Shooter::settle(*ui.window());
+            seventhslide::test::scrolled_to(
+                need(dialog->findChild<QQuickItem*>(QStringLiteral("partMap"))), 200);
+        };
+    };
+    s.push_back({"output_destinations_grid",
+                 part_scene({{QStringLiteral("shows"), QStringLiteral("grid")},
+                             {QStringLiteral("columns"), 5},
+                             {QStringLiteral("rows"), 5},
+                             {QStringLiteral("column"), 3},
+                             {QStringLiteral("row"), 2}})});
+    s.push_back({"output_destinations_blend",
+                 part_scene({{QStringLiteral("shows"), QStringLiteral("grid")},
+                             {QStringLiteral("rows"), 1},
+                             {QStringLiteral("overlapX"), 0.1}})});
+    s.push_back({"output_destinations_grid_largest",
+                 part_scene({{QStringLiteral("shows"), QStringLiteral("grid")},
+                             {QStringLiteral("columns"), 16},
+                             {QStringLiteral("rows"), 16}})});
+    s.push_back({"output_destinations_custom_part",
+                 part_scene({{QStringLiteral("shows"), QStringLiteral("custom")},
+                             {QStringLiteral("x"), 0.25},
+                             {QStringLiteral("width"), 0.5},
+                             {QStringLiteral("height"), 0.75},
+                             {QStringLiteral("softLeft"), 0.1}})});
     // A display's Monitor menu, open: this computer's screens, its own checked.
     s.push_back({"output_destinations_monitor_menu", [](F& facade, OperatorUi& ui, const L&) {
                      const QVariant id = add_destination(facade, "display");

@@ -345,27 +345,29 @@ QtObject {
     // A destination is drawn as the output is, or (not matching it) no
     // taller than a height picked, in the same shape: never larger, as there
     // is nothing more to send. An NDI source can instead carry the sound
-    // alone. Not Blackmagic: its video mode decides its format. The host
-    // keeps each destination's (maxHeight, video) and applies it live.
+    // alone. Not Blackmagic: its video mode decides its size. The host
+    // keeps each destination's (maxHeight, video) and applies it live. Any
+    // but a sound device can show just a part of the output (``part``).
 
     /// The destination can be given a size of its own.
     function destSizable(dest) {
         return !!dest && !!dest.sizable
     }
 
-    /// The sizes a destination can be drawn at, largest first ({w, h, label}):
-    /// the output's, then the usual heights under it in its shape.
-    function destSizeOptions() {
-        const rows = state.editor ? state.editor.sizeOptions(state.canvasW, state.canvasH) : []
+    /// The sizes ``dest`` can be drawn at, largest first ({w, h, label}):
+    /// in full, then the usual heights under it in its shape.
+    function destSizeOptions(dest) {
+        const rows = state.editor && dest
+                     ? state.editor.sizeOptions(dest.id, state.canvasW, state.canvasH) : []
         return rows.map(function (r) {
             return { w: r.w, h: r.h, label: qsTr("%1p").arg(r.h) }
         })
     }
 
-    /// The size ``dest`` is drawn at: the output's, or the tallest option no
+    /// The size ``dest`` is drawn at: in full, or the tallest option no
     /// taller than its own (the canvas may have shrunk since it was picked).
     function destSize(dest) {
-        const options = state.destSizeOptions()
+        const options = state.destSizeOptions(dest)
         if (!options.length)
             return null
         if (!dest || !(dest.maxHeight > 0))
@@ -380,7 +382,7 @@ QtObject {
     /// The Size dropdown: as the output is (0), each height it can be held
     /// to, and sound alone (-1) for one that can be sent so.
     function destSizeChoices(dest) {
-        const sizes = state.destSizeOptions()
+        const sizes = state.destSizeOptions(dest)
         // One with no width takes the shape of whichever output drives it.
         const pixels = size => size && size.w > 0 ? qsTr("%1 × %2").arg(size.w).arg(size.h) : ""
         const choices = [{ value: 0, label: qsTr("Match output"), note: pixels(sizes[0]) },
@@ -418,6 +420,26 @@ QtObject {
     /// Draw ``id`` ``rate`` times a second.
     function setDestinationFrameRate(id, rate) {
         state.change(id, () => state.editor.setFrameRate(id, rate))
+    }
+
+    /// Change the part ``id`` shows, by its row's ``part`` names.
+    function setDestinationPart(id, changes) {
+        state.change(id, () => state.editor.setPart(id, changes))
+    }
+
+    /// The black bars the part ``dest`` shows leaves on its monitor, and the
+    /// output that would fill it; "" for none.
+    function destPartBarsText(dest) {
+        const fit = state.editor && dest?.part
+                    ? state.editor.partFit(dest.id, state.canvasW, state.canvasH) : {}
+        if (!fit.screenW)
+            return ""
+        const bars = (fit.atSides
+                      ? qsTr("This monitor is %1 × %2, so it has black bars at its sides.")
+                      : qsTr("This monitor is %1 × %2, so it has black bars above and below."))
+                         .arg(fit.screenW).arg(fit.screenH)
+        return fit.fillW ? qsTr("%1 An output of %2 × %3 would fill it.").arg(bars).arg(fit.fillW).arg(fit.fillH)
+                         : bars
     }
 
     // --- An SRT stream ---

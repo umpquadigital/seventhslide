@@ -163,6 +163,10 @@ public:
     /// Blackmagic card's video mode has its own). Takes effect at once,
     /// without reopening it, but for an SRT stream, which starts again.
     bool set_destination_frame_rate(const QString& dest_id, double frame_rate);
+    /// The part of its output the destination shows (normalized here; not a
+    /// sound device's). Takes effect at once, without reopening it, but for
+    /// an SRT stream that comes to another size, which starts again.
+    bool set_destination_part(const QString& dest_id, const OutputPart& part);
     /// A window on the desktop: keep its contents in its output's shape as
     /// the operator resizes it, fitting it to that shape now. Takes effect
     /// at once on an open window.

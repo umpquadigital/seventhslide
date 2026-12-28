@@ -17,10 +17,12 @@
 #include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 
+#include <seventhslide/render/device_catalog.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
 
+#include <QGuiApplication>
 #include <QQuickItem>
 #include <QRectF>
 #include <QSignalSpy>
@@ -412,6 +414,7 @@ TEST_CASE_METHOD(HostedDestinations,
         {"setDestinationKeepAspect", true, true, false},
         {"setDestinationAudio", true, true, false},
         {"setDestinationFrameRate", 25, true, false},
+        {"setDestinationPart", QVariantMap{{QStringLiteral("shows"), QStringLiteral("grid")}}, true, false},
         {"setDestinationStream", QVariantMap{{QStringLiteral("port"), 9001}}, true, false},
         // A pick from a menu says it was not taken, so the menu stays open to
         // pick another.
@@ -1029,9 +1032,9 @@ TEST_CASE_METHOD(HostedDestinations,
     CHECK(stored("d1").max_height == 360);
 
     // A Blackmagic card's video mode decides its size and frame rate: no
-    // choice offered.
+    // choice offered but of what it shows.
     tab.select("b1");
-    CHECK(visible_text_under(tab.panel, QStringLiteral("Format")) == nullptr);
+    CHECK(visible_text_under(tab.panel, QStringLiteral("Shows")) != nullptr);
     CHECK(visible_text_under(tab.panel, QStringLiteral("Size")) == nullptr);
     CHECK(visible_text_under(tab.panel, QStringLiteral("Frame rate")) == nullptr);
 }
@@ -1282,6 +1285,233 @@ TEST_CASE_METHOD(HostedDestinations,
     CHECK(visible_text_under(tab.panel, QStringLiteral("Ignore Live")) != nullptr);
     // Not a display's to have.
     CHECK(visible_text_under(tab.panel, QStringLiteral("Lock aspect ratio")) == nullptr);
+}
+
+namespace {
+
+/// The Format group's rows for the part of the output a destination shows.
+struct PartRows {
+    DestinationsTab& tab;
+    seventhslide::render::OutputWindowHost& host;
+
+    [[nodiscard]] QQuickItem* item(const char* name) const
+    {
+        laid_out(tab.panel->window());
+        return need(tab.panel->findChild<QQuickItem*>(QString::fromLatin1(name)));
+    }
+    [[nodiscard]] QQuickItem* map() const { return scrolled_to(item("partMap"), 12); }
+    /// The number field for ``key`` of the part.
+    [[nodiscard]] QQuickItem* field(const char* key) const
+    {
+        return item(("part-" + std::string(key)).c_str());
+    }
+    [[nodiscard]] QString shown(const char* key) const { return field(key)->property("text").toString(); }
+    /// Type ``text`` into it, and Enter unless ``enter`` is false.
+    void type(const char* key, const char* text, bool enter = true) const
+    {
+        auto* w = tab.panel->window();
+        click(w, centre_of(scrolled_to(field(key), 12)));
+        QTest::keySequence(w, QKeySequence::SelectAll);
+        type_text(w, QString::fromLatin1(text));
+        if (enter) {
+            QTest::keyClick(w, Qt::Key_Return);
+        }
+    }
+    /// Click the square numbered ``n``.
+    void click_square(int n) const
+    {
+        click(tab.panel->window(), centre_of(need(visible_text_under(map(), QString::number(n)))));
+    }
+    [[nodiscard]] bool has(const char* label) const
+    {
+        laid_out(tab.panel->window());
+        return visible_text_under(tab.panel, QString::fromUtf8(label)) != nullptr;
+    }
+    [[nodiscard]] QString bars() const { return item("partBars")->property("text").toString(); }
+    [[nodiscard]] seventhslide::render::OutputPart stored(const char* id) const
+    {
+        return need(host.registry().find(QString::fromLatin1(id)))->part;
+    }
+};
+
+}  // namespace
+
+TEST_CASE_METHOD(HostedDestinations, "A destination shows a square of a grid of its own, picked by its number",
+                 "[ui][output-edit][destinations]")
+{
+    auto* w = ui.window();
+    activate(w);
+    QObject* state = need_qml_object(tab.dialog, "OutputEditState");
+    REQUIRE(state->setProperty("canvasW", QStringLiteral("1920")));
+    REQUIRE(state->setProperty("canvasH", QStringLiteral("1080")));
+    host.replace_destinations(nlohmann::json::array(
+        {tab.record("n1", "ndi"), tab.record("n2", "ndi"), tab.record("a1", "audio")}));
+    tab.select("n1");
+    const PartRows part{tab, host};
+    const auto grid = [&] { return part.stored("n1").grid; };
+
+    // All of the output, with nothing more to set.
+    CHECK_FALSE(part.has("Grid"));
+    CHECK_FALSE(part.item("partMap")->isVisible());
+
+    // A grid's rows and its map, all of the map in view.
+    tab.pick("Shows", "Part of a grid");
+    laid_out(w);
+    CHECK(part.stored("n1").view().region == seventhslide::render::CanvasRegion{.right = 0.5, .bottom = 0.5});
+    auto* map = part.item("partMap");
+    CHECK(seventhslide::test::in_view(map, map->mapToScene(QPointF(4, 4)).toPoint()));
+    CHECK(seventhslide::test::in_view(map, map->mapToScene(QPointF(4, map->height() - 1)).toPoint()));
+    part.type("columns", "5");
+    part.type("rows", "5");
+    part.click_square(14);
+    CHECK(grid().column == 3);
+    CHECK(grid().row == 2);
+    CHECK(tab.control("Size", "OptionField")->property("detail").toString() == QStringLiteral("384 × 216"));
+    CHECK_FALSE(map->hasActiveFocus());
+    // The other's is as it was.
+    CHECK(part.stored("n2") == seventhslide::render::OutputPart{});
+
+    // A number typed is taken by a click on the map. One that makes another
+    // grid takes the click with it: the square pressed is not there now.
+    part.type("columns", "4", false);
+    part.click_square(1);
+    CHECK(grid().columns == 4);
+    CHECK(grid().column == 3);
+    CHECK(grid().row == 2);
+    part.type("overlapX", "96", false);
+    part.click_square(6);
+    CHECK(grid().overlap_x == 0.05);
+    CHECK(grid().column == 1);
+    CHECK(grid().row == 1);
+    CHECK(part.shown("overlapX") == QStringLiteral("96 px"));
+
+    // Overlapping, they fade over it unless told not to.
+    CHECK(part.stored("n1").view().blend.left == 0.05);
+    click(w, centre_of(tab.control("Soft edges", "ToggleSwitch")));
+    CHECK(part.stored("n1").view().blend.none());
+    // No wider than a square has room for; a grid one across has none.
+    part.type("overlapX", "5000");
+    CHECK(part.shown("overlapX") == QStringLiteral("384 px"));
+    part.type("rows", "1");
+    CHECK(part.field("overlapX")->isVisible());
+    CHECK_FALSE(part.field("overlapY")->isVisible());
+    part.type("columns", "1");
+    CHECK_FALSE(part.has("Overlap"));
+    CHECK_FALSE(part.has("Soft edges"));
+
+    // The largest grid is still numbered, and one larger is not to be had.
+    part.type("columns", "40");
+    part.type("rows", "16");
+    CHECK(grid().columns == 16);
+    part.click_square(256);
+    CHECK(grid().column == 15);
+    CHECK(grid().row == 15);
+
+    // Put by and back, it is as it was.
+    tab.pick("Shows", "All of the output");
+    CHECK(part.stored("n1").view().whole());
+    CHECK_FALSE(part.has("Grid"));
+    tab.pick("Shows", "Part of a grid");
+    CHECK(grid().column == 15);
+    CHECK(grid().columns == 16);
+
+    // A sound device shows nothing, and sound alone has nothing to show.
+    tab.select("a1");
+    CHECK_FALSE(part.has("Shows"));
+    tab.select("n1");
+    CHECK(part.has("Shows"));
+    tab.pick("Size", "Audio only");
+    CHECK_FALSE(part.has("Shows"));
+}
+
+TEST_CASE_METHOD(HostedDestinations, "The map's square is moved with the arrow keys",
+                 "[ui][output-edit][destinations][keyboard]")
+{
+    auto* w = ui.window();
+    activate(w);
+    host.replace_destinations(nlohmann::json::array({tab.record("d1", "display", {{"shows", "grid"}})}));
+    tab.select("d1");
+    const PartRows part{tab, host};
+    const auto at = [&] {
+        const auto grid = part.stored("d1").grid;
+        return QPoint(grid.column, grid.row);
+    };
+    // Tab from the field before it.
+    click(w, centre_of(scrolled_to(part.field("overlapY"), 12)));
+    QTest::keyClick(w, Qt::Key_Tab);
+    REQUIRE(part.item("partMap")->hasActiveFocus());
+    QTest::keyClick(w, Qt::Key_Right);
+    CHECK(at() == QPoint(1, 0));
+    QTest::keyClick(w, Qt::Key_Right);  // already at the edge
+    QTest::keyClick(w, Qt::Key_Down);
+    CHECK(at() == QPoint(1, 1));
+    QTest::keyClick(w, Qt::Key_Left);
+    QTest::keyClick(w, Qt::Key_Up);
+    CHECK(at() == QPoint(0, 0));
+    CHECK(part.item("partMap")->hasActiveFocus());
+}
+
+TEST_CASE_METHOD(HostedDestinations, "A destination shows a part placed by hand, in the output's pixels",
+                 "[ui][output-edit][destinations]")
+{
+    activate(ui.window());
+    QObject* state = need_qml_object(tab.dialog, "OutputEditState");
+    REQUIRE(state->setProperty("canvasW", QStringLiteral("2000")));
+    REQUIRE(state->setProperty("canvasH", QStringLiteral("1000")));
+    host.replace_destinations(nlohmann::json::array({tab.record("d1", "display")}));
+    tab.select("d1");
+    const PartRows part{tab, host};
+    using seventhslide::render::CanvasRegion;
+    const auto region = [&] { return part.stored("d1").view().region; };
+
+    tab.pick("Shows", "Custom part");
+    CHECK(part.shown("width") == QStringLiteral("2000 px"));
+    CHECK(part.field("x")->property("accessibleName").toString() == QStringLiteral("Starts at across"));
+    // One as wide as the output, moved, is cut at its edge.
+    part.type("x", "800");
+    CHECK(part.shown("width") == QStringLiteral("1200 px"));
+    part.type("width", "500");
+    part.type("x", "1000");
+    CHECK(region() == CanvasRegion{.left = 0.5, .right = 0.75});
+    part.type("softTop", "100");
+    CHECK(part.stored("d1").view().blend.top == 0.1);
+    // Past the edge, it stops there.
+    part.type("x", "1900");
+    CHECK(part.shown("x") == QStringLiteral("1500 px"));
+    // All of the output by hand is still by hand.
+    part.type("width", "2000");
+    CHECK(part.has("Starts at"));
+    CHECK(tab.control("Shows", "OptionField")->property("text").toString() == QStringLiteral("Custom part"));
+
+    // While the output has no size, in percent of it.
+    REQUIRE(state->setProperty("canvasW", QString()));
+    CHECK(part.shown("softTop") == QStringLiteral("10 %"));
+    part.type("height", "33.5");
+    CHECK(region() == CanvasRegion{.bottom = 0.335});
+    CHECK(part.bars().isEmpty());
+}
+
+TEST_CASE_METHOD(HostedDestinations, "A part of another shape than its monitor says so, with the output that fills it",
+                 "[ui][output-edit][destinations]")
+{
+    const QSize screen = seventhslide::render::DeviceCatalog::native_size(QGuiApplication::primaryScreen());
+    QObject* state = need_qml_object(tab.dialog, "OutputEditState");
+    const auto output = [&](QSize size) {
+        REQUIRE(state->setProperty("canvasW", QString::number(size.width())));
+        REQUIRE(state->setProperty("canvasH", QString::number(size.height())));
+    };
+    output(screen);
+    host.replace_destinations(nlohmann::json::array(
+        {tab.record("d1", "display", {{"shows", "grid"}, {"grid", {{"columns", 2}, {"rows", 1}}}})}));
+    tab.select("d1");
+    const PartRows part{tab, host};
+    CHECK(part.bars().contains(QStringLiteral("black bars at its sides")));
+    CHECK(part.bars().contains(QStringLiteral("%1 × %2 would fill it").arg(screen.width() * 2).arg(screen.height())));
+    output({screen.width() * 2, screen.height()});
+    CHECK(part.bars().isEmpty());
+    // Its own sizes are the output's: it is drawn at its monitor's pixels.
+    CHECK(tab.control("Size", "OptionField")->property("detail").toString()
+          == QStringLiteral("%1 × %2").arg(screen.width() * 2).arg(screen.height()));
 }
 
 // The New menu greys Blackmagic out without a usable driver. With none

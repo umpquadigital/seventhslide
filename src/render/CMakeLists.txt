@@ -47,6 +47,7 @@ add_library(seventhslide_render STATIC
     ndi_receive.cpp
     object_fit.cpp
     offscreen_sink.cpp
+    output_part.cpp
     output_view.cpp
     picture_painter.cpp
     picture_texture.cpp

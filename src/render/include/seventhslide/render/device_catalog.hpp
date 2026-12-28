@@ -53,6 +53,8 @@ public:
     /// ``match_screen_index`` (device_catalog_internal.hpp). Null when none
     /// matches; the primary screen for an empty key.
     [[nodiscard]] static QScreen* match_screen(const Destination& d);
+    /// ``screen``'s size in device pixels; empty for null.
+    [[nodiscard]] static QSize native_size(const QScreen* screen);
     /// Point display destination ``dest`` at ``screen``, remembering the
     /// screen's name and geometry to find it again. Null does nothing.
     static void apply_screen(Destination& dest, const QScreen* screen);

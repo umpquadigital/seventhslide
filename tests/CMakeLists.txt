@@ -291,6 +291,7 @@ seventhslide_add_tests(app APP
         test_destination_format.cpp
         test_frame_rate.cpp
         test_destination_rows.cpp
+        test_output_part.cpp
         test_dock_layout.cpp
         test_download_controller.cpp
         test_powerpoint_controller.cpp

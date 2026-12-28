@@ -477,6 +477,24 @@ bool OutputWindowHost::set_destination_frame_rate(const QString& dest_id, double
     return commit(*dest, false);
 }
 
+bool OutputWindowHost::set_destination_part(const QString& dest_id, const OutputPart& part)
+{
+    Destination* dest = find_to_edit(dest_id);
+    if (dest == nullptr) {
+        return fail(QStringLiteral("Invalid destination"));
+    }
+    if (!destination_kind_info(dest->kind).picture) {
+        return fail(QStringLiteral("A sound device plays the sound alone, with no picture."));
+    }
+    const OutputPart wanted = part.normalized();
+    if (dest->part == wanted) {
+        return true;
+    }
+    dest->part = wanted;
+    surfaces_.apply_format(*dest);
+    return commit(*dest, false);
+}
+
 bool OutputWindowHost::set_destination_keep_aspect(const QString& dest_id, bool keep)
 {
     Destination* dest = find_to_edit(dest_id);

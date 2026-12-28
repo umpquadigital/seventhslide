@@ -13,6 +13,9 @@ Rectangle {
     property bool dropAbove: false
     property bool dropBelow: false
     property bool lifted: false
+    /// The hairline above. A row nested in a Column of its own says itself
+    /// whether another is over it.
+    property bool ruled: !row.Positioner.isFirstItem
 
     width: parent ? parent.width : implicitWidth
     implicitWidth: layout.implicitWidth + 22
@@ -23,7 +26,7 @@ Rectangle {
 
     EdgeRule {
         atTop: true
-        visible: !row.Positioner.isFirstItem
+        visible: row.ruled
     }
     DropLine {
         visible: row.dropAbove || row.dropBelow

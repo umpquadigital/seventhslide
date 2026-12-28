@@ -28,6 +28,7 @@ using seventhslide::render::DestinationRegistry;
 using seventhslide::render::EdgeBlend;
 using seventhslide::render::fit_view;
 using seventhslide::render::OutputView;
+using seventhslide::render::PartShown;
 using seventhslide::render::PixelRect;
 using seventhslide::render::region_pixels;
 using seventhslide::render::ViewFit;
@@ -97,7 +98,7 @@ constexpr double k_cap = 3840.0 * 2160.0;
     DestinationRegistry registry;
     registry.replace(nlohmann::json::array({record("d", extra)}));
     REQUIRE(registry.all().size() == 1);
-    return registry.all().front().view;
+    return registry.all().front().part.view();
 }
 
 }  // namespace
@@ -458,7 +459,7 @@ TEST_CASE("A destination's record keeps the part it shows and its soft edges",
     REQUIRE(registry.all().size() == 2);
     const OutputView tile{.region = {.left = 1600.0 / 5120, .right = 3520.0 / 5120},
                           .blend = {.left = 0.0625, .right = 0.0625, .gamma = 2.4}};
-    registry.find(QStringLiteral("tile"))->view = tile;
+    registry.find(QStringLiteral("tile"))->part = {.shown = PartShown::Custom, .custom = tile};
 
     const nlohmann::json records = registry.records();
     // One showing all of its output has neither in its record.
@@ -469,8 +470,8 @@ TEST_CASE("A destination's record keeps the part it shows and its soft edges",
 
     DestinationRegistry again;
     again.replace(records);
-    CHECK(again.find(QStringLiteral("plain"))->view == OutputView{});
-    CHECK(again.find(QStringLiteral("tile"))->view == tile);
+    CHECK(again.find(QStringLiteral("plain"))->part.view() == OutputView{});
+    CHECK(again.find(QStringLiteral("tile"))->part.view() == tile);
 }
 
 TEST_CASE("A stored part or soft edge that cannot be is read as none",

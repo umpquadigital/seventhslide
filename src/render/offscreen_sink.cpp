@@ -76,19 +76,7 @@ void OffscreenSink::on_resize(QSize size)
 
 QSize OffscreenSink::wanted_size() const
 {
-    const PixelRect part = region_pixels(full_size_.width(), full_size_.height(), view_.region);
-    QSize want = destination_send_size(QSize(part.width, part.height), max_height_);
-    // An odd side of a part with more of the canvas beside it is made even by
-    // a pixel more, not less (as ``negotiate_size`` would): that pixel is
-    // taken from beside the part, so it is still copied, where one fewer
-    // would scale the whole composite down by a pixel.
-    if (want.width() % 2 != 0 && part.width < full_size_.width()) {
-        want.rwidth() += 1;
-    }
-    if (want.height() % 2 != 0 && part.height < full_size_.height()) {
-        want.rheight() += 1;
-    }
-    return negotiate_size(want);
+    return negotiate_size(part_send_size(full_size_, view_.region, max_height_));
 }
 
 void OffscreenSink::follow_size()
