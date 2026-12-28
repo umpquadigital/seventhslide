@@ -21,16 +21,32 @@
 // Seam: the store and the member list; Qt Core for dates.
 
 #include "seventhslide/sync/gate.hpp"
-#include "seventhslide/sync/housekeeping.hpp"
 #include "seventhslide/sync/replicated_state.hpp"
 #include "seventhslide/sync/store_labels.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
+#include <cstdint>
 #include <map>
 #include <string>
 #include <string_view>
 
 namespace seventhslide::sync {
+
+/// How long a member not heard from holds up letting old files go.
+inline constexpr int k_stale_days = 90;
+/// How long a part no snapshot names stays: a snapshot being written or
+/// fetched may be about to name it.
+inline constexpr int k_part_grace_days = 7;
+
+/// How many files of each computer a member's library holds, its own among them,
+/// as heard, and when: ISO 8601 UTC. One first noticed and not heard yet has none,
+/// and the time it was noticed.
+struct Progress {
+    std::map<std::string, std::int64_t> applied;
+    std::string at;
+
+    friend bool operator==(const Progress&, const Progress&) = default;
+};
 
 /// Lets go of what ``store``, whose ``labels`` were looked at just now, needs no
 /// more, for the computer ``me``, whose library holds ``held``. ``heard`` is what

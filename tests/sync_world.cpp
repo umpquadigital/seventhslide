@@ -5,6 +5,9 @@
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/schema.hpp>
+#include <seventhslide/db/sync_bookkeeping.hpp>
+#include <seventhslide/db/sync_outbox.hpp>
+#include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/link/link.hpp>
 #include <seventhslide/link/peer.hpp>
@@ -29,7 +32,6 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <cstdlib>
 #include <deque>
 #include <exception>
 #include <fstream>
@@ -376,6 +378,19 @@ PathParts parts_of(const std::string& path)
     return out;
 }
 
+/// The names of what ``a`` and ``b`` do not have alike (``NodeRead::library``).
+std::set<std::string> differing(const std::map<std::string, std::string>& a,
+                                const std::map<std::string, std::string>& b)
+{
+    std::map<std::string, std::string> differ;
+    std::ranges::set_symmetric_difference(a, b, std::inserter(differ, differ.end()));
+    std::set<std::string> out;
+    for (const auto& [name, text] : differ) {
+        out.insert(name);
+    }
+    return out;
+}
+
 /// What the judge goes by, worked out once from a state.
 class Judging {
 public:
@@ -564,7 +579,7 @@ private:
         for (const auto i : live_) {
             for (const auto& [path, whole] : s_.nodes[i].store.files) {
                 const auto p = parts_of(path);
-                // Only one its writer may write (``Gate::snapshot``).
+                // Only one its writer may write (``Gate::snapshot_label``).
                 if (p.folder != "snapshot_index" || !whole || !writes(p.machine, false)) {
                     continue;
                 }
@@ -717,9 +732,6 @@ std::vector<std::string> notes(const WorldState& state)
             if (!whole) {
                 out.push_back("damaged copy served: " + n.name + " " + path);
             }
-        }
-        if (n.holds) {
-            out.push_back("counter: " + n.name + " " + std::to_string(n.counter));
         }
         for (const auto& r : life.refusals) {
             const auto path = store_path(r.name);
@@ -953,14 +965,9 @@ std::vector<Finding> judge(const WorldState& state)
                 add(Cause::RecordsDiffer, other.name, "state", "against " + first.name);
             }
             int said = 0;
-            for (const auto& d : order::compare(*first.library, *other.library)) {
-                // Every computer edits, so each counter is its own.
-                if (d.aspect == order::Aspect::Applied || d.aspect == order::Aspect::Counter) {
-                    continue;
-                }
+            for (const auto& name : differing(*first.library, *other.library)) {
                 if (++said <= 5) {
-                    add(Cause::RecordsDiffer, other.name,
-                        std::string(order::aspect_name(d.aspect)) + " " + d.table + " " + d.key, "against " + first.name);
+                    add(Cause::RecordsDiffer, other.name, name, "against " + first.name);
                 }
             }
         }
@@ -2519,6 +2526,26 @@ struct World::Impl {
         return cut;
     }
 
+    /// Every row of the library in ``db``, as ``NodeRead::library`` has it.
+    static std::map<std::string, std::string> rows_of(Database& db)
+    {
+        std::map<std::string, std::string> out;
+        for (const auto table : seventhslide::db::record_tables_in_order()) {
+            for (const auto& key : seventhslide::db::record_keys(db, table)) {
+                out[std::string(table) + " " + key] = seventhslide::db::read_record(db, table, key).value().dump();
+            }
+        }
+        for (const auto& m : seventhslide::db::SyncBookkeeping(db).media_digests()) {
+            const auto version = m.version.value();
+            out["media " + m.path] = std::to_string(m.size) + " " + m.root + " " + std::to_string(version.counter) + " "
+                                     + version.machine;
+        }
+        for (const auto& m : seventhslide::db::marked_records(db)) {
+            out["marked " + m.table + " " + m.key] = "";
+        }
+        return out;
+    }
+
     /// What the library in ``db`` holds of what was synced.
     static seventhslide::sync::ReplicatedState whole_state(Database& db)
     {
@@ -2705,11 +2732,7 @@ struct World::Impl {
                         n.songs.emplace(songs.value(0).toString().toStdString(),
                                         songs.value(1).toString().toStdString());
                     }
-                    auto library = order::state_of(*db);
-                    const auto counter = library.value(order::Aspect::Counter, "-", "-");
-                    n.counter = counter.empty() ? 0 : std::atoll(counter.c_str());
-                    library.forget(order::Aspect::Counter);  // every computer edits
-                    n.library = std::move(library);
+                    n.library = rows_of(*db);
                     n.state = whole_state(*db);
                 }
             }
@@ -3092,9 +3115,7 @@ std::string report(const std::vector<SeedResult>& results)
                            + std::to_string(l.alone.count()) + " ms; " + join_words(l.ended_by, "; "));
         }
         for (const auto& n : r.notes) {
-            if (!n.starts_with("counter: ")) {
-                noted.push_back("seed " + std::to_string(r.seed) + ": " + n);
-            }
+            noted.push_back("seed " + std::to_string(r.seed) + ": " + n);
         }
     }
     std::vector<std::string> not_judged;

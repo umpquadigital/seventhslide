@@ -1,7 +1,5 @@
 #include "seventhslide/sync/shared_log.hpp"
 
-#include "json_read.hpp"
-
 #include "seventhslide/sync/envelope.hpp"
 #include "seventhslide/sync/now_utc.hpp"
 #include "seventhslide/util/strings.hpp"
@@ -17,6 +15,80 @@ namespace {
 using nlohmann::json;
 
 constexpr std::string_view k_what = "A shared log entry";
+
+/// Reads an entry's JSON, refused with one message for whatever is wrong with it.
+class JsonRead {
+public:
+    [[noreturn]] void malformed(const std::string& why) const
+    {
+        throw std::runtime_error(std::string(k_what) + " could not be read (" + why + ")");
+    }
+
+    const nlohmann::json& member(const nlohmann::json& j, const char* name) const
+    {
+        const auto it = j.find(name);
+        if (it == j.end()) {
+            malformed(std::string("no ") + name);
+        }
+        return *it;
+    }
+
+    std::string text(const nlohmann::json& j, const char* name) const
+    {
+        const auto& v = member(j, name);
+        if (!v.is_string()) {
+            malformed(std::string(name) + " is not text");
+        }
+        return v.get<std::string>();
+    }
+
+    /// ``name`` when it is there; empty when it is not. Anything but text
+    /// there is malformed.
+    std::string optional_text(const nlohmann::json& j, const char* name) const
+    {
+        const auto it = j.find(name);
+        if (it == j.end()) {
+            return {};
+        }
+        if (!it->is_string()) {
+            malformed(std::string(name) + " is not text");
+        }
+        return it->get<std::string>();
+    }
+
+    /// A version counter: a whole number from 0, short of where adding to it
+    /// could overflow (no library ever counts that far, so a file that says
+    /// so is not one).
+    std::int64_t counter(const nlohmann::json& j, const char* name) const
+    {
+        const auto v = number(j, name);
+        if (v < 0 || v >= k_max_counter) {
+            malformed(std::string(name) + " is out of range");
+        }
+        return v;
+    }
+
+    /// ``read(j)``, with anything the JSON library throws about a value of
+    /// the wrong type reported as the entry being malformed.
+    template <typename Read>
+    auto whole(const nlohmann::json& j, Read read) const
+    {
+        try {
+            return read(j);
+        } catch (const nlohmann::json::exception& ex) {
+            malformed(ex.what());
+        }
+    }
+
+    std::int64_t number(const nlohmann::json& j, const char* name) const
+    {
+        const auto& v = member(j, name);
+        if (!v.is_number_integer()) {
+            malformed(std::string(name) + " is not a whole number");
+        }
+        return v.get<std::int64_t>();
+    }
+};
 
 json item_to_json(const LogItem& item)
 {
@@ -97,7 +169,7 @@ json log_entry_to_json(const LogEntry& entry, std::string_view library)
 
 ReadLogEntry read_log_entry(std::string_view text)
 {
-    const JsonRead r{std::string(k_what)};
+    const JsonRead r{};
     if (text.size() > k_largest_log_entry) {
         r.malformed("it is larger than any entry is");
     }

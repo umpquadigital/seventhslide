@@ -13,7 +13,6 @@
 #include "seventhslide/link/admin.hpp"
 #include "seventhslide/signage/send.hpp"
 #include "seventhslide/sync/change_notes.hpp"
-#include "seventhslide/sync/housekeeping.hpp"
 #include "seventhslide/sync/library_media.hpp"
 #include "seventhslide/sync/member_list.hpp"
 #include "seventhslide/sync/now_utc.hpp"
@@ -148,8 +147,7 @@ struct LibrarySync::Work {
     std::string uid;
     sync::Identity me;
     Options options;
-    /// The folder, for its own housekeeping: what a crash left, and old
-    /// formats.
+    /// The folder, for what a crash left in it.
     std::shared_ptr<sync::FolderStore> folder;
     /// Its files, as everything else here reads and writes them.
     std::shared_ptr<sync::SyncStore> held;

@@ -30,7 +30,6 @@
 
 #include "fault_store.hpp"
 #include "node_test_helpers.hpp"
-#include "sync_order.hpp"
 
 #include <array>
 #include <chrono>
@@ -261,9 +260,9 @@ struct NodeRead {
     /// never reached the founder's list.
     std::vector<std::string> leaves_lost;
     StoreRead store;
-    /// Its library, its counter left out (every computer edits).
-    std::optional<order::LibraryState> library;
-    std::int64_t counter = 0;
+    /// What its library's rows say, by a name for each: the records, the media
+    /// files declared, and what is marked to be sent.
+    std::optional<std::map<std::string, std::string>> library;
     /// The titles of the songs in it, by uid.
     std::map<std::string, std::string> songs;
     /// It holds the library, and is not on the founder's list at all.
@@ -409,8 +408,8 @@ struct LostFile {
 [[nodiscard]] std::vector<LostFile> lost_to_fault(const WorldState& state);
 
 /// What ``state`` shows that is reported and not judged: damaged copies
-/// still listed, counters, refusals, leaves that never arrived, computers
-/// still waiting on their list, store calls on the window's thread. Pure.
+/// still listed, refusals, leaves that never arrived, computers still waiting
+/// on their list, store calls on the window's thread. Pure.
 [[nodiscard]] std::vector<std::string> notes(const WorldState& state);
 
 /// How a finding showed over the rounds.
@@ -449,8 +448,8 @@ struct SeedResult {
     /// Every finding, explained ones too.
     std::vector<Judged> judged;
     std::vector<LostFile> lost;
-    /// Reported, not judged: damaged copies still listed, counters, refusals,
-    /// leaves that never arrived, calls on the window's thread.
+    /// Reported, not judged: damaged copies still listed, refusals, leaves that
+    /// never arrived, calls on the window's thread.
     std::vector<std::string> notes;
     std::vector<Thrown> thrown;
     /// What each event came to, in turn.

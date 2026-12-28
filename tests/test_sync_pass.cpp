@@ -7,15 +7,23 @@
 #include "member_test_helpers.hpp"
 #include "parish.hpp"
 #include "random_edits.hpp"
+#include "record_writes.hpp"
 #include "sync_history_helpers.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/crypto/sha256.hpp>
+#include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_repository.hpp>
+#include <seventhslide/db/service_repository.hpp>
+#include <seventhslide/db/signage_repository.hpp>
+#include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/db/sync_bookkeeping.hpp>
 #include <seventhslide/db/sync_records.hpp>
+#include <seventhslide/model/signage_program.hpp>
+#include <seventhslide/signage/program.hpp>
 #include <seventhslide/sync/file_bytes.hpp>
+#include <seventhslide/sync/library_media.hpp>
 #include <seventhslide/sync/media_pieces.hpp>
 #include <seventhslide/sync/member_list.hpp>
 #include <seventhslide/sync/signed_file.hpp>
@@ -43,6 +51,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -126,7 +135,7 @@ void add_image(MemberLibrary& computer, const std::string& name, bool lost = fal
 }
 void delete_image(MemberLibrary& computer, const std::string& name)
 {
-    REQUIRE(db::delete_record(computer.db, "image_files", name));
+    REQUIRE(test::delete_record(computer.db, "image_files", name));
 }
 bool has_file(MemberLibrary& computer, const std::string& name)
 {
@@ -581,6 +590,70 @@ TEST_CASE("A snapshot whose index says what no computer takes is set aside", "[s
     CHECK(p.church.write_snapshot() == name);
 }
 
+TEST_CASE("A snapshot of a newer SeventhSlide is passed over, and stays", "[sync][pass]")
+{
+    Parish p;
+    const auto name = p.church.write_snapshot();
+    const auto text = p.church.store().read_snapshot(name);
+    auto body = nlohmann::json::parse(text.substr(text.find('\n') + 1));
+    SECTION("of a newer format") { body["format"] = 1000; }
+    SECTION("of a newer schema") { body["schema"] = 1000; }
+    p.church.store().remove_snapshot(name);
+    p.church.store().write_snapshot(
+        name, sync::sign_file(sync::snapshot_file_name(std::string(32, 'e'), name), body.dump(),
+                              test::named("church").key));
+    MemberLibrary ben("ben", std::string(32, 'e'));
+    ben.join_list(p.church, p.admin, Role::Editor);
+    ben.take_snapshot(p.church, name);
+    CHECK(ben.sync() == Did::Arriving);
+    CHECK_FALSE(db::has_records(ben.db));
+    ben.take_file(p.church, {p.church.id(), 1});
+    REQUIRE(ben.sync() == Did::Synced);
+    CHECK(title(ben, k_hope) == "Hope");
+    CHECK(ben.store().snapshots() == std::vector{name});
+}
+
+TEST_CASE("An editor whose snapshot counts files it never wrote holds up no one else", "[sync][pass]")
+{
+    Parish p;
+    MemberLibrary ben("ben", std::string(32, 'e'));
+    ben.join(p.church, p.admin);
+    REQUIRE(ben.sync() == Did::Synced);
+    write(p.ada, k_joy, "Joy");
+    REQUIRE(p.ada.sync() == Did::Synced);
+    const auto name = p.ada.write_snapshot();
+    // Its count of its own files is its word: it stamps them.
+    const auto key = test::named("ada").key;
+    const std::string library(32, 'e');
+    auto label = sync::read_snapshot_index(library, name, key.public_key(), p.ada.store().read_snapshot(name));
+    const FileId last{p.ada.id(), 1'000'000};
+    const auto file_name = sync::change_file_name(library, last);
+    auto& adas = label.files.at(p.ada.id());
+    adas.count = last.sequence;
+    adas.stamp = sync::read_signed(file_name, sync::sign_file(file_name, "{}", key)).stamp;
+    p.ada.store().remove_snapshot(name);
+    p.ada.store().write_snapshot(label.name(), sync::write_snapshot_index(label, key));
+
+    write(p.church, k_peace, "Peace");
+    p.church.take_entries(p.ada);
+    p.church.take_snapshot(p.ada, label.name());
+    REQUIRE(p.church.sync() == Did::Synced);
+    CHECK(p.church.held().at(p.ada.id()) == last.sequence);
+    CHECK(title(p.church, k_joy) == "Joy");
+    CHECK(title(p.church, k_peace) == "Peace");
+    CHECK(p.church.outcome.files_sent == 1);
+
+    write(ben, k_grace, "Grace");
+    for (int i = 0; i < 2; ++i) {
+        ben.meet(p.church);
+        REQUIRE(ben.sync() == Did::Synced);
+        REQUIRE(p.church.sync() == Did::Synced);
+    }
+    CHECK(title(ben, k_peace) == "Peace");
+    CHECK(title(p.church, k_grace) == "Grace");
+    check_same(ben, p.church);
+}
+
 TEST_CASE("A snapshot of this computer's own that cannot be read is written again", "[sync][pass]")
 {
     Parish p;
@@ -628,10 +701,12 @@ TEST_CASE("A file that cannot be read just now holds up only its writer, until t
         write(ben, k_peace, "Peace");
         REQUIRE(ben.sync() == Did::Synced);
         const FileId file{p.ada.id(), 1};
-        // What it says of itself was read.
+        // What it says of itself is read first, then what it holds.
+        const int read_before = GENERATE(0, 1);
+        CAPTURE(read_before);
         faults->add({.ops = {StoreOp::Read},
                      .under = "changes/" + file.machine + "/1",
-                     .skip = 1,
+                     .skip = read_before,
                      .times = 1,
                      .fault = Fault::Unreadable});
         p.church.meet(p.ada);
@@ -741,7 +816,7 @@ TEST_CASE("A record too large for any file is said, and nothing is sent until it
 {
     Parish p;
     write(p.ada, k_joy, "Joy");
-    REQUIRE(db::write_record(p.ada.db, "songs", k_grace.key,
+    REQUIRE(test::write_record(p.ada.db, "songs", k_grace.key,
                              {{"title", "Grace"}, {"lyrics", std::string(db::k_largest_record + 1, 'x')}})
                 .written);
     const auto stored = p.ada.stored();
@@ -755,10 +830,16 @@ TEST_CASE("A record too large for any file is said, and nothing is sent until it
         CHECK(p.ada.stored() == stored);
         CHECK(title(p.ada, k_grace) == "Grace");
     }
-    write(p.ada, k_grace, "Grace");
+    // Or gone.
+    if (GENERATE(false, true)) {
+        test::delete_record(p.ada.db, "songs", k_grace.key);
+    } else {
+        write(p.ada, k_grace, "Grace");
+    }
     CHECK(p.ada.sync() == Did::Synced);
     p.church.meet(p.ada);
     CHECK(p.church.sync() == Did::Synced);
+    CHECK(title(p.church, k_joy) == "Joy");
     check_same(p.church, p.ada);
 }
 
@@ -1012,7 +1093,7 @@ TEST_CASE("Whoever shows the library is told before it is held for long, and onc
         }
         goes(true);
         for (int n = 1; n < 13; ++n) {
-            REQUIRE(db::delete_record(p.ada.db, "songs", song(n).key));
+            REQUIRE(test::delete_record(p.ada.db, "songs", song(n).key));
         }
         goes(true);
     }
@@ -1033,7 +1114,8 @@ TEST_CASE("Whoever shows the library is told before it is held for long, and onc
     SECTION("what comes, and the copy that is sent of what it beat")
     {
         const auto write_lyrics = [](MemberLibrary& computer, const sync::RecordId& song, char letter) {
-            REQUIRE(db::write_record(computer.db, song.table, song.key, {{"lyrics", std::string(10000, letter)}}).written);
+            REQUIRE(test::write_record(computer.db, song.table, song.key, {{"lyrics", std::string(10000, letter)}})
+                        .written);
         };
         p.church.with.long_go_bytes = 15000;
         p.church.with.batch_bytes = 1;
@@ -1107,6 +1189,30 @@ TEST_CASE("Whoever shows the library is told what each transaction wrote as soon
     }
 }
 
+TEST_CASE("Work here is sent though the library takes nothing of another's", "[sync][pass]")
+{
+    Parish p;
+    write(p.ada, k_joy, "Joy");
+    REQUIRE(p.ada.sync() == Did::Synced);
+    if (GENERATE(false, true)) {
+        p.church.take_entries(p.ada);
+        p.church.take_snapshot(p.ada, p.ada.write_snapshot());
+    } else {
+        p.church.meet(p.ada);
+    }
+    write(p.church, k_peace, "Peace");
+    p.church.db.exec("CREATE TEMP TRIGGER stop BEFORE INSERT ON songs WHEN NEW.uid = '" + k_joy.key
+                     + "' BEGIN SELECT RAISE(ABORT, 'stopped'); END");
+    CHECK(p.church.sync() == Did::Failed);
+    CHECK(title(p.church, k_joy).empty());
+    p.ada.meet(p.church);
+    REQUIRE(p.ada.sync() == Did::Synced);
+    CHECK(title(p.ada, k_peace) == "Peace");
+    p.church.db.exec("DROP TRIGGER stop");
+    REQUIRE(p.church.sync() == Did::Synced);
+    check_same(p.church, p.ada);
+}
+
 TEST_CASE("A library whose member list cannot be read stays as it is", "[sync][pass]")
 {
     Parish p;
@@ -1154,6 +1260,16 @@ TEST_CASE("A media file goes with the last record that names it, and no other", 
         CHECK(has_file(p.church, "b.png"));
         CHECK(has_file(p.church, "new.png"));
     }
+    SECTION("brought by work that does not count, once the library is built anew without it")
+    {
+        add_image(p.ada, "c.png");
+        REQUIRE(p.ada.sync() == Did::Synced);
+        p.make(p.ada, Role::Viewer);
+        p.ada.meet(p.church);
+        REQUIRE(p.ada.sync() == Did::Rebuilt);
+        CHECK_FALSE(has_file(p.ada, "c.png"));
+        CHECK(has_file(p.ada, "a.png"));
+    }
     SECTION("deleted in one batch, and there again in the next")
     {
         p.church.with.batch_bytes = 1;
@@ -1161,7 +1277,7 @@ TEST_CASE("A media file goes with the last record that names it, and no other", 
         delete_image(p.ada, "a.png");
         REQUIRE(p.ada.sync() == Did::Synced);
         // Made without having heard of it.
-        REQUIRE(db::write_record(ben.db, "image_files", "a.png", {{"display_name", "Another name"}}).written);
+        REQUIRE(test::write_record(ben.db, "image_files", "a.png", {{"display_name", "Another name"}}).written);
         REQUIRE(ben.sync() == Did::Synced);
         p.church.meet(p.ada);
         p.church.meet(ben);
@@ -1215,6 +1331,93 @@ TEST_CASE("A media file goes with the last record that names it, and no other", 
         REQUIRE(db::read_record(p.church.db, "image_files", "a.png"));
         CHECK(has_file(p.church, "a.png"));
     }
+}
+
+TEST_CASE("A media file named in a record's JSON goes once no record names it", "[sync][pass]")
+{
+    Parish p;
+    const auto put = [&](const std::string& path) {
+        std::filesystem::create_directories((p.ada.media() / path).parent_path());
+        std::ofstream(p.ada.media() / path) << path;
+    };
+    const auto there = [&](const std::string& path) { return std::filesystem::exists(p.church.media() / path); };
+    // Ada syncs, and the church has her files and what she did.
+    const auto to_church = [&] {
+        REQUIRE(p.ada.sync() == Did::Synced);
+        std::filesystem::copy(p.ada.media(), p.church.media(),
+                              std::filesystem::copy_options::recursive
+                                  | std::filesystem::copy_options::skip_existing);
+        p.church.meet(p.ada);
+        REQUIRE(p.church.sync() == Did::Synced);
+    };
+
+    SECTION("a theme's background, replaced on one output and then on the other")
+    {
+        const std::string dawn = "theme_backgrounds/main.bg.11111111.png";
+        const std::string dusk = "theme_backgrounds/main.bg.22222222.png";
+        const auto set_background = [&](const std::string& output, const std::string& path) {
+            put(path);
+            p.ada.db.exec("UPDATE outputs SET data = json_set(data, '$.bg', '/static/" + path
+                          + "') WHERE json_extract(data, '$.id') = '" + output + "'");
+        };
+        db::ConfigRepository(p.ada.db)
+            .save_outputs({{.id = "main", .name = "Main"}, {.id = "foldback", .name = "Foldback"}});
+        set_background("main", dawn);
+        set_background("foldback", dawn);
+        to_church();
+        REQUIRE(there(dawn));
+        set_background("main", dusk);
+        to_church();
+        CHECK(there(dawn));
+        CHECK(there(dusk));
+        set_background("foldback", dusk);
+        std::filesystem::remove(p.ada.media() / dawn);
+        to_church();
+        CHECK_FALSE(there(dawn));
+        CHECK(there(dusk));
+    }
+    SECTION("a Freeform document's own picture, which a service's copy of it names too")
+    {
+        const auto owner = test::uid('5');
+        const auto picture = "freeform_media/" + owner + "/0a1b2c3d-cross.png";
+        const nlohmann::json document{
+            {"schema_version", 4},
+            {"objects", nlohmann::json::array({{{"type", "image"}, {"src", "/static/" + picture}}})}};
+        put(picture);
+        REQUIRE(test::write_record(p.ada.db, "freeform_items", owner,
+                                 {{"name", "Welcome"}, {"document", document.dump()}})
+                    .written);
+        db::ServiceRepository services(p.ada.db);
+        const auto item =
+            services.add_item(services.create_service("Sabbath"), "freeform",
+                              {{"name", "Welcome"}, {"document", document}});
+        to_church();
+        REQUIRE(there(picture));
+        REQUIRE(test::delete_record(p.ada.db, "freeform_items", owner));
+        to_church();
+        CHECK(db::record_keys(p.church.db, "freeform_items").empty());
+        CHECK(there(picture));
+        services.remove_item(item);
+        std::filesystem::remove(p.ada.media() / picture);
+        to_church();
+        CHECK_FALSE(there(picture));
+    }
+}
+
+TEST_CASE("JSON held as text, nested deeper than any file, arrives as text and is read as none", "[sync][pass]")
+{
+    Parish p;
+    // In a column the song's looks are read from: four hundred kilobytes of
+    // brackets, as a computer bent on mischief could write it.
+    const auto deep = R"({"main":)" + std::string(200000, '[') + std::string(200000, ']') + "}";
+    p.ada.db.exec("UPDATE songs SET theme_map = '" + deep + "' WHERE uid = '" + k_hope.key + "'");
+    REQUIRE(p.ada.sync() == Did::Synced);
+    p.church.meet(p.ada);
+    REQUIRE(p.church.sync() == Did::Synced);
+    REQUIRE(db::read_record(p.church.db, "songs", k_hope.key)->at("theme_map") == deep);
+    const auto song = db::SongRepository(p.church.db).get(db::record_id(p.church.db, "songs", k_hope.key).value());
+    REQUIRE(song);
+    CHECK(song->theme_map == nlohmann::json::object());
 }
 
 TEST_CASE("A sync asked to stop as it reads media files, and within one, has stored nothing; the next sends all",
@@ -1312,4 +1515,183 @@ TEST_CASE("One that joined by a snapshot gives the next both that and the files 
     REQUIRE(eve.sync() == Did::Synced);
     CHECK(eve.outcome.waits.empty());
     check_same(eve, p.church);
+}
+
+TEST_CASE("Items added and moved in one service on two computers are all there, in one order", "[sync][pass]")
+{
+    Parish p;
+    const auto service_in = [](MemberLibrary& computer) {
+        return db::record_id(computer.db, "services", db::record_keys(computer.db, "services").at(0)).value();
+    };
+    const auto order_in = [&](MemberLibrary& computer) {
+        std::vector<int> out;
+        for (const auto& item : db::ServiceRepository(computer.db).list_items(service_in(computer))) {
+            out.push_back(item.data.at("n").get<int>());
+        }
+        return out;
+    };
+    const auto add = [&](MemberLibrary& computer, int n, std::optional<int> at = std::nullopt) {
+        static_cast<void>(
+            db::ServiceRepository(computer.db).add_item(service_in(computer), "divider", {{"n", n}}, at));
+    };
+    // Lists what ``computer``'s items are now by ``places`` in that list.
+    const auto reorder = [&](MemberLibrary& computer, const std::vector<std::size_t>& places) {
+        db::ServiceRepository services(computer.db);
+        const auto items = services.list_items(service_in(computer));
+        std::vector<std::int64_t> ids;
+        for (const auto place : places) {
+            ids.push_back(items.at(place).item_id.value());
+        }
+        services.reorder_items(service_in(computer), ids);
+    };
+    static_cast<void>(db::ServiceRepository(p.church.db).create_service("Vespers"));
+    for (int n = 0; n < 4; ++n) {
+        add(p.church, n);
+    }
+    REQUIRE(p.church.sync() == Did::Synced);
+    p.ada.meet(p.church);
+    REQUIRE(p.ada.sync() == Did::Synced);
+    REQUIRE(order_in(p.ada) == std::vector{0, 1, 2, 3});
+
+    // Whose counts for more.
+    const bool ada_first = GENERATE(false, true);
+    std::vector<int> expected;
+    SECTION("each adds one")
+    {
+        add(p.church, 10);
+        add(p.ada, 20, 2);
+        expected = {0, 1, 20, 2, 3, 10};
+    }
+    SECTION("one moves an item and the other adds one")
+    {
+        reorder(p.church, {3, 0, 1, 2});
+        add(p.ada, 20, 2);
+        expected = {3, 0, 1, 20, 2};
+    }
+    SECTION("each moves another")
+    {
+        reorder(p.church, {3, 0, 1, 2});
+        reorder(p.ada, {1, 2, 0, 3});
+        expected = {3, 1, 2, 0};
+    }
+    auto& first = ada_first ? p.ada : p.church;
+    auto& second = ada_first ? p.church : p.ada;
+    REQUIRE(first.sync() == Did::Synced);
+    second.meet(first);
+    REQUIRE(second.sync() == Did::Synced);
+    first.meet(second);
+    REQUIRE(first.sync() == Did::Synced);
+    check_same(p.church, p.ada);
+    CHECK(order_in(p.church) == expected);
+    CHECK(order_in(p.ada) == expected);
+}
+
+TEST_CASE("A signage program deleted while another computer works on it is back whole, where it plays too",
+          "[sync][pass][signage]")
+{
+    Parish p;
+    MemberLibrary ben("ben", std::string(32, 'e'));
+    ben.join(p.church, p.admin);
+    REQUIRE(ben.sync() == Did::Synced);
+    model::SignageEntry picture;
+    picture.item_type = "image";
+    picture.data = {{"filename", "ab12.png"}};
+    db::SignageRepository church(p.church.db);
+    auto made = signage::new_program("Cafe", "UTC");
+    made.entries = {picture};
+    made = church.create_program(made);
+    const auto output = made.outputs.at(0).id;
+    church.set_routes(made.id, "lobby", {{"left", output}});
+    church.set_source(made.id, "lobby", "camera", {{"kind", "device"}, {"name", "USB camera"}});
+    REQUIRE(p.church.sync() == Did::Synced);
+    for (auto* other : {&p.ada, &ben}) {
+        other->meet(p.church);
+        REQUIRE(other->sync() == Did::Synced);
+    }
+
+    REQUIRE(church.delete_program(made.id));
+    db::SignageRepository ada(p.ada.db);
+    const auto there = db::record_id(p.ada.db, "signage_programs", made.uid).value();
+    std::size_t entries = 1;
+    std::size_t screens = 1;
+    SECTION("it is renamed") { ada.rename_program(there, "Cafe 2"); }
+    SECTION("an entry is added")
+    {
+        static_cast<void>(ada.add_entry(there, picture));
+        entries = 2;
+    }
+    SECTION("a machine's camera is another")
+    {
+        ada.set_source(there, "lobby", "camera", {{"kind", "device"}, {"name", "Capture card"}});
+    }
+    SECTION("it plays on one more screen")
+    {
+        ada.set_routes(there, "lobby", {{"left", output}, {"right", output}});
+        screens = 2;
+    }
+    REQUIRE(p.church.sync() == Did::Synced);
+    ben.meet(p.church);
+    REQUIRE(ben.sync() == Did::Synced);
+    REQUIRE(db::record_keys(ben.db, "signage_programs").empty());
+    REQUIRE(p.ada.sync() == Did::Synced);
+    ben.meet(p.ada);
+    p.church.meet(ben);
+    p.ada.meet(ben);
+    for (auto* computer : {&p.church, &p.ada, &ben}) {
+        CAPTURE(computer->id());
+        REQUIRE(computer->sync() == Did::Synced);
+        check_same(*computer, p.church);
+        CHECK(db::record_keys(computer->db, "signage_programs") == std::vector{made.uid});
+        CHECK(db::record_keys(computer->db, "signage_outputs") == std::vector{output});
+        CHECK(db::record_keys(computer->db, "signage_entries").size() == entries);
+        CHECK(db::record_keys(computer->db, "signage_routes").size() == screens);
+        CHECK(db::record_keys(computer->db, "signage_sources").size() == 1);
+    }
+}
+
+TEST_CASE("Which file a deleted picture had stays known, also to one that joins, and it comes again with the picture",
+          "[sync][pass]")
+{
+    Parish p;
+    add_image(p.ada, "a.png");
+    REQUIRE(p.ada.sync() == Did::Synced);
+    p.church.meet(p.ada);
+    std::filesystem::copy(p.ada.media(), p.church.media(), std::filesystem::copy_options::recursive);
+    REQUIRE(p.church.sync() == Did::Synced);
+    // As the app does, with the file.
+    delete_image(p.church, "a.png");
+    std::filesystem::remove(p.church.media() / "images" / "a.png");
+
+    SECTION("while another puts it in a service")
+    {
+        db::ServiceRepository services(p.ada.db);
+        const auto vespers = services.create_service("Vespers");
+        (void)services.add_item(vespers, "image", {{"filename", "a.png"}, {"title", "Lilies"}});
+        const bool delete_first = GENERATE(true, false);
+        auto& first = delete_first ? p.church : p.ada;
+        auto& second = delete_first ? p.ada : p.church;
+        REQUIRE(first.sync() == Did::Synced);
+        second.meet(first);
+        REQUIRE(second.sync() == Did::Synced);
+        first.meet(second);
+        REQUIRE(first.sync() == Did::Synced);
+        check_same(p.church, p.ada);
+        CHECK(db::record_keys(p.church.db, "image_files") == std::vector<std::string>{"a.png"});
+        CHECK(has_file(p.ada, "a.png"));
+        const auto missing = sync::missing_media(p.church.media(), sync::media_here(p.church.db), {});
+        REQUIRE(missing.size() == 1);
+        CHECK(missing[0].path == "images/a.png");
+        CHECK(missing[0].root == db::SyncBookkeeping(p.ada.db).media_digest("images/a.png")->root);
+    }
+    SECTION("for good")
+    {
+        REQUIRE(p.church.sync() == Did::Synced);
+        MemberLibrary ben("ben", std::string(32, 'e'));
+        ben.join_list(p.church, p.admin, Role::Editor);
+        ben.take_entries(p.ada);
+        ben.take_snapshot(p.church, p.church.write_snapshot());
+        REQUIRE(ben.sync() == Did::Synced);
+        CHECK(db::record_keys(ben.db, "image_files").empty());
+        CHECK(declared(ben, "a.png"));
+    }
 }

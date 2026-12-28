@@ -4,6 +4,7 @@
 // come to on several computers.
 
 #include "member_library.hpp"
+#include "record_writes.hpp"
 #include "state_library.hpp"
 #include "sync_history_helpers.hpp"
 
@@ -27,7 +28,7 @@ inline const sync::RecordId k_peace{"songs", uid('4')};
 
 inline void write(MemberLibrary& computer, const sync::RecordId& song, const std::string& title)
 {
-    REQUIRE(db::write_record(computer.db, song.table, song.key, {{"title", title}, {"lyrics", ""}}).written);
+    REQUIRE(write_record(computer.db, song.table, song.key, {{"title", title}, {"lyrics", ""}}).written);
 }
 
 /// The title of ``song`` in ``computer``'s library; empty when it has none.

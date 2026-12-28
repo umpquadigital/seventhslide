@@ -58,7 +58,6 @@
 #include "seventhslide/link/sent_send.hpp"
 #include "seventhslide/signage/edition.hpp"
 #include "seventhslide/sync/changed.hpp"
-#include "seventhslide/sync/housekeeping.hpp"
 #include "seventhslide/sync/identity.hpp"
 #include "seventhslide/sync/library_media.hpp"
 #include "seventhslide/sync/sync_pass.hpp"

@@ -134,12 +134,13 @@ inline void add_file(app::SessionFacade& facade, db::MediaKind kind, std::string
     facade.media_repo()->upsert_file(kind, name, title);
 }
 
-/// What the app does after a sync that changed ``tables``.
+/// What the app does after a sync that changed records of ``tables``: each list
+/// of them is read again.
 inline void after_sync(app::SessionFacade& facade, std::initializer_list<const char*> tables)
 {
     sync::Changed changed;
     for (const auto* table : tables) {
-        changed.add_all(table);
+        changed.add(table, "");
     }
     facade.reload_after_sync(changed);
 }

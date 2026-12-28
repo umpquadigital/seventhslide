@@ -5,6 +5,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "record_writes.hpp"
+
 #include <seventhslide/db/record_uids.hpp>
 #include <seventhslide/db/sync_records.hpp>
 
@@ -42,7 +44,7 @@ struct TakenRecord {
         out.push_back({table, *uid, id, std::move(*document)});
     }
     for (const auto& r : out) {
-        (void)db::delete_record(db, r.table, r.uid);
+        (void)delete_record(db, r.table, r.uid);
     }
     return out;
 }
@@ -52,7 +54,9 @@ inline void bring_back(db::Database& db, const std::vector<TakenRecord>& taken)
 {
     for (const auto& r : taken) {
         INFO(r.table << " " << r.id);
-        (void)db::write_record(db, r.table, r.uid, r.document, r.id + k_returned_by);
+        (void)write_record(db, r.table, r.uid, r.document);
+        db.exec("UPDATE " + r.table + " SET id = " + std::to_string(r.id + k_returned_by) + " WHERE uid = '" + r.uid
+                + "'");
         REQUIRE(db::record_id(db, r.table, r.uid) == r.id + k_returned_by);
     }
 }

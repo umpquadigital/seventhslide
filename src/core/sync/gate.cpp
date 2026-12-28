@@ -1,14 +1,14 @@
 #include "seventhslide/sync/gate.hpp"
 
-#include "seventhslide/crypto/sha256.hpp"
 #include "seventhslide/sync/admin_key.hpp"
-#include "seventhslide/sync/envelope.hpp"
 #include "seventhslide/sync/shared_log.hpp"
 
 #include <algorithm>
 #include <iterator>
+#include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace seventhslide::sync {
 namespace {
@@ -23,103 +23,7 @@ namespace {
     throw NotYet(std::string(what) + " was refused: " + why + ".");
 }
 
-/// ``check()``, with anything the JSON library throws about a value of the
-/// wrong type reported as ``what`` being refused.
-template <typename Check>
-auto guarded(std::string_view what, Check check)
-{
-    try {
-        return check();
-    } catch (const nlohmann::json::exception& ex) {
-        refuse(what, std::string("it could not be read (") + ex.what() + ")");
-    }
-}
-
-/// The whole file when this SeventhSlide reads its format, so one that
-/// would stop the engine is never let in; only its label when a newer
-/// SeventhSlide wrote it, to keep and pass on until this one is updated
-/// (the computers that wrote and took it read it whole).
-ChangeFile readable_change_file(const nlohmann::json& body)
-{
-    auto label = change_file_label(body);
-    if (label.format > k_change_format || label.schema > db::k_schema_version) {
-        return label;
-    }
-    return change_file_from_json(body);
-}
-
-/// Likewise a snapshot's index.
-SnapshotIndex readable_index(const nlohmann::json& body)
-{
-    auto label = snapshot_index_label(body);
-    if (label.format > k_snapshot_format || label.schema > db::k_schema_version) {
-        return label;
-    }
-    return snapshot_index_from_json(body);
-}
-
 }  // namespace
-
-void Vouches::read_change(const std::string& machine, std::int64_t sequence, Found& found)
-{
-    if (!read_.emplace(machine, sequence).second) {
-        return;
-    }
-    try {
-        std::string text;
-        try {
-            text = store_.read(Numbered::Changes, machine, sequence);
-        } catch (const StoreUnreadable&) {
-            read_.erase({machine, sequence});  // read at the next look
-            return;
-        }
-        const auto file = change_file_label(unseal(text, "A sync change file").body);
-        auto& seen = found[machine].files[sequence];
-        for (const auto& [other, last] : file.seen) {
-            if (other != machine) {
-                seen[other] = last;
-            }
-        }
-    } catch (const std::exception&) {
-        // Not one: it vouches for nothing.
-    }
-}
-
-void Vouches::read_snapshot(const SnapshotName& name, Found& found)
-{
-    if (!read_snapshots_.emplace(name.machine, name.files).second) {
-        return;
-    }
-    try {
-        std::string text;
-        try {
-            text = store_.read_snapshot(name);
-        } catch (const StoreUnreadable&) {
-            read_snapshots_.erase({name.machine, name.files});  // read at the next look
-            return;
-        }
-        const auto snapshot = snapshot_index_label(unseal(text, "A sync snapshot").body);
-        auto& seen = found[name.machine].snapshots[name.files].counts;
-        for (const auto& [other, count] : snapshot.files) {
-            if (other != name.machine) {
-                seen.emplace(other, count);
-            }
-        }
-    } catch (const std::exception&) {
-    }
-}
-
-void Vouches::read_new(Found& found)
-{
-    for (const auto& machine : store_.machines(Numbered::Changes)) {
-        for (const auto n : store_.sequences(Numbered::Changes, machine)) {
-            read_change(machine, n, found);
-        }
-    }
-    for (const auto& name : store_.snapshots()) {
-        read_snapshot(name, found);
-    }
-}
 
 void Vouches::take(Found& found)
 {
@@ -157,7 +61,7 @@ void Vouches::add(const SnapshotLabel& label)
     take(found);
 }
 
-void Vouches::forget_gone()
+void Vouches::forget()
 {
     std::map<std::string, std::int64_t> gone;
     std::set<std::pair<std::string, std::int64_t>> here;
@@ -181,45 +85,6 @@ void Vouches::forget_gone()
         std::erase_if(writer.second.snapshots,
                       [&](const auto& snapshot) { return !here.contains({writer.first, snapshot.first}); });
     }
-    std::erase_if(read_snapshots_, [&](const auto& name) { return !here.contains(name); });
-}
-
-void Vouches::forget()
-{
-    std::lock_guard refreshing(refreshing_);
-    forget_gone();
-}
-
-void Vouches::refresh()
-{
-    std::lock_guard refreshing(refreshing_);
-    // Gathered first, and taken in under the lock at the end, so a gate
-    // asking meanwhile never waits on a read.
-    Found found;
-    try {
-        read_new(found);
-    } catch (const std::exception&) {
-        // A store that cannot be listed now: what was read is kept, and the
-        // rest is read on the next refresh.
-    }
-    take(found);
-    forget_gone();
-}
-
-void Vouches::stored(std::string_view machine, std::int64_t sequence)
-{
-    std::lock_guard refreshing(refreshing_);
-    Found found;
-    read_change(std::string(machine), sequence, found);
-    take(found);
-}
-
-void Vouches::stored(const SnapshotName& name)
-{
-    std::lock_guard refreshing(refreshing_);
-    Found found;
-    read_snapshot(name, found);
-    take(found);
 }
 
 std::int64_t Vouches::up_to(std::string_view machine, const Members& list) const
@@ -288,51 +153,10 @@ const crypto::PublicKey& Gate::writer(std::string_view machine, std::string_view
     return *key;
 }
 
-void Gate::check_writer(const Envelope& envelope, std::string_view machine,
-                        std::string_view what) const
-{
-    const auto* key = envelope.signed_as(k_signed_as_computer);
-    if (const auto& writers = writer(machine, what); key == nullptr || *key != writers) {
-        refuse(what, "it is signed with a key that is not that computer's");
-    }
-}
-
 namespace {
 constexpr std::string_view k_change_file = "A sync change file";
 constexpr std::string_view k_snapshot = "A sync snapshot";
 }  // namespace
-
-ChangeFile Gate::change_file(std::string_view machine, std::int64_t sequence,
-                             std::string_view text) const
-{
-    auto file = read_change_file(machine, sequence, text);
-    admit_change_file(machine, sequence);
-    return file;
-}
-
-ChangeFile Gate::read_change_file(std::string_view machine, std::int64_t sequence,
-                                  std::string_view text) const
-{
-    constexpr std::string_view what = k_change_file;
-    return guarded(what, [&] {
-        const auto envelope = unseal(text, what);
-        check_writer(envelope, machine, what);
-        if (!members_.holds_library(machine)) {
-            refuse(what, "it is from a signage machine, which writes nothing to a library");
-        }
-        auto file = readable_change_file(envelope.body);
-        if (file.library != members_.library) {
-            refuse(what, "it belongs to another library");
-        }
-        if (file.machine != machine || file.sequence != sequence) {
-            refuse(what, "it is not the file its name says");
-        }
-        if (!is_stamp(writer(machine, what), file.stamp, members_.library, machine, sequence)) {
-            refuse(what, "its stamp is not its writer's");
-        }
-        return file;
-    });
-}
 
 ReadChangeFile Gate::changes(const FileId& file, std::string_view text) const
 {
@@ -349,42 +173,6 @@ void Gate::admit_change_file(std::string_view machine, std::int64_t sequence) co
     if (!may_count(machine, sequence)) {
         not_yet(k_change_file, "it is from a computer that may not change this library");
     }
-}
-
-SnapshotIndex Gate::snapshot(const SnapshotName& name, std::string_view text) const
-{
-    constexpr std::string_view what = k_snapshot;
-    return guarded(what, [&] {
-        const auto envelope = unseal(text, what);
-        check_writer(envelope, name.machine, what);
-        if (!members_.may_write(name.machine)) {
-            refuse(what, "it is from a computer that may not write snapshots of this library");
-        }
-        auto snapshot = readable_index(envelope.body);
-        if (snapshot.library != members_.library) {
-            refuse(what, "it belongs to another library");
-        }
-        if (snapshot.machine != name.machine || snapshot.file_count() != name.files) {
-            refuse(what, "it is not the snapshot its name says");
-        }
-        // Each count is its computer's word: only a computer the list knows
-        // of has change files, an entry of its own here, counted or refused.
-        for (const auto& [machine, n] : snapshot.files) {
-            if (n == 0) {
-                continue;
-            }
-            const auto* key = members_.key_of(machine);
-            if (key == nullptr) {
-                not_yet(what, "it counts the files of a computer this one does not know");
-            }
-            const auto stamp = snapshot.stamps.find(machine);  // one for each it counts (``snapshot_index_label``)
-            if (stamp == snapshot.stamps.end()
-                || !is_stamp(*key, stamp->second, members_.library, machine, n)) {
-                refuse(what, "it counts files of a computer that did not stamp them");
-            }
-        }
-        return snapshot;
-    });
 }
 
 SnapshotLabel Gate::snapshot_label(const SnapshotName& name, std::string_view text) const
@@ -412,21 +200,6 @@ bool Gate::may_join(const SnapshotLabel& label) const
     return members_.may_write(label.machine) && std::ranges::all_of(label.files, [this](const auto& files) {
         return may_count(files.first, files.second.count);
     });
-}
-
-void Gate::snapshot_part(std::string_view sha256, std::string_view text)
-{
-    constexpr std::string_view what = "A snapshot's part";
-    if (crypto::sha256_hex(text) != sha256) {
-        refuse(what, "it is not the part its snapshot names");
-    }
-    try {
-        (void)read_checked_snapshot_part(text);
-    } catch (const NewerFormat&) {
-        // A newer SeventhSlide's: its hash says it is the part named.
-    } catch (const std::exception& ex) {
-        refuse(what, std::string("it could not be read (") + ex.what() + ")");
-    }
 }
 
 void Gate::log_entry(std::string_view machine, std::int64_t sequence, std::string_view text) const

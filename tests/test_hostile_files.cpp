@@ -4,6 +4,7 @@
 // they come in, and go on working and sending.
 #include "change_samples.hpp"
 #include "random_edits.hpp"
+#include "record_writes.hpp"
 #include "sent_files.hpp"
 #include "state_library.hpp"
 #include "sync_test_helpers.hpp"
@@ -72,7 +73,7 @@ void edit(db::Database& db, const RecordId& id, ChangeSamples& dice)
         }
     }
     if (!fields.empty()) {
-        CHECK(db::write_record(db, id.table, id.key, fields).written);
+        CHECK(seventhslide::test::write_record(db, id.table, id.key, fields).written);
     }
 }
 
@@ -86,7 +87,7 @@ void work(db::Database& db, ChangeSamples& dice)
                 continue;  // gone with one it was in
             }
             if (dice.one_in(6)) {
-                CHECK(db::delete_record(db, id.table, id.key));
+                CHECK(seventhslide::test::delete_record(db, id.table, id.key));
             } else if (dice.one_in(2)) {
                 edit(db, id, dice);
             }

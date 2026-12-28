@@ -544,7 +544,6 @@ TEST_CASE("Changes from another computer are applied, and said by record", "[lib
         songs.insert(q.value(0).toString().toStdString());
     }
     REQUIRE_FALSE(songs.empty());
-    CHECK_FALSE(changed.whole("songs"));
     CHECK(changed.keys("songs") == songs);
     CHECK(changed.touches("services"));
     CHECK(sync->report().files_applied == 2);

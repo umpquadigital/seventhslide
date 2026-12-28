@@ -5,6 +5,7 @@
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/db/style_profile_repository.hpp>
 #include <seventhslide/db/style_profiles.hpp>
+#include <seventhslide/db/sync_outbox.hpp>
 #include <seventhslide/model/app_settings.hpp>
 
 #include "db_test_helpers.hpp"
@@ -327,4 +328,27 @@ TEST_CASE("Profile deltas read a missing or mistyped snapshot entry as none", "[
     CHECK(theme_map_deltas(themed, map_snap) == Maps{{4, nlohmann::json::object()}});
     CHECK(theme_map_deltas(themed, nlohmann::json("x"))
           == Maps{{1, nlohmann::json::object()}, {4, nlohmann::json::object()}});
+}
+
+TEST_CASE("Capturing the active profile writes it only when what is live differs", "[theme][db]")
+{
+    ProfileLibrary library;
+    std::vector<OutputConfig> outputs = {{.id = "out-main", .name = "Main"}};
+    Song one{.title = "One", .lyrics = "v1\nHi"};
+    const auto song = library.songs.insert(one);
+    StyleProfileService svc(library.profiles, library.songs, library.config, outputs);
+    svc.ensure_seeded();
+    const auto id = svc.active_profile_id();
+    REQUIRE(id);
+    const auto writes = [&] {
+        library.db.exec("DELETE FROM sync_outbox");
+        svc.capture_active();
+        return !seventhslide::db::marked_records(library.db).empty();
+    };
+    CHECK_FALSE(writes());
+    const nlohmann::json themes{{"out-main", {{"song", {{"theme", "t2"}}}}}};
+    library.songs.set_theme_maps({{song, themes}});
+    CHECK(writes());
+    CHECK(library.profiles.get(*id)->data["songs"][std::to_string(song)]["out-main"]["song"]["theme"] == "t2");
+    CHECK_FALSE(writes());
 }

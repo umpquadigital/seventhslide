@@ -2,6 +2,7 @@
 
 #include "checked_json.hpp"
 #include "seventhslide/crypto/encoding.hpp"
+#include "seventhslide/crypto/sha256.hpp"
 #include "seventhslide/json/parse.hpp"
 #include "seventhslide/sync/record_json.hpp"
 #include "signed_body.hpp"
@@ -9,12 +10,30 @@
 #include <nlohmann/json.hpp>
 
 #include <set>
+#include <stdexcept>
 #include <utility>
 
 namespace seventhslide::sync {
 namespace {
 
 using nlohmann::json;
+
+/// The first 64 bits of the SHA-256 of ``name``.
+std::uint64_t name_hash(std::string_view name)
+{
+    const auto digest = crypto::sha256(name);
+    std::uint64_t u = 0;
+    for (std::size_t i = 0; i < 8; ++i) {
+        u = (u << 8) | static_cast<unsigned char>(digest[i]);
+    }
+    return u;
+}
+
+/// 2^64 / ``target``, rounded down: (2^64 - ``target``) / ``target`` + 1.
+std::uint64_t per_byte(std::uint64_t target)
+{
+    return (UINT64_MAX - (target - 1)) / target + 1;
+}
 
 /// Whether an index of a snapshot that holds ``files`` may say how many of
 /// ``other``'s files those of ``writer`` were made with. Of a computer none of
@@ -161,6 +180,17 @@ json to_json(const SnapshotLabel& label)
 SnapshotName SnapshotLabel::name() const
 {
     return {machine, count_all(files)};
+}
+
+bool part_ends_after(std::string_view name, std::int64_t bytes, std::int64_t target)
+{
+    if (target < 2) {
+        throw std::invalid_argument("A part's size is 2 bytes at least");
+    }
+    if (bytes >= target) {
+        return true;
+    }
+    return name_hash(name) < static_cast<std::uint64_t>(bytes) * per_byte(static_cast<std::uint64_t>(target));
 }
 
 std::map<std::string, WriterFiles> files_in(const ReplicatedState& state, const Stamps& stamps)

@@ -109,21 +109,9 @@ struct RecordWrite {
     std::set<std::pair<std::string, std::string>> missing;
 };
 
-/// Write ``document`` as ``table``'s record ``key``, adding it or replacing
-/// what it holds, all at once. A field the document leaves out keeps what the
-/// record had (its default, for a new one); a Bible without ``verses`` keeps
-/// its verses. A record added takes ``id_here`` when given and free: a record
-/// that comes back after a delete takes the id it had, so what still points
-/// at it by that id (inside JSON, where no foreign key reaches) finds it.
-/// Throws ``std::invalid_argument`` for a field the table does not have, and
-/// ``std::runtime_error`` when the database refuses the write.
-RecordWrite write_record(Database& db, std::string_view table, std::string_view key,
-                         const nlohmann::json& document,
-                         std::optional<std::int64_t> id_here = std::nullopt);
-
 /// The fields a document of ``table``'s records holds (above): what
-/// ``write_record`` takes. Throws ``std::invalid_argument`` for a table that
-/// does not sync on its own.
+/// ``RecordRows::write`` takes. Throws ``std::invalid_argument`` for a table
+/// that does not sync on its own.
 [[nodiscard]] std::set<std::string> record_fields(Database& db, std::string_view table);
 
 /// The id here of ``table``'s record ``key``, for a table that syncs by uid;
@@ -131,17 +119,10 @@ RecordWrite write_record(Database& db, std::string_view table, std::string_view 
 [[nodiscard]] std::optional<std::int64_t> record_id(Database& db, std::string_view table,
                                                     std::string_view key);
 
-/// Whether ``table``'s record ``key`` is here, without reading it.
-[[nodiscard]] bool record_exists(Database& db, std::string_view table, std::string_view key);
-
-/// Delete ``table``'s record ``key``, with what belongs to it. Returns false
-/// when there was none.
-bool delete_record(Database& db, std::string_view table, std::string_view key);
-
 /// The records of a library, read and written with each statement prepared
 /// once, however many they are. Nothing else adds or deletes an output while it
 /// lives. Its statements belong to ``db``: one is kept no longer than the
-/// library stays open. The functions above are for one record.
+/// library stays open. ``read_record`` is for one record.
 class RecordRows {
 public:
     explicit RecordRows(Database& db) : uids_(db) {}
@@ -163,11 +144,16 @@ public:
     /// An owner it cannot be without (``SyncReference::required``) is null.
     [[nodiscard]] const nlohmann::json& defaults(std::string_view table);
 
-    /// ``write_record``.
-    RecordWrite write(std::string_view table, std::string_view key, const nlohmann::json& document,
-                      std::optional<std::int64_t> id_here = std::nullopt);
+    /// Write ``document`` as ``table``'s record ``key``, adding it or replacing
+    /// what it holds, all at once. A field the document leaves out keeps what
+    /// the record had (its default, for a new one); a Bible without ``verses``
+    /// keeps its verses. Throws ``std::invalid_argument`` for a field the
+    /// table does not have, and ``std::runtime_error`` when the database
+    /// refuses the write.
+    RecordWrite write(std::string_view table, std::string_view key, const nlohmann::json& document);
 
-    /// ``delete_record``.
+    /// Delete ``table``'s record ``key``, with what belongs to it. Returns false
+    /// when there was none.
     bool remove(std::string_view table, std::string_view key);
 
 private:

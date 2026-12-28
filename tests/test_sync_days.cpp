@@ -6,7 +6,6 @@
 
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/library/library.hpp>
-#include <seventhslide/sync/housekeeping.hpp>
 #include <seventhslide/sync/member_list.hpp>
 #include <seventhslide/sync/snapshot_file.hpp>
 

@@ -2,6 +2,7 @@
 // rows it reads (sync/rows.hpp). That it says all of it, however the library
 // was worked on, is test_sync_laws.cpp's.
 
+#include "record_writes.hpp"
 #include "state_library.hpp"
 #include "sync_history_helpers.hpp"
 
@@ -46,8 +47,8 @@ struct Library : test::StateLibrary {
     }
 
     /// Writes ``fields`` of the row ``id``, a new one or not.
-    void write(const RecordId& id, const json& fields) { db::write_record(db, id.table, id.key, fields); }
-    void remove(const RecordId& id) { REQUIRE(db::delete_record(db, id.table, id.key)); }
+    void write(const RecordId& id, const json& fields) { test::write_record(db, id.table, id.key, fields); }
+    void remove(const RecordId& id) { REQUIRE(test::delete_record(db, id.table, id.key)); }
 
     /// What a capture says of her work; of ``all`` rows, or of those marked.
     std::optional<FileChanges> work(bool all = false)

@@ -486,8 +486,8 @@ void Peer::store_file(const SyncedLibrary& lib, const std::string& machine, std:
             // let go of here meanwhile) is had; the disk is this computer's.
             return put_checked([&] {
                 if (snapshot) {
-                    // Each part once more, kept a while longer: housekeeping
-                    // may have let one go since it was found here.
+                    // Each part once more, kept a while longer: the store may
+                    // have let one go since it was found here.
                     for (const auto& part : snapshot->parts) {
                         if (!store.keep_part(part.sha256)) {
                             gone->emplace(part.sha256, part.size);

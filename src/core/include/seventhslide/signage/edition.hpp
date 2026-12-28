@@ -139,7 +139,7 @@ using DigestOf = std::function<std::optional<db::MediaDigest>(const std::string&
 /// and an entry that uses it is not ready on the machine. ``part_bytes`` is
 /// the parts' average size (a test may give a smaller one). Throws
 /// ``std::invalid_argument`` for a program with no uid, or with more parts
-/// or files than an edition may have, and ``sync::EntryTooLarge`` for a
+/// or files than an edition may have, and ``std::runtime_error`` for a
 /// record too large to send.
 [[nodiscard]] Edition make_edition(const EditionContent& content,
                                    const std::string& library,

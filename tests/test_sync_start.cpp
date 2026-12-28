@@ -6,10 +6,10 @@
 #include "member_library.hpp"
 #include "parish.hpp"
 #include "random_edits.hpp"
+#include "record_writes.hpp"
 #include "state_library.hpp"
 #include "sync_history_helpers.hpp"
 
-#include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/sync/file_bytes.hpp>
 #include <seventhslide/sync/gate.hpp>
 #include <seventhslide/sync/library_state.hpp>
@@ -738,7 +738,7 @@ TEST_CASE("The files a computer sent in one go are folded in together, though a 
     p.ada.with.file_bytes = 1;
     p.ada.start();
     for (const auto& song : {k_joy, k_grace, k_peace}) {
-        REQUIRE(db::delete_record(p.ada.db, song.table, song.key));
+        REQUIRE(test::delete_record(p.ada.db, song.table, song.key));
     }
     REQUIRE(p.ada.sync() == Did::Synced);
     write(p.ada, k_hope, "Hope springs");

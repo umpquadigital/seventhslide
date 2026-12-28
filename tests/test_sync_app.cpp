@@ -41,7 +41,6 @@
 #include <seventhslide/library/computer_key.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/model/action.hpp>
-#include <seventhslide/sync/housekeeping.hpp>
 #include <seventhslide/sync/member_list.hpp>
 
 #include <QDateTime>

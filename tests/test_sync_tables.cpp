@@ -538,38 +538,3 @@ TEST_CASE("A file's name is found only where a record may name one", "[db][sync]
     CHECK(names.contains("ab12.png"));
     CHECK(names.contains(entry.substr(0, entry.find('/'))));
 }
-
-TEST_CASE("What points at a record is found alike one name at a time or many", "[db][sync]")
-{
-    Database db = current_library();
-    seventhslide::db::SyncBookkeeping book(db);
-    const std::string song(32, 'a');
-    const std::string folder(32, 'b');
-    // A name from an early build, with what JSON writes otherwise in it.
-    const std::string quoted = "my \"best\".png";
-    const std::string item(32, 'c');
-    const std::string entry = folder + "/" + quoted;
-    book.set_shared("service_items", item,
-                    {json{{"data", json{{"filename", quoted}, {"song", song}}.dump()}}, {}, std::nullopt});
-    book.set_shared("image_folder_items", entry, {json{{"sort_order", 1}}, {}, std::nullopt});
-    // A title is text.
-    book.set_shared("songs", std::string(32, 'd'), {json{{"title", quoted}}, {}, std::nullopt});
-
-    std::set<std::string> many{song, folder, quoted};
-    for (char c = '0'; c <= '9'; ++c) {
-        many.insert(std::string(31, 'e') + c);
-    }
-    auto together = book.mentioning(many);
-    using Found = std::vector<std::pair<std::string, std::string>>;
-    const std::map<std::string, Found> expected{
-        {song, {{"service_items", item}}},
-        {folder, {{"image_folder_items", entry}}},
-        {quoted, {{"image_folder_items", entry}, {"service_items", item}}},
-    };
-    for (const auto& [name, found] : expected) {
-        INFO(name);
-        CHECK(together[name] == found);
-        CHECK(book.mentioning(std::set<std::string>{name})[name] == found);
-    }
-    CHECK(together.size() == expected.size());
-}

@@ -2,6 +2,7 @@
 // the rows and the files sent, whatever step a crash or a commit that fails
 // stops it at, and the copies it makes (sync/copies.hpp).
 
+#include "record_writes.hpp"
 #include "state_library.hpp"
 #include "sync_history_helpers.hpp"
 #include "synced_library.hpp"
@@ -702,7 +703,7 @@ TEST_CASE("No write of the app is lost to a sync that runs meanwhile", "[db][syn
         try {
             auto db = db::Database::open_file(path);
             for (int i = 1; i <= k_edits; ++i) {
-                db::write_record(db, "songs", uid('1'), {{"title", std::to_string(i)}});
+                test::write_record(db, "songs", uid('1'), {{"title", std::to_string(i)}});
                 title = i;
             }
         } catch (const std::exception& e) {
@@ -769,7 +770,7 @@ TEST_CASE("The app waits for no file to be read or written, but one that writes 
         zoe.when_a_file_is_written = [&] {
             ++written;
             if (app_may_write()) {
-                db::write_record(app, "songs", uid('2'), {{"title", std::to_string(written)}, {"lyrics", ""}});
+                test::write_record(app, "songs", uid('2'), {{"title", std::to_string(written)}, {"lyrics", ""}});
             } else {
                 ++written_as_it_waited;
             }
@@ -788,7 +789,7 @@ TEST_CASE("The app waits for no file to be read or written, but one that writes 
         zoe.when_a_file_is_written = [&] {
             ++written;
             if (told.empty() && app_may_write()) {
-                db::write_record(app, "songs", uid('2'), {{"title", std::to_string(written)}, {"lyrics", ""}});
+                test::write_record(app, "songs", uid('2'), {{"title", std::to_string(written)}, {"lyrics", ""}});
             }
             written_as_it_waited += app_may_write() ? 0 : 1;
         };
@@ -803,7 +804,7 @@ TEST_CASE("The app waits for no file to be read or written, but one that writes 
         zoe.when_a_file_is_written = [&] {
             ++written;
             if (app_may_write()) {
-                db::write_record(app, "songs", uid('1'), {{"title", std::to_string(written)}});
+                test::write_record(app, "songs", uid('1'), {{"title", std::to_string(written)}});
             }
         };
         zoe.state->begin(zoe.who, zoe.own());
@@ -820,7 +821,7 @@ TEST_CASE("The app waits for no file to be read or written, but one that writes 
         zoe.when_a_file_is_written = [&] {
             if (added < 6 && app_may_write()) {
                 ++added;
-                db::write_record(app, "image_files", std::to_string(added) + ".png", {{"display_name", ""}});
+                test::write_record(app, "image_files", std::to_string(added) + ".png", {{"display_name", ""}});
             }
         };
         zoe.sync();
@@ -842,7 +843,7 @@ TEST_CASE("The app waits for no file to be read or written, but one that writes 
                 continue;
             }
             if (added < 2) {
-                db::write_record(app, "image_files", std::to_string(++added) + ".png", {{"display_name", ""}});
+                test::write_record(app, "image_files", std::to_string(++added) + ".png", {{"display_name", ""}});
             }
             reading += Clock::now() - from;
         };
@@ -986,11 +987,13 @@ TEST_CASE("A song or a document changed on two computers keeps both", "[db][sync
     SECTION("a copy holds what she had, with her last edits")
     {
         ada.write(song('1'), "lyrics", "Ada's");
+        ada.write(song('1'), "transpose", 5);
         ada.send();
-        zoe.write(song('1'), {{"lyrics", "Zoe's"}});
+        zoe.write(song('1'), {{"lyrics", "Zoe's"}, {"transpose", -3}});
         zoe.state->begin(zoe.who, {});
         zoe.state->take(test::arrived({ada.sent()[1].front(), ada.sent()[2].front()}), 0);
         CHECK(zoe.row(song('1'))->at("lyrics") == "Ada's");
+        CHECK(zoe.row(song('1'))->at("transpose") == 5);
         const auto copies = others_in(zoe.db, song('1'));
         REQUIRE(copies.size() == 2);
         const auto uid_of_copy = *copies.begin() == uid('9') ? *copies.rbegin() : *copies.begin();
@@ -998,9 +1001,25 @@ TEST_CASE("A song or a document changed on two computers keeps both", "[db][sync
         CHECK(copy->at("title") == "Hope (from Zoe's laptop)");
         CHECK(copy->at("lyrics") == "Zoe's");
         CHECK(copy->at("capo") == 2);
+        CHECK(copy->at("transpose") == -3);
         CHECK(json::parse(copy->at("topics").get<std::string>()) == json::array({"love", "grace"}));
         CHECK(zoe.stored.back().seen == sync::FileCounts{{"ada", 3}});
         CHECK(zoe.stored.back().counter == zoe.state->state().greatest_counter);
+    }
+    SECTION("what a document holds likewise")
+    {
+        const std::string adas = R"({"by":"ada","schema_version":1})";
+        const std::string zoes = R"({"by":"zoe","schema_version":1})";
+        ada.write(document('1'), "document", adas);
+        ada.send();
+        zoe.write(document('1'), {{"document", zoes}});
+        zoe.sync(files_of(ada));
+        CHECK(zoe.row(document('1'))->at("document") == adas);
+        const auto copies = others_in(zoe.db, document('1'));
+        REQUIRE(copies.size() == 1);
+        const auto copy = zoe.row({"freeform_items", *copies.begin()});
+        CHECK(copy->at("name") == "Notes (from Zoe's laptop)");
+        CHECK(copy->at("document") == zoes);
     }
     SECTION("moved into two folders, the copy is in hers")
     {
@@ -1043,12 +1062,19 @@ TEST_CASE("A song or a document changed on two computers keeps both", "[db][sync
     SECTION("nor do a key to play in and words")
     {
         ada.write(song('1'), "capo", 5);
+        ada.write(song('1'), "transpose", 5);
+        ada.write(song('1'), "play_spelling", "flats");
         ada.add_words(song('1'), "topics", {"joy"});
         ada.order_words(song('1'), "topics", {"love", "grace", "joy"});
         ada.send();
-        zoe.write(song('1'), {{"capo", 3}, {"topics", R"(["love"])"}});
+        zoe.write(song('1'), {{"capo", 3},
+                              {"transpose", -3},
+                              {"play_spelling", "sharps"},
+                              {"topics", R"(["love"])"}});
         zoe.sync(files_of(ada));
         CHECK(zoe.row(song('1'))->at("capo") == 5);
+        CHECK(zoe.row(song('1'))->at("transpose") == 5);
+        CHECK(zoe.row(song('1'))->at("play_spelling") == "flats");
         CHECK(others_in(zoe.db, song('1')).size() == 1);
     }
     SECTION("nor does one deleted since")

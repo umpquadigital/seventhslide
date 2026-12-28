@@ -92,6 +92,14 @@ struct SnapshotLabel {
     friend bool operator==(const SnapshotLabel&, const SnapshotLabel&) = default;
 };
 
+/// Whether a part ends after an entry named ``name`` of ``bytes`` bytes,
+/// where parts are of ``target`` bytes on average: when the first 64 bits of
+/// its name's SHA-256 fall under its share of the target (one time in
+/// ``target / bytes``), so where a part ends depends on the entry alone, not
+/// on where the part began. Always, for an entry of ``target`` or more.
+/// ``target`` is 2 at least.
+[[nodiscard]] bool part_ends_after(std::string_view name, std::int64_t bytes, std::int64_t target);
+
 /// The stamps of change files.
 using Stamps = std::map<FileId, Stamp>;
 

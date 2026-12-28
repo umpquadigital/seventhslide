@@ -221,7 +221,6 @@ add_library(seventhslide_core STATIC
 
     sync/admin_key.cpp
     sync/capture.cpp
-    sync/change_file.cpp
     sync/change_notes.cpp
     sync/copies.cpp
     sync/envelope.cpp
@@ -229,7 +228,6 @@ add_library(seventhslide_core STATIC
     sync/file_changes.cpp
     sync/folder_store.cpp
     sync/gate.cpp
-    sync/housekeeping.cpp
     sync/library_media.cpp
     sync/library_state.cpp
     sync/letting_go.cpp
@@ -245,21 +243,12 @@ add_library(seventhslide_core STATIC
     sync/shared_log.cpp
     sync/signed_body.cpp
     sync/signed_file.cpp
-    sync/snapshot.cpp
     sync/snapshot_file.cpp
     sync/snapshot_state.cpp
     sync/state_rules.cpp
     sync/state_storage.cpp
     sync/store_labels.cpp
     sync/sync_start.cpp
-    sync/sync_engine.cpp
-    sync/sync_engine_apply.cpp
-    sync/sync_engine_catch_up.cpp
-    sync/sync_engine_marks.cpp
-    sync/sync_engine_media.cpp
-    sync/sync_engine_merge.cpp
-    sync/sync_engine_send.cpp
-    sync/sync_engine_snapshot.cpp
     sync/sync_pass.cpp
 
     scene/chrome_text.cpp
