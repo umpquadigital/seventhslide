@@ -11,7 +11,7 @@ import { wireMenu } from './menus.js';
 // suggested, and if a reference found nothing, the server's reason. The
 // reference typed is the field's (typedReference).
 const bible = {
-  current: { id: '', name: '', book: '', chapter: 0 },
+  current: { id: '', book: '', chapter: 0 },
   list: null,
   verses: [],
   resolvedFor: null,
@@ -31,8 +31,7 @@ export function takeBibles(rows) {
   // A Bible the list no longer has (another library was opened) is no
   // choice: the first one is chosen instead, if there is one.
   if (!bible.list.some((b) => b.id === bible.current.id)) {
-    const { id = '', name = '' } = bible.list[0] ?? {};
-    bible.current = { id, name, book: '', chapter: 0 };
+    bible.current = { id: bible.list[0]?.id ?? '', book: '', chapter: 0 };
   }
 }
 
@@ -171,13 +170,13 @@ function fillBibleMenu() {
     const btn = el('button', 'menu-item' + (b.id === bible.current.id ? ' is-chosen' : ''), b.name);
     btn.setAttribute('role', 'menuitemradio');
     btn.setAttribute('aria-checked', String(b.id === bible.current.id));
-    btn.onclick = () => pickBible(b.id, b.name);
+    btn.onclick = () => pickBible(b.id);
     menu.appendChild(btn);
   }
 }
 
-function pickBible(id, name) {
-  bible.current = { id, name, book: '', chapter: 0 };
+function pickBible(id) {
+  bible.current = { id, book: '', chapter: 0 };
   bible.suggestions = [];
   syncLibToolbar();
   // A passage shown stays where it is scrolled as its Bible changes.
@@ -246,5 +245,6 @@ export function wireBible() {
 }
 
 export function syncBibleToolbar() {
-  $('bibleSelectLabel').textContent = bible.current.name || 'Select bible…';
+  const current = bible.list?.find((b) => b.id === bible.current.id);
+  $('bibleSelectLabel').textContent = current?.name ?? 'Select bible…';
 }
