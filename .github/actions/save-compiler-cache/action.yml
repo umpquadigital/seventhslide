@@ -1,0 +1,22 @@
+name: Save the compiler cache
+description: >-
+  Saves what compiler-cache restored and the build added. Use it right after
+  the build: a build that failed or was canceled then saves nothing, and
+  tests that fail lose nothing.
+
+runs:
+  using: composite
+  steps:
+    # Only main's runs save the cache, which every branch's runs start from,
+    # and it keeps only what this run compiled.
+    - name: Drop what this build did not use
+      if: github.ref == 'refs/heads/main'
+      shell: bash
+      run: ccache --evict-older-than "$(( $(date +%s) - COMPILER_CACHE_SINCE ))s"
+
+    - name: Save
+      if: github.ref == 'refs/heads/main'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ env.CCACHE_DIR }}
+        key: ccache-${{ runner.os }}-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
