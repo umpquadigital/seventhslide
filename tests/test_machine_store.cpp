@@ -120,6 +120,38 @@ TEST_CASE("MachineStore forgets a library's machine id", "[library][machine]")
     CHECK_FALSE(std::filesystem::exists(store.file()));
 }
 
+TEST_CASE("MachineStore remembers each id this computer joined a library under", "[library][machine]")
+{
+    const seventhslide::test::TempDir tmp;
+    MachineStore store(tmp.path);
+    store.load();
+    const std::string library(32, 'a');
+    const std::string id(32, 'b');
+    CHECK_FALSE(store.joined_as(id));
+    REQUIRE(store.join_as(library, id));
+    CHECK(store.machine_id_in(library) == id);
+    CHECK(store.joined_as(id));
+
+    // Whatever becomes of its id there.
+    REQUIRE(store.set_machine_id_in(library, std::string(32, 'c')));
+    REQUIRE(store.forget_machine_id_in(library));
+    REQUIRE(store.save_settings(MachineSettings{}.to_json()));
+    MachineStore reread(tmp.path);
+    reread.load();
+    CHECK(reread.joined_as(id));
+    CHECK_FALSE(reread.joined_as(std::string(32, 'c')));
+
+    // Unless the join is taken back, which touches no other.
+    const std::string other(32, 'd');
+    REQUIRE(reread.join_as(library, other));
+    REQUIRE(reread.take_back_join(library));
+    REQUIRE(reread.take_back_join(library));
+    store.load();
+    CHECK_FALSE(store.machine_id_in(library).has_value());
+    CHECK_FALSE(store.joined_as(other));
+    CHECK(store.joined_as(id));
+}
+
 TEST_CASE("MachineStore reads the file of an earlier version that notes a move under way", "[library][machine]")
 {
     const seventhslide::test::TempDir tmp;
@@ -164,6 +196,8 @@ TEST_CASE("MachineStore never takes a damaged file for a new computer", "[librar
          "\"not a library\" in its libraries", true},
         {with({{"libraries", {{library, 7}}}}), library + "\" in its libraries", true},
         {with({{"libraries", "none"}}), "its libraries", true},
+        {with({{"joined", id}}), "are not a list", true},
+        {with({{"joined", {id, "church-pc"}}}), "joined libraries under", true},
         {with({{"settings", "off"}}), "its settings"},
         {json{{"machine_id", id}, {"settings", settings}}.dump(), "its version is not one", true},
         {with({{"version", 0}}), "its version is not one", true},
@@ -176,6 +210,7 @@ TEST_CASE("MachineStore never takes a damaged file for a new computer", "[librar
         store.load();
         CHECK(store.machine_id().empty());
         CHECK_FALSE(store.machine_id_in(library).has_value());
+        CHECK_FALSE(store.joined_as(id));
         CHECK_THAT(store.load_error(), ContainsSubstring(store.file().string()) && ContainsSubstring(c.says));
         CHECK(store.store_file().refusing());
         REQUIRE(store.settings().has_value() == c.settings);

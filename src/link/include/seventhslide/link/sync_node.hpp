@@ -344,14 +344,23 @@ public:
     /// this computer founds it, so nothing it writes there takes a number it
     /// wrote under before. Null when the id could not be kept.
     LibrarySync* hold_new(const std::string& uid, const std::filesystem::path& root);
-    /// Likewise the library ``invite`` is to, under the machine id this
-    /// computer joins it by.
+    /// Whether this computer joined by ``invite`` before: it lets it in only
+    /// once, whatever became of the library here since. Asked before anything
+    /// is made for a join.
+    [[nodiscard]] bool joined_before(const sync::Invite& invite) const;
+    /// Why not, for people.
+    static constexpr const char* k_joined_before = "This computer joined by this invite before. Ask for a new one.";
+    /// ``hold`` likewise the library ``invite`` is to, under the machine id this
+    /// computer joins it by, which is remembered (``joined_before``). Null too
+    /// for an invite it joined by before.
     LibrarySync* hold_joining(const sync::Invite& invite, const std::filesystem::path& root);
     /// Stop syncing ``uid``: off the link, its thread waited for.
     void let_go(const std::string& uid);
     /// Let go of ``uid`` for good, no longer synced here (stopped, deleted,
     /// left): this computer's machine id there is forgotten, so neither a
-    /// copy of it found later nor a join again writes under it.
+    /// copy of it found later nor a join again writes under it. Where it was
+    /// joining and reached no computer of the library, the invite may be used
+    /// again (``joined_before``).
     void forget(const std::string& uid);
     [[nodiscard]] LibrarySync* library(const std::string& uid) const;
     [[nodiscard]] std::vector<std::string> library_uids() const;
@@ -429,11 +438,15 @@ private:
         std::optional<std::vector<std::string>> addressed_as;
         /// The library's size last told the peers (``LibrarySync::size``).
         std::int64_t told_size = 0;
+        /// Its member list came: a computer of the library was reached, or this
+        /// one founded it.
+        bool founded = false;
     };
 
     LibrarySync& hold_as(const std::string& uid, const std::filesystem::path& root, std::string machine);
-    /// ``hold_as``, ``machine`` kept from now on; null when it could not be.
-    LibrarySync* hold_under(const std::string& uid, const std::filesystem::path& root, std::string machine);
+    /// ``hold_as``, once ``machine`` is ``kept`` from now on; null when it could
+    /// not be.
+    LibrarySync* hold_under(const std::string& uid, const std::filesystem::path& root, std::string machine, bool kept);
     void share(const std::string& uid);
     /// Put the name this computer goes by on ``uid``'s member list, when
     /// the list has another (``MemberLog::rename``), and the addresses it
@@ -489,6 +502,8 @@ private:
     std::shared_ptr<SyncTurns> turns_;
     std::map<std::string, Held> held_;
     std::map<std::string, NotHeld> not_held_;
+    /// Those let go of that had reached no computer of their library.
+    std::set<std::string> reached_nobody_;
     /// Last heard, by key fingerprint: ISO 8601 UTC.
     std::map<std::string, std::string> heard_;
     /// The signage machines found, by library and machine id, and the

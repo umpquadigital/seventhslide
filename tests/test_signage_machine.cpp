@@ -99,7 +99,8 @@ TEST_CASE("A signage machine joins over real peers, and an editor connected to i
                    .value("error", std::string()),
                ContainsSubstring("Invite a Signage Machine"));
     // Joined through the server, which the invite names.
-    const auto reply = join(machine, church.members().invite(Role::Signage, k_expires, founded.admin));
+    const auto code = church.members().invite(Role::Signage, k_expires, founded.admin);
+    const auto reply = join(machine, code);
     INFO(reply.dump());
     REQUIRE(reply.value("ok", false));
     CHECK(reply.value("library", std::string()) == church.uid);
@@ -193,6 +194,11 @@ TEST_CASE("A signage machine joins over real peers, and an editor connected to i
         CHECK_FALSE(machine.library().has_value());
         CHECK_FALSE(machine.leave().value("ok", true));
         CHECK(machine.node().library(church.uid) == nullptr);
+        // Its invite let it in once.
+        CHECK(join(machine, code).value("error", std::string())
+              == "This computer joined by this invite before. Ask for a new one.");
+        CHECK_FALSE(machine.library().has_value());
+        CHECK_FALSE(std::filesystem::exists(dir.path / "machine" / "libraries" / church.uid));
     }
     SECTION("a computer connected only to the server hears its status through it")
     {

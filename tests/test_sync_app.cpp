@@ -3074,6 +3074,52 @@ TEST_CASE("A synced library none of which can be read is not put online, nor joi
     CHECK(laptop.await(QStringLiteral("join")).value(QStringLiteral("ok")).toBool());
 }
 
+TEST_CASE("A computer joins by an invite once, and is told to ask for a new one", "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    const auto code = church.invite_code(QStringLiteral("editor"));
+    auto* libraries = laptop.facade.libraries();
+    const auto before = libraries->libraries();
+    const std::string gone = GENERATE("stopped", "removed here", "deleted by hand");
+    CAPTURE(gone);
+    const auto id = laptop.begin_join(code);
+    settle(church, laptop);
+    REQUIRE(wait_until([&] { return laptop.state_of(id) != QStringLiteral("joining"); }));
+    const std::filesystem::path root =
+        laptop.facade.open_library().registry()->find(id.toStdString())->root;
+    if (gone == "stopped") {
+        laptop.done(laptop.sync->stopSyncing(id), QStringLiteral("stopSyncing"));
+        CHECK(libraries->removeLibrary(id).isEmpty());
+    } else if (gone == "removed here") {
+        CHECK(libraries->removeLibrary(id).isEmpty());
+    } else {
+        laptop.sync.reset();
+        std::filesystem::remove_all(root);
+        laptop.start();
+        CHECK(libraries->removeLibrary(id).isEmpty());
+    }
+    REQUIRE(wait_until([&] { return libraries->libraries() == before; }));
+    CHECK(laptop.sync->joinLibrary(code) == QStringLiteral("This computer joined by this invite before. Ask for a new one."));
+    // Nothing was made for it.
+    CHECK(libraries->libraries() == before);
+
+    CHECK_FALSE(laptop.begin_join(church.invite_code(QStringLiteral("editor"))).isEmpty());
+}
+
+TEST_CASE("A computer that reached nobody may use its invite again", "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    const auto code = church.invite_code(QStringLiteral("editor"));
+    church.sync.reset();
+    const auto id = laptop.begin_join(code);
+    CHECK(laptop.facade.libraries()->removeLibrary(id).isEmpty());
+    CHECK_FALSE(laptop.begin_join(code).isEmpty());
+}
+
 TEST_CASE("A synced library with no place here takes nothing shipped, and is view only for a viewer", "[syncapp]")
 {
     AppComputer church(QStringLiteral("Church PC"));
