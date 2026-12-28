@@ -87,10 +87,9 @@ QtObject {
     /// A button with no face (AppButton ``bare``): its glyph muted until
     /// pointed at (solid: a glyph's ink has no alpha).
     readonly property color btnBareInk: style.textMuted
-    /// A window footer's plain button (Cancel): one flat fill, no outline.
-    readonly property color btnFlat: "#303030"
-    readonly property color btnFlatHover: "#3b3b3b"
-    readonly property color btnFlatPress: "#282828"
+    /// How much lighter than the other neutral buttons a window footer's
+    /// (Cancel) is.
+    readonly property real btnFooterLift: 1.4
     readonly property color btnDangerTop: "#a42e2e"
     readonly property color btnDangerBot: "#8f2424"
     readonly property color btnDangerHoverTop: "#b53838"

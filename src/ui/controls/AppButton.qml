@@ -3,9 +3,9 @@ import SeventhSlide
 
 // Shared operator button. Variants: Neutral (default), Ghost, Primary, Danger.
 // Sizes: compact (24, bars), control (26, the default: beside a field or over
-// a table), standard (28, window footers: a neutral one is flat), command (36,
-// the transport). Toggled on, it looks primary, unless ``toggledKind`` says
-// blank or freeze.
+// a table), standard (28, window footers: a neutral one is a lighter gray),
+// command (36, the transport). Toggled on, it looks primary, unless
+// ``toggledKind`` says blank or freeze.
 //
 // Tab reaches it (Modals.tabReaches), and Space, Return or Enter presses it;
 // Down opens a split one's menu. A click does not give it the focus.
@@ -126,16 +126,19 @@ Rectangle {
             return { top: hov ? Style.btnFreezeOnHoverTop : Style.btnFreezeOnTop,
                      bot: hov ? Style.btnFreezeOnHoverBot : Style.btnFreezeOnBot,
                      edge: Style.btnFreezeOnEdge, sheen: 0.06, ink: Style.textOnAccent }
-        default:
-            if (root.size === "standard") {
-                const fill = pick(Style.btnFlat, Style.btnFlatHover, Style.btnFlatPress)
-                return flat(fill, fill, hov ? Style.btnInkHover : Style.text)
-            }
-            return { top: pick(Style.btnNeutralTop, Style.btnNeutralHoverTop, Style.btnNeutralPressTop),
-                     bot: pick(Style.btnNeutralBot, Style.btnNeutralHoverBot, Style.btnNeutralPressBot),
-                     edge: edge(Style.btnEdge, Style.btnEdgeHover),
+        default: {
+            const top = pick(Style.btnNeutralTop, Style.btnNeutralHoverTop, Style.btnNeutralPressTop)
+            const bot = pick(Style.btnNeutralBot, Style.btnNeutralHoverBot, Style.btnNeutralPressBot)
+            const line = edge(Style.btnEdge, Style.btnEdgeHover)
+            const footer = root.size === "standard"
+            return { top: footer ? Qt.lighter(top, Style.btnFooterLift) : top,
+                     bot: footer ? Qt.lighter(bot, Style.btnFooterLift) : bot,
+                     // Solid: over the window behind, the clear one is no
+                     // lighter than a footer button's fill.
+                     edge: footer ? Qt.tint(top, line) : line,
                      sheen: pick(0.03, 0.05, 0.02),
                      ink: hov ? Style.btnInkHover : Style.text }
+        }
         }
     }
 
