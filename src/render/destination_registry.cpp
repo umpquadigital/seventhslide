@@ -325,7 +325,7 @@ QStringList DestinationRegistry::others_on_target(DestinationKind kind,
 QString DestinationRegistry::conflict_output(const Destination& d) const
 {
     const QStringList others = others_on_target(d.kind, d.target_key, d.id);
-    return others.isEmpty() ? QString() : output_label(find(others.front())->output_id);
+    return others.isEmpty() ? QString() : find(others.front())->output_id;
 }
 
 QStringList DestinationRegistry::titles() const

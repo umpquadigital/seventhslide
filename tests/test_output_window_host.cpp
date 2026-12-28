@@ -1025,7 +1025,6 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
     const auto unknown = destination_record("x", "hologram", {{"key", "k"}, {"enabled", true}});
 
     OutputWindowHost host;
-    host.set_output_names({{QStringLiteral("stage"), QStringLiteral("Stage")}});
     host.replace_destinations(
         nlohmann::json::array({display, ndi, bmd, vcam, rival, window, sound, unknown}));
 
@@ -1063,7 +1062,7 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
     REQUIRE(keys(d) == fields("audioDevice,deviceChannels,part,sound,soundFits,soundPlaying"));
     // A record that does not say has its sound on.
     holds(d, {{"type", "display"}, {"name", "Display 1"}, {"screenLabel", "HDMI-1"}, {"missing", true},
-              {"conflictOutput", "Stage"}, {"audio", true}, {"audioCapable", false}});
+              {"conflictOutput", "stage"}, {"audio", true}, {"audioCapable", false}});
 
     REQUIRE(keys(n) == fields("part,receivers,solidKey"));
     holds(n, {{"name", "NDI 1"}, {"screenLabel", "Stage Left"}, {"alpha", true}, {"audio", false},
@@ -1124,7 +1123,6 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
 
     // And every kind goes back out as it came in.
     OutputWindowHost reloaded;
-    reloaded.set_output_names({{QStringLiteral("stage"), QStringLiteral("Stage")}});
     reloaded.replace_destinations(host.destination_records());
     REQUIRE(seventhslide::app::destination_rows(reloaded) == seventhslide::app::destination_rows(host));
     REQUIRE(reloaded.destination_records() == host.destination_records());

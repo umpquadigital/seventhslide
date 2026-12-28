@@ -91,7 +91,7 @@ void ShowConsole::apply_outputs_on()
 void ShowConsole::sync_output_host_state()
 {
     engine_.push_output_names();
-    // Each screen's row names the output that uses it.
+    // Each screen's row says which output uses it.
     destinations_->refreshDisplays();
     outputs_model_->notify_rows_changed();
     outputs_on_model_->notify_rows_changed();

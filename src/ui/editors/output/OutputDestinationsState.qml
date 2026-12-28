@@ -15,8 +15,8 @@ QtObject {
     property DestinationEditor editor
     /// The output whose destinations these are (for a machine, the machine).
     property string outputId: ""
-    /// Its display name: what "used by" labels say for it.
-    property string outputName: ""
+    /// The show's outputs, whose names "used by" labels say; null for a machine.
+    property OutputListModel outputs: null
     /// The destinations run here: Live, the NDI transport and a closed
     /// window are theirs (DestinationEditor.local).
     readonly property bool local: !!state.editor && state.editor.local
@@ -354,12 +354,16 @@ QtObject {
         return ""
     }
 
+    /// The name of the show's output ``id``; "" when it has none such.
+    function outputNamed(id) {
+        return state.outputs?.names[state.outputs.ids.indexOf(id)] ?? ""
+    }
+
     /// A destination menu entry: its name, and the output already using it
     /// when that is not this one.
     function destMenuLabel(name, assignedOutput) {
-        if (assignedOutput && assignedOutput.length && assignedOutput !== state.outputName)
-            return qsTr("%1 (used by %2)").arg(name).arg(assignedOutput)
-        return name
+        const user = assignedOutput === state.outputId ? "" : state.outputNamed(assignedOutput)
+        return user ? qsTr("%1 (used by %2)").arg(name).arg(user) : name
     }
 
     function destReceiversText(dest) {
@@ -445,9 +449,8 @@ QtObject {
     function destConflictText(dest) {
         if (!dest || dest.enabled || !dest.conflictOutput)
             return ""
-        if (dest.conflictOutput === state.outputName)
-            return qsTr("Used by another destination")
-        return qsTr("Used by %1").arg(dest.conflictOutput)
+        const user = dest.conflictOutput === state.outputId ? "" : state.outputNamed(dest.conflictOutput)
+        return user ? qsTr("Used by %1").arg(user) : qsTr("Used by another destination")
     }
 
     /// The targets a ``kind`` menu lists (see DestinationPicker), asked

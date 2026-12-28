@@ -52,7 +52,6 @@ ModalWindow {
         session: card.session
         editor: card.machines.destinationEditor
         outputId: card.machineId
-        outputName: card.machine ? String(card.machine.name) : ""
         shown: card.open && card.page === "destinations"
         onReported: function (error) { shell.errorText = error }
     }
