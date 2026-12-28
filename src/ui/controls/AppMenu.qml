@@ -227,16 +227,13 @@ Popup {
 
     background: MenuFace {}
 
-    // Closes the menu on a press outside it. Popup.CloseOnPressOutside will
-    // not do: Qt closes the popup, then hands the same press to the item
-    // under it, and a button that toggles the menu opens it straight back up.
-    // So a press on ``opener`` stops here, and any other goes on to what it
-    // landed on.
+    // Closes the menu on a press outside it. Popup.CloseOnPressOutside will not
+    // do: Qt hands the same press on to the item under it, and a button that
+    // toggles the menu opens it straight back up. So a press on ``opener``
+    // stops here, and any other goes on.
     //
-    // It covers the window under the popups while the menu is open, and is in
-    // the overlay (the menu's own parent) only then. Parked there while
-    // closed, it left the overlay as the item under the pointer in the
-    // controls' tests, and clicks on the page never arrived.
+    // In the overlay only while the menu is open: left there closed, it can
+    // stay the item under the pointer and swallow clicks on the page.
     property MouseArea _dismiss: MouseArea {
         id: dismiss
 
@@ -256,9 +253,8 @@ Popup {
         }
     }
     readonly property bool _scrolls: column.implicitHeight > menu.itemsRoom
-    // The bar is made only while the items scroll. One attached from the
-    // start saw the closed menu's empty body as overflowing and kept its
-    // gutter (and a track) on menus that fit.
+    // The bar is made only while the items scroll: one attached from the start
+    // takes the closed menu's empty body for overflowing, and keeps its gutter.
     on_ScrollsChanged: menu._syncBar()
     Component.onCompleted: menu._syncBar()
     function _syncBar() {
