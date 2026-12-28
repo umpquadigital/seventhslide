@@ -6,6 +6,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "facade_all.hpp"
+#include "file_test_helpers.hpp"
 #include "glyphs.hpp"
 #include "live_library_controller.hpp"
 #include "operator_ui.hpp"
@@ -34,8 +35,6 @@
 #include <QUrl>
 #include <QVariant>
 
-#include <filesystem>
-#include <fstream>
 #include <string>
 #include <utility>
 
@@ -432,9 +431,8 @@ TEST_CASE("Configure Signage names a machine, checks its updates, says how they 
     lobby.status["update"] = {{"state", "current"}, {"checked", "2026-11-30T09:00:00Z"}};
     // A folder stands in for GitHub.
     const auto release = dir.path / "releases" / "v0.0.2";
-    std::filesystem::create_directories(release.parent_path());
-    std::ofstream{release} << R"({"tag_name": "v0.0.2", "body": "## New\n\n- A thing\n",
-        "html_url": "https://github.com/umpquadigital/seventhslide/releases/tag/v0.0.2"})";
+    seventhslide::test::write_file(release, R"({"tag_name": "v0.0.2", "body": "## New\n\n- A thing\n",
+        "html_url": "https://github.com/umpquadigital/seventhslide/releases/tag/v0.0.2"})");
     facade.releaseNotes()->set_base(QUrl::fromLocalFile(QString::fromStdString((dir.path / "releases").string() + "/")));
     lobby.connected = true;
     std::string called = "Lobby screen";

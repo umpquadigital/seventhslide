@@ -911,9 +911,7 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
                       "yuv444p", odd.string()}));
     const auto odd_probe = probed(odd);
     CHECK(odd_probe.width == 127);
-    const fs::path evened = tmp.path / ".import-evened.part";
-    REQUIRE(run_tool(*ffmpeg, ffmpeg_args(VideoConvert{}, odd_probe, odd, evened)));
-    const auto even = probed(evened);
+    const auto even = convert(VideoConvert{}, odd_probe, odd, ".import-evened.part");
     CHECK(even.width == 126);
     CHECK(even.height == 94);
 

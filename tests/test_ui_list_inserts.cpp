@@ -426,10 +426,7 @@ TEST_CASE("A media row dragged to another place in its scrolled list moves there
     }
     const QString lifted = above >= 0 ? row_text(*model, above, "filename") : QString();
 
-    int resets = 0;
-    int moves = 0;
-    QObject::connect(model, &QAbstractItemModel::modelReset, [&] { ++resets; });
-    QObject::connect(model, &QAbstractItemModel::rowsMoved, [&] { ++moves; });
+    seventhslide::test::RowSignals told(*model);
     // Let go near the top of the target: what moves goes before it.
     seventhslide::test::drag(ui.window(), point_in(row_of(list, moving), QPointF(40, 12)),
                              point_in(row_of(list, target), QPointF(40, 3)));
@@ -444,7 +441,7 @@ TEST_CASE("A media row dragged to another place in its scrolled list moves there
         CHECK(row_text(*model, target, "filename") == moved);
         CHECK(row_text(*model, target + 1, "filename") == before);
         CHECK(file_at(target) == moved);
-        CHECK(moves == 1);
+        CHECK(told.moves == 1);
         CHECK(list->property("contentY").toReal() == top);
     } else {
         // The row from above leaves its place, so the target is a row
@@ -454,9 +451,9 @@ TEST_CASE("A media row dragged to another place in its scrolled list moves there
         CHECK(row_text(*model, target + 1, "filename") == before);
         CHECK(file_at(target - 1) == lifted);
         CHECK(file_at(target) == moved);
-        CHECK(moves >= 1);
+        CHECK(told.moves >= 1);
     }
-    CHECK(resets == 0);
+    CHECK(told.resets == 0);
     REQUIRE(showing != nullptr);
     CHECK(showing->y() - list->property("contentY").toReal() == showing_at);
     check_rows_close_up(list, *model);
