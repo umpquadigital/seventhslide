@@ -444,16 +444,19 @@ Item {
                             }
 
                             // How it is drawn: as the output is, smaller in its
-                            // shape, or (NDI) as sound alone. A display's smaller
-                            // picture fills its screen.
+                            // shape, or (NDI) as sound alone, and how much of the
+                            // output it shows. A display's smaller picture fills
+                            // its screen.
                             GroupHeading {
-                                visible: panel.dialog.destSizable(panel.dest)
+                                visible: formatGroup.visible
                                 text: qsTr("Format")
                             }
                             GroupList {
-                                visible: panel.dialog.destSizable(panel.dest)
+                                id: formatGroup
+                                visible: panel.dialog.destSizable(panel.dest) || !!panel.dest?.part
 
                                 SettingRow {
+                                    visible: panel.dialog.destSizable(panel.dest)
                                     label: qsTr("Size")
                                     OptionField {
                                         width: panel.controlW
@@ -469,6 +472,7 @@ Item {
                                 // output: an output is drawn as often as its
                                 // fastest destination.
                                 SettingRow {
+                                    visible: panel.dialog.destSizable(panel.dest)
                                     label: qsTr("Frame rate")
                                     OptionField {
                                         width: panel.controlW
@@ -518,6 +522,13 @@ Item {
                                         onToggled: panel.dialog.setDestinationKeepAspect(panel.dest.id,
                                                                                         !panel.dest.keepAspect)
                                     }
+                                }
+                                DestinationPartRows {
+                                    visible: !!panel.dest?.part && !panel.dialog.destAudioOnly(panel.dest)
+                                    width: parent.width
+                                    dialog: panel.dialog
+                                    dest: panel.dest
+                                    controlW: panel.controlW
                                 }
                             }
 

@@ -199,6 +199,14 @@ TEST_CASE("A live SRT destination's row follows its stream", "[render][srt][live
     // And the output's picture is on it.
     CHECK(wait_until([&] { return again.first_picture_luma(5s).value_or(0) > 200; }));
 
+    // A part of the output is sent at the part's size.
+    using seventhslide::render::PartShown;
+    REQUIRE(host.set_destination_part(id, {.shown = PartShown::Grid, .grid = {.columns = 2, .rows = 1}}));
+    seventhslide::test::SrtTestReceiver half;
+    REQUIRE(half.open("srt://127.0.0.1:" + std::to_string(s.port), {{"mode", "caller"}}, 15s));
+    CHECK(half.info().width == 320);
+    CHECK(half.info().height == 360);
+
     // Another SRT destination waiting on the same port takes it.
     const QString other = added_destination(host, QStringLiteral("out-main"), QStringLiteral("srt"));
     REQUIRE(host.set_destination_stream(other, s));

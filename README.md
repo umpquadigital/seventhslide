@@ -38,6 +38,8 @@ of the current song and three outputs](docs/images/main-window.png)
   DeckLink and SRT streams. Each has its own size and frame rate, 30 pictures a
   second unless you pick or type another, 5 to 120; a DeckLink card has its video
   mode's.
+  A destination can show just a part of its output: a square of a grid, for an
+  LED wall or projectors blended into one picture, or a part you place.
 - **Remote and API:** Run a presentation from a phone on the same network,
   or from other programs through the API ([docs/API.md](docs/API.md)).
 - **Sync:** Keep libraries in sync across computers, either directly or

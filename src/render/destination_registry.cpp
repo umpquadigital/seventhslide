@@ -110,6 +110,52 @@ namespace {
     return b.valid_for(region) ? b : none;
 }
 
+[[nodiscard]] nlohmann::json grid_record(const GridPart& g)
+{
+    return {{"columns", g.columns},     {"rows", g.rows},
+            {"column", g.column},       {"row", g.row},
+            {"overlap_x", g.overlap_x}, {"overlap_y", g.overlap_y},
+            {"soft_edges", g.soft_edges}};
+}
+
+/// A setting missing is the default's; brought into range.
+[[nodiscard]] GridPart grid_from_record(const nlohmann::json& o)
+{
+    const GridPart plain;
+    const GridPart g{.columns = json::int_or(o, "columns", plain.columns),
+                     .rows = json::int_or(o, "rows", plain.rows),
+                     .column = json::int_or(o, "column", plain.column),
+                     .row = json::int_or(o, "row", plain.row),
+                     .overlap_x = json::num_or(o, "overlap_x", plain.overlap_x),
+                     .overlap_y = json::num_or(o, "overlap_y", plain.overlap_y),
+                     .soft_edges = json::bool_or(o, "soft_edges", plain.soft_edges)};
+    return g.normalized();
+}
+
+/// The part destination record ``o`` keeps. A region or soft edge that cannot
+/// be is none, never one nobody chose: a soft edge kept with a region that
+/// cannot be goes with it. One with a region that does not say how it was
+/// chosen is ``Custom``.
+[[nodiscard]] OutputPart part_from_record(const nlohmann::json& o)
+{
+    OutputPart part;
+    part.shown = part_shown_from_name(json::str_or(o, "shows")).value_or(PartShown::All);
+    part.grid = grid_from_record(json::object_or_empty(o, "grid"));
+    if (part.shown == PartShown::Grid) {
+        return part;
+    }
+    const nlohmann::json* stored = json::find(o, "region");
+    if (const auto region =
+            stored != nullptr ? region_from_record(*stored) : std::optional(CanvasRegion{})) {
+        part.custom = {.region = *region,
+                       .blend = blend_from_record(json::object_or_empty(o, "blend"), *region)};
+    }
+    if (part.custom != OutputView{}) {
+        part.shown = PartShown::Custom;
+    }
+    return part;
+}
+
 /// Written only when it is not the default stereo on time.
 [[nodiscard]] nlohmann::json sound_record(const audio::SoundLayout& l)
 {
@@ -425,12 +471,21 @@ nlohmann::json DestinationRegistry::records() const
         if (d.frame_rate != k_default_frame_rate) {
             o["frame_rate"] = d.frame_rate;
         }
-        // Only when set: a destination showing all of its output has neither.
-        if (d.view.region != CanvasRegion{}) {
-            o["region"] = region_record(d.view.region);
+        // Only when set: a destination showing all of its output has none.
+        if (d.part.shown != PartShown::All) {
+            o["shows"] = std::string(part_shown_name(d.part.shown));
         }
-        if (d.view.blend != EdgeBlend{}) {
-            o["blend"] = blend_record(d.view.blend);
+        if (d.part.grid != GridPart{}) {
+            o["grid"] = grid_record(d.part.grid);
+        }
+        // What a grid comes to as well, for a build that knows no grid (a
+        // signage machine not updated yet).
+        const OutputView view = d.part.view();
+        if (view.region != CanvasRegion{}) {
+            o["region"] = region_record(view.region);
+        }
+        if (view.blend != EdgeBlend{}) {
+            o["blend"] = blend_record(view.blend);
         }
         if (destination_kind_has_sound_device(d.kind) && d.sound != audio::SoundLayout{}) {
             o["sound"] = sound_record(d.sound);
@@ -504,14 +559,7 @@ void DestinationRegistry::replace(const nlohmann::json& records)
         if (!d.video) {
             d.audio = true;
         }
-        // A part or soft edge that cannot be is none, never one nobody chose:
-        // a soft edge kept with a part that cannot be goes with it.
-        const nlohmann::json* stored = json::find(o, "region");
-        if (const auto region =
-                stored != nullptr ? region_from_record(*stored) : std::optional(CanvasRegion{})) {
-            d.view.region = *region;
-            d.view.blend = blend_from_record(json::object_or_empty(o, "blend"), *region);
-        }
+        d.part = part_from_record(o);
         if (destination_kind_has_sound_device(d.kind)) {
             d.sound = sound_from_record(json::object_or_empty(o, "sound"));
         }

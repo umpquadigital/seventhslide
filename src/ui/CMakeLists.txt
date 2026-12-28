@@ -279,6 +279,8 @@ qt_add_qml_module(seventhslide_ui
         editors/output/OutputThemeGallery.qml
         editors/output/OutputStreamSettings.qml
         editors/output/DestinationSoundRows.qml
+        editors/output/DestinationPartRows.qml
+        editors/output/DestinationPartMap.qml
         settings/AddMachineDialog.qml
         settings/ApiTokenDialog.qml
         settings/ComputerEditDialog.qml

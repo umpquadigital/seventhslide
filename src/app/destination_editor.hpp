@@ -13,6 +13,7 @@
 
 #include <seventhslide/audio/sound_layout.hpp>
 #include <seventhslide/render/frame_rate.hpp>
+#include <seventhslide/render/output_part.hpp>
 
 #include <QtQml/qqmlregistration.h>
 
@@ -43,6 +44,8 @@ class DestinationEditor : public QObject {
     Q_PROPERTY(double maxFrameRate READ maxFrameRate CONSTANT)
     /// The longest delay ``setSoundLayout`` takes, in ms.
     Q_PROPERTY(int maxSoundDelayMs READ maxSoundDelayMs CONSTANT)
+    /// The most squares across, or down, of a grid ``setPart`` takes.
+    Q_PROPERTY(int maxGridSide READ maxGridSide CONSTANT)
 
 public:
     using QObject::QObject;
@@ -56,6 +59,7 @@ public:
     [[nodiscard]] static double minFrameRate() { return render::k_min_frame_rate; }
     [[nodiscard]] static double maxFrameRate() { return render::k_max_frame_rate; }
     [[nodiscard]] static int maxSoundDelayMs() { return audio::SoundLayout::k_max_delay_ms; }
+    [[nodiscard]] static int maxGridSide() { return render::GridPart::k_max_side; }
 
     /// Read the displays again.
     Q_INVOKABLE void refreshDisplays() { emit displaysChanged(); }
@@ -102,6 +106,14 @@ public:
     /// Drawn ``frame_rate`` times a second (``minFrameRate`` to
     /// ``maxFrameRate``, to three places; a row's ``sizable``).
     Q_INVOKABLE virtual QString setFrameRate(const QString& dest_id, double frame_rate) = 0;
+    /// The part of its output it shows: what changed of it, by a row's
+    /// ``part`` names.
+    Q_INVOKABLE virtual QString setPart(const QString& dest_id, const QVariantMap& changes) = 0;
+    /// How the part ``dest_id`` shows of an output ``width`` x ``height`` fits
+    /// its screen (``part_fit_row``); empty when it fills it, or the screen is
+    /// not known.
+    Q_INVOKABLE [[nodiscard]] virtual QVariantMap partFit(const QString& dest_id, int width,
+                                                          int height) const = 0;
     /// A window on the desktop: keep its output's shape as it is resized.
     Q_INVOKABLE virtual QString setKeepAspect(const QString& dest_id, bool keep) = 0;
     /// SRT: what changed of how it streams, by a row's ``stream`` names and
@@ -114,10 +126,11 @@ public:
     /// picture ``width`` x ``height``, in kb/s; 0 for no such destination.
     Q_INVOKABLE [[nodiscard]] virtual int automaticBitrate(const QString& dest_id, int width,
                                                            int height) const = 0;
-    /// The sizes a destination of an output ``width`` x ``height`` can be
-    /// drawn at, largest first ({w, h}). ``w`` 0: in its output's shape,
+    /// The sizes ``dest_id`` can be drawn at, of an output ``width`` x
+    /// ``height``, largest first ({w, h}). ``w`` 0: in its output's shape,
     /// whatever output that is.
-    Q_INVOKABLE [[nodiscard]] virtual QVariantList sizeOptions(int width, int height) const = 0;
+    Q_INVOKABLE [[nodiscard]] virtual QVariantList sizeOptions(const QString& dest_id, int width,
+                                                               int height) const = 0;
     /// The device ``dest_id``'s sound plays on, one of ``soundDevices``: a
     /// display's or window's ("" for none), or the one a sound device
     /// destination is. It takes the device from whatever plays on it; a sound

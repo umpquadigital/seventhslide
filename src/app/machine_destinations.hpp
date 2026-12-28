@@ -97,6 +97,9 @@ public:
     QString setAudio(const QString& dest_id, bool audio) override;
     QString setFormat(const QString& dest_id, int max_height, bool video) override;
     QString setFrameRate(const QString& dest_id, double frame_rate) override;
+    QString setPart(const QString& dest_id, const QVariantMap& changes) override;
+    /// Not known: a program's output, picked as it is sent, drives it.
+    [[nodiscard]] QVariantMap partFit(const QString& dest_id, int width, int height) const override;
     /// Refused: a machine has no window on a desktop.
     QString setKeepAspect(const QString& dest_id, bool keep) override;
     QString setStream(const QString& dest_id, const QVariantMap& changes) override;
@@ -105,7 +108,7 @@ public:
     /// A picture with no width (``sizeOptions``) in a usual output's shape.
     [[nodiscard]] int automaticBitrate(const QString& dest_id, int width, int height) const override;
     /// Each usual height, in the shape of whichever output drives it.
-    [[nodiscard]] QVariantList sizeOptions(int width, int height) const override;
+    [[nodiscard]] QVariantList sizeOptions(const QString& dest_id, int width, int height) const override;
     /// One of the machine's sound outputs; "" for a screen only.
     QString setSoundDevice(const QString& dest_id, const QString& device_id) override;
     QString setSoundLayout(const QString& dest_id, const QVariantMap& changes) override;

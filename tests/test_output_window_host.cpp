@@ -909,8 +909,8 @@ TEST_CASE("A destination's part comes back with its record, and its window is gi
          {"blend", {{"right", 0.05}}}})}));
     const seventhslide::render::Destination* dest = host.registry().find(QStringLiteral("w"));
     REQUIRE(dest != nullptr);
-    CHECK(dest->view.region == seventhslide::render::CanvasRegion{.right = 0.25});
-    CHECK(dest->view.blend.right == 0.05);
+    CHECK(dest->part.view().region == seventhslide::render::CanvasRegion{.right = 0.25});
+    CHECK(dest->part.view().blend.right == 0.05);
 
     host.present(out, seventhslide::scene::share_frame(color_frame("#2060c0")));
     host.restore();
@@ -1062,18 +1062,18 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
         }
     };
 
-    REQUIRE(keys(d) == fields("audioDevice,deviceChannels,sound,soundFits,soundPlaying"));
+    REQUIRE(keys(d) == fields("audioDevice,deviceChannels,part,sound,soundFits,soundPlaying"));
     // A record that does not say has its sound on.
     holds(d, {{"type", "display"}, {"name", "Display 1"}, {"screenLabel", "HDMI-1"}, {"missing", true},
               {"conflictOutput", "Stage"}, {"audio", true}, {"audioCapable", false}});
 
-    REQUIRE(keys(n) == fields("receivers,solidKey"));
+    REQUIRE(keys(n) == fields("part,receivers,solidKey"));
     holds(n, {{"name", "NDI 1"}, {"screenLabel", "Stage Left"}, {"alpha", true}, {"audio", false},
               {"missing", !seventhslide::render::ndi_runtime_available()}, {"receivers", -1},
               {"solidKey", false}, {"conflictOutput", ""}});
 
     REQUIRE(keys(b)
-            == fields("bmdKeying,bmdProblem,keying,modeKey,modeName,premultiplied,solidKey"));
+            == fields("bmdKeying,bmdProblem,keying,modeKey,modeName,part,premultiplied,solidKey"));
     // A record that does not say is not keyed, its fill is shaped and its
     // sound is on.
     holds(b, {{"name", "Blackmagic 1"}, {"screenLabel", "DeckLink Mini"}, {"missing", true},
@@ -1094,12 +1094,12 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
             == vcam_sound);
     REQUIRE_FALSE(host.set_destination_audio(QStringLiteral("d"), false));
 
-    REQUIRE(keys(v) == fields(""));
+    REQUIRE(keys(v) == fields("part"));
     holds(v, {{"name", "Virtual camera 1"}, {"screenLabel", "/dev/video99"}, {"missing", true}});
 
     // A window has its own sound device, as a display does, and nothing to
     // be missing. Its record does not say it keeps its shape: it does not.
-    REQUIRE(keys(w) == fields("audioDevice,deviceChannels,keepAspect,sound,soundFits,soundPlaying"));
+    REQUIRE(keys(w) == fields("audioDevice,deviceChannels,keepAspect,part,sound,soundFits,soundPlaying"));
     holds(w, {{"keepAspect", false}, {"name", "Window 1"}, {"type", "window"}, {"audioDevice", "hdmi-2"},
               {"missing", false}, {"sizable", true}, {"audioCapable", false}});
     REQUIRE(host.registry().find(QStringLiteral("w"))->bounds == QStringLiteral("100,120,640,360"));
@@ -1369,11 +1369,26 @@ TEST_CASE("A window destination showing part of its output keeps the part's shap
     win->setGeometry(QRect(avail.x() + 20, avail.y() + 20, 300, 169));
 
     // The left quarter across, all the way down: 480x1080, 4:9.
-    seventhslide::render::OutputView view;
-    view.region = {.right = 0.25};
-    win->set_view(view);
+    using seventhslide::render::OutputPart;
+    using seventhslide::render::PartShown;
+    const OutputPart quarter{.shown = PartShown::Grid, .grid = {.columns = 4, .rows = 1}};
+    const QSignalSpy edited(&host, &OutputWindowHost::destinationsEdited);
+    REQUIRE(host.set_destination_part(id, quarter));
+    CHECK(edited.count() == 1);
+    CHECK(host.window(out) == win);
     CHECK(std::abs(win->width() * 9 - win->height() * 4) < 9);
     CHECK(win->height() <= avail.height());
+    // The same again changes nothing.
+    REQUIRE(host.set_destination_part(id, quarter));
+    CHECK(edited.count() == 1);
+    // All of it is the output's shape again.
+    REQUIRE(host.set_destination_part(id, {}));
+    CHECK(std::abs(win->width() * 9 - win->height() * 16) < 16);
+
+    // A sound device shows nothing.
+    const QString sound = added_destination(host, out, QStringLiteral("audio"));
+    CHECK_FALSE(host.set_destination_part(sound, quarter));
+    CHECK_FALSE(host.last_error().isEmpty());
 }
 
 TEST_CASE("A window destination keeps its output's shape", "[render][window]")

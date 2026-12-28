@@ -27,13 +27,6 @@
 namespace seventhslide::render {
 namespace {
 
-[[nodiscard]] QSize native_size(const QScreen* screen)
-{
-    const qreal s = screen->devicePixelRatio();
-    const QRect g = screen->geometry();
-    return QSize(qRound(g.width() * s), qRound(g.height() * s));
-}
-
 [[nodiscard]] QString human_screen_name(const QScreen* screen)
 {
     const QString model = screen->model().trimmed();
@@ -64,7 +57,7 @@ namespace {
     } else if (screen == QGuiApplication::primaryScreen()) {
         parts << QStringLiteral("primary");
     }
-    const QSize n = native_size(screen);
+    const QSize n = DeviceCatalog::native_size(screen);
     if (n.width() > 0 && n.height() > 0) {
         parts << QStringLiteral("%1×%2").arg(n.width()).arg(n.height());
     }
@@ -411,6 +404,16 @@ QScreen* DeviceCatalog::match_screen(const Destination& d)
     }
     const int i = match_screen_index(d, connected_screen_facts());
     return i < 0 ? nullptr : QGuiApplication::screens().at(i);
+}
+
+QSize DeviceCatalog::native_size(const QScreen* screen)
+{
+    if (screen == nullptr) {
+        return {};
+    }
+    const qreal s = screen->devicePixelRatio();
+    const QRect g = screen->geometry();
+    return QSize(qRound(g.width() * s), qRound(g.height() * s));
 }
 
 void DeviceCatalog::apply_screen(Destination& dest, const QScreen* screen)

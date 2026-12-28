@@ -497,6 +497,23 @@ QString MachineDestinations::setFrameRate(const QString& dest_id, double frame_r
     });
 }
 
+QString MachineDestinations::setPart(const QString& dest_id, const QVariantMap& changes)
+{
+    return change(dest_id, [&](render::Destination& d) {
+        const auto part = output_part_from(changes, d.part);
+        if (!render::destination_kind_info(d.kind).picture || !part) {
+            return not_its_setting();
+        }
+        d.part = *part;
+        return QString();
+    });
+}
+
+QVariantMap MachineDestinations::partFit(const QString& /*dest_id*/, int /*width*/, int /*height*/) const
+{
+    return {};
+}
+
 QString MachineDestinations::setKeepAspect(const QString& /*dest_id*/, bool /*keep*/)
 {
     return tr("A signage machine has no windows on a desktop.");
@@ -547,7 +564,7 @@ int MachineDestinations::automaticBitrate(const QString& dest_id, int width, int
                                      height, d->frame_rate);
 }
 
-QVariantList MachineDestinations::sizeOptions(int /*width*/, int /*height*/) const
+QVariantList MachineDestinations::sizeOptions(const QString& /*dest_id*/, int /*width*/, int /*height*/) const
 {
     QVariantList out;
     for (const int h : {2160, 1440, 1080, 720, 540, 480, 360}) {

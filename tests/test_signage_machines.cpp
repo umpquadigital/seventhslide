@@ -345,6 +345,26 @@ TEST_CASE_METHOD(Lobby, "A machine's destination keeps the part it shows through
     const auto kept = repo.load_machine_destinations("lobby").at(0);
     CHECK(kept.value("max_height", 0) == 720);
     CHECK(kept.value("region", nlohmann::json()) == region);
+
+    // Set here, it goes with the machine's record; a sound device has none.
+    const QVariantMap square{{QStringLiteral("shows"), QStringLiteral("grid")},
+                             {QStringLiteral("columns"), 5},
+                             {QStringLiteral("column"), 4}};
+    CHECK(editor.setPart(ndi, square).isEmpty());
+    const auto part = row(ndi).value(QStringLiteral("part")).toMap();
+    CHECK(part.value(QStringLiteral("shows")) == QStringLiteral("grid"));
+    CHECK(part.value(QStringLiteral("column")).toInt() == 4);
+    const auto grid = repo.load_machine_destinations("lobby").at(0);
+    CHECK(grid.value("shows", "") == "grid");
+    CHECK(grid.at("region").value("left", 0.0) == 0.8);
+    CHECK_FALSE(editor.setPart(ndi, {{QStringLiteral("shows"), QStringLiteral("half")}}).isEmpty());
+
+    lobby.hardware.sound = {{"hdmi-0", "HDMI"}};
+    record_lobby();
+    const auto sound = editor.add(machine, QStringLiteral("audio")).value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(sound.isEmpty());
+    CHECK_FALSE(row(sound).contains(QStringLiteral("part")));
+    CHECK_FALSE(editor.setPart(sound, square).isEmpty());
 }
 
 TEST_CASE_METHOD(Lobby, "A machine's destinations table is told of each edit once", "[app][signage]")

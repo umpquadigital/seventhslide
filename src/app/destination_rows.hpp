@@ -7,6 +7,7 @@
 
 #include <seventhslide/audio/sound_layout.hpp>
 #include <seventhslide/render/destination.hpp>
+#include <seventhslide/render/output_part.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
 
 #include <QSize>
@@ -80,10 +81,11 @@ struct BmdKeying {
 /// What destination ``d`` of ``registry`` is set to do, as a row, called
 /// ``title`` (``registry.titles()``): {id, type, enabled, ignoreLive,
 /// targetKey, name, alpha, audio, audioCapable, sizable,
-/// soundAloneCapable, maxHeight, frameRate, video, conflictOutput}, and of its kind
-/// modeKey with bmdKeying and premultiplied, audioDevice (a window's with
-/// keepAspect) or stream, and a sound device's, display's or window's sound
-/// (``sound_layout_row``). Not how it runs (screenLabel, live, closed,
+/// soundAloneCapable, maxHeight, frameRate, video, conflictOutput}, the part of
+/// its output it shows (``part``, ``output_part_row``) unless it is a sound
+/// device, and of its kind modeKey with bmdKeying and premultiplied,
+/// audioDevice (a window's with keepAspect) or stream, and a sound device's,
+/// display's or window's sound (``sound_layout_row``). Not how it runs (screenLabel, live, closed,
 /// missing, and its kind's status), which is whoever runs it's to add.
 [[nodiscard]] QVariantMap destination_setting_row(const render::DestinationRegistry& registry,
                                                   const render::Destination& d, const QString& title);
@@ -113,10 +115,10 @@ struct DestinationState {
 /// when one that is on is not running, or says something is wrong.
 [[nodiscard]] std::vector<DestinationState> destination_states(const render::OutputWindowHost& host);
 
-/// The sizes a destination of an output ``canvas`` big can be drawn at,
-/// largest first ({w, h}): the output's, then each usual height under it, as
-/// ``render::destination_send_size`` makes them. Empty for no canvas.
-[[nodiscard]] QVariantList destination_size_rows(QSize canvas);
+/// The sizes ``region`` of an output ``canvas`` big can be drawn at, largest
+/// first ({w, h}): its own, then each usual height under it, as
+/// ``render::part_send_size`` makes them. Empty for no canvas.
+[[nodiscard]] QVariantList destination_size_rows(QSize canvas, const render::CanvasRegion& region);
 /// Screens a display destination can show on ({key, label, assignedOutput}).
 [[nodiscard]] QVariantList display_rows(const render::OutputWindowHost& host);
 /// v4l2loopback devices ({key, label, assignedOutput}); with no host,
@@ -151,6 +153,24 @@ struct DestinationState {
 /// normalized; nullopt for a value that is not a number or a switch.
 [[nodiscard]] std::optional<audio::SoundLayout> sound_layout_from(const QVariantMap& changes,
                                                                   audio::SoundLayout base);
+/// The part of its output a destination shows, as its row says it: {shows
+/// (``render::part_shown_name``)}; its grid as {columns, rows, column, row
+/// (from 0), overlapX, overlapY, softEdges}, with the widest the overlaps can
+/// be {maxOverlapX, maxOverlapY} and a square's size {cellWidth, cellHeight};
+/// and what it comes to, {x, y, width, height, softLeft, softRight, softTop,
+/// softBottom}. Lengths are fractions of the output's width or height.
+[[nodiscard]] QVariantMap output_part_row(const render::OutputPart& part);
+/// ``base`` with what ``changes`` gives (``output_part_row``'s names, but for
+/// those of a square's size and the widest overlap), in range. "custom" starts
+/// as the part shown until then; x to softBottom place that part. Nullopt for
+/// a value of the wrong kind.
+[[nodiscard]] std::optional<render::OutputPart> output_part_from(const QVariantMap& changes,
+                                                                 render::OutputPart base);
+/// The bars ``part`` of an output ``canvas`` big leaves on a screen ``screen``
+/// big: {screenW, screenH, atSides (else above and below), fillW, fillH (the
+/// output on which a grid's square would fill it; not given where no output is
+/// that large)}. Empty for none, for all of the output, and for no size.
+[[nodiscard]] QVariantMap part_fit_row(const render::OutputPart& part, QSize canvas, QSize screen);
 /// The channels a destination's sound can be put on, for its dropdown
 /// ({key "first:channels", first, channels, label}): each pair (1-2, 3-4,
 /// ...) then each channel alone, up to ``device_channels``, or up to 8 when

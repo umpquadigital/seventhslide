@@ -6,7 +6,7 @@
 
 #include <seventhslide/audio/sound_layout.hpp>
 #include <seventhslide/render/frame_rate.hpp>
-#include <seventhslide/render/output_view.hpp>
+#include <seventhslide/render/output_part.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
 
 #include <QList>
@@ -74,6 +74,11 @@ struct DestinationKindInfo {
 /// shape that tall, rounded to even sides as video wants. Never larger than
 /// ``full``: there is nothing more to send.
 [[nodiscard]] QSize destination_send_size(QSize full, int max_height);
+/// The same for a sink of an output ``canvas`` big that shows ``region`` of
+/// it. An odd side with more of the canvas beside it is made even by a pixel
+/// more: taken from beside the part, it is still copied, where one fewer would
+/// scale the whole composite down by a pixel.
+[[nodiscard]] QSize part_send_size(QSize canvas, const CanvasRegion& region, int max_height);
 
 /// Where a desktop window destination opens (logical, its contents without
 /// the system's frame): ``bounds`` ("x,y,w,h", where the operator left it)
@@ -126,7 +131,7 @@ struct Destination {
     /// always on for a sound device.
     bool audio = true;
     /// The tallest it is drawn (where its kind is ``sizable``), in the
-    /// shape it would have in full (its ``view``'s part of the output); see
+    /// shape it would have in full (its ``part`` of the output); see
     /// ``destination_send_size``. 0 matches the output.
     int max_height = 0;
     /// How many pictures a second it is drawn at (where its kind is
@@ -151,9 +156,9 @@ struct Destination {
     /// The part of its output's canvas it shows, and its soft edges where
     /// projectors overlap: all of it, with none, unless set. A wall's tiles,
     /// or projectors blended into one picture, are each a destination of the
-    /// same output showing its own part. Kept in its record as "region" and
-    /// "blend".
-    OutputView view;
+    /// same output showing its own part. Kept in its record as "shows" and
+    /// "grid", and as what they come to, "region" and "blend".
+    OutputPart part;
 };
 
 }  // namespace seventhslide::render

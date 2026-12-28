@@ -14,6 +14,7 @@
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/render/bmd_runtime.hpp>
+#include <seventhslide/render/device_catalog.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
@@ -303,6 +304,32 @@ QString DestinationsController::setFrameRate(const QString& dest_id, double fram
                   &render::OutputWindowHost::set_destination_frame_rate, frame_rate);
 }
 
+QString DestinationsController::setPart(const QString& dest_id, const QVariantMap& changes)
+{
+    const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
+    if (d == nullptr) {
+        return host_ == nullptr ? outputs_not_running() : refusal::destination_gone();
+    }
+    const auto part = output_part_from(changes, d->part);
+    if (!part) {
+        return not_changed();
+    }
+    // What draws it follows by itself; the output is as it was.
+    return change(dest_id, not_changed(), Refresh::None,
+                  &render::OutputWindowHost::set_destination_part, *part);
+}
+
+QVariantMap DestinationsController::partFit(const QString& dest_id, int width, int height) const
+{
+    const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
+    if (d == nullptr || d->kind != render::DestinationKind::Display) {
+        return {};
+    }
+    using render::DeviceCatalog;
+    return part_fit_row(d->part, QSize(width, height),
+                        DeviceCatalog::native_size(DeviceCatalog::match_screen(*d)));
+}
+
 QString DestinationsController::setKeepAspect(const QString& dest_id, bool keep)
 {
     // The window resizes itself; the output is as it was.
@@ -340,9 +367,12 @@ int DestinationsController::automaticBitrate(const QString& dest_id, int width, 
                         : 0;
 }
 
-QVariantList DestinationsController::sizeOptions(int width, int height) const
+QVariantList DestinationsController::sizeOptions(const QString& dest_id, int width, int height) const
 {
-    return destination_size_rows(QSize(width, height));
+    const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
+    const bool sent_part = d != nullptr && !render::destination_kind_info(d->kind).windowed;
+    return destination_size_rows(QSize(width, height),
+                                 sent_part ? d->part.view().region : render::CanvasRegion{});
 }
 
 QString DestinationsController::setSoundDevice(const QString& dest_id, const QString& device_id)
