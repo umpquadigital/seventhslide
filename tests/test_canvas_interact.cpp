@@ -5,6 +5,7 @@
 #include <seventhslide/layout/editor_html.hpp>
 #include <seventhslide/model/rich_text.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <string>
@@ -555,4 +556,34 @@ TEST_CASE("point_in_rect is inclusive on the far edge", "[canvas][interact]")
     REQUIRE(point_in_rect(10, 10, r));
     REQUIRE(point_in_rect(30, 30, r));
     REQUIRE_FALSE(point_in_rect(30.1, 20, r));
+}
+
+TEST_CASE("A handle of a turned box points the way it is on screen", "[canvas][interact][rotation]")
+{
+    using seventhslide::canvas::turned_handle;
+    CHECK(turned_handle(Handle::N, 0) == Handle::N);
+    CHECK(turned_handle(Handle::N, 90) == Handle::E);
+    CHECK(turned_handle(Handle::SE, 45) == Handle::S);
+    CHECK(turned_handle(Handle::NW, 350) == Handle::NW);
+    CHECK(turned_handle(Handle::W, 180) == Handle::E);
+    CHECK(turned_handle(Handle::Move, 90) == Handle::Move);
+}
+
+TEST_CASE("A turned box moves, snaps and stays on the canvas by its bounds", "[canvas][interact][rotation]")
+{
+    // 200x100 on its side: on screen 100 wide, from 50 right of its x.
+    const Rect box{"r", -44, 700, 200, 100, 90};
+    const auto s = snap_rect(box, Handle::Move, snap_axis_targets(k_canvas, {}, {}), k_canvas, true);
+    CHECK(s.v_guide == Approx(0));
+    CHECK(s.rect.x == Approx(-50));
+    CHECK(s.rect.y == Approx(700));
+
+    // Its neighbors' sides are where they show too.
+    const auto targets = snap_axis_targets(k_canvas, {{"n", 100, 100, 200, 100, 90}}, {});
+    CHECK(std::ranges::any_of(targets.xs, [](double x) { return x == Approx(150); }));
+    CHECK(std::ranges::none_of(targets.xs, [](double x) { return x == Approx(100); }));
+
+    // 20 pixels of what shows stay on the canvas.
+    const auto off = clamp_rect({"r", -900, 400, 200, 100, 90}, k_canvas);
+    CHECK(off.x == Approx(20 - 100 - 50));
 }

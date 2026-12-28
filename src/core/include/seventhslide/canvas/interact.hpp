@@ -80,6 +80,9 @@ struct SnapResult {
     double h_guide = -1;
 };
 
+/// Axis-aligned bounds of a possibly rotated rect.
+[[nodiscard]] Rect aabb(const Rect& rect) noexcept;
+
 [[nodiscard]] bool point_in_rect(double cx, double cy, const Rect& rect) noexcept;
 
 /// Stage-pixel hit against the eight resize handles of a canvas rect.
@@ -87,12 +90,17 @@ struct SnapResult {
 [[nodiscard]] Handle hit_handle(double stage_x, double stage_y, const Rect& canvas_rect,
                                 double scale) noexcept;
 
+/// The handle of a level box that points the way ``handle`` does on one turned
+/// ``degrees``, the nearest of the eight: the top one of a box turned a quarter
+/// points right. Any other handle is itself.
+[[nodiscard]] Handle turned_handle(Handle handle, double degrees) noexcept;
+
 /// Front-most object whose box contains ``(cx, cy)``. ``objects`` is back-to-front
 /// (paint order); search walks it in reverse. Rotation is honoured.
 [[nodiscard]] const Rect* hit_object(double cx, double cy, const std::vector<Rect>& objects);
 
-/// ``rect`` shifted so at least ``k_overhang`` of it stays on ``canvas``; its
-/// size is kept.
+/// ``rect`` shifted so at least ``k_overhang`` of it, as it is turned, stays on
+/// ``canvas``; its size is kept.
 [[nodiscard]] Rect clamp_rect(Rect rect, geom::CanvasSize canvas);
 
 /// ``start`` moved (``moves(mode)``), or resized by the sides ``mode`` holds, by
@@ -103,7 +111,8 @@ struct SnapResult {
 [[nodiscard]] Rect geometry_from_drag(Handle mode, const Rect& start, double dx, double dy,
                                       geom::CanvasSize canvas);
 
-/// Canvas edges and center plus every other object's edges and centers.
+/// Canvas edges and center plus every other object's edges and centers, a
+/// turned one's those of its bounds.
 [[nodiscard]] AxisTargets snap_axis_targets(geom::CanvasSize canvas,
                                             const std::vector<Rect>& objects,
                                             const std::vector<std::string>& exclude_ids);
@@ -111,11 +120,11 @@ struct SnapResult {
 /**
  * ``rect`` snapped to ``targets`` and then clamped to ``canvas``. A move
  * (``moves(mode)``) tries the box's start, center and end on each axis and takes
- * the closest within the snap distance, the earlier on a tie; a resize snaps
- * only the edges its handle holds, keeping the minimum size, or the side's own
- * size when it is thinner, and a turned box's resize does not snap. The guides
- * that won are returned for the stage to draw (-1 for none). With ``enabled``
- * false the rect is only clamped.
+ * the closest within the snap distance, the earlier on a tie (a turned box's
+ * are its bounds'); a resize snaps only the edges its handle holds, keeping the
+ * minimum size, or the side's own size when it is thinner, and a turned box's
+ * resize does not snap. The guides that won are returned for the stage to draw
+ * (-1 for none). With ``enabled`` false the rect is only clamped.
  */
 [[nodiscard]] SnapResult snap_rect(const Rect& rect, Handle mode, const AxisTargets& targets,
                                    geom::CanvasSize canvas, bool enabled);

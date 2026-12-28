@@ -19,6 +19,8 @@ Item {
     property bool editing: false
     property bool resizable: false
     property string contentHtml: ""
+    /// Not level, as it is shown.
+    property bool turned: false
     /// Over a selected stand-in (a theme's media area, a picture not chosen
     /// yet): what kind of box it is, as chrome.
     property color selectedTint: "transparent"
@@ -73,6 +75,11 @@ Item {
             selectByMouse: false
             activeFocusOnPress: false
             textFormat: TextEdit.RichText
+            // The system's own text is hinted to lie level.
+            Binding on renderType {
+                when: root.turned
+                value: TextEdit.QtRendering
+            }
             text: root.contentHtml
             color: String(root.obj.font_color)
             font.family: root.dialog.painted(root.obj.font_family)

@@ -43,23 +43,6 @@ namespace {
 
 } // namespace
 
-Rect aabb(const Rect& rect) noexcept
-{
-    if (rect.rotation == 0.0) {
-        return rect;
-    }
-    const double rad = rect.rotation * (std::numbers::pi / 180.0);
-    const double c = std::abs(std::cos(rad));
-    const double s = std::abs(std::sin(rad));
-    Rect out = rect;
-    out.w = rect.w * c + rect.h * s;
-    out.h = rect.w * s + rect.h * c;
-    out.x = rect.x + (rect.w - out.w) * 0.5;
-    out.y = rect.y + (rect.h - out.h) * 0.5;
-    out.rotation = 0;
-    return out;
-}
-
 Rect union_bounds(const std::vector<Rect>& rects) noexcept
 {
     if (rects.empty()) {

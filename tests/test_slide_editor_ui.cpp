@@ -3001,6 +3001,24 @@ TEST_CASE("A double-click opens a box's words, but not on its handles nor while 
     CHECK(w.state->property("textEditDraft").toString() == draft);
 }
 
+TEST_CASE("A turned box is typed in as it is turned", "[ui][slide-editor][rotation]")
+{
+    EditorWindow w;
+    w.open_freeform("Typed turned");
+    const auto id = w.add_text(QStringLiteral("Words"));
+    REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(id, 800, 400, 300, 200, 30)).isEmpty());
+    w.objects()->selectObject(id);
+    call(w.state, "beginTextEdit", w.selection());
+    auto* typed = w.item("stageTextEdit");
+    CHECK(typed->rotation() == 30);
+    // In Qt's own text; level, in the app's.
+    CHECK(typed->property("renderType").toInt() == static_cast<int>(QQuickWindow::QtTextRendering));
+    w.end_typing(true);
+    REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(id, 800, 400, 300, 200, 0)).isEmpty());
+    call(w.state, "beginTextEdit", w.selection());
+    CHECK(typed->property("renderType").toInt() == static_cast<int>(QQuickWindow::textRenderType()));
+}
+
 TEST_CASE("A theme's box moves with the pointer while it is dragged", "[ui][slide-editor][theme]")
 {
     // The stage shows a theme as one picture of the whole design; a move

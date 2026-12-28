@@ -1,8 +1,12 @@
 #include "seventhslide/canvas/interact.hpp"
 
+#include "seventhslide/canvas/object.hpp"
+
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <initializer_list>
+#include <iterator>
 #include <numbers>
 #include <optional>
 #include <string>
@@ -62,6 +66,23 @@ void rotate_about(double cx, double cy, double degrees, double& x, double& y) no
 
 } // namespace
 
+Rect aabb(const Rect& rect) noexcept
+{
+    if (rect.rotation == 0.0) {
+        return rect;
+    }
+    const double rad = rect.rotation * (std::numbers::pi / 180.0);
+    const double c = std::abs(std::cos(rad));
+    const double s = std::abs(std::sin(rad));
+    Rect out = rect;
+    out.w = rect.w * c + rect.h * s;
+    out.h = rect.w * s + rect.h * c;
+    out.x = rect.x + (rect.w - out.w) * 0.5;
+    out.y = rect.y + (rect.h - out.h) * 0.5;
+    out.rotation = 0;
+    return out;
+}
+
 bool point_in_rect(double cx, double cy, const Rect& rect) noexcept
 {
     double x = cx;
@@ -88,6 +109,18 @@ Handle hit_handle(double stage_x, double stage_y, const Rect& canvas_rect, doubl
     return Handle::None;
 }
 
+Handle turned_handle(Handle handle, double degrees) noexcept
+{
+    constexpr Handle around[] = {Handle::N, Handle::NE, Handle::E, Handle::SE,
+                                 Handle::S, Handle::SW, Handle::W, Handle::NW};
+    const auto* at = std::ranges::find(around, handle);
+    if (at == std::end(around)) {
+        return handle;
+    }
+    const auto eighths = static_cast<std::size_t>(std::lround(normalized_rotation(degrees) / 45.0));
+    return around[(static_cast<std::size_t>(at - std::begin(around)) + eighths) % std::size(around)];
+}
+
 const Rect* hit_object(double cx, double cy, const std::vector<Rect>& objects)
 {
     for (auto it = objects.rbegin(); it != objects.rend(); ++it) {
@@ -101,8 +134,13 @@ const Rect* hit_object(double cx, double cy, const std::vector<Rect>& objects)
 Rect clamp_rect(Rect rect, geom::CanvasSize canvas)
 {
     const auto [cw, ch] = geom::canvas_or_reference(canvas);
-    rect.x = std::min(std::max(rect.x, k_overhang - rect.w), cw - k_overhang);
-    rect.y = std::min(std::max(rect.y, k_overhang - rect.h), ch - k_overhang);
+    const Rect box = aabb(rect);
+    const auto held = [](double at, double length, double room) {
+        return std::min(std::max(at, k_overhang - length), room - k_overhang);
+    };
+    // A turned box's bounds start beside its own corner, by as much as before.
+    rect.x = held(box.x, box.w, cw) + (rect.x - box.x);
+    rect.y = held(box.y, box.h, ch) + (rect.y - box.y);
     return rect;
 }
 
@@ -161,12 +199,13 @@ AxisTargets snap_axis_targets(geom::CanvasSize canvas, const std::vector<Rect>& 
         if (std::find(exclude_ids.begin(), exclude_ids.end(), obj.id) != exclude_ids.end()) {
             continue;
         }
-        out.xs.push_back(obj.x);
-        out.xs.push_back(obj.x + obj.w / 2.0);
-        out.xs.push_back(obj.x + obj.w);
-        out.ys.push_back(obj.y);
-        out.ys.push_back(obj.y + obj.h / 2.0);
-        out.ys.push_back(obj.y + obj.h);
+        const Rect box = aabb(obj);
+        out.xs.push_back(box.x);
+        out.xs.push_back(box.x + box.w / 2.0);
+        out.xs.push_back(box.x + box.w);
+        out.ys.push_back(box.y);
+        out.ys.push_back(box.y + box.h / 2.0);
+        out.ys.push_back(box.y + box.h);
     }
     return out;
 }
@@ -222,20 +261,21 @@ SnapResult snap_rect(const Rect& rect, Handle mode, const AxisTargets& targets,
 {
     SnapResult out;
     out.rect = rect;
+    const Rect bounds = aabb(rect);
     // One axis of the box: a move snaps it whole, a resize the side the handle
     // holds. The side opposite stays: a box at its narrowest stops short of the
     // guide rather than pushing that side out.
     const auto snap = [&](double Rect::*at, double Rect::*length, int side,
                           const std::vector<double>& guides, double least, double& guide) {
-        const double start = rect.*at;
-        const double end = start + rect.*length;
         if (moves(mode)) {
-            if (const auto hit = snap_span(start, rect.*length, guides)) {
+            if (const auto hit = snap_span(bounds.*at, bounds.*length, guides)) {
                 guide = hit->guide;
-                out.rect.*at = hit->start;
+                out.rect.*at = hit->start + (rect.*at - bounds.*at);
             }
             return;
         }
+        const double start = rect.*at;
+        const double end = start + rect.*length;
         if (side == 0) {
             return;
         }
