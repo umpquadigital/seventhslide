@@ -34,7 +34,7 @@ ModalWindow {
     /// Something started here failed once the window had closed (a Bible
     /// import): the shell says so.
     signal failedClosed(string message)
-    property string tab: "general" // general | library | sync | signage | outputs | stacks | timers | remote | bibles | fonts | tools
+    property string tab: "general" // general | library | sync | outputs | stacks | timers | signage | remote | bibles | fonts | tools
 
     SettingsGeneralState {
         id: generalState
@@ -277,10 +277,10 @@ ModalWindow {
             { id: "general", label: qsTr("General"), icon: "settings" },
             { id: "library", label: qsTr("Libraries & Profiles"), icon: "database" },
             { id: "sync", label: qsTr("Sync"), icon: "sync" },
-            { id: "signage", label: qsTr("Signage"), icon: "tv" },
             { id: "outputs", label: qsTr("Outputs"), icon: "display" },
             { id: "stacks", label: qsTr("Stacks"), icon: "layers" },
             { id: "timers", label: qsTr("Timers"), icon: "timer" },
+            { id: "signage", label: qsTr("Signage"), icon: "tv" },
             { id: "remote", label: qsTr("Remote & API"), icon: "api" },
             { id: "bibles", label: qsTr("Bibles"), icon: "bible" },
             { id: "fonts", label: qsTr("Fonts"), icon: "textBox" },
@@ -316,13 +316,6 @@ ModalWindow {
             }
         }
         LazyPage {
-            shown: root.open && root.tab === "signage"
-            objectName: "SettingsSignagePanel"
-            sourceComponent: SettingsSignagePanel {
-                dialog: signageState
-            }
-        }
-        LazyPage {
             shown: root.open && root.tab === "outputs"
             objectName: "SettingsOutputsPanel"
             sourceComponent: SettingsOutputsPanel {
@@ -346,6 +339,13 @@ ModalWindow {
                 onConfirmWanted: function (title, acceptLabel, danger, question, act) {
                     confirm.askThen(title, acceptLabel, danger, question, act)
                 }
+            }
+        }
+        LazyPage {
+            shown: root.open && root.tab === "signage"
+            objectName: "SettingsSignagePanel"
+            sourceComponent: SettingsSignagePanel {
+                dialog: signageState
             }
         }
         LazyPage {
