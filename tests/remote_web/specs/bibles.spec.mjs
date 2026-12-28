@@ -261,6 +261,28 @@ test('the Bible menu lists more Bibles than 50, and with none on the tab says so
   await expect(remote.bibleSelect).toHaveText('Select bible…');
 });
 
+test('an older list of Bibles does not replace a newer one', async ({ remote }) => {
+  const url = /\/api\/v1\/library\/bibles\?/;
+  const asked = [];
+  await remote.page.route(url, (route) => { asked.push(route); });
+  const answer = async (route, name) => {
+    const answered = remote.page.waitForResponse(url);
+    await route.fulfill({ json: { rows: [{ type: 'item', id: name, name }], total: 1, offset: 0 } });
+    await answered;
+  };
+  for (const times of [1, 2]) {
+    await remote.showLibrary('Songs');
+    await remote.showLibrary('Bibles');
+    await expect.poll(() => asked.length).toBe(times);
+  }
+  await answer(asked[1], 'Newer Bible');
+  await expect(remote.bibleSelect).toHaveText('Newer Bible');
+  await answer(asked[0], 'Older Bible');
+  await remote.letPass(100);
+  await remote.bibleSelect.click();
+  await expect(remote.bibleMenu.locator('.menu-item')).toHaveText(['Newer Bible']);
+});
+
 test('one menu is open at a time', async ({ remote }) => {
   // Each button says whether its menu is open.
   const expanded = async (bibles, controller) => {

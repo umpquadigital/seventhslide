@@ -2,7 +2,7 @@
 // suggested for it, and the chapter's verses to choose and play.
 
 import { $, TYPING_PAUSE_MS, el, emptyNote } from './dom.js';
-import { api, send } from './connection.js';
+import { send } from './connection.js';
 import { clearChosen, makeRow, renderBibles, syncLibToolbar } from './library.js';
 import { wireMenu } from './menus.js';
 
@@ -26,9 +26,8 @@ function typedReference() {
   return $('bibleQuickRef').value;
 }
 
-export async function ensureBibles() {
-  const body = await api('/api/v1/library/bibles?limit=200');
-  bible.list = body.rows;
+export function takeBibles(rows) {
+  bible.list = rows;
   // A Bible the list no longer has (another library was opened) is no
   // choice: the first one is chosen instead, if there is one.
   if (!bible.list.some((b) => b.id === bible.current.id)) {
