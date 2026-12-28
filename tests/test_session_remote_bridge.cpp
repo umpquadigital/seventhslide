@@ -267,7 +267,7 @@ TEST_CASE("Bridge: the program section mirrors what is live and where it is", "[
 
     // The other kinds of content each have a field of their own; a stale one
     // would make the remote show the wrong transport controls.
-    for (const char* other : {"filename", "playback", "web", "liveSource", "pictureRevision"}) {
+    for (const char* other : {"filename", "playback", "web", "liveSource"}) {
         INFO(other);
         REQUIRE(body[other] == nullptr);
     }
@@ -319,23 +319,18 @@ TEST_CASE("Bridge: the lines section carries where next and previous go from eve
     }
 }
 
-TEST_CASE("Bridge: audio has the transport, and no picture to fetch again",
-          "[app][remote][bridge][audio]")
+TEST_CASE("Bridge: audio and a video have the transport", "[app][remote][bridge][audio]")
 {
-    // A picture revision on still content, or on none, would change this
-    // section on every clock tick and make the remote fetch thumbnails that
-    // did not change.
     LiveFixture fx;
     REQUIRE(fx.facade.library_show().live()->playAudio(QStringLiteral("hymn.mp3")));
 
     const nlohmann::json body = fx.bridge.program();
     REQUIRE(body["content"] == "audio");
     REQUIRE(body["playback"]["playing"].is_boolean());
-    REQUIRE(body["pictureRevision"] == nullptr);
 
     REQUIRE(fx.facade.library_show().live()->playVideo(QStringLiteral("clip.mp4")));
     REQUIRE(fx.bridge.program()["content"] == "video");
-    REQUIRE(fx.bridge.program()["pictureRevision"].is_number_integer());
+    REQUIRE(fx.bridge.program()["playback"]["playing"].is_boolean());
 }
 
 TEST_CASE("Bridge: an image row names its file, not its title", "[app][remote][bridge]")
@@ -3258,8 +3253,6 @@ TEST_CASE("Bridge: audio, a web page and a live source play on the remote's tab"
                             {"problem", nullptr},
                             {"canGoBack", false}});
     CHECK(program["playback"] == nullptr);
-    // A page is shown by its address: no picture of it is followed.
-    CHECK(program["pictureRevision"] == nullptr);
     CHECK_FALSE(bridge.run(Command::WebPageBack));
     // A link followed on it, and back.
     REQUIRE(renderers.last() != nullptr);
@@ -3277,7 +3270,6 @@ TEST_CASE("Bridge: audio, a web page and a live source play on the remote's tab"
     CHECK(program["content"] == "live");
     CHECK(program["web"] == nullptr);
     CHECK(program["liveSource"] == nlohmann::json{{"problem", nullptr}, {"lost", false}});
-    CHECK(program["pictureRevision"].is_number_integer());
     // An id with no kind is none.
     for (const char* none : {"STAGE (Camera 1)", ":", ""}) {
         INFO(none);

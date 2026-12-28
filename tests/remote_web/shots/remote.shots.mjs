@@ -93,10 +93,10 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       await expect(remote.webReload).toBeVisible();
       await shot('09-web-page');
       await playFrom('Live', 'Overflow room');
-      await observer.waitFor((st) => st.program.content === 'live', 'the source live');
+      await expect(remote.title).toHaveText('Overflow room');
       await shot('10-live-source');
       await playFrom('Audio', 'Tone.wav');
-      await expect(remote.liveMark).toBeVisible();
+      await expect(remote.videoPlay).toBeVisible();
       await shot('11-audio');
 
       // A stack with a Preview: a song live on it, another cued beside it.

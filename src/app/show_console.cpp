@@ -109,7 +109,7 @@ void ShowConsole::wire_controllers()
     connect(&engine_, &ShowEngine::outputHostChanged, this, &ShowConsole::hand_out_output_host);
     auto& playback = engine_.playback();
     connect(&playback, &PlaybackController::previewChanged, this,
-            &ShowConsole::bump_preview_revision);
+            &ShowConsole::previewRevisionChanged);
 
     // The outputs were edited (a theme, a name, the order): the
     // controllers keep them through the show's setup, and once kept, what is
@@ -166,12 +166,6 @@ void ShowConsole::wire_controllers()
         // The sides show another stack's media with it.
         emit mediaStateChanged();
     });
-}
-
-void ShowConsole::bump_preview_revision()
-{
-    ++preview_revision_;
-    emit previewRevisionChanged();
 }
 
 void ShowConsole::run_in_view(std::string& view_stack, const std::function<void()>& fn)
@@ -273,7 +267,7 @@ void ShowConsole::after_mutation(bool rebuild_models)
         emit focusedSidesSwapping();
     }
     engine_.follow_live();
-    bump_preview_revision();
+    emit previewRevisionChanged();
     if (rebuild_models) {
         rundown_->items()->reload();
         for (auto* side : sides()) {
