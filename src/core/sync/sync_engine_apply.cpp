@@ -14,6 +14,7 @@
 
 #include "seventhslide/db/schema.hpp"
 #include "seventhslide/sync/envelope.hpp"
+#include "seventhslide/sync/library_media.hpp"
 #include "seventhslide/util/text_encoding.hpp"
 
 #include <algorithm>
@@ -99,7 +100,7 @@ void SyncEngine::apply_incoming(SyncResult& result)
         (void)retry_held();
         restore_naming();
         tx.commit();
-        remove_unowned();
+        remove_unowned(db_, media_, pieces_, std::exchange(unowned_, {}));
     }
     auto applied = book_.applied();
     // This computer's own files are here, but for those to replay after
@@ -206,7 +207,7 @@ void SyncEngine::apply_incoming(SyncResult& result)
                 for (const auto& change : file.changes) {
                     result.changed.add(change.table, change.key);
                 }
-                remove_unowned();
+                remove_unowned(db_, media_, pieces_, std::exchange(unowned_, {}));
                 applied[m] = next;
                 ++result.files_applied;
                 progress = true;

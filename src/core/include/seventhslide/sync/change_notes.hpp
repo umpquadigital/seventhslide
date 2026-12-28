@@ -8,25 +8,26 @@
 // a folder's files, the library's own facts and its settings are not noted,
 // nor a record only moved among its neighbours.
 //
-// The engine keeps a ``SentRecord`` of each change as it sends it (the record
-// as it was before is at hand then, and only then); ``change_notes`` turns
-// them into the log's items, reading titles it lacks from the library.
+// Whoever sends keeps a ``NotedRecord`` of each change as it sends it (the
+// record as it was before is at hand then, and only then); ``change_notes``
+// turns them into the log's items, reading titles it lacks from the library.
 //
-// Seam: the change file format, Qt SQL via Database.
+// Seam: nlohmann/json, Qt SQL via Database.
 
 #include "seventhslide/db/database.hpp"
-#include "seventhslide/sync/change_file.hpp"
 #include "seventhslide/sync/shared_log.hpp"
 
 #include <nlohmann/json.hpp>
 
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace seventhslide::sync {
 
-struct SentRecord {
+/// What was done with one record, as much of it as the notes need.
+struct NotedRecord {
     std::string table;
     std::string key;
     bool added = false;
@@ -42,12 +43,15 @@ struct SentRecord {
     std::set<std::string> verse_orders;
     std::set<std::string> themes;
 
-    friend bool operator==(const SentRecord&, const SentRecord&) = default;
+    friend bool operator==(const NotedRecord&, const NotedRecord&) = default;
 };
 
-/// ``change`` as sent, ``before`` the record's document as the others had it
-/// (null for a new one).
-[[nodiscard]] SentRecord sent_record(const Change& change, const nlohmann::json& before);
+/// What was done with ``table``'s record ``key``: ``before`` is its document as
+/// the others had it, null for one added, ``after`` as they have it now, null
+/// for one removed, and ``fields`` what was written of one changed. Of one
+/// changed ``before`` is only told from null, but for a style profile's.
+[[nodiscard]] NotedRecord noted_record(std::string_view table, std::string_view key, const nlohmann::json& before,
+                                       const nlohmann::json& after, std::vector<std::string> fields);
 
 struct ChangeNotes {
     std::vector<LogItem> items;
@@ -56,6 +60,6 @@ struct ChangeNotes {
 
 /// The records ``sent`` changed, as the log notes them, each once; none when
 /// nothing people know changed.
-[[nodiscard]] ChangeNotes change_notes(db::Database& db, const std::vector<SentRecord>& sent);
+[[nodiscard]] ChangeNotes change_notes(db::Database& db, const std::vector<NotedRecord>& sent);
 
 }  // namespace seventhslide::sync

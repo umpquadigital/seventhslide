@@ -8,6 +8,7 @@
 #include "seventhslide/json/parse.hpp"
 #include "seventhslide/sync/file_bytes.hpp"
 #include "seventhslide/sync/record_json.hpp"
+#include "seventhslide/sync/snapshot.hpp"
 #include "signed_body.hpp"
 
 #include <nlohmann/json.hpp>

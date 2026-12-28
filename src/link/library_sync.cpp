@@ -420,7 +420,7 @@ struct LibrarySync::Work {
 
     /// Note in the shared log what a sync sent; whether it wrote. A note that
     /// cannot be written is only lost: what it notes went.
-    bool note(const std::vector<sync::SentRecord>& sent)
+    bool note(const std::vector<sync::NotedRecord>& sent)
     {
         if (sent.empty()) {
             return false;

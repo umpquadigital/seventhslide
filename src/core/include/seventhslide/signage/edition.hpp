@@ -5,7 +5,7 @@
 // beside it, each named by its digest (``db::MediaDigest``), so a machine
 // fetches only those it lacks.
 //
-// Like a snapshot (``sync/snapshot.hpp``) it is an index and parts. The
+// Like a snapshot (``sync/snapshot_file.hpp``) it is an index and parts. The
 // index names its parts by the SHA-256 of their bytes, and its files:
 //
 //   {"edition": 1, "schema": 18, "library": "<uid>", "program": "<uid>",
@@ -34,7 +34,7 @@
 #include "seventhslide/db/font_repository.hpp"
 #include "seventhslide/db/sync_bookkeeping.hpp"
 #include "seventhslide/model/signage_program.hpp"
-#include "seventhslide/sync/snapshot.hpp"
+#include "seventhslide/sync/snapshot_file.hpp"
 
 #include <nlohmann/json.hpp>
 

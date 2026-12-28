@@ -205,6 +205,7 @@
 #include "seventhslide/sync/changed.hpp"
 #include "seventhslide/sync/housekeeping.hpp"
 #include "seventhslide/sync/identity.hpp"
+#include "seventhslide/sync/library_media.hpp"
 #include "seventhslide/sync/media_pieces.hpp"
 #include "seventhslide/sync/snapshot.hpp"
 #include "seventhslide/sync/sync_store.hpp"
@@ -251,25 +252,6 @@ struct TooLarge {
     std::int64_t bytes = 0;
 
     friend bool operator==(const TooLarge&, const TooLarge&) = default;
-};
-
-/// The size limit's account of a library's media.
-struct MediaUse {
-    /// The limit, in bytes; 0 for none.
-    std::int64_t limit = 0;
-    /// What the files that fit use: each file records here own, in the order
-    /// they were first declared, as long as it fits.
-    std::int64_t used = 0;
-    /// A file records here own that does not fit.
-    struct Over {
-        std::string path;
-        std::int64_t size = 0;
-        /// What the library calls it ("Easter video.mp4").
-        std::string title;
-        /// Made here and not sent: it stays on this computer.
-        bool here = false;
-    };
-    std::vector<Over> over;
 };
 
 /// Something a sync could not apply.
@@ -329,7 +311,7 @@ struct SyncResult {
     /// nothing else, and the library is to be taken afresh (``refresh``).
     bool apart = false;
     /// What each change it sent did, for the shared log (``change_notes``).
-    std::vector<SentRecord> sent;
+    std::vector<NotedRecord> sent;
     /// The records this sync did not send as too large. Each stays here,
     /// marked, and snapshots leave it out, as the others had it last, until
     /// it is smaller or gone. Found too while it sends nothing, waiting to
@@ -562,18 +544,6 @@ private:
     /// Every record marked, parents first: the mark for all outputs is each
     /// one here and each one shared (one deleted here is no longer listed).
     [[nodiscard]] std::vector<RecordName> marked_now();
-    /// Every media file a record here owns, as paths under the media folder,
-    /// sorted.
-    [[nodiscard]] std::vector<std::string> files_owned();
-    /// The media files records here own, and every file's declaration, read
-    /// once for what asks about them all.
-    struct MediaHere {
-        std::vector<std::string> owned;
-        std::map<std::string, db::MediaDigest> declared;
-    };
-    [[nodiscard]] MediaHere media_here();
-    [[nodiscard]] MediaUse media_use(const MediaHere& here);
-    [[nodiscard]] std::vector<db::MediaDigest> missing_media(const MediaUse& use, const MediaHere& here);
     /// The records marked here that the size limit keeps here: one owning a
     /// file made here that does not fit, or naming one (a folder's entry, a
     /// service item). Never an output.
@@ -589,20 +559,13 @@ private:
                                                      std::size_t from, const std::set<RecordName>& held,
                                                      std::set<std::string>& unsent,
                                                      std::map<RecordName, std::size_t>& measured);
-    /// What the library calls media file ``path``.
-    [[nodiscard]] std::string title_of(const std::string& path);
     /// The files ``table``'s record ``key``, holding ``current``, owns that
     /// its shared copy did not: what a change to it brings.
     [[nodiscard]] std::vector<std::string> new_files(const std::string& table,
                                                      const std::string& key,
                                                      const nlohmann::json& current);
-    /// The digest of each file the marked records bring that is on the disk,
-    /// read from it, by path.
-    [[nodiscard]] std::map<std::string, db::MediaDigest> read_new_digests(
-        const std::set<RecordName>& held);
-    /// Remove from the disk each file a record here no longer owns, of those
-    /// ``apply_change`` let go: once what let go of it is committed.
-    void remove_unowned();
+    /// The files the marked records bring, but for those of ``held``.
+    [[nodiscard]] std::set<std::string> files_to_declare(const std::set<RecordName>& held);
     /// The records deleted here and not yet sent, which an arriving change may
     /// use (``bring_back_used``).
     void find_deleted_here();
@@ -732,7 +695,8 @@ private:
     /// The records deleted, here or everywhere, and back since, in the
     /// transaction under way (``restore_naming``), with the id each has here.
     std::map<RecordName, std::optional<std::int64_t>> returned_;
-    /// Files records let go of in the transaction under way (``remove_unowned``).
+    /// Files records let go of in the transaction under way, which go once it
+    /// is committed (``remove_unowned``).
     std::vector<std::string> unowned_;
     /// Records changes from others went into that the files applied do not
     /// name: held changes ``retry_held`` let through, and the copies a

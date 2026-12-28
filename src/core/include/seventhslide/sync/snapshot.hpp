@@ -68,6 +68,7 @@
 
 #include "seventhslide/db/schema.hpp"
 #include "seventhslide/db/sync_bookkeeping.hpp"
+#include "seventhslide/sync/snapshot_file.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
 #include <nlohmann/json.hpp>
@@ -96,14 +97,6 @@ struct SnapshotRecord {
     /// Nullopt for a record deleted.
     std::optional<nlohmann::json> document;
     std::map<std::string, db::SyncVersion> versions;
-};
-
-/// A part as the index names it.
-struct SnapshotPartRef {
-    std::string sha256;
-    std::int64_t size = 0;
-
-    friend bool operator==(const SnapshotPartRef&, const SnapshotPartRef&) = default;
 };
 
 struct SnapshotIndex {

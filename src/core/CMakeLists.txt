@@ -224,6 +224,7 @@ add_library(seventhslide_core STATIC
     sync/folder_store.cpp
     sync/gate.cpp
     sync/housekeeping.cpp
+    sync/library_media.cpp
     sync/library_state.cpp
     sync/media_json.cpp
     sync/media_pieces.cpp
