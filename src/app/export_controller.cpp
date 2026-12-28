@@ -784,7 +784,6 @@ try {
     if (auto why = prepare_stills(*job, session_, outputId, file); !why.isEmpty()) {
         return refuse(why);
     }
-    // The picks being edited when the dialog passes them, else the stored ones.
     job->service_themes = theme::service_themes_from_json(
         themeMap.isValid() && !themeMap.isNull() ? to_json(themeMap) : service->theme_map);
     for (auto& item : repo->list_items(serviceId)) {
@@ -1276,7 +1275,6 @@ try {
     if (job->outputs.empty()) {
         return refuse(tr("There are no outputs for the slides to go to."));
     }
-    // The picks being edited when the dialog passes them, else the stored ones.
     job->service_themes = theme::service_themes_from_json(
         themeMap.isValid() && !themeMap.isNull() ? to_json(themeMap) : service->theme_map);
     job->service = *service;

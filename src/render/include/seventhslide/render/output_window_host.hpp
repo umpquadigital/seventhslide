@@ -1,9 +1,5 @@
 #pragma once
 
-// Every output's destinations, of every kind (DestinationKind): which are open,
-// on what screen or device, and every edit to them.
-// Stores nothing; see library::DestinationStore.
-
 #include "seventhslide/layout/qt_font_faces.hpp"
 #include "seventhslide/render/destination.hpp"
 #include "seventhslide/render/destination_registry.hpp"
@@ -46,10 +42,9 @@ class ScenePresenter;
 class SoundDeviceSink;
 
 /**
- * Owns audience output windows and destination routing.
- *
- * The destinations themselves are ``DestinationRegistry``'s, what they are
- * drawn on ``OutputSurfaces``'; this decides which destinations are open and
+ * Every output's destinations: which are open, on what screen or device, and
+ * every edit to them. The destinations themselves are
+ * ``DestinationRegistry``'s, what they are drawn on ``OutputSurfaces``'; this
  * keeps the two in step as the operator edits them and screens come and go.
  *
  * Destinations survive monitor unplug and ``shutdown``; open windows are
@@ -210,7 +205,6 @@ public:
     /// plugged in again, a sound server restarted): sound device
     /// destinations' and displays' and windows'.
     void retry_sounds();
-    /// Set the broadcast video mode a Blackmagic destination outputs.
     bool set_destination_bmd_mode(const QString& dest_id, const QString& mode_key);
     /// Operator-facing title (independent of QScreen identity ``label``).
     bool set_destination_name(const QString& dest_id, const QString& name);
@@ -265,7 +259,7 @@ public:
     /// then one that finds it by a key out of date.
     void restore();
 
-    /// C++ present path (Session -> frames). Fans out to live windows and camera sinks.
+    /// Show ``frame`` wherever ``output_id`` is drawn.
     void present(const QString& output_id, scene::SharedSceneFrame frame)
     {
         surfaces_.present(output_id, std::move(frame));
@@ -340,9 +334,7 @@ public:
 signals:
     void changed();
     void sourcePeriodChanged();
-    /// What a running destination reports changed on its own: receivers came
-    /// or went, a stream connected or lost its receiver (see
-    /// ``sink_status``). The destinations themselves are unchanged.
+    /// A running destination's ``OffscreenSink::statusChanged``.
     void sinkStatusChanged();
     /// The operator changed the destination list or a destination's settings.
     void destinationsEdited();

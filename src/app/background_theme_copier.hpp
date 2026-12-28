@@ -1,16 +1,8 @@
 #pragma once
 
-// Copies a background theme into Freeform slides. A
-// Freeform takes nothing from themes: a background theme picked for a slide
-// fills the slide's own fields once. Its colour goes in at once; the picture
-// or video it shows is copied into the document's own files first (off the
-// GUI thread, as any import is; freeform/own_media.hpp), never the library's,
-// and the slide then names that copy. A theme deletes the files it owns when
-// it changes; the copy stays.
-//
-// The editor's "From theme…" copies into one slide, and a song or passage
-// saved as Freeform has its slides' theme files copied before it is saved.
-// Call on the GUI thread.
+// Copies a background theme into Freeform slides, its picture or video into the
+// document's own files first: a slide names no others
+// (freeform/background_copy.hpp).
 
 #include <seventhslide/freeform/background_copy.hpp>
 #include <seventhslide/freeform/document.hpp>

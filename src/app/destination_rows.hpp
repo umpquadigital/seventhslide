@@ -1,9 +1,7 @@
 #pragma once
 
-// The output dialog's rows for render::OutputWindowHost: its destinations, the
-// screens, cameras, DeckLink devices and sound devices they can point at, the
-// kinds that can be added, and what the NDI and Blackmagic probes found. Each
-// row is a QVariantMap with QML's field names; render answers in its own types.
+// The destinations table's rows, each a QVariantMap with QML's field names;
+// render answers in its own types.
 
 #include <seventhslide/audio/sound_layout.hpp>
 #include <seventhslide/render/destination.hpp>

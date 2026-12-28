@@ -34,8 +34,7 @@ inline QString first_display_key(const render::OutputWindowHost& host)
     return id;
 }
 
-/// Show ``output`` on the first display: add a display destination, point it
-/// at that screen and enable it. Returns the destination id.
+/// Show ``output`` on the first display: the destination's id.
 inline QString open_on_first_display(render::OutputWindowHost& host, const QString& output)
 {
     const QString id =

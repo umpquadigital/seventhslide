@@ -2,22 +2,9 @@
 
 // SessionFacade - the application's composition root and QML entry point.
 //
-// It owns the open library (OpenLibrary) and everything that is the library's,
-// and the shows: the library show, whose session plays the services on this
-// computer's outputs, and while one is open a second show beside it, previewed
-// only and heard on Listen only. Each is a ShowEngine worked through a
-// ShowConsole.
-//
-// The controllers borrow what they share - the open library, a show's
-// session and setup, the preview resources - and announce what changed with
-// signals. A show's console decides what follows within the show;
-// wire_controllers() is the one place that decides what follows across
-// them: passing what changed in the library to the shows that hold it,
-// reloading after sync, the fonts. Only switching libraries is a request
-// back to this object, because only it can rebuild everything that belongs
-// to one library.
-//
-// The web remote works the library show (session_remote_bridge.cpp).
+// It owns the open library and everything that is the library's, and the shows:
+// the library show, and while one is open a second show beside it. Each is a
+// ShowEngine worked through a ShowConsole.
 
 #include "library_resources.hpp"
 #include "library_setup.hpp"
@@ -179,12 +166,9 @@ class SessionFacade : public QObject {
     Q_PROPERTY(qint64 openProgramId READ openProgramId NOTIFY openProgramChanged)
     /// Its name; empty while none is open.
     Q_PROPERTY(QString openProgramName READ openProgramName NOTIFY openProgramChanged)
-    /// The slide editor: a Freeform item or a theme (see slide_edit_session.hpp).
     Q_PROPERTY(seventhslide::app::SlideEditSession* slideEdit READ slideEdit CONSTANT)
     Q_PROPERTY(seventhslide::app::LibraryController* library READ library CONSTANT)
     Q_PROPERTY(seventhslide::app::BibleLibraryController* bibles READ bibles CONSTANT)
-    /// How the operator window is laid out on this computer (see
-    /// operator_layout.hpp).
     Q_PROPERTY(seventhslide::app::OperatorLayout* operatorLayout READ operatorLayout CONSTANT)
     Q_PROPERTY(seventhslide::app::MediaController* media READ media CONSTANT)
     Q_PROPERTY(seventhslide::app::FontController* fonts READ fonts CONSTANT)
@@ -226,19 +210,18 @@ public:
     /// How web pages are drawn (main() hands in Qt WebEngine's where it is
     /// built); without one a page live shows a black plate.
     void set_web_renderer_factory(WebRendererFactory factory);
-    /// Open persisted display / NDI / camera destinations. Call after the QML
-    /// engine has a window, so audience surfaces share a live graphics stack.
+    /// Let the library show's destinations open, and open those that may now.
+    /// Call after the QML engine has a window, so audience surfaces share a
+    /// live graphics stack.
     void enable_audience_outputs();
     /// Make the theme galleries' thumbs ahead of being shown, from now on
     /// (``ThemeController::warm_thumbs``). For a program with a window to show
     /// them in, once it has it.
     void warm_galleries();
-    /// Play the Audio Mixer's Listen mix where this computer's settings say:
-    /// the default sound device, one chosen, or none (the mixer keeps time on
-    /// a silent timer then, and while the device will not open). Until this
-    /// is called the mixer runs on the timer and a change to the setting
-    /// waits for it, so tests and headless runs make no sound. Call once the
-    /// app's window is up.
+    /// Play the Audio Mixer's Listen mix where this computer's settings say.
+    /// Until this is called the mixer keeps time on a silent timer, whatever
+    /// the settings say, so tests and headless runs make no sound. Call once
+    /// the app's window is up.
     void start_listen_device();
     /// Watch this computer's sound devices with ``watch``: main() hands in
     /// the system's, tests one that lists devices of their own. When they
@@ -426,9 +409,7 @@ public:
     [[nodiscard]] QString listenDeviceKey() const;
     [[nodiscard]] QString ndiTransport() const;
     [[nodiscard]] bool ndiTransportPending() const;
-    /// Keep ``transport`` (an ``ndiTransport`` key) as this computer's NDI
-    /// transport.
-    /// Empty return = ok.
+    /// Keep ``transport``, an ``ndiTransport`` key. Empty return = ok.
     Q_INVOKABLE QString setNdiTransport(const QString& transport);
 
     // --- Libraries: whole content collections (own database + media tree) ---
@@ -474,7 +455,6 @@ private:
     /// What a program's schedule borrows of the library.
     [[nodiscard]] ScheduleController::Sources schedule_sources();
 
-    /// Connect what each controller announces to what follows from it.
     void wire_controllers();
     /// Connect what a show's console announces that reaches past the show,
     /// and give it what it borrows of the library context.
@@ -541,7 +521,6 @@ private:
     /// below borrow both.
     PreviewResources previews_;
     OpenLibrary open_library_;
-    /// The library show's setup: the open library's outputs and stacks.
     LibrarySetup library_setup_{open_library_};
     LibraryResources resources_{open_library_, previews_};
     /// Every show's sound. Before the shows, whose mixers it runs.
@@ -559,7 +538,6 @@ private:
     std::unique_ptr<BibleLibraryController> bibles_;
     std::unique_ptr<OperatorLayout> operator_layout_;
     std::unique_ptr<MediaController> media_;
-    /// Copies background themes into Freeform slides.
     std::unique_ptr<BackgroundThemeCopier> bg_copier_;
     std::unique_ptr<FreeformLibraryController> freeform_library_;
     std::unique_ptr<WebLibraryController> web_library_;
@@ -598,9 +576,7 @@ private:
     std::int64_t open_program_id_ = -1;
     /// Its uid, while one is open.
     std::string open_program_uid_;
-    /// main() asked for a Listen device (``start_listen_device``). Until it
-    /// does the mixer keeps to its timer and opens no device, whatever the
-    /// settings say.
+    /// ``start_listen_device`` was called.
     bool listen_on_device_ = false;
 };
 

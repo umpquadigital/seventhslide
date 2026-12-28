@@ -1,15 +1,11 @@
 #pragma once
 
-// What the destinations table edits (OutputDestinationsState's ``editor``):
-// a list of destinations, each showing one output, by the rules of
-// render::DestinationRegistry. Two make one: this computer's own, running
-// (DestinationsController, ``show.destinations``), and a signage machine's,
-// kept in the library for it to run (MachineDestinations). The table is the
-// same for both; what one cannot do (a machine has no Live, no virtual
-// camera) it refuses, and ``types`` leaves out.
+// What the destinations table edits: this computer's destinations
+// (DestinationsController), or a signage machine's, kept in the library for it
+// to run (MachineDestinations). What one cannot do it refuses.
 //
 // Rows are destination_rows.hpp's. Each set* call returns why not, or empty
-// when it was kept; every change of a destination bumps ``changed``.
+// when it was kept.
 
 #include "destination_rows.hpp"
 

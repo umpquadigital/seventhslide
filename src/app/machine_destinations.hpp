@@ -1,10 +1,8 @@
 #pragma once
 
-// A signage machine's destinations, in the table an output's are in
-// (DestinationEditor): what the machine sends to, set up once whatever it
-// plays, from any computer of the library, against what the machine last said
+// A signage machine's destinations, set up against what the machine last said
 // it has. They are kept in the library (``signage_destinations``), in the
-// record shape the output host reads, and synced; nothing of them runs here.
+// record shape the output host reads; nothing of them runs here.
 //
 // Which of a program's outputs drives each is picked as the program is sent
 // (SignageMachinesController::send).

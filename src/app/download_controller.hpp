@@ -1,16 +1,11 @@
 #pragma once
 
 // Download from the internet: a link's video or sound fetched by yt-dlp
-// into the library - video to the Videos tab, sound alone to Audio.
+// into the library.
 //
-// A link is looked up first (``lookupUrl``: what it holds, the heights it
-// comes in), then downloaded (``downloadUrl``) into a staging folder in the
-// kind's media folder; each file yt-dlp finishes there is taken into the
-// library (MediaImporter::adopt_staged), and the folder goes afterwards,
-// whatever happened. Before either, an install or update of the app's own
-// yt-dlp under way is waited for (YtdlpUpdater::when_ready).
-//
-// SessionFacade owns one and exposes it as `session.download`.
+// A download goes into a staging folder in the kind's media folder. Each file
+// yt-dlp finishes there is taken into the library, and the folder goes
+// afterwards, whatever happened.
 
 #include "tool_job_list.hpp"
 #include "tool_jobs.hpp"

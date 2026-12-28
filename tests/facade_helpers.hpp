@@ -1,10 +1,7 @@
 #pragma once
 
 // SessionFacade as the tests open it: each type is the facade and an open
-// library in one line. Opening it is a check, so a library that does not open
-// fails the test. The functions put things in the library and on a slide, or
-// read its rundown and its outputs; one does what follows a sync, and one gives
-// a file's address.
+// library in one line, and a library that does not open fails the test.
 
 #include "facade_all.hpp"
 #include "file_test_helpers.hpp"

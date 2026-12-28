@@ -64,7 +64,6 @@ QVariantMap OutputSettingsController::getOutputSettings(const QString& output_id
 QVariantMap OutputSettingsController::updateOutputSettings(const QString& output_id,
                                                            const QVariantMap& fields)
 try {
-    // The session takes the change once it is saved.
     auto outputs = session_.outputs();
     const auto found = model::find_output_index(outputs, output_id.toStdString());
     if (!found) {
@@ -186,7 +185,6 @@ QVariantMap OutputSettingsController::describeCanvas(int width, int height) cons
 
 QVariantMap OutputSettingsController::createOutput(const QString& name)
 try {
-    // The session takes the new output once it is saved.
     auto outputs = session_.outputs();
     if (outputs.size() >= model::k_max_outputs) {
         return {{QStringLiteral("error"),
@@ -224,7 +222,6 @@ try {
         bg_theme_ids.push_back(theme.id);
     }
     outputs.erase(outputs.begin() + static_cast<std::ptrdiff_t>(index));
-    // Not saved, the output stays, with its windows, destinations and files.
     setup_.save_outputs(outputs);
     session_.outputs() = std::move(outputs);
     if (windows_ != nullptr) {
@@ -259,7 +256,6 @@ try {
 
 QString OutputSettingsController::reorderOutputs(const QStringList& ordered_ids)
 try {
-    // The session takes the new order once it is saved.
     auto outputs = session_.outputs();
     if (const auto why = model::reorder_outputs(outputs, ids_from_list(ordered_ids)); !why.empty()) {
         return QString::fromStdString(why);

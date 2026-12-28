@@ -221,8 +221,6 @@ std::optional<QString> SignageSetup::save_mix(const library::LibraryMix& mix)
         qWarning("SeventhSlide: a program's Audio Mixer could not be kept in the library: %s", ex.what());
         not_kept = mix_not_saved_to(QCoreApplication::translate("StoreProblem", "the library"));
     }
-    // Only which strips this computer listens to: the levels are the
-    // program's.
     library::LibraryMix listen;
     listen.stacks = listening(mix.stacks);
     listen.outputs = listening(mix.outputs);
