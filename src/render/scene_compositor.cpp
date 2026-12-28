@@ -6,6 +6,7 @@
 #include <seventhslide/render/element_raster_cache.hpp>
 #include <seventhslide/render/image_painter.hpp>
 #include <seventhslide/render/media_painter.hpp>
+#include <seventhslide/render/object_fit.hpp>
 #include <seventhslide/render/source_frames.hpp>
 #include <seventhslide/render/text_painter.hpp>
 #include <seventhslide/scene/paint_order.hpp>
@@ -171,24 +172,34 @@ struct FrameSide {
     return {static_cast<double>(frame.canvas_width), static_cast<double>(frame.canvas_height)};
 }
 
+/// What turns ``part`` of ``frame``, the body box or the media, about its own
+/// middle. Boxes and objects turn themselves.
+[[nodiscard]] QTransform turn_of(const scene::SceneFrame& frame, scene::PaintPart part)
+{
+    if (part == scene::PaintPart::Body && frame.text) {
+        const canvas::BoxRect box = frame.text->box.frame();
+        return turned_in_place(QRectF(box.x, box.y, box.w, box.h), frame.text->box.rotation);
+    }
+    const auto* area = part == scene::PaintPart::Media ? scene::media_area(frame) : nullptr;
+    return area != nullptr ? turned_in_place(media_area_rect(frame), area->rotation) : QTransform();
+}
+
 /// One step of ``side``'s frame as the frame has it, at the painter's
-/// opacity, in canvas coordinates. All but the media are clipped to the
-/// canvas; the media keeps to its area.
+/// opacity, in canvas coordinates, clipped to the canvas.
 void paint_step(QPainter& painter,
                 const FrameSide& side,
                 const scene::PaintStep& step,
                 std::optional<double> builds_at_ms)
 {
     const scene::SceneFrame& frame = *side.frame;
-    if (step.part == scene::PaintPart::Media) {
-        paint_media(painter, frame, side.ctx);
-        return;
-    }
     painter.save();
     painter.setClipRect(QRectF(QPointF(0, 0), canvas_size(frame)), Qt::IntersectClip);
+    painter.setTransform(turn_of(frame, step.part), true);
     switch (step.part) {
     case scene::PaintPart::Body:
-        paint_text_content(painter, *frame.text, side.ctx);
+        if (frame.text) {
+            paint_text_content(painter, *frame.text, side.ctx);
+        }
         break;
     case scene::PaintPart::TitleBox:
         paint_overlay_box(painter, frame.overlay.boxes[step.index], side.ctx);
@@ -198,6 +209,7 @@ void paint_step(QPainter& painter,
                            builds_at_ms);
         break;
     case scene::PaintPart::Media:
+        paint_media(painter, frame, side.ctx);
         break;
     }
     painter.restore();
@@ -653,6 +665,7 @@ const QImage* video_layer_of(const ScenePresentation& pres, int width, int heigh
         }
         if (const QImage* own = source_image(res.source_frames, media_source_of(*layer.current));
             own != nullptr && !layer.content_fading()
+            && scene::media_area(*layer.current)->rotation == 0.0
             && !live_shown_clear(*layer.current, res.source_frames)) {
             video = own;
         }

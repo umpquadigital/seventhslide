@@ -12,6 +12,7 @@
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/render/background_painter.hpp>
+#include <seventhslide/render/element_raster_cache.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/source_frames.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
@@ -217,6 +218,70 @@ TEST_CASE("A theme's objects paint over or under the media by their place in the
     CHECK(nearly_rgb(painted(5).pixel(k_spot_x, k_spot_y), 255, 0, 0));
     // On equal z, the media is under.
     CHECK(nearly_rgb(painted(10).pixel(k_spot_x, k_spot_y), 0, 255, 0));
+}
+
+TEST_CASE("A turned media area turns what plays in it, and keeps to the canvas",
+          "[render][element_order][rotation]")
+{
+    Media media;
+    // Red on the left half, blue on the right.
+    QImage halves = solid_image({k_w, k_h}, QColor(255, 0, 0));
+    QPainter(&halves).fillRect(k_w / 2, 0, k_w / 2, k_h, QColor(0, 0, 255));
+    REQUIRE(halves.save(QString::fromStdString((media.root.path / "images" / "halves.png").string())));
+    for (auto& [name, source] : media.sources) {
+        source.image = halves;
+    }
+    const auto mode = GENERATE(SceneMode::Image, SceneMode::Video, SceneMode::Web, SceneMode::Live);
+    CAPTURE(static_cast<int>(mode));
+    auto frame = media_frame(mode, 10, "halves");
+    frame.background.color = "#ffffff";
+    const auto place = [&](const seventhslide::scene::SceneMediaArea& area) {
+        switch (mode) {
+        case SceneMode::Image: frame.image->area = area; break;
+        case SceneMode::Video: frame.video->area = area; break;
+        case SceneMode::Web: frame.web->area = area; break;
+        default: frame.live->area = area; break;
+        }
+    };
+
+    seventhslide::render::ElementRasterCache rasters;
+    for (auto* cache : {static_cast<seventhslide::render::ElementRasterCache*>(nullptr), &rasters, &rasters}) {
+        INFO((cache != nullptr ? "cached" : "live"));
+        auto res = media.resources();
+        res.rasters = cache;
+        // 100x50 in the middle of the canvas, a quarter clockwise: 50 wide and
+        // as tall as the canvas, its left at the top.
+        place({.x = 50, .y = 25, .width = 100, .height = 50, .z = 10, .rotation = 90});
+        const QImage turned = render_scene_frame_image(frame, k_w, k_h, Qt::black, res);
+        CHECK(nearly_rgb(turned.pixel(100, 5), 255, 0, 0));
+        CHECK(nearly_rgb(turned.pixel(100, 95), 0, 0, 255));
+        CHECK(nearly_rgb(turned.pixel(60, 50), 255, 255, 255));
+        CHECK(nearly_rgb(turned.pixel(140, 50), 255, 255, 255));
+
+        // Covering the canvas it is taller than that, turned: on a screen of
+        // another shape it does not reach into the bars.
+        place({.z = 10, .rotation = 90});
+        const QImage tall = render_scene_frame_image(frame, k_w, k_h + 60, Qt::black, res);
+        CHECK(nearly_rgb(tall.pixel(100, 32), 255, 0, 0));
+        CHECK(nearly_rgb(tall.pixel(100, 20), 255, 255, 255));
+        CHECK(nearly_rgb(tall.pixel(100, k_h + 40), 255, 255, 255));
+    }
+}
+
+TEST_CASE("A turned media area's stand-in turns with its label", "[render][element_order][rotation]")
+{
+    auto frame = plain_frame(SceneMode::Image, 960, 540, "#ffffff");
+    frame.image = seventhslide::scene::SceneImageMedia{
+        .area = {.x = 280, .y = 170, .width = 400, .height = 200, .rotation = 90}};
+    frame.media_stand_in = seventhslide::scene::SceneMediaStandIn{
+        .label = seventhslide::scene::stand_in_label("Picture", {.x = 280, .y = 170, .w = 400, .h = 200},
+                                                     {960, 540})};
+    const QImage img = render_scene_frame_image(frame, 960, 540, Qt::black);
+    // The plate is 200 across and 400 down, and its word reads down it.
+    CHECK(nearly_rgb(img.pixel(480, 80), 0, 0, 0));
+    CHECK(nearly_rgb(img.pixel(300, 270), 255, 255, 255));
+    const QRect word = seventhslide::test::ink_box(img.copy(385, 75, 190, 390));
+    CHECK(word.height() > word.width());
 }
 
 TEST_CASE("A design preview's media stand-in paints at its area's place in the stack",

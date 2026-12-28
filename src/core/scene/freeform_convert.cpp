@@ -108,14 +108,9 @@ void apply_frame(freeform::Object& obj, const canvas::Object& painted)
 /// ``box``, but for the type its words are set in.
 void apply_scene_box_style(freeform::Object& obj, const SceneTextBoxStyle& box)
 {
-    // The body box's rectangle is its words'; the element's is that plus
-    // the margins, which the object keeps as its own.
-    const auto& m = box.margins;
-    obj.x = box.x - m.left;
-    obj.y = box.y - m.top;
-    obj.w = box.width + m.left + m.right;
-    obj.h = box.height + m.top + m.bottom;
-    obj.paragraph.margins = m;
+    static_cast<canvas::BoxRect&>(obj) = box.frame();
+    obj.rotation = box.rotation;
+    obj.paragraph.margins = box.margins;
     obj.fill = box.fill;
     obj.line = box.line;
     obj.effects = box.effects;
@@ -286,6 +281,7 @@ void apply_transition(freeform::Object& obj, const model::Transition& spec)
     obj.y = area.y;
     obj.w = area.width;
     obj.h = area.height;
+    obj.rotation = area.rotation;
     obj.object_fit = image.fit;
     return obj;
 }
@@ -298,6 +294,7 @@ void apply_transition(freeform::Object& obj, const model::Transition& spec)
     obj.type = freeform::ObjectType::Shape;
     obj.fill.color = "#000000";
     static_cast<canvas::BoxRect&>(obj) = picture;
+    obj.rotation = picture.rotation;
     return obj;
 }
 

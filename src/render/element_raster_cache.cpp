@@ -92,13 +92,9 @@ QImage ElementRasterCache::render(const Target& target,
 
 void ElementRasterCache::blit(QPainter& painter,
                               const Target& target,
-                              const ElementPlacement& placement,
                               const QImage& raster)
 {
     painter.save();
-    if (placement.replace_clip) {
-        placement.replace_clip(painter);
-    }
     // One raster pixel per device pixel, at the painter's opacity: no
     // resampling. The raster is at full strength, so the opacity is applied
     // once, as the direct draw applies it.

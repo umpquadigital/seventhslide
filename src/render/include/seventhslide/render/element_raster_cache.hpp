@@ -61,13 +61,6 @@ struct ElementPlacement {
     /// Everything the element can touch (a little more is fine). Pixels
     /// outside are never drawn.
     QRectF bounds;
-    /// Only for an element that *replaces* the painter's clip with its own (a
-    /// text box clips to its box, dropping any outer clip): re-applies that
-    /// replacement, with the same painter call, when the raster is copied. An
-    /// element that only narrows the clip leaves this empty - its raster is
-    /// already clipped, and clipping the copy again would apply an
-    /// anti-aliased edge twice.
-    std::function<void(QPainter&)> replace_clip;
     /// The element is one picture drawn into exactly ``bounds``, and nothing
     /// else (a background picture). Drawn at an opacity onto whole device
     /// pixels, unclipped and unturned, a picture comes out as its raster
@@ -126,14 +119,14 @@ public:
                 && std::get<T>(entry.element) == element) {
                 entry.last_pass = cache->pass_;
                 ++cache->hits_;
-                blit(painter, *target, placement, entry.raster);
+                blit(painter, *target, entry.raster);
                 return;
             }
         }
         ++cache->misses_;
         Entry entry{Element(std::in_place_type<T>, element), inputs, target->layer,
                     target->hints, cache->render(*target, paint), cache->pass_};
-        blit(painter, *target, placement, entry.raster);
+        blit(painter, *target, entry.raster);
         cache->insert(std::move(entry));
     }
 
@@ -170,7 +163,6 @@ private:
                                 const std::function<void(QPainter&)>& paint) const;
     static void blit(QPainter& painter,
                      const Target& target,
-                     const ElementPlacement& placement,
                      const QImage& raster);
     void insert(Entry entry);
 

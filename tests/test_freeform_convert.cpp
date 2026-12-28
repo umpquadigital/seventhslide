@@ -561,6 +561,7 @@ TEST_CASE("document_from_build keeps the body box's margins and frame", "[freefo
     const double w = lyrics.w;
     lyrics.paragraph.margins = {20, 10, 30, 40};
     lyrics.fill.color = "#40000000";
+    lyrics.rotation = 30;
     th::use_design(in.outputs[0], design);
 
     const auto doc = saved_from(in);
@@ -571,6 +572,7 @@ TEST_CASE("document_from_build keeps the body box's margins and frame", "[freefo
     CHECK(box.paragraph.margins.left == 20);
     CHECK(box.paragraph.margins.bottom == 40);
     CHECK(box.fill.color == "#40000000");
+    CHECK(box.rotation == 30);
 }
 
 TEST_CASE("document_from_build copies a theme's line height, letter spacing and case",
@@ -1195,6 +1197,7 @@ TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself"
     area.h = 900;
     area.z = 20;
     area.object_fit = "cover";
+    area.rotation = 30;
     th::add_element(design.image, band("te_back", 10, "#ff0000"));
     auto front = band("te_front", 30, "#0000ff");
     front.object.transition = {TransitionType::Fade, 1000};
@@ -1243,6 +1246,8 @@ TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself"
     CHECK(the_one(main, filled("#0000ff")).z > picture.z);
     // What is behind the area does not show round the picture.
     CHECK(the_one(main, filled("#000000")).z == picture.z - 1);
+    CHECK(picture.rotation == 30);
+    CHECK(the_one(main, filled("#000000")).rotation == 30);
     // The slide changes as an image does, whatever its elements' own fades
     // take. An element is one object on both slides, so it stays as it is
     // while the pictures change.

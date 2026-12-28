@@ -31,4 +31,16 @@ ObjectFitPlacement object_fit(std::string_view fit, int img_w, int img_h,
                              dest.y() + (dest.height() - h) * 0.5, w, h)};
 }
 
+QTransform turned_in_place(const QRectF& box, double degrees)
+{
+    QTransform turn;
+    if (degrees != 0.0) {
+        const QPointF middle = box.center();
+        turn.translate(middle.x(), middle.y());
+        turn.rotate(degrees);
+        turn.translate(-middle.x(), -middle.y());
+    }
+    return turn;
+}
+
 } // namespace seventhslide::render

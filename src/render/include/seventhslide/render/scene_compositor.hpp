@@ -144,10 +144,10 @@ struct SceneFadeLayers {
  * from ``resources``; null when all of it must be painted as one picture.
  *
  * It is the top stack's background video, or a stack's own video, web page or
- * live source, itself not changing, and the only thing in the top stack and
- * those in ``below`` that moves by itself, a clock that counts it down
- * included. It has no more pixels than are painted: sending a larger one to
- * the graphics would cost more than painting it.
+ * live source, itself neither changing nor turned, and the only thing in the
+ * top stack and those in ``below`` that moves by itself, a clock that counts
+ * it down included. It has no more pixels than are painted: sending a larger
+ * one to the graphics would cost more than painting it.
  */
 [[nodiscard]] const QImage* video_layer_of(const ScenePresentation& presentation, int width,
                                            int height, const PaintContext& resources);
