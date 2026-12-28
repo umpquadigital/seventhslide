@@ -1,6 +1,3 @@
-// The colour picker opens on the colour it shows and, where it offers
-// opacity, keeps a translucent colour translucent.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "test_qml.hpp"

@@ -1,8 +1,5 @@
 """tools/package_lists.py: the Ubuntu 26.04 deb depends on each QML module its
-job installs.
-
-    python3 -m unittest discover -s tests/tools -p "test_*.py"
-"""
+job installs."""
 import contextlib
 import io
 import pathlib

@@ -43,7 +43,6 @@ std::filesystem::path import_fixture(std::string_view name)
     return seventhslide::test::fixtures_dir("songs") / "import" / std::string(name);
 }
 
-/// The one song ``file`` holds.
 ImportedSong only_song(const SongFile& file)
 {
     INFO(file.error);

@@ -403,8 +403,6 @@ TEST_CASE("A theme's stage draws only chrome over its draft", "[ui][design][pain
     InOwnFolder<DiskFacade> facade;
     OperatorUi ui(facade);
 
-    // No box on the stage draws words or a stand-in: what is open has none
-    // in QML, in every context it is designed in.
     const auto check_chrome_only = [&](const char* kind, std::initializer_list<const char*> contexts) {
         const auto editor = open_theme_design(facade, ui, kind);
         auto* root = need(qobject_cast<QQuickItem*>(editor.window));
@@ -435,7 +433,6 @@ TEST_CASE("A theme's stage draws only chrome over its draft", "[ui][design][pain
     SECTION("the media areas") { check_chrome_only("media", {"image", "video", "web", "live"}); }
 }
 
-// The theme designer's "Choose image" for an Image element.
 TEST_CASE("The theme designer's image picker sets the element's image", "[ui][design]")
 {
     InOwnFolder<DiskFacade> facade;
@@ -536,8 +533,6 @@ TEST_CASE("A theme's inserted picture takes a file chosen from disk", "[ui][impo
     CHECK(editor.state->property("errorText").toString().isEmpty());
 }
 
-// Imports under way at once each land: a slide background and a picture
-// chosen while it copies.
 TEST_CASE("Two imports under way at once both land", "[ui][import]")
 {
     const seventhslide::test::TempDir dir;
@@ -565,7 +560,6 @@ TEST_CASE("Two imports under way at once both land", "[ui][import]")
     CHECK(facade.slideEdit()->objects()->canvasObjects().size() == 1);
 }
 
-// A refused edit says why in the window's footer.
 TEST_CASE("The slide editor shows why an edit was refused", "[ui][design]")
 {
     InOwnFolder<DiskFacade> facade;
@@ -681,7 +675,6 @@ TEST_CASE("The slide editor takes the canvas keyboard shortcuts", "[ui][design][
     }
 }
 
-// A press on each row of the Arrange menus, and what it does to the boxes.
 TEST_CASE("Each row of the Arrange menus does what it says", "[ui][design][arrange]")
 {
     InOwnFolder<DiskFacade> facade;

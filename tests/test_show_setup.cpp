@@ -32,7 +32,6 @@ using seventhslide::test::MemoryShowSetup;
 
 namespace {
 
-/// Whether ``defs`` has a stack named ``name``.
 template <typename Defs>
 bool has_stack_named(const Defs& defs, const std::string& name)
 {

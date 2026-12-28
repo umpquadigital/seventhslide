@@ -151,8 +151,6 @@ TEST_CASE("A live library image paints off the GUI thread as it does on it", "[a
           == finish_preview(facade.library_show().outputPreviews()->prepare_output_preview(out, size)));
 }
 
-// A theme preview still painting when the theme library changes must not come
-// back into the cache under the old key.
 TEST_CASE("A theme preview painted after its cache was cleared is not kept", "[app][previews]")
 {
     MemoryFacade facade;

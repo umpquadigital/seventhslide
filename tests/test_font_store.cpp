@@ -1,6 +1,3 @@
-// A library's fonts: the registry, taking fonts in, and the fonts the program
-// ships.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "db_test_helpers.hpp"

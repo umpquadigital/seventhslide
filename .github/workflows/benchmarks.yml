@@ -8,7 +8,6 @@ on:
     - cron: '23 9 * * *'
   workflow_dispatch:
 
-# What a job's token may do: read this repository, and nothing more.
 permissions:
   contents: read
 

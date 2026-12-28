@@ -190,7 +190,6 @@ struct Media {
     return frame;
 }
 
-/// ``shape`` moved to ``x``.
 [[nodiscard]] SceneObject at_x(SceneObject shape, double x)
 {
     shape.object->x = x;

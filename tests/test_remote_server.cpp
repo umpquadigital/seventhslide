@@ -143,7 +143,6 @@ Answer answer_of(QNetworkReply* reply)
     return out;
 }
 
-/// ``request`` with ``headers`` set on it.
 QNetworkRequest with_headers(QNetworkRequest request, const Headers& headers)
 {
     for (const auto& [name, value] : headers) {
@@ -152,7 +151,6 @@ QNetworkRequest with_headers(QNetworkRequest request, const Headers& headers)
     return request;
 }
 
-/// GET ``url``, sending ``headers``.
 Answer get(const QString& url, const Headers& headers = {})
 {
     QNetworkAccessManager nam;
@@ -1256,7 +1254,6 @@ TEST_CASE("RemoteServer: a message of 60 KiB is answered", "[remote][limits]")
 
 namespace {
 
-/// A frame the server sent: its opcode and payload.
 struct ServerFrame {
     int opcode = 0;
     QByteArray payload;
@@ -2033,7 +2030,6 @@ QString auth_message(const QByteArray& secret)
         nlohmann::json{{"type", "auth"}, {"token", secret.toStdString()}}.dump());
 }
 
-/// Wait until ``client`` is connected; whether it is.
 bool wait_connected(Client& client)
 {
     return wait_until([&client] {

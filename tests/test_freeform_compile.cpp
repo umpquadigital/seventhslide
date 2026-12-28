@@ -94,7 +94,6 @@ compiled_lines(Object object, std::map<std::string, std::string> fields = {})
     return doc;
 }
 
-/// ``doc`` built for ``outputs``.
 seventhslide::build::SlideBuildResult
 built_on(const Document& doc, std::vector<OutputConfig> outputs = {{.id = "out-main", .name = "Main"}})
 {

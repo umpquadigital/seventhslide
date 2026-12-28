@@ -1,6 +1,3 @@
-// The shared controls (src/ui/controls): each loads, lays out the way pages
-// rely on, and answers clicks the way its callers expect.
-
 #include "test_qml.hpp"
 #include "test_wait.hpp"
 #include "ui_test_helpers.hpp"

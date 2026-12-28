@@ -47,7 +47,6 @@ namespace {
     return out;
 }
 
-/// The chords of ``sheet``'s section ``s``, in order.
 [[nodiscard]] std::vector<std::string> chords_of(const SongSheet& sheet, std::size_t s)
 {
     std::vector<std::string> out;

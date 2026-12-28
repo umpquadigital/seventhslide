@@ -1,8 +1,5 @@
 """tools/_check.py, the helpers every check in tools/ walks, blanks and
-reports through.
-
-    python3 -m unittest discover -s tests/tools -p "test_*.py"
-"""
+reports through."""
 import contextlib
 import io
 import pathlib

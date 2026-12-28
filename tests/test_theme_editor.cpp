@@ -27,7 +27,6 @@ using seventhslide::theme::default_elements;
 
 namespace {
 
-/// An editor with ``elements`` open.
 [[nodiscard]] Editor editor_of(const ElementSet& elements)
 {
     Editor ed;

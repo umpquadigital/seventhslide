@@ -1,6 +1,3 @@
-// The Timers panel, and Settings' and Service Settings' Timers pages, driven
-// as the operator drives them.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "dock_layout.hpp"

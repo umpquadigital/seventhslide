@@ -1,8 +1,5 @@
 """tools/controller_deps.py: a controller held that ALLOWED does not name, and
-one it names that is not held.
-
-    python3 -m unittest discover -s tests/tools -p "test_*.py"
-"""
+one it names that is not held."""
 import contextlib
 import io
 import pathlib

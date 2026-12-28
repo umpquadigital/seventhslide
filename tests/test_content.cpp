@@ -184,8 +184,6 @@ TEST_CASE("BiblePassage JSON round-trips its verses", "[model][content]")
     REQUIRE(BiblePassage::from_json(j).to_json() == j);
 }
 
-// Stored passages are read tolerantly: a wrong type reads as absent instead of
-// throwing out of whatever loaded it.
 TEST_CASE("BiblePassage reads malformed verse rows without throwing", "[model][json]")
 {
     const nlohmann::json j = {

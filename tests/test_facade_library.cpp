@@ -44,19 +44,16 @@ using seventhslide::test::RowSignals;
 using seventhslide::test::values_of;
 using seventhslide::test::wait_for_reply;
 
-/// ``importSongs``, waited for: what it came to.
 QVariantMap import_songs(LibraryController& library, const QStringList& paths)
 {
     return wait_for_reply<QVariantMap>(library, &LibraryController::songsImported, library.importSongs(paths));
 }
 
-/// ``readSongFiles``, waited for: its rows.
 QVariantList read_song_files(LibraryController& library, const QStringList& paths)
 {
     return wait_for_reply<QVariantList>(library, &LibraryController::songFilesRead, library.readSongFiles(paths));
 }
 
-/// ``importBible``, waited for: what it came to.
 QVariantMap import_bible(BibleLibraryController& bibles, const QString& path)
 {
     return wait_for_reply<QVariantMap>(bibles, &BibleLibraryController::bibleImported, bibles.importBible(path));
@@ -1293,7 +1290,6 @@ TEST_CASE("An entry point says what is missing, not that the database is", "[app
 
 namespace {
 
-/// The titles the Songs tab lists, in order.
 QStringList song_titles(SessionFacade& facade)
 {
     return role_values(*facade.library()->songs(), SongListModel::TitleRole);

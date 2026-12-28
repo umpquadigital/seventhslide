@@ -156,8 +156,6 @@ TEST_CASE("every outline stays inside its box", "[geom][shape]")
 
 TEST_CASE("outlines reflow with the box instead of translating", "[geom][shape]")
 {
-    // Doubling the box must double every coordinate: that is what makes a shape
-    // "reflow" on resize the way ProPresenter / PowerPoint shapes do.
     const ShapeAdjust adjust;
     for (const auto kind : k_box_kinds) {
         const auto small = vertices(build_shape_path(kind, 100, 60, adjust));
@@ -239,8 +237,6 @@ TEST_CASE("degenerate boxes produce no outline", "[geom][shape]")
 
 TEST_CASE("css_color parses functional notation", "[render][color]")
 {
-    // The Freeform default fill has always been rgba(); QColor alone rejects it,
-    // which silently painted nothing.
     const QColor rgba = css_color("rgba(255,255,255,0.08)");
     REQUIRE(rgba.isValid());
     REQUIRE(rgba.red() == 255);

@@ -1,7 +1,3 @@
-// The library toolbar acts on the selection of the tab showing: add to the
-// service, edit, duplicate, delete, save as Freeform. Each test selects with
-// the mouse and reads the result from the session.
-
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
@@ -2351,9 +2347,7 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     const auto& session = facade.library_show().session();
 
     // The first click takes the whole address, so what is typed replaces it,
-    // and the keys typed are the bar's, not the app's shortcuts: an output's
-    // number, B and F, with Shift or not, type, and the slide steps' keys do
-    // nothing.
+    // and the keys typed are the bar's, not the app's shortcuts.
     click(w, centre_of(address));
     REQUIRE(address->hasActiveFocus());
     CHECK(address->property("selectedText").toString()

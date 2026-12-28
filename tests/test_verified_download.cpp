@@ -54,7 +54,6 @@ struct Fixture {
                 .sha256 = digest};
     }
 
-    /// Run ``download`` to its end.
     std::pair<Outcome, QString> run(VerifiedDownload& download)
     {
         QSignalSpy finished(&download, &VerifiedDownload::finished);

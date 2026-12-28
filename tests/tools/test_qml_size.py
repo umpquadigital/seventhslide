@@ -1,7 +1,4 @@
-"""tools/qml_size.py: the files it fails on.
-
-    python3 -m unittest discover -s tests/tools -p "test_*.py"
-"""
+"""tools/qml_size.py: the files it fails on."""
 import pathlib
 import sys
 import unittest

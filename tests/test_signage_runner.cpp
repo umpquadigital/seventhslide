@@ -204,12 +204,10 @@ struct Show final : IStepTimer {
         const auto it = runner.states().find(stack);
         return it == runner.states().end() ? std::nullopt : it->second.playing;
     }
-    /// The line ``stack`` is on.
     [[nodiscard]] int line(const std::string& stack) const
     {
         return session.find_stack(stack)->program.player().line_cursor();
     }
-    /// The changes on ``stack`` alone.
     [[nodiscard]] std::vector<Change> changes(const std::string& stack) const
     {
         std::vector<Change> out;

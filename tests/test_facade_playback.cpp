@@ -660,8 +660,6 @@ TEST_CASE("A clock in a theme chip's theme ticks", "[app][clock]")
     REQUIRE(frames.wait(2500));  // the next tick
 }
 
-// The tick recomposes only the outputs showing a clock; the others keep the
-// frame they have.
 TEST_CASE("A clock tick recomposes only the outputs showing a clock", "[app][clock]")
 {
     SessionFacade facade;
@@ -2356,7 +2354,6 @@ TEST_CASE("A video played in Preview is heard only on its cue strip, and carries
 TEST_CASE("A video sent back to Preview shows its own picture there, not the one the outputs hold",
           "[app][mpv][preview]")
 {
-    // Red, then blue.
     InOwnFolder<DiskFacade> facade;
     copy_video("red_then_blue_64x36_2s.mp4", facade.media_root() / "videos" / "clip.mp4");
     REQUIRE(facade.updateAppSettings({{QStringLiteral("autoplayVideos"), false}}).isEmpty());

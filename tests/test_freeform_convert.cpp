@@ -114,7 +114,6 @@ auto says(std::string words)
     };
 }
 
-/// Picks an object of ``type``.
 auto is_a(ObjectType type)
 {
     return [type](const seventhslide::freeform::Object& obj) { return obj.type == type; };
@@ -156,8 +155,6 @@ TEST_CASE("document_from_build copies cues and line maps", "[freeform][convert]"
     REQUIRE_FALSE(doc.decks[0].slides.at(0).objects.empty());
 }
 
-// Each slide owns a copy of the background it was built with: nothing links
-// it to the theme.
 TEST_CASE("document_from_build gives each slide its own copy of the background theme",
           "[freeform][convert][bg]")
 {

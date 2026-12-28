@@ -1,7 +1,4 @@
-"""tools/api_docs.py: the parts of docs/API.md made from the schema.
-
-    python3 -m unittest discover -s tests/tools -p "test_*.py"
-"""
+"""tools/api_docs.py: the parts of docs/API.md made from the schema."""
 import pathlib
 import sys
 import unittest

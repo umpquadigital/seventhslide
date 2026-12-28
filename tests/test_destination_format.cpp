@@ -37,7 +37,6 @@ namespace {
     return seventhslide::scene::share_frame(frame);
 }
 
-/// The destination ``id`` of ``host``, as it stands now.
 [[nodiscard]] seventhslide::render::Destination destination(const OutputWindowHost& host,
                                                             const char* id)
 {

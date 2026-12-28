@@ -72,7 +72,6 @@ struct GeneralTab {
         QTest::qWait(20);
     }
 
-    /// The control on the form row labelled ``label``, of QML type ``type``.
     [[nodiscard]] QQuickItem* on_row(const char* label, const char* type) const
     {
         return control_on_row(panel, label, type);
@@ -412,8 +411,6 @@ TEST_CASE("The Canvas menu is worked by the mouse and from the keyboard", "[ui][
     works_its_menu(ui.window(), field, [&] { return field->property("open").toBool(); });
 }
 
-// One rule for every editor's error: it shows in the footer until an edit
-// goes through.
 TEST_CASE("The output editor's error stays until a General edit goes through",
           "[ui][output-edit][general]")
 {
@@ -441,7 +438,6 @@ TEST_CASE("The output editor's error stays until a General edit goes through",
     CHECK(tab.shell->property("errorText").toString().isEmpty());
 }
 
-// General's Save is there only while a change to it is not saved yet.
 TEST_CASE("The output editor's Save waits for a General change", "[ui][output-edit][general]")
 {
     InOwnFolder<DiskFacade> facade;

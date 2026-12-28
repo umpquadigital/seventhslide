@@ -1288,7 +1288,6 @@ namespace {
 namespace ff = seventhslide::freeform;
 using json = nlohmann::json;
 
-/// ``n`` copies of ``el``.
 [[nodiscard]] json list_of(std::size_t n, const json& el = json::object())
 {
     return json(n, el);
@@ -1303,7 +1302,6 @@ using json = nlohmann::json;
     return blob;
 }
 
-/// One slide holding ``objects``.
 [[nodiscard]] json slide_of(json objects)
 {
     return json{{"objects", std::move(objects)}};

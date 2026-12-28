@@ -51,8 +51,6 @@ TEST_CASE("object properties take values of their own type only", "[freeform][pr
     REQUIRE(set_object_property(o, "bold", true));
     CHECK(o.bold);
 
-    // A wrong type is refused and changes nothing - no "true" strings, no
-    // numbers for switches, no numbers for names.
     const Object before = o;
     CHECK_FALSE(set_object_property(o, "font_size", "72"));
     CHECK_FALSE(set_object_property(o, "bold", 0));
@@ -693,7 +691,6 @@ namespace {
     return o;
 }
 
-/// Every number in ``j`` made ``n``.
 void every_number(json& j, double n)
 {
     if (j.is_number()) {

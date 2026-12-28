@@ -1,8 +1,3 @@
-// The slide editor's controls (src/ui/editors/slide) drive session.slideEdit
-// the way the ribbon and the sidebar do: these take each control by its
-// objectName, work it as a click or a commit does, and check the edit
-// reached the document.
-
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -248,7 +243,6 @@ struct EditorWindow {
         return std::ranges::any_of(seventhslide::test::visible_items_of(dialog, type), is);
     }
 
-    /// Open a new Freeform item: its id.
     qint64 open_freeform(const char* name)
     {
         const auto id = facade.freeformLibrary()->createFreeform(QString::fromLatin1(name));
@@ -2652,7 +2646,6 @@ TEST_CASE("A ribbon menu is its own and closes with the window", "[ui][slide-edi
     }
 }
 
-// Each of Home's split buttons closes its own menu when an item is picked.
 TEST_CASE("A Home menu closes when one of its items is picked", "[ui][slide-editor]")
 {
     EditorWindow w;
@@ -2807,8 +2800,6 @@ TEST_CASE("The sorter stays where it is scrolled, and knows the nearest cue", "[
     }
 }
 
-// Words that look like a picture's tag are words: a cue's row and a table's cell
-// show them as typed.
 TEST_CASE("A tag typed in a cue or a table's cell is shown, not read", "[ui][slide-editor][sorter][table]")
 {
     EditorWindow w;
@@ -3066,7 +3057,6 @@ TEST_CASE("The ribbon's Delete takes the box typed in and ends the typing", "[ui
     }
 }
 
-// The footer's Cancel asks before unsaved work goes, as Escape does.
 TEST_CASE("Cancel asks before throwing away unsaved work", "[ui][slide-editor]")
 {
     EditorWindow w;
@@ -3161,7 +3151,6 @@ TEST_CASE("Ctrl+S in the slide editor is its Save", "[ui][slide-editor]")
     }
 }
 
-// A colour picked for the words being typed gives the keys back to them.
 TEST_CASE("Picking a text colour gives the keys back to the words", "[ui][slide-editor]")
 {
     EditorWindow w;
@@ -3207,8 +3196,6 @@ TEST_CASE("The style keys style a text box's words", "[ui][slide-editor]")
     CHECK(w.state->property("textEditDraft").toString() == QStringLiteral("Welcome"));
 }
 
-// What the session refuses after its call shows in the footer, and a
-// theme-wide edit that is not refused clears it.
 TEST_CASE("A theme edit's refusal stays in the slide editor's footer until one goes through",
           "[ui][slide-editor]")
 {
@@ -3450,8 +3437,6 @@ TEST_CASE("The slide editor's name field shows the document's name", "[ui][slide
     }
 }
 
-// The Fields card's error is the same: it stays until a field edit goes
-// through, whatever the time.
 TEST_CASE("The Fields window's error stays until a field edit goes through",
           "[ui][slide-editor][fields]")
 {
@@ -3562,7 +3547,6 @@ TEST_CASE("The Fields card stays open for a name it refuses, however it is close
     CHECK(seventhslide::test::wait_until([&] { return quick->activeFocusItem() == keys; }));
 }
 
-// A cue just inserted is open for its words: typing goes into it.
 TEST_CASE("A cue just inserted takes what is typed", "[ui][slide-editor][cues]")
 {
     EditorWindow w;
@@ -3632,8 +3616,6 @@ TEST_CASE("The ribbon has only the tabs with something on them", "[ui][slide-edi
     CHECK(w.state->property("ribbonTab").toString() == QStringLiteral("slide"));
 }
 
-// Words typed into a new box look as they will be kept: plain, not in the type
-// of the box typed into before.
 TEST_CASE("Typing into a new box does not borrow the last box's type", "[ui][slide-editor]")
 {
     EditorWindow w;
@@ -4188,7 +4170,6 @@ TEST_CASE("The sidebar has what a text box shows of its cues", "[ui][slide-edito
     CHECK_FALSE(w.visible("sideShowUpcoming"));
 }
 
-// A word highlighted in a linked box takes the chord typed on the ribbon.
 TEST_CASE("The ribbon sets the chord of the words highlighted", "[ui][slide-editor][chords]")
 {
     EditorWindow w;
@@ -4547,7 +4528,6 @@ TEST_CASE("What changes a linked box's cues keeps the styling typed into it", "[
     CHECK(overlay == second);
 }
 
-// The Edit cues window: one cue at a time, its words and chords.
 TEST_CASE("The Edit cues window edits each cue's words and chords", "[ui][slide-editor][chords]")
 {
     EditorWindow w;
@@ -5043,8 +5023,7 @@ TEST_CASE("The editor's controls and chord room come from core", "[ui][slide-edi
     CHECK(w.control("stageTextEdit")->property("topPadding").toDouble() == std::round(room * scale));
 }
 
-// The slide editor's file choosers offer the files the library takes, from
-// core's one list (db::media_extensions).
+// What the library takes is core's one list (db::media_extensions).
 TEST_CASE("The slide editor's file choosers offer what the library takes", "[ui][slide-editor]")
 {
     namespace MediaKindQml = seventhslide::app::MediaKindQml;
@@ -5081,8 +5060,6 @@ TEST_CASE("The slide editor's file choosers offer what the library takes", "[ui]
     CHECK(filters("slideAssetDialog") == videos);
 }
 
-// A text theme's contexts are named and drawn as ContentTypes has their
-// kinds: one of each, as the window names what it designs.
 TEST_CASE("The slide editor names a theme's contexts from the one table", "[ui][slide-editor]")
 {
     EditorWindow w;
