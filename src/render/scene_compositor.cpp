@@ -56,6 +56,13 @@ void paint_background_pass(QPainter& painter,
     in_canvas(painter, fit, [&] { paint_background(painter, bg, canvas, res, bg_video); });
 }
 
+/// The latest picture of ``bg``'s video; null when it has none, or is none.
+[[nodiscard]] const QImage* background_picture(const scene::SceneBackground& bg,
+                                               const SceneResources& res)
+{
+    return source_image(res.source_frames, background_source_of(bg));
+}
+
 /// No background at all: what a live source shown clear paints behind it.
 [[nodiscard]] const scene::SceneBackground& no_background()
 {
@@ -588,12 +595,15 @@ void paint_layer(QPainter& painter,
                  const SceneResources& res,
                  bool top)
 {
-    const QImage* bg_video = top ? res.background_video_frame : nullptr;
     const scene::SceneBackground& bg_in = shown_incoming_background(layer, res);
+    const auto paint_one = [&](const scene::SceneBackground& bg) {
+        paint_background_pass(painter, bg, fit, viewport, canvas, res,
+                              top ? background_picture(bg, res) : nullptr);
+    };
     const auto paint_at = [&](const scene::SceneBackground& bg, double strength) {
         painter.save();
         painter.setOpacity(painter.opacity() * strength);
-        paint_background_pass(painter, bg, fit, viewport, canvas, res, bg_video);
+        paint_one(bg);
         painter.restore();
     };
     if (background_follows_content(layer, res)) {
@@ -608,7 +618,7 @@ void paint_layer(QPainter& painter,
         paint_at(shown_outgoing_background(layer, res), blend.outgoing);
         paint_at(bg_in, blend.incoming);
     } else {
-        paint_background_pass(painter, bg_in, fit, viewport, canvas, res, bg_video);
+        paint_one(bg_in);
     }
     paint_layer_content(painter, layer, fit, viewport, res);
 }
@@ -654,7 +664,7 @@ const QImage* video_layer_of(const ScenePresentation& pres, int width, int heigh
         moving += is_video(*pres.background_outgoing) || is_video(pres.current->background) ? 1 : 0;
     } else if (is_video(pres.current->background)) {
         ++moving;
-        video = res.background_video_frame;
+        video = background_picture(pres.current->background, res);
     }
     add(pres);
     for (const LayerPresentation& layer : pres.below) {
@@ -755,10 +765,10 @@ void paint_scene_presentation(QPainter& painter,
     // no frame and no poster) still has to let them show, and mid-fade the
     // background is partly transparent for the whole transition, as it is
     // while it comes or goes with a live source shown clear.
+    const scene::SceneBackground& bg_in = shown_incoming_background(pres, res);
     const bool stacks_hidden = pres.hides_below
         || (!pres.background_fading() && !background_follows_content(pres, res)
-            && background_hides_stacks(shown_incoming_background(pres, res), fit,
-                                       res.background_video_frame));
+            && background_hides_stacks(bg_in, fit, background_picture(bg_in, res)));
     if (!stacks_hidden) {
         const auto cover = std::find_if(pres.below.rbegin(), pres.below.rend(),
                                         [](const auto& layer) { return layer.hides_below; });
@@ -830,15 +840,13 @@ QImage paint_still(const StillPaint& still)
     res.cache = still.cache;
     res.now = still.now;
     res.faces = still.faces;
-    // A background video that is not playing shows its still.
-    QImage video_frame = still.background_video_frame;
+    SourceFrames sources = still.source_frames;
     const auto& background = still.frame->background;
-    if (video_frame.isNull() && still.cache != nullptr
-        && background.type == layout::BackgroundType::Video) {
-        video_frame = still.cache->get(background.video);
+    if (const auto video = background_source_of(background);
+        !video.empty() && still.cache != nullptr && source_image(&sources, video) == nullptr) {
+        sources[video].image = still.cache->get(background.video);
     }
-    res.background_video_frame = video_frame.isNull() ? nullptr : &video_frame;
-    res.source_frames = still.source_frames.empty() ? nullptr : &still.source_frames;
+    res.source_frames = &sources;
     QImage img = render_scene_frame_image(*still.frame, still.size.width(), still.size.height(),
                                           still.letterbox, res);
     return still.checkerboard ? composite_on_transparency_checkerboard(img) : img;

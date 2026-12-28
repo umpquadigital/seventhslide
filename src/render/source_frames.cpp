@@ -39,6 +39,13 @@ std::string_view media_source_of(const scene::SceneFrame& frame)
     return {};
 }
 
+std::string background_source_of(const scene::SceneBackground& bg)
+{
+    return bg.type == layout::BackgroundType::Video && !bg.video.empty()
+               ? scene::background_video_key(bg.video)
+               : std::string();
+}
+
 std::vector<std::string> layer_sources_of(const scene::SceneFrame& frame)
 {
     std::vector<std::string> out;

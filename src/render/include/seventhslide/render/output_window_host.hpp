@@ -15,7 +15,6 @@
 #include <seventhslide/audio/audio_engine.hpp>
 
 #include <QHash>
-#include <QImage>
 #include <QObject>
 #include <QRect>
 #include <QSet>
@@ -308,11 +307,6 @@ public:
     void set_source_frames(std::string_view provider, const SourceFrames& frames)
     {
         surfaces_.set_source_frames(provider, frames);
-    }
-    /// The theme's background video's latest picture, cover-fit in paint.
-    void set_background_video_frame(QImage frame)
-    {
-        surfaces_.set_background_video_frame(std::move(frame));
     }
     /// Shared font face cache for bold/italic paint (not owned).
     void set_font_faces(const layout::QtFontFaces* faces) { surfaces_.set_font_faces(faces); }

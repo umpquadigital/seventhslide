@@ -211,7 +211,7 @@ void ShowEngine::clear()
     session_.clear_all_stacks();
     playback_->sync_backends();
     playback_->stop_leaving();
-    playback_->sync_background_video({});
+    playback_->sync_background_videos({});
     web_sources_->sync();
     live_sources_->sync();
 }
@@ -279,13 +279,13 @@ void ShowEngine::set_clock_timers(std::shared_ptr<const scene::ClockTimers> time
 void ShowEngine::present()
 {
     // Compose once for this pass; every destination of an output, its preview
-    // included, draws from the one presenter these go to, and the theme's
-    // background video is found in the same frames.
+    // included, draws from the one presenter these go to, and the themes'
+    // background videos are found in the same frames.
     std::vector<scene::SharedSceneFrame> frames;
     for (auto& frame : session_.scene_frames()) {
         frames.push_back(scene::share_frame(std::move(frame)));
     }
-    playback_->sync_background_video(frames);
+    playback_->sync_background_videos(frames);
     publish_frames(frames, true);
     prefetch_neighbour_images();
     emit composed();

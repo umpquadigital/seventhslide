@@ -62,8 +62,7 @@ struct PaintContext {
     {
         return painter.opacity() < 1.0 ? effects : nullptr;
     }
-    /// Pictures drawn elsewhere, by source: video items, web pages, live
-    /// sources and video objects (``scene::video_object_key``).
+    /// Pictures drawn elsewhere, by source (source_frames.hpp).
     const SourceFrames* source_frames = nullptr;
     /// The picture to leave a hole for; null paints every one.
     VideoLayer* video_layer = nullptr;

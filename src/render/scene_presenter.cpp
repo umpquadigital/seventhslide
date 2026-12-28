@@ -74,7 +74,6 @@ struct ScenePresenter::Snapshot {
     std::uint64_t still_revision = 0;
     /// Back to front; the last is the top stack.
     std::vector<LayerSnap> layers;
-    QImage background_video_frame;
     SourceFrames source_frames;
     /// Held, so a cache replaced meanwhile (``share_image_cache``) lasts
     /// until the paint that uses it is done.
@@ -506,8 +505,6 @@ private:
     {
         SceneResources res;
         res.cache = snap.cache.get();
-        res.background_video_frame =
-            snap.background_video_frame.isNull() ? nullptr : &snap.background_video_frame;
         res.source_frames = snap.source_frames.empty() ? nullptr : &snap.source_frames;
         res.faces = snap.faces;
         res.rasters = &rasters_;
@@ -639,7 +636,6 @@ std::shared_ptr<const ScenePresenter::Snapshot> ScenePresenter::snapshot() const
     for (const Layer& layer : layers_) {
         snap->layers.push_back(snap_layer(layer));
     }
-    snap->background_video_frame = bg_video_frame_;
     snap->source_frames = source_frames_;
     snap->cache = cache_;
     snap->faces = font_faces_;
@@ -811,10 +807,9 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
 
     // Thawing shows the sources as they are now.
     const bool sources_moved = take_source_frames();
-    const bool video_gone = let_background_video_go();
     // A clock's text is only known at paint time: the session re-presents an
     // otherwise identical frame every second to drive it.
-    if (!changed && !sources_moved && !video_gone && !scene_frame_has_clock(*whole_)) {
+    if (!changed && !sources_moved && !scene_frame_has_clock(*whole_)) {
         return false;
     }
     bump();
@@ -861,7 +856,7 @@ void ScenePresenter::advance()
         }
     }
     if (moved) {
-        let_background_video_go();
+        take_source_frames();
         bump();
     }
 }
@@ -874,7 +869,7 @@ void ScenePresenter::settle()
         layer.background.finish();
     }
     if (was_fading) {
-        let_background_video_go();
+        take_source_frames();
         bump();  // once settled, so a watcher finds it so
     }
 }
@@ -907,7 +902,7 @@ void ScenePresenter::set_fade_progress_for_test(double t)
         layer.background.set_progress(t);
         layer.background_clock.reached = t;
     }
-    let_background_video_go();
+    take_source_frames();
     bump();
 }
 
@@ -984,11 +979,6 @@ void ScenePresenter::request_layers(PresenterSeat& seat, QSize size, const QColo
     });
 }
 
-bool ScenePresenter::frozen() const noexcept
-{
-    return whole_ && whole_->is_frozen;
-}
-
 void ScenePresenter::share_image_cache(std::shared_ptr<BackgroundImageCache> cache)
 {
     if (cache && cache != cache_) {
@@ -1009,37 +999,6 @@ void ScenePresenter::note_media(std::set<std::string>& urls) const
             urls.insert(leaving->image);
         }
     }
-}
-
-void ScenePresenter::set_background_video_frame(QImage frame)
-{
-    bg_video_over_ = frame.isNull();
-    if (bg_video_over_ || frame.cacheKey() == bg_video_frame_.cacheKey() || frozen()) {
-        return;
-    }
-    bg_video_frame_ = std::move(frame);
-    // As for the clip: every output is handed the one background.
-    const auto* current = current_frame();
-    if (current == nullptr || current->background.type == layout::BackgroundType::Video) {
-        bump(Moved::Picture);
-    }
-}
-
-bool ScenePresenter::let_background_video_go()
-{
-    if (!bg_video_over_ || bg_video_frame_.isNull() || frozen() || layers_.empty()) {
-        return false;
-    }
-    // The top stack's is the one background that shows it. On its way to a
-    // video that has no picture, it would show there too.
-    const auto& background = layers_.back().background;
-    const auto& current = background.current();
-    const bool shows_video = current && current->type == layout::BackgroundType::Video;
-    if (background.is_fading() && !shows_video) {
-        return false;
-    }
-    bg_video_frame_ = {};
-    return shows_video;
 }
 
 void ScenePresenter::set_source_frames(const SourceFrames& frames)
@@ -1075,12 +1034,48 @@ bool ScenePresenter::take_source_frames()
         covered = covered || (!layer->fading() && covers_output(frame));
     }
     SourceFrames next = latest_source_frames_;
+    // The top stack's is the one background whose video plays, with the one
+    // it changes from.
+    if (!layers_.empty()) {
+        const Layer& top = layers_.back();
+        const scene::SceneFrame& frame = *top.content.current();
+        const auto& leaving = top.background.outgoing();
+        if (frame.is_frozen) {
+            // One a blank took is held too: it is there when the blank ends.
+            for (const auto* bg : {&frame.background, leaving ? &*leaving : nullptr}) {
+                if (bg != nullptr && !bg->video.empty()) {
+                    held.push_back(scene::background_video_key(bg->video));
+                }
+            }
+        } else {
+            for (const auto& source : {background_source_of(frame.background),
+                                       leaving ? background_source_of(*leaving) : ""}) {
+                if (source.empty()) {
+                    continue;
+                }
+                shown.push_back(source);
+                const QImage* had = source_image(&source_frames_, source);
+                if (had != nullptr && source_image(&next, source) == nullptr) {
+                    next[source].image = *had;
+                }
+            }
+        }
+    }
     for (const auto& source : held) {
         if (const auto had = source_frames_.find(source); had != source_frames_.end()) {
             next.insert_or_assign(source, had->second);
         } else {
             next.erase(source);
         }
+    }
+    if (!layers_.empty()) {
+        // One coming shows the last of the one before it until its first.
+        const auto playing =
+            next.find(background_source_of(layers_.back().content.current()->background));
+        if (playing != next.end() && playing->second.image.isNull()) {
+            playing->second.image = background_picture_;
+        }
+        background_picture_ = playing != next.end() ? playing->second.image : QImage();
     }
     // Only the sources this output shows moving decide whether its picture
     // moved: every output is handed every source, and one ticking on one

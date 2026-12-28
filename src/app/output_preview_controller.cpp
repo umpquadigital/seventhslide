@@ -99,13 +99,14 @@ PreviewJob OutputPreviewController::prepare_output_preview(const QString& output
     }
     auto still = previews_.still(std::move(*frame),
                                  size_or(size, preview_size(QString::fromStdString(oc->id), 320)));
-    still.background_video_frame = playback_.background_frame();
     // Every source it may show: each video's picture and clock (a Preview's
     // slide, the cued ones', first: the outputs may still hold the last
-    // picture a cued one showed there), pages, live sources, video objects.
+    // picture a cued one showed there), pages, live sources, video objects,
+    // background videos.
     still.source_frames = playback_.cued_frames();
     for (const auto* frames : {&playback_.content_frames(), &web_sources_.routing().frames(),
-                               &live_sources_.routing().frames(), &playback_.object_frames()}) {
+                               &live_sources_.routing().frames(), &playback_.object_frames(),
+                               &playback_.background_frames()}) {
         still.source_frames.insert(frames->begin(), frames->end());
     }
     // A video not published yet (its first tick to come) is pulled from its
@@ -116,10 +117,6 @@ PreviewJob OutputPreviewController::prepare_output_preview(const QString& output
                 still.source_frames[source].image = std::move(picture);
             }
         }
-    }
-    if (const auto* player = playback_.background_player();
-        still.background_video_frame.isNull() && player->has_media()) {
-        still.background_video_frame = player->current_frame();
     }
     return {.still = std::move(still)};
 }

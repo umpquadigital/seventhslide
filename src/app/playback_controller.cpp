@@ -61,7 +61,7 @@ PlaybackController::PlaybackController(session::Session& session,
     , resources_(resources)
     , mixer_(mixer)
     , objects_(session, resources, mixer, [this] { take_pictures(); })
-    , background_(resources, [this] { take_pictures(); })
+    , backgrounds_(resources, [this] { take_pictures(); })
 {
     tick_ = new QTimer(this);
     tick_->setInterval(33); // ~30 a second: clocks, lip sync and the previews
@@ -672,7 +672,7 @@ void PlaybackController::follow_seek()
 
 void PlaybackController::take_pictures()
 {
-    const bool background = background_.take_picture();
+    const bool background = backgrounds_.take_pictures();
     const bool objects = objects_.take_pictures();
     const auto content = take_content_pictures();
     if (background || objects || content.shown) {
@@ -689,11 +689,7 @@ void PlaybackController::give_windows() const
     if (windows_ != nullptr) {
         windows_->set_source_frames("content", content_frames_);
         windows_->set_source_frames("video", objects_.frames());
-        // Left out when there is none: sync_background_video tells the outputs
-        // that it stopped, and each keeps its last picture for its change.
-        if (!background_.frame().isNull()) {
-            windows_->set_background_video_frame(background_.frame());
-        }
+        windows_->set_source_frames("background", backgrounds_.frames());
     }
 }
 
@@ -744,15 +740,17 @@ bool PlaybackController::publish_content_frames()
     return moved;
 }
 
-void PlaybackController::sync_background_video(const std::vector<scene::SharedSceneFrame>& frames)
+void PlaybackController::sync_background_videos(const std::vector<scene::SharedSceneFrame>& frames)
 {
     // A stopped one leaves the tick be: audio playing or opening still needs
     // it, and with nothing to drive it stops itself on its next pass.
-    if (background_.sync(frames)) {
+    if (backgrounds_.sync(frames)) {
         start_tick();
-    } else if (windows_ != nullptr) {
-        // None once it has stopped; one that would not load leaves the last.
-        windows_->set_background_video_frame(background_.frame());
+    }
+    // Before its frame: an output shows the last of the video it had until
+    // the next has a picture only if it knows that one is coming.
+    if (windows_ != nullptr) {
+        windows_->set_source_frames("background", backgrounds_.frames());
     }
 }
 
@@ -792,7 +790,7 @@ void PlaybackController::on_tick()
 {
     finish_pauses();
     announce_ends();
-    const auto background = background_.tick();
+    const auto background = backgrounds_.tick();
     const auto objects = objects_.tick(leaving_clock_.elapsed());
     tick_leaving();
     // Read after it: a sound back in its Preview may play on there.
@@ -809,9 +807,7 @@ void PlaybackController::on_tick()
     if (any_video_shown() || leaving) {
         frame_changed = publish_content_frames() || frame_changed;
     } else {
-        // A background's on every tick, moved or not: a frozen output refuses
-        // it, and once thawed shows it only if given it again.
-        if (background.active || objects.moved) {
+        if (background.moved || objects.moved) {
             give_windows();
         }
         session_.sync_playback();

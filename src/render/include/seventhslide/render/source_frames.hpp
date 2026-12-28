@@ -2,9 +2,10 @@
 
 // Pictures drawn outside the scene by the source that makes them - a video
 // item's player, a web page's renderer, a live source's receiver, a video
-// object's player - and handed to whatever paints the frames that show them,
-// keyed by source (``SceneVideoMedia::source``, ``SceneWebMedia::source``,
-// ``SceneLiveMedia::source``, ``scene::video_object_key``).
+// object's or a background video's player - and handed to whatever paints the
+// frames that show them, keyed by source (``SceneVideoMedia::source``,
+// ``SceneWebMedia::source``, ``SceneLiveMedia::source``,
+// ``scene::video_object_key``, ``scene::background_video_key``).
 
 #include "seventhslide/scene/scene_frame.hpp"
 
@@ -54,9 +55,13 @@ using SourceFrames = std::map<std::string, SourceFrame, std::less<>>;
 /// The source of ``frame``'s own video, web page or live source; empty when its
 /// mode shows none. Points into ``frame``.
 [[nodiscard]] std::string_view media_source_of(const scene::SceneFrame& frame);
-/// The sources ``frame`` itself shows: its stack's layer alone.
+/// The source of ``bg``'s video; empty when it is not a video.
+[[nodiscard]] std::string background_source_of(const scene::SceneBackground& bg);
+/// The sources ``frame`` itself shows: its stack's layer alone, without its
+/// background's.
 [[nodiscard]] std::vector<std::string> layer_sources_of(const scene::SceneFrame& frame);
-/// The sources ``frame`` and the stacks below it show.
+/// The sources ``frame`` and the stacks below it show, without their
+/// backgrounds'.
 [[nodiscard]] std::vector<std::string> frame_sources_of(const scene::SceneFrame& frame);
 
 } // namespace seventhslide::render

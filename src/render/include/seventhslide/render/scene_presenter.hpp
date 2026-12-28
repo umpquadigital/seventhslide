@@ -214,13 +214,11 @@ public:
     /// its frame's, and while it changes what it changes from.
     void note_media(std::set<std::string>& urls) const;
     void set_font_faces(const layout::QtFontFaces* faces) noexcept { font_faces_ = faces; }
-    /// Frames of the theme's background video. Ignored while the output is
-    /// frozen, so a freeze holds the picture on every destination. Null once
-    /// the video has stopped, before the frame without it is presented: the
-    /// last picture stays until the change from it is over.
-    void set_background_video_frame(QImage frame);
     /// The sources' latest pictures (and videos' clocks): every video item's,
-    /// web pages', live sources', video objects'. A source a frozen layer
+    /// web pages', live sources', video objects', background videos'. A
+    /// background video no longer among them keeps its last picture while this
+    /// output shows it; one there without a picture shows the last of the
+    /// background video before it until its first comes. A source a frozen layer
     /// shows keeps the picture it had, until the layer thaws; a source this
     /// output is not showing, or that a slide of one opaque color hides, does
     /// not count as a change. A video going plays on through the change that
@@ -305,10 +303,6 @@ private:
     /// The pixels would differ: a new revision, and the watchers told. A
     /// clock whose time has come moves with a picture too.
     void bump(Moved moved = Moved::Anything);
-    [[nodiscard]] bool frozen() const noexcept;
-    /// Forget the last picture of a background video that has stopped, once
-    /// no change shows it. Whether the background now in showed it.
-    bool let_background_video_go();
     /// Paint the latest sources' pictures from now on, but for those a frozen
     /// layer shows, which keep theirs; true when a source an unfrozen layer
     /// shows, with no slide over it that hides it, has a different picture.
@@ -335,13 +329,14 @@ private:
     /// Thread-safe: the worker reads it, and it is warmed off the window's
     /// thread (``OutputSurfaces::prefetch_static_urls``).
     std::shared_ptr<BackgroundImageCache> cache_ = std::make_shared<BackgroundImageCache>();
-    QImage bg_video_frame_;
-    /// The background video has stopped, and ``bg_video_frame_`` is its last.
-    bool bg_video_over_ = false;
-    /// The sources' pictures this output paints, and the latest handed in
-    /// (which differ only while it is frozen).
+    /// The sources' pictures this output paints, and the latest handed in.
+    /// They differ in what a frozen layer shows, and in a background video
+    /// that has stopped or has no picture yet.
     SourceFrames source_frames_;
     SourceFrames latest_source_frames_;
+    /// The last picture of the background video this output shows; null when
+    /// its background is none.
+    QImage background_picture_;
     const layout::QtFontFaces* font_faces_ = nullptr;
     /// Last: it stops its thread before anything above goes.
     std::unique_ptr<Compositor> compositor_;

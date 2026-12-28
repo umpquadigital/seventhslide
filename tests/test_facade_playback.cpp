@@ -8,10 +8,12 @@
 #include "session_facade_fixture.hpp"
 #include "memory_rundown_rows.hpp"
 #include "output_host_test_helpers.hpp"
+#include "output_preview_controller.hpp"
 #include "freeform_picture_item.hpp"
 #include "output_preview_item.hpp"
 #include "overlay_text_item.hpp"
 #include "pixel_compare.hpp"
+#include "preview_job.hpp"
 #include "session_remote_bridge.hpp"
 #include "show_engine.hpp"
 #include "show_events.hpp"
@@ -68,6 +70,25 @@ using seventhslide::test::centre;
 using seventhslide::test::copy_video;
 using seventhslide::test::output_id;
 using seventhslide::test::save_picture;
+
+namespace {
+
+/// The source of the background video ``file`` of a theme.
+[[nodiscard]] std::string background_key(const std::string& file)
+{
+    return seventhslide::scene::background_video_key("/static/theme_backgrounds/" + file);
+}
+
+/// Its latest picture; null while it has none.
+[[nodiscard]] QImage background_picture(const seventhslide::app::PlaybackController& playback,
+                                        const std::string& file)
+{
+    const auto* picture =
+        seventhslide::render::source_image(&playback.background_frames(), background_key(file));
+    return picture != nullptr ? *picture : QImage();
+}
+
+}  // namespace
 
 TEST_CASE("A song whose verse order names nothing plays no slides, and the next one plays on", "[app]")
 {
@@ -1134,7 +1155,7 @@ TEST_CASE("The outputs are given each frame of a video as it comes, and the prev
         REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("clip.mp4"), /*loop=*/true));
     }
     REQUIRE(QTest::qWaitFor([&] {
-        return background ? !playback->background_frame().isNull()
+        return background ? !background_picture(*playback, "clip.mp4").isNull()
                           : !playback->content_frames().empty()
                                 && !playback->content_frames().begin()->second.image.isNull();
     }, 10000));
@@ -1826,14 +1847,14 @@ TEST_CASE("A theme's background video plays from the frames the outputs are give
     facade.set_outputs({main});
 
     const auto playing = [&] {
-        const auto* player = facade.library_show().playback()->background_player();
+        const auto* player = facade.library_show().playback()->background_player(background_key("loop.mp4"));
         return player != nullptr && player->has_media();
     };
     // Videos sent live waiting for Play leave it moving.
     REQUIRE(facade.updateAppSettings({{QStringLiteral("autoplayVideos"), false}}).isEmpty());
     facade.library_show().live()->play_song(demo_song());
     REQUIRE(QTest::qWaitFor(playing, 5000));
-    REQUIRE(QTest::qWaitFor([&] { return !facade.library_show().playback()->background_frame().isNull(); }));
+    REQUIRE(QTest::qWaitFor([&] { return !background_picture(*facade.library_show().playback(), "loop.mp4").isNull(); }));
 
     // An output shown from now on has its picture before the next tick.
     CHECK(first_picture(facade).pixelColor(2, 2).blue() > 150);
@@ -1847,7 +1868,7 @@ TEST_CASE("A theme's background video plays from the frames the outputs are give
     facade.library_show().live()->toggleGlobalBlank();
     REQUIRE(background().type == seventhslide::layout::BackgroundType::Transparent);
     const auto position = [&] {
-        return playing() ? facade.library_show().playback()->background_player()->position_sec() : -1.0;
+        return playing() ? facade.library_show().playback()->background_player(background_key("loop.mp4"))->position_sec() : -1.0;
     };
     const double at = position();
     CHECK(QTest::qWaitFor([&] { return position() > at; }, 5000));
@@ -1861,7 +1882,7 @@ TEST_CASE("A theme's background video plays from the frames the outputs are give
     facade.library_show().stacks()->clearAllStacks();
     REQUIRE(QTest::qWaitFor([&] { return !playing(); }, 5000));
     // Its last picture goes with it.
-    CHECK(facade.library_show().playback()->background_frame().isNull());
+    CHECK(facade.library_show().playback()->background_frames().empty());
 }
 
 TEST_CASE("An output keeps its background video's picture for the change from it", "[app][video]")
@@ -1911,7 +1932,7 @@ TEST_CASE("An output keeps its background video's picture for the change from it
         return output->current_frame()->background.type
                == seventhslide::layout::BackgroundType::Color;
     }, 5000));
-    REQUIRE(playback->background_frame().isNull());
+    REQUIRE(playback->background_frames().empty());
 
     // The outputs are given their pictures again: at the start of its change
     // it still shows the video.
@@ -1922,6 +1943,69 @@ TEST_CASE("An output keeps its background video's picture for the change from it
     output->set_fade_progress_for_test(1.0);
     CHECK(corner().red() > 150);
     CHECK(corner().blue() < 50);
+}
+
+TEST_CASE("Two outputs each play their own background video", "[app][video][mpv]")
+{
+    InOwnFolder<DiskFacade> facade;
+    const auto folder = facade.media_root() / "theme_backgrounds";
+    copy_video("solid_3366cc_64x36_20s.mp4", folder / "blue.mp4");
+    copy_video("red_then_blue_64x36_2s.mp4", folder / "red.mp4");
+    auto main = make_main();
+    OutputConfig wide{.id = "out-wide", .name = "Wide"};
+    const auto show_video = [](OutputConfig& output, const char* file) {
+        seventhslide::test::set_look(
+            output, {{"background_type", "video"},
+                     {"background_video", std::string("/static/theme_backgrounds/") + file}});
+    };
+    show_video(main, "blue.mp4");
+    show_video(wide, "red.mp4");
+    facade.set_outputs({main, wide});
+    seventhslide::render::OutputWindowHost host;
+    auto* on_main = host.hold_presenter(QStringLiteral("out-main"));
+    auto* on_wide = host.hold_presenter(QStringLiteral("out-wide"));
+    facade.set_output_host(&host);
+    const auto corner = [](seventhslide::render::ScenePresenter* output) {
+        return output->surface(QSize(160, 90), Qt::black).pixelColor(2, 2);
+    };
+    const auto is_red = [](const QColor& c) { return c.red() > 200 && c.blue() < 30; };
+    const auto is_blue = [](const QColor& c) { return c.red() < 100 && c.blue() > 150; };
+    // Long waits, for a slow machine.
+    constexpr int k_wait_ms = 30000;
+
+    facade.library_show().live()->play_song(demo_song());
+    // The second video is red for its first half.
+    CHECK(QTest::qWaitFor([&] { return is_blue(corner(on_main)) && is_red(corner(on_wide)); },
+                          k_wait_ms));
+
+    // So do the pictures of them the remote is given.
+    const auto still = [&](const char* id) {
+        return seventhslide::app::finish_preview(
+                   facade.library_show().outputPreviews()->prepare_output_preview(
+                       QString::fromLatin1(id), QSize(160, 90)))
+            .pixelColor(2, 2);
+    };
+    CHECK(QTest::qWaitFor([&] { return is_blue(still("out-main")) && is_red(still("out-wide")); },
+                          k_wait_ms));
+
+    // A cut to a video not playing yet shows the last picture until its first.
+    copy_video("red_then_blue_64x36_2s.mp4", folder / "next.mp4");
+    show_video(main, "next.mp4");
+    facade.set_outputs({main, wide});
+    bool only_videos = true;
+    CHECK(QTest::qWaitFor([&] {
+        const QColor shown = corner(on_main);
+        only_videos = only_videos && (is_blue(shown) || is_red(shown));
+        return is_red(shown);
+    }, k_wait_ms));
+    CHECK(only_videos);
+
+    // Both on one video, it plays once.
+    show_video(wide, "next.mp4");
+    facade.set_outputs({main, wide});
+    CHECK(QTest::qWaitFor([&] {
+        return facade.library_show().playback()->background_frames().size() == 1;
+    }, k_wait_ms));
 }
 
 TEST_CASE("A background video's end fades into its start each time it comes round",
@@ -1941,7 +2025,7 @@ TEST_CASE("A background video's end fades into its start each time it comes roun
     };
     const auto* playback = facade.library_show().playback();
     const auto colour = [&] {
-        const QImage& frame = playback->background_frame();
+        const QImage frame = background_picture(*playback, "loop.mp4");
         return frame.isNull() ? QColor() : frame.pixelColor(frame.rect().center());
     };
     const auto blended = [&] { return colour().red() > 60 && colour().blue() > 60; };
@@ -1962,10 +2046,10 @@ TEST_CASE("A background video's end fades into its start each time it comes roun
     }
 
     // Without the fade it goes on, on one player that loops by itself.
-    REQUIRE_FALSE(playback->background_player()->loop());
+    REQUIRE_FALSE(playback->background_player(background_key("loop.mp4"))->loop());
     show_with_fade(0);
-    REQUIRE(QTest::qWaitFor([&] { return playback->background_player()->loop(); }, k_wait_ms));
-    CHECK_FALSE(playback->background_frame().isNull());
+    REQUIRE(QTest::qWaitFor([&] { return playback->background_player(background_key("loop.mp4"))->loop(); }, k_wait_ms));
+    CHECK_FALSE(background_picture(*playback, "loop.mp4").isNull());
     REQUIRE(QTest::qWaitFor([&] { return colour().blue() > 200; }, k_wait_ms));
     CHECK(QTest::qWaitFor([&] { return colour().red() > 60; }, k_wait_ms));
     CHECK(red_alone());
@@ -1987,7 +2071,7 @@ TEST_CASE("A background video plays beside a content video an output leaves out"
     facade.set_outputs({main, thirds});
 
     const auto background = [&] {
-        const auto* player = facade.library_show().playback()->background_player();
+        const auto* player = facade.library_show().playback()->background_player(background_key("loop.mp4"));
         return player != nullptr && player->has_media();
     };
     facade.library_show().live()->play_song(demo_song());
@@ -2002,14 +2086,14 @@ TEST_CASE("A background video plays beside a content video an output leaves out"
     REQUIRE(facade.library_show().program()->videoMode());
     QTest::qWait(200);
     REQUIRE(background());
-    REQUIRE(QTest::qWaitFor([&] { return !facade.library_show().playback()->background_frame().isNull(); }));
+    REQUIRE(QTest::qWaitFor([&] { return !background_picture(*facade.library_show().playback(), "loop.mp4").isNull(); }));
 
     // Pausing the video leaves the background moving.
     REQUIRE(facade.library_show().program()->mediaPause());
     REQUIRE(QTest::qWaitFor([&] { return !facade.library_show().program()->mediaPlaying(); }, 5000));
-    const auto frame_before = facade.library_show().playback()->background_frame().cacheKey();
+    const auto frame_before = background_picture(*facade.library_show().playback(), "loop.mp4").cacheKey();
     CHECK(QTest::qWaitFor(
-        [&] { return facade.library_show().playback()->background_frame().cacheKey() != frame_before; }, 5000));
+        [&] { return background_picture(*facade.library_show().playback(), "loop.mp4").cacheKey() != frame_before; }, 5000));
 
     // Once that output shows the video too, it has the stage everywhere.
     set_output(facade, QStringLiteral("Lower Thirds"),

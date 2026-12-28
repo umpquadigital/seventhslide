@@ -82,6 +82,12 @@ namespace {
     return frame;
 }
 
+/// ``image`` as the latest picture of ``over_background``'s video.
+[[nodiscard]] SourceFrames background_picture(const QImage& image)
+{
+    return {{seventhslide::scene::background_video_key("/static/videos/motion.mp4"), {image, {}}}};
+}
+
 /// A stack's own video, in an area of the canvas, a box over its corner.
 [[nodiscard]] SceneFrame own_video()
 {
@@ -186,10 +192,9 @@ struct Asked {
 TEST_CASE("A video is a layer when it is the one thing that moves", "[render][video_layer]")
 {
     const QImage image = picture(160, 90);
-    SourceFrames sources;
+    SourceFrames sources = background_picture(image);
     sources["content 1"] = {image, {}};
     SceneResources res;
-    res.background_video_frame = &image;
     res.source_frames = &sources;
 
     const SceneFrame song = over_background();
@@ -303,7 +308,7 @@ TEST_CASE("The layers together are the composite in one picture", "[render][vide
         below.background.color = "#30a050";
         frame.stacked_below.push_back(share_frame(below));
         out.presenter.present(share_frame(frame));
-        out.presenter.set_background_video_frame(picture(160, 100));
+        out.presenter.set_source_frames(background_picture(picture(160, 100)));
         same("16:9");
         out.size = QSize(640, 480);
         same("bars above and below");
@@ -346,7 +351,7 @@ TEST_CASE("The layers together are the composite in one picture", "[render][vide
         SceneFrame second = over_background();
         second.objects.front() = box(60, 70, 150, 60, "#20ff80", 0.8);
         out.presenter.present(share_frame(over_background()));
-        out.presenter.set_background_video_frame(picture(160, 90));
+        out.presenter.set_source_frames(background_picture(picture(160, 90)));
         for (const auto type : {seventhslide::model::TransitionType::Fade, seventhslide::model::TransitionType::Push,
                                 seventhslide::model::TransitionType::FadeThroughBlack}) {
             second.content_transition = {.type = type, .duration_ms = 60'000};
@@ -516,7 +521,7 @@ TEST_CASE("A change over a video that comes during another starts from the pictu
         CHECK(largest_diff(together(layers), whole.surface(out.size, Qt::black)) <= 2);
         return !layers.video.isNull();
     };
-    both([&](ScenePresenter& p) { p.set_background_video_frame(video); });
+    both([&](ScenePresenter& p) { p.set_source_frames(background_picture(video)); });
     present("#ffffff", false);
     CHECK(step(1.0));
     present("#ff0000", false);
@@ -767,7 +772,7 @@ TEST_CASE("A window that draws a video itself shows the composite in one picture
 
     SECTION("to a background video, to a still, and back")
     {
-        out.presenter.set_background_video_frame(slope(160, 90, 90));
+        out.presenter.set_source_frames(background_picture(slope(160, 90, 90)));
         out.presenter.present(share_frame(over_background()));
         CHECK(out.shows_it());
         SceneFrame still = over_background();
