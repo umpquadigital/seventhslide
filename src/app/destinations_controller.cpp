@@ -10,7 +10,6 @@
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/render/bmd_runtime.hpp>
-#include <seventhslide/render/device_catalog.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
@@ -269,17 +268,6 @@ QString DestinationsController::setPart(const QString& dest_id, const QVariantMa
         return not_changed();
     }
     return change(dest_id, not_changed(), &render::OutputWindowHost::set_destination_part, *part);
-}
-
-QVariantMap DestinationsController::partFit(const QString& dest_id, int width, int height) const
-{
-    const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
-    if (d == nullptr || d->kind != render::DestinationKind::Display) {
-        return {};
-    }
-    using render::DeviceCatalog;
-    return part_fit_row(*d, QSize(width, height),
-                        DeviceCatalog::native_size(DeviceCatalog::match_screen(*d)));
 }
 
 QString DestinationsController::setRotation(const QString& dest_id, int degrees)

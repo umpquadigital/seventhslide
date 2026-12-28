@@ -166,12 +166,6 @@ struct DestinationState {
 /// a value of the wrong kind.
 [[nodiscard]] std::optional<render::OutputPart> output_part_from(const QVariantMap& changes,
                                                                  render::OutputPart base);
-/// The bars the part ``d`` shows of an output ``canvas`` big leaves on a screen
-/// ``screen`` big, seen as ``d`` is turned: {screenW, screenH, atSides (else
-/// above and below), fillW, fillH (the output on which a grid's square would
-/// fill it; not given where no output is that large)}. Empty for none, for all
-/// of the output, and for no size.
-[[nodiscard]] QVariantMap part_fit_row(const render::Destination& d, QSize canvas, QSize screen);
 /// The channels a destination's sound can be put on, for its dropdown
 /// ({key "first:channels", first, channels, label}): each pair (1-2, 3-4,
 /// ...) then each channel alone, up to ``device_channels``, or up to 8 when

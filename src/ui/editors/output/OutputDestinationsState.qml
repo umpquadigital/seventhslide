@@ -275,21 +275,6 @@ QtObject {
         return !!dest && !!state.editor && !state.editor.frameRates.includes(dest.frameRate)
     }
 
-    /// The black bars the part ``dest`` shows leaves on its monitor, and the
-    /// output that would fill it; "" for none.
-    function destPartBarsText(dest) {
-        const fit = state.editor && dest?.part
-                    ? state.editor.partFit(dest.id, state.canvasW, state.canvasH) : {}
-        if (!fit.screenW)
-            return ""
-        const bars = (fit.atSides
-                      ? qsTr("This monitor is %1 × %2, so it has black bars at its sides.")
-                      : qsTr("This monitor is %1 × %2, so it has black bars above and below."))
-                         .arg(fit.screenW).arg(fit.screenH)
-        return fit.fillW ? qsTr("%1 An output of %2 × %3 would fill it.").arg(bars).arg(fit.fillW).arg(fit.fillH)
-                         : bars
-    }
-
     /// The Rotation dropdown: how far clockwise the picture is turned.
     function destRotationOptions() {
         return [{ value: 0, label: qsTr("None") },

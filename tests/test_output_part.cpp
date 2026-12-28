@@ -1,7 +1,6 @@
 // Which part of its output a destination shows, as it is picked: a square of
 // a grid of any size, with and without an overlap, or a part placed by hand.
-// How it is kept in a destination's record, changed by its row's names, and
-// how it fits a screen of another shape.
+// How it is kept in a destination's record, and changed by its row's names.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,7 +12,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <QSize>
 #include <QString>
 #include <QVariantMap>
 
@@ -23,9 +21,7 @@
 
 using seventhslide::app::output_part_from;
 using seventhslide::app::output_part_row;
-using seventhslide::app::part_fit_row;
 using seventhslide::render::CanvasRegion;
-using seventhslide::render::Destination;
 using seventhslide::render::DestinationRegistry;
 using seventhslide::render::EdgeBlend;
 using seventhslide::render::GridPart;
@@ -222,54 +218,4 @@ TEST_CASE("A destination's part is changed by its row's names, and brought into 
     CHECK_FALSE(output_part_from({{QStringLiteral("columns"), QStringLiteral("two")}}, {}));
     CHECK_FALSE(output_part_from({{QStringLiteral("x"), inf}}, placed));
     CHECK_FALSE(output_part_from({{QStringLiteral("softEdges"), QStringLiteral("yes")}}, {}));
-}
-
-TEST_CASE("A part of another shape than its screen says where its bars are, and what would fill it",
-          "[app][destinations]")
-{
-    const QSize hd(1920, 1080);
-    const auto fit_of = [](const OutputPart& part, QSize canvas, QSize screen, int rotation = 0) {
-        Destination d;
-        d.part = part;
-        d.rotation = rotation;
-        return part_fit_row(d, canvas, screen);
-    };
-    const auto bars = [&](const OutputPart& part, QSize canvas, QSize screen, int rotation = 0) {
-        const QVariantMap fit = fit_of(part, canvas, screen, rotation);
-        return fit.isEmpty() ? QString()
-                             : QStringLiteral("%1 %2x%3")
-                                   .arg(fit.value(QStringLiteral("atSides")).toBool() ? "sides" : "ends")
-                                   .arg(fit.value(QStringLiteral("fillW")).toInt())
-                                   .arg(fit.value(QStringLiteral("fillH")).toInt());
-    };
-    const OutputPart square = grid_of({});
-    const OutputPart half = grid_of({.columns = 2, .rows = 1});
-    CHECK(bars(square, hd, hd).isEmpty());
-    CHECK(bars({}, QSize(1000, 1000), hd).isEmpty());
-    CHECK(bars(half, hd, hd) == QStringLiteral("sides 3840x1080"));
-    CHECK(bars(half, QSize(3840, 1080), hd).isEmpty());
-    CHECK(bars(grid_of({.columns = 1, .rows = 2}), hd, hd) == QStringLiteral("ends 1920x2160"));
-    // Turned, on a screen mounted on its side.
-    CHECK(bars(half, hd.transposed(), hd, 90) == QStringLiteral("sides 2160x1920"));
-    CHECK(bars(half, QSize(2160, 1920), hd, 270).isEmpty());
-    CHECK(bars(half, QSize(3840, 1080), hd, 180).isEmpty());
-    // No output is large enough, or what would fill it is not a grid's to say.
-    CHECK(bars(grid_of({.columns = 5, .rows = 1}), hd, hd) == QStringLiteral("sides 0x0"));
-    CHECK(bars({.shown = PartShown::Custom, .custom = half.view()}, hd, hd) == QStringLiteral("sides 0x0"));
-    // Blended, the output that fills both keeps the share they overlap by.
-    const OutputPart blended = grid_of({.columns = 2, .rows = 1, .overlap_x = 320.0 / 3520});
-    CHECK(bars(blended, hd, hd) == QStringLiteral("sides 3520x1080"));
-    // A size not known says nothing.
-    CHECK(bars(half, QSize(0, 1080), hd).isEmpty());
-    CHECK(bars(half, hd, QSize()).isEmpty());
-    // Any grid on any screen fills it on the output it names.
-    for (const QSize screen : {hd, QSize(512, 512), QSize(1280, 800), QSize(1080, 1920)}) {
-        for (int side = 1; side <= GridPart::k_max_side; ++side) {
-            const OutputPart part = grid_of({.columns = side, .rows = 2, .overlap_x = GridPart::max_overlap(side) / 3});
-            const QVariantMap fit = fit_of(part, QSize(1000, 700), screen);
-            const QSize fill(fit.value(QStringLiteral("fillW")).toInt(), fit.value(QStringLiteral("fillH")).toInt());
-            CAPTURE(side, screen.width(), fill.width());
-            CHECK((fill.isEmpty() || fit_of(part, fill, screen).isEmpty()));
-        }
-    }
 }

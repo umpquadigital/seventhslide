@@ -526,11 +526,6 @@ QString MachineDestinations::setRotation(const QString& dest_id, int degrees)
     });
 }
 
-QVariantMap MachineDestinations::partFit(const QString& /*dest_id*/, int /*width*/, int /*height*/) const
-{
-    return {};
-}
-
 QString MachineDestinations::setKeepAspect(const QString& /*dest_id*/, bool /*keep*/)
 {
     return tr("A signage machine has no windows on a desktop.");
