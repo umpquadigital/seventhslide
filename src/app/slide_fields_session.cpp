@@ -79,7 +79,7 @@ QStringList SlideFieldsSession::tokenNames(const QString& context,
     if (!owner_.text_theme_mode()) {
         return {};
     }
-    const auto ctx = theme::element_context_from_string(context.toStdString());
+    const auto ctx = theme::from_string<theme::ElementContext>(context.toStdString());
     return to_qt_list(theme::token_names(ctx, ids_from_list(songbooks)));
 }
 

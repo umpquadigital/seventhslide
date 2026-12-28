@@ -83,7 +83,7 @@ QString SlideThemeSession::setSlideBreaks(const QString& breaks, const QString& 
         return refusal::nothing_open();
     }
     auto style = owner_.theme_editor_.design().style;
-    theme::set_slide_breaks(style, theme::slide_breaks_from_string(breaks.toStdString()),
+    theme::set_slide_breaks(style, theme::from_string<theme::SlideBreaks>(breaks.toStdString()),
                             output_id.toStdString());
     return owner_.apply(owner_.theme_editor_.set_style(std::move(style)));
 }

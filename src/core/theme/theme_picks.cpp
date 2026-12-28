@@ -6,16 +6,11 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <iterator>
 #include <string>
 #include <utility>
 
 namespace seventhslide::theme {
 namespace {
-
-/// Each field and its name in stored JSON.
-constexpr util::Named<ThemeField> k_fields[] = {{ThemeField::Theme, "theme"}, {ThemeField::Bg, "bg"}};
-static_assert(std::size(k_fields) == static_cast<std::size_t>(ThemeField::Bg) + 1);
 
 [[nodiscard]] constexpr std::size_t index_of(ThemeCategory category) noexcept
 {
@@ -24,14 +19,9 @@ static_assert(std::size(k_fields) == static_cast<std::size_t>(ThemeField::Bg) + 
 
 }  // namespace
 
-std::string_view to_string(ThemeField field) noexcept
-{
-    return util::name_of(k_fields, field);
-}
-
 std::optional<ThemeField> theme_field_from_string(std::string_view name) noexcept
 {
-    return util::find_value(k_fields, name);
+    return util::find_value(k_theme_field_names, name);
 }
 
 const std::string& ThemePick::id(ThemeField field) const noexcept
@@ -50,7 +40,7 @@ ThemePicks ThemePicks::from_json(const nlohmann::json& j, std::span<const ThemeC
     ThemePicks picks;
     for (const auto category : allowed) {
         const auto raw = json::object_or_empty(j, to_string(category));
-        for (const auto& f : k_fields) {
+        for (const auto& f : k_theme_field_names) {
             auto id = util::trim(json::str_or(raw, f.name));
             if (above == AboveMarks::Drop && id == k_inherit_above) {
                 continue;
@@ -70,7 +60,7 @@ nlohmann::json ThemePicks::to_json() const
             continue;
         }
         nlohmann::json entry = nlohmann::json::object();
-        for (const auto& f : k_fields) {
+        for (const auto& f : k_theme_field_names) {
             if (const auto& id = pick.id(f.value); !id.empty()) {
                 entry[f.name] = id;
             }
@@ -103,7 +93,7 @@ ThemePicks ThemePicks::following(const ThemePicks& previous) const
 {
     ThemePicks out = previous;
     for (const auto category : k_theme_categories) {
-        for (const auto& f : k_fields) {
+        for (const auto& f : k_theme_field_names) {
             const auto& id = of(category).id(f.value);
             if (id == k_inherit_above) {
                 (void)out.set(category, f.value, {});

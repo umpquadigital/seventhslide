@@ -325,7 +325,7 @@ void SlideEditSession::setContext(const QString& context)
     }
     // By the context's own name; one this theme's kind does not hold is not
     // there to switch to.
-    const auto ctx = theme::element_context_from_string(context.toStdString());
+    const auto ctx = theme::from_string<theme::ElementContext>(context.toStdString());
     if (theme::kind_of(ctx) != text_theme_kind()) {
         return;
     }

@@ -6,22 +6,10 @@
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
-#include <iterator>
 #include <utility>
 
 namespace seventhslide::theme {
 namespace {
-
-constexpr util::Named<Comparison> k_comparison_names[] = {
-    {Comparison::Is, "is"},
-    {Comparison::IsNot, "is_not"},
-    {Comparison::More, "more"},
-    {Comparison::Less, "less"},
-    {Comparison::Contains, "contains"},
-    {Comparison::Empty, "empty"},
-    {Comparison::NotEmpty, "not_empty"},
-};
-static_assert(std::size(k_comparison_names) == static_cast<std::size_t>(Comparison::NotEmpty) + 1);
 
 [[nodiscard]] bool met(const Condition& condition,
                        const std::map<std::string, std::string>& values)
@@ -54,11 +42,6 @@ static_assert(std::size(k_comparison_names) == static_cast<std::size_t>(Comparis
 }
 
 }  // namespace
-
-std::string_view to_string(Comparison comparison) noexcept
-{
-    return util::name_of(k_comparison_names, comparison);
-}
 
 bool conditions_met(const ShowConditions& conditions,
                     const std::map<std::string, std::string>& values)

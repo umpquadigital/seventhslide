@@ -366,7 +366,7 @@ TEST_CASE("A theme's slides break to fit, by count or as another output's", "[th
     set_slide_breaks(style, SlideBreaks::Fit);
     CHECK(style == nlohmann::json::object());
 
-    CHECK(seventhslide::theme::slide_breaks_from_string("other") == SlideBreaks::Fit);
+    CHECK(seventhslide::theme::from_string<SlideBreaks>("other") == SlideBreaks::Fit);
 }
 
 TEST_CASE("A Lyrics box shows the chords played, unless set to capo shapes", "[theme][elements][json]")
@@ -414,26 +414,26 @@ TEST_CASE("Every theme enumerator reads back from its name", "[theme][elements]"
 {
     namespace th = seventhslide::theme;
     check_names<ElementContext>({"song", "bible", "image", "video", "web", "live", "titles"},
-                                th::element_context_from_string);
+                                th::from_string<ElementContext>);
     check_names<ElementBinding>({"static", "lyrics", "bible_text", "indicator", "countdown",
                                  "video_area", "image_area", "web_area", "upcoming"},
-                                th::element_binding_from_string);
+                                th::from_string<ElementBinding>);
     check_names<SlideRule>({"all", "first", "last", "except_first", "except_last"},
-                           th::slide_rule_from_string);
-    check_names<th::ChordShapes>({"sounding", "capo"}, th::chord_shapes_from_string);
-    check_names<th::UpcomingShows>({"next_slide", "next_lines"}, th::upcoming_shows_from_string);
+                           th::from_string<SlideRule>);
+    check_names<th::ChordShapes>({"sounding", "capo"}, th::from_string<th::ChordShapes>);
+    check_names<th::UpcomingShows>({"next_slide", "next_lines"}, th::from_string<th::UpcomingShows>);
     check_names<th::ThemeKind>({"song", "bible", "media", "bg"}, th::parse_theme_kind);
-    check_names<th::LiveSignalLoss>({"hold", "clear"}, th::live_signal_loss_from_string);
-    check_names<th::SlideBreaks>({"fit", "fixed", "output"}, th::slide_breaks_from_string);
+    check_names<th::LiveSignalLoss>({"hold", "clear"}, th::from_string<th::LiveSignalLoss>);
+    check_names<th::SlideBreaks>({"fit", "fixed", "output"}, th::from_string<th::SlideBreaks>);
     // An unknown name reads as the default: audio is no context.
     for (const char* name : {"nope", "audio"}) {
         INFO(name);
-        CHECK(th::element_context_from_string(name) == ElementContext::Song);
+        CHECK(th::from_string<ElementContext>(name) == ElementContext::Song);
     }
-    CHECK(th::element_binding_from_string("nope") == ElementBinding::Static);
-    CHECK(th::slide_rule_from_string("nope") == SlideRule::All);
-    CHECK(th::chord_shapes_from_string("nope") == th::ChordShapes::Sounding);
-    CHECK(th::upcoming_shows_from_string("nope") == th::UpcomingShows::NextSlide);
+    CHECK(th::from_string<ElementBinding>("nope") == ElementBinding::Static);
+    CHECK(th::from_string<SlideRule>("nope") == SlideRule::All);
+    CHECK(th::from_string<th::ChordShapes>("nope") == th::ChordShapes::Sounding);
+    CHECK(th::from_string<th::UpcomingShows>("nope") == th::UpcomingShows::NextSlide);
     CHECK_FALSE(th::parse_theme_kind("nope").has_value());
 }
 

@@ -1,8 +1,9 @@
 #pragma once
 
-// The names of the canvas's enums, and back. An enum that goes by name has its
-// table of names (util::Named) directly after it, and an ``enum_names`` that
-// gives the table; both stand before anything that asks for a name.
+// The names of the canvas's and the themes' enums, and back. An enum that goes
+// by name has its table of names (util::Named) directly after it, and an
+// ``enum_names`` that gives the table; both stand before anything that asks for
+// a name.
 
 #include "seventhslide/util/enum_names.hpp"
 

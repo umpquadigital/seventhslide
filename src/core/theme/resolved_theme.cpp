@@ -5,7 +5,6 @@
 #include "seventhslide/layout/background_fill.hpp"
 #include "seventhslide/model/output_library.hpp"
 #include "seventhslide/theme/theme_library.hpp"
-#include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/find.hpp"
 
 #include <cmath>
@@ -112,21 +111,6 @@ void project_boxes(ResolvedTheme& theme)
     }
 }
 
-/// The first row is what an unknown name reads as.
-constexpr util::Named<LiveSignalLoss> k_live_signal_loss_names[] = {
-    {LiveSignalLoss::Hold, "hold"},
-    {LiveSignalLoss::Clear, "clear"},
-};
-static_assert(std::size(k_live_signal_loss_names)
-              == static_cast<std::size_t>(LiveSignalLoss::Clear) + 1);
-
-constexpr util::Named<SlideBreaks> k_slide_breaks_names[] = {
-    {SlideBreaks::Fit, "fit"},
-    {SlideBreaks::Fixed, "fixed"},
-    {SlideBreaks::Output, "output"},
-};
-static_assert(std::size(k_slide_breaks_names) == static_cast<std::size_t>(SlideBreaks::Output) + 1);
-
 // Transitions are kept in the order of the content contexts, so a context's
 // value finds its own.
 static_assert(static_cast<std::size_t>(ElementContext::Titles) == std::size(k_content_contexts));
@@ -141,26 +125,6 @@ const model::Transition& ThemeBehavior::transition(ElementContext ctx) const noe
 model::Transition& ThemeBehavior::transition(ElementContext ctx) noexcept
 {
     return transitions[static_cast<std::size_t>(settings_context(ctx))];
-}
-
-std::string_view to_string(LiveSignalLoss loss) noexcept
-{
-    return util::name_of(k_live_signal_loss_names, loss);
-}
-
-LiveSignalLoss live_signal_loss_from_string(std::string_view key) noexcept
-{
-    return util::value_of(k_live_signal_loss_names, key);
-}
-
-std::string_view to_string(SlideBreaks breaks) noexcept
-{
-    return util::name_of(k_slide_breaks_names, breaks);
-}
-
-SlideBreaks slide_breaks_from_string(std::string_view key) noexcept
-{
-    return util::value_of(k_slide_breaks_names, key);
 }
 
 SlideBreaks ThemeBehavior::slide_breaks() const noexcept
@@ -190,7 +154,7 @@ ThemeBehavior read_theme_behavior(const nlohmann::json& style)
     flag("fluid_slides", behavior.fluid_slides);
     number("follow_lines", behavior.follow_lines, k_follow_lines_range);
     behavior.live_signal_loss =
-        live_signal_loss_from_string(json::str_or(style, "live_signal_loss"));
+        from_string<LiveSignalLoss>(json::str_or(style, "live_signal_loss"));
     flag("prevent_mixed_active", behavior.prevent_mixed_active);
     flag("show_title_slides", behavior.show_title_slides);
     behavior.slide_breaks_from = json::str_or(style, "slide_breaks_from");
