@@ -1,7 +1,7 @@
 #pragma once
 
 // The open library's destinations: what each output sends to, and the rules
-// the list keeps - one destination per target, unique NDI source names, a
+// the list keeps - one destination per target, unique source names, a
 // port of its own for each new SRT stream, a title for each. Holds no
 // windows or sinks (see OutputWindowHost).
 // Stores nothing; see library::DestinationStore.
@@ -62,9 +62,11 @@ public:
     /// Point ``dest``, which has none, at a target of its kind nothing else
     /// uses.
     void choose_target(Destination& dest);
-    /// An NDI destination other than ``dest_id`` is already called ``name``
-    /// (ignoring case). Two senders with one name collide on the network.
-    [[nodiscard]] bool ndi_name_taken(const QString& name, const QString& dest_id) const;
+    /// A source of ``kind`` other than ``dest_id`` is already called ``name``
+    /// (ignoring case). Two NDI senders with one name collide on the network,
+    /// and a Syphon client finds a source again by its name.
+    [[nodiscard]] bool source_name_taken(DestinationKind kind, const QString& name,
+                                         const QString& dest_id) const;
 
     /// Every destination as a record naming its output's id in "output": what
     /// ``replace`` reads back.
@@ -89,8 +91,9 @@ private:
     /// A port no SRT destination streams on yet, from
     /// ``stream::k_default_port`` up.
     [[nodiscard]] int unused_srt_port() const;
-    /// A source name not already used by another NDI destination.
-    [[nodiscard]] QString unused_ndi_name(const QString& output_id) const;
+    /// A name for ``output_id`` no other source of ``kind`` has. A Syphon
+    /// client shows the app's name beside it, so it is the output's alone.
+    [[nodiscard]] QString unused_source_name(DestinationKind kind, const QString& output_id) const;
 
     QVector<Destination> destinations_;
     QHash<QString, QString> output_names_;  // output id -> display name

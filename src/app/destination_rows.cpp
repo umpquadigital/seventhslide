@@ -137,6 +137,8 @@ QVariantMap destination_kind_row(render::DestinationKind kind)
         return row(QCoreApplication::translate("DestinationRows", "Sound device"), "audio");
     case render::DestinationKind::Ndi:
         return row(QCoreApplication::translate("DestinationRows", "NDI"), "ndi");
+    case render::DestinationKind::Syphon:
+        return row(QCoreApplication::translate("DestinationRows", "Syphon"), "export");
     case render::DestinationKind::Srt:
         return row(QCoreApplication::translate("DestinationRows", "SRT"), "cast");
     case render::DestinationKind::Bmd:
@@ -242,6 +244,7 @@ QVariantMap destination_setting_row(const render::DestinationRegistry& registry,
         m.insert(QStringLiteral("stream"), stream_row(d.stream));
         break;
     case render::DestinationKind::Ndi:
+    case render::DestinationKind::Syphon:
     case render::DestinationKind::Vcam:
     case render::DestinationKind::Audio:
         break;
@@ -284,6 +287,9 @@ QVariantList destination_rows(const render::OutputWindowHost& host, const QStrin
         case render::DestinationKind::Ndi:
             m.insert(QStringLiteral("solidKey"), status.solid_key);
             m.insert(QStringLiteral("receivers"), status.receivers);
+            break;
+        case render::DestinationKind::Syphon:
+            m.insert(QStringLiteral("solidKey"), status.solid_key);
             break;
         case render::DestinationKind::Display:
         case render::DestinationKind::Window:

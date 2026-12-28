@@ -37,6 +37,38 @@ else()
     set_source_files_properties(${_decklink_dispatch} PROPERTIES COMPILE_OPTIONS "-w")
 endif()
 
+# Syphon's server, without what draws through Metal or OpenGL: syphon_output.mm
+# writes its surface itself. The tests build its client (tests/CMakeLists.txt).
+if(APPLE)
+    include(FetchContent)
+    # In a folder named Syphon: its headers include each other as <Syphon/...>.
+    FetchContent_Declare(
+        syphon
+        URL        https://github.com/Syphon/Syphon-Framework/archive/f13dd7e56f01ab324f136d8832c2eb8e3d049880.tar.gz
+        URL_HASH   SHA256=5e9d4153068634ba95318796d4b7a769fa637c12127c7b7fe7ac6b7e5c2a4545
+        SOURCE_DIR ${CMAKE_BINARY_DIR}/_deps/syphon/Syphon
+    )
+    FetchContent_MakeAvailable(syphon)
+    add_library(seventhslide_syphon STATIC
+        ${syphon_SOURCE_DIR}/SyphonCFMessageReceiver.m
+        ${syphon_SOURCE_DIR}/SyphonCFMessageSender.m
+        ${syphon_SOURCE_DIR}/SyphonDispatch.c
+        ${syphon_SOURCE_DIR}/SyphonMessageQueue.m
+        ${syphon_SOURCE_DIR}/SyphonMessageReceiver.m
+        ${syphon_SOURCE_DIR}/SyphonMessageSender.m
+        ${syphon_SOURCE_DIR}/SyphonMessaging.m
+        ${syphon_SOURCE_DIR}/SyphonPrivate.m
+        ${syphon_SOURCE_DIR}/SyphonServerBase.m
+        ${syphon_SOURCE_DIR}/SyphonServerConnectionManager.m
+    )
+    # Built as its Xcode project does, and not held to our warnings.
+    target_compile_options(seventhslide_syphon PRIVATE -w
+        "$<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc;-include;${syphon_SOURCE_DIR}/Syphon_Prefix.pch>")
+    target_include_directories(seventhslide_syphon SYSTEM PUBLIC ${syphon_SOURCE_DIR}/..)
+    target_link_libraries(seventhslide_syphon PUBLIC "-framework Cocoa" "-framework IOSurface")
+    set_target_properties(seventhslide_syphon PROPERTIES AUTOMOC OFF)
+endif()
+
 add_library(seventhslide_render STATIC
     ${_decklink_dispatch}
     background_painter.cpp
@@ -100,10 +132,15 @@ add_library(SeventhSlide::render ALIAS seventhslide_render)
 
 # macOS: output windows over the menu bar and the Dock, and the Mac kept awake
 # while presenting (AppKit); screens known by their display's UUID (ColorSync);
-# the DeckLink dispatch's CFBundle and CFString (CoreFoundation).
+# the DeckLink dispatch's CFBundle and CFString (CoreFoundation); Syphon.
 if(APPLE)
-    target_sources(seventhslide_render PRIVATE output_window_mac.mm)
-    target_link_libraries(seventhslide_render PRIVATE "-framework AppKit"
+    target_sources(seventhslide_render PRIVATE
+        output_window_mac.mm
+        syphon_output.mm
+        include/seventhslide/render/syphon_output.hpp)
+    set_source_files_properties(syphon_output.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+    target_link_libraries(seventhslide_render PRIVATE seventhslide_syphon
+                                                      "-framework AppKit"
                                                       "-framework ApplicationServices"
                                                       "-framework ColorSync"
                                                       "-framework CoreFoundation")

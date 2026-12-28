@@ -225,6 +225,7 @@ try {
         case DestinationKind::Srt:
             there = d.target_key;
             break;
+        case DestinationKind::Syphon:
         case DestinationKind::Vcam:
         case DestinationKind::Window:
             break;
@@ -382,7 +383,8 @@ QVariantList MachineDestinations::types() const
     const auto hardware = machines_.hardware(machine_.toStdString());
     QVariantList out;
     for (const auto kind : k_destination_menu_kinds) {
-        const bool shown = kind != DestinationKind::Window && kind != DestinationKind::Vcam;
+        const bool shown = kind != DestinationKind::Window && kind != DestinationKind::Vcam
+                           && kind != DestinationKind::Syphon;
         // Why the machine cannot have one; empty when it can.
         QString lacks;
         if (kind == DestinationKind::Bmd && hardware.decklink.empty()) {
@@ -406,7 +408,7 @@ QVariantList MachineDestinations::virtualCameras() const
     return {};
 }
 
-QString MachineDestinations::setNdiName(const QString& dest_id, const QString& source_name)
+QString MachineDestinations::setSourceName(const QString& dest_id, const QString& source_name)
 {
     return change(dest_id, [&](render::Destination& d) {
         const auto clean = render::ndi_sanitize_source_name(source_name);
@@ -416,7 +418,7 @@ QString MachineDestinations::setNdiName(const QString& dest_id, const QString& s
         if (clean.isEmpty()) {
             return tr("An NDI destination needs a source name.");
         }
-        if (registry_.ndi_name_taken(clean, d.id)) {
+        if (registry_.source_name_taken(d.kind, clean, d.id)) {
             return tr("Another of the machine's NDI destinations is already called “%1”.").arg(clean);
         }
         d.target_key = clean;

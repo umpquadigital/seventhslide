@@ -61,9 +61,12 @@ class OffscreenSink : public QObject {
 public:
     /// Open the transport for an output of ``size``: at (or near) that, or at
     /// its view's part of it (``set_view``). ``target`` is the sink key: a
-    /// device path for virtual cameras, a source name for NDI.
+    /// device path for virtual cameras, a source name for NDI and Syphon.
     bool start(const QString& target, QSize size);
     void stop();
+    /// Go by ``target`` from now on, keeping the receivers. False when the
+    /// transport takes its name only as it starts.
+    bool rename(const QString& target);
 
     [[nodiscard]] bool is_live() const noexcept { return live_; }
     [[nodiscard]] QString target() const { return target_; }
@@ -110,7 +113,7 @@ public:
 
     /// Send an alpha channel over a transparent background, so a downstream
     /// switcher can key the output. A transport that cannot carry alpha
-    /// ignores it. NDI and Blackmagic take it at once on a live sink.
+    /// ignores it. The others take it at once on a live sink.
     virtual void set_alpha_enabled(bool /*on*/) {}
 
     /// Send output ``output_id``'s mix from ``mixer`` with the pictures (the
@@ -171,6 +174,9 @@ protected:
 
     /// Close the transport. Must be safe to call when never started.
     virtual void on_stop() = 0;
+
+    /// Give the live transport the name ``target``; false when it cannot.
+    virtual bool on_rename(const QString& /*target*/) { return false; }
 
     /// Hand one rendered frame to the transport, on the GUI thread: only while
     /// live, and never a null image.

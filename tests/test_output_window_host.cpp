@@ -22,6 +22,7 @@
 #include <seventhslide/render/output_window.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
+#include <seventhslide/render/syphon_output.hpp>
 #include <seventhslide/render/virtual_camera.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
@@ -490,13 +491,19 @@ TEST_CASE("OutputWindowHost destination names and type catalog", "[render]")
     // SRT wherever FFmpeg was built with it.
     REQUIRE(available(QStringLiteral("srt")) == seventhslide::stream::srt_supported());
 
+    REQUIRE(available(QStringLiteral("syphon")) == seventhslide::render::syphon_implemented());
+
     // Every kind says whether this system can have it at all: all but a
-    // virtual camera off Linux, which the add menu then leaves out.
+    // virtual camera off Linux and Syphon off macOS, which the add menu then
+    // leaves out.
     for (const auto& v : types) {
         const auto m = v.toMap();
-        const bool vcam = m.value(QStringLiteral("type")).toString() == QLatin1String("vcam");
-        CHECK(m.value(QStringLiteral("built")).toBool()
-              == (!vcam || seventhslide::render::virtual_camera_implemented()));
+        const QString type = m.value(QStringLiteral("type")).toString();
+        INFO(type.toStdString());
+        const bool built = type == QLatin1String("vcam") ? seventhslide::render::virtual_camera_implemented()
+                           : type == QLatin1String("syphon") ? seventhslide::render::syphon_implemented()
+                                                             : true;
+        CHECK(m.value(QStringLiteral("built")).toBool() == built);
     }
 
     // Without the runtime an NDI destination is refused. One in the library's
@@ -512,9 +519,9 @@ TEST_CASE("OutputWindowHost destination names and type catalog", "[render]")
     CHECK_FALSE(second.alpha);
     CHECK(second.audio);
     host.replace_destinations(registry.records());
-    REQUIRE_FALSE(host.set_destination_ndi_name(second.id, QStringLiteral("SeventhSlide Main")));
+    REQUIRE_FALSE(host.set_destination_source_name(second.id, QStringLiteral("SeventhSlide Main")));
     REQUIRE_FALSE(host.last_error().isEmpty());
-    REQUIRE(host.set_destination_ndi_name(second.id, QStringLiteral("Stage Left")));
+    REQUIRE(host.set_destination_source_name(second.id, QStringLiteral("Stage Left")));
     REQUIRE(host.set_destination_alpha(second.id, true));
     CHECK(host.registry().find(second.id)->alpha);
     host.remove_output(QStringLiteral("out-main"));
@@ -651,6 +658,49 @@ TEST_CASE("A Blackmagic destination's video mode is kept with its device", "[ren
     REQUIRE(values_of(seventhslide::app::destination_rows(host), "modeKey") == QStringList{""});
 }
 
+TEST_CASE("A Syphon destination has a source name of its own, on every system",
+          "[render][syphon][destinations]")
+{
+    using seventhslide::render::DestinationKind;
+    seventhslide::render::DestinationRegistry registry;
+    registry.set_output_names({{QStringLiteral("out-main"), QStringLiteral("Main")}});
+    const QString output = QStringLiteral("out-main");
+    const QString first = registry.add(output, DestinationKind::Syphon).id;
+    const auto& second = registry.add(output, DestinationKind::Syphon);
+    CHECK(registry.find(first)->target_key == QStringLiteral("Main"));
+    CHECK(second.target_key == QStringLiteral("Main 2"));
+    CHECK_FALSE(second.alpha);
+    const QString id = second.id;
+    const QString ndi = registry.add(output, DestinationKind::Ndi).id;
+
+    OutputWindowHost host;
+    host.replace_destinations(registry.records());
+    const auto name = [&] { return host.registry().find(id)->target_key; };
+    CHECK_FALSE(host.set_destination_source_name(id, QStringLiteral("main")));
+    CHECK(host.last_error().contains(QStringLiteral("Another Syphon destination")));
+    CHECK_FALSE(host.set_destination_source_name(id, QStringLiteral("  ")));
+    CHECK(name() == QStringLiteral("Main 2"));
+    // NDI's names are apart, and only they do without parentheses.
+    CHECK(host.set_destination_source_name(id, host.registry().find(ndi)->target_key));
+    CHECK(host.set_destination_source_name(id, QStringLiteral(" Main  (Left)")));
+    CHECK(name() == QStringLiteral("Main (Left)"));
+
+    CHECK(host.set_destination_alpha(id, true));
+    OutputWindowHost loaded;
+    loaded.replace_destinations(host.registry().records());
+    const auto* kept = loaded.registry().find(id);
+    REQUIRE(kept != nullptr);
+    CHECK(kept->kind == DestinationKind::Syphon);
+    CHECK(kept->target_key == QStringLiteral("Main (Left)"));
+    CHECK(kept->alpha);
+    CHECK(loaded.devices().target_missing(*kept) == !seventhslide::render::syphon_implemented());
+
+    if (!seventhslide::render::syphon_implemented()) {
+        CHECK_FALSE(host.set_destination_enabled(id, true));
+        CHECK(host.last_error().contains(QStringLiteral("macOS only")));
+    }
+}
+
 TEST_CASE("OutputWindowHost's NDI destinations send their output's mix", "[render][ndi][audio]")
 {
     if (!seventhslide::render::ndi_runtime_available()) {
@@ -662,7 +712,7 @@ TEST_CASE("OutputWindowHost's NDI destinations send their output's mix", "[rende
     host.set_output_names({{QStringLiteral("out-main"), QStringLiteral("Main")}});
     host.set_audio_mixer(&mixer);
     const QString ndi = added_destination(host, QStringLiteral("out-main"), QStringLiteral("ndi"));
-    REQUIRE(host.set_destination_ndi_name(ndi, QStringLiteral("SeventhSlide HostAudioTest")));
+    REQUIRE(host.set_destination_source_name(ndi, QStringLiteral("SeventhSlide HostAudioTest")));
     REQUIRE(host.set_destination_enabled(ndi, true));
     CHECK(host.outputs_sending_audio() == QStringList{QStringLiteral("out-main")});
 

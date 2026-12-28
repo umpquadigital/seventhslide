@@ -235,6 +235,7 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
           == QStringList{QStringLiteral("display"), QStringLiteral("audio"), QStringLiteral("ndi"),
                          QStringLiteral("srt"), QStringLiteral("bmd")});
     CHECK(editor.add(machine, QStringLiteral("vcam")).contains(QStringLiteral("error")));
+    CHECK(editor.add(machine, QStringLiteral("syphon")).contains(QStringLiteral("error")));
 
     // Each on a screen or device of its own that it has, on; an NDI source by
     // a name of its own.
@@ -250,7 +251,7 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     CHECK_FALSE(row(screen).value(QStringLiteral("missing")).toBool());
     CHECK(row(deck).value(QStringLiteral("targetKey")) == QStringLiteral("deck-0"));
     CHECK(row(ndi).value(QStringLiteral("type")) == QStringLiteral("ndi"));
-    CHECK(editor.setNdiName(ndi, QStringLiteral("Lobby Out")).isEmpty());
+    CHECK(editor.setSourceName(ndi, QStringLiteral("Lobby Out")).isEmpty());
     CHECK(row(ndi).value(QStringLiteral("targetKey")) == QStringLiteral("Lobby Out"));
     // Titled as an output's are, in the order they were put in.
     CHECK(values_of(editor.list(machine), "id") == QStringList{screen, deck, ndi});
@@ -273,7 +274,7 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     CHECK_FALSE(editor.setBmdMode(deck, QStringLiteral("1080p50")).isEmpty());
     CHECK_FALSE(editor.setStream(screen, {}).isEmpty());
     const auto other = editor.add(machine, QStringLiteral("ndi")).value(QStringLiteral("id")).toString();
-    CHECK_FALSE(editor.setNdiName(other, QStringLiteral("lobby out")).isEmpty());
+    CHECK_FALSE(editor.setSourceName(other, QStringLiteral("lobby out")).isEmpty());
     CHECK(editor.remove(other).isEmpty());
 
     // One destination on a screen at a time: a second there is off, and

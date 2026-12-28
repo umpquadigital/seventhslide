@@ -12,7 +12,7 @@ keeps.
 ```text
 src/
   core/        domain library: models, parsing, layout, database, sync engine, session
-  render/      output windows, painters and output sinks (NDI, DeckLink, virtual camera, SRT)
+  render/      output windows, painters and output sinks (NDI, Syphon, DeckLink, virtual camera, SRT)
   audio/       the audio mixer: FFmpeg decoding, mixing, sound devices
   stream/      SRT streaming
   link/        sync connections between computers, over TLS

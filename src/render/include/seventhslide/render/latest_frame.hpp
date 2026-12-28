@@ -1,8 +1,8 @@
 #pragma once
 
 // The newest picture, from the window's thread to a thread of a sink's own
-// (the NDI sender, the DeckLink writer, the virtual camera's writer, the SRT
-// copier), which converts and sends it there. A newer picture replaces one not
+// (the NDI sender, the Syphon and DeckLink writers, the virtual camera's writer,
+// the SRT copier), which converts and sends it there. A newer picture replaces one not
 // yet taken, so a slow transport shows the newest frame and never a backlog; a
 // keepalive asks for the last again and never replaces a picture still waiting.
 
@@ -33,8 +33,7 @@ public:
 
     /// Hand over ``image``, or a null image for a keepalive. ``keyable`` goes
     /// with the picture: it was painted over a transparent background, to be
-    /// keyed (the NDI sender and the DeckLink writer read it). A keepalive
-    /// leaves a waiting picture's as it is.
+    /// keyed. A keepalive leaves a waiting picture's as it is.
     void put(QImage image, bool keyable = false)
     {
         {

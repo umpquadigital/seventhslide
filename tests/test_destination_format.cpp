@@ -364,7 +364,7 @@ TEST_CASE("A live NDI destination changes its format without going down",
     OutputWindowHost host;
     const QString ndi = host.add_destination(QStringLiteral("out-main"), QStringLiteral("ndi"));
     REQUIRE_FALSE(ndi.isEmpty());
-    REQUIRE(host.set_destination_ndi_name(ndi, QStringLiteral("SeventhSlide HostFormatTest")));
+    REQUIRE(host.set_destination_source_name(ndi, QStringLiteral("SeventhSlide HostFormatTest")));
     REQUIRE(host.set_destination_enabled(ndi, true));
     const auto live = [&] {
         const auto* d = host.registry().find(ndi);

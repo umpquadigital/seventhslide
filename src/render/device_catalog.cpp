@@ -4,6 +4,7 @@
 
 #include <seventhslide/audio/device_watch.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
+#include <seventhslide/render/syphon_output.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
 #include <seventhslide/util/find.hpp>
 
@@ -504,6 +505,7 @@ QString DeviceCatalog::target_label(const Destination& d) const
     }
     case DestinationKind::Ndi:
     case DestinationKind::Srt:
+    case DestinationKind::Syphon:
         return d.target_key;
     case DestinationKind::Bmd:
         return bmd_label_for(d);
@@ -538,6 +540,8 @@ bool DeviceCatalog::target_missing(const Destination& d) const
         return !d.target_key.isEmpty() && match_screen(d) == nullptr;
     case DestinationKind::Ndi:
         return !ndi_runtime_available() || d.target_key.trimmed().isEmpty();
+    case DestinationKind::Syphon:
+        return !syphon_implemented();
     case DestinationKind::Bmd:
         // Two different "missing" causes, and the UI says different things
         // about them: no driver at all, versus a driver with no card.

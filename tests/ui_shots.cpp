@@ -1504,7 +1504,7 @@ std::vector<Scene> service_scenes()
             REQUIRE(editor->add(id, QString::fromLatin1(type)).contains(QStringLiteral("id")));
         }
         const auto ndi = editor->list(id).back().toMap().value(QStringLiteral("id")).toString();
-        REQUIRE(editor->setNdiName(ndi, QStringLiteral("Lobby Out")).isEmpty());
+        REQUIRE(editor->setSourceName(ndi, QStringLiteral("Lobby Out")).isEmpty());
         editor->setMachine({});
     };
     s.push_back({"settings_signage", [lobby_machine](F& facade, OperatorUi& ui, const L&) {

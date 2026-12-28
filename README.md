@@ -34,8 +34,8 @@ of the current song and three outputs](docs/images/main-window.png)
   installed, a presentation's slides can be brought in as pictures, in an
   image folder of their own.
 - **Outputs:** Each output can be shown on as many destinations as you like:
-  full-screen displays, desktop windows, virtual cameras, NDI, Blackmagic
-  DeckLink and SRT streams. Each has its own size and frame rate, 30 pictures a
+  full-screen displays, desktop windows, virtual cameras, NDI, Syphon (macOS),
+  Blackmagic DeckLink and SRT streams. Each has its own size and frame rate, 30 pictures a
   second unless you pick or type another, 5 to 120; a DeckLink card has its video
   mode's. Its picture can be turned for a screen on its side or upside down.
   A destination can show just a part of its output: a square of a grid, for an

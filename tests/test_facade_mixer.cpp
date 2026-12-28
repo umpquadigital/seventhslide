@@ -298,7 +298,7 @@ TEST_CASE("The facade's destinations send their output's mix", "[app][audio][ndi
     const QString main_output = QString::fromStdString(first_output(facade));
     const QString ndi = host.add_destination(main_output, QStringLiteral("ndi"));
     REQUIRE_FALSE(ndi.isEmpty());
-    REQUIRE(host.set_destination_ndi_name(ndi, QStringLiteral("SeventhSlide FacadeAudioTest")));
+    REQUIRE(host.set_destination_source_name(ndi, QStringLiteral("SeventhSlide FacadeAudioTest")));
     REQUIRE(facade.library_show().destinations()->setEnabled(ndi, true).isEmpty());
     CHECK(host.outputs_sending_audio() == QStringList{main_output});
     REQUIRE(facade.library_show().destinations()->setAudio(ndi, false).isEmpty());

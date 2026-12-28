@@ -575,6 +575,25 @@ if(SEVENTHSLIDE_PYTHON3 AND NOT WIN32)
     set_tests_properties(tools_python PROPERTIES LABELS tools)
 endif()
 
+# Syphon destinations, as another app's client sees them. A program of its own:
+# Syphon's server directory, which the client needs, broadcasts as it loads.
+if(APPLE)
+    FetchContent_GetProperties(syphon SOURCE_DIR _ss_syphon_dir)
+    add_library(seventhslide_syphon_client STATIC EXCLUDE_FROM_ALL
+        ${_ss_syphon_dir}/SyphonClientBase.m
+        ${_ss_syphon_dir}/SyphonClientConnectionManager.m
+        ${_ss_syphon_dir}/SyphonServerDirectory.m)
+    target_compile_options(seventhslide_syphon_client
+        PRIVATE $<TARGET_PROPERTY:seventhslide_syphon,COMPILE_OPTIONS>)
+    target_link_libraries(seventhslide_syphon_client PUBLIC seventhslide_syphon)
+    set_target_properties(seventhslide_syphon_client PROPERTIES AUTOMOC OFF)
+
+    seventhslide_add_tests(syphon
+        LIBS SeventhSlide::render seventhslide_syphon_client
+        SOURCES test_qt_listener.cpp test_syphon_output.mm)
+    set_source_files_properties(test_syphon_output.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+endif()
+
 # DeckLink against a stand-in Desktop Video (fake_decklink), a library per
 # driver it plays: current (16.6, one card), old (15.3.1) and silent (16.6,
 # without the device iterator). The driver is loaded once per process, so each

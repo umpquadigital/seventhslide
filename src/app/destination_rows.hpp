@@ -45,10 +45,10 @@ stream_settings_from(const QVariantMap& changes, stream::StreamSettings base);
 [[nodiscard]] QVariantList stream_codec_rows();
 
 /// Every kind, in the order the "add destination" menu lists them.
-inline constexpr std::array<render::DestinationKind, 7> k_destination_menu_kinds{
+inline constexpr std::array<render::DestinationKind, 8> k_destination_menu_kinds{
     render::DestinationKind::Display, render::DestinationKind::Window, render::DestinationKind::Audio,
-    render::DestinationKind::Ndi,     render::DestinationKind::Srt,    render::DestinationKind::Bmd,
-    render::DestinationKind::Vcam};
+    render::DestinationKind::Ndi,     render::DestinationKind::Syphon, render::DestinationKind::Srt,
+    render::DestinationKind::Bmd,     render::DestinationKind::Vcam};
 
 /// How the menu and the list show ``kind``: {type, label, icon (Icons'
 /// name)}.

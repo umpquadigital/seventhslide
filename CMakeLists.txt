@@ -102,8 +102,9 @@ include(SeventhSlideDependencies)
 # Also enables the resource compiler on Windows.
 include(SeventhSlideWindows)
 if(APPLE)
-    # What talks to AppKit is Objective-C++ (src/render/output_window_mac.mm).
-    enable_language(OBJCXX)
+    # What talks to AppKit and Syphon is Objective-C++ (src/render); Syphon is
+    # C and Objective-C.
+    enable_language(C OBJC OBJCXX)
 endif()
 
 # Compiler warnings for our own targets (not for generated QML cache code or

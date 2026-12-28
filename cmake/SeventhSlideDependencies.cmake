@@ -1,6 +1,6 @@
 # Shared dependency helpers: the system package lookups. Included once from
-# the top-level CMakeLists.txt. Catch2, nlohmann/json, pugixml and FTXUI are
-# pinned where they are fetched (tests/, src/core/, src/server/).
+# the top-level CMakeLists.txt. Catch2, nlohmann/json, pugixml, FTXUI and Syphon
+# are pinned where they are fetched (tests/, src/core/, src/server/, src/render/).
 
 # OpenSSL's libcrypto signs and checks what synced libraries trade and locks
 # the admin key (src/core/crypto). Qt's TLS loads the same library at run

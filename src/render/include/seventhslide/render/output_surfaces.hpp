@@ -1,9 +1,9 @@
 #pragma once
 
 // What the enabled destinations are drawn on: one audience window per display
-// or desktop window destination, one OffscreenSink per NDI, Blackmagic, virtual
-// camera, SRT or sound device destination, and the ScenePresenter each output's
-// surfaces share - the operator's in-app preview of the output among them.
+// or desktop window destination, one OffscreenSink per destination of another
+// kind, and the ScenePresenter each output's surfaces share - the operator's
+// in-app preview of the output among them.
 //
 // Knows destinations only as they are opened; which ones should be open, and
 // on what, is OutputWindowHost's to decide. Call on the GUI thread.

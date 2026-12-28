@@ -26,8 +26,14 @@ enum class Yuv422Order {
 /// How a BGRA picture carries alpha.
 enum class BgraAlpha {
     Opaque,         ///< over black, alpha 255 (NDI's BGRX, an unkeyed card)
-    Straight,       ///< Qt's ARGB32: NDI's BGRA, DeckLink's internal keyer, unshaped fill
+    Straight,       ///< Qt's ARGB32: NDI's BGRA, Syphon, DeckLink's internal keyer, unshaped fill
     Premultiplied,  ///< Qt's ARGB32_Premultiplied: shaped fill and key
+};
+
+/// Which of a picture's rows is first in memory.
+enum class RowOrder {
+    TopDown,
+    BottomUp,  ///< as Syphon's surfaces are
 };
 
 /// The colour matrix of a YUV picture.
@@ -67,14 +73,14 @@ void encode_yuyv_into(const QImage& image, QByteArray& out);
 
 /**
  * ``image``'s BGRA bytes with ``alpha`` carried as it says, straight into
- * ``rows`` rows of ``dst_stride`` bytes at ``dst``. ``dst`` and the stride
- * are multiples of 4: whole pixels are written.
+ * ``rows`` rows of ``dst_stride`` bytes at ``dst``, in ``order``. ``dst`` and
+ * the stride are multiples of 4: whole pixels are written.
  *
  * Each row takes as much of the picture's row as fits; what is left of a
  * row, and every row below the picture, is cleared. False when the image is
  * unusable.
  */
 bool write_bgra(const QImage& image, BgraAlpha alpha, std::uint8_t* dst, qsizetype dst_stride,
-                int rows);
+                int rows, RowOrder order = RowOrder::TopDown);
 
 }  // namespace seventhslide::render

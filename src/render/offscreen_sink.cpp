@@ -180,6 +180,15 @@ bool OffscreenSink::start(const QString& target, QSize size)
     return true;
 }
 
+bool OffscreenSink::rename(const QString& target)
+{
+    if (!live_ || !on_rename(target)) {
+        return false;
+    }
+    target_ = target;
+    return true;
+}
+
 void OffscreenSink::stop()
 {
     timer_->stop();
