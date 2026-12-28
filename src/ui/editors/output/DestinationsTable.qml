@@ -39,7 +39,8 @@ Item {
     /// destination it was typed for before another is selected or the page is
     /// left.
     function finishTyping() {
-        panel.forceActiveFocus()
+        if (panel.Window.activeFocusItem instanceof TextInput)
+            panel.forceActiveFocus()
         streamSettings.checkPassphrase()
     }
 

@@ -399,9 +399,8 @@ TEST_CASE_METHOD(HostedDestinations,
     tab.show({fake("display")}, QStringLiteral("d1"));
 
     const auto* menu = need(tab.panel->findChild<QObject*>(QStringLiteral("destinationsNewMenu")));
-    // New takes the keys from the field being typed in, to the table.
     works_its_menu(ui.window(), visible_button_under(tab.panel, QStringLiteral("destinationsNewButton")),
-                   [&] { return menu->property("visible").toBool(); }, tab.panel);
+                   [&] { return menu->property("visible").toBool(); });
 
     QQuickItem* picker = tab.picker("display");
     works_its_menu(ui.window(), picker, [&] { return picker->property("open").toBool(); });
@@ -1147,6 +1146,27 @@ TEST_CASE_METHOD(HostedDestinations,
         CHECK_FALSE(host.registry().find(QStringLiteral("s1"))->enabled);
         CHECK(error() == too_short);
     }
+    SECTION("no passphrase, with a row, Close and a page pressed by key")
+    {
+        encrypt();
+        const auto press_by_key = [&](QQuickItem* control) {
+            control->forceActiveFocus(Qt::TabFocusReason);
+            QTest::keyClick(w, Qt::Key_Space);
+            CHECK(control->hasActiveFocus());
+            CHECK(error() == too_short);
+        };
+        auto* row = enclosing(need(visible_text_under(tab.panel, QStringLiteral("s1"))), "PickRow");
+        press_by_key(need(row->property("rowKeys").value<QQuickItem*>()));
+        for (const char* label : {"Close", "General"}) {
+            INFO(label);
+            auto* control = need(visible_text_under(dialog, QString::fromLatin1(label)));
+            while (!control->activeFocusOnTab()) {
+                control = need(control->parentItem());
+            }
+            press_by_key(control);
+        }
+        CHECK(tab.panel->isVisible());
+    }
     SECTION("a port out of range, told once")
     {
         type_in("Port", "0");
@@ -1425,7 +1445,8 @@ TEST_CASE_METHOD(HostedDestinations, "The map's square is moved with the arrow k
 {
     auto* w = ui.window();
     activate(w);
-    host.replace_destinations(nlohmann::json::array({tab.record("d1", "display", {{"shows", "grid"}})}));
+    host.replace_destinations(nlohmann::json::array(
+        {tab.record("d1", "display", {{"shows", "grid"}}), tab.record("d2", "display")}));
     tab.select("d1");
     const PartRows part{tab, host};
     const auto at = [&] {
@@ -1445,6 +1466,13 @@ TEST_CASE_METHOD(HostedDestinations, "The map's square is moved with the arrow k
     QTest::keyClick(w, Qt::Key_Up);
     CHECK(at() == QPoint(0, 0));
     CHECK(part.item("partMap")->hasActiveFocus());
+
+    // Hidden, for a destination that shows all of its output, it moves nothing.
+    const auto whole = part.stored("d2");
+    click(w, centre_of(need(visible_text_under(tab.panel, QStringLiteral("d2")))));
+    REQUIRE_FALSE(part.has("Grid"));
+    QTest::keyClick(w, Qt::Key_Right);
+    CHECK(part.stored("d2") == whole);
 }
 
 TEST_CASE_METHOD(HostedDestinations, "A destination shows a part placed by hand, in the output's pixels",

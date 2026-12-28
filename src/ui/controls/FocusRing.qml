@@ -20,7 +20,8 @@ Rectangle {
     property color ink: Style.focusEdge
     /// Only Space presses; Return goes on to the window (a list's row).
     property bool spaceOnly: false
-    readonly property bool shown: !!ring.parent && ring.parent.activeFocus && !Modals.keysLive
+    readonly property bool shown: !!ring.parent && ring.parent.activeFocus && ring.parent.visible
+                                  && !Modals.keysLive
     signal pressed()
 
     /// The key that presses went down here.

@@ -425,9 +425,9 @@ inline void click(QQuickWindow* window, QPoint at, Qt::KeyboardModifiers modifie
 /// Work the menu that ``control`` opens as an operator may, ``is_open`` saying
 /// whether it shows: a click on ``control`` opens it and the next closes it;
 /// Space, Return and Enter open it, Down goes to its first row, and Escape
-/// closes it and gives the keys to ``after``: ``control``, unless given.
+/// closes it and gives the keys back to ``control``.
 inline void works_its_menu(QQuickWindow* window, QQuickItem* control,
-                           const std::function<bool()>& is_open, QQuickItem* after = nullptr,
+                           const std::function<bool()>& is_open,
                            std::source_location at = std::source_location::current())
 {
     INFO("asked for at " << at.file_name() << ':' << at.line());
@@ -454,7 +454,7 @@ inline void works_its_menu(QQuickWindow* window, QQuickItem* control,
         CHECK(is_qml_type(at_row, "MenuItemRow"));
         QTest::keyClick(window, Qt::Key_Escape);
         CHECK_FALSE(is_open());
-        CHECK((after != nullptr ? after : control)->hasActiveFocus());
+        CHECK(control->hasActiveFocus());
     }
 }
 
