@@ -144,7 +144,11 @@ void BibleLibraryController::take_shipped_bibles()
             QMetaObject::invokeMethod(
                 this,
                 [this] {
-                    refresh_bibles();
+                    try {
+                        refresh_bibles();
+                    } catch (const std::exception& ex) {
+                        (void)report_entry_error("take_shipped_bibles", ex);
+                    }
                     recheck_taking_bibles();
                 },
                 Qt::QueuedConnection);
