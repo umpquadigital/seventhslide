@@ -8,7 +8,7 @@
 #include <seventhslide/render/ndi_output.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/render/sound_device_sink.hpp>
-#include <seventhslide/render/srt_output.hpp>
+#include <seventhslide/render/stream_output.hpp>
 #include <seventhslide/render/syphon_output.hpp>
 #include <seventhslide/render/virtual_camera.hpp>
 
@@ -979,7 +979,7 @@ bool OutputWindowHost::start_srt_sink(Destination& dest)
     // A port waits for one receiver, and a receiver takes one stream.
     disable_others_on_target(DestinationKind::Srt, dest.target_key, dest.id);
 
-    auto* sink = new SrtSink;
+    auto* sink = new StreamSink;
     sink->set_settings(dest.stream);
     return start_sink(dest, sink);
 }

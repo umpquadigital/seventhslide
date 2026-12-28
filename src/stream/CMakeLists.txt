@@ -7,7 +7,8 @@
 add_library(seventhslide_stream STATIC
     audio_encoder.cpp
     encoder_catalog.cpp
-    srt_streamer.cpp
+    muxer.cpp
+    streamer.cpp
     stream_settings.cpp
     video_encoder.cpp
 )

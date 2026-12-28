@@ -1,6 +1,7 @@
-#include "seventhslide/stream/srt_streamer.hpp"
+#include "seventhslide/stream/streamer.hpp"
 
 #include "audio_encoder.hpp"
+#include "muxer.hpp"
 #include "video_encoder.hpp"
 
 #include <seventhslide/audio/audio_format.hpp>
@@ -12,7 +13,7 @@
 
 extern "C" {
 #include <libavcodec/avcodec.h>
-#include <libavformat/avformat.h>
+#include <libavformat/avio.h>
 #include <libavutil/dict.h>
 }
 
@@ -80,6 +81,12 @@ using Clock = std::chrono::steady_clock;
 /// How often a stream waiting for the encoders to be tried sees whether it
 /// has been stopped.
 constexpr auto k_probe_check = std::chrono::milliseconds(20);
+/// How long a stop waits for the stream to end before leaving it to end by
+/// itself: longer than FFmpeg takes to see it is interrupted (100 ms), which
+/// frees an SRT port for a stream started next.
+constexpr auto k_stop_wait = std::chrono::milliseconds(250);
+/// How long a stream that is stopped may take to say goodbye.
+constexpr auto k_goodbye = std::chrono::milliseconds(500);
 /// Seven MPEG-TS packets: what fits one SRT packet on an Ethernet link.
 constexpr const char* k_srt_packet_size = "1316";
 /// A sender this far behind (a stall, a suspended laptop) carries on from
@@ -126,12 +133,24 @@ std::string no_encoder_text(VideoCodec codec)
 
 /// Tries the encoders streams ask for (``usable_encoders``), one codec at a
 /// time and in order. A probe cannot be cut short, so a stream stopped
-/// meanwhile leaves it to finish there; see
-/// ``SrtStreamer::finish_encoder_probes``.
+/// meanwhile leaves it to finish there; see ``Streamer::finish_stopped``.
 util::SerialWorker& prober()
 {
     static auto* const worker = new util::SerialWorker;
     return *worker;
+}
+
+/// The ends of the streams that were stopped and had not ended by then.
+struct LetGo {
+    std::mutex mu;
+    std::vector<std::shared_future<void>> ends;
+};
+
+/// Never destroyed, as such a stream may outlast the program's end.
+LetGo& let_go()
+{
+    static auto* const l = new LetGo;
+    return *l;
 }
 
 }  // namespace
@@ -141,48 +160,61 @@ std::string_view state_name(StreamState state)
     return util::name_of(k_states, state);
 }
 
-struct SrtStreamer::Impl {
+/// One stream, from a start to its stop. Its thread shares it, so a stream
+/// that cannot end at once ends by itself after its Streamer let it go.
+struct Streamer::Run {
+    // Set before the thread starts.
     Options timing;
     StreamSettings settings;
     int width = 0;
     int height = 0;
     util::FrameRatio frame_rate;
+    /// Empty when they have not been tried yet: the thread finds them.
     std::vector<EncoderInfo> encoders;
 
-    std::thread thread;
     std::atomic<bool> stopping{false};
     std::mutex wake_mu;
     std::condition_variable wake;
+    /// Ready once ``run`` has returned.
+    std::promise<void> ended;
 
-    /// The newest picture from the GUI thread, swapped with ``picture_now``
-    /// by the streaming thread when ``picture_serial`` moves on. Once taken,
-    /// it is the one sent before: room for the next picture, never a picture
-    /// to send.
+    /// The newest picture handed in, swapped with ``picture_now`` by the
+    /// streaming thread when ``picture_serial`` moves on. Once taken, it is
+    /// the one sent before: room for the next picture, never a picture to
+    /// send.
     std::mutex picture_mu;
     Picture picture;
     std::uint64_t picture_serial = 0;
-
-    /// The picture being sent, the streaming thread's own: kept from one
-    /// connection to the next, and across a stop and start, so a receiver
-    /// that connects again gets it at once. Black until the first picture is
-    /// taken.
-    Picture picture_now;
-    /// ``picture_serial`` when ``picture_now`` was taken.
-    std::uint64_t seen = 0;
 
     audio::DriftBuffer sound;
 
     mutable std::mutex status_mu;
     StreamStatus status;
+    /// Held while the listener is called: none runs once a stop has cleared it.
+    std::mutex listener_mu;
     StatusListener listener;
 
     std::atomic<std::int64_t> pictures_sent{0};
+
+    // ---- The streaming thread's own ------------------------------------
+    /// The picture being sent: kept from one connection to the next, so a
+    /// receiver that connects again gets it at once. Black until the first
+    /// picture is taken.
+    Picture picture_now;
+    /// ``picture_serial`` when ``picture_now`` was taken.
+    std::uint64_t seen = 0;
     /// It cannot stream at all: no more connections are tried.
     bool failed = false;
+    /// The connection is being closed, which a stop does not cut short.
+    bool closing = false;
+    /// When what FFmpeg is doing is given up on.
+    Clock::time_point give_up = Clock::time_point::max();
 
+    /// FFmpeg asks, while it waits on a connection, whether to stop waiting.
     static int interrupted(void* opaque)
     {
-        return static_cast<Impl*>(opaque)->stopping.load() ? 1 : 0;
+        const auto& run = *static_cast<const Run*>(opaque);
+        return (run.stopping && !run.closing) || Clock::now() > run.give_up ? 1 : 0;
     }
 
     template <typename Change>
@@ -196,8 +228,11 @@ struct SrtStreamer::Impl {
             moved = next != status;
             status = std::move(next);
         }
-        if (moved && listener) {
-            listener();
+        if (moved) {
+            std::lock_guard lock(listener_mu);
+            if (listener) {
+                listener();
+            }
         }
     }
 
@@ -212,20 +247,24 @@ struct SrtStreamer::Impl {
     }
 
     void run();
+    /// Stop trying, and tell the operator ``why``.
+    void fail(const std::string& why);
+    /// The state while there is no connection.
+    [[nodiscard]] StreamState reaching() const;
     /// ``encoders``, for a codec this computer had not tried yet when the
-    /// stream started; ``failed``, and the operator told, when none opens.
-    /// Returns as soon as the stream is stopped, the encoders still being
-    /// tried.
+    /// stream started; ``fail`` when none opens. Returns as soon as the stream
+    /// is stopped, the encoders still being tried.
     void find_encoders();
     /// One connection, from opening it to losing it. Returns why it ended,
     /// which nobody reads once stopped or ``failed``.
     std::string session();
+    /// The stream sent to ``muxer`` until stopped, or until it fails: why.
+    std::string carry(Muxer& muxer);
     /// The connection, open (a listener's once a receiver has come), or null
     /// with ``why`` saying why.
     AVIOContext* open_connection(std::string& why);
     /// The first of ``encoders`` that opens at ``bitrate``, and the sound
-    /// encoder. False when either cannot, which no retry mends: ``failed``
-    /// is set and the operator told.
+    /// encoder. False when either cannot, which no retry mends: ``fail``.
     bool open_encoders(VideoEncoder& video, AudioEncoder& sound_encoder, EncoderInfo& chosen,
                        int bitrate);
     /// A picture every frame and the sound taken since, until stopped. False
@@ -238,7 +277,7 @@ struct SrtStreamer::Impl {
     void take_sound(Clock::time_point start, SoundTaken& taken, const std::atomic<bool>& over);
 };
 
-void SrtStreamer::Impl::run()
+void Streamer::Run::run()
 {
     if (encoders.empty()) {
         find_encoders();
@@ -254,19 +293,25 @@ void SrtStreamer::Impl::run()
         });
         sleep_until(Clock::now() + std::chrono::milliseconds(timing.retry_after_ms));
     }
-    if (!failed) {
-        update([](StreamStatus& s) {
-            s.state = StreamState::Stopped;
-            s.error.clear();
-        });
-    }
 }
 
-void SrtStreamer::Impl::find_encoders()
+void Streamer::Run::fail(const std::string& why)
 {
+    failed = true;
     update([&](StreamStatus& s) {
-        s.state = settings.mode == SrtMode::Listener ? StreamState::Waiting : StreamState::Connecting;
+        s.state = StreamState::Failed;
+        s.error = why;
     });
+}
+
+StreamState Streamer::Run::reaching() const
+{
+    return settings.mode == SrtMode::Listener ? StreamState::Waiting : StreamState::Connecting;
+}
+
+void Streamer::Run::find_encoders()
+{
+    update([&](StreamStatus& s) { s.state = reaching(); });
     // The probe cannot be cut short, and may wait behind another one, so the
     // prober runs it, and finishes it whether or not this stream is still
     // there to take the answer. A stop meanwhile ends this at once.
@@ -280,58 +325,46 @@ void SrtStreamer::Impl::find_encoders()
     }
     encoders = answer.get();
     if (encoders.empty()) {
-        failed = true;
-        update([&](StreamStatus& s) {
-            s.state = StreamState::Failed;
-            s.error = no_encoder_text(settings.codec);
-        });
+        fail(no_encoder_text(settings.codec));
     }
 }
 
-std::string SrtStreamer::Impl::session()
+std::string Streamer::Run::session()
 {
-    const bool listener_mode = settings.mode == SrtMode::Listener;
-    update([&](StreamStatus& s) {
-        s.state = listener_mode ? StreamState::Waiting : StreamState::Connecting;
-    });
+    update([&](StreamStatus& s) { s.state = reaching(); });
+    closing = false;
+    give_up = Clock::time_point::max();
+    if (timing.before_blocking) {
+        timing.before_blocking();
+    }
     std::string why;
     AVIOContext* io = open_connection(why);
     if (io == nullptr) {
         return why;
     }
+    Muxer muxer(io);
+    why = carry(muxer);
+    if (timing.before_blocking) {
+        timing.before_blocking();
+    }
+    closing = true;
+    give_up = Clock::now() + k_goodbye;
+    muxer.finish();
+    return why;
+}
 
+std::string Streamer::Run::carry(Muxer& muxer)
+{
     // Opened only now, so the receiver's first picture is a keyframe.
     const int bitrate = bitrate_kbps(settings, width, height, frame_rate.rate());
     VideoEncoder video;
     AudioEncoder sound_encoder;
     EncoderInfo chosen;
     if (!open_encoders(video, sound_encoder, chosen, bitrate)) {
-        avio_closep(&io);
         return {};
     }
-
-    AVFormatContext* mux = nullptr;
-    avformat_alloc_output_context2(&mux, nullptr, "mpegts", nullptr);
-    AVStream* video_stream = mux != nullptr ? avformat_new_stream(mux, nullptr) : nullptr;
-    AVStream* sound_stream = mux != nullptr ? avformat_new_stream(mux, nullptr) : nullptr;
-    const auto close_all = [&] {
-        avformat_free_context(mux);
-        avio_closep(&io);
-    };
-    if (video_stream == nullptr || sound_stream == nullptr) {
-        close_all();
-        return "Out of memory starting the stream.";
-    }
-    avcodec_parameters_from_context(video_stream->codecpar, video.context());
-    video_stream->time_base = video.context()->time_base;
-    avcodec_parameters_from_context(sound_stream->codecpar, sound_encoder.context());
-    sound_stream->time_base = sound_encoder.context()->time_base;
-    mux->pb = io;
-    // Each packet goes out as it is written, not when a buffer fills.
-    mux->flags |= AVFMT_FLAG_FLUSH_PACKETS;
-    if (const int ret = avformat_write_header(mux, nullptr); ret < 0) {
-        close_all();
-        return "Could not start the stream: " + audio::av_error_text(ret);
+    if (!muxer.open({"mpegts", {}}, *video.context(), *sound_encoder.context())) {
+        return "Could not start the stream: " + audio::av_error_text(muxer.error());
     }
 
     update([&](StreamStatus& s) {
@@ -343,36 +376,21 @@ std::string SrtStreamer::Impl::session()
     pictures_sent = 0;
     sound.reset();
 
-    // Told apart from an encoder failing, for what the operator is told.
-    bool unsent = false;
-    const auto write = [&](AVPacket* packet, AVRational from, AVStream* to) {
-        av_packet_rescale_ts(packet, from, to->time_base);
-        packet->stream_index = to->index;
-        unsent = av_interleaved_write_frame(mux, packet) < 0;
-        return !unsent;
-    };
-    const VideoEncoder::PacketSink video_out = [&](AVPacket* p) {
-        return write(p, video.context()->time_base, video_stream);
-    };
-    const AudioEncoder::PacketSink sound_out = [&](AVPacket* p) {
-        return write(p, sound_encoder.context()->time_base, sound_stream);
-    };
-    const bool lost = !send(video, sound_encoder, video_out, sound_out);
-    if (!lost) {
-        (void)av_write_trailer(mux);
-    }
-    close_all();
-    if (!lost || stopping) {
+    if (send(
+            video, sound_encoder, [&](AVPacket* p) { return muxer.write_video(p); },
+            [&](AVPacket* p) { return muxer.write_sound(p); })) {
         return {};
     }
-    if (!unsent) {
+    // An encoder failed, or a write did.
+    if (muxer.error() >= 0) {
         return "Encoding failed.";
     }
-    return listener_mode ? "The receiver disconnected."
-                         : "Lost the connection to " + address_text(settings) + ".";
+    return settings.mode == SrtMode::Listener
+               ? "The receiver disconnected."
+               : "Lost the connection to " + address_text(settings) + ".";
 }
 
-AVIOContext* SrtStreamer::Impl::open_connection(std::string& why)
+AVIOContext* Streamer::Run::open_connection(std::string& why)
 {
     const bool listener_mode = settings.mode == SrtMode::Listener;
     // Every SRT setting as an option rather than in the URL, so nothing in
@@ -392,7 +410,7 @@ AVIOContext* SrtStreamer::Impl::open_connection(std::string& why)
     // A listener waits on every IPv4 address this computer has.
     const std::string url = listener_mode ? "srt://0.0.0.0:" + std::to_string(settings.port)
                                           : address_text(settings);
-    AVIOInterruptCB interrupt{&Impl::interrupted, this};
+    AVIOInterruptCB interrupt{&Run::interrupted, this};
     AVIOContext* io = nullptr;
     const int ret = avio_open2(&io, url.c_str(), AVIO_FLAG_WRITE, &interrupt, &options);
     av_dict_free(&options);
@@ -406,8 +424,8 @@ AVIOContext* SrtStreamer::Impl::open_connection(std::string& why)
     return io;
 }
 
-bool SrtStreamer::Impl::open_encoders(VideoEncoder& video, AudioEncoder& sound_encoder,
-                                      EncoderInfo& chosen, int bitrate)
+bool Streamer::Run::open_encoders(VideoEncoder& video, AudioEncoder& sound_encoder,
+                                  EncoderInfo& chosen, int bitrate)
 {
     VideoEncoder::Config config;
     config.width = width;
@@ -425,17 +443,13 @@ bool SrtStreamer::Impl::open_encoders(VideoEncoder& video, AudioEncoder& sound_e
         chosen = *opened;
         return true;
     }
-    failed = true;
-    update([&](StreamStatus& s) {
-        s.state = StreamState::Failed;
-        s.error = error;
-    });
+    fail(error);
     return false;
 }
 
-bool SrtStreamer::Impl::send(VideoEncoder& video, AudioEncoder& sound_encoder,
-                             const VideoEncoder::PacketSink& video_out,
-                             const AudioEncoder::PacketSink& sound_out)
+bool Streamer::Run::send(VideoEncoder& video, AudioEncoder& sound_encoder,
+                         const VideoEncoder::PacketSink& video_out,
+                         const AudioEncoder::PacketSink& sound_out)
 {
     if (picture_now.bytes.empty()) {
         picture_now = {std::vector<std::uint8_t>(static_cast<std::size_t>(width) * height * 4),
@@ -499,8 +513,8 @@ bool SrtStreamer::Impl::send(VideoEncoder& video, AudioEncoder& sound_encoder,
     return !lost;
 }
 
-void SrtStreamer::Impl::take_sound(Clock::time_point start, SoundTaken& taken,
-                                   const std::atomic<bool>& over)
+void Streamer::Run::take_sound(Clock::time_point start, SoundTaken& taken,
+                               const std::atomic<bool>& over)
 {
     std::vector<float> block;
     std::int64_t pulled = 0;
@@ -534,24 +548,41 @@ void SrtStreamer::Impl::take_sound(Clock::time_point start, SoundTaken& taken,
     }
 }
 
-SrtStreamer::SrtStreamer(Options options)
+struct Streamer::Impl {
+    Options timing;
+    StatusListener listener;
+    std::thread thread;
+    /// Guards ``run``: the thread handing in pictures and the mixer's clock
+    /// use it while another starts and stops.
+    mutable std::mutex mu;
+    /// Null while stopped.
+    std::shared_ptr<Run> run;
+
+    [[nodiscard]] std::shared_ptr<Run> current() const
+    {
+        std::lock_guard lock(mu);
+        return run;
+    }
+};
+
+Streamer::Streamer(Options options)
     : impl_(std::make_unique<Impl>())
 {
-    impl_->timing = options;
+    impl_->timing = std::move(options);
 }
 
-SrtStreamer::~SrtStreamer()
+Streamer::~Streamer()
 {
     stop();
 }
 
-void SrtStreamer::set_status_listener(StatusListener listener)
+void Streamer::set_status_listener(StatusListener listener)
 {
     impl_->listener = std::move(listener);
 }
 
-bool SrtStreamer::start(const StreamSettings& settings, int width, int height,
-                        std::string& error, double frame_rate)
+bool Streamer::start(const StreamSettings& settings, int width, int height, std::string& error,
+                     double frame_rate)
 {
     error = validate(settings);
     if (error.empty()) {
@@ -568,84 +599,122 @@ bool SrtStreamer::start(const StreamSettings& settings, int width, int height,
         error = "Nothing to stream: the picture has no size.";
         return false;
     }
-    // Those not tried yet are tried on the stream's thread (Impl::run).
+    // Those not tried yet are tried on the stream's thread (Run::run).
     auto encoders = known_encoders(settings.codec);
     if (encoders && encoders->empty()) {
         error = no_encoder_text(settings.codec);
         return false;
     }
     stop();
-    Impl& d = *impl_;
-    d.settings = settings;
-    d.width = width & ~1;
-    d.height = height & ~1;
-    d.frame_rate = util::frame_ratio(std::max(frame_rate, 1.0));
-    d.encoders = encoders ? std::move(*encoders) : std::vector<EncoderInfo>{};
-    d.stopping = false;
-    d.failed = false;
+    auto run = std::make_shared<Run>();
+    run->timing = impl_->timing;
+    run->settings = settings;
+    run->width = width & ~1;
+    run->height = height & ~1;
+    run->frame_rate = util::frame_ratio(std::max(frame_rate, 1.0));
+    run->encoders = encoders ? std::move(*encoders) : std::vector<EncoderInfo>{};
+    run->listener = impl_->listener;
     {
-        std::lock_guard lock(d.status_mu);
-        d.status = StreamStatus{};
+        std::lock_guard lock(impl_->mu);
+        impl_->run = run;
     }
-    d.thread = std::thread([&d] { d.run(); });
+    impl_->thread = std::thread([run] {
+        run->run();
+        run->ended.set_value();
+    });
     return true;
 }
 
-void SrtStreamer::stop()
+void Streamer::stop()
 {
-    Impl& d = *impl_;
-    if (!d.thread.joinable()) {
+    std::shared_ptr<Run> run;
+    {
+        std::lock_guard lock(impl_->mu);
+        run.swap(impl_->run);
+    }
+    if (!run) {
         return;
     }
     {
-        std::lock_guard lock(d.wake_mu);
-        d.stopping = true;
+        std::lock_guard lock(run->wake_mu);
+        run->stopping = true;
     }
-    d.wake.notify_all();
-    d.thread.join();
-}
-
-bool SrtStreamer::finish_encoder_probes(std::chrono::milliseconds limit)
-{
-    return prober().finish(limit);
-}
-
-bool SrtStreamer::running() const noexcept
-{
-    return impl_->thread.joinable() && !impl_->stopping.load();
-}
-
-void SrtStreamer::submit_picture(const std::uint8_t* pixels, int width, int height, int stride)
-{
-    if (pixels == nullptr || width <= 0 || height <= 0 || stride < width * 4) {
+    run->wake.notify_all();
+    {
+        std::lock_guard lock(run->listener_mu);
+        run->listener = nullptr;
+    }
+    std::shared_future<void> ended = run->ended.get_future().share();
+    if (ended.wait_for(k_stop_wait) == std::future_status::ready) {
+        impl_->thread.join();
         return;
     }
-    Impl& d = *impl_;
+    impl_->thread.detach();
+    std::lock_guard lock(let_go().mu);
+    std::erase_if(let_go().ends, [](const auto& end) {
+        return end.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+    });
+    let_go().ends.push_back(std::move(ended));
+}
+
+bool Streamer::finish_stopped(std::chrono::milliseconds limit)
+{
+    const auto until = Clock::now() + limit;
+    std::vector<std::shared_future<void>> ends;
+    {
+        std::lock_guard lock(let_go().mu);
+        ends = let_go().ends;
+    }
+    const bool ended = std::ranges::all_of(ends, [&](const auto& end) {
+        return end.wait_until(until) == std::future_status::ready;
+    });
+    const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(until - Clock::now());
+    return prober().finish(std::max(left, std::chrono::milliseconds(0))) && ended;
+}
+
+bool Streamer::running() const noexcept
+{
+    return impl_->current() != nullptr;
+}
+
+void Streamer::submit_picture(const std::uint8_t* pixels, int width, int height, int stride)
+{
+    const auto run = impl_->current();
+    if (!run || pixels == nullptr || width <= 0 || height <= 0 || stride < width * 4) {
+        return;
+    }
     const auto bytes = static_cast<std::size_t>(stride) * static_cast<std::size_t>(height);
-    std::lock_guard lock(d.picture_mu);
+    std::lock_guard lock(run->picture_mu);
     // The buffer the streaming thread last gave back is reused.
-    d.picture.bytes.resize(bytes);
-    std::memcpy(d.picture.bytes.data(), pixels, bytes);
-    d.picture.width = width;
-    d.picture.height = height;
-    d.picture.stride = stride;
-    ++d.picture_serial;
+    run->picture.bytes.resize(bytes);
+    std::memcpy(run->picture.bytes.data(), pixels, bytes);
+    run->picture.width = width;
+    run->picture.height = height;
+    run->picture.stride = stride;
+    ++run->picture_serial;
 }
 
-void SrtStreamer::push_audio(const float* frames, std::size_t count)
+void Streamer::push_audio(const float* frames, std::size_t count)
 {
-    impl_->sound.push(frames, count);
+    if (const auto run = impl_->current()) {
+        run->sound.push(frames, count);
+    }
 }
 
-StreamStatus SrtStreamer::status() const
+StreamStatus Streamer::status() const
 {
-    std::lock_guard lock(impl_->status_mu);
-    return impl_->status;
+    const auto run = impl_->current();
+    if (!run) {
+        return {};
+    }
+    std::lock_guard lock(run->status_mu);
+    return run->status;
 }
 
-std::int64_t SrtStreamer::pictures_sent() const noexcept
+std::int64_t Streamer::pictures_sent() const noexcept
 {
-    return impl_->pictures_sent.load();
+    const auto run = impl_->current();
+    return run ? run->pictures_sent.load() : 0;
 }
 
 }  // namespace seventhslide::stream

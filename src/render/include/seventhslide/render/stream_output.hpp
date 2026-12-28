@@ -7,8 +7,8 @@
 
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/audio/mixer_link.hpp>
-#include <seventhslide/stream/srt_streamer.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
+#include <seventhslide/stream/streamer.hpp>
 
 #include <QImage>
 #include <QSize>
@@ -29,12 +29,12 @@ namespace seventhslide::render {
  * mix, joined to the mixer while live; with Send audio off the stream carries
  * silence, so a receiver keeps its sound track.
  */
-class SrtSink final : public OffscreenSink, public audio::OutputAudioSink {
+class StreamSink final : public OffscreenSink, public audio::OutputAudioSink {
     Q_OBJECT
 
 public:
-    SrtSink();
-    ~SrtSink() override;
+    StreamSink();
+    ~StreamSink() override;
 
     /// How to stream. Takes effect at the next start.
     void set_settings(stream::StreamSettings settings) { settings_ = std::move(settings); }
@@ -62,7 +62,7 @@ private:
     void copy_loop();
 
     stream::StreamSettings settings_;
-    stream::SrtStreamer streamer_;
+    stream::Streamer streamer_;
     audio::MixerLink link_{*this};
     /// The newest picture, from the window's thread to the copier's.
     LatestFrame frames_;

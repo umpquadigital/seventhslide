@@ -108,7 +108,7 @@ add_library(seventhslide_render STATIC
     scene_presenter.cpp
     shape_painter.cpp
     sound_device_sink.cpp
-    srt_output.cpp
+    stream_output.cpp
     static_assets.cpp
     text_painter.cpp
     source_frames.cpp
@@ -124,7 +124,7 @@ add_library(seventhslide_render STATIC
     include/seventhslide/render/output_window.hpp
     include/seventhslide/render/presenter_view.hpp
     include/seventhslide/render/sound_device_sink.hpp
-    include/seventhslide/render/srt_output.hpp
+    include/seventhslide/render/stream_output.hpp
     include/seventhslide/render/virtual_camera.hpp
 )
 

@@ -1,4 +1,4 @@
-#include <seventhslide/render/srt_output.hpp>
+#include <seventhslide/render/stream_output.hpp>
 
 #include <QCoreApplication>
 #include <QMetaObject>
@@ -9,15 +9,14 @@
 
 namespace seventhslide::render {
 
-SrtSink::SrtSink()
+StreamSink::StreamSink()
 {
-    // The application's end waits for the encoders streams asked for: a
-    // stream stopped while they are tried leaves them to be tried.
+    // The application's end waits for what stopped streams left to finish.
     static std::once_flag waited;
     std::call_once(waited, [] {
         qAddPostRoutine([] {
-            if (!stream::SrtStreamer::finish_encoder_probes(std::chrono::seconds(5))) {
-                qWarning("SeventhSlide: the encoders were still being tried as the program ended");
+            if (!stream::Streamer::finish_stopped(std::chrono::seconds(5))) {
+                qWarning("SeventhSlide: a stream was still ending as the program ended");
             }
         });
     });
@@ -28,12 +27,12 @@ SrtSink::SrtSink()
     });
 }
 
-SrtSink::~SrtSink()
+StreamSink::~StreamSink()
 {
     stop();
 }
 
-OffscreenSink::Status SrtSink::status() const
+OffscreenSink::Status StreamSink::status() const
 {
     const stream::StreamStatus s = streamer_.status();
     Status out;
@@ -44,19 +43,19 @@ OffscreenSink::Status SrtSink::status() const
     return out;
 }
 
-void SrtSink::set_audio(audio::Mixer* mixer, std::string output_id, bool on)
+void StreamSink::set_audio(audio::Mixer* mixer, std::string output_id, bool on)
 {
     if (link_.set(mixer, std::move(output_id), on) && is_live()) {
         link_.join();
     }
 }
 
-void SrtSink::push(const float* frames, std::size_t count)
+void StreamSink::push(const float* frames, std::size_t count)
 {
     streamer_.push_audio(frames, count);
 }
 
-bool SrtSink::on_start(QSize size)
+bool StreamSink::on_start(QSize size)
 {
     if (!stream_at(size)) {
         return false;
@@ -66,7 +65,7 @@ bool SrtSink::on_start(QSize size)
     return true;
 }
 
-void SrtSink::on_stop()
+void StreamSink::on_stop()
 {
     // The mixer and the copier first: after this nothing reaches the
     // streamer.
@@ -75,7 +74,7 @@ void SrtSink::on_stop()
     streamer_.stop();
 }
 
-void SrtSink::copy_loop()
+void StreamSink::copy_loop()
 {
     for (;;) {
         const auto next = frames_.wait();
@@ -91,7 +90,7 @@ void SrtSink::copy_loop()
     }
 }
 
-bool SrtSink::stream_at(QSize size)
+bool StreamSink::stream_at(QSize size)
 {
     std::string error;
     if (!streamer_.start(settings_, size.width(), size.height(), error, frame_rate())) {
@@ -101,7 +100,7 @@ bool SrtSink::stream_at(QSize size)
     return true;
 }
 
-void SrtSink::on_resize(QSize size)
+void StreamSink::on_resize(QSize size)
 {
     // The encoder and the stream's header are fixed at a size: start again.
     if (stream_at(size)) {
@@ -110,7 +109,7 @@ void SrtSink::on_resize(QSize size)
     }
 }
 
-void SrtSink::on_frame_rate()
+void StreamSink::on_frame_rate()
 {
     // And at a frame rate.
     if (stream_at(output_size())) {
@@ -118,7 +117,7 @@ void SrtSink::on_frame_rate()
     }
 }
 
-void SrtSink::deliver(const QImage& image, bool changed)
+void StreamSink::deliver(const QImage& image, bool changed)
 {
     if (!changed) {
         return;  // the streamer repeats the last picture
