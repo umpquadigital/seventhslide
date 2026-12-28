@@ -669,7 +669,6 @@ TEST_CASE("Words after a slide break at the end are not italic", "[app][verse_ed
     CHECK(doc.markup() == QStringLiteral("Hello\n[---][---]\nworld\n[---][---]\nend"));
 }
 
-// Ctrl+V puts the clipboard's words in as if typed.
 TEST_CASE("Words pasted as plain text are put in as typed", "[app][verse_editor]")
 {
     VerseDoc doc;

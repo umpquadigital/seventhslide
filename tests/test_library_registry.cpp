@@ -239,8 +239,6 @@ TEST_CASE("attach adopts an existing folder once", "[library]")
     const auto attached = registry.attach(other.path, "Archive");
     REQUIRE(attached.ok());
     REQUIRE(fs::is_directory(media_root(other.path)));
-    // The same folder cannot be registered twice, and a refused attach makes
-    // no folders.
     fs::remove(media_root(other.path));
     REQUIRE_FALSE(registry.attach(other.path, "Archive Again").ok());
     REQUIRE_FALSE(fs::exists(media_root(other.path)));

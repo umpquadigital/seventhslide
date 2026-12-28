@@ -211,8 +211,6 @@ TEST_CASE("Theme map editor offers a song's Previous and Above", "[ui][theme-map
     CHECK(w.theme_id("out-1", "song", "theme").isEmpty());
 }
 
-// A slot on Previous names, and shows faded, the theme the change before it
-// played with, as the library has it.
 TEST_CASE("Theme map editor shows the theme a slot's Previous takes", "[ui][theme-map]")
 {
     EditorWindow w;

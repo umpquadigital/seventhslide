@@ -1,6 +1,3 @@
-// The Audio Mixer panel, driven as the operator drives it: a strip per stack
-// or output, Mute and Listen, the fader, the meters and the tabs.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "audio_meter_item.hpp"

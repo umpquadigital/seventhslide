@@ -70,7 +70,6 @@ struct BrittlePage : Page {
 
 using History = EditHistory<Doc, Page>;
 
-/// A history that starts at ``doc``.
 [[nodiscard]] History history_of(const Doc& doc)
 {
     History h;
@@ -78,7 +77,6 @@ using History = EditHistory<Doc, Page>;
     return h;
 }
 
-/// ``page`` of ``doc`` as it is, for ``push``.
 [[nodiscard]] Page page_of(const Doc& doc, std::size_t page)
 {
     return Page{page, doc.pages[page]};

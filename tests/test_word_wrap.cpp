@@ -54,7 +54,6 @@ double margin_len(std::string_view text, const model::TextStyle& style)
     return static_cast<double>(text.size()) * 10.0 + style.margin_right_pct;
 }
 
-/// ``rows`` as text.
 std::vector<std::string> texts(const std::vector<model::RichLine>& rows)
 {
     std::vector<std::string> out;

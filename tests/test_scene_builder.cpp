@@ -316,8 +316,6 @@ TEST_CASE("a switched-off title design leaves the cue in the song design", "[sce
         auto oc = make_song_oc();
         auto design = th::design_of(oc);
         th::set_copyright_text(design, "{-authors}");
-        // One clock per design context: which one paints says which context the
-        // frame is in.
         th::add_element(design.song, th::clock_element("te_clock"));
         th::add_element(design.titles, th::clock_element("te_title_clock", 10, 10, 20));
 

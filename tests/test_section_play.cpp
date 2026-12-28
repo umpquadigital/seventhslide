@@ -123,7 +123,6 @@ struct Show final : IStepTimer {
         }
     }
 
-    /// Play on until ``until``.
     void drive(Ms until)
     {
         settle();

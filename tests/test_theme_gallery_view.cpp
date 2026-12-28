@@ -315,13 +315,9 @@ TEST_CASE("Theme gallery view: a card's Default chip makes it the default", "[ui
     QQuickItem* song = wait_for_text(alpha, QStringLiteral("DEFAULT"));
     REQUIRE(visible_text_under(alpha, QStringLiteral("BIBLE")) == nullptr);
     REQUIRE(visible_text_under(alpha, QStringLiteral("MEDIA")) == nullptr);
-    // The pointer moved onto a chip: it stays, blue, so it can be clicked -
-    // and stays from frame to frame, not hidden as the chip takes the hover.
-    // Blue once the hover has reached the chip, and from then on in every
-    // frame. A chip only just shown takes no hover from the move that lands
-    // on it in its first frame, and a move to where the pointer already is
-    // is no move, so the pointer stirs on the chip until it is blue, as a
-    // hand's would; longer on a slow or busy machine.
+    // A chip only just shown takes no hover from the move that lands on it, and
+    // a move to where the pointer already is is no move, so the pointer stirs
+    // on the chip until it is blue.
     const auto blue = [&] {
         QQuickItem* chip = visible_text_under(alpha, QStringLiteral("DEFAULT"));
         return chip != nullptr && chip->parentItem()->property("tone").toString() == QStringLiteral("accent");

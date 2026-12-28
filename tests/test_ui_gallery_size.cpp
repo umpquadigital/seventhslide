@@ -61,7 +61,6 @@ QList<QQuickItem*> thumb_pictures(QQuickItem* root)
     return out;
 }
 
-/// The one item shown in ``window`` that is named ``name``.
 QQuickItem* shown_one(QQuickWindow* window, const char* name)
 {
     const auto found = shown_named(window->contentItem(), QString::fromLatin1(name));

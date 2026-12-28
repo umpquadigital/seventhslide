@@ -46,7 +46,6 @@ struct DockUi {
     DockUi() { seventhslide::test::laid_out(ui.window()); }
 };
 
-/// Panel ``panel``'s title bar.
 QQuickItem* title_bar(QQuickItem* panel)
 {
     return need(panel->findChild<QQuickItem*>(QStringLiteral("dockTitleBar")));

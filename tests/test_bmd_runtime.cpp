@@ -35,13 +35,9 @@ TEST_CASE("Blackmagic probe is safe with no driver installed", "[render][bmd]")
         if (bmd_runtime_state() == BmdDriverState::Missing) {
             REQUIRE(bmd_runtime_version().isEmpty());
         }
-        // No driver, or one that cannot be used: enumeration must be empty
-        // rather than crash.
         REQUIRE(bmd_list_devices().empty());
     }
 
-    // Looking again finds the same, and must not crash when there is nothing
-    // to find.
     bmd_runtime_refresh();
     REQUIRE(bmd_runtime_available() == available);
 }

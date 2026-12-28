@@ -75,8 +75,7 @@ TEST_CASE("The editor shows each value as it paints", "[app][editor][defaults]")
 
     SECTION("a stored indicator that leaves its type empty")
     {
-        // Paint puts an indicator's empty fields top-left at 30 px; the ribbon
-        // used to say centred, 48 and a 1.15 line height.
+        // Paint puts an indicator's empty fields top-left at 30 px.
         const nlohmann::json style = {
             {"elements",
              {{"canvas", {{"width", 1920}, {"height", 1080}}},

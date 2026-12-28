@@ -1,7 +1,3 @@
-// The song editor, driven as the operator drives it: its lyric views and
-// verses, the play order and its theme changes, keys and chords, authors,
-// songbooks and topics, names typed in place, and what it saves.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "author_list_model.hpp"
@@ -243,8 +239,6 @@ TEST_CASE("A new song is written and saved in the song editor", "[ui][song-edit]
     CHECK(QString::fromStdString(saved.verse_order).toLower() == QStringLiteral("v1"));
 }
 
-// One rule for every editor's error: it shows in the footer until an edit
-// goes through.
 TEST_CASE("The song editor's error stays until an edit goes through", "[ui][song-edit]")
 {
     InOwnFolder<DiskFacade> facade;
@@ -484,8 +478,6 @@ TEST_CASE("Looking through a song in the song editor changes none of its words",
     CHECK_FALSE(state->property("dirty").toBool());
 }
 
-// However quickly verses are typed into and picked, each keeps its own words
-// and what was typed in it.
 TEST_CASE("Words typed quickly in the song editor stay in their verse", "[ui][song-edit]")
 {
     InOwnFolder<DiskFacade> facade;

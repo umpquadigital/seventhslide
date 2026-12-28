@@ -300,7 +300,6 @@ TEST_CASE("join_labelled_verses writes what labelled_verses reads", "[parse][lyr
     CHECK(join_labelled_verses({}).empty());
 }
 
-// The song editor's label grammar.
 TEST_CASE("Verse labels read the way the song editor reads them", "[parse][lyrics][labels]")
 {
     CHECK(parse::verse_display_name("Verse:2") == "Verse 2");

@@ -195,7 +195,6 @@ TEST_CASE("SessionFacade audio library: browse rename move delete", "[app][media
     REQUIRE(media.mediaFilePatterns(kind).split(QLatin1Char(' ')).contains(QStringLiteral("*.mp3")));
 }
 
-// Files and folders deleted together go in one step.
 TEST_CASE("Media deleted together goes at once, and what a service plays is hidden", "[app][media-browser]")
 {
     MemoryFacade facade;

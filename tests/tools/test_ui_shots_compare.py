@@ -1,9 +1,6 @@
 """tools/ui_shots_compare.py: which pixels of two shots count as changed, and
 which sets of shots as differing.
-Skipped where Pillow is not installed.
-
-    python3 -m unittest discover -s tests/tools -p "test_*.py"
-"""
+Skipped where Pillow is not installed."""
 import contextlib
 import io
 import pathlib

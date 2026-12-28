@@ -253,9 +253,6 @@ TEST_CASE("Blank and Freeze keys reach every output, one output, or the stack", 
     CHECK_FALSE(session.output_is_frozen(second));
 }
 
-// Settings' theme priority and its stacks reorder by arrows over their
-// tables. These drive them with the mouse, as the operator does, and read the
-// result from the session.
 TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[ui][settings]")
 {
     InOwnFolder<DiskFacade> facade;

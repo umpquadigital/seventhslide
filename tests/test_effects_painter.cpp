@@ -298,7 +298,6 @@ Effects every_effect()
             .soft_edge = 8};
 }
 
-/// A slide with nothing on it but a video with ``effects``.
 sc::SceneFrame video_slide(const Effects& effects)
 {
     auto frame = plain_frame(sc::SceneMode::Freeform, 1920, 1080, "#305070");

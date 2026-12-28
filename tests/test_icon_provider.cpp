@@ -114,8 +114,6 @@ TEST_CASE("icon images load synchronously", "[icons]")
         "import QtQuick\n"
         "Image { sourceSize: Qt.size(13, 13) }\n");
 
-    // The whole point of the provider: Ready before control returns, so the old
-    // glyph is never dropped for a frame while a recoloured copy is fetched.
     img->setProperty("source", icons.url(QStringLiteral("settings"), QStringLiteral("#888888")));
     CHECK(img->property("status").toInt() == 1 /* Image.Ready */);
 

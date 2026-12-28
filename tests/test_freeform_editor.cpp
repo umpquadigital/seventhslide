@@ -136,9 +136,8 @@ TEST_CASE("Editor fields appear from tokens and survive save", "[freeform][edito
             == std::vector<std::pair<std::string, std::string>>{
                 {"title", "Sunday"}, {"subtitle", ""}, {"speaker", "Jane"}});
 
-    // Save keeps an unused-but-legal field - deleting one is the operator's
-    // call now that the dialog has a Delete - and drops only illegal names,
-    // which only a loaded document can carry (set_field refuses them).
+    // Save keeps an unused legal field, and drops only illegal names, which
+    // only a loaded document can carry (set_field refuses them).
     auto with_illegal = ed.document();
     with_illegal.fields["Nope"] = "bad";
     ed.load(std::move(with_illegal), ed.output_id());

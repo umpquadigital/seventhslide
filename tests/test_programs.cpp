@@ -34,7 +34,6 @@ using seventhslide::test::output_names;
 
 namespace {
 
-/// The library open in ``facade``'s programs.
 SignageRepository programs_of(SessionFacade& facade)
 {
     return SignageRepository(*facade.open_library().database());

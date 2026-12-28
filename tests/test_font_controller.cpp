@@ -1,6 +1,3 @@
-// A session's fonts: what slides are drawn from, a library's copy of the shipped
-// ones, what is missing said, and nothing moving under what is live.
-
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 

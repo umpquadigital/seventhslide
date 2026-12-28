@@ -399,8 +399,6 @@ PlayedAsLoaded play_as_it_loads()
 
 }  // namespace
 
-// The sound waits for the picture, however long the core takes, and the two
-// start together.
 TEST_CASE("A video played as soon as it loads starts its sound with its picture",
           "[app][video][audio][mpv]")
 {

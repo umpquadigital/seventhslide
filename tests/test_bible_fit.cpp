@@ -73,7 +73,6 @@ void require_every_slide_fits(const seventhslide::build::SlideBuildResult& built
     return look;
 }
 
-/// An output called ``name`` with ``look``.
 [[nodiscard]] OutputConfig output_with(const json& look, const char* name = "Main")
 {
     OutputConfig oc{.name = name};

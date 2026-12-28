@@ -1,7 +1,4 @@
-"""tools/owned_rules.py: which text of a file its rules read.
-
-    python3 -m unittest discover -s tests/tools -p "test_*.py"
-"""
+"""tools/owned_rules.py: which text of a file its rules read."""
 import contextlib
 import io
 import pathlib

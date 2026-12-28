@@ -25,5 +25,4 @@ target_link_libraries(seventhslide_stream
         ${CMAKE_DL_LIBS}
 )
 
-# No Qt here, so nothing for moc.
 set_target_properties(seventhslide_stream PROPERTIES AUTOMOC OFF)
