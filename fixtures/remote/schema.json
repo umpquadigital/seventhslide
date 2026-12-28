@@ -1420,6 +1420,25 @@
           "name": "page",
           "required": true,
           "type": "string"
+        },
+        {
+          "description": "The folder's id. Without it, the top level.",
+          "name": "folder",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Move a web page into a folder.",
+      "name": "webPage.move",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The web page's id.",
+          "name": "page",
+          "required": true,
+          "type": "string"
         }
       ],
       "description": "Delete a web page from the library.",
@@ -1429,14 +1448,39 @@
     {
       "args": [
         {
-          "description": "The folder's id.",
-          "name": "folder",
+          "description": "The file's name in the library.",
+          "name": "filename",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its new title. The file's extension stays.",
+          "name": "name",
           "required": true,
           "type": "string"
         }
       ],
-      "description": "Delete a web page folder from the library, with all that is in it.",
-      "name": "webPageFolder.delete",
+      "description": "Rename an image.",
+      "name": "image.rename",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The file's name in the library.",
+          "name": "filename",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The folder's id. Without it, the top level.",
+          "name": "folder",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Move an image into a folder.",
+      "name": "image.move",
       "scope": "library"
     },
     {
@@ -1455,14 +1499,39 @@
     {
       "args": [
         {
-          "description": "The folder's id.",
-          "name": "folder",
+          "description": "The file's name in the library.",
+          "name": "filename",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its new title. The file's extension stays.",
+          "name": "name",
           "required": true,
           "type": "string"
         }
       ],
-      "description": "Delete an image folder from the library, with all that is in it.",
-      "name": "imageFolder.delete",
+      "description": "Rename a video.",
+      "name": "video.rename",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The file's name in the library.",
+          "name": "filename",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The folder's id. Without it, the top level.",
+          "name": "folder",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Move a video into a folder.",
+      "name": "video.move",
       "scope": "library"
     },
     {
@@ -1481,14 +1550,39 @@
     {
       "args": [
         {
-          "description": "The folder's id.",
-          "name": "folder",
+          "description": "The file's name in the library.",
+          "name": "filename",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its new title. The file's extension stays.",
+          "name": "name",
           "required": true,
           "type": "string"
         }
       ],
-      "description": "Delete a video folder from the library, with all that is in it.",
-      "name": "videoFolder.delete",
+      "description": "Rename a sound.",
+      "name": "audio.rename",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The file's name in the library.",
+          "name": "filename",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The folder's id. Without it, the top level.",
+          "name": "folder",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Move a sound into a folder.",
+      "name": "audio.move",
       "scope": "library"
     },
     {
@@ -1507,14 +1601,20 @@
     {
       "args": [
         {
-          "description": "The folder's id.",
-          "name": "folder",
+          "description": "The Freeform item's id.",
+          "name": "freeform",
           "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The folder's id. Without it, the top level.",
+          "name": "folder",
+          "required": false,
           "type": "string"
         }
       ],
-      "description": "Delete an audio folder from the library, with all that is in it.",
-      "name": "audioFolder.delete",
+      "description": "Move a Freeform item into a folder.",
+      "name": "freeform.move",
       "scope": "library"
     },
     {
@@ -1533,14 +1633,123 @@
     {
       "args": [
         {
+          "description": "The library list the folder is in.",
+          "name": "kind",
+          "required": true,
+          "type": "string",
+          "values": [
+            "images",
+            "videos",
+            "audio",
+            "freeform",
+            "web-pages"
+          ]
+        },
+        {
+          "description": "The folder's name.",
+          "name": "name",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The folder to make it in. Without it, the top level.",
+          "name": "folder",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Add a folder to the library.",
+      "name": "folder.create",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The library list the folder is in.",
+          "name": "kind",
+          "required": true,
+          "type": "string",
+          "values": [
+            "images",
+            "videos",
+            "audio",
+            "freeform",
+            "web-pages"
+          ]
+        },
+        {
+          "description": "The folder's id.",
+          "name": "folder",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The folder's name.",
+          "name": "name",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Rename a folder.",
+      "name": "folder.rename",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The library list the folder is in.",
+          "name": "kind",
+          "required": true,
+          "type": "string",
+          "values": [
+            "images",
+            "videos",
+            "audio",
+            "freeform",
+            "web-pages"
+          ]
+        },
+        {
+          "description": "The folder's id.",
+          "name": "folder",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The folder to move it into. Without it, the top level.",
+          "name": "into",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Move a folder, with all that is in it.",
+      "name": "folder.move",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The library list the folder is in.",
+          "name": "kind",
+          "required": true,
+          "type": "string",
+          "values": [
+            "images",
+            "videos",
+            "audio",
+            "freeform",
+            "web-pages"
+          ]
+        },
+        {
           "description": "The folder's id.",
           "name": "folder",
           "required": true,
           "type": "string"
         }
       ],
-      "description": "Delete a Freeform folder from the library, with all that is in it.",
-      "name": "freeformFolder.delete",
+      "description": "Delete a folder from the library, with all that is in it.",
+      "name": "folder.delete",
       "scope": "library"
     },
     {

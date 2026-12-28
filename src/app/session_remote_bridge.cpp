@@ -36,6 +36,7 @@
 #include <seventhslide/model/section.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/model/transition.hpp>
+#include <seventhslide/remote/remote_protocol.hpp>
 #include <seventhslide/util/find.hpp>
 
 #include <QBuffer>
@@ -51,6 +52,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -687,16 +689,23 @@ Where where_it_runs(remote::Command command)
     case Command::WebPageGet:
     case Command::WebPageCreate:
     case Command::WebPageUpdate:
+    case Command::WebPageMove:
     case Command::WebPageDelete:
-    case Command::WebPageFolderDelete:
+    case Command::ImageRename:
+    case Command::ImageMove:
     case Command::ImageDelete:
-    case Command::ImageFolderDelete:
+    case Command::VideoRename:
+    case Command::VideoMove:
     case Command::VideoDelete:
-    case Command::VideoFolderDelete:
+    case Command::AudioRename:
+    case Command::AudioMove:
     case Command::AudioDelete:
-    case Command::AudioFolderDelete:
+    case Command::FreeformMove:
     case Command::FreeformDelete:
-    case Command::FreeformFolderDelete:
+    case Command::FolderCreate:
+    case Command::FolderRename:
+    case Command::FolderMove:
+    case Command::FolderDelete:
     case Command::UploadStart:
     case Command::UploadCancel:
     case Command::ServiceCreate:
@@ -711,10 +720,33 @@ Where where_it_runs(remote::Command command)
     }
 }
 
-/// The kind of file ``upload.start`` sends: that of the library list it names.
-db::MediaKind upload_kind(const nlohmann::json& args)
+/// The kind of file in the library list ``args`` names, which is of media.
+db::MediaKind listed_media(const nlohmann::json& args)
 {
     return *std::ranges::find(db::k_media_kinds, json::str_or(args, "kind"), &db::media_subdir);
+}
+
+/// The table of the folders in the library list ``args`` names.
+std::string_view listed_folder_table(const nlohmann::json& args)
+{
+    const auto list = json::str_or(args, "kind");
+    if (list == "freeform") {
+        return "freeform_folders";
+    }
+    return list == "web-pages" ? "web_folders" : db::media_tables(listed_media(args)).folders;
+}
+
+/// The library tab that shows the library list ``args`` names.
+FolderLibrary& listed_library(SessionFacade& facade, const nlohmann::json& args)
+{
+    const auto list = json::str_or(args, "kind");
+    if (list == "freeform") {
+        return *facade.freeformLibrary();
+    }
+    if (list == "web-pages") {
+        return *facade.webLibrary();
+    }
+    return facade.media()->library_for(listed_media(args));
 }
 
 /// The table of the folder ``command`` takes; empty for one that takes none.
@@ -722,24 +754,28 @@ std::string_view folder_table(remote::Command command, const nlohmann::json& arg
 {
     switch (command) {
     case Command::ImageFolderPlay:
-    case Command::ImageFolderDelete:
+    case Command::ImageMove:
     case Command::RundownAddImageFolder:
         return "image_folders";
-    case Command::VideoFolderDelete:
+    case Command::VideoMove:
     case Command::RundownAddVideoFolder:
         return "video_folders";
-    case Command::AudioFolderDelete:
+    case Command::AudioMove:
     case Command::RundownAddAudioFolder:
         return "audio_folders";
-    case Command::FreeformFolderDelete:
+    case Command::FreeformMove:
     case Command::RundownAddFreeformFolder:
         return "freeform_folders";
-    case Command::WebPageFolderDelete:
+    case Command::WebPageMove:
     case Command::RundownAddWebPageFolder:
     case Command::WebPageCreate:
         return "web_folders";
+    case Command::FolderCreate:
+    case Command::FolderRename:
+    case Command::FolderMove:
+    case Command::FolderDelete:
     case Command::UploadStart:
-        return db::media_tables(upload_kind(args)).folders;
+        return listed_folder_table(args);
     default:
         return {};
     }
@@ -750,20 +786,35 @@ std::optional<db::MediaKind> file_kind(remote::Command command)
 {
     switch (command) {
     case Command::ImagePlay:
+    case Command::ImageRename:
+    case Command::ImageMove:
     case Command::ImageDelete:
     case Command::RundownAddImage:
         return db::MediaKind::Image;
     case Command::VideoPlay:
+    case Command::VideoRename:
+    case Command::VideoMove:
     case Command::VideoDelete:
     case Command::RundownAddVideo:
         return db::MediaKind::Video;
     case Command::AudioPlay:
+    case Command::AudioRename:
+    case Command::AudioMove:
     case Command::AudioDelete:
     case Command::RundownAddAudio:
         return db::MediaKind::Audio;
     default:
         return std::nullopt;
     }
+}
+
+/// The kind of the file ``command`` takes, which must take one.
+db::MediaKind kind_of_file(remote::Command command)
+{
+    if (const auto kind = file_kind(command)) {
+        return *kind;
+    }
+    throw std::logic_error("A command that takes no media file");
 }
 
 /// Why something ``command`` names in ``args`` is not there; empty when all of
@@ -789,13 +840,22 @@ QString what_is_gone(SessionFacade& facade, remote::Command command, const nlohm
             return record.gone();
         }
     }
-    if (const auto table = folder_table(command, args);
-        !table.empty() && sent(args, "folder") && id_arg(ids, args, "folder", table) < 0) {
-        return refusal::folder_gone();
+    if (const auto table = folder_table(command, args); !table.empty()) {
+        for (const char* key : {"folder", "into"}) {
+            if (sent(args, key) && id_arg(ids, args, key, table) < 0) {
+                return refusal::folder_gone();
+            }
+        }
     }
     if (const auto kind = file_kind(command)) {
         auto* repo = facade.media_repo();
-        if (repo == nullptr || !repo->get_file(*kind, json::str_or(args, "filename"))) {
+        const auto filename = json::str_or(args, "filename");
+        const auto file = repo != nullptr ? repo->get_file(*kind, filename) : std::nullopt;
+        // One deleted while something used it still plays, but is listed only
+        // if a folder holds it: to move it would bring it back.
+        const bool changes = remote::protocol::command_spec(command).scope == library::Scope::Library;
+        if (!file || (changes && !file->library_visible
+                      && !repo->list_linked_filenames(*kind).contains(filename))) {
             return refusal::media_file_gone();
         }
     }
@@ -884,12 +944,9 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     const auto played = [](bool ok) {
         return from_bool(ok, tr("It could not be played."), remote::ErrorCode::Failed);
     };
-    const auto delete_file = [&](MediaKindQml::Kind kind) {
-        return from_error(facade_.media()->library(kind)->deleteItems({qs(a, "filename")}, {}));
-    };
-    const auto delete_folder = [&](FolderLibrary& library) {
-        const auto id = id_arg(ids, a, "folder", folder_table(command, a));
-        return from_error(library.deleteItems({}, {static_cast<qint64>(id)}));
+    // The folder ``key`` names; -1, the top level, without one.
+    const auto folder_id = [&](const char* key) {
+        return static_cast<qint64>(id_arg(ids, a, key, folder_table(command, a)));
     };
     SideView* side = cued ? show.preview() : show.program();
     if (cued && where_it_runs(command) == Where::Stack && !session.focused_stack().preview) {
@@ -1083,39 +1140,53 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::WebPageGet:
     case Command::WebPageCreate:
     case Command::WebPageUpdate:
+    case Command::WebPageMove:
     case Command::WebPageDelete:
         return invoke_web_page_command(command, a);
 
-    // Web page folders, Freeform items and media, deleted as on the console.
-    case Command::WebPageFolderDelete:
-        return delete_folder(*facade_.webLibrary());
+    // What the library lists and its folders, filed as on the console.
+    case Command::ImageRename:
+    case Command::VideoRename:
+    case Command::AudioRename:
+        return from_error(facade_.media()->renameMediaFile(
+            static_cast<MediaKindQml::Kind>(kind_of_file(command)), qs(a, "filename"), qs(a, "name")));
+    case Command::ImageMove:
+    case Command::VideoMove:
+    case Command::AudioMove:
+        return from_error(facade_.media()->library_for(kind_of_file(command))
+                              .moveItems({qs(a, "filename")}, folder_id("folder")));
+    case Command::ImageDelete:
+    case Command::VideoDelete:
+    case Command::AudioDelete:
+        return from_error(
+            facade_.media()->library_for(kind_of_file(command)).deleteItems({qs(a, "filename")}, {}));
+    case Command::FreeformMove: {
+        const auto id = id_arg(ids, a, "freeform", "freeform_items");
+        return from_error(
+            facade_.freeformLibrary()->moveItems({static_cast<qint64>(id)}, folder_id("folder")));
+    }
     case Command::FreeformDelete: {
         const auto id = id_arg(ids, a, "freeform", "freeform_items");
         return from_error(facade_.freeformLibrary()->deleteItems({static_cast<qint64>(id)}, {}));
     }
-    case Command::FreeformFolderDelete:
-        return delete_folder(*facade_.freeformLibrary());
-    case Command::ImageDelete:
-        return delete_file(MediaKindQml::Image);
-    case Command::ImageFolderDelete:
-        return delete_folder(*facade_.media()->library(MediaKindQml::Image));
-    case Command::VideoDelete:
-        return delete_file(MediaKindQml::Video);
-    case Command::VideoFolderDelete:
-        return delete_folder(*facade_.media()->library(MediaKindQml::Video));
-    case Command::AudioDelete:
-        return delete_file(MediaKindQml::Audio);
-    case Command::AudioFolderDelete:
-        return delete_folder(*facade_.media()->library(MediaKindQml::Audio));
-
-    case Command::UploadStart: {
-        const auto kind = upload_kind(a);
-        std::optional<std::int64_t> folder;
-        if (sent(a, "folder")) {
-            folder = id_arg(ids, a, "folder", db::media_tables(kind).folders);
+    case Command::FolderCreate: {
+        const auto made = listed_library(facade_, a).create_folder(qs(a, "name"), folder_id("folder"));
+        if (const auto error = made.value(QStringLiteral("error")).toString(); !error.isEmpty()) {
+            return refused(error);
         }
-        return uploads_->start(kind, json::str_or(a, "name"), json::num_or(a, "bytes", 0.0), folder);
+        const auto id = made.value(QStringLiteral("id")).toLongLong();
+        return CommandResult::good(nlohmann::json{{"folder", ids.uid(listed_folder_table(a), id)}});
     }
+    case Command::FolderRename:
+        return from_error(listed_library(facade_, a).renameFolder(folder_id("folder"), qs(a, "name")));
+    case Command::FolderMove:
+        return from_error(listed_library(facade_, a).moveFolder(folder_id("folder"), folder_id("into")));
+    case Command::FolderDelete:
+        return from_error(listed_library(facade_, a).deleteItems({}, {folder_id("folder")}));
+
+    case Command::UploadStart:
+        return uploads_->start(listed_media(a), json::str_or(a, "name"), json::num_or(a, "bytes", 0.0),
+                               optional_id(folder_id("folder")));
     case Command::UploadCancel:
         return uploads_->cancel(json::str_or(a, "upload"));
 

@@ -204,7 +204,7 @@ MediaBrowserActions {
         if (items.length)
             root.reportActionError(qsTr("Could not move"), root.library.moveItems(items, dest))
         for (const id of folders)
-            root.library.moveFolder(id, dest)
+            root.reportActionError(qsTr("Could not move"), root.library.moveFolder(id, dest))
         root.clearSelection()
     }
 

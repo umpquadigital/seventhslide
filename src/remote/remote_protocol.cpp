@@ -126,6 +126,12 @@ std::vector<CommandSpec> build_table()
     };
     const ArgSpec filename{"filename", A::String, true, "The file's name in the library."};
     const ArgSpec folder{"folder", A::String, true, "The folder's id."};
+    const ArgSpec in_folder{"folder", A::String, false,
+                            "The folder's id. Without it, the top level."};
+    const ArgSpec folder_name{"name", A::String, true, "The folder's name."};
+    const ArgSpec title{"name", A::String, true, "Its new title. The file's extension stays."};
+    const ArgSpec folder_kind{"kind", A::String, true, "The library list the folder is in.",
+                              {"images", "videos", "audio", "freeform", "web-pages"}};
 
     return {
         // ---- moving through what is showing ----
@@ -270,35 +276,54 @@ std::vector<CommandSpec> build_table()
         {C::WebPageGet, "webPage.get", {page}, Scope::Read, "Return a web page's details."},
         {C::WebPageCreate, "webPage.create",
          with(with({{"url", A::String, true, "Its address, http or https."}}, page_details),
-              {{"folder", A::String, false, "The folder's id. Without it, the top level."}}),
+              {in_folder}),
          Scope::Library, "Add a web page to the library."},
         {C::WebPageUpdate, "webPage.update",
          with({page, {"url", A::String, false, "Its address, http or https."}}, page_details),
          Scope::Library, "Change a web page of the library. What is left out stays as it is."},
+        {C::WebPageMove, "webPage.move", {page, in_folder}, Scope::Library,
+         "Move a web page into a folder."},
         {C::WebPageDelete, "webPage.delete", {page}, Scope::Library,
          "Delete a web page from the library."},
-        {C::WebPageFolderDelete, "webPageFolder.delete", {folder}, Scope::Library,
-         "Delete a web page folder from the library, with all that is in it."},
 
-        // ---- the library's media files, and folders of them: delete ----
+        // ---- the library's media files: rename, move and delete ----
+        {C::ImageRename, "image.rename", {filename, title}, Scope::Library, "Rename an image."},
+        {C::ImageMove, "image.move", {filename, in_folder}, Scope::Library,
+         "Move an image into a folder."},
         {C::ImageDelete, "image.delete", {filename}, Scope::Library,
          "Delete an image from the library."},
-        {C::ImageFolderDelete, "imageFolder.delete", {folder}, Scope::Library,
-         "Delete an image folder from the library, with all that is in it."},
+        {C::VideoRename, "video.rename", {filename, title}, Scope::Library, "Rename a video."},
+        {C::VideoMove, "video.move", {filename, in_folder}, Scope::Library,
+         "Move a video into a folder."},
         {C::VideoDelete, "video.delete", {filename}, Scope::Library,
          "Delete a video from the library."},
-        {C::VideoFolderDelete, "videoFolder.delete", {folder}, Scope::Library,
-         "Delete a video folder from the library, with all that is in it."},
+        {C::AudioRename, "audio.rename", {filename, title}, Scope::Library, "Rename a sound."},
+        {C::AudioMove, "audio.move", {filename, in_folder}, Scope::Library,
+         "Move a sound into a folder."},
         {C::AudioDelete, "audio.delete", {filename}, Scope::Library,
          "Delete a sound from the library."},
-        {C::AudioFolderDelete, "audioFolder.delete", {folder}, Scope::Library,
-         "Delete an audio folder from the library, with all that is in it."},
 
-        // ---- the library's Freeform items, and folders of them: delete ----
+        // ---- the library's Freeform items: move and delete ----
+        {C::FreeformMove, "freeform.move", {freeform, in_folder}, Scope::Library,
+         "Move a Freeform item into a folder."},
         {C::FreeformDelete, "freeform.delete", {freeform}, Scope::Library,
          "Delete a Freeform item from the library."},
-        {C::FreeformFolderDelete, "freeformFolder.delete", {folder}, Scope::Library,
-         "Delete a Freeform folder from the library, with all that is in it."},
+
+        // ---- the library's folders, of every kind ----
+        {C::FolderCreate, "folder.create",
+         {folder_kind,
+          folder_name,
+          {"folder", A::String, false, "The folder to make it in. Without it, the top level."}},
+         Scope::Library, "Add a folder to the library."},
+        {C::FolderRename, "folder.rename",
+         {folder_kind, folder, folder_name}, Scope::Library,
+         "Rename a folder."},
+        {C::FolderMove, "folder.move",
+         {folder_kind, folder,
+          {"into", A::String, false, "The folder to move it into. Without it, the top level."}},
+         Scope::Library, "Move a folder, with all that is in it."},
+        {C::FolderDelete, "folder.delete", {folder_kind, folder}, Scope::Library,
+         "Delete a folder from the library, with all that is in it."},
 
         // ---- files sent to the library (POST /api/v1/uploads/<upload>) ----
         {C::UploadStart, "upload.start",
@@ -306,7 +331,7 @@ std::vector<CommandSpec> build_table()
           {"name", A::String, true,
            "The file's name, with its extension. The library shows it without that, as the title."},
           {"bytes", A::Number, true, "The file's size, in bytes: a whole number."},
-          {"folder", A::String, false, "The folder's id. Without it, the top level."}},
+          in_folder},
          Scope::Library, "Start sending a picture, video or sound to the library."},
         {C::UploadCancel, "upload.cancel",
          {{"upload", A::String, true, "The upload's id."}}, Scope::Library,

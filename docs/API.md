@@ -80,7 +80,7 @@ Settings, and its scopes can't be changed. `read` comes with every token:
 | `read` | | Reading the state, events, library lists and pictures |
 | `control` | Control the show | Playing things, slides, blanks, takes, sound levels, opening a service |
 | `rundown` | Edit services | Changing services and their items |
-| `library` | Edit library items | Changing songs and web pages, sending and deleting files, deleting Freeform items |
+| `library` | Edit library items | Changing songs, web pages, media files and folders, sending files, moving and deleting Freeform items |
 | `setup` | Turn outputs on and off | Switching outputs, destinations and Live |
 
 The server accepts only connections from the local network, and speaks plain
@@ -506,15 +506,15 @@ theme) you find in it.
 
 ### Web pages
 
-<!-- commands webPage.get webPage.create webPage.update webPage.delete webPageFolder.delete: made by tools/api_docs.py -->
+<!-- commands webPage.get webPage.create webPage.update webPage.move webPage.delete: made by tools/api_docs.py -->
 
 | Command | Arguments | What it does | Scope |
 | --- | --- | --- | --- |
 | `webPage.get` | `page` | Return a web page's details. | `read` |
 | `webPage.create` | `url`, `name?`, `width?`, `height?`, `zoom?`, `folder?` | Add a web page to the library. | `library` |
 | `webPage.update` | `page`, `url?`, `name?`, `width?`, `height?`, `zoom?` | Change a web page of the library. What is left out stays as it is. | `library` |
+| `webPage.move` | `page`, `folder?` | Move a web page into a folder. | `library` |
 | `webPage.delete` | `page` | Delete a web page from the library. | `library` |
-| `webPageFolder.delete` | `folder` | Delete a web page folder from the library, with all that is in it. | `library` |
 
 | Argument | Type | Meaning |
 | --- | --- | --- |
@@ -524,8 +524,7 @@ theme) you find in it.
 | `width` | int | How wide it is drawn, in pixels, 160 to 7680. |
 | `height` | int | How high it is drawn, in pixels, 160 to 7680. |
 | `zoom` | number | How large what is on it is drawn, 0.25 to 5; 1 is as it is. |
-| `folder` of `webPage.create` | string | The folder's id. Without it, the top level. |
-| `folder` of `webPageFolder.delete` | string | The folder's id. |
+| `folder` | string | The folder's id. Without it, the top level. |
 
 <!-- end -->
 
@@ -533,54 +532,90 @@ theme) you find in it.
 `name`, `url`, `width`, `height` and `zoom`. Services and stacks hold their own
 copy of a page, which these commands don't change. Deleting can't be undone.
 
-### Deleting media files
+### Media files
 
-<!-- commands image.delete imageFolder.delete video.delete videoFolder.delete audio.delete audioFolder.delete: made by tools/api_docs.py -->
+<!-- commands image.rename image.move image.delete video.rename video.move video.delete audio.rename audio.move audio.delete: made by tools/api_docs.py -->
 
 Scope: `library`
 
 | Command | Arguments | What it does |
 | --- | --- | --- |
+| `image.rename` | `filename`, `name` | Rename an image. |
+| `image.move` | `filename`, `folder?` | Move an image into a folder. |
 | `image.delete` | `filename` | Delete an image from the library. |
-| `imageFolder.delete` | `folder` | Delete an image folder from the library, with all that is in it. |
+| `video.rename` | `filename`, `name` | Rename a video. |
+| `video.move` | `filename`, `folder?` | Move a video into a folder. |
 | `video.delete` | `filename` | Delete a video from the library. |
-| `videoFolder.delete` | `folder` | Delete a video folder from the library, with all that is in it. |
+| `audio.rename` | `filename`, `name` | Rename a sound. |
+| `audio.move` | `filename`, `folder?` | Move a sound into a folder. |
 | `audio.delete` | `filename` | Delete a sound from the library. |
-| `audioFolder.delete` | `folder` | Delete an audio folder from the library, with all that is in it. |
 
 | Argument | Type | Meaning |
 | --- | --- | --- |
 | `filename` | string | The file's name in the library. |
-| `folder` | string | The folder's id. |
+| `name` | string | Its new title. The file's extension stays. |
+| `folder` | string | The folder's id. Without it, the top level. |
 
 <!-- end -->
+
+A file's `filename` stays when it is renamed, and items already in a service
+keep the old title. A file moved leaves every folder it was in.
 
 Deleting can't be undone, and reaches every computer the library is synced to.
 A file that a service, a signage program or a Freeform item uses leaves the
 library's lists but still plays there. What is live can be deleted: its stack
 is not cleared, but it may not show or play again.
 
-### Deleting Freeform items
+### Freeform items
 
-<!-- commands freeform.delete freeformFolder.delete: made by tools/api_docs.py -->
+<!-- commands freeform.move freeform.delete: made by tools/api_docs.py -->
 
 Scope: `library`
 
 | Command | Arguments | What it does |
 | --- | --- | --- |
+| `freeform.move` | `freeform`, `folder?` | Move a Freeform item into a folder. |
 | `freeform.delete` | `freeform` | Delete a Freeform item from the library. |
-| `freeformFolder.delete` | `folder` | Delete a Freeform folder from the library, with all that is in it. |
 
 | Argument | Type | Meaning |
 | --- | --- | --- |
 | `freeform` | string | The Freeform item's id. |
-| `folder` | string | The folder's id. |
+| `folder` | string | The folder's id. Without it, the top level. |
 
 <!-- end -->
 
 Services, signage programs and stacks hold their own copy of an item, which
-stays. Deleting can't be undone. It is refused while the item, or one in the
-folder, is open in the slide editor on the computer.
+stays. Deleting can't be undone. It is refused while the item is open in the
+slide editor on the computer.
+
+### Folders
+
+<!-- commands folder.*: made by tools/api_docs.py -->
+
+Scope: `library`
+
+| Command | Arguments | What it does |
+| --- | --- | --- |
+| `folder.create` | `kind`, `name`, `folder?` | Add a folder to the library. |
+| `folder.rename` | `kind`, `folder`, `name` | Rename a folder. |
+| `folder.move` | `kind`, `folder`, `into?` | Move a folder, with all that is in it. |
+| `folder.delete` | `kind`, `folder` | Delete a folder from the library, with all that is in it. |
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `kind` | `images`, `videos`, `audio`, `freeform`, `web-pages` | The library list the folder is in. |
+| `name` | string | The folder's name. |
+| `folder` of `folder.rename`, `folder.move`, `folder.delete` | string | The folder's id. |
+| `folder` of `folder.create` | string | The folder to make it in. Without it, the top level. |
+| `into` | string | The folder to move it into. Without it, the top level. |
+
+<!-- end -->
+
+`folder.create` returns `{"folder": "<id>"}`. Deleting a folder deletes what is
+in it as that kind's own command does, and is refused if one of its Freeform
+items is open in the slide editor. What is moved, here or by an item's own
+`.move`, goes last in its new folder. At the top level, media files are listed
+by title.
 
 ### Services
 

@@ -22,6 +22,7 @@
 #include <QObject>
 #include <QString>
 #include <QVariantList>
+#include <QVariantMap>
 
 #include <cstdint>
 #include <functional>
@@ -64,8 +65,12 @@ public:
     Q_INVOKABLE void folderUp();
     /// The shown folder's parent: -1 for the root, or at the root.
     Q_INVOKABLE qint64 folderParentId();
-    /// A new folder inside the one shown; its id, or -1.
+    /// A new folder inside the one shown; its id, or -1 once
+    /// ``errorOccurred`` has said why.
     Q_INVOKABLE qint64 createFolder(const QString& name);
+    /// A new folder in ``parent_id`` (-1: the root), whatever is shown: its
+    /// "id", or as "error" why not.
+    [[nodiscard]] QVariantMap create_folder(const QString& name, qint64 parent_id);
     /// Empty on success, else why not.
     Q_INVOKABLE QString renameFolder(qint64 folder_id, const QString& name);
     /// ``items`` (as this library keys them: see ``move_items``) and
@@ -74,7 +79,9 @@ public:
     /// passed over (an item library refuses only when none was left). Empty on
     /// success, else why not.
     Q_INVOKABLE QString deleteItems(const QVariantList& items, const QVariantList& folders);
-    Q_INVOKABLE bool moveFolder(qint64 folder_id, qint64 new_parent_id);
+    /// ``folder_id`` into ``new_parent_id`` (-1: the root), at its end. Empty
+    /// on success, else why not.
+    Q_INVOKABLE QString moveFolder(qint64 folder_id, qint64 new_parent_id);
     /// ``items`` (as this library keys them: see ``move_items``) into
     /// ``folder_id`` (-1: the root), all or none. Empty on success, else why
     /// not.

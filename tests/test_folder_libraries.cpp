@@ -116,11 +116,15 @@ TEST_CASE("Every library tab files its rows in folders by the same calls", "[app
         // Folders move and reorder; the one shown going takes the browser up.
         CHECK(lib.reorderFolders(-1, {spare, hymns}));
         CHECK(rows_of(lib.browser()).mid(0, 2) == QStringList{"folder:Seasonal", "folder:Hymns"});
-        CHECK(lib.moveFolder(spare, hymns));
-        CHECK_FALSE(lib.moveFolder(hymns, spare));  // not into itself
-        CHECK(lib.moveFolder(spare, -1));
+        CHECK(lib.moveFolder(spare, hymns).isEmpty());
+        const auto inside_itself = QStringLiteral("A folder can’t go into itself, or into a folder inside it.");
+        CHECK(lib.moveFolder(hymns, spare) == inside_itself);
+        CHECK(lib.moveFolder(hymns, hymns) == inside_itself);
+        CHECK(lib.moveFolder(spare, 9999) == refusal::folder_gone());
+        CHECK(lib.moveFolder(9999, -1) == refusal::folder_gone());
+        CHECK(lib.moveFolder(spare, -1).isEmpty());
         CHECK(lib.browser()->entryIds(QStringLiteral("folder")).size() == 2);
-        CHECK(lib.moveFolder(spare, hymns));
+        CHECK(lib.moveFolder(spare, hymns).isEmpty());
         lib.setFolder(spare);
         const QSignalSpy told(&lib, &FolderLibrary::changed);
         CHECK(lib.deleteItems({}, {hymns}).isEmpty());
@@ -185,7 +189,7 @@ TEST_CASE("A library tab lists nothing with no library open, and starts at the r
     CHECK(lib.folderId() == -1);
     CHECK(lib.createFolder(QStringLiteral("Early")) == -1);
     CHECK(lib.renameFolder(folder, QStringLiteral("Early")) == refusal::no_library());
-    CHECK_FALSE(lib.moveFolder(folder, -1));
+    CHECK(lib.moveFolder(folder, -1) == refusal::no_library());
     CHECK_FALSE(lib.reorderFolders(-1, {folder}));
 
     lib.setSearch(QStringLiteral("early"));

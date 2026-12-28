@@ -338,7 +338,7 @@ TEST_CASE("Items deleted with a folder take their own files with them", "[app][f
     const auto folder = library->createFolder(QStringLiteral("Folder"));
     REQUIRE(folder >= 0);
     const auto inner = library->createFolder(QStringLiteral("Inner"));
-    REQUIRE(library->moveFolder(inner, folder));
+    REQUIRE(library->moveFolder(inner, folder).isEmpty());
     REQUIRE(library->moveItems({QVariant::fromValue(filed)}, inner).isEmpty());
 
     REQUIRE(library->deleteItems({QVariant::fromValue(loose)}, {QVariant::fromValue(folder)})
@@ -358,7 +358,7 @@ TEST_CASE("An item open in the editor is not deleted, by itself or with a folder
     const auto other = library->createFreeform(QStringLiteral("Other"));
     const auto folder = library->createFolder(QStringLiteral("Folder"));
     const auto inner = library->createFolder(QStringLiteral("Inner"));
-    REQUIRE(library->moveFolder(inner, folder));
+    REQUIRE(library->moveFolder(inner, folder).isEmpty());
     REQUIRE(library->moveItems({item}, inner).isEmpty());
 
     auto* edit = facade.slideEdit();
