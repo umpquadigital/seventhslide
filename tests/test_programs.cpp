@@ -23,6 +23,7 @@
 #include <QTest>
 
 #include <algorithm>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -479,4 +480,27 @@ TEST_CASE("A program changed or deleted on another computer is shown as it is no
     CHECK(facade.other_show() == nullptr);
     CHECK(facade.openProgramId() == -1);
     CHECK(facade.programs()->programs().isEmpty());
+}
+
+TEST_CASE("A program's background file stays while a copy of the program still shows it", "[app][signage][themes]")
+{
+    namespace theme = seventhslide::theme;
+    MediaFacade facade;
+    const auto id = make_program(facade, QStringLiteral("Lobby"));
+    auto repo = programs_of(facade);
+    auto outputs = repo.load_outputs(id);
+    auto& background = outputs.front().bg_themes.front();
+    const auto name = theme::new_owned_asset_name(background.id, "bg", ".png");
+    REQUIRE(theme::set_owned_theme_asset(background, "bg", name).ok);
+    repo.save_outputs(id, outputs);
+    // Its file not there as it is duplicated, the copy gets none of its own.
+    REQUIRE(facade.programs()->duplicateProgram(id).contains(QStringLiteral("id")));
+    const auto file = theme::theme_assets_dir(facade.media_root()) / name;
+    seventhslide::test::write_file(file, "picture");
+    const auto unnamed = file.parent_path() / theme::new_owned_asset_name(background.id, "bg", ".png");
+    seventhslide::test::write_file(unnamed, "picture");
+
+    REQUIRE(facade.programs()->deleteProgram(id).isEmpty());
+    CHECK(std::filesystem::exists(file));
+    CHECK_FALSE(std::filesystem::exists(unnamed));
 }

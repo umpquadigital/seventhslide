@@ -62,8 +62,8 @@ public:
     /// A copy of program ``id``, named after it (``signage::duplicate_program``).
     /// ``{id}``, or ``{error}``.
     Q_INVOKABLE QVariantMap duplicateProgram(qint64 id);
-    /// Delete program ``id``, its outputs, schedule and theme files. Empty
-    /// when it went; else why not.
+    /// Delete program ``id``, its outputs, its schedule and the theme files no
+    /// other program shows. Empty when it went; else why not.
     Q_INVOKABLE QString deleteProgram(qint64 id);
     /// Program ``id`` as ``all`` lists it; empty for no such program.
     Q_INVOKABLE [[nodiscard]] QVariantMap program(qint64 id) const;

@@ -112,11 +112,13 @@ DuplicatedProgram duplicate_program(const model::SignageProgram& from,
     return out;
 }
 
-void delete_theme_files(const model::SignageProgram& program, const std::filesystem::path& media_dir)
+void delete_theme_files(const model::SignageProgram& program,
+                        std::span<const model::ThemeEntry> kept,
+                        const std::filesystem::path& media_dir)
 {
     for (const auto& output : program.outputs) {
         for (const auto& each : output.bg_themes) {
-            theme::delete_theme_owned_files(each.id, media_dir);
+            theme::prune_unused_theme_assets(kept, each.id, media_dir);
         }
     }
 }
