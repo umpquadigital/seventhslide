@@ -19,6 +19,7 @@
 #include <sstream>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::app {
 
@@ -238,10 +239,6 @@ void DownloadController::start(qint64 id)
     if (download == nullptr) {
         return;
     }
-    if (library_.media_root() != download->media_root) {
-        finish(id, {}, {tr("Another library was opened before it finished")});
-        return;
-    }
     const auto ytdlp = tools_.location(platform::k_tool_ytdlp);
     if (!ytdlp) {
         finish(id, {}, {QString::fromUtf8(k_no_ytdlp)});
@@ -351,6 +348,18 @@ void DownloadController::cancelDownload(qint64 id)
             emit downloadFinished(id, taken_in_result({}, {tr("Stopped")}));
         },
         Qt::QueuedConnection);
+}
+
+void DownloadController::library_closing()
+{
+    // One waiting comes off the list as it is canceled.
+    std::vector<qint64> ids;
+    for (const auto& download : downloads_.entries()) {
+        ids.push_back(download->id);
+    }
+    for (const qint64 id : ids) {
+        cancelDownload(id);
+    }
 }
 
 QVariantList DownloadController::containers()

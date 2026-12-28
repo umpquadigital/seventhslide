@@ -86,6 +86,9 @@ public:
     /// leaves no file.
     Q_INVOKABLE void cancelDownload(qint64 id);
 
+    /// Stop every download: the library they go into closes.
+    void library_closing();
+
     [[nodiscard]] QVariantList jobs() const;
     [[nodiscard]] static QVariantList containers();
     [[nodiscard]] static QVariantList audioFormats();
