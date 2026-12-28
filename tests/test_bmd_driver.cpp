@@ -1,6 +1,6 @@
-// DeckLink against a stand-in Desktop Video (tests/fake_decklink). The SDK's
-// dispatch loads it as it would the driver, once per process, so each case
-// runs in a process of its own, as ctest runs them.
+// DeckLink against a stand-in Desktop Video (tests/fake_decklink). It is loaded
+// as the driver would be, once per process, so each case runs in a process of
+// its own, as ctest runs them.
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -20,10 +20,9 @@
 
 #include <QColor>
 #include <QImage>
+#include <QLibrary>
 #include <QSize>
 #include <QString>
-
-#include <dlfcn.h>
 
 #include <atomic>
 #include <cstdlib>
@@ -64,22 +63,23 @@ const QString k_name = QStringLiteral("Fake DeckLink (1)");
 
 /// Loads the stand-in at ``path`` (one of the SEVENTHSLIDE_FAKE_DECKLINK_
 /// paths) as this process's Desktop Video, before anything probes for one:
-/// the dispatch then finds it by its name, libDeckLinkAPI.so.
+/// the dispatch then finds it by its name, libDeckLinkAPI.so, and Windows' COM
+/// by the classes it registers.
 FakeDeckLinkControls load_driver(const char* path)
 {
     static std::string loaded;
     if (!loaded.empty()) {
         SKIP("the stand-in Desktop Video " << loaded << " is loaded already: run one case a process");
     }
-    void* handle = ::dlopen(path, RTLD_NOW | RTLD_GLOBAL);
-    if (handle == nullptr) {
-        FAIL(path << ": " << ::dlerror());
+    QLibrary library(QString::fromUtf8(path));
+    if (!library.load()) {
+        FAIL(path << ": " << library.errorString().toStdString());
     }
     loaded = path;
     seventhslide::test::ensure_qt_application();
 
     const auto controls = reinterpret_cast<decltype(&fake_decklink_controls)>(
-        ::dlsym(handle, "fake_decklink_controls"));
+        library.resolve("fake_decklink_controls"));
     REQUIRE(controls != nullptr);
     return *controls();
 }
@@ -175,7 +175,7 @@ void check_unusable(const FakeDeckLinkControls& fake, BmdDriverState state, cons
     CHECK(receiver.frame().isNull());
     CHECK(receiver.problem() == reason);
 
-    // Looking again finds the same driver: it is updated only by a restart.
+    // Looking again finds the same driver.
     bmd_runtime_refresh();
     CHECK(bmd_runtime_state() == state);
     CHECK(fake.log().live_objects == 0);

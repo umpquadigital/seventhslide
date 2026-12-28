@@ -575,15 +575,14 @@ if(SEVENTHSLIDE_PYTHON3 AND NOT WIN32)
     set_tests_properties(tools_python PROPERTIES LABELS tools)
 endif()
 
-# DeckLink against a stand-in Desktop Video (fake_decklink), a libDeckLinkAPI.so
-# per driver it plays: current (16.6, one card), old (15.3.1) and silent (16.6,
-# without the device iterator). The SDK's dispatch loads the driver once per
-# process, so each case loads its own before anything probes, and ctest runs
-# each case alone.
-# Linux only: the macOS dispatch loads a framework from a fixed path.
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+# DeckLink against a stand-in Desktop Video (fake_decklink), a library per
+# driver it plays: current (16.6, one card), old (15.3.1) and silent (16.6,
+# without the device iterator). The driver is loaded once per process, so each
+# case loads its own before anything probes, and ctest runs each case alone.
+# Not on macOS: its dispatch loads a framework from a fixed path.
+if(NOT APPLE)
     seventhslide_add_tests(bmd_driver
-        LIBS SeventhSlide::render SeventhSlide::audio ${CMAKE_DL_LIBS}
+        LIBS SeventhSlide::render SeventhSlide::audio
         SOURCES test_bmd_driver.cpp)
     foreach(_ss_fake IN ITEMS "current 0x10060000 1" "old 0x0f030100 1"
                               "silent 0x10060000 0")
@@ -595,13 +594,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         add_library(${_ss_target} SHARED fake_decklink/fake_decklink.cpp)
         set_target_properties(${_ss_target} PROPERTIES
             OUTPUT_NAME DeckLinkAPI
-            LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/fake_decklink/${_ss_name}")
-        # SYSTEM: the SDK's headers are not held to our warnings.
-        target_include_directories(${_ss_target} SYSTEM
-            PRIVATE ${CMAKE_SOURCE_DIR}/third_party/decklink/linux/include)
+            LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/fake_decklink/${_ss_name}"
+            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/fake_decklink/${_ss_name}"
+            ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/fake_decklink/${_ss_name}")
         target_compile_definitions(${_ss_target} PRIVATE
             FAKE_DECKLINK_API_VERSION=${_ss_version} FAKE_DECKLINK_ITERATOR=${_ss_iterator})
-        target_link_libraries(${_ss_target} PRIVATE seventhslide_warnings)
+        target_link_libraries(${_ss_target} PRIVATE seventhslide_decklink seventhslide_warnings)
         add_dependencies(seventhslide_tests_bmd_driver ${_ss_target})
         string(TOUPPER ${_ss_name} _ss_upper)
         target_compile_definitions(seventhslide_tests_bmd_driver PRIVATE

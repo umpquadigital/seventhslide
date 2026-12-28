@@ -1,7 +1,7 @@
 #pragma once
 
 // The controls of the stand-in Desktop Video (fake_decklink.cpp), which a
-// test reaches with dlsym on the library it loaded. Plain functions and
+// test finds by name in the library it loaded. Plain functions and
 // structs, so the test and the library need share nothing but this file.
 
 #include <cstdint>

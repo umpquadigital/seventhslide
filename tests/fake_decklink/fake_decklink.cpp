@@ -1,12 +1,17 @@
-// A stand-in for Desktop Video's libDeckLinkAPI.so, built for the tests only
-// and never shipped. The SDK's own dispatch loads it as it would the real
-// driver, so the same calls run as with a card.
+// A stand-in for Desktop Video, built for the tests only and never shipped:
+// libDeckLinkAPI.so, which the SDK's own dispatch loads as it would the real
+// driver, or on Windows a DLL that gives COM the driver's classes. The same
+// calls run as with a card.
 //
 // FAKE_DECKLINK_API_VERSION is the driver version it reports, packed as the SDK
-// packs it. FAKE_DECKLINK_ITERATOR (0 or 1) is whether it has the device
-// iterator entry point this build's dispatch looks for.
+// packs it. FAKE_DECKLINK_ITERATOR (0 or 1) is whether it gives a device
+// iterator.
 
 #include "fake_decklink.hpp"
+
+#ifdef _WIN32
+#include <initguid.h>  // first: the SDK's ids are defined here
+#endif
 
 #include "DeckLinkAPI.h"
 
@@ -15,6 +20,9 @@
 #include <cstring>
 #include <iterator>
 #include <mutex>
+#include <string>
+#include <thread>
+#include <type_traits>
 #include <vector>
 
 #ifndef FAKE_DECKLINK_API_VERSION
@@ -24,9 +32,31 @@
 #error "FAKE_DECKLINK_ITERATOR must be defined"
 #endif
 
+#ifdef _WIN32
+#define FAKE_DECKLINK_EXPORT extern "C" __declspec(dllexport)
+#else
 #define FAKE_DECKLINK_EXPORT extern "C" __attribute__((visibility("default")))
+#endif
 
 namespace {
+
+/// The SDK's flags and strings, and a string as it hands one out.
+#ifdef _WIN32
+using SdkBool = BOOL;
+using SdkString = BSTR;
+SdkString sdk_string(const std::string& ascii)
+{
+    return SysAllocString(std::wstring(ascii.begin(), ascii.end()).c_str());
+}
+#else
+using SdkBool = bool;
+using SdkString = const char*;
+SdkString sdk_string(const std::string& ascii)
+{
+    return ::strdup(ascii.c_str());
+}
+#endif
+using InterfaceId = std::remove_cvref_t<REFIID>;
 
 struct State {
     std::mutex mu;
@@ -64,7 +94,7 @@ bool same(REFIID a, REFIID b)
 // their own; Counted's is virtual, and Release is the only way one is deleted.
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
-template <class I, const REFIID& Iid>
+template <class I, const InterfaceId& Iid>
 class Counted : public I {
 public:
     Counted() { ++g_live; }
@@ -132,9 +162,9 @@ const ModeInfo* find_mode(BMDDisplayMode mode)
 class FakeMode final : public Counted<IDeckLinkDisplayMode, IID_IDeckLinkDisplayMode> {
 public:
     explicit FakeMode(const ModeInfo& info) : info_(info) {}
-    HRESULT GetName(const char** name) override
+    HRESULT GetName(SdkString* name) override
     {
-        *name = ::strdup(info_.name);
+        *name = sdk_string(info_.name);
         return S_OK;
     }
     BMDDisplayMode GetDisplayMode() override { return info_.mode; }
@@ -220,7 +250,7 @@ private:
 };
 
 /// What the output and input frames share: size, format and a buffer.
-template <class I, const REFIID& Iid>
+template <class I, const InterfaceId& Iid>
 class FrameBase : public Counted<I, Iid> {
 public:
     FrameBase(long width, long height, long row_bytes, BMDPixelFormat format)
@@ -297,7 +327,7 @@ private:
 class FakeAttributes final
     : public Counted<IDeckLinkProfileAttributes, IID_IDeckLinkProfileAttributes> {
 public:
-    HRESULT GetFlag(BMDDeckLinkAttributeID id, bool* value) override
+    HRESULT GetFlag(BMDDeckLinkAttributeID id, SdkBool* value) override
     {
         if (id == BMDDeckLinkSupportsInternalKeying) {
             std::lock_guard lock(state().mu);
@@ -320,20 +350,20 @@ public:
         return E_NOTIMPL;
     }
     NOT_USED(GetFloat(BMDDeckLinkAttributeID, double*))
-    HRESULT GetString(BMDDeckLinkAttributeID id, const char** value) override
+    HRESULT GetString(BMDDeckLinkAttributeID id, SdkString* value) override
     {
         if (id == BMDDeckLinkDeviceHandle) {
-            *value = ::strdup("fake:1");
+            *value = sdk_string("fake:1");
             return S_OK;
         }
         return E_NOTIMPL;
     }
-    NOT_USED(GetStringWithParam(BMDDeckLinkAttributeID, uint64_t, const char**))
+    NOT_USED(GetStringWithParam(BMDDeckLinkAttributeID, uint64_t, SdkString*))
 };
 
 class FakeKeyer final : public Counted<IDeckLinkKeyer, IID_IDeckLinkKeyer> {
 public:
-    HRESULT Enable(bool external) override
+    HRESULT Enable(SdkBool external) override
     {
         std::lock_guard lock(state().mu);
         if (state().card.refuse_keyer == (external ? 2 : 1)
@@ -364,8 +394,8 @@ public:
 /// through it until it is released.
 class FakeConfiguration final : public Counted<IDeckLinkConfiguration, IID_IDeckLinkConfiguration> {
 public:
-    NOT_USED(SetFlag(BMDDeckLinkConfigurationID, bool))
-    NOT_USED(GetFlag(BMDDeckLinkConfigurationID, bool*))
+    NOT_USED(SetFlag(BMDDeckLinkConfigurationID, SdkBool))
+    NOT_USED(GetFlag(BMDDeckLinkConfigurationID, SdkBool*))
     HRESULT SetInt(BMDDeckLinkConfigurationID id, int64_t value) override
     {
         if (id != bmdDeckLinkConfigInternalKeyingAncillaryDataSource) {
@@ -378,16 +408,16 @@ public:
     NOT_USED(GetInt(BMDDeckLinkConfigurationID, int64_t*))
     NOT_USED(SetFloat(BMDDeckLinkConfigurationID, double))
     NOT_USED(GetFloat(BMDDeckLinkConfigurationID, double*))
-    NOT_USED(SetString(BMDDeckLinkConfigurationID, const char*))
-    NOT_USED(GetString(BMDDeckLinkConfigurationID, const char**))
-    NOT_USED(SetFlagWithParam(BMDDeckLinkConfigurationID, uint64_t, bool))
-    NOT_USED(GetFlagWithParam(BMDDeckLinkConfigurationID, uint64_t, bool*))
+    NOT_USED(SetString(BMDDeckLinkConfigurationID, SdkString))
+    NOT_USED(GetString(BMDDeckLinkConfigurationID, SdkString*))
+    NOT_USED(SetFlagWithParam(BMDDeckLinkConfigurationID, uint64_t, SdkBool))
+    NOT_USED(GetFlagWithParam(BMDDeckLinkConfigurationID, uint64_t, SdkBool*))
     NOT_USED(SetIntWithParam(BMDDeckLinkConfigurationID, uint64_t, int64_t))
     NOT_USED(GetIntWithParam(BMDDeckLinkConfigurationID, uint64_t, int64_t*))
     NOT_USED(SetFloatWithParam(BMDDeckLinkConfigurationID, uint64_t, double))
     NOT_USED(GetFloatWithParam(BMDDeckLinkConfigurationID, uint64_t, double*))
-    NOT_USED(SetStringWithParam(BMDDeckLinkConfigurationID, uint64_t, const char*))
-    NOT_USED(GetStringWithParam(BMDDeckLinkConfigurationID, uint64_t, const char**))
+    NOT_USED(SetStringWithParam(BMDDeckLinkConfigurationID, uint64_t, SdkString))
+    NOT_USED(GetStringWithParam(BMDDeckLinkConfigurationID, uint64_t, SdkString*))
     NOT_USED(WriteConfigurationToPreferences())
 
 private:
@@ -402,7 +432,7 @@ private:
 /// the mode it detects there.
 class FakeStatus final : public Counted<IDeckLinkStatus, IID_IDeckLinkStatus> {
 public:
-    HRESULT GetFlag(BMDDeckLinkStatusID id, bool* value) override
+    HRESULT GetFlag(BMDDeckLinkStatusID id, SdkBool* value) override
     {
         std::lock_guard lock(state().mu);
         if (id != bmdDeckLinkStatusVideoInputSignalLocked || state().card.input_locked < 0) {
@@ -421,13 +451,13 @@ public:
         return S_OK;
     }
     NOT_USED(GetFloat(BMDDeckLinkStatusID, double*))
-    NOT_USED(GetString(BMDDeckLinkStatusID, const char**))
+    NOT_USED(GetString(BMDDeckLinkStatusID, SdkString*))
     NOT_USED(GetBytes(BMDDeckLinkStatusID, void*, uint32_t*))
     NOT_USED(GetInterface(BMDDeckLinkStatusID, void**))
-    NOT_USED(GetFlagWithParam(BMDDeckLinkStatusID, uint64_t, bool*))
+    NOT_USED(GetFlagWithParam(BMDDeckLinkStatusID, uint64_t, SdkBool*))
     NOT_USED(GetIntWithParam(BMDDeckLinkStatusID, uint64_t, int64_t*))
     NOT_USED(GetFloatWithParam(BMDDeckLinkStatusID, uint64_t, double*))
-    NOT_USED(GetStringWithParam(BMDDeckLinkStatusID, uint64_t, const char**))
+    NOT_USED(GetStringWithParam(BMDDeckLinkStatusID, uint64_t, SdkString*))
     NOT_USED(GetBytesWithParam(BMDDeckLinkStatusID, uint64_t, void*, uint32_t*))
 };
 
@@ -455,7 +485,7 @@ class FakeOutput final : public Counted<IDeckLinkOutput, IID_IDeckLinkOutput> {
 public:
     HRESULT DoesSupportVideoMode(BMDVideoConnection, BMDDisplayMode mode, BMDPixelFormat format,
                                  BMDVideoOutputConversionMode, BMDSupportedVideoModeFlags flags,
-                                 BMDDisplayMode*, bool* supported) override
+                                 BMDDisplayMode*, SdkBool* supported) override
     {
         *supported = (flags & bmdSupportedVideoModeKeying) != 0 ? keys(mode, format)
                                                                  : supports(mode, format);
@@ -571,7 +601,7 @@ public:
     NOT_USED(SetAudioCallback(IDeckLinkAudioOutputCallback*))
     NOT_USED(StartScheduledPlayback(BMDTimeValue, BMDTimeScale, double))
     NOT_USED(StopScheduledPlayback(BMDTimeValue, BMDTimeValue*, BMDTimeScale))
-    NOT_USED(IsScheduledPlaybackRunning(bool*))
+    NOT_USED(IsScheduledPlaybackRunning(SdkBool*))
     NOT_USED(GetScheduledStreamTime(BMDTimeScale, BMDTimeValue*, double*))
     NOT_USED(GetReferenceStatus(BMDReferenceStatus*))
     NOT_USED(GetHardwareReferenceClock(BMDTimeScale, BMDTimeValue*, BMDTimeValue*, BMDTimeValue*))
@@ -583,7 +613,7 @@ class FakeInput final : public Counted<IDeckLinkInput, IID_IDeckLinkInput> {
 public:
     NOT_USED(DoesSupportVideoMode(BMDVideoConnection, BMDDisplayMode, BMDPixelFormat,
                                   BMDVideoInputConversionMode, BMDSupportedVideoModeFlags,
-                                  BMDDisplayMode*, bool*))
+                                  BMDDisplayMode*, SdkBool*))
     NOT_USED(GetDisplayMode(BMDDisplayMode, IDeckLinkDisplayMode**))
     NOT_USED(GetDisplayModeIterator(IDeckLinkDisplayModeIterator**))
     NOT_USED(SetScreenPreviewCallback(IDeckLinkScreenPreviewCallback*))
@@ -664,14 +694,14 @@ public:
 
 class FakeDevice final : public Counted<IDeckLink, IID_IDeckLink> {
 public:
-    HRESULT GetModelName(const char** name) override
+    HRESULT GetModelName(SdkString* name) override
     {
-        *name = ::strdup("Fake DeckLink");
+        *name = sdk_string("Fake DeckLink");
         return S_OK;
     }
-    HRESULT GetDisplayName(const char** name) override
+    HRESULT GetDisplayName(SdkString* name) override
     {
-        *name = ::strdup("Fake DeckLink (1)");
+        *name = sdk_string("Fake DeckLink (1)");
         return S_OK;
     }
 
@@ -721,7 +751,7 @@ private:
 
 class FakeInformation final : public Counted<IDeckLinkAPIInformation, IID_IDeckLinkAPIInformation> {
 public:
-    NOT_USED(GetFlag(BMDDeckLinkAPIInformationID, bool*))
+    NOT_USED(GetFlag(BMDDeckLinkAPIInformationID, SdkBool*))
     HRESULT GetInt(BMDDeckLinkAPIInformationID id, int64_t* value) override
     {
         if (id != BMDDeckLinkAPIVersion) {
@@ -731,7 +761,7 @@ public:
         return S_OK;
     }
     NOT_USED(GetFloat(BMDDeckLinkAPIInformationID, double*))
-    NOT_USED(GetString(BMDDeckLinkAPIInformationID, const char**))
+    NOT_USED(GetString(BMDDeckLinkAPIInformationID, SdkString*))
 };
 
 /// The input callback, held for one call: null when no input is streaming.
@@ -741,7 +771,7 @@ IDeckLinkInputCallback* streaming_callback(BMDPixelFormat* format)
     if (!state().log.input_streaming || state().callback == nullptr) {
         return nullptr;
     }
-    *format = state().log.input_format;
+    *format = BMDPixelFormat(state().log.input_format);
     state().callback->AddRef();
     return state().callback;
 }
@@ -762,7 +792,7 @@ void set_card(const FakeDeckLinkCard& card)
 
 int send_frame(std::uint8_t y, std::uint8_t u, std::uint8_t v)
 {
-    BMDPixelFormat format = 0;
+    BMDPixelFormat format{};
     IDeckLinkInputCallback* callback = streaming_callback(&format);
     if (callback == nullptr) {
         return 0;
@@ -793,8 +823,8 @@ int send_frame(std::uint8_t y, std::uint8_t u, std::uint8_t v)
 
 int change_signal(std::uint32_t mode)
 {
-    BMDPixelFormat format = 0;
-    const ModeInfo* info = find_mode(mode);
+    BMDPixelFormat format{};
+    const ModeInfo* info = find_mode(BMDDisplayMode(mode));
     IDeckLinkInputCallback* callback = info != nullptr ? streaming_callback(&format) : nullptr;
     if (callback == nullptr) {
         return 0;
@@ -815,21 +845,97 @@ constexpr FakeDeckLinkControls k_controls{
     .signal = change_signal,
 };
 
+// Linux's silent driver has no entry point that calls it.
+[[maybe_unused]] IDeckLinkIterator* make_iterator()
+{
+    return FAKE_DECKLINK_ITERATOR ? new FakeIterator : nullptr;
+}
+
+IDeckLinkAPIInformation* make_information()
+{
+    return new FakeInformation;
+}
+
+#ifdef _WIN32
+/// Keeps COM up for every thread until the program asks for an object: from
+/// then on that is the program's to do.
+CO_MTA_USAGE_COOKIE g_com = nullptr;
+std::once_flag g_com_released;
+
+/// COM's way to the objects ``Make`` makes. It lives as long as the program.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
+template <auto Make>
+class Factory final : public IClassFactory {
+public:
+    HRESULT QueryInterface(REFIID iid, LPVOID* out) override
+    {
+        const bool known = same(iid, IID_IUnknown) || same(iid, IID_IClassFactory);
+        *out = known ? this : nullptr;
+        return known ? S_OK : E_NOINTERFACE;
+    }
+    ULONG AddRef() override { return 1; }
+    ULONG Release() override { return 1; }
+    HRESULT CreateInstance(IUnknown*, REFIID iid, LPVOID* out) override
+    {
+        std::call_once(g_com_released, [] { CoDecrementMTAUsage(g_com); });
+        *out = nullptr;
+        auto* made = Make();
+        if (made == nullptr) {
+            return E_FAIL;
+        }
+        const HRESULT found = made->QueryInterface(iid, out);
+        made->Release();
+        return found;
+    }
+    HRESULT LockServer(BOOL) override { return S_OK; }
+};
+#pragma GCC diagnostic pop
+
+/// Has COM make the driver's objects here for the calling thread's apartment,
+/// before it looks for an installed driver.
+void register_classes()
+{
+    static Factory<make_iterator> iterator;
+    static Factory<make_information> information;
+    DWORD cookie = 0;
+    CoRegisterClassObject(CLSID_CDeckLinkIterator, &iterator, CLSCTX_INPROC_SERVER,
+                          REGCLS_MULTIPLEUSE, &cookie);
+    CoRegisterClassObject(CLSID_CDeckLinkAPIInformation, &information, CLSCTX_INPROC_SERVER,
+                          REGCLS_MULTIPLEUSE, &cookie);
+}
+
+/// Registers the classes for this thread, in an apartment of its own as Qt
+/// puts the window's thread in, and for every thread that never asks for COM.
+void install()
+{
+    CoIncrementMTAUsage(&g_com);
+    std::thread(register_classes).join();
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    register_classes();
+}
+#endif
+
 }  // namespace
 
+#ifndef _WIN32
 #if FAKE_DECKLINK_ITERATOR
 FAKE_DECKLINK_EXPORT IDeckLinkIterator* CreateDeckLinkIteratorInstance_0004()
 {
-    return new FakeIterator;
+    return make_iterator();
 }
 #endif
 
 FAKE_DECKLINK_EXPORT IDeckLinkAPIInformation* CreateDeckLinkAPIInformationInstance_0001()
 {
-    return new FakeInformation;
+    return make_information();
 }
+#endif
 
 FAKE_DECKLINK_EXPORT const FakeDeckLinkControls* fake_decklink_controls()
 {
+#ifdef _WIN32
+    install();
+#endif
     return &k_controls;
 }

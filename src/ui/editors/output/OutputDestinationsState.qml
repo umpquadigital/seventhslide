@@ -444,8 +444,8 @@ QtObject {
     }
 
     /// Probe the NDI and Blackmagic runtimes again: NDI may have been
-    /// installed since the app started (Desktop Video is found only once it
-    /// restarts). Cheap when one is already loaded.
+    /// installed since the app started (on Linux and macOS, Desktop Video is
+    /// found only once it restarts). Cheap when one is already loaded.
     function refreshRuntimes() {
         if (!state.editor)
             return

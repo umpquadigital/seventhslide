@@ -94,8 +94,7 @@ SeventhSlide does not include the NDI runtime or the Blackmagic driver. To
 use those outputs, install the software yourself:
 
 - **NDI:** NDI Tools or the NDI SDK, from ndi.video.
-- **Blackmagic:** Desktop Video 16.0 or later, from blackmagicdesign.com
-  (Linux and macOS).
+- **Blackmagic:** Desktop Video 16.0 or later, from blackmagicdesign.com.
 
 SeventhSlide detects NDI once it is installed, without a restart, and Desktop
 Video the next time SeventhSlide starts.
