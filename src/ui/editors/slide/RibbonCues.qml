@@ -111,6 +111,7 @@ Row {
                 DialogField {
                     id: chordField
                     objectName: "ribbonCaretChord"
+                    accessibleName: qsTr("Chord")
                     /// Typed in since it last set a chord: Enter sets it, and
                     /// leaving the field after it sets no other.
                     property bool typed: false

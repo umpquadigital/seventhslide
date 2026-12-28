@@ -305,6 +305,7 @@ ModalWindow {
                         TextEdit {
                             id: words
                             objectName: "cuesWords"
+                            Accessible.name: qsTr("Words")
                             width: flick.width - Style.scrollGutter(flick)
                             height: Math.max(implicitHeight, flick.height)
                             leftPadding: 6

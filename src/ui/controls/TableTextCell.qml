@@ -10,6 +10,8 @@ import SeventhSlide
 Item {
     id: cell
     property string text: ""
+    /// Its column's name, for a screen reader.
+    property string accessibleName: ""
     property bool open: false
     property bool escapeKeeps: false
     property bool dim: false
@@ -75,6 +77,7 @@ Item {
 
         TextInput {
             id: input
+            Accessible.name: cell.accessibleName
             anchors.fill: parent
             anchors.leftMargin: 6
             anchors.rightMargin: 6

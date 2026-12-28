@@ -310,6 +310,7 @@ Item {
                     TextInput {
                         id: libSearchInput
                         objectName: "librarySearch"
+                        Accessible.name: root.activeTab.searchPlaceholder
                         anchors.left: searchGlyph.right
                         // The clear button shows only with text in the field.
                         anchors.right: searchClear.visible ? searchClear.left : parent.right

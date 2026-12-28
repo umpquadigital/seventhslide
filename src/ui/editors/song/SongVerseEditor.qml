@@ -34,6 +34,7 @@ WellPane {
 
         TextEdit {
             id: selectedEdit
+            Accessible.name: verseEditor.title
             width: selectedFlick.width - Style.scrollGutter(selectedFlick)
             // Fill the panel: TextEdit otherwise shrinks to painted text.
             height: Math.max(implicitHeight, selectedFlick.height)

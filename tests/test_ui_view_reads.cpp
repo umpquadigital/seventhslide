@@ -37,7 +37,6 @@
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/util/zip_reader.hpp>
 
-#include <QAccessible>
 #include <QElapsedTimer>
 #include <QLocale>
 #include <QMetaObject>
@@ -68,6 +67,7 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 using seventhslide::app::FileArrival;
 using seventhslide::app::ServiceItemModel;
 using seventhslide::app::SessionFacade;
+using seventhslide::test::accessible_name;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::InOwnFolder;
 using seventhslide::test::LibrariesFacade;
@@ -709,7 +709,7 @@ TEST_CASE("The seek bar follows audio, and a drag seeks to where it lets go",
         }
     }
     REQUIRE(slider != nullptr);
-    CHECK(need(QAccessible::queryAccessibleInterface(slider))->text(QAccessible::Name) == QStringLiteral("Seek"));
+    CHECK(accessible_name(slider) == QStringLiteral("Seek"));
     const auto value = [&] { return slider->property("value").toDouble(); };
 
     // Paused at once, before the file has opened: its length still arrives.
@@ -975,6 +975,7 @@ TEST_CASE("Service Settings: General keeps a service's title, date, time and tag
     const auto tags = visible_qml_items_of(qobject_cast<QQuickItem*>(settings), "TagField");
     REQUIRE_FALSE(tags.isEmpty());
     call(tags.back(), "focusInput");
+    CHECK(accessible_name(ui.window()->activeFocusItem()) == QStringLiteral("Tags"));
     type_text(ui.window(), QStringLiteral("Holy Week"));
     QTest::keyClick(ui.window(), Qt::Key_Return);
     CHECK(stored().name == "Good Friday");
@@ -2338,6 +2339,7 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
     REQUIRE(wait_until(
         [&] { return row(QStringLiteral("Sample Bible"))->property("editing").toString() == QStringLiteral("name"); },
         5000));
+    CHECK(accessible_name(w->activeFocusItem()) == QStringLiteral("Name"));
     type_text(w, QStringLiteral("Renamed Bible"));
     QTest::keyClick(w, Qt::Key_Return);
     REQUIRE(wait_until([&] {
@@ -2351,6 +2353,7 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
         return row(QStringLiteral("Renamed Bible"))->property("editing").toString()
                == QStringLiteral("abbreviation");
     }));
+    CHECK(accessible_name(w->activeFocusItem()) == QStringLiteral("Abbreviation"));
     type_text(w, QStringLiteral("NO"));
     QTest::keyClick(w, Qt::Key_Escape);
     QTest::qWait(30);

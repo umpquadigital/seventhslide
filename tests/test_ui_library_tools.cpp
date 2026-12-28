@@ -56,6 +56,7 @@
 #include <utility>
 #include <vector>
 
+using seventhslide::test::accessible_name;
 using seventhslide::test::activate;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::InOwnFolder;
@@ -329,6 +330,7 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
 
     // Ctrl+Return in the search field adds, as it does in the list.
     auto* search = need(panel->findChild<QQuickItem*>(QStringLiteral("librarySearch")));
+    CHECK(accessible_name(search) == QStringLiteral("Search songs…"));
     click(w, centre_of(row_of(list, 3)));
     search->forceActiveFocus();
     REQUIRE(search->hasActiveFocus());
@@ -2343,6 +2345,7 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     REQUIRE(facade.library_show().live()->playWebPage(countdown));
     auto* address = address_bar(seventhslide::test::program_well(ui.window()),
                                 QStringLiteral("https://example.com/countdown"));
+    CHECK(accessible_name(address) == QStringLiteral("Address"));
     auto* live_page = shown_page(facade, facade.library_show().program());
     const auto text = [address] { return address->property("text").toString(); };
     auto* problem = need(seventhslide::test::program_well(w)->findChild<QObject*>(QStringLiteral("webAddressProblem")));

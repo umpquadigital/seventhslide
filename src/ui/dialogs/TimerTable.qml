@@ -263,6 +263,7 @@ Item {
                             objectName: "timerName"
                             Layout.fillWidth: true
                             text: row.timer.name
+                            accessibleName: qsTr("Name")
                             open: table.editingUid.length > 0 && table.editingUid === row.timer.uid
                             ink: Style.textBright
                             bold: true

@@ -53,6 +53,7 @@
 
 using Catch::Matchers::WithinAbs;
 namespace canvas = seventhslide::canvas;
+using seventhslide::test::accessible_name;
 using seventhslide::test::activate;
 using seventhslide::test::call;
 using seventhslide::test::first_output_id;
@@ -284,7 +285,7 @@ QString told(const QObject* field)
     const auto parts = field->findChildren<QQuickItem*>();
     const auto input = std::ranges::find_if(parts, [](const QQuickItem* part) { return part->inherits("QQuickTextInput"); });
     REQUIRE((input != parts.end()));
-    return need(QAccessible::queryAccessibleInterface(*input))->text(QAccessible::Name);
+    return accessible_name(*input);
 }
 
 }  // namespace
@@ -405,6 +406,7 @@ TEST_CASE("Text styles go to the typed range or the whole text or the object", "
         edit(0, 0);
         auto* words = w.item("stageTextEdit");
         REQUIRE(QTest::qWaitFor([words] { return words->hasActiveFocus(); }, 5000));
+        CHECK(accessible_name(words) == QStringLiteral("Text box"));
         REQUIRE(QMetaObject::invokeMethod(words, "select", Q_ARG(int, 0), Q_ARG(int, 3)));
         const auto selected = [words] {
             return words->hasActiveFocus() && words->property("selectedText").toString() == QStringLiteral("Wel");
@@ -468,9 +470,7 @@ TEST_CASE("The sidebar gives a text box a fill and a line", "[ui][slide-editor][
           == QStringLiteral("Fill"));
 
     w.pick("sideFillKind", QStringLiteral("solid"));
-    CHECK(need(QAccessible::queryAccessibleInterface(need_qml_object(w.control("sideFill"), "AppButton")))
-              ->text(QAccessible::Name)
-          == QStringLiteral("Fill color"));
+    CHECK(accessible_name(need_qml_object(w.control("sideFill"), "AppButton")) == QStringLiteral("Fill color"));
     w.swatch("sideFill", "#1a2b3c");
     w.swatch("sideStroke", "#ffffff");
     w.commit("sideStrokeWidth", 3);
@@ -900,8 +900,7 @@ TEST_CASE("The sidebar's Notes tab writes the slide's speaker notes as they are 
         }
     }
     REQUIRE(typing != nullptr);
-    CHECK(need(QAccessible::queryAccessibleInterface(typing))->text(QAccessible::Name)
-          == QStringLiteral("Speaker notes for this slide"));
+    CHECK(accessible_name(typing) == QStringLiteral("Speaker notes for this slide"));
     typing->setProperty("text", QStringLiteral("Pause here for the offering."));
     CHECK(w.edit()->slides()->property("notes").toString()
           == QStringLiteral("Pause here for the offering."));
@@ -1214,6 +1213,7 @@ TEST_CASE("A screen reader hears what the slide editor's fields are", "[ui][slid
     CHECK(told(w.control("side_crop_bottom")) == QStringLiteral("Crop B"));
     CHECK(told(w.control("ribbonCueVerse")) == QStringLiteral("Verse"));
     CHECK(told(w.control("ribbonFontSize")) == QStringLiteral("Size"));
+    CHECK(told(w.control("ribbonCaretChord")) == QStringLiteral("Chord"));
 
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("transitions")));
     QStringList lengths;
@@ -3709,6 +3709,7 @@ TEST_CASE("A cue being renamed shows the I-beam", "[ui][slide-editor][cues]")
     REQUIRE(w.state->property("cueInlineRenameIndex").toInt() == 1);
     QQuickItem* rename = need(quick->activeFocusItem());
     REQUIRE(rename->inherits("QQuickTextInput"));
+    CHECK(accessible_name(rename) == QStringLiteral("Words"));
     // The sorter learns the row under the pointer on a move: two, so the
     // second lands on a row it already knows.
     const QPoint at = seventhslide::test::centre_of(rename);
@@ -4692,6 +4693,7 @@ TEST_CASE("The Edit cues window edits each cue's words and chords", "[ui][slide-
 
     // A chord on each of two words, then on to the next cue with Down.
     open();
+    CHECK(accessible_name(words) == QStringLiteral("Words"));
     set_chord(2, "G");
     set_chord(10, "C");
     // As a Mac sends an arrow key.

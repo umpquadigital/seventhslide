@@ -88,6 +88,7 @@ ColumnLayout {
         TextInput {
             id: address
             objectName: "webAddress"
+            Accessible.name: qsTr("Address")
             /// Typed into since it last showed where the page is: the page
             /// moving on leaves it as typed.
             property bool typed: false
