@@ -87,7 +87,6 @@ Column {
     SettingRow {
         visible: rows.shows === "grid" && (rows.part.overlapX > 0 || rows.part.overlapY > 0)
         label: qsTr("Soft edges")
-        hint: qsTr("Fades the overlap to an even brightness")
         ToggleSwitch {
             checked: !!rows.part?.softEdges
             onToggled: rows.change({ softEdges: !rows.part.softEdges })
@@ -131,7 +130,7 @@ Column {
         id: mapPlace
         visible: rows.shows !== "all"
         width: rows.width
-        height: map.height + 24 + (barsNote.visible ? barsNote.height : 0)
+        height: map.height + 24
 
         EdgeRule { atTop: true }
         DestinationPartMap {
@@ -145,15 +144,6 @@ Column {
             // Most outputs are 16:9.
             shape: rows.inPixels ? rows.dialog.canvasW / rows.dialog.canvasH : 16 / 9
             onPicked: function (column, row) { rows.change({ column: column, row: row }) }
-        }
-        NoteText {
-            id: barsNote
-            objectName: "partBars"
-            x: 12
-            y: map.y + map.height
-            width: map.width
-            topPadding: 8
-            text: rows.dialog.destPartBarsText(rows.dest)
         }
     }
 

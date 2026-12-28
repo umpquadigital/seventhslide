@@ -667,36 +667,6 @@ std::optional<render::OutputPart> output_part_from(const QVariantMap& changes, r
     return base.normalized();
 }
 
-QVariantMap part_fit_row(const render::Destination& d, QSize canvas, QSize screen)
-{
-    if (d.part.shown == render::PartShown::All || canvas.isEmpty() || screen.isEmpty()) {
-        return {};
-    }
-    const render::OutputView view = d.view();
-    const render::CanvasRegion& region = view.region;
-    if (view.on_side()) {
-        screen.transpose();
-    }
-    const auto target = render::fit_view(canvas.width(), canvas.height(), region, screen.width(),
-                                         screen.height())
-                            .target;
-    // A pixel each side is rounding, not a shape of its own.
-    const bool at_sides = screen.width() - target.width > 2;
-    if (!at_sides && screen.height() - target.height <= 2) {
-        return {};
-    }
-    QVariantMap row{{QStringLiteral("screenW"), screen.width()},
-                    {QStringLiteral("screenH"), screen.height()},
-                    {QStringLiteral("atSides"), at_sides}};
-    const geom::CanvasSize fill{qRound(screen.width() / (region.right - region.left)),
-                                qRound(screen.height() / (region.bottom - region.top))};
-    if (d.part.shown == render::PartShown::Grid && geom::within_limits(fill)) {
-        row.insert(QStringLiteral("fillW"), fill.width);
-        row.insert(QStringLiteral("fillH"), fill.height);
-    }
-    return row;
-}
-
 QVariantList sound_channel_rows(int device_channels)
 {
     // Not known until its device opens: as many as most interfaces have.

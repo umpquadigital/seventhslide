@@ -16,12 +16,10 @@
 #include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 
-#include <seventhslide/render/device_catalog.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
 
-#include <QGuiApplication>
 #include <QJSValue>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -225,6 +223,14 @@ struct DestinationsTab {
         call(dests, "loadDestinations");
         REQUIRE(dests->setProperty("selectedDestId", QString::fromLatin1(id)));
         QTest::qWait(20);
+    }
+    /// The size the Size menu gives Match output for destination ``id``.
+    [[nodiscard]] QString full_size(const char* id) const
+    {
+        const QVariant dest = call(dests, "destinationById", QString::fromLatin1(id));
+        const QVariantList choices = call(dests, "destSizeChoices", dest).toList();
+        REQUIRE_FALSE(choices.isEmpty());
+        return choices[0].toMap().value(QStringLiteral("note")).toString();
     }
     /// What the state reports of ``act``, which it does once: empty when all
     /// went well.
@@ -907,12 +913,6 @@ TEST_CASE_METHOD(HostedDestinations,
     tab.select("n1");
 
     const auto size_field = [&] { return tab.control("Size", "OptionField"); };
-    // The Size field's choice, and the size it comes to.
-    const auto shows = [&](const char* choice, const char* pixels) {
-        const QQuickItem* field = size_field();
-        CHECK(field->property("text").toString() == QString::fromUtf8(choice));
-        CHECK(field->property("detail").toString() == QString::fromUtf8(pixels));
-    };
     const auto pick_size = [&](const char* choice) {
         click(w, centre_of(size_field()));
         CHECK(size_field()->property("open").toBool());
@@ -929,6 +929,16 @@ TEST_CASE_METHOD(HostedDestinations,
                         + m.value(QStringLiteral("note")).toString()).trimmed();
         }
         return choices;
+    };
+    // The Size field's choice, and the size its menu gives it: the field has
+    // the choice alone.
+    const auto shows = [&](const char* choice, const char* pixels) {
+        const QQuickItem* field = size_field();
+        CHECK(field->property("text").toString() == QString::fromUtf8(choice));
+        CHECK(field->property("detail").toString().isEmpty());
+        const QByteArray selected = tab.text("selectedDestId").toUtf8();
+        CHECK(offered(selected.constData()).contains(QStringLiteral("%1 %2").arg(
+            QString::fromUtf8(choice), QString::fromUtf8(pixels)).trimmed()));
     };
 
     // It starts as the output is.
@@ -1002,7 +1012,9 @@ TEST_CASE_METHOD(HostedDestinations,
                          QStringLiteral("720p 1280 × 720"), QStringLiteral("540p 960 × 540"),
                          QStringLiteral("480p 854 × 480"), QStringLiteral("360p 640 × 360"),
                          QStringLiteral("Audio only")});
-    pick_size("480p");
+    click(w, centre_of(size_field()));
+    CHECK(visible_text_under(w->contentItem(), QStringLiteral("854 × 480")) != nullptr);
+    pick_option(w, "480p");
     shows("480p", "854 × 480");
     CHECK(stored("n1").max_height == 480);
 
@@ -1016,7 +1028,7 @@ TEST_CASE_METHOD(HostedDestinations,
     shows("450p", "800 × 450");
     // With no width typed there is no size to say.
     REQUIRE(state->setProperty("canvasW", QString()));
-    shows("", "");
+    CHECK(size_field()->property("text").toString().isEmpty());
     REQUIRE(state->setProperty("canvasW", QStringLiteral("800")));
 
     // Sound alone has no frame rate, and its sound is on, and stays on while
@@ -1378,7 +1390,6 @@ struct PartRows {
         laid_out(tab.panel->window());
         return visible_text_under(tab.panel, QString::fromUtf8(label)) != nullptr;
     }
-    [[nodiscard]] QString bars() const { return item("partBars")->property("text").toString(); }
     [[nodiscard]] seventhslide::render::OutputPart stored(const char* id) const
     {
         return need(host.registry().find(QString::fromLatin1(id)))->part;
@@ -1417,7 +1428,7 @@ TEST_CASE_METHOD(HostedDestinations, "A destination shows a square of a grid of 
     part.click_square(14);
     CHECK(grid().column == 3);
     CHECK(grid().row == 2);
-    CHECK(tab.control("Size", "OptionField")->property("detail").toString() == QStringLiteral("384 × 216"));
+    CHECK(tab.full_size("n1") == QStringLiteral("384 × 216"));
     CHECK_FALSE(map->hasActiveFocus());
     // The other's is as it was.
     CHECK(part.stored("n2") == seventhslide::render::OutputPart{});
@@ -1547,32 +1558,21 @@ TEST_CASE_METHOD(HostedDestinations, "A destination shows a part placed by hand,
     CHECK(part.shown("softTop") == QStringLiteral("10 %"));
     part.type("height", "33.5");
     CHECK(region() == CanvasRegion{.bottom = 0.335});
-    CHECK(part.bars().isEmpty());
 }
 
-TEST_CASE_METHOD(HostedDestinations, "A part of another shape than its monitor says so, with the output that fills it",
+// A display is drawn at its monitor's pixels.
+TEST_CASE_METHOD(HostedDestinations, "A display's sizes are its output's, whatever part it shows",
                  "[ui][output-edit][destinations]")
 {
-    const QSize screen = seventhslide::render::DeviceCatalog::native_size(QGuiApplication::primaryScreen());
     QObject* state = need_qml_object(tab.dialog, "OutputEditState");
-    const auto output = [&](QSize size) {
-        REQUIRE(state->setProperty("canvasW", QString::number(size.width())));
-        REQUIRE(state->setProperty("canvasH", QString::number(size.height())));
-    };
-    output(screen);
+    REQUIRE(state->setProperty("canvasW", QStringLiteral("3840")));
+    REQUIRE(state->setProperty("canvasH", QStringLiteral("1080")));
     host.replace_destinations(nlohmann::json::array(
         {tab.record("d1", "display", {{"shows", "grid"}, {"grid", {{"columns", 2}, {"rows", 1}}}})}));
     tab.select("d1");
-    const PartRows part{tab, host};
-    CHECK(part.bars().contains(QStringLiteral("black bars at its sides")));
-    CHECK(part.bars().contains(QStringLiteral("%1 × %2 would fill it").arg(screen.width() * 2).arg(screen.height())));
-    output({screen.width() * 2, screen.height()});
-    CHECK(part.bars().isEmpty());
-    // Its own sizes are the output's: it is drawn at its monitor's pixels.
-    const auto size = [&] { return tab.control("Size", "OptionField")->property("detail").toString(); };
-    CHECK(size() == QStringLiteral("%1 × %2").arg(screen.width() * 2).arg(screen.height()));
+    CHECK(tab.full_size("d1") == QStringLiteral("3840 × 1080"));
     tab.pick("Rotation", "90° clockwise");
-    CHECK(size() == QStringLiteral("%1 × %2").arg(screen.height()).arg(screen.width() * 2));
+    CHECK(tab.full_size("d1") == QStringLiteral("1080 × 3840"));
 }
 
 TEST_CASE_METHOD(HostedDestinations,

@@ -104,11 +104,6 @@ public:
     /// The part of its output it shows: what changed of it, by a row's
     /// ``part`` names.
     Q_INVOKABLE virtual QString setPart(const QString& dest_id, const QVariantMap& changes) = 0;
-    /// How the part ``dest_id`` shows of an output ``width`` x ``height`` fits
-    /// its screen (``part_fit_row``); empty when it fills it, or the screen is
-    /// not known.
-    Q_INVOKABLE [[nodiscard]] virtual QVariantMap partFit(const QString& dest_id, int width,
-                                                          int height) const = 0;
     /// Turned ``degrees`` clockwise (0, 90, 180 or 270), for a screen mounted on
     /// its side or upside down: any kind with a picture.
     Q_INVOKABLE virtual QString setRotation(const QString& dest_id, int degrees) = 0;

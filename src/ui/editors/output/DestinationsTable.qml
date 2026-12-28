@@ -433,7 +433,6 @@ Item {
                                         width: panel.controlW
                                         options: panel.dialog.destSizeChoices(panel.dest)
                                         value: panel.dialog.destSizeChoice(panel.dest)
-                                        detail: options.find(o => o.value === value)?.note ?? ""
                                         onPicked: function (value) {
                                             panel.dialog.setDestinationSize(panel.dest.id, value)
                                         }
