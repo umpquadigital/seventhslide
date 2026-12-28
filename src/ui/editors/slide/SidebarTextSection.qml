@@ -118,6 +118,7 @@ SidebarSection {
     SidebarPairRow {
         visible: sec.side.type === "text"
         label: ""
+        rowLabel: qsTr("Margins")
         dialog: sec.dialog
         props: ["margin_top", "margin_bottom"]
         labels: ["T", "B"]

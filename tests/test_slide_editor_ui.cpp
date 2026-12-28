@@ -1200,6 +1200,8 @@ TEST_CASE("A screen reader hears what the slide editor's fields are", "[ui][slid
     CHECK(cells.at(2) == QStringLiteral("Row 2, column 1"));
     CHECK(told(w.control("side_x")) == QStringLiteral("Position X"));
     CHECK(told(w.control("sideOpacity")) == QStringLiteral("Opacity"));
+    CHECK(told(w.control("side_margin_top")) == QStringLiteral("Margins T"));
+    CHECK(told(w.control("side_crop_bottom")) == QStringLiteral("Crop B"));
     CHECK(told(w.control("ribbonCueVerse")) == QStringLiteral("Verse"));
     CHECK(told(w.control("ribbonFontSize")) == QStringLiteral("Size"));
 
