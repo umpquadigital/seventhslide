@@ -3,7 +3,7 @@
 // One slice of SyncEngine (declared in sync_engine.hpp): send_changes,
 // which puts what changed in change files, and what it asks first: the
 // records that would wait for one too large to send (waiting_ahead), and
-// the media files the changes bring (new_files, read_new_digests). What
+// the media files the changes bring (new_files, files_to_declare). What
 // the size limit keeps here is sync_engine_media.cpp's.
 // Seam: db (the records, their shared copies and the outbox) and the store.
 
@@ -14,7 +14,7 @@
 #include "seventhslide/db/schema.hpp"
 #include "seventhslide/db/sync_outbox.hpp"
 #include "seventhslide/sync/envelope.hpp"
-#include "seventhslide/sync/media_pieces.hpp"
+#include "seventhslide/sync/library_media.hpp"
 #include "seventhslide/sync/now_utc.hpp"
 
 #include <algorithm>
@@ -44,6 +44,17 @@ void add_once(std::vector<T>& list, T item)
     }
 }
 
+/// ``change`` as sent, for the shared log; ``before`` the record's document as
+/// the others had it (null for a new one).
+NotedRecord noted_as(const Change& change, const json& before)
+{
+    std::vector<std::string> fields;
+    for (const auto& [field, version] : change.base) {
+        fields.push_back(field);
+    }
+    return noted_record(change.table, change.key, before, change.document, std::move(fields));
+}
+
 /// The delete of ``record``, shared as ``shared``, with what points at it.
 Change deletion(const std::pair<std::string, std::string>& record, const db::SharedCopy& shared,
                 const std::map<std::pair<std::string, std::string>, std::vector<Referrer>>& referrers)
@@ -56,25 +67,6 @@ Change deletion(const std::pair<std::string, std::string>& record, const db::Sha
         change.referrers = it->second;
     }
     return change;
-}
-
-/// The media file ``path`` as it is in ``media``: its size, and its root
-/// from its pieces' hashes (kept in ``pieces``, for the link to send it by);
-/// nullopt when it is not there.
-std::optional<db::MediaDigest> read_digest(const std::filesystem::path& media,
-                                           const PieceHashes& pieces, const std::string& path)
-{
-    const auto file = media / path;
-    std::error_code ec;
-    const auto size = std::filesystem::file_size(file, ec);
-    if (ec) {
-        return std::nullopt;
-    }
-    const auto hashes = pieces.of(path, file);
-    if (!hashes) {
-        return std::nullopt;
-    }
-    return db::MediaDigest{path, static_cast<std::int64_t>(size), media_root(*hashes)};
 }
 
 }  // namespace
@@ -145,23 +137,15 @@ std::vector<std::string> SyncEngine::new_files(const std::string& table, const s
     return without(files_of(table, key, current), before);
 }
 
-std::map<std::string, db::MediaDigest> SyncEngine::read_new_digests(const std::set<RecordName>& held)
+std::set<std::string> SyncEngine::files_to_declare(const std::set<RecordName>& held)
 {
-    std::map<std::string, db::MediaDigest> out;
+    std::set<std::string> out;
     for (const auto& [table, key] : marked_now()) {
         if (!db::owns_files(table) || held.contains({table, key})) {
             continue;
         }
-        const auto current = db::read_record(db_, table, key);
-        if (!current) {
-            continue;
-        }
-        for (const auto& path : new_files(table, key, *current)) {
-            // A file missing here is missing on the computers the change goes
-            // to too, until whoever has it declares it.
-            if (auto digest = read_digest(media_, pieces_, path)) {
-                out.emplace(path, std::move(*digest));
-            }
+        if (const auto current = db::read_record(db_, table, key)) {
+            std::ranges::move(new_files(table, key, *current), std::inserter(out, out.end()));
         }
     }
     return out;
@@ -186,13 +170,10 @@ void SyncEngine::send_changes(SyncResult& result)
         // What is too large is said all the same.
         db::ReadTransaction read(db_);
         for (const auto& [table, key] : marked_now()) {
-            auto current = db::read_record(db_, table, key);
+            const auto current = db::read_record(db_, table, key);
             const auto bytes = current ? current->dump().size() : 0;
             if (bytes > db::k_largest_record) {
-                const auto shared = book_.shared(table, key);
-                const Change change{table, key, false, {}, std::move(*current), {}};
-                const auto title =
-                    sent_record(change, shared && shared->document ? *shared->document : json()).title;
+                const auto title = noted_record(table, key, json(), *current, {}).title;
                 add_once(result.too_large, TooLarge{table, key, title, static_cast<std::int64_t>(bytes)});
             }
         }
@@ -201,7 +182,9 @@ void SyncEngine::send_changes(SyncResult& result)
     // What the size limit keeps here, and the files the others' records
     // bring, read from the disk first: a video takes a while to fingerprint.
     const auto held = size_limit_ > 0 ? held_back(media_use()) : std::set<RecordName>{};
-    auto new_digests = read_new_digests(held);
+    // A file missing here is missing on the computers the change goes to too,
+    // until whoever has it declares it.
+    const auto new_digests = read_digests(media_, pieces_, files_to_declare(held));
 
     // Each change file is made from a read of the library (which no edit in
     // the window waits for), signed and written to the store, and only then
@@ -330,7 +313,7 @@ void SyncEngine::send_changes(SyncResult& result)
         std::size_t size = label;
         std::vector<std::pair<RecordName, db::SharedCopy>> shared_next;
         std::vector<db::MediaDigest> declared;
-        std::vector<SentRecord> noted;
+        std::vector<NotedRecord> noted;
         // Each record as it was read, to see at the write whether it changed.
         std::map<RecordName, std::optional<json>> read_as;
         {
@@ -381,7 +364,7 @@ void SyncEngine::send_changes(SyncResult& result)
                     if (!live) {
                         unsent.insert(key);
                     }
-                    add_once(result.too_large, TooLarge{table, key, sent_record(change, shared_doc).title,
+                    add_once(result.too_large, TooLarge{table, key, noted_as(change, shared_doc).title,
                                                         static_cast<std::int64_t>(of)});
                 };
                 if (!current) {
@@ -482,7 +465,7 @@ void SyncEngine::send_changes(SyncResult& result)
                     file.media.push_back(std::move(digest));
                 }
                 shared_next.push_back({records[next], std::move(copy)});
-                noted.push_back(sent_record(change, shared_doc));
+                noted.push_back(noted_as(change, shared_doc));
                 file.changes.push_back(std::move(change));
             }
         }

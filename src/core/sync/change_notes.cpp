@@ -151,7 +151,7 @@ void differing(const json& before, const json& after, const char* name, std::set
 }
 
 /// Only moved among its neighbours: what it is did not change.
-bool only_moved(const SentRecord& r)
+bool only_moved(const NotedRecord& r)
 {
     return !r.added && !r.removed && r.owner.empty() && !r.fields.empty()
            && std::ranges::all_of(r.fields, [](const std::string& f) { return f == "sort_order" || f == "order_num"; });
@@ -168,27 +168,26 @@ std::string lookup(db::Database& db, const char* sql, const std::string& uid)
 
 }  // namespace
 
-SentRecord sent_record(const Change& change, const json& before)
+NotedRecord noted_record(std::string_view table, std::string_view key, const json& before, const json& after,
+                         std::vector<std::string> fields)
 {
-    SentRecord out;
-    out.table = change.table;
-    out.key = change.key;
-    out.removed = change.deleted;
-    out.added = !change.deleted && before.is_null();
-    const auto& doc = change.deleted ? before : change.document;
-    out.title = title_of(change.table, doc);
+    NotedRecord out;
+    out.table = table;
+    out.key = key;
+    out.removed = after.is_null();
+    out.added = !out.removed && before.is_null();
+    const auto& doc = out.removed ? before : after;
+    out.title = title_of(table, doc);
     if (!out.added && !out.removed) {
-        for (const auto& [field, version] : change.base) {
-            out.fields.push_back(field);
-        }
+        out.fields = std::move(fields);
     }
-    if (const auto* part = part_of(change.table)) {
+    if (const auto* part = part_of(table)) {
         out.owner = text_at(doc, part->owner_column);
     }
-    if (change.table == "style_profiles" && !out.added && !out.removed
+    if (table == "style_profiles" && !out.added && !out.removed
         && std::ranges::find(out.fields, "data") != out.fields.end()) {
         const auto was = json_column(before, "data");
-        const auto now = json_column(change.document, "data");
+        const auto now = json_column(after, "data");
         differing(was, now, "song_verse_orders", out.verse_orders);
         differing(was, now, "songs", out.themes);
         // What else the profile holds: when that is as it was, the profile
@@ -206,7 +205,7 @@ SentRecord sent_record(const Change& change, const json& before)
     return out;
 }
 
-ChangeNotes change_notes(db::Database& db, const std::vector<SentRecord>& sent)
+ChangeNotes change_notes(db::Database& db, const std::vector<NotedRecord>& sent)
 {
     ChangeNotes out;
     std::map<std::pair<std::string, std::string>, std::size_t> at;

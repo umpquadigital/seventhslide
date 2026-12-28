@@ -18,6 +18,7 @@
 #include "seventhslide/db/sync_outbox.hpp"
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/sync/envelope.hpp"
+#include "seventhslide/sync/library_media.hpp"
 #include "seventhslide/util/text_encoding.hpp"
 
 #include <algorithm>
@@ -667,7 +668,7 @@ bool SyncEngine::refresh(std::string_view machine, const SnapshotName& newest, c
     if (!catch_up(newest, result, machine, before_commit)) {
         return false;
     }
-    remove_unowned();
+    remove_unowned(db_, media_, pieces_, std::exchange(unowned_, {}));
     return true;
 }
 

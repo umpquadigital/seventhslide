@@ -35,7 +35,6 @@
 #include "seventhslide/crypto/signing.hpp"
 #include "seventhslide/sync/replicated_state.hpp"
 #include "seventhslide/sync/signed_file.hpp"
-#include "seventhslide/sync/snapshot.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
 #include <cstddef>
@@ -52,6 +51,15 @@ inline constexpr int k_snapshot_file_format = 5;
 
 /// The most parts an index names: 16 GiB of them, at ``k_snapshot_part_bytes``.
 inline constexpr std::size_t k_most_snapshot_parts = 4096;
+
+/// A part as an index names it.
+struct SnapshotPartRef {
+    /// Its name (``is_part_name``).
+    std::string sha256;
+    std::int64_t size = 0;
+
+    friend bool operator==(const SnapshotPartRef&, const SnapshotPartRef&) = default;
+};
 
 /// What an index says of one computer's files.
 struct WriterFiles {

@@ -27,7 +27,7 @@ namespace {
 /// and which it is.
 std::string called(const std::string& table, const std::string& key, const json& doc)
 {
-    const auto title = sent_record({table, key, false, {}, doc, {}}, json()).title;
+    const auto title = noted_record(table, key, json(), doc, {}).title;
     return title.empty() ? record_name(table, key) : "“" + title + "” (" + record_name(table, key) + ")";
 }
 

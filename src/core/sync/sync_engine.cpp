@@ -16,6 +16,7 @@
 #include "sync_engine_internal.hpp"
 
 #include "seventhslide/crypto/sha256.hpp"
+#include "seventhslide/sync/library_media.hpp"
 
 #include <utility>
 
@@ -137,13 +138,12 @@ SyncResult SyncEngine::sync(bool may_catch_up, const std::map<std::string, Progr
     apply_incoming(result);
     if (!let_go.empty()) {
         // Only now: a record the catching up took away may have come back.
-        unowned_ = std::move(let_go);
-        remove_unowned();
+        remove_unowned(db_, media_, pieces_, let_go);
     }
     send_changes(result);
-    const auto here = media_here();
-    result.media = media_use(here);
-    result.media_missing = missing_media(result.media, here);
+    const auto here = media_here(db_);
+    result.media = sync::media_use(db_, media_, here, size_limit_);
+    result.media_missing = sync::missing_media(media_, here, result.media);
     // What came in and went out is done by now: a snapshot that cannot be
     // written is said, and the sync goes on.
     try {

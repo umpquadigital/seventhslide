@@ -49,7 +49,6 @@
 
 #include "seventhslide/db/sync_bookkeeping.hpp"
 #include "seventhslide/sync/replicated_state.hpp"
-#include "seventhslide/sync/snapshot.hpp"
 #include "seventhslide/sync/snapshot_file.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 

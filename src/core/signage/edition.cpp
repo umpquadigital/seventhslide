@@ -14,6 +14,7 @@
 #include "seventhslide/model/static_media.hpp"
 #include "seventhslide/signage/needs.hpp"
 #include "seventhslide/sync/media_pieces.hpp"
+#include "seventhslide/sync/snapshot.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 #include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/strings.hpp"
