@@ -12,7 +12,10 @@
 #include "seventhslide/model/audio_fades.hpp"
 #include "seventhslide/model/static_media.hpp"
 
+#include <algorithm>
+#include <optional>
 #include <unordered_set>
+#include <utility>
 
 #include <QSqlQuery>
 
@@ -345,6 +348,38 @@ void MediaRepository::move_filenames_to_folder(MediaKind kind,
                  "add folder item");
             order += k_order_gap;
         }
+    }
+    tx.commit();
+}
+
+void MediaRepository::place_in_folder(MediaKind kind, std::string_view filename,
+                                      std::int64_t folder_id, int at_index)
+{
+    Transaction tx(db_);
+    const auto held = list_folder_filenames(kind, folder_id);
+    if (std::ranges::find(held, filename) == held.end()) {
+        move_filename_to_folder(kind, filename, folder_id);
+    }
+    const auto t = media_tables(kind);
+    OrderedRows rows;
+    std::optional<std::int64_t> own;
+    {
+        auto q = exec(db_,
+                      QStringLiteral("SELECT i.id, i.sort_order, i.filename "
+                                     "FROM %1 i JOIN %2 f ON f.filename = i.filename "
+                                     "WHERE i.folder_id = ? ORDER BY i.sort_order ASC, i.filename ASC")
+                          .arg(QLatin1String(t.items), QLatin1String(t.files)),
+                      {sql_id(folder_id)}, "list a folder's order");
+        while (q.next()) {
+            rows.ids.push_back(row_id(q));
+            rows.orders.push_back(q.value(1).toLongLong());
+            if (row_text(q, 2) == filename) {
+                own = rows.ids.back();
+            }
+        }
+    }
+    if (own) {
+        place_row(db_, {t.items, "sort_order", "folder_id", folder_id}, std::move(rows), *own, at_index);
     }
     tx.commit();
 }

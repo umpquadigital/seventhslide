@@ -28,9 +28,11 @@ public:
     /// False when there is no such folder.
     bool rename(std::int64_t id, std::string_view name);
 
-    /// Re-parent ``id`` to the end of ``parent``'s children. False when either
-    /// folder does not exist or ``parent`` is ``id`` itself or inside it.
-    bool move(std::int64_t id, std::optional<std::int64_t> parent);
+    /// ``id`` into ``parent``, at ``at_index`` among its other children
+    /// (nullopt, or past the end: last). False when either folder does not
+    /// exist or ``parent`` is ``id`` itself or inside it.
+    bool move(std::int64_t id, std::optional<std::int64_t> parent,
+              std::optional<int> at_index = std::nullopt);
 
     /// Give ``parent``'s children ``ordered_ids`` order. Ids that are not
     /// children of ``parent`` are left alone.

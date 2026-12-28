@@ -2427,6 +2427,115 @@ TEST_CASE("Bridge: folders of every kind are made, renamed and moved, and items 
     CHECK(focused.isEmpty());
 }
 
+TEST_CASE("Bridge: folders, and what is in them, go to the place asked for",
+          "[app][remote][bridge][other-clients][media][freeform][web]")
+{
+    SampleFixture fx;
+    struct List {
+        const char* kind;
+        Command move;
+        nlohmann::json one;
+        nlohmann::json two;
+    };
+    const auto pages = fx.bridge.library_page({.kind = "web-pages"})["rows"];
+    const auto second = record_uid(fx.facade, "freeform_items",
+                                   fx.facade.freeformLibrary()->createFreeform(QStringLiteral("Second")));
+    const List lists[] = {
+        {"images", Command::ImageMove, {{"filename", "city.png"}}, {{"filename", "snow.png"}}},
+        {"videos", Command::VideoMove, {{"filename", "countdown.mp4"}}, {{"filename", "welcome loop.mp4"}}},
+        {"audio", Command::AudioMove, {{"filename", "Postlude.flac"}}, {{"filename", "Gathering pad.wav"}}},
+        {"freeform", Command::FreeformMove, {{"freeform", fx.uids.freeform}}, {{"freeform", second}}},
+        {"web-pages", Command::WebPageMove, {{"page", row_where(pages, "name", "Countdown")["id"]}},
+         {{"page", row_where(pages, "name", "Welcome slides")["id"]}}},
+    };
+    for (const auto& list : lists) {
+        INFO(list.kind);
+        std::vector<std::string> folders;
+        for (const char* name : {"Outer", "A", "B"}) {
+            nlohmann::json args{{"kind", list.kind}, {"name", name}};
+            if (!folders.empty()) {
+                args["folder"] = folders.front();
+            }
+            folders.push_back(fx.bridge.answer(Command::FolderCreate, args).at("folder"));
+        }
+        const auto& outer = folders.front();
+        // What names the rows of ``outer``, in order: its folders, then its items.
+        const auto rows = [&] {
+            std::vector<nlohmann::json> out;
+            const auto page = fx.bridge.library_page({.kind = list.kind, .folder = outer});
+            for (const auto& row : page["rows"]) {
+                out.push_back(row.contains("filename") ? row["filename"] : row["id"]);
+            }
+            return out;
+        };
+        const auto one = list.one.front();
+        const auto two = list.two.front();
+        const auto item_to = [&](nlohmann::json args, int index) {
+            args["folder"] = outer;
+            args["index"] = index;
+            return fx.run(list.move, args);
+        };
+        using Rows = std::vector<nlohmann::json>;
+        REQUIRE(item_to(list.one, 0));
+        REQUIRE(item_to(list.two, 0));
+        CHECK(rows() == Rows{folders[1], folders[2], two, one});
+        REQUIRE(item_to(list.one, 0));
+        CHECK(rows() == Rows{folders[1], folders[2], one, two});
+        REQUIRE(item_to(list.one, 9));
+        REQUIRE(fx.run(Command::FolderMove,
+                       {{"kind", list.kind}, {"folder", folders[2]}, {"into", outer}, {"index", 0}}));
+        CHECK(rows() == Rows{folders[2], folders[1], two, one});
+
+        // Files in no folder have no order; other items do.
+        auto to_top = list.two;
+        to_top["index"] = 0;
+        const bool files = list.two.contains("filename");
+        CHECK(fx.bridge.invoke(list.move, to_top).ok != files);
+        CHECK(rows().size() == (files ? 4 : 3));
+    }
+}
+
+TEST_CASE("Bridge: a Freeform item is renamed, and what is live keeps its name",
+          "[app][remote][bridge][other-clients][freeform]")
+{
+    SampleFixture fx;
+    auto& freeform = *fx.facade.freeformLibrary();
+    auto* repo = freeform.repo();
+    const auto rename = [&](const char* name) {
+        return nlohmann::json{{"freeform", fx.uids.freeform}, {"name", name}};
+    };
+    const nlohmann::json play{{"freeform", fx.uids.freeform}};
+    REQUIRE(fx.run(Command::FreeformPlay, play));
+    const QSignalSpy sent_live(&freeform, &seventhslide::app::FreeformLibraryController::documentSaved);
+    REQUIRE(fx.run(Command::FreeformRename, rename(" Harvest ")));
+    CHECK(repo->get_item(fx.lib.freeform)->name == "Harvest");
+    CHECK(fx.bridge.program()["title"] == "Welcome");
+    CHECK(sent_live.isEmpty());
+    // Played or opened again, it has the new one.
+    REQUIRE(fx.run(Command::FreeformPlay, play));
+    CHECK(fx.bridge.program()["title"] == "Harvest");
+    REQUIRE(fx.facade.slideEdit()->openFreeform(fx.lib.freeform));
+    CHECK(fx.facade.slideEdit()->name() == "Harvest");
+
+    // The editor's save would undo it.
+    CHECK(fx.bridge.invoke(Command::FreeformRename, rename("Advent")).code == ErrorCode::Refused);
+    fx.facade.slideEdit()->cancel();
+    CHECK(fx.bridge.refused(Command::FreeformRename, rename(" ")) == refusal::name_required());
+    CHECK(repo->get_item(fx.lib.freeform)->name == "Harvest");
+
+    // One with no document yet still has none; one that cannot be read stays as it is.
+    auto item = *repo->get_item(fx.lib.freeform);
+    item.document = nlohmann::json::object();
+    repo->update_item(item);
+    REQUIRE(fx.run(Command::FreeformRename, rename("Advent")));
+    CHECK(repo->get_item(fx.lib.freeform)->name == "Advent");
+    CHECK(repo->get_item(fx.lib.freeform)->document == nlohmann::json::object());
+    item.document = {{"schema", "another"}};
+    repo->update_item(item);
+    CHECK_FALSE(fx.run(Command::FreeformRename, rename("Lent")));
+    CHECK(repo->get_item(fx.lib.freeform)->name == "Harvest");
+}
+
 TEST_CASE("Bridge: a media file is renamed in the library of its kind, and keeps its id",
           "[app][remote][bridge][other-clients][media]")
 {
@@ -2553,6 +2662,7 @@ TEST_CASE("Bridge: nothing is filed in or deleted from a library that is view on
     const auto page = row_where(pages["rows"], "name", "Countdown")["id"];
     fx.facade.set_read_only(true);
     const std::pair<Command, nlohmann::json> changes[] = {
+        {Command::FreeformRename, {{"freeform", fx.uids.freeform}, {"name", "New"}}},
         {Command::FreeformMove, {{"freeform", fx.uids.freeform}, {"folder", fx.uids.freeform_folder}}},
         {Command::FreeformDelete, {{"freeform", fx.uids.freeform}}},
         {Command::WebPageMove, {{"page", page}, {"folder", folder}}},

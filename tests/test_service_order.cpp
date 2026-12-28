@@ -15,7 +15,11 @@
 #include <nlohmann/json.hpp>
 
 #include <cstdint>
+#include <functional>
+#include <optional>
+#include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using seventhslide::db::Database;
@@ -172,6 +176,117 @@ TEST_CASE("Folders, Freeform documents and a folder's files move one row at a ti
     }
     CHECK(titled == std::vector<std::string>{"Three", "One", "Two"});
     CHECK(marked_in(db, "freeform_items") == 1);
+}
+
+TEST_CASE("A folder or an item goes to a place, and it alone is written", "[db][service]")
+{
+    Database db = memory_library();
+    seventhslide::db::FreeformRepository freeform(db);
+    auto folders = freeform.folders();
+    using Parent = std::optional<std::int64_t>;
+    struct List {
+        const char* table;
+        std::function<std::int64_t(const char*, Parent)> add;
+        std::function<bool(std::int64_t, Parent, std::optional<int>)> move;
+        std::function<std::string(Parent)> names;
+    };
+    const auto joined = [](const auto& rows) {
+        std::string out;
+        for (const auto& row : rows) {
+            out += row.name;
+        }
+        return out;
+    };
+    const List lists[] = {
+        {"freeform_folders", [&](const char* name, Parent in) { return folders.create(name, in); },
+         [&](std::int64_t id, Parent in, std::optional<int> at) { return folders.move(id, in, at); },
+         [&](Parent in) { return joined(folders.children(in)); }},
+        {"freeform_items",
+         [&](const char* name, Parent in) {
+             seventhslide::model::FreeformItem item{.name = name, .folder_id = in};
+             return freeform.create_item(item);
+         },
+         [&](std::int64_t id, Parent in, std::optional<int> at) { return freeform.move_item(id, in, at); },
+         [&](Parent in) { return joined(freeform.list_items_in_folder(in)); }},
+    };
+    const auto here = folders.create("here");
+    const auto there = folders.create("there");
+    for (const auto& list : lists) {
+        INFO(list.table);
+        std::vector<std::int64_t> ids;
+        for (const char* name : {"A", "B", "C", "D"}) {
+            ids.push_back(list.add(name, here));
+        }
+        (void)list.add("X", there);
+        // The list after a move, and how many rows it wrote.
+        const auto after = [&](std::int64_t id, Parent in, std::optional<int> at) {
+            db.exec("DELETE FROM sync_outbox");
+            REQUIRE(list.move(id, in, at));
+            return list.names(in) + std::to_string(marked_in(db, list.table));
+        };
+        CHECK(after(ids[3], here, 1) == "ADBC1");
+        CHECK(after(ids[0], here, 2) == "DBAC1");
+        CHECK(after(ids[1], here, 1) == "DBAC0");  // there already
+        CHECK(after(ids[3], here, 99) == "BACD1");
+        CHECK(after(ids[3], here, std::nullopt) == "BACD0");
+        CHECK(after(ids[2], there, 0) == "CX1");
+        CHECK(list.names(here) == "BAD");
+        CHECK_FALSE(list.move(9999, here, 0));
+
+        // No room between A and B: the list is spaced out.
+        db.exec(std::string("UPDATE ") + list.table + " SET sort_order = id");
+        CHECK(after(ids[3], here, 1) == "ADB3");
+    }
+    CHECK_FALSE(folders.move(here, here, 0));
+}
+
+TEST_CASE("A file goes to a place among those its folder lists", "[db][service]")
+{
+    Database db = memory_library();
+    seventhslide::db::MediaRepository media(db);
+    constexpr auto kind = seventhslide::db::MediaKind::Image;
+    const auto here = media.folders(kind).create("Here");
+    const auto there = media.folders(kind).create("There");
+    // No file has the first name: the folder does not list it.
+    for (const char* name : {"gone.png", "a.png", "b.png", "c.png"}) {
+        (void)media.add_folder_item(kind, here, name);
+        if (std::string_view(name) != "gone.png") {
+            media.upsert_file(kind, name, name);
+        }
+    }
+    (void)media.add_folder_item(kind, there, "c.png");
+    const auto listed_in = [&](std::int64_t folder) {
+        std::vector<std::string> names;
+        for (const auto& listed : media.list_folder_files(kind, folder)) {
+            names.push_back(listed.file.filename);
+        }
+        return names;
+    };
+    using Names = std::vector<std::string>;
+    // The files whose rows a move writes.
+    const auto written_by = [&](const char* name, std::int64_t folder, int at) {
+        db.exec("DELETE FROM sync_outbox");
+        media.place_in_folder(kind, name, folder, at);
+        std::set<std::string> written;
+        for (const auto& mark : seventhslide::db::marked_records(db)) {
+            written.insert(mark.key.substr(mark.key.find('/') + 1));
+        }
+        return written;
+    };
+    using Written = std::set<std::string>;
+    CHECK(written_by("b.png", here, 1).empty());  // there already
+
+    // In order in one folder, it stays in the other.
+    CHECK(written_by("c.png", here, 1) == Written{"c.png"});
+    CHECK(listed_in(here) == Names{"a.png", "c.png", "b.png"});
+    CHECK(listed_in(there) == Names{"c.png"});
+
+    // Into a folder it is not in, it leaves the ones it was in.
+    CHECK(written_by("a.png", there, 0) == Written{"a.png"});
+    CHECK(listed_in(there) == Names{"a.png", "c.png"});
+    CHECK(listed_in(here) == Names{"c.png", "b.png"});
+    media.place_in_folder(kind, "a.png", there, 99);
+    CHECK(listed_in(there) == Names{"c.png", "a.png"});
 }
 
 TEST_CASE_METHOD(Sabbath, "A list numbered past what 32 bits hold still adds at its end", "[db][service]")

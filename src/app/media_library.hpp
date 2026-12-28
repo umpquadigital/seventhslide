@@ -31,6 +31,10 @@ protected:
     QString delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders) override;
     /// ``items`` are filenames. A file leaves every folder it was in.
     QString move_items(const QVariantList& items, std::optional<std::int64_t> folder) override;
+    /// ``item`` is a filename. Given a place in a folder that holds it, it
+    /// stays in its others; the root's files have no order of their own.
+    QString place_item(const QVariant& item, std::optional<std::int64_t> folder,
+                       std::optional<int> at) override;
     /// ``ids`` are the folder's file rows; the root's files have no order of
     /// their own.
     bool reorder_items(std::optional<std::int64_t> folder,

@@ -17,6 +17,7 @@
 #include <seventhslide/freeform/compile.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/own_media.hpp>
+#include <seventhslide/json/read.hpp>
 #include <seventhslide/model/library.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/static_media.hpp>
@@ -357,6 +358,43 @@ try {
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return -1;
+}
+
+QString FreeformLibraryController::rename_item(qint64 freeform_id, const QString& name)
+try {
+    if (!repo_) {
+        return refusal::no_library();
+    }
+    auto item = repo_->get_item(freeform_id);
+    if (!item) {
+        return refusal::freeform_gone();
+    }
+    const auto trimmed = name.trimmed();
+    if (trimmed.isEmpty()) {
+        return refusal::name_required();
+    }
+    if (item->uid == open_item_()) {
+        return tr("That Freeform item is open in the slide editor on the computer. Close it there first.");
+    }
+    if (const auto why = freeform::document_refusal(item->document); !why.empty()) {
+        return tr("Cannot rename \"%1\". %2")
+            .arg(QString::fromStdString(item->name), QString::fromStdString(why));
+    }
+    const auto renamed = model::freeform_name_or_untitled(trimmed.toStdString());
+    // An item with no document yet takes the row's name.
+    const bool has_document = item->document.is_object() && !item->document.empty();
+    if (item->name == renamed && (!has_document || json::str_or(item->document, "name") == renamed)) {
+        return {};
+    }
+    item->name = renamed;
+    if (has_document) {
+        item->document["name"] = renamed;
+    }
+    repo_->update_item(*item);
+    rebuild_browser();
+    return {};
+} catch (const std::exception& ex) {
+    return report_entry_error(__func__, ex);
 }
 
 std::vector<MediaBrowserEntry> FreeformLibraryController::file_rows(const db::SearchQuery& query)

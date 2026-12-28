@@ -70,8 +70,7 @@ CommandResult SessionRemoteBridge::invoke_web_page_command(remote::Command comma
     const std::int64_t id = id_arg(ids, a, "page", "web_pages");
     if (command == Command::WebPageMove) {
         const auto folder = id_arg(ids, a, "folder", "web_folders");
-        return from_error(
-            web->moveItems({static_cast<qint64>(id)}, static_cast<qint64>(folder)));
+        return from_error(web->move_item(static_cast<qint64>(id), folder, arg_int(a, "index")));
     }
     if (command == Command::WebPageDelete) {
         return from_error(web->deleteItems({static_cast<qint64>(id)}, {}));

@@ -58,6 +58,11 @@ public:
 
     Q_INVOKABLE qint64 duplicateItem(qint64 freeform_id);
 
+    /// Refused while the item is open in the slide editor, whose save would
+    /// undo it. What is live, and the copies services and programs hold, keep
+    /// the old name. Empty on success, else why not.
+    [[nodiscard]] QString rename_item(qint64 freeform_id, const QString& name);
+
     /// The data a rundown row of item ``freeform_id`` carries; nullopt when
     /// there is no such item.
     [[nodiscard]] std::optional<nlohmann::json> item_data(qint64 freeform_id) const;

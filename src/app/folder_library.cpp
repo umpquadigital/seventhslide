@@ -87,6 +87,13 @@ QString FolderLibrary::move_items(const QVariantList& items, std::optional<std::
     return {};
 }
 
+QString FolderLibrary::place_item(const QVariant& item, std::optional<std::int64_t> folder,
+                                  std::optional<int> at)
+{
+    const auto ids = parse_id_list({item});
+    return ids && item_rows()->move_item(ids->front(), folder, at) ? QString() : refusal::items_gone();
+}
+
 bool FolderLibrary::reorder_items(std::optional<std::int64_t> folder,
                                   const std::vector<std::int64_t>& ids)
 {
@@ -200,7 +207,7 @@ try {
     return report_entry_error(__func__, ex);
 }
 
-QString FolderLibrary::moveFolder(qint64 folder_id, qint64 new_parent_id)
+QString FolderLibrary::moveFolder(qint64 folder_id, qint64 new_parent_id, int at)
 try {
     if (!tree_) {
         return refusal::no_library();
@@ -209,7 +216,7 @@ try {
     if (!has_folder(folder_id) || (parent && !has_folder(*parent))) {
         return refusal::folder_gone();
     }
-    if (!tree_->move(folder_id, parent)) {
+    if (!tree_->move(folder_id, parent, optional_index(at))) {
         return tr("A folder can’t go into itself, or into a folder inside it.");
     }
     rebuild_browser();
@@ -220,6 +227,18 @@ try {
 }
 
 QString FolderLibrary::moveItems(const QVariantList& items, qint64 folder_id)
+{
+    return filed_by(__func__, folder_id, [&](auto folder) { return move_items(items, folder); });
+}
+
+QString FolderLibrary::move_item(const QVariant& item, qint64 folder_id, int at)
+{
+    return filed_by(__func__, folder_id,
+                    [&](auto folder) { return place_item(item, folder, optional_index(at)); });
+}
+
+QString FolderLibrary::filed_by(const char* entry, qint64 folder_id,
+                                const std::function<QString(std::optional<std::int64_t>)>& change)
 try {
     if (!tree_) {
         return refusal::no_library();
@@ -228,14 +247,14 @@ try {
     if (dest && !has_folder(*dest)) {
         return refusal::folder_gone();
     }
-    auto error = move_items(items, dest);
+    auto error = change(dest);
     if (error.isEmpty()) {
         rebuild_browser();
         emit changed();
     }
     return error;
 } catch (const std::exception& ex) {
-    return report_entry_error(__func__, ex);
+    return report_entry_error(entry, ex);
 }
 
 bool FolderLibrary::reorderItems(qint64 folder_id, const QVariantList& ordered_ids)
