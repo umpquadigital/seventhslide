@@ -43,7 +43,6 @@ class MediaArrivals final : public QObject {
 public:
     /// What sync knows, in place of what it knew.
     void set(std::map<std::string, FileArrival> arrivals);
-    /// What is on its way is held while something is live.
     void set_paused(bool paused);
     /// The files at ``paths`` are here: sync's word on them is let go.
     void arrived(const std::vector<std::string>& paths);

@@ -8,8 +8,6 @@
 // its page opens; a job's caller calls ``ensure_refreshed`` first), so
 // making a session starts no process. Each version is read by running the
 // tool once, as a job of its own, beside any real work.
-//
-// SessionFacade owns one and exposes it as `session.tools`.
 
 #include "tool_jobs.hpp"
 #include "ytdlp_updater.hpp"
@@ -60,9 +58,7 @@ public:
 
     /// Look for every tool again and read its version.
     Q_INVOKABLE void refresh();
-    /// ``refresh`` has run.
     [[nodiscard]] bool refreshed() const noexcept { return !tools_.empty(); }
-    /// ``refresh`` once, if it has not run yet.
     void ensure_refreshed();
 
     [[nodiscard]] std::optional<std::filesystem::path> location(std::string_view name) const;

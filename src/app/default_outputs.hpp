@@ -6,8 +6,6 @@
 // Each is a file in packaging/default_outputs, written as an output is stored
 // but with no ids, and with a background picture named by its file there. The
 // first theme of each kind is the output's default.
-//
-// Call on the GUI thread.
 
 #include <seventhslide/model/output_config.hpp>
 

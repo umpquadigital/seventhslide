@@ -969,10 +969,8 @@ Session::StackFrames Session::stack_frames(const StackBuildContext& ctx,
                                            std::string_view only_output_id) const
 {
     // Built once per stack for every output it reaches; a frozen stack shows
-    // what it held instead. Audio is sound only: it builds no frame, so it
-    // adds no layer, neither covering the stacks behind it nor becoming the
-    // frame an output reports. (A stack frozen before audio arrived still
-    // shows what it held.)
+    // what it held instead. Audio builds no frame, so it neither covers the
+    // stacks behind it nor becomes the frame an output reports.
     StackFrames frames(stacks_.size());
     for (std::size_t i = 0; i < stacks_.size(); ++i) {
         const auto& st = stacks_[i].program;

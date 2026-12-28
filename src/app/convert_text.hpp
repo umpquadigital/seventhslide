@@ -27,7 +27,6 @@ class ConvertText : public QObject {
     /// The sizes the dialog offers as presets, largest first: each names the
     /// picture's shorter side (``1080`` is 1080p; see ``scaledSize``).
     Q_PROPERTY(QList<int> heights READ heights CONSTANT)
-    /// The frame rates offered a video.
     Q_PROPERTY(QList<int> frameRates READ frameRates CONSTANT)
     /// The bit rates (kbit/s) offered a lossy sound.
     Q_PROPERTY(QList<int> audioBitrates READ audioBitrates CONSTANT)

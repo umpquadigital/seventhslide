@@ -4,8 +4,6 @@
 // (signage/edition.hpp): a program's records read from the open library as
 // they stand here, edits not yet synced among them, and its files' digests
 // worked out off the window's thread, one edition at a time.
-//
-// Call on the GUI thread.
 
 #include <seventhslide/signage/edition.hpp>
 

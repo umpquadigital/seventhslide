@@ -7,8 +7,6 @@
 // thread in one transaction, and a failure leaves none of them. The fonts go to
 // the font controller after it. What the library has is not changed. Each
 // request reports once.
-//
-// SessionFacade owns one and exposes it as ``session.freeformImport``.
 
 #include <QtQml/qqmlregistration.h>
 #include <QObject>

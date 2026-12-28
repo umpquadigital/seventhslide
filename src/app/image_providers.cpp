@@ -38,7 +38,6 @@ namespace {
     return ok ? parsed : -1;
 }
 
-/// The show a URL names: ``show``.
 [[nodiscard]] QString show_of(const QUrlQuery& query)
 {
     return query.queryItemValue(QStringLiteral("show"), QUrl::FullyDecoded);
@@ -99,13 +98,10 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
     const auto output_placeholder = placeholder(QSize(320, 180), k_thumb_well);
     const auto theme_placeholder = placeholder(QSize(960, 540), k_thumb_well_dark);
 
-    // Qt may call the providers on its pixmap-reader thread. Those that read
-    // live session state prepare on the GUI thread via call_on_gui_thread and
-    // paint here, on the worker (see preview_job.hpp); file decoding stays on
-    // the worker too. mediathumb needs only the media folder, which
-    // OpenLibrary keeps readable from any thread.
-    // The show a URL draws from is its ``show`` (ShowConsole::id), looked
-    // up on the GUI thread: one closed since draws nothing.
+    // Qt may call these on its pixmap-reader thread (see preview_job.hpp). The
+    // show a URL draws from is its ``show`` (ShowConsole::id): one closed since
+    // draws nothing.
+    //
     // ``image://outputpreview/<output id>?r=<rev>`` (and ``slide=``,
     // ``side=preview``, ``show=``): an output's picture, of what is live or a
     // stack's Preview.

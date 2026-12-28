@@ -5,8 +5,6 @@
 // A divider's play button plays the rows under it, one after another, each
 // on its own stack (session::SectionPlay says how), and stops them when
 // pressed again. Several sections play at once.
-//
-// Call on the GUI thread.
 
 #include <seventhslide/session/section_play.hpp>
 

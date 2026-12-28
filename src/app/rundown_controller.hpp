@@ -33,7 +33,6 @@ class RundownController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
 
-    /// The rows, as the service panel lists them.
     Q_PROPERTY(seventhslide::app::ServiceItemModel* items READ items CONSTANT)
     /// The open rundown's name; empty when none is open.
     Q_PROPERTY(QString name READ name NOTIFY nameChanged)

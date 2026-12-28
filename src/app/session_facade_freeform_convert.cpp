@@ -1,8 +1,5 @@
-// SessionFacade: turning a song, a Bible passage or images into a Freeform item.
-//
-// One slice of SessionFacade (the class is declared in session_facade.hpp):
-// "Save as Freeform" from a library song, a Bible reference and images. Each
-// converts, copies into the new item's own files any file a background theme
+// SessionFacade: "Save as Freeform" from a library song, a Bible reference and
+// images. Each copies into the new item's own files any file a background theme
 // owns that its slides name, then stores the result through the library.
 
 #include "session_facade.hpp"

@@ -7,7 +7,7 @@
 // for alike (``get_release_list``).
 //
 // The owner deletes one with deleteLater, never in a slot of its own
-// ``finished``. Call on the GUI thread.
+// ``finished``.
 
 #include <seventhslide/crypto/minisign.hpp>
 #include <seventhslide/update/releases.hpp>

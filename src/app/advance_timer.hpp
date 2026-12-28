@@ -6,8 +6,6 @@
 // The clock keeps the deadlines; this sleeps until the soonest, so a stack
 // steps on its deadline, not on the next poll. Whatever works the show tells it
 // of new settings, and of what comes in other than by a step.
-//
-// Call on the GUI thread.
 
 #include <seventhslide/session/advance_clock.hpp>
 

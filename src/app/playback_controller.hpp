@@ -114,14 +114,11 @@ public:
     /// Takes the frames composed for the outputs, so none is composed only to
     /// find the video.
     void sync_background_video(const std::vector<scene::SharedSceneFrame>& frames);
-    /// The video objects' latest pictures, by ``scene::video_object_key``.
     [[nodiscard]] const render::SourceFrames& object_frames() const noexcept
     {
         return objects_.frames();
     }
-    /// Video objects with a player right now (tests).
     [[nodiscard]] std::size_t object_player_count() const noexcept { return objects_.count(); }
-    /// Whether the video object with source ``key`` is playing (tests).
     [[nodiscard]] bool object_playing(std::string_view key) const { return objects_.playing(key); }
     /// The video or audio stack ``stack_id``'s Program plays has its file
     /// open: false while it opens, and for a file that will not.

@@ -10,8 +10,6 @@
 // done, they are taken into the library together with their folder, in one
 // transaction (MediaImporter::adopt_staged_batch), and the staging folder
 // goes afterwards, whatever happened.
-//
-// SessionFacade owns one and exposes it as `session.powerPoint`.
 
 #include "tool_job_list.hpp"
 #include "tool_jobs.hpp"

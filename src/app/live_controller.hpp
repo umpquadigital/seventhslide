@@ -70,7 +70,6 @@ public:
     /// Blank or freeze the output ``output_id``.
     Q_INVOKABLE bool toggleOutputBlank(const QString& output_id);
     Q_INVOKABLE bool toggleOutputFreeze(const QString& output_id);
-    /// Lift every blank and freeze, of every output and every stack.
     Q_INVOKABLE void clearBlankFreeze();
 
     [[nodiscard]] QString message() const;
@@ -149,7 +148,6 @@ private:
                    const QString& stack_id,
                    const std::function<std::optional<nlohmann::json>()>& data,
                    int start_index = 0);
-    /// Announce a change of what is live.
     void changed(bool rebuild_models) { emit liveChanged(rebuild_models); }
 
     session::Session& session_;

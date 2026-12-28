@@ -48,7 +48,6 @@ void probe_locked()
     g_runtime.version = version > 0 ? bmd_api_version_text(version) : QString();
 }
 
-/// ``field`` of the runtime, once looked for.
 template <class T>
 [[nodiscard]] T probed(T Runtime::*field)
 {

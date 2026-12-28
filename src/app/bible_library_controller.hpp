@@ -4,8 +4,6 @@
 //
 // It touches no show: a show's live and rundown controllers read the browse
 // selection to play a passage or add it.
-//
-// SessionFacade owns one and exposes it as `session.bibles`.
 
 #include "library_models.hpp"
 #include "shipped_bibles.hpp"

@@ -49,9 +49,7 @@ void note_font_tags(std::string_view text, std::set<std::string>& out)
 }
 
 /// Each thing in the library that can name a family, with the families it
-/// names: the outputs' themes, the outputs, profiles, songs, Freeform items,
-/// service rows, then each signage program's, each in the order the library
-/// lists it. What names none is passed over.
+/// names, in ``uses_of``'s order. What names none is passed over.
 void for_each_naming(Database& db,
                      const std::function<void(const FontUse&, const std::set<std::string>&)>& take)
 {

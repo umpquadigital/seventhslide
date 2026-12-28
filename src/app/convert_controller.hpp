@@ -14,8 +14,6 @@
 // each time the dialog opens, as the encoders of one ffmpeg change without
 // it: they are its libraries'. The last answer stands until it is answered.
 // A conversion that finds no answer asks before it writes.
-//
-// SessionFacade owns one and exposes it as `session.convert`.
 
 #include "media_kind_qml.hpp"
 #include "tool_job_list.hpp"
@@ -59,7 +57,6 @@ class ConvertController : public QObject {
     /// The encoders Convert uses that the ffmpeg found lacks, for
     /// ConvertText's menus. Empty until it has been asked.
     Q_PROPERTY(QStringList missingEncoders READ missing_encoders NOTIFY encodersChanged)
-    /// ffmpeg is being asked for its encoders.
     Q_PROPERTY(bool readingEncoders READ reading_encoders NOTIFY encodersChanged)
     /// Why ffmpeg could not be asked; empty when it could.
     Q_PROPERTY(QString encodersError READ encoders_error NOTIFY encodersChanged)

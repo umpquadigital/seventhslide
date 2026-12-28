@@ -221,9 +221,7 @@ int play(QGuiApplication& app, const SignageCommandLine& cl)
         std::cerr << ex.what() << '\n';
         return 1;
     }
-    // Not before this machine has its data folder and is to run: the program's
-    // end waits for the thread that makes mpv's cores, and one that cannot start
-    // would wait for it for nothing.
+    // Not before this machine is to run: the program's end waits for the core.
     render::MpvMediaPlayer::warm_up();
     QObject::connect(machine.get(), &Machine::quit_asked, &app, &QCoreApplication::quit, Qt::QueuedConnection);
     // A screen plugged in or taken away is said at once.

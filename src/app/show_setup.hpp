@@ -11,8 +11,6 @@
 //
 // LibrarySetup (library_setup.hpp) is the library's, SignageSetup
 // (signage_setup.hpp) a signage program's.
-//
-// Call on the GUI thread.
 
 #include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/library/audio_mix_store.hpp>
@@ -60,7 +58,6 @@ public:
                                                   const std::string& output_id,
                                                   geom::CanvasSize canvas) = 0;
 
-    /// The show's stacks, as kept.
     [[nodiscard]] virtual ShowStacks stacks() const = 0;
     /// Keep ``stacks`` as the show's. Throws when they cannot be kept, and
     /// then ``stacks()`` is as it was.

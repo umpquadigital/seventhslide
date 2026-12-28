@@ -4,8 +4,6 @@
 //
 // It holds what lives exactly as long as one library, and the registry and this
 // computer's own stores, which outlive any one.
-//
-// Call on the GUI thread.
 
 #include "media_arrivals.hpp"
 

@@ -4,7 +4,6 @@
 // in an off-screen Qt Quick window, drawn through QQuickRenderControl on the
 // app's own graphics API and read back as a picture whenever the page changes.
 // Built only where Qt WebEngine is installed (SEVENTHSLIDE_HAS_WEBENGINE).
-// Call on the GUI thread.
 
 #include "web_renderer.hpp"
 

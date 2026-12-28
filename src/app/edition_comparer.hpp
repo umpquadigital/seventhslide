@@ -6,8 +6,6 @@
 // Worked out by making each machine's edition (EditionMaker), one machine at
 // a time, when what it was sent or the library changed; a moment after, as
 // changes come many at once.
-//
-// Call on the GUI thread.
 
 #include <QObject>
 #include <QTimer>

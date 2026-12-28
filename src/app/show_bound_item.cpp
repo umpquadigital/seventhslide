@@ -15,7 +15,6 @@ void ShowBoundItem::setShow(ShowConsole* show)
         return;
     }
     if (show != nullptr) {
-        // A show closed first is let go of as if set to none.
         keep(connect(show, &QObject::destroyed, this, [this] { setShow(nullptr); }));
         connect_show(*show);
     }

@@ -49,7 +49,6 @@ inline constexpr std::string_view k_tool = "powerpoint";
 /// stderr (which is logged, not shown).
 [[nodiscard]] QString failure_text(std::string_view stderr_tail);
 
-/// Slide n's picture: its number and where it is.
 struct SlidePicture {
     int number = 0;
     std::filesystem::path path;

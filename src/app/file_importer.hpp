@@ -13,8 +13,6 @@
 // Batches run one at a time, in the order they were started. Each one reports
 // back exactly once, on the GUI thread, from the event loop. The report never
 // arrives from inside another call, so the session is not re-entered mid-change.
-//
-// Call on the GUI thread.
 
 #include <QCoreApplication>
 #include <QObject>

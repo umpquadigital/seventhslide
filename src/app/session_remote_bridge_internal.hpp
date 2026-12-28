@@ -78,7 +78,6 @@ public:
         return found.value_or(-1);
     }
 
-    /// The uid of ``table``'s record ``local``; empty when there is none.
     std::string uid(std::string_view table, std::optional<std::int64_t> local)
     {
         auto found = uids_ && local ? uids_->uid_of(table, *local) : std::nullopt;

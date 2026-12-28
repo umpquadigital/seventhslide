@@ -5,8 +5,6 @@
 // None of it is a show's own: two shows running side by side share it.
 //
 // LibraryResources (library_resources.hpp) is the open library's.
-//
-// Call on the GUI thread.
 
 #include "live_receiver.hpp"
 #include "web_renderer.hpp"
@@ -37,7 +35,6 @@ public:
                                                                    std::string_view filename) const = 0;
     /// How web pages are drawn; empty draws them as black plates.
     [[nodiscard]] virtual WebRendererFactory web_renderer_factory() const = 0;
-    /// How live sources are received.
     [[nodiscard]] virtual LiveReceiverFactory live_receiver_factory() const = 0;
 };
 

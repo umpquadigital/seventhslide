@@ -219,7 +219,6 @@ public:
     bool refresh_freeform(const LiveFreeformContent& content);
     /// Replace the open service's theme picks and refresh live stacks in place.
     void set_service_themes(theme::OutputThemeMap service_themes);
-    /// The open service's theme picks.
     [[nodiscard]] const theme::OutputThemeMap& service_themes() const noexcept
     {
         return service_themes_;

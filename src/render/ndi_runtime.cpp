@@ -315,7 +315,6 @@ void probe_locked()
     }
 }
 
-/// ``field`` of the runtime, once looked for.
 template <class T>
 [[nodiscard]] T probed(T Runtime::*field)
 {

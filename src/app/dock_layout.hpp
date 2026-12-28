@@ -231,7 +231,6 @@ signals:
     /// A panel moved, was hidden or shown, collapsed or opened, or made
     /// horizontal or vertical.
     void placesChanged();
-    /// Anything changed.
     void changed();
     void editModeChanged();
 

@@ -10,8 +10,6 @@
 // a song row the library song it was copied from. Each write is all or
 // nothing. What holds the rows says what the rundown is called and what it
 // sets for every row (``header``).
-//
-// Call on the GUI thread.
 
 #include <seventhslide/model/content.hpp>
 
@@ -62,11 +60,9 @@ public:
     [[nodiscard]] virtual std::optional<RundownHeader> header() = 0;
     /// Every row, in order.
     [[nodiscard]] virtual std::vector<model::ServiceItem> list() = 0;
-    /// Row ``item_id``; nullopt when there is none.
     [[nodiscard]] virtual std::optional<model::ServiceItem> get(std::int64_t item_id) = 0;
     /// Row ``item_id``'s uid; empty when there is none.
     [[nodiscard]] virtual std::string uid_of(std::int64_t item_id) = 0;
-    /// The id here of the row of uid ``uid``; nullopt when there is none.
     [[nodiscard]] virtual std::optional<std::int64_t> id_of(std::string_view uid) = 0;
     /// Add ``rows`` in order, the first at ``at_index`` (nullopt: after the
     /// last row), all or none: refused for a row this rundown cannot hold.

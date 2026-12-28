@@ -7,10 +7,6 @@
 // this computer only views is put right here and not written, as the
 // computers that edit it write it; ``write_repairs`` writes it once the
 // library can be written here.
-//
-// SessionFacade owns one over its OpenLibrary.
-//
-// Call on the GUI thread.
 
 #include "default_outputs.hpp"
 #include "open_library.hpp"

@@ -3,8 +3,6 @@
 // The rows of a service in the library (IRundownRows): its items, as
 // db::ServiceRepository keeps them. LibraryController makes one for the
 // service a rundown opens (``service_rows``).
-//
-// Call on the GUI thread.
 
 #include "rundown_rows.hpp"
 

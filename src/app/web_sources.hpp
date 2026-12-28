@@ -52,7 +52,6 @@ public:
     /// Renderers already running are kept.
     void set_factory(WebRendererFactory factory);
     [[nodiscard]] bool can_draw() const noexcept { return static_cast<bool>(factory_); }
-    /// Where the pictures go; null detaches (tests, headless).
     void set_output_host(render::OutputWindowHost* host);
 
     /// Start a renderer for every tab on a side of a stack, stop the rest,

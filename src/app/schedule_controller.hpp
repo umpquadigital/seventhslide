@@ -8,8 +8,6 @@
 // The entries are the program show's rundown (RundownController over
 // SignageEntryRows). One clicked by hand plays at any time, and its speed does
 // not move it on.
-//
-// Call on the GUI thread.
 
 #include "freeform_document_store.hpp"
 #include "schedule_player.hpp"
@@ -112,7 +110,6 @@ public:
     /// Why ``speed_ms`` cannot be an entry of ``item_type``'s; empty when it
     /// can.
     Q_INVOKABLE [[nodiscard]] QString speedRefusal(const QString& item_type, qint64 speed_ms) const;
-    /// Why these cannot be an entry's times; empty when they can.
     Q_INVOKABLE [[nodiscard]] QString timesRefusal(const QString& starts_at,
                                                    const QString& ends_at) const;
     /// Switch Run schedule on or off. Off, what it played clears. Empty when

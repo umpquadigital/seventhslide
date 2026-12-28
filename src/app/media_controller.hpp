@@ -5,8 +5,6 @@
 // It makes what a rundown row or a live item playing its files carries. It
 // touches no show: what follows from its files, the shows hear through the
 // application (``audioFileFadesChanged``, ``filesReplaced``).
-//
-// SessionFacade owns one and exposes it as `session.media`.
 
 #include "library_models.hpp"
 #include "media_arrivals.hpp"
@@ -106,7 +104,6 @@ public:
         return *libraries_[db::media_index(kind)];
     }
 
-    /// ``kind``'s browser rows.
     [[nodiscard]] MediaBrowserModel* browser(db::MediaKind kind) noexcept;
 
     [[nodiscard]] bool importing() const noexcept { return importer_.busy(); }
@@ -198,7 +195,6 @@ public:
     /// MediaImporter::import_files.
     qint64 import_files(db::MediaKind kind, const QStringList& local_paths, qint64 folder_id = -1);
 
-    /// ``import_files`` for QML.
     Q_INVOKABLE qint64 importMedia(seventhslide::app::MediaKindQml::Kind kind,
                                    const QStringList& local_paths,
                                    qint64 folder_id = -1);
@@ -207,7 +203,6 @@ public:
     /// videos were made: what shows them looks again.
     void own_media_arrived();
 
-    /// Asked after each import that placed files; an empty one asks nothing.
     void set_import_note(MediaImporter::ImportNote note) { importer_.set_note(std::move(note)); }
 
     /// The data an image folder played as a gallery carries: the folder's name
