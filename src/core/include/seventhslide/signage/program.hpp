@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -55,9 +56,11 @@ using StillComing = std::function<bool(const std::string& path)>;
                                                   const std::filesystem::path& media_dir,
                                                   const StillComing& still_coming);
 
-/// Delete every file ``program``'s themes own under the media folder
-/// ``media_dir``: a program deleted, or a duplicate not stored.
+/// Delete the files ``program``'s themes own under the media folder
+/// ``media_dir`` that none of ``kept`` names: a program deleted (a copy of it
+/// may still show one), or a duplicate not stored.
 void delete_theme_files(const model::SignageProgram& program,
+                        std::span<const model::ThemeEntry> kept,
                         const std::filesystem::path& media_dir);
 
 }  // namespace seventhslide::signage

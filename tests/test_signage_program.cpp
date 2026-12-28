@@ -151,7 +151,7 @@ TEST_CASE("A duplicate has outputs and themes of its own, and what named them na
     CHECK_FALSE(copy.mix.outputs.contains(old_output));
 
     // Not stored after all, its files go, and the original's stay.
-    seventhslide::signage::delete_theme_files(copy, media.path);
+    seventhslide::signage::delete_theme_files(copy, {}, media.path);
     CHECK_FALSE(std::filesystem::exists(seventhslide::theme::theme_assets_dir(media.path)
                                         / new_url.substr(prefix.size())));
     CHECK(std::filesystem::exists(seventhslide::theme::theme_assets_dir(media.path) / picture));

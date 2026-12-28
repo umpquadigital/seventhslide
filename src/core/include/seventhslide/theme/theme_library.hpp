@@ -10,6 +10,7 @@
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -159,10 +160,10 @@ inline constexpr std::string_view k_theme_bg_url_prefix = "/static/theme_backgro
                                                         std::string_view slot,
                                                         std::string_view filename);
 
-/// Delete the files ``theme_id`` owns that no theme of ``oc`` names: copies a
+/// Delete the files ``theme_id`` owns that none of ``themes`` names: copies a
 /// draft made and did not keep, what a saved change replaced, or a deleted
 /// theme's. Only ``slot``'s, when it is given.
-void prune_unused_theme_assets(const model::OutputConfig& oc,
+void prune_unused_theme_assets(std::span<const model::ThemeEntry> themes,
                                std::string_view theme_id,
                                const std::filesystem::path& media_dir,
                                std::string_view slot = {});

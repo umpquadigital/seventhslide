@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
@@ -138,7 +139,7 @@ try {
         stored = repo.create_program(*copy.program);
     } catch (...) {
         // Not stored: none of the files made for it is anyone's.
-        signage::delete_theme_files(*copy.program, media_dir);
+        signage::delete_theme_files(*copy.program, {}, media_dir);
         throw;
     }
     copy_backgrounds(stored->id, std::move(copy.copies));
@@ -158,12 +159,20 @@ try {
     if (!program) {
         return refusal::program_gone();
     }
+    std::vector<model::ThemeEntry> kept;
+    for (const auto& row : repo.list_programs()) {
+        if (row.id == id) {
+            continue;
+        }
+        for (auto& output : repo.load_outputs(row.id)) {
+            std::ranges::move(output.bg_themes, std::back_inserter(kept));
+        }
+    }
     emit deleting(id);
     if (!repo.delete_program(id)) {
         return refusal::program_gone();
     }
-    // Its themes' files are no one's now.
-    signage::delete_theme_files(*program, library_.media_root());
+    signage::delete_theme_files(*program, kept, library_.media_root());
     refresh();
     emit deleted(QString::fromStdString(program->uid), program->auto_send);
     return {};

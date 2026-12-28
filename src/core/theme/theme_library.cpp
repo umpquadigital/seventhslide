@@ -457,7 +457,7 @@ ThemeMutationResult set_owned_theme_asset(model::ThemeEntry& theme,
     return ThemeMutationResult::success();
 }
 
-void prune_unused_theme_assets(const model::OutputConfig& oc,
+void prune_unused_theme_assets(std::span<const model::ThemeEntry> themes,
                                std::string_view theme_id,
                                const std::filesystem::path& media_dir,
                                std::string_view only_slot)
@@ -467,7 +467,7 @@ void prune_unused_theme_assets(const model::OutputConfig& oc,
             continue;
         }
         std::vector<std::string> named;
-        for (const auto& theme : oc.bg_themes) {
+        for (const auto& theme : themes) {
             named.push_back(slot_url(theme.style, slot));
         }
         prune_theme_owned_files(theme_id, slot.name, media_dir, named);

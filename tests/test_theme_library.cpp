@@ -348,11 +348,11 @@ TEST_CASE("theme_library points a slot at an owned asset, and pruning drops the 
     // Pruning another slot leaves it; pruning this one drops it.
     const auto video = give_owned_asset(theme, "bg_video", tmp, "MP4");
     const auto video2 = give_owned_asset(theme, "bg_video", tmp, "MP4-2");
-    seventhslide::theme::prune_unused_theme_assets(oc, theme.id, tmp, "bg");
+    seventhslide::theme::prune_unused_theme_assets(oc.bg_themes, theme.id, tmp, "bg");
     REQUIRE(std::filesystem::is_regular_file(owned2));
     REQUIRE_FALSE(std::filesystem::exists(owned));
     REQUIRE(std::filesystem::is_regular_file(video));
-    seventhslide::theme::prune_unused_theme_assets(oc, theme.id, tmp);
+    seventhslide::theme::prune_unused_theme_assets(oc.bg_themes, theme.id, tmp);
     REQUIRE_FALSE(std::filesystem::exists(video));
     REQUIRE(std::filesystem::is_regular_file(video2));
 
@@ -360,7 +360,7 @@ TEST_CASE("theme_library points a slot at an owned asset, and pruning drops the 
     // file, and no name ends in a space.
     CHECK(new_owned_asset_name(theme.id, "bg", ".png ").ends_with(".png"));
     theme.style["background_image"] = " " + theme.style.at("background_image").get<std::string>();
-    seventhslide::theme::prune_unused_theme_assets(oc, theme.id, tmp);
+    seventhslide::theme::prune_unused_theme_assets(oc.bg_themes, theme.id, tmp);
     REQUIRE(std::filesystem::is_regular_file(owned2));
 }
 
@@ -399,7 +399,7 @@ TEST_CASE("A background address stored as something other than text reads as non
     const seventhslide::test::TempDir tmp_dir;
     CHECK(seventhslide::theme::theme_asset_url(theme, "bg").empty());
     CHECK(seventhslide::theme::theme_asset_url(theme, "bg_video").empty());
-    CHECK_NOTHROW(seventhslide::theme::prune_unused_theme_assets(oc, theme.id, tmp_dir.path));
+    CHECK_NOTHROW(seventhslide::theme::prune_unused_theme_assets(oc.bg_themes, theme.id, tmp_dir.path));
     CHECK(seventhslide::theme::shared_assets_not_here(theme, tmp_dir.path).empty());
     const auto before = theme.style;
     CHECK(sync_theme_owned_assets(theme, tmp_dir.path).empty());
