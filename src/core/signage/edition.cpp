@@ -14,7 +14,7 @@
 #include "seventhslide/model/static_media.hpp"
 #include "seventhslide/signage/needs.hpp"
 #include "seventhslide/sync/media_pieces.hpp"
-#include "seventhslide/sync/snapshot.hpp"
+#include "seventhslide/sync/snapshot_file.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 #include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/strings.hpp"
@@ -181,9 +181,7 @@ public:
         const auto name = entry_name(kind, of);
         auto text = json{{"name", name}, {"value", value}}.dump();
         if (text.size() > db::k_largest_record) {
-            throw sync::EntryTooLarge("A program's " + kind_name(kind)
-                                          + " is too large to send to a signage machine",
-                                      static_cast<std::int64_t>(text.size()));
+            throw std::runtime_error("A program's " + kind_name(kind) + " is too large to send to a signage machine");
         }
         if (!part_.empty() && static_cast<std::int64_t>(part_.size() + text.size()) + 4 > most_) {
             cut();

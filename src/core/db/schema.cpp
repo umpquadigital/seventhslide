@@ -473,9 +473,6 @@ CREATE TABLE sync_state (
     value TEXT NOT NULL
 )
 )SQL");
-    // Changes from other computers that wait for what they need: a service
-    // item whose service, or a style profile one of whose songs, has not
-    // arrived.
     db.exec(R"SQL(
 CREATE TABLE sync_held (
     record_table TEXT NOT NULL,

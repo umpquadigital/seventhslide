@@ -4,6 +4,7 @@
 // of what a sync leaves in it and sends: what other computers sent comes as
 // they wrote it, and a sync may be stopped at each of its steps.
 
+#include "record_writes.hpp"
 #include "sent_files.hpp"
 #include "snapshots.hpp"
 #include "state_library.hpp"
@@ -92,9 +93,9 @@ public:
     /// Writes ``fields`` of the row ``id``, a new one or not.
     void write(const sync::RecordId& id, const nlohmann::json& fields)
     {
-        REQUIRE(db::write_record(db, id.table, id.key, fields).written);
+        REQUIRE(write_record(db, id.table, id.key, fields).written);
     }
-    void remove(const sync::RecordId& id) { REQUIRE(db::delete_record(db, id.table, id.key)); }
+    void remove(const sync::RecordId& id) { REQUIRE(delete_record(db, id.table, id.key)); }
     std::optional<nlohmann::json> row(const sync::RecordId& id) { return db::read_record(db, id.table, id.key); }
 
     /// The app starts, or starts again.

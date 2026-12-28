@@ -166,21 +166,4 @@ std::map<std::string, db::MediaDigest> read_digests(const std::filesystem::path&
     return out;
 }
 
-void remove_unowned(db::Database& db, const std::filesystem::path& media, const PieceHashes& pieces,
-                    const std::vector<std::string>& paths)
-{
-    if (paths.empty()) {
-        return;
-    }
-    // Read once, however many went: an output names its files in its JSON.
-    const auto owned = files_owned(db);
-    for (const auto& path : paths) {
-        if (!std::ranges::binary_search(owned, path)) {
-            std::error_code ec;
-            std::filesystem::remove(media / path, ec);
-            pieces.forget(path);
-        }
-    }
-}
-
 }  // namespace seventhslide::sync

@@ -11,6 +11,7 @@
 #include <seventhslide/db/sync_tables.hpp>
 
 #include "db_test_helpers.hpp"
+#include "record_writes.hpp"
 #include "sync_test_helpers.hpp"
 #include "test_qt_app.hpp"
 
@@ -29,10 +30,10 @@
 
 using nlohmann::json;
 using seventhslide::db::Database;
-using seventhslide::db::delete_record;
 using seventhslide::db::read_record;
 using seventhslide::db::record_keys;
-using seventhslide::db::write_record;
+using seventhslide::test::delete_record;
+using seventhslide::test::write_record;
 
 namespace {
 

@@ -269,8 +269,17 @@ TEST_CASE("Only what syncs as a record is one", "[sync][record]")
     refuses(used("sync_outbox", k_uid), none);
     refuses(used("no_table", k_uid), none);
     refuses(used("songs", "57"), none);
-    refuses(used("image_files", "../a.png"), none);
+    refuses(used("songs", ""), none);
+    refuses(used("songs", std::string(32, 'A')), none);
+    for (const std::string file : {"", "../a.png", "C:a.png"}) {
+        refuses(used("image_files", file), none);
+        refuses(used("image_folder_items", k_uid + "/" + file), none);
+    }
     refuses(used("image_folder_items", "a.png"), none);
+    refuses(used("image_folder_items", "x/a.png"), none);
+    takes(used("app_settings", std::string(db::k_longest_sync_key, 'a')));
+    refuses(used("app_settings", std::string(db::k_longest_sync_key + 1, 'a')), none);
+    refuses(used("app_settings", "songs\nsort"), none);
 
     // Two keys that are one in the rows.
     for (const std::string odd : {"\xEF\xBB\xBF" "a.png", "a\xEF\xBF\xBE.png", "a\xEF\xBF\xBF.png"}) {

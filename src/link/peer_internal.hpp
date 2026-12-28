@@ -9,7 +9,7 @@
 
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/sync/gate.hpp"
-#include "seventhslide/sync/snapshot.hpp"
+#include "seventhslide/sync/snapshot_file.hpp"
 
 #include <QLoggingCategory>
 
@@ -298,8 +298,8 @@ struct Peer::FileCheck {
 struct Peer::StoreOutcome {
     /// Written, there already, or why not (``put``).
     Taken taken;
-    /// The parts an index names that were gone from the store just before
-    /// (housekeeping), and their sizes: it was not written.
+    /// The parts an index names that the store let go of just before, and their
+    /// sizes: it was not written.
     std::map<std::string, std::int64_t> gone;
 };
 

@@ -213,8 +213,6 @@ Hidden tests only run when named: `bin/<program> "[.tag]"`. The `[.bench]` and
 | `[.sync_log]`    | `seventhslide_bench_sync_memory`                                  | A join to a library with a long shared log  |
 | `[.audit]`       | `seventhslide_tests_core`, `_media`                               | Checks every look's fit, slide by slide     |
 | `[.remote_web]`  | `seventhslide_tests_remote_app`                                   | The library the browser tests run against   |
-| `[.fuzz]`        | `seventhslide_tests_sync`                                         | Many random edits on several computers      |
-| `[.order]`       | `seventhslide_tests_sync`                                         | The same change files in any order          |
 | `[.world]`       | `seventhslide_tests_sync`                                         | Computers syncing over real connections     |
 | `[.faults]`      | `seventhslide_tests_sync`                                         | Every store call failed once                |
 | `[.real_library]` | `seventhslide_tests_sync`                                       | A copy of the library in `SEVENTHSLIDE_LIBRARY`, synced and compared |

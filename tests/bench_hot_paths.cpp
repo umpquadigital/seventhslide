@@ -11,6 +11,7 @@
 #include "qvariant_json.hpp"
 #include "recording_sink.hpp"
 #include "facade_helpers.hpp"
+#include "member_library.hpp"
 #include "row_signals.hpp"
 #include "rundown_adds.hpp"
 #include "session_remote_bridge.hpp"
@@ -28,6 +29,7 @@
 #include <seventhslide/crypto/password_box.hpp>
 #include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/db/schema.hpp>
+#include <seventhslide/db/state_tables.hpp>
 #include <seventhslide/fonts/font_registry.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/editor.hpp>
@@ -50,12 +52,13 @@
 #include <seventhslide/scene/text_metrics.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
-#include <seventhslide/sync/change_file.hpp>
 #include <seventhslide/sync/changed.hpp>
-#include <seventhslide/sync/envelope.hpp>
+#include <seventhslide/sync/file_bytes.hpp>
+#include <seventhslide/sync/file_changes.hpp>
 #include <seventhslide/sync/identity.hpp>
+#include <seventhslide/sync/media_pieces.hpp>
 #include <seventhslide/sync/member_list.hpp>
-#include <seventhslide/sync/sync_engine.hpp>
+#include <seventhslide/sync/sync_pass.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 
@@ -880,25 +883,22 @@ TEST_CASE("bench: window thread load", "[.bench]")
 
     // Sync: a large change file arriving, verified and parsed.
     {
-        seventhslide::sync::ChangeFile file;
-        file.library = "0123456789abcdef0123456789abcdef";
-        file.machine = me.machine;
-        file.computer = me.computer;
-        file.sequence = 1;
+        const std::string library(32, 'e');
+        seventhslide::sync::FileChanges file;
+        file.file = {me.machine, 1};
+        file.last = 1;
         file.counter = 1;
         for (int i = 0; i < 3000; ++i) {
             const std::string n = std::to_string(i);
-            file.changes.push_back({.table = "songs",
-                                    .key = std::string(32 - n.size(), '0') + n,
-                                    .document = {{"title", "Song " + n}, {"lyrics", long_song().lyrics}}});
+            auto& fields = file.records[{"songs", std::string(32 - n.size(), '0') + n}].fields;
+            fields["title"].value = "Song " + n;
+            fields["lyrics"].value = long_song().lyrics;
         }
-        const auto text = seventhslide::sync::seal(
-            seventhslide::sync::change_file_to_json(file),
-            {{seventhslide::sync::k_signed_as_computer, &me.key}});
+        const auto text =
+            seventhslide::sync::write_change_file({library, me.computer, "2026-12-25T10:00:00Z"}, file, me.key).text;
         std::printf("  (a change file of %.1f MB)\n", static_cast<double>(text.size()) / 1e6);
         report("verify and parse it", ms_per_call(3, [&] {
-                   (void)seventhslide::sync::change_file_from_json(
-                       seventhslide::sync::unseal(text, "A sync change file").body);
+                   (void)seventhslide::sync::read_change_file(library, file.file, me.key.public_key(), text);
                }));
     }
 
@@ -910,6 +910,7 @@ TEST_CASE("bench: window thread load", "[.bench]")
         const auto file = root.path / "seventhslide.db";
         auto db = seventhslide::db::Database::open_file(file);
         seventhslide::db::ensure_schema(db);
+        seventhslide::db::create_state_tables(db);
         {
             seventhslide::db::SongRepository songs(db);
             seventhslide::db::Transaction tx(db);
@@ -921,10 +922,10 @@ TEST_CASE("bench: window thread load", "[.bench]")
             tx.commit();
         }
         const auto library = seventhslide::db::library_uid(db);
-        seventhslide::sync::SyncEngine engine(db, store, root.path / "media", me);
         (void)seventhslide::sync::MemberLog(store, me, library)
             .found("lilies of the field", seventhslide::crypto::k_box_params_quick);
-        engine.share_everything();
+        seventhslide::sync::SyncPass pass(
+            db, store, library, me, {.media = root.path / "media", .pieces = seventhslide::sync::PieceHashes({})});
 
         std::atomic<bool> sending{true};
         std::atomic<double> longest{0};
@@ -948,42 +949,40 @@ TEST_CASE("bench: window thread load", "[.bench]")
             }
         });
         const auto start = std::chrono::steady_clock::now();
-        const auto result = engine.sync();
+        const auto result = pass.run({});
         const double total = ms_since(start);
         sending = false;
         window.join();
-        std::printf("  (2000 songs of 12 KB: %d changes sent; %d saves, %d failed)\n",
-                    result.changes_sent, saves.load(), failed.load());
+        REQUIRE(result.end == seventhslide::sync::Outcome::End::Synced);
+        std::printf("  (2000 songs of 12 KB: %d change files sent; %d saves, %d failed)\n",
+                    result.files_sent, saves.load(), failed.load());
         report("the send", total);
         report("longest wait of a save during it", longest);
     }
 
     // Sync: a file of 1,000 deletes arriving where 5,000 records are changed
-    // and not sent yet: what points at each deleted record is looked for
-    // among them.
+    // and not sent yet.
     {
-        seventhslide::test::TempDir root;
-        seventhslide::sync::FolderStore store(root.path / "sync");
-        auto church_db = seventhslide::test::memory_library();
-        church_db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 6000) "
+        using seventhslide::test::MemberLibrary;
+        const std::string library(32, 'e');
+        MemberLibrary church("church", library);
+        church.db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 6000) "
                        "INSERT INTO songs (title, lyrics) SELECT 'Song ' || i, '[V1]\nline ' || i FROM n");
-        const auto library = seventhslide::db::library_uid(church_db);
-        seventhslide::sync::SyncEngine church(church_db, store, root.path / "church", me);
-        church.share_everything();
-        (void)church.sync();
-        const seventhslide::sync::Identity laptop_me{"laptop", "Laptop",
-                                                     seventhslide::crypto::SigningKey::generate()};
-        auto laptop_db = seventhslide::test::memory_library();
-        seventhslide::sync::SyncEngine laptop(laptop_db, store, root.path / "laptop", laptop_me);
-        laptop.join(library);
-        (void)laptop.sync();
+        const auto admin = church.found();
+        REQUIRE(church.sync() == MemberLibrary::Did::Synced);
+        MemberLibrary laptop("laptop", library);
+        laptop.join(church, admin);
+        REQUIRE(laptop.sync() == MemberLibrary::Did::Synced);
         // The first 1,000 go there; the other 5,000 change here.
         const std::string number = "CAST(substr(title, 6) AS INTEGER)";
-        laptop_db.exec("DELETE FROM songs WHERE " + number + " <= 1000");
-        (void)laptop.sync();
-        church_db.exec("UPDATE songs SET key = 'E' WHERE " + number + " > 1000");
+        laptop.db.exec("DELETE FROM songs WHERE " + number + " <= 1000");
+        REQUIRE(laptop.sync() == MemberLibrary::Did::Synced);
+        church.db.exec("UPDATE songs SET key = 'E' WHERE " + number + " > 1000");
+        church.meet(laptop);
         std::printf("  (6,000 songs: 1,000 deleted there, 5,000 changed here and then sent)\n");
-        report("a sync taking 1,000 deletes", ms_per_call(1, [&] { (void)church.sync(); }));
+        report("a sync taking 1,000 deletes",
+               ms_per_call(1, [&] { REQUIRE(church.sync() == MemberLibrary::Did::Synced); }));
+        REQUIRE(church.db.query_int("SELECT COUNT(*) FROM songs") == 5000);
     }
 }
 

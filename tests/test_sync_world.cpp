@@ -41,7 +41,6 @@ using seventhslide::test::StoreOp;
 using seventhslide::test::StoreRole;
 using seventhslide::test::scaled;
 using seventhslide::test::wait_until;
-namespace order = seventhslide::test::order;
 
 namespace {
 
@@ -79,9 +78,7 @@ WorldState in_step()
                                  "members/m2/1", "log/m0/1", "admin_keys/ab12"}) {
             n.store.files[path] = true;
         }
-        order::LibraryState library;
-        library.values[{order::Aspect::Rows, "songs", "1"}] = "Amazing Grace";
-        n.library = library;
+        n.library.emplace()["songs 1"] = "Amazing Grace";
         s.nodes.push_back(n);
         Life life;
         life.name = name;
@@ -436,27 +433,19 @@ TEST_CASE("The judge finds each cause", "[world]")
         s.nodes[2].joined = false;
         CHECK(finds(judge(s), Cause::NotJoined, "node2"));
     }
-    SECTION("records that differ, the counter never compared")
+    SECTION("records that differ")
     {
         auto s = in_step();
-        s.nodes[2].library->values[{order::Aspect::Rows, "songs", "1"}] = "Amazing grace";
+        (*s.nodes[2].library)["songs 1"] = "Amazing grace";
         CHECK(finds(judge(s), Cause::RecordsDiffer, "node2"));
         s = in_step();
         s.nodes[2].state.records[{"songs", "1"}].touches = {{"m0", 1}};
         CHECK(finds(judge(s), Cause::RecordsDiffer, "node2", "state"));
         // Each two compared, not only each against the first.
         s = in_step();
-        s.nodes[1].library->values[{order::Aspect::Rows, "songs", "1"}] = "Amazing grace";
+        (*s.nodes[1].library)["songs 1"] = "Amazing grace";
         CHECK(finds(judge(s), Cause::RecordsDiffer, "node1"));
         CHECK(finds(judge(s), Cause::RecordsDiffer, "node2"));
-        s = in_step();
-        s.nodes[0].library->values[{order::Aspect::Counter, "-", "-"}] = "42";
-        s.nodes[1].library->values[{order::Aspect::Counter, "-", "-"}] = "41";
-        s.nodes[2].library->values[{order::Aspect::Counter, "-", "-"}] = "40";
-        // What the judge is given does differ: in the counter alone.
-        REQUIRE(order::compare(*s.nodes[0].library, *s.nodes[1].library).size() == 1);
-        INFO(said(judge(s)));
-        CHECK(judge(s).empty());
     }
     SECTION("trouble, a problem or a library not held, after the heal")
     {

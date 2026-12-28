@@ -553,8 +553,7 @@ void RecordRows::write_part(const SyncPart& part, std::int64_t owner, const json
     }
 }
 
-RecordWrite RecordRows::write(std::string_view table, std::string_view key, const json& document,
-                              std::optional<std::int64_t> id_here)
+RecordWrite RecordRows::write(std::string_view table, std::string_view key, const json& document)
 {
     const auto& t = record_table(table);
     if (!document.is_object()) {
@@ -638,12 +637,6 @@ RecordWrite RecordRows::write(std::string_view table, std::string_view key, cons
         if (names.isEmpty()) {
             throw std::invalid_argument("A new " + std::string(table) + " record with nothing in it");
         }
-        QVariant old_id;  // null: a new id
-        if (id_here && t.as == SyncAs::Record && !uids_.uid_of(table, *id_here)) {
-            old_id = static_cast<qint64>(*id_here);
-            names << QStringLiteral("id");
-            marks << QStringLiteral("?");
-        }
         auto& q = statement(QStringLiteral("INSERT INTO %1 (%2) VALUES (%3)")
                                 .arg(sql_name(table), names.join(QStringLiteral(", ")),
                                      marks.join(QStringLiteral(", "))),
@@ -654,9 +647,6 @@ RecordWrite RecordRows::write(std::string_view table, std::string_view key, cons
         }
         for (const auto& [name, value] : values) {
             q.bindValue(i++, value);
-        }
-        if (!old_id.isNull()) {
-            q.bindValue(i, old_id);
         }
         exec(q, {}, "add a record");
         owner = q.lastInsertId().toLongLong();
@@ -845,12 +835,6 @@ void write_sendable(Database& db, std::string_view table, std::optional<std::int
                              + ". Make it smaller or split it into several.");
 }
 
-RecordWrite write_record(Database& db, std::string_view table, std::string_view key, const json& document,
-                         std::optional<std::int64_t> id_here)
-{
-    return RecordRows(db).write(table, key, document, id_here);
-}
-
 std::set<std::string> record_fields(Database& db, std::string_view table)
 {
     const auto& t = record_table(table);
@@ -869,11 +853,6 @@ std::set<std::string> record_fields(Database& db, std::string_view table)
 std::optional<std::int64_t> record_id(Database& db, std::string_view table, std::string_view key)
 {
     return record_table(table).as == SyncAs::Record ? RecordUids(db).id_of(table, key) : std::nullopt;
-}
-
-bool record_exists(Database& db, std::string_view table, std::string_view key)
-{
-    return RecordRows(db).holds(table, key);
 }
 
 namespace {
@@ -976,11 +955,6 @@ std::set<std::string> names_in(std::string_view table, std::string_view key, con
         }
     }
     return out;
-}
-
-bool delete_record(Database& db, std::string_view table, std::string_view key)
-{
-    return RecordRows(db).remove(table, key);
 }
 
 std::vector<std::string> files_owned(std::string_view table, std::string_view key,

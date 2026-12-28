@@ -5,13 +5,17 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "db_test_helpers.hpp"
+#include "record_writes.hpp"
+#include "sync_test_helpers.hpp"
 
 #include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/font_repository.hpp>
+#include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/db/sync_records.hpp>
+#include <seventhslide/db/sync_tables.hpp>
 #include <seventhslide/signage/edition.hpp>
 #include <seventhslide/signage/pairing.hpp>
 #include <seventhslide/signage/program.hpp>
@@ -20,10 +24,12 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 using seventhslide::crypto::SigningKey;
@@ -218,6 +224,97 @@ TEST_CASE("An edition carries what draws each font of its content, and its file"
     content.fonts.front().style = "Bold";
     content.fonts.front().added_at = 1'700'000'000'000;
     CHECK(made().hash == edition.hash);
+}
+
+TEST_CASE("Two computers make one edition of a program from the same records, each for one machine", "[signage][send]")
+{
+    using seventhslide::signage::read_edition;
+    namespace db = seventhslide::db;
+    auto church = seventhslide::test::memory_library();
+    seventhslide::test::fill_library(church);
+    const auto program = db::SignageRepository(church).list_programs().front();
+    // A schedule long enough to be in several parts.
+    for (int i = 0; i < 12; ++i) {
+        seventhslide::model::SignageEntry entry;
+        entry.item_type = "image";
+        entry.data = {{"filename", "ab12.png"}, {"title", "Lilies " + std::to_string(i)}};
+        entry.speed_ms = 8000;
+        (void)db::SignageRepository(church).add_entry(program.id, entry);
+    }
+    // The laptop's own program first: the records have other row ids there.
+    auto laptop = seventhslide::test::memory_library();
+    const auto own = db::SignageRepository(laptop).create_program(seventhslide::signage::new_program("Its own", "UTC"));
+    (void)db::SignageRepository(laptop).add_entry(own.id, {});
+    for (const auto table : db::record_tables_in_order()) {
+        for (const auto& key : db::record_keys(church, table)) {
+            if (!db::is_the_librarys_uid(table, key)) {
+                const auto record = *db::read_record(church, table, key);
+                REQUIRE(seventhslide::test::write_record(laptop, table, key, record).written);
+            }
+        }
+    }
+    REQUIRE(db::record_id(laptop, "signage_programs", program.uid) != program.id);
+
+    const auto content_of = [&](db::Database& library, const std::string& machine) {
+        auto content = seventhslide::signage::read_edition_content(
+            library, db::record_id(library, "signage_programs", program.uid).value(), machine);
+        REQUIRE(content.has_value());
+        return *std::move(content);
+    };
+    const auto edition_of = [&](db::Database& library, const std::string& machine) {
+        return seventhslide::signage::make_edition(
+            content_of(library, machine), k_library, machine,
+            [](const std::string& path) { return db::MediaDigest{path, 6, std::string(64, 'a'), {}}; }, 64);
+    };
+    const auto read = [](const seventhslide::signage::Edition& edition) {
+        return read_edition(edition.index, [&](const std::string& sha256) { return edition.parts.at(sha256); });
+    };
+    const auto here = edition_of(church, "lobby");
+    CHECK(here.index.parts.size() > 3);
+    CHECK(edition_of(laptop, "lobby").hash == here.hash);
+    CHECK(edition_of(laptop, "lobby").parts == here.parts);
+    REQUIRE(here.index.files.size() == 1);
+    CHECK(here.index.files.front().path == "images/ab12.png");
+
+    // Read back as it was made, its entries known by their uids.
+    const auto made = content_of(church, "lobby");
+    const auto back = read(here);
+    CHECK(back.program.name == made.program.name);
+    REQUIRE(back.program.entries.size() == made.program.entries.size());
+    for (std::size_t i = 0; i < made.program.entries.size(); ++i) {
+        CHECK(back.program.entries[i].uid == made.program.entries[i].uid);
+        CHECK(back.program.entries[i].data == made.program.entries[i].data);
+        CHECK(back.program.entries[i].id == seventhslide::signage::entry_id_of(made.program.entries[i].uid));
+    }
+    REQUIRE(back.program.outputs.size() == 1);
+    CHECK(back.program.outputs.front().to_persist_dict() == made.program.outputs.front().to_persist_dict());
+    CHECK(back.destinations == made.destinations);
+    CHECK(back.sources == made.sources);
+    CHECK(back.destinations.size() == 1);
+
+    // Another machine is sent none of the lobby's.
+    const auto hall = edition_of(church, "hall");
+    CHECK(hall.hash != here.hash);
+    CHECK(read(hall).destinations.empty());
+    CHECK(read(hall).sources.empty());
+
+    // An edit changes the part it is in, and few others.
+    db::SignageRepository(church).set_entry_speed(made.program.entries.at(6).id, 9000);
+    const auto edited = edition_of(church, "lobby");
+    CHECK(edited.hash != here.hash);
+    const auto shared = std::ranges::count_if(
+        edited.index.parts, [&](const auto& part) { return here.parts.contains(part.sha256); });
+    CHECK(static_cast<std::size_t>(shared) + 2 >= edited.index.parts.size());
+    CHECK(read(edited).program.entries.at(6).speed_ms == 9000);
+
+    // A part that is not what the index names is no edition, nor is one of
+    // another schema.
+    CHECK_THROWS_AS(read_edition(here.index, [](const std::string&) { return std::string("{}"); }),
+                    std::runtime_error);
+    auto newer = seventhslide::signage::edition_index_to_json(here.index);
+    CHECK(seventhslide::signage::edition_index_from_json(newer) == here.index);
+    newer["schema"] = db::k_schema_version + 1;
+    CHECK_THROWS_AS(seventhslide::signage::edition_index_from_json(newer), std::runtime_error);
 }
 
 TEST_CASE("A pairing code is six digits from both keys and both nonces, a commitment holds its nonce, and a code "

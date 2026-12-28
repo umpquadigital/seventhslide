@@ -1063,9 +1063,7 @@ try {
     }
     // Each list by what it shows. A library holds thousands of songs, so
     // only those changed are read again.
-    if (changed.whole("songs")) {
-        library_->refresh_songs();
-    } else if (changed.touches("songs")) {
+    if (changed.touches("songs")) {
         library_->refresh_songs(changed.keys("songs"));
     }
     if (touched({"bibles", "verses"})) {

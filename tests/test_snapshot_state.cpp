@@ -2,6 +2,7 @@
 // another computer, and refused when no change files could have made it.
 #include "change_samples.hpp"
 #include "random_edits.hpp"
+#include "record_writes.hpp"
 #include "sent_files.hpp"
 #include "snapshots.hpp"
 #include "state_library.hpp"
@@ -20,7 +21,6 @@
 #include <seventhslide/sync/projection.hpp>
 #include <seventhslide/sync/replicated_state.hpp>
 #include <seventhslide/sync/rows.hpp>
-#include <seventhslide/sync/snapshot.hpp>
 #include <seventhslide/sync/snapshot_file.hpp>
 #include <seventhslide/sync/snapshot_state.hpp>
 #include <seventhslide/sync/state_storage.hpp>
@@ -892,7 +892,7 @@ TEST_CASE("Whatever snapshot is taken, the library shows it, and work goes on", 
         for (const auto table : db::record_tables_in_order()) {
             for (const auto& key : db::record_keys(library.db, table)) {
                 if (samples.one_in(4) && db::read_record(library.db, table, key)) {
-                    CHECK(db::delete_record(library.db, table, key));
+                    CHECK(test::delete_record(library.db, table, key));
                 }
             }
         }

@@ -1,6 +1,7 @@
 // The rows a library shows of its replicated state (sync/projection.hpp), and
 // how they are written (sync/projection_writer.hpp).
 
+#include "record_writes.hpp"
 #include "state_library.hpp"
 #include "sync_history_helpers.hpp"
 
@@ -460,7 +461,7 @@ TEST_CASE("The rows a record left is in stay with it, and nothing else of theirs
     SECTION("the folder deleted since")
     {
         library.take({ben.sent().back().front(), ada.sent()[1].front(), ada.sent()[2].front()}, {{document, {"name"}}});
-        REQUIRE(db::delete_record(library.db, "freeform_folders", uid('1')));
+        REQUIRE(test::delete_record(library.db, "freeform_folders", uid('1')));
         library.take({}, {{document, {"name"}}});
         CHECK(sync::read_placed(library.db).empty());
     }
@@ -566,7 +567,7 @@ TEST_CASE("What keeps a row is where its user has it, whatever kind of record th
     ada.send();
     Library library;
     library.take(ada.sent().back());
-    db::write_record(library.db, route.table, route.key, {{"output_id", chosen.key}});
+    test::write_record(library.db, route.table, route.key, {{"output_id", chosen.key}});
 
     ada.remove({program});
     ada.send();
@@ -594,7 +595,7 @@ TEST_CASE("Each circle that rows left here would close is cut, at a folder just 
     ada.send();
     Library library;
     library.take(ada.sent().back());
-    REQUIRE(db::delete_record(library.db, "freeform_folders", uid('5')));
+    REQUIRE(test::delete_record(library.db, "freeform_folders", uid('5')));
     for (const auto& in : circles) {
         ada.write(folder(in[0]), "parent_id", uid('5'));
         ada.create(folder(in[1]), {{"name", "Second"}, {"parent_id", uid(in[0])}});
@@ -709,7 +710,7 @@ TEST_CASE("The row of the library's own uid stays as this computer has it, whate
     ada.send();
     library.take(ada.sent().back());
     CHECK_FALSE(library.row(own));
-    CHECK(db::is_marked(library.db, own.table, own.key));
+    CHECK(db::marked_records(library.db) == std::vector<db::MarkedRecord>{own});
 }
 
 TEST_CASE("A table marked as a whole stays marked while one record of it is left", "[db][sync][projection]")
@@ -727,7 +728,7 @@ TEST_CASE("A table marked as a whole stays marked while one record of it is left
     library.take(ada.sent().back());
     CHECK(db::marked_records(library.db).empty());
 
-    db::write_record(library.db, left.table, left.key, {{"data", named(left, "Mine")}});
+    test::write_record(library.db, left.table, left.key, {{"data", named(left, "Mine")}});
     ada.write(left, "data", named(left, "Left 2"));
     ada.write(right, "data", named(right, "Right 2"));
     ada.send();

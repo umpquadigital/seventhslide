@@ -22,7 +22,9 @@
 
 namespace seventhslide::db {
 
-/// Schema version this build creates and reads.
+/// Schema version this build creates and reads. ``sync_shared``,
+/// ``sync_applied`` and ``sync_held`` are in it only for the libraries that have
+/// them (``sync_bookkeeping.hpp``).
 inline constexpr int k_schema_version = 22;
 
 /// ``library_meta``'s key saying the shipped fonts have been copied in. It syncs,

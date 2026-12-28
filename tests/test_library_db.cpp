@@ -15,6 +15,7 @@
 #include <seventhslide/model/content.hpp>
 
 #include "db_test_helpers.hpp"
+#include "record_writes.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -290,7 +291,7 @@ TEST_CASE("A song or a Freeform document too large to sync is refused as it is w
     auto record = *seventhslide::db::read_record(db, table, uid);
     auto& text = record[column].get_ref<std::string&>();
     text.insert(text.find("aaaa"), 1000, 'a');
-    seventhslide::db::write_record(db, table, uid, record);
+    seventhslide::test::write_record(db, table, uid, record);
     REQUIRE(size() == k_largest_record + 1000);
     save(most + std::string(500, 'a'), false);
     CHECK(size() == k_largest_record + 500);
@@ -437,10 +438,15 @@ TEST_CASE("Moving media files into a folder prepares each statement once, howeve
         std::vector<std::string> names;
         for (int i = 0; i < files; ++i) {
             names.push_back("p" + std::to_string(i) + ".png");
+            media.upsert_file(MediaKind::Image, names.back(), names.back());
             (void)media.add_folder_item(MediaKind::Image, from, names.back());
         }
+        db.exec("DELETE FROM sync_outbox");
         const auto prepared = statements_for(
             db, [&] { media.move_filenames_to_folder(MediaKind::Image, names, to); });
+        // Nothing of the files themselves is changed: another computer may
+        // hide one meanwhile.
+        CHECK(db.query_int("SELECT COUNT(*) FROM sync_outbox WHERE record_table = 'image_files'", -1) == 0);
         CHECK(media.list_folder_filenames(MediaKind::Image, from).empty());
         CHECK(media.list_folder_filenames(MediaKind::Image, to) == names);
         // Out of every folder, into none.

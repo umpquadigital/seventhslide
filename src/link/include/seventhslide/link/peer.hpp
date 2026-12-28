@@ -15,7 +15,7 @@
 // first, one at a time. The index, let in at the gate, waits here while the
 // parts it names that are not in the store are asked of the connection that sent
 // it, at once (not behind media) and ``k_parts_at_once`` at a time, each checked
-// by its size and hash (``Gate::snapshot_part``) and written as it comes. A part
+// by its size and hash and written as it comes. A part
 // written through any connection is waited for by none. Each part is kept once
 // more just before the index is stored, and one gone meanwhile fetched again. There
 // must be room on the disk for the parts first, or the index is refused for

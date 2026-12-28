@@ -633,18 +633,6 @@ void FolderStore::write_admin_key(std::string_view fingerprint, std::string_view
                    "A sync locked admin key");
 }
 
-bool FolderStore::remove_old_snapshots()
-{
-    std::error_code ec;
-    const auto old = root_ / "snapshots";
-    if (!std::filesystem::exists(old, ec)) {
-        return false;
-    }
-    std::filesystem::remove_all(old, ec);
-    std::error_code there_ec;
-    return !ec && !std::filesystem::exists(old, there_ec) && !there_ec;
-}
-
 void FolderStore::remove_old_temps()
 {
     // A write puts its temp in place within moments; one an hour old was

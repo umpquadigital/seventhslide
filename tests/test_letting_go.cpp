@@ -3,14 +3,16 @@
 
 #include "fault_store.hpp"
 #include "member_library.hpp"
+#include "member_test_helpers.hpp"
 #include "parish.hpp"
+#include "record_writes.hpp"
 
-#include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/sync/file_changes.hpp>
-#include <seventhslide/sync/housekeeping.hpp>
 #include <seventhslide/sync/letting_go.hpp>
 #include <seventhslide/sync/member_list.hpp>
 #include <seventhslide/sync/now_utc.hpp>
+#include <seventhslide/sync/signed_file.hpp>
+#include <seventhslide/sync/snapshot_file.hpp>
 #include <seventhslide/sync/store_labels.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 
@@ -121,6 +123,15 @@ TEST_CASE("Change files go once a snapshot holds them and every member has them"
         c.let_go("2100-01-01T00:00:00Z");
         CHECK_FALSE(c.has_file(c.church.id(), 1));
     }
+    SECTION("nor a signage machine, which holds nothing of the library")
+    {
+        MemberLibrary sign("sign", std::string(32, 'e'));
+        sign.join_list(c.church, c.admin, Role::Signage);
+        REQUIRE(c.church.list().find(sign.id()) != nullptr);
+        c.let_go(sync::now_utc());
+        CHECK_FALSE(c.has_file(c.church.id(), 1));
+        CHECK_FALSE(c.has_file(c.ada.id(), 1));
+    }
     SECTION("once they went they are taken no more")
     {
         c.let_go();
@@ -160,7 +171,7 @@ TEST_CASE("A snapshot written here that lost a part since is written again, and 
 {
     Church c;
     for (const auto& song : {test::k_hope, k_grace, test::k_peace}) {
-        REQUIRE(db::write_record(c.church.db, song.table, song.key,
+        REQUIRE(test::write_record(c.church.db, song.table, song.key,
                                  {{"title", "A song"}, {"lyrics", std::string(std::size_t{3} << 20U, 'x')}})
                     .written);
     }
@@ -264,6 +275,30 @@ TEST_CASE("A snapshot goes once newer ones hold all it does, and its parts after
         std::ofstream(folder / test::numbered_file_name(7)) << "{}";
         c.let_go(sync::now_utc());
         CHECK(c.parts() == before);
+    }
+    SECTION("not those of a newer SeventhSlide's snapshot")
+    {
+        c.ada.meet(c.church);
+        REQUIRE(c.ada.sync() == Did::Synced);
+        write(c.ada, test::k_peace, "Peace");
+        REQUIRE(c.ada.sync() == Did::Synced);
+        const auto name = c.ada.write_snapshot();
+        const auto text = c.ada.store().read_snapshot(name);
+        auto body = nlohmann::json::parse(text.substr(text.find('\n') + 1));
+        body["format"] = 1000;
+        c.ada.store().remove_snapshot(name);
+        c.ada.store().write_snapshot(name, sync::sign_file(sync::snapshot_file_name(std::string(32, 'e'), name),
+                                                           body.dump(), test::named("ada").key));
+        c.church.take_snapshot(c.ada, name);
+        age_parts(c.church);
+        c.let_go(sync::now_utc());
+        std::set<std::string> there;
+        for (const auto& part : c.church.store().parts()) {
+            there.insert(part.sha256);
+        }
+        for (const auto& part : body["parts"]) {
+            CHECK(there.contains(part["sha256"].get<std::string>()));
+        }
     }
 }
 

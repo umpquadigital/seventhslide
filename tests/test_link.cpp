@@ -21,7 +21,7 @@
 #include <seventhslide/signage/edition.hpp>
 #include <seventhslide/signage/send.hpp>
 #include <seventhslide/signage/program.hpp>
-#include <seventhslide/sync/housekeeping.hpp>
+#include <seventhslide/sync/file_bytes.hpp>
 #include <seventhslide/sync/identity.hpp>
 #include <seventhslide/sync/media_pieces.hpp>
 #include <seventhslide/sync/member_list.hpp>
@@ -3290,8 +3290,8 @@ TEST_CASE("A part not of the size its snapshot names is blamed on its sender", "
 TEST_CASE("A part gone from the store before its snapshot is stored is fetched again", "[link]")
 {
     SnapshotToPass s;
-    // One part is here when the index comes; housekeeping lets it go
-    // before the rest have come.
+    // One part is here when the index comes; it is let go of before the
+    // rest have come.
     const auto kept = s.parts.front().sha256;
     s.laptop.store.write_part(kept, s.church.store.read_part(kept));
     RawPeer raw("office");
@@ -7127,18 +7127,19 @@ TEST_CASE("A signage machine's change file is refused as the other computer's, n
     REQUIRE(church.list().find(machine_of("sign")) != nullptr);
     REQUIRE(church.list().find(machine_of("sign"))->role == Role::Signage);
 
-    // Its own, sealed by it: no change file of a signage machine is one.
-    seventhslide::sync::ChangeFile file;
-    file.library = church.uid;
-    file.machine = machine_of("sign");
-    file.sequence = 1;
-    const auto text = seventhslide::sync::seal(seventhslide::sync::change_file_to_json(file),
-                                               {{seventhslide::sync::k_signed_as_computer, &raw.me.key}});
+    // Its own, signed by it: no change file of a signage machine is one.
+    seventhslide::sync::FileChanges file;
+    file.file = {machine_of("sign"), 1};
+    file.last = 1;
+    file.counter = 1;
+    file.records[{"songs", std::string(32, 'a')}].fields["title"].value = "Joy";
+    const auto text = seventhslide::sync::write_change_file({church.uid, "Sign", "2026-12-25T10:00:00Z"}, file,
+                                                            raw.me.key).text;
     // Checked as a file that came is: by the gate on the list here.
     const auto taken = seventhslide::link::put(
         [&] { return church.list(); },
         [&](const seventhslide::sync::Members& list) {
-            (void)seventhslide::sync::Gate(list).read_change_file(machine_of("sign"), 1, text);
+            (void)seventhslide::sync::Gate(list).changes(file.file, text);
         },
         [&](const seventhslide::sync::Members&) { FAIL("kept"); });
     CHECK(taken.put == Put::Bad);

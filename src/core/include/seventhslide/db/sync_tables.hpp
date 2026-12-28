@@ -114,10 +114,11 @@ inline constexpr std::array k_sync_tables = {
     SyncTable{"outputs", SyncAs::JsonId, "data.id"},
     SyncTable{"verses", SyncAs::Part, "bibles"},
     SyncTable{"sync_outbox", SyncAs::Local},
+    // Three an earlier version synced by (``sync_bookkeeping.hpp``).
     SyncTable{"sync_shared", SyncAs::Local},
     SyncTable{"sync_applied", SyncAs::Local},
-    SyncTable{"sync_state", SyncAs::Local},
     SyncTable{"sync_held", SyncAs::Local},
+    SyncTable{"sync_state", SyncAs::Local},
     SyncTable{"sync_media", SyncAs::Local},
 };
 
@@ -232,9 +233,6 @@ struct SyncFile {
     /// Its files are a folder further down, one for each owner:
     /// "<folder>/<owner>/<name>" (``FileIn::Url`` only).
     bool per_owner = false;
-    /// Its records go however large their files are: the size limit never
-    /// keeps one here (an output, which holds every theme).
-    bool never_held = false;
 };
 
 inline constexpr std::array k_sync_files = {
@@ -247,8 +245,8 @@ inline constexpr std::array k_sync_files = {
     SyncFile{"font_files", FileIn::Key, model::k_fonts_subdir},
     // Theme backgrounds, each owned by the one theme that names it: a
     // library output's or a program output's.
-    SyncFile{"outputs", FileIn::Url, model::k_theme_backgrounds_subdir, false, true},
-    SyncFile{"signage_outputs", FileIn::Url, model::k_theme_backgrounds_subdir, false, true},
+    SyncFile{"outputs", FileIn::Url, model::k_theme_backgrounds_subdir},
+    SyncFile{"signage_outputs", FileIn::Url, model::k_theme_backgrounds_subdir},
     // A Freeform document's own pictures and videos (freeform/own_media.hpp):
     // owned by every document that names one, the item and the services'
     // and programs' copies of it, so a file goes only once none of them does.
@@ -262,7 +260,7 @@ inline constexpr std::array k_sync_files = {
 /// value, as the name or as a path or URL ending in it. A folder's entry
 /// names its file by its key. A name anywhere else, in a song's title or
 /// lyrics, is only text. Naming a file counts as using it: a delete of the
-/// file made elsewhere does not go through here (``sync_engine.hpp``).
+/// file made elsewhere does not go through here (``sync/state_rules.hpp``).
 ///
 /// Tests hold a library with every kind of row naming a file to this list:
 /// every column a file's name is found in is one of these.
@@ -451,18 +449,11 @@ inline constexpr std::array k_sync_latest_wins = {
     return t != nullptr && t->as == SyncAs::Part ? t->key : table;
 }
 
-/// Whether a row of ``table`` may point at a row of ``target``
-/// (``k_sync_references``).
-[[nodiscard]] constexpr bool points_at(std::string_view table, std::string_view target)
-{
-    return std::ranges::any_of(k_sync_references,
-                               [&](const SyncReference& r) { return r.table == table && r.target == target; });
-}
-
 /// Whether a record of ``table`` may name another of it (a folder its parent).
 [[nodiscard]] constexpr bool names_its_own(std::string_view table)
 {
-    return points_at(table, table);
+    return std::ranges::any_of(k_sync_references,
+                               [&](const SyncReference& r) { return r.table == table && r.target == table; });
 }
 
 /// The first of ``columns``, a key table's key columns ("folder_id,
@@ -565,12 +556,6 @@ inline constexpr auto k_sync_parts = [] {
     return std::ranges::any_of(k_sync_parts, [&](const SyncPart& p) { return p.table == part && p.owner == owner; });
 }
 
-/// Whether ``owner`` has part tables.
-[[nodiscard]] constexpr bool has_parts(std::string_view owner)
-{
-    return std::ranges::find(k_sync_parts, owner, &SyncPart::owner) != k_sync_parts.end();
-}
-
 /// Whether ``table``'s records are files, each named by its file's name
 /// (``FileIn::Key``).
 [[nodiscard]] constexpr bool is_file_table(std::string_view table)
@@ -586,17 +571,10 @@ inline constexpr auto k_sync_parts = [] {
     return std::ranges::find(k_sync_files, table, &SyncFile::table) != k_sync_files.end();
 }
 
-/// Whether the size limit lets ``table``'s records go whatever files they
-/// own (``SyncFile::never_held``).
-[[nodiscard]] constexpr bool never_held_back(std::string_view table)
-{
-    return std::ranges::any_of(k_sync_files, [&](const SyncFile& f) { return f.table == table && f.never_held; });
-}
-
 /// The tables whose records name no other: what they hold is a copy, not a
 /// use. A Send holds the program it sent as it was then; were its uids names,
 /// a program, output or entry deleted would come back with any Send of it
-/// (``SyncEngine::bring_back_used``). A record of one is also never edited,
+/// (``sync/state_rules.hpp``). A record of one is also never edited,
 /// belongs to no other and is named by none, so no work is lost with it.
 inline constexpr std::array<std::string_view, 1> k_sync_names_nothing = {"signage_sends"};
 

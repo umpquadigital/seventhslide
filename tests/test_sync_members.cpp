@@ -10,7 +10,6 @@
 #include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/sync/admin_key.hpp>
-#include <seventhslide/sync/change_file.hpp>
 #include <seventhslide/sync/envelope.hpp>
 #include <seventhslide/sync/file_bytes.hpp>
 #include <seventhslide/sync/gate.hpp>
@@ -18,7 +17,6 @@
 #include <seventhslide/sync/member_list.hpp>
 #include <seventhslide/sync/now_utc.hpp>
 #include <seventhslide/crypto/sha256.hpp>
-#include <seventhslide/sync/snapshot.hpp>
 #include <seventhslide/sync/snapshot_file.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 
@@ -375,60 +373,6 @@ TEST_CASE("The member list is read once, and again only for an entry that came",
     set_entry_aside(writer, laptop.machine, 1);
     CHECK(read_members(reader, k_library).find(laptop.machine) == nullptr);
     CHECK(member_reads() == 3);
-}
-
-// A gate asks on the window's thread; reading the files is refresh's alone,
-// off it, and each file is read once.
-TEST_CASE("Vouches reads the store only when refreshed, each file once", "[sync][members]")
-{
-    seventhslide::test::ensure_qt_application();
-    seventhslide::test::TempDir dir;
-    FaultStore store(dir.path / "sync");
-    const auto change_reads = [&] { return store.plan().calls(StoreOp::Read, "changes/"); };
-    seventhslide::sync::Vouches vouches(store);
-    store.write(Numbered::Changes, "church", 1, "not a change file");
-
-    CHECK(vouches.up_to("laptop", Members{}) == 0);
-    CHECK(change_reads() == 0);
-    vouches.refresh();
-    CHECK(change_reads() == 1);
-    vouches.refresh();
-    CHECK(vouches.up_to("laptop", Members{}) == 0);
-    CHECK(change_reads() == 1);
-
-    // One just stored is read alone, with no listing of the store; and not
-    // again by the next refresh.
-    store.write(Numbered::Changes, "church", 2, "not a change file either");
-    const int listed = store.plan().calls(StoreOp::Machines);
-    vouches.stored("church", 2);
-    CHECK(change_reads() == 2);
-    CHECK(store.plan().calls(StoreOp::Machines) == listed);
-    vouches.refresh();
-    CHECK(change_reads() == 2);
-}
-
-// A file that could not be read is read again at the next refresh: it was
-// there all along, and may vouch for what a gate waits on.
-TEST_CASE("Vouches reads again a file it could not read", "[sync][members]")
-{
-    seventhslide::test::ensure_qt_application();
-    seventhslide::test::TempDir dir;
-    FaultStore store(dir.path / "sync");
-    const auto change_reads = [&] { return store.plan().calls(StoreOp::Read, "changes/"); };
-    seventhslide::sync::Vouches vouches(store);
-    store.write(Numbered::Changes, "church", 1, "not a change file");
-    {
-        const auto unreadable = store.plan().scoped(
-            {.ops = {StoreOp::Read}, .under = "changes/church/1", .fault = Fault::Unreadable});
-        vouches.refresh();
-        CHECK(change_reads() == 1);
-        CHECK(store.plan().fired(unreadable.ids().front()) == 1);
-    }
-    vouches.refresh();
-    CHECK(change_reads() == 2);
-    // Read now: not again.
-    vouches.refresh();
-    CHECK(change_reads() == 2);
 }
 
 TEST_CASE("The admin key unlocks with the password alone", "[sync][members]")
@@ -1094,181 +1038,12 @@ TEST_CASE("Changing the password replaces the admin key, and the old one signs n
     }
 }
 
-TEST_CASE("The gate lets in only what members may have written", "[sync][members]")
+TEST_CASE("The gate lets in a genuine member list entry, and the library's own locked admin key", "[sync][members]")
 {
     Founded f;
-    auto laptop = who("laptop");
     auto pew = who("pew");
-    auto stranger = who("stranger");
-    f.admit(laptop);
     f.admit(pew, Role::Viewer);
-    const Gate gate(f.members());
 
-    seventhslide::sync::ChangeFile file;
-    file.library = k_library;
-    file.machine = laptop.machine;
-    file.sequence = 1;
-    const auto by = [&](const Identity& id, const json& j) {
-        return seal(j, {{k_signed_as_computer, &id.key}});
-    };
-    // ``c`` as ``id`` writes it: stamped by its key.
-    const auto stamped = [](seventhslide::sync::ChangeFile c, const Identity& id) {
-        c.stamp = seventhslide::sync::stamp_file(id.key, c.library, c.machine, c.sequence);
-        return seventhslide::sync::change_file_to_json(c);
-    };
-    const auto body = stamped(file, laptop);
-
-    CHECK(gate.change_file(laptop.machine, 1, by(laptop, body)).machine == laptop.machine);
-    CHECK_THROWS_WITH(gate.change_file(laptop.machine, 1, by(stranger, body)),
-                      ContainsSubstring("not that computer's"));
-    CHECK_THROWS_WITH(gate.change_file(laptop.machine, 2, by(laptop, body)),
-                      ContainsSubstring("not the file its name says"));
-    file.machine = stranger.machine;
-    CHECK_THROWS_AS(gate.change_file(stranger.machine, 1, by(stranger, stamped(file, stranger))),
-                    seventhslide::sync::NotYet);
-    file.machine = pew.machine;
-    CHECK_THROWS_WITH(gate.change_file(pew.machine, 1, by(pew, stamped(file, pew))),
-                      ContainsSubstring("may not change"));
-    file.machine = laptop.machine;
-    file.library = "ffffffffffffffffffffffffffffffff";
-    CHECK_THROWS_WITH(gate.change_file(laptop.machine, 1, by(laptop, stamped(file, laptop))),
-                      ContainsSubstring("another library"));
-    file.library = k_library;
-
-    SECTION("a change file without its writer's stamp")
-    {
-        // None, another file's, another computer's, another library's.
-        auto unstamped = file;
-        CHECK_THROWS_WITH(gate.change_file(laptop.machine, 1, by(laptop, change_file_to_json(unstamped))),
-                          ContainsSubstring("its stamp is not its writer's"));
-        unstamped.stamp = seventhslide::sync::stamp_file(laptop.key, k_library, laptop.machine, 2);
-        CHECK_THROWS_WITH(gate.change_file(laptop.machine, 1, by(laptop, change_file_to_json(unstamped))),
-                          ContainsSubstring("its stamp is not its writer's"));
-        unstamped.stamp = seventhslide::sync::stamp_file(pew.key, k_library, laptop.machine, 1);
-        CHECK_THROWS_WITH(gate.change_file(laptop.machine, 1, by(laptop, change_file_to_json(unstamped))),
-                          ContainsSubstring("its stamp is not its writer's"));
-        unstamped.stamp =
-            seventhslide::sync::stamp_file(laptop.key, "ffffffffffffffffffffffffffffffff", laptop.machine, 1);
-        CHECK_THROWS_WITH(gate.change_file(laptop.machine, 1, by(laptop, change_file_to_json(unstamped))),
-                          ContainsSubstring("its stamp is not its writer's"));
-        CHECK_NOTHROW(gate.change_file(laptop.machine, 1, by(laptop, stamped(file, laptop))));
-    }
-
-    SECTION("snapshots")
-    {
-        seventhslide::sync::SnapshotIndex snapshot;
-        snapshot.library = k_library;
-        snapshot.machine = laptop.machine;
-        snapshot.files = {{"church", 2}};
-        snapshot.stamps = {{"church", seventhslide::sync::stamp_file(f.church.key, k_library, "church", 2)}};
-        CHECK(gate.snapshot({laptop.machine, 2}, by(laptop, snapshot_index_to_json(snapshot))).machine
-              == laptop.machine);
-        CHECK_THROWS_WITH(gate.snapshot({laptop.machine, 3}, by(laptop, snapshot_index_to_json(snapshot))),
-                          ContainsSubstring("not the snapshot its name says"));
-        // Counting the files of a computer the list knows nothing of: not
-        // yet, as its entries may be on their way.
-        auto unknown = snapshot;
-        unknown.files = {{"church", 2}, {"ghost", 1'000'000}};
-        CHECK_THROWS_AS(gate.snapshot({laptop.machine, 1'000'002}, by(laptop, snapshot_index_to_json(unknown))),
-                        seventhslide::sync::NotYet);
-        // Each count is the word of the computer whose files it counts: not
-        // past the file it stamped, nor stamped by another, nor unstamped.
-        const auto refused = ContainsSubstring("did not stamp them");
-        auto inflated = snapshot;
-        inflated.files = {{"church", 1'000'000}};
-        CHECK_THROWS_WITH(gate.snapshot({laptop.machine, 1'000'000}, by(laptop, snapshot_index_to_json(inflated))),
-                          refused);
-        auto borrowed = snapshot;
-        borrowed.stamps = {{"church", seventhslide::sync::stamp_file(laptop.key, k_library, "church", 2)}};
-        CHECK_THROWS_WITH(gate.snapshot({laptop.machine, 2}, by(laptop, snapshot_index_to_json(borrowed))), refused);
-        auto unstamped = snapshot;
-        unstamped.stamps.clear();
-        CHECK_THROWS_WITH(gate.snapshot({laptop.machine, 2}, by(laptop, snapshot_index_to_json(unstamped))), refused);
-        // Of its own files, whatever its writer stamps: as it may delete them.
-        auto own = snapshot;
-        own.files[laptop.machine] = 1'000'000;
-        own.stamps[laptop.machine] = seventhslide::sync::stamp_file(laptop.key, k_library, laptop.machine, 1'000'000);
-        CHECK_NOTHROW(gate.snapshot({laptop.machine, 1'000'002}, by(laptop, snapshot_index_to_json(own))));
-        // Of a computer whose joining does not count, its invite withdrawn
-        // meanwhile, by the key it joined with.
-        auto turned = who("turned");
-        const auto code = f.invited();
-        seventhslide::test::TempDir elsewhere;
-        FolderStore apart(elsewhere.path / "sync");
-        copy_member_entries(f.store, apart);
-        join(apart, turned, code);
-        f.log.withdraw_invite(code.invite.id, f.admin());
-        copy_member_entries(apart, f.store);
-        // One whose invite no admin of the library made: nobody knows it.
-        auto outsider = who("outsider");
-        seventhslide::sync::Invite forged;
-        forged.library = k_library;
-        forged.expires = k_expires;
-        forged.id = "0000000000000000";
-        forged.founding = f.members().founding;
-        join(f.store, outsider, read_invite(seventhslide::sync::invite_code(forged, SigningKey::generate())));
-        const Gate later_gate(f.members());
-        REQUIRE(later_gate.members().find(turned.machine) == nullptr);
-        auto of_refused = snapshot;
-        of_refused.files[turned.machine] = 3;
-        of_refused.stamps[turned.machine] = seventhslide::sync::stamp_file(turned.key, k_library, turned.machine, 3);
-        CHECK_NOTHROW(later_gate.snapshot({laptop.machine, 5}, by(laptop, snapshot_index_to_json(of_refused))));
-        of_refused.stamps[turned.machine] = seventhslide::sync::stamp_file(laptop.key, k_library, turned.machine, 3);
-        CHECK_THROWS_WITH(later_gate.snapshot({laptop.machine, 5}, by(laptop, snapshot_index_to_json(of_refused))),
-                          refused);
-        auto of_stranger = snapshot;
-        of_stranger.files[outsider.machine] = 3;
-        of_stranger.stamps[outsider.machine] =
-            seventhslide::sync::stamp_file(outsider.key, k_library, outsider.machine, 3);
-        CHECK_THROWS_WITH(later_gate.snapshot({laptop.machine, 5}, by(laptop, snapshot_index_to_json(of_stranger))),
-                          ContainsSubstring("a computer this one does not know"));
-        snapshot.machine = pew.machine;
-        CHECK_THROWS_WITH(gate.snapshot({pew.machine, 2}, by(pew, snapshot_index_to_json(snapshot))),
-                          ContainsSubstring("may not write snapshots"));
-        // One of an earlier format, with no parts, is not one.
-        auto earlier = snapshot_index_to_json(snapshot);
-        earlier["machine"] = laptop.machine;
-        earlier["format"] = 2;
-        CHECK_THROWS_WITH(gate.snapshot({laptop.machine, 2}, by(laptop, earlier)),
-                          ContainsSubstring("not a snapshot in parts"));
-        // One of a later format, by its label.
-        auto later = earlier;
-        later["format"] = seventhslide::sync::k_snapshot_format + 1;
-        later.erase("records");
-        CHECK(gate.snapshot({laptop.machine, 2}, by(laptop, later)).format
-              == seventhslide::sync::k_snapshot_format + 1);
-    }
-    SECTION("snapshots' parts")
-    {
-        using seventhslide::sync::Gate;
-        const std::string part = R"({"format":4,"records":[],"held":[],"media":[]})";
-        const auto sha256 = seventhslide::crypto::sha256_hex(part);
-        CHECK_NOTHROW(Gate::snapshot_part(sha256, part));
-        CHECK_THROWS_WITH(Gate::snapshot_part(sha256, part + " "), ContainsSubstring("not the part its snapshot names"));
-        const std::string broken = R"({"format":4,"records":[1],"held":[],"media":[]})";
-        CHECK_THROWS_WITH(Gate::snapshot_part(seventhslide::crypto::sha256_hex(broken), broken),
-                          ContainsSubstring("could not be read"));
-        // A later format's, by its hash alone.
-        const std::string later = R"({"format":5,"whatever":"comes"})";
-        CHECK_NOTHROW(Gate::snapshot_part(seventhslide::crypto::sha256_hex(later), later));
-    }
-    SECTION("the key of a viewer with the admin key writes none of the library")
-    {
-        auto server = who("server");
-        f.admit(server, Role::Viewer);
-        f.log.set_key_holder(server.machine, true, f.admin());
-        const Gate after(f.members());
-        file.machine = server.machine;
-        CHECK_THROWS_AS(after.change_file(server.machine, 1, by(server, stamped(file, server))),
-                        seventhslide::sync::NotYet);
-        seventhslide::sync::SnapshotIndex snapshot;
-        snapshot.library = k_library;
-        snapshot.machine = server.machine;
-        snapshot.files = {{"church", 2}};
-        snapshot.stamps = {{"church", seventhslide::sync::stamp_file(f.church.key, k_library, "church", 2)}};
-        CHECK_THROWS_WITH(after.snapshot({server.machine, 2}, by(server, snapshot_index_to_json(snapshot))),
-                          ContainsSubstring("may not write snapshots"));
-    }
     SECTION("member list entries")
     {
         seventhslide::test::TempDir dir;
@@ -1299,6 +1074,7 @@ TEST_CASE("The gate lets in only what members may have written", "[sync][members
     }
     SECTION("locked admin keys")
     {
+        const Gate gate(f.members());
         const auto fingerprint = f.admin().public_key().fingerprint();
         const auto text = f.store.read_admin_key(fingerprint);
         CHECK_NOTHROW(gate.admin_key(fingerprint, text));
@@ -1540,14 +1316,11 @@ TEST_CASE("Thousands of moves, each having seen all before it, are placed in one
     CHECK(m.on_list(laptop.key.public_key()) == std::vector{m.find(laptop.machine)});
 }
 
-TEST_CASE("No file nested deeper than any is let in: an entry, a change file, a snapshot's part", "[sync][members]")
+TEST_CASE("No member list entry nested deeper than any is let in", "[sync][members]")
 {
     Founded f;
-    auto laptop = who("laptop");
     auto pew = who("pew");
-    f.admit(laptop);
     f.admit(pew, Role::Viewer);
-    const Gate gate(f.members());
     // As deep as forty kilobytes of brackets go (within what an entry may
     // be), signed as it is, in a field no version reads: what no JSON
     // library here would write.
@@ -1577,20 +1350,6 @@ TEST_CASE("No file nested deeper than any is let in: an entry, a change file, a 
                     {"signers", {{k_signed_as_computer, pew.key.public_key().base64()}}}};
     CHECK_NOTHROW(offer(f.store, sealed(name.dump(), pew.key)));
     CHECK_THROWS_WITH(offer(f.store, sealed(padded(name), pew.key), "church", std::string(64, 'a')),
-                      ContainsSubstring("nested too deep"));
-
-    seventhslide::sync::ChangeFile file;
-    file.library = k_library;
-    file.machine = laptop.machine;
-    file.sequence = 1;
-    file.stamp = seventhslide::sync::stamp_file(laptop.key, k_library, laptop.machine, 1);
-    const auto change = seventhslide::sync::change_file_to_json(file);
-    CHECK(gate.change_file(laptop.machine, 1, sealed(change.dump(), laptop.key)).machine == laptop.machine);
-    CHECK_THROWS_WITH(gate.change_file(laptop.machine, 1, sealed(padded(change), laptop.key)),
-                      ContainsSubstring("nested too deep"));
-
-    const auto part = padded(json{{"format", 4}, {"records", json::array()}, {"held", json::array()}, {"media", json::array()}});
-    CHECK_THROWS_WITH(Gate::snapshot_part(seventhslide::crypto::sha256_hex(part), part),
                       ContainsSubstring("nested too deep"));
 }
 
@@ -1654,42 +1413,24 @@ TEST_CASE("A signage machine joins holding nothing, and is one for good", "[sync
     CHECK(refused_for(limited, sign.machine, "may not"));
 }
 
-TEST_CASE("The gate refuses a signage machine's files, whoever built on them", "[sync][members][signage]")
+TEST_CASE("No file of a signage machine counts, whoever built on it", "[sync][members][signage]")
 {
     Founded f;
     auto laptop = who("laptop");
     auto sign = who("sign");
     f.admit(laptop);
     f.admit(sign, Role::Signage);
-    const auto by = [&](const Identity& id, const json& j) { return seal(j, {{k_signed_as_computer, &id.key}}); };
-
     // The laptop's change file says it was made on top of the machine's: no
     // matter, the machine's is never one.
-    seventhslide::sync::ChangeFile laptops;
-    laptops.library = k_library;
-    laptops.machine = laptop.machine;
-    laptops.sequence = 1;
+    seventhslide::sync::FileLabel laptops;
+    laptops.file = {laptop.machine, 1};
     laptops.seen = {{sign.machine, 1}};
-    f.store.write(Numbered::Changes, laptop.machine, 1, by(laptop, change_file_to_json(laptops)));
     seventhslide::sync::Vouches vouches(f.store);
-    vouches.refresh();
+    vouches.add(laptops);
     REQUIRE(vouches.up_to(sign.machine, f.members()) == 1);
     const Gate gate(f.members(), &vouches);
     CHECK_FALSE(gate.may_count(sign.machine, 1));
-
-    seventhslide::sync::ChangeFile signs;
-    signs.library = k_library;
-    signs.machine = sign.machine;
-    signs.sequence = 1;
-    CHECK_THROWS_WITH(gate.change_file(sign.machine, 1, by(sign, change_file_to_json(signs))),
-                      ContainsSubstring("signage machine"));
-
-    seventhslide::sync::SnapshotIndex snapshot;
-    snapshot.library = k_library;
-    snapshot.machine = sign.machine;
-    snapshot.files = {{"church", 2}};
-    CHECK_THROWS_WITH(gate.snapshot({sign.machine, 2}, by(sign, snapshot_index_to_json(snapshot))),
-                      ContainsSubstring("may not write snapshots"));
+    CHECK_THROWS_AS(gate.admit_change_file(sign.machine, 1), seventhslide::sync::NotYet);
 }
 
 TEST_CASE("The gate takes a change file from the member that wrote it", "[sync][members][file]")
@@ -1702,6 +1443,8 @@ TEST_CASE("The gate takes a change file from the member that wrote it", "[sync][
     f.admit(laptop);
     f.admit(pew, Role::Viewer);
     f.admit(sign, Role::Signage);
+    // It writes none of the library with the admin key either.
+    f.log.set_key_holder(pew.machine, GENERATE(false, true), f.admin());
     const Gate gate(f.members());
     const seventhslide::sync::FileId first{laptop.machine, 1};
     const auto written = [](const seventhslide::sync::FileId& id, const Identity& by,
@@ -1745,9 +1488,28 @@ TEST_CASE("The gate takes a snapshot of what each computer signed, and says whet
     Founded f;
     auto laptop = who("laptop");
     auto pew = who("pew");
+    auto sign = who("sign");
     auto stranger = who("stranger");
     f.admit(laptop);
     f.admit(pew, Role::Viewer);
+    f.admit(sign, Role::Signage);
+    f.log.set_key_holder(pew.machine, GENERATE(false, true), f.admin());
+    // Its joining does not count, as its invite was withdrawn meanwhile.
+    auto turned = who("turned");
+    const auto code = f.invited();
+    FolderStore away(f.dir.path / "away");
+    copy_member_entries(f.store, away);
+    join(away, turned, code);
+    f.log.withdraw_invite(code.invite.id, f.admin());
+    copy_member_entries(away, f.store);
+    // No admin of the library made the invite of this one.
+    auto outsider = who("outsider");
+    sync::Invite made_up;
+    made_up.library = k_library;
+    made_up.expires = k_expires;
+    made_up.id = "0000000000000000";
+    made_up.founding = f.members().founding;
+    join(f.store, outsider, read_invite(sync::invite_code(made_up, SigningKey::generate())));
     // Of ``by``'s, holding the first files of each of ``writers``, as they
     // stamped them.
     const auto written = [](const Identity& by, const std::vector<const Identity*>& writers) {
@@ -1774,15 +1536,29 @@ TEST_CASE("The gate takes a snapshot of what each computer signed, and says whet
     const auto [pews, pews_text] = written(pew, {&laptop});
     CHECK_THROWS_WITH(gate.snapshot_label(pews.name(), pews_text), ContainsSubstring("may not write snapshots"));
     CHECK_FALSE(gate.may_join(pews));
+    const auto [signs, signs_text] = written(sign, {&laptop});
+    CHECK_THROWS_WITH(gate.snapshot_label(signs.name(), signs_text), ContainsSubstring("may not write snapshots"));
     const auto [strangers, strangers_text] = written(stranger, {&laptop});
     CHECK_THROWS_AS(gate.snapshot_label(strangers.name(), strangers_text), sync::NotYet);
     // With files of one not known, or that their computer did not stamp.
     const auto [unknown, unknown_text] = written(laptop, {&stranger});
     CHECK_THROWS_AS(gate.snapshot_label(unknown.name(), unknown_text), sync::NotYet);
+    const auto [outsiders, outsiders_text] = written(laptop, {&outsider});
+    CHECK_THROWS_AS(gate.snapshot_label(outsiders.name(), outsiders_text), sync::NotYet);
     auto forged = label;
     forged.files.at("church").count = 3;
     CHECK_THROWS_WITH(gate.snapshot_label(forged.name(), sync::write_snapshot_index(forged, laptop.key)),
                       ContainsSubstring("did not stamp"));
+    // Signed by its writer for the other.
+    for (const auto& other : {f.church, turned}) {
+        const Identity posing{other.machine, other.computer, laptop.key};
+        const auto [borrowed, borrowed_text] = written(laptop, {&posing});
+        CHECK_THROWS_WITH(gate.snapshot_label(borrowed.name(), borrowed_text), ContainsSubstring("did not stamp"));
+    }
+    // Of one turned away, by the key it joined with.
+    REQUIRE(f.members().find(turned.machine) == nullptr);
+    const auto [turneds, turneds_text] = written(laptop, {&turned});
+    CHECK(gate.snapshot_label(turneds.name(), turneds_text) == turneds);
 
     // With files that do not count it is let in, and joined by no one.
     const auto [with_pews, with_pews_text] = written(laptop, {&laptop, &pew});
@@ -6426,7 +6202,7 @@ TEST_CASE("A computer's machine ids include those of moves that do not count", "
           == std::vector{laptop.machine, moved.machine, once_more.machine});
 }
 
-TEST_CASE("Files count on the word of what a store holds now, as after a start of the app", "[sync][members]")
+TEST_CASE("Files count on the word of what a store holds now", "[sync][members]")
 {
     Founded f;
     auto office = who("office");
@@ -6439,37 +6215,23 @@ TEST_CASE("Files count on the word of what a store holds now, as after a start o
     FaultStore store(f.dir.path / "sync");
     seventhslide::sync::Vouches vouches(store);
     const auto write_file = [&](const Identity& by, std::int64_t sequence, const Counts& seen) {
-        seventhslide::sync::ChangeFile file;
-        file.library = k_library;
-        file.machine = by.machine;
-        file.sequence = sequence;
-        file.seen = seen;
-        store.write(Numbered::Changes, by.machine, sequence,
-                    seal(change_file_to_json(file), {{k_signed_as_computer, &by.key}}));
+        store.write(Numbered::Changes, by.machine, sequence, "a change file");
+        vouches.add(made_on(by.machine, sequence, seen));
     };
-    const auto write_snapshot = [&](const Identity& by, const Counts& files) {
-        seventhslide::sync::SnapshotIndex index;
-        index.library = k_library;
-        index.machine = by.machine;
-        index.files = files;
-        seventhslide::sync::SnapshotName name{by.machine, 0};
-        for (const auto& [machine, count] : files) {
-            name.files += count;
+    const auto write_snapshot = [&](const Identity& by, const Counts& counts) {
+        seventhslide::sync::SnapshotLabel label;
+        label.machine = by.machine;
+        for (const auto& [machine, count] : counts) {
+            label.files[machine].count = count;
         }
-        store.write_snapshot(name, seal(snapshot_index_to_json(index), {{k_signed_as_computer, &by.key}}));
-        return name;
+        store.write_snapshot(label.name(), "a snapshot");
+        vouches.add(label);
+        return label.name();
     };
-    // How many of Ben's do, once refreshed.
+    // How many of Ben's do.
     const auto bens = [&] {
-        vouches.refresh();
-        seventhslide::sync::Vouches started(store);
-        started.refresh();
-        const auto m = f.members();
-        for (const auto& [machine, member] : m.members) {
-            CAPTURE(machine);
-            CHECK(vouches.up_to(machine, m) == started.up_to(machine, m));
-        }
-        return vouches.up_to(ben.machine, m);
+        vouches.forget();
+        return vouches.up_to(ben.machine, f.members());
     };
 
     write_file(office, 1, {{ben.machine, 3}});
@@ -6489,7 +6251,7 @@ TEST_CASE("Files count on the word of what a store holds now, as after a start o
         const auto op = GENERATE(StoreOp::Machines, StoreOp::DroppedThrough, StoreOp::Snapshots);
         {
             const auto unreadable = store.plan().scoped({.ops = {op}, .fault = Fault::Unreadable});
-            vouches.refresh();
+            vouches.forget();
             REQUIRE(store.plan().fired(unreadable.ids().front()) > 0);
         }
         CHECK(vouches.up_to(ben.machine, f.members()) == 3);

@@ -1,8 +1,7 @@
 #pragma once
 
 // The media files a library's records own: which they are, which are not on
-// the disk, what the size limit takes, how each is declared, and one no record
-// owns any more taken off the disk.
+// the disk, what the size limit takes, and how each is declared.
 //
 // A file is named by its path under the media folder ("images/<name>",
 // ``db::k_sync_files``), which is ``media`` here. None of these begins a
@@ -70,16 +69,12 @@ struct MediaUse {
 [[nodiscard]] std::optional<db::MediaDigest> read_digest(const std::filesystem::path& media, const PieceHashes& pieces,
                                                          const std::string& path,
                                                          const std::function<void()>& before_piece = {});
+
 /// ``read_digest`` of each of ``paths`` that is there, by path: read before the
 /// library is held, so that whoever holds it only looks them up.
 [[nodiscard]] std::map<std::string, db::MediaDigest> read_digests(const std::filesystem::path& media,
                                                                   const PieceHashes& pieces,
                                                                   const std::set<std::string>& paths,
                                                                   const std::function<void()>& before_piece = {});
-
-/// Removes from the disk each of ``paths``, files that records let go of, that
-/// no record here owns now: once what let go of them is committed.
-void remove_unowned(db::Database& db, const std::filesystem::path& media, const PieceHashes& pieces,
-                    const std::vector<std::string>& paths);
 
 }  // namespace seventhslide::sync

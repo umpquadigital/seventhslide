@@ -440,16 +440,13 @@ seventhslide_add_tests(sync
         test_snapshot_file.cpp
         test_snapshot_parts.cpp
         test_snapshot_state.cpp
-        sync_order.cpp
         sync_world.cpp
         test_state_rules.cpp
         test_state_storage.cpp
         test_sync_columns.cpp
-        test_sync_engine.cpp
         test_sync_laws.cpp
         test_member_histories.cpp
         test_sync_members.cpp
-        test_sync_order.cpp
         test_sync_pass.cpp
         test_sync_start.cpp
         test_sync_stops.cpp
@@ -555,7 +552,7 @@ seventhslide_add_tests(syncapp QML SOURCES test_sync_app.cpp)
 
 # Run by hand: the benchmarks ("[.bench]", "[.startup]") and the screenshots
 # ("[.shots]").
-seventhslide_add_tests(dev QML DEV LIBS seventhslide_flat_style SOURCES
+seventhslide_add_tests(dev QML DEV LIBS seventhslide_flat_style seventhslide_fault_store SOURCES
         bench_hot_paths.cpp
         bench_present.cpp
         bench_presenter_view.cpp

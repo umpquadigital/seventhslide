@@ -1,7 +1,7 @@
 #pragma once
 
 // Where a synced library's files are kept on this computer: the files the
-// computers trade, as the sync engine and the member list see them.
+// computers trade, as the sync and the member list see them.
 // ``FolderStore`` keeps them in the library's sync folder
 // (``library::sync_root``); the link copies between computers' stores whatever
 // one has and another lacks, after checking it (``Gate``).
@@ -14,25 +14,24 @@
 // told apart by the SHA-256 of what they say (``EntryName``).
 // Its snapshots' indexes are in another (``snapshot_index/<machine id>/``),
 // each numbered by how many change files it holds, all computers' together, so
-// the one that leaves least to replay is known by its name (``older``). A snapshot's parts
-// (``snapshot.hpp``) are kept by the SHA-256 of their bytes
+// the one that holds the most is known by its name (``older``). A snapshot's parts
+// (``snapshot_state.hpp``) are kept by the SHA-256 of their bytes
 // (``snapshot_parts/<sha256>.json``), so one part serves every snapshot that
-// holds it; a part is touched each time it is wanted again, and housekeeping
-// lets go of one no snapshot names that no one has wanted for a while. An
+// holds it; a part is touched each time it is wanted again, and one no snapshot
+// names that no one has wanted for a while goes. An
 // index is stored only once its parts are, so a snapshot here is whole. The
 // library's admin key, locked under the password, is kept by the key's
 // fingerprint (``admin_keys/<fingerprint>.json``), one file for each admin key
 // the library has had. A file once written is never changed or replaced, so
 // two stores never disagree about one: the link only unions them.
 //
-// Old files go (``housekeeping.hpp``): a computer's change files up to a
-// number, once every member has applied them and a snapshot holds them,
-// snapshots older than the newest, and parts no snapshot names. A store
+// Old files go (``letting_go.hpp``): a computer's change files up to a
+// number, snapshots, and parts no snapshot names. A store
 // remembers how far each computer's change files went (``dropped_through``),
 // takes none of them again, and the link fetches none of them.
 //
 // Media is not in the store: the library's media folder is where a media file
-// lives, and a change file names the files it brings (``ChangeFile::media``).
+// lives, and a change file names the files it brings (``sync/file_changes.hpp``).
 //
 // Seam: plain C++20 (std::filesystem).
 
@@ -56,18 +55,6 @@ namespace seventhslide::sync {
 /// writer has, but never this or more (``shared_log.hpp``): an entry at the
 /// ceiling only ties with the ones after it, which time then orders.
 inline constexpr std::int64_t k_max_counter = std::int64_t{1} << 62;
-
-/// How far past the highest version counter this computer holds a change
-/// file's counter, or a snapshot's, may be and be taken. Every counter is one
-/// past the highest its writer had applied, or a copy of one, so an honest
-/// one is never more than the number of change files the library ever had,
-/// and whatever raised its writer's counter is applied here before it (a file
-/// waits for those it was made on top of; a snapshot holds them). One further
-/// on would take every computer's counter to ``k_max_counter``, after which
-/// none could write a file: such a file is not applied, and its writer's
-/// later ones wait behind it; such a snapshot is neither joined from nor
-/// caught up from.
-inline constexpr std::int64_t k_counter_leap = std::int64_t{1} << 32;
 
 /// A snapshot in the store: the computer that wrote it, and how many change
 /// files it holds.
@@ -156,7 +143,7 @@ struct AlreadyThere : std::runtime_error {
 /// what comes with it, fits with room to spare; one larger is not sent, nor
 /// taken.
 inline constexpr std::int64_t k_largest_store_file = 16LL * 1024 * 1024;
-/// The size a snapshot's part is cut at, on average (``PartWriter``).
+/// The size a snapshot's part is cut at, on average (``SnapshotWriter``).
 inline constexpr std::int64_t k_snapshot_part_bytes = 4LL * 1024 * 1024;
 /// The largest part of several records. A record of ``k_snapshot_part_bytes``
 /// or more is a part of its own.
@@ -353,9 +340,6 @@ public:
     /// part a crash stopped ``remove_part`` with. A folder of parts that
     /// cannot be read is logged, and what is in it left.
     void remove_old_temps();
-    /// Remove ``<root>/snapshots``, where snapshots of an earlier format were
-    /// kept, which nothing reads: whether it was there and is gone now.
-    bool remove_old_snapshots();
 
 private:
     [[nodiscard]] std::filesystem::path folder(Numbered kind) const;
