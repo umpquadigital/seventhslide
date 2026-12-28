@@ -163,26 +163,32 @@ Item {
                     anchors.margins: Style.modalPad
                     spacing: Style.modalGap
 
-                    Text {
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        visible: root.title.length > 0
-                        text: root.title
-                        textFormat: Text.PlainText
-                        color: Style.dialogTitle
-                        font.pixelSize: Style.fontTitle
-                        font.bold: true
-                        wrapMode: Text.WordWrap
-                    }
+                        visible: root.title.length > 0 || root.blurb.length > 0
+                        spacing: Style.titleGap
 
-                    Text {
-                        Layout.fillWidth: true
-                        visible: root.blurb.length > 0
-                        text: root.blurb
-                        color: Style.textMuted
-                        font.pixelSize: Style.fontBody
-                        // It may quote a file's name or a song's title.
-                        textFormat: Text.PlainText
-                        wrapMode: Text.WordWrap
+                        Text {
+                            Layout.fillWidth: true
+                            visible: root.title.length > 0
+                            text: root.title
+                            textFormat: Text.PlainText
+                            color: Style.dialogTitle
+                            font.pixelSize: Style.fontTitle
+                            font.bold: true
+                            wrapMode: Text.WordWrap
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            visible: root.blurb.length > 0
+                            text: root.blurb
+                            color: Style.textMuted
+                            font.pixelSize: Style.fontBody
+                            // It may quote a file's name or a song's title.
+                            textFormat: Text.PlainText
+                            wrapMode: Text.WordWrap
+                        }
                     }
 
                     ColumnLayout {
@@ -195,6 +201,8 @@ Item {
 
                     FooterButtons {
                         Layout.alignment: Qt.AlignRight
+                        // As far from what is above as from the card's edge.
+                        Layout.topMargin: Style.modalPad - Style.modalGap
                         acceptLabel: root.acceptLabel
                         cancelLabel: root.cancelLabel
                         otherLabel: root.otherLabel

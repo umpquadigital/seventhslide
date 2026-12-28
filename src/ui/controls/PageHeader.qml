@@ -13,7 +13,7 @@ ColumnLayout {
     property alias tools: toolRow.data
 
     width: parent ? parent.width : implicitWidth
-    spacing: 5
+    spacing: Style.titleGap
 
     RowLayout {
         Layout.fillWidth: true
